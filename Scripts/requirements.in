@@ -1,0 +1,5 @@
+# The two readers that check exports, and what makes the sample document.
+Pillow
+pypdf
+pypdfium2
+reportlab

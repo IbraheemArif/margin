@@ -1,0 +1,163 @@
+import CoreGraphics
+import Foundation
+import PDFKit
+import Testing
+
+@testable import MarginCore
+
+struct SourceFileTests {
+  let folder: TemporaryFolder
+
+  init() throws { folder = try TemporaryFolder() }
+
+  @Test func opensAnOrdinaryFile() throws {
+    let source = try folder.open(RawPDF.pages(["ONE", "TWO"]).data)
+    #expect(source.pages.map(\.size) == Array(repeating: CGSize(width: 612, height: 792), count: 2))
+  }
+
+  @Test(arguments: [
+    "", "Not a PDF.", "%PDF-1.7\n", "%PDF-1.7\ntrailer\n<< /Root 1 0 R >>\n%%EOF",
+  ])
+  func refusesWhatIsNotAPDF(_ content: String) {
+    #expect(throws: Problem.unreadable) { try folder.open(Data(content.utf8)) }
+  }
+
+  @Test func refusesAFileCutShortBeforeItsPages() {
+    let whole = RawPDF.pages(["ONE"]).data
+    #expect(throws: Problem.unreadable) { try folder.open(whole.prefix(60)) }
+  }
+
+  @Test func refusesAFolderAndReportsAMissingFile() {
+    #expect(throws: Problem.unreadable) { try SourceFile(opening: folder.url) }
+    #expect(throws: (any Error).self) {
+      try SourceFile(opening: folder.url.appending(path: "nothing.pdf"))
+    }
+  }
+
+  @Test func refusesATooLargeFileWithoutReadingIt() throws {
+    let file = try folder.write(Data())
+    let handle = try FileHandle(forWritingTo: file)
+    // Sparse: it claims the size without taking up the disk.
+    try handle.truncate(atOffset: UInt64(Limits.fileBytes) + 1)
+    try handle.close()
+    #expect(throws: Problem.fileTooLarge) { try SourceFile(opening: file) }
+  }
+
+  @Test func refusesTooManyPages() {
+    let many = RawPDF.pages(Array(repeating: "X", count: Limits.pages + 1)).data
+    #expect(throws: Problem.tooManyPages) { try folder.open(many) }
+  }
+
+  @Test(arguments: [-1, 0, 2_000_000_000])
+  func survivesAFalsePageCount(_ count: Int) throws {
+    var pdf = RawPDF.pages(["ONE"])
+    pdf.objects[1] = "<< /Type /Pages /Kids [4 0 R] /Count \(count) /MediaBox [0 0 612 792] >>"
+    let pages = try? folder.open(pdf.data).pages.count
+    #expect(pages == nil || pages == 1)
+  }
+
+  @Test func survivesAPageTreeThatContainsItself() throws {
+    var pdf = RawPDF.pages(["ONE"])
+    pdf.objects[1] =
+      "<< /Type /Pages /Parent 2 0 R /Kids [2 0 R 4 0 R] /Count 2 /MediaBox [0 0 612 792] >>"
+    let pages = try? folder.open(pdf.data).pages.count
+    #expect(pages == nil || pages.map { $0 <= 2 } == true)
+  }
+
+  @Test(arguments: [
+    "[0 0 0 0]", "[0 0 0 100]", "[0 0 0.5 100]", "[0 0 14401 100]", "[0 0 100 1e9]",
+    "[0 0 1e30 1e30]", "[1e9 1e9 1000000100 1000000100]",
+  ])
+  func refusesAnUnusablePageSize(_ box: String) {
+    #expect(throws: Problem.self) { try folder.open(RawPDF.page("/MediaBox \(box)").data) }
+  }
+
+  /// PDF allows a box to be given from any two opposite corners.
+  @Test func readsABoxWrittenBackwards() throws {
+    let source = try folder.open(RawPDF.page("/MediaBox [100 200 -200 -200]").data)
+    #expect(source.pages[0].size == CGSize(width: 300, height: 400))
+  }
+
+  @Test(arguments: [0, 90, 180, 270, -90, 450])
+  func measuresATurnedPageTheWayItIsSeen(_ rotation: Int) throws {
+    let page = try folder.open(
+      RawPDF.page("/MediaBox [100 50 400 450] /Rotate \(rotation)").data
+    ).pages[0]
+    let onItsSide = rotation % 180 != 0
+    #expect(
+      page.size
+        == (onItsSide ? CGSize(width: 400, height: 300) : CGSize(width: 300, height: 400)))
+    #expect(page.isTurned == (rotation != 0))
+  }
+
+  // MARK: Protected files
+
+  private func protected(_ options: [CFString: Any]) throws -> Data {
+    let data = NSMutableData()
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(
+      CGContext(consumer: consumer, mediaBox: nil, options as CFDictionary))
+    context.beginPDFPage(nil)
+    context.fill(CGRect(x: 10, y: 10, width: 50, height: 50))
+    context.endPDFPage()
+    context.closePDF()
+    return data as Data
+  }
+
+  @Test func refusesALockedFile() throws {
+    let data = try protected([
+      kCGPDFContextUserPassword: "open", kCGPDFContextOwnerPassword: "owner",
+    ])
+    #expect(throws: Problem.locked) { try folder.open(data) }
+  }
+
+  /// macOS reads these permissions as a group, since in a PDF some of them include others.
+  @Test(
+    arguments: [
+      [.allowsHighQualityPrinting],
+      [.allowsHighQualityPrinting, .allowsContentCopying],
+      [.allowsHighQualityPrinting, .allowsContentCopying, .allowsCommenting],
+      [.allowsDocumentChanges, .allowsDocumentAssembly, .allowsCommenting],
+    ] as [CGPDFAccessPermissions])
+  func refusesAFileThatForbidsSomethingTheAppDoes(_ allowed: CGPDFAccessPermissions) throws {
+    let data = try protected([
+      kCGPDFContextOwnerPassword: "owner", kCGPDFContextAccessPermissions: allowed.rawValue,
+    ])
+    #expect(throws: Problem.restricted) { try folder.open(data) }
+  }
+
+  @Test func opensAnEncryptedFileThatForbidsNothing() throws {
+    #expect(try folder.open(protected([kCGPDFContextOwnerPassword: "owner"])).pages.count == 1)
+  }
+
+  // MARK: Damage
+
+  /// Not a search for bugs in macOS: it checks that our own code answers damage with an error.
+  @Test func answersDamageWithAnErrorAndNotACrash() throws {
+    let original = [UInt8](LeakyPacket.data)
+    var random = SeededRandom(seed: 7_319)
+    for _ in 0..<150 {
+      var bytes = original
+      for _ in 0..<Int.random(in: 1...12, using: &random) {
+        bytes[Int.random(in: 9..<bytes.count, using: &random)] = UInt8.random(
+          in: 0...255, using: &random)
+      }
+      guard let source = try? folder.open(Data(bytes)) else { continue }
+      var packet = Packet(source)
+      _ = try? Export.data(for: packet.pages)
+      let mark = Mark.blackout(CGRect(x: 10, y: 10, width: 100, height: 100))
+      try? packet.add(mark, to: packet.pages[0].id)
+      _ = try? Export.data(for: packet.pages)
+    }
+  }
+}
+
+/// The same numbers every time, so a failure can be repeated.
+struct SeededRandom: RandomNumberGenerator {
+  private var state: UInt64
+  init(seed: UInt64) { state = seed }
+  mutating func next() -> UInt64 {
+    state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+    return state ^ (state >> 33)
+  }
+}
