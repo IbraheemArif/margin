@@ -1,10 +1,11 @@
 name: Something is wrong
 description: The app did something it shouldn't, or didn't do something it should.
+labels: [problem]
 body:
   - type: markdown
     attributes:
       value: |
-        Everything here is public. Please don't attach a private document. If something you removed or blacked out is still in an exported file, report it privately instead: see SECURITY.md.
+        Everything here is public. Please don't attach a private document. If something you removed or blacked out is still in a copy, [report it privately](https://github.com/IbraheemArif/margin/security/advisories/new) instead.
   - type: textarea
     attributes:
       label: What happened, and what did you expect?
@@ -13,7 +14,17 @@ body:
   - type: textarea
     attributes:
       label: How can it be repeated?
-      description: With the sample document if you can.
+      description: With a made-up document if you can.
+    validations:
+      required: true
   - type: input
     attributes:
-      label: Your macOS version
+      label: Version of margin.
+      description: In the menu, margin. > About margin.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version of macOS, and Apple or Intel processor
+    validations:
+      required: true

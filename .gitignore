@@ -9,3 +9,7 @@ __pycache__/
 # Pictures of the views and of the window, made anew by ui-gallery and desk-check.
 Gallery/
 Pictures/
+
+# Releases
+*.dmg
+*.dmg.sha256

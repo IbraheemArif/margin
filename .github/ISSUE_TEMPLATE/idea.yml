@@ -1,0 +1,19 @@
+name: An idea
+description: Something the app should do, or do better.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The app is meant to stay small, calm and exact, so not everything will fit. What you were trying to do helps more than a finished solution.
+  - type: textarea
+    attributes:
+      label: What were you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How do you do it today?
+  - type: textarea
+    attributes:
+      label: What would be better?

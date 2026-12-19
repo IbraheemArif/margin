@@ -15,3 +15,11 @@ updates:
     # Time for a bad release to be noticed by someone else first.
     cooldown:
       default-days: 7
+  # Makes the disk image.
+  - package-ecosystem: pip
+    directory: /Scripts/disk-image
+    schedule:
+      interval: monthly
+    # Time for a bad release to be noticed by someone else first.
+    cooldown:
+      default-days: 7
