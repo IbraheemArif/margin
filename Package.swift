@@ -9,7 +9,7 @@ let package = Package(
     .target(name: "MarginUI", resources: [.copy("Fonts")]),
     // Keeps a person's work, details and signatures, encrypted on this Mac.
     .target(name: "PrivateStore"),
-    .target(name: "MarginApp", dependencies: ["MarginCore", "MarginUI"]),
+    .target(name: "MarginApp", dependencies: ["MarginCore", "MarginUI", "PrivateStore"]),
     .executableTarget(name: "Margin", dependencies: ["MarginApp"]),
 
     // For developers only. Scripts/build-app.sh never puts any of these in the app.
@@ -19,15 +19,15 @@ let package = Package(
     // Draws every view to PNG files without opening a window.
     .executableTarget(name: "ui-gallery", dependencies: ["MarginUI"]),
     // Made-up documents, and a hand that works the real window without a person.
-    .target(name: "DeskKit", dependencies: ["MarginApp", "MarginCore", "MarginUI"]),
+    .target(name: "DeskKit", dependencies: ["MarginApp", "MarginCore", "MarginUI", "PrivateStore"]),
     // Uses that hand to do whole jobs, to measure and to make pictures of the window.
-    .executableTarget(name: "desk-check", dependencies: ["DeskKit"]),
+    .executableTarget(name: "desk-check", dependencies: ["DeskKit", "PrivateStore"]),
     // The process that the tests of the store kill half way through a save, and its measurements.
     .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
     .testTarget(name: "MarginCoreTests", dependencies: ["MarginCore"]),
     .testTarget(name: "MarginUITests", dependencies: ["MarginUI"]),
-    .testTarget(name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp"]),
+    .testTarget(name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp", "PrivateStore", "desk-check"]),
     .testTarget(
       name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],
       exclude: ["Fixtures"]),

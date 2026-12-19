@@ -14,6 +14,8 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.state = model.tool == Self.tool(item) ? .on : .off
       return true
     case #selector(putDownTool(_:)): return model.tool != nil
+    // While it is being asked which work this is, nothing is kept that could be forgotten.
+    case #selector(forgetDocument(_:)): return model.saver.document != nil
     case #selector(chooseShape(_:)):
       let shape = DrawShape.allCases.indices.contains(item.tag) ? DrawShape.allCases[item.tag] : nil
       item.state = model.tool == .draw && model.options.draw.shape == shape ? .on : .off

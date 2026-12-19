@@ -91,25 +91,6 @@ struct EngineTests {
     #expect(try await SampleForms().blanks(on: page).isEmpty)
   }
 
-  @Test("The keeper forgets what it is told to forget")
-  func memory() async throws {
-    let keeper = WorkInMemory(details: [.name: "Nora Ellis"], signatures: [Writing.signature])
-    #expect(!keeper.lastsAfterQuitting)
-    let packet = try packet(Papers.form())
-    let digest = packet.sources[0].digest
-    await keeper.keep(
-      KeptWork(
-        digest: digest, name: "Form", url: URL(filePath: "/a"), work: packet.savedWork, added: [],
-        blanks: .init(), waiting: 0, heldDetails: 0, heldPages: 0, sentAt: nil, changedAt: .now,
-        cover: nil, aspect: 1.3))
-    #expect(await keeper.documents().count == 1)
-    await keeper.forget(digest)
-    #expect(await keeper.work(on: digest) == nil)
-    await keeper.forgetEverything()
-    #expect(await keeper.details().isEmpty)
-    #expect(await keeper.signatures().isEmpty)
-  }
-
   @Test("A copy with black areas can be searched with what macOS reads in its pictures")
   func searchable() throws {
     var packet = try packet(Papers.agreement())

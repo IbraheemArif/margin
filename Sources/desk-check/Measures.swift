@@ -2,21 +2,31 @@ import AppKit
 import DeskKit
 import MarginApp
 import MarginCore
+import PrivateStore
 
 /// How quick the window is and what it needs, on this Mac. Build it with `-c release`, or the
 /// numbers mean nothing.
+///
+/// Everything is kept while it is measured, as in the app: in an encrypted store, which here is in a
+/// temporary folder.
 @MainActor
 struct Measures {
   private let files: SampleFiles
+  private let place: StorePlace
   private let pages = 500
 
-  init() throws { files = try SampleFiles() }
+  init() throws {
+    files = try SampleFiles()
+    place = StorePlace(in: files.folder)
+  }
 
-  func run() throws {
+  func run(_ part: String? = nil) throws {
     defer { files.delete() }
+    if part == "marks" { return try measureManyMarks() }
     let long = try files.add(Papers.report(pages), named: "Report.pdf")
     print("Memory of an empty window           \(emptyWindow())")
-    let hand = Hand(engines: .samples())
+    let sitting = Sitting(at: place)
+    let hand = sitting.hand
     hand.open(long)
     print("Memory with \(pages) pages open        \(megabytes())")
     hand.wait(60) { hand.desk.finishPictures() }
@@ -30,8 +40,9 @@ struct Measures {
     measureDragging(hand)
     measureTyping()
     print("Memory at the end                   \(megabytes())")
-    hand.close()
+    sitting.quit()
     try measureOpening(long)
+    try measureManyMarks()
   }
 
   private func emptyWindow() -> String {
@@ -48,18 +59,80 @@ struct Measures {
     var read: [Duration] = []
     for _ in 0..<3 { read.append(try clock.measure { _ = try SourceFile(opening: file) }) }
     print("Reading \(pages) pages                   \(middle(read))")
-    var shown: [Duration] = []
-    for _ in 0..<5 {
-      let hand = Hand(engines: .samples())
-      let start = clock.now
-      hand.controller.open(file)
-      hand.wait { hand.controller.desk != nil }
-      while !hand.desk.isSharp { RunLoop.main.run(until: Date().addingTimeInterval(0.0005)) }
-      CATransaction.flush()
-      shown.append(clock.now - start)
-      hand.close()
+    print("From opening to a sharp first page  \(middle((0..<5).map { _ in opening(file) }))")
+  }
+
+  private func opening(_ file: URL) -> Duration {
+    let clock = ContinuousClock()
+    let sitting = Sitting(at: place)
+    defer { sitting.quit() }
+    let hand = sitting.hand
+    let start = clock.now
+    hand.controller.open(file)
+    while hand.controller.desk?.isSharp != true {
+      RunLoop.main.run(until: Date().addingTimeInterval(0.0005))
     }
-    print("From opening to a sharp first page  \(middle(shown))")
+    CATransaction.flush()
+    return clock.now - start
+  }
+
+  // MARK: Work that is kept
+
+  /// The same document with 40 marks on each page, the way a thorough reader leaves it.
+  private func measureManyMarks() throws {
+    let clock = ContinuousClock()
+    let file = try files.add(Papers.report(pages), named: "Read closely.pdf")
+    var packet = Packet(try SourceFile(opening: file))
+    for page in packet.pages {
+      for mark in Self.marks { try packet.add(Mark(mark.kind), to: page.id) }
+    }
+    let count = packet.pages.reduce(0) { $0 + $1.marks.count }
+    let sitting = Sitting(at: place)
+    var isKept = false
+    Task {
+      let opened = try OpenedFile(url: file, contents: Data(contentsOf: file))
+      let work = try await sitting.keeper.work.begin(opened)
+      work.update(WorkState(document: packet.sources[0].digest, work: packet.savedWork))
+      let start = clock.now
+      try await work.close()
+      print("Keeping \(count) marks, away from the main thread  \(text(clock.now - start))")
+      isKept = true
+    }
+    sitting.hand.wait(60) { isKept }
+    sitting.quit()
+    print(
+      "From opening to a sharp first page, with all of them  \(middle((0..<3).map { _ in opening(file) }))")
+
+    let again = Sitting(at: place)
+    again.hand.open(file)
+    let model = again.hand.model
+    var times: [Duration] = []
+    for _ in 0..<20 { times.append(clock.measure { _ = model.contentToKeep }) }
+    print("Collecting what is kept                   \(middle(times)) of the main thread")
+    measureScrolling(again.hand, "with 40 marks on each page", by: 12, frames: 600)
+    measureScrolling(again.hand, "while it is saved again and again", by: 12, frames: 600) { frame in
+      if frame % 40 == 0 { model.add(Mark(Self.marks[1].kind), to: model.packet.pages[400].id) }
+    }
+    again.quit()
+  }
+
+  /// Handwriting, boxes, a few words, lines that were highlighted, and one thing blacked out.
+  private static let marks: [Mark] = (0..<40).map { number in
+    let (x, y) = (60 + CGFloat(number % 5) * 100, 60 + CGFloat(number / 5) * 80)
+    let area = CGRect(x: x, y: y, width: 80, height: 30)
+    switch number % 4 {
+    case _ where number == 39: return .blackout(area, text: "555-0104")
+    case 0:
+      return .pen(
+        (0..<60).map { step in
+          CGPoint(x: x + CGFloat(step), y: y + 20 * sin(CGFloat(step) / 4))
+        })
+    case 1: return .box(area)
+    case 2:
+      return Mark(
+        .text(TextNote("Ask about this before signing", topLeft: area.origin, width: 80)))
+    default: return .highlighter([area.origin, CGPoint(x: area.maxX, y: area.minY)])
+    }
   }
 
   // MARK: Scrolling
@@ -67,7 +140,9 @@ struct Measures {
   /// What the main thread does for one frame: take the scroll, move everything, hand the result to
   /// the compositor, and put pictures in their place that were drawn meanwhile. At 120 frames a
   /// second there are 8.3 ms for it.
-  private func measureScrolling(_ hand: Hand, _ name: String, by distance: CGFloat, frames: Int) {
+  private func measureScrolling(
+    _ hand: Hand, _ name: String, by distance: CGFloat, frames: Int, meanwhile: (Int) -> Void = { _ in }
+  ) {
     let clock = ContinuousClock()
     hand.model.desk?.reveal(hand.model.packet.pages[0].id, nil, isGentle: false)
     hand.waitUntilSharp()
@@ -75,7 +150,8 @@ struct Measures {
     var blurred = 0
     let frame = 1.0 / 120
     var next = Date()
-    for _ in 0..<frames {
+    for number in 0..<frames {
+      meanwhile(number)
       times.append(
         clock.measure {
           autoreleasepool {
@@ -196,7 +272,9 @@ struct Measures {
 
   private func measureTyping() {
     let clock = ContinuousClock()
-    let hand = Hand(engines: .samples())
+    let sitting = Sitting(at: StorePlace(in: files.folder.appending(path: "Typing")))
+    defer { sitting.quit() }
+    let hand = sitting.hand
     hand.open(files.form)
     hand.press(.tab)
     var times: [Duration] = []
@@ -218,7 +296,6 @@ struct Measures {
     print(
       "Typing a letter".padded(44), "middle \(text(sorted[sorted.count / 2]))",
       " worst \(text(sorted[sorted.count - 1]))")
-    hand.close()
   }
 
   // MARK: Words

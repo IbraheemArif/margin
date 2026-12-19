@@ -3,6 +3,7 @@ import Foundation
 import MarginCore
 import MarginUI
 import Observation
+import PrivateStore
 
 /// A document being worked on: the one place that says what is so.
 ///
@@ -12,8 +13,7 @@ import Observation
 @Observable
 public final class DocumentModel {
   public let name: String
-  public let url: URL
-  public let digest: ContentDigest
+  public var url: URL { file.url }
   public internal(set) var packet: Packet
   /// The pages without what is on them. It changes far less often than `packet`, so whoever only
   /// shows which pages there are isn't disturbed by every stroke.
@@ -37,7 +37,7 @@ public final class DocumentModel {
   // MARK: Read from the pages
 
   public internal(set) var blanks: [Page.ID: [FormBlank]] = [:]
-  public internal(set) var blankChanges = KeptWork.Blanks()
+  public internal(set) var blankChanges = WorkState.Blanks()
   public internal(set) var find = FindState() { didSet { findChanged(from: oldValue) } }
   public internal(set) var foundPlaces: [FoundPlace] = []
   /// The first line on pages that are held back.
@@ -46,45 +46,62 @@ public final class DocumentModel {
   // MARK: Said to the person
 
   public internal(set) var message: MarginMessage?
+  /// Whether earlier work belongs to this document, which only the person can say.
+  public internal(set) var question: WorkQuestion?
   public internal(set) var sheet: DocumentSheet?
   /// Whether the copy is meant to be sent or saved.
   public internal(set) var aim = LastLook.Aim.send
   public internal(set) var sentAt: Date?
 
+  /// Keeps all of this, and says how much of it is safe.
+  public let saver: Saver
+  /// The document as it was opened, with nothing done to it.
+  @ObservationIgnored let file: ReadFile
+  /// What its own pages come from, as the work that is kept calls it.
+  @ObservationIgnored var origin: ContentDigest
+  /// Something was done before it was opened this time.
+  @ObservationIgnored var hadWork = false
+  /// Earlier work on another version of the PDF, if all of it was brought along.
+  @ObservationIgnored var continued: DocumentID?
+  /// Another window may have the document that was asked for. Returns false if none has.
+  @ObservationIgnored var onOpenElsewhere: (DocumentID) -> Bool = { _ in false }
   @ObservationIgnored let engines: Engines
   @ObservationIgnored let person: Person
   /// Draws what the model says. It is told at once, so that nothing it shows is a frame late.
   @ObservationIgnored public weak var desk: (any DeskShowing)?
-  @ObservationIgnored var messageAction: (() -> Void)?
+  @ObservationIgnored var messageAction: (MarginMessage.Answer) -> Void = { _ in }
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
   @ObservationIgnored var finding: Task<Void, Never>?
   @ObservationIgnored var sending: Task<Void, Never>?
   @ObservationIgnored var checked: CheckedCopy?
-  @ObservationIgnored var saving: Task<Void, Never>?
-  @ObservationIgnored var needsSaving = false
-  /// The person asked for nothing about it to be kept.
-  @ObservationIgnored var isForgotten = false
+  @ObservationIgnored var heldNames: [String: String] = [:]
   @ObservationIgnored var typingPace = TypingPace()
   /// Where new text will begin. It isn't a mark before something was typed.
   @ObservationIgnored public var textStart = TextStart()
   /// The smaller picture of the first page, for the list of recent documents.
   @ObservationIgnored var cover: (() -> Data?)?
+  /// Waits until that shows the page as it is now.
+  @ObservationIgnored var finishCover: (() async -> Void)?
   @ObservationIgnored public let outbox: Outbox
 
   public init(_ document: OpenedDocument, engines: Engines, person: Person, outbox: Outbox) {
-    name = document.name
-    url = document.url
-    digest = document.digest
-    packet = document.packet
-    blankChanges = document.blanks
-    sentAt = document.sentAt
-    message = document.note
+    file = document.file
+    name = file.url.deletingPathExtension().lastPathComponent
+    origin = file.digest
+    packet = file.packet
+    saver = Saver(file.opened, in: engines.keeper)
     self.engines = engines
     self.person = person
     self.outbox = outbox
     currentPage = packet.pages.first?.id
+    saver.content = { [weak self] in self?.contentToKeep }
+    saver.onProblem = { [weak self] in self?.savingFailed($0) }
+    heldNames = document.heldNames
+    use(document.found)
     faces = packet.pages.map(PageFace.init)
+    if let problem = document.problem { couldNotRestore(problem) }
+    engines.keeper.add(self)
   }
 
   // MARK: Changing it
@@ -107,6 +124,11 @@ public final class DocumentModel {
   }
 
   private func settle(moves: Bool) {
+    showChange(moves: moves)
+    keepSoon()
+  }
+
+  func showChange(moves: Bool) {
     let now = packet.pages.map(PageFace.init)
     let isOtherPages = now != faces
     if isOtherPages { faces = now }
@@ -116,7 +138,6 @@ public final class DocumentModel {
       readNewPages()
       readTitles()
     }
-    keepSoon()
   }
 
   /// Nothing may stay selected that isn't there any more.
@@ -174,23 +195,33 @@ public final class DocumentModel {
     _ title: String, _ detail: String? = nil, kind: MarginMessage.Kind = .notice,
     button: String? = nil, action: (() -> Void)? = nil
   ) {
-    messageAction = action
+    messageAction = { _ in action?() }
     message = MarginMessage(kind: kind, title: title, detail: detail, action: button)
   }
 
-  func answerMessage() {
+  func show(_ notice: Notice) {
+    messageAction = notice.onAnswer
+    message = notice.message
+  }
+
+  func answerMessage() { endMessage(.action) }
+
+  /// The message was closed, or one of its buttons was pressed.
+  func endMessage(_ answer: MarginMessage.Answer?) {
     let action = messageAction
-    messageAction = nil
-    action?()
+    (message, messageAction) = (nil, { _ in })
+    if let answer { action(answer) }
   }
 
   /// Stops everything in the background. The document is about to close.
   public func close() async {
+    engines.keeper.remove(self)
     reading?.cancel()
     finding?.cancel()
     sending?.cancel()
     endTyping()
-    await keepNow()
+    await finishCover?()
+    try? await saver.close()
     outbox.empty()
   }
 }
@@ -256,11 +287,10 @@ public enum SignPlace: Equatable, Sendable {
 
 /// A document that has been read and is ready to be shown.
 public struct OpenedDocument: Sendable {
-  public var name: String
-  public var url: URL
-  public var digest: ContentDigest
-  public var packet: Packet
-  public var blanks = KeptWork.Blanks()
-  public var sentAt: Date?
-  public var note: MarginMessage?
+  let file: ReadFile
+  let found: FoundWork
+  /// Why earlier work can't be shown.
+  var problem: (any Error)?
+  /// What the words under black areas are, worked out ahead.
+  var heldNames: [String: String] = [:]
 }

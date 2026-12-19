@@ -18,8 +18,31 @@ final class WindowState {
 
   var phase = Phase.empty
   var model: DocumentModel?
-  /// For the empty window, where there is no document to say it.
-  var message: MarginMessage?
   var recents: [RecentDocument] = []
   var isFullScreen = false
+  /// Work that the person wants to forget without opening it, because its file is gone.
+  var forgetting: KeptDocument?
+
+  // MARK: Saying something
+
+  /// What isn't about the open document, one after another.
+  private(set) var notices: [Notice] = []
+  var message: MarginMessage? { notices.first?.message }
+
+  func say(_ notice: Notice) {
+    if let index = notices.firstIndex(where: { $0.message.id == notice.message.id }) {
+      notices[index] = notice
+    } else {
+      notices.append(notice)
+    }
+  }
+
+  func unsay(_ id: String) { notices.removeAll { $0.message.id == id } }
+
+  /// The message was closed, or one of its buttons was pressed.
+  func endMessage(_ answer: MarginMessage.Answer?) {
+    guard !notices.isEmpty else { return }
+    let notice = notices.removeFirst()
+    if let answer { notice.onAnswer(answer) }
+  }
 }

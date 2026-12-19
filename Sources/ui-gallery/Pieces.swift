@@ -221,15 +221,16 @@ extension Gallery {
     try picture("forget", size: CGSize(width: 920, height: 440)) {
       HStack(alignment: .top, spacing: 28) {
         ForgetSheet(request: .document(name: "Rental agreement"), onForget: {}, onCancel: {})
-        ForgetSheet(request: .everything(documents: 4, signatures: 2, details: 6), onForget: {}, onCancel: {})
+        ForgetSheet(
+          request: .everything(documents: 4, signatures: 2, details: 6, open: 2), onForget: {}, onCancel: {})
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.desk.color)
     }
 
-    try picture("messages", size: CGSize(width: 720, height: 420)) {
+    try picture("messages", size: CGSize(width: 720, height: 560)) {
       VStack(spacing: 24) {
-        ForEach(Self.messages) { MessageStrip(message: $0, onAction: {}, onClose: {}) }
+        ForEach(Self.messages) { MessageStrip(message: $0, onAnswer: { _ in }, onClose: {}) }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.paper.color)
@@ -246,6 +247,13 @@ extension Gallery {
       id: "4", kind: .problem, title: "Page 4 can’t be blacked out yet. Nothing was saved.",
       detail: "It has a picture that this version can’t read. Take the page out, or send the rest without it.",
       action: "Go to page 4"),
+    MarginMessage(
+      id: "5", kind: .question, title: "You worked on a PDF just like this one on Tuesday.",
+      detail: "Starting fresh leaves that work as it is.", action: "Carry on", otherAction: "Start fresh"),
+    MarginMessage(
+      id: "6", kind: .question, title: "You worked on this PDF more than once.",
+      detail: "Starting fresh leaves that work as it is.", action: "Carry on with…",
+      choices: ["Today at 2:05 p.m.", "Tuesday at 9:40 a.m."], otherAction: "Start fresh"),
   ]
 
   private func drawSettings(_ stages: Stages) throws {

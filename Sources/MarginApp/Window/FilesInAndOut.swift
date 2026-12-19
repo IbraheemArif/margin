@@ -1,6 +1,7 @@
 import AppKit
 import MarginCore
 import MarginUI
+import PrivateStore
 import UniformTypeIdentifiers
 
 // Choosing files, and letting a finished copy go.
@@ -16,6 +17,18 @@ extension DocumentWindowController {
     panel.beginSheetModal(for: window) { [weak self] answer in
       guard let self, answer == .OK else { return }
       self.onOpen(panel.urls, self)
+    }
+  }
+
+  /// Lets the person show where a document has gone that there is work on.
+  func chooseFile(for document: Document) {
+    guard let window else { return }
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.pdf, .image]
+    panel.message = document.name
+    panel.beginSheetModal(for: window) { [weak self] answer in
+      guard answer == .OK, let url = panel.url else { return }
+      self?.open(document, at: url)
     }
   }
 
@@ -64,13 +77,27 @@ extension DocumentWindowController {
     }
   }
 
-  /// Deletes the work on a document and closes it, because there is nothing left to show of it.
-  func forget(_ model: DocumentModel) {
-    model.closeSheet()
-    Task {
-      await model.forget()
-      onKept()
-      putAway()
+  // MARK: Forgetting
+
+  /// The person read what goes, and agreed.
+  func forget() {
+    guard let gone = state.forgetting.flatMap({ DocumentID($0.id) }) ?? model?.saver.document else {
+      return
     }
+    model?.closeSheet()
+    state.forgetting = nil
+    Task {
+      do { try await onForget(gone) } catch {
+        let notice = Notice.notForgotten(error)
+        if let model { model.show(notice) } else { state.say(notice) }
+      }
+    }
+  }
+
+  /// Deletes the work on the document that is open, and closes it, because there is nothing left to
+  /// show of it.
+  func forgetOpenDocument() async throws {
+    try await model?.forget()
+    putAway()
   }
 }

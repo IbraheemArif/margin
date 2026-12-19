@@ -82,7 +82,7 @@ extension DocumentModel {
       case .area(let blackout, let page):
         return NoteFact(
           target: .held(item.id),
-          title: blackout.text.map { engines.pages.name(for: $0) } ?? "Part of the page",
+          title: blackout.text.map { heldName(of: $0) } ?? "Part of the page",
           detail: blackout.text, beside: .area(blackout.area, page: page))
       case .page(let page, let gap):
         pagesBefore += 1
@@ -92,6 +92,15 @@ extension DocumentModel {
           isPage: true)
       }
     }
+  }
+
+  /// What some words under a black area are. It is worked out once for each, because that takes a
+  /// third of a millisecond, and the margin is asked again with every change.
+  private func heldName(of text: String) -> String {
+    if let name = heldNames[text] { return name }
+    let name = engines.pages.name(for: text)
+    heldNames[text] = name
+    return name
   }
 
   /// The line of serif over the margin, and the soft one under it.

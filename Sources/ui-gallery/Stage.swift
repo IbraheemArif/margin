@@ -89,7 +89,7 @@ struct Stage: View {
           .fixedSize()
           .padding(.bottom, Measure.trayBottom)
       }
-      .marginMessage(.constant(message)) { _ in }
+      .marginMessage(message) { _, _ in }
       .offset(x: paperLeading, y: bar)
   }
 

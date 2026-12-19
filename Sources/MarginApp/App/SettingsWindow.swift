@@ -2,6 +2,7 @@ import AppKit
 import MarginCore
 import MarginUI
 import Observation
+import PrivateStore
 import SwiftUI
 
 /// The person's details, their signatures, and what is kept on this Mac.
@@ -9,14 +10,14 @@ import SwiftUI
 package final class SettingsWindow {
   private let engines: Engines
   private let person: Person
-  private let onForget: (ContentDigest?) -> Void
+  private let windows: Windows
   package let state = SettingsState()
   private var window: NSWindow?
 
-  package init(engines: Engines, person: Person, onForget: @escaping (ContentDigest?) -> Void) {
+  package init(engines: Engines, person: Person, windows: Windows) {
     self.engines = engines
     self.person = person
-    self.onForget = onForget
+    self.windows = windows
   }
 
   func show() {
@@ -40,7 +41,7 @@ package final class SettingsWindow {
     window.tabbingMode = .disallowed
     let host = NSHostingView(
       rootView: SettingsPart(
-        state: state, person: person, lasts: engines.work.lastsAfterQuitting,
+        state: state, person: person, keeper: engines.keeper,
         onForget: { [weak self] in self?.forget($0) }))
     host.safeAreaRegions = []
     host.frame = CGRect(origin: .zero, size: SettingsView.size)
@@ -49,24 +50,39 @@ package final class SettingsWindow {
     return window
   }
 
+  /// Reads the list. How a document stands follows for the first few dozen, and nobody has to wait
+  /// for a thousand.
   package func update() async {
-    let kept = (try? await engines.work.documents()) ?? []
-    state.documents = kept.map {
-      KeptDocument(id: $0.digest.hex, name: $0.name, detail: Windows.status(of: $0))
+    let keeper = engines.keeper
+    if !keeper.lasts, let problem = keeper.problem {
+      // It can be closed in the window, and this is where someone would look for it.
+      state.notice = .storeIsClosed(problem) { lostKey in keeper.openStore(lostKey) }
     }
+    guard let all = try? await engines.keeper.work.documents() else { return }
+    let open = Set(windows.all.compactMap { $0.model?.saver.document })
+    var list = all.map { document in
+      KeptDocument(
+        id: document.id.description, name: document.title,
+        detail: Recents.status(of: document, nil), isOpen: open.contains(document.id))
+    }
+    for (index, document) in all.prefix(40).enumerated() {
+      let glance = await windows.recents.glance(at: document)
+      list[index].detail = Recents.status(of: document, glance)
+    }
+    state.documents = list
   }
 
   package func forget(_ id: String?) {
     Task {
-      if let digest = id.flatMap(ContentDigest.init(hex:)) {
-        try? await engines.work.forget(digest)
-        onForget(digest)
-      } else {
-        onForget(nil)
-        try? await engines.work.forgetEverything()
-        NSDocumentController.shared.clearRecentDocuments(nil)
-        await person.load()
-      }
+      do {
+        if let id {
+          if let document = DocumentID(id) { try await windows.forget(document) }
+        } else {
+          try await windows.forgetEverything()
+          Traces.remove()
+        }
+        state.notice = nil
+      } catch { return state.notice = .notForgotten(error) }
       await update()
     }
   }
@@ -76,14 +92,15 @@ package final class SettingsWindow {
 @Observable
 package final class SettingsState {
   package var section = SettingsSection.details
-  var documents: [KeptDocument] = []
+  package internal(set) var documents: [KeptDocument] = []
   var isSigning = false
+  var notice: Notice?
 }
 
 private struct SettingsPart: View {
   @Bindable var state: SettingsState
   let person: Person
-  let lasts: Bool
+  let keeper: Keeper
   let onForget: (String?) -> Void
   @Themed private var theme
 
@@ -94,7 +111,7 @@ private struct SettingsPart: View {
         signatures: person.signatures.map {
           KeptSignature(id: $0.id.uuidString, strokes: $0.strokes)
         },
-        documents: state.documents, lastsAfterQuitting: lasts,
+        documents: state.documents, lastsAfterQuitting: keeper.lasts,
         onNewSignature: { state.isSigning = true },
         onDeleteSignature: { if let id = UUID(uuidString: $0) { person.delete(id) } },
         onForget: { onForget($0) }, onForgetEverything: { onForget(nil) })
@@ -110,6 +127,11 @@ private struct SettingsPart: View {
       }
     }
     .animation(theme.animation(.slip), value: state.isSigning)
+    .marginMessage(state.notice?.message) { _, answer in
+      let notice = state.notice
+      state.notice = nil
+      if let answer { notice?.onAnswer(answer) }
+    }
   }
 
   private var fields: Binding<[DetailField]> {

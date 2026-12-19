@@ -57,9 +57,15 @@ Mail, Messages and AirDrop can only take a file. While you send, the copy lies i
 
 ## Your work
 
-Your marks, answers and signature, and the words you blacked out, are as private as the document itself. This version keeps them only in memory. They are still there when you close a window and open the document again, and gone when the app quits. Nothing of them is written to disk, and **Forget This Document** deletes them at once. An encrypted store that lasts is being built separately.
+Your marks, answers and signature, the words you blacked out, and the files and photos you added are as private as the document itself. The app keeps them so that they are still there the next time, with a small picture of the first page for the list of recent documents. All of it is encrypted, with a key in your Mac's Keychain, in the app's own part of your Mac. The names of your files are encrypted too. [docs/storage/PROTECTION.md](docs/storage/PROTECTION.md) says exactly what is protected, what someone can still see from outside, and what deleting can promise.
 
-The password of a locked PDF is kept in memory while the document is open, because a second copy of it has to be opened for drawing. It is never written down.
+Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer.
+
+**Forget This Document** deletes the work on one document, and **Forget everything** in the settings deletes all of it, the key, and what macOS noted about the app's windows and open panels. Neither touches your PDFs, and neither reaches a backup. If something can't be deleted, the app says so.
+
+If the store can't be opened, for example because its key is gone, the app keeps your work in memory until you quit. It says so in the window, asks before quitting, and writes nothing down in any other way.
+
+The password of a locked PDF is kept in memory while the document is open, because a second copy of it has to be opened for drawing. It is never written down, so you are asked for it each time. The work on a locked PDF is kept like any other, but no picture of its first page is.
 
 macOS itself may keep names of files you opened, in Finder for example. The app gives it none: it keeps no list of recent documents with the Mac, and it turns off the pictures of windows that macOS keeps for the next launch.
 
@@ -77,7 +83,7 @@ The app can't protect you from other software on your Mac, from someone using yo
 
 ## How it is checked
 
-The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the two it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. All of it runs on every change.
+The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. They quit and start the app again, kill it in the middle of its work, fill its disk, take its key away and delete its store, and check that what it said was kept is there and what was forgotten isn't. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the two it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. All of it runs on every change.
 
 ## Telling me about a problem
 

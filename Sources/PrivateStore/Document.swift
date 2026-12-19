@@ -1,9 +1,19 @@
 import Foundation
 
-public struct DocumentID: Hashable, Codable, Sendable {
+/// A random number, which says nothing about the document.
+public struct DocumentID: Hashable, Codable, Sendable, LosslessStringConvertible {
   let value: UUID
 
-  init(_ value: UUID = UUID()) { self.value = value }
+  init(_ value: UUID) { self.value = value }
+
+  package init() { value = UUID() }
+
+  public init?(_ description: String) {
+    guard let value = UUID(uuidString: description) else { return nil }
+    self.value = value
+  }
+
+  public var description: String { value.uuidString }
 
   public init(from decoder: any Decoder) throws { value = try decoder.singleValueContainer().decode(UUID.self) }
 
@@ -17,7 +27,9 @@ public struct DocumentID: Hashable, Codable, Sendable {
 public struct AttachmentID: Hashable, Codable, Sendable {
   let value: UUID
 
-  init(_ value: UUID = UUID()) { self.value = value }
+  init(_ value: UUID) { self.value = value }
+
+  package init() { value = UUID() }
 
   public init(from decoder: any Decoder) throws { value = try decoder.singleValueContainer().decode(UUID.self) }
 
@@ -30,6 +42,11 @@ public struct AttachmentID: Hashable, Codable, Sendable {
 public struct Attachment: Equatable, Sendable {
   public let name: String
   public let contents: Data
+
+  package init(name: String, contents: Data) {
+    self.name = name
+    self.contents = contents
+  }
 }
 
 /// A PDF there is saved work for.
@@ -42,6 +59,19 @@ public struct Document: Identifiable, Equatable, Sendable {
 
   let card: Card
   let revision: UInt64
+
+  init(id: DocumentID, card: Card, revision: UInt64) {
+    self.id = id
+    self.card = card
+    self.revision = revision
+  }
+
+  /// For work that is kept somewhere else than in a store, and is found by the same rules.
+  /// - Parameter revision: Higher than that of everything saved before.
+  package init(id: DocumentID, of file: OpenedFile, savedAt: Date, revision: UInt64) {
+    let card = Card(place: file.place, contents: file.contents, byteCount: file.byteCount, savedAt: savedAt)
+    self.init(id: id, card: card, revision: revision)
+  }
 
   /// Where the file is now, or nil if it can't be found.
   ///
@@ -68,7 +98,7 @@ public enum Match: Equatable, Sendable {
 }
 
 extension Match {
-  init(_ file: OpenedFile, among documents: [Document]) {
+  package init(_ file: OpenedFile, among documents: [Document]) {
     let newestFirst = documents.sorted { $0.revision > $1.revision }
     let alike = newestFirst.filter { $0.card.contents == file.contents && $0.card.byteCount == file.byteCount }
     let sameFile = { (document: Document) in document.card.place.isSameFile(as: file.place) }

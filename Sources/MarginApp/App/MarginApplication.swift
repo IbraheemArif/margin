@@ -1,5 +1,6 @@
 import AppKit
 import MarginUI
+import PrivateStore
 
 /// Starts the app.
 public enum MarginApplication {
@@ -7,11 +8,23 @@ public enum MarginApplication {
   public static func run() {
     Theme.prepare()
     let application = NSApplication.shared
-    let delegate = AppDelegate(engines: .standIns())
+    let delegate = AppDelegate(engines: .standIns(keeper()))
     application.delegate = delegate
     application.mainMenu = MainMenu.make(for: delegate)
     application.run()
     // The application doesn't hold its delegate.
     withExtendedLifetime(delegate) {}
+  }
+
+  /// The store lies in the app's own part of the Mac, with its key in the Keychain. Both go by the
+  /// app's identifier, so without one nothing is written anywhere.
+  @MainActor
+  private static func keeper() -> Keeper {
+    let app = Bundle.main
+    guard let identifier = app.bundleIdentifier else { return Keeper() }
+    let name = app.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+    return Keeper(
+      at: .applicationSupportDirectory.appending(path: "\(identifier)/Private"),
+      keys: LoginKeychain(service: identifier, label: name ?? identifier))
   }
 }

@@ -40,7 +40,7 @@ work.update(state)                        // With every change, on the main thre
 try await work.close()
 ```
 
-`MyState` is any `Codable` and `Sendable` value. A file that was added to the document is kept with `work.attach` and read with `work.attachment`.
+`MyState` is any `Codable` and `Sendable` value. A file that was added to the document is kept with `work.attach` and read with `work.attachment`. `store.glance` reads a part of a state without opening the document, for a list that shows how each one stands.
 
 ### What each match allows
 
@@ -70,7 +70,7 @@ A disk that was copied as a whole, block by block, has the same numbers as the f
 - **State from a newer version.** Put a version number in the state and throw when decoding one that is too new. The record is then left alone.
 - **Unused added files.** Call `keepOnly` right after opening, when no undo can need them any more.
 - **Recent documents.** `documents()` has them, newest first. macOS keeps its own lists outside this store: the recent documents of `NSDocumentController` and the saved state of windows. Both hold file names in the clear, so the app has to leave them off or empty them when it forgets.
-- **Opening a recent document again.** `locate()` uses a security-scoped bookmark if macOS gave one, and otherwise an ordinary one that a sandboxed app can't open the file with after it was quit. This still has to be tried in the app itself with a file the person chose. If it fails, the entitlement `com.apple.security.files.bookmarks.app-scope` is the one to look at.
+- **Opening a recent document again.** `locate()` uses a security-scoped bookmark if macOS gave one, and otherwise an ordinary one that a sandboxed app can't open the file with after it was quit. On macOS 26.4 it gives one to an app that only has the entitlement for files the person chose, and the file can be read again after quitting, renaming and moving: `Scripts/check-files.sh` shows it. Older versions of macOS haven't been tried. If one needs it, `com.apple.security.files.bookmarks.app-scope` is the entitlement to add, and without it a recent document has to be shown to the app again.
 
 ## Working on it
 
@@ -78,6 +78,7 @@ A disk that was copied as a whole, block by block, has the same numbers as the f
 swift test --filter PrivateStore
 TEST_LOGIN_KEYCHAIN=1 swift test --filter KeychainTests   # uses your login Keychain, and tidies up
 Scripts/check-keychain.sh                                 # two sandboxed builds and one key
+Scripts/check-files.sh                                    # a file that is opened again after quitting
 swift run -c release store-check measure [folder]
 ```
 

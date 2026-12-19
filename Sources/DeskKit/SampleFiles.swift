@@ -32,14 +32,19 @@ public struct SampleFiles {
 }
 
 extension Engines {
-  /// The stand-ins, for a made-up person who has told the app her details.
+  /// The stand-ins, for a made-up person who has told the app her details. Nothing is written
+  /// anywhere.
+  @MainActor
   public static func samples(hasSignature: Bool = false) -> Engines {
-    var engines = Engines.standIns()
-    engines.work = WorkInMemory(
-      details: [
-        .name: "Nora Ellis", .phone: "555-0104", .address: "14 Alder Lane, Apartment 3",
-        .city: "Port Ellery", .postcode: "PE4 7LN",
-      ], signatures: hasSignature ? [Writing.signature] : [])
-    return engines
+    .standIns(
+      Keeper(
+        WorkInMemory(details: nora, signatures: hasSignature ? [Writing.signature] : [])))
+  }
+
+  public static var nora: [DetailKind: String] {
+    [
+      .name: "Nora Ellis", .phone: "555-0104", .address: "14 Alder Lane, Apartment 3",
+      .city: "Port Ellery", .postcode: "PE4 7LN",
+    ]
   }
 }

@@ -175,7 +175,7 @@ struct AccessibilityTests {
     let message = MarginMessage(
       kind: .problem, title: "This copy would replace the PDF you opened.", detail: "Choose another name.",
       action: "Choose…")
-    let found = elements(of: MessageStrip(message: message, onAction: {}, onClose: {}))
+    let found = elements(of: MessageStrip(message: message, onAnswer: { _ in }, onClose: {}))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.words.contains("Choose another name.") })
   }

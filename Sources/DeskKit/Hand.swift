@@ -28,7 +28,7 @@ public final class Hand {
   public convenience init(
     engines: Engines = .standIns(), size: CGSize = Measure.openingWindow
   ) {
-    let person = Person(engines.work)
+    let person = Person(engines.keeper)
     self.init(Windows(engines: engines, person: person), size: size)
     Task { await person.load() }
     settle()

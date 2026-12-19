@@ -1,60 +1,218 @@
 import Foundation
 import MarginCore
+import MarginUI
+import PrivateStore
 
-// Keeping the work, without anyone having to ask for it.
+// Keeping the work, and bringing back what was kept.
 
 extension DocumentModel {
-  /// Waits for a pause, so that a drag isn't written a hundred times.
-  func keepSoon() {
-    guard !isForgotten else { return }
-    needsSaving = true
-    guard saving == nil else { return }
-    saving = Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(600))
-      guard let self else { return }
-      self.saving = nil
-      await self.keepNow()
-    }
-  }
-
-  public func keepNow() async {
-    guard needsSaving else { return }
-    needsSaving = false
-    do { try await engines.work.keep(keptWork) } catch {
-      needsSaving = true
-      show(error)
-    }
-  }
+  /// Something is different. It is kept within about a second.
+  func keepSoon() { saver.changed() }
 
   /// Whether something would be lost with the work.
   public var hasWork: Bool {
-    packet.canUndo || !packet.heldBack.isEmpty || packet.pages.contains { !$0.marks.isEmpty }
+    hadWork || packet.canUndo || !packet.heldBack.isEmpty || sentAt != nil
+      || blankChanges != WorkState.Blanks() || packet.pages.contains { !$0.marks.isEmpty }
   }
 
-  var keptWork: KeptWork {
+  package var contentToKeep: Saver.Content {
+    let work = packet.savedWork
+    var seen: Set<ContentDigest> = [origin]
+    let needed = Set(work.sources.map(\.digest))
+    var added = packet.sources.filter { needed.contains($0.digest) && seen.insert($0.digest).inserted }
+      .map { (digest: $0.digest, name: $0.url.lastPathComponent, contents: $0.contents) }
+    // The picture of a photo that was opened is kept as well. Another version of macOS may make
+    // another one of the same file.
+    added += packet.pictures.map { (digest: $0.digest, name: "", contents: $0.data) }
+
     let first = packet.pages.first?.size ?? CGSize(width: 612, height: 792)
-    return KeptWork(
-      digest: digest, name: name, url: url, work: packet.savedWork,
-      added: packet.sources.filter { $0.digest != digest }.map {
-        .init(name: $0.url.lastPathComponent, digest: $0.digest, contents: $0.contents)
+    var glance = WorkGlance()
+    glance.hasWork = hasWork
+    glance.waiting = waitingCount
+    glance.heldDetails = heldDetailCount
+    glance.heldPages = heldPageCount
+    glance.sentAt = sentAt
+    // Nobody should see a page of a locked PDF without its password.
+    glance.cover = file.isLocked ? nil : cover?()
+    glance.aspect = first.height / first.width
+    glance.continues = continued
+    return Saver.Content(
+      state: WorkState(document: origin, work: work, blanks: blankChanges, glance: glance),
+      added: added)
+  }
+
+  /// The small picture of the first page is ready, and is kept with the rest.
+  func coverChanged() {
+    if saver.standing != .nothingYet { saver.changed() }
+  }
+
+  func savingFailed(_ error: (any Error)?) {
+    guard let error else {
+      // It worked after all.
+      if message?.id == "saving" { message = nil }
+      return
+    }
+    show(Notice.notKept(error) { [weak self] in self?.saver.moveHouse() })
+  }
+
+  // MARK: Earlier work
+
+  /// Shows what was found for this document, or asks about it.
+  func use(_ found: FoundWork) {
+    switch found {
+    case .none: break
+    case .work(let restored): take(restored)
+    case .question(let asked): question = asked
+    }
+  }
+
+  /// Puts earlier work in the place of what is here, which has been kept by then.
+  private func take(_ restored: RestoredWork) {
+    let state = restored.state
+    endTyping()
+    (selectedMark, selectedPages, question) = (nil, [], nil)
+    (readLooks, blanks, pageTitles) = ([:], [:], [:])
+    origin = state.document
+    blankChanges = state.blanks
+    sentAt = state.glance.sentAt
+    hadWork = state.glance.hasWork
+    continued = state.glance.continues
+    saver.take(restored)
+    typingPace.rest()
+    packet = restored.packet
+    currentPage = packet.pages.first?.id
+    showChange(moves: false)
+  }
+
+  func couldNotRestore(_ error: any Error) {
+    show(Notice.notRestored(error) { [weak self] in Task { await self?.lookAgain() } })
+  }
+
+  /// The person answered the question about earlier work, or put it aside. Then nothing is kept
+  /// before something is done, and it is asked again the next time.
+  func endQuestion(_ answer: MarginMessage.Answer?) {
+    guard let asked = question else { return }
+    question = nil
+    switch answer {
+    case .action: carryOn(0, asked)
+    case .choice(let index): carryOn(index, asked)
+    // The earlier work is left alone, and this is kept beside it.
+    case .otherAction: saver.changed()
+    case nil: break
+    }
+  }
+
+  private func carryOn(_ index: Int, _ asked: WorkQuestion) {
+    guard asked.documents.indices.contains(index) else { return }
+    let document = asked.documents[index].id
+    Task {
+      do {
+        if case .changed = asked {
+          let restored = try await engines.keeper.work.bring(document, to: file)
+          try await exchange(for: restored)
+          saver.changed()
+          let questions = Words.current.keeping.questions
+          show(
+            Notice(
+              restored.left == 0
+                ? questions.brought(heldDetailCount > 0) : questions.broughtWithout(restored.left)))
+        } else {
+          let restored = try await engines.keeper.work.restore(document, on: file)
+          if try await exchange(for: restored) {
+            show(Notice(Words.current.keeping.questions.keptApart, .notice))
+          }
+        }
+      } catch let open as WorkIsOpen {
+        question = asked
+        if !onOpenElsewhere(open.document) { couldNotRestore(StoreProblem.openElsewhere) }
+      } catch {
+        question = Notice.mayPass(error) ? asked : asked.without(document)
+        couldNotRestore(error)
       }
-        + packet.pictures.map {
-          .init(name: "", digest: $0.digest, contents: $0.data)
-        },
-      blanks: blankChanges, waiting: waitingCount, heldDetails: heldDetailCount,
-      heldPages: heldPageCount, sentAt: sentAt, changedAt: .now, cover: cover?(),
-      aspect: first.height / first.width)
+    }
+  }
+
+  /// Puts away the work that is open here, and goes on with another. Returns whether there was any
+  /// that is now kept apart.
+  @discardableResult
+  private func exchange(for restored: RestoredWork) async throws -> Bool {
+    heldNames.merge(await engines.names(in: restored.packet)) { old, _ in old }
+    do { try await saver.settle() } catch {
+      try? await restored.work.close()
+      throw error
+    }
+    // From here until the other work is in its place nothing can be done that would be lost.
+    let own = saver.release()
+    let isApart = own != nil && hasWork
+    take(restored)
+    try? await own?.close()
+    if let own, !isApart { try? await engines.keeper.work.forget(own.document) }
+    return isApart
+  }
+
+  // MARK: Forgetting
+
+  /// Really deletes the work on this document. If it throws, nothing was deleted.
+  func forget() async throws {
+    guard let document = saver.document else { return }
+    try await Saver.stop([saver]) {
+      do { try await engines.keeper.forget(document) } catch StoreProblem.noSuchDocument {
+        // It was opened and never changed.
+      }
+    }
+    outbox.empty()
   }
 }
 
 extension DocumentModel {
-  /// Really deletes the work on this document.
-  func forget() async {
-    saving?.cancel()
-    needsSaving = false
-    isForgotten = true
-    do { try await engines.work.forget(digest) } catch { show(error) }
-    outbox.empty()
+  /// Returns when everything up to now is safe, with the picture for the list of recent documents.
+  func settle() async throws {
+    await finishCover?()
+    try await saver.settle()
+  }
+
+  /// Other work was forgotten. It can't be offered any more.
+  func forgot(_ document: DocumentID) { question = question?.without(document) }
+
+  /// Looks for earlier work once more, because it couldn't be opened before.
+  /// - Parameter hasMoved: Until now this was kept in another place, which is gone.
+  func lookAgain(hasMoved: Bool = false) async {
+    question = nil
+    let keeper = engines.keeper
+    do {
+      guard hasWork || (saver.document != nil && !hasMoved) else {
+        let found = try await keeper.look(for: file)
+        // Something may have been done while it was read.
+        guard !hasWork else {
+          if case .work(let restored) = found { try await restored.work.close() }
+          return await lookAgain(hasMoved: hasMoved)
+        }
+        switch found {
+        case .none: saver.moveHouse()
+        case .work(let restored): try await exchange(for: restored)
+        case .question(let asked):
+          _ = saver.release()
+          question = asked
+        }
+        return
+      }
+      // What was done since can't be put together with earlier work, so it is kept beside it.
+      if hasMoved { saver.moveHouse() }
+      question = WorkQuestion(try await keeper.work.find(file.opened))
+      if let own = saver.document { question = question?.without(own) }
+    } catch let open as WorkIsOpen {
+      if !onOpenElsewhere(open.document) { couldNotRestore(StoreProblem.openElsewhere) }
+    } catch { couldNotRestore(error) }
+  }
+}
+
+extension DocumentModel: KeeperListening {
+  var openDocument: DocumentID? { saver.document }
+  func storeOpened() async { await lookAgain(hasMoved: true) }
+
+  /// What is open stays open, and goes into the store that is there now.
+  func storeWasReplaced() {
+    if saver.document != nil { saver.changed() }
   }
 }
 

@@ -1,7 +1,6 @@
 import AppKit
-import MarginCore
 import MarginUI
-import SwiftUI
+import PrivateStore
 
 /// All windows, and which file is open in which.
 @MainActor
@@ -9,14 +8,19 @@ public final class Windows {
   private let engines: Engines
   private let person: Person
   public private(set) var all: [DocumentWindowController] = []
-  private var recents: [RecentDocument] = []
-  /// For the menu, which has room for more than the empty window.
-  private(set) var recentFiles: [(name: String, url: URL)] = []
+  let recents: Recents
+  /// What was to be said before there was a window to say it in.
+  private var unsaid: [Notice] = []
   private var corner = NSPoint.zero
 
   public init(engines: Engines, person: Person) {
     self.engines = engines
     self.person = person
+    recents = Recents(engines.keeper)
+    recents.onChange = { [weak self] in self?.showRecents() }
+    engines.keeper.say = { [weak self] in self?.say($0) }
+    engines.keeper.unsay = { [weak self] in self?.unsay($0) }
+    engines.keeper.add(self)
   }
 
   /// The one the person works in.
@@ -34,18 +38,33 @@ public final class Windows {
 
   package func make() -> DocumentWindowController {
     let controller = DocumentWindowController(engines: engines, person: person)
-    controller.onClose = { [weak self] closed in self?.all.removeAll { $0 === closed } }
-    controller.onKept = { [weak self] in Task { await self?.updateRecents() } }
+    controller.onClose = { [weak self] closed in self?.hasClosed(closed) }
+    controller.onKept = { [weak self] in Task { await self?.recents.update() } }
     controller.onOpen = { [weak self] urls, window in self?.open(urls, in: window) }
+    controller.onOpenRecent = { [weak self] id, window in
+      if let document = self?.recents[id] { self?.open(document, in: window) }
+    }
+    controller.onOpenElsewhere = { [weak self] id in self?.comeForward(id) ?? false }
+    controller.onForget = { [weak self] in try await self?.forget($0) }
     controller.onNewTab = { [weak self] in self?.make() }
-    controller.state.recents = recents
+    controller.state.recents = recents.papers
     all.append(controller)
     if let window = controller.window {
       if corner == .zero { window.center() }
       corner = window.cascadeTopLeft(from: corner)
     }
+    for notice in unsaid { controller.state.say(notice) }
+    unsaid = []
     return controller
   }
+
+  private func hasClosed(_ closed: DocumentWindowController) {
+    all.removeAll { $0 === closed }
+    // Nobody may have read what was still to be said in it.
+    for notice in closed.state.notices where notice.isAboutEverything { say(notice) }
+  }
+
+  // MARK: Opening
 
   /// Opens each file in a window of its own. One that is open already comes to the front instead.
   public func open(_ urls: [URL], in preferred: DocumentWindowController? = nil) {
@@ -54,66 +73,106 @@ public final class Windows {
         open.window?.makeKeyAndOrderFront(nil)
         continue
       }
-      let free = preferred?.isFree == true ? preferred : all.first { $0.isFree }
-      let controller = free ?? make()
-      controller.showWindow(nil)
-      controller.open(url)
+      free(preferred).open(url)
     }
+  }
+
+  /// Opens a document with the work that was done on it, wherever its file is now.
+  func open(_ document: Document, in preferred: DocumentWindowController? = nil) {
+    if !comeForward(document.id) { free(preferred).open(document) }
+  }
+
+  private func free(_ preferred: DocumentWindowController?) -> DocumentWindowController {
+    let free = preferred?.isFree == true ? preferred : all.first { $0.isFree }
+    let controller = free ?? make()
+    if free == nil { controller.isOnlyForOneFile = true }
+    controller.showWindow(nil)
+    return controller
+  }
+
+  /// Returns false if no window has this document.
+  @discardableResult
+  private func comeForward(_ document: DocumentID) -> Bool {
+    guard let open = all.first(where: { $0.model?.saver.document == document }) else {
+      return false
+    }
+    open.window?.makeKeyAndOrderFront(nil)
+    return true
+  }
+
+  // MARK: Saying something
+
+  private func say(_ notice: Notice) {
+    if let front { front.state.say(notice) } else { unsaid.append(notice) }
+  }
+
+  private func unsay(_ id: String) {
+    unsaid.removeAll { $0.message.id == id }
+    for controller in all { controller.state.unsay(id) }
+  }
+
+  private func showRecents() {
+    for controller in all { controller.state.recents = recents.papers }
+  }
+
+  /// Waits until windows that were closed have saved their work, and the list of recent documents
+  /// shows it.
+  package func recentsAreUpToDate() async {
+    await engines.keeper.everyWindowHasClosed()
+    await recents.update()
+  }
+
+  // MARK: The end
+
+  /// Returns when everything that was done in any window is safe, or throws what stopped it. One
+  /// that fails doesn't stop the others.
+  func saveAll() async throws {
+    var problem: (any Error)?
+    await engines.keeper.hasMoved()
+    for controller in all {
+      do { try await controller.model?.settle() } catch { problem = problem ?? error }
+    }
+    await engines.keeper.everyWindowHasClosed()
+    do { try await person.save() } catch { problem = problem ?? error }
+    if let problem { throw problem }
   }
 
   func closeAll() async {
     for controller in all { await controller.model?.close() }
   }
 
-  // MARK: Recent documents
+  // MARK: Forgetting
 
-  /// The last documents, with a word on how each stands.
-  package func updateRecents() async {
-    let kept = (try? await engines.work.documents()) ?? []
-    recentFiles = kept.prefix(10).map { ($0.name, $0.url) }
-    recents = kept.prefix(3).map { work in
-      RecentDocument(
-        id: work.digest.hex, name: work.name, status: Self.status(of: work),
-        image: work.cover.flatMap(NSImage.init(data:)).map(Image.init(nsImage:)),
-        aspect: work.aspect)
+  /// Really deletes the work on one document. A window that shows it is empty afterwards.
+  func forget(_ document: DocumentID) async throws {
+    if let open = all.first(where: { $0.model?.saver.document == document }) {
+      try await open.forgetOpenDocument()
+    } else {
+      try await engines.keeper.forget(document)
     }
-    for controller in all { controller.state.recents = recents }
+    for controller in all { controller.model?.forgot(document) }
+    await recents.update()
   }
 
-  static func status(of work: KeptWork, now: Date = .now) -> String {
-    let words = Words.current.margin
-    if let sent = work.sentAt { return "Sent " + day(sent, now: now) }
-    if work.waiting > 0 { return words.leftToFill(work.waiting) }
-    if let held = words.held(work.heldDetails, work.heldPages) {
-      // *Two details are held back.* is a sentence, and this is a label.
-      return held.replacingOccurrences(of: " are held", with: " held")
-        .replacingOccurrences(of: " is held", with: " held").trimmingCharacters(in: ["."])
+  /// Really deletes everything, and puts away what is open of it. If it throws, nothing was deleted
+  /// and nothing is closed.
+  func forgetEverything() async throws {
+    let kept = all.filter { $0.model.map { $0.saver.standing != .nothingYet } ?? false }
+    try await Saver.stop(kept.compactMap { $0.model?.saver }) {
+      try await engines.keeper.forgetEverything()
     }
-    return "Opened " + day(work.changedAt, now: now)
+    for controller in kept {
+      controller.model?.outbox.empty()
+      controller.putAway()
+    }
+    // What was only opened, and not kept yet, can stay. There is nothing left to ask about it.
+    for controller in all { controller.model?.question = nil }
+    person.wereForgotten()
+    await recents.update()
   }
+}
 
-  /// *today*, *yesterday*, *on Tuesday*, and after a week the date.
-  static func day(_ date: Date, now: Date) -> String {
-    let calendar = Calendar.current
-    let days =
-      calendar.dateComponents(
-        [.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)
-      ).day ?? 0
-    let locale = Locale(identifier: "en_CA")
-    switch days {
-    case ...0: return "today"
-    case 1: return "yesterday"
-    case 2..<7: return "on " + date.formatted(.dateTime.weekday(.wide).locale(locale))
-    default: return "on " + date.formatted(.dateTime.day().month(.wide).locale(locale))
-    }
-  }
-
-  /// The work on a document was deleted in the settings. A window that shows it would keep it again.
-  func forgot(_ digest: ContentDigest?) {
-    for controller in all {
-      guard let model = controller.model, digest == nil || model.digest == digest else { continue }
-      controller.forget(model)
-    }
-    Task { await updateRecents() }
-  }
+extension Windows: KeeperListening {
+  func keptElsewhere() { Task { await recents.update() } }
+  func storeWasReplaced() { Task { await recents.update() } }
 }

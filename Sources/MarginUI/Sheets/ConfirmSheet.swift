@@ -2,13 +2,15 @@ import SwiftUI
 
 /// What someone asked the app to forget.
 public enum ForgetRequest: Equatable, Sendable {
-  case document(name: String)
-  case everything(documents: Int, signatures: Int, details: Int)
+  /// - Parameter isOpen: It is shown in a window, which is empty afterwards.
+  case document(name: String, isOpen: Bool = false)
+  /// - Parameter open: How many of the documents are.
+  case everything(documents: Int, signatures: Int, details: Int, open: Int = 0)
 
   var question: String {
     let words = Words.current.settings
     return switch self {
-    case .document(let name): words.forgetQuestion(name)
+    case .document(let name, _): words.forgetQuestion(name)
     case .everything: words.everythingQuestion
     }
   }
@@ -17,15 +19,16 @@ public enum ForgetRequest: Equatable, Sendable {
     let words = Words.current.settings
     return switch self {
     case .document: words.forgetDocumentGoes
-    case .everything(let documents, let signatures, let details): words.everythingGoes(documents, signatures, details)
+    case .everything(let documents, let signatures, let details, _):
+      words.everythingGoes(documents, signatures, details)
     }
   }
 
   var stays: String {
     let words = Words.current.settings
     return switch self {
-    case .document: words.forgetDocumentStays
-    case .everything: words.everythingStays
+    case .document(_, let isOpen): words.forgetDocumentStays(isOpen)
+    case .everything(_, _, _, let open): words.everythingStays(open)
     }
   }
 }

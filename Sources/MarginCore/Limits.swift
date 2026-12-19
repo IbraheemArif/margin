@@ -43,5 +43,14 @@ public enum Limits {
   /// What is kept of it: enough for a letter-size page at 400 dots an inch.
   static let keptPictureSide = 4_400
 
+  // MARK: Saved work
+
+  // Each page and each mark has its ceiling, and five hundred pages full of them would still keep
+  // someone waiting for minutes. So there are some for a document as a whole: ten times what a very
+  // thorough reader leaves behind, and what is restored in a few seconds.
   public static let savedWorkBytes = 200_000_000
+  public static let savedMarks = 200_000
+  public static let savedPoints = 5_000_000
+  /// In bytes, and all words together: typed, filled in, and covered.
+  public static let savedText = 5_000_000
 }

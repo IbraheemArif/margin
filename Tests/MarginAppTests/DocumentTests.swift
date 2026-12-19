@@ -15,7 +15,7 @@ extension WindowTests {
       let files = try SampleFiles()
       defer { files.delete() }
       let engines = Engines.samples()
-      let windows = Windows(engines: engines, person: Person(engines.work))
+      let windows = Windows(engines: engines, person: Person(engines.keeper))
       let hand = Hand(windows)
       #expect(hand.open(files.form))
       let link = files.folder.appending(path: "Link.pdf")
@@ -60,6 +60,7 @@ extension WindowTests {
       #expect(desk.hand.wait { state.message != nil })
       #expect(state.message?.title == "“Letter.pdf” can’t be opened." && state.phase == .empty)
       #expect(desk.hand.open(desk.files.form))
+      #expect(state.message == nil, "that was about the other file")
     }
   }
 
@@ -82,7 +83,7 @@ extension WindowTests {
       let files = try SampleFiles()
       defer { files.delete() }
       let engines = Engines.samples()
-      let windows = Windows(engines: engines, person: Person(engines.work))
+      let windows = Windows(engines: engines, person: Person(engines.keeper))
       let first = Hand(windows)
       first.open(files.agreement)
       let photo = try files.add(try #require(Papers.photo()), named: "Photo.jpg")
@@ -101,11 +102,13 @@ extension WindowTests {
       #expect(second.open(files.agreement))
       #expect(second.model.packet.savedWork == work)
       #expect(!second.model.packet.canUndo)
-      Task { await windows.updateRecents() }
+      Task { await windows.recentsAreUpToDate() }
       #expect(second.wait { second.controller.state.recents.count == 1 })
       #expect(second.controller.state.recents.first?.image != nil)
 
-      second.controller.forget(second.model)
+      second.command("z")
+      second.model.askToForget()
+      second.controller.forget()
       #expect(second.wait { second.controller.model == nil })
       second.settle(1)
       let third = Hand(windows)
@@ -117,24 +120,22 @@ extension WindowTests {
   }
 
   @Test("How a document stands, for the list of recent ones")
-  func statuses() throws {
-    let files = try SampleFiles()
-    defer { files.delete() }
-    let packet = Packet(try SourceFile(opening: files.form))
+  func statuses() {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
-    var kept = KeptWork(
-      digest: ContentDigest(of: Data()), name: "Form", url: files.form, work: packet.savedWork,
-      added: [], blanks: .init(), waiting: 1, heldDetails: 2, heldPages: 0, sentAt: nil,
-      changedAt: now, cover: nil, aspect: 1.3)
-    #expect(Windows.status(of: kept, now: now) == "One thing left")
-    kept.waiting = 0
-    #expect(Windows.status(of: kept, now: now) == "Two details held back")
-    kept.heldDetails = 0
-    #expect(Windows.status(of: kept, now: now) == "Opened today")
-    kept.sentAt = now.addingTimeInterval(-3 * 86_400)
+    func status(_ glance: WorkGlance?) -> String {
+      Recents.status(glance, changedAt: now, now: now)
+    }
+    var glance = WorkGlance()
+    (glance.waiting, glance.heldDetails) = (1, 2)
+    #expect(status(glance) == "One thing left")
+    glance.waiting = 0
+    #expect(status(glance) == "Two details held back")
+    glance.heldDetails = 0
+    #expect(status(glance) == "Opened today" && status(nil) == "Opened today")
+    glance.sentAt = now.addingTimeInterval(-3 * 86_400)
     let weekday = now.addingTimeInterval(-3 * 86_400).formatted(
       .dateTime.weekday(.wide).locale(Locale(identifier: "en_CA")))
-    #expect(Windows.status(of: kept, now: now) == "Sent on \(weekday)")
+    #expect(status(glance) == "Sent on \(weekday)")
   }
 
   @Test("Undo takes typing back in words, not in letters")
@@ -157,7 +158,7 @@ extension WindowTests {
       let files = try SampleFiles()
       defer { files.delete() }
       let engines = Engines.standIns()
-      let person = Person(engines.work)
+      let person = Person(engines.keeper)
       let windows = Windows(engines: engines, person: person)
       let hand = Hand(windows)
       hand.open(files.form)
@@ -170,7 +171,7 @@ extension WindowTests {
       #expect(person.details == [.city: "Port Ellery"], "what is empty isn't kept")
       hand.settle(1)
 
-      let settings = SettingsWindow(engines: engines, person: person) { windows.forgot($0) }
+      let settings = SettingsWindow(engines: engines, person: person, windows: windows)
       _ = settings.make()
       Task { await settings.update() }
       #expect(hand.wait { settings.state.documents.map(\.name) == ["New patient"] })

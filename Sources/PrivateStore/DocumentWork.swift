@@ -24,7 +24,7 @@ public final class DocumentWork<State: Codable & Sendable>: Sendable {
   /// Saves what was there again, unchanged, so that the document counts as the last one used and its
   /// place is up to date if the file was moved.
   init(_ saved: Data, _ session: Session, in store: PrivateStore) throws {
-    restored = try Self.decode(saved)
+    restored = try decodeState(saved)
     self.session = session
     self.store = store
     session.update { saved }
@@ -70,11 +70,6 @@ public final class DocumentWork<State: Codable & Sendable>: Sendable {
 
   // MARK: Encoding
 
-  /// Not every coder takes a bare number or text.
-  private struct Envelope: Codable {
-    let state: State
-  }
-
   private static func encode(_ state: State) throws -> Data {
     do {
       return try withRoomToNest {
@@ -86,7 +81,7 @@ public final class DocumentWork<State: Codable & Sendable>: Sendable {
         let data = try encoder.encode(Envelope(state: state))
         // There are values that can be written and not read. Better to say now that it can't be saved
         // than to say that it was and never open it again.
-        _ = try decoder.decode(Envelope.self, from: data)
+        _ = try stateDecoder.decode(Envelope<State>.self, from: data)
         return data
       }
     } catch {
@@ -94,26 +89,35 @@ public final class DocumentWork<State: Codable & Sendable>: Sendable {
       throw StoreProblem.cannotBeEncoded
     }
   }
+}
 
-  private static var decoder: JSONDecoder {
-    let decoder = JSONDecoder()
-    decoder.nonConformingFloatDecodingStrategy = .convertFromString(
-      positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
-    return decoder
-  }
+/// Not every coder takes a bare number or text.
+private struct Envelope<State> {
+  let state: State
+}
 
-  private static func decode(_ data: Data) throws -> State {
-    do {
-      return try withRoomToNest {
-        // The first stores were written with property lists.
-        let isPropertyList = data.starts(with: Data("bplist".utf8))
-        return isPropertyList
-          ? try PropertyListDecoder().decode(Envelope.self, from: data).state
-          : try decoder.decode(Envelope.self, from: data).state
-      }
-    } catch {
-      throw StoreProblem.notUnderstood
+extension Envelope: Encodable where State: Encodable {}
+extension Envelope: Decodable where State: Decodable {}
+
+private var stateDecoder: JSONDecoder {
+  let decoder = JSONDecoder()
+  decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+    positiveInfinity: "inf", negativeInfinity: "-inf", nan: "nan")
+  return decoder
+}
+
+/// Reads a state, or the part of one that a smaller type asks for.
+func decodeState<State: Decodable & Sendable>(_ data: Data) throws -> State {
+  do {
+    return try withRoomToNest {
+      // The first stores were written with property lists.
+      let isPropertyList = data.starts(with: Data("bplist".utf8))
+      return isPropertyList
+        ? try PropertyListDecoder().decode(Envelope<State>.self, from: data).state
+        : try stateDecoder.decode(Envelope<State>.self, from: data).state
     }
+  } catch {
+    throw StoreProblem.notUnderstood
   }
 }
 

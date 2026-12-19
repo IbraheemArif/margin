@@ -25,8 +25,12 @@ public final class PagePictures {
   /// Of the first page, for the list of recent documents.
   @ObservationIgnored public private(set) var cover: Data?
   @ObservationIgnored private var coverOf: (look: Page.Look, marks: [Mark])?
+  @ObservationIgnored private var covering: Task<Void, Never>?
+  /// Called when it is another one.
+  @ObservationIgnored var onCover: () -> Void = {}
 
   nonisolated static let width = Int(Measure.thumb * 2)
+  nonisolated static let coverWidth = 640
 
   func sheet(of page: Page) -> CGImage? {
     guard let known = sheets[page.id], known.look == page.look else { return nil }
@@ -71,13 +75,17 @@ public final class PagePictures {
       let next = Array(queue.prefix(strip.isEmpty ? 4 : 16))
       queue.removeFirst(next.count)
       let drawn = await Task.detached(priority: .userInitiated) {
-        next.map { PagePainter.picture(of: $0, width: Self.width) }
+        next.map { page in
+          PagePainter.picture(of: page, width: Self.width).map { sheet in
+            (sheet: sheet, marked: Self.marked(sheet, with: page))
+          }
+        }
       }.value
       guard !Task.isCancelled else { return }
-      for (page, picture) in zip(next, drawn) {
-        guard let picture else { continue }
-        sheets[page.id] = (page.look, picture)
-        mark(page)
+      for (page, pictures) in zip(next, drawn) {
+        guard let pictures else { continue }
+        sheets[page.id] = (page.look, pictures.sheet)
+        show(pictures.marked, of: page)
         onSheet(page.id)
       }
     }
@@ -99,28 +107,31 @@ public final class PagePictures {
     waitingToMark[page.id] = page
   }
 
-  /// Draws the marks over the small picture of their page.
   private func mark(_ page: Page) {
-    guard let sheet = sheet(of: page) else { return }
+    if let sheet = sheet(of: page) { show(Self.marked(sheet, with: page), of: page) }
+  }
+
+  private func show(_ picture: CGImage, of page: Page) {
     marked[page.id] = page.marks
-    var picture = sheet
-    if !page.marks.isEmpty,
-      let context = CGContext(
-        data: nil, width: sheet.width, height: sheet.height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: PagePainter.colours, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-    {
-      PagePainter.prepare(context)
-      let whole = CGRect(x: 0, y: 0, width: sheet.width, height: sheet.height)
-      context.draw(sheet, in: whole)
-      context.scaleBy(
-        x: whole.width / page.size.width, y: whole.height / page.size.height)
-      page.drawMarks(in: context)
-      picture = context.makeImage() ?? sheet
-    }
     fresh[page.id] = Image(
       nsImage: NSImage(
         cgImage: picture, size: CGSize(width: picture.width, height: picture.height)))
     passOn()
+  }
+
+  /// Draws the marks over the small picture of their page.
+  private nonisolated static func marked(_ sheet: CGImage, with page: Page) -> CGImage {
+    guard !page.marks.isEmpty,
+      let context = CGContext(
+        data: nil, width: sheet.width, height: sheet.height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: PagePainter.colours, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { return sheet }
+    PagePainter.prepare(context)
+    let whole = CGRect(x: 0, y: 0, width: sheet.width, height: sheet.height)
+    context.draw(sheet, in: whole)
+    context.scaleBy(x: whole.width / page.size.width, y: whole.height / page.size.height)
+    page.drawMarks(in: context)
+    return context.makeImage() ?? sheet
   }
 
   /// Hands new pictures over a few at a time. Doing it for each of five hundred would keep the
@@ -137,17 +148,29 @@ public final class PagePictures {
     }
   }
 
-  /// Draws the first page again for the list of recent documents, if it looks different.
+  /// Draws the first page again for the list of recent documents, if it looks different. Returns
+  /// when that is done.
   func updateCover(_ page: Page?) async {
     guard let page else { return }
-    if let coverOf, coverOf.look == page.look, coverOf.marks == page.marks { return }
+    if let coverOf, coverOf.look == page.look, coverOf.marks == page.marks {
+      await covering?.value
+      return
+    }
     coverOf = (page.look, page.marks)
-    cover = await Task.detached(priority: .utility) { Self.cover(of: page) }.value
+    let before = covering
+    let drawing = Task {
+      await before?.value
+      cover = await Task.detached(priority: .utility) { Self.cover(of: page) }.value
+      onCover()
+    }
+    covering = drawing
+    await drawing.value
   }
 
   nonisolated static func cover(of page: Page) -> Data? {
-    let width = 640
-    guard let sheet = PagePainter.picture(of: page, width: width),
+    // A strip of paper as long as that would take more memory than it is worth.
+    guard page.size.height < page.size.width * 12,
+      let sheet = PagePainter.picture(of: page, width: coverWidth),
       let context = CGContext(
         data: nil, width: sheet.width, height: sheet.height, bitsPerComponent: 8, bytesPerRow: 0,
         space: PagePainter.colours, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
@@ -157,9 +180,13 @@ public final class PagePictures {
     context.scaleBy(
       x: CGFloat(sheet.width) / page.size.width, y: CGFloat(sheet.height) / page.size.height)
     page.drawMarks(in: context)
-    return context.makeImage().flatMap {
-      NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:])
-    }
+    guard let image = context.makeImage() else { return nil }
+    // Print is smaller as a PNG, and photos are as a JPEG.
+    let picture = NSBitmapImageRep(cgImage: image)
+    return [
+      picture.representation(using: .png, properties: [:]),
+      picture.representation(using: .jpeg, properties: [.compressionFactor: 0.8]),
+    ].compactMap { $0 }.min { $0.count < $1.count }
   }
 
   func stop() {

@@ -75,16 +75,17 @@ public protocol PageReading: Sendable {
 public struct Engines: Sendable {
   public var forms: any FormReading
   public var pages: any PageReading
-  public var work: any WorkKeeping
+  public var keeper: Keeper
 
-  public init(forms: any FormReading, pages: any PageReading, work: any WorkKeeping) {
+  public init(forms: any FormReading, pages: any PageReading, keeper: Keeper) {
     self.forms = forms
     self.pages = pages
-    self.work = work
+    self.keeper = keeper
   }
 
-  /// Until the real ones are ready.
-  public static func standIns() -> Engines {
-    Engines(forms: SampleForms(), pages: PDFKitReader(), work: WorkInMemory())
+  /// Until the real ones are ready. Work is kept until the app quits, unless there is a `keeper`.
+  @MainActor
+  public static func standIns(_ keeper: Keeper? = nil) -> Engines {
+    Engines(forms: SampleForms(), pages: PDFKitReader(), keeper: keeper ?? Keeper())
   }
 }

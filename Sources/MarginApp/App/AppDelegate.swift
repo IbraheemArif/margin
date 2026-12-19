@@ -7,21 +7,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   public let engines: Engines
   public let person: Person
   public private(set) lazy var windows = Windows(engines: engines, person: person)
-  private lazy var settings = SettingsWindow(
-    engines: engines, person: person, onForget: { [weak self] in self?.windows.forgot($0) })
+  private lazy var settings = SettingsWindow(engines: engines, person: person, windows: windows)
+  private var isQuitting = false
 
   public init(engines: Engines) {
     self.engines = engines
-    person = Person(engines.work)
+    person = Person(engines.keeper)
     super.init()
   }
 
-  public func applicationDidFinishLaunching(_ notification: Notification) {
+  /// The store is opened first of all. A file from Finder is handed over before the app has finished
+  /// launching, and its work should be there with it.
+  public func applicationWillFinishLaunching(_ notification: Notification) {
     Outbox.clear()
-    Task {
-      await person.load()
-      await windows.updateRecents()
-    }
+    // They are made before that, so that there is someone to tell if it can't be opened.
+    _ = windows
+    engines.keeper.start()
+  }
+
+  public func applicationDidFinishLaunching(_ notification: Notification) {
     // A file opened from Finder arrives first, and then no empty window is wanted.
     if windows.all.isEmpty { windows.showEmpty() }
     NSApp.activate()
@@ -43,31 +47,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   // MARK: Quitting
 
   public func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-    guard !asksFirst || agreesToLoseWork() else { return .terminateCancel }
-    // Everything that was done in the last moment is kept before the app is gone.
+    guard !isQuitting else { return .terminateLater }
+    isQuitting = true
     Task {
-      await windows.closeAll()
-      await person.settled()
-      Outbox.clear()
-      NSApp.reply(toApplicationShouldTerminate: true)
+      let mayQuit = await prepareToQuit()
+      isQuitting = false
+      if mayQuit { Outbox.clear() }
+      NSApp.reply(toApplicationShouldTerminate: mayQuit)
     }
     return .terminateLater
   }
 
-  private var asksFirst: Bool {
-    !engines.work.lastsAfterQuitting && windows.all.contains { $0.model?.hasWork == true }
-  }
-
-  /// Only until the engine that keeps work is there. Losing it isn't an ordinary thing, so this is
-  /// the one place with an alert.
-  private func agreesToLoseWork() -> Bool {
-    let alert = NSAlert()
-    alert.messageText = "Quit and lose your work?"
-    alert.informativeText =
-      "This version keeps what you did only until you quit. Send or save a copy first if you need it. Your PDFs stay as they are."
-    alert.addButton(withTitle: "Go Back")
-    alert.addButton(withTitle: "Quit")
-    return alert.runModal() == .alertSecondButtonReturn
+  /// Saves everything that was done in the last moment. Returns false if something can't be saved and
+  /// the person would rather go back.
+  package func prepareToQuit(within limit: Duration = DocumentWindowController.patience) async -> Bool {
+    let problem = await unsaved(within: limit) { [windows] in try await windows.saveAll() }
+    if !engines.keeper.lasts {
+      if await engines.keeper.wouldLoseWork, !Asking.mayQuitAndLoseAll() { return false }
+    } else if let problem, !Asking.mayQuitUnsaved(problem) {
+      return false
+    }
+    await finished(within: .seconds(2)) { [windows] in await windows.closeAll() }
+    return true
   }
 
   // MARK: The menu
@@ -82,9 +83,7 @@ extension AppDelegate: NSMenuDelegate {
   /// document wouldn't reach it.
   public func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
-    for file in windows.recentFiles {
-      menu.add(file.name) { [weak self] in self?.windows.open([file.url]) }
-    }
+    windows.recents.fill(menu) { [weak self] in self?.windows.open($0) }
     if menu.items.isEmpty { menu.add("No Recent Documents") {}.isEnabled = false }
   }
 }

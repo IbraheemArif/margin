@@ -2,7 +2,8 @@ import Foundation
 import PrivateStore
 
 // For developers. The tests run this as a second process, and kill it half way through a save. People
-// run `measure`, and Scripts/check-keychain.sh runs `keychain`. Nothing here is part of the app.
+// run `measure`, Scripts/check-keychain.sh runs `keychain`, and Scripts/check-files.sh runs `files`.
+// Nothing here is part of the app.
 
 /// A stand-in for the app's state: a number to recognise it by, and something to make it large.
 struct CheckState: Codable, Equatable, Sendable {
@@ -145,6 +146,9 @@ do {
 
   case "keychain":
     try await checkKeychain(arguments.next("action"), service: arguments.next("service"))
+
+  case "files":
+    FilesCheck.run(arguments.next("action"), key: key(arguments.next("key")))
 
   case "measure":
     try await Measurements(in: URL(filePath: arguments.last ?? NSTemporaryDirectory())).run()

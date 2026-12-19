@@ -18,14 +18,14 @@ final class DocumentStage: NSView {
   /// The room a tool's options need above the tray, and its shadow under it.
   private static let trayRoom = CGSize(width: 900, height: 230)
 
-  init(_ model: DocumentModel) {
+  init(_ model: DocumentModel, _ state: WindowState) {
     self.model = model
     let desk = DeskController(model)
     self.desk = desk
     strip = OverlayHost(StripPart(model: model, pictures: desk.pictures, carrier: carrier))
     margin = OverlayHost(MarginPart(model: model, state: desk.margin, place: desk.place))
     tray = OverlayHost(TrayPart(model: model))
-    messages = OverlayHost(MessagePart(model: model))
+    messages = OverlayHost(MessagePart(model: model, state: state))
     flights = OverlayHost(
       FlightsView(flights: desk.flights, place: desk.place) { [unowned desk] in desk.paperTop })
     super.init(frame: .zero)
