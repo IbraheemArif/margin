@@ -17,6 +17,10 @@ public final class DeskController: NSObject, DeskShowing {
   public let flights = Flights()
   /// The margin or the tray have to go somewhere else.
   var onPlaceChange: () -> Void = {}
+  /// Tab goes on to another part of the window.
+  var onLeave: (_ backwards: Bool) -> Void = { _ in }
+  /// Escape was pressed with nothing in hand.
+  var onLastEscape: () -> Void = {}
 
   private(set) var layout: DeskLayout
   var rule = ZoomRule.opening
@@ -33,14 +37,21 @@ public final class DeskController: NSObject, DeskShowing {
   var pinch: Pinch?
   /// The same for Command and scrolling.
   var wheel: Pinch?
+  /// And for the number in the bar, while someone drags it.
+  var sizeDrag: SizeDrag?
   private var settling: DispatchWorkItem?
-  /// A page someone chose stays the current one until they scroll.
+  /// A page someone went to or did something on stays the current one until they scroll, or until it is
+  /// out of sight.
   private var chosenPage: Page.ID?
+  /// The one that the margin speaks of.
+  private var saidPage: Page.ID?
   private var pageSaidAt: TimeInterval = 0
   private var lastTop: CGFloat = 0
   private var isGoingDown = true
 
   var gesture: (any PointerGesture)?
+  /// Whether the pointer is on the paper or the desk, and not on something that lies over them.
+  var isPointedAt = false
   var nudging: (gesture: Packet.Gesture, at: TimeInterval)?
   /// How far the arrow keys have moved a mark since they were first pressed.
   var nudged: CGSize?
@@ -73,6 +84,8 @@ public final class DeskController: NSObject, DeskShowing {
   /// Puts the document on the desk for the first time.
   public func begin() {
     documentChanged(moves: false)
+    // From now on the pages are another size only if someone zooms, or asks them to fit the window.
+    rule = .fixed(layout.zoom)
     model.readNewPages()
     model.readTitles()
   }
@@ -98,22 +111,32 @@ public final class DeskController: NSObject, DeskShowing {
   var visible: CGRect {
     CGRect(origin: origin, size: viewport)
   }
+  /// Where the paper is, or where it will be in a moment. Whatever is worked out while it still glides
+  /// counts from here.
+  private var resting: CGPoint {
+    glider.isMoving && glider.purpose != .size ? glider.goal : origin
+  }
 
   func sheet(of page: Page.ID) -> DeskLayout.Sheet? {
     layout.index(of: page).map { layout.sheets[$0] }
   }
 
-  private func makeLayout(zoom: CGFloat? = nil) -> DeskLayout {
+  /// The size the pages have by a rule, in the window as it is now.
+  func zoom(by rule: ZoomRule) -> CGFloat {
     let pages = model.packet.pages
-    var wanted = zoom ?? layout.zoom
-    if zoom == nil, rule.follows {
-      let page = model.currentPage.flatMap { model.page($0) } ?? pages.first
-      wanted = rule.zoom(
-        widest: pages.map(\.size.width).max() ?? 612, page: page?.size ?? .zero, viewport: viewport)
-    }
-    return DeskLayout(
-      pages: pages.map { ($0.id, $0.size) }, zoom: wanted, viewport: viewport, pixels: pixels)
+    let page = model.currentPage.flatMap { model.page($0) } ?? pages.first
+    return rule.zoom(
+      widest: pages.map(\.size.width).max() ?? 612, page: page?.size ?? .zero, viewport: viewport)
   }
+
+  func makeLayout(zoom: CGFloat) -> DeskLayout {
+    DeskLayout(
+      pages: model.packet.pages.map { ($0.id, $0.size) }, zoom: zoom, viewport: viewport,
+      pixels: pixels)
+  }
+
+  /// Whether a part of the paper is out of sight at its side.
+  var isWide: Bool { layout.size.width > viewport.width + 0.5 }
 
   // MARK: What the model says
 
@@ -121,25 +144,36 @@ public final class DeskController: NSObject, DeskShowing {
     let pages = model.packet.pages
     if faces == model.faces, !shown.isEmpty { return marksChanged(pages, moves: moves) }
     faces = model.faces
-    let next = makeLayout()
+    let known = Set(shown.map(\.id))
+    // Someone who goes on at once still means the same page, or the one that took its place, although
+    // another may lie in the middle now. New pages may lie there instead of it.
+    if pages.allSatisfy({ known.contains($0.id) }) { chosenPage = model.currentPage }
+    let next = makeLayout(zoom: layout.sheets.isEmpty ? zoom(by: rule) : zoomGoal)
     let leaving = moves ? leavingPages(pages) : []
-    let notes = margin.notes
-    if next != layout { lay(out: next, keeping: anchorForChange(), moves: moves) }
+    let (notes, before) = (margin.notes, origin)
+    if next != layout {
+      // What was left of a glide is a part of this movement.
+      let resting = resting
+      glider.stop()
+      lay(out: next, keeping: anchor(for: next, from: resting), from: resting, moves: moves)
+    }
+    // What flies begins where it was seen, however far the paper was scrolled for it.
+    let shift = CGSize(width: origin.x - before.x, height: origin.y - before.y)
     for page in pages {
       guard let layer = pageLayers[page.id], let old = shown.first(where: { $0.id == page.id })
       else { continue }
       if old.look != page.look { turn(layer, from: old, to: page, moves: moves) }
       if old.marks != page.marks { showMarks(of: page, moves: moves) }
     }
-    shownBefore = Set(shown.map(\.id))
+    shownBefore = known
     shown = pages
     pictures.update(
       pages + heldPages, near: model.currentPage.flatMap { layout.index(of: $0) } ?? 0)
     Task { [pictures] in await pictures.updateCover(pages.first) }
-    if moves { letComeBack(pages, from: notes) }
+    if moves { letComeBack(pages, from: notes, shift) }
     showVisible()
     handChanged()
-    letLeave(leaving)
+    letLeave(leaving, shift)
   }
 
   /// The pages are the same, and only something on them is different. While someone drags a mark
@@ -212,56 +246,100 @@ public final class DeskController: NSObject, DeskShowing {
     var point: CGPoint
     /// Where that is now, from the top left of what is seen.
     var seen: CGPoint
+    /// Only its height counts, and the desk isn't moved to the side.
+    var staysAcross = false
   }
 
-  func anchor(at seen: CGPoint) -> Anchor? {
-    let point = CGPoint(x: origin.x + seen.x, y: origin.y + seen.y)
+  func anchor(at seen: CGPoint, from place: CGPoint? = nil) -> Anchor? {
+    let place = place ?? origin
+    let point = CGPoint(x: place.x + seen.x, y: place.y + seen.y)
     guard let index = layout.nearestPage(to: point.y) else { return nil }
     let sheet = layout.sheets[index]
     return Anchor(page: sheet.id, point: sheet.onPage(point), seen: seen)
   }
 
   /// The place a person reads is in the upper third. At the very top the top is kept.
-  private func anchorForChange() -> Anchor? {
-    guard origin.y > 2 else { return nil }
+  private func anchorForChange(from place: CGPoint) -> Anchor? {
+    guard place.y > 2 else { return nil }
     let before = layout.viewport
-    let seen = CGPoint(x: viewport.width / 2, y: viewport.height / 3)
-    guard var anchor = anchor(at: CGPoint(x: before.width / 2, y: before.height / 3)) else {
-      return nil
-    }
-    anchor.seen = seen
-    if model.page(anchor.page) != nil { return anchor }
-    // The page that was there is gone. The one after it, or else before it, takes its place.
-    guard let index = layout.index(of: anchor.page) else { return nil }
-    let left =
-      layout.sheets[index...].first { model.page($0.id) != nil }
-      ?? layout.sheets[..<index].last { model.page($0.id) != nil }
-    return left.map { Anchor(page: $0.id, point: CGPoint(x: 0, y: $0.size.height), seen: seen) }
+    var anchor = anchor(at: CGPoint(x: before.width / 2, y: before.height / 3), from: place)
+    anchor?.seen = CGPoint(x: viewport.width / 2, y: viewport.height / 3)
+    return anchor
   }
 
-  func lay(out next: DeskLayout, keeping anchor: Anchor?, moves: Bool) {
-    let old = layout
+  /// The same when pages come, go or are turned.
+  private func anchor(for next: DeskLayout, from place: CGPoint) -> Anchor? {
+    guard var anchor = anchorForChange(from: place), let old = layout.index(of: anchor.page)
+    else { return nil }
+    let sheet = layout.sheets[old]
+    func seen(_ y: CGFloat) -> CGFloat { y - place.y }
+    // A page that comes into a gap that can be seen takes its place there, and the next one moves down.
+    if let index = next.sheets.firstIndex(where: { layout.index(of: $0.id) == nil }) {
+      let top =
+        layout.sheets.indices.contains(index)
+        ? layout.sheets[index].frame.minY
+        : (layout.sheets.last?.frame.maxY ?? 0) + DeskLayout.gap * layout.zoom
+      if seen(top) >= 0, seen(top) < viewport.height - 160 {
+        return .top(of: next.sheets[index], at: seen(top))
+      }
+    }
+    if let same = next.index(of: anchor.page) {
+      guard next.sheets[same].size != sheet.size else { return anchor }
+      // It was turned. Its top stays, or else as much of it as was read stays over the window.
+      if seen(sheet.frame.minY) >= 0 {
+        return .top(of: next.sheets[same], at: seen(sheet.frame.minY))
+      }
+      anchor.point.y *= next.sheets[same].size.height / sheet.size.height
+      anchor.staysAcross = true
+      return anchor
+    }
+    // It is gone, and the one after it takes its place. Its top may have been far above the window, but
+    // nobody wants to find themselves in the middle of the next page.
+    func isThere(_ sheet: DeskLayout.Sheet) -> Bool { next.index(of: sheet.id) != nil }
+    if let after = layout.sheets[old...].first(where: isThere) {
+      return .top(of: after, at: max(seen(sheet.frame.minY), Self.underHead))
+    }
+    // The last one leaves the foot of the one before it, where its note stands.
+    return layout.sheets[..<old].last(where: isThere).map {
+      Anchor(
+        page: $0.id, point: .zero, seen: CGPoint(x: 0, y: seen($0.frame.maxY)), staysAcross: true)
+    }
+  }
+
+  /// A page that begins here leaves room for a note beside the gap above it, under the head of the
+  /// margin.
+  private static let underHead: CGFloat = 136
+
+  /// - Parameter start: Where the paper is taken to be, if not where it is.
+  func lay(
+    out next: DeskLayout, keeping anchor: Anchor?, from start: CGPoint? = nil, moves: Bool
+  ) {
+    let (old, before) = (layout, origin)
+    let start = start ?? before
     layout = next
     Glide.still {
       view.setFrameSize(next.size)
       if let anchor, let index = next.index(of: anchor.page) {
         let point = next.sheets[index].onDesk(anchor.point)
-        scroll(to: CGPoint(x: point.x - anchor.seen.x, y: point.y - anchor.seen.y))
-      } else if old.sheets.isEmpty {
-        scroll(to: startingPoint)
+        scroll(
+          to: CGPoint(
+            x: anchor.staysAcross ? start.x : point.x - anchor.seen.x,
+            y: point.y - anchor.seen.y))
       } else {
-        scroll(to: origin)
+        scroll(to: old.sheets.isEmpty ? startingPoint : start)
       }
     }
+    let shift = CGSize(width: origin.x - before.x, height: origin.y - before.y)
     for (id, layer) in pageLayers {
       guard let sheet = sheet(of: id) else { continue }
       let seconds = moves ? Motion.page.seconds : nil
-      layer.place(sheet, moving: seconds)
+      layer.place(sheet, moving: seconds, scrolledBy: shift)
       if let shadow = shadows[id] {
         let frame = PageShadow.frame(around: sheet.frame)
         if let seconds {
           Glide.resize(shadow, to: CGRect(origin: .zero, size: frame.size), seconds: seconds)
-          Glide.move(shadow, to: CGPoint(x: frame.midX, y: frame.midY), seconds: seconds)
+          Glide.move(
+            shadow, to: CGPoint(x: frame.midX, y: frame.midY), scrolledBy: shift, seconds: seconds)
         } else {
           shadow.frame = frame
         }
@@ -270,6 +348,7 @@ public final class DeskController: NSObject, DeskShowing {
     if place.zoom != Double(next.zoom) { place.zoom = Double(next.zoom) }
     updatePlace()
     updateMargin()
+    scrollView.showAcross()
   }
 
   /// Wide paper begins at its left edge.
@@ -286,9 +365,9 @@ public final class DeskController: NSObject, DeskShowing {
   /// The window got another size.
   func viewportChanged() {
     guard viewport.width > 1, viewport.height > 1 else { return }
-    let next = makeLayout()
+    let next = makeLayout(zoom: rule.follows && !isZooming ? zoom(by: rule) : layout.zoom)
     guard next != layout else { return }
-    let anchor = layout.sheets.isEmpty ? nil : anchorForChange()
+    let anchor = layout.sheets.isEmpty ? nil : anchorForChange(from: origin)
     lay(out: next, keeping: anchor, moves: false)
     showVisible(isResting: false)
     settleSoon()
@@ -329,11 +408,21 @@ public final class DeskController: NSObject, DeskShowing {
     updateCurrentPage()
   }
 
-  /// Says which page is in the middle. While pages fly by it is said only now and then, because
-  /// the strip at the left follows it, and nobody can read along.
+  /// Says which page is read. While pages fly by it is said only now and then, because the strip at
+  /// the left follows it, and nobody can read along.
   private func updateCurrentPage() {
-    let index = layout.nearestPage(to: origin.y + viewport.height * 0.4)
-    let current = chosenPage ?? index.map { layout.sheets[$0].id }
+    defer {
+      if saidPage != model.currentPage {
+        saidPage = model.currentPage
+        updateHead()
+      }
+    }
+    if let page = chosenPage, !isInView(page) {
+      chosenPage = nil
+      // No command may reach a page that nobody sees, so this is said at once.
+      pageSaidAt = 0
+    }
+    let current = chosenPage ?? layout.pageRead(scrolled: origin.y).map { layout.sheets[$0].id }
     guard model.currentPage != current else { return }
     let now = ProcessInfo.processInfo.systemUptime
     guard chosenPage != nil || now - pageSaidAt > 0.15 else { return settleSoon() }
@@ -341,40 +430,59 @@ public final class DeskController: NSObject, DeskShowing {
     model.currentPage = current
   }
 
+  /// Whether a page can be seen, or will be in a moment.
+  private func isInView(_ page: Page.ID) -> Bool {
+    guard let frame = sheet(of: page)?.frame else { return false }
+    return frame.intersects(visible)
+      || frame.intersects(CGRect(origin: resting, size: viewport))
+  }
+
   /// The person scrolls, so nothing else may.
   func userScrolls() {
-    breakOff()
     chosenPage = nil
+    breakOff()
+  }
+
+  /// Someone does something on a page, so that is the one they mean, until they scroll.
+  func works(on page: Page.ID) {
+    chosenPage = page
+    updateCurrentPage()
   }
 
   /// Ends what moves by itself. Pages on their way to another size get there at once, because
   /// nobody asked for a size in between.
   func breakOff() {
     if glider.purpose == .size { glider.finish() } else { glider.stop() }
+    updateCurrentPage()
   }
 
   /// How far one step of a wheel goes. macOS counts in lines, and says more of them for a wheel
   /// that is turned quickly, but less than one for a slow step.
   private static let wheelStep: CGFloat = 48
 
-  /// A step of a mouse wheel. The paper glides there, and goes on gliding with the next step.
   func turnWheel(_ event: NSEvent) {
-    let isTurning = glider.isMoving && glider.purpose == .wheel
-    if !isTurning { userScrolls() }
     func way(_ lines: CGFloat, _ room: CGFloat) -> CGFloat {
       guard lines != 0 else { return 0 }
       let distance = min(max(abs(lines), 1) * Self.wheelStep, room * 0.8)
       return lines > 0 ? -distance : distance
     }
-    let start = isTurning ? glider.goal : origin
-    let end = within(
-      CGPoint(
-        x: start.x + way(event.scrollingDeltaX, viewport.width),
-        y: start.y + way(event.scrollingDeltaY, viewport.height)))
-    guard end != origin else { return }
+    step(
+      across: way(event.scrollingDeltaX, viewport.width),
+      down: way(event.scrollingDeltaY, viewport.height))
+  }
+
+  /// One step of a wheel or a key. The paper glides there, and goes on gliding with the next one, so
+  /// that quick steps add up.
+  func step(across: CGFloat = 0, down: CGFloat) {
+    let goesOn = glider.isMoving && glider.purpose == .step
+    // What was done between two steps may have chosen a page.
+    if goesOn { chosenPage = nil } else { userScrolls() }
+    let start = resting
+    let end = within(CGPoint(x: start.x + across, y: start.y + down))
+    guard goesOn || end != origin else { return }
     guard !Glide.reducesMotion else { return scroll(to: end) }
     glider.go(
-      .wheel, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
+      .step, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
     ) { [weak self] point in self?.scroll(to: point) }
   }
 
@@ -483,6 +591,7 @@ public final class DeskController: NSObject, DeskShowing {
   // MARK: Going somewhere
 
   public func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool) {
+    if isZooming { glider.finish() }
     guard let sheet = sheet(of: page) else { return }
     chosenPage = page
     guard let area else {
@@ -492,18 +601,20 @@ public final class DeskController: NSObject, DeskShowing {
       return updatePlace()
     }
     let target = sheet.onDesk(area)
+    // What can be seen now may be gone in a moment, if the paper is on its way to somewhere else.
+    let resting = resting
     // The tray covers the foot of the window.
-    var free = visible
+    var free = CGRect(origin: resting, size: viewport)
     free.size.height -= 96
-    free.size.width = min(free.width, layout.marginLeft(scrolled: origin.x))
-    var point = origin
+    free.size.width = min(free.width, layout.marginLeft(scrolled: resting.x))
+    var point = resting
     if target.minY < free.minY + 8 || target.maxY > free.maxY - 8 {
       point.y = target.midY - free.height * 0.42
     }
     if target.width < free.width, target.minX < free.minX || target.maxX > free.maxX {
       point.x = target.midX - free.width / 2
     }
-    if point != origin { go(to: point, isGentle: isGentle) }
+    if point != resting { go(to: point, isGentle: isGentle) }
     updatePlace()
   }
 
@@ -516,5 +627,13 @@ public final class DeskController: NSObject, DeskShowing {
       .place, from: origin, to: within(point), seconds: Motion.travel.seconds,
       on: view.window?.screen
     ) { [weak self] point in self?.scroll(to: point) }
+  }
+}
+
+extension DeskController.Anchor {
+  fileprivate static func top(of sheet: DeskLayout.Sheet, at y: CGFloat) -> Self {
+    .init(
+      page: sheet.id, point: CGPoint(x: 0, y: sheet.size.height), seen: CGPoint(x: 0, y: y),
+      staysAcross: true)
   }
 }

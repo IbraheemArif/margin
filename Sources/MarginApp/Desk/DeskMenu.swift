@@ -1,5 +1,6 @@
 import AppKit
 import MarginCore
+import MarginUI
 
 /// The menu that opens under the pointer. It has what the menu bar has for the thing that was
 /// clicked, and nothing that can only be found here.
@@ -27,18 +28,32 @@ enum DeskMenu {
     return menu
   }
 
+  /// Over everything else, because the click was on the blank.
+  static func addBlankItem(for place: BlankPlace, to menu: NSMenu, _ model: DocumentModel) {
+    let items = NSMenu()
+    items.add(Words.current.menus.notABlank) { [weak model] in model?.ignore(place) }
+    items.addItem(.separator())
+    menu.insert(items)
+  }
+
   static func addPageItems(to menu: NSMenu, _ model: DocumentModel, _ pages: [Page.ID]) {
-    let isOne = pages.count == 1
-    menu.add(isOne ? "Turn Page Right" : "Turn Pages Right") { model.turnPages(pages) }
-    menu.add(isOne ? "Turn Page Left" : "Turn Pages Left") {
-      model.turnPages(pages, by: QuarterTurn(3))
-    }
-    menu.add(isOne ? "Hold Back Page" : "Hold Back Pages") { model.holdBack(pages) }
+    let words = Words.current.menus
+    menu.add(words.turnRight(pages.count)) { model.turnPages(pages) }
+    menu.add(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
+    menu.add(words.holdBack(pages.count)) { model.holdBack(pages) }
       .isEnabled = pages.count < model.packet.pages.count
   }
 }
 
 extension NSMenu {
+  /// Puts the items of another menu over the ones that are there.
+  func insert(_ other: NSMenu) {
+    for (index, item) in other.items.enumerated() {
+      other.removeItem(item)
+      insertItem(item, at: index)
+    }
+  }
+
   @discardableResult
   func add(_ title: String, _ action: @escaping () -> Void) -> NSMenuItem {
     autoenablesItems = false

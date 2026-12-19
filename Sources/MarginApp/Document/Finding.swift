@@ -28,7 +28,19 @@ extension DocumentModel {
     look(for: find.text)
   }
 
-  private func look(for text: String) {
+  /// The pages are others now, or lie differently, so what was found stands somewhere else. The paper
+  /// stays where it is.
+  func lookAgain() {
+    guard find.isOpen, !find.text.isEmpty else { return }
+    let last = currentFound
+    foundPlaces = []
+    look(for: find.text, stayingAt: last, goesThere: false)
+    desk?.handChanged()
+  }
+
+  private func look(
+    for text: String, stayingAt last: FoundPlace? = nil, goesThere: Bool = true
+  ) {
     finding?.cancel()
     guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
       foundPlaces = []
@@ -53,7 +65,8 @@ extension DocumentModel {
       // Begins where the person is, and not at the beginning of the document.
       let current = self.currentPage.flatMap { self.packet.index(of: $0) } ?? 0
       let first = found.firstIndex { (self.packet.index(of: $0.page) ?? 0) >= current } ?? 0
-      self.goToFound(first)
+      let same = last.flatMap { found.firstIndex(of: $0) }
+      self.goToFound(same ?? first, goesThere: goesThere)
     }
   }
 
@@ -68,9 +81,10 @@ extension DocumentModel {
     return foundPlaces[current - 1]
   }
 
-  private func goToFound(_ index: Int) {
+  private func goToFound(_ index: Int, goesThere: Bool = true) {
     find.result = .found(current: index + 1, total: foundPlaces.count)
     desk?.handChanged()
+    guard goesThere else { return }
     let place = foundPlaces[index]
     desk?.reveal(place.page, place.areas.first, isGentle: true)
   }

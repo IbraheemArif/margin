@@ -143,25 +143,28 @@ public enum MainMenu {
 
   private static func pagesMenu() -> NSMenu {
     let menu = NSMenu(title: "Pages")
-    menu.item("Turn Right", #selector(DocumentWindowController.turnRight(_:)), "r")
-    menu.item("Turn Left", #selector(DocumentWindowController.turnLeft(_:)), "l")
+    menu.item(words.turnRight(1), #selector(DocumentWindowController.turnRight(_:)), "r")
+    menu.item(words.turnLeft(1), #selector(DocumentWindowController.turnLeft(_:)), "l")
     menu.item("Straighten", #selector(DocumentWindowController.straighten(_:)))
     menu.item("Use Original", #selector(DocumentWindowController.useOriginal(_:)))
     menu.addItem(.separator())
     menu.item(
-      "Move Up", #selector(DocumentWindowController.movePagesUp(_:)), up, [.command, .option])
+      words.moveUp(1), #selector(DocumentWindowController.movePagesUp(_:)), up, [.command, .option])
     menu.item(
-      "Move Down", #selector(DocumentWindowController.movePagesDown(_:)), down, [.command, .option])
-    menu.item("Hold Back", #selector(DocumentWindowController.holdBackPages(_:)), "\u{8}")
+      words.moveDown(1), #selector(DocumentWindowController.movePagesDown(_:)), down, [.command, .option])
+    menu.item(words.holdBack(1), #selector(DocumentWindowController.holdBackPages(_:)), "\u{8}")
     menu.item(
       "Put Back Last", #selector(DocumentWindowController.putBackLast(_:)), "\u{8}",
       [.command, .shift])
-    menu.item(words.savePages(2), #selector(DocumentWindowController.savePages(_:)))
+    menu.item(words.savePages(1), #selector(DocumentWindowController.savePages(_:)))
     menu.addItem(.separator())
     menu.item("Next Page", #selector(DocumentWindowController.nextPage(_:)), down)
     menu.item("Previous Page", #selector(DocumentWindowController.previousPage(_:)), up)
     menu.item(
       words.goToPage, #selector(DocumentWindowController.askForPage(_:)), "g", [.command, .option])
+    menu.item(
+      words.choosePages, #selector(DocumentWindowController.choosePages(_:)), "p",
+      [.command, .option])
     return menu
   }
 

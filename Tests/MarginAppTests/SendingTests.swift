@@ -30,9 +30,70 @@ extension WindowTests {
       #expect(message == "Eight left to fill. You can still send it." && canSend)
       #expect(rows.first { $0.label == "Blanks left" }?.needsLook == true)
       #expect(desk.model.copyToSend != nil)
-      desk.hand.settle(0.5)
+      // Whoever wants a file after all can have it from here.
+      var panels: [NSSavePanel] = []
+      desk.hand.controller.onPanel = { panels.append($0) }
+      #expect(desk.hand.press("Save…") && panels.count == 1)
+      #expect(panels.first?.nameFieldStringValue == "New patient copy.pdf")
       desk.hand.press(.escape)
       #expect(desk.model.sheet == nil && desk.model.copyToSend == nil)
+    }
+  }
+
+  @Test("The slip can be left with the pointer at any time, and says how far it is")
+  func leavingTheSlip() async throws {
+    try await Desk.report(14) { desk in
+      desk.model.add(
+        .blackout(CGRect(x: 60, y: 60, width: 90, height: 20)), to: desk.pages[0].id)
+      desk.hand.command("s", .shift)
+      #expect(desk.model.sheet == .lastLook(.working))
+      #expect(desk.hand.wait(40) { desk.model.lookProgress != nil })
+      let progress = try #require(desk.model.lookProgress)
+      #expect(progress.count == 14 && (1...14).contains(progress.page))
+      #expect(desk.hand.press("Close"))
+      #expect(desk.model.sheet == nil && desk.model.lookProgress == nil)
+      desk.hand.settle(0.5)
+      #expect(desk.model.sheet == nil, "and the copy isn't made after all")
+      desk.model.putBack(try #require(desk.marks().first).id)
+      // The finished one has the same way back.
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      #expect(desk.hand.press("Close"))
+      #expect(desk.model.sheet == nil && desk.model.copyToSend == nil)
+    }
+  }
+
+  @Test("Of a document without blanks the slip doesn't say that none are left")
+  func unknownBlanks() async throws {
+    try await Desk.work(.statement) { desk in
+      #expect(desk.desk.margin.head.title == "One page")
+      desk.hand.command("s", .shift)
+      #expect(desk.model.lookLines == 5)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      guard case .lastLook(.ready(let rows)) = desk.model.sheet else {
+        return #expect(Bool(false), "it isn't ready")
+      }
+      #expect(rows.count == 5 && !rows.contains { $0.label == "Blanks left" })
+    }
+  }
+
+  @Test("Pages of their own are called by the numbers they have in the window")
+  func numbersOfChosenPages() async throws {
+    try await Desk.work(.agreement) { desk in
+      // The cat is covered in the notes, and named on page 2 as well.
+      desk.model.go(to: desk.pages[2].id)
+      desk.hand.waitUntilSharp()
+      desk.take("b")
+      desk.hand.drag(from: desk.hand.onPage(2, 60, 229), to: desk.hand.onPage(2, 84, 229))
+      #expect(desk.marks(2).compactMap { $0.blackout?.text } == ["Olive"])
+      desk.model.select(pages: [desk.pages[1].id, desk.pages[2].id])
+      #expect(desk.hand.choose("Save 2 Pages as PDF…"))
+      #expect(desk.hand.wait(40) { desk.model.sheet != .lastLook(.working) })
+      guard case .lastLook(.attention(let rows, let message, _)) = desk.model.sheet else {
+        return #expect(desk.model.sheet == nil, "it should have said something")
+      }
+      #expect(rows.contains(LookRow("Also written", "Page 2", needsLook: true)))
+      #expect(message.contains("page 2 still says it"))
     }
   }
 
@@ -45,18 +106,23 @@ extension WindowTests {
         .blackout(CGRect(x: 60, y: 560, width: 80, height: 20), text: "5550104728"), to: page.id)
       desk.model.send()
       #expect(desk.hand.wait(30) { desk.model.sheet != .lastLook(.working) })
-      guard case .lastLook(.failed(let message)) = desk.model.sheet else {
+      guard case .lastLook(.failed(let message, let canRetry)) = desk.model.sheet else {
         return #expect(Bool(false), "it was let through")
       }
-      #expect(message.contains("5550104728") && message.contains("Nothing was sent"))
+      #expect(message.contains("5550104728") && message.contains("Cover it there too"))
       #expect(desk.model.copyToSend == nil)
+      // The same pages would only be stopped again.
+      desk.hand.settle(0.4)
+      #expect(!canRetry && desk.hand.frame(of: "Try again") == nil)
       let place = desk.files.folder.appending(path: "Never.pdf")
       desk.model.save(to: place)
       #expect(!FileManager.default.fileExists(atPath: place.path))
+      desk.hand.press(.enter)
+      #expect(desk.model.sheet == nil, "Return goes back")
     }
   }
 
-  @Test("The copy is never saved over the original")
+  @Test("The copy is never saved over the original, and the slip says why")
   func overOriginal() async throws {
     try await Desk.work(.statement) { desk in
       let before = try Data(contentsOf: desk.files.statement)
@@ -65,8 +131,116 @@ extension WindowTests {
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
       desk.model.save(to: desk.files.statement)
       #expect(try Data(contentsOf: desk.files.statement) == before)
-      #expect(desk.model.message?.title == Problem.wouldReplaceSource.localizedDescription)
-      #expect(desk.model.sheet != nil, "another name can be chosen")
+      #expect(
+        desk.model.lookProblem
+          == Words.Saying("It wasn’t saved.", Problem.wouldReplaceSource.localizedDescription))
+      #expect(desk.model.message == nil, "nothing is said behind the slip")
+      // Another name can be chosen at once.
+      let place = desk.files.folder.appending(path: "Another.pdf")
+      desk.model.save(to: place)
+      #expect(FileManager.default.fileExists(atPath: place.path))
+      #expect(desk.model.sheet == nil && desk.model.lookProblem == nil)
+      #expect(desk.model.message?.title == "Saved as “Another”.")
+      #expect(desk.model.sentAt == nil, "a file on this Mac wasn't sent to anyone")
+    }
+  }
+
+  // MARK: Handing it over
+
+  /// Any of the Mac's services. Only its name matters, and it is never used.
+  private var service: NSSharingService {
+    NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}
+  }
+
+  @Test("The ways to send it open at the button, and when one fails the slip says so")
+  func sharing() async throws {
+    try await Desk.work(.form) { desk in
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      #expect(desk.hand.press("Send anyway"))
+      let (picker, place) = try #require(desk.hand.shared.last)
+      let button = try #require(desk.hand.frame(of: "Send anyway"))
+      #expect(place.isNear(button, within: 2))
+      #expect(try Data(contentsOf: picker.file) == desk.model.copyToSend?.data)
+      picker.sharingService(
+        service, didFailToShareItems: [], error: CocoaError(.userCancelled))
+      #expect(desk.model.lookProblem == nil, "that was the person")
+
+      desk.hand.press("Send anyway")
+      let second = try #require(desk.hand.shared.last?.picker)
+      second.sharingService(service, didFailToShareItems: [], error: CocoaError(.fileReadUnknown))
+      #expect(desk.model.lookProblem?.title == "It wasn’t sent.")
+      #expect(desk.model.copyToSend != nil && desk.model.sentAt == nil)
+      desk.hand.press("Send anyway")
+      desk.hand.shared.last?.picker.sharingService(service, didShareItems: [])
+      #expect(desk.model.sheet == nil && desk.model.sentAt != nil)
+    }
+  }
+
+  @Test("What is open when a copy has arrived stays open, and the file is there until then")
+  func slowSharing() async throws {
+    try await Desk.work(.statement) { desk in
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      #expect(desk.hand.press("Send"))
+      let picker = try #require(desk.hand.shared.last?.picker)
+      desk.hand.press(.escape)
+      desk.model.choose(.sign)
+      #expect(desk.model.sheet == .signature(nil))
+      picker.sharingService(service, didShareItems: [])
+      #expect(desk.model.sheet == .signature(nil) && desk.model.sentAt != nil)
+      desk.model.closeSheet()
+      // From here on it isn't what was sent any more.
+      desk.model.turnPages([desk.pages[0].id])
+      #expect(desk.model.sentAt == nil)
+
+      desk.hand.settle(0.4)
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      #expect(desk.hand.press("Send"))
+      let last = try #require(desk.hand.shared.last?.picker)
+      desk.hand.close()
+      desk.hand.settle(0.5)
+      #expect(FileManager.default.fileExists(atPath: last.file.path), "it may still be read")
+      try FileManager.default.removeItem(at: last.file.deletingLastPathComponent())
+    }
+  }
+
+  @Test("Giving up the list of ways leaves a copy alone that is still on its way")
+  func twoTransfers() async throws {
+    try await Desk.work(.statement) { desk in
+      let controller = desk.hand.controller
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      #expect(desk.hand.press("Send"))
+      let first = try #require(desk.hand.shared.last?.picker)
+      first.sharingServicePicker(NSSharingServicePicker(items: []), didChoose: service)
+      #expect(desk.hand.press("Send"))
+      let second = try #require(desk.hand.shared.last?.picker)
+      #expect(first !== second && controller.sharing.count == 2)
+      second.sharingServicePicker(NSSharingServicePicker(items: []), didChoose: nil)
+      desk.hand.settle(1.4)
+      #expect(!FileManager.default.fileExists(atPath: second.file.path))
+      #expect(FileManager.default.fileExists(atPath: first.file.path))
+      // Somebody has to be there to hear that it has arrived.
+      #expect(controller.sharing.count == 1 && controller.sharing.first === first)
+      first.sharingService(service, didShareItems: [])
+      #expect(desk.model.sentAt != nil && desk.model.sheet == nil && controller.sharing.isEmpty)
+      #expect(FileManager.default.fileExists(atPath: first.file.path), "it may still be read")
+      try FileManager.default.removeItem(at: first.file.deletingLastPathComponent())
+    }
+  }
+
+  @Test("Files that are read while the slip is open are added once it is closed")
+  func addingUnderTheSlip() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.hand.command("s", .shift)
+      desk.model.insert([desk.files.form], at: 1)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      desk.hand.settle(0.5)
+      #expect(desk.pages.count == 3 && desk.model.copyToSend?.pages.count == 3)
+      desk.hand.press(.escape)
+      #expect(desk.hand.wait { desk.pages.count == 4 })
     }
   }
 

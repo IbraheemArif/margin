@@ -70,7 +70,7 @@ extension Gallery {
       -> some View
     {
       TitleBar(
-        document: document, find: .constant(find), zoom: .constant(1.13), onFit: { _ in },
+        document: document, find: .constant(find), zoom: .constant(1.13), onZoom: { _ in },
         onFindStep: { _ in },
         onSend: {}
       )
@@ -200,7 +200,7 @@ extension Gallery {
 
   private func drawSheets(_ stages: Stages) throws {
     func look(_ state: LookState) -> some View {
-      LastLook(state: state, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
+      LastLook(state: state, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
     }
     var waiting = Stages.rows
     waiting[2] = LookRow("Blanks left", "2 on page 1", needsLook: true)
@@ -208,12 +208,16 @@ extension Gallery {
     also.insert(LookRow("Also written", "Page 2", needsLook: true), at: 5)
     var wrong = Stages.rows
     wrong[3] = LookRow("Hidden text", "Found on page 1", needsLook: true)
-    try picture("last-look", size: CGSize(width: 1640, height: 960)) {
+    try picture("last-look", size: CGSize(width: 1640, height: 1040)) {
       Grid(horizontalSpacing: 28, verticalSpacing: 28) {
         GridRow(alignment: .top) {
           look(.working)
           look(.ready(Stages.rows))
-          look(.failed(message: "Page 4 can’t be blacked out yet. Nothing was saved."))
+          look(
+            .failed(
+              message:
+                "Page 4 is too large for a copy with something blacked out. Hold it back, and the others can go.",
+              canRetry: false))
         }
         GridRow(alignment: .top) {
           look(
@@ -230,7 +234,7 @@ extension Gallery {
             state: .attention(
               also, message: Words.current.look.alsoWrittenMessage("Nora Ellis", [2]), canSend: true
             ),
-            aim: .print, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
+            aim: .print, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -279,7 +283,7 @@ extension Gallery {
       detail: "Choose another name.",
       action: "Choose…"),
     MarginMessage(
-      id: "4", kind: .problem, title: "Page 4 can’t be blacked out yet. Nothing was saved.",
+      id: "4", kind: .problem, title: "Page 4 can’t be blacked out yet.",
       detail:
         "It has a picture that this version can’t read. Take the page out, or send the rest without it.",
       action: "Go to page 4"),

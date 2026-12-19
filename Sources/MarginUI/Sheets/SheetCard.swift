@@ -55,7 +55,7 @@ struct SheetHeading: View {
         .foregroundStyle(Palette.ink.color)
         .accessibilityAddTraits(.isHeader)
       Text(detail)
-        .font(.system(size: (type == .slip ? 13 : 13.5) * theme.textScale))
+        .font(.system(size: (type == .slip ? 13 : 13.5) * theme.textScale).monospacedDigit())
         .foregroundStyle(theme.paperSoft.color)
         .lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)

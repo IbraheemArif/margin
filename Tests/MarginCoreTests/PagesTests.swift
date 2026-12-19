@@ -55,7 +55,7 @@ struct PagesTests {
   @Test mutating func aPageTakenOutIsHeldAndNotSent() throws {
     try packet.add(.box(CGRect(x: 10, y: 10, width: 90, height: 90)), to: ids[2])
     try packet.takeOut(ids[2])
-    #expect(order == "ABDE" && packet.undoName == "Take Out Page")
+    #expect(order == "ABDE" && packet.undoName == "Hold Back Page")
     #expect(packet.heldBack.map(\.id) == [ids[2]])
     guard case .page(let page, let gap)? = packet.heldBack.first?.kind else {
       Issue.record("It isn't held as a page.")

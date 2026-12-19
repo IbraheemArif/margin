@@ -8,25 +8,29 @@ import UniformTypeIdentifiers
 /// no file is made.
 final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
   private let page: Page
+  private let number: Int
   private let name: String
   private let onProblem: @MainActor @Sendable (any Error) -> Void
   private let queue = OperationQueue()
 
   private init(
-    _ page: Page, _ name: String, _ onProblem: @escaping @MainActor @Sendable (any Error) -> Void
+    _ page: Page, _ number: Int, _ name: String,
+    _ onProblem: @escaping @MainActor @Sendable (any Error) -> Void
   ) {
     self.page = page
+    self.number = number
     self.name = name
     self.onProblem = onProblem
     queue.qualityOfService = .userInitiated
   }
 
+  /// - Parameter number: What is written under the page in the window.
   @MainActor
   static func provider(
-    for page: Page, named name: String,
+    for page: Page, number: Int, named name: String,
     onProblem: @escaping @MainActor @Sendable (any Error) -> Void
   ) -> NSFilePromiseProvider {
-    let promise = PagePromise(page, name, onProblem)
+    let promise = PagePromise(page, number, name, onProblem)
     let provider = NSFilePromiseProvider(fileType: UTType.pdf.identifier, delegate: promise)
     // The provider doesn't hold its delegate.
     provider.userInfo = promise
@@ -40,15 +44,16 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
   func operationQueue(for provider: NSFilePromiseProvider) -> OperationQueue { queue }
 
   func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL) async throws {
-    try await Self.write(page, to: url, onProblem)
+    try await Self.write(page, number: number, to: url, onProblem)
   }
 
   static func write(
-    _ page: Page, to url: URL, _ onProblem: @escaping @MainActor @Sendable (any Error) -> Void
+    _ page: Page, number: Int, to url: URL,
+    _ onProblem: @escaping @MainActor @Sendable (any Error) -> Void
   ) async throws {
     do {
       let copy = try await Task.detached(priority: .userInitiated) {
-        try CheckedCopy.make(of: [page])
+        try CheckedCopy.make(of: [page], numbered: [number])
       }.value
       // Not over anything: Finder has already found a name that is free.
       try copy.data.write(to: url, options: .withoutOverwriting)

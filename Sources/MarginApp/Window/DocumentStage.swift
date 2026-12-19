@@ -13,8 +13,10 @@ final class DocumentStage: NSView {
   private let margin: OverlayHost<MarginPart>
   private let tray: OverlayHost<TrayPart>
   private let messages: OverlayHost<MessagePart>
+  /// It belongs to the window, and stays when the document goes.
+  weak var bar: OverlayHost<BarPart>?
   private let flights: OverlayHost<FlightsView>
-  private let carrier = Carrier()
+  let carrier = Carrier()
   /// The room a tool's options need above the tray, and its shadow under it.
   private static let trayRoom = CGSize(width: 900, height: 230)
 
@@ -22,10 +24,13 @@ final class DocumentStage: NSView {
     self.model = model
     let desk = DeskController(model)
     self.desk = desk
-    strip = OverlayHost(StripPart(model: model, pictures: desk.pictures, carrier: carrier))
-    margin = OverlayHost(MarginPart(model: model, state: desk.margin, place: desk.place))
-    tray = OverlayHost(TrayPart(model: model))
-    messages = OverlayHost(MessagePart(model: model, state: state))
+    let escape: () -> Void = { [weak desk] in desk?.escape() }
+    strip = OverlayHost(
+      StripPart(model: model, pictures: desk.pictures, carrier: carrier), onEscape: escape)
+    margin = OverlayHost(
+      MarginPart(model: model, state: desk.margin, place: desk.place), onEscape: escape)
+    tray = OverlayHost(TrayPart(model: model), onEscape: escape)
+    messages = OverlayHost(MessagePart(state: state), onEscape: escape)
     flights = OverlayHost(
       FlightsView(flights: desk.flights, place: desk.place) { [unowned desk] in desk.paperTop })
     super.init(frame: .zero)
@@ -35,14 +40,17 @@ final class DocumentStage: NSView {
     desk.scrollView.addSubview(
       margin, positioned: .below, relativeTo: desk.scrollView.verticalScroller)
     strip.takesAll = true
-    margin.isBesideTyping = true
-    tray.isBesideTyping = true
+    strip.takesKeyboard = true
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
     for part in [flights, strip, tray, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
+    desk.onLeave = { [weak self] backwards in
+      if let self { self.goOn(from: self.desk.view, backwards: backwards) }
+    }
+    desk.onLastEscape = { [weak state] in state?.endShown(nil) }
     takeFiles()
   }
 
@@ -82,9 +90,43 @@ final class DocumentStage: NSView {
     put(messages, CGRect(x: middle - 300, y: 0, width: 600, height: 170))
   }
 
+  // MARK: The keyboard
+
   /// Whether the keyboard is in the small pages at the left.
-  var isInStrip: Bool {
-    (window?.firstResponder as? NSView)?.isDescendant(of: strip) == true
+  var isInStrip: Bool { (window?.firstResponder as? NSView).map(isStrip) == true }
+
+  func isStrip(_ view: NSView) -> Bool { view.isDescendant(of: strip) }
+  func goToStrip() { window?.makeFirstResponder(strip) }
+
+  /// The parts of the window in the order Tab goes through them.
+  private var parts: [(view: NSView, isStop: Bool)] {
+    [
+      (desk.view, true), (strip, strip.isStop), (margin, margin.isStop), (tray, tray.isStop),
+      (messages, messages.isStop),
+    ] + (bar.map { [($0, $0.isStop)] } ?? [])
+  }
+
+  /// SwiftUI goes round and round within each of its views. Where there is nothing more in one of
+  /// them, this leads to the next part. Returns false if SwiftUI has another place for the keyboard.
+  func tab(backwards: Bool) -> Bool {
+    guard let first = window?.firstResponder as? NSView,
+      let part = parts.first(where: { first.isDescendant(of: $0.view) })?.view, part !== desk.view
+    else { return false }
+    // An input method may have a use for it.
+    if (first as? NSTextView)?.hasMarkedText() == true { return false }
+    let places = part.keyPlaces
+    let here = places.firstIndex { first.isDescendant(of: $0) }
+    if let here, places.indices.contains(here + (backwards ? -1 : 1)) { return false }
+    goOn(from: part, backwards: backwards)
+    return true
+  }
+
+  private func goOn(from part: NSView, backwards: Bool) {
+    let parts = backwards ? parts.reversed() : parts
+    guard let here = parts.firstIndex(where: { $0.view === part }) else { return }
+    let next = (parts[(here + 1)...] + parts[..<here]).first { $0.isStop }?.view ?? desk.view
+    let places = next === desk.view ? [] : next.keyPlaces
+    window?.makeFirstResponder((backwards ? places.last : places.first) ?? next)
   }
 
   func begin() {
@@ -95,18 +137,32 @@ final class DocumentStage: NSView {
 
   // MARK: Carrying pages out of the window
 
+  /// Whether the pointer is over something else than this window: Finder, the Dock, or the desktop.
+  /// Before that the pages stay in the hand, and can come back to the strip.
+  func hasLeft(at point: NSPoint) -> Bool {
+    window.map { carrier.windowUnder(point) != $0.windowNumber } ?? false
+  }
+
   /// Hands pages to the Mac's own dragging, so that Finder and other apps can take them.
-  func carryOut(_ ids: [Page.ID]) -> Bool {
-    guard let event = NSApp.currentEvent, event.type == .leftMouseDragged, window != nil else {
-      return false
+  ///
+  /// - Parameter place: Where the pointer is, from the top left of the strip.
+  func carryOut(_ ids: [Page.ID], to place: CGPoint) -> Bool {
+    guard let window, hasLeft(at: window.convertPoint(toScreen: strip.convert(place, to: nil)))
+    else { return false }
+    if let onHandOver = carrier.onHandOver {
+      onHandOver(ids)
+      return true
     }
+    guard let event = NSApp.currentEvent, event.type == .leftMouseDragged else { return false }
+    // Whatever was wrong with the last copy, this is another one.
+    model.unsay(DocumentModel.noCopy)
     let pages = ids.compactMap { model.page($0) }
     guard !pages.isEmpty else { return false }
     let items = pages.map { page -> NSDraggingItem in
       let number = (model.packet.index(of: page.id) ?? 0) + 1
       let promise = PagePromise.provider(
-        for: page, named: "\(model.name), page \(number)"
-      ) { [weak model] error in model?.show(error) }
+        for: page, number: number, named: Words.current.look.part(model.name, [number])
+      ) { [weak model] error in model?.saysNoCopy(error) }
       let item = NSDraggingItem(pasteboardWriter: promise)
       let size = CGSize(
         width: Measure.thumb, height: Measure.thumb * page.size.height / page.size.width)
@@ -121,6 +177,15 @@ final class DocumentStage: NSView {
     let session = beginDraggingSession(with: items, event: event, source: self)
     session.animatesToStartingPositionsOnCancelOrFail = true
     return true
+  }
+}
+
+extension NSView {
+  /// Everything in this view that the keyboard can go to, in order.
+  fileprivate var keyPlaces: [NSView] {
+    subviews.flatMap { view in
+      view.canBecomeKeyView && view.acceptsFirstResponder ? [view] : view.keyPlaces
+    }
   }
 }
 
@@ -149,6 +214,12 @@ extension DocumentStage: NSDraggingSource {
 @MainActor
 final class Carrier {
   weak var stage: DocumentStage?
+  /// The number of the window that lies on top at a place on the screen, of this app or another.
+  var windowUnder: (NSPoint) -> Int = {
+    NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)
+  }
+  /// Tools for developers take the pages here, so that the Mac has nothing to drag.
+  var onHandOver: (([Page.ID]) -> Void)?
 }
 
 extension DocumentModel {

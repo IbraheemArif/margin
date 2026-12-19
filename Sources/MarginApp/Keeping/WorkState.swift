@@ -24,16 +24,19 @@ public struct WorkState: Codable, Equatable, Sendable {
   public var document: ContentDigest
   public var work: SavedWork
   public var added: [Added]
+  /// Where the files that were added are, only so that no copy is ever saved over one of them.
+  public var originals: [String]
   public var blanks: Blanks
   public var glance: WorkGlance
 
   public init(
-    document: ContentDigest, work: SavedWork, added: [Added] = [], blanks: Blanks = Blanks(),
-    glance: WorkGlance = WorkGlance()
+    document: ContentDigest, work: SavedWork, added: [Added] = [], originals: [String] = [],
+    blanks: Blanks = Blanks(), glance: WorkGlance = WorkGlance()
   ) {
     self.document = document
     self.work = work
     self.added = added
+    self.originals = originals
     self.blanks = blanks
     self.glance = glance
   }
@@ -48,6 +51,9 @@ public struct WorkState: Codable, Equatable, Sendable {
     document = try values.decode(ContentDigest.self, forKey: .document)
     work = try values.decode(SavedWork.self, forKey: .work)
     added = try values.decode([Added].self, forKey: .added)
+    // One that can't be a place protects nothing, and is no reason to refuse the work.
+    originals = (try values.decodeIfPresent([String].self, forKey: .originals) ?? [])
+      .prefix(Limits.pages * 2).filter { $0.hasPrefix("/") && $0.utf8.count <= PATH_MAX }
     blanks = try values.decode(Blanks.self, forKey: .blanks)
     glance = try values.decode(WorkGlance.self, forKey: .glance)
     guard added.count <= Limits.pages * 2 else { throw Problem.savedWorkDamaged }

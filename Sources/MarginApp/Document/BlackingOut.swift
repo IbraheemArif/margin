@@ -21,23 +21,36 @@ public struct Cover: Equatable, Sendable {
   }
 }
 
+/// The same as something that was blacked out, where it can still be read.
+struct SameElsewhere {
+  /// What its message is called.
+  static let id = "elsewhere"
+  /// The black areas that it is about.
+  let marks: Set<Mark.ID>
+  /// How each page looked when it was read.
+  let places: [(place: FoundPlace, look: Page.Look)]
+}
+
 extension DocumentModel {
   /// Blacks out what was chosen, as one step, and looks whether the same is written elsewhere.
   public func blackOut(_ covers: [Cover], on page: Page.ID) {
     guard !covers.isEmpty else { return }
     let gesture = Packet.Gesture()
+    let marks = covers.map { Mark.blackout($0.area, text: $0.text) }
     let isDone = change { packet in
-      for cover in covers {
-        try packet.add(
-          .blackout(cover.area, text: cover.text), to: page, during: gesture)
-      }
+      for mark in marks { try packet.add(mark, to: page, during: gesture) }
     }
-    if isDone { offerTheSameElsewhere(covers.compactMap(\.text).joined(separator: " ")) }
+    guard isDone else { return }
+    // What it offered was about something else.
+    endOffer()
+    let text = covers.compactMap(\.text).joined(separator: " ")
+    offerTheSameElsewhere(text, as: Set(marks.map(\.id)))
   }
 
-  private func offerTheSameElsewhere(_ text: String) {
+  private func offerTheSameElsewhere(_ text: String, as marks: Set<Mark.ID>) {
     guard !text.isEmpty else { return }
     let pages = packet.pages
+    let looks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
     Task { [engines, weak self] in
       var found: [FoundPlace] = []
       // A number gives something away without the words beside it.
@@ -46,7 +59,7 @@ extension DocumentModel {
         self?.remember(more, sameAs: text)
         found += more.filter { place in !found.contains { $0.holds(place) } }
       }
-      self?.offer(found)
+      self?.offer(found.compactMap { place in looks[place.page].map { (place, $0) } }, as: marks)
     }
   }
 
@@ -58,27 +71,61 @@ extension DocumentModel {
     }
   }
 
-  private func offer(_ found: [FoundPlace]) {
-    let open = found.filter { place in
-      guard let page = page(place.page) else { return false }
+  /// The places that can still be read, on pages that still look the way they did.
+  private func open(_ places: [(place: FoundPlace, look: Page.Look)]) -> [FoundPlace] {
+    places.filter { place, look in
+      guard let page = page(place.page), page.look == look else { return false }
       let black = page.marks.compactMap(\.blackout?.area)
       return !place.areas.allSatisfy { area in black.contains { $0.contains(area) } }
-    }
-    guard let first = open.first, let number = packet.index(of: first.page) else { return }
-    let isOne = open.count == 1
-    say(
-      isOne
-        ? "The same is written on page \(number + 1)."
-        : "The same is written in \(open.count) more places.",
-      "It would still be in the copy.", kind: .problem,
-      button: isOne ? "Cover it too" : "Cover them too"
-    ) { [weak self] in self?.cover(open) }
+    }.map(\.place)
   }
 
-  private func cover(_ places: [FoundPlace]) {
+  /// What the offer says now, with the pages called by the numbers they have now. Nil if there is
+  /// nothing left to cover, or nothing that it would be the same as.
+  private func saying(_ offer: SameElsewhere) -> (title: String, detail: String, button: String)? {
+    let open = open(offer.places)
+    guard offer.marks.contains(where: { packet.page(with: $0) != nil }), let first = open.first,
+      let number = packet.index(of: first.page)
+    else { return nil }
+    let words = Words.current.elsewhere
+    let texts = Set(open.map(\.text.withoutLoosePunctuation))
+    return (
+      open.count == 1 ? words.onPage(number + 1) : words.inPlaces(open.count),
+      words.wouldStay(texts.count == 1 ? texts.first : nil),
+      open.count == 1 ? words.coverIt : words.coverThem
+    )
+  }
+
+  private func offer(
+    _ places: [(place: FoundPlace, look: Page.Look)], as marks: Set<Mark.ID>
+  ) {
+    let new = SameElsewhere(marks: marks, places: places)
+    guard let words = saying(new) else { return }
+    offer = new
+    say(
+      words.title, words.detail, kind: .problem, id: SameElsewhere.id, button: words.button
+    ) { [weak self] in self?.cover(places) }
+  }
+
+  /// The message goes when its reason is gone.
+  func updateOffer() {
+    guard let offer else { return }
+    guard let words = saying(offer) else { return endOffer() }
+    if !resay(SameElsewhere.id, words.title, words.detail, button: words.button) {
+      self.offer = nil
+    }
+  }
+
+  private func endOffer() {
+    offer = nil
+    unsay(SameElsewhere.id)
+  }
+
+  private func cover(_ places: [(place: FoundPlace, look: Page.Look)]) {
     let gesture = Packet.Gesture()
+    let open = open(places)
     change { packet in
-      for place in places {
+      for place in open {
         for area in place.areas {
           try packet.add(
             .blackout(

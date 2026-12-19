@@ -20,24 +20,39 @@ public struct TitleBar: View {
   private let leading: CGFloat
   @Binding private var find: FindState
   @Binding private var zoom: Double
-  private let onFit: (ZoomFit) -> Void
+  private let fitted: @MainActor () -> ZoomChoice?
+  private let onZoom: (ZoomChoice) -> Void
+  private let onZoomDragged: () -> Void
+  private let onTyped: () -> Void
   private let onFindStep: (FindStep) -> Void
   private let onSend: () -> Void
 
   @Themed private var theme
+  /// The cross that closes Find lies where the button was that opened it.
+  @State private var press = DoublePress()
 
   /// - Parameters:
   ///   - document: Nil while the window is empty.
   ///   - leading: Where the name starts. Make it smaller in full screen, where the window's buttons are gone.
+  ///   - zoom: The size of the pages. It is set while someone drags the number, and follows the hand.
+  ///   - fitted: Whether the pages fit the window, for the menu of sizes.
+  ///   - onZoom: A size was chosen.
+  ///   - onZoomDragged: The number was let go.
+  ///   - onTyped: A number was typed for the size, or wasn't after all. The keyboard can go back.
   public init(
     document: BarDocument?, leading: CGFloat = Measure.barLeading, find: Binding<FindState>, zoom: Binding<Double>,
-    onFit: @escaping (ZoomFit) -> Void, onFindStep: @escaping (FindStep) -> Void, onSend: @escaping () -> Void
+    fitted: @escaping @MainActor () -> ZoomChoice? = { nil }, onZoom: @escaping (ZoomChoice) -> Void,
+    onZoomDragged: @escaping () -> Void = {}, onTyped: @escaping () -> Void = {},
+    onFindStep: @escaping (FindStep) -> Void, onSend: @escaping () -> Void
   ) {
     self.document = document
     self.leading = leading
     _find = find
     _zoom = zoom
-    self.onFit = onFit
+    self.fitted = fitted
+    self.onZoom = onZoom
+    self.onZoomDragged = onZoomDragged
+    self.onTyped = onTyped
     self.onFindStep = onFindStep
     self.onSend = onSend
   }
@@ -66,18 +81,20 @@ public struct TitleBar: View {
         Spacer(minLength: 24)
         HStack(spacing: 0) {
           if find.isOpen {
-            FindField(find: $find, onStep: onFindStep)
+            FindField(find: $find, press: press, onStep: onFindStep)
               .transition(theme.arrival(x: 12))
           } else {
             QuietButton(name: words.find, help: Words.current.general.withKey(words.find, "⌘F")) {
-              find.isOpen = true
+              if !press.isSecond(on: FindField.press) { find.isOpen = true }
             } label: {
               Icon(.find, size: theme.icon(18)).foregroundStyle(theme.soft.color)
             }
             .transition(.opacity)
           }
-          ZoomControl(zoom: $zoom, onFit: onFit)
-            .padding(.leading, 6)
+          ZoomControl(
+            zoom: $zoom, fitted: fitted, onChoose: onZoom, onDragged: onZoomDragged, onTyped: onTyped
+          )
+          .padding(.leading, 6)
           MarginButton(words.send, kind: .cream, casts: [CastShadow(y: 2, blur: 6, strength: 0.4)], action: onSend)
             .disabled(!document.canSend)
             .padding(.leading, 14)

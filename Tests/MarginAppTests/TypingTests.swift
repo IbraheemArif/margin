@@ -281,15 +281,35 @@ extension WindowTests {
     }
   }
 
-  @Test("Delete in an empty blank says that it isn't one, and it can be put back")
+  @Test("Delete only empties a blank. That it isn't one is said in its menu, and can be put back")
   func ignoring() async throws {
     try await Desk.work(.form) { desk in
       desk.hand.press(.tab)
+      desk.hand.type("Nora")
+      for _ in 0..<9 { desk.hand.press(.delete, isHeld: true) }
+      #expect(desk.model.typedText.isEmpty && desk.model.typing != nil)
+      #expect(desk.model.waitingCount == 8 && desk.model.message == nil)
+      desk.hand.press(.escape)
+      // The box is lit, and Delete leaves that as well.
+      desk.model.goToBlank(BlankPlace(page: desk.pages[0].id, blank: "cat"))
       desk.hand.press(.delete)
-      #expect(desk.model.waitingCount == 7 && desk.model.activeBlank == nil)
-      #expect(desk.model.message?.action == "Put back")
-      desk.model.answerMessage()
       #expect(desk.model.waitingCount == 8)
+      desk.hand.press(.escape)
+
+      let place = desk.hand.onPage(0, 100, 115)
+      for _ in 0..<2 {
+        let menu = try #require(desk.hand.menu(at: place))
+        #expect(menu.items.first?.title == "Not a Blank")
+        menu.performActionForItem(at: 0)
+        #expect(desk.model.waitingCount == 7 && desk.model.message?.action == "Put back")
+        desk.model.answerMessage()
+        #expect(desk.model.waitingCount == 8)
+      }
+      // Long after that, a click there with Fill brings it back.
+      desk.hand.menu(at: place)?.performActionForItem(at: 0)
+      desk.model.endMessage(nil)
+      desk.hand.click(place)
+      #expect(desk.model.waitingCount == 8 && desk.model.typing != nil)
     }
   }
 

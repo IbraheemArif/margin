@@ -38,6 +38,23 @@ final class WindowState {
   }
 
   func unsay(_ id: String) { notices.removeAll { $0.message.id == id } }
+  /// Another file is opened here, so nothing about the last one is of interest any more.
+  func unsayOpening() { notices.removeAll { !$0.isAboutEverything } }
+
+  /// One message at a time: what just happened to the document, then a question about it, and then
+  /// anything else.
+  var shown: MarginMessage? { model?.message ?? model?.question?.message() ?? message }
+
+  /// The same for the one that is shown.
+  func endShown(_ answer: MarginMessage.Answer?) {
+    if let model, model.message != nil {
+      model.endMessage(answer)
+    } else if let model, model.question != nil {
+      model.endQuestion(answer)
+    } else {
+      endMessage(answer)
+    }
+  }
 
   /// The message was closed, or one of its buttons was pressed.
   func endMessage(_ answer: MarginMessage.Answer?) {

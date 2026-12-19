@@ -91,7 +91,7 @@ public final class Keeper {
       Task { @MainActor in self?.heard(report) }
     }
     problem = nil
-    unsay("store")
+    unsay(Notice.store)
     return store
   }
 

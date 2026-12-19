@@ -78,6 +78,16 @@ public final class SourceFile: Sendable {
   public func isSameFile(as destination: URL) -> Bool {
     Original(url: url, identity: identity).isSameFile(as: destination)
   }
+
+  /// Nobody knows where a file is that was added before the work was brought back, if it isn't where it
+  /// was. Then what is in it says that it is this one.
+  func hasMoved(to destination: URL) -> Bool {
+    let destination = destination.resolvingSymlinksInPath()
+    guard identity == nil,
+      (try? destination.resourceValues(forKeys: [.fileSizeKey]).fileSize) == contents.count
+    else { return false }
+    return (try? Data(contentsOf: destination)).map { ContentDigest(of: $0) } == digest
+  }
 }
 
 /// A file that was opened or added, and must never be written to.

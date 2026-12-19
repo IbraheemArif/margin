@@ -23,11 +23,19 @@ public final class Windows {
     engines.keeper.add(self)
   }
 
-  /// The one the person works in.
-  var front: DocumentWindowController? {
-    all.first { $0.window?.isKeyWindow == true } ?? all.first { $0.window?.isMainWindow == true }
-      ?? all.last
+  /// Tools for developers are told of each window before it is shown.
+  package var onMake: ((DocumentWindowController) -> Void)?
+
+  /// Those that can be seen, from the front to the back. Settings, help and other apps may lie over
+  /// all of them.
+  private var inOrder: [DocumentWindowController] {
+    NSApplication.shared.orderedWindows.compactMap { window in
+      all.first { $0.window === window }
+    }
   }
+
+  /// The one the person works in.
+  var front: DocumentWindowController? { inOrder.first ?? all.last }
 
   @discardableResult
   func showEmpty() -> DocumentWindowController {
@@ -55,6 +63,7 @@ public final class Windows {
     }
     for notice in unsaid { controller.state.say(notice) }
     unsaid = []
+    onMake?(controller)
     return controller
   }
 
@@ -83,11 +92,24 @@ public final class Windows {
   }
 
   private func free(_ preferred: DocumentWindowController?) -> DocumentWindowController {
-    let free = preferred?.isFree == true ? preferred : all.first { $0.isFree }
+    let free = preferred?.isFree == true ? preferred : (inOrder + all).first { $0.isFree }
     let controller = free ?? make()
-    if free == nil { controller.isOnlyForOneFile = true }
+    if free == nil {
+      controller.onGiveUp = { [weak self] in self?.giveUp($0, saying: $1) ?? false }
+    }
     controller.showWindow(nil)
     return controller
+  }
+
+  /// A window was made for a file, and there is nothing to show in it. It goes, and the one behind it
+  /// says why. The only window of the app stays.
+  private func giveUp(_ empty: DocumentWindowController, saying notice: Notice?) -> Bool {
+    guard let other = (inOrder + all).first(where: { $0 !== empty }) else { return false }
+    // It may have been told something about another file that was opened together with this one.
+    for said in empty.state.notices where !said.isAboutEverything { other.state.say(said) }
+    if let notice { other.state.say(notice) }
+    empty.window?.close()
+    return true
   }
 
   /// Returns false if no window has this document.

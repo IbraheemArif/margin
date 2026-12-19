@@ -141,6 +141,20 @@ public struct DeskLayout: Equatable, Sendable {
     return index
   }
 
+  /// The page someone reads when the desk is scrolled to a height.
+  ///
+  /// They read a little above the middle of the window. Near the beginning and the end of the
+  /// document that place goes on to the edge of the window, so that the first page and the last one
+  /// have their turn as well, however short they are.
+  public func pageRead(scrolled y: CGFloat) -> Int? {
+    let (height, end) = (viewport.height, size.height - viewport.height)
+    guard end > 0 else { return sheets.isEmpty ? nil : 0 }
+    let (above, below) = (max(y, 0), max(end - y, 0))
+    let seen =
+      end < height ? height * min(above / end, 1) : max(min(above, height * 0.4), height - below)
+    return nearestPage(to: above + seen)
+  }
+
   /// The height of a gap between two pages, or of the foot of the last one.
   public func gap(before index: Int) -> CGFloat {
     guard !sheets.isEmpty else { return paperTop }
@@ -152,7 +166,8 @@ public struct DeskLayout: Equatable, Sendable {
 
 /// How large the pages are shown.
 public enum ZoomRule: Equatable, Sendable {
-  /// Comfortable to read, and never wider than the window.
+  /// Comfortable to read, and never wider than the window. A document is opened like this, and then
+  /// keeps its size.
   case opening
   case width
   /// One page at a time.

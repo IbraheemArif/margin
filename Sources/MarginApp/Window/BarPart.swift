@@ -1,3 +1,4 @@
+import AppKit
 import MarginUI
 import SwiftUI
 
@@ -5,9 +6,9 @@ import SwiftUI
 struct BarPart: View {
   let state: WindowState
   let keeper: Keeper
-  let zoom: () -> DeskPlace?
-  let onZoom: (Double) -> Void
-  let onFit: (ZoomFit) -> Void
+  let desk: () -> DeskController?
+  /// The keyboard was in the bar for a moment, and can go back.
+  let onTyped: () -> Void
 
   /// Says no more than is so.
   private func status(of model: DocumentModel) -> String {
@@ -32,11 +33,13 @@ struct BarPart: View {
         model?.setFind($0)
       },
       zoom: Binding {
-        zoom()?.zoom ?? 1
+        desk()?.place.zoom ?? 1
       } set: {
-        onZoom($0)
+        desk()?.dragSize(to: $0)
       },
-      onFit: onFit, onFindStep: { model?.findStep($0) }, onSend: { model?.send(aim: .send) }
+      fitted: { desk()?.fitted }, onZoom: { desk()?.show($0) },
+      onZoomDragged: { desk()?.endSizeDrag() }, onTyped: onTyped,
+      onFindStep: { model?.findStep($0) }, onSend: { model?.send(aim: .send) }
     )
     .frame(maxHeight: .infinity, alignment: .top)
   }
@@ -89,12 +92,13 @@ struct SheetPart: View {
   let person: Person
   let onPassword: (URL, String) -> Void
   let onCancelPassword: () -> Void
-  let onShare: () -> Void
+  let onShare: (NSView?) -> Void
   let onSave: () -> Void
   let onPrint: () -> Void
   let onForget: () -> Void
 
   @Themed private var theme
+  @State private var holdsWork = false
 
   var body: some View {
     ZStack {
@@ -106,7 +110,7 @@ struct SheetPart: View {
         .transition(theme.arrival(y: 8))
       }
       if let model = state.model, let sheet = model.sheet {
-        Veil { model.closeSheet() }
+        Veil { if !holdsWork { model.closeSheet() } }
           .transition(.opacity)
         card(sheet, model)
       }
@@ -120,6 +124,7 @@ struct SheetPart: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .onPreferenceChange(HoldsWork.self) { [$holdsWork] in $holdsWork.wrappedValue = $0 }
     .animation(theme.animation(.slip), value: state.model?.sheet?.kind)
     .animation(theme.animation(.slip), value: state.phase)
     .animation(theme.animation(.slip), value: state.forgetting)
@@ -129,7 +134,8 @@ struct SheetPart: View {
     switch sheet {
     case .lastLook(let look):
       LastLook(
-        state: look, aim: model.aim, onSend: onShare, onSave: onSave, onPrint: onPrint,
+        state: look, aim: model.aim, progress: model.lookProgress, lines: model.lookLines,
+        problem: model.lookProblem, onSend: onShare, onSave: onSave, onPrint: onPrint,
         onRetry: { model.send() }, onClose: { model.closeSheet() }
       )
       .padding(.top, Measure.bar + 6)

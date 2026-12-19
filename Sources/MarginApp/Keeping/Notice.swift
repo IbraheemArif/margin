@@ -8,8 +8,11 @@ struct Notice {
   var message: MarginMessage
   var onAnswer: @MainActor (MarginMessage.Answer) -> Void = { _ in }
   /// And not only about the file that was to be opened in this window.
-  var isAboutEverything: Bool { message.id != Self.opening }
+  var isAboutEverything: Bool { !message.id.hasPrefix(Self.opening) }
+  /// How the names of all messages begin that are about opening a file.
   static let opening = "opening"
+  /// The name of the one that says that the store doesn't open.
+  static let store = "store"
 
   init(
     _ saying: Words.Saying, _ kind: MarginMessage.Kind = .problem, id: String = UUID().uuidString,
@@ -26,6 +29,8 @@ struct Notice {
 private var words: Words.Keeping { Words.current.keeping }
 
 extension Notice {
+  init(_ message: MarginMessage) { self.message = message }
+
   /// The store doesn't open, and everything is kept in memory until it does.
   static func storeIsClosed(
     _ error: any Error, open: @escaping @MainActor (PrivateStore.LostKey) -> Void
@@ -35,7 +40,7 @@ extension Notice {
     let button =
       isLost ? words.startAgain : problem == .madeByNewerVersion ? nil : words.tryAgain
     return Notice(
-      Words.Saying(words.closed, "\(reason(for: error)) \(words.closedMeans)"), id: "store",
+      Words.Saying(words.closed, "\(reason(for: error)) \(words.closedMeans)"), id: store,
       button: button
     ) { _ in open(isLost ? .startAgain : .explain) }
   }

@@ -61,7 +61,10 @@ extension Words {
       drawing: "not drawn yet",
       moveUp: "Move up",
       moveDown: "Move down",
-      carried: { $0 == 1 ? "1 page" : "\($0) pages" }),
+      carried: { $0 == 1 ? "1 page" : "\($0) pages" },
+      notAdded: { names($0) + " can’t be added." },
+      notAddedBecause: { "\(names($0)): \($1)" },
+      lockedDetail: "Open it by itself, and send yourself a copy without a password."),
     margin: Margin(
       margin: "Margin",
       use: "Use",
@@ -88,6 +91,7 @@ extension Words {
         return sentence.prefix(1).uppercased() + sentence.dropFirst()
       },
       ready: "Nothing is waiting for you.",
+      position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
       above: { "\($0) more above" },
       below: { "\($0) more below" },
       further: { place in place.map { "Further down, \($0)" } ?? "Further down" },
@@ -95,6 +99,14 @@ extension Words {
       beingFilled: "being filled",
       heldBack: "held back",
       goHint: "Goes to it on the page."),
+    elsewhere: Elsewhere(
+      onPage: { "The same is written on page \($0)." },
+      inPlaces: { "The same is written in \($0) more places." },
+      wouldStay: { text in
+        "\(text.map { "“\($0.count > 60 ? $0.prefix(57) + "…" : $0)”" } ?? "It") would still be in the copy."
+      },
+      coverIt: "Cover it too",
+      coverThem: "Cover them too"),
     look: Look(
       title: "One last look.",
       workingTitle: "One last look.",
@@ -102,6 +114,22 @@ extension Words {
       failedTitle: "No copy was made.",
       ready: "This is what is in the copy. Yours stays as it is.",
       working: "Making the copy and reading it back.",
+      progress: { progress in
+        let page = "page \(progress.page) of \(progress.count)"
+        return progress.isReading ? "Reading \(page) back." : "Making \(page)."
+      },
+      canStill: { aim, left in
+        let can =
+          switch aim {
+          case .send: "send"
+          case .save: "save"
+          case .print: "print"
+          }
+        return "\(left). You can still \(can) it."
+      },
+      notSaved: "It wasn’t saved.",
+      notSent: "It wasn’t sent.",
+      saved: { "Saved as “\($0)”." },
       send: "Send",
       sendAnyway: "Send anyway",
       save: "Save…",
@@ -135,6 +163,7 @@ extension Words {
       delete: "Delete",
       noneKept: "No signature yet",
       noneKeptDetail: "The first time you sign, it is kept here for the next time.",
+      noneKeptForNowDetail: "The first time you sign, it is kept here until you quit.",
       new: "Draw a new one"),
     password: Password(
       title: "This PDF is locked.",
@@ -153,6 +182,7 @@ extension Words {
     details: Details(
       title: "Your details.",
       explanation: "Offered when a blank asks for one. They stay on this Mac.",
+      forNowExplanation: "Offered when a blank asks for one. Right now they are kept only until you quit.",
       name: "Your name",
       phone: "Phone",
       email: "Email",
@@ -206,6 +236,8 @@ extension Words {
       noWords: "There are no words on this page.",
       noWordsDetail: "It may be a picture of a page. You can still draw on it.",
       allWords: "All words on this page are selected."),
+    typing: Typing(
+      notCounted: { "“\($0)” isn’t counted any more." }),
     goToPage: GoToPage(
       title: "Go to a page.",
       explanation: { "Type a number from 1 to \($0)." },
@@ -215,9 +247,16 @@ extension Words {
       copy: "Copy",
       lookUp: { "Look Up “\($0)”" },
       highlight: "Highlight",
+      notABlank: "Not a Blank",
+      turnRight: { $0 > 1 ? "Turn \($0) Pages Right" : "Turn Page Right" },
+      turnLeft: { $0 > 1 ? "Turn \($0) Pages Left" : "Turn Page Left" },
+      moveUp: { $0 > 1 ? "Move \($0) Pages Up" : "Move Page Up" },
+      moveDown: { $0 > 1 ? "Move \($0) Pages Down" : "Move Page Down" },
+      holdBack: { $0 > 1 ? "Hold Back \($0) Pages" : "Hold Back Page" },
       print: "Print…",
-      savePages: { $0 == 1 ? "Save Page as PDF…" : "Save Pages as PDF…" },
+      savePages: { $0 > 1 ? "Save \($0) Pages as PDF…" : "Save Page as PDF…" },
       goToPage: "Go to Page…",
+      choosePages: "Choose Pages",
       helpMenu: "Help",
       help: { "\($0) Help" },
       report: "Report a Problem"),
@@ -251,6 +290,13 @@ extension Words {
     if pages.count > 2, last - first == pages.count - 1 { return "pages \(first) to \(last)" }
     if pages.count > 6 { return "\(pages.count) pages" }
     return "pages " + pages.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
+  }
+
+  /// *“A.pdf”, “B.pdf” and “C.pdf”*. More names than a few would make a message nobody reads.
+  private static func names(_ files: [String]) -> String {
+    let names = files.prefix(files.count > 4 ? 3 : 4).map { "“\($0)”" }
+    let all = files.count > 4 ? names + ["\(files.count - 3) more"] : names
+    return (all.count > 1 ? all.dropLast().joined(separator: ", ") + " and " : "") + (all.last ?? "")
   }
 
   private static func keptParts(documents: Int, signatures: Int, details: Int) -> [String] {

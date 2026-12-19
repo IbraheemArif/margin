@@ -57,6 +57,24 @@ struct HandlingTests {
       settle(1)
     }
 
+    func key(_ letters: String, _ code: UInt16) {
+      time += 0.02
+      let event = NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: time, windowNumber: window.windowNumber,
+        context: nil, characters: letters, charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code)
+      if let event { window.sendEvent(event) }
+      settle(1)
+    }
+
+    /// The first thing that scrolls.
+    var scrollView: NSScrollView? {
+      func find(_ view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        return view as? NSScrollView ?? view.subviews.lazy.compactMap(find).first
+      }
+      return find(window.contentView)
+    }
+
     func click(_ point: CGPoint) {
       send(.leftMouseDown, point)
       send(.leftMouseUp, point)
@@ -111,7 +129,49 @@ struct HandlingTests {
     let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 620))
     stage.click(CGPoint(x: 66, y: 200))
     #expect(desk.current == "2")
-    #expect(desk.selection == ["2"])
+    #expect(desk.selection.isEmpty, "that is for Command and Shift")
+  }
+
+  @Test("A hand that shakes a little during a click still goes to the page")
+  func shakyPageClick() {
+    let desk = Desk()
+    let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 620))
+    stage.drag([CGPoint(x: 66, y: 200), CGPoint(x: 69, y: 203), CGPoint(x: 70, y: 205)])
+    #expect(desk.current == "2")
+    #expect(desk.order == ["1", "2", "3", "4"])
+  }
+
+  @Test("Escape puts a page that is carried back where it was")
+  func pageDragCalledOff() {
+    let desk = Desk()
+    let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 620))
+    stage.send(.leftMouseDown, CGPoint(x: 66, y: 60))
+    for y in [70, 160, 300, 330] { stage.send(.leftMouseDragged, CGPoint(x: 66, y: y)) }
+    stage.key("\u{1B}", 53)
+    // The rest of the way does nothing, however far it goes.
+    for y in [350, 420] { stage.send(.leftMouseDragged, CGPoint(x: 66, y: y)) }
+    stage.send(.leftMouseUp, CGPoint(x: 66, y: 420))
+    stage.settle(30)
+    #expect(desk.order == ["1", "2", "3", "4"])
+    // And the next one is as good as any.
+    stage.drag([60, 70, 100, 160, 230, 300, 330].map { CGPoint(x: 66, y: $0) })
+    #expect(desk.order == ["2", "3", "1", "4"])
+  }
+
+  @Test("A page that is held stays under the pointer while a wheel turns the list")
+  func pageDragWithAWheel() throws {
+    let desk = Desk()
+    desk.order = (1...12).map(String.init)
+    let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 620))
+    stage.send(.leftMouseDown, CGPoint(x: 66, y: 60))
+    for y in [70, 160, 300] { stage.send(.leftMouseDragged, CGPoint(x: 66, y: y)) }
+    let list = try #require(stage.scrollView)
+    list.contentView.scroll(to: CGPoint(x: list.contentView.bounds.minX, y: 5 * 141))
+    list.reflectScrolledClipView(list.contentView)
+    stage.settle()
+    stage.send(.leftMouseUp, CGPoint(x: 66, y: 300))
+    stage.settle(30)
+    #expect(desk.order.firstIndex(of: "1") == 7, "\(desk.order)")
   }
 
   @Test("A page carried down lands in the gap it was let go over")
@@ -137,7 +197,36 @@ struct HandlingTests {
 
   struct ZoomStage: View {
     @Bindable var desk: Desk
-    var body: some View { ZoomControl(zoom: $desk.zoom) { _ in } }
+    var body: some View {
+      ZoomControl(zoom: $desk.zoom, fitted: { .width }) { desk.log.append("\($0)") }
+    }
+  }
+
+  /// What the menu of sizes offers instead of opening it.
+  private func menus(_ work: () -> Void) -> [[MenuAnchor.Item]] {
+    var shown: [[MenuAnchor.Item]] = []
+    MenuAnchor.onShow = { shown.append($0) }
+    defer { MenuAnchor.onShow = nil }
+    work()
+    return shown
+  }
+
+  @Test("A click on the zoom opens its menu, also if the hand shakes, and not if it thinks better of it")
+  func zoomClick() throws {
+    let desk = Desk()
+    let stage = Stage(ZoomStage(desk: desk), size: CGSize(width: 400, height: 200))
+    let shaky = menus { stage.drag([CGPoint(x: 200, y: 100), CGPoint(x: 204, y: 102), CGPoint(x: 205, y: 101)]) }
+    #expect(shaky.count == 1 && desk.zoom == 1)
+    let backedOut = menus { stage.drag([CGPoint(x: 200, y: 100), CGPoint(x: 200, y: 130), CGPoint(x: 201, y: 180)]) }
+    #expect(backedOut.isEmpty && desk.zoom == 1)
+
+    // The menu ticks what is so, and asks for sizes instead of setting them.
+    let items = try #require(shaky.first)
+    var ticked: [String] = []
+    for case .choice(let title, let isOn, let action) in items where isOn || title == "200%" {
+      if isOn { ticked.append(title) } else { action() }
+    }
+    #expect(ticked == ["Fit the width"] && desk.log == ["size(2.0)"] && desk.zoom == 1)
   }
 
   @Test("Dragging the zoom changes it smoothly")
@@ -145,7 +234,8 @@ struct HandlingTests {
     let desk = Desk()
     let stage = Stage(ZoomStage(desk: desk), size: CGSize(width: 400, height: 60))
     stage.drag([200, 210, 250, 290].map { CGPoint(x: $0, y: 30) })
-    #expect(abs(desk.zoom - ZoomScale.dragged(from: 1, by: 90)) < 0.001)
+    // It counts from where the drag was sure to be one, so that nothing jumps.
+    #expect(abs(desk.zoom - ZoomScale.dragged(from: 1, by: 80)) < 0.001)
   }
 
   struct NoteStage: View {

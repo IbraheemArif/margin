@@ -28,14 +28,20 @@ public enum FindStep: Sendable {
 /// The find field, opened in the bar where the button was.
 public struct FindField: View {
   @Binding private var find: FindState
+  private let press: DoublePress
   private let onStep: (FindStep) -> Void
 
   @Themed private var theme
   @FocusState private var isFocused: Bool
   @Environment(\.controlPose) private var pose
 
-  public init(find: Binding<FindState>, onStep: @escaping (FindStep) -> Void) {
+  /// What a press on the cross and on the button that opens this is called. They lie in the same place, so a double
+  /// click on one never does the opposite with its second half.
+  static let press = "find"
+
+  public init(find: Binding<FindState>, press: DoublePress = DoublePress(), onStep: @escaping (FindStep) -> Void) {
     _find = find
+    self.press = press
     self.onStep = onStep
   }
 
@@ -71,7 +77,7 @@ public struct FindField: View {
       arrow(.previous, name: words.previous, key: "⇧⌘G", step: .previous)
       arrow(.next, name: words.next, key: "⌘G", step: .next)
       QuietButton(name: words.closeFind, size: CGSize(width: 26, height: 26), corner: 5) {
-        close()
+        if !press.isSecond(on: Self.press) { close() }
       } label: {
         Icon(.close, size: 14).foregroundStyle(theme.soft.color)
       }

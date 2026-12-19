@@ -20,6 +20,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       let shape = DrawShape.allCases.indices.contains(item.tag) ? DrawShape.allCases[item.tag] : nil
       item.state = model.tool == .draw && model.options.draw.shape == shape ? .on : .off
       return true
+    case #selector(printDocument(_:)): return !hasPanel
     case #selector(duplicateMark(_:)): return !model.looseMarks.isEmpty
     case #selector(delete(_:)): return !model.selectedMarks.isEmpty
     case #selector(copy(_:)): return canCopy
@@ -29,9 +30,22 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(findNext(_:)), #selector(findPrevious(_:)): return model.currentFound != nil
     case #selector(nextBlank(_:)), #selector(previousBlank(_:)): return !model.allBlanks.isEmpty
     case #selector(useSuggestion(_:)): return activeSuggestion != nil
+    case #selector(turnRight(_:)):
+      item.title = Words.current.menus.turnRight(model.chosenPages.count)
+      return true
+    case #selector(turnLeft(_:)):
+      item.title = Words.current.menus.turnLeft(model.chosenPages.count)
+      return true
+    case #selector(movePagesUp(_:)):
+      item.title = Words.current.menus.moveUp(model.chosenPages.count)
+      return true
+    case #selector(movePagesDown(_:)):
+      item.title = Words.current.menus.moveDown(model.chosenPages.count)
+      return true
     case #selector(holdBackPages(_:)):
+      item.title = Words.current.menus.holdBack(model.chosenPages.count)
       return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
-    case #selector(putBackLast(_:)): return !model.packet.heldBack.isEmpty
+    case #selector(putBackLast(_:)): return model.lastHeldBack != nil
     case #selector(savePages(_:)):
       item.title = Words.current.menus.savePages(model.chosenPages.count)
       return !model.chosenPages.isEmpty
@@ -87,17 +101,19 @@ extension DocumentWindowController: NSMenuItemValidation {
       }
     }
   }
-  @objc func find(_ sender: Any?) { model?.openFind() }
+  @objc func find(_ sender: Any?) {
+    if model?.find.isOpen == true { goToFindField() } else { model?.openFind() }
+  }
   @objc func findNext(_ sender: Any?) { model?.findStep(.next) }
   @objc func findPrevious(_ sender: Any?) { model?.findStep(.previous) }
 
   // MARK: View
 
-  @objc func actualSize(_ sender: Any?) { desk?.setZoom(1, isGentle: true) }
-  @objc func zoomIn(_ sender: Any?) { desk?.stepZoom(up: true) }
-  @objc func zoomOut(_ sender: Any?) { desk?.stepZoom(up: false) }
-  @objc func fitWidth(_ sender: Any?) { desk?.fit(.width) }
-  @objc func fitPage(_ sender: Any?) { desk?.fit(.page) }
+  @objc func actualSize(_ sender: Any?) { desk?.show(.size(1)) }
+  @objc func zoomIn(_ sender: Any?) { desk?.show(.larger) }
+  @objc func zoomOut(_ sender: Any?) { desk?.show(.smaller) }
+  @objc func fitWidth(_ sender: Any?) { desk?.show(.width) }
+  @objc func fitPage(_ sender: Any?) { desk?.show(.page) }
 
   // MARK: Tools
 
@@ -136,6 +152,11 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func nextPage(_ sender: Any?) { model?.goToPage(after: 1) }
   @objc func previousPage(_ sender: Any?) { model?.goToPage(after: -1) }
   @objc func askForPage(_ sender: Any?) { model?.askForPage() }
+  /// Moves the keyboard to the pages at the left, from wherever it is.
+  @objc func choosePages(_ sender: Any?) {
+    model?.endTyping()
+    stage?.goToStrip()
+  }
 }
 
 extension DocumentModel {
@@ -164,10 +185,7 @@ extension DocumentModel {
     movePages(chosen, to: gap)
   }
 
-  func putBackLast() {
-    guard let last = packet.heldBack.last else { return }
-    putBack(last.id)
-  }
+  func putBackLast() { if let lastHeldBack { putBack(lastHeldBack) } }
 
   func useOriginals(_ pages: [Page.ID]) {
     change(moves: true) { packet in

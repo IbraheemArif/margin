@@ -30,8 +30,8 @@ public final class Flights {
     guard let index = all.firstIndex(where: { $0.id == flight.id }) else {
       return all.append(flight)
     }
-    all[index].goesToMargin = flight.goesToMargin
-    if flight.goesToMargin { all[index].note = flight.note } else { all[index].page = flight.page }
+    (all[index].goesToMargin, all[index].page, all[index].note) =
+      (flight.goesToMargin, flight.page, flight.note)
   }
 
   func land(_ id: Page.ID) {

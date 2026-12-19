@@ -46,8 +46,10 @@ public final class Saver {
   /// Called when it begins to fail, when it fails for another reason, and with nil when it works again.
   @ObservationIgnored var onProblem: ((any Error)?) -> Void = { _ in }
   @ObservationIgnored private var told: String?
-  /// Called once, when the document is kept for the first time since it was opened.
-  @ObservationIgnored var onFirstKept: () -> Void = {}
+  /// Called when the document is kept for the first time since it was opened, and after that whenever
+  /// nothing has changed for a moment.
+  @ObservationIgnored var onKept: () -> Void = {}
+  @ObservationIgnored private var wasKept = false
 
   package struct Content {
     var state: WorkState
@@ -157,8 +159,8 @@ public final class Saver {
 
   private func succeeded() {
     failures = 0
-    onFirstKept()
-    onFirstKept = {}
+    if !wasKept { onKept() }
+    wasKept = true
     if told != nil {
       told = nil
       onProblem(nil)
@@ -169,6 +171,7 @@ public final class Saver {
       try? await Task.sleep(until: lastChange + Self.rest, clock: .continuous)
       guard let self, !Task.isCancelled, saved == changes else { return }
       standing = .kept
+      onKept()
     }
   }
 

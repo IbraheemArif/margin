@@ -47,12 +47,25 @@ public final class DocumentModel {
 
   // MARK: Said to the person
 
-  public internal(set) var message: MarginMessage?
+  /// What is said about the document, the newest last. Whatever waits for an answer or went wrong is
+  /// seen again once the newer one is gone.
+  private var said: [Said] = []
   /// Whether earlier work belongs to this document, which only the person can say.
   public internal(set) var question: WorkQuestion?
-  public internal(set) var sheet: DocumentSheet?
+  public internal(set) var sheet: DocumentSheet? {
+    didSet {
+      guard sheet == nil else { return }
+      let waiting = afterSheet
+      afterSheet = []
+      for next in waiting { next.resume() }
+    }
+  }
   /// Whether the copy is meant to be sent or saved.
   public internal(set) var aim = LastLook.Aim.send
+  /// How far it is, if it takes a while.
+  public internal(set) var lookProgress: LookProgress?
+  /// Why the copy on the slip couldn't leave.
+  public internal(set) var lookProblem: Words.Saying?
   public internal(set) var sentAt: Date?
 
   /// Keeps all of this, and says how much of it is safe.
@@ -72,7 +85,9 @@ public final class DocumentModel {
   @ObservationIgnored let texts: PageTexts
   /// Draws what the model says. It is told at once, so that nothing it shows is a frame late.
   @ObservationIgnored public weak var desk: (any DeskShowing)?
-  @ObservationIgnored var messageAction: (MarginMessage.Answer) -> Void = { _ in }
+  /// Those who wait until no sheet is open.
+  @ObservationIgnored var afterSheet: [CheckedContinuation<Void, Never>] = []
+  @ObservationIgnored private(set) var isClosed = false
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
   @ObservationIgnored var finding: Task<Void, Never>?
@@ -81,11 +96,16 @@ public final class DocumentModel {
   /// Where the same as something blacked out is written, as the person was told, and how the page
   /// looked then.
   @ObservationIgnored var toldPlaces: [(place: MarginCore.LastLook.Place, look: Page.Look)] = []
+  /// What the message is about that offers to cover the same elsewhere.
+  @ObservationIgnored var offer: SameElsewhere?
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
   /// Shows the print panel.
   @ObservationIgnored var onPrint: (CheckedCopy) -> Void = { _ in }
   @ObservationIgnored var heldNames: [String: String] = [:]
+  /// What was held back since the document was opened, the last one at the end.
+  @ObservationIgnored var heldInOrder: [HeldItem.ID] = []
+  @ObservationIgnored var heldBefore: [HeldItem.ID] = []
   @ObservationIgnored var typingPace = TypingPace()
   /// Where new text will begin. It isn't a mark before something was typed.
   @ObservationIgnored public var textStart = TextStart()
@@ -123,16 +143,17 @@ public final class DocumentModel {
   /// `moves` is true if the person should see things go from where they were to where they are now.
   @discardableResult
   func change(moves: Bool = false, _ work: (inout Packet) throws -> Void) -> Bool {
-    do {
-      try work(&packet)
-    } catch {
-      show(error)
-      // A part may have been done. The desk shows the packet, whatever is in it now.
-      settle(moves: moves)
-      return false
-    }
+    let sent = sentAt == nil ? nil : packet.pages
+    var problem: (any Error)?
+    do { try work(&packet) } catch { problem = error }
+    // What was sent is no longer what is here.
+    if let sent, !packet.pages.showTheSame(as: sent) { sentAt = nil }
+    // What couldn't be done is of no interest any more once something else was. Nor is a copy that
+    // failed: the next one is of other pages.
+    if let problem { show(problem) } else { [Self.changing, Self.noCopy].forEach(unsay) }
+    // A part may have been done. The desk shows the packet, whatever is in it now.
     settle(moves: moves)
-    return true
+    return problem == nil
   }
 
   private func settle(moves: Bool) {
@@ -142,22 +163,26 @@ public final class DocumentModel {
 
   func showChange(moves: Bool) {
     let now = packet.pages.map(PageFace.init)
-    let isOtherPages = now != faces
+    let before = faces
+    let isOtherPages = now != before
     if isOtherPages {
       faces = now
       // What was selected may lie somewhere else now, or say something else.
       wordSelection = nil
     }
-    dropWhatIsGone()
+    dropWhatIsGone(from: before.map(\.id))
+    followHeldBack()
+    updateOffer()
     desk?.documentChanged(moves: moves)
     if isOtherPages {
       readNewPages()
       readTitles()
+      lookAgain()
     }
   }
 
   /// Nothing may stay selected that isn't there any more.
-  private func dropWhatIsGone() {
+  private func dropWhatIsGone(from before: [Page.ID]) {
     let pages = Set(faces.map(\.id))
     if selectedMarks.contains(where: { packet.page(with: $0) == nil }) {
       selectedMarks = selectedMarks.filter { packet.page(with: $0) != nil }
@@ -165,7 +190,13 @@ public final class DocumentModel {
     if let place = activeBlank, !pages.contains(place.page) { activeBlank = nil }
     if let typed = typing, !pages.contains(typed.page) { typing = nil }
     if !selectedPages.isSubset(of: pages) { selectedPages.formIntersection(pages) }
-    if let page = currentPage, !pages.contains(page) { currentPage = packet.pages.first?.id }
+    if let page = currentPage, !pages.contains(page) {
+      // The one that takes its place: the page after it, or else the one before it.
+      let place = before.firstIndex(of: page) ?? 0
+      currentPage =
+        before[place...].first(where: pages.contains) ?? before[..<place].last(where: pages.contains)
+        ?? packet.pages.first?.id
+    }
   }
 
   public func undo() { goTo(stepping { $0.undo() }) }
@@ -180,8 +211,15 @@ public final class DocumentModel {
 
   private func goTo(_ change: Packet.Change?) {
     desk?.typedTextChanged()
-    guard let change, let page = change.page else { return }
-    desk?.reveal(page, change.area, isGentle: true)
+    if let change, let page = change.page { look(at: page, change.area) }
+  }
+
+  /// Brings a place on a page into view if it isn't, or else where the page begins.
+  func look(at id: Page.ID, _ area: CGRect? = nil) {
+    guard let size = page(id)?.size else { return }
+    let top = min(size.height, 90)
+    let beginning = CGRect(x: 0, y: size.height - top, width: size.width, height: top)
+    desk?.reveal(id, area ?? beginning, isGentle: true)
   }
 
   // MARK: Tools
@@ -218,31 +256,66 @@ public final class DocumentModel {
 
   // MARK: Saying something
 
-  func show(_ error: any Error) {
-    guard !(error is CancellationError) else { return }
-    say(error.localizedDescription, kind: .problem)
+  private struct Said {
+    var message: MarginMessage
+    var onAnswer: (MarginMessage.Answer) -> Void
   }
 
+  /// The id of whatever says that a change couldn't be made.
+  private static let changing = "changing"
+  /// And of whatever says that there is no copy, or that it didn't arrive.
+  static let noCopy = "copy"
+
+  /// What is seen now.
+  public internal(set) var message: MarginMessage? {
+    get { said.last?.message }
+    set {
+      guard let newValue else { return _ = said.popLast() }
+      if said.last?.message.id == newValue.id {
+        said[said.count - 1].message = newValue
+      } else {
+        show(Notice(newValue))
+      }
+    }
+  }
+
+  func show(_ error: any Error) {
+    guard !(error is CancellationError) else { return }
+    say(error.localizedDescription, kind: .problem, id: Self.changing)
+  }
+
+  /// - Parameter id: What it is about. There is only one about the same thing, and `unsay` takes it
+  ///   away when its reason is gone.
   func say(
     _ title: String, _ detail: String? = nil, kind: MarginMessage.Kind = .notice,
-    button: String? = nil, action: (() -> Void)? = nil
+    id: String = UUID().uuidString, button: String? = nil, action: @escaping () -> Void = {}
   ) {
-    messageAction = { _ in action?() }
-    message = MarginMessage(kind: kind, title: title, detail: detail, action: button)
+    show(Notice(Words.Saying(title, detail), kind, id: id, button: button) { _ in action() })
   }
 
   func show(_ notice: Notice) {
-    messageAction = notice.onAnswer
-    message = notice.message
+    // What only said that something happened isn't said again later.
+    said.removeAll { $0.message.id == notice.message.id || $0.message.isPassing }
+    said.append(Said(message: notice.message, onAnswer: notice.onAnswer))
+  }
+
+  func unsay(_ id: String) { said.removeAll { $0.message.id == id } }
+
+  /// Says the same in other words. Returns false if it isn't said any more.
+  func resay(_ id: String, _ title: String, _ detail: String?, button: String?) -> Bool {
+    guard let index = said.firstIndex(where: { $0.message.id == id }) else { return false }
+    var message = said[index].message
+    (message.title, message.detail, message.action) = (title, detail, button)
+    said[index].message = message
+    return true
   }
 
   func answerMessage() { endMessage(.action) }
 
   /// The message was closed, or one of its buttons was pressed.
   func endMessage(_ answer: MarginMessage.Answer?) {
-    let action = messageAction
-    (message, messageAction) = (nil, { _ in })
-    if let answer { action(answer) }
+    guard let ended = said.popLast(), let answer else { return }
+    ended.onAnswer(answer)
   }
 
   /// Stops everything in the background. The document is about to close.
@@ -252,10 +325,18 @@ public final class DocumentModel {
     finding?.cancel()
     sending?.cancel()
     endTyping()
+    isClosed = true
+    sheet = nil
     await finishCover?()
     try? await saver.close()
-    outbox.empty()
+    // Whoever is just taking a copy may still be reading it.
+    outbox.empty(after: Outbox.patience)
   }
+}
+
+extension MarginMessage {
+  /// It only says that something happened. Nobody has to do anything about it.
+  var isPassing: Bool { kind == .notice && action == nil }
 }
 
 /// What shows the document. The model only knows this much about it.

@@ -94,6 +94,7 @@ public struct SignaturePad: View {
     }
     .sheetCard(width: Self.width)
     .closes(onClose)
+    .preference(key: HoldsWork.self, value: !strokes.isEmpty)
     .accessibilityLabel(words.title)
   }
 

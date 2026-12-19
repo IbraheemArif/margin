@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Testing
 
 @testable import MarginUI
@@ -67,15 +67,18 @@ struct LayoutTests {
     #expect(spoken("⌘0") == "Command 0" && spoken("⌥⇧ ← →") == "Option Shift Left Arrow Right Arrow")
   }
 
-  @Test("Pages are chosen the way lists on a Mac do it")
+  @Test("Pages are chosen with Command and Shift, and a click alone lets go of them")
   func selection() {
     let order = ["a", "b", "c", "d"]
     func click(_ id: String, _ click: PageSelection.Click, _ selection: Set<String>, _ anchor: String?) -> Set<String> {
       PageSelection.clicked(id, click, in: order, selection: selection, anchor: anchor)
     }
-    #expect(click("b", .plain, ["a", "c"], "a") == ["b"])
+    #expect(click("b", .plain, ["a", "c"], "a").isEmpty)
     #expect(click("b", .toggle, ["a"], "a") == ["a", "b"])
     #expect(click("a", .toggle, ["a", "b"], "a") == ["b"])
+    // The first one joins the page that is open.
+    #expect(click("c", .toggle, [], "a") == ["a", "c"])
+    #expect(click("a", .toggle, [], "a") == ["a"])
     #expect(click("d", .extend, ["b"], "b") == ["b", "c", "d"])
     #expect(click("a", .extend, ["c"], "c") == ["a", "b", "c"])
     #expect(click("a", .extend, [], nil) == ["a"])
@@ -87,6 +90,23 @@ struct LayoutTests {
     #expect(EdgeScroller.speed(at: 300, height: 600) == 0)
     #expect(EdgeScroller.speed(at: 10, height: 600) < EdgeScroller.speed(at: 40, height: 600))
     #expect(EdgeScroller.speed(at: 590, height: 600) > 0)
+  }
+
+  @MainActor
+  @Test("While something is held, it hears of everything that scrolls the list, and afterwards of nothing")
+  func wheelWhileHeld() {
+    let list = NSScrollView(frame: CGRect(x: 0, y: 0, width: 132, height: 600))
+    let pages = NSView(frame: CGRect(x: 0, y: 0, width: 132, height: 4_000))
+    list.documentView = pages
+    let scroller = EdgeScroller()
+    scroller.view = pages
+    var moves = 0
+    scroller.follow(300, height: 600) { moves += 1 }
+    list.contentView.scroll(to: CGPoint(x: 0, y: 500))
+    #expect(moves == 1 && scroller.offset == 500)
+    scroller.stop()
+    list.contentView.scroll(to: CGPoint(x: 0, y: 700))
+    #expect(moves == 1)
   }
 
   @Test("Typed zoom is read the way people write it")

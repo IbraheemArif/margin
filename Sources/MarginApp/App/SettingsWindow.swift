@@ -13,6 +13,8 @@ package final class SettingsWindow {
   private let windows: Windows
   package let state = SettingsState()
   private var window: NSWindow?
+  /// The sitting in which it was said that the store doesn't open.
+  private var saidIn: Int?
 
   package init(engines: Engines, person: Person, windows: Windows) {
     self.engines = engines
@@ -23,9 +25,11 @@ package final class SettingsWindow {
   func show() {
     let window = window ?? make()
     self.window = window
-    Task { await update() }
+    updateSoon()
     window.makeKeyAndOrderFront(nil)
   }
+
+  private func updateSoon() { Task { await update() } }
 
   package func make() -> NSWindow {
     let window = NSWindow(
@@ -47,6 +51,14 @@ package final class SettingsWindow {
     host.frame = CGRect(origin: .zero, size: SettingsView.size)
     window.contentView = host
     window.center()
+    // Meanwhile something may have been done in another window.
+    NotificationCenter.default.addObserver(
+      forName: NSWindow.didBecomeKeyNotification, object: window, queue: nil
+    ) { [weak self] _ in MainActor.assumeIsolated { self?.updateSoon() } }
+    // Closing it answers with no. The next time nothing is left of what was asked.
+    NotificationCenter.default.addObserver(
+      forName: NSWindow.willCloseNotification, object: window, queue: nil
+    ) { [state] _ in MainActor.assumeIsolated { state.close() } }
     return window
   }
 
@@ -55,8 +67,22 @@ package final class SettingsWindow {
   package func update() async {
     let keeper = engines.keeper
     if !keeper.lasts, let problem = keeper.problem {
-      // It can be closed in the window, and this is where someone would look for it.
-      state.notice = .storeIsClosed(problem) { lostKey in keeper.openStore(lostKey) }
+      // It can be closed in the other window, and this is where someone would look for it. But whoever
+      // closes it here as well has read it.
+      if saidIn != state.sitting {
+        saidIn = state.sitting
+        state.notice = .storeIsClosed(problem) { [weak self] lostKey in
+          // Whoever tries again wants to know what comes of it.
+          self?.saidIn = nil
+          keeper.openStore(lostKey)
+          Task {
+            await keeper.isReady(within: .seconds(60))
+            await self?.update()
+          }
+        }
+      }
+    } else if state.notice?.message.id == Notice.store {
+      state.notice = nil
     }
     guard let all = try? await engines.keeper.work.documents() else { return }
     let open = Set(windows.all.compactMap { $0.model?.saver.document })
@@ -95,6 +121,13 @@ package final class SettingsState {
   package internal(set) var documents: [KeptDocument] = []
   var isSigning = false
   var notice: Notice?
+  /// How often the window was opened. What its views remember is of this one time.
+  private(set) var sitting = 0
+
+  func close() {
+    isSigning = false
+    sitting += 1
+  }
 }
 
 private struct SettingsPart: View {
@@ -103,6 +136,7 @@ private struct SettingsPart: View {
   let keeper: Keeper
   let onForget: (String?) -> Void
   @Themed private var theme
+  @State private var holdsWork = false
 
   var body: some View {
     ZStack {
@@ -114,9 +148,11 @@ private struct SettingsPart: View {
         documents: state.documents, lastsAfterQuitting: keeper.lasts,
         onNewSignature: { state.isSigning = true },
         onDeleteSignature: { if let id = UUID(uuidString: $0) { person.delete(id) } },
-        onForget: { onForget($0) }, onForgetEverything: { onForget(nil) })
+        onForget: { onForget($0) }, onForgetEverything: { onForget(nil) }
+      )
+      .id(state.sitting)
       if state.isSigning {
-        Veil { state.isSigning = false }.transition(.opacity)
+        Veil { if !holdsWork { state.isSigning = false } }.transition(.opacity)
         SignaturePad(onKeep: {
           person.add($0)
           state.isSigning = false
@@ -126,6 +162,7 @@ private struct SettingsPart: View {
         .transition(theme.arrival(y: 8))
       }
     }
+    .onPreferenceChange(HoldsWork.self) { [$holdsWork] in $holdsWork.wrappedValue = $0 }
     .animation(theme.animation(.slip), value: state.isSigning)
     .marginMessage(state.notice?.message) { _, answer in
       let notice = state.notice

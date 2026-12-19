@@ -59,7 +59,7 @@ struct WindowPartsTests {
   @Test("The bar answers where its controls are, and leaves the rest for moving the window")
   func barAreas() throws {
     let bar = TitleBar(
-      document: BarDocument(name: "Form"), find: .constant(FindState()), zoom: .constant(1), onFit: { _ in },
+      document: BarDocument(name: "Form"), find: .constant(FindState()), zoom: .constant(1), onZoom: { _ in },
       onFindStep: { _ in }, onSend: {})
     let found = try #require(areas(of: bar, in: CGSize(width: 1000, height: 52)).first)
     #expect(found.maxX == 988 && found.minX > 700)
@@ -83,7 +83,7 @@ struct WindowPartsTests {
   func aim() {
     func sizes(_ aim: LastLook.Aim) -> CGSize {
       let look = LastLook(
-        state: .ready([]), aim: aim, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
+        state: .ready([]), aim: aim, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
       return NSHostingView(rootView: look).fittingSize
     }
     #expect(sizes(.send) == sizes(.save), "the slip itself stays as it is")
