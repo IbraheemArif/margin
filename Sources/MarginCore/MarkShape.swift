@@ -33,21 +33,16 @@ extension Mark {
 
   // MARK: Finding it
 
-  /// How far `point` is from the ink, or from the area for words, signatures and black. Boxes and
-  /// circles count as their outline only, so what is inside one can still be clicked.
+  /// How far `point` is from the ink or the words, or from the area for signatures and black. Boxes
+  /// and circles count as their outline only, so what is inside one can still be clicked.
   public func distance(to point: CGPoint) -> CGFloat {
-    func fromArea(_ area: CGRect) -> CGFloat {
-      hypot(
-        max(area.minX - point.x, point.x - area.maxX, 0),
-        max(area.minY - point.y, point.y - area.maxY, 0))
-    }
     func fromLine(_ points: [CGPoint]) -> CGFloat {
       let nearest = zip(points, points.dropFirst()).map { point.distance(toSegment: $0, $1) }.min()
       return max((nearest ?? .infinity) - width / 2, 0)
     }
     switch kind {
     case .pen(let stroke), .highlighter(let stroke): return fromLine(stroke.points)
-    case .highlight(let words): return words.areas.map(fromArea).min() ?? .infinity
+    case .highlight(let words): return words.areas.map { $0.distance(to: point) }.min() ?? .infinity
     case .line(let a, let b): return fromLine([a, b])
     case .arrow(let tail, let tip):
       let barbs = arrowBarbs(tail, tip)
@@ -68,7 +63,8 @@ extension Mark {
             x: middle.midX + middle.width / 2 * cos(angle),
             y: middle.midY + middle.height / 2 * sin(angle))
         })
-    case .text, .answer, .signature, .blackout: return fromArea(frame)
+    case .text(let note): return note.lineAreas.map { $0.distance(to: point) }.min() ?? .infinity
+    case .answer, .signature, .blackout: return frame.distance(to: point)
     }
   }
 
@@ -85,7 +81,7 @@ extension Mark {
     case start, end
 
     /// Which way it lies from the middle.
-    fileprivate var side: (x: Int, y: Int) {
+    public var side: (x: Int, y: Int) {
       switch self {
       case .bottomLeft: (-1, -1)
       case .bottom: (0, -1)
@@ -141,9 +137,15 @@ extension Mark {
   }
 
   /// The mark after `handle` was dragged to `point`. The opposite side stays where it is.
-  /// `keepingShape` keeps the proportions, as signatures always do.
-  public func resized(_ handle: Handle, to point: CGPoint, keepingShape: Bool = false) -> Mark {
+  ///
+  /// - Parameters:
+  ///   - keepingShape: Keeps the proportions, as signatures always do.
+  ///   - page: The size of a page that it can't be pulled out of.
+  public func resized(
+    _ handle: Handle, to point: CGPoint, keepingShape: Bool = false, on page: CGSize? = nil
+  ) -> Mark {
     guard handles[handle] != nil, point.x.isFinite, point.y.isFinite else { return self }
+    let point = page.map { point.kept(on: $0) } ?? point
     var mark = self
     switch kind {
     case .highlight(let words): mark.kind = .highlight(words.stretched(handle, to: point))
@@ -152,24 +154,31 @@ extension Mark {
     case .arrow(let a, let b):
       mark.kind = handle == .start ? .arrow(from: point, to: b) : .arrow(from: a, to: point)
     case .text(var note):
-      note.frame = resize(note.frame, handle, to: point, least: TextNote.leastWidth, isFixed: false)
+      let frame = resize(
+        note.frame, handle, to: point, least: TextNote.leastWidth, isFixed: false, on: page)
+      guard frame != note.frame else { return self }
+      (note.frame, note.followsWords) = (frame, false)
       note.fit()
       mark.kind = .text(note)
     case .signature(var placed):
-      placed.frame = resize(placed.frame, handle, to: point, least: 6, isFixed: true)
+      placed.frame = resize(
+        placed.frame, handle, to: point, least: 6, isFixed: true, on: page)
       mark.kind = .signature(placed)
     case .pen(let stroke):
-      mark.kind = .pen(resize(stroke, handle, to: point, keepingShape))
+      mark.kind = .pen(resize(stroke, handle, to: point, keepingShape, on: page))
     case .highlighter(let stroke):
-      mark.kind = .highlighter(resize(stroke, handle, to: point, keepingShape))
+      mark.kind = .highlighter(resize(stroke, handle, to: point, keepingShape, on: page))
     case .box(let rect):
       mark.kind = .box(
-        resize(rect, handle, to: point, least: max(width * 2, 4), isFixed: keepingShape))
+        resize(
+          rect, handle, to: point, least: max(width * 2, 4), isFixed: keepingShape, on: page))
     case .circle(let rect):
       mark.kind = .circle(
-        resize(rect, handle, to: point, least: max(width * 2, 4), isFixed: keepingShape))
+        resize(
+          rect, handle, to: point, least: max(width * 2, 4), isFixed: keepingShape, on: page))
     case .blackout(var blackout):
-      blackout.area = resize(blackout.area, handle, to: point, least: 2, isFixed: keepingShape)
+      blackout.area = resize(
+        blackout.area, handle, to: point, least: 2, isFixed: keepingShape, on: page)
       mark.kind = .blackout(blackout)
     case .answer: break
     }
@@ -177,7 +186,8 @@ extension Mark {
   }
 
   private func resize(
-    _ rect: CGRect, _ handle: Handle, to point: CGPoint, least: CGFloat, isFixed: Bool
+    _ rect: CGRect, _ handle: Handle, to point: CGPoint, least: CGFloat, isFixed: Bool,
+    on page: CGSize?
   ) -> CGRect {
     let (x, y) = handle.side
     // The side that isn't dragged stays, and the dragged one can't be pulled past it.
@@ -193,7 +203,14 @@ extension Mark {
     var (left, right) = span(rect.minX, rect.maxX, x, point.x)
     var (bottom, top) = span(rect.minY, rect.maxY, y, point.y)
     if isFixed, x != 0, y != 0, rect.width > 0, rect.height > 0 {
-      let scale = max((right - left) / rect.width, (top - bottom) / rect.height)
+      var scale = max((right - left) / rect.width, (top - bottom) / rect.height)
+      if let page {
+        // The side that doesn't lead mustn't leave the page either.
+        let room = min(
+          (x < 0 ? rect.maxX : page.width - rect.minX) / rect.width,
+          (y < 0 ? rect.maxY : page.height - rect.minY) / rect.height)
+        scale = min(scale, max(room, 1))
+      }
       if x < 0 { left = right - rect.width * scale } else { right = left + rect.width * scale }
       if y < 0 { bottom = top - rect.height * scale } else { top = bottom + rect.height * scale }
     }
@@ -201,10 +218,10 @@ extension Mark {
   }
 
   private func resize(
-    _ stroke: Stroke, _ handle: Handle, to point: CGPoint, _ keepingShape: Bool
+    _ stroke: Stroke, _ handle: Handle, to point: CGPoint, _ keepingShape: Bool, on page: CGSize?
   ) -> Stroke {
     let old = stroke.points.bounds
-    let new = resize(old, handle, to: point, least: 4, isFixed: keepingShape)
+    let new = resize(old, handle, to: point, least: 4, isFixed: keepingShape, on: page)
     return Stroke(
       stroke.points.map { point in
         // A line that is perfectly level has no height to stretch.
@@ -304,24 +321,79 @@ extension Mark {
     return mark
   }
 
+  /// The same mark, moved back so far that all of it lies on the page, if it fits there. A text that
+  /// is as wide as its words ends its lines where this paper ends.
+  public func whole(on size: CGSize) -> Mark { set(on: size).kept(on: size, isWhole: true) }
+
+  /// How far some marks can go together, each on a page of its size. Where the first of them reaches
+  /// the edge all of them stop, so that they go on lying beside each other as they do.
+  static func way(_ way: CGSize, for marks: [(mark: Mark, page: CGSize)]) -> CGSize {
+    var back = CGSize.zero
+    for (mark, page) in marks {
+      let own = mark.moved(by: way.width, way.height).set(on: page).wayBack(to: page, isWhole: true)
+      if abs(own.width) > abs(back.width) { back.width = own.width }
+      if abs(own.height) > abs(back.height) { back.height = own.height }
+    }
+    return CGSize(width: way.width + back.width, height: way.height + back.height)
+  }
+
+  private func set(on size: CGSize) -> Mark {
+    guard case .text(let note) = kind, note.followsWords else { return self }
+    var mark = self
+    mark.kind = .text(note.asWideAsItsWords(on: size))
+    return mark
+  }
+
   /// The same mark, moved back if it would leave the page. Text is kept on it whole if it fits, so
   /// that typing near the foot of a page doesn't run off it.
-  func kept(on size: CGSize) -> Mark {
+  func kept(on size: CGSize) -> Mark { kept(on: size, isWhole: isText) }
+
+  private func kept(on size: CGSize, isWhole: Bool) -> Mark {
+    let back = wayBack(to: size, isWhole: isWhole)
+    return back == .zero ? self : moved(by: back.width, back.height)
+  }
+
+  private func wayBack(to size: CGSize, isWhole: Bool) -> CGSize {
     let area = frame
-    guard [area.minX, area.minY, area.maxX, area.maxY].allSatisfy(\.isFinite) else { return self }
+    guard [area.minX, area.minY, area.maxX, area.maxY].allSatisfy(\.isFinite) else { return .zero }
     func shift(_ low: CGFloat, _ high: CGFloat, _ room: CGFloat) -> CGFloat {
-      // Enough to get hold of it again.
-      let least = isText && high - low <= room ? high - low : min(high - low, 12, room)
+      // Otherwise enough to get hold of it again.
+      let least = isWhole && high - low <= room ? high - low : min(high - low, 12, room)
       if high < least { return least - high }
       if low > room - least { return room - least - low }
       return 0
     }
-    let x = shift(area.minX, area.maxX, size.width)
-    let y = shift(area.minY, area.maxY, size.height)
-    return x == 0 && y == 0 ? self : moved(by: x, y)
+    return CGSize(
+      width: shift(area.minX, area.maxX, size.width),
+      height: shift(area.minY, area.maxY, size.height))
   }
 
   private var isText: Bool {
     if case .text = kind { true } else { false }
+  }
+}
+
+extension [Mark] {
+  /// All of them somewhere else on a page, lying beside each other as they do.
+  public func moved(by way: CGSize, on page: CGSize) -> [Mark] {
+    let way = Mark.way(way, for: map { ($0, page) })
+    return map { $0.moved(by: way.width, way.height).whole(on: page) }
+  }
+}
+
+extension CGRect {
+  /// How far a place is from this area. 0 inside of it.
+  public func distance(to point: CGPoint) -> CGFloat {
+    hypot(max(minX - point.x, point.x - maxX, 0), max(minY - point.y, point.y - maxY, 0))
+  }
+}
+
+extension CGPoint {
+  /// The nearest place on a page. `inset` is how far it has to stay from its edge, such as half the
+  /// width of a line.
+  public func kept(on page: CGSize, inset: CGFloat = 0) -> CGPoint {
+    let room = CGRect(origin: .zero, size: page).insetBy(
+      dx: min(inset, page.width / 2), dy: min(inset, page.height / 2))
+    return CGPoint(x: min(max(x, room.minX), room.maxX), y: min(max(y, room.minY), room.maxY))
   }
 }

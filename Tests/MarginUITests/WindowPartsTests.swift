@@ -47,6 +47,24 @@ struct WindowPartsTests {
     #expect(areas(of: tray(nil, styled: nil), in: CGSize(width: 700, height: 240)).count == 1)
   }
 
+  @Test("For a mark the strip has only what changes it, and Sign has one of its own")
+  func partsOfTheStrip() throws {
+    func width(_ tool: TrayTool, _ shown: Set<DrawOption>, _ signature: [InkStroke]? = nil) -> CGFloat? {
+      let tray = Tray(
+        chosen: tool, styled: tool, options: .constant(ToolOptions()), shown: shown, signature: signature
+      ) { _ in }.fixedSize()
+      return areas(of: tray, in: CGSize(width: 700, height: 240)).min { $0.maxY < $1.maxY }?.width
+    }
+    let all = try #require(width(.draw, [.shape, .width, .colour]))
+    let some = try #require(width(.draw, [.width, .colour]))
+    let least = try #require(width(.draw, [.colour]))
+    #expect(all > some + 100 && some > least + 80)
+    let first = try #require(width(.sign, []))
+    let stroke = InkStroke(points: [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 60, y: 20, width: 2)])
+    let other = try #require(width(.sign, [], [stroke]))
+    #expect(first > 80 && other > first)
+  }
+
   @Test("The margin lets clicks through where only its arrows are")
   func marginAreas() {
     let margin = MarginColumn(

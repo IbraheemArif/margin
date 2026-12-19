@@ -345,6 +345,60 @@ extension WindowTests {
     }
   }
 
+  @Test("Where the file of a recent document is gone, the window that was open says so and no other stays")
+  func missingBehindAnother() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.drawBox()
+      first.waitUntilKept()
+      #expect(first.quit())
+      try FileManager.default.removeItem(at: shelf.files.agreement)
+
+      let second = shelf.sit()
+      // The app shows windows by itself here, and nobody should see them.
+      var made: [Hand] = []
+      second.windows.onMake = { made.append(Hand($0)) }
+      defer {
+        second.windows.onMake = nil
+        for hand in made { hand.close() }
+      }
+      #expect(second.hand.open(shelf.files.form))
+      let id = try #require(second.state.recents.first { $0.name == "Rental agreement" }?.id)
+      second.hand.controller.onOpenRecent(id, second.hand.controller)
+      #expect(second.hand.wait { second.state.message != nil || made.last?.controller.state.message != nil })
+      #expect(second.windows.all.count == 1)
+      #expect(second.state.message?.title == "“Rental agreement” can’t be found.")
+      #expect(second.hand.press("Forget the work…"))
+      #expect(second.state.forgetting?.name == "Rental agreement")
+      second.hand.settle(0.5)
+      #expect(second.hand.press("Forget"))
+      #expect(second.hand.wait { !second.state.recents.contains { $0.name == "Rental agreement" } })
+      #expect(second.model.name == "New patient", "the open document isn't the one that was meant")
+    }
+  }
+
+  @Test("A document opens again where the person was reading")
+  func samePlace() async throws {
+    try await Shelf.work { shelf in
+      let file = try shelf.files.add(Papers.report(12), named: "Report.pdf")
+      let first = shelf.sit()
+      #expect(first.hand.open(file))
+      let sheet = first.hand.desk.currentLayout.sheets[7].frame
+      first.hand.scroll(sheet.minY + 200)
+      first.hand.settle(0.3)
+      let (page, place) = (first.model.currentPage, first.hand.desk.scrolledTo.y)
+      #expect(page == first.model.packet.pages[7].id)
+      #expect(first.quit())
+
+      let second = shelf.sit()
+      #expect(second.hand.open(file))
+      #expect(second.model.currentPage == page && second.model.currentPage != nil)
+      #expect(abs(second.hand.desk.scrolledTo.y - place) < 2)
+      #expect(!second.model.hasWork, "reading isn't work")
+    }
+  }
+
   @Test("A locked PDF asks for its password each time, and shows nothing of itself before that")
   func lockedRecent() async throws {
     try await Shelf.work { shelf in

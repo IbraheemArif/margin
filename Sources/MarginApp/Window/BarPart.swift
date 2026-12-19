@@ -98,7 +98,6 @@ struct SheetPart: View {
   let onForget: () -> Void
 
   @Themed private var theme
-  @State private var holdsWork = false
 
   var body: some View {
     ZStack {
@@ -110,7 +109,7 @@ struct SheetPart: View {
         .transition(theme.arrival(y: 8))
       }
       if let model = state.model, let sheet = model.sheet {
-        Veil { if !holdsWork { model.closeSheet() } }
+        Veil { if !state.holdsWork { model.leaveSheet() } }
           .transition(.opacity)
         card(sheet, model)
       }
@@ -124,7 +123,9 @@ struct SheetPart: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .onPreferenceChange(HoldsWork.self) { [$holdsWork] in $holdsWork.wrappedValue = $0 }
+    .onPreferenceChange(HoldsWork.self) { [state] holdsWork in
+      MainActor.assumeIsolated { state.holdsWork = holdsWork }
+    }
     .animation(theme.animation(.slip), value: state.model?.sheet?.kind)
     .animation(theme.animation(.slip), value: state.phase)
     .animation(theme.animation(.slip), value: state.forgetting)
@@ -136,7 +137,7 @@ struct SheetPart: View {
       LastLook(
         state: look, aim: model.aim, progress: model.lookProgress, lines: model.lookLines,
         problem: model.lookProblem, onSend: onShare, onSave: onSave, onPrint: onPrint,
-        onRetry: { model.send() }, onClose: { model.closeSheet() }
+        onRetry: { model.send() }, onClose: { model.leaveSheet() }
       )
       .padding(.top, Measure.bar + 6)
       .padding(.trailing, 12)

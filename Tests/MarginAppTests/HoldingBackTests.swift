@@ -136,7 +136,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The note of a page that is held back says which it was, and puts it back")
+  @Test("The note of a page that is held back calls it by its first line, and puts it back")
   func heldPage() async throws {
     try await Desk.work(.agreement) { desk in
       let third = desk.pages[2].id
@@ -144,7 +144,7 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.model.pageTitles[third]?.isEmpty == false })
       desk.hand.settle(0.6)
       let note = try #require(desk.desk.margin.notes.first { $0.id == third.uuidString })
-      #expect(note.title == "Page 3" && note.detail == "My notes")
+      #expect(note.title == "My notes", "it has no number now, and another page may have that")
       #expect(desk.model.head.detail == "A page is held back.")
       desk.model.putBack(third)
       #expect(desk.pages.count == 3)
@@ -254,9 +254,7 @@ extension WindowTests {
       let page = desk.pages[1].id
       desk.desk.reveal(page, nil, isGentle: false)
       desk.hand.waitUntilSharp()
-      desk.model.choose(.sign)
-      desk.model.closeSheet()
-      desk.hand.settle(0.4)
+      desk.take("s")
       desk.hand.click(desk.hand.onPage(1, 420, 618))
       #expect(desk.model.sheet == .signature(.blank(BlankPlace(page: page, blank: "tenant"))))
       desk.hand.settle(0.5)
@@ -272,6 +270,8 @@ extension WindowTests {
       #expect(placed.frame.minX > 320 && placed.frame.maxX < 557)
       #expect(desk.model.waitingCount == 0)
       // After that a click is enough, also where there is no line.
+      desk.hand.press(.escape)
+      desk.take("s")
       desk.hand.click(desk.hand.onPage(1, 100, 700))
       #expect(desk.marks(1).count == 2)
     }

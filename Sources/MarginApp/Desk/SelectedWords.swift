@@ -54,20 +54,22 @@ extension DeskController {
   // MARK: The pointer
 
   /// A click with the other button selects the word under the pointer first, unless it is on what is
-  /// selected already.
-  func selectWord(under point: DeskPoint) {
-    guard model.tool == nil, let text = model.texts.text(on: point.page),
+  /// selected already. Returns false if no word is there.
+  @discardableResult
+  func selectWord(under point: DeskPoint) -> Bool {
+    guard let text = model.texts.text(on: point.page),
       let word = text.word(at: point.point, within: 3, except: point.page.blackAreas)
-    else { return }
+    else { return false }
     let isSelected = model.selectedLetters.contains {
       $0.page.id == point.page.id && $0.letters.overlaps(word)
     }
-    guard !isSelected else { return }
+    guard !isSelected else { return true }
     let found = text.word(around: text.index(at: point.point))
     model.select(
       words: WordSelection(
         page: point.page.id, anchor: found,
         head: WordPlace(page: point.page.id, index: found.upperBound)))
+    return true
   }
 
   // MARK: Looking words up
@@ -133,9 +135,6 @@ extension DeskController {
     }
     items.add(words.highlight) { [weak self] in self?.model.highlightSelectedWords() }
     items.addItem(.separator())
-    for (index, item) in items.items.enumerated() {
-      items.removeItem(item)
-      menu.insertItem(item, at: index)
-    }
+    menu.insert(items)
   }
 }

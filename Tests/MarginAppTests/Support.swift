@@ -56,8 +56,25 @@ final class Desk {
 
   static func onRunLoop(_ work: @escaping @MainActor () throws -> Void) async throws {
     try await withCheckedThrowingContinuation { done in
-      begin { done.resume(with: Result { try work() }) }
+      begin {
+        let outcome = Outcome()
+        // Now and then AppKit stops the run loop that is running. Without another one inside of
+        // it that is the outermost, and the process would end there as if everything had passed.
+        let timer = Timer(timeInterval: 0, repeats: false) { _ in
+          MainActor.assumeIsolated {
+            outcome.result = autoreleasepool { Result { try work() } }
+          }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        while outcome.result == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        if let result = outcome.result { done.resume(with: result) }
+      }
     }
+  }
+
+  @MainActor
+  private final class Outcome {
+    var result: Result<Void, any Error>?
   }
 
   /// Another test may be running the run loop from a task just now. Inside of that the app's tasks
@@ -81,6 +98,37 @@ final class Desk {
     files.delete()
   }
 
+  func mark(_ id: Mark.ID?) -> Mark? { id.flatMap { id in pages.lazy.compactMap { $0[id] }.first } }
+
+  /// Changes something in the strip above the tray.
+  func set(_ change: (inout ToolOptions) -> Void) {
+    var options = model.options
+    change(&options)
+    model.setOptions(options)
+  }
+
+  /// Where a dot of the selected mark is in the window, as it is drawn.
+  func dot(_ handle: Mark.Handle) throws -> CGPoint {
+    let (page, mark) = try #require(model.selected)
+    let place = try #require(desk.sheet(of: page.id).flatMap { mark.dots(on: $0)[handle] })
+    let point = desk.view.convert(place, to: nil)
+    return CGPoint(x: point.x, y: hand.window.frame.height - point.y)
+  }
+
+  /// Moves the pointer, and says what it looks like then.
+  func pointer(at place: CGPoint, flags: NSEvent.ModifierFlags = []) -> NSCursor {
+    hand.mouse(.mouseMoved, place, flags: flags)
+    return desk.pointer
+  }
+
+  /// Scrolls until a place on a page is this far from the top of the window.
+  func scroll(_ page: Int, _ y: CGFloat, to height: CGFloat) {
+    hand.scroll(hand.onPage(page, 0, y).y - height)
+    hand.settle(0.2)
+  }
+
+  func readWords() { hand.wait { !self.desk.wordsAreMissing } }
+
   /// Picks a tool up with its letter.
   func take(_ letter: String) {
     hand.type(letter)
@@ -92,4 +140,7 @@ extension CGPoint {
   func isNear(_ other: CGPoint, within distance: CGFloat = 0.6) -> Bool {
     hypot(x - other.x, y - other.y) <= distance
   }
+
+  static func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
+  static func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
 }

@@ -8,6 +8,8 @@ import AppKit
 /// and a letter in a row of small squares can stand in its square.
 final class TypingView: NSTextView {
   weak var controller: TypingController?
+  /// Whether letters go here, as long as the window has the keyboard.
+  private(set) var hasKeyboard = false
 
   init(_ controller: TypingController) {
     self.controller = controller
@@ -31,6 +33,9 @@ final class TypingView: NSTextView {
     isAutomaticTextReplacementEnabled = false
     isAutomaticQuoteSubstitutionEnabled = false
     isAutomaticDashSubstitutionEnabled = false
+    // Guesses by macOS would arrive as if they had been typed, and stand on the page.
+    inlinePredictionType = .no
+    if #available(macOS 15, *) { mathExpressionCompletionType = .no }
     isVerticallyResizable = false
     isHorizontallyResizable = false
     textContainerInset = .zero
@@ -79,8 +84,25 @@ final class TypingView: NSTextView {
   override func setMarkedText(
     _ string: Any, selectedRange: NSRange, replacementRange: NSRange
   ) {
+    if !hasMarkedText() { controller?.beginsComposing() }
     super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
     controller?.textChanged()
+  }
+
+  /// Only after this is a letter that was put together from several keys really there. On the way
+  /// the text view also calls `unmarkText`.
+  override func insertText(_ string: Any, replacementRange: NSRange) {
+    isInserting = true
+    super.insertText(string, replacementRange: replacementRange)
+    isInserting = false
+    controller?.endsComposing()
+  }
+
+  private var isInserting = false
+
+  override func unmarkText() {
+    super.unmarkText()
+    if !isInserting { controller?.endsComposing() }
   }
 
   override func shouldChangeText(in range: NSRange, replacementString: String?) -> Bool {
@@ -90,14 +112,25 @@ final class TypingView: NSTextView {
     guard let replacementString, !hasMarkedText(), let controller else { return true }
     let next = (string as NSString).replacingCharacters(in: range, with: replacementString)
     if controller.hasRoom(for: next) { return true }
-    NSSound.beep()
+    controller.refuse()
     return false
+  }
+
+  /// Everything from outside comes this way: pasted, dropped or from a service.
+  override func readSelection(
+    from pasteboard: NSPasteboard, type: NSPasteboard.PasteboardType
+  ) -> Bool {
+    guard let controller, let text = pasteboard.string(forType: .string) else {
+      return super.readSelection(from: pasteboard, type: type)
+    }
+    insertText(controller.fitting(text), replacementRange: selectedRange())
+    return true
   }
 
   // MARK: Places
 
   override func characterIndexForInsertion(at point: NSPoint) -> Int {
-    controller?.index(at: point) ?? super.characterIndexForInsertion(at: point)
+    controller?.letter(inView: point) ?? super.characterIndexForInsertion(at: point)
   }
 
   override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
@@ -108,43 +141,37 @@ final class TypingView: NSTextView {
 
   override func characterIndex(for point: NSPoint) -> Int {
     guard let window, let controller else { return super.characterIndex(for: point) }
-    return controller.index(at: convert(window.convertPoint(fromScreen: point), from: nil))
+    let place = convert(window.convertPoint(fromScreen: point), from: nil)
+    return controller.letter(inView: place)
   }
 
   // MARK: The pointer
 
-  override func mouseDown(with event: NSEvent) {
-    let place = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
-    let start = event.modifierFlags.contains(.shift) ? selectedRange().location : place
-    let unit: NSSelectionGranularity =
-      switch event.clickCount {
-      case 1: .selectByCharacter
-      case 2: .selectByWord
-      default: .selectByParagraph
-      }
-    select(from: start, to: place, unit)
-    dragStart = (start, unit)
+  /// Beside the letters lies the paper, however large the frame of the text is.
+  override func hitTest(_ point: NSPoint) -> NSView? {
+    controller?.holds(point) == true ? super.hitTest(point) : nil
   }
 
-  private var dragStart: (index: Int, unit: NSSelectionGranularity)?
+  override func mouseDown(with event: NSEvent) { controller?.press(event) }
+  override func mouseDragged(with event: NSEvent) { controller?.drag(event) }
+  override func mouseUp(with event: NSEvent) { controller?.letGo(event) }
+  // The desk says what the pointer looks like, over the letters as beside them.
+  override func mouseMoved(with event: NSEvent) {}
+  override func cursorUpdate(with event: NSEvent) {}
+  override func resetCursorRects() {}
 
-  override func mouseDragged(with event: NSEvent) {
-    guard let dragStart else { return }
-    let place = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
-    select(from: dragStart.index, to: place, dragStart.unit)
-    autoscroll(with: event)
-  }
-
-  override func mouseUp(with event: NSEvent) { dragStart = nil }
-
-  private func select(from start: Int, to end: Int, _ unit: NSSelectionGranularity) {
-    let range = NSRange(location: min(start, end), length: abs(end - start))
-    setSelectedRange(selectionRange(forProposedRange: range, granularity: unit))
+  override func menu(for event: NSEvent) -> NSMenu? {
+    guard controller?.isPressed != true else { return nil }
+    let menu = super.menu(for: event) ?? NSMenu()
+    controller?.addItems(to: menu)
+    return menu
   }
 
   override func scrollWheel(with event: NSEvent) { nextResponder?.scrollWheel(with: event) }
-  // The desk decides what is in view. This view doesn't know where its letters are drawn.
+  // The desk decides what is in view. This view doesn't know where its letters are drawn, and it
+  // would scroll to itself as soon as it is put on the page.
   override func scrollRangeToVisible(_ range: NSRange) {}
+  override func scrollToVisible(_ rect: NSRect) -> Bool { false }
   override func magnify(with event: NSEvent) { nextResponder?.magnify(with: event) }
 
   // MARK: Keys that mean something else here
@@ -155,9 +182,34 @@ final class TypingView: NSTextView {
 
   override func cancelOperation(_ sender: Any?) { controller?.perform(#selector(cancelOperation)) }
 
+  // MARK: The keyboard
+
+  override func becomeFirstResponder() -> Bool {
+    hasKeyboard = super.becomeFirstResponder()
+    controller?.showCaret()
+    return hasKeyboard
+  }
+
   override func resignFirstResponder() -> Bool {
     let resigns = super.resignFirstResponder()
-    if resigns { controller?.lostFocus() }
+    if resigns {
+      hasKeyboard = false
+      controller?.lostKeyboard()
+    }
     return resigns
   }
+
+  /// In another window the keys go somewhere else, and the caret says so.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    let center = NotificationCenter.default
+    for name in [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification] {
+      center.removeObserver(self, name: name, object: nil)
+      if let window {
+        center.addObserver(self, selector: #selector(keyWindowChanged), name: name, object: window)
+      }
+    }
+  }
+
+  @objc private func keyWindowChanged() { controller?.showCaret() }
 }

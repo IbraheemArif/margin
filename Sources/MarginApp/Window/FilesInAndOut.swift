@@ -38,7 +38,7 @@ extension DocumentWindowController {
     panel.allowedContentTypes = [.pdf, .image]
     panel.message = document.name
     ask(panel) { [weak self] in
-      if let url = panel.url { self?.open(document, at: url) }
+      if let self, let url = panel.url { self.onFound(document, url, self) }
     }
   }
 

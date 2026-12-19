@@ -1,5 +1,4 @@
-import CoreGraphics
-import Foundation
+import AppKit
 import MarginCore
 import MarginUI
 import Observation
@@ -22,7 +21,10 @@ public final class DocumentModel {
   // MARK: In hand
 
   public internal(set) var tool: TrayTool?
-  public internal(set) var options = ToolOptions()
+  /// What the tools draw, write and cover with. `options` is what the strip above the tray shows.
+  public internal(set) var inHand = ToolOptions()
+  /// The ink of the highlighter while something else is drawn with, and the other way round.
+  @ObservationIgnored var otherInk = DrawOptions(shape: .highlighter, colour: .yellow)
   public internal(set) var selectedMarks: Set<Mark.ID> = []
   /// Words on the pages themselves. Either they are selected or marks are.
   public internal(set) var wordSelection: WordSelection?
@@ -91,13 +93,33 @@ public final class DocumentModel {
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
   @ObservationIgnored var finding: Task<Void, Never>?
+  /// What was found in print. `foundPlaces` also has what was written on the pages.
+  @ObservationIgnored var foundPrinted = FoundWords()
+  /// Where to begin to look, until the person goes somewhere else.
+  @ObservationIgnored var findStart: Page.ID?
+  /// What was looked for last, and where that had led when Find was closed.
+  @ObservationIgnored var lastFind: (text: String, place: FoundPlace?)?
+  /// The place that is counted is the next one from here on, and nobody has gone there yet.
+  @ObservationIgnored var isBeforeFound = false
+  /// Whether it was said which pages can't be searched, since Find was opened.
+  @ObservationIgnored var saidUnread = false
   @ObservationIgnored var sending: Task<Void, Never>?
   @ObservationIgnored var checked: CheckedCopy?
   /// Where the same as something blacked out is written, as the person was told, and how the page
   /// looked then.
   @ObservationIgnored var toldPlaces: [(place: MarginCore.LastLook.Place, look: Page.Look)] = []
-  /// What the message is about that offers to cover the same elsewhere.
-  @ObservationIgnored var offer: SameElsewhere?
+  /// What was found elsewhere as well, and what became of it.
+  @ObservationIgnored var offers: [SameElsewhere] = []
+  /// Where the last look was told that words under black areas are written.
+  @ObservationIgnored var lookedPlaces: [MarginCore.LastLook.Place] = []
+  /// Why no copy can have what is blacked out here, as it was said last.
+  @ObservationIgnored var limit: Problem?
+  /// Black areas that lie on words nobody has read yet, and those of them that are new. What is under
+  /// the new ones is looked for elsewhere, too.
+  @ObservationIgnored var unread: [Mark.ID: Packet.Gesture] = [:]
+  @ObservationIgnored var unreadAndNew: Set<Mark.ID> = []
+  /// Whether it was said once what to do with Sign in hand.
+  @ObservationIgnored var saidHowToSign = false
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
   /// Shows the print panel.
@@ -107,12 +129,19 @@ public final class DocumentModel {
   @ObservationIgnored var heldInOrder: [HeldItem.ID] = []
   @ObservationIgnored var heldBefore: [HeldItem.ID] = []
   @ObservationIgnored var typingPace = TypingPace()
-  /// Where new text will begin. It isn't a mark before something was typed.
-  @ObservationIgnored public var textStart = TextStart()
+  @ObservationIgnored var stylePace = TypingPace()
+  @ObservationIgnored var restyling: Restyling?
+  /// The text being typed as it was last on the page, or how it will begin. While it has no
+  /// letters it isn't a mark on the page, and what is typed next goes where it was and looks like it.
+  @ObservationIgnored var draft: Mark?
   /// The smaller picture of the first page, for the list of recent documents.
   @ObservationIgnored var cover: (() -> Data?)?
   /// Waits until that shows the page as it is now.
   @ObservationIgnored var finishCover: (() async -> Void)?
+  /// Where the person is reading.
+  @ObservationIgnored var readingPlace: (() -> WorkState.Place?)?
+  /// The same when it was kept last, for the next time the document is opened.
+  @ObservationIgnored var keptPlace: WorkState.Place?
   @ObservationIgnored public let outbox: Outbox
 
   public init(_ document: OpenedDocument, engines: Engines, person: Person, outbox: Outbox) {
@@ -171,13 +200,15 @@ public final class DocumentModel {
       wordSelection = nil
     }
     dropWhatIsGone(from: before.map(\.id))
+    if let typedMark { draft = typedMark }
     followHeldBack()
     updateOffer()
+    followLimits()
+    followFound(isOtherPages: isOtherPages)
     desk?.documentChanged(moves: moves)
     if isOtherPages {
       readNewPages()
       readTitles()
-      lookAgain()
     }
   }
 
@@ -199,19 +230,25 @@ public final class DocumentModel {
     }
   }
 
-  public func undo() { goTo(stepping { $0.undo() }) }
-  public func redo() { goTo(stepping { $0.redo() }) }
+  public func undo() { goThere { $0.undo() } }
+  public func redo() { goThere { $0.redo() } }
+
+  /// Takes a step back or forward, and shows where that was.
+  private func goThere(_ step: (inout Packet) -> Packet.Change?) {
+    let before = Set(faces.map(\.id))
+    let change = stepping(step)
+    desk?.typedTextChanged()
+    guard let change, let page = change.page else { return }
+    // Something about all of a page, which was there and can be seen: that is where they are looking.
+    if change.area == nil, before.contains(page), desk?.sees(page) == true { return }
+    look(at: page, change.area)
+  }
 
   private func stepping(_ step: (inout Packet) -> Packet.Change?) -> Packet.Change? {
     typingPace.rest()
     var change: Packet.Change?
     self.change(moves: true) { change = step(&$0) }
     return change
-  }
-
-  private func goTo(_ change: Packet.Change?) {
-    desk?.typedTextChanged()
-    if let change, let page = change.page { look(at: page, change.area) }
   }
 
   /// Brings a place on a page into view if it isn't, or else where the page begins.
@@ -225,26 +262,68 @@ public final class DocumentModel {
   // MARK: Tools
 
   public func choose(_ tool: TrayTool?) {
+    take(tool)
+    guard tool == .sign else { return }
+    // A signature has to exist before it can be put anywhere.
+    if person.signatures.isEmpty { sheet = .signature(nil) } else { sayHowToSign() }
+  }
+
+  /// A letter picks up its tool, unless it may be meant for something else. Returns false if it does
+  /// nothing.
+  func choose(letter: Character) -> Bool {
+    guard let tool = TrayTool(key: letter), typing == nil, activeBlank == nil, !hasSelection
+    else { return false }
+    take(tool)
+    if tool == .sign { sayHowToSign() }
+    return true
+  }
+
+  private func take(_ tool: TrayTool?) {
     endTyping()
     self.tool = tool
     if tool != nil { selectedMarks = [] }
-    if tool == .draw {
-      // Words that are selected wait for the highlighter, which may only be chosen next.
-      if options.draw.shape == .highlighter { highlightSelectedWords() }
-    } else if tool != nil {
-      wordSelection = nil
+    switch tool {
+    // Words that are selected wait for the highlighter, which may only be chosen next.
+    case .draw: if inHand.draw.shape == .highlighter { useOnSelectedWords() }
+    case .blackOut: useOnSelectedWords()
+    case .text, .fill, .sign: wordSelection = nil
+    case nil: break
     }
+    if tool != .sign { unsayHowToSign() }
     desk?.handChanged()
-    // A signature has to exist before it can be put anywhere.
-    if tool == .sign, person.signatures.isEmpty { sheet = .signature(nil) }
   }
 
+  /// The highlighter and Black out take the words that were selected before they were picked up. But
+  /// only if one can see which: those may have been found on another page long ago.
+  func useOnSelectedWords() {
+    if desk?.seesSelectedWords == false { wordSelection = nil }
+    if tool == .blackOut { blackOutSelectedWords() } else { highlightSelectedWords() }
+  }
+
+  /// Whether there is something that a click beside it lets go of.
+  var hasSelection: Bool { !selectedMarks.isEmpty || hasSelectedWords }
+
   public func select(_ mark: Mark.ID?) {
+    if mark != nil { endTyping() }
     let marks: Set<Mark.ID> = mark.map { [$0] } ?? []
     guard selectedMarks != marks || wordSelection != nil else { return }
     selectedMarks = marks
     wordSelection = nil
-    if let mark { takeStyle(of: mark) }
+    desk?.handChanged()
+  }
+
+  /// What was selected, as it was before a drag that was broken off.
+  func select(again marks: Set<Mark.ID>, _ words: WordSelection?) {
+    guard selectedMarks != marks || wordSelection != words else { return }
+    (selectedMarks, wordSelection) = (marks, words)
+    dropWhatIsGone(from: faces.map(\.id))
+    desk?.handChanged()
+  }
+
+  /// The keyboard has gone to the pages at the left.
+  func letGoOnPaper() {
+    guard !selectedMarks.isEmpty || wordSelection != nil else { return }
+    letGo()
     desk?.handChanged()
   }
 
@@ -300,6 +379,7 @@ public final class DocumentModel {
   }
 
   func unsay(_ id: String) { said.removeAll { $0.message.id == id } }
+  func isSaid(_ id: String) -> Bool { said.contains { $0.message.id == id } }
 
   /// Says the same in other words. Returns false if it isn't said any more.
   func resay(_ id: String, _ title: String, _ detail: String?, button: String?) -> Bool {
@@ -348,8 +428,14 @@ public protocol DeskShowing: AnyObject {
   func handChanged()
   /// The text being typed was changed by something else than typing.
   func typedTextChanged()
+  /// Whether any of the words that are selected can be seen.
+  var seesSelectedWords: Bool { get }
+  /// Whether a page can be seen where the paper comes to rest, and not only its edge.
+  func sees(_ page: Page.ID) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
+  /// The keys go to the paper from now on, or to the text that is being typed there.
+  func takeKeyboard()
 }
 
 /// Which page it is, and what it shows before anything is marked on it.
@@ -383,6 +469,8 @@ public struct Typing: Equatable, Sendable {
   public var page: Page.ID
   /// The mark that holds the words. It isn't on the page while there are none.
   public var mark: Mark.ID
+  /// It was begun just now, and isn't a text that was there.
+  var isNew = false
 }
 
 /// One of our own sheets, over the document.

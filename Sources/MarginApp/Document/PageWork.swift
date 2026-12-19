@@ -39,7 +39,7 @@ extension DocumentModel {
   public func putBack(_ id: HeldItem.ID) {
     let covered = packet.page(with: id).flatMap { page in page[id].map { (page.id, $0.frame) } }
     change(moves: true) { $0.putBack(id) }
-    if let (page, area) = covered { look(at: page, area.insetBy(dx: 0, dy: -24)) } else { look(at: id) }
+    if let (page, area) = covered { look(at: page, area) } else { look(at: id) }
   }
 
   /// What was held back last and still is. Nobody knows the order of what was held back before the
@@ -135,7 +135,7 @@ extension DocumentModel {
 extension DocumentModel {
   /// Goes to a page that was chosen at the left.
   public func go(to page: Page.ID) {
-    currentPage = page
+    (currentPage, findStart) = (page, nil)
     desk?.reveal(page, nil, isGentle: true)
   }
 

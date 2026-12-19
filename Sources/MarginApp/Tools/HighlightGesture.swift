@@ -3,50 +3,65 @@ import MarginCore
 import MarginUI
 
 /// Puts the highlighter over words, from line to line and exactly as high as each line.
-///
-/// It begins on a word. Anywhere else, and with Option, the highlighter draws a free line.
 @MainActor
 final class HighlightGesture: PointerGesture {
   private unowned let desk: DeskController
-  private let start: DeskPoint
-  private let sheet: DeskLayout.Sheet
+  private let page: Page
   private let text: PrintedText
-  /// The word it began on.
+  /// The word it began on, or beside.
   private let first: Range<Int>
   private let ink: Mark.Ink
   private let layer = InkLayer()
   private(set) var words: Highlight?
 
-  init?(_ desk: DeskController, at start: DeskPoint, _ sheet: DeskLayout.Sheet) {
-    guard !start.flags.contains(.option), let text = desk.model.texts.text(on: start.page),
-      let first = text.word(at: start.point, within: 3, except: start.page.blackAreas)
+  init?(_ desk: DeskController, at start: DeskPoint) {
+    guard let text = desk.model.texts.text(on: start.page),
+      let first = text.wordToMark(at: start.point, except: start.page.blackAreas)
     else { return nil }
     self.desk = desk
-    self.start = start
-    self.sheet = sheet
     self.text = text
     self.first = first
-    ink = desk.model.options.draw.colour.ink
+    page = start.page
+    ink = desk.model.inHand.draw.ink
     layer.strokeColor = nil
     layer.fillColor = ink.colour
     // As strong as the mark will be.
     layer.opacity = 0.4
-    desk.pageLayers[start.page.id]?.live.addSublayer(layer)
+    desk.pageLayers[page.id]?.live.addSublayer(layer)
+    show(first)
   }
 
   func move(to point: DeskPoint) {
-    let last = text.index(at: point.on(sheet, start.page).point)
-    let letters = text.wholeWords(
-      around: min(first.lowerBound, last)..<max(first.upperBound, last))
-    words = text.highlight(of: letters, except: start.page.blackAreas)
-    layer.show(words?.path ?? CGPath(rect: .zero, transform: nil), on: start.page.size)
+    let last = text.index(at: point.on(page))
+    show(min(first.lowerBound, last)..<max(first.upperBound, last))
   }
 
-  func end(at point: DeskPoint) {
+  private func show(_ letters: Range<Int>) {
+    words = text.highlight(of: text.wholeWords(around: letters), except: page.blackAreas)
+    layer.show(words?.path ?? CGMutablePath(), on: page.size)
+  }
+
+  func end() {
     layer.removeFromSuperlayer()
-    guard point.distance(to: start) > 3, let words else { return desk.click(at: start) }
-    desk.model.add(Mark(.highlight(words), ink: ink), to: start.page.id)
+    if let words { desk.model.highlight([(page.id, words)], ink) }
   }
 
   func cancel() { layer.removeFromSuperlayer() }
+}
+
+extension PrintedText {
+  /// The word that the highlighter begins with: the one at a point, or the nearest one on the same
+  /// line, because people begin a little before the first letter. Nil where nothing is written.
+  func wordToMark(at point: CGPoint, except black: [CGRect]) -> Range<Int>? {
+    if let word = word(at: point, within: 3, except: black) { return word }
+    guard let near = word(at: point, within: 40, except: black),
+      let line = highlight(of: near, except: black), let area = line.areas.first
+    else { return nil }
+    // Measured along the line, whichever way the page lies.
+    let x = max(area.minX - point.x, point.x - area.maxX, 0)
+    let y = max(area.minY - point.y, point.y - area.maxY, 0)
+    let isBeside =
+      line.turn.isOnItsSide ? x == 0 && y < area.width * 3 : y == 0 && x < area.height * 3
+    return isBeside ? near : nil
+  }
 }

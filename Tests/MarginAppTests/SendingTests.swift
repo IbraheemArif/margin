@@ -77,6 +77,72 @@ extension WindowTests {
     }
   }
 
+  @Test("The slip names what a copy can't take along, also for some pages and for a locked file")
+  func whatStaysBehind() async throws {
+    try await Desk.work(.nothing) { desk in
+      let document = try #require(PDFDocument(data: Papers.report(3)))
+      let (first, second) = (try #require(document.page(at: 0)), try #require(document.page(at: 1)))
+      let link = PDFAnnotation(
+        bounds: CGRect(x: 72, y: 600, width: 60, height: 14), forType: .link, withProperties: nil)
+      link.url = URL(string: "https://example.com")
+      let field = PDFAnnotation(
+        bounds: CGRect(x: 72, y: 500, width: 60, height: 14), forType: .widget, withProperties: nil)
+      (field.widgetFieldType, field.fieldName) = (.text, "Name")
+      let comment = PDFAnnotation(
+        bounds: CGRect(x: 72, y: 400, width: 20, height: 20), forType: .text, withProperties: nil)
+      comment.contents = "Too dear."
+      first.addAnnotation(link)
+      first.addAnnotation(field)
+      second.addAnnotation(comment)
+      let contents = PDFOutline()
+      let chapter = PDFOutline()
+      chapter.label = "Part 2"
+      chapter.destination = PDFDestination(page: second, at: .zero)
+      contents.insertChild(chapter, at: 0)
+      document.outlineRoot = contents
+      let locked = try #require(
+        document.dataRepresentation(options: [
+          PDFDocumentWriteOption.userPasswordOption: "sesame",
+          PDFDocumentWriteOption.ownerPasswordOption: "sesame",
+        ]))
+      let file = try desk.files.add(locked, named: "Report.pdf")
+      desk.hand.controller.open(file)
+      desk.hand.settle(0.6)
+      desk.hand.type("sesame")
+      desk.hand.press(.enter)
+      #expect(desk.hand.wait { desk.hand.controller.model != nil })
+      desk.hand.waitUntilSharp()
+
+      @MainActor func row(_ open: () -> Void) -> String? {
+        open()
+        let lines = desk.model.lookLines
+        #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+        guard case .lastLook(let state) = desk.model.sheet else { return nil }
+        desk.hand.press(.escape)
+        switch state {
+        case .ready(let rows), .attention(let rows, _, _):
+          #expect(rows.count == lines)
+          return rows.first { $0.label == "Stays behind" }?.value
+        case .working, .failed: return nil
+        }
+      }
+      #expect(
+        row { desk.hand.command("s", .shift) }
+          == "Links, contents, comments, fields, password")
+      desk.hand.click(Desk.small(1))
+      desk.hand.settle(0.3)
+      #expect(row { desk.hand.choose("Save Page as PDF…") } == "Contents, comments, password")
+    }
+    try await Desk.work(.statement) { desk in
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      guard case .lastLook(.ready(let rows)) = desk.model.sheet else {
+        return #expect(Bool(false), "it isn't ready")
+      }
+      #expect(!rows.contains { $0.label == "Stays behind" }, "nothing is lost")
+    }
+  }
+
   @Test("Pages of their own are called by the numbers they have in the window")
   func numbersOfChosenPages() async throws {
     try await Desk.work(.agreement) { desk in

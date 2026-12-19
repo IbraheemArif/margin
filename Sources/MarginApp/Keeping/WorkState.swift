@@ -28,10 +28,22 @@ public struct WorkState: Codable, Equatable, Sendable {
   public var originals: [String]
   public var blanks: Blanks
   public var glance: WorkGlance
+  /// Where the person was reading. Nil at the beginning of the document.
+  public var place: Place?
+
+  /// A line on a page.
+  public struct Place: Codable, Equatable, Sendable {
+    public var page: UUID
+    /// How far it is from the top of the page, in points of the page. Less than nothing in the gap over
+    /// it.
+    public var depth: CGFloat
+
+    fileprivate var isUsable: Bool { depth.isFinite && abs(depth) <= Limits.pageOffset }
+  }
 
   public init(
     document: ContentDigest, work: SavedWork, added: [Added] = [], originals: [String] = [],
-    blanks: Blanks = Blanks(), glance: WorkGlance = WorkGlance()
+    blanks: Blanks = Blanks(), glance: WorkGlance = WorkGlance(), place: Place? = nil
   ) {
     self.document = document
     self.work = work
@@ -39,6 +51,7 @@ public struct WorkState: Codable, Equatable, Sendable {
     self.originals = originals
     self.blanks = blanks
     self.glance = glance
+    self.place = place
   }
 
   public init(from decoder: any Decoder) throws {
@@ -56,6 +69,9 @@ public struct WorkState: Codable, Equatable, Sendable {
       .prefix(Limits.pages * 2).filter { $0.hasPrefix("/") && $0.utf8.count <= PATH_MAX }
     blanks = try values.decode(Blanks.self, forKey: .blanks)
     glance = try values.decode(WorkGlance.self, forKey: .glance)
+    // One that can't be found is no reason to refuse the work either.
+    let place = try? values.decodeIfPresent(Place.self, forKey: .place)
+    self.place = place?.isUsable == true ? place : nil
     guard added.count <= Limits.pages * 2 else { throw Problem.savedWorkDamaged }
     try work.checkSize()
   }
@@ -162,7 +178,8 @@ extension FormBlank {
       return edges.allSatisfy { $0.isFinite && abs($0) <= Limits.pageOffset } && !rect.isEmpty
     }
     let words = [id, name, choice?.id ?? "", choice?.name ?? ""]
-    return isArea(area) && cells.count <= 1_000 && cells.allSatisfy(isArea)
+    let isLengthSound = longest.map { $0.isFinite && (0...Limits.pageOffset).contains($0) } ?? true
+    return isArea(area) && isLengthSound && cells.count <= 1_000 && cells.allSatisfy(isArea)
       && words.allSatisfy { $0.utf8.count <= 1_000 }
   }
 }

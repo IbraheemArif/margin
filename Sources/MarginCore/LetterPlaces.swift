@@ -103,6 +103,17 @@ public struct LetterPlaces: Sendable {
     }
   }
 
+  /// Each line from its left edge to its end, with room for one more letter.
+  var lineAreas: [CGRect] {
+    lines.map { line in
+      CGRect(
+        x: min(line.area.minX, 0), y: line.area.minY,
+        width: max(line.area.maxX, 0) + line.area.height - min(line.area.minX, 0),
+        height: line.area.height
+      ).applying(placing)
+    }
+  }
+
   /// The place between two letters that is nearest to a point on the page.
   public func index(at point: CGPoint) -> Int {
     let point = point.applying(placing.inverted())

@@ -133,6 +133,70 @@ struct HistoryTests {
     #expect(packet.undoName == "Draw Box")
   }
 
+  @Test mutating func whatComesToNothingLeavesRedoAsItWas() throws {
+    let mark = Mark.box(CGRect(x: 100, y: 100, width: 50, height: 50))
+    let other = Mark.circle(CGRect(x: 200, y: 100, width: 50, height: 50))
+    for mark in [mark, other] { try packet.add(mark, to: ids[0]) }
+    packet.undo()
+    for isCancelled in [true, false] {
+      let drag = Packet.Gesture()
+      for x in [9, 20] as [CGFloat] {
+        try packet.move(mark: mark.id, by: CGSize(width: x, height: 9), during: drag)
+      }
+      #expect(!packet.canRedo)
+      if isCancelled {
+        packet.cancel(drag)
+      } else {
+        try packet.move(mark: mark.id, by: .zero, during: drag)
+      }
+      #expect(packet.redoName == "Draw Circle" && packet.undoName == "Draw Box")
+    }
+    packet.redo()
+    #expect(packet.pages[0].marks == [mark, other] && !packet.canRedo)
+  }
+
+  @Test mutating func aMarkGoesToAnotherPageAndBackInOneStep() throws {
+    let marks = (0..<3).map { Mark.box(CGRect(x: 100 + $0 * 10, y: 100, width: 50, height: 50)) }
+    for mark in marks { try packet.add(mark, to: ids[0]) }
+    let drag = Packet.Gesture()
+    let id = marks[1].id
+    try packet.move(marks: [id], by: CGSize(width: 5, height: 0), during: drag)
+    try packet.move(marks: [id], by: CGSize(width: 0, height: 300), to: ids[1], during: drag)
+    try packet.move(marks: [id], by: CGSize(width: 0, height: 320), to: ids[2], during: drag)
+    #expect(packet.pages[0].marks.map(\.id) == [marks[0].id, marks[2].id])
+    #expect(packet.pages[1].marks.isEmpty)
+    let there = CGRect(x: 110, y: 420, width: 50, height: 50)
+    #expect(packet.pages[2].marks.map(\.frame) == [there])
+    #expect(packet.history.editCounts.count == 4 && packet.undoName == "Move Box")
+    // Undo and redo each say where it is after that.
+    #expect(packet.undo() == .init(name: "Move Box", page: ids[0], area: marks[1].frame))
+    #expect(packet.pages[0].marks == marks && packet.pages[2].marks.isEmpty)
+    #expect(packet.redo() == .init(name: "Move Box", page: ids[2], area: there))
+    packet.undo()
+
+    let back = Packet.Gesture()
+    try packet.move(marks: [id], by: CGSize(width: 0, height: 300), to: ids[1], during: back)
+    try packet.move(marks: [id], by: .zero, to: ids[0], during: back)
+    #expect(packet.pages[0].marks == marks && packet.history.editCounts.count == 3)
+    try packet.move(marks: [id], by: CGSize(width: 0, height: 300), to: ids[1], during: back)
+    packet.cancel(back)
+    #expect(packet.pages[0].marks == marks && packet.pages[1].marks.isEmpty)
+    #expect(throws: Problem.unusableMark) {
+      try packet.move(marks: [id], by: .zero, to: UUID(), during: back)
+    }
+  }
+
+  @Test mutating func tidyingIsAStepOfItsOwn() throws {
+    let rough = Mark.pen([CGPoint(x: 100, y: 100), CGPoint(x: 150, y: 101)])
+    try packet.add(rough, to: ids[0])
+    var clean = rough
+    clean.kind = .line(from: CGPoint(x: 100, y: 100), to: CGPoint(x: 150, y: 100))
+    try packet.tidy(clean)
+    #expect(packet.undoName == "Draw Line" && packet.pages[0].marks == [clean])
+    packet.undo()
+    #expect(packet.pages[0].marks == [rough] && packet.undoName == "Draw")
+  }
+
   // MARK: Everything, in any order
 
   /// All that can be seen of a packet, without what undo knows.
@@ -147,7 +211,7 @@ struct HistoryTests {
     let point = CGPoint(
       x: .random(in: 0...500, using: &random), y: .random(in: 0...500, using: &random))
     let area = CGRect(origin: point, size: CGSize(width: 60, height: 30))
-    switch Int.random(in: 0..<17, using: &random) {
+    switch Int.random(in: 0..<18, using: &random) {
     case 0, 1:
       let new = MarkTests.oneOfEach.randomElement(using: &random)?.copy ?? .box(area)
       try packet.add(new, to: page.id, during: gesture)
@@ -162,7 +226,8 @@ struct HistoryTests {
       }
     case 5: if let mark, !mark.isBlackout { try packet.restyle(mark: mark.id, ink: .black) }
     case 6: if let mark { packet.delete(marks: [mark.id], during: gesture) }
-    case 7: if let mark { try packet.duplicate(mark: mark.id) }
+    case 7:
+      if let mark { try packet.duplicate(marks: [mark.id], during: gesture ?? Packet.Gesture()) }
     case 8: try packet.takeOut(page.id)
     case 9: if let held = packet.heldBack.randomElement(using: &random) { packet.putBack(held.id) }
     case 10: packet.move(page.id, to: Int.random(in: 0..<packet.pages.count, using: &random))
@@ -171,6 +236,12 @@ struct HistoryTests {
         packet.pages.filter { _ in Bool.random(using: &random) }.map(\.id),
         to: Int.random(in: 0..<packet.pages.count, using: &random))
     case 12: packet.turn([page.id], by: QuarterTurn(Int.random(in: 1...3, using: &random)))
+    case 16:
+      if let mark, let target = packet.pages.randomElement(using: &random) {
+        try packet.move(
+          marks: [mark.id], by: CGSize(width: 4, height: 4), to: target.id,
+          during: gesture ?? Packet.Gesture())
+      }
     case 13:
       try packet.insert(
         other, pages: [1], at: Int.random(in: 0...packet.pages.count, using: &random))

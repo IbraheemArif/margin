@@ -214,6 +214,18 @@ struct BlackoutExportTests {
     #expect(try refusal(adding: many) == .tooManyPagesToBlackOut)
   }
 
+  /// The app asks this with the first black area, and nobody has to make a copy to learn it.
+  @Test func saysAheadWhatItWouldRefuse() throws {
+    #expect(Export.problem(with: packet.pages) == nil)
+    var packet = packet
+    try packet.append(folder.open(RawPDF.page("/MediaBox [0 0 2300 2300]").data, as: "plan.pdf"))
+    #expect(Export.problem(with: packet.pages) == .tooLargeToBlackOut(4))
+    #expect(Export.problem(with: packet.pages.filter { !$0.hasBlackout }) == nil, "nothing is black")
+    let many = RawPDF.pages(Array(repeating: "X", count: Limits.blackoutPages))
+    try packet.append(folder.open(many.data, as: "many.pdf"))
+    #expect(Export.problem(with: packet.pages) == .tooManyPagesToBlackOut)
+  }
+
   @Test func acceptsAnUprightPageThatDoesNotStartAtZero() throws {
     var packet = Packet(
       try folder.open(

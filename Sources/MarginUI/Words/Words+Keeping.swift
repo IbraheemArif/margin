@@ -42,6 +42,9 @@ extension Words {
     public var quitLoses: Saying
     public var quitUnsaved: String
     public var closeUnsaved: String
+    /// A name is on the signature pad, and nobody has said yet whether to keep it.
+    public var quitWithThePad: Saying
+    public var closeThePad: Saying
     public var quit: String
 
     /// *today*, *on Tuesday*, and after a week the date. It goes on a sentence.
@@ -179,6 +182,10 @@ extension Words.Keeping {
         + "Send or save a copy first if you need it. Your PDFs stay as they are."),
     quitUnsaved: "Quit without your last changes?",
     closeUnsaved: "Close it without your last changes?",
+    quitWithThePad: Words.Saying(
+      "Quit without your new signature?", "You wrote it, and it isn’t kept yet."),
+    closeThePad: Words.Saying(
+      "Close it without your new signature?", "You wrote it, and it isn’t kept yet."),
     quit: "Quit",
     day: day,
     moment: moment,

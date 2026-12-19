@@ -5,7 +5,10 @@ public struct Tray: View {
   private let chosen: TrayTool?
   private let styled: TrayTool?
   private let swatches: [Swatch]
+  private let shown: Set<DrawOption>
+  private let signature: [InkStroke]?
   @Binding private var options: ToolOptions
+  private let onSignature: () -> Void
   private let onChoose: (TrayTool) -> Void
 
   @Themed private var theme
@@ -14,15 +17,22 @@ public struct Tray: View {
   /// - Parameters:
   ///   - chosen: The tool in hand, or nil.
   ///   - styled: The tool whose options are shown. It is another one while a mark it made is selected.
+  ///   - shown: Which of the options for drawing do something now.
+  ///   - signature: The one that Sign puts on a line, if any is kept.
+  ///   - onSignature: Someone wants to draw one, or to choose another.
   ///   - onChoose: Called for every press, also on the tool already chosen.
   public init(
     chosen: TrayTool?, styled: TrayTool?, options: Binding<ToolOptions>, swatches: [Swatch] = Swatch.standard,
-    onChoose: @escaping (TrayTool) -> Void
+    shown: Set<DrawOption> = Set(DrawOption.allCases), signature: [InkStroke]? = nil,
+    onSignature: @escaping () -> Void = {}, onChoose: @escaping (TrayTool) -> Void
   ) {
     self.chosen = chosen
     self.styled = styled
     _options = options
     self.swatches = swatches
+    self.shown = shown
+    self.signature = signature
+    self.onSignature = onSignature
     self.onChoose = onChoose
   }
 
@@ -56,10 +66,13 @@ public struct Tray: View {
         ) {
           ZStack {
             if let styled, styled.hasOptions {
-              OptionStrip(tool: styled, options: $options, swatches: swatches)
-                .answersToPointer()
-                .transition(theme.arrival(y: 10))
-                .id(styled)
+              OptionStrip(
+                tool: styled, options: $options, swatches: swatches, shown: shown, signature: signature,
+                onSignature: onSignature
+              )
+              .answersToPointer()
+              .transition(theme.arrival(y: 10))
+              .id(StripID(tool: styled, shown: styled == .draw ? shown : []))
             }
           }
         }
@@ -67,7 +80,14 @@ public struct Tray: View {
     }
     .animation(theme.animation(.hover), value: chosen)
     .animation(theme.animation(.hover), value: styled)
+    .animation(theme.animation(.hover), value: shown)
     .environment(\.colorScheme, .dark)
+  }
+
+  /// One strip gives way to another when it is about something else.
+  private struct StripID: Hashable {
+    let tool: TrayTool
+    let shown: Set<DrawOption>
   }
 }
 

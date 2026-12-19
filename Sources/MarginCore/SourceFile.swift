@@ -13,6 +13,9 @@ public final class SourceFile: Sendable {
   public var pageCount: Int { faces.count }
   let identity: FileIdentity?
   let faces: [Sheet.Face]
+  /// What the file has that a copy can't carry, and the same for each of its pages.
+  let leftBehind: Set<LeftBehind>
+  let leftOnPages: [Set<LeftBehind>]
   private let readers: PDFReaders
 
   /// The bytes of the file as they were read, for keeping a file that was added to a document.
@@ -34,7 +37,8 @@ public final class SourceFile: Sendable {
   public init(contents data: Data, from url: URL, password: String? = nil) throws {
     guard data.count <= Limits.fileBytes else { throw Problem.fileTooLarge }
     guard let document = PDFDocument(data: data) else { throw Problem.unreadable }
-    if document.isLocked {
+    let isLocked = document.isLocked
+    if isLocked {
       guard let password else { throw Problem.locked }
       guard document.unlock(withPassword: password), !document.isLocked else {
         throw Problem.wrongPassword
@@ -59,6 +63,10 @@ public final class SourceFile: Sendable {
       }
       return face
     }
+    leftOnPages = (0..<document.pageCount).map { index in
+      document.page(at: index)?.pageRef.map(LeftBehind.on) ?? []
+    }
+    leftBehind = (document.documentRef.map(LeftBehind.of) ?? []).union(isLocked ? [.password] : [])
     readers = PDFReaders(document, of: data, password: password)
   }
 

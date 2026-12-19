@@ -131,6 +131,7 @@ public enum MainMenu {
       shapes.item(shape.name, #selector(DocumentWindowController.chooseShape(_:))).tag = index
     }
     menu.item("Draw With", nil).submenu = shapes
+    menu.item(words.signature, #selector(DocumentWindowController.chooseSignature(_:)))
     menu.addItem(.separator())
     menu.item(
       "Next Blank", #selector(DocumentWindowController.nextBlank(_:)), "]", [.command, .option])

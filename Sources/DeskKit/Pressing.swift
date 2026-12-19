@@ -18,6 +18,23 @@ extension Hand {
     return true
   }
 
+  /// Does one of the other things that VoiceOver offers for a button. Returns false if there is none.
+  @discardableResult
+  package func perform(_ action: String, on name: String) -> Bool {
+    guard frame(of: name) != nil, let content = window.contentView,
+      let button = Self.button(name, in: content)
+    else { return false }
+    let actions = button.value(forKey: "accessibilityCustomActions") as? [NSAccessibilityCustomAction]
+    guard let found = actions?.first(where: { $0.name == action }) else { return false }
+    if let handler = found.handler {
+      _ = handler()
+    } else if let target = found.target as? NSObject, let selector = found.selector {
+      _ = target.perform(selector, with: found)
+    }
+    settle()
+    return true
+  }
+
   /// Where a button is in the window, from its top left.
   public func frame(of name: String) -> CGRect? {
     Self.frame(of: name, in: window)

@@ -137,7 +137,7 @@ final class DeskAccessibility {
         },
         setText: { text in
           guard let kind = blank()?.kind, kind != .tick, kind != .signature else { return }
-          model.fill(place, with: text, during: nil)
+          model.write(text, in: place)
         },
         actions: {
           var actions: [(name: String, perform: () -> Void)] = []
@@ -189,7 +189,7 @@ final class DeskAccessibility {
             ("Move up", CGSize(width: 0, height: 10)),
             ("Move down", CGSize(width: 0, height: -10)),
           ]
-          let moves = ways.map { name, way in
+          let moves = (now()?.canBeMoved == true ? ways : []).map { name, way in
             (
               name: name,
               perform: {

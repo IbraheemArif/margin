@@ -51,9 +51,14 @@ public struct SettingsView: View {
   @Namespace private var space
 
   private struct Asking: Equatable {
+    enum Thing: Equatable {
+      case everything
+      case document(KeptDocument.ID)
+      case signature(KeptSignature.ID)
+    }
+
     var request: ForgetRequest
-    /// Nil stands for everything.
-    var document: KeptDocument.ID?
+    var thing: Thing
   }
 
   /// - Parameters:
@@ -99,7 +104,11 @@ public struct SettingsView: View {
             .transition(.opacity)
           ForgetSheet(request: asking.request) {
             self.asking = nil
-            if let document = asking.document { onForget(document) } else { onForgetEverything() }
+            switch asking.thing {
+            case .everything: onForgetEverything()
+            case .document(let id): onForget(id)
+            case .signature(let id): onDeleteSignature(id)
+            }
           } onCancel: {
             self.asking = nil
           }
@@ -153,8 +162,10 @@ public struct SettingsView: View {
         detail: signatures.isEmpty ? noneKept : Words.current.settings.signaturesExplanation)
       if !signatures.isEmpty {
         ScrollView(.horizontal) {
-          KeptSignatures(signatures: signatures, onUse: nil, onDelete: onDeleteSignature)
-            .padding(8)
+          KeptSignatures(signatures: signatures, onUse: nil) {
+            asking = Asking(request: .signature, thing: .signature($0))
+          }
+          .padding(8)
         }
         .scrollIndicators(.never)
         .padding(-8)
@@ -177,7 +188,7 @@ public struct SettingsView: View {
           ForEach(documents) { document in
             KeptRow(document: document) {
               asking = Asking(
-                request: .document(name: document.name, isOpen: document.isOpen), document: document.id)
+                request: .document(name: document.name, isOpen: document.isOpen), thing: .document(document.id))
             }
             .transition(.opacity)
           }
@@ -194,7 +205,7 @@ public struct SettingsView: View {
           asking = Asking(
             request: .everything(
               documents: documents.count, signatures: signatures.count, details: details,
-              open: documents.count(where: \.isOpen)), document: nil)
+              open: documents.count(where: \.isOpen)), thing: .everything)
         }
         .disabled(isEmpty)
       }

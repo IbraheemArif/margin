@@ -254,12 +254,6 @@ public struct PrintedText: Sendable {
   }
 }
 
-extension CGRect {
-  fileprivate func distance(to point: CGPoint) -> CGFloat {
-    hypot(max(minX - point.x, point.x - maxX, 0), max(minY - point.y, point.y - maxY, 0))
-  }
-}
-
 extension PrintedText {
   /// Marks some letters, each line exactly as high as it is. Nil if none of them can be seen.
   public func highlight(of letters: Range<Int>, except black: [CGRect] = []) -> Highlight? {

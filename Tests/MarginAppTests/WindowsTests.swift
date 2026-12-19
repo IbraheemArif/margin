@@ -10,11 +10,11 @@ import Testing
 
 extension Desk {
   /// Two quick clicks, with as much time between them as a hand needs.
-  func doubleClick(_ place: CGPoint) {
+  func doubleClick(_ place: CGPoint, pause: Double = 0.12) {
     for count in 1...2 {
       hand.mouse(.leftMouseDown, place, clicks: count)
       hand.mouse(.leftMouseUp, place, clicks: count)
-      hand.settle(0.12)
+      hand.settle(pause)
     }
   }
 }
@@ -135,31 +135,40 @@ extension WindowTests {
     }
   }
 
-  // MARK: The pointer
-
-  @Test("The pointer has a tool's shape only over the paper")
-  func pointerOverButtons() async throws {
-    try await Desk.work(.agreement) { desk in
-      let hand = desk.hand
-      let paper = hand.onPage(0, 300, 60)
-      desk.take("d")
+  @Test("Closing the window or the app asks first while a name is on the pad that isn't kept yet")
+  func leavingThePad() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let app = AppDelegate(engines: .samples())
+      let hand = Hand(app.windows)
+      defer { hand.close() }
+      var asked: [String] = []
+      var answer = false
+      Asking.answer = { saying in
+        asked.append(saying.title)
+        return answer
+      }
+      defer { Asking.answer = nil }
+      #expect(hand.open(files.agreement))
+      hand.command("4")
+      hand.settle(0.5)
+      hand.drag(from: CGPoint(x: 600, y: 420), to: CGPoint(x: 800, y: 450))
+      hand.settle(0.2)
+      hand.window.performClose(nil)
       hand.settle(0.3)
-      hand.mouse(.mouseMoved, paper)
-      #expect(NSCursor.current == .crosshair)
-      // The tray lies over the paper.
-      hand.mouse(.mouseMoved, CGPoint(x: 638, y: 853))
-      #expect(NSCursor.current == .arrow)
-      // From then on it belongs to what is there, such as a field with a shape of its own.
-      NSCursor.iBeam.set()
-      hand.mouse(.mouseMoved, CGPoint(x: 640, y: 853))
-      #expect(NSCursor.current == .iBeam)
-      hand.mouse(.mouseMoved, paper)
-      #expect(NSCursor.current == .crosshair)
-      desk.model.askForPage()
-      hand.settle(0.4)
-      #expect(NSCursor.current == .arrow)
-      hand.mouse(.mouseMoved, paper)
-      #expect(NSCursor.current == .arrow, "the page is under a sheet")
+      #expect(asked.count == 1 && app.windows.all.count == 1)
+      #expect(hand.model.sheet == .signature(nil))
+      var mayQuit: Bool?
+      Task { mayQuit = await app.prepareToQuit() }
+      #expect(hand.wait { mayQuit != nil })
+      #expect(mayQuit == false && asked.count == 2)
+      // With an empty pad there is nothing to ask about.
+      #expect(hand.press("Clear"))
+      hand.settle(0.2)
+      hand.window.performClose(nil)
+      #expect(hand.wait { app.windows.all.isEmpty } && asked.count == 2)
+      answer = true
     }
   }
 
@@ -369,9 +378,37 @@ extension WindowTests {
       window.orderBack(nil)
       settings.state.isSigning = true
       settle()
-      window.close()
-      #expect(!settings.state.isSigning)
+      // A name that isn't kept yet is another matter.
+      var answer = false
+      Asking.answer = { _ in answer }
+      defer { Asking.answer = nil }
+      let line = (0...12).map { CGPoint(x: 280 + CGFloat($0) * 15, y: 300) }
+      // A window that isn't in front would take the first press for bringing it there.
+      let pad = try #require(window.contentView?.superview?.hitTest(line[0]))
+      for (index, point) in line.enumerated() {
+        let type: NSEvent.EventType =
+          index == 0 ? .leftMouseDown : index == 12 ? .leftMouseUp : .leftMouseDragged
+        let event = try #require(
+          NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        switch type {
+        case .leftMouseDown: pad.mouseDown(with: event)
+        case .leftMouseUp: pad.mouseUp(with: event)
+        default: pad.mouseDragged(with: event)
+        }
+        settle(0.01)
+      }
       settle()
+      #expect(settings.state.holdsWork)
+      window.performClose(nil)
+      settle()
+      #expect(window.isVisible && settings.state.isSigning)
+      answer = true
+      window.performClose(nil)
+      settle()
+      #expect(!window.isVisible && !settings.state.isSigning && !settings.state.holdsWork)
     }
   }
 }

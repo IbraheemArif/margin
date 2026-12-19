@@ -189,6 +189,14 @@ public enum Papers {
     }
   }
 
+  /// A drawing on paper so large that a copy with something blacked out can't have it.
+  public static func plan() -> Data {
+    pdf(1, size: CGSize(width: 2_400, height: 2_400)) { paper, _ in
+      paper.write("Ground floor", .plain(60), at: (200, 300))
+      paper.box(CGRect(x: 200, y: 400, width: 2_000, height: 1_600), columns: 3)
+    }
+  }
+
   /// Any document, locked with a password.
   public static func locked(_ data: Data, password: String) -> Data {
     guard let provider = CGDataProvider(data: data as CFData),
@@ -226,7 +234,9 @@ public enum Papers {
     }
   }
 
-  private static func pdf(_ count: Int, _ draw: (Paper, Int) -> Void) -> Data {
+  private static func pdf(
+    _ count: Int, size: CGSize = Papers.size, _ draw: (Paper, Int) -> Void
+  ) -> Data {
     let data = NSMutableData()
     var box = CGRect(origin: .zero, size: size)
     guard let consumer = CGDataConsumer(data: data),

@@ -6,21 +6,27 @@ import MarginUI
 /// clicked, and nothing that can only be found here.
 @MainActor
 enum DeskMenu {
-  static func menu(for model: DocumentModel, at point: DeskPoint) -> NSMenu {
+  /// - Parameter highlight: The one that lies on the words that are selected.
+  static func menu(
+    for model: DocumentModel, at point: DeskPoint, highlight: Mark.ID? = nil
+  ) -> NSMenu {
     let menu = NSMenu()
-    if let mark = model.selected?.mark {
+    if let highlight {
+      menu.add(Words.current.menus.deleteHighlight) { model.delete([highlight]) }
+      menu.addItem(.separator())
+    } else if let mark = model.selected?.mark {
       if case .text = mark.kind {
         menu.add("Edit Text") { model.editText(mark.id) }
       }
       if mark.isBlackout {
         menu.add("Put Back") { model.putBack(mark.id) }
       } else {
-        menu.add("Duplicate") { model.duplicateSelected() }
+        if mark.canBeMoved { menu.add("Duplicate") { model.duplicateSelected() } }
         menu.add("Delete") { model.deleteSelected() }
       }
       menu.addItem(.separator())
     } else if model.selectedMarks.count > 1 {
-      menu.add("Duplicate") { model.duplicateSelected() }
+      if !model.movableMarks.isEmpty { menu.add("Duplicate") { model.duplicateSelected() } }
       menu.add("Delete") { model.deleteSelected() }
       menu.addItem(.separator())
     }

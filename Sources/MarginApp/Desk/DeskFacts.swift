@@ -17,6 +17,8 @@ extension DeskController {
   package var currentLayout: DeskLayout { layout }
   package var scrolledTo: CGPoint { origin }
   package var typedCaret: CGRect? { overlay.caretFrame }
+  /// What is lit because it was looked for, on the desk.
+  package var foundAreas: [CGRect] { overlay.foundAreas }
   package var wordsAreMissing: Bool {
     model.packet.pages.contains { pageLayers[$0.id] != nil && model.texts.text(on: $0) == nil }
   }

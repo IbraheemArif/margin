@@ -1,41 +1,38 @@
 import AppKit
 import MarginCore
 
-/// Moves marks that are on the pages.
+/// Moves marks, also from one page to another.
 @MainActor
 final class MoveGesture: PointerGesture {
   private unowned let desk: DeskController
   private let marks: [Mark.ID]
   private let start: DeskPoint
-  private let sheet: DeskLayout.Sheet
+  /// All of them were on the page where the drag began, and go to the one under the pointer.
+  /// Otherwise each stays on its own.
+  private let goTogether: Bool
   private let gesture = Packet.Gesture()
-  private var hasMoved = false
-  /// What to do if it turns out to be only a click.
-  private let onClick: () -> Void
 
-  init(
-    _ desk: DeskController, _ marks: [Mark.ID], at start: DeskPoint, _ sheet: DeskLayout.Sheet,
-    onClick: @escaping () -> Void = {}
-  ) {
+  init(_ desk: DeskController, _ marks: [Mark.ID], at start: DeskPoint) {
     self.desk = desk
     self.marks = marks
     self.start = start
-    self.sheet = sheet
-    self.onClick = onClick
+    goTogether = marks.allSatisfy { start.page[$0] != nil }
   }
 
   func move(to point: DeskPoint) {
-    guard hasMoved || point.distance(to: start) > 3 else { return }
-    hasMoved = true
-    let place = point.on(sheet, start.page).point
+    let packet = desk.model.packet
+    // They may have been deleted or undone meanwhile.
+    let marks = marks.filter { packet.page(with: $0) != nil }
+    guard !marks.isEmpty else { return }
+    let place = goTogether ? point.point : point.on(start.page)
     var way = CGSize(width: place.x - start.point.x, height: place.y - start.point.y)
     if point.flags.contains(.shift) {
       if abs(way.width) > abs(way.height) { way.height = 0 } else { way.width = 0 }
     }
-    if !marks.isEmpty { desk.model.move(marks, by: way, during: gesture) }
+    desk.model.move(marks, by: way, to: goTogether ? point.page.id : nil, during: gesture)
   }
 
-  func end(at point: DeskPoint) { if !hasMoved { onClick() } }
+  func end() {}
   func cancel() { desk.model.cancel(gesture) }
 }
 
@@ -45,7 +42,6 @@ final class ResizeGesture: PointerGesture {
   private unowned let desk: DeskController
   private let mark: Mark.ID
   private let handle: Mark.Handle
-  private let sheet: DeskLayout.Sheet
   private let page: Page
   /// From the pointer to the handle, so that the handle doesn't jump when it is taken.
   private var grip: CGSize
@@ -53,18 +49,15 @@ final class ResizeGesture: PointerGesture {
   /// The words under a highlight, while it lies on them. Its ends go from letter to letter then.
   private var words: (text: PrintedText, letters: Range<Int>)?
 
-  init(
-    _ desk: DeskController, _ mark: Mark, _ handle: Mark.Handle, at start: DeskPoint,
-    _ sheet: DeskLayout.Sheet
-  ) {
+  init?(_ desk: DeskController, _ id: Mark.ID, _ handle: Mark.Handle, at start: DeskPoint) {
+    guard let mark = start.page[id] else { return nil }
     self.desk = desk
-    self.mark = mark.id
+    self.mark = id
     self.handle = handle
-    self.sheet = sheet
     page = start.page
     let place = mark.handles[handle] ?? start.point
     grip = CGSize(width: place.x - start.point.x, height: place.y - start.point.y)
-    if case .highlight(let lines) = mark.kind, let text = desk.model.texts.text(on: page),
+    if let lines = mark.highlight, let text = desk.model.texts.text(on: page),
       let letters = text.letters(under: lines), let ends = lines.ends
     {
       words = (text, letters)
@@ -75,7 +68,8 @@ final class ResizeGesture: PointerGesture {
   }
 
   func move(to point: DeskPoint) {
-    let place = point.on(sheet, page).point
+    guard desk.model.page(page.id)?[mark] != nil else { return }
+    let place = point.on(page)
     let end = CGPoint(x: place.x + grip.width, y: place.y + grip.height)
     if let words { return stretch(over: words.text, from: words.letters, to: end) }
     desk.model.resize(
@@ -92,24 +86,6 @@ final class ResizeGesture: PointerGesture {
     desk.model.relay(mark, over: lines, during: gesture)
   }
 
-  func end(at point: DeskPoint) {}
+  func end() { if words != nil { desk.model.join(mark, during: gesture) } }
   func cancel() { desk.model.cancel(gesture) }
-}
-
-/// A press that only means something if the pointer stays where it is.
-@MainActor
-final class ClickGesture: PointerGesture {
-  private let start: DeskPoint
-  private let action: () -> Void
-  private var isClick = true
-  var scrollsAlong: Bool { false }
-
-  init(at start: DeskPoint, _ action: @escaping () -> Void) {
-    self.start = start
-    self.action = action
-  }
-
-  func move(to point: DeskPoint) { if point.distance(to: start) > 6 { isClick = false } }
-  func end(at point: DeskPoint) { if isClick { action() } }
-  func cancel() {}
 }

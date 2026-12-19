@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The person's details, their signatures, and what is kept on this Mac.
 @MainActor
-package final class SettingsWindow {
+package final class SettingsWindow: NSObject, NSWindowDelegate {
   private let engines: Engines
   private let person: Person
   private let windows: Windows
@@ -20,6 +20,7 @@ package final class SettingsWindow {
     self.engines = engines
     self.person = person
     self.windows = windows
+    super.init()
   }
 
   func show() {
@@ -43,6 +44,7 @@ package final class SettingsWindow {
     window.isReleasedWhenClosed = false
     window.isRestorable = false
     window.tabbingMode = .disallowed
+    window.delegate = self
     let host = NSHostingView(
       rootView: SettingsPart(
         state: state, person: person, keeper: engines.keeper,
@@ -60,6 +62,10 @@ package final class SettingsWindow {
       forName: NSWindow.willCloseNotification, object: window, queue: nil
     ) { [state] _ in MainActor.assumeIsolated { state.close() } }
     return window
+  }
+
+  package func windowShouldClose(_ sender: NSWindow) -> Bool {
+    !state.holdsWork || Asking.mayCloseThePad()
   }
 
   /// Reads the list. How a document stands follows for the first few dozen, and nobody has to wait
@@ -120,12 +126,14 @@ package final class SettingsState {
   package var section = SettingsSection.details
   package internal(set) var documents: [KeptDocument] = []
   var isSigning = false
+  /// There is a name on the pad that isn't kept yet.
+  var holdsWork = false
   var notice: Notice?
   /// How often the window was opened. What its views remember is of this one time.
   private(set) var sitting = 0
 
   func close() {
-    isSigning = false
+    (isSigning, holdsWork) = (false, false)
     sitting += 1
   }
 }
@@ -136,7 +144,6 @@ private struct SettingsPart: View {
   let keeper: Keeper
   let onForget: (String?) -> Void
   @Themed private var theme
-  @State private var holdsWork = false
 
   var body: some View {
     ZStack {
@@ -152,7 +159,7 @@ private struct SettingsPart: View {
       )
       .id(state.sitting)
       if state.isSigning {
-        Veil { if !holdsWork { state.isSigning = false } }.transition(.opacity)
+        Veil { if !state.holdsWork { state.isSigning = false } }.transition(.opacity)
         SignaturePad(onKeep: {
           person.add($0)
           state.isSigning = false
@@ -162,7 +169,9 @@ private struct SettingsPart: View {
         .transition(theme.arrival(y: 8))
       }
     }
-    .onPreferenceChange(HoldsWork.self) { [$holdsWork] in $holdsWork.wrappedValue = $0 }
+    .onPreferenceChange(HoldsWork.self) { [state] holdsWork in
+      MainActor.assumeIsolated { state.holdsWork = holdsWork }
+    }
     .animation(theme.animation(.slip), value: state.isSigning)
     .marginMessage(state.notice?.message) { _, answer in
       let notice = state.notice

@@ -6,12 +6,15 @@ public enum ForgetRequest: Equatable, Sendable {
   case document(name: String, isOpen: Bool = false)
   /// - Parameter open: How many of the documents are.
   case everything(documents: Int, signatures: Int, details: Int, open: Int = 0)
+  /// One that is kept for signing.
+  case signature
 
   var question: String {
     let words = Words.current.settings
     return switch self {
     case .document(let name, _): words.forgetQuestion(name)
     case .everything: words.everythingQuestion
+    case .signature: words.signatureQuestion
     }
   }
 
@@ -21,6 +24,7 @@ public enum ForgetRequest: Equatable, Sendable {
     case .document: words.forgetDocumentGoes
     case .everything(let documents, let signatures, let details, _):
       words.everythingGoes(documents, signatures, details)
+    case .signature: [words.signatureGoes]
     }
   }
 
@@ -29,8 +33,11 @@ public enum ForgetRequest: Equatable, Sendable {
     return switch self {
     case .document(_, let isOpen): words.forgetDocumentStays(isOpen)
     case .everything(_, _, _, let open): words.everythingStays(open)
+    case .signature: words.signatureStays
     }
   }
+
+  var button: String { self == .signature ? Words.current.signature.delete : Words.current.settings.forget }
 }
 
 /// Asks before something is really deleted, and lists exactly what goes.
@@ -83,7 +90,7 @@ public struct ForgetSheet: View {
         Spacer()
         MarginButton(words.general.cancel, kind: .outlineOnPaper, key: .cancel, action: onCancel)
         // Return does nothing here. Something this final should be pressed on purpose.
-        MarginButton(words.settings.forget, kind: .deep, action: onForget)
+        MarginButton(request.button, kind: .deep, action: onForget)
       }
       .padding(.top, 2)
     }

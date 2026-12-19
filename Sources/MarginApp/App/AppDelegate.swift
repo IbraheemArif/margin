@@ -62,6 +62,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   /// Saves everything that was done in the last moment. Returns false if something can't be saved and
   /// the person would rather go back.
   package func prepareToQuit(within limit: Duration = DocumentWindowController.patience) async -> Bool {
+    let hasName = settings.state.holdsWork || windows.all.contains { $0.state.holdsWork }
+    if hasName, !Asking.mayQuitWithThePad() { return false }
     let problem = await unsaved(within: limit) { [windows] in try await windows.saveAll() }
     if !engines.keeper.lasts {
       if await engines.keeper.wouldLoseWork, !Asking.mayQuitAndLoseAll() { return false }

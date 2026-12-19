@@ -105,17 +105,38 @@ struct MarkTests {
     #expect(abs(try #require(page[id]).frame.minX - mark.frame.minX) < 1e-9)
   }
 
-  @Test mutating func cannotBeMovedOffThePage() throws {
-    for mark in Self.oneOfEach where !mark.isBlackout {
+  @Test mutating func staysOnThePageWholeHoweverFarItIsMoved() throws {
+    let paper = CGRect(origin: .zero, size: page.size).insetBy(dx: -0.01, dy: -0.01)
+    for mark in Self.oneOfEach {
       let id = try put(mark)
       for distance in [CGSize(width: 9_000, height: 0), CGSize(width: -9_000, height: -9_000)] {
         try packet.move(mark: id, by: distance)
-        let seen = try #require(page[id]).frame
-          .intersection(CGRect(origin: .zero, size: page.size))
-        #expect(seen.width >= min(12, mark.frame.width) - 0.01)
-        #expect(seen.height >= min(12, mark.frame.height) - 0.01)
+        #expect(paper.contains(try #require(page[id]).frame))
       }
     }
+  }
+
+  @Test mutating func cannotBePulledOutOfThePage() throws {
+    let box = try put(.box(CGRect(x: 500, y: 100, width: 80, height: 40)))
+    try packet.resize(mark: box, .topRight, to: CGPoint(x: 9_000, y: 9_000))
+    #expect(
+      page[box]?.frame == CGRect(x: 500, y: 100, width: 112, height: page.size.height - 100))
+    // A signature keeps its proportions, so its other side may be the one that gets there first.
+    let name = try put(.signature(madeUpSignature, on: CGPoint(x: 500, y: 300), height: 20))
+    let before = try #require(page[name]).frame
+    try packet.resize(mark: name, .topRight, to: CGPoint(x: before.minX, y: 700))
+    let after = try #require(page[name]).frame
+    #expect(abs(after.maxX - 612) < 0.01 && after.width > before.width)
+    #expect(abs(after.width / after.height - before.width / before.height) < 1e-6)
+  }
+
+  /// Someone who means what is under a mark looks through it.
+  @Test mutating func looksThroughMarksThatAreNotWanted() throws {
+    let below = try put(.text("a", at: CGPoint(x: 100, y: 500), on: page))
+    let above = try put(.blackout(CGRect(x: 90, y: 400, width: 300, height: 120)))
+    let point = CGPoint(x: 110, y: 495)
+    #expect(page.mark(at: point)?.id == above)
+    #expect(page.mark(at: point) { !$0.isBlackout }?.id == below)
   }
 
   @Test func resizesABoxByEachHandle() {
@@ -215,7 +236,7 @@ struct MarkTests {
 
   @Test mutating func deletesAndDuplicates() throws {
     let id = try put(.box(CGRect(x: 100, y: 100, width: 80, height: 40)))
-    let twin = try packet.duplicate(mark: id)
+    let twin = try packet.duplicate(marks: [id], during: Packet.Gesture())[0]
     #expect(twin != id && page.marks.map(\.id) == [id, twin])
     #expect(page[twin]?.frame == CGRect(x: 112, y: 88, width: 80, height: 40))
     packet.delete(marks: [id])
@@ -233,7 +254,9 @@ struct MarkTests {
     packet.delete(marks: [id])
     let count = packet.history.editCounts.count
     #expect(throws: Problem.unusableMark) { try packet.move(mark: id, by: .zero) }
-    #expect(throws: Problem.unusableMark) { try packet.duplicate(mark: id) }
+    #expect(throws: Problem.unusableMark) {
+      try packet.duplicate(marks: [id], during: Packet.Gesture())
+    }
     #expect(throws: Problem.unusableMark) { try packet.setText(of: id, to: "x") }
     packet.delete(marks: [id])
     #expect(packet.history.editCounts.count == count)
@@ -266,18 +289,91 @@ struct MarkTests {
     #expect(copy.contains("line"))
   }
 
-  @Test mutating func growsDownwardsWhileTyping() throws {
+  @Test mutating func growsToTheEdgeOfThePaperAndThenDownwards() throws {
     let mark = Mark.text("a", at: CGPoint(x: 100, y: 500), on: page)
     let id = try put(mark)
-    try packet.setText(of: id, to: String(repeating: "word ", count: 40))
+    #expect(mark.frame.width < 20)
+    try packet.setText(of: id, to: "a few words more")
+    let line = try #require(page[id]).frame
+    #expect(line.minX == 100 && line.width > 80 && line.width < 110)
+    #expect(line.height == mark.frame.height)
+    try packet.setText(of: id, to: String(repeating: "word ", count: 60))
     let frame = try #require(page[id]).frame
-    #expect(frame.maxY == 500 && frame.minX == 100 && frame.height > mark.frame.height * 2)
-    #expect(frame.width == mark.frame.width)
+    #expect(frame.maxY == 500 && frame.minX == 100 && frame.maxX <= 600)
+    #expect(frame.width > 400 && frame.height > mark.frame.height * 2)
+    try packet.setText(of: id, to: "a")
+    #expect(page[id]?.frame == mark.frame)
+  }
+
+  @Test mutating func keepsTheWidthThatItWasGivenByHand() throws {
+    let id = try put(.text("a few words more", at: CGPoint(x: 100, y: 500), on: page))
+    try packet.resize(mark: id, .right, to: CGPoint(x: 150, y: 490))
+    try packet.setText(of: id, to: "a few words more and more")
+    let frame = try #require(page[id]).frame
+    #expect(frame.width == 50 && frame.minX == 100 && frame.maxY == 500)
+    try packet.restyle(mark: id, textSize: 18)
+    #expect(page[id]?.frame.width == 50)
+  }
+
+  @Test mutating func endsItsLinesWhereThePaperEndsWhereverItIsMoved() throws {
+    let words = String(repeating: "word ", count: 24)
+    let id = try put(.text(words, at: CGPoint(x: 300, y: 500), on: page))
+    let before = try #require(page[id])
+    #expect(before.frame.maxX == 600)
+    let drag = Packet.Gesture()
+    for x in [-280, 60, 900, 0] as [CGFloat] {
+      try packet.move(mark: id, by: CGSize(width: x, height: 0), during: drag)
+      let frame = try #require(page[id]).frame
+      #expect(frame.minX == max(min(300 + x, 612 - 230), 0) && frame.maxX <= 612, "\(x)")
+      #expect(abs(frame.maxY - 500) < 1e-9)
+      #expect(x < 0 ? frame.height < before.frame.height : frame.height >= before.frame.height)
+    }
+    #expect(page[id] == before && packet.undoName == "Add Text")
+    // Given a width by hand, it keeps that.
+    try packet.resize(mark: id, .right, to: CGPoint(x: 420, y: 490))
+    try packet.move(mark: id, by: CGSize(width: -280, height: 0))
+    #expect(page[id]?.frame.width == 120)
+  }
+
+  @Test mutating func goTogetherAsFarAsTheFirstOfThemCan() throws {
+    let boxes = [40, 140].map { Mark.box(CGRect(x: $0, y: 300, width: 80, height: 30)) }
+    for box in boxes { try packet.add(box, to: page.id) }
+    let drag = Packet.Gesture()
+    var gone = try packet.move(
+      marks: boxes.map(\.id), by: CGSize(width: -500, height: 20), during: drag)
+    #expect(gone == CGSize(width: -40, height: 20))
+    #expect(page.marks.map(\.frame.minX) == [0, 100])
+    gone = try packet.move(
+      marks: boxes.map(\.id), by: CGSize(width: -500, height: 900), to: packet.pages[0].id,
+      during: drag)
+    #expect(gone == CGSize(width: -40, height: 462))
+    #expect(page.marks.map(\.frame.maxY) == [792, 792])
+    let twins = try packet.duplicate(marks: boxes.map(\.id), during: Packet.Gesture())
+    #expect(twins.compactMap { page[$0]?.frame.minX } == [12, 112])
+    #expect(boxes.moved(by: CGSize(width: 900, height: 0), on: page.size).map(\.frame.maxX) == [512, 612])
+  }
+
+  @Test mutating func beginsWhereItWasPutAlsoNearTheEdge() throws {
+    let id = try put(.text("9", at: CGPoint(x: 560, y: 500), on: page))
+    #expect(page[id]?.frame.minX == 560)
+    try packet.setText(of: id, to: "9 June 1994")
+    let frame = try #require(page[id]).frame
+    #expect(frame.maxX == 612 && frame.minX > 530 && frame.height < 25, "it is still one line")
+  }
+
+  /// Beside a short line of a text is bare paper, also inside its frame.
+  @Test func isFoundByItsWordsAndNotByItsFrame() {
+    let note = TextNote("Sam\n\nSmith", topLeft: CGPoint(x: 100, y: 500), width: 230)
+    let mark = Mark(.text(note))
+    #expect(mark.distance(to: CGPoint(x: 110, y: 492)) == 0)
+    #expect(mark.distance(to: CGPoint(x: 128, y: 492)) == 0, "just behind the last letter")
+    #expect(mark.distance(to: CGPoint(x: 105, y: 478)) == 0, "an empty line")
+    #expect(mark.distance(to: CGPoint(x: 200, y: 492)) > 50)
   }
 
   @Test mutating func staysOnThePageWhileTypingAtItsFoot() throws {
     let id = try put(.text("a", at: CGPoint(x: 100, y: 20), on: page))
-    try packet.setText(of: id, to: String(repeating: "word ", count: 40))
+    try packet.setText(of: id, to: String(repeating: "word ", count: 120))
     let frame = try #require(page[id]).frame
     #expect(frame.minY >= 0 && frame.maxY > 60)
   }
@@ -334,6 +430,21 @@ struct MarkTests {
     #expect(mark.frame.minY < 196 && mark.frame.minY > 188)
     let narrow = Mark.signature(madeUpSignature, on: .zero, height: 40, width: 30)
     #expect(narrow.frame.width <= 30.001 && narrow.frame.height < 40)
+  }
+
+  /// Lines to sign can stand closer together than a name is high.
+  @Test func belongsToTheLineItStandsOn() throws {
+    let lower = CGRect(x: 100, y: 200, width: 200, height: 30)
+    let upper = lower.offsetBy(dx: 0, dy: 34)
+    let mark = Mark.signature(madeUpSignature, on: CGPoint(x: 106, y: 200), height: 50)
+    #expect(mark.frame.intersects(upper))
+    for turns in 0..<4 {
+      let (turn, size) = (QuarterTurn(turns), CGSize(width: 612, height: 792))
+      guard case .signature(let name) = mark.turned(turn, on: size).kind else { return }
+      let areas = [lower, upper].map { $0.applying(turn.transform(on: size)) }
+      #expect(name.distance(toFootOf: areas[0], lying: turn) < 0.001)
+      #expect(abs(name.distance(toFootOf: areas[1], lying: turn) - 34) < 0.001)
+    }
   }
 
   @Test func keepsTheVaryingWidthOfASignature() throws {

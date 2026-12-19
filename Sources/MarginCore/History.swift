@@ -37,14 +37,21 @@ struct History: Sendable {
 
     /// What it decides completely. Of two edits about the same thing in one step, undoing needs
     /// only the older one.
-    fileprivate var subject: AnyHashable? {
+    fileprivate var subject: Subject? {
       switch self {
-      case .mark(let id, _, _, _): id
-      case .sheet(let id, _, _, _): ["sheet", id] as [AnyHashable]
-      case .order: "order"
+      case .mark(let id, let page, _, _): .mark(id, on: page)
+      case .sheet(let id, _, _, _): .sheet(id)
+      case .order: .order
       case .held, .insert, .remove: nil
       }
     }
+  }
+
+  fileprivate enum Subject: Equatable {
+    /// With its page, because it may go from one to another.
+    case mark(Mark.ID, on: Page.ID)
+    case sheet(Page.ID)
+    case order
   }
 
   struct Placed: Sendable {
@@ -59,10 +66,22 @@ struct History: Sendable {
     let gesture: Packet.Gesture?
     /// What marks were like when the gesture began to move or resize them.
     var starts: [Mark.ID: Mark] = [:]
+
+    /// The change, with the place where its marks are once the edits are carried out.
+    var place: Packet.Change {
+      var found: (page: Page.ID, area: CGRect)?
+      for case .mark(_, let page, let mark?, _) in edits where page == found?.page ?? page {
+        found = (page, mark.frame.union(found?.area ?? .null))
+      }
+      guard let found else { return change }
+      return Packet.Change(name: change.name, page: found.page, area: found.area)
+    }
   }
 
   private var done: [Step] = []
   private var undone: [Step] = []
+  /// What could be done again before the last step began, for when that comes to nothing.
+  private var dropped: [Step] = []
 
   fileprivate var last: Packet.Change? { done.last?.change }
   fileprivate var next: Packet.Change? { undone.last?.change }
@@ -75,20 +94,28 @@ struct History: Sendable {
     return step.starts[mark.id] ?? mark
   }
 
+  /// Where a mark lay among the others on a page when `gesture` took it away from there.
+  func index(of mark: Mark.ID, on page: Page.ID, during gesture: Packet.Gesture?) -> Int? {
+    guard let gesture, let step = done.last, step.gesture == gesture else { return nil }
+    for case .mark(mark, page, .some, let index) in step.edits { return index }
+    return nil
+  }
+
   /// `reverse` takes back what was just done, and `now` tells what a mark has become.
   mutating func record(
     _ change: Packet.Change, _ reverse: [Edit], during gesture: Packet.Gesture?,
     startingFrom start: Mark?,
     now: (Mark.ID, Page.ID) -> Mark?
   ) {
-    undone = []
     var step = Step(change: change, edits: [], gesture: gesture)
     if let gesture, let last = done.last, last.gesture == gesture {
       step = last
       done.removeLast()
-    } else if !done.isEmpty {
-      done[done.count - 1].starts = [:]
+    } else {
+      dropped = undone
+      if !done.isEmpty { done[done.count - 1].starts = [:] }
     }
+    undone = []
     if let start, step.starts[start.id] == nil { step.starts[start.id] = start }
     for edit in reverse {
       if let subject = edit.subject, step.edits.contains(where: { $0.subject == subject }) {
@@ -100,7 +127,13 @@ struct History: Sendable {
     step.edits.removeAll { edit in
       if case .mark(let id, let page, let mark, _) = edit { now(id, page) == mark } else { false }
     }
-    if !step.edits.isEmpty { done.append(step) }
+    if step.edits.isEmpty { undone = dropped } else { done.append(step) }
+  }
+
+  /// Takes out the last step as if it had never begun.
+  fileprivate mutating func callOff() -> Step? {
+    undone = dropped
+    return done.popLast()
   }
 
   fileprivate mutating func takeLast() -> Step? { done.popLast() }
@@ -117,24 +150,28 @@ extension Packet {
   public var undoName: String? { history.last?.name }
   public var redoName: String? { history.next?.name }
 
+  /// Whether something was done with `gesture`, and nothing since.
+  public func goesOn(_ gesture: Gesture) -> Bool { history.isLast(gesture) }
+
   /// Takes back the last step and returns what it was, so the window can go there.
   @discardableResult
   public mutating func undo() -> Change? {
     guard let step = history.takeLast() else { return nil }
     history.pushUndone(reversed(step))
-    return step.change
+    return step.place
   }
 
   @discardableResult
   public mutating func redo() -> Change? {
     guard let step = history.takeNext() else { return nil }
     history.pushDone(reversed(step))
-    return step.change
+    return step.place
   }
 
-  /// Takes back what was done with `gesture` as if it had never begun, for Escape during a drag.
+  /// Takes back what was done with `gesture` as if it had never begun, for Escape during a drag. What
+  /// could be done again before still can.
   public mutating func cancel(_ gesture: Gesture) {
-    guard history.isLast(gesture), let step = history.takeLast() else { return }
+    guard history.isLast(gesture), let step = history.callOff() else { return }
     _ = reversed(step)
   }
 

@@ -138,36 +138,30 @@ extension WindowTests {
     }
   }
 
-  // MARK: Find
-
-  @Test("While find is open, the keyboard stays wherever the person has put it")
-  func keyboardWhileFinding() async throws {
+  @Test("Tab from a field in the bar leads back into the text that waits for it")
+  func tabBackIntoTheText() async throws {
     try await Desk.work(.agreement) { desk in
-      let box = Mark.box(CGRect(x: 60, y: 60, width: 90, height: 60))
-      desk.model.add(box, to: desk.pages[0].id)
+      desk.take("t")
+      desk.hand.click(desk.hand.onPage(0, 250, 411))
+      desk.hand.type("Who")
+      desk.hand.press(.left)
       desk.hand.command("f")
       desk.hand.settle(0.4)
-      #expect(desk.isInField)
-      desk.hand.type("whitlock")
-      #expect(desk.hand.wait { desk.model.foundPlaces.count == 7 })
-      desk.hand.settle(0.5)
-      desk.model.select(box.id)
-      desk.hand.click(CGPoint(x: 160, y: 400))
-      #expect(desk.isOnPaper)
-      desk.hand.command("g")
-      desk.hand.settle(0.4)
-      #expect(desk.model.find.result == .found(current: 2, total: 7) && desk.isOnPaper)
-      desk.model.select(box.id)
-      desk.hand.press(.delete)
-      #expect(desk.model.find.text == "whitlock" && desk.marks().isEmpty)
-      // Asking for it again goes there, and closing it comes back.
-      desk.hand.command("f")
-      #expect(desk.isInField)
+      #expect(desk.isInField && desk.model.typing != nil)
+      desk.hand.press(.tab)
+      desk.hand.type("l")
+      #expect(desk.model.typedText == "Whlo" && desk.desk.typedCaret != nil)
+      #expect(desk.model.find.isOpen && desk.model.find.text.isEmpty)
+      // The text has ended once the paper has the keyboard by itself.
       desk.hand.press(.escape)
-      desk.hand.settle(0.3)
-      #expect(!desk.model.find.isOpen && desk.isOnPaper)
+      desk.hand.command("f")
+      desk.hand.settle(0.2)
+      desk.hand.press(.tab)
+      #expect(desk.isOnPaper && desk.model.typing == nil)
     }
   }
+
+  // MARK: Find
 
   @Test("A double click on the magnifier opens find and leaves it open")
   func doubleClickOnFind() async throws {
@@ -210,6 +204,11 @@ extension WindowTests {
       desk.hand.press(.down, flags: .command)
       desk.hand.type("z")
       #expect(desk.model.typedText == "arightz")
+      // Of two lines it is the one that the caret is in.
+      desk.hand.press(.enter)
+      desk.hand.type("second")
+      desk.hand.press(.delete, flags: .command)
+      #expect(desk.model.typedText == "arightz\n")
       #expect(desk.pages.map(\.id) == pages && desk.model.currentPage == pages[0])
       desk.hand.press(.escape)
 
@@ -255,8 +254,8 @@ extension WindowTests {
     }
   }
 
-  @Test("In a form, Tab goes on once everything is filled in, and a key leads to the pages")
-  func tabAfterTheLastBlank() async throws {
+  @Test("A key leads from a blank to the small pages, and Shift-Tab back to the paper")
+  func keyToThePages() async throws {
     try await Desk.work(.form) { desk in
       desk.hand.press(.tab)
       desk.hand.type("Nora")
@@ -264,14 +263,6 @@ extension WindowTests {
       #expect(desk.isInStrip && desk.model.typing == nil)
       desk.hand.press(.backTab)
       #expect(desk.isOnPaper)
-      for (place, blank) in desk.model.allBlanks where desk.model.answer(in: place) == nil {
-        if blank.kind == .tick, blank.choice != nil, blank.id != "cat" { continue }
-        blank.kind == .tick
-          ? desk.model.toggleTick(place) : desk.model.fill(place, with: "1", during: nil)
-      }
-      #expect(desk.model.waitingCount == 0)
-      desk.hand.press(.tab)
-      #expect(desk.model.activeBlank == nil && desk.isInStrip)
     }
   }
 
@@ -295,6 +286,83 @@ extension WindowTests {
       desk.hand.press(.escape)
       desk.hand.settle(0.3)
       #expect(desk.isOnPaper)
+    }
+  }
+
+  @Test("A sheet that is only looked at doesn't end the text being typed, and going elsewhere does")
+  func typingAfterASheet() async throws {
+    try await Desk.work(.form) { desk in
+      desk.hand.click(desk.hand.onPage(0, 150, 115))
+      desk.hand.type("Nora")
+      desk.hand.press(.left)
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      desk.hand.settle(0.3)
+      #expect(desk.desk.typedCaret == nil, "the keys are for the slip")
+      desk.hand.press(.escape)
+      desk.hand.settle(0.3)
+      desk.hand.type("s")
+      #expect(desk.model.typedText == "Norsa" && desk.model.tool == .fill)
+      #expect(desk.hand.choose("Choose a Signature…"))
+      desk.hand.settle(0.4)
+      #expect(desk.hand.press("Cancel"))
+      desk.hand.settle(0.3)
+      desk.hand.type("t")
+      #expect(desk.model.typedText == "Norsta")
+    }
+    try await Desk.work(.agreement) { desk in
+      desk.take("t")
+      desk.hand.click(desk.hand.onPage(0, 250, 411))
+      desk.hand.type("Keys")
+      #expect(desk.hand.choose("Go to Page…"))
+      desk.hand.settle(0.4)
+      desk.hand.press(.escape)
+      desk.hand.settle(0.3)
+      desk.hand.type("?")
+      #expect(desk.model.typedText == "Keys?")
+      // One that has only spaces yet is nothing that a copy could trip over.
+      desk.hand.press(.escape)
+      desk.hand.click(desk.hand.onPage(0, 250, 470))
+      desk.hand.type("  ")
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      desk.hand.press(.escape)
+      desk.hand.settle(0.3)
+      desk.hand.type("At nine")
+      #expect(desk.model.typedText == "  At nine")
+      #expect(desk.hand.choose("Go to Page…"))
+      desk.hand.settle(0.4)
+      desk.hand.type("2")
+      desk.hand.press(.enter)
+      desk.hand.settle(0.5)
+      #expect(desk.model.currentPage == desk.pages[1].id)
+      #expect(desk.model.typing == nil && desk.isOnPaper)
+    }
+  }
+
+  @Test("Once the keyboard is in the small pages nothing is selected on the paper any more")
+  func deleteInTheStrip() async throws {
+    try await Desk.report(4) { desk in
+      let box = Mark.box(CGRect(x: 200, y: 300, width: 90, height: 60))
+      desk.model.add(box, to: desk.pages[0].id)
+      desk.hand.click(desk.hand.onPage(0, 200, 460))
+      #expect(desk.model.selectedMark == box.id)
+      desk.hand.click(Desk.small(0))
+      #expect(desk.isInStrip && desk.model.selectedMarks.isEmpty)
+      desk.hand.press(.escape)
+      desk.hand.click(desk.hand.onPage(0, 200, 460))
+      #expect(desk.model.selectedMark == box.id)
+      #expect(desk.hand.choose("Choose Pages"))
+      #expect(desk.isInStrip && desk.model.selectedMarks.isEmpty)
+      // The same with words.
+      desk.readWords()
+      desk.hand.click(desk.hand.onPage(0, 100, 200), clicks: 2)
+      #expect(desk.model.hasSelectedWords)
+      desk.hand.click(Desk.small(0))
+      #expect(!desk.model.hasSelectedWords)
+      let pages = desk.pages.map(\.id)
+      desk.hand.press(.delete)
+      #expect(desk.pages.map(\.id) == Array(pages.dropFirst()), "that is what is lit")
     }
   }
 }

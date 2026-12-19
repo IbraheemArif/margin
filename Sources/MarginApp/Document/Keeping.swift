@@ -36,12 +36,22 @@ extension DocumentModel {
     glance.cover = file.isLocked ? nil : cover?()
     glance.aspect = first.height / first.width
     glance.continues = continued
+    keptPlace = readingPlace.map { $0() } ?? keptPlace
     return Saver.Content(
       state: WorkState(
         document: origin, work: work,
         originals: packet.originals.map(\.path).filter { $0 != file.url.path },
-        blanks: blankChanges, glance: glance),
+        blanks: blankChanges, glance: glance, place: keptPlace),
       added: added)
+  }
+
+  /// Where the person is reading is kept with whatever else has changed, and before the document goes. It
+  /// alone is no reason to keep one that nothing is kept of.
+  func rememberPlace() {
+    guard saver.document != nil, let readingPlace, case let now = readingPlace(), now != keptPlace
+    else { return }
+    keptPlace = now
+    saver.changed()
   }
 
   /// The small picture of the first page is ready, and is kept with the rest.
@@ -78,6 +88,7 @@ extension DocumentModel {
     sentAt = state.glance.sentAt
     hadWork = state.glance.hasWork
     continued = state.glance.continues
+    keptPlace = state.place
     saver.take(restored)
     typingPace.rest()
     packet = restored.packet
@@ -112,7 +123,7 @@ extension DocumentModel {
       do {
         if case .changed = asked {
           let restored = try await engines.keeper.work.bring(document, to: file)
-          try await exchange(for: restored)
+          guard try await exchange(for: restored) != nil else { return }
           saver.changed()
           let questions = Words.current.keeping.questions
           show(
@@ -121,7 +132,7 @@ extension DocumentModel {
                 ? questions.brought(heldDetailCount > 0) : questions.broughtWithout(restored.left)))
         } else {
           let restored = try await engines.keeper.work.restore(document, on: file)
-          if try await exchange(for: restored) {
+          if try await exchange(for: restored) == true {
             show(Notice(Words.current.keeping.questions.keptApart, .notice))
           }
         }
@@ -135,12 +146,27 @@ extension DocumentModel {
     }
   }
 
-  /// Puts away the work that is open here, and goes on with another. Returns whether there was any
-  /// that is now kept apart.
-  @discardableResult
-  private func exchange(for restored: RestoredWork) async throws -> Bool {
+  /// Puts away the work that is open here, and goes on with another, as soon as no sheet lies over it:
+  /// what is on a slip is what goes out.
+  ///
+  /// - Parameter onlyIfUntouched: Leaves everything as it is if something was done here by then.
+  /// - Returns: Whether there was any work that is now kept apart. Nil if nothing was exchanged, also
+  ///   because the document was closed.
+  private func exchange(
+    for restored: RestoredWork, onlyIfUntouched: Bool = false
+  ) async throws -> Bool? {
     heldNames.merge(await engines.names(in: restored.packet)) { old, _ in old }
-    do { try await saver.settle() } catch {
+    func isInTheWay() -> Bool { onlyIfUntouched && hasWork }
+    do {
+      repeat {
+        guard await sheetIsClosed(), !isInTheWay() else {
+          try? await restored.work.close()
+          return nil
+        }
+        try await saver.settle()
+        // Saving takes a moment, in which another sheet may have been opened.
+      } while sheet != nil || !saver.isSettled || isInTheWay()
+    } catch {
       try? await restored.work.close()
       throw error
     }
@@ -170,6 +196,7 @@ extension DocumentModel {
 extension DocumentModel {
   /// Returns when everything up to now is safe, with the picture for the list of recent documents.
   func settle() async throws {
+    rememberPlace()
     await finishCover?()
     try await saver.settle()
   }
@@ -192,7 +219,9 @@ extension DocumentModel {
         }
         switch found {
         case .none: saver.moveHouse()
-        case .work(let restored): try await exchange(for: restored)
+        case .work(let restored):
+          let isDone = try await exchange(for: restored, onlyIfUntouched: true) != nil
+          if !isDone, !isClosed { return await lookAgain(hasMoved: hasMoved) }
         case .question(let asked):
           _ = saver.release()
           question = asked

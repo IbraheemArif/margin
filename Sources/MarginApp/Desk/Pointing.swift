@@ -12,12 +12,13 @@ extension DeskController {
     guard let index = layout.nearestPage(to: place.y) else { return nil }
     let sheet = layout.sheets[index]
     return DeskPoint(
-      page: model.packet.pages[index], point: sheet.onPage(place), desk: place,
+      page: model.packet.pages[index], point: sheet.onPage(place), desk: place, layout: layout,
       scale: sheet.scale.width, time: event.timestamp, flags: event.modifierFlags)
   }
 
   // MARK: Pressing, dragging, letting go
 
+  /// Whether nothing lies over the desk here, such as the tray, a message or a sheet.
   private func isMeant(_ event: NSEvent) -> Bool {
     guard let frame = view.window?.contentView?.superview else { return true }
     return frame.hitTest(event.locationInWindow)?.isDescendant(of: view) == true
@@ -25,249 +26,186 @@ extension DeskController {
 
   /// Whether a press here does no more than put the caret in a blank.
   func onlyPutsCaret(_ event: NSEvent) -> Bool {
-    guard isMeant(event), model.sheet == nil, model.tool == .fill || model.tool == nil,
-      let point = point(event), let blank = blank(at: point)
+    guard isMeant(event), model.sheet == nil, let point = point(event),
+      case .fill = press(at: point).click
     else { return false }
-    return blank.kind == .line || blank.kind == .block || blank.kind == .comb
+    return true
   }
 
   func pointerDown(_ event: NSEvent) {
     // A press that a view over the desk had no use for is passed on, and may end up here. It was
     // never meant for the page.
     guard isMeant(event) else { return }
+    let point = takeHold(event)
+    let press = point.map { self.press(at: $0, clicks: event.clickCount) }
+    // The second press of a double click that does nothing leaves the keys in the text that the first one
+    // has begun.
+    if event.clickCount == 1 || press?.click != .nothing {
+      if view.window?.firstResponder !== view { view.window?.makeFirstResponder(view) }
+      // Someone who typed here may have been in a field of the bar meanwhile.
+      typing.lostKeyboard()
+    }
+    guard let point, let press else { return }
+    gesture =
+      press.click == .asDrag ? begin(press.drag, at: point) : PressGesture(self, press, at: point)
+    pullAtEdge()
+  }
+
+  /// A press inside the text that is being typed.
+  func pressLetters(_ event: NSEvent) {
+    guard let point = takeHold(event) else { return }
+    gesture = LetterGesture(self, at: point, clicks: event.clickCount)
+    pullAtEdge()
+  }
+
+  /// Where a press is that has just begun. Nothing moves by itself any more.
+  private func takeHold(_ event: NSEvent) -> DeskPoint? {
+    // A menu or another app may have taken the end of the last one.
+    callOffGesture()
     breakOff()
-    if view.window?.firstResponder !== view { view.window?.makeFirstResponder(view) }
-    // Someone who typed here may have been in a field of the bar meanwhile.
-    typing.lostFocus()
-    guard let point = point(event), let sheet = sheet(of: point.page.id) else { return }
+    // What Find still looks for doesn't lead away from here any more.
+    model.findStart = nil
+    guard let point = point(event) else { return nil }
     if point.isOnPage { works(on: point.page.id) }
-    if event.clickCount == 2, beginEditing(at: point) { return }
-    gesture = begin(at: point, sheet, clicks: event.clickCount)
+    (pointed, held) = (event, Held(event, marks: model.selectedMarks, words: model.wordSelection))
+    return point
   }
 
-  private func begin(at point: DeskPoint, _ sheet: DeskLayout.Sheet, clicks: Int)
-    -> (any PointerGesture)?
-  {
-    if let several = beginWithSeveral(at: point, sheet) { return several }
-    // A tool that is used lets go of the words. Without one, they may be extended.
-    if model.tool != nil, model.wordSelection != nil { model.select(words: nil) }
-    if let (page, mark) = model.selected, page.id == point.page.id {
-      if let handle = mark.handle(at: point.point, within: point.near(9)) {
-        return ResizeGesture(self, mark, handle, at: point, sheet)
+  func begin(_ drag: Press.Drag, at start: DeskPoint) -> (any PointerGesture)? {
+    switch drag {
+    case .nothing, .asClick: return nil
+    case .resize(let mark, let handle): return ResizeGesture(self, mark, handle, at: start)
+    case .move(let mark):
+      if !model.selectedMarks.contains(mark) {
+        if start.flags.contains(.command) { model.pick(mark) } else { model.select(mark) }
       }
-      if mark.frame.insetBy(dx: -point.near(4), dy: -point.near(4)).contains(point.point) {
-        return MoveGesture(self, model.looseMarks, at: point, sheet)
-      }
+      show(.closedHand)
+      return MoveGesture(self, model.movableMarks, at: start)
+    case .selectWords(let clicks): return SelectGesture(self, at: start, clicks: clicks)
+    case .selectLetters(let place):
+      click(.fill(place), at: start)
+      return LetterGesture(self, at: start, opened: true)
+    case .ink, .highlight, .shape, .cover: break
     }
-    if let blank = blank(at: point), model.tool == .fill || model.tool == nil,
-      blank.kind != .signature
-    {
-      return ClickGesture(at: point) { [weak self] in self?.click(blank, at: point) }
-    }
-    switch model.tool {
-    case .draw:
-      guard point.isOnPage else { break }
-      switch model.options.draw.shape {
-      case .highlighter:
-        return HighlightGesture(self, at: point, sheet) ?? InkGesture(self, at: point, sheet)
-      case .pen: return InkGesture(self, at: point, sheet)
-      case .arrow, .box, .circle: return ShapeGesture(self, at: point, sheet)
-      }
-    case .blackOut:
-      guard point.isOnPage else { break }
-      return CoverGesture(self, at: point, sheet, words: model.texts.words(on: point.page))
-    case .text, .fill, .sign:
-      return ClickGesture(at: point) { [weak self] in self?.use(at: point) }
-    case nil:
-      if let mark = point.page.mark(at: point.point, within: point.near(6)) {
-        model.select(mark.id)
-        return MoveGesture(self, model.looseMarks, at: point, sheet)
-      }
-      if point.isOnPage, let words = SelectGesture(self, at: point, clicks: clicks) { return words }
-    }
-    return ClickGesture(at: point) { [weak self] in self?.click(at: point) }
-  }
-
-  /// With Command, a click picks one mark after another. Then any of them moves all.
-  private func beginWithSeveral(at point: DeskPoint, _ sheet: DeskLayout.Sheet)
-    -> (any PointerGesture)?
-  {
-    let isPicking = point.flags.contains(.command)
-    guard isPicking || model.selectedMarks.count > 1,
-      let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil
-    else {
-      // A click that just missed one doesn't let go of the others.
-      return isPicking && !model.selectedMarks.isEmpty ? ClickGesture(at: point) {} : nil
-    }
-    if isPicking { model.pick(mark.id) }
-    guard model.selectedMarks.contains(mark.id) else {
-      return isPicking ? ClickGesture(at: point) {} : nil
-    }
-    return MoveGesture(self, model.looseMarks, at: point, sheet) { [weak self] in
-      if !isPicking { self?.model.select(mark.id) }
+    // Something new begins, so nothing that is far away may be changed by the next key.
+    model.select(nil)
+    let start = start.keptOnPage
+    return switch drag {
+    case .highlight: HighlightGesture(self, at: start)
+    case .shape: ShapeGesture(self, at: start)
+    case .cover: CoverGesture(self, at: start)
+    default: InkGesture(self, at: start)
     }
   }
 
   func pointerDragged(_ event: NSEvent) {
-    guard let gesture, let point = point(event) else { return }
-    if gesture.scrollsAlong, view.autoscroll(with: event) { userScrolls() }
-    gesture.move(to: point)
-    overlay.update(self)
+    held?.event = event
+    followPointer()
   }
 
   func pointerUp(_ event: NSEvent) {
     guard let gesture else { return }
+    held?.event = event
+    followPointer()
     self.gesture = nil
-    if let point = point(event) { gesture.end(at: point) } else { gesture.cancel() }
+    held = nil
+    edge.stop()
+    gesture.end()
+    overlay.update(self)
+    pointerMoved(event)
+  }
+
+  /// Escape is for a drag before it is for anything else, wherever the keyboard is. Returns false if
+  /// there is none.
+  func callOffDrag() -> Bool { callOffSizeDrag() || callOffGesture() }
+
+  /// Everything goes back to how it was before the button was pressed, also what was let go of then.
+  /// The rest of the drag does nothing.
+  @discardableResult
+  func callOffGesture() -> Bool {
+    guard let gesture else { return false }
+    self.gesture = nil
+    edge.stop()
+    gesture.cancel()
+    if let held { model.select(again: held.marks, held.words) }
+    held = nil
+    overlay.update(self)
+    showPointer()
+    return true
+  }
+
+  /// What is held stays under the pointer, also when the paper moves and the pointer doesn't.
+  func followPointer() {
+    guard let gesture, let event = held?.event, let point = point(event) else { return }
+    gesture.move(to: point)
     overlay.update(self)
   }
 
   // MARK: Clicking
 
-  /// A click that no tool has a use for: it takes hold of a mark, or lets go of everything.
-  func click(at point: DeskPoint) {
-    if let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil {
-      model.select(mark.id)
-    } else {
+  func click(_ click: Press.Click, at point: DeskPoint) {
+    switch click {
+    case .nothing, .asDrag: break
+    case .letGo:
       model.endTyping()
       model.select(nil)
-    }
-  }
-
-  private func use(at point: DeskPoint) {
-    let mark = point.page.mark(at: point.point, within: point.near(6))
-    switch model.tool {
-    case .text:
-      if let mark, case .text = mark.kind {
-        model.editText(mark.id)
-        typing.placeCaret(at: point.point)
-      } else if point.isOnPage {
-        model.beginText(at: point.point, on: point.page)
-      }
-    case .fill:
-      if let mark, mark.answer == nil { return model.select(mark.id) }
-      guard point.isOnPage else { return click(at: point) }
+    case .pick(let mark): model.select(mark)
+    case .pickAnother(let mark): model.pick(mark)
+    case .edit(let mark):
+      model.editText(mark)
+      typing.placeCaret(at: point.point)
+    case .write: model.beginText(at: point.point, on: point.page)
+    case .fill(let place):
+      model.goToBlank(place, isInView: true)
+      typing.placeCaret(at: point.point)
+    case .tick(let place):
+      // It isn't lit afterwards, so that the next key doesn't take the tick away again.
+      model.endTyping()
+      model.select(nil)
+      model.toggleTick(place)
+    case .makeBlank:
       if model.activeBlank != nil { model.endTyping() }
-      if let blank = blank(at: point), blank.kind == .signature {
-        model.sign(.blank(BlankPlace(page: point.page.id, blank: blank.id)))
-      } else {
-        model.addBlank(at: point.point, on: point.page)
-      }
-    case .sign:
-      if let mark { return model.select(mark.id) }
-      guard point.isOnPage else { return click(at: point) }
-      if let blank = signatureLine(at: point) {
-        model.sign(.blank(BlankPlace(page: point.page.id, blank: blank.id)))
-      } else {
-        model.sign(.point(point.point, page: point.page.id))
-      }
-    case .draw, .blackOut, nil: click(at: point)
+      model.addBlank(at: point.point, on: point.page)
+    case .sign(let place): model.sign(place)
     }
   }
 
-  private func click(_ blank: FormBlank, at point: DeskPoint) {
-    let place = BlankPlace(page: point.page.id, blank: blank.id)
-    model.goToBlank(place)
-    if blank.kind == .tick { model.toggleTick(place) } else { typing.placeCaret(at: point.point) }
-  }
+  // MARK: The pointer
 
-  /// Edits text that was double-clicked, whatever tool is in hand.
-  private func beginEditing(at point: DeskPoint) -> Bool {
-    guard let mark = point.page.mark(at: point.point, within: point.near(4)),
-      case .text = mark.kind
-    else { return false }
-    model.editText(mark.id)
-    typing.placeCaret(at: point.point)
-    return true
-  }
-
-  func blank(at point: DeskPoint) -> FormBlank? {
-    model.blanks(on: point.page.id).first { blank in
-      // Small boxes are easier to hit than they are large.
-      let room = blank.kind == .tick ? max(point.near(5), 3) : point.near(2)
-      return blank.area.insetBy(dx: -room, dy: -room).contains(point.point)
-    }
-  }
-
-  /// People click near a line, and often above it.
-  private func signatureLine(at point: DeskPoint) -> FormBlank? {
-    model.blanks(on: point.page.id).first {
-      $0.kind == .signature && $0.area.insetBy(dx: -8, dy: -14).contains(point.point)
-    }
-  }
-
-  // MARK: The cursor
-
-  /// The pointer has a tool's shape only over the paper. Over what lies on it, it becomes an arrow
-  /// once, and after that it belongs to whatever is there.
+  /// Over a button, a sheet or a message it is an arrow, once. What lies there may have a pointer of
+  /// its own, and has it until the pointer is back on the desk.
   func pointerMoved(_ event: NSEvent) {
+    guard gesture == nil else { return }
     guard model.sheet == nil, isMeant(event) else { return pointerLeft() }
-    isPointedAt = true
-    cursor(for: event).set()
+    pointed = event
+    showPointer()
   }
 
   func pointerLeft() {
-    guard isPointedAt else { return }
-    isPointedAt = false
-    NSCursor.arrow.set()
+    guard pointed != nil, gesture == nil else { return }
+    pointed = nil
+    show(.arrow)
   }
 
-  func cursor(for event: NSEvent) -> NSCursor {
-    guard let point = point(event) else { return .arrow }
-    if let (page, mark) = model.selected, page.id == point.page.id {
-      if mark.handle(at: point.point, within: point.near(9)) != nil { return .crosshair }
-      if mark.frame.contains(point.point) { return .openHand }
-    }
-    guard point.isOnPage else { return .arrow }
-    if let blank = blank(at: point), model.tool == .fill || model.tool == nil,
-      blank.kind != .signature
-    {
-      return blank.kind == .tick ? .pointingHand : .iBeam
-    }
-    switch model.tool {
-    case .draw:
-      return model.options.draw.shape == .highlighter && !point.flags.contains(.option)
-        && isOverWord(point) ? .iBeam : .crosshair
-    case .text: return .iBeam
-    case .blackOut:
-      let words = model.texts.words(on: point.page)
-      let snaps = model.options.blackOut == .words
-      return snaps && WordRange.word(at: point.point, in: words, within: 4) != nil
-        ? .iBeam : .crosshair
-    case .sign: return signatureLine(at: point) == nil ? .crosshair : .pointingHand
-    case .fill: return .crosshair
-    case nil:
-      if point.page.mark(at: point.point, within: point.near(6)) != nil { return .openHand }
-      return isOverWord(point) ? .iBeam : .arrow
-    }
+  /// Another tool or another selection changes what a press would do where the pointer rests.
+  func showPointer() {
+    guard gesture == nil, let pointed else { return }
+    show(point(pointed).map(pointer(at:)) ?? .arrow)
   }
 
-  private func isOverWord(_ point: DeskPoint) -> Bool {
-    // As wide as the space between two words, so that the pointer doesn't change at each.
-    model.texts.text(on: point.page)?
-      .word(at: point.point, within: 3, except: point.page.blackAreas) != nil
+  func show(_ pointer: NSCursor) {
+    self.pointer = pointer
+    if NSApplication.shared.isActive { pointer.set() }
   }
 
   // MARK: Words
 
   /// Reads the words on the pages that can be seen before they are needed.
   func prepareWords() {
-    guard model.worksWithWords else { return }
     for id in pageLayers.keys { if let page = model.page(id) { model.texts.read(page) } }
   }
 
   // MARK: Keys
-
-  /// Escape is for a drag before it is for anything else, wherever the keyboard is. Everything goes
-  /// back to how it was, and the rest of the drag does nothing. Returns false if there is none.
-  func callOffDrag() -> Bool {
-    if callOffSizeDrag() { return true }
-    guard let gesture else { return false }
-    gesture.cancel()
-    self.gesture = nil
-    overlay.update(self)
-    return true
-  }
 
   func escape() {
     if callOffDrag() { return }
@@ -280,6 +218,8 @@ extension DeskController {
       model.select(pages: [])
     } else if model.tool != nil {
       model.choose(nil)
+    } else if model.find.isOpen {
+      model.closeFind()
     } else {
       onLastEscape()
     }
@@ -290,7 +230,7 @@ extension DeskController {
     guard model.sheet == nil else { return false }
     let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
     guard flags.isDisjoint(with: [.command, .control]), let key = event.specialKey else {
-      return flags.isEmpty && event.charactersIgnoringModifiers == " " && press()
+      return flags.isEmpty && event.charactersIgnoringModifiers == " " && press(event)
         || flags.isSubset(of: .shift) && event.charactersIgnoringModifiers == " "
           && page(down: flags.isEmpty)
         || event.keyCode == 53
@@ -299,9 +239,9 @@ extension DeskController {
           }()
     }
     switch key {
-    case .tab: goOn()
-    case .backTab: goOn(backwards: true)
-    case .carriageReturn, .enter, .newline: return press()
+    case .tab: tab(backwards: false)
+    case .backTab: tab(backwards: true)
+    case .carriageReturn, .enter, .newline: return goOn()
     case .delete, .deleteForward, .backspace: return delete()
     case .leftArrow, .rightArrow, .upArrow, .downArrow: arrow(key, event)
     case .pageUp: _ = page(down: false)
@@ -313,21 +253,29 @@ extension DeskController {
     return true
   }
 
-  /// Return or the space bar, on whatever was reached with the keyboard.
-  private func press() -> Bool {
-    if let place = model.activeBlank, let blank = model.blank(at: place) {
-      switch blank.kind {
-      case .tick: model.toggleTick(place)
-      case .signature: model.sign(.blank(place))
-      case .line, .block, .comb: return false
-      }
-      return true
+  /// The space bar, on a box or a line to sign that was reached with the keyboard.
+  private func press(_ event: NSEvent) -> Bool {
+    guard let place = model.activeBlank, let blank = model.blank(at: place) else { return false }
+    // Held down it would tick the box and take the tick away again.
+    guard !event.isARepeat else { return true }
+    switch blank.kind {
+    case .tick: model.toggleTick(place)
+    case .signature: model.sign(.blank(place))
+    case .line, .block, .comb: return false
     }
-    if let mark = model.selected?.mark, case .text = mark.kind {
+    return true
+  }
+
+  /// Return goes on to the next blank, or into the text that is selected.
+  private func goOn() -> Bool {
+    if model.activeBlank != nil {
+      model.goOn()
+    } else if let mark = model.selected?.mark, mark.isText {
       model.editText(mark.id)
-      return true
+    } else {
+      return false
     }
-    return false
+    return true
   }
 
   /// Takes away what is selected, or the tick in a box. A blank stays.
@@ -352,24 +300,25 @@ extension DeskController {
       case .upArrow: CGSize(width: 0, height: 1)
       default: CGSize(width: 0, height: -1)
       }
-    guard !model.selectedMarks.isEmpty else {
+    guard !model.movableMarks.isEmpty else {
       if event.modifierFlags.contains(.shift), extendSelection(key, event.modifierFlags) { return }
       return step(across: way.width * 56, down: -way.height * 56)
     }
-    // Many small steps after one another are one thing to undo.
-    let goesOn = nudging.map { event.timestamp - $0.at < 0.7 } ?? false
-    let gesture = goesOn ? nudging?.gesture : nil
-    let current = gesture ?? Packet.Gesture()
-    nudging = (current, event.timestamp)
+    // Many small steps after one another are one thing to undo, as long as nothing came between.
+    var nudging =
+      nudging.flatMap { before in
+        event.timestamp - before.at < 0.7 && before.marks == model.selectedMarks
+          && model.packet.goesOn(before.gesture) ? before : nil
+      } ?? Nudging(marks: model.selectedMarks)
     let size: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
-    if goesOn, let total = nudged {
-      nudged = CGSize(
-        width: total.width + way.width * size, height: total.height + way.height * size)
-    } else {
-      nudged = CGSize(width: way.width * size, height: way.height * size)
-    }
     // A gesture counts from where the mark was when it began.
-    model.nudge(nudged ?? .zero, during: current)
+    var total = nudging.total
+    total.width += way.width * size
+    total.height += way.height * size
+    // Against the edge of the paper it goes no further, and has nothing to come back from.
+    nudging.total = model.nudge(total, during: nudging.gesture)
+    nudging.at = event.timestamp
+    self.nudging = nudging
     overlay.update(self)
   }
 
@@ -380,20 +329,54 @@ extension DeskController {
 
   // MARK: The menu under the pointer
 
-  package func menu(for event: NSEvent) -> NSMenu? {
-    guard let point = point(event) else { return nil }
+  /// It is about what lies under the pointer, whatever was selected before.
+  func menu(for event: NSEvent) -> NSMenu? {
+    // The other button does nothing during a drag.
+    guard gesture == nil, let point = point(event) else { return nil }
     if point.isOnPage { works(on: point.page.id) }
-    if let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil {
-      if !model.selectedMarks.contains(mark.id) { model.select(mark.id) }
+    // Under a highlight there are words, and both can be meant.
+    var highlight: Mark.ID?
+    if let mark = point.page.mark(at: point.point, within: point.near(6), where: \.isLoose) {
+      if mark.highlight != nil, selectWord(under: point) {
+        highlight = mark.id
+      } else if !model.selectedMarks.contains(mark.id) {
+        model.select(mark.id)
+      }
     } else {
-      selectWord(under: point)
+      let isInside = model.pickedMarks.contains { page, mark in
+        page.id == point.page.id && mark.frame.contains(point.point)
+      }
+      if !model.selectedMarks.isEmpty, !isInside { model.select(nil) }
+      if !isInside { selectWord(under: point) }
     }
-    let menu = DeskMenu.menu(for: model, at: point)
+    let menu = DeskMenu.menu(for: model, at: point, highlight: highlight)
     if model.hasSelectedWords { addWordItems(to: menu) }
     if let blank = blank(at: point), model.selectedMarks.isEmpty {
       let place = BlankPlace(page: point.page.id, blank: blank.id)
       if model.isEmpty(blank, at: place) { DeskMenu.addBlankItem(for: place, to: menu, model) }
     }
     return menu
+  }
+}
+
+/// Steps with the arrow keys that are one thing to undo.
+struct Nudging {
+  let marks: Set<Mark.ID>
+  let gesture = Packet.Gesture()
+  /// How far they have gone together.
+  var total = CGSize.zero
+  var at: TimeInterval = 0
+}
+
+/// A press that isn't over yet.
+struct Held {
+  /// The last report of the pointer.
+  var event: NSEvent
+  /// What was selected when it began.
+  let marks: Set<Mark.ID>
+  let words: WordSelection?
+
+  init(_ event: NSEvent, marks: Set<Mark.ID>, words: WordSelection?) {
+    (self.event, self.marks, self.words) = (event, marks, words)
   }
 }

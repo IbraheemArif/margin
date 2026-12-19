@@ -76,6 +76,10 @@ extension DocumentModel {
 
   /// Words that were looked for and found.
   func select(_ found: FoundPlace) {
+    if let mark = found.mark {
+      if page(found.page)?[mark]?.isLoose == true { select(mark) }
+      return
+    }
     guard let page = page(found.page), let first = found.areas.first, let last = found.areas.last
     else { return }
     Task { [weak self, texts] in
@@ -84,7 +88,10 @@ extension DocumentModel {
         let (start, end) = Highlight([first, last], turn: page.turn).ends
       else { return }
       let (from, to) = (text.index(at: start), text.index(at: end))
-      guard from < to else { return }
+      // Nobody could see what is selected, and wonder why a key does something else.
+      guard from < to, let now = self?.page(page.id),
+        !text.areas(of: from..<to, except: now.blackAreas).isEmpty
+      else { return }
       self?.select(
         words: WordSelection(
           page: page.id, anchor: from..<from, head: WordPlace(page: page.id, index: to)))
@@ -122,30 +129,84 @@ extension DocumentModel {
 
   /// Puts the highlighter over the words that are selected, as one step.
   public func highlightSelectedWords() {
-    let parts = selectedLetters
-    guard !parts.isEmpty else { return }
-    let isInHand = options.draw.shape == .highlighter
-    let ink = isInHand ? options.draw.colour.ink : .yellow
-    let known = parts.map { texts.text(on: $0.page) }
-    wordSelection = nil
-    guard known.contains(where: { $0 == nil }) else {
-      return highlight(zip(parts, known).map { ($0.page, $1, $0.letters) }, ink)
-    }
-    Task { [texts, weak self] in
-      var read: [(Page, PrintedText?, Range<Int>)] = []
-      for (page, letters) in parts { read.append((page, await texts.text(of: page), letters)) }
-      self?.highlight(read, ink)
+    let ink = inHand.draw.shape == .highlighter ? inHand.draw.ink : .yellow
+    withSelectedWords { [weak self] parts in
+      self?.highlight(
+        parts.compactMap { page, text, letters in
+          text.highlight(of: letters, except: page.blackAreas).map { (page.id, $0) }
+        }, ink)
     }
   }
 
-  private func highlight(_ parts: [(Page, PrintedText?, Range<Int>)], _ ink: Mark.Ink) {
+  /// Takes the words that are selected and lets go of them, as soon as all of them are read.
+  func withSelectedWords(
+    _ use: @escaping ([(page: Page, text: PrintedText, letters: Range<Int>)]) -> Void
+  ) {
+    let parts = selectedLetters
+    wordSelection = nil
+    guard !parts.isEmpty else { return }
+    let known = parts.compactMap { part in
+      texts.text(on: part.page).map { (part.page, $0, part.letters) }
+    }
+    guard known.count < parts.count else { return use(known) }
+    Task { [texts] in
+      var read: [(Page, PrintedText, Range<Int>)] = []
+      for (page, letters) in parts { read.append((page, await texts.text(of: page), letters)) }
+      use(read)
+    }
+  }
+
+  /// Lays highlights over words, as one step. Words that have the same one already stay as they are.
+  func highlight(_ parts: [(page: Page.ID, words: Highlight)], _ ink: Mark.Ink) {
     let gesture = Packet.Gesture()
     change { packet in
-      for (page, text, letters) in parts {
-        guard let words = text?.highlight(of: letters, except: page.blackAreas) else { continue }
-        try packet.add(Mark(.highlight(words), ink: ink), to: page.id, during: gesture)
+      for (id, words) in parts {
+        let mark = Mark(.highlight(words), ink: ink)
+        guard let page = packet.pages.first(where: { $0.id == id }),
+          !page.marks.contains(where: { $0.ink == ink && $0.isOver(mark) })
+        else { continue }
+        try packet.add(mark, to: id, during: gesture)
+        try join(mark, in: &packet, during: gesture)
       }
     }
+  }
+
+  /// The same for one that was pulled over others.
+  func join(_ id: Mark.ID, during gesture: Packet.Gesture) {
+    guard let mark = packet.page(with: id)?[id] else { return }
+    change { try join(mark, in: &$0, during: gesture) }
+  }
+
+  /// Makes one highlight out of this one and those of its colour that reach into it, and takes away
+  /// what lies under it. Two would look like a colour that isn't there, and would have to be taken
+  /// away one by one.
+  private func join(
+    _ mark: Mark, in packet: inout Packet, during gesture: Packet.Gesture
+  ) throws {
+    guard let page = packet.page(with: mark.id), let words = mark.highlight else { return }
+    var mark = mark
+    let others = page.marks.filter { $0.id != mark.id && $0.highlight != nil }
+    if let text = texts.text(on: page), var letters = text.letters(under: words) {
+      var same = others.filter { $0.ink == mark.ink }.compactMap(\.highlight)
+        .compactMap(text.letters(under:))
+      while let next = same.firstIndex(where: letters.overlaps) {
+        let more = same.remove(at: next)
+        letters = min(letters.lowerBound, more.lowerBound)..<max(letters.upperBound, more.upperBound)
+      }
+      if let all = text.highlight(of: letters, except: page.blackAreas) {
+        mark.kind = .highlight(all)
+        try packet.replace(mark, during: gesture)
+      }
+    }
+    packet.delete(marks: others.filter(mark.isOver).map(\.id), during: gesture)
+  }
+}
+
+extension Mark {
+  /// Whether this highlight lies on all the words that another one lies on.
+  fileprivate func isOver(_ other: Mark) -> Bool {
+    guard let own = highlight, let words = other.highlight else { return false }
+    return words.areas.allSatisfy { area in own.areas.contains { $0.holds(area) } }
   }
 }
 
@@ -154,16 +215,8 @@ extension Page {
 }
 
 extension DocumentModel {
-  /// Whether what is in hand works with the words on a page.
-  var worksWithWords: Bool {
-    switch tool {
-    case nil, .blackOut: true
-    case .draw: options.draw.shape == .highlighter
-    case .text, .fill, .sign: false
-    }
-  }
-
   func wordsWereRead(on id: Page.ID) {
+    lookUnderUnread(on: id)
     guard wordSelection != nil || page(id)?.hasBlackout == true else { return }
     desk?.handChanged()
   }

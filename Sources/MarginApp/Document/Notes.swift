@@ -41,14 +41,14 @@ extension DocumentModel {
 
   /// How many things still need the person.
   public var waitingCount: Int { waitingFacts.count(where: \.isCounted) }
-  /// Whether something waits besides what the person is at.
-  var somethingElseWaits: Bool {
-    waitingFacts.contains { $0.isCounted && $0.target != activeBlank.map(NoteTarget.blank) }
-  }
+  /// The same for a copy of some pages. The blank in hand has its note also when it is filled in, and
+  /// isn't left then.
   func waitingCount(on pages: Set<Page.ID>) -> Int {
     waitingFacts.count { fact in
-      guard fact.isCounted, case .area(_, let page) = fact.beside else { return false }
-      return pages.contains(page)
+      guard fact.isCounted, case .blank(let place) = fact.target, pages.contains(place.page),
+        let blank = blank(at: place)
+      else { return false }
+      return waits(blank, at: place)
     }
   }
   public var heldDetailCount: Int { packet.pages.reduce(0) { $0 + $1.blackoutCount } }
@@ -69,14 +69,12 @@ extension DocumentModel {
         }
         // One question, however many boxes it has.
         guard asked.insert(choice.id).inserted else { return nil }
-        let boxes = all.filter { $0.choice?.id == choice.id }
-        let isAnswered = boxes.contains {
-          !isEmpty($0, at: BlankPlace(page: page.id, blank: $0.id))
+        let active = all.first {
+          $0.choice?.id == choice.id && activeBlank == BlankPlace(page: page.id, blank: $0.id)
         }
-        let active = boxes.first {
-          activeBlank == BlankPlace(page: page.id, blank: $0.id)
+        guard active != nil || (!blank.isOptional && !isAnswered(choice, on: page.id)) else {
+          return nil
         }
-        guard active != nil || (!isAnswered && !blank.isOptional) else { return nil }
         return NoteFact(
           target: .blank(BlankPlace(page: page.id, blank: (active ?? blank).id)),
           title: choice.name, beside: .area((active ?? blank).area, page: page.id),
@@ -86,8 +84,7 @@ extension DocumentModel {
   }
 
   private var heldFacts: [NoteFact] {
-    var pagesBefore = 0
-    return packet.heldBack.map { item in
+    packet.heldBack.map { item in
       switch item.kind {
       case .area(let blackout, let page):
         return NoteFact(
@@ -95,10 +92,10 @@ extension DocumentModel {
           title: name(of: blackout, on: page) ?? "Part of the page",
           detail: blackout.text?.withoutLoosePunctuation, beside: .area(blackout.area, page: page))
       case .page(let page, let gap):
-        pagesBefore += 1
+        // It has no number now, and the one it had is under another page.
+        let line = pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 }
         return NoteFact(
-          target: .held(item.id), title: Words.current.pages.page(gap + pagesBefore),
-          detail: pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 }, beside: .gap(gap),
+          target: .held(item.id), title: line ?? Words.current.margin.heldPage, beside: .gap(gap),
           isPage: true)
       }
     }
@@ -140,18 +137,26 @@ extension DocumentModel {
 
   /// Goes to what a note is about.
   public func go(to target: NoteTarget) {
+    findStart = nil
     switch target {
     case .blank(let place): goToBlank(place)
     case .held(let id):
+      desk?.takeKeyboard()
       guard let page = packet.page(with: id), let mark = page[id] else {
         goToGap(of: id)
         return
       }
-      endTyping()
-      tool = nil
-      select(id)
-      desk?.reveal(page.id, mark.frame.insetBy(dx: 0, dy: -24), isGentle: true)
+      // These tools begin something anywhere, also right beside the area, where its dots would be.
+      select(tool == .draw || tool == .blackOut ? nil : id)
+      desk?.reveal(page.id, mark.frame, isGentle: true)
     }
+  }
+
+  /// The black area that the pointer is on the note of.
+  var pointedArea: (page: Page, mark: Mark)? {
+    guard case .held(let id) = pointedNote, let page = packet.page(with: id), let mark = page[id]
+    else { return nil }
+    return (page, mark)
   }
 
   private func goToGap(of id: HeldItem.ID) {

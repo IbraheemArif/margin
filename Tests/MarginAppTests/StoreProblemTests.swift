@@ -122,6 +122,40 @@ extension WindowTests {
     }
   }
 
+  @Test("Earlier work that is found under the slip waits until it is closed")
+  func foundUnderTheSlip() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.hand.type("b")
+      first.hand.wait { !first.hand.desk.wordsAreMissing }
+      first.hand.drag(from: first.hand.onPage(0, 75, 675), to: first.hand.onPage(0, 200, 675))
+      let black = first.hand.boxes()
+      #expect(black.count == 1 && first.quit())
+
+      let keys = Refusing(shelf.place.keys)
+      shelf.place.keys = keys
+      let second = shelf.sit()
+      second.hand.open(shelf.files.agreement)
+      second.hand.command("s", .shift)
+      #expect(second.hand.wait(20) { second.model.copyToSend != nil })
+      let copy = second.model.copyToSend?.id
+      keys.refuses = false
+      second.keeper.openStore(.explain)
+      #expect(second.hand.wait { second.keeper.lasts })
+      second.hand.settle(1)
+      #expect(second.hand.boxes().isEmpty, "what is on the slip is what goes out")
+      #expect(second.model.copyToSend?.id == copy)
+      second.hand.press(.escape)
+      #expect(second.hand.wait { second.hand.boxes() == black })
+
+      // The same for work that was asked for a moment before.
+      second.hand.command("s", .shift)
+      #expect(second.hand.wait(40) { second.model.copyToSend != nil })
+      #expect(second.model.copyToSend?.report.blackAreas == 1)
+    }
+  }
+
   @Test("Work that was done before the store opened is kept beside earlier work on the same file")
   func openedLate() async throws {
     try await Shelf.work { shelf in

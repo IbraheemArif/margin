@@ -30,14 +30,25 @@ public struct SampleForms: FormReading {
   public func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? {
     // All the blanks of the samples are known, and the rest of them is bare paper.
     guard form(on: page) == nil else { return nil }
-    // People click on the line or a little above it. Nothing is known about how long it is.
-    let width = min(200, page.size.width - point.x)
-    guard width > 20, point.y > 10, point.y < page.size.height - 18 else { return nil }
+    // People click on the line or a little above it. Nothing is known about how long it is, but it
+    // ends before the next word and before the edge of the paper.
+    let line = CGRect(
+      x: point.x, y: point.y - 4, width: page.size.width - Self.edge - point.x, height: 20)
+    let end = try await PDFKitReader().words(on: page).map(\.area).filter {
+      $0.minX > point.x && $0.midY > line.minY && $0.midY < line.maxY
+    }.map { $0.minX - 4 }.min()
+    let longest = min(line.maxX, end ?? line.maxX) - point.x
+    guard longest > 20, point.y > 10, point.y < page.size.height - 18 else { return nil }
     return FormBlank(
       id: "added " + UUID().uuidString, kind: .line,
-      area: CGRect(x: point.x, y: point.y - 4, width: width, height: 20), name: "Added by you",
-      isOptional: true)
+      area: CGRect(
+        x: point.x, y: line.minY, width: min(longest, Self.usualLength), height: line.height),
+      name: "Added by you", isOptional: true, longest: longest)
   }
+
+  /// What a blank that someone made is long before its words need more.
+  private static let usualLength: CGFloat = 200
+  private static let edge: CGFloat = 12
 
   // MARK: Where letters go
 
@@ -49,7 +60,15 @@ public struct SampleForms: FormReading {
     case .comb:
       return comb(text, blank.cells.map { Upright($0, turns: page.turn.count) }, box)
     case .line, .block, .signature:
-      return lines(text, in: box, isBlock: blank.kind == .block)
+      guard let longest = blank.longest else {
+        return lines(text, in: box, isBlock: blank.kind == .block)
+      }
+      let least = min(longest, Self.usualLength)
+      let needed = min(max(Self.width(text, Self.size) + 6, least), longest)
+      let long = box.reaching(needed)
+      var placed = lines(text, in: long, isBlock: false)
+      placed.area = long.area
+      return placed
     }
   }
 
@@ -72,20 +91,33 @@ public struct SampleForms: FormReading {
     var runs: [Answer.Run] = []
     var carets: [CGRect] = []
     var rest = Substring(text)
-    for number in 0..<count where number == 0 || !rest.isEmpty {
-      let part = Self.fitting(rest, size, room, breaksWords: number == count - 1)
+    var number = 0
+    // The caret goes to the next line with Return, and at the end of a full line only with the next
+    // letter.
+    var isNewLine = true
+    while number < count, isNewLine || !rest.isEmpty {
+      let end = isBlock ? rest.firstIndex(where: \.isNewline) : nil
+      let line = rest[..<(end ?? rest.endIndex)]
+      let part = Self.fitting(line, size, room, breaksWords: number == count - 1)
       rest = rest.dropFirst(part.count)
       let height = box.size.height / CGFloat(count)
       // Just above the printed line, so that the tails of letters cross it as in handwriting.
       let foot = CGPoint(x: 2, y: height * CGFloat(count - 1 - number) + 3.6)
       let set = Self.set(String(part), size)
-      let from = carets.isEmpty ? 0 : 1
+      let from = isNewLine ? 0 : 1
       for index in from...max(part.utf16.count, from) where index <= part.utf16.count {
         let across = CTLineGetOffsetForStringIndex(set, index, nil)
         carets.append(box.caret(at: CGPoint(x: foot.x + across, y: foot.y), size))
       }
       if part.contains(where: { !$0.isWhitespace }) {
         runs.append(Answer.Run(String(part), at: box.seen(foot)))
+      }
+      number += 1
+      isNewLine = part.count == line.count && end != nil
+      // Where there is no next line, the break is left over like a word that has no room.
+      if isNewLine, number < count, let after = rest.popFirst(), let last = carets.last {
+        // Some line breaks count as two letters.
+        carets += [CGRect](repeating: last, count: after.utf16.count - 1)
       }
     }
     return PlacedAnswer(
@@ -154,7 +186,7 @@ public struct SampleForms: FormReading {
 
 /// A box measured from its own lower left corner, as if the page hadn't been turned.
 private struct Upright {
-  private let area: CGRect
+  let area: CGRect
   private let turns: Int
   let size: CGSize
 
@@ -163,6 +195,15 @@ private struct Upright {
     self.turns = turns
     size =
       turns % 2 == 0 ? area.size : CGSize(width: area.height, height: area.width)
+  }
+
+  /// The same box, with its end somewhere else.
+  func reaching(_ length: CGFloat) -> Upright {
+    let (start, end) = (seen(.zero), seen(CGPoint(x: length, y: size.height)))
+    let area = CGRect(
+      x: min(start.x, end.x), y: min(start.y, end.y), width: abs(start.x - end.x),
+      height: abs(start.y - end.y))
+    return Upright(area, turns: turns)
   }
 
   /// Which way writing runs on the page as it is seen.

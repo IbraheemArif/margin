@@ -314,4 +314,25 @@ struct HandlingTests {
     pad.show([])
     #expect((pad.layer?.sublayers?.count ?? 0) == 0)
   }
+
+  @Test("The cross of a kept signature takes a press on itself, and the card one right beside it")
+  func crossOfASignature() {
+    let desk = Desk()
+    let line = [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 80, y: 20, width: 2)]
+    let name = KeptSignature(id: "1", strokes: [InkStroke(points: line)])
+    let stage = Stage(
+      KeptSignatures(signatures: [name]) { _ in
+        desk.log.append("used")
+      } onDelete: { _ in
+        desk.log.append("deleted")
+      }
+      .environment(\.controlPose, .hovered), size: CGSize(width: 200, height: 120))
+    // The card is 138 by 62 in the middle, and its corner is at 169, 29.
+    stage.click(CGPoint(x: 100, y: 60))
+    stage.click(CGPoint(x: 157, y: 41))
+    #expect(desk.log == ["used", "used"])
+    stage.click(CGPoint(x: 165, y: 33))
+    stage.click(CGPoint(x: 178, y: 30))
+    #expect(desk.log == ["used", "used", "deleted", "deleted"])
+  }
 }

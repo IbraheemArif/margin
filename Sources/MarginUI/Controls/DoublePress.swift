@@ -20,4 +20,13 @@ public final class DoublePress {
     (last, self.thing) = (isSecond ? 0 : now, thing)
     return isSecond
   }
+
+  /// The same where a press makes room for the next thing, which then lies under the pointer: whether this one is the
+  /// second half of a press on something else.
+  public func isLeftOver(on thing: AnyHashable) -> Bool {
+    let now = ProcessInfo.processInfo.systemUptime
+    let isLeftOver = self.thing.map { $0 != thing } == true && now - last < NSEvent.doubleClickInterval
+    (last, self.thing) = (isLeftOver ? 0 : now, thing)
+    return isLeftOver
+  }
 }

@@ -27,13 +27,14 @@ These are plain values. Pages are measured the way they are seen: upright, in po
 
 ### Marks
 
-A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that.
+A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that. `Mark.way` says how far several can go together, for moving, duplicating and pasting them.
 
 - `Stroke` smooths what the pointer reported, and no part of the line ends up more than a point from the hand. `CleanShape` says whether a rough stroke clearly was a line, arrow, box or circle, and says nothing when it is in doubt.
 - A `Highlight` is an area for each line of words it covers. The highlighter makes one where it begins on a word, and a free stroke everywhere else.
+- A `TextNote` is as wide as its words, up to the edge of the paper, until someone gives it a width. `followsWords` says which of the two it is, and `Mark.whole(on:)` sets its lines anew wherever it is put. It is found by its lines and not by its frame.
 - An `Answer` is a value, the places of its letters and the blank it belongs to. The core doesn't look for blanks. Letters are measured with `Lettering.font`.
 - A `Signature` is made of lines with a varying width and has no size until it is put on a line.
-- A `Blackout` says what was under it and why, if someone told it. The core never guesses either.
+- A `Blackout` says what was under it and why, if someone told it. The core never guesses either. The app looks again whenever one was moved or resized.
 
 When a page is turned its marks turn with it, words and signatures included.
 
@@ -47,7 +48,7 @@ A page that was taken out stays in its place in the list, but isn't sent. So it 
 
 ### Undo
 
-Each step keeps only what it changed and how to take that back, about 600 bytes for moving a box, so there is no limit. Carrying out a step backwards gives the step forwards. Changes made with the same `Packet.Gesture` are one step: a drag, a line of typing, or the same number covered in five places.
+Each step keeps only what it changed and how to take that back, about 600 bytes for moving a box, so there is no limit. Carrying out a step backwards gives the step forwards. Changes made with the same `Packet.Gesture` are one step: a drag, also to another page, a line of typing, or the same number covered in five places. A step that comes to nothing, because it was called off or went back to where it began, leaves what could be done again as it was.
 
 ### Saved work
 
@@ -55,7 +56,7 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 
 ## The app
 
-`DocumentModel` is the one place that says what is so: the packet, the tool in hand, the selected mark, the blank being filled, what was found, and which of our sheets is open. Everything that shows a document reads it, and everything a person does goes there first. It runs on the main actor. The SwiftUI views observe it. The desk is told at once, through `DeskShowing`, so that nothing on it is a frame late.
+`DocumentModel` is the one place that says what is so: the packet, the tool in hand and what it draws with, the selected mark, the blank being filled, what was found, and which of our sheets is open. Everything that shows a document reads it, and everything a person does goes there first. It runs on the main actor. The SwiftUI views observe it. The desk is told at once, through `DeskShowing`, so that nothing on it is a frame late.
 
 ### The desk
 
@@ -63,13 +64,13 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 
 - **Where things lie** is arithmetic. `DeskLayout` places the pages and the margin for a zoom and a window, `TileGrid` cuts a page into pictures.
 - **Drawing.** Each page near the window has a `PageLayer`. Everything in it is measured in points of the page, and one transform makes it as large as the zoom says. So a pinch changes one number for each page, and the old pictures follow until new ones are there. `PagePainter` draws those on three threads, into memory the screen reads without another copy. A page is one picture until it is magnified, and then only the parts near the window are drawn. Until its first sharp picture is ready, a page shows its small one from the strip, never white.
-- **Input.** `Pointing` decides what a press means and makes a `PointerGesture` for it, which sees the drag and its end and can be cancelled. What is pressed goes through `DocumentWindow.sendEvent` first. It leaves out the second press of a double click if something else lies there by now, and gives Escape to whatever is being dragged before anything else hears of it.
+- **Input.** `DeskController.press(at:)` decides what a press means, for every tool: a `Press` is what a click there would do and what a drag would do. It is the table in [BEHAVIOUR.md](BEHAVIOUR.md), and the only place where it is written down in code. `Pointing` asks it when the button is pressed, and also for what the pointer looks like, so the pointer can't promise anything else. A `PressGesture` waits until it is clear which of the two it is, and then a `PointerGesture` sees the drag and its end and can be called off. Gestures keep no place on the desk, only on the page, because the paper may be scrolled or made larger while something is held. Every press goes through `DocumentWindow.sendEvent` first. It leaves out the second press of a double click if something else lies there by now, and gives Escape to whatever is being dragged before anything else hears of it.
 
-Each mark has a layer of its own, drawn by `Mark.draw`. A drag only moves it, undo can show it going back, and the page under it never has to be drawn again. The line being drawn is a shape layer that is changed with each report of the pointer. It reaches 12 ms ahead of the last report, where the pointer will be when the line is seen.
+Each mark has a layer of its own, drawn by `Mark.draw`. A drag only moves it, undo can show it going back, and the page under it never has to be drawn again. The dots round a selected mark are worked out in one place, `Mark.dots(on:)`, for drawing them and for pressing them. The line being drawn is a shape layer that is changed with each report of the pointer. It reaches 12 ms ahead of the last report, where the pointer will be when the line is seen.
 
-Words are selected without any tool. A `WordSelection` is where it began and where it ends, each a page and a number of letters, so it can reach over several pages. The words of a page are read by `PageTexts` in the background, once they may be needed, and the ones used last are remembered.
+Words are selected with no tool or with Fill. A `WordSelection` is where it began and where it ends, each a page and a number of letters, so it can reach over several pages. The words of a page are read by `PageTexts` in the background, once they may be needed, and the ones used last are remembered.
 
-The page in view is `DocumentModel.currentPage`. `DeskLayout.pageRead` works it out from where the desk is scrolled to, and a page someone went to or clicked on counts until they scroll or until it is out of sight. `userScrolls` is called for everything that is someone scrolling: the wheel, the trackpad, the scroller, the keys and a drag past the edge. Steps of a wheel and of keys go through `DeskController.step`, and sizes that are chosen through `DeskController.show`. What happens while the paper still glides counts from `resting`, where it will be in a moment.
+The page in view is `DocumentModel.currentPage`. `DeskLayout.pageRead` works it out from where the desk is scrolled to, and a page someone went to or clicked on counts until they scroll or until it is out of sight. `userScrolls` is called for everything that is someone scrolling: the wheel, the trackpad, the scroller, the keys and a drag past the edge. Steps of a wheel and of keys go through `DeskController.step`, and sizes that are chosen through `DeskController.show`. What happens while the paper still glides counts from `resting`, where it will be in a moment. Whether a place can be seen is asked in one way, `DeskController.isSeen`, for `reveal` as for the caret: where the paper comes to rest, beside the margin, and not under the tray.
 
 Scrolling runs on the main thread. macOS would rather do it elsewhere, but then the margin would be a frame behind the paper.
 
@@ -77,9 +78,13 @@ Scrolling runs on the main thread. macOS would rather do it elsewhere, but then 
 
 `TypingView` is the Mac's own text view, and draws nothing. It takes the keys, so that input methods, dead keys, services and VoiceOver work as everywhere. The letters on the page are the mark itself, drawn by the core, and the caret stands where the core says they are. That is why nothing moves when typing ends, and why a letter can stand in a small square. `TypingPace` cuts typing into steps for undo.
 
+The text view doesn't know where lines are broken on the page or in a blank, so `TypingController` asks `TypingGeometry` for every key that goes by lines. A drag over the letters is a `PointerGesture` like any other. What has no room is refused before it is on the page, in one place, `DocumentModel.hasRoom`.
+
+Find looks through the print of the pages, with `PageReading`, and through what was written on them. `WordSearch` is used for both.
+
 ### The keyboard
 
-A press on a button never moves the keyboard, so nothing has to give it back: `OverlayHost` declines it while the window hands out a press. Only the pages at the left take it. Sheets and the bar borrow it through `lendKeyboard` and return it through `giveKeyboardBack` in `DocumentWindowController`, and there is no other way. A key that the part with the keyboard doesn't know ends in `DocumentWindowController.keyDown`, which passes it to the paper. SwiftUI keeps Escape and Tab to itself: `OverlayHost` hands on the first, and `DocumentStage.tab` leads from one part to the next, because SwiftUI only goes round within one of its views.
+A press on a button never moves the keyboard, so nothing has to give it back: `OverlayHost` declines it while the window hands out a press. Only the pages at the left take it. Sheets and the bar borrow it through `lendKeyboard` and return it through `giveKeyboardBack` in `DocumentWindowController`, and there is no other way. On the desk it belongs to the text being typed, or else to the paper: `DeskController.keyboard` says which. A text waits while Find or a sheet has the keyboard, and its caret is hidden. A key that the part with the keyboard doesn't know ends in `DocumentWindowController.keyDown`, which passes it to the paper. When the keyboard gets into the small pages, however it does, `DocumentWindow.makeFirstResponder` lets go of what is selected on the paper. SwiftUI keeps Escape and Tab to itself: `OverlayHost` hands on the first, and `DocumentStage.tab` leads from one part to the next, because SwiftUI only goes round within one of its views. `DeskController.tab` goes to what waits, and leaves the paper once nothing does.
 
 Keys with Command go to the window before the menu bar. `DocumentWindow` keeps the ones for deleting and for the arrows while someone types, because the menus use them for pages.
 
@@ -89,10 +94,10 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 
 | Protocol | What for | The stand-in |
 | --- | --- | --- |
-| `FormReading` | The blanks on a page, and where the letters of an answer go | `SampleForms` knows the made-up form and agreement, and makes a blank wherever someone clicks |
+| `FormReading` | The blanks on a page, where the letters of an answer go, and how long a blank may become | `SampleForms` knows the made-up form and agreement, and makes a blank wherever someone clicks |
 | `PageReading` | Words, finding, the same text elsewhere, what may be private, straightening | `PDFKitReader` reads the text of PDFs. It suggests nothing and straightens nothing |
 
-A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page.
+A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
 
 ### Keeping work
 
@@ -100,7 +105,7 @@ A blank is measured on the page as it is seen and has an identity that stays the
 
 - **Opening a file.** `ReadFile` reads it, and `WorkKeeping.look` asks what there is for it. Work on the same file is put back before the window shows anything. In every other case there is a `WorkQuestion`, the document opens without any work, and nothing is kept before something is done or the question is answered.
 - **While someone works**, each open document has a `Saver`. A change starts a wait of 0.7 seconds, and then everything that has changed until then is saved at once. Only collecting it happens on the main thread. Files that were added are written before the first state that names them, and once. The bar says *Kept on this Mac* only when nothing has changed since the last save that is safe on disk, and only once things have come to rest, so that it doesn't flicker.
-- **What is kept** of a document is a `WorkState`: the saved work of the core, what was said about blanks, where added files came from, so that no copy is ever saved over them, and a glance at it for the list of recent documents. It has a version of its own. One that is too new isn't opened, and isn't touched.
+- **What is kept** of a document is a `WorkState`: the saved work of the core, what was said about blanks, where added files came from, so that no copy is ever saved over them, where the person was reading, and a glance at it for the list of recent documents. It has a version of its own. One that is too new isn't opened, and isn't touched.
 - **Closing and quitting** wait for the savers, for eight seconds at most. Nobody sees an alert unless something can't be saved.
 
 What can go wrong is a `Notice` with words from `MarginUI`. One about the document is shown first, then a question about it, and then everything else, one after another. `WindowState.shown` decides that. Each has the name of what it is about, so that there is never more than one about the same thing, and `unsay` takes it away when its reason is gone.
@@ -111,7 +116,7 @@ What can go wrong is a `Notice` with words from `MarginUI`. One about the docume
 
 Before that, the app looks on all pages for the words that are blacked out, and tells `LastLook` where they stand.
 
-A copy counts its pages from 1. `CheckedCopy.make` is told what is written under them in the window, and everything that leaves it calls them by those numbers, what went wrong as well. The window only knows the copy on the slip while the slip is open. Whatever is handed to another app remembers which copy it was and has a file of its own, because that can take longer than the slip is there, and another may be on its way at the same time.
+A copy counts its pages from 1. `CheckedCopy.make` is told what is written under them in the window, and everything that leaves it calls them by those numbers, what went wrong as well. `Page.leavesBehind` says what its file has that a copy can't carry, and the slip names that. The window only knows the copy on the slip while the slip is open. Whatever is handed to another app remembers which copy it was and has a file of its own, because that can take longer than the slip is there, and another may be on its way at the same time.
 
 ### Testing the window
 
@@ -123,7 +128,7 @@ A test that works the window does it from the run loop and not from a task, with
 
 ## Exporting
 
-`Export.data` makes a whole new PDF in memory and returns it, or throws. `Packet.save` writes it in one step and refuses every file the pages came from. Because the two are separate, a problem can never leave half a file.
+`Export.data` makes a whole new PDF in memory and returns it, or throws. `Export.problem` says ahead whether the limits of a copy with something blacked out would stop it. `Packet.save` writes it in one step and refuses every file the pages came from. Because the two are separate, a problem can never leave half a file.
 
 There are two kinds of copy. The pages decide which, and a caller can't overrule them:
 

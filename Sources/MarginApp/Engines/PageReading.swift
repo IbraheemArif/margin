@@ -22,12 +22,24 @@ public struct FoundPlace: Equatable, Sendable {
   /// More than one if it goes on in the next line.
   public var areas: [CGRect]
   public var text: String
+  /// The mark that says it, if it isn't printed on the page.
+  public var mark: Mark.ID?
 
-  public init(page: Page.ID, areas: [CGRect], text: String) {
+  public init(page: Page.ID, areas: [CGRect], text: String, mark: Mark.ID? = nil) {
     self.page = page
     self.areas = areas
     self.text = text
+    self.mark = mark
   }
+}
+
+/// What came of looking for words.
+public struct FoundWords: Equatable, Sendable {
+  public var places: [FoundPlace] = []
+  /// Pages without any words to read. They may be pictures.
+  public var unread: [Page.ID] = []
+
+  public init() {}
 }
 
 /// A detail the person may want to hide, and everywhere it is written. It is a guess.
@@ -59,7 +71,8 @@ public struct StraightPage: Sendable {
 public protocol PageReading: Sendable {
   /// In reading order.
   func words(on page: Page) async throws -> [PageWord]
-  func places(of text: String, in pages: [Page]) async throws -> [FoundPlace]
+  /// Also finds words that go on in the next line.
+  func search(for text: String, in pages: [Page]) async throws -> FoundWords
   /// Everywhere the same number or name is written, also in another way.
   func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace]
   func suggestions(in pages: [Page]) async throws -> [HidingSuggestion]

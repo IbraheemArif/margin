@@ -90,6 +90,7 @@ extension Words {
         let sentence = "\(parts.joined(separator: " and ")) \(details + pages == 1 ? "is" : "are") held back."
         return sentence.prefix(1).uppercased() + sentence.dropFirst()
       },
+      heldPage: "A page",
       ready: "Nothing is waiting for you.",
       position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
       above: { "\($0) more above" },
@@ -112,6 +113,7 @@ extension Words {
       workingTitle: "One last look.",
       attentionTitle: "Look at this first.",
       failedTitle: "No copy was made.",
+      cannotBeMade: "No copy can be made like this.",
       ready: "This is what is in the copy. Yours stays as it is.",
       working: "Making the copy and reading it back.",
       progress: { progress in
@@ -144,6 +146,15 @@ extension Words {
         let (says, it) = (pages.count == 1 ? "says" : "say", text == nil ? "them" : "it")
         return "\(what), but \(list(pages)) still \(says) \(it). Go back to cover \(it) there too, or leave \(it)."
       },
+      behind: Behind(
+        row: "Stays behind",
+        links: "links",
+        contents: "contents",
+        comments: "comments",
+        fields: "fields",
+        attachments: "attachments",
+        signature: "digital signature",
+        password: "password"),
       part: { name, pages in pages.isEmpty ? name : "\(name), \(list(pages))" }),
     signature: Signature(
       title: "Sign once.",
@@ -164,7 +175,11 @@ extension Words {
       noneKept: "No signature yet",
       noneKeptDetail: "The first time you sign, it is kept here for the next time.",
       noneKeptForNowDetail: "The first time you sign, it is kept here until you quit.",
-      new: "Draw a new one"),
+      new: "Draw a new one",
+      inUse: "Your signature",
+      drawName: "Draw your name…",
+      another: "Another…",
+      whereToPut: "Click where it should go."),
     password: Password(
       title: "This PDF is locked.",
       explanation: "Type its password to open it. It isn’t kept.",
@@ -231,12 +246,25 @@ extension Words {
           open == 0 ? "" : " \(open == 1 ? "The document that is open is" : "The \(open) open documents are") closed."
         return "Your PDFs and the copies you saved stay where they are.\(closes) This can’t be undone."
       },
+      signatureQuestion: "Delete this signature?",
+      signatureGoes: "The signature you kept for the next time",
+      signatureStays: "Where you signed with it, your name stays. This can’t be undone.",
       goes: "This goes:"),
     selecting: Selecting(
       noWords: "There are no words on this page.",
       noWordsDetail: "It may be a picture of a page. You can still draw on it.",
-      allWords: "All words on this page are selected."),
+      allWords: "All words on this page are selected.",
+      unread: { pages, isAll in
+        let these = isAll ? (pages.count == 1 ? "this page" : "these pages") : list(pages)
+        return "Find can’t read \(these)."
+      },
+      unreadDetail: { count in
+        count == 1
+          ? "There are no words on it. It may be a picture." : "There are no words on them. They may be pictures."
+      }),
     typing: Typing(
+      noRoomInBlank: "There is no more room here.",
+      noRoomOnPage: "There is no more room on this page.",
       notCounted: { "“\($0)” isn’t counted any more." }),
     goToPage: GoToPage(
       title: "Go to a page.",
@@ -247,7 +275,9 @@ extension Words {
       copy: "Copy",
       lookUp: { "Look Up “\($0)”" },
       highlight: "Highlight",
+      deleteHighlight: "Delete Highlight",
       notABlank: "Not a Blank",
+      signature: "Choose a Signature…",
       turnRight: { $0 > 1 ? "Turn \($0) Pages Right" : "Turn Page Right" },
       turnLeft: { $0 > 1 ? "Turn \($0) Pages Left" : "Turn Page Left" },
       moveUp: { $0 > 1 ? "Move \($0) Pages Up" : "Move Page Up" },

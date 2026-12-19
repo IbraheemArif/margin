@@ -11,7 +11,8 @@ extension DocumentModel {
   /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
   public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
-    endTyping()
+    // What is being typed is on the page already, and goes on after the slip.
+    typingPace.rest()
     sending?.cancel()
     (checked, lookProblem, lookProgress) = (nil, nil, nil)
     unsay(Self.noCopy)
@@ -46,6 +47,7 @@ extension DocumentModel {
           work.cancel()
         }
         guard !Task.isCancelled, let self else { return }
+        self.lookedPlaces = places
         self.finish(copy)
       } catch {
         guard !Task.isCancelled, !(error is CancellationError), let self else { return }
@@ -104,12 +106,23 @@ extension DocumentModel {
     }
   }
 
+  /// The person went back from a sheet. What a slip had them look at is offered to them once more.
+  public func leaveSheet() {
+    var copy: CheckedCopy?
+    if case .lastLook = sheet { copy = checked }
+    closeSheet()
+    if let copy { offerAgain(after: copy) }
+  }
+
   public func closeSheet() {
     if case .lastLook = sheet {
       sending?.cancel()
       (checked, lookProblem, lookProgress) = (nil, nil, nil)
     }
+    // Without a signature there is nothing to do with Sign, and it would only ask again.
+    let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
     sheet = nil
+    if isWithout { choose(nil) }
   }
 
   /// Returns once nothing lies over the document, which stays as it is until then: what is on a slip
@@ -178,8 +191,31 @@ extension DocumentModel {
 
   // MARK: The slip
 
-  /// How many rows it will have: one less if nobody knows the blanks of this document.
-  var lookLines: Int { knowsBlanks(on: Set(outgoingPages.map(\.id))) ? 6 : 5 }
+  /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about what stays
+  /// behind if nothing does.
+  var lookLines: Int {
+    let pages = outgoingPages
+    return 5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
+      + (Self.staysBehind(pages) == nil ? 0 : 1)
+  }
+
+  /// What the files of some pages have that a copy of them can't take along: *Links, password*.
+  private static func staysBehind(_ pages: [Page]) -> String? {
+    let words = Words.current.look.behind
+    let all = pages.reduce(into: Set<LeftBehind>()) { $0.formUnion($1.leavesBehind) }
+    let names = LeftBehind.allCases.filter(all.contains).map { kind in
+      switch kind {
+      case .links: words.links
+      case .contents: words.contents
+      case .comments: words.comments
+      case .fields: words.fields
+      case .attachments: words.attachments
+      case .signature: words.signature
+      case .password: words.password
+      }
+    }.joined(separator: ", ")
+    return names.isEmpty ? nil : names.prefix(1).uppercased() + names.dropFirst()
+  }
 
   /// Says what was read in the file, and not what was asked for.
   func state(of copy: CheckedCopy) -> LookState {
@@ -209,6 +245,7 @@ extension DocumentModel {
     if let also = Self.pages(also) {
       rows.append(LookRow(words.alsoWritten, also, needsLook: true))
     }
+    if let behind = Self.staysBehind(copy.pages) { rows.append(LookRow(words.behind.row, behind)) }
     rows.append(
       LookRow("Size", Self.size(report.bytes), needsLook: report.bytes > Self.fitsInAnEmail))
 

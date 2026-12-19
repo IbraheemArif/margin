@@ -29,9 +29,11 @@ struct StripPart: View {
         model.endTyping()
         if let id = ids[$0] { model.go(to: id) }
       },
-      onMove: { chosen, gap in model.movePages(chosen.compactMap { ids[$0] }, to: gap) },
-      onInsert: { providers, index in
+      onMove: { chosen, gap in
         // Under one of our sheets the document stays as it is.
+        if model.sheet == nil { model.movePages(chosen.compactMap { ids[$0] }, to: gap) }
+      },
+      onInsert: { providers, index in
         model.sheet == nil
           && DroppedFiles.read(providers) {
             model.insert(dropped: $0, at: index, goesThere: true)
@@ -94,7 +96,8 @@ struct TrayPart: View {
         model.options
       } set: {
         model.setOptions($0)
-      }, swatches: model.swatches
+      }, swatches: model.swatches, shown: model.shownOptions, signature: model.nextSignature,
+      onSignature: { model.askForSignature() }
     ) { tool in
       // A second press puts it down again, but not the second one of a double click.
       if !press.isSecond(on: tool) { model.choose(tool == model.tool ? nil : tool) }

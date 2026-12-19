@@ -47,6 +47,7 @@ final class DocumentStage: NSView {
     for part in [flights, strip, tray, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
+    desk.covers = { [weak self] in self?.tray.covered ?? [] }
     desk.onLeave = { [weak self] backwards in
       if let self { self.goOn(from: self.desk.view, backwards: backwards) }
     }
@@ -125,7 +126,9 @@ final class DocumentStage: NSView {
     let parts = backwards ? parts.reversed() : parts
     guard let here = parts.firstIndex(where: { $0.view === part }) else { return }
     let next = (parts[(here + 1)...] + parts[..<here]).first { $0.isStop }?.view ?? desk.view
-    let places = next === desk.view ? [] : next.keyPlaces
+    // A text that was left for a field in the bar still waits, and goes on.
+    if next === desk.view { return desk.takeKeyboard() }
+    let places = next.keyPlaces
     window?.makeFirstResponder((backwards ? places.last : places.first) ?? next)
   }
 

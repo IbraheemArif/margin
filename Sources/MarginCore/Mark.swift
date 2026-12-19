@@ -97,14 +97,14 @@ extension Mark {
     Mark(.blackout(Blackout(area, text: text, reason: reason)))
   }
 
-  /// Text with its top left corner near `point`, kept wide enough to read at the page edge.
+  /// Text that begins at `point`, with the top left corner of its first line. It is as wide as its
+  /// words, and only as far from `point` as it has to be to lie on the paper.
   public static func text(
     _ text: String, at point: CGPoint, on page: Page, size: CGFloat = TextNote.usualSize
   ) -> Mark {
-    let left = max(0, min(point.x, page.size.width - 120))
-    let width = min(230, page.size.width - left)
-    return Mark(
-      .text(TextNote(text, topLeft: CGPoint(x: left, y: point.y), width: width, size: size)))
+    var note = TextNote(text, topLeft: point, width: size, size: size)
+    note.followsWords = true
+    return Mark(.text(note)).whole(on: page.size)
   }
 }
 

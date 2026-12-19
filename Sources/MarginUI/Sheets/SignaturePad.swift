@@ -26,6 +26,8 @@ public struct SignaturePad: View {
   @State private var strokes: [InkStroke]
   /// Whether a finger on the trackpad writes without pressing. Only if it is asked for.
   @State private var takesFinger = false
+  /// The kept one that someone wants to delete, until they have answered.
+  @State private var deleting: KeptSignature.ID?
 
   /// - Parameters:
   ///   - onKeep: The strokes as drawn, in points of the pad with the origin at its top left.
@@ -92,10 +94,30 @@ public struct SignaturePad: View {
       .padding(EdgeInsets(top: 15, leading: 18, bottom: 15, trailing: 18))
       .background(Palette.paperFoot.color)
     }
+    .disabled(deleting != nil)
+    .overlay { question }
     .sheetCard(width: Self.width)
-    .closes(onClose)
+    // Escape answers the question first.
+    .closes { if deleting == nil { onClose() } else { deleting = nil } }
     .preference(key: HoldsWork.self, value: !strokes.isEmpty)
     .accessibilityLabel(words.title)
+  }
+
+  private var question: some View {
+    ZStack {
+      if let deleting {
+        Veil { self.deleting = nil }
+          .transition(.opacity)
+        ForgetSheet(request: .signature) {
+          self.deleting = nil
+          onDelete(deleting)
+        } onCancel: {
+          self.deleting = nil
+        }
+        .transition(theme.arrival(y: 8))
+      }
+    }
+    .animation(theme.animation(.slip), value: deleting)
   }
 
   private static let lineInset: CGFloat = 60
@@ -122,7 +144,7 @@ public struct SignaturePad: View {
         .foregroundStyle(theme.paperSoft.color)
         .padding(.horizontal, 32)
       ScrollView(.horizontal) {
-        KeptSignatures(signatures: kept, onUse: onUse, onDelete: onDelete)
+        KeptSignatures(signatures: kept, onUse: onUse) { deleting = $0 }
           .padding(.horizontal, 32)
           .padding(.vertical, 6)
       }
@@ -141,7 +163,9 @@ public struct KeptSignatures: View {
 
   @Themed private var theme
 
-  /// - Parameter onUse: Nil where there is nothing to sign, as in the settings.
+  /// - Parameters:
+  ///   - onUse: Nil where there is nothing to sign, as in the settings.
+  ///   - onDelete: Ask before it is gone.
   public init(
     signatures: [KeptSignature], onUse: ((KeptSignature.ID) -> Void)?,
     onDelete: @escaping (KeptSignature.ID) -> Void
@@ -206,21 +230,38 @@ private struct SignatureCard: View {
           .foregroundStyle(Palette.cream.color)
           .frame(width: 20, height: 20)
           .background(Palette.deep.color, in: Circle())
-          .contentShape(Circle().inset(by: -6))
+          .padding(Self.reach)
+          .contentShape(CrossArea(reach: Self.reach))
       }
       .buttonStyle(.plain)
+      .padding(-Self.reach)
       .focused($deleteHasFocus)
       .focusEffectDisabled()
       .focusRing(deleteHasFocus, corner: 10, on: .paper)
       .help(words.delete)
       .accessibilityLabel("\(words.delete), \(name)")
-      .offset(x: 6, y: -6)
+      .offset(x: Self.reach, y: -Self.reach)
       .opacity(showsDelete ? 1 : 0)
       .allowsHitTesting(showsDelete)
     }
     .onHover { isHovered = $0 }
     .animation(theme.animation(.hover), value: showsDelete)
     .contextMenu { Button(words.delete, action: onDelete) }
+  }
+
+  /// How far the cross looks out over the corner of the card, and how far beside it a press still means it.
+  private static let reach: CGFloat = 6
+}
+
+/// Where the cross of a card takes a press: on itself, and a little beside it. But not on the card, where a press means
+/// the signature.
+private struct CrossArea: Shape {
+  let reach: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let cross = rect.insetBy(dx: reach, dy: reach)
+    let card = CGRect(x: cross.maxX - reach - 200, y: cross.minY + reach, width: 200, height: 200)
+    return Path(ellipseIn: rect).subtracting(Path(card)).union(Path(ellipseIn: cross))
   }
 }
 

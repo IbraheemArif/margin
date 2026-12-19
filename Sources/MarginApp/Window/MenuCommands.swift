@@ -18,16 +18,16 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(forgetDocument(_:)): return model.saver.document != nil
     case #selector(chooseShape(_:)):
       let shape = DrawShape.allCases.indices.contains(item.tag) ? DrawShape.allCases[item.tag] : nil
-      item.state = model.tool == .draw && model.options.draw.shape == shape ? .on : .off
+      item.state = model.tool == .draw && model.inHand.draw.shape == shape ? .on : .off
       return true
     case #selector(printDocument(_:)): return !hasPanel
-    case #selector(duplicateMark(_:)): return !model.looseMarks.isEmpty
+    case #selector(duplicateMark(_:)): return !model.movableMarks.isEmpty
     case #selector(delete(_:)): return !model.selectedMarks.isEmpty
     case #selector(copy(_:)): return canCopy
     case #selector(cut(_:)): return canCut
     case #selector(paste(_:)): return canPaste
     case #selector(highlightWords(_:)): return model.hasSelectedWords
-    case #selector(findNext(_:)), #selector(findPrevious(_:)): return model.currentFound != nil
+    case #selector(findNext(_:)), #selector(findPrevious(_:)): return model.canFindMore
     case #selector(nextBlank(_:)), #selector(previousBlank(_:)): return !model.allBlanks.isEmpty
     case #selector(useSuggestion(_:)): return activeSuggestion != nil
     case #selector(turnRight(_:)):
@@ -122,16 +122,15 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   @objc func chooseShape(_ sender: NSMenuItem) {
     guard let model, DrawShape.allCases.indices.contains(sender.tag) else { return }
-    model.choose(.draw)
-    var options = model.options
-    options.draw.shape = DrawShape.allCases[sender.tag]
-    model.setOptions(options)
+    model.choose(DrawShape.allCases[sender.tag])
   }
+
+  @objc func chooseSignature(_ sender: Any?) { model?.askForSignature() }
 
   @objc func highlightWords(_ sender: Any?) { model?.highlightSelectedWords() }
 
-  @objc func nextBlank(_ sender: Any?) { model?.goToNextBlank() }
-  @objc func previousBlank(_ sender: Any?) { model?.goToNextBlank(backwards: true) }
+  @objc func nextBlank(_ sender: Any?) { model?.goOn() }
+  @objc func previousBlank(_ sender: Any?) { model?.goBack() }
   @objc func useSuggestion(_ sender: Any?) {
     if let activeSuggestion { model?.useSuggestion(at: activeSuggestion) }
   }
@@ -160,20 +159,15 @@ extension DocumentWindowController: NSMenuItemValidation {
 }
 
 extension DocumentModel {
-  func askToForget() {
-    endTyping()
-    sheet = .forget
-  }
-
-  func askForPage() {
-    endTyping()
-    sheet = .goToPage
-  }
+  func askToForget() { sheet = .forget }
+  func askForPage() { sheet = .goToPage }
 
   /// - Parameter number: Counted from 1, as people do.
   func goToPage(number: Int) {
     closeSheet()
     guard packet.pages.indices.contains(number - 1) else { return }
+    // Letters that go on somewhere out of sight would bring the paper back.
+    endTyping()
     go(to: packet.pages[number - 1].id)
   }
 

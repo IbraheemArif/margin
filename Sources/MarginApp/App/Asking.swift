@@ -23,6 +23,17 @@ enum Asking {
       Words.Saying(words.keeping.closeUnsaved, Notice.reason(for: problem)), to: words.general.close)
   }
 
+  /// A name was written on the pad, and isn't kept yet.
+  static func mayCloseThePad() -> Bool {
+    let words = Words.current
+    return agrees(words.keeping.closeThePad, to: words.general.close)
+  }
+
+  static func mayQuitWithThePad() -> Bool {
+    let words = Words.current.keeping
+    return agrees(words.quitWithThePad, to: words.quit)
+  }
+
   /// Answers instead of a person, for tests.
   static var answer: ((Words.Saying) -> Bool)?
 

@@ -10,37 +10,51 @@ import MarginUI
 final class CoverGesture: PointerGesture {
   private unowned let desk: DeskController
   private let page: Page
-  private let sheet: DeskLayout.Sheet
-  private let start: DeskPoint
+  private let start: CGPoint
   private let words: [PageWord]
+  /// Nil for a free area, whatever is written there.
+  private let snaps: Bool
+  /// The word it began on.
   private let first: Int?
   private let layer = StillLayer()
   private(set) var covers: [Cover] = []
 
-  init(_ desk: DeskController, at start: DeskPoint, _ sheet: DeskLayout.Sheet, words: [PageWord]) {
+  init(_ desk: DeskController, at start: DeskPoint) {
     self.desk = desk
-    self.start = start
-    self.sheet = sheet
-    self.words = words
+    self.start = start.point
     page = start.page
-    let snaps = desk.model.options.blackOut == .words && !start.flags.contains(.option)
-    first = snaps ? WordRange.word(at: start.point, in: words, within: 4) : nil
+    words = desk.model.texts.words(on: page)
+    snaps = desk.coversWords(start)
+    first = snaps ? WordRange.word(at: start.point, in: words, within: WordRange.near) : nil
     layer.zPosition = 10_000
     desk.pageLayers[page.id]?.live.addSublayer(layer)
+    move(to: start)
   }
 
   func move(to point: DeskPoint) {
-    let end = point.on(sheet, page).point
+    let end = point.on(page)
+    let area = CGRect(
+      x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x),
+      height: abs(end.y - start.y))
+    // People begin beside a line as often as on its first word. As soon as the drag reaches words,
+    // it is about words.
+    let first = first ?? (snaps ? WordRange.first(in: area, from: start, of: words) : nil)
     if let first {
       covers = WordRange.covers(from: first, to: end, in: words)
     } else {
-      let area = CGRect(
-        x: min(start.point.x, end.x), y: min(start.point.y, end.y),
-        width: abs(end.x - start.point.x), height: abs(end.y - start.point.y)
-      ).intersection(CGRect(origin: .zero, size: page.size))
-      covers = area.isNull ? [] : [Cover(area: area, text: WordRange.text(under: area, in: words))]
+      let free = area.intersection(CGRect(origin: .zero, size: page.size))
+      covers =
+        Self.isMeant(free, near: point.near)
+        ? [Cover(area: free, text: WordRange.text(under: free, in: words))] : []
     }
     show()
+  }
+
+  /// A slip of the hand leaves a speck that nobody sees, and makes the whole copy one of pictures.
+  /// But a thin bar over small print is meant.
+  private static func isMeant(_ area: CGRect, near: (CGFloat) -> CGFloat) -> Bool {
+    !area.isNull && min(area.width, area.height) >= near(2)
+      && max(area.width, area.height) >= near(6)
   }
 
   private func show() {
@@ -55,29 +69,42 @@ final class CoverGesture: PointerGesture {
     }
   }
 
-  func end(at point: DeskPoint) {
+  func end() {
     layer.removeFromSuperlayer()
-    guard point.distance(to: start) > 3 else { return desk.click(at: start) }
-    let real = covers.filter { $0.area.width > 1 && $0.area.height > 1 }
-    desk.model.blackOut(real, on: page.id)
+    desk.model.blackOut(covers, on: page.id)
   }
 
   func cancel() { layer.removeFromSuperlayer() }
 }
 
+extension DeskController {
+  /// Whether Black out takes whole words when it begins here.
+  func coversWords(_ point: DeskPoint) -> Bool {
+    model.inHand.blackOut == .words && !point.flags.contains(.option)
+  }
+}
+
 /// Whole words between two places on a page.
 enum WordRange {
-  /// The word at a point, or the nearest one if it is that near.
-  static func word(at point: CGPoint, in words: [PageWord], within distance: CGFloat) -> Int? {
-    let nearest = words.indices.min { away(words[$0], point) < away(words[$1], point) }
-    return nearest.flatMap { away(words[$0], point) <= distance ? $0 : nil }
+  /// How near a word is meant, in points of the page.
+  static let near: CGFloat = 4
+
+  /// Of the words that a drag has reached, the one nearest to where it began.
+  static func first(in area: CGRect, from start: CGPoint, of words: [PageWord]) -> Int? {
+    let area = area.insetBy(dx: -0.5, dy: -0.5)
+    return words.indices.filter { index in
+      // A PDF says that words are higher than their letters.
+      let word = words[index].area
+      return word.insetBy(dx: 0, dy: word.height * 0.2).intersects(area)
+    }.min { words[$0].area.distance(to: start) < words[$1].area.distance(to: start) }
   }
 
-  private static func away(_ word: PageWord, _ point: CGPoint) -> CGFloat {
-    let area = word.area
-    return hypot(
-      max(area.minX - point.x, point.x - area.maxX, 0),
-      max(area.minY - point.y, point.y - area.maxY, 0))
+  /// The word at a point, or the nearest one if it is that near.
+  static func word(at point: CGPoint, in words: [PageWord], within distance: CGFloat) -> Int? {
+    let nearest = words.indices.min {
+      words[$0].area.distance(to: point) < words[$1].area.distance(to: point)
+    }
+    return nearest.flatMap { words[$0].area.distance(to: point) <= distance ? $0 : nil }
   }
 
   /// Everything from one word to the one nearest to `end`, the way a text is selected.

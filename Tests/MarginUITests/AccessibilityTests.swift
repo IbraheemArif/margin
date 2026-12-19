@@ -95,6 +95,18 @@ struct AccessibilityTests {
     #expect(found.contains { $0.label == "Draw" && $0.help == "Draw (D)" })
   }
 
+  @Test("The strip for signing says what is in it")
+  func signing() throws {
+    let stroke = InkStroke(points: [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 60, y: 20, width: 2)])
+    func tray(_ signature: [InkStroke]?) -> some View {
+      Tray(chosen: .sign, styled: .sign, options: .constant(ToolOptions()), signature: signature) { _ in }.fixedSize()
+    }
+    let kept = elements(of: tray([stroke]))
+    expectNames(kept, atLeast: 5 + 1)
+    #expect(kept.contains { $0.label == "Your signature" } && kept.contains { $0.label == "Another…" })
+    #expect(elements(of: tray(nil)).contains { $0.label == "Draw your name…" })
+  }
+
   @Test("A page says its number and can be moved without dragging")
   func pages() throws {
     let pages = (1...3).map { PageItem(id: "\($0)", number: $0, image: nil) }

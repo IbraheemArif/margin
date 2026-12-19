@@ -134,6 +134,19 @@ public struct PlacedSignature: Equatable, Sendable, Codable {
   public internal(set) var frame: CGRect
   /// Which way it lies, if the page was turned under it.
   public internal(set) var turn = QuarterTurn.none
+
+  /// How far the line it stands on is from the lower edge of an area, such as a blank with a printed
+  /// line under it.
+  ///
+  /// - Parameter turn: Which way the area lies, if the page was turned under it.
+  public func distance(toFootOf area: CGRect, lying turn: QuarterTurn) -> CGFloat {
+    let own = frame.applying((-self.turn).aboutOrigin)
+    let foot = own.minY + signature.baseline * own.width / signature.size.width
+    let middle = CGPoint(x: own.midX, y: foot).applying(self.turn.aboutOrigin)
+      .applying((-turn).aboutOrigin)
+    let line = area.applying((-turn).aboutOrigin)
+    return hypot(max(line.minX - middle.x, middle.x - line.maxX, 0), middle.y - line.minY)
+  }
 }
 
 extension Mark {

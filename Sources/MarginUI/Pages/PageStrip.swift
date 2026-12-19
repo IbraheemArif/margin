@@ -41,14 +41,20 @@ public struct PageStrip<Menu: View>: View {
     /// The gap they were taken from.
     var start: Int
     var isLanding = false
+
+    func landing(in gap: Int, at top: CGFloat) -> Carry {
+      var landing = self
+      (landing.gap, landing.top, landing.isLanding) = (gap, top, true)
+      return landing
+    }
   }
 
   /// - Parameters:
   ///   - current: The page that is open. It is asked for wherever it is shown, so it should read something observable.
   ///   - picture: For pages that come without one.
   ///   - accepts: The kinds of file that may be dropped between pages. None turns dropping off.
-  ///   - onMove: The pages to move, and the gap they land in, counted among the pages that stay. Reorder the pages
-  ///     before returning, so nothing jumps.
+  ///   - onMove: The pages to move, and the gap they go to, counted among the pages that stay. It is called as soon as
+  ///     they are let go of. Reorder the pages before returning, so nothing jumps.
   ///   - onInsert: What was dropped, and the index the new pages start at. Return false to refuse.
   ///   - onRemove: Delete was pressed. The app holds the pages back.
   ///   - onCarryOut: Pages were carried off the strip, to a place that is measured from its top left. Return true to
@@ -342,29 +348,27 @@ public struct PageStrip<Menu: View>: View {
     if next != carry { carry = next }
   }
 
+  /// The pages have their place as soon as they are let go of. Only their picture still has to get there.
+  ///
   /// - Parameter moves: False if the pages go back to where they were taken from.
   private func land(moves: Bool = true) {
-    guard let carry, !carry.isLanding else { return }
-    let gap = moves ? carry.gap : carry.start
-    let target = layout.gapTop(lifted: indices(carry), gap: gap)
+    guard let held = carry, !held.isLanding else { return }
+    let gap = moves ? held.gap : held.start
+    let landing = held.landing(in: gap, at: layout.gapTop(lifted: indices(held), gap: gap))
+    // The others have made room already, so nothing may be seen to move for it.
+    var still = Transaction()
+    still.disablesAnimations = true
+    if moves { withTransaction(still) { onMove(landing.ids, landing.gap) } }
     withAnimation(theme.animation(.note), completionCriteria: .logicallyComplete) {
-      self.carry?.isLanding = true
-      self.carry?.gap = gap
-      self.carry?.top = target
+      carry = landing
     } completion: {
       // Picked up again before it landed: the new hand decides.
-      guard self.carry?.isLanding == true else { return }
-      let move = {
-        if moves { onMove(carry.ids, gap) }
-        self.carry = nil
-      }
-      if carry.ids.count == 1 {
-        // The page already lies where it belongs, so nothing may be seen to move.
-        var still = Transaction()
-        still.disablesAnimations = true
-        withTransaction(still, move)
+      guard carry == landing else { return }
+      let end = { carry = nil }
+      if landing.ids.count == 1 {
+        withTransaction(still, end)
       } else {
-        withAnimation(theme.animation(.note), move)
+        withAnimation(theme.animation(.note), end)
       }
     }
   }

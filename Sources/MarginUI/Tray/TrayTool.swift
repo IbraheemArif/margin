@@ -43,8 +43,8 @@ public enum TrayTool: String, CaseIterable, Identifiable, Sendable {
     }
   }
 
-  /// Filling and signing have nothing to choose.
-  public var hasOptions: Bool { self == .draw || self == .text || self == .blackOut }
+  /// Filling has nothing to choose.
+  public var hasOptions: Bool { self != .fill }
 }
 
 public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
@@ -120,12 +120,18 @@ public struct Swatch: Identifiable, Hashable, Sendable {
   public static let forHighlighter = [yellow, rust, blue]
 }
 
+/// The parts of the strip for drawing. For marks that are there already, only those are shown that change them.
+public enum DrawOption: CaseIterable, Sendable {
+  case shape, width, colour
+}
+
 public struct DrawOptions: Equatable, Sendable {
   public var shape: DrawShape
-  public var width: LineWidth
-  public var colour: Swatch
+  /// Nil if several marks are selected that differ, and the same for their colour.
+  public var width: LineWidth?
+  public var colour: Swatch?
 
-  public init(shape: DrawShape = .pen, width: LineWidth = .medium, colour: Swatch = .rust) {
+  public init(shape: DrawShape = .pen, width: LineWidth? = .medium, colour: Swatch? = .rust) {
     self.shape = shape
     self.width = width
     self.colour = colour
@@ -136,9 +142,9 @@ public struct TextOptions: Equatable, Sendable {
   public static let sizes = 6...72
 
   public var size: Int
-  public var colour: Swatch
+  public var colour: Swatch?
 
-  public init(size: Int = 13, colour: Swatch = .black) {
+  public init(size: Int = 13, colour: Swatch? = .black) {
     self.size = size
     self.colour = colour
   }

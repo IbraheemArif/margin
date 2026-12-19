@@ -39,6 +39,9 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Win
     return super.hitTest(point)
   }
 
+  /// What its views lie over, in the window's points.
+  var covered: [CGRect] { areas.all.map { convert($0, to: nil) } }
+
   override func scrollWheel(with event: NSEvent) {
     if let scrollsThrough { scrollsThrough.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
   }

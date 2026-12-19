@@ -46,6 +46,14 @@ public final class DocumentWindow: NSWindow {
 
   // MARK: The keyboard
 
+  /// However it gets into the small pages, the keys mean pages there. Nothing on the paper may look as if
+  /// Delete were about it.
+  public override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    let isDone = super.makeFirstResponder(responder)
+    if controller?.stage?.isInStrip == true { controller?.model?.letGoOnPaper() }
+    return isDone
+  }
+
   /// A press is being handed to whatever lies under the pointer.
   private(set) var isPressing = false
 

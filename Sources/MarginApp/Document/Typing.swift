@@ -3,9 +3,12 @@ import Foundation
 import MarginCore
 import MarginUI
 
-/// Cuts typing into steps that Undo takes back one by one: a few words, and not letters or pages.
+/// Cuts what is done into steps that Undo takes back one by one: a few words, and not letters or
+/// pages.
 struct TypingPace {
-  private var gesture: Packet.Gesture?
+  /// The gesture of the step that is under way, or was last.
+  private(set) var gesture: Packet.Gesture?
+  private var goesOn = false
   private var last: Date = .distantPast
   private var wasDeleting = false
   private static let pause: TimeInterval = 1.2
@@ -15,19 +18,22 @@ struct TypingPace {
     let isDeleting = new.utf16.count < old.utf16.count
     let beginsWord = old.last?.isWhitespace == true && new.last?.isWhitespace == false
     let isPaste = new.utf16.count > old.utf16.count + 1
-    if let gesture, now.timeIntervalSince(last) < Self.pause, isDeleting == wasDeleting,
-      !beginsWord, !isPaste
-    {
-      last = now
-      return gesture
-    }
+    if beginsWord || isPaste || isDeleting != wasDeleting { rest() }
+    wasDeleting = isDeleting
+    return next(now)
+  }
+
+  /// The same as the last one, unless there was a pause or something else came between.
+  mutating func next(_ now: Date = .now) -> Packet.Gesture {
+    defer { (goesOn, last) = (true, now) }
+    if goesOn, let gesture, now.timeIntervalSince(last) < Self.pause { return gesture }
     let next = Packet.Gesture()
-    (gesture, last, wasDeleting) = (next, now, isDeleting)
+    gesture = next
     return next
   }
 
-  /// The next letter begins a new step.
-  mutating func rest() { gesture = nil }
+  /// What comes next is a new step.
+  mutating func rest() { goesOn = false }
 }
 
 // Text typed on the page itself.
@@ -42,70 +48,84 @@ extension DocumentModel {
     }
   }
 
-  /// The text being typed as it is on the page. Nil for blanks, and while nothing was typed.
-  public var typedNote: TextNote? {
-    guard let typing, let mark = page(typing.page)?[typing.mark],
-      case .text(let note) = mark.kind
-    else { return nil }
-    return note
+  /// The text being typed as it is on the page. Nil for blanks, and while it has no letters.
+  public var typedNote: TextNote? { typedMark?.note }
+
+  var typedMark: Mark? {
+    guard let typing, typing.target == .text else { return nil }
+    return page(typing.page)?[typing.mark]
   }
 
-  /// Begins to type at a point, with its first line level with it.
+  /// The text being typed with other words, in the place and the size it has now.
+  func typedNote(saying text: String) -> TextNote? {
+    guard let typing, typing.target == .text, let page = page(typing.page) else { return nil }
+    return draft?.note?.with(text, on: page.size)
+  }
+
+  /// Begins to type at a point, with the first line level with it.
   public func beginText(at point: CGPoint, on page: Page) {
-    endTyping()
-    letGo()
-    let size = CGFloat(options.text.size)
-    textStart = TextStart(point: CGPoint(x: point.x, y: point.y + size * 0.7), size: size)
-    typing = Typing(target: .text, page: page.id, mark: UUID())
-    typingPace.rest()
-    desk?.handChanged()
+    let size = CGFloat(inHand.text.size)
+    let start = CGPoint(x: point.x, y: point.y + size * 0.7)
+    let text = Mark.text("", at: start, on: page, size: size)
+    type(in: Mark(text.kind, ink: inHand.text.colour?.ink), on: page.id, isNew: true)
   }
 
   /// Goes on with text that is on the page.
-  public func editText(_ mark: Mark.ID) {
-    guard let page = packet.page(with: mark), case .text = page[mark]?.kind else { return }
+  public func editText(_ id: Mark.ID) {
+    guard let page = packet.page(with: id), let mark = page[id], mark.isText else { return }
+    type(in: mark, on: page.id, isNew: false)
+  }
+
+  private func type(in mark: Mark, on page: Page.ID, isNew: Bool) {
     endTyping()
-    takeStyle(of: mark)
     letGo()
-    typing = Typing(target: .text, page: page.id, mark: mark)
+    draft = mark
+    typing = Typing(target: .text, page: page, mark: mark.id, isNew: isNew)
     typingPace.rest()
     desk?.handChanged()
   }
 
-  /// Takes what was typed. The text view and the model say the same after every letter.
-  public func type(_ text: String) {
-    guard let typing, let page = page(typing.page) else { return }
+  /// Takes what was typed. The text view and the model say the same after every letter. Returns false
+  /// for what there is no room for. Nothing may be typed that then isn't on the page.
+  @discardableResult
+  public func type(_ text: String) -> Bool {
+    guard let typing, hasRoom(for: text) else { return typing == nil }
     let before = typedText
-    guard text != before else { return }
+    guard text != before else { return true }
+    unsay(Self.noRoom)
     let gesture = typingPace.gesture(from: before, to: text)
     switch typing.target {
     case .blank(let place):
       fill(place, with: text, during: gesture)
     case .text:
-      if page[typing.mark] != nil {
+      if typedMark != nil {
         change { try $0.setText(of: typing.mark, to: text, during: gesture) }
-      } else if !text.isEmpty {
-        let made = Mark.text(text, at: textStart.point, on: page, size: textStart.size)
-        let mark = Mark(made.kind, ink: options.text.colour.ink, id: typing.mark)
-        change { try $0.add(mark, to: page.id, during: gesture) }
+      } else if var mark = draft, let note = typedNote(saying: text), !text.isEmpty {
+        mark.kind = .text(note)
+        change { try $0.add(mark, to: typing.page, during: gesture) }
       }
     }
+    return true
   }
 
   public func endTyping() {
     guard typing != nil || activeBlank != nil else { return }
-    if let activeBlank { forgetIfUnused(activeBlank) }
-    typing = nil
-    activeBlank = nil
+    let seen = typedMark
+    let blank = activeBlank
+    let gesture = typingPace.gesture
+    (typing, activeBlank, draft) = (nil, nil, nil)
     typingPace.rest()
+    if let blank { forgetIfUnused(blank) }
+    // Nobody could see it, or take it away.
+    if let seen, seen.note?.text.contains(where: { !$0.isWhitespace }) == false {
+      change { $0.delete(marks: [seen.id], during: gesture) }
+    }
     desk?.handChanged()
   }
 }
 
-public struct TextStart: Equatable, Sendable {
-  /// The top left corner of the first line.
-  public var point = CGPoint.zero
-  public var size = TextNote.usualSize
+extension Mark {
+  var note: TextNote? { if case .text(let note) = kind { note } else { nil } }
 }
 
 extension Swatch {

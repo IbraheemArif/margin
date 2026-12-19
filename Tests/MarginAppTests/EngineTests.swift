@@ -41,7 +41,7 @@ struct EngineTests {
       try await reader.places(sameAs: "4471-0092-8835", in: pages).map(\.text) == ["4471 0092 8835"]
     )
     #expect(try await reader.places(sameAs: "44", in: pages).isEmpty, "too short to mean anything")
-    #expect(try await reader.places(of: "", in: pages).isEmpty)
+    #expect(try await reader.search(for: " ", in: pages) == FoundWords())
   }
 
   @Test(
@@ -77,12 +77,71 @@ struct EngineTests {
     let page = try packet(Papers.form()).pages[0]
     let forms = SampleForms()
     for blank in try await forms.blanks(on: page) where blank.kind != .tick {
-      for text in ["", "a", "PE4 7LN", "é🙂x"] {
+      for text in ["", "a", "PE4 7LN", "é🙂x", "a\nb", "a\n", "\n\r\nb"] {
         let placed = forms.placement(of: text, in: blank, on: page)
         guard placed.remainder.isEmpty else { continue }
         #expect(placed.carets.count == text.utf16.count + 1, "\(blank.id): \(text)")
       }
     }
+  }
+
+  @Test("A line break begins the next line of a large blank, as long as there is one")
+  func lineBreaks() async throws {
+    let page = try packet(Papers.form()).pages[0]
+    let forms = SampleForms()
+    let blank = try #require(try await forms.blanks(on: page).first { $0.kind == .block })
+    let placed = forms.placement(of: "Allergic to nuts\nBites", in: blank, on: page)
+    guard case .letters(let runs, _, _) = placed.place else {
+      return #expect(Bool(false), "nothing was placed")
+    }
+    try #require(runs.map(\.text) == ["Allergic to nuts", "Bites"] && placed.remainder.isEmpty)
+    #expect(runs[0].origin.x == runs[1].origin.x && runs[0].origin.y > runs[1].origin.y)
+    // The caret goes down with Return, before the next letter.
+    let waiting = forms.placement(of: "Allergic to nuts\n", in: blank, on: page).carets
+    #expect(waiting.last?.midY ?? 0 < waiting[0].midY && waiting.last?.midX == waiting[0].midX)
+    #expect(!forms.placement(of: "a\nb\n", in: blank, on: page).remainder.isEmpty)
+  }
+
+  @Test("Words are found across the end of a line, without their accents, and pictures are named")
+  func searching() async throws {
+    let pages = try packet(Papers.agreement()).pages
+    let reader = PDFKitReader()
+    let found = try await reader.search(for: "will  live THERE and look after ít", in: pages)
+    #expect(found.places.count == 1 && found.places[0].areas.count == 2 && found.unread.isEmpty)
+    #expect(found.places[0].areas.allSatisfy { $0.width > 5 && $0.minX > 50 && $0.maxX < 300 })
+    let photo = try PagePicture(reading: try #require(Papers.photo()))
+    var mixed = Packet(
+      try SourceFile(
+        contents: Papers.statement(), from: URL(filePath: "/nowhere/Sample.pdf")))
+    try mixed.insert(photo, at: 0)
+    let other = try await reader.search(for: "rent", in: mixed.pages)
+    #expect(other.places.map(\.page) == [mixed.pages[1].id])
+    #expect(other.unread == [mixed.pages[0].id])
+  }
+
+  @Test("A blank someone made grows up to the next word before its letters get smaller")
+  func growing() async throws {
+    let page = try packet(Papers.statement()).pages[0]
+    let forms = SampleForms()
+    func blank(_ x: CGFloat, _ y: CGFloat) async throws -> FormBlank {
+      try #require(try await forms.blank(at: CGPoint(x: x, y: 792 - y), on: page))
+    }
+    // On the row of the rent, before the sum at its right.
+    let short = try await blank(180, 440)
+    let longest = try #require(short.longest)
+    #expect(short.area.width == 200 && longest > 300 && longest < 340, "\(longest)")
+    let address = "14 Alder Lane, Apartment 3, second floor"
+    let placed = forms.placement(of: address, in: short, on: page)
+    guard case .letters(_, let size, _) = placed.place, let area = placed.area else {
+      return #expect(Bool(false), "nothing was placed")
+    }
+    #expect(size == 13 && area.width > 200 && area.minX == 180)
+    #expect(forms.placement(of: "14", in: short, on: page).area?.width == 200)
+    let full = forms.placement(of: address + " " + address, in: short, on: page)
+    guard case .letters(_, let small, _) = full.place else { return }
+    #expect(small < 13 && abs((full.area?.maxX ?? 0) - (180 + longest)) < 0.01)
+    // Nothing is in the way here but the edge of the paper.
+    #expect(try await blank(100, 700).longest == 500)
   }
 
   @Test("Nothing is found on a document that isn't a sample")

@@ -29,7 +29,7 @@ public enum Export {
   ) throws -> Data {
     guard !pages.isEmpty else { throw Problem.nothingToExport }
     let asPictures = isPicturesOnly(pages)
-    if asPictures { try checkBlackout(pages) }
+    if let problem = problem(with: pages) { throw problem }
 
     let data = NSMutableData()
     guard let consumer = CGDataConsumer(data: data),
@@ -71,13 +71,15 @@ public enum Export {
 
   // MARK: Blacking out
 
-  private static func checkBlackout(_ pages: [Page]) throws {
-    guard pages.count <= Limits.blackoutPages else { throw Problem.tooManyPagesToBlackOut }
-    for (index, page) in pages.enumerated() {
-      guard PrintedPage.pixelsPerPoint(for: PrintedPage.shown(of: page).size) != nil else {
-        throw Problem.tooLargeToBlackOut(index + 1)
-      }
+  /// Why no copy can have these pages while something on them is blacked out. Nil if one can, or if
+  /// nothing is. The app asks as soon as something is, so that nobody learns it at the end.
+  public static func problem(with pages: [Page]) -> Problem? {
+    guard isPicturesOnly(pages) else { return nil }
+    guard pages.count <= Limits.blackoutPages else { return .tooManyPagesToBlackOut }
+    let tooLarge = pages.firstIndex { page in
+      PrintedPage.pixelsPerPoint(for: PrintedPage.shown(of: page).size) == nil
     }
+    return tooLarge.map { .tooLargeToBlackOut($0 + 1) }
   }
 
   private static func add(

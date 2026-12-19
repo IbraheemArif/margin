@@ -10,14 +10,15 @@ extension Words {
     about: { tool in
       switch tool {
       case .draw:
-        "Pen, highlighter, arrow, box and circle. Draw one roughly and hold still for a moment, and it becomes a clean "
-          + "one. The highlighter follows the words it begins on."
+        "Pen, highlighter, arrow, box and circle. Draw one roughly and hold still at the end, and it becomes a clean "
+          + "one. The highlighter takes whole words."
       case .text: "Click anywhere and type on the page itself."
       case .fill:
-        "Goes from blank to blank with Tab. Where none was found, click to make one. If one isn’t a blank, its menu "
-          + "says so."
-      case .sign: "Draw your name once. After that, a click on a line puts it there."
-      case .blackOut: "Drag over words, or over any part of a page. What is under the black isn’t in the copy."
+        "Tab goes to what waits next, and Return to the next blank. Where none was found, click to make one. If one "
+          + "isn’t a blank, its menu says so."
+      case .sign: "Draw your name once. After that, a click on a line puts it there, and a drag moves it."
+      case .blackOut:
+        "Click a word, or drag over words or any part of a page. What is under the black isn’t in the copy."
       }
     },
     margin: Help.Page(
@@ -58,8 +59,8 @@ extension Words {
     keys: Help.Page(
       name: "Keys", title: "Every key.", explanation: "First the ones that no menu shows, and then the menu bar."),
     toolKeys: [
-      HelpKey("Put it down, or let go", "Esc"), HelpKey("Next blank, or next part of the window", "⇥"),
-      HelpKey("Previous blank", "⇧⇥"),
+      HelpKey("Put it down, or let go", "Esc"), HelpKey("What waits next, or next part of the window", "⇥"),
+      HelpKey("Next blank", "↩"), HelpKey("Previous blank", "⇧⇥"),
       HelpKey("Tick a box, or sign a line", "Space"),
     ],
     otherKeys: [

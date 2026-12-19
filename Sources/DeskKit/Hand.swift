@@ -176,7 +176,7 @@ public final class Hand {
   // MARK: The keyboard
 
   public func type(_ text: String) {
-    for letter in text { key(String(letter), code: 0) }
+    for letter in text { key(String(letter), code: 0, flags: letter.isUppercase ? .shift : []) }
   }
 
   /// - Parameter isHeld: One of those that come by themselves while the key stays down.
@@ -288,13 +288,15 @@ public final class Hand {
     self.key(event.letters, code: event.code, flags: event.flags.union(flags), isHeld: isHeld)
   }
 
-  /// The menu that the other button of the mouse opens at a place.
+  /// The menu that the other button of the mouse would open at a place, whatever lies there. It isn't
+  /// shown.
   package func menu(at place: CGPoint) -> NSMenu? {
-    NSEvent.mouseEvent(
-      with: .rightMouseDown, location: CGPoint(x: place.x, y: window.frame.height - place.y),
-      modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
-      eventNumber: 0, clickCount: 1, pressure: 1
-    ).flatMap { desk.menu(for: $0) }
+    let point = CGPoint(x: place.x, y: window.frame.height - place.y)
+    let event = NSEvent.mouseEvent(
+      with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+      windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+    let view = window.contentView?.superview?.hitTest(point)
+    return event.flatMap { view?.menu(for: $0) }
   }
 
   public func command(_ letter: String, _ flags: NSEvent.ModifierFlags = []) {

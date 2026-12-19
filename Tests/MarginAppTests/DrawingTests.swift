@@ -83,12 +83,148 @@ extension WindowTests {
     }
   }
 
-  @Test("A click on the page draws nothing")
-  func click() async throws {
+  @Test("A click with the pen leaves a dot, also close to a line, and one on the line picks it")
+  func dots() async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("d")
+      desk.hand.drag(from: desk.hand.onPage(0, 300, 240), to: desk.hand.onPage(0, 300, 260))
+      desk.hand.click(desk.hand.onPage(0, 300, 234))
+      #expect(desk.marks().count == 2 && desk.model.selectedMarks.isEmpty)
+      let dot = try #require(desk.marks().last)
+      #expect(dot.spokenName == "Drawing" && desk.model.packet.undoName == "Draw")
+      #expect(CGPoint(x: dot.frame.midX, y: dot.frame.midY).isNear(CGPoint(x: 300, y: 558)))
+      #expect(dot.frame.width < 3 && dot.frame.width > 2)
+      desk.hand.click(desk.hand.onPage(0, 300, 250))
+      #expect(desk.marks().count == 2 && desk.model.selectedMark == desk.marks()[0].id)
+    }
+  }
+
+  @Test("A click with a shape draws nothing", arguments: [DrawShape.arrow, .box, .circle])
+  func clickWithShape(shape: DrawShape) async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set { $0.draw.shape = shape }
       desk.hand.click(desk.hand.onPage(0, 300, 300))
-      #expect(desk.marks().isEmpty && !desk.model.packet.canUndo)
+      // A hand that slips a little, and one that goes exactly sideways.
+      desk.hand.drag(from: desk.hand.onPage(0, 300, 300), to: desk.hand.onPage(0, 303, 303))
+      if shape != .arrow {
+        desk.hand.drag(from: desk.hand.onPage(0, 300, 300), to: desk.hand.onPage(0, 400, 300))
+      }
+      #expect(desk.marks().isEmpty && !desk.model.packet.canUndo && desk.model.message == nil)
+    }
+  }
+
+  @Test("Going on after a rest goes on with the drawing as it was")
+  func pausing() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      let corners = [(100, 200), (200, 200), (200, 260), (100, 260), (100, 206)]
+        .map { CGPoint(x: $0.0, y: $0.1) }
+      desk.hand.mouse(.leftMouseDown, desk.hand.onPage(0, 100, 200))
+      for (from, to) in zip(corners, corners.dropFirst()) {
+        for step in 1...12 {
+          let t = CGFloat(step) / 12
+          desk.hand.mouse(
+            .leftMouseDragged,
+            desk.hand.onPage(0, from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t))
+        }
+        // The hand stops at the first corner, to aim.
+        if to == corners[1] {
+          desk.hand.settle(0.6)
+          let gesture = desk.desk.gesture as? InkGesture
+          #expect(gesture?.isClean == true, "what it would be is shown")
+        }
+      }
+      desk.hand.mouse(.leftMouseUp, desk.hand.onPage(0, 100, 206))
+      desk.hand.settle()
+      let mark = try #require(desk.marks().first)
+      guard case .pen = mark.kind else { return #expect(Bool(false), "it became \(mark.kind)") }
+      for corner in corners {
+        #expect(mark.distance(to: CGPoint(x: corner.x, y: 792 - corner.y)) < 1.5)
+      }
+      #expect(desk.marks().count == 1)
+    }
+  }
+
+  @Test("Undo gives back the drawing that was tidied, and then takes it away")
+  func undoingTidying() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      let circle = Writing.roughCircle(in: CGRect(x: 170, y: 374, width: 160, height: 32))
+      desk.hand.drag(circle.map { desk.hand.onPage(0, $0.x, $0.y) }, rest: 0.6)
+      #expect(desk.marks().map(\.spokenName) == ["Circle"])
+      desk.hand.command("z")
+      #expect(desk.marks().map(\.spokenName) == ["Drawing"])
+      let mark = try #require(desk.marks().first)
+      #expect(circle.allSatisfy { mark.distance(to: CGPoint(x: $0.x, y: 792 - $0.y)) < 1.5 })
+      desk.hand.command("z")
+      #expect(desk.marks().isEmpty)
+    }
+  }
+
+  @Test("A free highlight that is held still becomes straight and stays see-through")
+  func restingHighlighter() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set { $0.draw.shape = .highlighter }
+      desk.hand.drag(
+        (0...30).map { desk.hand.onPage(0, 200 + Double($0) * 4, 220 + sin(Double($0))) }, rest: 0.6
+      )
+      let mark = try #require(desk.marks().first)
+      guard case .highlighter(let stroke) = mark.kind else {
+        return #expect(Bool(false), "it became \(mark.kind)")
+      }
+      #expect(stroke.points.count == 2 && mark.ink == .yellow && mark.width == 14)
+      #expect(desk.marks().count == 1)
+    }
+  }
+
+  @Test("What is drawn past the edge of the paper, or begins beside it, lies on it whole")
+  func edges() async throws {
+    try await Desk.work(.agreement) { desk in
+      let paper = CGRect(x: 0, y: 0, width: 612, height: 792)
+      desk.take("d")
+      desk.set { $0.draw.shape = .box }
+      desk.hand.drag(from: desk.hand.onPage(0, 560, 200), to: desk.hand.onPage(0, 640, 260))
+      desk.hand.drag(
+        from: desk.hand.onPage(0, 560, 300), to: desk.hand.onPage(0, 640, 420), flags: .shift)
+      desk.hand.drag(
+        from: desk.hand.onPage(0, 590, 520), to: desk.hand.onPage(0, 530, 560), flags: .option)
+      desk.hand.drag(from: desk.hand.onPage(0, -8, 300), to: desk.hand.onPage(0, 90, 340))
+      let frames = desk.marks().map(\.frame)
+      try #require(frames.count == 4)
+      #expect(frames[0].isNear(CGRect(x: 560, y: 532, width: 52, height: 60)))
+      #expect(abs(frames[1].width - frames[1].height) < 0.1 && frames[1].maxX > 611, "even")
+      #expect(frames[2].isNear(CGRect(x: 568, y: 232, width: 44, height: 80)))
+      #expect(frames[3].isNear(CGRect(x: 0, y: 452, width: 90, height: 40)))
+      desk.set { $0.draw.shape = .pen }
+      desk.hand.drag(from: desk.hand.onPage(0, -8, 400), to: desk.hand.onPage(0, 60, 430))
+      desk.set { $0.draw.shape = .arrow }
+      desk.hand.drag(
+        from: desk.hand.onPage(0, 500, 100), to: desk.hand.onPage(0, 700, 104), flags: .shift)
+      desk.take("b")
+      desk.desk.scroll(to: CGPoint(x: 0, y: 400))
+      desk.set { $0.blackOut = .area }
+      desk.hand.drag(from: desk.hand.onPage(0, -8, 740), to: desk.hand.onPage(0, 60, 788))
+      #expect(desk.marks().count == 7)
+      #expect(desk.marks().allSatisfy { paper.insetBy(dx: -1, dy: -1).contains($0.frame) })
+      #expect(desk.marks().last?.frame.minX == 0)
+    }
+  }
+
+  @Test("The pen and the highlighter each keep their colour and width")
+  func inks() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set { $0.draw.colour = .black }
+      desk.set { $0.draw.width = .thick }
+      desk.set { $0.draw.shape = .highlighter }
+      #expect(desk.model.options.draw == DrawOptions(shape: .highlighter, colour: .yellow))
+      desk.set { $0.draw.colour = .blue }
+      desk.set { $0.draw.shape = .box }
+      #expect(desk.model.options.draw == DrawOptions(shape: .box, width: .thick, colour: .black))
+      desk.set { $0.draw.shape = .highlighter }
+      #expect(desk.model.options.draw.colour == .blue)
     }
   }
 
@@ -111,7 +247,9 @@ extension WindowTests {
       #expect(frame().isNear(CGRect(x: 130, y: 512, width: 100, height: 60)))
       #expect(desk.model.packet.undoName == "Move Box")
 
-      desk.hand.drag(from: desk.hand.onPage(0, 230, 280), to: desk.hand.onPage(0, 260, 320))
+      let corner = try desk.dot(.bottomRight)
+      let way = desk.hand.onPage(0, 30, 40) - desk.hand.onPage(0, 0, 0)
+      desk.hand.drag(from: corner, to: corner + way)
       #expect(frame().isNear(CGRect(x: 130, y: 472, width: 130, height: 100)))
       #expect(desk.model.packet.undoName == "Resize Box")
 

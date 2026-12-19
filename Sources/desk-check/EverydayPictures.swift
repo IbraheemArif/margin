@@ -15,6 +15,7 @@ extension Pictures {
     try draw("more-drop", drop)
     try draw("more-also-written", alsoWritten)
     try draw("more-page", goToPage)
+    try draw("more-signing", signing)
     for section in HelpSection.allCases {
       try draw("more-help-\(section.rawValue)") { name in
         let menu = MainMenu.make(for: AppDelegate(engines: .standIns()))
@@ -112,6 +113,21 @@ extension Pictures {
     hand.command("s", .shift)
     hand.wait(40) { hand.model.copyToSend != nil }
     hand.settle(0.6)
+    try take(name, hand)
+    hand.close()
+  }
+
+  /// Sign in hand, with the signature it uses, and a black area that is selected.
+  private func signing(_ name: String) throws {
+    let hand = Hand(engines: .samples(hasSignature: true))
+    hand.open(files.agreement)
+    hand.type("b")
+    hand.wait { !hand.desk.wordsAreMissing }
+    hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+    hand.press(.escape)
+    hand.type("s")
+    hand.click(hand.onPage(0, 190, 526))
+    hand.settle(1)
     try take(name, hand)
     hand.close()
   }

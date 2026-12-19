@@ -41,6 +41,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var onKept: () -> Void = {}
   /// Someone asked for another file, which may be open elsewhere.
   var onOpen: ([URL], DocumentWindowController) -> Void = { _, _ in }
+  /// Someone showed where a document has gone.
+  var onFound: (Document, URL, DocumentWindowController) -> Void = { _, _, _ in }
   /// The same for one of the recent documents.
   var onOpenRecent: (String, DocumentWindowController) -> Void = { _, _ in }
   /// Work that was asked for here is open already. Brings its window to the front if it is one of
@@ -58,7 +60,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private var wanted: Document?
   /// It was made for one file, and has no use without it. Says what there is to say in another
   /// window and closes this one, or returns false if there is no other.
-  var onGiveUp: ((DocumentWindowController, Notice?) -> Bool)?
+  var onGiveUp: ((DocumentWindowController, (DocumentWindowController) -> Notice?) -> Bool)?
   /// The window is about to close, and what was done in it is being saved.
   private var closing: Task<Void, Never>?
 
@@ -135,7 +137,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// And the one way it comes back to where it was: the text being typed, the pages at the left, the
   /// find field, or else the paper. If the person has put it there already, it stays.
   private func giveKeyboardBack() {
-    guard let window, sheets?.takesAll != true else { return }
+    guard let window, !hasSheet else { return }
     defer { lender = nil }
     if let stage, (window.firstResponder as? NSView)?.isDescendant(of: stage) == true { return }
     let place = lender.flatMap { lender in
@@ -159,6 +161,9 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 
   func goToFindField() { if let bar { lendKeyboard(to: bar) } }
+
+  /// Whether one of our sheets lies over the window, whatever it is about.
+  var hasSheet: Bool { sheets?.takesAll == true }
 
   /// The views of a sheet lie over everything, so they are hidden while there is none.
   private func followSheets() {
@@ -259,19 +264,22 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         return isMissing(document)
       }
       wanted = nil
-      giveUp(
-        saying: Notice(
+      giveUp { _ in
+        Notice(
           Words.Saying(
             "“\(url.lastPathComponent)” can’t be opened.", error.localizedDescription),
-          id: Notice.opening + url.path))
+          id: Notice.opening + url.path)
+      }
     }
   }
 
   /// There is no document for this window. If it was made for one it goes, and what there is to say
   /// is said in the window behind it.
-  private func giveUp(saying notice: Notice? = nil) {
+  ///
+  /// - Parameter notice: Made for the window that says it, because its buttons work there.
+  private func giveUp(saying notice: (DocumentWindowController) -> Notice? = { _ in nil }) {
     if let onGiveUp, onGiveUp(self, notice) { return }
-    if let notice { state.say(notice) }
+    if let notice = notice(self) { state.say(notice) }
   }
 
   private func isOpenElsewhere(_ open: WorkIsOpen) {
@@ -285,19 +293,23 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   private func isMissing(_ document: Document) {
     (file, wanted, state.phase) = (nil, nil, .empty)
+    giveUp { window in window.missing(document) }
+  }
+
+  /// Says that a document can't be found, and lets the person show where it is or forget the work on it.
+  private func missing(_ document: Document) -> Notice {
     let words = Words.current.keeping
-    state.say(
-      Notice(
-        words.missing(document.title), id: Notice.opening, button: words.findIt,
-        other: words.forgetWork
-      ) { [weak self] answer in
-        if answer == .action {
-          self?.chooseFile(for: document)
-        } else {
-          self?.state.forgetting = KeptDocument(
-            id: document.id.description, name: document.title, detail: "")
-        }
-      })
+    return Notice(
+      words.missing(document.title), id: Notice.opening + document.id.description,
+      button: words.findIt, other: words.forgetWork
+    ) { [weak self] answer in
+      if answer == .action {
+        self?.chooseFile(for: document)
+      } else {
+        self?.state.forgetting = KeptDocument(
+          id: document.id.description, name: document.title, detail: "")
+      }
+    }
   }
 
   private func unlock(_ url: URL, with password: String) {
@@ -367,6 +379,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// The window stays until what was done in it is safe, which takes a moment nobody notices. If it
   /// can't be saved, the person decides.
   public func windowShouldClose(_ sender: NSWindow) -> Bool {
+    if state.holdsWork, !Asking.mayCloseThePad() { return false }
     guard let model, !model.saver.isSettled else { return true }
     guard closing == nil else { return false }
     closing = Task {
@@ -384,6 +397,9 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   public func windowWillClose(_ notification: Notification) {
     opening?.cancel()
     let model = model
+    model?.rememberPlace()
+    // From here on there is nothing to see any more.
+    model?.readingPlace = nil
     stage?.desk.end()
     engines.keeper.finish { [onKept] in
       await model?.close()
@@ -410,19 +426,20 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     [.fullScreen, .autoHideMenuBar, .autoHideToolbar]
   }
 
-  /// Letters pick up tools, wherever in the window the keyboard is. And whatever the part that has it
-  /// doesn't know is for the paper, which is what the person is working on.
+  /// Keys that the part with the keyboard had no use for. Letters pick up tools, and everything else is
+  /// for the paper, which is what the person is working on.
   public override func keyDown(with event: NSEvent) {
     let flags = event.modifierFlags.intersection([.command, .control, .option])
     if event.keyCode == 53, state.forgetting != nil {
       state.forgetting = nil
       return
     }
-    if event.keyCode == 53, let model, model.sheet != nil { return model.closeSheet() }
+    if event.keyCode == 53, let model, model.sheet != nil { return model.leaveSheet() }
     if flags.isEmpty, let model, model.sheet == nil,
       let letter = event.charactersIgnoringModifiers?.first
     {
-      if let tool = TrayTool(key: letter) { return model.choose(tool) }
+      // A capital begins a word and not a tool.
+      if !event.modifierFlags.contains(.shift), model.choose(letter: letter) { return }
       if event.keyCode == 53 {
         desk?.escape()
         return

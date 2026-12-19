@@ -6,14 +6,12 @@ extension DeskController {
   /// What takes the keys here: the text being typed, or else the paper.
   var keyboard: NSView { typing.field ?? view }
 
-  /// Tab goes from blank to blank as long as something waits. When nothing does, it goes on to the
-  /// next part of the window: at once, or after the last blank for someone who is in one.
-  func goOn(backwards: Bool = false) {
-    let blanks = model.allBlanks.map(\.place)
-    let isAtEnd = model.activeBlank.map { $0 == (backwards ? blanks.first : blanks.last) } ?? true
-    guard isAtEnd, !model.somethingElseWaits else {
-      return model.goToNextBlank(backwards: backwards)
-    }
+  public func takeKeyboard() { view.window?.makeFirstResponder(keyboard) }
+
+  /// Tab goes to what waits next, and back one blank with Shift. When there is nothing to go to, the
+  /// keyboard goes on to the next part of the window.
+  func tab(backwards: Bool) {
+    if backwards ? model.goBack() : model.goToNextWaiting() { return }
     model.endTyping()
     onLeave(backwards)
   }

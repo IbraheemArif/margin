@@ -99,7 +99,7 @@ extension WindowTests {
       #expect(desk.marks().count == 1)
       desk.model.undo()
       desk.hand.settle(0.8)
-      #expect(desk.model.message == nil && desk.model.offer == nil)
+      #expect(desk.model.message == nil && desk.model.offers.isEmpty)
     }
   }
 

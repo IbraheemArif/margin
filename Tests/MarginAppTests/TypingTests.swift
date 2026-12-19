@@ -209,22 +209,6 @@ extension WindowTests {
 
   // MARK: Blanks
 
-  @Test("Tab goes through the blanks in order, and back, and round")
-  func tabOrder() async throws {
-    try await Desk.work(.form) { desk in
-      let order = [
-        "name", "phone", "address", "city", "postcode", "animal", "born", "cat", "dog", "more",
-      ]
-      for blank in order + ["name"] {
-        desk.hand.press(.tab)
-        #expect(desk.model.activeBlank?.blank == blank)
-        #expect(desk.desk.margin.active?.hasSuffix(blank) == true)
-      }
-      desk.hand.press(.backTab)
-      #expect(desk.model.activeBlank?.blank == "more")
-    }
-  }
-
   @Test("One letter goes in each square, in its middle, without spaces")
   func squares() async throws {
     try await Desk.work(.form) { desk in
@@ -270,46 +254,13 @@ extension WindowTests {
     try await Desk.work(.form) { desk in
       desk.hand.click(desk.hand.onPage(0, 468, 267))
       #expect(desk.marks().compactMap { $0.answer?.blank } == ["cat"])
-      #expect(desk.model.waitingCount == 8, "the question is still in hand")
+      #expect(desk.model.waitingCount == 7 && desk.model.activeBlank == nil)
       desk.hand.click(desk.hand.onPage(0, 518, 267))
       #expect(desk.marks().compactMap { $0.answer?.blank } == ["dog"])
-      desk.hand.press(.escape)
       #expect(desk.model.waitingCount == 7)
       // Both changes were one click, and are one step.
       desk.hand.command("z")
       #expect(desk.marks().compactMap { $0.answer?.blank } == ["cat"])
-    }
-  }
-
-  @Test("Delete only empties a blank. That it isn't one is said in its menu, and can be put back")
-  func ignoring() async throws {
-    try await Desk.work(.form) { desk in
-      desk.hand.press(.tab)
-      desk.hand.type("Nora")
-      for _ in 0..<9 { desk.hand.press(.delete, isHeld: true) }
-      #expect(desk.model.typedText.isEmpty && desk.model.typing != nil)
-      #expect(desk.model.waitingCount == 8 && desk.model.message == nil)
-      desk.hand.press(.escape)
-      // The box is lit, and Delete leaves that as well.
-      desk.model.goToBlank(BlankPlace(page: desk.pages[0].id, blank: "cat"))
-      desk.hand.press(.delete)
-      #expect(desk.model.waitingCount == 8)
-      desk.hand.press(.escape)
-
-      let place = desk.hand.onPage(0, 100, 115)
-      for _ in 0..<2 {
-        let menu = try #require(desk.hand.menu(at: place))
-        #expect(menu.items.first?.title == "Not a Blank")
-        menu.performActionForItem(at: 0)
-        #expect(desk.model.waitingCount == 7 && desk.model.message?.action == "Put back")
-        desk.model.answerMessage()
-        #expect(desk.model.waitingCount == 8)
-      }
-      // Long after that, a click there with Fill brings it back.
-      desk.hand.menu(at: place)?.performActionForItem(at: 0)
-      desk.model.endMessage(nil)
-      desk.hand.click(place)
-      #expect(desk.model.waitingCount == 8 && desk.model.typing != nil)
     }
   }
 

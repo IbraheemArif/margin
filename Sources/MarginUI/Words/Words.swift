@@ -42,8 +42,11 @@ public struct Words: Sendable {
     public var copy: String
     public var lookUp: @Sendable (_ words: String) -> String
     public var highlight: String
+    /// For the one under the pointer, while the words it lies on are selected.
+    public var deleteHighlight: String
     /// Says that nothing belongs in the one under the pointer.
     public var notABlank: String
+    public var signature: String
     /// With the number of pages that are chosen, if it is more than one.
     public var turnRight: @Sendable (_ count: Int) -> String
     public var turnLeft: @Sendable (_ count: Int) -> String
@@ -111,9 +114,14 @@ public struct Words: Sendable {
     public var noWordsDetail: String
     /// Said by VoiceOver.
     public var allWords: String
+    /// Find has no words to look through on some pages, or on all of them.
+    public var unread: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
+    public var unreadDetail: @Sendable (_ count: Int) -> String
   }
 
   public struct Typing: Sendable {
+    public var noRoomInBlank: String
+    public var noRoomOnPage: String
     /// Someone said that a blank isn't one.
     public var notCounted: @Sendable (_ name: String) -> String
   }
@@ -224,6 +232,8 @@ public struct Words: Sendable {
     /// The same, when there is only one.
     public var oneHint: String
     public var held: @Sendable (_ details: Int, _ pages: Int) -> String?
+    /// A page that is held back and has no words to call it by.
+    public var heldPage: String
     public var ready: String
     /// The page that is in view, on a document where nothing is to be filled in.
     public var position: @Sendable (_ page: Int, _ count: Int) -> String
@@ -241,6 +251,8 @@ public struct Words: Sendable {
     public var workingTitle: String
     public var attentionTitle: String
     public var failedTitle: String
+    /// Said while someone works, about something that stops every copy.
+    public var cannotBeMade: String
     public var ready: String
     public var working: String
     /// The same once it has taken a while.
@@ -263,8 +275,22 @@ public struct Words: Sendable {
     public var alsoWritten: String
     /// - Parameter text: Nil if it is about several.
     public var alsoWrittenMessage: @Sendable (_ text: String?, _ pages: [Int]) -> String
+    public var behind: Behind
     /// The name of a copy that has only these pages.
     public var part: @Sendable (_ name: String, _ pages: [Int]) -> String
+  }
+
+  /// What a PDF has that a copy of it can't take along.
+  public struct Behind: Sendable {
+    /// The name of the row that lists it.
+    public var row: String
+    public var links: String
+    public var contents: String
+    public var comments: String
+    public var fields: String
+    public var attachments: String
+    public var signature: String
+    public var password: String
   }
 
   public struct Signature: Sendable {
@@ -288,6 +314,11 @@ public struct Words: Sendable {
     /// The same while nothing can be kept for longer.
     public var noneKeptForNowDetail: String
     public var new: String
+    /// What VoiceOver calls the picture of it above the tray.
+    public var inUse: String
+    public var drawName: String
+    public var another: String
+    public var whereToPut: String
   }
 
   public struct Password: Sendable {
@@ -343,6 +374,9 @@ public struct Words: Sendable {
     public var everythingQuestion: String
     public var everythingGoes: @Sendable (_ documents: Int, _ signatures: Int, _ details: Int) -> [String]
     public var everythingStays: @Sendable (_ open: Int) -> String
+    public var signatureQuestion: String
+    public var signatureGoes: String
+    public var signatureStays: String
     public var goes: String
   }
 }

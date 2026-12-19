@@ -38,24 +38,26 @@ extension DocumentModel {
 
   /// Filling is what a form is for, so its tool is picked up without being asked.
   private func finishReading() {
+    // Only now is it known what is left to do, also if the last pages have no blanks.
+    defer { desk?.handChanged() }
     guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
       allBlanks.contains(where: { $0.blank.kind != .signature && !$0.blank.isOptional })
     else { return }
     tool = .fill
-    desk?.handChanged()
   }
 
   /// The blanks on a page with what the person said about them.
   public func blanks(on page: Page.ID) -> [FormBlank] {
     let ignored = blankChanges.ignored[page] ?? []
     let found = (blanks[page] ?? []).filter { !ignored.contains($0.id) }
-    guard let added = blankChanges.added[page],
-      let place = packet.pages.first(where: { $0.id == page })?.fromFile
-    else { return found }
+    guard let added = blankChanges.added[page], let shown = self.page(page) else { return found }
     return found
       + added.map { blank in
         var blank = blank
-        blank.area = blank.area.applying(place)
+        // It may have grown with what is written in it.
+        blank.area =
+          shown.marks.first { $0.answer?.blank == blank.id }?.frame
+          ?? blank.area.applying(shown.fromFile)
         return blank
       }
   }
@@ -79,58 +81,134 @@ extension DocumentModel {
     page(place.page)?.marks.first { $0.answer?.blank == place.blank }
   }
 
-  /// Whether nothing was done about a blank yet.
+  /// Whether nothing was done about a blank yet. A signature on its line fills it, and so do words
+  /// that were written there with Text.
   func isEmpty(_ blank: FormBlank, at place: BlankPlace) -> Bool {
     guard let page = page(place.page) else { return false }
-    if blank.kind == .signature {
-      let line = blank.area.insetBy(dx: -4, dy: -12)
-      return !page.marks.contains { $0.isSignature && $0.frame.intersects(line) }
+    if blank.kind == .signature { return signature(on: place) == nil }
+    return !page.marks.contains {
+      $0.answer?.blank == blank.id || $0.note?.stands(in: blank.area) == true
     }
-    return !page.marks.contains { $0.answer?.blank == blank.id }
+  }
+
+  /// Whether one of the boxes that answer a question has its tick.
+  func isAnswered(_ choice: FormBlank.Choice, on page: Page.ID) -> Bool {
+    blanks(on: page).contains {
+      $0.choice?.id == choice.id && !isEmpty($0, at: BlankPlace(page: page, blank: $0.id))
+    }
+  }
+
+  /// Whether the person still has to do something about it. As long as a question has no answer, each
+  /// of its boxes waits.
+  func waits(_ blank: FormBlank, at place: BlankPlace) -> Bool {
+    guard !blank.isOptional, isEmpty(blank, at: place) else { return false }
+    return blank.choice.map { !isAnswered($0, on: place.page) } ?? true
   }
 
   // MARK: Going from one to the next
 
-  public func goToBlank(_ place: BlankPlace?, isGentle: Bool = true) {
+  /// - Parameter isInView: True after a click on it. The paper stays where it is then.
+  public func goToBlank(_ place: BlankPlace, isInView: Bool = false) {
     if typing != nil { endTyping() }
-    // It may have been one that was added and left empty.
-    let place = place.flatMap { blank(at: $0) == nil ? nil : $0 }
-    if let place, tool != .fill, blank(at: place)?.kind != .signature { tool = .fill }
     letGo()
+    // It may have been one that was added and left empty.
+    guard let blank = blank(at: place) else {
+      activeBlank = nil
+      desk?.handChanged()
+      return
+    }
     activeBlank = place
-    if let place, let blank = blank(at: place) {
-      if blank.kind != .tick, blank.kind != .signature {
+    if blank.kind == .signature {
+      // The other tools would draw or write on the line.
+      if let tool, tool != .fill { self.tool = .sign }
+    } else {
+      tool = .fill
+      unsayHowToSign()
+      if blank.kind != .tick {
         typing = Typing(
           target: .blank(place), page: place.page, mark: answer(in: place)?.id ?? UUID())
         typingPace.rest()
       }
-      desk?.handChanged()
-      desk?.reveal(place.page, blank.area.insetBy(dx: -8, dy: -24), isGentle: isGentle)
-    } else {
-      desk?.handChanged()
     }
+    desk?.handChanged()
+    // Space ticks or signs now, wherever the keyboard was.
+    desk?.takeKeyboard()
+    if !isInView { desk?.reveal(place.page, blank.area, isGentle: true) }
   }
 
-  /// The next blank in reading order, and after the last one the first.
-  public func goToNextBlank(backwards: Bool = false) {
-    let all = allBlanks.map(\.place)
-    guard !all.isEmpty else { return }
-    var next = backwards ? all.count - 1 : 0
-    if let active = activeBlank, let index = all.firstIndex(of: active) {
-      next = (index + (backwards ? -1 : 1) + all.count) % all.count
-    } else if let current = currentPage.flatMap({ packet.index(of: $0) }), !backwards {
-      next =
-        all.firstIndex { place in (packet.index(of: place.page) ?? 0) >= current } ?? 0
+  /// Where the blanks after the one in hand begin, or else those from the page in view on.
+  private func next(in all: [(place: BlankPlace, blank: FormBlank)]) -> Int {
+    if let here = all.firstIndex(where: { $0.place == activeBlank }) { return here + 1 }
+    let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
+    return all.firstIndex { (packet.index(of: $0.place.page) ?? 0) >= page } ?? all.count
+  }
+
+  /// Tab: goes to what waits next, and after the last one to the first. Returns false if nothing
+  /// else waits.
+  @discardableResult
+  public func goToNextWaiting() -> Bool {
+    let all = allBlanks
+    let next = next(in: all)
+    let found = (all[next...] + all[..<next]).first {
+      $0.place != activeBlank && waits($0.blank, at: $0.place)
     }
-    goToBlank(all[next])
+    if let found { goToBlank(found.place) }
+    return found != nil
+  }
+
+  /// Return: goes to the next blank, also to one that is filled in. After the last one it goes to
+  /// what still waits, and if nothing does, typing ends.
+  public func goOn() {
+    let all = allBlanks
+    let next = next(in: all)
+    if next < all.count { return goToBlank(all[next].place) }
+    if goToNextWaiting() { return }
+    // From the menu it can also be chosen at the end of the document, with no blank in hand.
+    if activeBlank != nil { endTyping() } else if let first = all.first { goToBlank(first.place) }
+  }
+
+  /// Shift-Tab: goes back one blank, also to one that is filled in. Returns false if there is none
+  /// before.
+  @discardableResult
+  public func goBack() -> Bool {
+    let all = allBlanks
+    let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
+    let here =
+      all.firstIndex { $0.place == activeBlank }
+      ?? all.firstIndex { (packet.index(of: $0.place.page) ?? 0) > page } ?? all.count
+    guard here > 0 else { return false }
+    goToBlank(all[here - 1].place)
+    return true
   }
 
   // MARK: Filling them in
+
+  /// Whether some words would all be on the page in place of the ones that are typed. Letters can
+  /// always be taken away.
+  func hasRoom(for text: String) -> Bool {
+    guard let typing else { return true }
+    func isRoom(_ text: String) -> Bool {
+      switch typing.target {
+      case .blank(let place): return hasRoom(for: text, in: place)
+      case .text:
+        guard let page = page(typing.page), let note = typedNote(saying: text) else { return true }
+        return text.utf8.count <= Limits.textLength && note.fits(on: page.size)
+      }
+    }
+    let before = typedText
+    return isRoom(text) || text.utf16.count < before.utf16.count && !isRoom(before)
+  }
+
+  private func hasRoom(for value: String, in place: BlankPlace) -> Bool {
+    guard let page = page(place.page), let blank = blank(at: place) else { return false }
+    return engines.forms.placement(of: value, in: blank, on: page).remainder.isEmpty
+  }
 
   /// Puts a value in a blank, as it was typed so far.
   func fill(_ place: BlankPlace, with value: String, during gesture: Packet.Gesture?) {
     guard let page = page(place.page), let blank = blank(at: place) else { return }
     let set = engines.forms.placement(of: value, in: blank, on: page)
+    let area = set.area ?? blank.area
     let existing = answer(in: place)
     change { packet in
       guard let letters = set.place else {
@@ -138,15 +216,32 @@ extension DocumentModel {
         return
       }
       if let existing {
-        try packet.setAnswer(of: existing.id, to: value, at: letters, during: gesture)
+        try packet.setAnswer(of: existing.id, to: value, at: letters, in: area, during: gesture)
       } else {
-        let answer = Answer(value, place: letters, area: blank.area, blank: blank.id)
+        let answer = Answer(value, place: letters, area: area, blank: blank.id)
         let id = typing?.target == .blank(place) ? typing?.mark : nil
         try packet.add(
           Mark(.answer(answer), id: id ?? UUID()), to: place.page, during: gesture)
       }
     }
   }
+
+  /// Writes a whole value in a blank that nobody types in. Nothing of it may be cut off, so one that
+  /// is too long is refused.
+  func write(_ value: String, in place: BlankPlace) {
+    let value = blank(at: place)?.inItsLines(value) ?? value
+    guard hasRoom(for: value, in: place) else { return sayThereIsNoRoom(in: .blank(place)) }
+    typingPace.rest()
+    fill(place, with: value, during: nil)
+    desk?.typedTextChanged()
+  }
+
+  /// Says why letters were refused.
+  func sayThereIsNoRoom(in target: Typing.Target) {
+    let words = Words.current.typing
+    say(target == .text ? words.noRoomOnPage : words.noRoomInBlank, id: Self.noRoom)
+  }
+  static let noRoom = "room"
 
   /// Ticks a box, or takes the tick away. Only one of several boxes that answer one question keeps
   /// its tick.
@@ -171,7 +266,9 @@ extension DocumentModel {
       return nil
     }
     let typed = answer(in: place)?.answer?.value ?? ""
-    guard typed != detail, detail.lowercased().hasPrefix(typed.lowercased()) else { return nil }
+    guard typed != detail, detail.lowercased().hasPrefix(typed.lowercased()),
+      hasRoom(for: detail, in: place)
+    else { return nil }
     return detail
   }
 
@@ -181,9 +278,8 @@ extension DocumentModel {
       return
     }
     let wasActive = activeBlank == place
-    typingPace.rest()
-    fill(place, with: value, during: nil)
-    if wasActive { goToNextBlank() } else { desk?.typedTextChanged() }
+    write(value, in: place)
+    if wasActive, !goToNextWaiting() { endTyping() }
   }
 
   // MARK: Blanks that aren't, and others that are
@@ -197,9 +293,10 @@ extension DocumentModel {
     } else {
       blankChanges.ignored[place.page, default: []].insert(place.blank)
       let words = Words.current.typing
-      say(words.notCounted(blank.name), button: Words.current.margin.putBack) { [weak self] in
-        self?.countAgain(place)
-      }
+      say(
+        words.notCounted(blank.name), id: Self.notCounted(place),
+        button: Words.current.margin.putBack
+      ) { [weak self] in self?.countAgain(place) }
     }
     blanksChanged()
   }
@@ -207,7 +304,13 @@ extension DocumentModel {
   private func countAgain(_ place: BlankPlace) {
     guard blankChanges.ignored[place.page]?.remove(place.blank) != nil else { return }
     if blankChanges.ignored[place.page]?.isEmpty == true { blankChanges.ignored[place.page] = nil }
+    unsay(Self.notCounted(place))
     blanksChanged()
+  }
+
+  /// The name of the message about one blank.
+  private static func notCounted(_ place: BlankPlace) -> String {
+    "not counted \(place.page) \(place.blank)"
   }
 
   private func blanksChanged() {
@@ -226,7 +329,7 @@ extension DocumentModel {
     }) {
       let place = BlankPlace(page: page.id, blank: blank.id)
       countAgain(place)
-      return goToBlank(place)
+      return goToBlank(place, isInView: true)
     }
     Task { [engines, weak self] in
       guard let found = try? await engines.forms.blank(at: point, on: page) else { return }
@@ -252,6 +355,30 @@ extension DocumentModel {
     blank.area = blank.area.applying(page.fromFile.inverted())
     blankChanges.added[page.id, default: []].append(blank)
     keepSoon()
-    goToBlank(BlankPlace(page: page.id, blank: blank.id))
+    goToBlank(BlankPlace(page: page.id, blank: blank.id), isInView: true)
+  }
+}
+
+extension FormBlank {
+  /// A value as it can stand here. In one line there are no others, and what was copied from several
+  /// goes on after a space.
+  func inItsLines(_ text: String) -> String {
+    func isBreak(_ letter: Character) -> Bool { letter.isNewline || letter == "\t" }
+    guard kind != .block, text.contains(where: isBreak) else { return text }
+    return text.split(whereSeparator: isBreak)
+      .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+      .joined(separator: " ")
+  }
+}
+
+extension TextNote {
+  /// Whether most of its letters stand in an area. People write on the line and a little across it.
+  func stands(in area: CGRect) -> Bool {
+    let area = area.insetBy(dx: -2, dy: -5)
+    guard frame.intersects(area) else { return false }
+    func size(_ rect: CGRect) -> CGFloat { rect.isNull ? 0 : rect.width * rect.height }
+    let lines = letterPlaces.areas(of: 0..<text.utf16.count)
+    let inside = lines.reduce(0) { $0 + size($1.intersection(area)) }
+    return inside > lines.reduce(0) { $0 + size($1) } / 2
   }
 }

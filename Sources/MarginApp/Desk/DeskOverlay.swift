@@ -51,59 +51,26 @@ final class DeskOverlay {
 
   // MARK: The selected marks
 
+  /// A frame round each, and also round the black area that the pointer is on the note of.
   private func showSelectedMarks(_ desk: DeskController) {
-    if desk.model.selectedMarks.count > 1 { return showSeveral(desk) }
-    guard let (page, mark) = desk.model.selected, let sheet = desk.sheet(of: page.id) else {
-      frame.isHidden = true
-      handles.isHidden = true
-      return
+    let (frames, dots) = (CGMutablePath(), CGMutablePath())
+    let picked = desk.model.pickedMarks
+    for (page, mark) in picked + [desk.model.pointedArea].compactMap({ $0 }) {
+      // Lines are held at their ends, and a box round one would only be in the way.
+      guard let sheet = desk.sheet(of: page.id), mark.hasFrame || picked.count > 1 else { continue }
+      frames.addRect(sheet.onDesk(mark.frame).insetBy(dx: -Mark.room, dy: -Mark.room))
     }
-    frame.isHidden = false
-    handles.isHidden = false
-    let isLine =
-      switch mark.kind {
-      case .line, .arrow, .highlight: true
-      default: false
+    // Several can be moved together, but not be resized.
+    if picked.count == 1, let sheet = desk.sheet(of: picked[0].page.id) {
+      for point in picked[0].mark.dots(on: sheet).values {
+        dots.addEllipse(in: CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8))
       }
-    // These are held at their ends, and a box round them would only be in the way.
-    frame.path =
-      isLine
-      ? nil : CGPath(rect: sheet.onDesk(mark.frame).insetBy(dx: -3.5, dy: -3.5), transform: nil)
-    let dots = CGMutablePath()
-    for (handle, place) in mark.handles {
-      var point = sheet.onDesk(place)
-      if !isLine {
-        point = Self.outside(point, handle, by: 3.5 - mark.lineInset * sheet.scale.width)
-      }
-      dots.addEllipse(in: CGRect(x: point.x - 4, y: point.y - 4, width: 8, height: 8))
     }
-    handles.path = dots
+    (frame.path, handles.path) = (frames, dots)
   }
 
-  /// Only a frame round each. They can be moved together, but not be resized.
-  private func showSeveral(_ desk: DeskController) {
-    let frames = CGMutablePath()
-    for (page, mark) in desk.model.pickedMarks {
-      guard let sheet = desk.sheet(of: page.id) else { continue }
-      frames.addRect(sheet.onDesk(mark.frame).insetBy(dx: -3.5, dy: -3.5))
-    }
-    frame.path = frames
-    frame.isHidden = false
-    handles.isHidden = true
-  }
-
-  /// Handles sit on the frame, which lies a little outside the mark.
-  private static func outside(_ point: CGPoint, _ handle: Mark.Handle, by distance: CGFloat)
-    -> CGPoint
-  {
-    let left = [.bottomLeft, .left, .topLeft].contains(handle)
-    let right = [.bottomRight, .right, .topRight].contains(handle)
-    let top = [.topLeft, .top, .topRight].contains(handle)
-    let bottom = [.bottomLeft, .bottom, .bottomRight].contains(handle)
-    return CGPoint(
-      x: point.x + (left ? -distance : right ? distance : 0),
-      y: point.y + (top ? -distance : bottom ? distance : 0))
-  }
+  /// What has a frame round it, on the desk.
+  var framedArea: CGRect? { frame.path.flatMap { $0.isEmpty ? nil : $0.boundingBoxOfPath } }
 
   // MARK: Selected words
 
@@ -133,10 +100,11 @@ final class DeskOverlay {
     found.sublayers?.forEach { $0.removeFromSuperlayer() }
     guard desk.model.find.isOpen else { return }
     let current = desk.model.currentFound
-    // There can be thousands. Only those near the window are drawn.
-    let near = desk.visible.insetBy(dx: 0, dy: -desk.viewport.height)
+    // There can be thousands. Only those on pages near the window are drawn.
     for place in desk.model.foundPlaces {
-      guard let sheet = desk.sheet(of: place.page), sheet.frame.intersects(near) else { continue }
+      guard desk.pageLayers[place.page] != nil, let sheet = desk.sheet(of: place.page) else {
+        continue
+      }
       for area in place.areas {
         let layer = StillLayer()
         layer.frame = sheet.onDesk(area).insetBy(dx: -2, dy: -1)
@@ -153,6 +121,8 @@ final class DeskOverlay {
       }
     }
   }
+
+  var foundAreas: [CGRect] { found.sublayers?.map(\.frame) ?? [] }
 
   // MARK: Files from outside
 
@@ -207,12 +177,31 @@ final class DeskOverlay {
 }
 
 extension Mark {
-  /// Handles of a drawn line lie on its middle, and its frame on its edge.
-  fileprivate var lineInset: CGFloat {
+  /// How far the frame round a selected mark is from it, in points of the screen.
+  static let room: CGFloat = 4.5
+
+  /// A line is held at its ends, and everything else by a frame.
+  var hasFrame: Bool {
     switch kind {
-    case .pen, .highlighter: -width / 2
-    default: 0
+    case .line, .arrow, .highlight: false
+    default: true
     }
+  }
+
+  /// The dots for changing its size, where they are drawn and can be pressed. They lie outside the
+  /// mark, so that one that is small can be moved as well.
+  func dots(on sheet: DeskLayout.Sheet) -> [Handle: CGPoint] {
+    guard hasFrame else { return handles.mapValues(sheet.onDesk) }
+    let area = sheet.onDesk(frame).insetBy(dx: -Self.room, dy: -Self.room)
+    return Dictionary(
+      uniqueKeysWithValues: handles.keys.map { handle in
+        let (x, y) = handle.side
+        return (
+          handle,
+          CGPoint(
+            x: area.midX + area.width / 2 * CGFloat(x), y: area.midY - area.height / 2 * CGFloat(y))
+        )
+      })
   }
 }
 

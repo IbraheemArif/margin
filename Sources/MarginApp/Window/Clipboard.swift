@@ -29,7 +29,7 @@ extension DocumentWindowController {
   @objc func cut(_ sender: Any?) {
     guard let model, !model.hasSelectedWords, !model.marksToCopy.isEmpty else { return }
     copy(sender)
-    model.deleteSelected()
+    model.delete(model.movableMarks)
   }
 
   @objc func paste(_ sender: Any?) {
@@ -52,10 +52,10 @@ extension DocumentWindowController {
 }
 
 extension DocumentModel {
-  /// The marks that are selected, without what was under black areas. It is the words of this page,
-  /// and the area may go to another.
+  /// The marks that are selected and can go to another page, without what was under black areas. It is
+  /// the words of this one.
   var marksToCopy: [Mark] {
-    pickedMarks.map(\.mark).filter { $0.answer == nil }.map { mark in
+    pickedMarks.map(\.mark).filter(\.canBeMoved).map { mark in
       guard let blackout = mark.blackout else { return mark }
       return .blackout(blackout.area)
     }
@@ -63,6 +63,7 @@ extension DocumentModel {
 
   /// Puts marks on the page that is in view, where they were on theirs.
   func paste(_ marks: [Mark]) {
+    let marks = marks.filter(\.canBeMoved)
     guard let page = currentPage.flatMap({ page($0) }), !marks.isEmpty else { return }
     endTyping()
     // Not exactly over the same marks, where nobody would see that there are two.
@@ -76,8 +77,9 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     var pasted: [Mark.ID] = []
     let isDone = change { packet in
-      for mark in marks {
-        var twin = mark.twin.moved(by: shift, -shift)
+      for var twin in marks.map(\.twin).moved(
+        by: CGSize(width: shift, height: -shift), on: page.size)
+      {
         if let blackout = twin.blackout {
           let words = texts.words(on: page)
           twin = .blackout(blackout.area, text: WordRange.text(under: blackout.area, in: words))

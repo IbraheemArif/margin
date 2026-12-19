@@ -39,8 +39,9 @@ public final class Job {
     }
     hand.press(.tab)
     hand.key(" ", code: 49)
-    hand.press(.tab)
-    hand.press(.tab)
+    // Nobody has to fill in the last one, so only Return goes there.
+    hand.press(.enter)
+    hand.press(.enter)
     hand.type("Afraid of the vacuum cleaner.")
     hand.press(.escape)
     check("nothing is left", hand.model.waitingCount == 0)
@@ -85,13 +86,16 @@ public final class Job {
     hand.settle(0.8)
 
     hand.type("s")
-    hand.settle(0.5)
-    check("the first time, the pad opens", hand.model.sheet == .signature(nil))
-    writeName(hand)
-    hand.settle(0.5)
     hand.model.desk?.reveal(hand.model.packet.pages[1].id, nil, isGentle: false)
+    // The tray lies over the foot of the window.
+    hand.scroll(200)
     hand.waitUntilSharp()
     hand.click(hand.onPage(1, 400, 622))
+    let isAsked = if case .signature(.blank) = hand.model.sheet { true } else { false }
+    check("the first time, the pad opens", isAsked)
+    hand.settle(0.5)
+    writeName(hand)
+    hand.settle(0.5)
     let signature = hand.model.packet.pages[1].marks.first { $0.isSignature }
     check("the line is signed", signature != nil && hand.model.waitingCount == 0)
 

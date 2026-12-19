@@ -16,6 +16,8 @@ public struct MarginColumn: View {
 
   @Themed private var theme
   @State private var measure = NoteMeasure()
+  /// A note that is dealt with makes room for the next one, with its button under the pointer.
+  @State private var press = DoublePress()
 
   /// - Parameters:
   ///   - active: The note for the blank being filled.
@@ -87,9 +89,9 @@ public struct MarginColumn: View {
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
-          onAbove: { if let id = hidden.above.first { onGo(id) } },
-          onBelow: { if let id = hidden.below.first { onGo(id) } },
-          onPutBack: onPutBack, onUse: onUse
+          onAbove: { if let id = hidden.above.first { act(onGo, id) } },
+          onBelow: { if let id = hidden.below.first { act(onGo, id) } },
+          onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }
         )
         .frame(height: footHeight)
         .frame(maxHeight: .infinity, alignment: .bottom)
@@ -105,6 +107,11 @@ public struct MarginColumn: View {
   }
 
   // MARK: Notes
+
+  /// Does what was pressed. The second press of a double click was for the note that was there first.
+  private func act(_ work: (MarginNote.ID) -> Void, _ id: MarginNote.ID) {
+    if !press.isLeftOver(on: id) { work(id) }
+  }
 
   /// What decides whether notes move by spring. The anchors are left out: while the page is zoomed they change with
   /// every frame, and the notes must follow at once.
@@ -122,8 +129,8 @@ public struct MarginColumn: View {
         if let note = byID[place.id] {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
-            onGo: { onGo(note.id) },
-            onButton: { note.isHeld ? onPutBack(note.id) : onUse(note.id) },
+            onGo: { act(onGo, note.id) },
+            onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()

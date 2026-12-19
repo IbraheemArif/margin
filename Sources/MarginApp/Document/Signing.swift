@@ -6,8 +6,10 @@ import MarginUI
 // Putting a name on a line.
 
 extension DocumentModel {
-  /// Signs a place, or asks for a signature first if there is none yet.
+  /// Signs a place, or asks for a signature first if there is none yet. A line that is signed isn't
+  /// signed again.
   public func sign(_ place: SignPlace) {
+    if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
     guard let name = person.signatures.first.flatMap({ Signature($0) }) else {
       sheet = .signature(place)
       return
@@ -15,45 +17,85 @@ extension DocumentModel {
     put(name, on: place)
   }
 
+  /// To draw a signature, or to choose another one of those that are kept.
+  func askForSignature() { sheet = .signature(nil) }
+
+  /// The one that is used next.
+  var nextSignature: [InkStroke]? { person.signatures.first?.strokes }
+
   /// The signature was drawn. It is kept, and goes where it was wanted.
   public func keepSignature(_ strokes: [InkStroke]) {
-    guard let name = Signature(StoredSignature(strokes: strokes)) else { return }
-    let place = signatureTarget
-    sheet = nil
+    guard Signature(StoredSignature(strokes: strokes)) != nil else { return }
     person.add(strokes)
-    if let place { put(name, on: place) }
+    useNextSignature()
   }
 
   public func useSignature(_ id: StoredSignature.ID) {
     person.prefer(id)
-    let place = signatureTarget
-    sheet = nil
-    if let place { sign(place) }
+    useNextSignature()
   }
 
-  private var signatureTarget: SignPlace? {
-    if case .signature(let place) = sheet { place } else { nil }
+  private func useNextSignature() {
+    guard case .signature(let place) = sheet else { return }
+    sheet = nil
+    if let place { return sign(place) }
+    // Nobody has said yet where it goes.
+    saidHowToSign = false
+    choose(.sign)
+  }
+
+  /// Says once in a document what to do with Sign in hand, unless something else is being said.
+  func sayHowToSign() {
+    guard !saidHowToSign, message == nil else { return }
+    saidHowToSign = true
+    say(Words.current.signature.whereToPut, id: Self.howToSign)
+  }
+
+  func unsayHowToSign() { unsay(Self.howToSign) }
+  private static let howToSign = "signing"
+
+  /// The signature that stands on a line.
+  func signature(on place: BlankPlace) -> Mark? {
+    page(place.page).flatMap { page in
+      page.marks.first { line(under: $0, on: page)?.id == place.blank }
+    }
+  }
+
+  /// The line that a signature was put on. Lines can be closer together than a name is high, so it is
+  /// the one that it stands nearest to.
+  private func line(under mark: Mark, on page: Page) -> FormBlank? {
+    guard case .signature(let name) = mark.kind else { return nil }
+    return blanks(on: page.id).filter {
+      $0.kind == .signature && name.frame.intersects($0.area.insetBy(dx: -4, dy: -12))
+    }.min {
+      name.distance(toFootOf: $0.area, lying: page.turn)
+        < name.distance(toFootOf: $1.area, lying: page.turn)
+    }
   }
 
   private func put(_ name: Signature, on place: SignPlace) {
-    var made: (mark: Mark, page: Page.ID)?
+    let mark: Mark
+    let id: Page.ID
     switch place {
     case .blank(let place):
       guard let blank = blank(at: place) else { return }
       // It may rise above the space meant for it, as real ones do, and stands on the line.
-      let mark = Mark.signature(
+      mark = Mark.signature(
         name, on: CGPoint(x: blank.area.minX + 6, y: blank.area.minY),
         height: min(max(blank.area.height * 1.25, 24), 52),
         width: max(blank.area.width - 12, 24))
-      made = (mark, place.page)
+      id = place.page
     case .point(let point, let page):
-      made = (Mark.signature(name, on: point, height: 40, width: 180), page)
+      mark = Mark.signature(name, on: point, height: 40, width: 180)
+      id = page
     }
-    guard let made else { return }
-    if change({ try $0.add(made.mark, to: made.page) }) {
-      activeBlank = nil
-      desk?.handChanged()
+    guard let page = page(id), change({ try $0.add(mark.whole(on: page.size), to: id) }) else {
+      return
     }
+    // It may have to go a little further, so it is selected, and the next click lets go of it.
+    if tool == .sign { tool = nil }
+    unsayHowToSign()
+    select(mark.id)
   }
 }
 

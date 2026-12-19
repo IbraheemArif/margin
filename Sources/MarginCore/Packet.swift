@@ -276,23 +276,55 @@ extension Packet {
     try put(mark, on: page.id, named: name, during: gesture)
   }
 
+  /// Puts the mark that a drawing was tidied to in its place. It is called what drawing it at once
+  /// is called.
+  public mutating func tidy(_ mark: Mark) throws {
+    try replace(mark, named: mark.menuName.adding)
+  }
+
   /// `distance` counts from where the mark was when the gesture began, so that a drag can be passed
-  /// on as it is and nothing adds up. The mark can't be moved off the page.
+  /// on as it is and nothing adds up. The mark stays on a page with all of it.
   public mutating func move(
     mark id: Mark.ID, by distance: CGSize, during gesture: Gesture? = nil
   ) throws {
-    try change(id, "Move", during: gesture) { $0.moved(by: distance.width, distance.height) }
+    _ = try move([id], by: distance, to: nil, during: gesture)
   }
 
-  /// The same for several marks at once. Each is kept on its own page.
+  /// The same for several marks at once. They go on lying beside each other as they do.
+  ///
+  /// - Parameter page: Where they go. Nil leaves each on the page it is on. From one page to another
+  ///   `distance` goes from the place on the first to the place on the second.
+  /// - Returns: How far they have gone. That is less than `distance` if one of them reached the edge.
+  @discardableResult
   public mutating func move(
-    marks ids: [Mark.ID], by distance: CGSize, during gesture: Gesture
-  ) throws {
+    marks ids: [Mark.ID], by distance: CGSize, to page: Page.ID? = nil, during gesture: Gesture
+  ) throws -> CGSize {
+    try move(ids, by: distance, to: page, during: gesture)
+  }
+
+  private mutating func move(
+    _ ids: [Mark.ID], by distance: CGSize, to page: Page.ID?, during gesture: Gesture?
+  ) throws -> CGSize {
+    let way = Mark.way(
+      distance,
+      for: try ids.map { id in
+        let (now, _, target) = try find(id, goingTo: page)
+        return (history.start(of: now, during: gesture), target.size)
+      })
     for id in ids {
-      try change(id, "Move", named: ids.count > 1 ? "Move Marks" : nil, during: gesture) {
-        $0.moved(by: distance.width, distance.height)
-      }
+      try change(
+        id, "Move", named: ids.count > 1 ? "Move Marks" : nil, to: page, during: gesture
+      ) { mark, size in mark.moved(by: way.width, way.height).whole(on: size) }
     }
+    return way
+  }
+
+  /// A mark, the page it is on and the one it goes to.
+  private func find(_ id: Mark.ID, goingTo target: Page.ID?) throws -> (Mark, Page, Page) {
+    guard let page = page(with: id), let mark = page[id],
+      let target = target.map({ id in pages.first { $0.id == id } }) ?? page
+    else { throw Problem.unusableMark }
+    return (mark, page, target)
   }
 
   /// Drags a handle of a mark to `point`. Like a move, it starts from what the mark was when the
@@ -301,8 +333,8 @@ extension Packet {
     mark id: Mark.ID, _ handle: Mark.Handle, to point: CGPoint, keepingShape: Bool = false,
     during gesture: Gesture? = nil
   ) throws {
-    try change(id, "Resize", during: gesture) {
-      $0.resized(handle, to: point, keepingShape: keepingShape)
+    try change(id, "Resize", during: gesture) { mark, size in
+      mark.resized(handle, to: point, keepingShape: keepingShape, on: size)
     }
   }
 
@@ -316,9 +348,8 @@ extension Packet {
     guard !mark.isBlackout else { throw Problem.unusableMark }
     if let ink { mark.ink = ink }
     if let width { mark.width = width }
-    if let textSize, case .text(var note) = mark.kind {
-      note.size = textSize
-      mark.kind = .text(note)
+    if let textSize, case .text(let note) = mark.kind {
+      mark.kind = .text(note.with(size: textSize, on: page.size))
     }
     let name = ink != nil && width == nil && textSize == nil ? "Change Colour" : "Change Style"
     try put(mark, on: page.id, named: name, during: gesture)
@@ -329,24 +360,27 @@ extension Packet {
   public mutating func setText(
     of id: Mark.ID, to text: String, during gesture: Gesture? = nil
   ) throws {
-    guard let page = page(with: id), var mark = page[id], case .text(var note) = mark.kind else {
+    guard let page = page(with: id), var mark = page[id], case .text(let note) = mark.kind else {
       throw Problem.unusableMark
     }
     if text.isEmpty { return delete(marks: [id], during: gesture) }
-    note.text = text
-    mark.kind = .text(note)
+    mark.kind = .text(note.with(text, on: page.size))
     try put(mark, on: page.id, named: "Typing", during: gesture)
   }
 
   /// Changes what is filled in, with the places for the new letters.
+  ///
+  /// - Parameter area: The blank, if it is longer or shorter now.
   public mutating func setAnswer(
-    of id: Mark.ID, to value: String, at place: Answer.Place, during gesture: Gesture? = nil
+    of id: Mark.ID, to value: String, at place: Answer.Place, in area: CGRect? = nil,
+    during gesture: Gesture? = nil
   ) throws {
     guard let page = page(with: id), var mark = page[id], var answer = mark.answer else {
       throw Problem.unusableMark
     }
     answer.value = value
     answer.place = place
+    if let area { answer.area = area }
     // New places are for the page as it is seen now.
     answer.turn = .none
     mark.kind = .answer(answer)
@@ -371,31 +405,33 @@ extension Packet {
       on: first.page, at: first.mark.frame, edits, during: gesture)
   }
 
-  /// Puts a second one beside the first and returns its identity.
+  /// Puts a second one beside each and returns their identities.
   @discardableResult
-  public mutating func duplicate(mark id: Mark.ID, during gesture: Gesture? = nil) throws
-    -> Mark.ID
-  {
-    guard let page = page(with: id), let mark = page[id] else { throw Problem.unusableMark }
-    let twin = mark.twin.moved(by: 12, -12)
-    try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: gesture)
-    return twin.id
+  public mutating func duplicate(marks ids: [Mark.ID], during gesture: Gesture) throws -> [Mark.ID] {
+    let marks = try ids.map { try find($0, goingTo: nil) }
+    let way = Mark.way(CGSize(width: 12, height: -12), for: marks.map { ($0.0, $0.1.size) })
+    return try marks.map { mark, page, _ in
+      let twin = mark.twin.moved(by: way.width, way.height).whole(on: page.size)
+      try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: gesture)
+      return twin.id
+    }
   }
 
   private mutating func change(
-    _ id: Mark.ID, _ verb: String, named name: String? = nil, during gesture: Gesture?,
-    _ change: (Mark) -> Mark
+    _ id: Mark.ID, _ verb: String, named name: String? = nil, to target: Page.ID? = nil,
+    during gesture: Gesture?, _ change: (Mark, _ page: CGSize) -> Mark
   ) throws {
-    guard let page = page(with: id), let now = page[id] else { throw Problem.unusableMark }
+    let (now, page, target) = try find(id, goingTo: target)
     let start = history.start(of: now, during: gesture)
     try put(
-      change(start), on: page.id, named: name ?? "\(verb) \(now.menuName.noun)", during: gesture,
-      startingFrom: start)
+      change(start, target.size), on: target.id, from: page.id,
+      named: name ?? "\(verb) \(now.menuName.noun)", during: gesture, startingFrom: start)
   }
 
+  /// - Parameter before: The page it is on now, if that is another one.
   private mutating func put(
-    _ mark: Mark, on id: Page.ID, named name: String, during gesture: Gesture?,
-    startingFrom start: Mark? = nil
+    _ mark: Mark, on id: Page.ID, from before: Page.ID? = nil, named name: String,
+    during gesture: Gesture?, startingFrom start: Mark? = nil
   ) throws {
     guard let page = pages.first(where: { $0.id == id }) else { throw Problem.unusableMark }
     var mark = mark
@@ -418,9 +454,12 @@ extension Packet {
       throw Problem.tooManyMarks
     }
     guard existing != mark else { return }
-    perform(
-      name, on: id, at: mark.frame, [.mark(mark.id, on: id, mark, index: page.marks.count)],
-      during: gesture, startingFrom: start)
+    var edits: [History.Edit] = []
+    if let before, before != id { edits.append(.mark(mark.id, on: before, nil, index: 0)) }
+    // Carried to another page and back, it lies between the same marks again.
+    let index = history.index(of: mark.id, on: id, during: gesture) ?? page.marks.count
+    edits.append(.mark(mark.id, on: id, mark, index: index))
+    perform(name, on: id, at: mark.frame, edits, during: gesture, startingFrom: start)
   }
 }
 

@@ -49,6 +49,9 @@ public final class Windows {
     controller.onClose = { [weak self] closed in self?.hasClosed(closed) }
     controller.onKept = { [weak self] in Task { await self?.recents.update() } }
     controller.onOpen = { [weak self] urls, window in self?.open(urls, in: window) }
+    controller.onFound = { [weak self] document, url, window in
+      self?.free(window).open(document, at: url)
+    }
     controller.onOpenRecent = { [weak self] id, window in
       if let document = self?.recents[id] { self?.open(document, in: window) }
     }
@@ -103,11 +106,13 @@ public final class Windows {
 
   /// A window was made for a file, and there is nothing to show in it. It goes, and the one behind it
   /// says why. The only window of the app stays.
-  private func giveUp(_ empty: DocumentWindowController, saying notice: Notice?) -> Bool {
+  private func giveUp(
+    _ empty: DocumentWindowController, saying notice: (DocumentWindowController) -> Notice?
+  ) -> Bool {
     guard let other = (inOrder + all).first(where: { $0 !== empty }) else { return false }
     // It may have been told something about another file that was opened together with this one.
     for said in empty.state.notices where !said.isAboutEverything { other.state.say(said) }
-    if let notice { other.state.say(notice) }
+    if let notice = notice(other) { other.state.say(notice) }
     empty.window?.close()
     return true
   }

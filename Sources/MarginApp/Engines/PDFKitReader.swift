@@ -52,35 +52,27 @@ public struct PDFKitReader: PageReading {
     return ranges
   }
 
-  public func places(of text: String, in pages: [Page]) async throws -> [FoundPlace] {
-    let wanted = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !wanted.isEmpty else { return [] }
-    var found: [FoundPlace] = []
+  public func search(for text: String, in pages: [Page]) async throws -> FoundWords {
+    var found = FoundWords()
+    guard let search = WordSearch(text) else { return found }
     for page in pages {
       try Task.checkCancellation()
-      guard let (file, index) = page.source, found.count < Self.mostFound else { continue }
-      let place = page.fromFile
-      found +=
-        file.withPage(index) { content in
-          let text = (content.string ?? "") as NSString
-          var places: [FoundPlace] = []
-          var start = 0
-          while start < text.length, places.count < Self.mostFound {
-            let range = text.range(
-              of: wanted, options: [.caseInsensitive, .diacriticInsensitive],
-              range: NSRange(location: start, length: text.length - start))
-            guard range.location != NSNotFound else { break }
-            start = range.location + max(range.length, 1)
-            guard let selection = content.selection(for: range) else { continue }
-            places.append(
-              FoundPlace(
-                page: page.id,
-                areas: selection.selectionsByLine().map {
-                  $0.bounds(for: content).applying(place)
-                }, text: text.substring(with: range)))
+      let left = Self.mostFound - found.places.count
+      let places = page.source.flatMap { file, index in
+        file.withPage(index) { content -> [FoundPlace]? in
+          let text = content.string ?? ""
+          guard text.contains(where: { !$0.isWhitespace }) else { return nil }
+          return search.places(in: text, atMost: left).compactMap { range in
+            guard let selection = content.selection(for: range) else { return nil }
+            return FoundPlace(
+              page: page.id,
+              areas: selection.selectionsByLine().map {
+                $0.bounds(for: content).applying(page.fromFile)
+              }, text: (text as NSString).substring(with: range))
           }
-          return places
-        } ?? []
+        } ?? nil
+      }
+      if let places { found.places += places } else { found.unread.append(page.id) }
     }
     return found
   }

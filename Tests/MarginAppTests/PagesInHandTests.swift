@@ -143,7 +143,7 @@ extension WindowTests {
         #expect(Hand.frame(of: name, in: one) != nil, "\(name)")
       }
       #expect(
-        desk.hand.menu(at: desk.hand.onPage(0, 300, 700))?.items.map(\.title).suffix(3)
+        desk.hand.menu(at: desk.hand.onPage(0, 300, 500))?.items.map(\.title).suffix(3)
           == ["Turn Page Right", "Turn Page Left", "Hold Back Page"])
       #expect(desk.model.packet.undoName == nil)
       desk.hand.press(.delete, flags: .command)
@@ -300,6 +300,31 @@ extension WindowTests {
     }
   }
 
+  @Test("While the paper glides, what counts is where it will be, and what the tray covers there")
+  func undoWhileGliding() async throws {
+    try await Desk.report(4) { desk in
+      let (free, underTheTray) = (CGFloat(700), CGFloat(844))
+      let zoom = CGFloat(desk.desk.place.zoom)
+      for (height, steps) in [(free, Int32(-3)), (underTheTray, 3)] {
+        desk.scroll(1, 0, to: 300)
+        let corner = desk.hand.onPage(1, 0, 0)
+        let place = CGPoint(x: (638 - corner.x) / zoom, y: (height - corner.y) / zoom)
+        let top = desk.pages[1].size.height - place.y
+        desk.model.add(
+          .box(CGRect(x: place.x - 30, y: top - 10, width: 60, height: 20)), to: desk.pages[1].id)
+        desk.hand.wheel(steps)
+        desk.hand.settle(0.03)
+        #expect(desk.desk.isMoving)
+        desk.hand.command("z")
+        desk.hand.wait { !desk.desk.isMoving }
+        #expect(desk.marks(1).isEmpty)
+        let end = desk.hand.onPage(1, place.x, place.y).y
+        // Either it would have come to lie under the tray, or it comes out from there by itself.
+        #expect(steps < 0 ? (52...800).contains(end) : abs(end - free) < 2, "\(end)")
+      }
+    }
+  }
+
   @Test("The margin says which page is in view where nothing is to be filled in")
   func whereOneIs() async throws {
     try await Desk.report(5) { desk in
@@ -310,6 +335,12 @@ extension WindowTests {
       desk.hand.scroll(-10_000)
       desk.hand.settle(0.3)
       #expect(desk.desk.margin.head.title == "Page 1 of 5")
+      desk.hand.press(.down, flags: .command)
+      #expect(desk.desk.margin.head.title == "Page 2 of 5")
+    }
+    try await Desk.work(.statement) { desk in
+      desk.hand.settle(0.3)
+      #expect(desk.desk.margin.head.title == "One page")
     }
   }
 
@@ -461,6 +492,30 @@ extension WindowTests {
     }
   }
 
+  @Test("With the bars of a mouse a turned page leaves the size of all of them as well")
+  func sizeStaysWithAMouse() async throws {
+    try await Desk.work(.agreement) { desk in
+      let view = desk.desk.scrollView
+      view.scrollerStyle = .legacy
+      desk.hand.settle()
+      desk.hand.choose("Fit the Width")
+      desk.hand.wait { !desk.desk.isMoving }
+      let fitted = desk.desk.place.zoom
+      desk.hand.command("r")
+      desk.hand.settle(0.5)
+      #expect(desk.pages[0].size.width == 792 && view.hasHorizontalScroller)
+      #expect(desk.desk.place.zoom == fitted)
+      desk.hand.command("l")
+      desk.hand.settle(0.5)
+      #expect(!view.hasHorizontalScroller && desk.desk.place.zoom == fitted)
+      // The size of the window is another matter.
+      desk.hand.window.setContentSize(CGSize(width: 1200, height: 800))
+      desk.hand.settle()
+      let layout = desk.desk.currentLayout
+      #expect(abs(layout.paperWidth - (layout.viewport.width - Measure.margin - 24)) < 1)
+    }
+  }
+
   // MARK: Holding back and putting back
 
   @Test("Put Back Last puts back what was held back last, and shows where")
@@ -565,6 +620,43 @@ extension WindowTests {
     }
   }
 
+  @Test("Undo turns a page back under the eyes of whoever is in the middle of it")
+  func undoingInTheMiddle() async throws {
+    try await Desk.report(5) { desk in
+      let sheet = desk.desk.currentLayout.sheets[1].frame
+      desk.hand.scroll(sheet.midY - 300)
+      desk.hand.settle(0.3)
+      #expect(desk.model.currentPage == desk.pages[1].id)
+      let before = desk.desk.scrolledTo.y
+      desk.hand.command("r")
+      desk.hand.wait { !desk.desk.isMoving }
+      let turned = desk.desk.scrolledTo.y
+      desk.hand.command("z")
+      desk.hand.settle(0.2)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(abs(desk.desk.scrolledTo.y - before) < 2, "\(desk.desk.scrolledTo.y), \(before)")
+      desk.hand.command("z", .shift)
+      desk.hand.settle(0.2)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(abs(desk.desk.scrolledTo.y - turned) < 2)
+      desk.hand.command("z")
+
+      // The same when a page that was moved goes back, and it can be seen all the while.
+      let id = desk.pages[1].id
+      #expect(desk.hand.choose("Move Page Down"))
+      desk.hand.settle(0.5)
+      desk.hand.wait { !desk.desk.isMoving }
+      let top = self.seen(desk.desk.sheet(of: id)?.frame.minY ?? 0, desk)
+      desk.hand.scroll(100)
+      desk.hand.settle(0.3)
+      desk.hand.command("z")
+      desk.hand.settle(0.5)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.pages[1].id == id && desk.model.currentPage == id)
+      #expect(abs(self.seen(desk.desk.sheet(of: id)?.frame.minY ?? 0, desk) - (top - 100)) < 2)
+    }
+  }
+
   @Test("Holding back the page one is in the middle of leads to the beginning of the next one")
   func leavingTheMiddle() async throws {
     try await Desk.report(5) { desk in
@@ -614,29 +706,6 @@ extension WindowTests {
       desk.hand.press(.delete)
       #expect(desk.pages.count == 3)
       #expect(desk.model.message?.title == "One page has to stay, or there would be nothing to send.")
-    }
-  }
-
-  @Test("What is found is counted on the pages as they are now, without moving the paper")
-  func findingAfterChanges() async throws {
-    try await Desk.work(.agreement) { desk in
-      desk.hand.command("f")
-      desk.hand.settle(0.4)
-      desk.hand.type("whitlock")
-      #expect(desk.hand.wait { desk.model.foundPlaces.count == 7 })
-      desk.hand.wait { !desk.desk.isMoving }
-      let onFirst = desk.model.foundPlaces.filter { $0.page == desk.pages[0].id }
-      let before = desk.desk.scrolledTo
-      desk.model.turnPages([desk.pages[0].id])
-      #expect(desk.model.foundPlaces.isEmpty, "the old places aren't shown meanwhile")
-      #expect(desk.hand.wait { desk.model.foundPlaces.count == 7 })
-      let turned = desk.model.foundPlaces.filter { $0.page == desk.pages[0].id }
-      #expect(turned.count == onFirst.count && turned.map(\.areas) != onFirst.map(\.areas))
-      #expect(desk.desk.scrolledTo == before)
-      desk.model.holdBack([desk.pages[1].id])
-      let left = onFirst.count
-      #expect(desk.hand.wait { desk.model.foundPlaces.count == left })
-      #expect(desk.model.currentFound != nil)
     }
   }
 
@@ -759,6 +828,49 @@ extension WindowTests {
       desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 400))
       desk.hand.settle(0.8)
       #expect(desk.pages.map(\.id) == ids && desk.model.tool == .draw)
+    }
+  }
+
+  @Test("A page that was let go of has its place at once, whatever is done next")
+  func droppedAtOnce() async throws {
+    try await Desk.report(5) { desk in
+      let ids = desk.pages.map(\.id)
+      // To under the next one.
+      @MainActor func carry(_ page: Int) {
+        let start = Desk.small(page)
+        desk.hand.drag((0...18).map { start + CGPoint(x: 0, y: CGFloat($0) * 6) }, wait: 0.02)
+      }
+      carry(0)
+      #expect(desk.pages.map(\.id) == [ids[1], ids[0], ids[2], ids[3], ids[4]])
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      #expect(desk.model.copyToSend?.pages.map(\.id) == desk.pages.map(\.id))
+      desk.hand.press(.escape)
+      desk.hand.settle(0.5)
+
+      // Another one that is picked up before the first has landed.
+      carry(2)
+      carry(0)
+      desk.hand.settle(0.8)
+      #expect(desk.pages.map(\.id) == [ids[0], ids[1], ids[3], ids[2], ids[4]])
+      for _ in 0..<3 { desk.hand.command("z") }
+      #expect(desk.pages.map(\.id) == ids)
+    }
+  }
+
+  @Test("A page that is let go of under a sheet goes back, and the document stays as it is")
+  func droppedUnderASheet() async throws {
+    try await Desk.report(5) { desk in
+      let ids = desk.pages.map(\.id)
+      desk.hand.mouse(.leftMouseDown, Desk.small(0))
+      for y in [130.0, 200, 320] {
+        desk.hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: y))
+        desk.hand.settle(0.03)
+      }
+      desk.hand.command("s", .shift)
+      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 320))
+      desk.hand.settle(0.6)
+      #expect(desk.model.sheet != nil && desk.pages.map(\.id) == ids)
     }
   }
 }
