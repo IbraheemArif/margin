@@ -47,7 +47,7 @@ struct SavingTests {
   }
 
   @Test mutating func protectsAFileWhosePagesWereRemoved() throws {
-    try packet.remove(packet.pages[1].id)
+    try packet.takeOut(packet.pages[1].id)
     try expectRefused(added)
     packet.undo()
     packet.undo()

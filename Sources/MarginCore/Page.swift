@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import PDFKit
 
@@ -5,72 +6,96 @@ import PDFKit
 ///
 /// A page is measured the way it is seen: turned upright, in points, with (0, 0) at the bottom
 /// left. Marks, the window and both kinds of export share those measurements.
-public struct Page: Identifiable {
-  public private(set) var id = UUID()
-  public let size: CGSize
+///
+/// It is a plain value and can be drawn on any thread, by several at once.
+public struct Page: Identifiable, Sendable {
+  public let id: UUID
+  var sheet: Sheet
+  /// What the page was before a picture took its place.
+  var original: Sheet?
+  /// In the order they were made, which is the order they are drawn in, except that black areas
+  /// always come last.
   public internal(set) var marks: [Mark] = []
+  /// Taken out of the packet, but still in its place in `Packet.everyPage`.
+  var isHeld = false
 
-  /// What other viewers show of this page, if the file crops it.
-  let crop: CGRect?
-  let isTurned: Bool
-  private let content: PDFPage
-  /// A `PDFPage` only refers weakly to its document and can't be drawn once that is gone.
-  private let document: PDFDocument
-
-  init?(_ content: PDFPage, in document: PDFDocument) {
-    let box = content.bounds(for: .mediaBox)
-    let sides = Limits.pageOffset
-    guard content.pageRef != nil,
-      [box.minX, box.minY, box.maxX, box.maxY].allSatisfy({ $0.isFinite && abs($0) <= sides }),
-      (1...Limits.pageSide).contains(box.width), (1...Limits.pageSide).contains(box.height)
-    else { return nil }
-
-    let onItsSide = content.rotation % 180 != 0
-    self.content = content
-    self.document = document
-    size = onItsSide ? CGSize(width: box.height, height: box.width) : box.size
-    isTurned = content.rotation % 360 != 0
-    let shown = content.bounds(for: .cropBox)
-    crop = shown == box ? nil : Self.upright(shown, in: box, rotation: content.rotation)
+  init(_ sheet: Sheet, id: UUID = UUID()) {
+    self.id = id
+    self.sheet = sheet
   }
 
-  public var hasBlackout: Bool { blackoutCount > 0 }
+  public var size: CGSize { sheet.size }
+  /// What other viewers show of this page, if its file crops it. Here the whole page is seen.
+  public var crop: CGRect? { sheet.crop }
+  /// How often it was turned here, clockwise, on top of what its file says.
+  public var turn: QuarterTurn { sheet.turn }
+
+  /// The file it comes from and its place in it, unless it is a picture.
+  public var source: (file: SourceFile, index: Int)? {
+    if case .file(let file, let index) = sheet.content { (file, index) } else { nil }
+  }
+
+  public var picture: PagePicture? {
+    if case .picture(let picture) = sheet.content { picture } else { nil }
+  }
+
+  /// Whether it shows a picture that took the place of something else.
+  public var hasOriginal: Bool { original != nil }
+
+  /// From the coordinates PDFKit uses for this page, such as those of its text and its fields, to
+  /// the ones used here.
+  public var fromFile: CGAffineTransform { sheet.fromFile }
+
+  public var hasBlackout: Bool { marks.contains(where: \.isBlackout) }
   public var blackoutCount: Int { marks.count(where: \.isBlackout) }
 
-  /// The same page as a separate entry, for when one file is added more than once.
-  func separate() -> Page {
-    var page = self
-    page.id = UUID()
-    return page
+  // MARK: Finding marks
+
+  public subscript(mark: Mark.ID) -> Mark? { marks.first { $0.id == mark } }
+
+  /// Marks as they lie on each other, with the topmost last.
+  var layers: [Mark] { marks.filter { !$0.isBlackout } + marks.filter(\.isBlackout) }
+
+  /// The mark that a click at `point` means: the topmost one right under it, or else the nearest
+  /// one within `tolerance` points. Divide the tolerance by the zoom, so that it is as easy on a
+  /// page that is shown small.
+  public func mark(at point: CGPoint, within tolerance: CGFloat = 5) -> Mark? {
+    var nearest: (mark: Mark, distance: CGFloat)?
+    for mark in layers.reversed() {
+      // Most marks are nowhere near, and that is quicker to see from their frame.
+      guard mark.frame.insetBy(dx: -tolerance, dy: -tolerance).contains(point) else { continue }
+      let distance = mark.distance(to: point)
+      if distance == 0 { return mark }
+      if distance <= tolerance, distance < nearest?.distance ?? .infinity {
+        nearest = (mark, distance)
+      }
+    }
+    return nearest?.mark
   }
+
+  // MARK: Drawing
 
   /// Draws the page and then its marks. The window, the page strip and the exports all use this,
   /// so what is on screen is what leaves the app.
-  public func draw(in context: CGContext) {
-    context.saveGState()
-    content.draw(with: .mediaBox, to: context)
-    context.restoreGState()
+  ///
+  /// Returns false if the page itself couldn't be drawn, which an export mustn't overlook.
+  @discardableResult
+  public func draw(in context: CGContext) -> Bool {
+    let isDrawn = drawSheet(in: context)
+    drawMarks(in: context)
+    return isDrawn
+  }
 
+  /// Only the page, for a window that keeps a picture of it while marks are changed on top.
+  @discardableResult
+  public func drawSheet(in context: CGContext) -> Bool { sheet.draw(in: context) }
+
+  /// Only the marks, without the ones that are being changed and are drawn by the window meanwhile.
+  public func drawMarks(in context: CGContext, except changing: Set<Mark.ID> = []) {
     context.saveGState()
     context.clip(to: CGRect(origin: .zero, size: size))
     // Black goes on last so that nothing drawn later can show through it.
-    for mark in marks where !mark.isBlackout { mark.draw(in: context) }
-    for mark in marks where mark.isBlackout { mark.draw(in: context) }
+    for mark in layers where !changing.contains(mark.id) { mark.draw(in: context) }
     context.restoreGState()
-  }
-
-  private static func upright(_ rect: CGRect, in box: CGRect, rotation: Int) -> CGRect {
-    let r = rect.offsetBy(dx: -box.minX, dy: -box.minY)
-    switch ((rotation % 360) + 360) % 360 {
-    case 90:
-      return CGRect(x: r.minY, y: box.width - r.maxX, width: r.height, height: r.width)
-    case 180:
-      return CGRect(
-        x: box.width - r.maxX, y: box.height - r.maxY, width: r.width, height: r.height)
-    case 270:
-      return CGRect(x: box.height - r.maxY, y: r.minX, width: r.height, height: r.width)
-    default:
-      return r
-    }
   }
 }

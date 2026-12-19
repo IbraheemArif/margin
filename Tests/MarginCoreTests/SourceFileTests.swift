@@ -87,7 +87,13 @@ struct SourceFileTests {
     #expect(
       page.size
         == (onItsSide ? CGSize(width: 400, height: 300) : CGSize(width: 300, height: 400)))
-    #expect(page.isTurned == (rotation != 0))
+    // The corner the page begins at in its file goes where the turn puts it.
+    let corner = CGPoint(x: 100, y: 50).applying(page.fromFile)
+    let expected = [
+      0: CGPoint.zero, 90: CGPoint(x: 0, y: 300), 180: CGPoint(x: 300, y: 400),
+      270: CGPoint(x: 400, y: 0),
+    ][((rotation % 360) + 360) % 360]
+    #expect(corner == expected)
   }
 
   // MARK: Protected files
@@ -109,6 +115,63 @@ struct SourceFileTests {
       kCGPDFContextUserPassword: "open", kCGPDFContextOwnerPassword: "owner",
     ])
     #expect(throws: Problem.locked) { try folder.open(data) }
+  }
+
+  @Test func opensALockedFileWithItsPassword() throws {
+    let data = try protected([
+      kCGPDFContextUserPassword: "open", kCGPDFContextOwnerPassword: "owner",
+    ])
+    let file = try folder.write(data)
+    for password in ["", "Open", "wrong"] {
+      #expect(throws: Problem.wrongPassword) { try SourceFile(opening: file, password: password) }
+    }
+    for password in ["open", "owner"] {
+      let source = try SourceFile(opening: file, password: password)
+      let copy = try Export.data(for: source.pages)
+      // The copy is a new file, and nobody needs a password for it.
+      #expect(PDFDocument(data: copy)?.isEncrypted == false)
+      #expect(source.digest == ContentDigest(of: data))
+    }
+  }
+
+  /// Several threads need several readers, and each of those has to get past the lock.
+  @Test func drawsALockedFileOnSeveralThreads() async throws {
+    let data = try protected([
+      kCGPDFContextUserPassword: "open", kCGPDFContextOwnerPassword: "owner",
+    ])
+    let source = try SourceFile(opening: folder.write(data), password: "open")
+    let page = source.pages[0]
+    await withTaskGroup(of: Bool.self) { group in
+      for _ in 0..<40 {
+        group.addTask {
+          (try? Pixels(width: 100, height: 100) { page.draw(in: $0) }.isBlack(20, 20)) ?? false
+        }
+      }
+      for await isDrawn in group { #expect(isDrawn) }
+    }
+  }
+
+  /// A password that opens a file doesn't make its maker's other wishes go away.
+  @Test func aPasswordDoesNotLiftOtherRestrictions() throws {
+    let allowed: CGPDFAccessPermissions = [.allowsHighQualityPrinting]
+    let file = try folder.write(
+      protected([
+        kCGPDFContextUserPassword: "open", kCGPDFContextOwnerPassword: "owner",
+        kCGPDFContextAccessPermissions: allowed.rawValue,
+      ]))
+    #expect(throws: Problem.locked) { try SourceFile(opening: file) }
+    #expect(throws: Problem.restricted) { try SourceFile(opening: file, password: "open") }
+
+    let open = try folder.write(
+      protected([
+        kCGPDFContextOwnerPassword: "owner", kCGPDFContextAccessPermissions: allowed.rawValue,
+      ]))
+    #expect(throws: Problem.restricted) { try SourceFile(opening: open, password: "owner") }
+  }
+
+  @Test func ignoresAPasswordNobodyAskedFor() throws {
+    let file = try folder.write(RawPDF.pages(["ONE"]).data)
+    #expect(try SourceFile(opening: file, password: "x").pageCount == 1)
   }
 
   /// macOS reads these permissions as a group, since in a PDF some of them include others.

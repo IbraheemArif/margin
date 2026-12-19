@@ -34,10 +34,10 @@ struct PacketTests {
   }
 
   @Test mutating func keepsTheLastPage() throws {
-    try packet.remove(packet.pages[0].id)
-    try packet.remove(packet.pages[0].id)
+    try packet.takeOut(packet.pages[0].id)
+    try packet.takeOut(packet.pages[0].id)
     let last = packet.pages[0].id
-    #expect(throws: Problem.lastPage) { try packet.remove(last) }
+    #expect(throws: Problem.lastPage) { try packet.takeOut(last) }
     #expect(packet.pages.map(\.id) == [last])
   }
 
@@ -47,16 +47,17 @@ struct PacketTests {
 
     try packet.add(.blackout(CGRect(x: 10, y: 10, width: 50, height: 50)), to: before[1])
     packet.move(before[1], to: 0)
-    try packet.remove(before[2])
+    try packet.takeOut(before[2])
     try packet.append(other)
     #expect(packet.pages.count == 3 && packet.pages[0].hasBlackout)
 
-    #expect(packet.undo() == nil)
+    let new = packet.pages[2].id
+    #expect(packet.undo()?.page == new)
     #expect(packet.pages.map(\.id) == [before[1], before[0]])
-    #expect(packet.undo() == before[2])
-    #expect(packet.undo() == before[1])
+    #expect(packet.undo()?.page == before[2])
+    #expect(packet.undo()?.page == before[1])
     #expect(packet.pages.map(\.id) == before && packet.pages[1].hasBlackout)
-    #expect(packet.undo() == before[1])
+    #expect(packet.undo()?.page == before[1])
     #expect(!packet.pages.contains(where: \.hasBlackout) && !packet.canUndo)
     #expect(packet.undo() == nil && packet.pages.map(\.id) == before)
   }
@@ -83,8 +84,10 @@ struct PacketTests {
     .blackout(CGRect(x: CGFloat.nan, y: 0, width: 5, height: 5)),
     .blackout(CGRect(x: 0, y: 0, width: CGFloat.infinity, height: 5)),
     .blackout(CGRect(x: 700, y: 0, width: 5, height: 5)),
-    .pen([]), .pen([.zero]), .signature([.zero, CGPoint(x: CGFloat.nan, y: 0)]),
-    .arrow(from: .zero, to: .zero), .note("", CGRect(x: 0, y: 0, width: 5, height: 5)),
+    .pen([]), .pen([.zero]), Mark(.pen(Stroke([.zero, CGPoint(x: CGFloat.nan, y: 0)]))),
+    .arrow(from: .zero, to: .zero), .box(CGRect(x: 9, y: 9, width: 0, height: 5)),
+    Mark(.text(TextNote("", topLeft: CGPoint(x: 5, y: 50), width: 50))),
+    Mark(.pen(Stroke([.zero, CGPoint(x: 9, y: 9)])), width: .nan),
   ])
   mutating func saysSoWhenAMarkCannotBeKept(_ mark: Mark) {
     let page = packet.pages[0].id
@@ -94,16 +97,16 @@ struct PacketTests {
 
   @Test mutating func saysSoWhenThePageIsGone() throws {
     let page = packet.pages[0].id
-    try packet.remove(page)
+    try packet.takeOut(page)
     #expect(throws: Problem.unusableMark) {
       try packet.add(.blackout(CGRect(x: 1, y: 1, width: 9, height: 9)), to: page)
     }
   }
 
   @Test func keepsANoteReadableAtTheEdgeOfThePage() throws {
-    let note = Mark.note(
-      String(repeating: "word ", count: 80), at: CGPoint(x: 610, y: 500), on: packet.pages[0])
-    guard case .note(_, let box) = note else { return #expect(Bool(false)) }
+    let box = Mark.text(
+      String(repeating: "word ", count: 80), at: CGPoint(x: 610, y: 500), on: packet.pages[0]
+    ).frame
     #expect(box.maxX <= 612 && box.width >= 100 && box.maxY == 500 && box.height > 100)
   }
 }

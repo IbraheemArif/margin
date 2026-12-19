@@ -1,0 +1,304 @@
+import CoreGraphics
+import Foundation
+import PDFKit
+import Testing
+import os
+
+@testable import MarginCore
+
+/// Copies made of pictures that can still be searched.
+struct SearchableTests {
+  let folder: TemporaryFolder
+  var packet: Packet
+  static let secret = CGRect(x: 70, y: 690, width: 100, height: 30)
+
+  init() throws {
+    folder = try TemporaryFolder()
+    var pdf = RawPDF.pages(["SECRET", "PLAIN"])
+    // Fine lines all over page 1, so that there is something to see wherever a test puts a word.
+    let lines = stride(from: 1, to: 612, by: 3).map { "\($0) 0 m \($0) 792 l S" }
+    pdf.objects[4] = RawPDF.stream(
+      "0.7 G 0.5 w \(lines.joined(separator: " ")) BT /F1 18 Tf 72 700 Td (SECRET) Tj ET")
+    packet = Packet(try folder.open(pdf.data))
+    try packet.add(.blackout(Self.secret, text: "SECRET"), to: packet.firstPage)
+  }
+
+  /// Says whatever the test wants, and keeps what it was shown.
+  private final class Reader: WordReader {
+    let says: @Sendable (Int) -> [FoundWord]
+    let shown = OSAllocatedUnfairLock<[FinishedPicture]>(initialState: [])
+
+    init(_ says: @escaping @Sendable (Int) -> [FoundWord]) { self.says = says }
+
+    func words(in picture: FinishedPicture) -> [FoundWord] {
+      shown.withLock {
+        $0.append(picture)
+        return says($0.count)
+      }
+    }
+  }
+
+  private static func word(_ text: String, _ x: CGFloat, _ y: CGFloat, width: CGFloat = 60)
+    -> FoundWord
+  {
+    FoundWord(text, in: CGRect(x: x, y: y, width: width, height: 14))
+  }
+
+  /// The copy of one page with its invisible words made visible and its picture taken off, by
+  /// rewriting its drawing instructions. What is black in it is where the words are.
+  private func wordsInInk(_ copy: Data) throws -> Pixels {
+    var bytes = copy
+    let instructions = try #require(
+      expanded(copy).dropFirst().map { String(decoding: $0, as: UTF8.self) }
+        .first { $0.contains("3 Tr") })
+    let visible = instructions.replacing("3 Tr", with: "0 Tr").replacing("/Im1 Do", with: "")
+    try #require(visible.contains("0 Tr") && !visible.contains(" Do"))
+    let start = try #require(bytes.range(of: Data("<< /Filter /FlateDecode /Length".utf8)))
+    let end = try #require(
+      bytes.range(of: Data("endstream".utf8), in: start.upperBound..<bytes.count))
+    // The places in its table of contents are wrong now. Readers then find the objects by looking.
+    bytes.replaceSubrange(
+      start.lowerBound..<end.upperBound, with: Data(RawPDF.stream(visible).utf8))
+    let document = try #require(PDFDocument(data: bytes))
+    let page = try #require(document.page(at: 0))
+    return try Pixels(width: 1224, height: 1584) {
+      $0.scaleBy(x: 2, y: 2)
+      page.draw(with: .mediaBox, to: $0)
+    }
+  }
+
+  @Test func isOffWithoutAReader() throws {
+    #expect(try text(of: Export.data(for: packet.pages)).isEmpty)
+  }
+
+  @Test func isNotAskedAboutAnOrdinaryCopy() throws {
+    let reader = Reader { _ in [Self.word("ADDED", 100, 100)] }
+    let copy = try Export.data(for: [packet.pages[1]], searchableWith: reader)
+    #expect(reader.shown.withLock { $0.count } == 0)
+    #expect(try text(of: copy).contains("PLAIN") && !text(of: copy).contains("ADDED"))
+  }
+
+  @Test func wordsCanBeFoundWhereTheyAre() throws {
+    let reader = Reader { page in
+      page == 1
+        ? [Self.word("Lease", 72, 500), Self.word("für", 140, 500), Self.word("東京", 200, 500)]
+        : [Self.word("PLAIN", 72, 700)]
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let document = try #require(PDFDocument(data: copy))
+    #expect(document.string?.contains("Lease") == true && document.string?.contains("東京") == true)
+    let found = try #require(document.findString("lease", withOptions: .caseInsensitive).first)
+    let page = try #require(document.page(at: 0))
+    let place = found.bounds(for: page)
+    #expect(abs(place.minX - 72) < 3 && abs(place.maxX - 132) < 3)
+    #expect(place.minY > 495 && place.maxY < 520)
+    #expect(document.page(at: 1)?.string?.contains("PLAIN") == true)
+  }
+
+  /// The words are there to be found. Nobody should see them twice.
+  @Test func wordsAreNotDrawn() throws {
+    let plain = try Export.data(for: packet.pages)
+    let reader = Reader { _ in [Self.word("VISIBLE?", 100, 400, width: 200)] }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    func drawn(_ copy: Data) throws -> Pixels {
+      let document = try #require(PDFDocument(data: copy))
+      let page = try #require(document.page(at: 0))
+      return try Pixels(width: 612, height: 792) { page.draw(with: .mediaBox, to: $0) }
+    }
+    #expect(try drawn(plain).differences(from: drawn(copy), tolerance: 0) == 0)
+  }
+
+  // MARK: It can't leak what it never saw
+
+  /// It gets the picture after the black was written into it, and nothing else.
+  @Test func theReaderIsOnlyShownTheFinishedPicture() throws {
+    let reader = Reader { _ in [] }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let shown = reader.shown.withLock { $0 }
+    #expect(shown.count == 2 && shown[0].size == CGSize(width: 612, height: 792))
+    for (index, picture) in shown.enumerated() {
+      let stored = try Pixels(storedOn: index + 1, of: copy)
+      let seen = try Pixels(width: picture.image.width, height: picture.image.height) {
+        $0.draw(
+          picture.image,
+          in: CGRect(x: 0, y: 0, width: picture.image.width, height: picture.image.height))
+      }
+      #expect(seen.width == stored.width && seen.height == stored.height)
+      // Both are the same, pixel for pixel, around and under the black.
+      for row in stride(from: 2_800, to: 3_100, by: 3) {
+        #expect((200..<900).allSatisfy { seen[$0, row] == stored[$0, row] })
+      }
+    }
+    let scale = CGFloat(shown[0].image.width) / 612
+    let black = try Pixels(width: shown[0].image.width, height: shown[0].image.height) {
+      $0.scaleBy(x: scale, y: scale)
+      $0.draw(shown[0].image, in: CGRect(origin: .zero, size: shown[0].size))
+    }
+    for row in Int(Self.secret.minY * scale)..<Int(Self.secret.maxY * scale) {
+      let columns = Int(Self.secret.minX * scale)..<Int(Self.secret.maxX * scale)
+      #expect(columns.allSatisfy { black.isBlack($0, row) })
+    }
+  }
+
+  /// Whatever a reader claims, and however many words it finds around a black area.
+  @Test(arguments: 1...6) func noWordTouchesTheBlack(_ seed: UInt64) throws {
+    let reader = Reader { _ in
+      var random = SeededRandom(seed: seed)
+      return (0..<400).map { index in
+        FoundWord(
+          "w\(index)",
+          in: CGRect(
+            x: .random(in: 20...300, using: &random), y: .random(in: 640...760, using: &random),
+            width: .random(in: 1...60, using: &random), height: .random(in: 2...20, using: &random))
+        )
+      }
+    }
+    let copy = try Export.data(for: [packet.pages[0]], searchableWith: reader)
+    let ink = try wordsInInk(copy)
+    func count(_ area: CGRect) -> Int {
+      (Int(area.minY * 2)..<Int(area.maxY * 2)).reduce(0) { total, row in
+        total + (Int(area.minX * 2)..<Int(area.maxX * 2)).count { ink[$0, row][0] < 250 }
+      }
+    }
+    #expect(count(CGRect(x: 20, y: 640, width: 400, height: 120)) > 2_000)
+    #expect(count(Self.secret) == 0)
+    let request = LastLook.Request(pages: [packet.pages[0]], isSearchable: true)
+    #expect(findings(copy, request).contains(.textAtBlack(page: 1)) == false)
+  }
+
+  private func findings(_ copy: Data, _ request: LastLook.Request) -> [CopyMismatch.Finding] {
+    do {
+      _ = try LastLook.report(on: copy, for: request)
+      return []
+    } catch {
+      return (error as? CopyMismatch)?.findings ?? []
+    }
+  }
+
+  /// Words on both sides of a black area, as close as a reader would put them.
+  @Test func wordsBesideABlackAreaAreKept() throws {
+    let picture = try folder.open(
+      RawPDF.page(
+        "/MediaBox [0 0 612 792]",
+        content: "BT /F1 12 Tf 72 700 Td (Phone 555-0104 and more to read here) Tj ET"
+      ).data,
+      as: "line.pdf")
+    var packet = Packet(picture)
+    let number = CGRect(x: 111, y: 697, width: 50, height: 13)
+    try packet.add(.blackout(number, text: "555-0104"), to: packet.firstPage)
+    let reader = Reader { _ in
+      [
+        FoundWord("Phone", in: CGRect(x: 72, y: 697, width: 35, height: 12)),
+        FoundWord("and", in: CGRect(x: 164, y: 697, width: 20, height: 12)),
+        FoundWord("more", in: CGRect(x: 187, y: 697, width: 28, height: 12)),
+      ]
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let words = try text(of: copy).split(whereSeparator: \.isWhitespace)
+    #expect(words == ["Phone", "and", "more"])
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true)) == [])
+    // Without saying so, words in it are a surprise.
+    #expect(findings(copy, .init(pages: packet.pages)) == [.unexpectedText(page: 1)])
+  }
+
+  /// Core Graphics draws emoji as pictures, even where text is invisible.
+  @Test func leavesOutEmoji() throws {
+    let reader = Reader { _ in [Self.word("😀", 100, 400), Self.word("ok👍", 200, 400)] }
+    let copy = try Export.data(for: [packet.pages[0]], searchableWith: reader)
+    #expect(try text(of: copy).isEmpty)
+    _ = try Pixels(storedOn: 1, of: copy)
+  }
+
+  /// Scripts that need fonts with thousands of letters, which a PDF writes in another way.
+  @Test func knowsWhereLettersOfEveryScriptAre() throws {
+    let words = ["Wörter", "한국어텍스트", "中文字符漢字", "हिन्दी", "العربية", "ไทย", "Ελλη"]
+    let reader = Reader { _ in
+      words.enumerated().map { Self.word($1, 100, 600 - CGFloat($0) * 30, width: 90) }
+    }
+    let copy = try Export.data(for: [packet.pages[0]], searchableWith: reader)
+    let provider = try #require(CGDataProvider(data: copy as CFData))
+    let document = try #require(CGPDFDocument(provider))
+    let texts = CopyContent(try #require(document.page(at: 1))).texts
+    for index in words.indices {
+      let area = CGRect(x: 100, y: 600 - CGFloat(index) * 30, width: 90, height: 14)
+      let written = texts.map(\.area).filter { abs($0.minY - area.minY) < 4 }
+        .reduce(CGRect.null) { $0.union($1) }
+      #expect(
+        abs(written.minX - 100) < 4 && abs(written.maxX - 190) < 12, "\(words[index]): \(written)")
+    }
+  }
+
+  @Test func leavesOutWhatCannotBeAWord() throws {
+    let reader = Reader { _ in
+      [
+        FoundWord("NAN", in: CGRect(x: CGFloat.nan, y: 1, width: 10, height: 10)),
+        FoundWord("ENDLESS", in: .infinite), FoundWord("NULL", in: .null),
+        FoundWord("FLAT", in: CGRect(x: 50, y: 50, width: 10, height: 0)),
+        FoundWord("OUTSIDE", in: CGRect(x: 600, y: 50, width: 50, height: 10)),
+        FoundWord("  ", in: CGRect(x: 50, y: 50, width: 50, height: 10)),
+        FoundWord("\u{0}\u{7}", in: CGRect(x: 50, y: 90, width: 50, height: 10)),
+        FoundWord(
+          String(repeating: "x", count: 9_000), in: CGRect(x: 50, y: 300, width: 50, height: 10)),
+        Self.word("GOOD", 100, 400),
+      ]
+    }
+    let copy = try text(of: Export.data(for: [packet.pages[0]], searchableWith: reader))
+    #expect(copy.contains("GOOD") && copy.count < 300)
+    #expect(!["NAN", "ENDLESS", "NULL", "FLAT", "OUTSIDE"].contains(where: copy.contains))
+  }
+
+  @Test func leavesOutWordsWhereNothingIs() throws {
+    let reader = Reader { _ in
+      [Self.word("PLAIN", 72, 697, width: 58), Self.word("ghost", 72, 300)]
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let second = try #require(PDFDocument(data: copy)?.page(at: 1))
+    #expect(second.string?.trimmingCharacters(in: .whitespacesAndNewlines) == "PLAIN")
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true)) == [])
+  }
+
+  /// A blacked-out digit is also in every date. It can't be told apart there, so it is left out of
+  /// what can be found, and the last look has nothing to object to.
+  @Test func leavesOutRepeatsOfAVeryShortSecret() throws {
+    var packet = Packet(try folder.open(RawPDF.pages(["5"]).data, as: "short.pdf"))
+    try packet.add(.blackout(Self.secret, text: "5"), to: packet.firstPage)
+    try packet.add(
+      .text("5 May 1995", at: CGPoint(x: 72, y: 414), on: packet.pages[0]), to: packet.firstPage)
+    let reader = Reader { _ in
+      [
+        Self.word("5", 74, 398, width: 6), Self.word("May", 84, 398, width: 22),
+        Self.word("1995", 108, 398, width: 26),
+      ]
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let found = HeldText.words(of: try text(of: copy))
+    #expect(found == ["may", "1995"])
+    let request = LastLook.Request(pages: packet.pages, isSearchable: true)
+    #expect(try LastLook.report(on: copy, for: request).searchablePages == [1])
+  }
+
+  @Test func aReaderThatFailsMakesNoCopy() {
+    struct Failing: WordReader {
+      func words(in picture: FinishedPicture) throws -> [FoundWord] { throw Problem.unreadable }
+    }
+    #expect(throws: Problem.unreadable) {
+      try Export.data(for: packet.pages, searchableWith: Failing())
+    }
+  }
+}
+
+struct HeldTextTests {
+  @Test(arguments: [
+    ("555-0104", "call 555 0104 today", true), ("555-0104", "Tel5550104", true),
+    ("555-0104", "555 0105", false), ("Zoë Müller", "ZOE MULLER", true),
+    ("Smith", "Smithson", false), ("Smith", "J. Smith,", true), ("1234", "51234", false),
+    ("5", "5 May", true), ("5", "1995", false), ("", "anything", false), ("--", "a -- b", false),
+    ("Account 4417 1234 56", "account 4417123456", true),
+    ("Dispatch at MARGIN-PRIVATE-7319", "nothing but margin private 7319 here", true),
+    ("Dispatch at MARGIN-PRIVATE-7319", "dispatch at noon", false),
+    ("12 Elm Street", "12 Elm\nStreet", true), ("ﬁnal offer", "FINAL OFFER", true),
+  ])
+  func findsItHoweverItIsWritten(_ held: String, _ text: String, _ isFound: Bool) {
+    #expect(HeldText(held).isFound(in: text) == isFound)
+  }
+}

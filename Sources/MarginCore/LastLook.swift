@@ -1,0 +1,288 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import PDFKit
+
+/// Reads a finished copy back, before it is sent.
+///
+/// It is given the bytes and what was asked for, and opens the bytes afresh. Everything in its
+/// report was found in them. What was asked for is only used to know where to look and what must
+/// be true, and if something isn't, it throws a `CopyMismatch` and no report. Send nothing then.
+///
+/// It can't see everything. Text that is covered by a drawing with some detail in it counts as
+/// visible, and what a photo shows is for a person to judge.
+public enum LastLook {
+  /// What the person asked for.
+  public struct Request: Sendable {
+    /// The pages that were exported, with their marks.
+    public var pages: [Page]
+    /// The blanks on them that someone found, for saying which are still empty.
+    public var blanks: [Blank]
+    /// Whether the copy was made with a `WordReader`.
+    public var isSearchable: Bool
+
+    public init(pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false) {
+      self.pages = pages
+      self.blanks = blanks
+      self.isSearchable = isSearchable
+    }
+  }
+
+  /// A place to write, as whoever reads forms found it.
+  public struct Blank: Equatable, Sendable {
+    public var page: Page.ID
+    /// Where the answer goes, without the line under it.
+    public var area: CGRect
+    public var name: String?
+
+    public init(page: Page.ID, area: CGRect, name: String? = nil) {
+      self.page = page
+      self.area = area
+      self.name = name
+    }
+  }
+
+  /// Like an export, it belongs away from the main thread, reports its progress and can be
+  /// cancelled with its task.
+  public static func report(
+    on copy: Data, for request: Request, progress: ((Double) -> Void)? = nil
+  ) throws -> CopyReport {
+    guard let provider = CGDataProvider(data: copy as CFData),
+      let drawing = CGPDFDocument(provider), !drawing.isEncrypted,
+      let document = PDFDocument(data: copy), !document.isEncrypted
+    else { throw CopyMismatch([.unreadable]) }
+    guard document.pageCount == request.pages.count, drawing.numberOfPages == document.pageCount
+    else {
+      throw CopyMismatch([.pageCount(document.pageCount, expected: request.pages.count)])
+    }
+
+    var report = CopyReport(pages: document.pageCount, bytes: copy.count)
+    report.isPictures = Export.isPicturesOnly(request.pages)
+    let held = request.pages.flatMap { $0.marks.compactMap { $0.blackout?.text } }
+      .map(HeldText.init).filter { !$0.isEmpty }
+    var findings = look(atFile: CopyFile(copy), held: held, &report)
+
+    // Pages don't depend on each other, and drawing them is what takes the time, so a few are
+    // looked at together. Each thread opens the copy for itself: PDFKit isn't made for sharing.
+    // PDFKit doesn't tell about words that are cropped off, but they are in the file all the same.
+    // By another name, nobody heeds the crop.
+    let uncropped = copy.renaming("/CropBox", to: "/NoLimit")
+    let lookers = (0..<min(4, request.pages.count)).map { _ in
+      Looker(copy, uncropped: uncropped)
+    }
+    for start in stride(from: 0, to: request.pages.count, by: lookers.count) {
+      try Task.checkCancellation()
+      let group = request.pages[start..<min(start + lookers.count, request.pages.count)]
+      let base = report
+      DispatchQueue.concurrentPerform(iterations: group.count) { place in
+        autoreleasepool {
+          lookers[place].look(
+            at: start + place, for: request, held: held, isPictures: base.isPictures)
+        }
+      }
+      for looker in lookers.prefix(group.count) {
+        findings += looker.findings
+        report.add(looker.report)
+      }
+      progress?(Double(start + group.count) / Double(request.pages.count))
+    }
+    guard findings.isEmpty else { throw CopyMismatch(findings) }
+    return report
+  }
+
+  /// Copies have pages and nothing else, so each of these is something that shouldn't be there.
+  private static func look(
+    atFile file: CopyFile, held: [HeldText], _ report: inout CopyReport
+  ) -> [CopyMismatch.Finding] {
+    var (bookmarks, forms, others, pictures) = (0, 0, 0, 0)
+    file.forEachDictionary { entries in
+      let keys = Set(entries.keys)
+      let kind = entries["Subtype"]?.name
+      if kind == "Link" || keys.contains("URI") { report.links += 1 }
+      if !keys.isDisjoint(with: ["EmbeddedFiles", "EF", "AF"]) || kind == "FileAttachment" {
+        report.attachments += 1
+      }
+      if !keys.isDisjoint(with: ["JS", "JavaScript", "OpenAction", "AA", "Launch", "XFA"])
+        || ["JavaScript", "Launch", "SubmitForm"].contains(entries["S"]?.name)
+      {
+        report.scripts += 1
+      }
+      if !keys.isDisjoint(with: ["Outlines", "Dests", "PageLabels"]) { bookmarks += 1 }
+      if !keys.isDisjoint(with: ["AcroForm", "Annots"]) { forms += 1 }
+      if !keys.isDisjoint(with: ["Metadata", "PieceInfo", "OCProperties", "Alternates"]) {
+        others += 1
+      }
+      if kind == "Image" {
+        pictures += 1
+        if report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
+      }
+    }
+    for object in file.objects where object.value["Producer"] != nil {
+      guard case .dictionary(let entries) = object.value else { continue }
+      report.details = entries.keys.sorted()
+    }
+
+    var findings: [CopyMismatch.Finding] = []
+    if report.links > 0 { findings.append(.links(report.links)) }
+    if report.attachments > 0 { findings.append(.attachments(report.attachments)) }
+    if report.scripts > 0 { findings.append(.scripts(report.scripts)) }
+    if bookmarks > 0 { findings.append(.bookmarks) }
+    if forms > 0 { findings.append(.annotations) }
+    let usual: Set = ["CreationDate", "ModDate", "Producer"]
+    if others > 0 || !Set(report.details).isSubset(of: usual) { findings.append(.details) }
+    if file.hasLaterVersion { findings.append(.otherVersion) }
+    if !file.leftovers.isEmpty || (report.isPictures && pictures != report.pages) {
+      findings.append(.leftovers)
+    }
+    // Whatever it says in the text of the pages is looked at there. This is for everywhere else.
+    for text in held where text.isDistinct && file.contains(text.original) {
+      findings.append(.heldText(text.original, page: nil))
+    }
+    return findings
+  }
+}
+
+/// Looks at one page after another on a thread of its own.
+private final class Looker: @unchecked Sendable {
+  // Only one thread uses it at a time: `LastLook.report` waits for all of them in between.
+  private let drawing: CGPDFDocument?
+  private let document: PDFDocument?
+  private let uncropped: PDFDocument?
+  private(set) var findings: [CopyMismatch.Finding] = []
+  /// Only about the page it looked at last.
+  private(set) var report = CopyReport(pages: 0, bytes: 0)
+
+  /// `uncropped` is the copy without its crops, if it has any.
+  init(_ copy: Data, uncropped bytes: Data?) {
+    drawing = CGDataProvider(data: copy as CFData).flatMap(CGPDFDocument.init)
+    document = PDFDocument(data: copy)
+    uncropped = bytes.map(PDFDocument.init(data:)) ?? document
+  }
+
+  func look(at index: Int, for request: LastLook.Request, held: [HeldText], isPictures: Bool) {
+    report = CopyReport(pages: 0, bytes: 0)
+    let page = request.pages[index]
+    guard let copied = document?.page(at: index), let uncut = uncropped?.page(at: index),
+      let content = drawing?.page(at: index + 1),
+      let look = PageLook(
+        copied, uncropped: uncut, content, of: page, number: index + 1, isPictures: isPictures,
+        isSearchable: request.isSearchable)
+    else {
+      findings = [.unreadable]
+      return
+    }
+    findings = look.findings(held: held)
+    look.describe(&report, blanks: request.blanks.filter { $0.page == page.id })
+  }
+}
+
+/// What is in a finished copy. Pages are counted from 1.
+public struct CopyReport: Equatable, Sendable {
+  public var pages: Int
+  public var bytes: Int
+  /// Whether every page is a picture, as they are when something is blacked out.
+  public var isPictures = false
+  /// Pages with words that can be found and selected.
+  public var searchablePages: [Int] = []
+  /// Pages where a signature can be seen.
+  public var signedPages: [Int] = []
+  /// The blanks nothing was written in.
+  public var blanksLeft: [LastLook.Blank] = []
+  /// Black areas that were found to be solid.
+  public var blackAreas = 0
+  /// Words that are in the file although nobody sees them, as in the original.
+  public var unseenText: [UnseenText] = []
+  /// Pages with text that is there to be found and not seen, such as the words of a scan.
+  public var pagesWithInvisibleText: [Int] = []
+  public var links = 0
+  public var attachments = 0
+  public var scripts = 0
+  /// What the file says about itself: when it was made, and by which version of macOS.
+  public var details: [String] = []
+
+  /// Adds what was found on one page.
+  fileprivate mutating func add(_ page: CopyReport) {
+    searchablePages += page.searchablePages
+    signedPages += page.signedPages
+    blanksLeft += page.blanksLeft
+    blackAreas += page.blackAreas
+    unseenText += page.unseenText
+    pagesWithInvisibleText += page.pagesWithInvisibleText
+  }
+
+  public struct UnseenText: Equatable, Sendable {
+    public let page: Int
+    public let text: String
+  }
+}
+
+/// The copy isn't what was asked for, and mustn't be sent.
+public struct CopyMismatch: LocalizedError, Equatable {
+  public enum Finding: Equatable, Sendable {
+    case unreadable
+    case pageCount(Int, expected: Int)
+    case wrongSize(page: Int)
+    case wrongPage(Int)
+    case notPictures(page: Int)
+    /// `page` is nil if it isn't in the text of a page but somewhere else in the file.
+    case heldText(String, page: Int?)
+    case notBlack(page: Int)
+    /// It looks black, but what it covers is still in the picture under it.
+    case onlyCovered(page: Int)
+    case textAtBlack(page: Int)
+    case unexpectedText(page: Int)
+    case signatureMissing(page: Int)
+    case answerMissing(page: Int)
+    case links(Int)
+    case attachments(Int)
+    case scripts(Int)
+    case bookmarks
+    case annotations
+    case details
+    case otherVersion
+    case leftovers
+  }
+
+  public let findings: [Finding]
+
+  init(_ findings: [Finding]) { self.findings = findings }
+
+  /// The first thing that was wrong, in words the window can show.
+  public var errorDescription: String? {
+    let first = findings.first.map(Self.words) ?? ""
+    let rest = findings.count - 1
+    let more = rest > 0 ? " \(rest) more thing\(rest == 1 ? " was" : "s were") wrong." : ""
+    return first + more + " Nothing was sent."
+  }
+
+  private static func words(_ finding: Finding) -> String {
+    switch finding {
+    case .unreadable: "The copy can't be opened again."
+    case .pageCount(let count, let expected):
+      "The copy has \(count) page\(count == 1 ? "" : "s") and should have \(expected)."
+    case .wrongSize(let page): "Page \(page) of the copy has the wrong size."
+    case .wrongPage(let page): "Page \(page) of the copy doesn't look like the page you chose."
+    case .notPictures(let page):
+      "Page \(page) of the copy should be a single picture, and there is more on it."
+    case .heldText(let text, let page):
+      "“\(text.prefix(80))” is blacked out, but it is still in the text of "
+        + (page.map { "page \($0)." } ?? "the copy.")
+    case .notBlack(let page): "Something you blacked out on page \(page) isn't solid black."
+    case .onlyCovered(let page):
+      "Something you blacked out on page \(page) is only covered, and still there underneath."
+    case .textAtBlack(let page): "There is text under a black area on page \(page)."
+    case .unexpectedText(let page): "Page \(page) of the copy has text that can't be seen on it."
+    case .signatureMissing(let page): "The signature on page \(page) can't be seen in the copy."
+    case .answerMissing(let page): "An answer on page \(page) can't be seen in the copy."
+    case .links(let count): "The copy has \(count) link\(count == 1 ? "" : "s") in it."
+    case .attachments(let count):
+      "The copy has \(count) attached file\(count == 1 ? "" : "s") in it."
+    case .scripts(let count): "The copy has \(count) script\(count == 1 ? "" : "s") in it."
+    case .bookmarks: "The copy still has bookmarks."
+    case .annotations: "The copy still has comments or fields."
+    case .details: "The copy has details about the document that shouldn't be there."
+    case .otherVersion: "The copy holds more than one version of the document."
+    case .leftovers: "The copy holds something that isn't on any page."
+    }
+  }
+}

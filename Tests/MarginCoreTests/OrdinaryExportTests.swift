@@ -24,7 +24,7 @@ struct OrdinaryExportTests {
   }
 
   @Test mutating func aRemovedPageIsGone() throws {
-    try packet.remove(packet.pages[1].id)
+    try packet.takeOut(packet.pages[1].id)
     let copy = try Export.data(for: packet.pages)
     #expect(try survivors(LeakyPacket.removedMarkers, in: copy) == [])
     #expect(try survivors(LeakyPacket.keptMarkers, in: copy) == LeakyPacket.keptMarkers)
@@ -51,12 +51,12 @@ struct OrdinaryExportTests {
 
   @Test mutating func aPageAddedAndRemovedAgainIsGone() throws {
     try packet.append(folder.open(RawPDF.pages(["ADDED"]).data, as: "other.pdf"))
-    try packet.remove(packet.pages[2].id)
+    try packet.takeOut(packet.pages[2].id)
     #expect(try !contains("ADDED", in: Export.data(for: packet.pages)))
   }
 
   @Test mutating func aRemovedPageComesBackWithUndo() throws {
-    try packet.remove(packet.pages[1].id)
+    try packet.takeOut(packet.pages[1].id)
     packet.undo()
     #expect(try contains("REVISION-GONE", in: Export.data(for: packet.pages)))
   }
@@ -123,12 +123,26 @@ struct OrdinaryExportTests {
 
   static let oneOfEach: [Mark] = [
     .pen([CGPoint(x: 20, y: 20), CGPoint(x: 40, y: 60), CGPoint(x: 60, y: 20)]),
-    .signature([CGPoint(x: 80, y: 20), CGPoint(x: 120, y: 50)]),
+    .signature(madeUpSignature, on: CGPoint(x: 80, y: 30), height: 30),
+    .line(from: CGPoint(x: 150, y: 20), to: CGPoint(x: 200, y: 60)),
     .arrow(from: CGPoint(x: 20, y: 100), to: CGPoint(x: 90, y: 140)),
-    .rectangle(CGRect(x: 100, y: 100, width: 50, height: 30)),
-    .ellipse(CGRect(x: 160, y: 100, width: 50, height: 30)),
-    .highlight(CGRect(x: 40, y: 140, width: 80, height: 30)),
-    .note("A note", CGRect(x: 60, y: 200, width: 100, height: 20)),
+    .box(CGRect(x: 100, y: 100, width: 50, height: 30)),
+    .circle(CGRect(x: 160, y: 100, width: 50, height: 30)),
+    .highlighter([CGPoint(x: 40, y: 155), CGPoint(x: 120, y: 155)], width: 30),
+    Mark(.text(TextNote("A note", topLeft: CGPoint(x: 60, y: 220), width: 100))),
+    Mark(
+      .answer(
+        Answer(
+          "42",
+          place: .letters(
+            [.init("4", at: CGPoint(x: 200, y: 180)), .init("2", at: CGPoint(x: 215, y: 180))],
+            size: 14, angle: 0.05),
+          area: CGRect(x: 195, y: 175, width: 40, height: 20)))),
+    Mark(
+      .answer(
+        Answer(
+          "yes", place: .tick(CGRect(x: 240, y: 175, width: 14, height: 14)),
+          area: CGRect(x: 240, y: 175, width: 14, height: 14)))),
   ]
 
   @Test(arguments: [

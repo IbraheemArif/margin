@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 
 /// Makes the PDF that leaves the app.
@@ -15,7 +16,17 @@ public enum Export {
   }
 
   /// Finishes the whole copy in memory or throws, so there is never half a file to leave behind.
-  public static func data(for pages: [Page]) throws -> Data {
+  ///
+  /// Call it away from the main thread: it takes as long as drawing every page does. `progress` is
+  /// called on the same thread after each page with the part that is done, from 0 to 1. Cancelling
+  /// the task it runs in makes it throw `CancellationError` before the next page.
+  ///
+  /// `reader` makes a copy of pictures searchable. An ordinary copy has its text anyway, so there
+  /// it isn't used.
+  public static func data(
+    for pages: [Page], searchableWith reader: (any WordReader)? = nil,
+    progress: ((Double) -> Void)? = nil
+  ) throws -> Data {
     guard !pages.isEmpty else { throw Problem.nothingToExport }
     let asPictures = isPicturesOnly(pages)
     if asPictures { try checkBlackout(pages) }
@@ -26,16 +37,17 @@ public enum Export {
     else { throw Problem.copyFailed }
 
     for (index, page) in pages.enumerated() {
+      try Task.checkCancellation()
       try autoreleasepool {
-        let picture = asPictures ? try picture(of: page, number: index + 1) : nil
-        pdf.beginPDFPage(boxes(of: page))
-        if let picture {
-          pdf.draw(picture, in: CGRect(origin: .zero, size: page.size))
+        if asPictures {
+          try add(PrintedPage(page, number: index + 1), to: pdf, searchableWith: reader)
         } else {
-          page.draw(in: pdf)
+          pdf.beginPDFPage(boxes(of: page))
+          guard page.draw(in: pdf) else { throw Problem.pageFailed(index + 1) }
+          pdf.endPDFPage()
         }
-        pdf.endPDFPage()
       }
+      progress?(Double(index + 1) / Double(pages.count))
     }
     pdf.closePDF()
 
@@ -47,9 +59,13 @@ public enum Export {
   }
 
   private static func boxes(of page: Page) -> CFDictionary {
+    boxes(size: page.size, crop: page.crop)
+  }
+
+  private static func boxes(size: CGSize, crop: CGRect? = nil) -> CFDictionary {
     func box(_ rect: CGRect) -> Data { withUnsafeBytes(of: rect) { Data($0) } }
-    var boxes = [kCGPDFContextMediaBox: box(CGRect(origin: .zero, size: page.size))]
-    if let crop = page.crop, !crop.isEmpty { boxes[kCGPDFContextCropBox] = box(crop) }
+    var boxes = [kCGPDFContextMediaBox: box(CGRect(origin: .zero, size: size))]
+    if let crop { boxes[kCGPDFContextCropBox] = box(crop) }
     return boxes as CFDictionary
   }
 
@@ -58,68 +74,77 @@ public enum Export {
   private static func checkBlackout(_ pages: [Page]) throws {
     guard pages.count <= Limits.blackoutPages else { throw Problem.tooManyPagesToBlackOut }
     for (index, page) in pages.enumerated() {
-      guard !page.isTurned, page.crop == nil else {
-        throw Problem.cannotBlackOutCroppedOrTurned(index + 1)
-      }
-      let (width, height) = pixels(of: page)
-      guard width <= Limits.blackoutSidePixels, height <= Limits.blackoutSidePixels,
-        width * height <= Limits.blackoutPagePixels
-      else { throw Problem.tooLargeToBlackOut(index + 1) }
-    }
-  }
-
-  private static func pixels(of page: Page) -> (width: Int, height: Int) {
-    let scale = Limits.blackoutPixelsPerPoint
-    return (Int(ceil(page.size.width * scale)), Int(ceil(page.size.height * scale)))
-  }
-
-  private static func picture(of page: Page, number: Int) throws -> CGImage {
-    let (width, height) = pixels(of: page)
-    guard
-      let bitmap = CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-        space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-    else { throw Problem.pageFailed(number) }
-    let scale = CGSize(
-      width: CGFloat(width) / page.size.width, height: CGFloat(height) / page.size.height)
-
-    bitmap.setFillColor(CGColor(gray: 1, alpha: 1))
-    bitmap.fill(CGRect(x: 0, y: 0, width: width, height: height))
-    bitmap.scaleBy(x: scale.width, y: scale.height)
-    page.draw(in: bitmap)
-    bitmap.flush()
-
-    // The page decides what its drawing does to the context, so the black isn't left to drawing.
-    // It is written over the finished pixels, where no clip, blend or soft edge can weaken it.
-    guard let memory = bitmap.data else { throw Problem.pageFailed(number) }
-    for case .blackout(let rect) in page.marks {
-      let area = touchedPixels(by: rect, scale: scale, width: width, height: height)
-      for row in area.rows {
-        // Bitmap memory starts with the top row; the page is measured from the bottom.
-        let start = (height - 1 - row) * bitmap.bytesPerRow + area.columns.lowerBound * 4
-        memset(memory + start, 0, area.columns.count * 4)
+      guard PrintedPage.pixelsPerPoint(for: PrintedPage.shown(of: page).size) != nil else {
+        throw Problem.tooLargeToBlackOut(index + 1)
       }
     }
-    guard let picture = bitmap.makeImage() else { throw Problem.pageFailed(number) }
-    return picture
   }
 
-  /// Every pixel the mark touches, however slightly, and one more on each side: the edges of
-  /// letters are softened into the pixels next to them.
-  private static func touchedPixels(
-    by rect: CGRect, scale: CGSize, width: Int, height: Int
-  ) -> (columns: Range<Int>, rows: Range<Int>) {
-    func span(_ low: CGFloat, _ high: CGFloat, limit: Int) -> Range<Int> {
-      // Clamped before the conversion, which would trap on a number too large for Int.
-      let edge = CGFloat(limit)
-      let first = Int(min(max(low.rounded(.down) - 1, 0), edge))
-      let last = Int(min(max(high.rounded(.up) + 1, 0), edge))
-      return first..<max(first, last)
+  private static func add(
+    _ printed: PrintedPage, to pdf: CGContext, searchableWith reader: (any WordReader)?
+  ) throws {
+    let whole = CGRect(origin: .zero, size: printed.size)
+    pdf.beginPDFPage(boxes(size: printed.size))
+    pdf.draw(printed.image, in: whole)
+    if printed.isLossy {
+      // What was there is gone already. This only gives the black a sharp edge again, which a
+      // photo format blurs.
+      pdf.setFillColor(CGColor(gray: 0, alpha: 1))
+      for area in printed.black { pdf.fill(area.intersection(whole)) }
     }
-    return (
-      span(rect.minX * scale.width, rect.maxX * scale.width, limit: width),
-      span(rect.minY * scale.height, rect.maxY * scale.height, limit: height)
-    )
+    if let reader {
+      let words = try reader.words(in: FinishedPicture(image: printed.image, size: printed.size))
+      write(visible(printed.searchable(words), in: printed), to: pdf)
+    }
+    pdf.endPDFPage()
+  }
+
+  /// Leaves out words where the picture shows nothing. A reader can be wrong, and the last look
+  /// takes such a word for one that came from elsewhere.
+  private static func visible(_ words: [FoundWord], in printed: PrintedPage) -> [FoundWord] {
+    let scale = CGFloat(printed.image.width) / printed.size.width
+    let picture = Rendering(size: printed.size, scale: scale) { context in
+      context.interpolationQuality = .none
+      context.draw(printed.image, in: CGRect(origin: .zero, size: printed.size))
+    }
+    return words.filter { picture?.isBlank(in: $0.area) == false }
+  }
+
+  /// Writes words that can be found and selected but aren't drawn, over where they are in the
+  /// picture.
+  private static func write(_ words: [FoundWord], to pdf: CGContext) {
+    pdf.saveGState()
+    pdf.setTextDrawingMode(.invisible)
+    for word in words {
+      // Letters reach from a fifth below their line to four fifths above it, near enough.
+      let size = max(word.area.height, 1)
+      let line = CTLineCreateWithAttributedString(
+        CFAttributedStringCreate(
+          nil, word.text as CFString,
+          [kCTFontAttributeName: CTFontCreateWithName("Helvetica" as CFString, size, nil)]
+            as CFDictionary))
+      let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+      guard width > 0, !hasPictures(line) else { continue }
+      pdf.saveGState()
+      pdf.translateBy(x: word.area.minX, y: word.area.minY + size * 0.2)
+      pdf.scaleBy(x: word.area.width / width, y: 1)
+      pdf.textMatrix = .identity
+      pdf.textPosition = .zero
+      CTLineDraw(line, pdf)
+      pdf.restoreGState()
+    }
+    pdf.restoreGState()
+  }
+
+  /// Emoji are little pictures, and Core Graphics draws those however invisible the text is.
+  private static func hasPictures(_ line: CTLine) -> Bool {
+    (CTLineGetGlyphRuns(line) as? [CTRun] ?? []).contains { run in
+      let attributes = CTRunGetAttributes(run) as? [CFString: AnyObject] ?? [:]
+      guard let font = attributes[kCTFontAttributeName], CFGetTypeID(font) == CTFontGetTypeID()
+      else { return true }
+      let traits = CTFontGetSymbolicTraits(unsafeDowncast(font, to: CTFont.self))
+      return traits.contains(.traitColorGlyphs)
+    }
   }
 }
 

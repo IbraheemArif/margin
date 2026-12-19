@@ -45,12 +45,12 @@ final class PageCanvas: NSView {
     context.translateBy(x: frame.minX, y: frame.minY)
     context.scaleBy(x: frame.width / page.size.width, y: frame.height / page.size.height)
     page.draw(in: context)
-    switch tool.mark(from: points) {
-    case .blackout(let area):
+    let mark = tool.mark(from: points)
+    if let blackout = mark?.blackout {
       // Only an outline while dragging, so you can see what you are about to cover.
       context.setStrokeColor(.black)
-      context.stroke(area, width: 2.5)
-    case let mark:
+      context.stroke(blackout.area, width: 2.5)
+    } else {
       mark?.draw(in: context)
     }
     context.restoreGState()

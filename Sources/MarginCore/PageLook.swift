@@ -1,0 +1,298 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+import PDFKit
+
+/// One page of a copy, held against the page it should be.
+struct PageLook {
+  private let copied: PDFPage
+  private let content: CopyContent
+  private let page: Page
+  private let number: Int
+  private let isPictures: Bool
+  private let isSearchable: Bool
+  private let seen: Rendering
+  /// The picture itself if it is a JPEG, which can be drawn over.
+  private let photo: Rendering?
+  /// The part of the page that is in the copy. Ordinary copies hold all of it and say which part
+  /// to show. Copies made of pictures hold only that part.
+  private let shown: CGRect
+  private let uncropped: PDFPage
+  private let text: String
+
+  private var size: CGSize {
+    isPictures ? shown.size : page.size
+  }
+  /// From the page to its copy.
+  private var offset: CGPoint { isPictures ? shown.origin : .zero }
+  /// The black areas on the copy, cut to what is left of them on it.
+  private let black: [CGRect]
+
+  /// `uncropped` is the same page without its crop, for reading its words.
+  init?(
+    _ copied: PDFPage, uncropped: PDFPage, _ drawing: CGPDFPage, of page: Page, number: Int,
+    isPictures: Bool, isSearchable: Bool
+  ) {
+    self.copied = copied
+    self.page = page
+    self.number = number
+    self.isPictures = isPictures
+    self.isSearchable = isSearchable
+    content = CopyContent(drawing)
+    shown = page.crop ?? CGRect(origin: .zero, size: page.size)
+
+    let box = copied.bounds(for: .mediaBox)
+    let offset = isPictures ? shown.origin : .zero
+    black = page.marks.compactMap(\.blackout).compactMap { blackout in
+      let left = blackout.area.offsetBy(dx: -offset.x, dy: -offset.y)
+        .intersection(CGRect(origin: .zero, size: box.size))
+      return left.isNull || left.isEmpty ? nil : left
+    }
+
+    // Pictures are drawn with exactly as many pixels as they have, so that nothing is averaged
+    // away. Anything the copy doesn't paint shows as a colour no page is.
+    var scale = min(2, (20_000_000 / max(box.width * box.height, 1)).squareRoot())
+    var paper = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    if isPictures, let picture = Self.pictureWidth(drawing), box.width > 0 {
+      let own = CGFloat(picture) / box.width
+      if own * own * box.width * box.height <= 29_000_000 { scale = own }
+      paper = CGColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)
+    }
+    guard
+      let seen = Rendering(
+        size: box.size, scale: scale, on: paper,
+        drawing: { context in
+          context.interpolationQuality = .none
+          copied.draw(with: .mediaBox, to: context)
+        })
+    else { return nil }
+    self.seen = seen
+    photo = content.pictures.first?.jpeg.flatMap { data in
+      guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+        let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+      else { return nil }
+      return Rendering(size: box.size, scale: CGFloat(image.width) / box.width) { context in
+        context.draw(image, in: CGRect(origin: .zero, size: box.size))
+      }
+    }
+    self.uncropped = uncropped
+    text = uncropped.string ?? ""
+  }
+
+  private static func pictureWidth(_ page: CGPDFPage) -> Int? {
+    var (resources, objects): (CGPDFDictionaryRef?, CGPDFDictionaryRef?)
+    var width = 0
+    guard let dictionary = page.dictionary,
+      CGPDFDictionaryGetDictionary(dictionary, "Resources", &resources), let resources,
+      CGPDFDictionaryGetDictionary(resources, "XObject", &objects), let objects
+    else { return nil }
+    CGPDFDictionaryApplyBlock(
+      objects,
+      { _, object, _ in
+        var stream: CGPDFStreamRef?
+        var here: CGPDFInteger = 0
+        if CGPDFObjectGetValue(object, .stream, &stream), let stream,
+          let facts = CGPDFStreamGetDictionary(stream),
+          CGPDFDictionaryGetInteger(facts, "Width", &here)
+        {
+          width = max(width, here)
+        }
+        return true
+      }, nil)
+    return width > 0 ? width : nil
+  }
+
+  // MARK: What must be true
+
+  func findings(held: [HeldText]) -> [CopyMismatch.Finding] {
+    var findings: [CopyMismatch.Finding] = []
+    let box = copied.bounds(for: .mediaBox)
+    guard copied.rotation == 0, box.origin == .zero, abs(box.width - size.width) < 0.5,
+      abs(box.height - size.height) < 0.5
+    else { return [.wrongSize(page: number)] }
+    if !copied.bounds(for: .cropBox).isNear(isPictures ? box : page.crop ?? box) {
+      findings.append(.wrongSize(page: number))
+    }
+    if !copied.annotations.isEmpty { findings.append(.annotations) }
+    if isPictures { findings += pictureFindings }
+
+    let said = HeldText.words(of: text)
+    for held in held where held.isFound(amongWords: said) {
+      findings.append(.heldText(held.original, page: number))
+    }
+    for mark in page.marks where !isSeen(mark) {
+      findings.append(
+        mark.isSignature ? .signatureMissing(page: number) : .answerMissing(page: number))
+    }
+    if !looksLikeThePage { findings.append(.wrongPage(number)) }
+    return findings
+  }
+
+  private var pictureFindings: [CopyMismatch.Finding] {
+    var findings: [CopyMismatch.Finding] = []
+    let isWhole = content.pictures.first.map { picture in
+      CGRect(x: 0, y: 0, width: 1, height: 1).applying(picture.place)
+        .isNear(CGRect(origin: .zero, size: size))
+    }
+    let isPhoto = content.pictures.first?.jpeg != nil
+    // Only a photo may have something drawn on it: the black once more, to give it sharp edges.
+    if content.pictures.count != 1 || content.availablePictures != 1 || isWhole != true
+      || content.others > 0 || content.texts.contains(where: { !$0.isInvisible })
+      || content.fills > (isPhoto ? black.count : 0)
+    {
+      findings.append(.notPictures(page: number))
+    }
+    for area in black {
+      // A thin area may hold no whole pixel. It was covered with a margin, so looking at it with
+      // one finds some.
+      let drawn = seen.brightest(in: area) ?? 0
+      if drawn > 3 { findings.append(.notBlack(page: number)) }
+      guard isPhoto else { continue }
+      // JPEG lets what is beside an edge ripple into it, up to about 45 of 255 and for at most a
+      // block of 16 pixels. White paper under the black would be far brighter than that, and
+      // further in there is no ripple at all.
+      let inner = area.insetBy(dx: 17 / photoScale, dy: 17 / photoScale)
+      let (edge, middle) = (
+        photo?.brightest(in: area) ?? (photo == nil ? 255 : 0),
+        inner.isNull ? 0 : photo?.brightest(in: inner) ?? 0
+      )
+      if edge > 100 || middle > 8 { findings.append(.onlyCovered(page: number)) }
+    }
+
+    let written = content.texts.map(\.area)
+    if written.contains(where: { text in black.contains { $0.intersects(text) } }) {
+      findings.append(.textAtBlack(page: number))
+    }
+    // Every word has to stand for something in the picture. Otherwise it came from elsewhere.
+    let hasText = !written.isEmpty || text.contains { !$0.isWhitespace }
+    if isSearchable ? written.contains(where: seen.isBlank) : hasText {
+      findings.append(.unexpectedText(page: number))
+    }
+    return findings
+  }
+
+  private var photoScale: CGFloat { photo?.scale ?? 1 }
+
+  /// Compares how dark the page is here and there. It is meant for a page that was swapped, left
+  /// empty or lost a part, and not for small differences: colours can shift a little in a copy.
+  private var looksLikeThePage: Bool {
+    let scale = min(1.5, (4_000_000 / max(size.width * size.height, 1)).squareRoot())
+    guard
+      let copy = seen.smaller(scale),
+      let wanted = Rendering(
+        size: size, scale: scale,
+        drawing: { context in
+          context.translateBy(x: -offset.x, y: -offset.y)
+          page.draw(in: context)
+        })
+    else { return false }
+    let side = max(9, max(size.width, size.height) / 120)
+    let (here, there) = (copy.darkness(side: side), wanted.darkness(side: side))
+    guard here.count == there.count else { return false }
+    let inked = zip(here, there).filter { max($0, $1) > 12 }
+    let different = inked.filter { abs($0 - $1) > max(32, max($0, $1) * 0.35) }
+    return Double(different.count) <= max(Double(inked.count) * 0.12, 2)
+  }
+
+  /// Whether a signature or an answer is on the copy, in its colour and its place. True for all
+  /// other marks, and for what was covered by a black area afterwards.
+  private func isSeen(_ mark: Mark) -> Bool {
+    guard mark.isSignature || mark.answer != nil else { return true }
+    let visible = isPictures ? CGRect(origin: .zero, size: size) : shown
+    let area = mark.frame.insetBy(dx: -2, dy: -2).offsetBy(dx: -offset.x, dy: -offset.y)
+      .intersection(visible)
+    // Off the part of the page that others see.
+    guard !area.isNull, !area.isEmpty else { return false }
+    guard let alone = part(area, drawing: { mark.draw(in: $0) }) else { return false }
+    // Something drawn over it later may hide a part of it.
+    return seen.share(ofInkIn: alone, at: area.origin, except: black).map { $0 >= 0.5 } ?? true
+  }
+
+  /// `area` of the copy, drawn from something else and with pixels in the same places.
+  private func part(_ area: CGRect, drawing: (CGContext) -> Void) -> Rendering? {
+    // Begins on a whole pixel, or every edge would be off by a part of one.
+    let corner = CGPoint(
+      x: (area.minX * seen.scale).rounded() / seen.scale,
+      y: (area.minY * seen.scale).rounded() / seen.scale)
+    return Rendering(size: area.size, scale: seen.scale) { context in
+      context.translateBy(x: -corner.x - offset.x, y: -corner.y - offset.y)
+      drawing(context)
+    }
+  }
+
+  // MARK: What to say about it
+
+  func describe(_ report: inout CopyReport, blanks: [LastLook.Blank]) {
+    if text.contains(where: { $0.isLetter || $0.isNumber }) {
+      report.searchablePages.append(number)
+    }
+    if page.marks.contains(where: { $0.isSignature && isInked($0) }) {
+      report.signedPages.append(number)
+    }
+    report.blackAreas += black.count
+    if !isPictures {
+      if content.texts.contains(where: \.isInvisible) {
+        report.pagesWithInvisibleText.append(number)
+      }
+      let unseen = unseenWords
+      if !unseen.isEmpty {
+        report.unseenText.append(
+          CopyReport.UnseenText(page: number, text: unseen.joined(separator: " ")))
+      }
+    }
+    report.blanksLeft += blanks.filter(isLeft)
+  }
+
+  /// Words that are in the text of the page where nothing can be seen: covered by a flat shape, as
+  /// white as the paper, invisible, or cropped off.
+  private var unseenWords: [String] {
+    let all = text as NSString
+    var found: [String] = []
+    // Where letters are is slow to ask for each word of a long document, so first it looks for
+    // lines with a gap that is wider than a space.
+    let lines =
+      uncropped.selection(for: NSRange(location: 0, length: all.length))?
+      .selectionsByLine() ?? []
+    for line in lines where line.numberOfTextRanges(on: uncropped) > 0 {
+      let area = line.bounds(for: uncropped)
+      let middle = area.insetBy(dx: 0, dy: area.height * 0.3)
+      if shown.contains(middle), seen.widestGap(in: middle) < area.height * 0.8 { continue }
+      for index in 0..<line.numberOfTextRanges(on: uncropped) {
+        all.enumerateSubstrings(
+          in: line.range(at: index, on: uncropped), options: [.byWords, .substringNotRequired]
+        ) { _, range, _, _ in
+          guard let word = uncropped.selection(for: range)?.bounds(for: uncropped) else { return }
+          let middle = word.insetBy(dx: 0, dy: word.height * 0.25)
+          if !shown.intersects(middle) || seen.isBlank(in: middle) {
+            found.append(all.substring(with: range))
+          }
+        }
+      }
+    }
+    return found
+  }
+
+  private func isInked(_ mark: Mark) -> Bool {
+    let area = mark.frame.offsetBy(dx: -offset.x, dy: -offset.y)
+    guard let alone = part(area, drawing: { mark.draw(in: $0) }) else { return false }
+    return (seen.share(ofInkIn: alone, at: area.origin, except: black) ?? 0) >= 0.5
+  }
+
+  /// A blank is left if the copy shows there what the page shows without any marks.
+  private func isLeft(_ blank: LastLook.Blank) -> Bool {
+    let area = blank.area.offsetBy(dx: -offset.x, dy: -offset.y)
+      .intersection(CGRect(origin: .zero, size: size))
+    guard !area.isNull, !area.isEmpty,
+      let empty = part(area, drawing: { page.drawSheet(in: $0) })
+    else { return false }
+    // A single full stop is about one square point.
+    return seen.difference(from: empty, at: area.origin) < 1
+  }
+}
+
+extension CGRect {
+  fileprivate func isNear(_ other: CGRect) -> Bool {
+    abs(minX - other.minX) < 0.5 && abs(minY - other.minY) < 0.5 && abs(maxX - other.maxX) < 0.5
+      && abs(maxY - other.maxY) < 0.5
+  }
+}

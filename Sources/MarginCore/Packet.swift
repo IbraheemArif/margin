@@ -1,67 +1,464 @@
+import CoreGraphics
 import Foundation
 
 /// The pages being worked on, in the order they will be sent.
 ///
-/// The files they came from are never changed. Removing a page only takes it off this list, and an
-/// export is made from this list alone.
-public struct Packet {
+/// The files they came from are never changed. Taking a page out or blacking something out only
+/// changes what is on this list, and an export is made from this list alone. That is also why both
+/// can always be put back.
+///
+/// It is a plain value: keep the one you change on the main thread, and hand a copy of it, or of
+/// its pages, to whatever draws or exports in the background.
+public struct Packet: Sendable {
+  /// The pages that will be sent.
   public private(set) var pages: [Page]
-  /// Every file that has been opened or added, including ones whose pages were removed since.
+  /// Those and the ones that were taken out. A page that was taken out keeps its place among its
+  /// neighbours, so it goes back where it was however the others were moved meanwhile.
+  private(set) var everyPage: [Page] { didSet { pages = everyPage.filter { !$0.isHeld } } }
+  /// Every file that has been opened or added, including ones whose pages were taken out since.
   public private(set) var sources: [SourceFile]
-  private var history: [Step] = []
-
-  private struct Step {
-    let pages: [Page]
-    let changed: Page.ID?
-  }
+  var history = History()
 
   public init(_ source: SourceFile) {
-    pages = source.pages.map { $0.separate() }
+    everyPage = source.pages
+    pages = everyPage
     sources = [source]
   }
 
-  public var canUndo: Bool { !history.isEmpty }
+  init(everyPage: [Page], sources: [SourceFile]) {
+    self.everyPage = everyPage
+    pages = everyPage.filter { !$0.isHeld }
+    self.sources = sources
+  }
 
   public func index(of id: Page.ID) -> Int? { pages.firstIndex { $0.id == id } }
 
+  /// The page a mark is on, if that page will be sent.
+  public func page(with mark: Mark.ID) -> Page? { pages.first { $0[mark] != nil } }
+}
+
+// MARK: - Pages
+
+extension Packet {
+  /// Adds the pages of another file at the end.
   public mutating func append(_ source: SourceFile) throws {
-    guard pages.count + source.pages.count <= Limits.pages else { throw Problem.tooManyPages }
-    remember(nil)
-    pages += source.pages.map { $0.separate() }
+    try insert(source, at: pages.count)
+  }
+
+  /// Adds pages of another file, or all of them, so that the first one ends up at `index`.
+  public mutating func insert(
+    _ source: SourceFile, pages chosen: some Collection<Int>, at index: Int
+  ) throws {
+    let all = source.pages
+    let new = chosen.filter(all.indices.contains).map { all[$0] }
+    guard !new.isEmpty else { return }
+    try insert(new, at: index, named: new.count == 1 ? "Insert Page" : "Insert Pages")
     sources.append(source)
   }
 
-  public mutating func remove(_ id: Page.ID) throws {
+  public mutating func insert(_ source: SourceFile, at index: Int) throws {
+    try insert(source, pages: 0..<source.pageCount, at: index)
+  }
+
+  /// Adds a photo or a scan as a page. Without a `size` in points it becomes a letter-size one.
+  public mutating func insert(_ picture: PagePicture, size: CGSize? = nil, at index: Int) throws {
+    let size = size ?? picture.pageSize
+    guard Sheet.isUsable(size) else { throw Problem.pictureTooLarge }
+    try insert([Page(Sheet(picture, size: size))], at: index, named: "Insert Picture")
+  }
+
+  private mutating func insert(_ new: [Page], at index: Int, named name: String) throws {
+    guard everyPage.count + new.count <= Limits.pages else { throw Problem.tooManyPages }
+    let place = place(for: index, among: pages)
+    perform(
+      name, on: new.count == 1 ? new[0].id : nil,
+      [.insert(new.enumerated().map { History.Placed(page: $0.element, index: place + $0.offset) })]
+    )
+  }
+
+  public mutating func move(_ id: Page.ID, to target: Int) { move([id], to: target) }
+
+  /// Moves pages so that the first of them ends up at `target` and the others follow it, in the
+  /// order they had.
+  public mutating func move(_ ids: [Page.ID], to target: Int) {
+    let chosen = Set(ids)
+    let moving = pages.filter { chosen.contains($0.id) }.map(\.id)
+    let staying = pages.filter { !chosen.contains($0.id) }
+    guard !moving.isEmpty, (0...staying.count).contains(target) else { return }
+    var order = everyPage.map(\.id).filter { !chosen.contains($0) || index(of: $0) == nil }
+    let place =
+      target < staying.count
+      ? order.firstIndex(of: staying[target].id) ?? order.count
+      : staying.last.flatMap { order.firstIndex(of: $0.id) }.map { $0 + 1 } ?? 0
+    order.insert(contentsOf: moving, at: place)
+    let seen = Set(pages.map(\.id))
+    guard order.filter(seen.contains) != pages.map(\.id) else { return }
+    perform(
+      moving.count == 1 ? "Move Page" : "Move Pages", on: moving.count == 1 ? moving[0] : nil,
+      [.order(order)])
+  }
+
+  /// Turns pages clockwise by quarter turns, with everything on them.
+  public mutating func turn(_ ids: [Page.ID], by turn: QuarterTurn = QuarterTurn(1)) {
+    let edits = pages.filter { ids.contains($0.id) }.map { page in
+      var sheet = page.sheet
+      sheet.turn = sheet.turn + turn
+      var original = page.original
+      if let before = original?.turn { original?.turn = before + turn }
+      return History.Edit.sheet(
+        page.id, sheet, original: original, marks: page.marks.map { $0.turned(turn, on: page.size) }
+      )
+    }
+    guard turn != .none, !edits.isEmpty else { return }
+    perform(
+      edits.count == 1 ? "Turn Page" : "Turn Pages", on: edits.count == 1 ? ids.first : nil, edits)
+  }
+
+  /// Shows a picture in place of what is on a page, such as the same page after straightening.
+  ///
+  /// The marks on it have to move with the content, or a black area could end up beside what it
+  /// covers. `move` says where each point of the old page is on the new one. Without it, a page
+  /// that has marks is refused.
+  public mutating func replace(
+    _ id: Page.ID, with picture: PagePicture, size: CGSize,
+    movingMarksBy move: ((CGPoint) -> CGPoint)? = nil
+  ) throws {
     guard let index = index(of: id) else { return }
-    guard pages.count > 1 else { throw Problem.lastPage }
-    remember(id)
-    pages.remove(at: index)
+    guard Sheet.isUsable(size) else { throw Problem.pictureTooLarge }
+    try show(
+      Sheet(picture, size: size), on: pages[index],
+      original: pages[index].original ?? pages[index].sheet, named: "Straighten Page", move)
   }
 
-  public mutating func move(_ id: Page.ID, to target: Int) {
-    guard let index = index(of: id), pages.indices.contains(target), index != target else { return }
-    remember(id)
-    pages.insert(pages.remove(at: index), at: target)
+  /// Shows again what was on the page before a picture took its place, also long after that.
+  public mutating func restoreOriginal(
+    of id: Page.ID, movingMarksBy move: ((CGPoint) -> CGPoint)? = nil
+  ) throws {
+    guard let index = index(of: id), let original = pages[index].original else { return }
+    try show(original, on: pages[index], original: nil, named: "Use Original Page", move)
   }
 
+  private mutating func show(
+    _ sheet: Sheet, on page: Page, original: Sheet?, named name: String,
+    _ move: ((CGPoint) -> CGPoint)?
+  ) throws {
+    guard page.marks.isEmpty || move != nil else { throw Problem.marksWouldShift }
+    let marks = move.map { move in page.marks.map { $0.followed(move) } } ?? []
+    guard marks.allSatisfy({ $0.isUsable(on: sheet.size) }) else { throw Problem.marksWouldShift }
+    perform(name, on: page.id, [.sheet(page.id, sheet, original: original, marks: marks)])
+  }
+
+  /// Where a page has to go in `everyPage` to become number `index` of the ones that are sent.
+  private func place(for index: Int, among seen: [Page]) -> Int {
+    if seen.indices.contains(index) {
+      return everyPage.firstIndex { $0.id == seen[index].id } ?? everyPage.count
+    }
+    guard index > 0, let last = seen.last else { return 0 }
+    return (everyPage.firstIndex { $0.id == last.id } ?? everyPage.count - 1) + 1
+  }
+}
+
+// MARK: - Holding back
+
+/// Something that will not be in the copy: a page that was taken out, or an area blacked out.
+public struct HeldItem: Identifiable, Sendable {
+  public enum Kind: Sendable {
+    /// `gap` is the number it would have among the pages that are sent, for showing it beside the
+    /// gap it left.
+    case page(Page, gap: Int)
+    case area(Blackout, page: Page.ID)
+  }
+
+  /// The identity of the page or mark.
+  public let id: UUID
+  public let kind: Kind
+}
+
+extension Packet {
+  /// Everything held back, from the first page to the last. There is no way to remove any of it
+  /// for good, because the original always has it.
+  public var heldBack: [HeldItem] {
+    var items: [HeldItem] = []
+    var gap = 0
+    for page in everyPage {
+      if page.isHeld {
+        items.append(HeldItem(id: page.id, kind: .page(page, gap: gap)))
+        continue
+      }
+      gap += 1
+      for mark in page.marks {
+        guard let blackout = mark.blackout else { continue }
+        items.append(HeldItem(id: mark.id, kind: .area(blackout, page: page.id)))
+      }
+    }
+    return items
+  }
+
+  public mutating func takeOut(_ id: Page.ID) throws { try takeOut([id]) }
+
+  /// Takes pages out of what is sent. They stay in `heldBack`, with their marks.
+  public mutating func takeOut(_ ids: [Page.ID]) throws {
+    let chosen = pages.map(\.id).filter(ids.contains)
+    guard !chosen.isEmpty else { return }
+    guard chosen.count < pages.count else { throw Problem.lastPage }
+    perform(
+      chosen.count == 1 ? "Take Out Page" : "Take Out Pages",
+      on: chosen.count == 1 ? chosen[0] : nil, [.held(chosen, true)])
+  }
+
+  /// Puts back a page or uncovers an area, whichever has this identity. A page comes back where it
+  /// was among its neighbours, with everything that was on it.
+  public mutating func putBack(_ id: HeldItem.ID) {
+    if let page = everyPage.first(where: { $0.id == id }) {
+      guard page.isHeld else { return }
+      perform("Put Back Page", on: id, [.held([id], false)])
+    } else if let page = page(with: id), let mark = page[id], mark.isBlackout {
+      perform(
+        "Put Back", on: page.id, at: mark.frame, [.mark(id, on: page.id, nil, index: 0)])
+    }
+  }
+}
+
+// MARK: - Marks
+
+extension Packet {
+  /// Puts a mark on a page, or in place of the one with the same identity.
+  ///
   /// Throws rather than ignoring a mark it can't keep, so a blackout is never lost quietly.
-  public mutating func add(_ mark: Mark, to id: Page.ID) throws {
-    guard let index = index(of: id), mark.isUsable(on: pages[index].size) else {
+  public mutating func add(
+    _ mark: Mark, to page: Page.ID, during gesture: Gesture? = nil
+  ) throws {
+    let existing = self.page(with: mark.id)
+    guard existing == nil || existing?.id == page else { throw Problem.unusableMark }
+    let name = mark.menuName.adding
+    try put(mark, on: page, named: name, during: gesture)
+  }
+
+  /// Puts a changed mark in place of the one with the same identity, for changes that have no
+  /// function of their own.
+  public mutating func replace(
+    _ mark: Mark, named name: String? = nil, during gesture: Gesture? = nil
+  ) throws {
+    guard let page = page(with: mark.id) else { throw Problem.unusableMark }
+    let name = name ?? "Change " + mark.menuName.noun
+    try put(mark, on: page.id, named: name, during: gesture)
+  }
+
+  /// `distance` counts from where the mark was when the gesture began, so that a drag can be passed
+  /// on as it is and nothing adds up. The mark can't be moved off the page.
+  public mutating func move(
+    mark id: Mark.ID, by distance: CGSize, during gesture: Gesture? = nil
+  ) throws {
+    try change(id, "Move", during: gesture) { $0.moved(by: distance.width, distance.height) }
+  }
+
+  /// Drags a handle of a mark to `point`. Like a move, it starts from what the mark was when the
+  /// gesture began, so that a drawing that is squeezed flat and pulled out again is as it was.
+  public mutating func resize(
+    mark id: Mark.ID, _ handle: Mark.Handle, to point: CGPoint, keepingShape: Bool = false,
+    during gesture: Gesture? = nil
+  ) throws {
+    try change(id, "Resize", during: gesture) {
+      $0.resized(handle, to: point, keepingShape: keepingShape)
+    }
+  }
+
+  /// Changes the colour, the width of the line or the size of the letters, whichever are given.
+  public mutating func restyle(
+    mark id: Mark.ID, ink: Mark.Ink? = nil, width: CGFloat? = nil, textSize: CGFloat? = nil,
+    during gesture: Gesture? = nil
+  ) throws {
+    guard let page = page(with: id), var mark = page[id] else { throw Problem.unusableMark }
+    // A black area that is another colour would no longer be what it is.
+    guard !mark.isBlackout else { throw Problem.unusableMark }
+    if let ink { mark.ink = ink }
+    if let width { mark.width = width }
+    if let textSize, case .text(var note) = mark.kind {
+      note.size = textSize
+      mark.kind = .text(note)
+    }
+    let name = ink != nil && width == nil && textSize == nil ? "Change Colour" : "Change Style"
+    try put(mark, on: page.id, named: name, during: gesture)
+  }
+
+  /// Changes what a text says. Pass the same gesture for each letter typed. Text with nothing left
+  /// in it is gone, and `add` brings it back if typing goes on.
+  public mutating func setText(
+    of id: Mark.ID, to text: String, during gesture: Gesture? = nil
+  ) throws {
+    guard let page = page(with: id), var mark = page[id], case .text(var note) = mark.kind else {
       throw Problem.unusableMark
     }
-    remember(id)
-    pages[index].marks.append(mark)
+    if text.isEmpty { return delete(marks: [id], during: gesture) }
+    note.text = text
+    mark.kind = .text(note)
+    try put(mark, on: page.id, named: "Typing", during: gesture)
   }
 
-  /// Takes back the last change and returns the page it was about, if it was about one page.
+  /// Changes what is filled in, with the places for the new letters.
+  public mutating func setAnswer(
+    of id: Mark.ID, to value: String, at place: Answer.Place, during gesture: Gesture? = nil
+  ) throws {
+    guard let page = page(with: id), var mark = page[id], var answer = mark.answer else {
+      throw Problem.unusableMark
+    }
+    answer.value = value
+    answer.place = place
+    // New places are for the page as it is seen now.
+    answer.turn = .none
+    mark.kind = .answer(answer)
+    try put(mark, on: page.id, named: "Typing", during: gesture)
+  }
+
+  /// Deletes marks, all on pages that will be sent. Uncovering a black area is `putBack`, and this
+  /// does the same.
+  public mutating func delete(marks ids: [Mark.ID], during gesture: Gesture? = nil) {
+    var edits: [History.Edit] = []
+    var found: [(page: Page.ID, mark: Mark)] = []
+    for page in pages {
+      for mark in page.marks where ids.contains(mark.id) {
+        found.append((page.id, mark))
+        edits.append(.mark(mark.id, on: page.id, nil, index: 0))
+      }
+    }
+    guard let first = found.first else { return }
+    let verb = first.mark.answer == nil ? "Delete " : "Clear "
+    perform(
+      found.count == 1 ? verb + first.mark.menuName.noun : "Delete",
+      on: first.page, at: first.mark.frame, edits, during: gesture)
+  }
+
+  /// Puts a second one beside the first and returns its identity.
   @discardableResult
-  public mutating func undo() -> Page.ID? {
-    guard let step = history.popLast() else { return nil }
-    pages = step.pages
-    return step.changed
+  public mutating func duplicate(mark id: Mark.ID) throws -> Mark.ID {
+    guard let page = page(with: id), let mark = page[id] else { throw Problem.unusableMark }
+    let twin = Mark(mark.kind, ink: mark.ink, width: mark.width).moved(by: 12, -12)
+    try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: nil)
+    return twin.id
   }
 
-  private mutating func remember(_ id: Page.ID?) {
-    history.append(Step(pages: pages, changed: id))
+  private mutating func change(
+    _ id: Mark.ID, _ verb: String, during gesture: Gesture?, _ change: (Mark) -> Mark
+  ) throws {
+    guard let page = page(with: id), let now = page[id] else { throw Problem.unusableMark }
+    let start = history.start(of: now, during: gesture)
+    try put(
+      change(start), on: page.id, named: "\(verb) \(now.menuName.noun)", during: gesture,
+      startingFrom: start)
+  }
+
+  private mutating func put(
+    _ mark: Mark, on id: Page.ID, named name: String, during gesture: Gesture?,
+    startingFrom start: Mark? = nil
+  ) throws {
+    guard let page = pages.first(where: { $0.id == id }) else { throw Problem.unusableMark }
+    var mark = mark
+    if var blackout = mark.blackout {
+      let edges = [blackout.area.minX, blackout.area.minY, blackout.area.maxX, blackout.area.maxY]
+      // Cutting it would turn a place that can't be known into one that looks right.
+      guard edges.allSatisfy(\.isFinite) else { throw Problem.unusableMark }
+      // One without an end is cut to what a page can have, so that it can be kept and turned.
+      blackout.area = blackout.area.intersection(
+        CGRect(origin: .zero, size: page.size)
+          .insetBy(dx: -Limits.pageSide / 2, dy: -Limits.pageSide / 2))
+      mark.kind = .blackout(blackout)
+      mark.ink = .black
+    } else {
+      mark = mark.kept(on: page.size)
+    }
+    guard mark.isUsable(on: page.size) else { throw Problem.unusableMark }
+    let existing = page[mark.id]
+    guard existing != nil || page.marks.count < Limits.marksPerPage else {
+      throw Problem.tooManyMarks
+    }
+    guard existing != mark else { return }
+    perform(
+      name, on: id, at: mark.frame, [.mark(mark.id, on: id, mark, index: page.marks.count)],
+      during: gesture, startingFrom: start)
+  }
+}
+
+extension Mark {
+  /// What it is called in the Edit menu, such as *Undo Draw Circle* and *Undo Move Circle*.
+  fileprivate var menuName: (noun: String, adding: String) {
+    switch kind {
+    case .pen: ("Drawing", "Draw")
+    case .highlighter: ("Highlight", "Highlight")
+    case .line: ("Line", "Draw Line")
+    case .arrow: ("Arrow", "Draw Arrow")
+    case .box: ("Box", "Draw Box")
+    case .circle: ("Circle", "Draw Circle")
+    case .text: ("Text", "Add Text")
+    case .answer: ("Answer", "Fill In")
+    case .signature: ("Signature", "Sign")
+    case .blackout: ("Black Area", "Black Out")
+    }
+  }
+}
+
+// MARK: - Changing the list
+
+extension Packet {
+  private mutating func perform(
+    _ name: String, on page: Page.ID?, at area: CGRect? = nil, _ edits: [History.Edit],
+    during gesture: Gesture? = nil, startingFrom start: Mark? = nil
+  ) {
+    let reverse = edits.map { apply($0) }
+    history.record(
+      Change(name: name, page: page, area: area), reverse, during: gesture, startingFrom: start
+    ) { id, page in
+      everyPage.first { $0.id == page }?[id]
+    }
+  }
+
+  /// Carries out one edit and returns the one that takes it back.
+  mutating func apply(_ edit: History.Edit) -> History.Edit {
+    switch edit {
+    case .mark(let id, let page, let mark, let index):
+      guard let place = everyPage.firstIndex(where: { $0.id == page }) else { return edit }
+      let marks = everyPage[place].marks
+      let existing = marks.firstIndex { $0.id == id }
+      switch (existing, mark) {
+      case (let existing?, let mark?): everyPage[place].marks[existing] = mark
+      case (let existing?, nil): everyPage[place].marks.remove(at: existing)
+      case (nil, let mark?): everyPage[place].marks.insert(mark, at: min(index, marks.count))
+      case (nil, nil): break
+      }
+      return .mark(id, on: page, existing.map { marks[$0] }, index: existing ?? index)
+
+    case .sheet(let id, let sheet, let original, let marks):
+      guard let place = everyPage.firstIndex(where: { $0.id == id }) else { return edit }
+      let before = everyPage[place]
+      var page = before
+      (page.sheet, page.original, page.marks) = (sheet, original, marks)
+      everyPage[place] = page
+      return .sheet(id, before.sheet, original: before.original, marks: before.marks)
+
+    case .order(let ids):
+      let before = everyPage.map(\.id)
+      let byID = Dictionary(uniqueKeysWithValues: everyPage.map { ($0.id, $0) })
+      let ordered = ids.compactMap { byID[$0] }
+      guard ordered.count == everyPage.count else { return edit }
+      everyPage = ordered
+      return .order(before)
+
+    case .held(let ids, let isHeld):
+      var all = everyPage
+      for index in all.indices where ids.contains(all[index].id) { all[index].isHeld = isHeld }
+      everyPage = all
+      return .held(ids, !isHeld)
+
+    case .insert(let placed):
+      var all = everyPage
+      for item in placed { all.insert(item.page, at: min(item.index, all.count)) }
+      everyPage = all
+      return .remove(placed.map(\.page.id))
+
+    case .remove(let ids):
+      let gone = everyPage.enumerated().filter { ids.contains($0.element.id) }
+        .map { History.Placed(page: $0.element, index: $0.offset) }
+      everyPage = everyPage.filter { !ids.contains($0.id) }
+      return .insert(gone)
+    }
   }
 }

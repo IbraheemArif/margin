@@ -1,0 +1,103 @@
+import CoreGraphics
+import CoreText
+
+extension Mark.Ink {
+  /// Where each is used is in docs/DESIGN.md.
+  public var colour: CGColor {
+    switch self {
+    case .pencil: CGColor(srgbRed: 180 / 255, green: 72 / 255, blue: 50 / 255, alpha: 1)
+    case .pen: CGColor(srgbRed: 35 / 255, green: 50 / 255, blue: 74 / 255, alpha: 1)
+    case .black: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
+    case .yellow: CGColor(srgbRed: 1, green: 0.8, blue: 0, alpha: 1)
+    }
+  }
+}
+
+extension Mark {
+  public func draw(in context: CGContext) {
+    context.saveGState()
+    defer { context.restoreGState() }
+    context.setLineCap(.round)
+    context.setLineJoin(.round)
+    context.setStrokeColor(ink.colour)
+    context.setFillColor(ink.colour)
+    context.setLineWidth(width)
+
+    switch kind {
+    case .pen(let stroke):
+      context.addPath(stroke.path)
+      context.strokePath()
+    case .highlighter(let stroke):
+      // See-through as a whole, so it isn't darker where the line crosses itself.
+      context.setAlpha(0.4)
+      context.setLineCap(.butt)
+      context.addPath(stroke.path)
+      context.strokePath()
+    case .line(let a, let b):
+      context.addLines(between: [a, b])
+      context.strokePath()
+    case .arrow(let tail, let tip):
+      context.addLines(between: [tail, tip])
+      for barb in arrowBarbs(tail, tip) { context.addLines(between: [tip, barb]) }
+      context.strokePath()
+    case .box(let rect):
+      context.setLineJoin(.miter)
+      context.stroke(outline(in: rect))
+    case .circle(let rect):
+      context.strokeEllipse(in: outline(in: rect))
+    case .text(let note):
+      let box = note.turn.size(note.frame.size)
+      context.concatenate(note.turn.placing(box, in: note.frame))
+      context.textMatrix = .identity
+      let setter = Lettering.framesetter(note.text, size: note.size, colour: ink.colour)
+      let path = CGPath(rect: CGRect(origin: .zero, size: box), transform: nil)
+      CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), path, nil), context)
+    case .answer(let answer): draw(answer, in: context)
+    case .signature(let placed):
+      let box = placed.turn.size(placed.frame.size)
+      context.concatenate(placed.turn.placing(box, in: placed.frame))
+      let size = placed.signature.size
+      context.scaleBy(x: box.width / size.width, y: box.height / size.height)
+      context.addPath(placed.signature.outline)
+      context.fillPath(using: .winding)
+    case .blackout(let blackout):
+      context.setFillColor(CGColor(gray: 0, alpha: 1))
+      context.fill(blackout.area)
+    }
+  }
+
+  private func draw(_ answer: Answer, in context: CGContext) {
+    switch answer.place {
+    case .letters(let runs, let size, let angle):
+      for run in runs {
+        context.saveGState()
+        context.translateBy(x: run.origin.x, y: run.origin.y)
+        context.concatenate(answer.turn.aboutOrigin)
+        context.rotate(by: angle)
+        context.textMatrix = .identity
+        context.textPosition = .zero
+        CTLineDraw(
+          CTLineCreateWithAttributedString(
+            Lettering.attributed(run.text, size: size, colour: ink.colour)), context)
+        context.restoreGState()
+      }
+    case .tick(let box):
+      let upright = answer.turn.size(box.size)
+      context.concatenate(answer.turn.placing(upright, in: box))
+      context.setLineWidth(max(min(upright.width, upright.height) * 0.13, 0.5))
+      context.addLines(
+        between: [(0.2, 0.5), (0.42, 0.24), (0.82, 0.8)].map {
+          CGPoint(x: upright.width * $0.0, y: upright.height * $0.1)
+        })
+      context.strokePath()
+    }
+  }
+}
+
+extension QuarterTurn {
+  /// From an upright box of `size` at (0, 0) to `frame`, which it fills after the turn.
+  fileprivate func placing(_ size: CGSize, in frame: CGRect) -> CGAffineTransform {
+    transform(on: size)
+      .concatenating(CGAffineTransform(translationX: frame.minX, y: frame.minY))
+  }
+}

@@ -1,0 +1,28 @@
+import CoreGraphics
+
+/// Finds words in pictures, so that a copy made of pictures can be searched.
+///
+/// The core has none of its own. It is given only `FinishedPicture`s, which are made after the
+/// black was written into them. So it can't give away what it was never shown.
+public protocol WordReader: Sendable {
+  /// Words one by one and not whole lines, with upright areas in points.
+  func words(in picture: FinishedPicture) throws -> [FoundWord]
+}
+
+/// A page of a copy, as whoever receives it will see it. There is no way from here to the page it
+/// was made from.
+public struct FinishedPicture: Sendable {
+  public let image: CGImage
+  /// Of the page, in points. Areas are measured from its bottom left.
+  public let size: CGSize
+}
+
+public struct FoundWord: Equatable, Sendable {
+  public let text: String
+  public let area: CGRect
+
+  public init(_ text: String, in area: CGRect) {
+    self.text = text
+    self.area = area
+  }
+}

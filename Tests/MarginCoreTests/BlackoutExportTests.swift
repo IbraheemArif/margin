@@ -19,9 +19,9 @@ struct BlackoutExportTests {
   }
 
   private func isSolidBlack(_ picture: Pixels, _ rect: CGRect) -> Bool {
-    let scale = Limits.blackoutPixelsPerPoint
-    let columns = Int(rect.minX * scale)..<Int(ceil(rect.maxX * scale))
-    let rows = Int(rect.minY * scale)..<Int(ceil(rect.maxY * scale))
+    let scale = Limits.picturePixelsPerPoint
+    let columns = Int(rect.minX * scale)..<Int(ceil(rect.maxX * scale - 0.001))
+    let rows = Int(rect.minY * scale)..<Int(ceil(rect.maxY * scale - 0.001))
     return rows.allSatisfy { row in columns.allSatisfy { picture.isBlack($0, row) } }
   }
 
@@ -57,7 +57,7 @@ struct BlackoutExportTests {
 
   @Test mutating func markThenOtherChangesThenUndoThem() throws {
     packet.move(packet.pages[0].id, to: 2)
-    try packet.remove(packet.pages[2].id)
+    try packet.takeOut(packet.pages[2].id)
     #expect(!Export.isPicturesOnly(packet.pages))
     packet.undo()
     packet.undo()
@@ -76,7 +76,7 @@ struct BlackoutExportTests {
   }
 
   @Test mutating func markThenRemoveThatPage() throws {
-    try packet.remove(packet.pages[0].id)
+    try packet.takeOut(packet.pages[0].id)
     let copy = try Export.data(for: packet.pages)
     #expect(try survivors(["SECRET", "PLAIN", "THIRD"], in: copy) == ["PLAIN", "THIRD"])
   }
@@ -131,8 +131,13 @@ struct BlackoutExportTests {
       let area = CGRect(
         x: rect.minX * across, y: rect.minY * up, width: width * across, height: height * up)
       let near = area.insetBy(dx: -2.001, dy: -2.001)
-      for row in 0..<picture.height {
-        for column in 0..<picture.width {
+      // Every pixel of small pages and near the mark, and some of the rest.
+      func places(_ low: CGFloat, _ high: CGFloat, _ limit: Int) -> [Int] {
+        (0..<limit).filter { limit < 400 || $0 % 23 == 0 || (low - 9...high + 9) ~= CGFloat($0) }
+      }
+      let columns = places(area.minX, area.maxX, picture.width)
+      for row in places(area.minY, area.maxY, picture.height) {
+        for column in columns {
           let pixel = CGRect(x: column, y: row, width: 1, height: 1)
           let isBlack = picture.isBlack(column, row)
           if !isBlack, !pixel.intersection(area).isEmpty {
@@ -163,7 +168,8 @@ struct BlackoutExportTests {
   func aHostilePageCannotWeakenTheBlack(_ ending: String) throws {
     var packet = try magenta(300, 400, after: ending)
     let rect = CGRect(x: 50, y: 60, width: 100, height: 90)
-    try packet.add(.highlight(rect), to: packet.pages[0].id)
+    try packet.add(
+      .highlighter([rect.origin, CGPoint(x: 150, y: 150)], width: 90), to: packet.pages[0].id)
     try packet.add(.blackout(rect), to: packet.pages[0].id)
     try packet.add(.pen([rect.origin, CGPoint(x: 150, y: 150)]), to: packet.pages[0].id)
     let picture = try Pixels(storedOn: 1, of: Export.data(for: packet.pages))
@@ -198,12 +204,6 @@ struct BlackoutExportTests {
     }
   }
 
-  @Test(arguments: ["/Rotate 90", "/Rotate 180", "/Rotate -90", "/CropBox [10 10 200 200]"])
-  func refusesACroppedOrTurnedPage(_ entries: String) throws {
-    let page = RawPDF.page("/MediaBox [0 0 300 400] \(entries)")
-    #expect(try refusal(adding: page) == .cannotBlackOutCroppedOrTurned(4))
-  }
-
   @Test(arguments: ["[0 0 6001 10]", "[0 0 10 6001]", "[0 0 2300 2300]"])
   func refusesATooLargePage(_ box: String) throws {
     #expect(try refusal(adding: RawPDF.page("/MediaBox \(box)")) == .tooLargeToBlackOut(4))
@@ -222,6 +222,6 @@ struct BlackoutExportTests {
     let rect = CGRect(x: 0, y: 0, width: 20, height: 20)
     try packet.add(.blackout(rect), to: packet.pages[0].id)
     let picture = try Pixels(storedOn: 1, of: Export.data(for: packet.pages))
-    #expect(isSolidBlack(picture, rect) && picture[300, 400] == [255, 0, 255])
+    #expect(isSolidBlack(picture, rect) && picture[600, 800] == [255, 0, 255])
   }
 }

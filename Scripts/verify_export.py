@@ -103,21 +103,22 @@ def check_source(path):
     check(any(has_marker(data) for data in every_object(reader)), "The object search is broken.")
 
 
-def check_blacked_out(source, path):
+def check_pictures(path, searchable=False):
+    """True of every copy with something blacked out: one picture on each page and nothing else."""
     reader = check_nothing_hidden(path, pages=2)
-    check(
-        not any(text.strip() for reading in texts(path) for text in reading),
-        "The blacked-out copy has text.",
-    )
+    has_text = any(text.strip() for reading in texts(path) for text in reading)
+    check(has_text == searchable, f"{path.name} has text: {has_text}.")
+    allowed = {"/ProcSet", "/XObject", "/ColorSpace"} | ({"/Font"} if searchable else set())
     for page in reader.pages:
         resources = page["/Resources"].get_object()
-        check(
-            set(resources) <= {"/ProcSet", "/XObject", "/ColorSpace"},
-            f"Unexpected page resources: {sorted(resources)}",
-        )
+        check(set(resources) <= allowed, f"Unexpected page resources: {sorted(resources)}")
         pictures = [entry.get_object() for entry in resources["/XObject"].values()]
         check([picture["/Subtype"] for picture in pictures] == ["/Image"], "Expected one picture.")
         check(not {"/Metadata", "/SMask", "/Mask"} & set(pictures[0]), "The picture has extras.")
+
+
+def check_blacked_out(source, path, searchable=False):
+    check_pictures(path, searchable)
 
     # In the rendering, y runs down from the top of the 792 point page.
     black = (51, 677, 390, 700)
@@ -140,6 +141,39 @@ def check_blacked_out(source, path):
     )
 
 
+def check_searchable(path):
+    """Both readers find what can be read, and no letter lies on the black."""
+    for name, reading in zip(("pypdf", "PDFium"), texts(path)):
+        for words, text in zip(("Courtyard", "Inspection"), reading):
+            check(words in text, f"{name} can't find “{words}” in {path.name}.")
+        for number in ("555-0104", "0104"):
+            check(number not in " ".join(reading), f"{name} found {number} in {path.name}.")
+    with pdfium.PdfDocument(path) as document:
+        page = document[0]
+        words = page.get_textpage()
+        for index in range(words.count_chars()):
+            left, bottom, right, top = words.get_charbox(index)
+            outside = right <= 50 or left >= 391 or top <= 91 or bottom >= 116
+            check(outside or right <= left, f"Letter {index} of {path.name} is on the black.")
+        words.close()
+        page.close()
+
+
+def check_turned(path):
+    """Page 1 lies on its right side, and so does its black area."""
+    check_pictures(path)
+    after = render(path, 0)
+    check(after.size == (792, 612), f"Page 1 of {path.name} has the wrong size.")
+    # (x, y) on the upright page is (y, 612 - x) after the turn.
+    black = (92, 51, 115, 390)
+    check(
+        all(high <= 2 for _, high in ImageStat.Stat(after.crop(black)).extrema),
+        f"Something shows through the black of {path.name}.",
+    )
+    beside = ImageStat.Stat(after.crop((120, 51, 143, 390))).extrema
+    check(all(high > 190 for _, high in beside), f"The black of {path.name} is too large.")
+
+
 def check_kept(path, expected):
     check_nothing_hidden(path, pages=len(expected))
     for name, reading in zip(("pypdf", "PDFium"), texts(path)):
@@ -153,9 +187,12 @@ def main():
     source, folder = Path(sys.argv[1]), Path(sys.argv[2])
     check_source(source)
     check_blacked_out(source, folder / "blacked-out.pdf")
+    check_blacked_out(source, folder / "searchable.pdf", searchable=True)
+    check_searchable(folder / "searchable.pdf")
+    check_turned(folder / "turned.pdf")
     check_kept(folder / "page-removed.pdf", ["Inspection record", "Internal routing"])
     check_kept(folder / "extracted.pdf", ["Inspection record"])
-    print("Passed: pypdf and PDFium found nothing left behind in the three copies.")
+    print("Passed: pypdf and PDFium found nothing left behind in the five copies.")
 
 
 if __name__ == "__main__":

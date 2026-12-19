@@ -5,18 +5,27 @@ public enum Problem: LocalizedError, Equatable {
   case unreadable
   case fileTooLarge
   case locked
+  case wrongPassword
   case restricted
   case tooManyPages
   case unusablePage(Int)
+  case unreadablePicture
+  case pictureTooLarge
   case unusableMark
+  case tooManyMarks
+  case marksWouldShift
   case lastPage
   case nothingToExport
   case tooManyPagesToBlackOut
-  case cannotBlackOutCroppedOrTurned(Int)
   case tooLargeToBlackOut(Int)
   case pageFailed(Int)
   case copyFailed
   case wouldReplaceSource
+  case savedByNewerVersion
+  case savedWorkDamaged
+  case savedWorkTooLarge
+  case missingSource(String)
+  case missingPicture
 
   public var errorDescription: String? {
     switch self {
@@ -25,23 +34,31 @@ public enum Problem: LocalizedError, Equatable {
     case .fileTooLarge:
       "This file is too large. The limit is \(Limits.fileBytes / 1_000_000) MB."
     case .locked:
-      "This PDF needs a password to open. Locked files aren't supported yet."
+      "This PDF is locked. Type its password to open it."
+    case .wrongPassword:
+      "That password doesn't open this PDF. Check it and try again."
     case .restricted:
       "Whoever made this PDF doesn't allow it to be changed or copied, so it can't be edited here."
     case .tooManyPages:
       "That is too many pages. The limit is \(Limits.pages) pages altogether."
     case .unusablePage(let number):
       "Page \(number) is damaged or has a size that can't be used, so the file wasn't opened."
+    case .unreadablePicture:
+      "This picture can't be read. It may be damaged, empty or something else."
+    case .pictureTooLarge:
+      "This picture is too large. The limit is \(Limits.pictureFilePixels / 1_000_000) megapixels."
     case .unusableMark:
       "That mark couldn't be placed on the page. Please draw it again."
+    case .tooManyMarks:
+      "There are too many marks on this page. The limit is \(Limits.marksPerPage)."
+    case .marksWouldShift:
+      "The marks on this page would no longer be in the right place. Remove them first."
     case .lastPage:
-      "This is the only page, so it can't be removed."
+      "This is the only page, so it can't be taken out."
     case .nothingToExport:
       "There are no pages to export."
     case .tooManyPagesToBlackOut:
       "Blacking out works on up to \(Limits.blackoutPages) pages at a time. Nothing was saved."
-    case .cannotBlackOutCroppedOrTurned(let number):
-      "Page \(number) is cropped or turned. Blacking out only works on upright, uncropped pages so far. Nothing was saved."
     case .tooLargeToBlackOut(let number):
       "Page \(number) is too large to black out. Nothing was saved."
     case .pageFailed(let number):
@@ -50,6 +67,16 @@ public enum Problem: LocalizedError, Equatable {
       "The copy couldn't be made. Nothing was saved."
     case .wouldReplaceSource:
       "That is one of the files you opened. Choose another name so the original stays as it is."
+    case .savedByNewerVersion:
+      "Your work on this document was saved by a newer version of the app. Update to open it."
+    case .savedWorkDamaged:
+      "Your work on this document can't be read. The original file is as it was."
+    case .savedWorkTooLarge:
+      "There is too much work on this document to keep. Send a copy, or undo something."
+    case .missingSource(let name):
+      "“\(name)” is needed to bring your work back, and it isn't there or has changed."
+    case .missingPicture:
+      "A picture you added is needed to bring your work back, and it isn't there or has changed."
     }
   }
 }

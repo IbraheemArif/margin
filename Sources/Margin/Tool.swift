@@ -50,11 +50,17 @@ enum Tool: String, CaseIterable {
     return switch self {
     case .navigate, .note: nil
     case .pen: .pen(points)
-    case .signature: .signature(points)
+    case .signature:
+      Signature([points.map { Signature.Point(x: $0.x, y: $0.y, width: 2) }]).map { drawn in
+        let left = points.map(\.x).min() ?? 0
+        let (low, high) = (points.map(\.y).min() ?? 0, points.map(\.y).max() ?? 0)
+        // It takes in the width of the line, which reaches 1 further on each side.
+        return .signature(drawn, on: CGPoint(x: left - 1, y: low - 1), height: high - low + 2)
+      }
     case .arrow: first == last ? nil : .arrow(from: first, to: last)
-    case .rectangle: hasArea ? .rectangle(box) : nil
-    case .ellipse: hasArea ? .ellipse(box) : nil
-    case .highlight: hasArea ? .highlight(box) : nil
+    case .rectangle: hasArea ? .box(box) : nil
+    case .ellipse: hasArea ? .circle(box) : nil
+    case .highlight: .highlighter(points)
     case .blackout: hasArea ? .blackout(box) : nil
     }
   }

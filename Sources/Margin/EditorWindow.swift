@@ -113,14 +113,14 @@ final class EditorWindow: NSWindowController {
 
   @objc func undo() {
     attempt {
-      let changed = packet?.undo()
+      let changed = packet?.undo()?.page
       if let changed, let index = packet?.index(of: changed) { selected = index }
     }
   }
 
   @objc func removePage() {
     attempt {
-      if let page { try packet?.remove(page.id) }
+      if let page { try packet?.takeOut(page.id) }
     }
   }
 
@@ -186,7 +186,7 @@ extension EditorWindow: PageCanvasDelegate {
     alert.addButton(withTitle: "Cancel")
     alert.window.initialFirstResponder = field
     guard alert.runModal() == .alertFirstButtonReturn, !field.stringValue.isEmpty else { return }
-    attempt { try packet?.add(.note(field.stringValue, at: point, on: page), to: page.id) }
+    attempt { try packet?.add(.text(field.stringValue, at: point, on: page), to: page.id) }
   }
 }
 
