@@ -15,6 +15,11 @@ public struct Words: Sendable {
   public var empty: Empty
   public var details: Details
   public var settings: Settings
+  public var selecting: Selecting
+  public var goToPage: GoToPage
+  public var menus: Menus
+  public var help: Help
+  public var about: About
   public var general: General
 
   /// By language code.
@@ -28,6 +33,72 @@ public struct Words: Sendable {
     }
     return .english
   }()
+
+  /// Names in the menu bar and in the menu under the pointer.
+  public struct Menus: Sendable {
+    public var copy: String
+    public var lookUp: @Sendable (_ words: String) -> String
+    public var highlight: String
+    public var print: String
+    public var savePages: @Sendable (_ count: Int) -> String
+    public var goToPage: String
+    public var helpMenu: String
+    public var help: @Sendable (_ app: String) -> String
+    public var report: String
+  }
+
+  public struct GoToPage: Sendable {
+    public var title: String
+    public var explanation: @Sendable (_ count: Int) -> String
+    public var field: String
+    public var go: String
+  }
+
+  public struct Help: Sendable {
+    public struct Part: Sendable {
+      public var name: String
+      public var text: String
+    }
+
+    public struct Page: Sendable {
+      /// In the column at the left.
+      public var name: String
+      public var title: String
+      public var explanation: String
+      public var parts: [Part] = []
+    }
+
+    public var help: String
+    public var tools: Page
+    public var about: @Sendable (_ tool: TrayTool) -> String
+    public var margin: Page
+    public var sending: Page
+    public var keys: Page
+    /// What no menu says: with the tools, after the letters that pick them up, and everywhere else.
+    public var toolKeys: [HelpKey]
+    public var otherKeys: [HelpKeyGroup]
+    /// A key in words, for VoiceOver: *Shift Command S*.
+    public var spoken: @Sendable (_ key: String) -> String
+    public var report: String
+    public var reportExplanation: String
+  }
+
+  public struct About: Sendable {
+    public var title: @Sendable (_ app: String) -> String
+    public var version: @Sendable (_ number: String) -> String
+    public var sentence: String
+    public var licence: String
+    public var font: String
+    public var source: String
+    public var readFont: String
+  }
+
+  public struct Selecting: Sendable {
+    public var noWords: String
+    public var noWordsDetail: String
+    /// Said by VoiceOver.
+    public var allWords: String
+  }
 
   public struct General: Sendable {
     public var cancel: String
@@ -135,9 +206,17 @@ public struct Words: Sendable {
     public var send: String
     public var sendAnyway: String
     public var save: String
+    public var print: String
+    public var printAnyway: String
     public var tryAgain: String
     public var goBack: String
     public var needsLook: String
+    /// The name of the row for words that are blacked out in one place and stand in another.
+    public var alsoWritten: String
+    /// - Parameter text: Nil if it is about several.
+    public var alsoWrittenMessage: @Sendable (_ text: String?, _ pages: [Int]) -> String
+    /// The name of a copy that has only these pages.
+    public var part: @Sendable (_ name: String, _ pages: [Int]) -> String
   }
 
   public struct Signature: Sendable {

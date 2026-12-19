@@ -86,6 +86,7 @@ struct SheetPart: View {
   let onCancelPassword: () -> Void
   let onShare: () -> Void
   let onSave: () -> Void
+  let onPrint: () -> Void
   let onForget: (DocumentModel) -> Void
 
   @Themed private var theme
@@ -114,8 +115,8 @@ struct SheetPart: View {
     switch sheet {
     case .lastLook(let look):
       LastLook(
-        state: look, aim: model.aim, onSend: onShare, onSave: onSave, onRetry: { model.send() },
-        onClose: { model.closeSheet() }
+        state: look, aim: model.aim, onSend: onShare, onSave: onSave, onPrint: onPrint,
+        onRetry: { model.send() }, onClose: { model.closeSheet() }
       )
       .padding(.top, Measure.bar + 6)
       .padding(.trailing, 12)
@@ -137,6 +138,13 @@ struct SheetPart: View {
         model.closeSheet()
       }
       .transition(theme.arrival(y: 8))
+    case .goToPage:
+      GoToPageSheet(
+        current: (model.currentPage.flatMap { model.packet.index(of: $0) } ?? 0) + 1,
+        count: model.packet.pages.count, onGo: { model.goToPage(number: $0) },
+        onCancel: { model.closeSheet() }
+      )
+      .transition(theme.arrival(y: 8))
     }
   }
 }
@@ -148,6 +156,7 @@ extension DocumentSheet {
     case .lastLook: 0
     case .signature: 1
     case .forget: 2
+    case .goToPage: 3
     }
   }
 }

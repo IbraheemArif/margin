@@ -5,22 +5,35 @@ import MarginUI
 // Making the copy, reading it back, and letting it go.
 
 extension DocumentModel {
-  /// Makes a copy and shows what is in it.
-  public func send(aim: MarginUI.LastLook.Aim? = nil) {
-    if let aim { self.aim = aim }
+  /// Makes a copy and shows what is in it. One for the printer is only shown if something about it
+  /// needs a look.
+  ///
+  /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
+  public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
+    if let aim { (self.aim, sendingOnly) = (aim, chosen) }
     endTyping()
     sending?.cancel()
     checked = nil
-    sheet = .lastLook(.working)
-    let pages = packet.pages
+    let isSilent = self.aim == .print && sheet == nil
+    if !isSilent { sheet = .lastLook(.working) }
+    let pages = outgoingPages
+    let ids = Set(pages.map(\.id))
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
-      !$0.blank.isOptional && $0.blank.choice == nil && $0.blank.kind != .signature
-    }.map { LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name) }
-    let waiting = waitingCount
-    sending = Task { [weak self] in
+      ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
+        && $0.blank.kind != .signature
+    }.map {
+      MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
+    }
+    // On a page that was turned since, they are somewhere else.
+    let told = toldPlaces.filter { told in
+      pages.contains { $0.id == told.place.page && $0.look == told.look }
+    }.map(\.place)
+    sending = Task { [weak self, engines] in
+      if isSilent { self?.showSlipIfItTakesLonger() }
+      let places = await engines.pages.placesOfHeldWords(on: pages) + told
       let work = Task.detached(priority: .userInitiated) {
-        try CheckedCopy.make(of: pages, blanks: blanks)
+        try CheckedCopy.make(of: pages, blanks: blanks, places: places)
       }
       do {
         let copy = try await withTaskCancellationHandler {
@@ -29,12 +42,46 @@ extension DocumentModel {
           work.cancel()
         }
         guard !Task.isCancelled, let self else { return }
-        self.checked = copy
-        self.sheet = .lastLook(self.state(of: copy, waiting: waiting))
+        self.finish(copy)
       } catch {
         guard !Task.isCancelled, !(error is CancellationError), let self else { return }
+        self.sending = nil
         self.sheet = .lastLook(.failed(message: error.localizedDescription))
       }
+    }
+  }
+
+  private var outgoingPages: [Page] {
+    guard let sendingOnly else { return packet.pages }
+    return packet.pages.filter { sendingOnly.contains($0.id) }
+  }
+
+  /// What the copy is called until someone gives it another name.
+  var outgoingName: String {
+    guard let sendingOnly else { return name }
+    let numbers = sendingOnly.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted()
+    return Words.current.look.part(name, numbers)
+  }
+
+  private func finish(_ copy: CheckedCopy) {
+    sending = nil
+    let state = state(of: copy)
+    if aim == .print, case .ready = state {
+      // Meanwhile another sheet may have been opened, which stays.
+      if case .lastLook = sheet { sheet = nil }
+      onPrint(copy)
+    } else {
+      checked = copy
+      sheet = .lastLook(state)
+    }
+  }
+
+  /// A short document is at the printer before anyone has waited.
+  private func showSlipIfItTakesLonger() {
+    Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(350))
+      guard let self, self.sending != nil, self.aim == .print, self.sheet == nil else { return }
+      self.sheet = .lastLook(.working)
     }
   }
 
@@ -57,10 +104,19 @@ extension DocumentModel {
 
   /// A copy has left. The original and the work on it stay as they are.
   public func wasSent() {
-    sentAt = .now
+    // A few pages of it are not the document.
+    if sendingOnly == nil { sentAt = .now }
     sheet = nil
     checked = nil
     keepSoon()
+  }
+
+  /// Prints the copy from the slip, although something about it needed a look.
+  func printAnyway() {
+    guard let copy = copyToSend else { return }
+    sheet = nil
+    checked = nil
+    onPrint(copy)
   }
 
   /// Saves the copy from the slip under a name the person chose.
@@ -76,21 +132,39 @@ extension DocumentModel {
   // MARK: The slip
 
   /// Says what was read in the file, and not what was asked for.
-  func state(of copy: CheckedCopy, waiting: Int) -> LookState {
+  func state(of copy: CheckedCopy) -> LookState {
+    let words = Words.current.look
     let report = copy.report
-    let all = report.pages + heldPageCount
+    let ids = Set(copy.pages.map(\.id))
+    let waiting = waitingCount(on: ids)
+    let unsigned = unsigned(on: ids)
+    let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
+    let also = Set(report.alsoWritten.map(\.page)).sorted()
     let blanks = max(report.blanksLeft.count, waiting - unsigned)
-    let rows = [
+    var rows = [
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
       LookRow(
         "Signed", Self.pages(report.signedPages) ?? "No", needsLook: unsigned > 0),
       LookRow("Blanks left", blanks == 0 ? "None" : "\(blanks)", needsLook: blanks > 0),
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
       LookRow("Held back", Self.held(report.blackAreas, heldPageCount)),
-      LookRow("Size", Self.size(report.bytes), needsLook: report.bytes > Self.fitsInAnEmail),
     ]
-    guard waiting > 0 || !unseen.isEmpty else { return .ready(rows) }
+    if let also = Self.pages(also) {
+      rows.append(LookRow(words.alsoWritten, also, needsLook: true))
+    }
+    rows.append(
+      LookRow("Size", Self.size(report.bytes), needsLook: report.bytes > Self.fitsInAnEmail))
+
+    // What is blacked out comes first. Nothing else can't be put right later.
+    if !also.isEmpty {
+      let texts = Set(report.alsoWritten.map { $0.text.withoutLoosePunctuation })
+      let text = texts.count == 1 ? texts.first : nil
+      let message = words.alsoWrittenMessage(text, also)
+      return .attention(rows, message: message, canSend: true)
+    }
+    // Blanks can be filled in with a pen, and what nobody sees isn't on paper.
+    guard aim != .print, waiting > 0 || !unseen.isEmpty else { return .ready(rows) }
     let message =
       waiting > 0
       ? Words.current.margin.leftToFill(waiting) + ". You can still send it."
@@ -99,9 +173,10 @@ extension DocumentModel {
   }
 
   /// Lines that are still to be signed.
-  private var unsigned: Int {
+  private func unsigned(on pages: Set<Page.ID>) -> Int {
     allBlanks.count {
-      $0.blank.kind == .signature && !$0.blank.isOptional && isEmpty($0.blank, at: $0.place)
+      pages.contains($0.place.page) && $0.blank.kind == .signature && !$0.blank.isOptional
+        && isEmpty($0.blank, at: $0.place)
     }
   }
 

@@ -50,15 +50,10 @@ enum DroppedFiles {
     return await withCheckedContinuation { done in
       _ = provider.loadFileRepresentation(for: kind) { url, _, _ in
         // It is gone when this returns.
-        let folder = Outbox.root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        let copy = url.map { folder.appending(path: $0.lastPathComponent) }
-        let files = FileManager.default
-        guard let url, let copy,
-          (try? files.createDirectory(
-            at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]))
-            != nil, (try? files.copyItem(at: url, to: copy)) != nil
-        else { return done.resume(returning: nil) }
-        done.resume(returning: copy)
+        guard let url, let folder = try? newFolder() else { return done.resume(returning: nil) }
+        let copy = folder.appending(path: url.lastPathComponent)
+        let isCopied = (try? FileManager.default.copyItem(at: url, to: copy)) != nil
+        done.resume(returning: isCopied ? copy : nil)
       }
     }
   }

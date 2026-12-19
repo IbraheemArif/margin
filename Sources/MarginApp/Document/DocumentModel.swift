@@ -23,7 +23,9 @@ public final class DocumentModel {
 
   public internal(set) var tool: TrayTool?
   public internal(set) var options = ToolOptions()
-  public internal(set) var selectedMark: Mark.ID?
+  public internal(set) var selectedMarks: Set<Mark.ID> = []
+  /// Words on the pages themselves. Either they are selected or marks are.
+  public internal(set) var wordSelection: WordSelection?
   public internal(set) var selectedPages: Set<Page.ID> = []
   /// The page in the middle of the window.
   public internal(set) var currentPage: Page.ID?
@@ -53,6 +55,7 @@ public final class DocumentModel {
 
   @ObservationIgnored let engines: Engines
   @ObservationIgnored let person: Person
+  @ObservationIgnored let texts: PageTexts
   /// Draws what the model says. It is told at once, so that nothing it shows is a frame late.
   @ObservationIgnored public weak var desk: (any DeskShowing)?
   @ObservationIgnored var messageAction: (() -> Void)?
@@ -61,6 +64,13 @@ public final class DocumentModel {
   @ObservationIgnored var finding: Task<Void, Never>?
   @ObservationIgnored var sending: Task<Void, Never>?
   @ObservationIgnored var checked: CheckedCopy?
+  /// Where the same as something blacked out is written, as the person was told, and how the page
+  /// looked then.
+  @ObservationIgnored var toldPlaces: [(place: MarginCore.LastLook.Place, look: Page.Look)] = []
+  /// Nil if all pages go.
+  @ObservationIgnored var sendingOnly: [Page.ID]?
+  /// Shows the print panel.
+  @ObservationIgnored var onPrint: (CheckedCopy) -> Void = { _ in }
   @ObservationIgnored var saving: Task<Void, Never>?
   @ObservationIgnored var needsSaving = false
   /// The person asked for nothing about it to be kept.
@@ -83,8 +93,10 @@ public final class DocumentModel {
     self.engines = engines
     self.person = person
     self.outbox = outbox
+    texts = PageTexts(engines.pages)
     currentPage = packet.pages.first?.id
     faces = packet.pages.map(PageFace.init)
+    texts.onRead = { [weak self] in self?.wordsWereRead(on: $0) }
   }
 
   // MARK: Changing it
@@ -109,7 +121,11 @@ public final class DocumentModel {
   private func settle(moves: Bool) {
     let now = packet.pages.map(PageFace.init)
     let isOtherPages = now != faces
-    if isOtherPages { faces = now }
+    if isOtherPages {
+      faces = now
+      // What was selected may lie somewhere else now, or say something else.
+      wordSelection = nil
+    }
     dropWhatIsGone()
     desk?.documentChanged(moves: moves)
     if isOtherPages {
@@ -122,7 +138,9 @@ public final class DocumentModel {
   /// Nothing may stay selected that isn't there any more.
   private func dropWhatIsGone() {
     let pages = Set(faces.map(\.id))
-    if let mark = selectedMark, packet.page(with: mark) == nil { selectedMark = nil }
+    if selectedMarks.contains(where: { packet.page(with: $0) == nil }) {
+      selectedMarks = selectedMarks.filter { packet.page(with: $0) != nil }
+    }
     if let place = activeBlank, !pages.contains(place.page) { activeBlank = nil }
     if let typed = typing, !pages.contains(typed.page) { typing = nil }
     if !selectedPages.isSubset(of: pages) { selectedPages.formIntersection(pages) }
@@ -150,17 +168,31 @@ public final class DocumentModel {
   public func choose(_ tool: TrayTool?) {
     endTyping()
     self.tool = tool
-    if tool != nil { selectedMark = nil }
+    if tool != nil { selectedMarks = [] }
+    if tool == .draw {
+      // Words that are selected wait for the highlighter, which may only be chosen next.
+      if options.draw.shape == .highlighter { highlightSelectedWords() }
+    } else if tool != nil {
+      wordSelection = nil
+    }
     desk?.handChanged()
     // A signature has to exist before it can be put anywhere.
     if tool == .sign, person.signatures.isEmpty { sheet = .signature(nil) }
   }
 
   public func select(_ mark: Mark.ID?) {
-    guard selectedMark != mark else { return }
-    selectedMark = mark
+    let marks: Set<Mark.ID> = mark.map { [$0] } ?? []
+    guard selectedMarks != marks || wordSelection != nil else { return }
+    selectedMarks = marks
+    wordSelection = nil
     if let mark { takeStyle(of: mark) }
     desk?.handChanged()
+  }
+
+  /// Lets go of whatever is selected, for something else that begins.
+  func letGo() {
+    selectedMarks = []
+    wordSelection = nil
   }
 
   // MARK: Saying something
@@ -247,6 +279,7 @@ public enum DocumentSheet: Equatable {
   /// For a place to sign, or only to have a signature.
   case signature(SignPlace?)
   case forget
+  case goToPage
 }
 
 public enum SignPlace: Equatable, Sendable {

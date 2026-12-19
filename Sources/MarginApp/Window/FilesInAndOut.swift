@@ -39,7 +39,7 @@ extension DocumentWindowController {
   func shareCopy() {
     guard let model, let copy = model.copyToSend, let sheets else { return }
     do {
-      let file = try model.outbox.file(for: copy, named: model.name)
+      let file = try model.outbox.file(for: copy, named: model.outgoingName)
       let picker = SharePicker(file) { [weak model] isSent in
         if isSent { model?.wasSent() }
         // Mail reads the file a moment after it was handed over.
@@ -57,7 +57,8 @@ extension DocumentWindowController {
     guard let model, model.copyToSend != nil, let window else { return }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
-    panel.nameFieldStringValue = Outbox.fileName(for: model.name + " copy")
+    let name = model.sendingOnly == nil ? model.name + " copy" : model.outgoingName
+    panel.nameFieldStringValue = Outbox.fileName(for: name)
     panel.beginSheetModal(for: window) { answer in
       guard answer == .OK, let url = panel.url else { return }
       model.save(to: url)

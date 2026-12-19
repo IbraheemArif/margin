@@ -116,7 +116,10 @@ struct CopyFile {
   /// Whether the words are anywhere in the bytes: as they are, in the usual encodings, as hex
   /// digits, or in any part that can be decompressed. Pictures are left out, since words in them
   /// are pixels.
-  func contains(_ words: String) -> Bool {
+  ///
+  /// - Parameter known: How often each of these objects may say them, because they are the words of
+  ///   a page that someone left where they are.
+  func contains(_ words: String, besides known: [Int: Int] = [:]) -> Bool {
     let hex = words.utf8.map { String($0, radix: 16) }.joined()
     let forms = [
       Data(words.utf8), words.data(using: .utf16BigEndian), words.data(using: .utf16LittleEndian),
@@ -126,8 +129,32 @@ struct CopyFile {
     if isIn(plain) { return true }
     return objects.contains { object in
       guard let body = object.body, !object.isPicture else { return false }
-      return isIn(body) || isIn(Self.inflated(body))
+      let parts = [body, Self.inflated(body)]
+      guard let most = known[object.number] else { return parts.contains(where: isIn) }
+      return parts.reduce(0) { count, part in forms.reduce(count) { $0 + part.count(of: $1) } }
+        > most
     }
+  }
+
+  /// The objects with the drawing instructions of each page, in the order of the pages, found the
+  /// way a reader finds them.
+  var contentsOfPages: [[Int]] {
+    let byNumber = Dictionary(objects.map { ($0.number, $0.value) }, uniquingKeysWith: { $1 })
+    func at(_ value: Value?) -> Value? {
+      if case .reference(let number) = value { byNumber[number] } else { value }
+    }
+    var (pages, seen): ([[Int]], Set<Int>) = ([], [])
+    func visit(_ value: Value?) {
+      if case .reference(let number) = value, !seen.insert(number).inserted { return }
+      guard let node = at(value) else { return }
+      if case .array(let kids) = at(node["Kids"]) { return kids.forEach(visit) }
+      let contents = node["Contents"]
+      let parts: [Value] =
+        if case .array(let parts) = at(contents) { parts } else { [contents].compactMap { $0 } }
+      pages.append(parts.compactMap { if case .reference(let number) = $0 { number } else { nil } })
+    }
+    visit(at(trailers.first?["Root"])?["Pages"])
+    return pages
   }
 
   /// What `body` holds if it is compressed the usual way, or nothing.
@@ -155,6 +182,15 @@ struct CopyFile {
 
 extension Data {
   fileprivate func holds(_ wanted: Data) -> Bool { offset(of: wanted, from: 0) != nil }
+
+  func count(of wanted: Data) -> Int {
+    var (count, from) = (0, 0)
+    while let place = offset(of: wanted, from: from) {
+      count += 1
+      from = place + 1
+    }
+    return count
+  }
 
   /// Foundation's own search takes seconds for a page of pixels, and this a few milliseconds.
   private func offset(of wanted: Data, from first: Int) -> Int? {

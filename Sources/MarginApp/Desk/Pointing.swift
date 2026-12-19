@@ -31,16 +31,21 @@ extension DeskController {
     if view.window?.firstResponder !== view { view.window?.makeFirstResponder(view) }
     guard let point = point(event), let sheet = sheet(of: point.page.id) else { return }
     if event.clickCount == 2, beginEditing(at: point) { return }
-    gesture = begin(at: point, sheet)
+    gesture = begin(at: point, sheet, clicks: event.clickCount)
   }
 
-  private func begin(at point: DeskPoint, _ sheet: DeskLayout.Sheet) -> (any PointerGesture)? {
+  private func begin(at point: DeskPoint, _ sheet: DeskLayout.Sheet, clicks: Int)
+    -> (any PointerGesture)?
+  {
+    if let several = beginWithSeveral(at: point, sheet) { return several }
+    // A tool that is used lets go of the words. Without one, they may be extended.
+    if model.tool != nil, model.wordSelection != nil { model.select(words: nil) }
     if let (page, mark) = model.selected, page.id == point.page.id {
       if let handle = mark.handle(at: point.point, within: point.near(9)) {
         return ResizeGesture(self, mark, handle, at: point, sheet)
       }
       if mark.frame.insetBy(dx: -point.near(4), dy: -point.near(4)).contains(point.point) {
-        return MoveGesture(self, mark, at: point, sheet)
+        return MoveGesture(self, model.looseMarks, at: point, sheet)
       }
     }
     if let blank = blank(at: point), model.tool == .fill || model.tool == nil,
@@ -52,21 +57,44 @@ extension DeskController {
     case .draw:
       guard point.isOnPage else { break }
       switch model.options.draw.shape {
-      case .pen, .highlighter: return InkGesture(self, at: point, sheet)
+      case .highlighter:
+        return HighlightGesture(self, at: point, sheet) ?? InkGesture(self, at: point, sheet)
+      case .pen: return InkGesture(self, at: point, sheet)
       case .arrow, .box, .circle: return ShapeGesture(self, at: point, sheet)
       }
     case .blackOut:
       guard point.isOnPage else { break }
-      return CoverGesture(self, at: point, sheet, words: knownWords(of: point.page))
+      return CoverGesture(self, at: point, sheet, words: model.texts.words(on: point.page))
     case .text, .fill, .sign:
       return ClickGesture(at: point) { [weak self] in self?.use(at: point) }
     case nil:
       if let mark = point.page.mark(at: point.point, within: point.near(6)) {
         model.select(mark.id)
-        return MoveGesture(self, mark, at: point, sheet)
+        return MoveGesture(self, model.looseMarks, at: point, sheet)
       }
+      if point.isOnPage, let words = SelectGesture(self, at: point, clicks: clicks) { return words }
     }
     return ClickGesture(at: point) { [weak self] in self?.click(at: point) }
+  }
+
+  /// With Command, a click picks one mark after another. Then any of them moves all.
+  private func beginWithSeveral(at point: DeskPoint, _ sheet: DeskLayout.Sheet)
+    -> (any PointerGesture)?
+  {
+    let isPicking = point.flags.contains(.command)
+    guard isPicking || model.selectedMarks.count > 1,
+      let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil
+    else {
+      // A click that just missed one doesn't let go of the others.
+      return isPicking && !model.selectedMarks.isEmpty ? ClickGesture(at: point) {} : nil
+    }
+    if isPicking { model.pick(mark.id) }
+    guard model.selectedMarks.contains(mark.id) else {
+      return isPicking ? ClickGesture(at: point) {} : nil
+    }
+    return MoveGesture(self, model.looseMarks, at: point, sheet) { [weak self] in
+      if !isPicking { self?.model.select(mark.id) }
+    }
   }
 
   func pointerDragged(_ event: NSEvent) {
@@ -176,40 +204,35 @@ extension DeskController {
       return blank.kind == .tick ? .pointingHand : .iBeam
     }
     switch model.tool {
-    case .draw: return .crosshair
+    case .draw:
+      return model.options.draw.shape == .highlighter && !point.flags.contains(.option)
+        && isOverWord(point) ? .iBeam : .crosshair
     case .text: return .iBeam
     case .blackOut:
-      let words = knownWords(of: point.page)
+      let words = model.texts.words(on: point.page)
       let snaps = model.options.blackOut == .words
       return snaps && WordRange.word(at: point.point, in: words, within: 4) != nil
         ? .iBeam : .crosshair
     case .sign: return signatureLine(at: point) == nil ? .crosshair : .pointingHand
     case .fill: return .crosshair
     case nil:
-      return point.page.mark(at: point.point, within: point.near(6)) == nil ? .arrow : .openHand
+      if point.page.mark(at: point.point, within: point.near(6)) != nil { return .openHand }
+      return isOverWord(point) ? .iBeam : .arrow
     }
+  }
+
+  private func isOverWord(_ point: DeskPoint) -> Bool {
+    // As wide as the space between two words, so that the pointer doesn't change at each.
+    model.texts.text(on: point.page)?
+      .word(at: point.point, within: 3, except: point.page.blackAreas) != nil
   }
 
   // MARK: Words
 
   /// Reads the words on the pages that can be seen before they are needed.
   func prepareWords() {
-    guard model.tool == .blackOut else { return }
-    for id in pageLayers.keys {
-      guard let page = model.page(id), words[id]?.look != page.look,
-        readingWords.insert(id).inserted
-      else { continue }
-      Task { [weak self, engines = model.engines] in
-        let found = (try? await engines.pages.words(on: page)) ?? []
-        self?.words[id] = (page.look, found)
-        self?.readingWords.remove(id)
-      }
-    }
-  }
-
-  func knownWords(of page: Page) -> [PageWord] {
-    guard let known = words[page.id], known.look == page.look else { return [] }
-    return known.words
+    guard model.worksWithWords else { return }
+    for id in pageLayers.keys { if let page = model.page(id) { model.texts.read(page) } }
   }
 
   // MARK: Keys
@@ -221,7 +244,7 @@ extension DeskController {
       overlay.update(self)
     } else if model.typing != nil || model.activeBlank != nil {
       model.endTyping()
-    } else if model.selectedMark != nil {
+    } else if !model.selectedMarks.isEmpty || model.wordSelection != nil {
       model.select(nil)
     } else if model.tool != nil {
       model.choose(nil)
@@ -274,7 +297,7 @@ extension DeskController {
   }
 
   private func delete() -> Bool {
-    if model.selectedMark != nil {
+    if !model.selectedMarks.isEmpty {
       model.deleteSelected()
     } else if let place = model.activeBlank {
       if model.answer(in: place) != nil, model.blank(at: place)?.kind == .tick {
@@ -296,7 +319,8 @@ extension DeskController {
       case .upArrow: CGSize(width: 0, height: 1)
       default: CGSize(width: 0, height: -1)
       }
-    guard model.selectedMark != nil else {
+    guard !model.selectedMarks.isEmpty else {
+      if event.modifierFlags.contains(.shift), extendSelection(key, event.modifierFlags) { return }
       userScrolls()
       let step: CGFloat = 56
       return scroll(to: CGPoint(x: origin.x + way.width * step, y: origin.y - way.height * step))
@@ -338,8 +362,12 @@ extension DeskController {
   func menu(for event: NSEvent) -> NSMenu? {
     guard let point = point(event) else { return nil }
     if let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil {
-      model.select(mark.id)
+      if !model.selectedMarks.contains(mark.id) { model.select(mark.id) }
+    } else {
+      selectWord(under: point)
     }
-    return DeskMenu.menu(for: model, at: point)
+    let menu = DeskMenu.menu(for: model, at: point)
+    if model.hasSelectedWords { addWordItems(to: menu) }
+    return menu
   }
 }

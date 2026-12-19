@@ -27,14 +27,19 @@ These are plain values. Pages are measured the way they are seen: upright, in po
 
 ### Marks
 
-A `Mark` has an identity that never changes and a kind: pen, highlighter, line, arrow, box, circle, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that.
+A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that.
 
 - `Stroke` smooths what the pointer reported, and no part of the line ends up more than a point from the hand. `CleanShape` says whether a rough stroke clearly was a line, arrow, box or circle, and says nothing when it is in doubt.
+- A `Highlight` is an area for each line of words it covers. The highlighter makes one where it begins on a word, and a free stroke everywhere else.
 - An `Answer` is a value, the places of its letters and the blank it belongs to. The core doesn't look for blanks. Letters are measured with `Lettering.font`.
 - A `Signature` is made of lines with a varying width and has no size until it is put on a line.
 - A `Blackout` says what was under it and why, if someone told it. The core never guesses either.
 
 When a page is turned its marks turn with it, words and signatures included.
+
+### Words on a page
+
+`PrintedText` is made from the words and lines that someone read on a page. It adds where each letter is, from the file if it has letters and from their usual widths if it is a scan, and which lines belong to a paragraph. `LetterPlaces` holds those places, for printed words as for typed ones. Selecting, copying, the highlighter and its handles all ask `PrintedText`, and it leaves out words under a black area whenever it is asked, so nobody has to remember that.
 
 ### Holding back
 
@@ -62,6 +67,8 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 
 Each mark has a layer of its own, drawn by `Mark.draw`. A drag only moves it, undo can show it going back, and the page under it never has to be drawn again. The line being drawn is a shape layer that is changed with each report of the pointer. It reaches 12 ms ahead of the last report, where the pointer will be when the line is seen.
 
+Words are selected without any tool. A `WordSelection` is where it began and where it ends, each a page and a number of letters, so it can reach over several pages. The words of a page are read by `PageTexts` in the background, once they may be needed, and the ones used last are remembered.
+
 Scrolling runs on the main thread. macOS would rather do it elsewhere, but then the margin would be a frame behind the paper.
 
 ### Typing on a page
@@ -82,7 +89,9 @@ A blank is measured on the page as it is seen and has an identity that stays the
 
 ### Sending
 
-`CheckedCopy` can only be made by making a copy and passing `LastLook`. `Outbox`, saving and dragging a page out take nothing else. `VisionReader` is the `WordReader` that macOS brings along.
+`CheckedCopy` can only be made by making a copy and passing `LastLook`. `Outbox`, saving, `Printing` and dragging a page out take nothing else. `VisionReader` is the `WordReader` that macOS brings along.
+
+Before that, the app looks on all pages for the words that are blacked out, and tells `LastLook` where they stand.
 
 ### Testing the window
 
@@ -108,6 +117,8 @@ Only after that does anything look at the pixels. Print and drawings are kept at
 ### The last look
 
 `LastLook.report` gets the finished bytes and what was asked for, and opens the bytes afresh. `CopyFile` reads every object in them without a PDF library, also ones nothing refers to. `CopyContent` follows the drawing instructions. `PageLook` draws each page and looks at it. The report says what they found. If it isn't what was asked for, there is a `CopyMismatch` and no report.
+
+The same words may stand in two places and be covered in one. `LeftPlaces` are the other ones: where someone found them before the copy was made, as long as they really are covered somewhere. If everything in the copy that says them stands in such a place and can be seen there, the report says so. If anything does not, the copy is stopped.
 
 It shares no code with `PrintedPage`, so that a mistake in one doesn't hide in the other.
 
@@ -143,7 +154,7 @@ The window, measured with `swift run -c release desk-check measure` on the same 
 | Moving a mark | 3.6 ms | 8.6 ms | 19 ms |
 | Typing a letter in a blank | 2.3 ms | | 7.3 ms |
 
-Each of the first two was late twice. From opening the file to a sharp first page it takes 53 ms. At 400% a page is sharp again 107 ms after it came to rest, and 90 of those are for seeing whether it has. The app uses 82 MB after opening, 191 MB after going through all pages in three ways, and 265 MB at the end, after magnifying to 400%. Going through the pages again and again adds nothing.
+Each of the first two was late twice. From opening the file to a sharp first page it takes 53 ms. At 400% a page is sharp again 107 ms after it came to rest, and 90 of those are for seeing whether it has. The app uses 86 MB after opening, 202 MB after going through all pages in three ways, and 275 MB at the end, after magnifying to 400%. Going through the pages again and again adds nothing.
 
 These numbers end where the compositor begins. How it feels in front of a real screen can't be measured this way.
 

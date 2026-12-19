@@ -170,6 +170,38 @@ struct AccessibilityTests {
     expectNames(question, atLeast: 2)
   }
 
+  @Test("Every page of the help is named, and its tools and keys are read in words")
+  func help() {
+    let keys = [HelpKeyGroup("File", [HelpKey("Send a Copy", "⇧⌘S")])]
+    func found(_ section: HelpSection) -> [Element] {
+      elements(of: HelpView(section: .constant(section), keys: keys, onReport: {}))
+    }
+    // The list of keys adds only a scroller, whose parts macOS doesn't name.
+    for section in HelpSection.allCases where section != .keys { expectNames(found(section), atLeast: 5) }
+    #expect(found(.tools).contains { $0.label.hasPrefix("Black out. ") && $0.value == "B" })
+    let all = found(.keys)
+    #expect(all.contains { $0.label == "Send a Copy" && $0.value == "Shift Command S" })
+    #expect(all.contains { $0.label == "Previous blank" && $0.value == "Shift Tab" })
+    #expect(all.contains { $0.label == "Move by 10 points" && $0.value.hasPrefix("Shift Left Arrow Right Arrow") })
+    let nowhere = elements(of: HelpView(section: .constant(.tools), keys: [], onReport: nil))
+    #expect(!nowhere.contains { $0.label == "Report a problem" })
+  }
+
+  @Test("About says what it is, and the sheet for a page says which numbers there are")
+  func aboutAndPage() {
+    let about = AboutView(name: "margin.", version: "0.1", icon: nil, licence: DisplayFont.licence, onSource: {})
+    let found = elements(of: about)
+    expectNames(found, atLeast: 2)
+    #expect(found.contains { $0.words.contains("Version 0.1") })
+    #expect(found.contains { $0.words.contains("GNU General Public License") })
+    #expect(found.contains { $0.words.contains("SIL Open Font License") })
+    #expect(DisplayFont.licence?.contains("SIL OPEN FONT LICENSE Version 1.1") == true)
+    #expect(AboutView.reflowed("TITLE\nOne line\nand more.\n\n-----\nNext") == "TITLE\nOne line and more.\n\nNext")
+    let page = elements(of: GoToPageSheet(current: 3, count: 12, onGo: { _ in }, onCancel: {}))
+    expectNames(page, atLeast: 3)
+    #expect(page.contains { $0.label == "Page number" && $0.value == "3" && $0.help.contains("1 to 12") })
+  }
+
   @Test("A message is read with its button")
   func message() {
     let message = MarginMessage(

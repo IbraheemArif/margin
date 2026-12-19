@@ -60,33 +60,44 @@ extension Packet {
 
   /// Adds pages of another file, or all of them, so that the first one ends up at `index`.
   public mutating func insert(
-    _ source: SourceFile, pages chosen: some Collection<Int>, at index: Int
+    _ source: SourceFile, pages chosen: some Collection<Int>, at index: Int,
+    during gesture: Gesture? = nil
   ) throws {
     let all = source.pages
     let new = chosen.filter(all.indices.contains).map { all[$0] }
     guard !new.isEmpty else { return }
-    try insert(new, at: index, named: new.count == 1 ? "Insert Page" : "Insert Pages")
+    try insert(
+      new, at: index, named: new.count == 1 ? "Insert Page" : "Insert Pages", during: gesture)
     sources.append(source)
   }
 
-  public mutating func insert(_ source: SourceFile, at index: Int) throws {
-    try insert(source, pages: 0..<source.pageCount, at: index)
+  public mutating func insert(
+    _ source: SourceFile, at index: Int, during gesture: Gesture? = nil
+  ) throws {
+    try insert(source, pages: 0..<source.pageCount, at: index, during: gesture)
   }
 
   /// Adds a photo or a scan as a page. Without a `size` in points it becomes a letter-size one.
-  public mutating func insert(_ picture: PagePicture, size: CGSize? = nil, at index: Int) throws {
+  public mutating func insert(
+    _ picture: PagePicture, size: CGSize? = nil, at index: Int, during gesture: Gesture? = nil
+  ) throws {
     let size = size ?? picture.pageSize
     guard Sheet.isUsable(size) else { throw Problem.pictureTooLarge }
-    try insert([Page(Sheet(picture, size: size))], at: index, named: "Insert Picture")
+    try insert(
+      [Page(Sheet(picture, size: size))], at: index, named: "Insert Picture", during: gesture)
   }
 
-  private mutating func insert(_ new: [Page], at index: Int, named name: String) throws {
+  private mutating func insert(
+    _ new: [Page], at index: Int, named name: String, during gesture: Gesture?
+  ) throws {
     guard everyPage.count + new.count <= Limits.pages else { throw Problem.tooManyPages }
     let place = place(for: index, among: pages)
     perform(
       name, on: new.count == 1 ? new[0].id : nil,
-      [.insert(new.enumerated().map { History.Placed(page: $0.element, index: place + $0.offset) })]
-    )
+      [
+        .insert(new.enumerated().map { History.Placed(page: $0.element, index: place + $0.offset) })
+      ],
+      during: gesture)
   }
 
   public mutating func move(_ id: Page.ID, to target: Int) { move([id], to: target) }
@@ -265,6 +276,17 @@ extension Packet {
     try change(id, "Move", during: gesture) { $0.moved(by: distance.width, distance.height) }
   }
 
+  /// The same for several marks at once. Each is kept on its own page.
+  public mutating func move(
+    marks ids: [Mark.ID], by distance: CGSize, during gesture: Gesture
+  ) throws {
+    for id in ids {
+      try change(id, "Move", named: ids.count > 1 ? "Move Marks" : nil, during: gesture) {
+        $0.moved(by: distance.width, distance.height)
+      }
+    }
+  }
+
   /// Drags a handle of a mark to `point`. Like a move, it starts from what the mark was when the
   /// gesture began, so that a drawing that is squeezed flat and pulled out again is as it was.
   public mutating func resize(
@@ -343,20 +365,23 @@ extension Packet {
 
   /// Puts a second one beside the first and returns its identity.
   @discardableResult
-  public mutating func duplicate(mark id: Mark.ID) throws -> Mark.ID {
+  public mutating func duplicate(mark id: Mark.ID, during gesture: Gesture? = nil) throws
+    -> Mark.ID
+  {
     guard let page = page(with: id), let mark = page[id] else { throw Problem.unusableMark }
-    let twin = Mark(mark.kind, ink: mark.ink, width: mark.width).moved(by: 12, -12)
-    try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: nil)
+    let twin = mark.twin.moved(by: 12, -12)
+    try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: gesture)
     return twin.id
   }
 
   private mutating func change(
-    _ id: Mark.ID, _ verb: String, during gesture: Gesture?, _ change: (Mark) -> Mark
+    _ id: Mark.ID, _ verb: String, named name: String? = nil, during gesture: Gesture?,
+    _ change: (Mark) -> Mark
   ) throws {
     guard let page = page(with: id), let now = page[id] else { throw Problem.unusableMark }
     let start = history.start(of: now, during: gesture)
     try put(
-      change(start), on: page.id, named: "\(verb) \(now.menuName.noun)", during: gesture,
+      change(start), on: page.id, named: name ?? "\(verb) \(now.menuName.noun)", during: gesture,
       startingFrom: start)
   }
 
@@ -392,11 +417,14 @@ extension Packet {
 }
 
 extension Mark {
+  /// The same mark once more, with an identity of its own.
+  public var twin: Mark { Mark(kind, ink: ink, width: width) }
+
   /// What it is called in the Edit menu, such as *Undo Draw Circle* and *Undo Move Circle*.
   fileprivate var menuName: (noun: String, adding: String) {
     switch kind {
     case .pen: ("Drawing", "Draw")
-    case .highlighter: ("Highlight", "Highlight")
+    case .highlighter, .highlight: ("Highlight", "Highlight")
     case .line: ("Line", "Draw Line")
     case .arrow: ("Arrow", "Draw Arrow")
     case .box: ("Box", "Draw Box")

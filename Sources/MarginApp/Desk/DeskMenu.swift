@@ -18,6 +18,10 @@ enum DeskMenu {
         menu.add("Delete") { model.deleteSelected() }
       }
       menu.addItem(.separator())
+    } else if model.selectedMarks.count > 1 {
+      menu.add("Duplicate") { model.duplicateSelected() }
+      menu.add("Delete") { model.deleteSelected() }
+      menu.addItem(.separator())
     }
     addPageItems(to: menu, model, [point.page.id])
     return menu

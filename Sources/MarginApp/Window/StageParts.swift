@@ -28,7 +28,7 @@ struct StripPart: View {
       onGo: { if let id = ids[$0] { model.go(to: id) } },
       onMove: { chosen, gap in model.movePages(chosen.compactMap { ids[$0] }, to: gap) },
       onInsert: { providers, index in
-        DroppedFiles.read(providers) { model.insert($0, at: index) }
+        DroppedFiles.read(providers) { model.insert(dropped: $0, at: index) }
       },
       onRemove: { chosen in model.holdBack(chosen.compactMap { ids[$0] }) },
       onCarryOut: { chosen in
@@ -53,6 +53,8 @@ private struct StripMenu: View {
     Divider()
     Button(isOne ? "Hold Back Page" : "Hold Back Pages") { model.holdBack(pages) }
       .disabled(pages.count >= model.packet.pages.count)
+    Divider()
+    Button(Words.current.menus.savePages(pages.count)) { model.send(aim: .save, only: pages) }
   }
 }
 

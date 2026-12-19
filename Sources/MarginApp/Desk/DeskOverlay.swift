@@ -3,16 +3,18 @@ import MarginCore
 import MarginUI
 
 /// What lies over the paper and isn't on it: the frame round a selected mark with its handles, the
-/// places that were found, and the selection and caret of text being typed. It is measured on the
-/// desk, so it stays as fine as it is however large the page is shown.
+/// words that are selected or were found, and the selection and caret of text being typed. It is
+/// measured on the desk, so it stays as fine as it is however large the page is shown.
 @MainActor
 final class DeskOverlay {
   private let found = StillLayer()
+  private let words = StillLayer()
   private let selection = StillLayer()
   private let frame = CAShapeLayer()
   private let handles = CAShapeLayer()
   private let caret = StillLayer()
   private let composing = CAShapeLayer()
+  private let drop = StillLayer()
   private(set) var caretFrame: CGRect?
   /// Colours the paper and leaves the letters as dark as they are.
   private static let ink = "multiplyBlendMode"
@@ -33,17 +35,24 @@ final class DeskOverlay {
     composing.lineWidth = 1
     caret.backgroundColor = Palette.find.cgColor
     caret.isHidden = true
-    for layer in [found, selection, frame, handles, composing, caret] { host.addSublayer(layer) }
+    drop.backgroundColor = Palette.sage.cgColor
+    drop.cornerRadius = 1.5
+    drop.isHidden = true
+    for layer in [found, words, selection, frame, handles, composing, caret, drop] {
+      host.addSublayer(layer)
+    }
   }
 
   func update(_ desk: DeskController) {
-    showSelectedMark(desk)
+    showSelectedMarks(desk)
+    showSelectedWords(desk)
     showFound(desk)
   }
 
-  // MARK: The selected mark
+  // MARK: The selected marks
 
-  private func showSelectedMark(_ desk: DeskController) {
+  private func showSelectedMarks(_ desk: DeskController) {
+    if desk.model.selectedMarks.count > 1 { return showSeveral(desk) }
     guard let (page, mark) = desk.model.selected, let sheet = desk.sheet(of: page.id) else {
       frame.isHidden = true
       handles.isHidden = true
@@ -53,10 +62,10 @@ final class DeskOverlay {
     handles.isHidden = false
     let isLine =
       switch mark.kind {
-      case .line, .arrow: true
+      case .line, .arrow, .highlight: true
       default: false
       }
-    // A line is held at its ends, and a box round it would only be in the way.
+    // These are held at their ends, and a box round them would only be in the way.
     frame.path =
       isLine
       ? nil : CGPath(rect: sheet.onDesk(mark.frame).insetBy(dx: -3.5, dy: -3.5), transform: nil)
@@ -71,6 +80,18 @@ final class DeskOverlay {
     handles.path = dots
   }
 
+  /// Only a frame round each. They can be moved together, but not be resized.
+  private func showSeveral(_ desk: DeskController) {
+    let frames = CGMutablePath()
+    for (page, mark) in desk.model.pickedMarks {
+      guard let sheet = desk.sheet(of: page.id) else { continue }
+      frames.addRect(sheet.onDesk(mark.frame).insetBy(dx: -3.5, dy: -3.5))
+    }
+    frame.path = frames
+    frame.isHidden = false
+    handles.isHidden = true
+  }
+
   /// Handles sit on the frame, which lies a little outside the mark.
   private static func outside(_ point: CGPoint, _ handle: Mark.Handle, by distance: CGFloat)
     -> CGPoint
@@ -82,6 +103,28 @@ final class DeskOverlay {
     return CGPoint(
       x: point.x + (left ? -distance : right ? distance : 0),
       y: point.y + (top ? -distance : bottom ? distance : 0))
+  }
+
+  // MARK: Selected words
+
+  private func showSelectedWords(_ desk: DeskController) {
+    words.sublayers?.forEach { $0.removeFromSuperlayer() }
+    for (page, letters) in desk.model.selectedLetters {
+      guard desk.pageLayers[page.id] != nil, let sheet = desk.sheet(of: page.id),
+        let text = desk.model.texts.text(on: page)
+      else { continue }
+      for area in text.areas(of: letters, except: page.blackAreas) {
+        add(sheet.onDesk(area), to: words)
+      }
+    }
+  }
+
+  private func add(_ area: CGRect, to layer: CALayer) {
+    let chosen = StillLayer()
+    chosen.frame = area
+    chosen.backgroundColor = Palette.find.opacity(0.24).cgColor
+    chosen.compositingFilter = Self.ink
+    layer.addSublayer(chosen)
   }
 
   // MARK: What was found
@@ -111,6 +154,16 @@ final class DeskOverlay {
     }
   }
 
+  // MARK: Files from outside
+
+  /// A line across the paper where they will go.
+  func showDrop(at line: CGRect?) {
+    drop.isHidden = line == nil
+    if let line { drop.frame = line }
+  }
+
+  var dropLine: CGRect? { drop.isHidden ? nil : drop.frame }
+
   // MARK: Typing
 
   /// - Parameters:
@@ -118,13 +171,7 @@ final class DeskOverlay {
   ///   - marked: Words an input method is still working on.
   func showTyping(caret place: CGRect?, selected: [CGRect], marked: [CGRect]) {
     selection.sublayers?.forEach { $0.removeFromSuperlayer() }
-    for area in selected {
-      let layer = StillLayer()
-      layer.frame = area
-      layer.backgroundColor = Palette.find.opacity(0.24).cgColor
-      layer.compositingFilter = Self.ink
-      selection.addSublayer(layer)
-    }
+    for area in selected { add(area, to: selection) }
     let lines = CGMutablePath()
     for area in marked {
       lines.addLines(

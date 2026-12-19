@@ -26,6 +26,12 @@ public enum DisplayFont {
     return system.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: size) } ?? system
   }
 
+  /// The licence of the font, which lies beside it.
+  public static let licence: String? = fileURL.flatMap {
+    try? String(
+      contentsOf: $0.deletingLastPathComponent().appending(path: "MarginDisplay-OFL.txt"), encoding: .utf8)
+  }
+
   private final class Marker {}
 
   /// Looks in the app's resources first. The accessor SwiftPM writes is not used: it looks beside `Contents`, where

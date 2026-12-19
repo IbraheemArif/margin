@@ -2,7 +2,7 @@
 
 A native PDF editor for Mac, for the everyday jobs: fill in a form, sign it, draw on a page, black something out, choose which pages to send.
 
-I needed this tool myself, and I hope it helps other people too. It is free, it runs on your Mac, and it never uploads your files: macOS doesn't let it use the network.
+I needed this tool myself, and I hope it helps other people too. It is free, it runs on your Mac, and it never uploads your files: macOS doesn't let it use the network. All it may do is read and write the files you choose, and print.
 
 > **This is an early version.** It does whole jobs from start to finish, but it has only been tried on made-up documents, and nobody independent has reviewed it. Please don't rely on it yet to remove sensitive information from a real document.
 
@@ -12,22 +12,23 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 
 - **Open** a PDF, also a locked one, or a photo of a page. Each has a window of its own, or a tab.
 - **Scroll and zoom** one long sheet of pages. They are drawn sharp at every size, also in a document with 500 pages.
-- **Draw** with a pen, a highlighter, arrows, boxes and circles. A rough circle, box, line or arrow becomes a clean one when you hold still for a moment.
+- **Select** the words of a page to copy them, look them up or mark them.
+- **Draw** with a pen, a highlighter, arrows, boxes and circles. A rough circle, box, line or arrow becomes a clean one when you hold still for a moment, and the highlighter follows the words it begins on.
 - **Type** on the page itself.
 - **Fill** in a form with Tab, one letter to a square where there are squares.
 - **Sign.** Draw your name once. After that, a click on a line puts it there.
-- **Black out** whole words, or any part of a page. If the same is written elsewhere, it offers to cover that too.
-- **Choose pages.** Reorder them, turn them, hold them back, add PDFs and photos, or drag a page out to Finder.
+- **Black out** whole words, or any part of a page. If the same is written elsewhere, it offers to cover that too, and says so once more before the copy is sent.
+- **Choose pages.** Reorder them, turn them, hold them back, drop PDFs and photos between them, save some as a PDF of their own, or drag a page out to Finder.
 - **The margin** beside the paper lists what still needs you and what you hold back, level with the place it is about.
 - **One last look.** Before a copy can be sent or saved, it is opened again and read back to you.
+- **Print** what would be sent, with the Mac's own print panel.
 - Undo without a limit, and everything can be done with the keyboard and with VoiceOver.
 
 ## What isn't there yet
 
 - **Finding blanks.** So far it only knows the blanks of its own sample form. On any other document, pick up Fill and click where you want to write.
 - **Keeping your work.** What you do, your details and your signature are kept until you quit. The window says so, and quitting asks first.
-- **Scans.** Find and the black bars know only words that are text in the PDF. Crooked pages can't be straightened yet.
-- Printing, and selecting the words of a page to copy them.
+- **Scans.** Find, selecting, the highlighter and the black bars know only words that are text in the PDF. Crooked pages can't be straightened yet.
 - Blacking out that keeps the rest of the text as it was. Today such a copy is made of pictures.
 
 ## Build it

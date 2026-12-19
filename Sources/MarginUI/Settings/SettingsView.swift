@@ -198,7 +198,8 @@ public struct SettingsView: View {
   }
 }
 
-private struct SectionButton: View {
+/// The name of a page, in the column beside it.
+struct SectionButton: View {
   let name: String
   let isOn: Bool
   let space: Namespace.ID

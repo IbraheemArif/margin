@@ -103,9 +103,18 @@ extension Words {
       send: "Send",
       sendAnyway: "Send anyway",
       save: "Save…",
+      print: "Print…",
+      printAnyway: "Print anyway",
       tryAgain: "Try again",
       goBack: "Go back",
-      needsLook: "needs a look"),
+      needsLook: "needs a look",
+      alsoWritten: "Also written",
+      alsoWrittenMessage: { text, pages in
+        let what = text.map { "“\($0)” is blacked out" } ?? "Some things are blacked out"
+        let (says, it) = (pages.count == 1 ? "says" : "say", text == nil ? "them" : "it")
+        return "\(what), but \(list(pages)) still \(says) \(it). Go back to cover \(it) there too, or leave \(it)."
+      },
+      part: { name, pages in pages.isEmpty ? name : "\(name), \(list(pages))" }),
     signature: Signature(
       title: "Sign once.",
       explanation: "Draw your name with one finger on the trackpad. Press any key when you are done.",
@@ -181,6 +190,38 @@ extension Words {
       },
       everythingStays: "Your PDFs and the copies you saved stay where they are. This can’t be undone.",
       goes: "This goes:"),
+    selecting: Selecting(
+      noWords: "There are no words on this page.",
+      noWordsDetail: "It may be a picture of a page. You can still draw on it.",
+      allWords: "All words on this page are selected."),
+    goToPage: GoToPage(
+      title: "Go to a page.",
+      explanation: { "Type a number from 1 to \($0)." },
+      field: "Page number",
+      go: "Go"),
+    menus: Menus(
+      copy: "Copy",
+      lookUp: { "Look Up “\($0)”" },
+      highlight: "Highlight",
+      print: "Print…",
+      savePages: { $0 == 1 ? "Save Page as PDF…" : "Save Pages as PDF…" },
+      goToPage: "Go to Page…",
+      helpMenu: "Help",
+      help: { "\($0) Help" },
+      report: "Report a Problem"),
+    help: englishHelp,
+    about: About(
+      title: { "About \($0)" },
+      version: { "Version \($0)" },
+      sentence: "Fill in, sign, mark and black out PDFs, and choose which pages to send. All of it on this Mac.",
+      licence:
+        "This is free software under the GNU General Public License, version 3 or later. You can use it, change it "
+        + "and share it, as long as what you share stays free too. It comes without any warranty. The whole licence "
+        + "lies beside the source code.",
+      font: "The serif is Margin Display, made from Source Serif 4. It has a licence of its own, the SIL Open Font "
+        + "License 1.1.",
+      source: "Source code",
+      readFont: "Licence of the font"),
     general: General(
       cancel: "Cancel",
       close: "Close",
@@ -188,6 +229,15 @@ extension Words {
       withKey: { "\($0) (\($1))" },
       message: "Message",
       problem: "Problem"))
+
+  /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
+  private static func list(_ pages: [Int]) -> String {
+    guard let first = pages.first, let last = pages.last else { return "" }
+    if pages.count == 1 { return "page \(first)" }
+    if pages.count > 2, last - first == pages.count - 1 { return "pages \(first) to \(last)" }
+    if pages.count > 6 { return "\(pages.count) pages" }
+    return "pages " + pages.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
+  }
 
   private static func keptParts(documents: Int, signatures: Int, details: Int) -> [String] {
     [

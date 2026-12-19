@@ -14,7 +14,8 @@ codesign --verify --strict "$app"
 signature="$(codesign --display --verbose=2 "$app" 2>&1)"
 [[ "$signature" =~ flags=[^[:space:]]*runtime ]] || fail "The hardened runtime is off."
 
-# Exactly the two that are meant to be there. A network entitlement would make this fail.
+# Exactly the three that are meant to be there: the sandbox, the files someone chooses, and printing.
+# A network entitlement would make this fail.
 asked="$(plutil -convert xml1 -o - "$project/Resources/Margin.entitlements")"
 given="$(codesign --display --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - -)"
 [[ "$given" == "$asked" ]] || fail "The entitlements are $given and should be $asked."
@@ -40,4 +41,4 @@ expected="./Contents/Info.plist
 [[ "$found" == "$expected" ]] ||
   fail "The app holds other files than it should. Delete it and build again. Found: $found"
 
-echo "$app is sandboxed, may only use files you choose, and can't use the network."
+echo "$app is sandboxed, may only use files you choose and print, and can't use the network."

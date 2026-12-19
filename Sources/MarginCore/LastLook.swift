@@ -20,11 +20,17 @@ public enum LastLook {
     public var blanks: [Blank]
     /// Whether the copy was made with a `WordReader`.
     public var isSearchable: Bool
+    /// Everywhere on the pages themselves where `heldWords` are written. Without them, a copy that
+    /// still says something that is blacked out is stopped, wherever it says it.
+    public var places: [Place]
 
-    public init(pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false) {
+    public init(
+      pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false, places: [Place] = []
+    ) {
       self.pages = pages
       self.blanks = blanks
       self.isSearchable = isSearchable
+      self.places = places
     }
   }
 
@@ -60,7 +66,13 @@ public enum LastLook {
     report.isPictures = Export.isPicturesOnly(request.pages)
     let held = request.pages.flatMap { $0.marks.compactMap { $0.blackout?.text } }
       .map(HeldText.init).filter { !$0.isEmpty }
-    var findings = look(atFile: CopyFile(copy), held: held, &report)
+    let left = held.map { (held: $0, places: LeftPlaces($0, in: request)) }
+      .filter { !$0.places.isEmpty }
+    let file = CopyFile(copy)
+    var findings = look(atFile: file, &report)
+    var pageFindings: [CopyMismatch.Finding] = []
+    /// How often each page may spell out what was left on it.
+    var spelled: [[String: Int]] = []
 
     // Pages don't depend on each other, and drawing them is what takes the time, so a few are
     // looked at together. Each thread opens the copy for itself: PDFKit isn't made for sharing.
@@ -77,22 +89,44 @@ public enum LastLook {
       DispatchQueue.concurrentPerform(iterations: group.count) { place in
         autoreleasepool {
           lookers[place].look(
-            at: start + place, for: request, held: held, isPictures: base.isPictures)
+            at: start + place, for: request, held: held, left: left, isPictures: base.isPictures)
         }
       }
       for looker in lookers.prefix(group.count) {
-        findings += looker.findings
+        pageFindings += looker.findings
+        spelled.append(looker.spelled)
         report.add(looker.report)
       }
       progress?(Double(start + group.count) / Double(request.pages.count))
     }
+    // Whatever it says in the text of the pages was looked at there. This is for everywhere else.
+    for text in held where text.isDistinct {
+      let known = known(text.original, spelled, in: file)
+      if file.contains(text.original, besides: known) {
+        findings.append(.heldText(text.original, page: nil))
+      }
+    }
+    findings += pageFindings
     guard findings.isEmpty else { throw CopyMismatch(findings) }
     return report
   }
 
+  /// How often the instructions of each page may say something, by the number of their object.
+  private static func known(
+    _ text: String, _ spelled: [[String: Int]], in file: CopyFile
+  ) -> [Int: Int] {
+    guard spelled.contains(where: { $0[text] ?? 0 > 0 }) else { return [:] }
+    let pages = zip(file.contentsOfPages, spelled).compactMap { contents, spelled -> (Int, Int)? in
+      guard contents.count == 1, let count = spelled[text], count > 0 else { return nil }
+      return (contents[0], count)
+    }
+    // Instructions that two pages share can't say something for only one of them.
+    return Dictionary(pages, uniquingKeysWith: { min($0, $1) })
+  }
+
   /// Copies have pages and nothing else, so each of these is something that shouldn't be there.
   private static func look(
-    atFile file: CopyFile, held: [HeldText], _ report: inout CopyReport
+    atFile file: CopyFile, _ report: inout CopyReport
   ) -> [CopyMismatch.Finding] {
     var (bookmarks, forms, others, pictures) = (0, 0, 0, 0)
     file.forEachDictionary { entries in
@@ -134,10 +168,6 @@ public enum LastLook {
     if !file.leftovers.isEmpty || (report.isPictures && pictures != report.pages) {
       findings.append(.leftovers)
     }
-    // Whatever it says in the text of the pages is looked at there. This is for everywhere else.
-    for text in held where text.isDistinct && file.contains(text.original) {
-      findings.append(.heldText(text.original, page: nil))
-    }
     return findings
   }
 }
@@ -151,6 +181,7 @@ private final class Looker: @unchecked Sendable {
   private(set) var findings: [CopyMismatch.Finding] = []
   /// Only about the page it looked at last.
   private(set) var report = CopyReport(pages: 0, bytes: 0)
+  private(set) var spelled: [String: Int] = [:]
 
   /// `uncropped` is the copy without its crops, if it has any.
   init(_ copy: Data, uncropped bytes: Data?) {
@@ -159,19 +190,24 @@ private final class Looker: @unchecked Sendable {
     uncropped = bytes.map(PDFDocument.init(data:)) ?? document
   }
 
-  func look(at index: Int, for request: LastLook.Request, held: [HeldText], isPictures: Bool) {
+  func look(
+    at index: Int, for request: LastLook.Request, held: [HeldText],
+    left: [(held: HeldText, places: LeftPlaces)], isPictures: Bool
+  ) {
     report = CopyReport(pages: 0, bytes: 0)
+    spelled = [:]
     let page = request.pages[index]
     guard let copied = document?.page(at: index), let uncut = uncropped?.page(at: index),
       let content = drawing?.page(at: index + 1),
       let look = PageLook(
         copied, uncropped: uncut, content, of: page, number: index + 1, isPictures: isPictures,
-        isSearchable: request.isSearchable)
+        isSearchable: request.isSearchable, left: left)
     else {
       findings = [.unreadable]
       return
     }
     findings = look.findings(held: held)
+    for (held, _) in left { spelled[held.original] = look.spelled(held) }
     look.describe(&report, blanks: request.blanks.filter { $0.page == page.id })
   }
 }
@@ -190,8 +226,11 @@ public struct CopyReport: Equatable, Sendable {
   public var blanksLeft: [LastLook.Blank] = []
   /// Black areas that were found to be solid.
   public var blackAreas = 0
+  /// Words that are blacked out in one place and can still be read in another, where they were
+  /// left.
+  public var alsoWritten: [Words] = []
   /// Words that are in the file although nobody sees them, as in the original.
-  public var unseenText: [UnseenText] = []
+  public var unseenText: [Words] = []
   /// Pages with text that is there to be found and not seen, such as the words of a scan.
   public var pagesWithInvisibleText: [Int] = []
   public var links = 0
@@ -206,11 +245,12 @@ public struct CopyReport: Equatable, Sendable {
     signedPages += page.signedPages
     blanksLeft += page.blanksLeft
     blackAreas += page.blackAreas
+    alsoWritten += page.alsoWritten
     unseenText += page.unseenText
     pagesWithInvisibleText += page.pagesWithInvisibleText
   }
 
-  public struct UnseenText: Equatable, Sendable {
+  public struct Words: Equatable, Sendable {
     public let page: Int
     public let text: String
   }

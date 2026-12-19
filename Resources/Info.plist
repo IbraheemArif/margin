@@ -23,6 +23,9 @@
 	<string>14.0</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
+	<!-- Where the project lives. "Report a Problem" adds /issues and opens it in the browser. -->
+	<key>MarginProjectAddress</key>
+	<string>https://github.com/IbraheemArif/margin</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

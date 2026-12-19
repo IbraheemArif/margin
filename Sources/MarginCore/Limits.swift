@@ -29,6 +29,7 @@ public enum Limits {
 
   public static let marksPerPage = 5_000
   public static let pointsPerMark = 20_000
+  static let linesPerHighlight = 2_000
   public static let textLength = 20_000
   /// What was under a black area can be a whole page of small print.
   public static let coveredTextLength = 100_000

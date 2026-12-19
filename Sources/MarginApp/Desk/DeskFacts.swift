@@ -18,7 +18,7 @@ extension DeskController {
   package var scrolledTo: CGPoint { origin }
   package var typedCaret: CGRect? { overlay.caretFrame }
   package var wordsAreMissing: Bool {
-    model.packet.pages.contains { pageLayers[$0.id] != nil && words[$0.id]?.look != $0.look }
+    model.packet.pages.contains { pageLayers[$0.id] != nil && model.texts.text(on: $0) == nil }
   }
   package func finishPictures() -> Bool { pictures.isComplete }
 }

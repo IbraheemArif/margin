@@ -6,7 +6,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 ## What is protected
 
-**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly one permission: to read and write the files that you pick, drop or open.
+**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
 
 **Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added, photos too, also by way of a link.
 
@@ -16,7 +16,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **What you put in is made anew.** A photo opened or added as a page is kept as pixels. What the camera wrote into it, such as where it was taken, is not.
 
-**Nothing goes out unseen.** Every copy is opened again and read before it can be sent, saved or dragged out of the window, and one that isn't what you asked for can't be. In the code only a copy that has passed can be handed to the parts that write files, so this can't be forgotten in a new place.
+**Nothing goes out unseen.** Every copy is opened again and read before it can be sent, saved, printed or dragged out of the window, and one that isn't what you asked for can't be. In the code only a copy that has passed can be handed to the parts that write files and print, so this can't be forgotten in a new place.
 
 **Hostile files have little to reach.** A PDF may be made to attack whoever opens it. The app doesn't follow links or run scripts in a PDF, and the sandbox limits what a successful attack could get at.
 
@@ -33,13 +33,15 @@ A copy with something blacked out has none of these problems. If they matter to 
 In every copy:
 
 - The size of a black box can hint at what was under it.
-- The same thing may be written somewhere else in the document. If it is text, the app finds it and offers to cover it as well, and the last look stops a copy that still says it. In a picture or a scan it can't notice that for you.
+- The same thing may be written somewhere else in the document. If it is text, the app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. Whether it may stay there is for you to decide. In a picture or a scan it can't notice that for you.
 - The file says when it was exported and with which version of macOS.
 - The original still has everything. Send the copy.
 
 ## The last look
 
-Before a copy goes out, the app reads it back and compares what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong you see what it was, and nothing is sent or saved.
+Before a copy goes out, the app reads it back and compares what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong you see what it was, and nothing is sent, saved or printed.
+
+Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they were found on the page before the copy was made, or where your own signature says them, and only if they can be seen there and no black touches them. Anywhere else they still stop the copy: under a black area, hidden, in the details of the file, or in a place nobody knew about. A page that is dragged out of the window has nobody to ask, so there they always stop it.
 
 It is a second pair of eyes and not a proof. These things it can't notice:
 
@@ -54,6 +56,22 @@ A copy made of pictures has no text. So the app lets macOS recognize the words i
 ## Files on their way
 
 Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over, when the window closes, when the app quits, and when it starts again after it was stopped in the middle.
+
+A PDF or a picture that you drop on the window without its file, from a web page for example, lies in the same folder until it was read. If you open it that way instead of adding it to a document, it stays there until the app quits.
+
+## On paper
+
+What is printed is a copy that passed the last look. The app makes it in memory and hands it to macOS, which keeps the pages and the name of the document until they are printed, and the name for longer, in the list of print jobs. Other people can see that list on a shared printer.
+
+The print panel belongs to macOS. It can save a PDF by itself, and what it saves is the same copy. But it doesn't know which file is your original, so if you give it that name and agree, it replaces it.
+
+## Words and marks you copy
+
+What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices. Words under a black area are never selected or copied, and a black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
+
+**Look Up** and **Services** in the menus hand the words you selected to macOS or to another app. That only happens when you choose them. Look Up is part of macOS, and may ask Apple about the words over the internet, depending on your settings.
+
+**Report a Problem** and **Source code** open a page in your browser. The app sends nothing along.
 
 ## Your work
 
@@ -77,7 +95,7 @@ The app can't protect you from other software on your Mac, from someone using yo
 
 ## How it is checked
 
-The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the two it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. All of it runs on every change.
+The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the three it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. All of it runs on every change.
 
 ## Telling me about a problem
 
