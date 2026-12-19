@@ -216,6 +216,7 @@ extension DeskController {
   func escape() {
     if callOffDrag() { return }
     if model.carried != nil { return model.putAwayCarried() }
+    if model.gridIsOpen { return model.gridIsOpen = false }
     if model.indexTab != nil { return model.openIndex(nil) }
     if model.typing != nil || model.activeBlank != nil {
       model.endTyping()

@@ -13,6 +13,7 @@ final class DocumentStage: NSView {
   private let margin: OverlayHost<MarginPart>
   private let tray: OverlayHost<TrayPart>
   private let messages: OverlayHost<MessagePart>
+  private let grid: OverlayHost<GridPart>
   /// It belongs to the window, and stays when the document goes.
   weak var bar: OverlayHost<BarPart>?
   private let flights: OverlayHost<FlightsView>
@@ -33,6 +34,7 @@ final class DocumentStage: NSView {
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
     flights = OverlayHost(
       FlightsView(flights: desk.flights, place: desk.place) { [unowned desk] in desk.paperTop })
+    grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.gridIsOpen = false })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
     // Between the paper and the scrollers, so that scrolling over the margin scrolls the paper and
@@ -44,7 +46,7 @@ final class DocumentStage: NSView {
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
-    for part in [flights, strip, tray, messages] as [NSView] { addSubview(part) }
+    for part in [flights, strip, tray, messages, grid] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
     desk.covers = { [weak self] in self?.tray.covered ?? [] }
@@ -67,6 +69,7 @@ final class DocumentStage: NSView {
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
     strip.frame = CGRect(x: 0, y: 0, width: Measure.strip, height: bounds.height)
     flights.frame = beside
+    grid.frame = bounds
     placeParts()
   }
 

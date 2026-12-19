@@ -116,6 +116,8 @@ public final class DocumentModel {
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
+  /// All pages are shown at a glance, over everything else.
+  public internal(set) var gridIsOpen = false
   /// How many pages lie side by side.
   public internal(set) var columns = 1
   /// Contents or notes are open in the place of the margin.

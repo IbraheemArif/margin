@@ -105,6 +105,7 @@ public enum MainMenu {
     let menu = NSMenu(title: "View")
     menu.item("Single Pages", #selector(DocumentWindowController.showOnePage(_:)), "1", [.command, .option])
     menu.item("Two Pages Side by Side", #selector(DocumentWindowController.showTwoPages(_:)), "2", [.command, .option])
+    menu.item("All Pages", #selector(DocumentWindowController.toggleGrid(_:)), "3", [.command, .option])
     menu.addItem(.separator())
     menu.item("Dark Paper", #selector(DocumentWindowController.toggleDarkPaper(_:)), "d", [.command, .option])
     menu.addItem(.separator())

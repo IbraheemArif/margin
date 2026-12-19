@@ -16,7 +16,7 @@ public struct PressableAreas: PreferenceKey {
 
 extension View {
   /// Says that clicks in this view's frame are for it, and not for what lies under it.
-  func answersToPointer(leading inset: CGFloat = 0) -> some View {
+  package func answersToPointer(leading inset: CGFloat = 0) -> some View {
     background {
       GeometryReader { proxy in
         let frame = proxy.frame(in: .named(PressableAreas.space))

@@ -136,6 +136,18 @@ extension WindowTests {
     }
   }
 
+  @Test("All pages can be seen at a glance, and Escape closes that first")
+  func allPages() async throws {
+    try await withChapters { hand in
+      let model = hand.model
+      hand.desk.model.gridIsOpen = true
+      hand.settle(0.5)
+      model.openIndex(.contents)
+      hand.press(.escape)
+      #expect(!model.gridIsOpen && model.indexTab == .contents)
+    }
+  }
+
   @Test("Two pages lie side by side, and each of them can be worked on")
   func twoPages() async throws {
     try await withChapters { hand in

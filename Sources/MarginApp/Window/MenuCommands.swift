@@ -58,6 +58,9 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(toggleDarkPaper(_:)):
       item.state = DarkPaper.isOn ? .on : .off
       return true
+    case #selector(toggleGrid(_:)):
+      item.state = model.gridIsOpen ? .on : .off
+      return true
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 ? .on : .off
       return true
@@ -171,6 +174,10 @@ extension DocumentWindowController: NSMenuItemValidation {
     if model.hasSelectedWords { return model.remarkOnSelectedWords() }
     let y = desk.place.scroll + desk.viewport.height / 3
     if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
+  }
+  @objc func toggleGrid(_ sender: Any?) {
+    model?.endTyping()
+    model?.gridIsOpen.toggle()
   }
   @objc func toggleDarkPaper(_ sender: Any?) {
     DarkPaper.isOn.toggle()
