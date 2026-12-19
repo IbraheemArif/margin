@@ -156,13 +156,27 @@ public enum BlackOutMode: String, CaseIterable, Identifiable, Sendable {
   public var id: Self { self }
 }
 
+/// What is seen in the place of something that was covered.
+public enum CoverColour: String, CaseIterable, Identifiable, Sendable {
+  case black
+  /// Like the paper around it, so that something else can be written there.
+  case paper
+
+  public var id: Self { self }
+}
+
 /// Everything the strip above the tray can change.
 public struct ToolOptions: Equatable, Sendable {
   public var draw: DrawOptions
   public var text: TextOptions
   public var blackOut: BlackOutMode
+  public var cover: CoverColour
 
-  public init(draw: DrawOptions = .init(), text: TextOptions = .init(), blackOut: BlackOutMode = .words) {
+  public init(
+    draw: DrawOptions = .init(), text: TextOptions = .init(), blackOut: BlackOutMode = .words,
+    cover: CoverColour = .black
+  ) {
+    self.cover = cover
     self.draw = draw
     self.text = text
     self.blackOut = blackOut

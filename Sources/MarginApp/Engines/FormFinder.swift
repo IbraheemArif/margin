@@ -76,16 +76,23 @@ struct FormFinder: FormReading {
   private func blank(from found: Blank, on page: Page, atDates: [Int: String]) -> FormBlank {
     let rect = found.rect
     let name = found.label ?? Self.name(of: found)
+    let isToSign = found.kind == .signature || Self.saysToSign(name) && (found.kind == .line || found.kind == .block)
     var blank = FormBlank(
       // The same place has the same name each time, whatever else is found on the page.
       id: "\(found.kind.rawValue) \(Int(rect.midX.rounded())) \(Int(rect.midY.rounded()))",
-      kind: FormBlank.Kind(rawValue: found.kind.rawValue) ?? .line, area: rect.applying(page.fromFile),
+      kind: isToSign ? .signature : FormBlank.Kind(rawValue: found.kind.rawValue) ?? .line,
+      area: rect.applying(page.fromFile),
       cells: found.cells.map { $0.applying(page.fromFile) }, name: name,
-      detail: Self.asksForCityAndPostcode(name) ? .cityAndPostcode : Self.detail(for: found.purpose))
+      detail: Self.asksForCityAndPostcode(name) ? .cityAndPostcode : Self.detail(for: found.purpose, label: name))
     // Nobody has to tick every box, so boxes don't count.
     blank.isOptional = found.kind == .tick || found.confidence < Self.counted
     if found.purpose == .date { blank.date = DateAsked(label: found.label ?? "", printed: atDates[found.order] ?? "") }
-    if found.kind == .line || found.kind == .block { blank.writing = Self.writing(in: found) }
+    if isToSign, !found.isRuled {
+      // In a box there is room on all sides, and no line to stand on.
+      blank.writing = FormBlank.Writing(size: 13, foot: blank.area.height * 0.14)
+    } else if found.kind == .line || found.kind == .block {
+      blank.writing = Self.writing(in: found)
+    }
     return blank
   }
 
@@ -122,14 +129,29 @@ struct FormFinder: FormReading {
     }
   }
 
+  /// *Sign within border* and *Sign here*. But *Signed at* asks for a place, and *Sign up for news* for nothing.
+  private static func saysToSign(_ label: String) -> Bool {
+    let words = label.lowercased().split { !$0.isLetter }.map(String.init)
+    guard words.first == "sign", words.count <= 7 else { return false }
+    return words.count == 1
+      || ["here", "within", "in", "inside", "on", "above", "below", "your", "and"].contains(words[1])
+  }
+
   private static func asksForCityAndPostcode(_ label: String) -> Bool {
     let words = Set(label.lowercased().split { !$0.isLetter }.map(String.init))
     return !words.isDisjoint(with: ["city", "town", "ort", "stadt", "ville", "ciudad", "plaats"])
       && !words.isDisjoint(with: ["zip", "postcode", "postal", "postleitzahl", "plz", "cp"])
   }
 
-  private static func detail(for purpose: Blank.Purpose?) -> DetailKind? {
-    switch purpose {
+  private static func detail(for purpose: Blank.Purpose?, label: String) -> DetailKind? {
+    // *Name/Nom* is the whole name in two languages, though *Nom* alone can be the last one.
+    let words = Set(label.lowercased().split { !$0.isLetter }.map(String.init))
+    if purpose == .familyName || purpose == .givenName, words.contains("name"),
+      words.isDisjoint(with: ["last", "family", "first", "given", "sur", "middle", "maiden", "famille"])
+    {
+      return .name
+    }
+    return switch purpose {
     case .name: .name
     case .phone: .phone
     case .email: .email

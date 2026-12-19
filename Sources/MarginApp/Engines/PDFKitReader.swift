@@ -84,21 +84,57 @@ public struct PDFKitReader: PageReading {
     var found: [FoundPlace] = []
     for page in pages {
       try Task.checkCancellation()
-      let words = try await words(on: page)
-      for start in words.indices {
-        var joined = ""
-        for end in start..<min(words.count, start + 8) {
-          joined += Self.plain(words[end].text)
-          if joined == wanted {
-            let part = Array(words[start...end])
-            found.append(
-              FoundPlace(
-                page: page.id, areas: part.areasByLine,
-                text: part.map(\.text).joined(separator: " ")))
-            break
+      let here = page.source.flatMap { file, index in
+        file.withPage(index) { content -> [FoundPlace] in
+          let text = content.string ?? ""
+          return Self.ranges(of: wanted, in: text).compactMap { range in
+            guard let selection = content.selection(for: range) else { return nil }
+            let areas = selection.selectionsByLine().map { $0.bounds(for: content).applying(page.fromFile) }
+            return FoundPlace(page: page.id, areas: areas, text: (text as NSString).substring(with: range))
           }
-          if !wanted.hasPrefix(joined) || joined.isEmpty { break }
         }
+      }
+      found += here ?? []
+      // What was written here is on the page as well.
+      found += page.marks.compactMap { mark in
+        let said = mark.answer?.value ?? mark.note?.text
+        guard let said, !Self.ranges(of: wanted, in: said).isEmpty else { return nil }
+        return FoundPlace(page: page.id, areas: [mark.frame], text: said)
+      }
+    }
+    return found
+  }
+
+  /// Where a text says something, as whole words and however it is spaced: `555-0104` and `555 0104` are the same, and
+  /// *Address* is also in *Address/Adresse*, but not in *addressed*.
+  static func ranges(of wanted: String, in text: String) -> [NSRange] {
+    var letters: [(plain: Character, start: Int, end: Int, begins: Bool)] = []
+    var place = 0
+    var isInWord = false
+    for character in text {
+      let length = character.utf16.count
+      let plain = Self.plain(String(character))
+      for (index, letter) in plain.enumerated() {
+        letters.append((letter, place, place + length, !isInWord && index == 0))
+      }
+      isInWord = !plain.isEmpty
+      place += length
+    }
+    let wanted = Array(wanted)
+    guard !wanted.isEmpty, letters.count >= wanted.count else { return [] }
+    var found: [NSRange] = []
+    var start = 0
+    while start + wanted.count <= letters.count {
+      let end = start + wanted.count
+      if letters[start].begins, end == letters.count || letters[end].begins,
+        (0..<wanted.count).allSatisfy({ letters[start + $0].plain == wanted[$0] }),
+        // Over a gap this wide it isn't one thing any more.
+        zip(letters[start..<end], letters[(start + 1)..<max(end, start + 1)]).allSatisfy({ $1.start - $0.end <= 3 })
+      {
+        found.append(NSRange(location: letters[start].start, length: letters[end - 1].end - letters[start].start))
+        start = end
+      } else {
+        start += 1
       }
     }
     return found

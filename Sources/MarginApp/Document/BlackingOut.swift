@@ -51,7 +51,23 @@ extension DocumentModel {
     }
   }
 
+  /// Covers it with the colour of the paper around it. It is gone from the copy as if it were black, but nobody looks
+  /// for the same elsewhere, because it isn't a secret.
+  private func whiteOut(_ parts: [(page: Page.ID, covers: [Cover])]) {
+    let gesture = Packet.Gesture()
+    change { packet in
+      for (id, covers) in parts {
+        guard let page = packet.pages.first(where: { $0.id == id }) else { continue }
+        for cover in covers {
+          let mark = Mark.whiteOut(cover.area, paper: page.paperColour(around: cover.area))
+          try packet.add(mark, to: id, during: gesture)
+        }
+      }
+    }
+  }
+
   private func blackOut(_ parts: [(page: Page.ID, covers: [Cover])]) {
+    if inHand.cover == .paper { return whiteOut(parts) }
     let gesture = Packet.Gesture()
     var made: Set<Mark.ID> = []
     let isDone = change { packet in
@@ -130,13 +146,14 @@ extension DocumentModel {
   // MARK: The same elsewhere
 
   private func offerTheSameElsewhere(_ text: String, as marks: Set<Mark.ID>) {
-    guard !text.isEmpty else { return }
+    let wanted = Telling.parts(of: text)
+    guard !wanted.isEmpty else { return }
     let pages = packet.pages
     let looks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
     Task { [engines, weak self] in
       var found: [FoundPlace] = []
       // A number gives something away without the words beside it.
-      for text in MarginCore.LastLook.heldWords(in: [text]) {
+      for text in wanted {
         let more = (try? await engines.pages.places(sameAs: text, in: pages)) ?? []
         self?.remember(more, sameAs: text)
         found += more.filter { place in !found.contains { $0.holds(place) } }
@@ -230,7 +247,7 @@ extension DocumentModel {
   /// Someone went back from a slip that says what is still written somewhere. All of that is offered
   /// again, whatever became of it before, also if it was never offered in this window.
   func offerAgain(after copy: CheckedCopy) {
-    let left = Set(copy.report.alsoWritten.map(\.text))
+    let left = Set(copy.report.alsoWritten.map(\.text).filter { !Telling.isOrdinary($0) })
     guard !left.isEmpty else { return }
     for index in offers.indices { offers[index].isDeclined = false }
     let black = copy.pages.flatMap(\.marks).compactMap { mark in

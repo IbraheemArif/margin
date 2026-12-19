@@ -229,7 +229,8 @@ extension Mark {
     case .answer: "Answer"
     case .signature: "Signature"
     case .blackout(let blackout):
-      "Blacked out" + (blackout.text.map { ", \($0.withoutLoosePunctuation)" } ?? "")
+      blackout.paper != nil
+        ? "Whited out" : "Blacked out" + (blackout.text.map { ", \($0.withoutLoosePunctuation)" } ?? "")
     }
   }
 }

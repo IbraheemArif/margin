@@ -20,8 +20,8 @@ public enum LastLook {
     public var blanks: [Blank]
     /// Whether the copy was made with a `WordReader`.
     public var isSearchable: Bool
-    /// Everywhere on the pages themselves where `heldWords` are written. Without them, a copy that
-    /// still says something that is blacked out is stopped, wherever it says it.
+    /// Everywhere on the pages themselves where `heldWords` are written. They are found again there even if whoever
+    /// reads the picture of a page can't read them.
     public var places: [Place]
 
     public init(
@@ -66,8 +66,9 @@ public enum LastLook {
     report.isPictures = Export.isPicturesOnly(request.pages)
     let held = request.pages.flatMap { $0.marks.compactMap { $0.blackout?.text } }
       .map(HeldText.init).filter { !$0.isEmpty }
-    let left = held.map { (held: $0, places: LeftPlaces($0, in: request)) }
-      .filter { !$0.places.isEmpty }
+    let all = held.map { (held: $0, places: LeftPlaces($0, in: request)) }
+    let left = all.filter { !$0.places.isEmpty }
+    let missed = Set(all.filter(\.places.isMissed).map(\.held.original))
     let file = CopyFile(copy)
     var findings = look(atFile: file, &report)
     var pageFindings: [CopyMismatch.Finding] = []
@@ -89,7 +90,7 @@ public enum LastLook {
       DispatchQueue.concurrentPerform(iterations: group.count) { place in
         autoreleasepool {
           lookers[place].look(
-            at: start + place, for: request, held: held, left: left, isPictures: base.isPictures)
+            at: start + place, for: request, held: held, left: left, missed: missed, isPictures: base.isPictures)
         }
       }
       for looker in lookers.prefix(group.count) {
@@ -192,7 +193,7 @@ private final class Looker: @unchecked Sendable {
 
   func look(
     at index: Int, for request: LastLook.Request, held: [HeldText],
-    left: [(held: HeldText, places: LeftPlaces)], isPictures: Bool
+    left: [(held: HeldText, places: LeftPlaces)], missed: Set<String>, isPictures: Bool
   ) {
     report = CopyReport(pages: 0, bytes: 0)
     spelled = [:]
@@ -206,9 +207,9 @@ private final class Looker: @unchecked Sendable {
       findings = [.unreadable]
       return
     }
-    findings = look.findings(held: held)
-    for (held, _) in left { spelled[held.original] = look.spelled(held) }
-    look.describe(&report, blanks: request.blanks.filter { $0.page == page.id })
+    findings = look.findings(held: held, missed: missed)
+    for held in held where held.isDistinct { spelled[held.original] = look.spelled(held) }
+    look.describe(&report, blanks: request.blanks.filter { $0.page == page.id }, held: held)
   }
 }
 

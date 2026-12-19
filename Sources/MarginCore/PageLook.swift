@@ -107,7 +107,8 @@ struct PageLook {
 
   // MARK: What must be true
 
-  func findings(held: [HeldText]) -> [CopyMismatch.Finding] {
+  /// - Parameter missed: The words that a black area was meant for and doesn't lie on.
+  func findings(held: [HeldText], missed: Set<String> = []) -> [CopyMismatch.Finding] {
     var findings: [CopyMismatch.Finding] = []
     let box = copied.bounds(for: .mediaBox)
     guard copied.rotation == 0, box.origin == .zero, abs(box.width - size.width) < 0.5,
@@ -121,6 +122,7 @@ struct PageLook {
 
     let said = HeldText.words(of: text)
     for held in held where held.isFound(amongWords: said) && !isOnlyLeft(held) {
+      if !missed.contains(held.original), isPlainToSee(held) { continue }
       findings.append(.heldText(held.original, page: number))
     }
     for mark in page.marks where !isSeen(mark) {
@@ -192,12 +194,27 @@ struct PageLook {
       }
   }
 
+  /// Whether it can be read everywhere the page says it. Someone can leave a word where it is, and is told that it is
+  /// there. What nobody can see is another matter: nobody could know that it is still in the copy.
+  private func isPlainToSee(_ held: HeldText) -> Bool {
+    let words = words
+    let said = held.places(amongWords: words.map(\.text))
+    return !said.isEmpty && said.allSatisfy { range in words[range].allSatisfy { isPlainToSee($0.area) } }
+  }
+
+  private func isPlainToSee(_ word: CGRect) -> Bool {
+    let middle = word.insetBy(dx: 0, dy: word.height * 0.25)
+    let whole = isPictures ? CGRect(origin: .zero, size: size) : shown
+    return !word.isNull && whole.contains(middle) && !black.contains { $0.intersects(middle) }
+      && !seen.isBlank(in: middle)
+  }
+
   /// How often the words are written out in the instructions that write what was left.
   func spelled(_ held: HeldText) -> Int {
     let (places, signatures) = (placesLeft(for: held), signatures(for: held))
     let wanted = Data(held.original.utf8)
     return content.texts.filter { text in
-      places.contains { isAt($0, text.area) }
+      isPlainToSee(text.area) || places.contains { isAt($0, text.area) }
         || signatures.contains { isPart(of: $0, text.area) }
     }.reduce(0) { $0 + $1.bytes.count(of: wanted) }
   }
@@ -303,7 +320,7 @@ struct PageLook {
 
   // MARK: What to say about it
 
-  func describe(_ report: inout CopyReport, blanks: [LastLook.Blank]) {
+  func describe(_ report: inout CopyReport, blanks: [LastLook.Blank], held: [HeldText]) {
     if text.contains(where: { $0.isLetter || $0.isNumber }) {
       report.searchablePages.append(number)
     }
@@ -311,12 +328,13 @@ struct PageLook {
       report.signedPages.append(number)
     }
     report.blackAreas += black.count
-    let said = left.isEmpty ? [] : HeldText.words(of: text)
+    let said = held.isEmpty ? [] : HeldText.words(of: text)
     // Where they can be seen, whether or not whoever read the picture could read them. And wherever
     // they were read: anywhere else they would have stopped the copy.
-    for (held, _) in left
-    where !placesLeft(for: held).isEmpty || held.isFound(amongWords: said) {
-      report.alsoWritten.append(CopyReport.Words(page: number, text: held.original))
+    for held in held where !held.isShort {
+      let words = CopyReport.Words(page: number, text: held.original)
+      guard !report.alsoWritten.contains(words) else { continue }
+      if !placesLeft(for: held).isEmpty || held.isFound(amongWords: said) { report.alsoWritten.append(words) }
     }
     if !isPictures {
       if content.texts.contains(where: \.isInvisible) {

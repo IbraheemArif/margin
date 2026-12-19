@@ -15,6 +15,7 @@ public struct MarginColumn: View {
   private let onDelete: (MarginNote.ID) -> Void
   private let onChoose: (MarginNote.ID, String) -> Void
   private let onEditDetails: () -> Void
+  private let onIgnore: (MarginNote.ID) -> Void
   private let onOffer: (MarginHead.Offer.ID) -> Void
   private let onPoint: (MarginNote.ID?) -> Void
 
@@ -33,6 +34,7 @@ public struct MarginColumn: View {
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void, onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
+    onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
     onOffer: @escaping (MarginHead.Offer.ID) -> Void = { _ in },
     onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }
   ) {
@@ -46,6 +48,7 @@ public struct MarginColumn: View {
     self.onDelete = onDelete
     self.onChoose = onChoose
     self.onEditDetails = onEditDetails
+    self.onIgnore = onIgnore
     self.onOffer = onOffer
     self.onPoint = onPoint
   }
@@ -144,6 +147,7 @@ public struct MarginColumn: View {
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },
             onDelete: { act(onDelete, note.id) },
             onChoose: { onChoose(note.id, $0) }, onEditDetails: onEditDetails,
+            onIgnore: { act(onIgnore, note.id) },
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()

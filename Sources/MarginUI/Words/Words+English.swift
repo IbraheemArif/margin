@@ -53,6 +53,11 @@ extension Words {
       wordsHelp: "Cover whole words",
       area: "Area",
       areaHelp: "Cover any part of the page",
+      coverColour: "Colour",
+      blackCover: "Black",
+      blackHelp: "Anyone can see that something was covered",
+      whiteOut: "White out",
+      whiteHelp: "Like the paper around it, to write something else there",
       options: { "Options for \($0)" }),
     pages: Pages(
       pages: "Pages",
@@ -122,7 +127,8 @@ extension Words {
       waiting: "waiting",
       beingFilled: "being filled",
       heldBack: "held back",
-      goHint: "Goes to it on the page."),
+      goHint: "Goes to it on the page.",
+      ignore: "Not needed"),
     elsewhere: Elsewhere(
       onPage: { "The same is written on page \($0)." },
       inPlaces: { "The same is written in \($0) more places." },

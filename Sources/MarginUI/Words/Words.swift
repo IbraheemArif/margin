@@ -221,6 +221,11 @@ public struct Words: Sendable {
     public var wordsHelp: String
     public var area: String
     public var areaHelp: String
+    public var coverColour: String
+    public var blackCover: String
+    public var blackHelp: String
+    public var whiteOut: String
+    public var whiteHelp: String
     public var options: @Sendable (_ tool: String) -> String
   }
 
@@ -283,6 +288,8 @@ public struct Words: Sendable {
     public var beingFilled: String
     public var heldBack: String
     public var goHint: String
+    /// Says that nothing belongs in a blank.
+    public var ignore: String
   }
 
   public struct Look: Sendable {

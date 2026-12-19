@@ -248,9 +248,11 @@ private struct Under {
     self.point = point
     self.clicks = clicks
     let tool = model.tool
-    mark = page.mark(at: place, within: point.near(2)) { $0.isLoose && !$0.isHighlighter }
+    // With a tool in hand, what is whited out is paper again, to write and draw on.
+    func isMeant(_ mark: Mark) -> Bool { mark.isLoose && (tool == nil || !mark.isWhiteOut) }
+    mark = page.mark(at: place, within: point.near(2)) { isMeant($0) && !$0.isHighlighter }
     blank = desk.blank(at: point)
-    nearMark = page.mark(at: place, within: point.near(6), where: \.isLoose)
+    nearMark = page.mark(at: place, within: point.near(6), where: isMeant)
     answer = page.mark(at: place, within: 0) { !$0.isLoose }
 
     let text = model.texts.text(on: page)

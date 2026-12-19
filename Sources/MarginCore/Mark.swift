@@ -62,8 +62,12 @@ public struct Blackout: Equatable, Sendable, Codable {
   public var text: String?
   /// Why it is held back, in words for the person, such as *The same number as on page 1*.
   public var reason: String?
+  /// The colour of the paper around it, if it is whited out: what was there is gone from the copy just the same, but
+  /// nobody is told that something was. Later marks lie on it. Nil for black.
+  public var paper: PaperColour?
 
-  public init(_ area: CGRect, text: String? = nil, reason: String? = nil) {
+  public init(_ area: CGRect, text: String? = nil, reason: String? = nil, paper: PaperColour? = nil) {
+    self.paper = paper
     self.area = area
     self.text = text
     self.reason = reason
@@ -113,8 +117,19 @@ extension Mark {
 extension Mark {
   public var isBlackout: Bool { blackout != nil }
 
-  public var blackout: Blackout? {
+  /// Only if it is black.
+  public var blackout: Blackout? { cover.flatMap { $0.paper == nil ? $0 : nil } }
+
+  /// An area that is left out of every copy, whether it is black or looks like the paper.
+  public var cover: Blackout? {
     if case .blackout(let blackout) = kind { blackout } else { nil }
+  }
+
+  public var isWhiteOut: Bool { cover?.paper != nil }
+
+  /// What is under it is gone from every copy, and `paper` is what it looks like there.
+  public static func whiteOut(_ area: CGRect, paper: PaperColour) -> Mark {
+    Mark(.blackout(Blackout(area, paper: paper)))
   }
 
   public var answer: Answer? {

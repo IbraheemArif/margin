@@ -111,6 +111,14 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A blank for a date offers *Today*, written the way the page asks for it. If the page doesn't say, the month has its name. A date that is about something else, such as *Date of accident*, offers it only once someone is in it.
 - *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo. Lines for a signature may be somebody else's, so it says to look at them.
 
+- Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
+
+## Covering and whiting out
+
+- *White out* covers with the colour of the paper around it, and what is written there later lies on it. What was there is gone from the copy, just like under black.
+- Words of the language, such as *Address*, are not looked for elsewhere, and never stop a copy. Names and numbers are, as whole words and however they are spaced.
+- If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for.
+
 ## Pages that go and pages that come
 
 - *Hold back* puts a page in the margin, and it can be put back at any time. *Delete* takes it away for good, also from the margin. There is no question, because the message offers undo and the file itself never changes.

@@ -211,7 +211,7 @@ extension Mark {
 }
 
 extension Page {
-  var blackAreas: [CGRect] { marks.compactMap { $0.blackout?.area } }
+  var blackAreas: [CGRect] { marks.compactMap { $0.cover?.area } }
 }
 
 extension DocumentModel {

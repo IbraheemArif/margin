@@ -64,6 +64,23 @@ public enum Papers {
     }
   }
 
+  /// Like many forms of an office: the same words in two languages on each page, and a box to sign in.
+  public static func office() -> Data {
+    pdf(2) { paper, number in
+      paper.write(number == 1 ? "Application" : "Second page", .display(26), at: (54, 80))
+      for (index, name) in ["Address/Adresse", "City/Ville", "Name/Nom", "Nora Ellis, applicant"].enumerated() {
+        let y = 130.0 + Double(index) * 50
+        paper.write(name, .plain(11), at: (54, y))
+        paper.line(54, y + 24, 300)
+      }
+      guard number == 1 else { return }
+      paper.write("Sign within border", .plain(10), at: (230, 420))
+      paper.box(CGRect(x: 120, y: 430, width: 320, height: 60), columns: 1)
+      paper.write("Date (YYYY-MM-DD)", .plain(9), at: (54, 530))
+      paper.box(CGRect(x: 54, y: 536, width: 150, height: 24), columns: 1)
+    }
+  }
+
   private static func agreementHead(_ paper: Paper, _ number: Int) {
     paper.write("Whitlock & Daughter", .serif(10.5, grey: 0.25), at: (54, 60))
     paper.write("Agreement 2046", .serif(10.5, grey: 0.25), right: (558, 60))

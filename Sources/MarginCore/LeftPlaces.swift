@@ -73,6 +73,8 @@ struct LeftPlaces {
   private static let room = (across: 1.5, up: 0.2)
 
   private var pages: [Page.ID: OnPage] = [:]
+  /// Someone found the words, and no black lies on any of them. That isn't a choice, it is a mistake.
+  private(set) var isMissed = false
 
   /// Only if the words really are under black somewhere. An area that says what it covers and lies
   /// beside it was a mistake, and no reason to let the words pass.
@@ -81,11 +83,14 @@ struct LeftPlaces {
     let black = Dictionary(
       request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) },
       uniquingKeysWith: { $1 })
+    var (isKnown, isHit) = (false, false)
     for text in Set(wanted) {
       let all = request.places.filter { Self.letters($0.text) == text && !$0.areas.isEmpty }
       let isCovered = all.contains { place in
         place.areas.allSatisfy { Self.isUnder(black[place.page] ?? [], $0) }
       }
+      isKnown = isKnown || !all.isEmpty
+      isHit = isHit || isCovered
       guard isCovered else { continue }
       for place in all {
         let near = black[place.page] ?? []
@@ -99,6 +104,7 @@ struct LeftPlaces {
         if !signatures.isEmpty { pages[page.id, default: OnPage()].signatures = signatures }
       }
     }
+    isMissed = isKnown && !isHit
   }
 
   var isEmpty: Bool { pages.isEmpty }

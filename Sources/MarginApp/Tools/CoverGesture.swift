@@ -61,7 +61,10 @@ final class CoverGesture: PointerGesture {
     layer.sublayers?.forEach { $0.removeFromSuperlayer() }
     for cover in covers {
       let black = StillLayer()
-      black.backgroundColor = CGColor(gray: 0, alpha: 0.8)
+      let isWhite = desk.model.inHand.cover == .paper
+      black.backgroundColor = CGColor(gray: isWhite ? 1 : 0, alpha: 0.8)
+      black.borderColor = CGColor(gray: 0.5, alpha: 0.7)
+      black.borderWidth = isWhite ? 0.5 : 0
       black.frame = CGRect(
         x: cover.area.minX, y: page.size.height - cover.area.maxY, width: cover.area.width,
         height: cover.area.height)

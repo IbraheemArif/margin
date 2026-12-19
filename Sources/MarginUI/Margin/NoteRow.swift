@@ -14,6 +14,8 @@ struct NoteRow: View, Equatable {
   /// One of the others was chosen.
   var onChoose: (String) -> Void = { _ in }
   var onEditDetails: () -> Void = {}
+  /// Nothing belongs there.
+  var onIgnore: () -> Void = {}
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
@@ -84,6 +86,20 @@ struct NoteRow: View, Equatable {
     .overlay(alignment: .leading) {
       if !note.isHeld {
         NoteArrow().offset(x: -13, y: -1)
+      }
+    }
+    .overlay(alignment: .trailing) {
+      if !note.isHeld, detail == nil, isActive || isPointedAt {
+        Button(action: onIgnore) {
+          Icon(.close, size: 12, weight: 1.2)
+            .foregroundStyle(theme.softOnMargin.color)
+            .frame(width: Measure.noteTrailing, height: 26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Words.current.margin.ignore)
+        .accessibilityLabel(Words.current.margin.ignore + ", " + note.title)
+        .transition(.opacity)
       }
     }
     .onHover {

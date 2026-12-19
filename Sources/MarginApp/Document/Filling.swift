@@ -115,7 +115,7 @@ extension DocumentModel {
     guard let page = page(place.page) else { return false }
     if blank.kind == .signature { return signature(on: place) == nil }
     return !page.marks.contains {
-      $0.answer?.blank == blank.id || $0.note?.stands(in: blank.area) == true
+      $0.answer?.blank == blank.id || $0.note?.stands(in: blank.area) == true || $0.isDrawn(in: blank.area)
     }
   }
 
@@ -407,8 +407,10 @@ extension DocumentModel {
 
   /// Says that an empty blank isn't one.
   public func ignore(_ place: BlankPlace) {
-    guard let blank = blank(at: place), isEmpty(blank, at: place) else { return }
+    guard let blank = blank(at: place) else { return }
     endTyping()
+    // With something in it, it is done already, and only has to be let go of.
+    guard isEmpty(blank, at: place) else { return }
     if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
       blankChanges.added[place.page]?.remove(at: index)
     } else {
@@ -489,6 +491,18 @@ extension FormBlank {
     return text.split(whereSeparator: isBreak)
       .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
       .joined(separator: " ")
+  }
+}
+
+extension Mark {
+  /// Whether it is a signature or something written by hand that stands in an area for the most part.
+  fileprivate func isDrawn(in area: CGRect) -> Bool {
+    switch kind {
+    case .signature, .pen: break
+    default: return false
+    }
+    let part = frame.intersection(area)
+    return !part.isNull && part.width * part.height > frame.width * frame.height * 0.5
   }
 }
 

@@ -109,8 +109,8 @@ struct LeftPlacesTests {
     let report = try look(at: copy, packet)
     #expect(report.alsoWritten == [.init(page: 2, text: text)])
     #expect(report.blackAreas == 1 && report.searchablePages == [1, 2, 3])
-    // Nobody looked, so nobody could know.
-    #expect(try findings(copy, packet, knowing: []).contains(.heldText(text, page: 2)))
+    // Nobody looked beforehand, and it says so all the same: the words can be read there.
+    #expect(try look(at: copy, packet, knowing: []).alsoWritten == [.init(page: 2, text: text)])
   }
 
   @Test func saysNothingOnceBothAreCovered() throws {
@@ -223,8 +223,9 @@ struct LeftPlacesTests {
     let name = Mark.signature(madeUpSignature, on: CGPoint(x: 100, y: 200), height: 60)
     try packet.add(name, to: packet.pages[2].id)
     let inside = CGPoint(x: name.frame.minX + 4, y: name.frame.midY - 6)
-    let found = try findings(tampered(packet, [(Self.number, inside)], on: 2), packet)
-    #expect(found.contains(.heldText(Self.number, page: 3)))
+    // It isn't taken for a part of the name, so the person is told about it.
+    let report = try look(at: tampered(packet, [(Self.number, inside)], on: 2), packet)
+    #expect(report.alsoWritten.contains(.init(page: 3, text: Self.number)))
   }
 
   @Test func whatWasTypedIsKnownWithItsPlace() throws {
@@ -260,11 +261,12 @@ struct LeftPlacesTests {
   @Test func stopsWordsAnywhereElse() throws {
     let packet = try covering(Self.held)
     let place = try spot(packet)
+    // Over words that can be seen it is named, on whichever page.
+    for page in [1, 2] {
+      let copy = try tampered(packet, [(Self.held, CGPoint(x: 75, y: 704))], on: page)
+      #expect(try look(at: copy, packet).alsoWritten.contains(.init(page: page + 1, text: Self.held)))
+    }
     for (extra, page) in [
-      // On a page where they never were, over words that can be seen.
-      (CGPoint(x: 75, y: 704), 2),
-      // On the right page, over another word.
-      (CGPoint(x: 75, y: 704), 1),
       // Where nothing can be seen.
       (CGPoint(x: 200, y: 300), 1),
       // Over the line they stand on, and under it.

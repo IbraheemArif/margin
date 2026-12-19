@@ -89,11 +89,28 @@ struct OptionStrip: View {
       } label: {
         OptionLabel(text: words.wordsOnly)
       }
+      .fixedSize()
       OptionButton(name: words.area, help: words.areaHelp, isOn: options.blackOut == .area) {
         options.blackOut = .area
       } label: {
         OptionLabel(text: words.area)
       }
+      .fixedSize()
+    }
+    OptionDivider()
+    OptionGroup(name: words.coverColour) {
+      OptionButton(name: words.blackCover, help: words.blackHelp, isOn: options.cover == .black) {
+        options.cover = .black
+      } label: {
+        OptionLabel(text: words.blackCover)
+      }
+      .fixedSize()
+      OptionButton(name: words.whiteOut, help: words.whiteHelp, isOn: options.cover == .paper) {
+        options.cover = .paper
+      } label: {
+        OptionLabel(text: words.whiteOut)
+      }
+      .fixedSize()
     }
   }
 }

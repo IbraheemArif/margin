@@ -85,7 +85,7 @@ extension SavedWork {
             held.append(place)
             // It may not be the one that was deleted, so it is in the margin, where someone sees it.
             isGone = nil
-          } else if shown != nil, marks.contains(where: \.isBlackout) {
+          } else if shown != nil, marks.contains(where: { $0.cover != nil }) {
             black.append(page.id)
           }
         }

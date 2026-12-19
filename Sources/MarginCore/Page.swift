@@ -85,7 +85,7 @@ public struct Page: Identifiable, Sendable {
   /// the ones used here.
   public var fromFile: CGAffineTransform { sheet.fromFile }
 
-  public var hasBlackout: Bool { marks.contains(where: \.isBlackout) }
+  public var hasBlackout: Bool { marks.contains { $0.cover != nil } }
   public var blackoutCount: Int { marks.count(where: \.isBlackout) }
 
   // MARK: Finding marks

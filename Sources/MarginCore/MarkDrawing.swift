@@ -66,7 +66,14 @@ extension Mark {
       context.addPath(placed.signature.outline)
       context.fillPath(using: .winding)
     case .blackout(let blackout):
-      context.setFillColor(CGColor(gray: 0, alpha: 1))
+      guard let paper = blackout.paper else {
+        context.setFillColor(CGColor(gray: 0, alpha: 1))
+        context.fill(blackout.area)
+        return
+      }
+      // With soft edges, a trace of the letters under it would be left along them.
+      context.setShouldAntialias(false)
+      context.setFillColor(paper.colour)
       context.fill(blackout.area)
     }
   }

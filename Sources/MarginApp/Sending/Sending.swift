@@ -230,7 +230,9 @@ extension DocumentModel {
     let unsigned = unsigned(on: ids)
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
-    let also = Set(report.alsoWritten.map(\.page)).sorted()
+    // That a word everybody uses stands elsewhere too is worth a line, and no reason to stop.
+    let telling = report.alsoWritten.filter { !Telling.isOrdinary($0.text) }
+    let also = Set(telling.map(\.page)).sorted()
     let blanks = max(report.blanksLeft.count, waiting - unsigned)
     var rows = [
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
@@ -246,8 +248,10 @@ extension DocumentModel {
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
       LookRow("Held back", Self.held(report.blackAreas, heldPageCount)),
     ]
-    if let also = Self.pages(also) {
-      rows.append(LookRow(words.alsoWritten, also, needsLook: true))
+    let white = copy.pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }
+    if white > 0 { rows.append(LookRow("Whited out", white == 1 ? "1 place" : "\(white) places")) }
+    if let pages = Self.pages(Set(report.alsoWritten.map(\.page)).sorted()) {
+      rows.append(LookRow(words.alsoWritten, pages, needsLook: !also.isEmpty))
     }
     if let behind = Self.staysBehind(copy.pages) { rows.append(LookRow(words.behind.row, behind)) }
     rows.append(
@@ -255,7 +259,7 @@ extension DocumentModel {
 
     // What is blacked out comes first. Nothing else can't be put right later.
     if !also.isEmpty {
-      let texts = Set(report.alsoWritten.map { $0.text.withoutLoosePunctuation })
+      let texts = Set(telling.map { $0.text.withoutLoosePunctuation })
       let text = texts.count == 1 ? texts.first : nil
       let message = words.alsoWrittenMessage(text, also)
       return .attention(rows, message: message, canSend: true)

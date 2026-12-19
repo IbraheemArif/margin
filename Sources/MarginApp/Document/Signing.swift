@@ -138,7 +138,13 @@ extension DocumentModel {
 extension Mark {
   /// It may rise above the space meant for it, as real ones do, and stands on the line.
   fileprivate static func signature(_ name: Signature, along blank: FormBlank) -> Mark {
-    Mark.signature(
+    // In a box it stays inside of it.
+    if let foot = blank.writing?.foot {
+      return Mark.signature(
+        name, on: CGPoint(x: blank.area.minX + 6, y: blank.area.minY + foot),
+        height: min(max(blank.area.height - 2 * foot, 12), 60), width: max(blank.area.width - 12, 24))
+    }
+    return Mark.signature(
       name, on: CGPoint(x: blank.area.minX + 6, y: blank.area.minY),
       height: min(max(blank.area.height * 1.25, 24), 52), width: max(blank.area.width - 12, 24))
   }

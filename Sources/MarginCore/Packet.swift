@@ -363,7 +363,7 @@ extension Packet {
   ) throws {
     guard let page = page(with: id), var mark = page[id] else { throw Problem.unusableMark }
     // A black area that is another colour would no longer be what it is.
-    guard !mark.isBlackout else { throw Problem.unusableMark }
+    guard mark.cover == nil else { throw Problem.unusableMark }
     if let ink { mark.ink = ink }
     if let width { mark.width = width }
     if let textSize, case .text(let note) = mark.kind {
@@ -453,7 +453,7 @@ extension Packet {
   ) throws {
     guard let page = pages.first(where: { $0.id == id }) else { throw Problem.unusableMark }
     var mark = mark
-    if var blackout = mark.blackout {
+    if var blackout = mark.cover {
       let edges = [blackout.area.minX, blackout.area.minY, blackout.area.maxX, blackout.area.maxY]
       // Cutting it would turn a place that can't be known into one that looks right.
       guard edges.allSatisfy(\.isFinite) else { throw Problem.unusableMark }
@@ -497,7 +497,7 @@ extension Mark {
     case .text: ("Text", "Add Text")
     case .answer: ("Answer", "Fill In")
     case .signature: ("Signature", "Sign")
-    case .blackout: ("Black Area", "Black Out")
+    case .blackout(let area): area.paper == nil ? ("Black Area", "Black Out") : ("White Area", "White Out")
     }
   }
 }
