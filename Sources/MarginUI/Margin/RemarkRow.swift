@@ -89,6 +89,25 @@ struct RemarkRow: View, Equatable {
       .accessibilityElement(children: .combine)
       .accessibilityAction(named: words.write, onWrite)
       .accessibilityAction(named: words.delete, onDelete)
+    case .comment(let text):
+      VStack(alignment: .leading, spacing: 2) {
+        HStack(spacing: 5) {
+          Image(systemName: "text.bubble").font(.system(size: 10.5))
+          Text(note.title.isEmpty ? words.comment : note.title).font(theme.font(.second)).lineLimit(1)
+        }
+        .foregroundStyle(theme.softOnMargin.color)
+        .frame(height: theme.line(16))
+        Text(text)
+          .font(.system(size: Self.remarkSize * theme.textScale))
+          .foregroundStyle(theme.text.color)
+          .lineLimit(6)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+      .onTapGesture(perform: onGo)
+      .help(text)
+      .accessibilityElement(children: .combine)
     case .writing(let quote):
       VStack(alignment: .leading, spacing: 3) {
         if let quote { quoted(quote) }
@@ -122,7 +141,7 @@ struct RemarkRow: View, Equatable {
 
   /// Worked out before it is on the screen, like that of every note.
   @MainActor
-  static func height(quote: String?, remark: String?, scale: CGFloat) -> CGFloat {
+  static func height(quote: String?, remark: String?, scale: CGFloat, most: Int = mostLines) -> CGFloat {
     func high(_ text: String, _ font: NSFont, _ most: CGFloat) -> CGFloat {
       let area = (text as NSString).boundingRect(
         with: CGSize(width: room - 8, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -134,7 +153,7 @@ struct RemarkRow: View, Equatable {
       plain.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: quoteSize * scale) } ?? plain
     let line = ceil(plain.ascender - plain.descender + plain.leading)
     let top = quote.map { high("“" + $0 + "”", serif, ceil(line * 2)) } ?? 0
-    let below = remark.map { high($0, plain, line * CGFloat(mostLines)) } ?? 0
+    let below = remark.map { high($0, plain, line * CGFloat(most)) } ?? 0
     return max(top + below + (top > 0 && below > 0 ? 3 : 0), 18)
   }
 }

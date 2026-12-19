@@ -123,6 +123,7 @@ public final class DocumentModel {
   /// Someone closed the list of what was found, and only wants the arrows.
   var foundListIsClosed = false
   var chapters: [ObjectIdentifier: [Chapter]] = [:]
+  var comments: [ObjectIdentifier: [Int: [PageComment]]] = [:]
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
@@ -253,6 +254,7 @@ public final class DocumentModel {
       readNewPages()
       readTitles()
       readChapters()
+      readComments()
     }
   }
 

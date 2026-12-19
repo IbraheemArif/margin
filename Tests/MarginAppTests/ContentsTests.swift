@@ -104,6 +104,38 @@ extension WindowTests {
     }
   }
 
+  @Test("Comments by others stand beside their place, and not those under black")
+  func comments() async throws {
+    try await Desk.onRunLoop {
+      let document = try #require(PDFDocument(data: Papers.report(2)))
+      let page = try #require(document.page(at: 1))
+      for (index, (name, text)) in [("Olive Penn", "Is this the right sum?"), ("", "Second")].enumerated() {
+        let note = PDFAnnotation(
+          bounds: CGRect(x: 100, y: 600 - CGFloat(index) * 200, width: 20, height: 20), forType: .text,
+          withProperties: nil)
+        (note.contents, note.userName) = (text, name)
+        page.addAnnotation(note)
+      }
+      let file = FileManager.default.temporaryDirectory.appending(path: "comments-\(UUID().uuidString).pdf")
+      try #require(document.write(to: file))
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand()
+      defer { hand.close() }
+      #expect(hand.open(file))
+      #expect(hand.wait { hand.desk.margin.notes.count == 2 })
+      let note = try #require(hand.desk.margin.notes.first)
+      #expect(note.title == "Olive Penn" && note.kind == .comment("Is this the right sum?"))
+      let id = hand.model.packet.pages[1].id
+      hand.model.blackOut([Cover(area: CGRect(x: 90, y: 390, width: 60, height: 40))], on: id)
+      #expect(hand.model.commentFacts.count == 1)
+      // They don't go out with a copy, and can't be changed here.
+      let copy = try Export.data(for: [hand.model.packet.pages[0]])
+      #expect(PDFDocument(data: copy)?.page(at: 0)?.annotations.isEmpty == true)
+      hand.model.delete(pages: [id])
+      #expect(hand.model.commentFacts.isEmpty)
+    }
+  }
+
   @Test("Two pages lie side by side, and each of them can be worked on")
   func twoPages() async throws {
     try await withChapters { hand in

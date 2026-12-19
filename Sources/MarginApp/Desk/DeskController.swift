@@ -102,6 +102,7 @@ public final class DeskController: NSObject, DeskShowing {
     model.readNewPages()
     model.readTitles()
     model.readChapters()
+    model.readComments()
     followDetails()
   }
 

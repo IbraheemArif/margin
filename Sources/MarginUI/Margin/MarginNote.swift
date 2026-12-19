@@ -37,6 +37,8 @@ public struct MarginNote: Identifiable, Equatable {
     case savable
     /// Highlighted words, with what the person wrote beside them, or a remark beside a place on the page.
     case marked(quote: String?, remark: String?)
+    /// What somebody else wrote. `title` is their name.
+    case comment(String)
     /// A remark that is being written. `title` is what it says so far.
     case writing(quote: String?)
     /// Words that are selected, and what can be done with them.
@@ -79,14 +81,14 @@ public struct MarginNote: Identifiable, Equatable {
   var isHeld: Bool {
     switch kind {
     case .heldDetail, .heldPage: true
-    case .waiting, .suggestion, .savable, .today, .marked, .writing, .chosen: false
+    case .waiting, .suggestion, .savable, .today, .marked, .writing, .chosen, .comment: false
     }
   }
 
   /// Whether it is the person's own, and waits for nothing.
   var isOwn: Bool {
     switch kind {
-    case .marked, .writing, .chosen: true
+    case .marked, .writing, .chosen, .comment: true
     default: false
     }
   }
@@ -94,7 +96,7 @@ public struct MarginNote: Identifiable, Equatable {
   /// The word on its button, if it has one.
   var buttonTitle: String? {
     switch kind {
-    case .waiting, .marked, .writing, .chosen: nil
+    case .waiting, .marked, .writing, .chosen, .comment: nil
     case .suggestion: Words.current.margin.use
     case .today: Words.current.margin.today
     case .savable: Words.current.margin.save
@@ -135,6 +137,8 @@ final class NoteMeasure {
   func height(of note: MarginNote, isActive: Bool, scale: CGFloat) -> CGFloat {
     switch note.kind {
     case .chosen: return (30 * scale).rounded()
+    case .comment(let text):
+      return RemarkRow.height(quote: nil, remark: text, scale: scale, most: 6) + (18 * scale).rounded()
     case .marked(let quote, let remark): return RemarkRow.height(quote: quote, remark: remark, scale: scale)
     case .writing(let quote):
       return RemarkRow.height(quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale) + 8

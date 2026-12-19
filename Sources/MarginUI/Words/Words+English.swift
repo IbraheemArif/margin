@@ -321,7 +321,7 @@ extension Words {
       whereToPut: "Click where it should go."),
     remarks: Remarks(
       highlight: "Highlight", note: "Note", hint: "Write a note", write: "Write a note", delete: "Delete",
-      menu: "Add Note", staysHere: "Notes stay on this Mac. They are never in a copy."),
+      menu: "Add Note", comment: "Comment", staysHere: "Notes stay on this Mac. They are never in a copy."),
     index: Index(
       contents: "Contents", marks: "Your notes", found: "Found", close: "Close",
       noContents: "This PDF brings no table of contents. Bookmarks you add are listed here.",

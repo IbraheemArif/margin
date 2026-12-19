@@ -11,6 +11,8 @@ public enum NoteTarget: Hashable, Sendable {
   /// A highlight or a remark.
   case mark(Mark.ID)
   case chosenWords
+  /// One by somebody else: its page, its number there, and where it is.
+  case comment(Page.ID, Int, CGRect)
 
   var id: String {
     switch self {
@@ -18,6 +20,7 @@ public enum NoteTarget: Hashable, Sendable {
     case .held(let id): id.uuidString
     case .mark(let id): "mark " + id.uuidString
     case .chosenWords: "chosen"
+    case .comment(let page, let number, _): "comment \(page) \(number)"
     }
   }
 }
@@ -49,7 +52,7 @@ struct NoteFact: Equatable {
 extension DocumentModel {
   /// Everything that waits for the person, and everything held back.
   var noteFacts: [NoteFact] {
-    waitingFacts + heldFacts + ownFacts
+    waitingFacts + heldFacts + ownFacts + commentFacts
   }
 
   /// How many things still need the person.
@@ -161,6 +164,7 @@ extension DocumentModel {
       if !mark.isPlace { select(id) }
       desk?.reveal(page.id, mark.frame, isGentle: true)
     case .chosenWords: break
+    case .comment(let page, _, let area): desk?.reveal(page, area, isGentle: true)
     case .held(let id):
       desk?.takeKeyboard()
       guard let page = packet.page(with: id), let mark = page[id] else {

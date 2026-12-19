@@ -150,6 +150,8 @@ public struct Words: Sendable {
     public var write: String
     public var delete: String
     public var menu: String
+    /// Of somebody whose name the file doesn't say.
+    public var comment: String
     public var staysHere: String
   }
 
