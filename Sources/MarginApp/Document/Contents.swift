@@ -1,0 +1,171 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import MarginCore
+import MarginUI
+import PDFKit
+
+// What the document holds: its chapters, the person's bookmarks, and all they marked and wrote.
+
+/// A line of the table of contents that a PDF brings along.
+struct Chapter: Equatable, Sendable {
+  let title: String
+  let level: Int
+  /// Counted from 0 in its file.
+  let page: Int
+}
+
+extension SourceFile {
+  private static let mostChapters = 3_000
+
+  func chapters() -> [Chapter] {
+    withPage(0) { page -> [Chapter] in
+      guard let document = page.document, let root = document.outlineRoot else { return [] }
+      var found: [Chapter] = []
+      func read(_ outline: PDFOutline, _ level: Int) {
+        guard level < 8 else { return }
+        for index in 0..<outline.numberOfChildren where found.count < Self.mostChapters {
+          guard let child = outline.child(at: index) else { continue }
+          let goal = child.destination?.page ?? (child.action as? PDFActionGoTo)?.destination.page
+          let title = (child.label ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+          if let goal, !title.isEmpty {
+            let place = document.index(for: goal)
+            if place != NSNotFound {
+              found.append(Chapter(title: String(title.prefix(200)), level: level, page: place))
+            }
+          }
+          read(child, level + 1)
+        }
+      }
+      read(root, 0)
+      return found
+    } ?? []
+  }
+}
+
+extension DocumentModel {
+  /// Looks for chapters in files that weren't asked yet.
+  func readChapters() {
+    for file in packet.sources where chapters[ObjectIdentifier(file)] == nil {
+      chapters[ObjectIdentifier(file)] = []
+      Task { [weak self] in
+        guard let found = try? await aside(at: .utility, { file.chapters() }), !found.isEmpty, let self else { return }
+        chapters[ObjectIdentifier(file)] = found
+        desk?.handChanged()
+      }
+    }
+  }
+
+  /// The chapters where their pages are now, and the bookmarks among them.
+  var contents: [(item: IndexItem, page: Page.ID)] {
+    var places: [ObjectIdentifier: [Int: Int]] = [:]
+    for (number, page) in packet.pages.enumerated() {
+      guard let (file, index) = page.source else { continue }
+      places[ObjectIdentifier(file), default: [:]][index] = number
+    }
+    var all: [(number: Int, isBookmark: Bool, item: IndexItem)] = []
+    for file in packet.sources {
+      let key = ObjectIdentifier(file)
+      for (count, chapter) in (chapters[key] ?? []).enumerated() {
+        guard let number = places[key]?[chapter.page] else { continue }
+        all.append(
+          (
+            number, false,
+            IndexItem(
+              id: "\(key.hashValue) \(count)", kind: .chapter(level: chapter.level), title: chapter.title,
+              page: number + 1)
+          ))
+      }
+    }
+    for (number, page) in packet.pages.enumerated() where bookmark(on: page) != nil {
+      all.append(
+        (
+          number, true,
+          IndexItem(
+            id: "bookmark \(page.id)", kind: .bookmark,
+            title: pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 } ?? Words.current.pages.page(number + 1),
+            page: number + 1)
+        ))
+    }
+    // As they come in the document. A bookmark stands before the chapter that begins on its page.
+    all = all.enumerated().sorted {
+      ($0.element.number, $0.element.isBookmark ? 0 : 1, $0.offset) < (
+        $1.element.number, $1.element.isBookmark ? 0 : 1, $1.offset
+      )
+    }.map(\.element)
+    let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
+    if let current = all.lastIndex(where: { !$0.isBookmark && $0.number <= here }) {
+      all[current].item.isCurrent = true
+    }
+    return all.map { ($0.item, packet.pages[$0.number].id) }
+  }
+
+  /// The chapter that is being read, for the line under the number of the page.
+  var chapterInView: String? {
+    guard chapters.values.contains(where: { !$0.isEmpty }) else { return nil }
+    return contents.first { $0.item.isCurrent }?.item.title
+  }
+
+  /// All highlights and remarks, from the first page to the last and from the top of each to its foot.
+  var markedItems: [(item: IndexItem, mark: Mark.ID)] {
+    packet.pages.enumerated().flatMap { number, page in
+      page.marks.filter { $0.highlight != nil || $0.remark != nil }
+        .sorted { ($0.frame.maxY, -$0.frame.minX) > ($1.frame.maxY, -$1.frame.minX) }
+        .map { mark in
+          let quote = mark.isPlace ? nil : quote(of: mark, on: page)
+          let item = IndexItem(
+            id: "mark " + mark.id.uuidString, kind: .mark(quote: quote, remark: mark.remark), title: quote ?? "",
+            page: number + 1)
+          return (item, mark.id)
+        }
+    }
+  }
+
+  /// Opens the contents or the notes, or closes both.
+  public func openIndex(_ tab: IndexTab?) {
+    endTyping()
+    indexTab = tab
+    if tab == .marks { readMarkedPages() }
+  }
+
+  // MARK: Bookmarks
+
+  /// A bookmark is a place on a page with nothing beside it.
+  private func bookmark(on page: Page) -> Mark? { page.marks.first { $0.isPlace && $0.remark == nil } }
+
+  public var isBookmarked: Bool { currentPage.flatMap { page($0) }.flatMap(bookmark) != nil }
+
+  public func toggleBookmark() {
+    guard let page = currentPage.flatMap({ page($0) }) else { return }
+    if let mark = bookmark(on: page) {
+      change { $0.delete(marks: [mark.id]) }
+    } else {
+      let area = CGRect(x: max(page.size.width - 24, 0), y: max(page.size.height - 24, 0), width: 16, height: 16)
+      change { try $0.add(Mark(.place(area)), to: page.id) }
+    }
+    desk?.handChanged()
+  }
+
+  // MARK: Copying them
+
+  /// Everything the person marked and wrote, as a text for elsewhere.
+  var marksAsText: String {
+    var lines: [String] = []
+    var page = 0
+    for (item, _) in markedItems {
+      if item.page != page {
+        page = item.page
+        lines.append((lines.isEmpty ? "" : "\n") + Words.current.pages.page(page))
+      }
+      guard case .mark(let quote, let remark) = item.kind else { continue }
+      if let quote { lines.append("“\(quote)”") }
+      if let remark { lines.append((quote == nil ? "" : "  ") + remark) }
+    }
+    return lines.joined(separator: "\n")
+  }
+
+  /// Reads every page that something is highlighted on, so that the words are known and not only those in view.
+  func readMarkedPages() {
+    for page in packet.pages where page.marks.contains(where: { $0.highlight != nil }) { texts.read(page) }
+  }
+}

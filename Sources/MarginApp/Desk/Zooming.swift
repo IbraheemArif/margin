@@ -67,6 +67,19 @@ extension DeskController {
   /// counts.
   var zoomGoal: CGFloat { isZooming ? zoom(by: rule) : layout.zoom }
 
+  /// Lays this many pages side by side, as large as they fit, and stays at the page that is being read.
+  func show(columns: Int) {
+    guard model.columns != columns else { return }
+    let page = model.currentPage
+    model.columns = columns
+    rule = columns > 1 ? .width : .opening
+    glider.stop()
+    lay(out: makeLayout(zoom: zoom(by: rule)), keeping: nil, moves: false)
+    if let page { reveal(page, nil, isGentle: false) }
+    showVisible()
+    handChanged()
+  }
+
   /// Takes a size that goes with the window from now on.
   func follow(_ rule: ZoomRule, around point: CGPoint? = nil) {
     if rule == .page, let sheet = model.currentPage.flatMap({ sheet(of: $0) }) {

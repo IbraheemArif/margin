@@ -45,6 +45,10 @@ public struct DeskLayout: Equatable, Sendable {
   /// The right edge of every page, which the margin is attached to.
   public let paperRight: CGFloat
   public let paperWidth: CGFloat
+  /// How many pages lie side by side.
+  public let columns: Int
+  /// The upper and the lower edge of the row each page is in. Its own may be higher.
+  private let rows: [ClosedRange<CGFloat>]
   public let size: CGSize
 
   /// The desk to be seen beside the paper, if there is any room at all.
@@ -59,14 +63,18 @@ public struct DeskLayout: Equatable, Sendable {
   ///     smaller, or it would push all the others under the margin. Without it, the widest page decides.
   ///   - pixels: How many pixels of the screen make a point.
   public init(
-    pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, zoom: CGFloat, viewport: CGSize, pixels: CGFloat = 2
+    pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, columns: Int = 1, zoom: CGFloat, viewport: CGSize,
+    pixels: CGFloat = 2
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
     self.viewport = viewport
     paperTop = Self.paperTop(for: viewport.height)
     let widest = usual ?? pages.map(\.size.width).max() ?? 612
-    paperWidth = whole(widest * zoom)
+    self.columns = max(columns, 1)
+    let cell = whole(widest * zoom)
+    let between = whole(Self.gap * zoom)
+    paperWidth = cell * CGFloat(self.columns) + between * CGFloat(self.columns - 1)
 
     // The paper and the margin are centred together in what the small pages leave. When they don't
     // fit, the paper goes under the margin and is scrolled.
@@ -78,18 +86,28 @@ public struct DeskLayout: Equatable, Sendable {
     let right = left + paperWidth
     paperRight = right
     var top = paperTop
-    sheets = pages.map { page in
-      let zoom = zoom * min(widest / max(page.size.width, 1), 1)
-      let size = CGSize(
-        width: max(whole(page.size.width * zoom), 1), height: max(whole(page.size.height * zoom), 1)
-      )
-      defer { top += size.height + whole(Self.gap * zoom) }
-      return Sheet(
-        id: page.id, size: page.size,
-        frame: CGRect(
-          x: right - size.width, y: top, width: size.width, height: size.height))
+    var sheets: [Sheet] = []
+    var rows: [ClosedRange<CGFloat>] = []
+    for start in stride(from: 0, to: pages.count, by: self.columns) {
+      let row = pages[start..<min(start + self.columns, pages.count)]
+      let sizes = row.map { page in
+        let zoom = zoom * min(widest / max(page.size.width, 1), 1)
+        return CGSize(
+          width: max(whole(page.size.width * zoom), 1), height: max(whole(page.size.height * zoom), 1))
+      }
+      let height = sizes.map(\.height).max() ?? 0
+      for (column, (page, size)) in zip(row, sizes).enumerated() {
+        // Pages beside each other meet in the middle, as in a book. A single one lies at the margin.
+        let edge = right - CGFloat(self.columns - 1 - column) * (cell + between)
+        let x = self.columns > 1 && column > 0 ? edge - cell : edge - size.width
+        sheets.append(Sheet(id: page.id, size: page.size, frame: CGRect(origin: CGPoint(x: x, y: top), size: size)))
+        rows.append(top...(top + height))
+      }
+      top += height + between
     }
-    let end = (sheets.last?.frame.maxY ?? top) + Self.foot
+    self.sheets = sheets
+    self.rows = rows
+    let end = (rows.last?.upperBound ?? top) + Self.foot
     size = CGSize(width: max(viewport.width, both), height: max(viewport.height, end))
   }
 
@@ -119,30 +137,43 @@ public struct DeskLayout: Equatable, Sendable {
 
   /// The pages that touch a band of the desk.
   public func pages(from top: CGFloat, to bottom: CGFloat) -> Range<Int> {
-    let first = firstPage { $0.frame.maxY > top }
-    let end = firstPage { $0.frame.minY >= bottom }
+    let first = firstPage { rows[$0].upperBound > top }
+    let end = firstPage { rows[$0].lowerBound >= bottom }
     return first..<max(first, end)
   }
 
-  /// Pages lie one under the other, so half of them can be ruled out with each look.
-  private func firstPage(where isPast: (Sheet) -> Bool) -> Int {
+  /// Rows lie one under the other, so half of them can be ruled out with each look.
+  private func firstPage(where isPast: (Int) -> Bool) -> Int {
     var (low, high) = (0, sheets.count)
     while low < high {
       let middle = (low + high) / 2
-      if isPast(sheets[middle]) { high = middle } else { low = middle + 1 }
+      if isPast(middle) { high = middle } else { low = middle + 1 }
     }
     return low
   }
 
-  /// The page at a height, or the nearest one.
+  /// The page at a height, or the nearest one. Of several in a row it is the first.
   public func nearestPage(to y: CGFloat) -> Int? {
     guard !sheets.isEmpty else { return nil }
-    let index = min(firstPage { $0.frame.maxY > y }, sheets.count - 1)
-    let frame = sheets[index].frame
-    if index > 0, y < frame.minY, y - sheets[index - 1].frame.maxY < frame.minY - y {
-      return index - 1
+    let index = min(firstPage { rows[$0].upperBound > y }, sheets.count - 1)
+    let row = rows[index]
+    let first = index / columns * columns
+    if first > 0, y < row.lowerBound, y - rows[first - 1].upperBound < row.lowerBound - y {
+      return (first - 1) / columns * columns
     }
-    return index
+    return first
+  }
+
+  /// The page at a point, or the nearest one.
+  public func nearestPage(to point: CGPoint) -> Int? {
+    guard let first = nearestPage(to: point.y) else { return nil }
+    return (first..<min(first + columns, sheets.count)).min { a, b in
+      func away(_ index: Int) -> CGFloat {
+        let frame = sheets[index].frame
+        return max(frame.minX - point.x, point.x - frame.maxX, 0)
+      }
+      return away(a) < away(b)
+    }
   }
 
   /// The page someone reads when the desk is scrolled to a height.
@@ -162,9 +193,11 @@ public struct DeskLayout: Equatable, Sendable {
   /// The height of a gap between two pages, or of the foot of the last one.
   public func gap(before index: Int) -> CGFloat {
     guard !sheets.isEmpty else { return paperTop }
-    if index <= 0 { return sheets[0].frame.minY }
-    if index >= sheets.count { return sheets[sheets.count - 1].frame.maxY }
-    return (sheets[index - 1].frame.maxY + sheets[index].frame.minY) / 2
+    if index <= 0 { return rows[0].lowerBound }
+    if index >= sheets.count { return rows[sheets.count - 1].upperBound }
+    // Between two that lie side by side there is no height, and the top of the row stands for it.
+    if rows[index - 1] == rows[index] { return rows[index].lowerBound }
+    return (rows[index - 1].upperBound + rows[index].lowerBound) / 2
   }
 }
 
@@ -181,6 +214,7 @@ public enum ZoomRule: Equatable, Sendable {
   /// The width of a letter-size page in the drawings.
   static let comfortable: CGFloat = 690
 
+  /// - Parameter widest: Of all pages that lie side by side, together.
   public func zoom(widest: CGFloat, page: CGSize, viewport: CGSize) -> CGFloat {
     let room = max(viewport.width - Measure.margin - 24, 80)
     let fit = room / max(widest, 1)

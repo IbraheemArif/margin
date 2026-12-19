@@ -111,6 +111,13 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A press on the bare margin begins a note at that height. One that says nothing is gone again.
 - Notes are for the person alone. They are kept with the rest of the work, and are never drawn, printed or in a copy. That is said once in each document.
 
+## Finding one's way
+
+- A press on the head of the margin opens what the document holds: the chapters the PDF brings along, with the person's bookmarks among them, and a list of everything they highlighted and wrote. A press on a line goes there, and Escape closes it.
+- Under the number of the page stands the chapter that is being read, unless something is held back.
+- A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
+- Two pages can lie side by side, as large as they fit. Everything works on both of them.
+
 ## What the app fills in for someone
 
 - Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and they can be changed and deleted in the settings.

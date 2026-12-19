@@ -507,7 +507,7 @@ extension Mark {
     case .answer: ("Answer", "Fill In")
     case .signature: ("Signature", "Sign")
     case .blackout(let area): area.paper == nil ? ("Black Area", "Black Out") : ("White Area", "White Out")
-    case .place: ("Note", "Write Note")
+    case .place: remark == nil ? ("Bookmark", "Add Bookmark") : ("Note", "Write Note")
     }
   }
 }

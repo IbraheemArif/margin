@@ -322,6 +322,12 @@ extension Words {
     remarks: Remarks(
       highlight: "Highlight", note: "Note", hint: "Write a note", write: "Write a note", delete: "Delete",
       menu: "Add Note", staysHere: "Notes stay on this Mac. They are never in a copy."),
+    index: Index(
+      contents: "Contents", marks: "Your notes", close: "Close",
+      noContents: "This PDF brings no table of contents. Bookmarks you add are listed here.",
+      noMarks: "Select some words and press Highlight or Note. They are all listed here.",
+      addBookmark: "Bookmark this page", removeBookmark: "Remove bookmark", copyAll: "Copy all",
+      copied: "Copied.", open: "Contents and notes"),
     blanks: Blanks(line: "Empty line", box: "Box to tick", signature: "Your signature"),
     goToPage: GoToPage(
       title: "Go to a page.",

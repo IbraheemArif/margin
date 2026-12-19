@@ -21,6 +21,7 @@ public struct Words: Sendable {
   public var links: Links
   public var shelf: Shelf
   public var remarks: Remarks
+  public var index: Index
   public var blanks: Blanks
   public var goToPage: GoToPage
   public var menus: Menus
@@ -124,6 +125,20 @@ public struct Words: Sendable {
     /// Find has no words to look through on some pages, or on all of them.
     public var unread: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
     public var unreadDetail: @Sendable (_ count: Int) -> String
+  }
+
+  /// What the document holds, in the place of the notes.
+  public struct Index: Sendable {
+    public var contents: String
+    public var marks: String
+    public var close: String
+    public var noContents: String
+    public var noMarks: String
+    public var addBookmark: String
+    public var removeBookmark: String
+    public var copyAll: String
+    public var copied: String
+    public var open: String
   }
 
   /// What someone writes in the margin.

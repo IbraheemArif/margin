@@ -101,6 +101,7 @@ public final class DeskController: NSObject, DeskShowing {
     if let place = model.keptPlace { goBack(to: place) }
     model.readNewPages()
     model.readTitles()
+    model.readChapters()
     followDetails()
   }
 
@@ -156,12 +157,14 @@ public final class DeskController: NSObject, DeskShowing {
     let pages = model.packet.pages
     let page = model.currentPage.flatMap { model.page($0) } ?? pages.first
     return rule.zoom(
-      widest: model.usualWidth, page: page?.size ?? .zero, viewport: viewport)
+      widest: model.usualWidth * CGFloat(model.columns) + DeskLayout.gap * CGFloat(model.columns - 1),
+      page: page?.size ?? .zero, viewport: viewport)
   }
 
   func makeLayout(zoom: CGFloat) -> DeskLayout {
     DeskLayout(
-      pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, zoom: zoom, viewport: viewport,
+      pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, columns: model.columns, zoom: zoom,
+      viewport: viewport,
       pixels: pixels)
   }
 
@@ -292,7 +295,7 @@ public final class DeskController: NSObject, DeskShowing {
   func anchor(at seen: CGPoint, from place: CGPoint? = nil) -> Anchor? {
     let place = place ?? origin
     let point = CGPoint(x: place.x + seen.x, y: place.y + seen.y)
-    guard let index = layout.nearestPage(to: point.y) else { return nil }
+    guard let index = layout.nearestPage(to: point) else { return nil }
     let sheet = layout.sheets[index]
     return Anchor(page: sheet.id, point: sheet.onPage(point), seen: seen)
   }

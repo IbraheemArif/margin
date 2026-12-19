@@ -9,7 +9,7 @@ extension DeskController {
 
   func point(_ event: NSEvent) -> DeskPoint? {
     let place = view.convert(event.locationInWindow, from: nil)
-    guard let index = layout.nearestPage(to: place.y) else { return nil }
+    guard let index = layout.nearestPage(to: place) else { return nil }
     let sheet = layout.sheets[index]
     return DeskPoint(
       page: model.packet.pages[index], point: sheet.onPage(place), desk: place, layout: layout,
@@ -216,6 +216,7 @@ extension DeskController {
   func escape() {
     if callOffDrag() { return }
     if model.carried != nil { return model.putAwayCarried() }
+    if model.indexTab != nil { return model.openIndex(nil) }
     if model.typing != nil || model.activeBlank != nil {
       model.endTyping()
     } else if !model.selectedMarks.isEmpty || model.wordSelection != nil

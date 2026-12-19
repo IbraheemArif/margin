@@ -50,6 +50,17 @@ extension DocumentWindowController: NSMenuItemValidation {
       return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
     case #selector(addBlankPage(_:)): return true
     case #selector(addRemark(_:)): return true
+    case #selector(copyAllMarks(_:)): return !model.markedItems.isEmpty
+    case #selector(toggleBookmark(_:)):
+      item.title = model.isBookmarked ? Words.current.index.removeBookmark : Words.current.index.addBookmark
+      return true
+    case #selector(showContents(_:)), #selector(showMarks(_:)): return true
+    case #selector(showOnePage(_:)):
+      item.state = model.columns == 1 ? .on : .off
+      return true
+    case #selector(showTwoPages(_:)):
+      item.state = model.columns == 2 ? .on : .off
+      return model.packet.pages.count > 1
     case #selector(putBackLast(_:)): return model.lastHeldBack != nil
     case #selector(savePages(_:)):
       item.title = Words.current.menus.savePages(model.chosenPages.count)
@@ -158,6 +169,11 @@ extension DocumentWindowController: NSMenuItemValidation {
     let y = desk.place.scroll + desk.viewport.height / 3
     if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
   }
+  @objc func showOnePage(_ sender: Any?) { desk?.show(columns: 1) }
+  @objc func showTwoPages(_ sender: Any?) { desk?.show(columns: 2) }
+  @objc func toggleBookmark(_ sender: Any?) { model?.toggleBookmark() }
+  @objc func showContents(_ sender: Any?) { model.map { $0.openIndex($0.indexTab == .contents ? nil : .contents) } }
+  @objc func showMarks(_ sender: Any?) { model.map { $0.openIndex($0.indexTab == .marks ? nil : .marks) } }
   @objc func addBlankPage(_ sender: Any?) { model?.insertBlankPage() }
   @objc func holdBackPages(_ sender: Any?) { model.map { $0.holdBack($0.chosenPages) } }
   @objc func putBackLast(_ sender: Any?) { model?.putBackLast() }

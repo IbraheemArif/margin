@@ -10,6 +10,13 @@ extension DocumentWindowController {
     (Bundle.main.bundleIdentifier ?? "margin") + ".marks")
   private static let mostBytes = 50_000_000
 
+  @objc func copyAllMarks(_ sender: Any?) {
+    guard let model, !model.marksAsText.isEmpty else { return }
+    clipboard.emptyForThisMac()
+    clipboard.setString(model.marksAsText, forType: .string)
+    model.say(Words.current.index.copied, id: "copied")
+  }
+
   @objc func copy(_ sender: Any?) {
     guard let model else { return }
     if model.hasSelectedWords {

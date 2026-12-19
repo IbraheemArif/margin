@@ -93,7 +93,7 @@ extension DeskController {
   /// The place on a page under a point of the window. Nil beside the paper and under what lies over it.
   func paper(at window: CGPoint) -> (point: CGPoint, page: Page)? {
     let place = view.convert(window, from: nil)
-    guard place.x - origin.x < layout.marginLeft(scrolled: origin.x), let index = layout.nearestPage(to: place.y) else {
+    guard place.x - origin.x < layout.marginLeft(scrolled: origin.x), let index = layout.nearestPage(to: place) else {
       return nil
     }
     let sheet = layout.sheets[index]

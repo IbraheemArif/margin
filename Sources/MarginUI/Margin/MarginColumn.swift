@@ -43,6 +43,7 @@ public struct MarginColumn: View {
   private let onPoint: (MarginNote.ID?) -> Void
   private let foot: CGFloat
   private let remarks: RemarkActions
+  private let onHead: () -> Void
 
   @Themed private var theme
   @State private var measure = NoteMeasure()
@@ -62,8 +63,10 @@ public struct MarginColumn: View {
     onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
     onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
-    onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }, remarks: RemarkActions = RemarkActions()
+    onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }, remarks: RemarkActions = RemarkActions(),
+    onHead: @escaping () -> Void = {}
   ) {
+    self.onHead = onHead
     self.remarks = remarks
     self.head = head
     self.notes = notes
@@ -130,7 +133,7 @@ public struct MarginColumn: View {
             .frame(width: Measure.margin + Measure.arrowReach, height: free)
             .offset(x: -Measure.arrowReach)
           }
-        HeadView(head: head)
+        HeadView(head: head, onOpen: onHead)
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
@@ -256,13 +259,29 @@ private struct NotesWindow: View {
 /// Stays at the top while the notes go under it.
 private struct HeadView: View {
   let head: MarginHead
+  let onOpen: () -> Void
+  @State private var isHovered = false
   @Themed private var theme
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      lines
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits([.isHeader, .updatesFrequently])
+      Button(action: onOpen) {
+        HStack(alignment: .top, spacing: 4) {
+          lines
+          Spacer(minLength: 0)
+          Image(systemName: "list.bullet")
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
+            .frame(width: 28, height: 28)
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .onHover { isHovered = $0 }
+      .help(Words.current.index.open)
+      .accessibilityElement(children: .combine)
+      .accessibilityHint(Words.current.index.open)
+      .accessibilityAddTraits([.isHeader, .updatesFrequently])
     }
     .padding(.top, 14)
     .padding(.leading, Measure.noteLeading)

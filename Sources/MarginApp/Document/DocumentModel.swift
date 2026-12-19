@@ -116,6 +116,11 @@ public final class DocumentModel {
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
+  /// How many pages lie side by side.
+  public internal(set) var columns = 1
+  /// Contents or notes are open in the place of the margin.
+  public internal(set) var indexTab: IndexTab?
+  var chapters: [ObjectIdentifier: [Chapter]] = [:]
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
@@ -245,6 +250,7 @@ public final class DocumentModel {
     if isOtherPages {
       readNewPages()
       readTitles()
+      readChapters()
     }
   }
 

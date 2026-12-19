@@ -45,7 +45,7 @@ final class DeskAccessibility {
   func element(at point: NSPoint) -> NSAccessibilityElement? {
     guard let window = desk.view.window else { return nil }
     let place = desk.view.convert(window.convertPoint(fromScreen: point), from: nil)
-    guard let index = desk.layout.nearestPage(to: place.y),
+    guard let index = desk.layout.nearestPage(to: place),
       desk.layout.sheets[index].frame.contains(place), elements.indices.contains(index)
     else { return nil }
     let inside = parts(of: desk.layout.sheets[index].id).last {

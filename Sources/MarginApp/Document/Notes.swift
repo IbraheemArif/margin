@@ -141,7 +141,7 @@ extension DocumentModel {
     guard count > 0 || knowsBlanks(on: Set(packet.pages.map(\.id))) else {
       let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
       return MarginHead(
-        title: words.position(page + 1, packet.pages.count), detail: held ?? "")
+        title: words.position(page + 1, packet.pages.count), detail: held ?? chapterInView ?? "")
     }
     return MarginHead(
       title: words.leftToFill(count),

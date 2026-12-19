@@ -113,8 +113,37 @@ struct MarginPart: View {
         },
         onType: { model.typeRemark($0) }, onDone: { model.endRemark() },
         onDelete: { if case .mark(let id) = state.targets[$0] { model.deleteRemark(id) } },
-        onHighlight: { model.highlightSelectedWords() })
+        onHighlight: { model.highlightSelectedWords() }),
+      onHead: { model.openIndex(.contents) }
     )
+    .overlay(alignment: .topLeading) {
+      if let tab = model.indexTab {
+        IndexPanel(
+          tab: Binding {
+            tab
+          } set: {
+            model.openIndex($0)
+          }, contents: model.contents.map(\.item),
+          marks: tab == .marks ? model.markedItems.map(\.item) : [], isBookmarked: model.isBookmarked,
+          onGo: { id in
+            if let goal = model.contents.first(where: { $0.item.id == id }) {
+              model.go(to: goal.page)
+            } else if let goal = model.markedItems.first(where: { $0.item.id == id }) {
+              model.go(to: NoteTarget.mark(goal.mark))
+            }
+          },
+          onBookmark: { model.toggleBookmark() },
+          onCopy: {
+            NSApplication.shared.sendAction(#selector(DocumentWindowController.copyAllMarks(_:)), to: nil, from: nil)
+          },
+          onClose: { model.openIndex(nil) }
+        )
+        .padding(.bottom, shelf)
+        .padding(.leading, Measure.arrowReach)
+        .transition(.opacity)
+      }
+    }
+    .animation(.easeOut(duration: 0.16), value: model.indexTab)
     .overlay(alignment: .bottomLeading) {
       SavedShelf(
         things: model.savedThings, offers: model.headOffers, carried: model.carried, isOpen: model.shelfIsOpen,
