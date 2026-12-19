@@ -27,17 +27,9 @@ public final class Hand {
 
   /// Takes over a window that the app has made by itself and not shown yet.
   public init(_ controller: DocumentWindowController, size: CGSize = Measure.openingWindow) {
-    NSApplication.shared.setActivationPolicy(.prohibited)
     self.controller = controller
     unsafeWindow = controller.window ?? NSWindow()
-    (window as? DocumentWindow)?.isWorkedUnseen = true
-    window.alphaValue = 0
-    window.ignoresMouseEvents = true
-    window.setContentSize(size)
-    // macOS scrolls only what is on a screen, so a corner of it has to be.
-    let screen = NSScreen.main?.frame ?? .zero
-    window.setFrameOrigin(
-      CGPoint(x: screen.minX - window.frame.width + 1, y: screen.minY - window.frame.height + 1))
+    Self.putOutOfSight(window, size: size)
     window.orderBack(nil)
     controller.clipboard = clipboard
     controller.onPrint = { [weak self] in self?.printed.append($0) }
@@ -53,6 +45,19 @@ public final class Hand {
         ))
     }
     settle()
+  }
+
+  /// Makes sure that nobody ever sees a window, also one that the app makes and shows by itself.
+  package static func putOutOfSight(_ window: NSWindow, size: CGSize) {
+    NSApplication.shared.setActivationPolicy(.prohibited)
+    (window as? DocumentWindow)?.isWorkedUnseen = true
+    window.alphaValue = 0
+    window.ignoresMouseEvents = true
+    window.setContentSize(size)
+    // macOS scrolls only what is on a screen, so a corner of it has to be.
+    let screen = NSScreen.main?.frame ?? .zero
+    window.setFrameOrigin(
+      CGPoint(x: screen.minX - window.frame.width + 1, y: screen.minY - window.frame.height + 1))
   }
 
   public convenience init(
@@ -241,7 +246,7 @@ public final class Hand {
     guard isEnabled(item), let action = item.action, let target = target(for: item) else {
       return false
     }
-    return target.tryToPerform(action, with: item)
+    return Application.copies(action, in: target) || target.tryToPerform(action, with: item)
   }
 
   private func target(for item: NSMenuItem) -> NSResponder? {

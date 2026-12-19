@@ -272,6 +272,8 @@ public struct Words: Sendable {
     public var explanation: String
     public var fingerExplanation: String
     public var finished: String
+    /// No more can be kept.
+    public var full: @Sendable (_ most: Int) -> String
     public var useFinger: String
     public var useMouse: String
     public var cancel: String
@@ -339,9 +341,20 @@ public struct Words: Sendable {
     public var everythingSummary: @Sendable (_ documents: Int, _ signatures: Int, _ details: Int) -> String
     public var forgetQuestion: @Sendable (_ name: String) -> String
     public var forgetDocumentGoes: [String]
+    /// What was done on the same file at another time, or on the version before it, goes with it.
+    public var forgetOtherWork: @Sendable (_ count: Int) -> String
     public var forgetDocumentStays: @Sendable (_ isOpen: Bool) -> String
+    /// What can't be opened any more. The messages about damage call it that too.
+    public var setAside: String
+    public var setAsideDetail: String
+    public var forgetSetAside: String
+    public var forgetSetAsideQuestion: String
+    public var forgetSetAsideGoes: [String]
+    public var forgetSetAsideStays: String
     public var everythingQuestion: String
     public var everythingGoes: @Sendable (_ documents: Int, _ signatures: Int, _ details: Int) -> [String]
+    /// Goes before that if what was saved can't be opened right now, so nobody can say how much it is.
+    public var everythingClosed: String
     public var everythingStays: @Sendable (_ open: Int) -> String
     public var goes: String
   }

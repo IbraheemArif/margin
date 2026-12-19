@@ -23,6 +23,14 @@ enum Asking {
       Words.Saying(words.keeping.closeUnsaved, Notice.reason(for: problem)), to: words.general.close)
   }
 
+  /// A name was written on the signature pad, and *Keep* wasn't pressed.
+  static func mayLoseInk(isQuitting: Bool) -> Bool {
+    let words = Words.current
+    return isQuitting
+      ? agrees(words.keeping.quitWithInk, to: words.keeping.quit)
+      : agrees(words.keeping.closeWithInk, to: words.general.close)
+  }
+
   /// Answers instead of a person, for tests.
   static var answer: ((Words.Saying) -> Bool)?
 

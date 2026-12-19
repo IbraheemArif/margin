@@ -52,6 +52,8 @@ public final class DocumentModel {
   private var said: [Said] = []
   /// Whether earlier work belongs to this document, which only the person can say.
   public internal(set) var question: WorkQuestion?
+  /// The works it is about, until someone has answered. Closing the question isn't an answer.
+  @ObservationIgnored var unanswered: [DocumentID] = []
   public internal(set) var sheet: DocumentSheet? {
     didSet {
       guard sheet == nil else { return }
@@ -76,8 +78,19 @@ public final class DocumentModel {
   @ObservationIgnored var origin: ContentDigest
   /// Something was done before it was opened this time.
   @ObservationIgnored var hadWork = false
-  /// Earlier work on another version of the PDF, if all of it was brought along.
+  /// The work that all of this was brought from.
   @ObservationIgnored var continued: DocumentID?
+  /// When something was last done.
+  @ObservationIgnored var changedAt: Date?
+  /// What each page of the PDF says, as soon as it was read.
+  @ObservationIgnored var likenesses: [PageLikeness?] = []
+  @ObservationIgnored var recognising: Task<Void, Never>?
+  /// How much other work goes with this one if it is forgotten.
+  var otherWork = 0
+  /// There is ink on the signature pad that nobody has kept yet.
+  var hasInk = false
+  /// Whether a file is open in any window, or was added to what is open there.
+  @ObservationIgnored var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Another window may have the document that was asked for. Returns false if none has.
   @ObservationIgnored var onOpenElsewhere: (DocumentID) -> Bool = { _ in false }
   @ObservationIgnored let engines: Engines
@@ -324,11 +337,13 @@ public final class DocumentModel {
     reading?.cancel()
     finding?.cancel()
     sending?.cancel()
+    recognising?.cancel()
     endTyping()
     isClosed = true
     sheet = nil
     await finishCover?()
-    try? await saver.close()
+    // Whoever closes it although something isn't safe was asked before.
+    do { try await saver.close() } catch { await saver.giveUp() }
     // Whoever is just taking a copy may still be reading it.
     outbox.empty(after: Outbox.patience)
   }

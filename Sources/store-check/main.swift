@@ -49,7 +49,7 @@ func opened(_ path: String) throws -> OpenedFile {
 }
 
 func work(in store: PrivateStore, on file: OpenedFile) async throws -> DocumentWork<CheckState> {
-  if case .same(let document) = try await store.find(file) {
+  if let document = try await store.find(file).same.first {
     return try await store.resume(document.id, in: file)
   }
   return try await store.begin(file)
@@ -104,7 +104,7 @@ do {
       let work = try await work(in: store, on: file)
       _ = try await work.attach(Data(repeating: 1, count: 3_000_000), named: "added.pdf")
     case "forget":
-      guard case .same(let document) = try await store.find(file) else { fail("Nothing to forget") }
+      guard let document = try await store.find(file).same.first else { fail("Nothing to forget") }
       try await store.forget(document.id)
     case "forget-everything": try await store.forgetEverything()
     default: fail("No such action")
@@ -124,7 +124,7 @@ do {
     let store = try await PrivateStore.open(
       at: URL(filePath: arguments.next("folder")), keys: key(arguments.next("key")))
     let file = try opened(arguments.next("file"))
-    guard case .same(let document) = try await store.find(file) else { fail("Nothing to open") }
+    guard let document = try await store.find(file).same.first else { fail("Nothing to open") }
     let work = try await store.resume(document.id, in: file, as: Anything.self)
     say("open")
     try await Task.sleep(for: .seconds(60))

@@ -87,7 +87,7 @@ extension PrivateStore {
 
   /// The work that the store hands over for a file without asking anyone.
   func shown(for file: URL) async throws -> String? {
-    guard case .same(let document) = try find(opened(file)) else { return nil }
+    guard let document = try find(opened(file)).same.first else { return nil }
     let work = try resume(document.id, in: opened(file), as: Work.self)
     try await work.close()
     return work.restored?.text

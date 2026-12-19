@@ -148,7 +148,55 @@ struct DocumentTests {
     #expect(try await copied.attachment(added).contents == Data("added".utf8))
     try await copied.close()
     #expect(try await store.text(on: copy) == "changed")
-    #expect(try await store.find(opened(original)).sameContents == [copied.document])
+    #expect(try await store.find(opened(original)).sameContents.map(\.id) == [copied.document])
+  }
+
+  /// The state was made for another file. If it counted before the app has made it fit this one, and the app was stopped
+  /// in between, it would be shown as if it did.
+  @Test(arguments: ["closed", "gone with its process"]) func aCopyIsNotThereBeforeItsFirstUpdate(_ how: String)
+    async throws
+  {
+    let store = try await PrivateStore.manual(folder, keys)
+    let original = try folder.pdf("version 1")
+    let work = try await store.begin(opened(original), as: Work.self)
+    let added = try await work.attach(Data("added".utf8), named: "added.pdf")
+    work.update(Work(text: "mine", attachments: [added]))
+    try await work.close()
+    let changed = try folder.pdf("version 2", as: "new.pdf")
+    let copy = try await store.begin(opened(changed), copying: work.document, as: Work.self)
+    #expect(copy.restored?.text == "mine")
+    #expect(try await copy.attachment(added).contents == Data("added".utf8))
+    if how == "closed" { try await copy.close() } else { copy.abandon() }
+
+    let again = try await PrivateStore.manual(folder, keys)
+    #expect(try await again.find(opened(changed)).isEmpty)
+    #expect(try await again.documents().map(\.id) == [work.document])
+    #expect(try Inside(folder).records(.attachment).count == 1, "nor are its files left")
+  }
+
+  @Test func aCopyLeavesOutFilesThatAreLost() async throws {
+    let store = try await PrivateStore.manual(folder, keys)
+    let file = try folder.pdf("form")
+    let work = try await store.begin(opened(file), as: Work.self)
+    let kept = try await work.attach(Data("kept".utf8), named: "kept.pdf")
+    let place = try #require(try Inside(folder).records(.attachment).first)
+    let (damaged, deleted) = (
+      try await work.attach(Data("damaged".utf8), named: "damaged.pdf"),
+      try await work.attach(Data("deleted".utf8), named: "deleted.pdf")
+    )
+    work.update(Work(text: "mine", attachments: [kept, damaged, deleted]))
+    try await work.close()
+    let others = try Inside(folder).records(.attachment).filter { $0 != place }
+    try others[0].change { $0[$0.count - 3] ^= 1 }
+    try FileManager.default.removeItem(at: others[1])
+
+    let again = try await PrivateStore.manual(folder, keys)
+    let copy = try await again.begin(opened(folder.pdf("form", as: "copy.pdf")), copying: work.document, as: Work.self)
+    #expect(copy.restored?.attachments.count == 3, "the app has to know what is missing")
+    #expect(try await copy.attachments() == [kept])
+    #expect(try await copy.attachment(kept) == Attachment(name: "kept.pdf", contents: Data("kept".utf8)))
+    try await copy.close()
+    #expect(try await again.text(on: file) == "mine")
   }
 
   // MARK: State
@@ -264,8 +312,33 @@ struct DocumentTests {
     await #expect(throws: StoreProblem.noSuchDocument) { try await store.forget(work.document) }
 
     let again = try await PrivateStore.manual(folder, keys)
-    #expect(try await again.find(opened(file)).isNone)
+    #expect(try await again.find(opened(file)).isEmpty)
     #expect(try await again.text(on: other) == "other")
+  }
+
+  @Test func forgetsSeveralInOneStepOrNone() async throws {
+    let store = try await PrivateStore.manual(folder, keys)
+    let files = try (1...4).map { try folder.pdf("\($0)", as: "\($0).pdf") }
+    var ids: [DocumentID] = []
+    for file in files.prefix(3) { ids.append(try await store.keep("mine", on: file)) }
+    let open = try await store.resume(ids[1], in: opened(files[1]), as: Work.self)
+
+    // One of them is open in another copy of the app.
+    let other = try await PrivateStore.manual(folder, keys)
+    await #expect(throws: StoreProblem.openElsewhere) { try await other.forget(ids) }
+    #expect(try await other.documents().count == 3)
+    open.update(Work(text: "more"))
+    try await open.flush()
+
+    let never = try await store.begin(opened(files[3]), as: Work.self)
+    try await store.forget([ids[0], ids[1], never.document])
+    #expect(try await store.documents().map(\.id) == [ids[2]])
+    #expect(Inside(folder).names("records").count == 1)
+    for work in [open, never] {
+      work.update(Work(text: "even more"))
+      await #expect(throws: StoreProblem.forgotten) { try await work.flush() }
+    }
+    await #expect(throws: StoreProblem.noSuchDocument) { try await store.forget([ids[0], ids[1]]) }
   }
 
   @Test func forgetsADocumentThatWasNeverSaved() async throws {

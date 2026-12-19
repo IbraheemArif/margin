@@ -150,6 +150,7 @@ extension Words {
       explanation: "Hold the button down and write your name on the line.",
       fingerExplanation: "Write with one finger on the trackpad. Press it, or any key, to stop.",
       finished: "Keep it, or clear it and write it again.",
+      full: { "You have \($0) signatures. Delete one to keep another." },
       useFinger: "Write with a finger",
       useMouse: "Use the pointer",
       cancel: "Cancel",
@@ -215,9 +216,19 @@ extension Words {
         "What you held back from it",
         "Its place in your recent documents",
       ],
+      forgetOtherWork: { $0 == 1 ? "Your other work on this PDF" : "\($0) other pieces of work on this PDF" },
       forgetDocumentStays: { isOpen in
         "The PDF itself stays where it is\(isOpen ? ", and is closed here" : ""). This can’t be undone."
       },
+      setAside: "What was set aside",
+      setAsideDetail: "It was damaged or exchanged, or its key is gone.",
+      forgetSetAside: "Forget what was set aside",
+      forgetSetAsideQuestion: "Forget what was set aside?",
+      forgetSetAsideGoes: [
+        "What was damaged, exchanged or lost its key",
+        "The files that were added to it",
+      ],
+      forgetSetAsideStays: "Everything that can still be opened stays. This can’t be undone.",
       everythingQuestion: "Forget everything?",
       everythingGoes: { documents, signatures, details in
         var goes: [String] = []
@@ -226,6 +237,7 @@ extension Words {
         if details > 0 { goes.append("Your details") }
         return goes
       },
+      everythingClosed: "Your saved work, which can’t be opened right now",
       everythingStays: { open in
         let closes =
           open == 0 ? "" : " \(open == 1 ? "The document that is open is" : "The \(open) open documents are") closed."

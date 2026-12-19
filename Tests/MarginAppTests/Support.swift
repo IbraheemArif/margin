@@ -55,23 +55,40 @@ final class Desk {
   }
 
   static func onRunLoop(_ work: @escaping @MainActor () throws -> Void) async throws {
-    try await withCheckedThrowingContinuation { done in
-      begin { done.resume(with: Result { try work() }) }
-    }
+    try await withCheckedThrowingContinuation { done in begin(work) { done.resume(with: $0) } }
   }
 
   /// Another test may be running the run loop from a task just now. Inside of that the app's tasks
   /// would wait as well, so this one lets it finish first.
-  private static func begin(_ work: @escaping @MainActor () -> Void) {
+  private static func begin(
+    _ work: @escaping @MainActor () throws -> Void, then finish: @escaping @MainActor (Result<Void, any Error>) -> Void
+  ) {
     let timer = Timer(timeInterval: 0.01, repeats: false) { _ in
       MainActor.assumeIsolated {
         var tasksRun = false
         DispatchQueue.main.async { MainActor.assumeIsolated { tasksRun = true } }
         RunLoop.main.run(until: Date().addingTimeInterval(0.005))
-        if tasksRun { work() } else { begin(work) }
+        if tasksRun { finish(oneLevelDeeper(work)) } else { begin(work, then: finish) }
       }
     }
     RunLoop.main.add(timer, forMode: .common)
+  }
+
+  /// A moment after a window has closed, AppKit stops whichever run loop is running then. If that is the outermost one,
+  /// the whole process of the tests ends, with code 0, as if everything had passed. So the work is done in one of its
+  /// own, which goes on for that moment.
+  private static func oneLevelDeeper(_ work: @escaping @MainActor () throws -> Void) -> Result<Void, any Error> {
+    var result: Result<Void, any Error> = .success(())
+    var end = Date.distantFuture
+    let timer = Timer(timeInterval: 0, repeats: false) { _ in
+      MainActor.assumeIsolated {
+        result = Result { try work() }
+        end = Date().addingTimeInterval(0.1)
+      }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    while Date() < end { CFRunLoopRunInMode(.defaultMode, 0.02, false) }
+    return result
   }
 
   func marks(_ page: Int = 0) -> [Mark] { pages[page].marks }

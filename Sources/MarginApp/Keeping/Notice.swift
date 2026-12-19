@@ -13,6 +13,8 @@ struct Notice {
   static let opening = "opening"
   /// The name of the one that says that the store doesn't open.
   static let store = "store"
+  /// And of the one about work that is in no window any more and isn't safe.
+  static let leftBehind = "left behind"
 
   init(
     _ saying: Words.Saying, _ kind: MarginMessage.Kind = .problem, id: String = UUID().uuidString,
@@ -39,23 +41,59 @@ extension Notice {
     let isLost = problem == .keyMissing || problem == .keyDoesNotFit
     let button =
       isLost ? words.startAgain : problem == .madeByNewerVersion ? nil : words.tryAgain
-    return Notice(
-      Words.Saying(words.closed, "\(reason(for: error)) \(words.closedMeans)"), id: store,
-      button: button
-    ) { _ in open(isLost ? .startAgain : .explain) }
+    let reason = problem == .keyDoesNotFit ? words.reasons.keyDoesNotFit : reason(for: error)
+    return Notice(Words.Saying(words.closed, "\(reason) \(words.closedMeans)"), id: store, button: button) { _ in
+      open(isLost ? .startAgain : .explain)
+    }
   }
 
-  /// - Parameter keepAgain: For a document that was forgotten while it was open.
+  /// - Parameter onAnswer: Keeps a document again that was forgotten while it was open, asks the Keychain once more, or
+  ///   puts the key back. Everything else is tried again without anyone asking.
   static func notKept(
-    _ error: any Error, keepAgain: @escaping @MainActor () -> Void = {}
+    _ error: any Error, id: String = "saving", onAnswer: @escaping @MainActor () -> Void = {}
   ) -> Notice {
-    let isForgotten = error as? StoreProblem == .forgotten
-    return Notice(
-      isForgotten
-        ? words.forgotten
-        : Words.Saying(words.unsaved, "\(reason(for: error)) \(words.unsavedMeans)"),
-      id: "saving", button: isForgotten ? words.keepAgain : nil
-    ) { _ in keepAgain() }
+    switch error as? StoreProblem {
+    case .forgotten: Notice(words.forgotten, id: id, button: words.keepAgain) { _ in onAnswer() }
+    case .keyRefused:
+      Notice(Words.Saying(words.unsaved, reason(for: error)), id: id, button: words.tryAgain) { _ in onAnswer() }
+    case .keyDoesNotFit:
+      Notice(
+        Words.Saying(words.unsaved, "\(reason(for: error)) \(words.putKeyBackMeans)"), id: id, button: words.putKeyBack
+      ) { _ in onAnswer() }
+    default: Notice(Words.Saying(words.unsaved, "\(reason(for: error)) \(words.unsavedMeans)"), id: id)
+    }
+  }
+
+  /// What there is to say about work that was brought to another file or version, or that may not be the last there was.
+  /// Nil if all of it is as it was.
+  ///
+  /// - Parameters:
+  ///   - packet: The pages with it.
+  ///   - isApart: Something was done here before, and is kept beside it now.
+  static func brought(_ restored: RestoredWork, to packet: Packet, isApart: Bool) -> Notice? {
+    let questions = words.questions
+    var sayings: [Words.Saying] = []
+    if restored.mayBeOlder { sayings.append(questions.mayBeOlder) }
+    if let fitted = restored.fitted {
+      let black = packet.pages.enumerated().filter { $0.element.hasBlackout }
+      let check = Words.Check(
+        hasBlack: !black.isEmpty,
+        black: black.filter { fitted.doubtfulBlack.contains($0.element.id) }.map { $0.offset + 1 },
+        held: fitted.doubtfulHeld.map { $0 + 1 })
+      let hasAny = packet.pages.contains { !$0.marks.isEmpty } || !packet.heldBack.isEmpty
+      sayings.append(
+        fitted.left > 0
+          ? questions.broughtWithout(fitted.left, hasAny, check)
+          : hasAny ? questions.brought(check) : questions.noMarks)
+    }
+    if !restored.lost.isEmpty {
+      sayings.append(questions.broughtWithoutFiles(restored.lost.filter { !$0.isEmpty }, restored.lost.count))
+    }
+    guard var first = sayings.first else { return isApart ? Notice(questions.keptApart, .notice) : nil }
+    // Only one message can be seen, so the others follow the first one.
+    let others = sayings.dropFirst().flatMap { [$0.title, $0.detail] } + (isApart ? [questions.keptApart.detail] : [])
+    first.detail = ([first.detail] + others).compactMap { $0 }.joined(separator: " ")
+    return Notice(first)
   }
 
   /// The document is open, without the work that was done on it before.
@@ -83,19 +121,30 @@ extension Notice {
     Notice(Words.Saying(words.personUnread, reason(for: error)), id: "person")
   }
 
-  static func personNotKept(_ error: any Error) -> Notice {
-    Notice(Words.Saying(words.unsaved, "\(reason(for: error)) \(words.unsavedMeans)"), id: "person")
+  static func personNotKept(_ error: any Error, askAgain: @escaping @MainActor () -> Void = {}) -> Notice {
+    // Nobody can undo anything here, and what is too much was refused before. Another copy of the app may have added to
+    // it meanwhile.
+    if error as? StoreProblem == .tooLarge {
+      return Notice(Words.Saying(words.unsaved, words.reasons.personTooLarge), id: "person")
+    }
+    return notKept(error, id: "person", onAnswer: askAgain)
   }
 
-  static func notForgotten(_ error: any Error) -> Notice {
-    Notice(Words.Saying(words.notForgotten, reason(for: error)))
+  /// - Parameter tryAgain: Forgets the same once more.
+  static func notForgotten(_ error: any Error, tryAgain: @escaping @MainActor () -> Void) -> Notice {
+    guard case .partlyForgotten(_, let goesOn) = error as? StoreProblem else {
+      return Notice(Words.Saying(words.notForgotten, reason(for: error)))
+    }
+    let detail = goesOn ? "\(reason(for: error)) \(words.forgettingGoesOn)" : reason(for: error)
+    return Notice(Words.Saying(words.partlyForgotten, detail), button: words.tryAgain) { _ in tryAgain() }
   }
 
   static var storeWasReplaced: Notice { Notice(words.replaced, id: "replaced") }
 
   static func report(_ report: Report, count: Int) -> Notice {
-    // A key that was put back needs nothing from anyone.
-    let kind: MarginMessage.Kind = report.what == .key && report.why == .missing ? .notice : .problem
+    // A key that was put back needs nothing from anyone, nor does what was to be forgotten and is gone.
+    let isDone = report.what == .key && report.why == .missing || report.why == .asked
+    let kind: MarginMessage.Kind = isDone ? .notice : .problem
     return Notice(
       words.report(.init(report.what), .init(report.why), count, report.isSetAside), kind)
   }
@@ -114,7 +163,7 @@ extension Notice {
     }
     return switch problem {
     case .keyMissing: reasons.keyMissing
-    case .keyDoesNotFit: reasons.keyDoesNotFit
+    case .keyDoesNotFit: reasons.keyExchanged
     case .keyRefused: reasons.keyRefused
     case .keychainFailed: reasons.keychainFailed
     // It was sealed with the right key, so it isn't damaged. Only another version can have made it.
@@ -122,7 +171,11 @@ extension Notice {
     case .readOnly: reasons.readOnly
     case .diskFull: reasons.diskFull
     case .busy, .openElsewhere: reasons.busy
-    case .diskFailed, .storeReplaced, .closed, .forgotten: reasons.diskFailed
+    case .diskFailed, .storeReplaced: reasons.diskFailed
+    case .forgotten: [words.forgotten.title, words.forgotten.detail].compactMap { $0 }.joined(separator: " ")
+    case .partlyForgotten(let why, _): reason(for: why)
+    // Nobody is meant to see this one.
+    case .closed: reasons.closed
     case .unreadable(let report):
       report.why == .unreachable
         ? reasons.diskFailed : report.why == .newerVersion ? reasons.newerVersion : reasons.damaged
@@ -161,68 +214,68 @@ extension Words.Damage {
       case .anotherKey: .anotherKey
       case .unreachable: .unreachable
       case .newerVersion: .newerVersion
+      case .asked: .asked
       }
   }
 }
 
 extension WorkQuestion {
-  /// Says that there is earlier work and shows nothing of it. The dates tell several apart.
+  /// Says that there is earlier work and shows nothing of it but the names of its files, and those only if there are
+  /// several.
   func message(now: Date = .now) -> MarginMessage {
     let words = Words.current.keeping
     let questions = words.questions
     let title: String
-    let detail: String
+    var detail = questions.freshLeaves
     switch self {
     case .changed: (title, detail) = (questions.changed, questions.changedMeans)
-    case .sameContents(let documents):
+    case .inItsPlace: (title, detail) = (questions.inItsPlace, questions.inItsPlaceMeans)
+    case .sameContents(let works):
       title =
-        documents.count == 1
-        ? questions.sameContents(words.day(documents[0].savedAt, now)) : questions.sameContentsOften
-      detail = questions.freshLeaves
-    case .several(let documents):
-      title =
-        documents.count == 1
-        ? questions.before(words.day(documents[0].savedAt, now)) : questions.beforeOften
-      detail = questions.freshLeaves
+        works.count == 1 ? questions.sameContents(words.day(works[0].changedAt, now)) : questions.sameContentsOften
+    case .several(let works):
+      title = works.count == 1 ? questions.before(words.day(works[0].changedAt, now)) : questions.beforeOften
     }
-    let choices = documents.count > 1 ? documents.map { words.moment($0.savedAt, now) } : []
-    let action =
-      if case .changed = self {
-        questions.bringMarks
-      } else {
-        choices.isEmpty ? questions.carryOn : questions.carryOnWith
-      }
+    let choices = works.count > 1 ? choices(now) : []
+    var action = choices.isEmpty ? questions.carryOn : questions.carryOnWith
+    if bringsMarks { action = questions.bringMarks }
     return MarginMessage(
-      id: "question", kind: .question, title: title, detail: detail, action: action,
-      choices: choices, otherAction: questions.startFresh)
+      id: "question", kind: .question, title: title, detail: detail,
+      action: isFreshFirst ? questions.startFresh : action, choices: choices,
+      otherAction: isFreshFirst ? action : questions.startFresh)
   }
 
-  var documents: [Document] {
+  private var bringsMarks: Bool {
     switch self {
-    case .sameContents(let documents), .several(let documents): documents
-    case .changed(let document): [document]
+    case .changed, .inItsPlace: true
+    case .sameContents, .several: false
     }
   }
 
-  /// What is left to ask once some of it was forgotten.
-  func without(_ gone: DocumentID) -> WorkQuestion? {
-    let left = documents.filter { $0.id != gone }
-    guard !left.isEmpty else { return nil }
-    return switch self {
-    case .sameContents: .sameContents(left)
-    case .several: .several(left)
-    case .changed: self
+  /// Whether Return begins anew. The marks most likely belong to another document then.
+  private var isFreshFirst: Bool { if case .inItsPlace = self { true } else { false } }
+
+  /// Which work was chosen, or nil for none of it.
+  func work(for answer: MarginMessage.Answer) -> EarlierWork? {
+    switch answer {
+    case .action: isFreshFirst ? nil : works.first
+    case .otherAction: isFreshFirst ? works.first : nil
+    case .choice(let index): works.indices.contains(index) ? works[index] : nil
     }
   }
 
-  /// For work that was begun before the store could be asked.
-  init?(_ match: Match) {
-    switch match {
-    case .none: return nil
-    case .same(let document): self = .several([document])
-    case .several(let documents): self = .several(documents)
-    case .sameContents(let documents): self = .sameContents(documents)
-    case .changed(let document): self = .changed(document)
+  /// The time tells them apart, and the name of the file or the second where it doesn't.
+  private func choices(_ now: Date) -> [String] {
+    let words = Words.current.keeping
+    let names = works.map(\.document.title)
+    let haveNames = Set(names).count > 1
+    func all(_ isExact: Bool) -> [String] {
+      zip(works, names).map { work, name in
+        let moment = words.moment(work.changedAt, now, isExact)
+        return haveNames ? "\(name), \(moment)" : moment
+      }
     }
+    let short = all(false)
+    return Set(short).count == short.count ? short : all(true)
   }
 }

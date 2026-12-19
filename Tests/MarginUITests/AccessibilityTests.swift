@@ -14,6 +14,7 @@ struct AccessibilityTests {
     var value: String
     var help: String
     var actions: [String]
+    var isEnabled = true
 
     /// Plain text can be its own value, and everything else has a label.
     var words: String { [label, value].filter { !$0.isEmpty }.joined(separator: ", ") }
@@ -50,7 +51,9 @@ struct AccessibilityTests {
     found.append(
       Element(
         role: text("accessibilityRole"), label: text("accessibilityLabel"), value: text("accessibilityValue"),
-        help: text("accessibilityHelp"), actions: actions.map(\.name)))
+        help: text("accessibilityHelp"), actions: actions.map(\.name),
+        isEnabled: object.responds(to: NSSelectorFromString("isAccessibilityEnabled"))
+          && object.value(forKey: "accessibilityEnabled") as? Bool == true))
     let children = ask("accessibilityChildrenInNavigationOrder") ?? ask("accessibilityChildren")
     for child in children as? [NSObject] ?? [] { collect(child, into: &found) }
   }
@@ -185,6 +188,25 @@ struct AccessibilityTests {
     #expect(says("They stay on this Mac", in: .details, lasts: true))
     #expect(!says("They stay on this Mac", in: .details, lasts: false))
     #expect(says("until you quit", in: .details, lasts: false))
+  }
+
+  @Test("Whatever is there can be forgotten, also if it can't be opened", arguments: [false, true])
+  func settingsWithWorkThatCannotBeOpened(isClosed: Bool) {
+    func found(hasSetAside: Bool, lasts: Bool) -> [Element] {
+      elements(
+        of: SettingsView(
+          section: .constant(.kept), fields: .constant([]), signatures: [], documents: [], hasSetAside: hasSetAside,
+          lastsAfterQuitting: lasts, onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in },
+          onForgetEverything: {}))
+    }
+    func canForget(_ elements: [Element]) -> Bool {
+      elements.contains { $0.label == "Forget everything…" && $0.isEnabled }
+    }
+    let nothing = found(hasSetAside: false, lasts: true)
+    #expect(!canForget(nothing) && nothing.contains { $0.words.contains("Nothing is kept") })
+    let all = found(hasSetAside: !isClosed, lasts: !isClosed)
+    #expect(canForget(all) && !all.contains { $0.words.contains("Nothing is kept") })
+    #expect(all.contains { $0.label == "Forget what was set aside" && $0.isEnabled } == !isClosed)
   }
 
   @Test("Every page of the help is named, and its tools and keys are read in words")

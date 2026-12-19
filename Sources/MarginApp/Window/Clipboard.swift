@@ -15,13 +15,13 @@ extension DocumentWindowController {
     if model.hasSelectedWords {
       model.withSelectedText { [clipboard] text in
         guard !text.isEmpty else { return }
-        Self.empty(clipboard)
+        clipboard.emptyForThisMac()
         clipboard.setString(text, forType: .string)
       }
     } else {
       let marks = model.marksToCopy
       guard !marks.isEmpty, let data = try? JSONEncoder().encode(marks) else { return }
-      Self.empty(clipboard)
+      clipboard.emptyForThisMac()
       clipboard.setData(data, forType: Self.marks)
     }
   }
@@ -43,11 +43,51 @@ extension DocumentWindowController {
   var canCopy: Bool { model.map { $0.hasSelectedWords || !$0.marksToCopy.isEmpty } ?? false }
   var canCut: Bool { model.map { !$0.marksToCopy.isEmpty } ?? false }
   var canPaste: Bool { clipboard.availableType(from: [Self.marks]) != nil }
+}
 
+extension NSPasteboard {
   /// What is copied stays on this Mac. Without saying so, macOS would hand it to the person's other
   /// devices.
-  private static func empty(_ clipboard: NSPasteboard) {
-    clipboard.prepareForNewContents(with: .currentHostOnly)
+  func emptyForThisMac() { prepareForNewContents(with: .currentHostOnly) }
+}
+
+extension NSTextView {
+  /// Copies the words that are selected, in the same way.
+  fileprivate func copyForThisMac() {
+    let words = selectedRanges.map(\.rangeValue).filter { $0.length > 0 }.map((string as NSString).substring(with:))
+    guard !words.isEmpty else { return }
+    let controller = window?.windowController as? DocumentWindowController
+    let clipboard = controller?.clipboard ?? .general
+    clipboard.emptyForThisMac()
+    clipboard.setString(words.joined(separator: "\n"), forType: .string)
+  }
+
+  fileprivate func cutForThisMac() {
+    guard isEditable, selectedRange().length > 0 else { return }
+    copyForThisMac()
+    // Like typing over them with nothing, so that everyone hears of it who hears of typing.
+    insertText("", replacementRange: selectedRange())
+  }
+}
+
+/// Every menu and every key with Command goes through here, on its way to whoever has the keyboard.
+///
+/// The Mac's own Copy in a text doesn't say that the words have to stay on this Mac. And letters are taken by more than
+/// one kind of view, some of which macOS makes by itself. So Copy and Cut are done here for all of them.
+package final class Application: NSApplication {
+  package override func sendAction(_ action: Selector, to target: Any?, from sender: Any?) -> Bool {
+    Self.copies(action, in: target ?? self.target(forAction: action, to: nil, from: sender))
+      || super.sendAction(action, to: target, from: sender)
+  }
+
+  /// Returns false for everything that isn't Copy or Cut in a text, and for passwords, which can't be copied at all.
+  package static func copies(_ action: Selector, in target: @autoclosure () -> Any?) -> Bool {
+    let isCut = action == #selector(NSText.cut(_:))
+    guard isCut || action == #selector(NSText.copy(_:)), let text = target() as? NSTextView,
+      !(text.delegate is NSSecureTextField)
+    else { return false }
+    if isCut { text.cutForThisMac() } else { text.copyForThisMac() }
+    return true
   }
 }
 

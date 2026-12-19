@@ -58,8 +58,30 @@ struct WorkStateTests {
     let places = #"["/Users/nora/Form.pdf","../Form.pdf","/\#(String(repeating: "a", count: 2_000))"]"#
     let state = try read(
       Self.first.replacing(#""added":[{"id":"0"#, with: "\"originals\":\(places),\"added\":[{\"id\":\"0"))
-    #expect(state.originals == ["/Users/nora/Form.pdf"])
+    #expect(state.originals.map(\.url.path) == ["/Users/nora/Form.pdf"])
     #expect(try read(Self.first).originals.isEmpty)
+  }
+
+  @Test("What was added since the first version is read if it is there, and has its limits")
+  func addedSince() throws {
+    var state = try read(Self.first)
+    let files = try SampleFiles()
+    defer { files.delete() }
+    let photo = try files.add(try #require(Papers.photo()), named: "Photo.jpg")
+    let data = try Data(contentsOf: photo)
+    state.originals = [Original(photo, holding: data, shownAs: try PagePicture(reading: data))]
+    state.unanswered = [DocumentID()]
+    state.glance.changedAt = Date(timeIntervalSinceReferenceDate: 700_000_000)
+    state.glance.pages = try ReadFile(files.agreement).likenesses() + [nil]
+    state.glance.file = AttachmentID()
+    let written = try JSONEncoder().encode(state)
+    #expect(try JSONDecoder().decode(WorkState.self, from: written) == state)
+    #expect(try read(Self.first).glance.changedAt == nil && read(Self.first).unanswered.isEmpty)
+    for wrong in [#""pages":["AAEC"]"#, #""changedAt":1e300"#, #""file":7"#] {
+      #expect(throws: (any Error).self) {
+        try read(Self.first.replacing(#""hasWork":true"#, with: #""hasWork":true,"# + wrong))
+      }
+    }
   }
 
   @Test("A newer version is refused whatever is in it")
@@ -117,7 +139,7 @@ struct WorkStateTests {
         try OpenedFile(url: url, contents: Data(contentsOf: url))
       }
       let state = try read(Self.first)
-      #expect(try await place.find(opened(files.statement)) == .none)
+      #expect(try await place.find(opened(files.statement)).isEmpty)
       let work = try await place.begin(opened(files.statement))
       #expect(try await place.documents().isEmpty, "nothing was done")
       work.update(state)
@@ -127,16 +149,14 @@ struct WorkStateTests {
       }
       try await work.close()
 
-      guard case .same(let document) = try await place.find(opened(files.statement)) else {
-        return #expect(Bool(false), "the same file")
-      }
-      guard case .sameContents([document]) = try await place.find(opened(copy)) else {
-        return #expect(Bool(false), "a copy")
-      }
+      let document = try #require(try await place.find(opened(files.statement)).same.first)
+      #expect(try await place.find(opened(copy)).sameContents == [document])
       #expect(try await place.glance(at: document.id) == state.glance)
       let second = try await place.begin(opened(copy), copying: document.id)
       #expect(second.restored == state)
       #expect(try await second.attachment(added) == Data("added".utf8))
+      #expect(try await place.attachment(added, of: document.id) == Data("added".utf8))
+      #expect(try await place.documents() == [document], "nothing of the copy is kept yet")
       second.update(state)
       try await second.keepOnly([])
       #expect(try await second.attachments().isEmpty)
@@ -153,13 +173,11 @@ struct WorkStateTests {
         _ = try await place.resume(document.id, in: opened(files.statement))
       }
       #expect(try await again.attachment(added) == Data("added".utf8), "that one is as it was")
-      try await place.forget(document.id)
+      try await place.forget([document.id])
       again.update(state)
       await #expect(throws: StoreProblem.forgotten) { try await again.flush() }
       try Data("%PDF- something else".utf8).write(to: copy)
-      guard case .changed = try await place.find(opened(copy)) else {
-        return #expect(Bool(false), "changed")
-      }
+      #expect(try await place.find(opened(copy)).changed.map(\.id) == [second.document])
 
       try await place.change([.name: "Nora Ellis", .city: "Port Ellery", .phone: "555-0104"])
       try await place.change([.name: "Nora Whitlock", .city: nil])

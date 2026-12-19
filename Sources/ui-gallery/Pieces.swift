@@ -256,11 +256,12 @@ extension Gallery {
     }
     try picture("signature-ink", size: CGSize(width: 900, height: 560)) { InkStudy() }
 
-    try picture("forget", size: CGSize(width: 920, height: 440)) {
+    try picture("forget", size: CGSize(width: 1348, height: 440)) {
       HStack(alignment: .top, spacing: 28) {
         ForgetSheet(request: .document(name: "Rental agreement"), onForget: {}, onCancel: {})
         ForgetSheet(
           request: .everything(documents: 4, signatures: 2, details: 6, open: 2), onForget: {}, onCancel: {})
+        ForgetSheet(request: .setAside, onForget: {}, onCancel: {})
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.desk.color)
@@ -364,11 +365,11 @@ extension Gallery {
     ]
     func settings(
       _ section: SettingsSection, _ fields: [DetailField], _ signatures: [KeptSignature],
-      _ documents: [KeptDocument]
+      _ documents: [KeptDocument], hasSetAside: Bool = false, lasts: Bool = true
     ) -> some View {
       SettingsView(
         section: .constant(section), fields: .constant(fields), signatures: signatures,
-        documents: documents,
+        documents: documents, hasSetAside: hasSetAside, lastsAfterQuitting: lasts,
         onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in }, onForgetEverything: {})
     }
     let size = SettingsView.size
@@ -382,6 +383,14 @@ extension Gallery {
           settings(.kept, fields, kept, documents)
           settings(.kept, [], [], [])
         }
+      }
+      .background(Color.black)
+    }
+    // What can't be opened can still be forgotten.
+    try picture("settings-set-aside", size: CGSize(width: size.width * 2 + 24, height: size.height)) {
+      HStack(spacing: 24) {
+        settings(.kept, [], [], [], hasSetAside: true)
+        settings(.kept, [], [], [], lasts: false)
       }
       .background(Color.black)
     }

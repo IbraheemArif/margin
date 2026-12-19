@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import DeskKit
 import Foundation
 import MarginCore
@@ -12,24 +11,6 @@ import Testing
 // Everything that can go wrong with the store, and that the app stays usable meanwhile.
 
 extension WindowTests {
-  /// A Keychain that says no until it is asked nicely.
-  private final class Refusing: KeyKeeper, @unchecked Sendable {
-    let real: any KeyKeeper
-    var refuses = true
-    init(_ real: any KeyKeeper) { self.real = real }
-    private func ask() throws { if refuses { throw StoreProblem.keyRefused } }
-    func load() throws -> SymmetricKey? {
-      try ask()
-      return try real.load()
-    }
-    func create() throws -> SymmetricKey {
-      try ask()
-      return try real.create()
-    }
-    func delete() throws { try real.delete() }
-    func putBack(_ key: SymmetricKey) throws -> Bool { try real.putBack(key) }
-  }
-
   // MARK: It doesn't open
 
   @Test("In the settings it is said once that nothing can be kept, and again the next time they open")
@@ -72,7 +53,7 @@ extension WindowTests {
       first.app.person.set([.name: "Nora Ellis", .phone: "555-0104"])
       #expect(first.quit())
 
-      let keys = Refusing(shelf.place.keys)
+      let keys = LateKeys(shelf.place.keys)
       shelf.place.keys = keys
       let second = shelf.sit()
       #expect(second.state.message?.title == "Your saved work can’t be opened.")
@@ -100,7 +81,7 @@ extension WindowTests {
       }
       #expect(!second.quit() && asked == ["Quit and lose your work?"])
 
-      keys.refuses = false
+      keys.agree()
       #expect(second.hand.press("Try again"))
       #expect(second.hand.wait { second.keeper.lasts })
       #expect(second.hand.wait { second.hand.boxes() == [earlier] }, "the earlier work is there")
@@ -118,7 +99,9 @@ extension WindowTests {
       #expect(third.hand.boxes() == [closed])
       let again = third.window()
       again.open(shelf.files.form)
-      #expect(again.model.packet.pages.count == 2 && again.model.question == nil)
+      #expect(
+        again.model.packet.pages.count == 2 && again.model.question == nil,
+        "\(again.model.question?.message().title ?? "") \(third.said.map(\.title))")
     }
   }
 
@@ -129,12 +112,12 @@ extension WindowTests {
       first.hand.open(shelf.files.agreement)
       let earlier = first.drawBox()
       #expect(first.quit())
-      let keys = Refusing(shelf.place.keys)
+      let keys = LateKeys(shelf.place.keys)
       shelf.place.keys = keys
       let second = shelf.sit()
       second.hand.open(shelf.files.agreement)
       let own = second.drawBox(300)
-      keys.refuses = false
+      keys.agree()
       #expect(second.hand.press("Try again"))
       #expect(second.hand.wait { second.model.question != nil })
       #expect(second.model.question?.message().title == "You worked on this PDF today.")
@@ -143,6 +126,311 @@ extension WindowTests {
       #expect(second.hand.wait { second.hand.boxes() == [earlier] })
       let both = try second.documents
       #expect(both.count == 2)
+    }
+  }
+
+  /// The work of a closed window goes into the store first, and that takes a moment. Meanwhile the one that is open saves
+  /// by itself.
+  @Test("Work that saves itself just when the store opens is there once")
+  func savedWhileItOpens() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      let earlier = first.drawBox()
+      #expect(first.quit())
+      let keys = LateKeys(shelf.place.keys)
+      shelf.place.keys = keys
+      let second = shelf.sit()
+      let closed = second.window()
+      closed.open(shelf.files.statement)
+      second.drawBox(on: closed)
+      closed.settle(1)
+      closed.close()
+      second.hand.open(shelf.files.agreement)
+      second.hand.settle(1)
+      keys.agree()
+      shelf.writes.slowDown(by: 250_000)
+      second.keeper.openStore(.explain)
+      let own = second.drawBox(300)
+      #expect(second.hand.wait { second.model.question != nil })
+      shelf.writes.slowDown(by: 0)
+      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.hand.boxes() == [own])
+      let names = try second.documents.map(\.name).sorted()
+      #expect(names == ["Rental agreement.pdf", "Rental agreement.pdf", "Statement.pdf"])
+      #expect(second.quit())
+      #expect(try shelf.inStore { try await $0.documents().count } == 3, "nor does quitting add another one")
+      #expect(try shelf.isKept(own))
+      #expect(try shelf.isKept(earlier))
+    }
+  }
+
+  enum EarlierWork: CaseIterable, Sendable { case damaged, openInAnotherCopy }
+
+  /// The document was opened while the store was closed. Then the store opens, and the earlier work on it can't be shown.
+  @Test("What is only in memory is never called kept on this Mac", arguments: EarlierWork.allCases)
+  func memoryCalledKept(_ earlier: EarlierWork) async throws {
+    try await Shelf.work { shelf in
+      let file = shelf.files.agreement
+      let first = shelf.sit()
+      first.hand.open(file)
+      first.drawBox()
+      first.waitUntilKept()
+      let document = try #require(first.model.saver.document)
+      #expect(first.quit())
+      var other: DocumentWork<WorkState>?
+      switch earlier {
+      case .damaged:
+        let record = shelf.place.folder.appending(path: "records/\(document.description)")
+        var bytes = try Data(contentsOf: record)
+        bytes[bytes.count - 40] ^= 1
+        try bytes.write(to: record)
+      case .openInAnotherCopy:
+        other = try shelf.inStore {
+          try await $0.resume(
+            document, in: try OpenedFile(url: file, contents: Data(contentsOf: file)), as: WorkState.self)
+        }
+      }
+
+      let keys = LateKeys(shelf.place.keys)
+      shelf.place.keys = keys
+      let second = shelf.sit()
+      second.hand.open(file)
+      second.hand.settle(1)
+      #expect(second.bar == "Kept until you quit")
+      keys.agree()
+      #expect(second.hand.press("Try again"))
+      #expect(second.hand.wait { second.keeper.lasts && second.model.message != nil })
+      let own = second.drawBox(300)
+      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.quit(), "without a question")
+      if other != nil { try shelf.inStore { _ in try await other?.close() } }
+      #expect(try shelf.isKept(own))
+    }
+  }
+
+  enum ClosedWork: CaseIterable, Sendable {
+    /// With an added photo. The disk has room again before the app quits.
+    case withPhoto
+    /// Without one. The disk is still full when the app quits.
+    case quitWhileFull
+  }
+
+  /// The store opens just when the disk is full.
+  @Test(
+    "Work of a closed window is tried again until it is kept, and quitting asks before that",
+    arguments: ClosedWork.allCases)
+  func closedWindowAndFullDisk(_ kind: ClosedWork) async throws {
+    try await Shelf.work { shelf in
+      // The store has something in it, or it wouldn't need its key to open.
+      let zero = shelf.sit()
+      zero.hand.open(shelf.files.statement)
+      zero.drawBox()
+      #expect(zero.quit())
+      let keys = LateKeys(shelf.place.keys)
+      shelf.place.keys = keys
+
+      let sitting = shelf.sit()
+      #expect(!sitting.keeper.lasts)
+      let hand = sitting.window()
+      hand.open(shelf.files.agreement)
+      let box = sitting.drawBox(on: hand)
+      let form = sitting.window()
+      form.open(shelf.files.form)
+      let other = sitting.drawBox(on: form)
+      form.settle(1)
+      form.close()
+      if kind == .withPhoto {
+        let photo = try shelf.files.add(try #require(Papers.photo()), named: "Photo.jpg")
+        hand.model.insert([photo], at: 3)
+        #expect(hand.wait { hand.model.packet.pages.count == 4 })
+      }
+      hand.settle(1.5)
+      hand.close()
+      shelf.writes.fail(with: .diskFull)
+      keys.agree()
+      #expect(sitting.hand.press("Try again"))
+      #expect(sitting.hand.wait { sitting.keeper.lasts && !sitting.said.isEmpty })
+      #expect(sitting.said.map(\.title) == ["Your last changes aren’t kept yet."])
+      var asked: [String] = []
+      Asking.answer = { saying in
+        asked.append(saying.title)
+        return kind == .quitWhileFull
+      }
+      #expect(sitting.quit() == (kind == .quitWhileFull))
+      #expect(asked == ["Quit without your last changes?"])
+      shelf.writes.fail(with: nil)
+      guard kind == .withPhoto else { return #expect(try !shelf.isKept(box), "as was agreed") }
+      #expect(sitting.hand.wait(25) { sitting.said.isEmpty }, "by itself, and then it isn't said any more")
+      #expect(sitting.quit() && asked.count == 1)
+      #expect(try shelf.isKept(box))
+      #expect(try shelf.isKept(other))
+      let later = shelf.sit()
+      later.hand.open(shelf.files.agreement)
+      #expect(later.hand.boxes() == [box] && later.model.packet.pages.count == 4)
+    }
+  }
+
+  /// While the work of one window moves into the store, another window is closed.
+  @Test("A window that is closed while the store opens loses nothing", arguments: [0.0, 0.03])
+  func closedWhileTheStoreOpens(_ pause: Double) async throws {
+    try await Shelf.work { shelf in
+      let zero = shelf.sit()
+      zero.hand.open(shelf.files.agreement)
+      zero.drawBox()
+      #expect(zero.quit())
+      let keys = LateKeys(shelf.place.keys)
+      shelf.place.keys = keys
+      let sitting = shelf.sit()
+      sitting.hand.open(shelf.files.agreement)
+      let other = sitting.window()
+      other.open(shelf.files.form)
+      let box = sitting.drawBox(on: other)
+      other.settle(1.5)
+      keys.agree()
+      sitting.keeper.openStore(.explain)
+      #expect(sitting.hand.wait { sitting.keeper.lasts })
+      if pause > 0 { other.settle(pause) }
+      other.window.performClose(nil)
+      #expect(sitting.hand.wait { !other.window.isVisible })
+      #expect(sitting.quit())
+      let isKept = try shelf.isKept(box)
+      #expect(isKept)
+    }
+  }
+
+  /// The first time the app is used, on a Mac whose Keychain is locked.
+  @Test("A Keychain that said no is asked again only when someone presses the button")
+  func keychainThatRefuses() async throws {
+    try await Shelf.work { shelf in
+      let keys = LateKeys(KeyInMemory())
+      shelf.place.keys = keys
+      let sitting = shelf.sit()
+      #expect(sitting.keeper.lasts, "an empty store opens without its key")
+      sitting.hand.open(shelf.files.agreement)
+      sitting.hand.settle(1.5)
+      #expect(sitting.said.isEmpty && sitting.bar.isEmpty, "nothing was done that could be lost")
+      sitting.drawBox()
+      sitting.app.person.set([.name: "Nora Ellis"])
+      sitting.hand.settle(5)
+      #expect(keys.asked == 1 && sitting.bar == "Not kept yet")
+      let said = try #require(sitting.model.message)
+      #expect(said.title == "Your last changes aren’t kept yet." && said.action == "Try again")
+      #expect(said.detail == "This Mac’s Keychain didn’t hand over its key.")
+
+      // Once more, and it is said once more.
+      #expect(sitting.hand.press("Try again"))
+      #expect(sitting.hand.wait { sitting.model.message != nil })
+      #expect((2...3).contains(keys.asked), "\(keys.asked)")
+      keys.agree()
+      // Two presses soon after each other would be a double click.
+      sitting.hand.settle(NSEvent.doubleClickInterval)
+      #expect(sitting.hand.press("Try again"))
+      #expect(sitting.waitUntilKept() && sitting.bar == "Kept on this Mac")
+      #expect(sitting.hand.wait { sitting.said.isEmpty })
+      #expect(sitting.quit())
+      let later = shelf.sit()
+      #expect(later.app.person.details == [.name: "Nora Ellis"] && later.state.recents.count == 1)
+    }
+  }
+
+  /// Other software, or a Keychain that was put back, leaves another key under the same name. The app still has its own.
+  @Test("While another key is in the place of its own, nothing is called kept, and it can be put back")
+  func keyExchanged() async throws {
+    try await Shelf.work { shelf in
+      let keys = KeyInMemory()
+      shelf.place.keys = keys
+      let sitting = shelf.sit()
+      sitting.hand.open(shelf.files.agreement)
+      let first = sitting.drawBox()
+      #expect(sitting.waitUntilKept())
+      keys.exchange(for: Data(repeating: 9, count: 32))
+      let second = sitting.drawBox(300)
+      sitting.app.person.set([.name: "Nora Ellis"])
+      #expect(sitting.hand.wait { sitting.bar == "Not kept yet" && sitting.model.message != nil })
+      let said = try #require(sitting.model.message)
+      #expect(said.title == "Your last changes aren’t kept yet." && said.action == "Put it back")
+      #expect(said.detail?.contains("deletes the other") == true)
+      var asked: [Words.Saying] = []
+      Asking.answer = { saying in
+        asked.append(saying)
+        return false
+      }
+      #expect(!sitting.quit() && asked.map(\.title) == ["Quit without your last changes?"])
+      #expect(asked.first?.detail?.contains("Start again") == false, "there is no such button")
+
+      #expect(sitting.hand.press("Put it back"))
+      #expect(sitting.waitUntilKept() && sitting.bar == "Kept on this Mac")
+      #expect(sitting.hand.wait { sitting.said.isEmpty })
+      #expect(sitting.quit() && asked.count == 1)
+      let later = shelf.sit()
+      #expect(later.keeper.lasts && later.app.person.details == [.name: "Nora Ellis"])
+      later.hand.open(shelf.files.agreement)
+      #expect(later.hand.boxes() == [first, second])
+    }
+  }
+
+  // MARK: Something in it is older
+
+  /// Somebody put back the record of a document from before something was blacked out, and deleted the list, which is the
+  /// only thing that shows it.
+  @Test("Work that may be older than the last says so when it is opened, until something is changed in it")
+  func mayBeOlder() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      let box = first.drawBox()
+      first.waitUntilKept()
+      let document = try #require(first.model.saver.document)
+      let record = shelf.place.folder.appending(path: "records/\(document.description)")
+      let old = try Data(contentsOf: record)
+      first.model.add(
+        .blackout(CGRect(x: 60, y: 100, width: 90, height: 20), text: "5550104728"),
+        to: first.model.packet.pages[0].id)
+      #expect(first.quit())
+      try old.write(to: record)
+      try FileManager.default.removeItem(at: shelf.place.folder.appending(path: "index"))
+
+      let second = shelf.sit()
+      #expect(second.hand.wait { second.state.message != nil })
+      #expect(second.state.message?.title == "The list of your saved work was deleted by something else.")
+      #expect(second.state.message?.detail?.contains("older or forgotten work may be back") == true)
+      second.hand.open(shelf.files.agreement)
+      #expect(second.hand.boxes() == [box])
+      let said = try #require(second.model.message)
+      #expect(said.title == "This may be an older state of your work.")
+      #expect(said.detail?.contains("what should be black") == true)
+      second.drawBox(300)
+      #expect(second.waitUntilKept() && second.quit())
+      let third = shelf.sit()
+      third.hand.open(shelf.files.agreement)
+      #expect(third.said.isEmpty && third.hand.boxes().count == 2)
+    }
+  }
+
+  /// The same while the document is open. Its window has the last state.
+  @Test("What a window shows is kept again when its record was exchanged for an older one")
+  func exchangedWhileOpen() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      sitting.hand.open(shelf.files.agreement)
+      let first = sitting.drawBox()
+      sitting.waitUntilKept()
+      let document = try #require(sitting.model.saver.document)
+      let record = shelf.place.folder.appending(path: "records/\(document.description)")
+      let old = try Data(contentsOf: record)
+      let second = sitting.drawBox(300)
+      sitting.hand.settle(0.1)
+      #expect(sitting.waitUntilKept())
+      try old.write(to: record)
+      try FileManager.default.removeItem(at: shelf.place.folder.appending(path: "index"))
+      // Anything that looks at the store notices it.
+      _ = try sitting.documents
+      #expect(sitting.hand.wait { shelf.names("aside").count == 1 && shelf.names("records").count == 1 })
+      #expect(sitting.waitUntilKept() && sitting.quit())
+      let later = shelf.sit()
+      later.hand.open(shelf.files.agreement)
+      #expect(later.hand.boxes() == [first, second] && later.model.message == nil)
     }
   }
 
@@ -160,7 +448,7 @@ extension WindowTests {
       let second = shelf.sit()
       let message = try #require(second.state.message)
       #expect(message.title == "Your saved work can’t be opened." && message.action == "Start again")
-      #expect(message.detail?.contains("set aside, not deleted") == true)
+      #expect(message.detail?.contains("can’t be opened here any more") == true, "nothing brings it back")
       second.hand.open(shelf.files.agreement)
       let own = second.drawBox(300)
       second.hand.settle(1)
@@ -320,6 +608,60 @@ extension WindowTests {
     }
   }
 
+  /// Nothing was done, so nothing is lost.
+  @Test("On a full disk a PDF can be read, closed and opened again without a word")
+  func readOnAFullDisk() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      let box = first.drawBox()
+      #expect(first.quit())
+      let second = shelf.sit()
+      shelf.writes.fail(with: .diskFull)
+      for file in [shelf.files.agreement, shelf.files.statement] {
+        for _ in 0..<2 {
+          let hand = second.window()
+          hand.open(file)
+          #expect(hand.boxes() == (file == shelf.files.agreement ? [box] : []))
+          hand.settle(1.5)
+          hand.window.performClose(nil)
+          #expect(!hand.window.isVisible, "there is nothing to wait for")
+        }
+      }
+      #expect(second.said.isEmpty && second.quit())
+    }
+  }
+
+  @Test("Closing a document that another copy of the app forgot says so, and doesn't blame the disk")
+  func forgottenElsewhere() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      sitting.hand.open(shelf.files.agreement)
+      sitting.drawBox()
+      sitting.waitUntilKept()
+      try shelf.inStore { try await $0.forgetEverything() }
+      let box = sitting.drawBox(300)
+      #expect(sitting.hand.wait { sitting.bar == "Not kept yet" })
+      #expect(sitting.model.message?.title == "This document was forgotten.")
+      var asked: [Words.Saying] = []
+      Asking.answer = { saying in
+        asked.append(saying)
+        return false
+      }
+      sitting.hand.window.performClose(nil)
+      #expect(sitting.hand.wait { !asked.isEmpty })
+      #expect(!sitting.quit())
+      #expect(asked.map(\.title) == ["Close it without your last changes?", "Quit without your last changes?"])
+      #expect(
+        asked.allSatisfy {
+          $0.detail == "This document was forgotten. What you do in this window isn’t kept any more."
+        })
+      #expect(sitting.hand.press("Keep it again"))
+      #expect(sitting.waitUntilKept() && sitting.quit())
+      #expect(try shelf.isKept(box))
+    }
+  }
+
   @Test("A disk that never answers can't keep the app from quitting")
   func hangingDisk() async throws {
     try await Shelf.work { shelf in
@@ -379,5 +721,86 @@ extension WindowTests {
       third.open(shelf.files.statement)
       #expect(third.boxes() == [untouched])
     }
+  }
+}
+
+/// The same without a window.
+@MainActor
+@Suite("Saving one document")
+struct SaverTests {
+  private func state(_ file: URL, waiting: Int) -> WorkState? {
+    guard let read = try? ReadFile(file) else { return nil }
+    var glance = WorkGlance()
+    glance.waiting = waiting
+    return WorkState(document: read.digest, work: read.packet.savedWork, glance: glance)
+  }
+
+  /// Another copy of the app may hold the store for ten seconds, and someone goes on typing meanwhile.
+  @Test("What is done while forgetting fails is kept")
+  func changedWhileForgettingFails() async throws {
+    let files = try SampleFiles()
+    defer { files.delete() }
+    let memory = WorkInMemory()
+    let saver = Saver(try ReadFile(files.form).opened, in: Keeper(memory))
+    var done = 1
+    saver.content = { self.state(files.form, waiting: done).map { Saver.Content(state: $0, added: []) } }
+    saver.changed()
+    try await saver.settle()
+    _ = try? await Saver.stop([saver]) {
+      done = 2
+      saver.changed()
+      throw StoreProblem.busy
+    }
+    #expect(!saver.isSettled && saver.standing == .keeping)
+    try await Task.sleep(for: .seconds(1))
+    let document = try #require(saver.document)
+    #expect(try await memory.glance(at: document).waiting == 2)
+    // And once something was deleted there is nothing left to do, whether or not all of it was.
+    let left = try await Saver.stop([saver]) {
+      done = 3
+      saver.changed()
+      await memory.forget([document])
+      throw StoreProblem.partlyForgotten(.busy, goesOn: true)
+    }
+    #expect(left == .partlyForgotten(.busy, goesOn: true))
+    #expect(saver.isSettled)
+    try await saver.settle()
+    #expect(await memory.documents().isEmpty)
+  }
+
+  /// Photos are put in, taken back with Undo, and others put in instead, all day.
+  @Test("Files that nothing names any more make room for others, and come back with Undo")
+  func manyAddedFiles() async throws {
+    let files = try SampleFiles()
+    defer { files.delete() }
+    let store = try await PrivateStore.open(at: files.folder.appending(path: "Private"), keys: KeyInMemory())
+    let saver = Saver(try ReadFile(files.form).opened, in: Keeper(WorkInStore(store)))
+    func photos(_ range: Range<Int>) -> [(digest: ContentDigest, name: String, contents: Data)] {
+      range.map { number in
+        let contents = Data("photo \(number)".utf8)
+        return (ContentDigest(of: contents), "\(number).jpg", contents)
+      }
+    }
+    var added = photos(0..<150)
+    saver.content = { self.state(files.form, waiting: added.count).map { Saver.Content(state: $0, added: added) } }
+    for round in 0..<4 {
+      added = photos(round * 150..<(round + 1) * 150)
+      saver.changed()
+      try await saver.settle()
+      let document = try #require(saver.document)
+      let state = try await store.glance(at: document, as: WorkState.self)
+      #expect(state.added.map(\.name) == added.map(\.name))
+      for item in state.added {
+        #expect(
+          try await store.attachment(item.id, of: document).contents == Data("photo \(item.name.dropLast(4))".utf8))
+      }
+      let records = try FileManager.default.contentsOfDirectory(
+        atPath: files.folder.appending(path: "Private/records").path)
+      #expect(records.count <= 150 + Saver.spareFiles + 1, "round \(round): \(records.count)")
+    }
+    added = photos(0..<150)
+    saver.changed()
+    try await saver.settle()
+    try await saver.close()
   }
 }

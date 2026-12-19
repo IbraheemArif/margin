@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import Testing
 
@@ -131,6 +132,91 @@ struct AutosaveTests {
     #expect(heard.all == [.failed(.diskFull), .saved])
     try await work.close()
     #expect(try await store.text(on: file) == "kept")
+  }
+
+  /// Opening saves the same state again, so that its place is up to date. Nothing is lost if that can't be done, so nobody
+  /// has to hear about it and the document doesn't stay locked.
+  @Test(arguments: ["closed", "let go of"]) func looksAtADocumentOnAFullDisk(_ how: String) async throws {
+    let failing = Guarded<StoreProblem?>(nil)
+    let store = try await store(delay: .milliseconds(20), saves: Heard(), failing: failing)
+    let file = try folder.pdf("one")
+    let id = try await store.keep("mine", on: file)
+    failing.use { $0 = .diskFull }
+    var work: DocumentWork<Work>? = try await store.resume(id, in: opened(file), as: Work.self)
+    try await Task.sleep(for: .milliseconds(100))
+    if how == "closed" { try await work?.close() }
+    work = nil
+    try await Task.sleep(for: .milliseconds(200))
+    let again = try await store.resume(id, in: opened(file), as: Work.self)
+    #expect(again.restored?.text == "mine")
+    try await store.flush()
+
+    // A change is another matter.
+    again.update(Work(text: "more"))
+    await #expect(throws: StoreProblem.diskFull) { try await again.close() }
+    await #expect(throws: StoreProblem.diskFull) { try await store.flush() }
+    await #expect(throws: StoreProblem.openElsewhere) {
+      _ = try await store.resume(id, in: opened(file), as: Work.self)
+    }
+    // Unless someone agrees to lose it.
+    again.abandon()
+    failing.use { $0 = nil }
+    #expect(try await store.text(on: file) == "mine")
+  }
+
+  /// Once the store is another one, what was only opened isn't anywhere but here.
+  @Test func savesWhatWasOnlyOpenedToAStoreThatIsNew() async throws {
+    let failing = Guarded<StoreProblem?>(nil)
+    let store = try await store(delay: .seconds(3600), saves: Heard(), failing: failing)
+    let file = try folder.pdf("one")
+    let id = try await store.keep("mine", on: file)
+    let work = try await store.resume(id, in: opened(file), as: Work.self)
+    try FileManager.default.removeItem(at: folder.store)
+    await #expect(throws: StoreProblem.storeReplaced) { try await work.flush() }
+    failing.use { $0 = .diskFull }
+    await #expect(throws: StoreProblem.diskFull) { try await work.close() }
+    failing.use { $0 = nil }
+    try await work.close()
+    #expect(try await store.text(on: file) == "mine")
+  }
+
+  /// macOS may put a question on the screen each time it is asked for the key.
+  @Test func asksAKeychainThatSaidNoOnlyOnceMoreWhenSomeoneWantsIt() async throws {
+    final class Refusing: KeyKeeper {
+      let real = KeyInMemory()
+      let state = Guarded((refuses: true, asked: 0))
+      var asked: Int { state.use { $0.asked } }
+      private func ask() throws {
+        try state.use {
+          $0.asked += 1
+          if $0.refuses { throw StoreProblem.keyRefused }
+        }
+      }
+      func load() throws -> SymmetricKey? {
+        try ask()
+        return real.load()
+      }
+      func create() throws -> SymmetricKey { real.create() }
+      func delete() { real.delete() }
+      func putBack(_ key: SymmetricKey) throws -> Bool { try real.putBack(key) }
+    }
+    let refusing = Refusing()
+    let store = try await PrivateStore.manual(folder, refusing)
+    let file = try folder.pdf("one")
+    let work = try await store.begin(opened(file), as: Work.self)
+    work.update(Work(text: "mine"))
+    for _ in 0..<5 {
+      await #expect(throws: StoreProblem.keyRefused) { try await work.flush() }
+      await #expect(throws: StoreProblem.keyRefused) { try await store.changeDetails { $0.list = [] } }
+    }
+    #expect(refusing.asked == 1)
+    await store.askForKeyAgain()
+    await #expect(throws: StoreProblem.keyRefused) { try await work.flush() }
+    #expect(refusing.asked == 2)
+    refusing.state.use { $0.refuses = false }
+    await store.askForKeyAgain()
+    try await work.close()
+    #expect(try await store.text(on: file) == "mine")
   }
 
   @Test func neverMakesTheCallerWait() async throws {

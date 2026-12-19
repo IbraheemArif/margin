@@ -1,20 +1,33 @@
 import CoreGraphics
 import Foundation
 
+/// Work that was taken to another version of its document, and what the person has to be told about it.
+public struct FittedWork: Sendable {
+  public let work: SavedWork
+  /// How many pages and marks had no place in it any more.
+  public let left: Int
+  /// Pages that are held back and may not be the ones that were meant. They are numbers in the new version, from 0.
+  public let doubtfulHeld: [Int]
+  /// The same for pages with something blacked out.
+  public let doubtfulBlack: [Page.ID]
+}
+
 extension SavedWork {
   /// The same work on another version of its document.
   ///
-  /// Marks stay where they were on their pages, and nobody can know whether that is still the right place: a black
-  /// area can end up beside the words it was meant for. So the person has to be told to look.
+  /// Each page goes where the same page is now, as far as it is known again, and otherwise where it would be if none
+  /// was exchanged. Marks stay where they were on their pages, and nobody can know whether that is still the right
+  /// place: a black area can end up beside the words it was meant for. So the person has to be told to look.
   ///
   /// - Parameters:
   ///   - document: The new version, as it was opened. Pages it has more than the old one are put after the ones
   ///     that come before them in it.
   ///   - old: What the pages of the old version came from: the digest of the file, or of its picture for a photo.
-  /// - Returns: The work, and how many pages and marks had no place in it any more.
-  public func fitted(to document: Packet, insteadOf old: ContentDigest) throws -> (
-    work: SavedWork, left: Int
-  ) {
+  ///   - known: The likeness of each page of the old version and of the new one, as far as anyone knows them.
+  public func fitted(
+    to document: Packet, insteadOf old: ContentDigest,
+    known: (old: [PageLikeness?], new: [PageLikeness?]) = ([], [])
+  ) throws -> FittedWork {
     let fresh = document.savedWork
     let sources =
       fresh.sources
@@ -31,10 +44,17 @@ extension SavedWork {
       }
     }
 
+    func filled(_ likenesses: [PageLikeness?], to count: Int) -> [PageLikeness?] {
+      likenesses.prefix(count) + Array(repeating: nil, count: max(count - likenesses.count, 0))
+    }
+    let numbers = pages.flatMap { [$0.sheet, $0.original] }.compactMap { $0.flatMap(number) }
+    guard numbers.allSatisfy((0..<Limits.pages).contains) else { throw Problem.savedWorkDamaged }
+    let count = max((numbers.max() ?? 0) + 1, min(known.old.count, Limits.pages))
+    let pairs = PagePairs(filled(known.old, to: count), filled(known.new, to: fresh.pages.count))
+
     func moved(_ sheet: SavedSheet) -> SavedSheet? {
       if let number = number(of: sheet) {
-        guard fresh.pages.indices.contains(number) else { return nil }
-        return fresh.pages[number].sheet.turned(sheet.turn)
+        return pairs.places[number].map { fresh.pages[$0].sheet.turned(sheet.turn) }
       }
       guard case .page(let page, let file, let turn) = sheet else { return sheet }
       guard self.sources.indices.contains(file) else { return nil }
@@ -43,20 +63,30 @@ extension SavedWork {
     }
 
     var left = 0
+    var (held, black): ([Int], [Page.ID]) = ([], [])
     var all: [SavedPage] = []
-    /// Where the pages of the document are in `all`, by their numbers.
+    /// Where the pages of the document are in `all`, by their new numbers.
     var places: [Int: Int] = [:]
     for page in pages {
       guard let sheet = moved(page.sheet) else {
         left += 1
         continue
       }
-      let shown = number(of: page.sheet)
+      let shown = number(of: page.sheet).flatMap { pairs.places[$0] }
       let size = shown.map { sheet.turn.size(document.pages[$0].size) }
       let marks = page.marks.filter { mark in size.map { mark.isUsable(on: $0) } ?? true }
       left += page.marks.count - marks.count
       // A straightened page shows a picture, and is still that page.
-      if let number = shown ?? page.original.flatMap(number) { places[number] = all.count }
+      if let number = number(of: page.sheet) ?? page.original.flatMap(number), let place = pairs.places[number] {
+        places[place] = all.count
+        if !pairs.known.contains(number) {
+          if page.isHeld {
+            held.append(place)
+          } else if shown != nil, marks.contains(where: \.isBlackout) {
+            black.append(page.id)
+          }
+        }
+      }
       all.append(
         SavedPage(
           id: page.id, sheet: sheet, original: page.original.flatMap(moved), isHeld: page.isHeld,
@@ -72,7 +102,30 @@ extension SavedWork {
     }
     guard all.count <= Limits.pages else { throw Problem.tooManyPages }
     guard all.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
-    return (SavedWork(sources: sources, pages: all), left)
+    return FittedWork(
+      work: SavedWork(sources: sources, pages: all), left: left, doubtfulHeld: held.sorted(), doubtfulBlack: black)
+  }
+
+  /// The same work without the pages of files that are lost, and how many those were. Nothing of them can be sent, so
+  /// nothing goes out that was held back or blacked out on them.
+  public func without(_ lost: Set<ContentDigest>) throws -> (work: SavedWork, left: Int) {
+    let kept = sources.filter { !lost.contains($0.digest) }
+    func found(_ sheet: SavedSheet) throws -> SavedSheet? {
+      switch sheet {
+      case .picture(let digest, _, _): return lost.contains(digest) ? nil : sheet
+      case .page(let page, let file, let turn):
+        guard sources.indices.contains(file) else { throw Problem.savedWorkDamaged }
+        return kept.firstIndex { $0.digest == sources[file].digest }.map { .page(page, file: $0, turn: turn) }
+      }
+    }
+    let left = try pages.compactMap { page in
+      try found(page.sheet).map { sheet in
+        SavedPage(
+          id: page.id, sheet: sheet, original: try page.original.flatMap(found), isHeld: page.isHeld, marks: page.marks)
+      }
+    }
+    guard left.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
+    return (SavedWork(sources: kept, pages: left), pages.count - left.count)
   }
 }
 

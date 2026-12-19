@@ -3,20 +3,55 @@ import MarginCore
 import PrivateStore
 
 /// What there is for a file that was opened.
-enum FoundWork: Sendable {
-  case none
-  case work(RestoredWork)
-  /// Only the person can say what it is.
-  case question(WorkQuestion)
+struct FoundWork: Sendable {
+  /// Work on this very file. It is shown at once.
+  var work: RestoredWork?
+  /// Other work that may belong to it. Only the person can say whether it does.
+  var question: WorkQuestion?
+}
+
+/// Work that was kept, as far as one can tell without opening it.
+public struct EarlierWork: Equatable, Identifiable, Sendable {
+  let document: Document
+  /// Nil if it can't be read.
+  let glance: WorkGlance?
+
+  public var id: DocumentID { document.id }
+  /// False if the document was only looked at. Nobody is asked about that. What can't be read counts as work, or it
+  /// would be gone without a word.
+  var hasWork: Bool { glance?.hasWork ?? true }
+  /// When something was last done to it, and not when it was last looked at.
+  var changedAt: Date { glance?.changedAt ?? document.savedAt }
 }
 
 /// Asked before any earlier work is shown.
 public enum WorkQuestion: Equatable, Sendable {
   /// PDFs that hold the same: this one, a copy, or the same blank form for someone else.
-  case sameContents([Document])
+  case sameContents([EarlierWork])
   /// This very file was worked on more than once.
-  case several([Document])
-  case changed(Document)
+  case several([EarlierWork])
+  /// An older version of this PDF.
+  case changed(EarlierWork)
+  /// A PDF that lay here under the same name. It may have been an older version of this one, or another document.
+  case inItsPlace(EarlierWork)
+
+  var works: [EarlierWork] {
+    switch self {
+    case .sameContents(let works), .several(let works): works
+    case .changed(let work), .inItsPlace(let work): [work]
+    }
+  }
+
+  /// What is left to ask without one of them.
+  func without(_ gone: DocumentID?) -> WorkQuestion? {
+    let left = works.filter { $0.id != gone }
+    guard !left.isEmpty else { return nil }
+    return switch self {
+    case .sameContents: .sameContents(left)
+    case .several: .several(left)
+    case .changed, .inItsPlace: self
+    }
+  }
 }
 
 /// Work that was kept, back on its pages.
@@ -24,50 +59,170 @@ struct RestoredWork: Sendable {
   let work: any OpenWork
   let packet: Packet
   let state: WorkState
-  /// How much had no place in a PDF that has changed since.
-  var left = 0
+  /// It was copied from other work, and nothing of it is kept yet.
+  var isCopy = false
+  /// What didn't come along or may be in the wrong place, if the PDF is another version.
+  var fitted: Fitted?
+  /// The added files that can't be read any more, and whose pages are missing.
+  var lost: [String] = []
+  /// Nothing proves that this is the last state of it: see `Document.mayBeOlder`.
+  var mayBeOlder = false
+
+  struct Fitted: Equatable, Sendable {
+    var left = 0
+    var doubtfulHeld: [Int] = []
+    var doubtfulBlack: [Page.ID] = []
+  }
 }
 
+/// The work someone asked for by name.
+struct WantedWork: Sendable {
+  let document: Document
+  /// They showed the file it belongs to as well, so there is nothing to ask.
+  var isShown = false
+}
+
+// MARK: - Looking
+
 extension WorkKeeping {
-  /// - Parameter wanted: The work the person asked for by name. It isn't asked about again unless
-  ///   the PDF has changed.
-  func look(for file: ReadFile, wanted: Document? = nil) async throws -> FoundWork {
+  /// What there is for a file. Whatever needs a decision is asked about, and nothing of it is shown before that.
+  func look(for file: ReadFile, wanted: WantedWork? = nil) async throws -> FoundWork {
     let match = try await find(file.opened)
-    let alike: [Document] =
-      switch match {
-      case .same(let document): [document]
-      case .several(let documents), .sameContents(let documents): documents
-      case .none, .changed: []
-      }
     if let wanted {
-      if alike.contains(where: { $0.id == wanted.id }) {
-        return .work(try await restore(wanted.id, on: file))
+      let isThisFile = match.same.contains { $0.id == wanted.document.id }
+      let holdsTheSame = match.sameContents.contains { $0.id == wanted.document.id }
+      if isThisFile || holdsTheSame && wanted.isShown {
+        return try await opened(wanted.document, on: file)
       }
-      let isThere = try await documents().contains { $0.id == wanted.id }
-      if isThere { return .question(.changed(wanted)) }
     }
-    switch match {
-    case .none: return .none
-    case .same(let document): return .work(try await restore(document.id, on: file))
-    case .several(let documents): return .question(.several(documents))
-    case .sameContents(let documents): return .question(.sameContents(documents))
-    case .changed(let document): return .question(.changed(document))
+    let same = match.same.count > 1 ? try await worksToOffer(match.same) : []
+    // One that was only looked at is gone on with as well.
+    let own = same.count > 1 ? nil : same.first?.document ?? match.same.first
+    var found = if let own { try await opened(own, on: file) } else { FoundWork() }
+    if let wanted, let work = try await works([wanted.document]).first, work.hasWork {
+      found.question = try await question(about: work, for: file)
+    } else if own == nil {
+      found.question = try await question(for: file, match, same: same)
     }
+    return found
   }
 
-  /// Opens work that was kept, and puts it back or leaves it as it is.
+  /// What to ask about a file that has work of its own already, which was begun before anyone could look.
+  func question(for file: ReadFile) async throws -> WorkQuestion? {
+    let match = try await find(file.opened)
+    return try await question(for: file, match, same: try await worksToOffer(match.same))
+  }
+
+  private func question(
+    for file: ReadFile, _ match: Match, same: [EarlierWork]
+  ) async throws -> WorkQuestion? {
+    guard same.isEmpty else { return .several(same) }
+    let alike = try await worksToOffer(match.sameContents)
+    guard alike.isEmpty else { return .sameContents(alike) }
+    guard let changed = try await worksToOffer(match.changed).first else { return nil }
+    return try await question(about: changed, for: file)
+  }
+
+  private func question(about work: EarlierWork, for file: ReadFile) async throws -> WorkQuestion {
+    if work.document.holdsTheSame(as: file.opened) { return .sameContents([work]) }
+    return try await isVersion(of: work, file) ? .changed(work) : .inItsPlace(work)
+  }
+
+  /// Whether a PDF with other contents is another version of the one that was worked on. They have pages in common then.
+  /// Work from before that was noted only knows which file it was, and most apps make a new one when they save.
+  fileprivate func isVersion(of work: EarlierWork, _ file: ReadFile) async throws -> Bool {
+    let known = Set((work.glance?.pages ?? []).compactMap { $0 })
+    guard !known.isEmpty else { return work.document.isSameFile(as: file.opened) }
+    return try await aside { try file.hasPage(in: known) }
+  }
+
+  /// Goes on with the work on this very file, and asks again about what was never answered.
+  private func opened(_ own: Document, on file: ReadFile) async throws -> FoundWork {
+    let restored = try await restore(own.id, on: file)
+    var found = FoundWork(work: restored)
+    let unanswered = Set(restored.state.unanswered)
+    guard !unanswered.isEmpty else { return found }
+    let works = try await worksToOffer(try await documents().filter { unanswered.contains($0.id) })
+    let alike = works.filter { $0.document.holdsTheSame(as: file.opened) }
+    if !alike.isEmpty {
+      found.question = .sameContents(alike)
+    } else if let changed = works.first {
+      found.question = try await question(about: changed, for: file)
+    }
+    return found
+  }
+
+  private func works(_ documents: [Document]) async throws -> [EarlierWork] {
+    var works: [EarlierWork] = []
+    for document in documents {
+      do { works.append(EarlierWork(document: document, glance: try await glance(at: document.id))) } catch {
+        switch error as? StoreProblem {
+        case .storeReplaced: throw error
+        case .noSuchDocument: continue
+        default: works.append(EarlierWork(document: document, glance: nil))
+        }
+      }
+    }
+    return works
+  }
+
+  /// Those where something was done, without the ones that a newer one has everything from.
+  private func worksToOffer(_ documents: [Document]) async throws -> [EarlierWork] {
+    let works = try await works(documents).filter(\.hasWork)
+    return works.filter { old in !works.contains { $0.hasEverything(of: old.document) } }
+  }
+
+  /// What goes when a document is forgotten: its work, any other work on the very same file, and whatever those were
+  /// brought from. Otherwise what was forgotten would be there again the next time the file is opened.
+  func family(of document: DocumentID) async throws -> [Document] {
+    let all = try await documents()
+    guard let first = all.first(where: { $0.id == document }) else { return [] }
+    var family = [first] + all.filter { $0.id != document && $0.isSameFile(as: first) }
+    var next = 0
+    while next < family.count {
+      let work = try await works([family[next]]).first
+      next += 1
+      let known = Set(family.map(\.id))
+      family += all.filter { !known.contains($0.id) && work?.hasEverything(of: $0) == true }
+    }
+    return family
+  }
+}
+
+extension EarlierWork {
+  /// Whether it was begun with everything that is in another one, and lies in the same place.
+  func hasEverything(of older: Document) -> Bool {
+    glance?.continues == older.id && document.isInSamePlace(as: older)
+  }
+}
+
+// MARK: - Opening
+
+extension WorkKeeping {
+  /// Goes on with work that was kept, and puts it back or leaves it as it is.
   func restore(_ document: DocumentID, on file: ReadFile) async throws -> RestoredWork {
+    // Before it is opened, because that saves it again.
+    let known = try await documents().first { $0.id == document }
     let work: any OpenWork
     do { work = try await resume(document, in: file.opened) } catch StoreProblem.openElsewhere {
       throw WorkIsOpen(document: document, file: file)
     }
     do {
       guard var state = work.restored else { throw Problem.savedWorkDamaged }
-      if state.document != file.digest, !file.isPhoto {
-        // The app was stopped right after the work was copied for a PDF that had changed.
-        _ = try state.fit(to: file, continuing: nil)
+      // The first version didn't say when it was changed, and opening it makes it look like today.
+      if state.glance.changedAt == nil { state.glance.changedAt = known?.savedAt }
+      let added = try await added(to: state, from: work)
+      guard added.lost.isEmpty else {
+        // It stays as it is, with everything that can't be shown without them.
+        try? await work.close()
+        return try await bring(document, to: file)
       }
-      return try await Self.restored(state, from: work, on: file)
+      var fitted: RestoredWork.Fitted?
+      // The first version wrote down work for a new version of a PDF before it was fitted to that.
+      if state.needsFitting(to: file, holdsTheSame: true, added) { fitted = try await state.fit(to: file) }
+      var restored = try await Self.restored(state, added, from: work, on: file)
+      (restored.fitted, restored.mayBeOlder) = (fitted, known?.mayBeOlder == true)
+      return restored
     } catch {
       // It was only opened. What was kept is as it was.
       try? await work.close()
@@ -75,54 +230,104 @@ extension WorkKeeping {
     }
   }
 
-  /// Takes work over to a PDF that has changed since. The earlier work stays as it is.
+  /// Begins with a copy of other work: for another file with the same contents, another version of the PDF, or without
+  /// the files that were lost. The other work stays as it is.
+  ///
+  /// Nothing of it is kept until the window shows it and says what there is to say about it. If the app is stopped before
+  /// that, the question is asked again.
   func bring(_ document: DocumentID, to file: ReadFile) async throws -> RestoredWork {
+    let older = try await works(try await documents().filter { $0.id == document }).first
     let work = try await begin(file.opened, copying: document)
     do {
-      guard var state = work.restored else { throw Problem.savedWorkDamaged }
-      let left = try state.fit(to: file, continuing: document)
-      var restored = try await Self.restored(state, from: work, on: file)
-      restored.left = left
+      guard var state = work.restored, let older else { throw Problem.savedWorkDamaged }
+      let added = try await added(to: state, from: work)
+      if !added.lost.isEmpty {
+        state.work = try state.work.without(Set(added.lost.map(\.digest))).work
+      }
+      var fitted: RestoredWork.Fitted?
+      let holdsTheSame = older.document.holdsTheSame(as: file.opened)
+      let isSameDocument = if holdsTheSame { true } else { try await isVersion(of: older, file) }
+      if state.needsFitting(to: file, holdsTheSame: holdsTheSame, added) { fitted = try await state.fit(to: file) }
+      // Nobody has sent this one.
+      state.glance.sentAt = nil
+      state.glance.continues = isSameDocument && fitted?.left ?? 0 == 0 ? document : nil
+      var restored = try await Self.restored(state, added, from: work, on: file)
+      (restored.isCopy, restored.fitted) = (true, fitted)
+      (restored.lost, restored.mayBeOlder) = (added.lost.map(\.name), older.document.mayBeOlder)
       return restored
     } catch {
-      try? await forget(work.document)
+      try? await forget([work.document])
       throw error
     }
   }
 
-  private static func restored(
-    _ state: WorkState, from work: any OpenWork, on file: ReadFile
-  ) async throws -> RestoredWork {
-    let needed = state.work.pictures.union(state.work.sources.map(\.digest))
-    let added = state.added.filter { needed.contains($0.digest) }
-    var files: [(name: String, contents: Data)] = []
-    for item in added { files.append((item.name, try await work.attachment(item.id))) }
-    let packet = try await aside { [files] in
-      try file.packet(with: state.work, added: files, originals: state.originals)
+  /// Reads the files that were put among the pages, and says which of them are lost.
+  private func added(to state: WorkState, from work: any OpenWork) async throws -> AddedFiles {
+    var added = AddedFiles()
+    // The document itself is read from its own file.
+    for item in state.added where state.needs(item) && item.id != state.glance.file {
+      do { added.files.append((item, try await work.attachment(item.id))) } catch let problem as StoreProblem
+        where problem.isGone
+      {
+        // The picture of a photo that was opened can be made again from its file.
+        if item.digest == state.document { added.hasOwnPicture = false } else { added.lost.append(item) }
+      }
     }
-    // Nothing can be undone yet, so nothing can need the others any more.
-    try? await work.keepOnly(Set(added.map(\.id)))
+    return added
+  }
+
+  private static func restored(
+    _ state: WorkState, _ added: AddedFiles, from work: any OpenWork, on file: ReadFile
+  ) async throws -> RestoredWork {
+    // Another version of a photo has a picture of its own.
+    let files = added.files.filter { state.needs($0.item) }
+    let packet = try await aside { [state] in
+      try file.packet(
+        with: state.work, added: files.map { ($0.item.name, $0.contents) }, originals: state.originals)
+    }
     var state = state
-    state.added = added
+    state.added = state.added.filter { $0.id == state.glance.file } + files.map(\.item)
+    // Nothing can be undone yet, so nothing can need the others any more.
+    try? await work.keepOnly(Set(state.added.map(\.id)))
     return RestoredWork(work: work, packet: packet, state: state)
   }
 }
 
+private struct AddedFiles: Sendable {
+  var files: [(item: WorkState.Added, contents: Data)] = []
+  var lost: [WorkState.Added] = []
+  var hasOwnPicture = true
+}
+
 extension WorkState {
-  /// Makes it the state of another version of the PDF, and returns how much had no place in that.
-  fileprivate mutating func fit(to file: ReadFile, continuing older: DocumentID?) throws -> Int {
-    let fitted = try work.fitted(to: file.packet, insteadOf: document)
-    (document, work) = (file.digest, fitted.work)
-    // Nobody has sent this one.
-    glance.sentAt = nil
-    glance.continues = fitted.left == 0 ? older : nil
-    return fitted.left
+  /// Whether any page comes from it.
+  fileprivate func needs(_ item: Added) -> Bool {
+    work.pictures.contains(item.digest) || work.sources.contains { $0.digest == item.digest }
+  }
+
+  /// Another version of macOS may make another picture of the same photo. The one that was kept is as good.
+  fileprivate func needsFitting(to file: ReadFile, holdsTheSame: Bool, _ added: AddedFiles) -> Bool {
+    document != file.digest && !(file.isPhoto && holdsTheSame && added.hasOwnPicture)
+  }
+
+  /// Makes it the state of another version of the PDF, and returns what has to be said about that.
+  fileprivate mutating func fit(to file: ReadFile) async throws -> RestoredWork.Fitted {
+    let (work, known, old) = (work, glance.pages, document)
+    let (fitted, pages) = try await aside {
+      let pages = try file.likenesses()
+      return (try work.fitted(to: file.packet, insteadOf: old, known: (known, pages)), pages)
+    }
+    (document, self.work, glance.pages, glance.sentAt) = (file.digest, fitted.work, pages, nil)
+    return RestoredWork.Fitted(
+      left: fitted.left, doubtfulHeld: fitted.doubtfulHeld, doubtfulBlack: fitted.doubtfulBlack)
   }
 }
 
 /// Does something slow away from the main thread, and stops when nobody waits for it any more.
-func aside<Result: Sendable>(_ work: @escaping @Sendable () throws -> Result) async throws -> Result {
-  let task = Task.detached(priority: .userInitiated, operation: work)
+func aside<Result: Sendable>(
+  at priority: TaskPriority = .userInitiated, _ work: @escaping @Sendable () throws -> Result
+) async throws -> Result {
+  let task = Task.detached(priority: priority, operation: work)
   return try await withTaskCancellationHandler {
     try await task.value
   } onCancel: {

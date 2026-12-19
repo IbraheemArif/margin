@@ -8,7 +8,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
 
-**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added, photos too, also by way of a link, and also after the document was closed and opened again.
+**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added in any of its windows, photos too, also by way of a link, and also after the document was closed and opened again or the file was renamed.
 
 **A removed page is gone.** A copy is drawn from scratch, using only the pages you kept. The text, pictures, comments and form fields of a removed page aren't in it. Neither are the document's bookmarks, title, author, attachments, scripts or earlier versions. There is one exception, about fonts, below.
 
@@ -55,9 +55,9 @@ A copy made of pictures has no text. So the app lets macOS recognize the words i
 
 ## Files on their way
 
-Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over or the window was closed, when the app quits, and when it starts again after it was stopped in the middle.
+Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over or the window was closed, at once when you forget the document, when the app quits, and when it starts again after it was stopped in the middle.
 
-A PDF or a picture that you drop on the window without its file, from a web page for example, lies in the same folder until it was read. If you open it that way instead of adding it to a document, it stays there until the app quits.
+A PDF or a picture that you drop on the window without its file, from a web page for example, lies in the same folder until it was read. If you open it that way instead of adding it to a document, it stays there until the app quits. The app also keeps it with your work on it, encrypted like the rest and also if you only read it, because there is no other file to open from your recent documents. It goes when you forget that document.
 
 ## On paper
 
@@ -67,7 +67,7 @@ The print panel belongs to macOS. It can save a PDF by itself, and what it saves
 
 ## Words and marks you copy
 
-What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices. Words under a black area are never selected or copied, and a black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
+What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices, also if you copy it while you type, from the find field or from your details in the settings. Words under a black area are never selected or copied, and a black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
 
 **Look Up** and **Services** in the menus hand the words you selected to macOS or to another app. That only happens when you choose them. Look Up is part of macOS, and may ask Apple about the words over the internet, depending on your settings.
 
@@ -77,9 +77,13 @@ What you copy lies on the clipboard, where every app on your Mac can read it. It
 
 Your marks, answers and signature, the words you blacked out, and the files and photos you added are as private as the document itself. The app keeps them so that they are still there the next time, with a small picture of the first page for the list of recent documents. All of it is encrypted, with a key in your Mac's Keychain, in the app's own part of your Mac. The names of your files are encrypted too. [docs/storage/PROTECTION.md](docs/storage/PROTECTION.md) says exactly what is protected, what someone can still see from outside, and what deleting can promise.
 
-Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer.
+Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer but when you worked on it and, if there is more than one, the names of the files.
 
-**Forget This Document** deletes the work on one document, and **Forget everything** in the settings deletes all of it, the key, and what macOS noted about the app's windows and open panels. Neither touches your PDFs, and neither reaches a backup. If something can't be deleted, the app says so.
+If you bring your marks to a new version of a PDF, the app finds the pages again by their words. It can't know whether a black area is still over the right ones, so it tells you to check, and names each page that is held back or has black on it and that it isn't sure about.
+
+**Forget This Document** deletes the work on one document, with any other work on the same file and on the version it was brought from, and **Forget everything** in the settings deletes all of it, the key, and what macOS noted about the app's windows and open panels. Neither touches your PDFs, and neither reaches a backup. If something can't be deleted, the app says so. What was damaged or exchanged, or lost its key, is set aside and not deleted. It is listed in the settings, where you can delete it too.
+
+If something else deleted or damaged the list of your work, the app can't tell an older state from the last one. It says so when you open a document, so that you check it before you send anything, above all what should be black.
 
 If the store can't be opened, for example because its key is gone, the app keeps your work in memory until you quit. It says so in the window, asks before quitting, and writes nothing down in any other way.
 
@@ -89,7 +93,7 @@ macOS itself may keep names of files you opened, in Finder for example. The app 
 
 ## What nothing here can do
 
-The app can't protect you from other software on your Mac, from someone using your account, or from mistakes in the part of macOS that reads PDFs. A hostile or damaged file may still make the app close or stop responding.
+The app can't protect you from other software on your Mac. Software that runs under your account and isn't in a sandbox can exchange or delete the key to your saved work, put older files back, and ask you for things in the name of others. The app notices some of that and says so. [docs/storage/PROTECTION.md](docs/storage/PROTECTION.md) says what. Nor can it protect you from someone using your account, or from mistakes in the part of macOS that reads PDFs. A hostile or damaged file may still make the app close or stop responding.
 
 ## Limits
 

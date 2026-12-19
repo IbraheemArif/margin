@@ -65,7 +65,7 @@ private let keyText = String(repeating: "42", count: 32)
       }
       let store = try await place.open()
       for (file, number) in zip(files, promised) {
-        guard case .same(let document) = try await store.find(opened(file)) else {
+        guard let document = try await store.find(opened(file)).same.first else {
           #expect(number == 0)
           continue
         }

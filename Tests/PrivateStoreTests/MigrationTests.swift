@@ -65,7 +65,7 @@ struct MigrationTests {
   private func expectTheSample(in store: PrivateStore, name: String = "added.pdf") async throws {
     #expect(try await store.signatures() == [Self.signature])
     // The sample doesn't say on which disk its file was, so all the store may do is ask.
-    let found = try #require(try await store.find(Self.file()).sameContents?.first)
+    let found = try #require(try await store.find(Self.file()).sameContents.first?.id)
     #expect(found == Self.document)
     let work = try await store.resume(found, in: Self.file(), as: Work.self)
     #expect(work.restored == Self.work)

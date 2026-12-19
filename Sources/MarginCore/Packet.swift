@@ -37,13 +37,21 @@ public struct Packet: Sendable {
   }
 
   /// Says that a file was read for one of the pages, so that no copy can be saved over it.
-  public mutating func protect(_ file: URL) { protected.append(Original(file)) }
+  public mutating func protect(_ file: URL) { protect(Original(file)) }
+  public mutating func protect(_ file: Original) { protected.append(file.identified) }
 
-  /// Where the files are that no copy may be saved over, for keeping it with the work.
-  public var originals: [URL] {
+  /// The files that no copy may be saved over, for keeping them with the work.
+  public var originals: [Original] {
     var seen: Set<String> = []
-    return (sources.filter { $0.identity != nil }.map(\.url) + protected.map(\.url))
-      .filter { seen.insert($0.path).inserted }
+    // What came back from an earlier sitting has no place of its own, and is among the others.
+    return (sources.map(\.original).filter { $0.identity != nil } + protected)
+      .filter { seen.insert($0.url.path).inserted }
+  }
+
+  /// Whether a file is one that was opened or added, by whatever name it goes now.
+  public func isOriginal(_ file: URL) -> Bool {
+    sources.contains { $0.original.isSameFile(as: file) }
+      || protected.contains { $0.isSameFile(as: file) }
   }
 
   init(everyPage: [Page], sources: [SourceFile]) {

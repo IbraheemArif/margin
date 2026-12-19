@@ -51,7 +51,7 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 
 ### Saved work
 
-`Packet.savedWork` is everything except undo, as a versioned value that can be written as JSON. It names files and pictures by the SHA-256 of their bytes and never holds them. `Packet(restoring:files:pictures:)` checks all of it as if a stranger had written it, and brings back everything or nothing: a black area that went missing would be sent uncovered. There is a ceiling for a document as a whole, so that bringing it back takes a few seconds at the very most. `SavedWork.fitted` takes work to another version of the same PDF and counts what has no place there any more. The core doesn't store any of it.
+`Packet.savedWork` is everything except undo, as a versioned value that can be written as JSON. It names files and pictures by the SHA-256 of their bytes and never holds them. `Packet(restoring:files:pictures:)` checks all of it as if a stranger had written it, and brings back everything or nothing: a black area that went missing would be sent uncovered. There is a ceiling for a document as a whole, so that bringing it back takes a few seconds at the very most. `SavedWork.fitted` takes work to another version of the same PDF, finds its pages again by their `PageLikeness`, and says what has no place there any more and which pages it had to guess. `SavedWork.without` leaves out the pages of files that are lost. The core doesn't store any of it.
 
 ## The app
 
@@ -96,12 +96,13 @@ A blank is measured on the page as it is seen and has an identity that stays the
 
 ### Keeping work
 
-`Keeper` is where everything is kept: in `WorkInStore`, which is the encrypted store, or in `WorkInMemory` as long as that can't be opened. Both do what `WorkKeeping` says and find work by the same rules. When the store opens late, what was done in the meantime moves into it, beside whatever was there.
+`Keeper` is where everything is kept: in `WorkInStore`, which is the encrypted store, or in `WorkInMemory` as long as that can't be opened. Both do what `WorkKeeping` says and find work by the same rules. [storage/KEEPING.md](storage/KEEPING.md) explains the rules and why they are so.
 
-- **Opening a file.** `ReadFile` reads it, and `WorkKeeping.look` asks what there is for it. Work on the same file is put back before the window shows anything. In every other case there is a `WorkQuestion`, the document opens without any work, and nothing is kept before something is done or the question is answered.
-- **While someone works**, each open document has a `Saver`. A change starts a wait of 0.7 seconds, and then everything that has changed until then is saved at once. Only collecting it happens on the main thread. Files that were added are written before the first state that names them, and once. The bar says *Kept on this Mac* only when nothing has changed since the last save that is safe on disk, and only once things have come to rest, so that it doesn't flicker.
-- **What is kept** of a document is a `WorkState`: the saved work of the core, what was said about blanks, where added files came from, so that no copy is ever saved over them, and a glance at it for the list of recent documents. It has a version of its own. One that is too new isn't opened, and isn't touched.
-- **Closing and quitting** wait for the savers, for eight seconds at most. Nobody sees an alert unless something can't be saved.
+- **Opening a file.** `ReadFile` reads it, and `WorkKeeping.look` decides what there is for it. Work on this very file is put back before the window shows anything. Anything else is a `WorkQuestion`, and nothing of it is shown before it is answered. If there is nothing but a question, nothing is kept before something is done.
+- **While someone works**, each document has a `Saver`, the one holder of whatever isn't safe on disk. A change starts a wait of 0.7 seconds, and then everything that has changed until then is saved at once. Only collecting it happens on the main thread. Files that were added are written before the first state that names them, and once. The bar says *Kept on this Mac* only when nothing has changed since the last save that is safe on disk, and only once things have come to rest, so that it doesn't flicker.
+- **What is kept** of a document is a `WorkState`: the saved work of the core, what was said about blanks, which files were added, so that no copy is ever saved over them, and a glance at it for the list of recent documents and for recognising it. It has a version of its own. One that is too new isn't opened, and isn't touched.
+- **Earlier work comes back** through `DocumentModel.take`, whenever that is. A copy that was being made or looked at belongs to what was there before, so it is put away and made again.
+- **Closing and quitting** wait for the savers, for eight seconds at most. Nobody sees an alert unless something can't be saved, or there is ink on the signature pad.
 
 What can go wrong is a `Notice` with words from `MarginUI`. One about the document is shown first, then a question about it, and then everything else, one after another. `WindowState.shown` decides that. Each has the name of what it is about, so that there is never more than one about the same thing, and `unsay` takes it away when its reason is gone.
 

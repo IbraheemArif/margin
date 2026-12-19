@@ -103,13 +103,15 @@ extension WindowTests {
       #expect(first.hand.wait { first.model.packet.pages.count == 6 })
       #expect(first.quit())
 
-      // One of them has moved meanwhile.
+      // Two of them have moved meanwhile.
       let moved = files.folder.appending(path: "Moved.pdf")
       try FileManager.default.moveItem(at: files.invoice, to: moved)
+      let movedPhoto = files.folder.appending(path: "Moved.jpg")
+      try FileManager.default.moveItem(at: photo, to: movedPhoto)
       for _ in 0..<2 {
         let second = shelf.sit()
         #expect(second.hand.open(files.agreement) && second.model.packet.pages.count == 6)
-        for file in [files.form, photo, moved, files.agreement] {
+        for file in [files.form, movedPhoto, moved, files.agreement] {
           let before = try Data(contentsOf: file)
           #expect(throws: Problem.wouldReplaceSource) {
             try second.model.packet.save(Data([1]), to: file)
@@ -124,6 +126,139 @@ extension WindowTests {
       #expect(third.hand.open(files.agreement))
       try third.model.packet.save(Data([1]), to: files.statement)
       #expect(try Data(contentsOf: files.statement) == Data([1]))
+    }
+  }
+
+  /// The record of a photo is gone. The agreement itself and what was done on it are whole.
+  @Test("A file that is missing among the added ones takes only its own pages with it, and is mentioned")
+  func addedFileIsMissing() async throws {
+    try await Shelf.work { shelf in
+      let photo = try shelf.files.add(try #require(Papers.photo()), named: "Photo.jpg")
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      let box = first.drawBox()
+      first.model.insert([photo], at: 3)
+      #expect(first.hand.wait { first.model.packet.pages.count == 4 })
+      first.waitUntilKept()
+      #expect(first.quit())
+      let records = shelf.place.folder.appending(path: "records")
+      for name in shelf.names("records") {
+        let record = records.appending(path: name)
+        if try Data(contentsOf: record)[10] == Kind.attachment.rawValue {
+          try FileManager.default.removeItem(at: record)
+        }
+      }
+
+      let second = shelf.sit()
+      second.hand.open(shelf.files.agreement)
+      #expect(second.hand.boxes() == [box] && second.model.packet.pages.count == 3)
+      #expect(second.model.message?.title == "“Photo.jpg” can’t be brought back.")
+      #expect(second.waitUntilKept())
+      #expect(try second.documents.count == 2, "what was kept is as it was")
+      #expect(second.quit())
+      // Said once, and not asked about.
+      let third = shelf.sit()
+      #expect(third.state.recents.count == 1)
+      third.hand.open(shelf.files.agreement)
+      #expect(third.hand.boxes() == [box])
+      #expect(third.model.question == nil && third.model.message == nil)
+    }
+  }
+
+  /// A picture from a mail or a web page has no file. What was read is a copy that goes when the app quits.
+  @Test("What was dropped without a file can be opened again with its work", arguments: ["pdf", "jpg"])
+  func droppedWithoutAFile(_ ending: String) async throws {
+    try await Shelf.work { shelf in
+      let folder = try DroppedFiles.newFolder()
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let file = folder.appending(path: "From a mail.\(ending)")
+      try (ending == "pdf" ? Papers.agreement() : #require(Papers.photo())).write(to: file)
+      let first = shelf.sit()
+      first.hand.open(file)
+      let box = first.drawBox()
+      first.waitUntilKept()
+      #expect(first.quit())
+      // Only this folder is deleted here, as quitting does with all of them.
+      try FileManager.default.removeItem(at: folder)
+
+      for _ in 0..<2 {
+        let sitting = shelf.sit()
+        sitting.windows.open(try #require(sitting.windows.recents.documents.first))
+        #expect(sitting.hand.wait { sitting.hand.controller.model != nil })
+        let place = sitting.model.url
+        #expect(sitting.hand.boxes() == [box] && sitting.model.question == nil && sitting.said.isEmpty)
+        #expect(sitting.model.name == "From a mail" && Outbox.holds(place))
+        sitting.hand.settle(1)
+        #expect(sitting.quit())
+        #expect(try shelf.inStore { try await $0.documents().count } == 1)
+        try FileManager.default.removeItem(at: place.deletingLastPathComponent())
+      }
+      // It goes with the rest when it is forgotten.
+      let last = shelf.sit()
+      let document = try #require(last.windows.recents.documents.first)
+      #expect(last.finish { try await last.windows.forget(document.id) } == nil)
+      #expect(shelf.names("records").isEmpty)
+    }
+  }
+
+  @Test("Looking at earlier work doesn't change when it was done")
+  func dateOfWork() async throws {
+    try await Shelf.work { shelf in
+      let copy = try shelf.copy(shelf.files.agreement, to: "Copy.pdf")
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.drawBox()
+      let month = Date().addingTimeInterval(-30 * 86_400)
+      first.model.changedAt = month
+      #expect(first.quit())
+      // Once as it is, and once as the first version kept it, which only knew when it was saved.
+      for isOld in [false, true] {
+        if isOld {
+          shelf.place.options.now = { month }
+          try shelf.inStore { store in
+            let document = try #require(try await store.documents().first)
+            let file = try OpenedFile(url: shelf.files.agreement, contents: Data(contentsOf: shelf.files.agreement))
+            let work = try await store.resume(document.id, in: file, as: WorkState.self)
+            var state = try #require(work.restored)
+            state.glance.changedAt = nil
+            work.update(state)
+            try await work.close()
+          }
+          shelf.place.options.now = { Date() }
+        }
+        let second = shelf.sit()
+        second.hand.open(shelf.files.agreement)
+        second.hand.settle(1)
+        #expect(second.quit())
+        let third = shelf.sit()
+        third.hand.open(copy)
+        let asked = try #require(third.model.question).message().title
+        #expect(!asked.contains("today") && asked.contains(" on "), "\(asked)")
+        #expect(third.quit())
+      }
+    }
+  }
+
+  @Test("A clock that was set back mixes nothing up")
+  func clockSetBack() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.drawBox()
+      #expect(first.quit())
+      shelf.place.options.now = { Date().addingTimeInterval(-400 * 86_400) }
+      let second = shelf.sit()
+      second.hand.open(shelf.files.agreement)
+      second.drawBox(300)
+      let form = second.window()
+      form.open(shelf.files.statement)
+      form.settle(1)
+      #expect(second.quit())
+      shelf.place.options.now = { Date() }
+      let third = shelf.sit()
+      #expect(third.state.recents.map(\.name).first == "Statement")
+      third.hand.open(shelf.files.agreement)
+      #expect(third.hand.boxes().count == 2)
     }
   }
 
@@ -237,6 +372,22 @@ extension WindowTests {
     }
   }
 
+  @Test("Quitting in the middle of a word keeps the letters that are there")
+  func middleOfAWord() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.form)
+      first.hand.press(.tab)
+      first.hand.type("Nora Ell")
+      #expect(first.model.typing != nil)
+      #expect(first.quit())
+      let second = shelf.sit()
+      second.hand.open(shelf.files.form)
+      #expect(second.model.packet.pages[0].marks.compactMap { $0.answer?.value } == ["Nora Ell"])
+      #expect(second.model.question == nil && second.model.message == nil)
+    }
+  }
+
   // MARK: Windows
 
   @Test("Closing a window saves it first, and the file can be opened again at once")
@@ -276,7 +427,82 @@ extension WindowTests {
     }
   }
 
+  /// A newer version was downloaded over the one that is open, and is opened from Finder.
+  @Test("A file that was replaced while it is open opens as it is now, beside the window with the old one")
+  func replacedWhileOpen() async throws {
+    try await Shelf.work { shelf in
+      let file = try shelf.files.add(Papers.report(3), named: "Draft.pdf")
+      let sitting = shelf.sit()
+      sitting.hand.open(file)
+      let box = sitting.drawBox()
+      sitting.waitUntilKept()
+      sitting.windows.open([file])
+      sitting.hand.settle(0.5)
+      #expect(sitting.windows.all.count == 1, "the same one comes forward")
+
+      try Papers.report(5).write(to: file, options: .atomic)
+      sitting.windows.open([file])
+      #expect(sitting.hand.wait { sitting.windows.all.last?.model?.packet.pages.count == 5 })
+      let new = try #require(sitting.windows.all.last?.model)
+      #expect(new.question?.message().title == "This PDF has changed since you worked on it.")
+      new.endQuestion(.action)
+      #expect(sitting.hand.wait { new.packet.pages[0].marks.map(\.id) == [box] })
+      #expect(sitting.hand.boxes() == [box] && sitting.model.packet.pages.count == 3)
+      sitting.windows.open([file])
+      sitting.hand.settle(0.5)
+      #expect(sitting.windows.all.count == 2)
+    }
+  }
+
+  /// Nora's form is done and still open. Its file is filed away under her name, and the same blank form is downloaded
+  /// again for Olive. It gets the old name in the old place.
+  @Test("A new form in the place of one that was filed away doesn't show the first one's answers")
+  func nextPersonsForm() async throws {
+    try await Shelf.work { shelf in
+      let file = shelf.files.form
+      let blank = try Data(contentsOf: file)
+      let sitting = shelf.sit()
+      sitting.hand.open(file)
+      let noras = sitting.drawBox()
+      sitting.waitUntilKept()
+      try FileManager.default.moveItem(at: file, to: shelf.files.folder.appending(path: "Nora.pdf"))
+      try blank.write(to: file)
+      sitting.windows.open([file])
+      #expect(sitting.hand.wait { sitting.windows.all.last?.model?.question != nil })
+      #expect(sitting.windows.all.count == 2)
+      #expect(sitting.windows.all.last?.model?.packet.pages[0].marks.isEmpty == true)
+      #expect(sitting.hand.boxes() == [noras])
+    }
+  }
+
   // MARK: Recent documents
+
+  /// It takes a moment to read, and someone chooses it once more from the menu.
+  @Test("A large document that is chosen twice opens once", arguments: [0.0, 0.1])
+  func chosenTwice(_ pause: Double) async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      let page = first.model.packet.pages[0]
+      first.model.change { packet in
+        for number in 0..<1_600 {
+          let place = CGPoint(x: 40 + number % 60 * 8, y: 60 + number / 60 * 15)
+          try packet.add(.text("Note \(number)", at: place, on: page), to: page.id)
+        }
+      }
+      first.waitUntilKept(30)
+      #expect(first.quit())
+      let second = shelf.sit()
+      let document = try #require(second.windows.recents.documents.first)
+      second.windows.open(document)
+      if pause > 0 { second.hand.settle(pause) } else { #expect(second.hand.controller.model == nil) }
+      second.windows.open(document)
+      #expect(second.hand.wait(30) { second.hand.controller.model != nil })
+      second.hand.settle(0.5)
+      #expect(second.windows.all.count == 1 && second.said.isEmpty)
+      #expect(second.model.packet.pages[0].marks.count == 1_600)
+    }
+  }
 
   @Test("A recent document opens with its work after quitting, wherever its file has gone")
   func recents() async throws {

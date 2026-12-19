@@ -36,10 +36,23 @@ public enum StoreProblem: Error, Equatable, Sendable {
   case noSuchAttachment
   /// It was forgotten while it was open, so it isn't saved any more.
   case forgotten
+  /// Forgetting was begun, and something stopped it before all of it was deleted. What was open of it isn't saved any
+  /// more. Any other problem means that nothing was deleted.
+  ///
+  /// `goesOn` is true if it was written down, so that it is finished when the store is next opened.
+  indirect case partlyForgotten(StoreProblem, goesOn: Bool)
   /// The whole store was removed or replaced while it was in use. It is thrown once. What is open stays
   /// open, and is saved to the store that is there from then on.
   case storeReplaced
   case closed
+
+  /// Whether what was asked for is lost, and trying again can't bring it back.
+  package var isGone: Bool {
+    switch self {
+    case .noSuchAttachment, .noSuchDocument, .unreadable: true
+    default: false
+    }
+  }
 }
 
 /// Something in the store that couldn't be used.
@@ -71,6 +84,9 @@ public struct Report: Equatable, Hashable, Sendable {
     case unreachable
     /// Saved by a version that this one doesn't know. It is left where it is.
     case newerVersion
+    /// A note says that everything is to be forgotten, and the app was stopped before that was done. It is done now.
+    /// This is only reported if the key is gone and so nothing proves that the note is from the app.
+    case asked
   }
 
   public let what: What
@@ -82,6 +98,18 @@ public struct Report: Equatable, Hashable, Sendable {
     self.what = what
     self.why = why
     self.isSetAside = isSetAside
+  }
+}
+
+extension StoreProblem {
+  /// What stopped something in the store, which is either one of these already or what the disk said.
+  init(any error: any Error) {
+    self =
+      switch error {
+      case let problem as StoreProblem: problem
+      case let error as DiskError: StoreProblem(error)
+      default: .diskFailed(EIO)
+      }
   }
 }
 
@@ -124,6 +152,8 @@ extension StoreProblem: LocalizedError {
       "A file that was added to this document isn't there any more."
     case .forgotten:
       "This document was forgotten while it was open, so changes to it aren't kept."
+    case .partlyForgotten(let why, let goesOn):
+      "Not everything could be deleted. \(goesOn ? "It goes on when the app is next opened. " : "")\(why.localizedDescription)"
     case .storeReplaced:
       "Your saved work was removed or replaced while the app was using it."
     case .closed:
@@ -157,6 +187,7 @@ extension Report: CustomStringConvertible {
       case .anotherKey: "\(verb) locked with another key and couldn't be opened."
       case .unreachable: "couldn't be read from the disk. Nothing was changed."
       case .newerVersion: "\(verb) saved by a newer version of the app. Nothing was changed."
+      case .asked: "\(verb) deleted, because forgetting it had begun before the app was stopped."
       }
     let kept = isSetAside ? " What is left of it was set aside, not deleted." : ""
     return "\(thing) \(happened)\(kept)"

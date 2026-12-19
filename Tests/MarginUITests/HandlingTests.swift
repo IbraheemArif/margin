@@ -81,6 +81,20 @@ struct HandlingTests {
       settle()
     }
 
+    /// Starts writing in the first field, the way the Tab key does. A click would not do: a text field
+    /// waits for the release in an event loop of its own, and that loop stops the one the tests run in.
+    /// The whole run then ends early and still reports success.
+    func writeInFirstField() -> NSTextView? {
+      func find(_ view: NSView?) -> NSTextField? {
+        guard let view else { return nil }
+        if let field = view as? NSTextField, field.isEditable { return field }
+        return view.subviews.lazy.compactMap(find).first
+      }
+      guard let field = find(window.contentView), window.makeFirstResponder(field) else { return nil }
+      settle()
+      return window.firstResponder as? NSTextView
+    }
+
     func drag(_ points: [CGPoint]) {
       guard let first = points.first, let last = points.last else { return }
       send(.leftMouseDown, first)
@@ -183,13 +197,18 @@ struct HandlingTests {
   }
 
   @Test("A page held near the edge scrolls the list, however still the pointer is")
-  func pageDragFar() {
+  func pageDragFar() throws {
     let desk = Desk()
     desk.order = (1...12).map(String.init)
     let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 400))
     stage.send(.leftMouseDown, CGPoint(x: 66, y: 60))
     for y in [70, 200, 330, 392, 396] { stage.send(.leftMouseDragged, CGPoint(x: 66, y: y)) }
-    stage.settle(90)
+    // How far it gets in a while depends on how busy the Mac is, so the page is held until the list is at its end.
+    let list = try #require(stage.scrollView)
+    let end = try #require(list.documentView).frame.height - list.contentView.bounds.height
+    #expect(end > 400)
+    for _ in 0..<100 where list.contentView.bounds.minY < end - 1 { stage.settle(10) }
+    #expect(list.contentView.bounds.minY >= end - 1)
     stage.send(.leftMouseUp, CGPoint(x: 66, y: 396))
     stage.settle(30)
     #expect((desk.order.firstIndex(of: "1") ?? 0) > 6, "\(desk.order)")
@@ -258,6 +277,69 @@ struct HandlingTests {
     #expect(desk.log == ["go a", "use a"])
   }
 
+  @Test("What else is forgotten with a document is listed, and only then")
+  func otherWork() {
+    let kept = KeptDocument(id: "a", name: "Report", detail: "", isOpen: true)
+    #expect(kept.request.goes == Words.current.settings.forgetDocumentGoes)
+    for (count, text) in [(1, "Your other work on this PDF"), (3, "3 other pieces of work on this PDF")] {
+      var more = kept
+      more.otherWork = count
+      #expect(more.request.goes == kept.request.goes + [text])
+      #expect(more.request.stays == kept.request.stays)
+    }
+  }
+
+  @Observable
+  final class Details {
+    var fields = DetailField.standard()
+    var kept = 0
+    var most: Int?
+  }
+
+  @Test("A detail that is too long to be kept is refused where it is pasted")
+  func longDetail() async throws {
+    struct Editor: View {
+      @Bindable var details: Details
+      var body: some View { DetailsEditor(fields: $details.fields) }
+    }
+    let details = Details()
+    let stage = Stage(Editor(details: details), size: CGSize(width: 500, height: 320))
+    let field = try #require(stage.writeInFirstField())
+    field.insertText("12 Alder Lane", replacementRange: NSRange(location: 0, length: 0))
+    stage.settle()
+    #expect(details.fields.map(\.value).filter { !$0.isEmpty } == ["12 Alder Lane"])
+    let letter = String(repeating: "x", count: DetailField.mostLetters + 1)
+    field.insertText(letter, replacementRange: NSRange(location: 0, length: field.string.utf16.count))
+    stage.settle(8)
+    #expect(details.fields.map(\.value).filter { !$0.isEmpty } == ["12 Alder Lane"])
+    #expect(field.string == "12 Alder Lane", "what is seen is what is kept")
+  }
+
+  @Test("With as many signatures as can be kept, the pad says so and takes no other")
+  func fullPad() async throws {
+    struct Pad: View {
+      @Bindable var details: Details
+      var body: some View {
+        SignaturePad(
+          strokes: [InkStroke(points: [InkPoint(x: 100, y: 100, width: 2), InkPoint(x: 300, y: 120, width: 2)])],
+          most: details.most, onKeep: { _ in details.kept += 1 }, onClose: {})
+      }
+    }
+    let details = Details()
+    details.most = 50
+    let stage = Stage(Pad(details: details), size: CGSize(width: 640, height: 420))
+    // *Keep this one* is at the lower right, under the part that takes ink.
+    func pressKeep() {
+      for y in stride(from: CGFloat(340), to: 420, by: 12) { stage.click(CGPoint(x: 560, y: y)) }
+    }
+    pressKeep()
+    #expect(details.kept == 0)
+    details.most = nil
+    stage.settle()
+    pressKeep()
+    #expect(details.kept > 0, "there is room again")
+  }
+
   @Test("The pad takes ink only while the button is pressed, and never holds the pointer")
   func pad() async throws {
     var strokes: [InkStroke] = []
@@ -308,9 +390,17 @@ struct HandlingTests {
     pad.mouseUp(with: try mouse(.leftMouseUp, 200, 100, 5.1))
     #expect(ends == 2)
     #expect(strokes.count == 2)
-    // The clean outline replaces the parts it was drawn with.
-    try await Task.sleep(for: .milliseconds(200))
+    // The clean outline replaces the parts it was drawn with. How soon depends on how busy the Mac is.
+    for _ in 0..<500 where pad.layer?.sublayers?.count != 2 { try await Task.sleep(for: .milliseconds(20)) }
     #expect(pad.layer?.sublayers?.count == 2)
+    // Clearing takes all ink away at once, also while the outline of the last line is still being made.
+    pad.takesFinger = false
+    pad.mouseDown(with: try mouse(.leftMouseDown, 100, 100, 6))
+    for step in 1...80 {
+      pad.mouseDragged(with: try mouse(.leftMouseDragged, 100 + CGFloat(step) * 4, 100, 6 + Double(step) / 90))
+    }
+    pad.mouseUp(with: try mouse(.leftMouseUp, 420, 100, 7))
+    #expect(strokes.count == 3)
     pad.show([])
     #expect((pad.layer?.sublayers?.count ?? 0) == 0)
   }

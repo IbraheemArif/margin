@@ -17,10 +17,9 @@ extension DocumentModel {
 
   /// The signature was drawn. It is kept, and goes where it was wanted.
   public func keepSignature(_ strokes: [InkStroke]) {
-    guard let name = Signature(StoredSignature(strokes: strokes)) else { return }
+    guard let name = Signature(StoredSignature(strokes: strokes)), person.add(strokes) else { return }
     let place = signatureTarget
     sheet = nil
-    person.add(strokes)
     if let place { put(name, on: place) }
   }
 

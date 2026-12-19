@@ -151,9 +151,7 @@ public enum Export {
 extension Packet {
   /// Writes a finished copy, whole or not at all, and never over a file the pages came from.
   public func save(_ copy: Data, to destination: URL) throws {
-    guard !sources.contains(where: { $0.isSameFile(as: destination) || $0.hasMoved(to: destination) }),
-      !protected.contains(where: { $0.isSameFile(as: destination) })
-    else { throw Problem.wouldReplaceSource }
+    guard !isOriginal(destination) else { throw Problem.wouldReplaceSource }
     try copy.write(to: destination, options: .atomic)
   }
 }

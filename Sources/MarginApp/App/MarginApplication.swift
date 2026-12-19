@@ -6,8 +6,9 @@ import PrivateStore
 public enum MarginApplication {
   @MainActor
   public static func run() {
+    // Before anything else asks for the application, which would make a plain one.
+    let application = Application.shared
     Theme.prepare()
-    let application = NSApplication.shared
     let delegate = AppDelegate(engines: .standIns(keeper()))
     application.delegate = delegate
     application.mainMenu = MainMenu.make(for: delegate)

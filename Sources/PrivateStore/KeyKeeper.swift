@@ -12,9 +12,12 @@ public protocol KeyKeeper: Sendable {
   /// Succeeds if there was nothing to delete.
   func delete() throws
 
-  /// Keeps this key if there is none any more, and says whether there was none. It is called with every
-  /// save, so it should not need to read the key. Without it, a key that something deletes while the
-  /// app is running stops saving with `keyMissing`.
+  /// Makes sure that this key can be found the next time, before anything counts as saved. Keeps it if there is none
+  /// any more, and says whether there was none. Throws `keyDoesNotFit` if there is another one, and leaves that where
+  /// it is, because it may open something else.
+  ///
+  /// It is called with every save, so it should not need to read the key. Without it, a key that something deletes
+  /// while the app is running stops saving with `keyMissing`.
   func putBack(_ key: SymmetricKey) throws -> Bool
   /// True if there can only be a key because a store made one. A key without a store then means that
   /// the store was deleted. False for a key that is handed over before there is anything to open.
@@ -23,7 +26,8 @@ public protocol KeyKeeper: Sendable {
 
 extension KeyKeeper {
   public func putBack(_ key: SymmetricKey) throws -> Bool {
-    if try load() == nil { throw StoreProblem.keyMissing }
+    guard let kept = try load() else { throw StoreProblem.keyMissing }
+    guard kept == key else { throw StoreProblem.keyDoesNotFit }
     return false
   }
 
@@ -31,17 +35,43 @@ extension KeyKeeper {
 }
 
 /// Keeps the key in the login Keychain, which is the one that works both for a Developer ID app and
-/// for one built on this Mac without a certificate. docs/PROTECTION.md has the reasons and the limits.
+/// for one built on this Mac without a certificate. docs/storage/PROTECTION.md has the reasons and the limits.
 public struct LoginKeychain: KeyKeeper {
+  /// Everything it asks of macOS. The tests put something else here, so that they never touch a real Keychain.
+  package struct Calls: Sendable {
+    package var find: @Sendable ([CFString: Any]) -> (status: OSStatus, found: CFTypeRef?)
+    package var add: @Sendable ([CFString: Any]) -> OSStatus
+    package var delete: @Sendable ([CFString: Any]) -> OSStatus
+
+    package init(
+      find: @escaping @Sendable ([CFString: Any]) -> (status: OSStatus, found: CFTypeRef?),
+      add: @escaping @Sendable ([CFString: Any]) -> OSStatus,
+      delete: @escaping @Sendable ([CFString: Any]) -> OSStatus
+    ) {
+      (self.find, self.add, self.delete) = (find, add, delete)
+    }
+
+    package static let toThisMac = Calls(
+      find: { query in
+        var found: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &found)
+        return (status, found)
+      },
+      add: { SecItemAdd($0 as CFDictionary, nil) },
+      delete: { SecItemDelete($0 as CFDictionary) })
+  }
+
   private let service: String
   private let label: String
+  private let calls: Calls
 
   /// - Parameters:
   ///   - service: The app's bundle identifier. Changing it later loses the key.
   ///   - label: The name people see in Keychain Access and when macOS asks for permission.
-  public init(service: String, label: String) {
-    self.service = service
-    self.label = label
+  public init(service: String, label: String) { self.init(service: service, label: label, calls: .toThisMac) }
+
+  package init(service: String, label: String, calls: Calls) {
+    (self.service, self.label, self.calls) = (service, label, calls)
   }
 
   private var item: [CFString: Any] {
@@ -52,8 +82,7 @@ public struct LoginKeychain: KeyKeeper {
     var query = item
     query[kSecReturnData] = true
     query[kSecMatchLimit] = kSecMatchLimitOne
-    var found: CFTypeRef?
-    let status = SecItemCopyMatching(query as CFDictionary, &found)
+    let (status, found) = calls.find(query)
     if status == errSecItemNotFound { return nil }
     guard status == errSecSuccess else { throw StoreProblem(keychain: status) }
     guard let data = found as? Data, data.count == StoreKey.byteCount else { throw StoreProblem.keyDoesNotFit }
@@ -65,8 +94,10 @@ public struct LoginKeychain: KeyKeeper {
     var attributes = item
     attributes[kSecAttrLabel] = label
     attributes[kSecAttrDescription] = "encryption key"
+    // Not encrypted there, so `putBack` can read it without asking anyone. Each record has it in the clear too.
+    attributes[kSecAttrGeneric] = StoreKey(key).id
     attributes[kSecValueData] = key.withUnsafeBytes { Data($0) }
-    let status = SecItemAdd(attributes as CFDictionary, nil)
+    let status = calls.add(attributes)
     guard status == errSecSuccess || status == errSecDuplicateItem else { throw StoreProblem(keychain: status) }
     return status == errSecSuccess
   }
@@ -81,17 +112,31 @@ public struct LoginKeychain: KeyKeeper {
 
   public func putBack(_ key: SymmetricKey) throws -> Bool {
     // Only its attributes, which aren't encrypted. Asking for the key itself with every save could make
-    // macOS ask the person for permission. If the Keychain can't say, the key is most likely still there.
+    // macOS ask the person for permission.
     var query = item
     query[kSecReturnAttributes] = true
-    guard SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound else { return false }
-    return try add(key)
+    // Twice, because another process may put one there just after the first look.
+    for _ in 0..<2 {
+      let (status, found) = calls.find(query)
+      if status == errSecItemNotFound {
+        if try add(key) { return true }
+        continue
+      }
+      // Keys from before they were given a number say nothing about themselves. The store has read this one when it was
+      // opened. And if the Keychain can't say, the key is most likely still there.
+      let number = (found as? [String: Any])?[kSecAttrGeneric as String] as? Data ?? Data()
+      guard status != errSecSuccess || number.isEmpty || number == StoreKey(key).id else {
+        throw StoreProblem.keyDoesNotFit
+      }
+      return false
+    }
+    return false
   }
 
   public func delete() throws {
     // More than one Keychain can be searched, and each call may only remove from one of them.
     for _ in 0..<8 {
-      let status = SecItemDelete(item as CFDictionary)
+      let status = calls.delete(item)
       if status == errSecItemNotFound { return }
       guard status == errSecSuccess else { throw StoreProblem(keychain: status) }
     }
@@ -130,11 +175,17 @@ package final class KeyInMemory: KeyKeeper {
 
   package func delete() { key.use { $0 = nil } }
 
-  package func putBack(_ key: SymmetricKey) -> Bool {
-    self.key.use { kept in
-      guard kept == nil else { return false }
-      kept = key
-      return true
+  package func putBack(_ key: SymmetricKey) throws -> Bool {
+    try self.key.use { kept in
+      guard let there = kept else {
+        kept = key
+        return true
+      }
+      guard there == key else { throw StoreProblem.keyDoesNotFit }
+      return false
     }
   }
+
+  /// Something else puts another key in its place.
+  package func exchange(for bytes: Data) { key.use { $0 = SymmetricKey(data: bytes) } }
 }

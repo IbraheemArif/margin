@@ -17,6 +17,7 @@ public struct SignaturePad: View {
   public static let width: CGFloat = 640
 
   private let kept: [KeptSignature]
+  private let most: Int?
   private let onKeep: ([InkStroke]) -> Void
   private let onUse: (KeptSignature.ID) -> Void
   private let onDelete: (KeptSignature.ID) -> Void
@@ -28,23 +29,25 @@ public struct SignaturePad: View {
   @State private var takesFinger = false
 
   /// - Parameters:
+  ///   - most: How many can be kept, if that many are kept already. It says so then, and takes no other one.
   ///   - onKeep: The strokes as drawn, in points of the pad with the origin at its top left.
   ///   - onUse: A signature kept earlier was chosen instead.
   public init(
-    kept: [KeptSignature] = [], onKeep: @escaping ([InkStroke]) -> Void,
+    kept: [KeptSignature] = [], most: Int? = nil, onKeep: @escaping ([InkStroke]) -> Void,
     onUse: @escaping (KeptSignature.ID) -> Void = { _ in }, onDelete: @escaping (KeptSignature.ID) -> Void = { _ in },
     onClose: @escaping () -> Void
   ) {
-    self.init(strokes: [], kept: kept, onKeep: onKeep, onUse: onUse, onDelete: onDelete, onClose: onClose)
+    self.init(strokes: [], kept: kept, most: most, onKeep: onKeep, onUse: onUse, onDelete: onDelete, onClose: onClose)
   }
 
   /// Starts with ink on it, for the gallery.
   package init(
-    strokes: [InkStroke], kept: [KeptSignature] = [], onKeep: @escaping ([InkStroke]) -> Void,
+    strokes: [InkStroke], kept: [KeptSignature] = [], most: Int? = nil, onKeep: @escaping ([InkStroke]) -> Void,
     onUse: @escaping (KeptSignature.ID) -> Void = { _ in }, onDelete: @escaping (KeptSignature.ID) -> Void = { _ in },
     onClose: @escaping () -> Void
   ) {
     self.kept = kept
+    self.most = most
     self.onKeep = onKeep
     self.onUse = onUse
     self.onDelete = onDelete
@@ -87,7 +90,7 @@ public struct SignaturePad: View {
         MarginButton(words.clear, kind: .outlineOnPaper) { strokes = [] }
           .disabled(strokes.isEmpty)
         MarginButton(words.keep, kind: .deep, key: .main) { onKeep(strokes) }
-          .disabled(!isSignature)
+          .disabled(!isSignature || most != nil)
       }
       .padding(EdgeInsets(top: 15, leading: 18, bottom: 15, trailing: 18))
       .background(Palette.paperFoot.color)
@@ -102,6 +105,7 @@ public struct SignaturePad: View {
 
   private var explanation: String {
     let words = Words.current.signature
+    if let most { return words.full(most) }
     if takesFinger { return words.fingerExplanation }
     return isSignature ? words.finished : words.explanation
   }

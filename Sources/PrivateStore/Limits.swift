@@ -4,7 +4,9 @@ import Foundation
 public enum StoreLimits {
   /// The same ceiling the app has for a PDF it opens.
   public static let attachmentBytes = 500_000_000
-  public static let attachmentsPerDocument = 500
+  /// Twice as many as one state of the app can name, so that all of them can be exchanged for others before the
+  /// first ones are deleted.
+  public static let attachmentsPerDocument = 2_000
   public static let stateBytes = 200_000_000
 
   public static let details = 500

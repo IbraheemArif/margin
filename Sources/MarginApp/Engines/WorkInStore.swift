@@ -53,13 +53,31 @@ public struct WorkInStore: WorkKeeping {
     try await asking { opened(try await store.resume(document, in: file, onStatus: heard)) }
   }
 
-  public func forget(_ document: DocumentID) async throws {
-    try await asking { try await store.forget(document) }
+  public func attachment(_ id: AttachmentID, of document: DocumentID) async throws -> Data {
+    try await asking { try await store.attachment(id, of: document).contents }
+  }
+
+  public func forget(_ documents: [DocumentID]) async throws {
+    try await asking { try await store.forget(documents) }
   }
 
   public func forgetEverything() async throws {
     try await asking { try await store.forgetEverything() }
   }
+
+  public func hasSetAside() async throws -> Bool {
+    try await asking { try await store.hasSetAside() }
+  }
+
+  public func deleteSetAside() async throws {
+    try await asking { try await store.deleteSetAside() }
+  }
+
+  /// The Keychain said no once, and isn't asked again before this.
+  func askForKeyAgain() async { await store.askForKeyAgain() }
+
+  /// Another key has taken the place of the store's own in the Keychain, and somebody wants it back.
+  func putKeyBack() async throws { try await asking { try await store.putKeyBack() } }
 
   /// The store also tries again by itself what it couldn't save.
   private func heard(_ status: SaveStatus) {
@@ -74,11 +92,13 @@ public struct WorkInStore: WorkKeeping {
     let work: DocumentWork<WorkState>
     let store: WorkInStore
 
+    var lastsAfterQuitting: Bool { store.lastsAfterQuitting }
     var document: DocumentID { work.document }
     var restored: WorkState? { work.restored }
     func update(_ state: WorkState) { work.update(state) }
     func flush() async throws { try await work.flush() }
     func close() async throws { try await work.close() }
+    func abandon() { work.abandon() }
 
     func attach(_ contents: Data, named name: String) async throws -> AttachmentID {
       try await store.asking { try await work.attach(contents, named: name) }

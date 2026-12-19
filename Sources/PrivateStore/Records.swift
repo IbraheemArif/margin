@@ -30,6 +30,9 @@ final class Records {
 
   /// Nil while nothing is stored yet.
   private var loaded: Loaded?
+  /// macOS or the person didn't hand over the key. Each save would bring the same question again, so nobody is
+  /// asked before `askForKeyAgain`.
+  private var isKeyRefused = false
   private var told: Set<String> = []
   /// Whether all of the folders and the lock were there before this look at the store. They are made
   /// before anything is saved and stay when everything is forgotten.
@@ -148,16 +151,38 @@ final class Records {
 
   private func key() throws -> StoreKey {
     if let key = loaded?.key { return key }
-    return StoreKey(try keys.load() ?? keys.create())
+    return StoreKey(try asking { try keys.load() ?? keys.create() })
+  }
+
+  func askForKeyAgain() { isKeyRefused = false }
+
+  /// Puts the key of this store in the place of another one that is in the Keychain by now, and deletes that one. Only
+  /// if the person asked for it, because it may open something else.
+  func putKeyBack() throws {
+    guard let key = loaded?.key else { return }
+    try keys.delete()
+    _ = try keys.putBack(key.original)
+  }
+
+  private func asking<Key>(_ ask: () throws -> Key) throws -> Key {
+    guard !isKeyRefused else { throw StoreProblem.keyRefused }
+    do { return try ask() } catch StoreProblem.keyRefused {
+      isKeyRefused = true
+      throw StoreProblem.keyRefused
+    }
   }
 
   /// If this throws, the list is as it was, in memory too.
+  ///
+  /// - Parameter isDeleting: Nothing is kept with it that would need the key later, so the key can't stop it.
   @discardableResult
-  func save(_ ledger: inout Ledger) throws -> StoreKey {
+  func save(_ ledger: inout Ledger, isDeleting: Bool = false) throws -> StoreKey {
     let key = try key()
-    // Saved without its key, nothing could ever be opened again.
-    if loaded != nil, try keys.putBack(key.original) {
-      onReport(Report(what: .key, why: .missing, isSetAside: false))
+    if loaded != nil {
+      do {
+        // Saved without its key, nothing could ever be opened again.
+        if try keys.putBack(key.original) { onReport(Report(what: .key, why: .missing, isSetAside: false)) }
+      } catch  where isDeleting {}
     }
     var next = ledger
     next.counter &+= 1
@@ -218,7 +243,14 @@ final class Records {
 
   private func adopt(_ record: RecordFile, _ entry: Ledger.Entry, _ ledger: inout Ledger) throws {
     let id = record.header.id
-    ledger.entries[id] = entry.kind == Ledger.Entry.unread ? try newEntry(record) : entry.saved(record.header)
+    if entry.kind == Ledger.Entry.unread {
+      // It couldn't be looked at when the list was made again.
+      var new = try newEntry(record)
+      new.mayBeOlder = true
+      ledger.entries[id] = new
+    } else {
+      ledger.entries[id] = entry.saved(record.header)
+    }
     ledger.counter = max(ledger.counter, record.header.revision)
   }
 
@@ -265,8 +297,10 @@ final class Records {
   }
 
   /// Replaces a record, or makes it. The old one is there until the new one is whole.
+  ///
+  /// - Parameter isRepeated: It holds only what was there before. So if that may be an older version, this one may too.
   func write(
-    _ kind: Kind, _ id: UUID, front: Data, body: Data, _ ledger: inout Ledger
+    _ kind: Kind, _ id: UUID, front: Data, body: Data, isRepeated: Bool = false, _ ledger: inout Ledger
   ) throws -> UInt64 {
     guard front.count <= StoreLimits.frontBytes, body.count <= kind.bodyLimit else { throw StoreProblem.tooLarge }
     try makeWay(kind, id, &ledger)
@@ -286,7 +320,9 @@ final class Records {
     // that the order is kept.
     try replace(folder.record(id), in: folder.records, header, front: front, body: body, key, sync: .ordered)
     ledger.counter = revision
-    ledger.entries[id] = entry.saved(header)
+    entry = entry.saved(header)
+    if !isRepeated { entry.mayBeOlder = nil }
+    ledger.entries[id] = entry
     try save(&ledger)
     return revision
   }
@@ -330,28 +366,42 @@ final class Records {
     }
   }
 
-  /// Two steps, so that a crash in between can't leave a document half forgotten.
+  /// Two steps, so that a crash in between can't leave a document half forgotten. What an earlier attempt has left goes
+  /// as well. If it throws `partlyForgotten`, something was deleted, and otherwise nothing was.
   func remove(_ ids: [UUID], _ ledger: inout Ledger) throws {
     guard !ids.isEmpty else { return }
     for id in ids { ledger.entries[id]?.state = .forgotten }
+    let gone = ledger.entries.filter { $0.value.state == .forgotten }.map(\.key)
+    var isPlanned = true
     do {
-      try save(&ledger)
+      try save(&ledger, isDeleting: true)
     } catch StoreProblem.diskFull {
       // There is no space to write down the plan, and deleting is what makes space.
+      isPlanned = false
     }
-    try finishRemoving(Set(ids), &ledger)
-    try save(&ledger)
+    do {
+      try finishRemoving(Set(gone), &ledger)
+      // With the plan on disk, the list can also be brought up to date the next time.
+      do { try save(&ledger, isDeleting: true) } catch  where isPlanned {}
+    } catch {
+      throw StoreProblem.partlyForgotten(StoreProblem(any: error), goesOn: isPlanned)
+    }
   }
 
+  /// One that can't be deleted doesn't keep the others. It is thrown at the end, and stays in the list for the next time.
   private func finishRemoving(_ ids: Set<UUID>, _ ledger: inout Ledger) throws {
-    for id in ids { try Disk.remove(folder.record(id)) }
-    let names = Set(ids.map(\.uuidString))
-    for name in try Disk.names(in: folder.aside) where AsideName(name).map({ names.contains($0.record) }) == true {
-      try Disk.remove("\(folder.aside)/\(name)")
+    let aside = Dictionary(grouping: try Disk.names(in: folder.aside).compactMap(AsideName.init), by: \.record)
+    var failure: (any Error)?
+    for id in ids {
+      do {
+        try Disk.remove(folder.record(id))
+        for name in aside[id.uuidString] ?? [] { try Disk.remove("\(folder.aside)/\(name.text)") }
+        ledger.entries[id] = nil
+      } catch { failure = failure ?? error }
     }
     // A process that was killed while it saved one of them has left a whole copy there.
     removeLeftovers(in: folder.incoming)
-    for id in ids { ledger.entries[id] = nil }
+    if let failure { throw failure }
   }
 
   // MARK: Attachments
@@ -407,8 +457,19 @@ final class Records {
     try withLock { try Disk.names(in: folder.aside).compactMap { AsideName($0)?.report } }
   }
 
+  /// Whether anything is there that nobody can use any more: what was set aside, and files that were added to a document
+  /// that is gone.
+  func hasSetAside(_ ledger: Ledger) throws -> Bool {
+    let gone = Set(ledger.entries.filter { $0.value.state == .gone }.map(\.key))
+    return try !Disk.names(in: folder.aside).isEmpty
+      || ledger.entries.values.contains { $0.state == .present && $0.owner.map(gone.contains) == true }
+  }
+
   func deleteSetAside(_ ledger: inout Ledger) throws {
-    for name in try Disk.names(in: folder.aside) { try Disk.remove("\(folder.aside)/\(name)") }
+    var failure: (any Error)?
+    for name in try Disk.names(in: folder.aside) {
+      do { try Disk.remove("\(folder.aside)/\(name)") } catch { failure = failure ?? error }
+    }
     var ids: [UUID] = []
     var claims: [FileLock] = []
     defer { for claim in claims { claim.removeFile() } }
@@ -421,6 +482,7 @@ final class Records {
       ids += ledger.ids(of: id)
     }
     try remove(ids, &ledger)
+    if let failure { throw StoreProblem.partlyForgotten(StoreProblem(any: failure), goesOn: false) }
   }
 
   /// For when the key is lost and the person has agreed to go on without the old records.
@@ -446,21 +508,40 @@ final class Records {
 
   // MARK: Forgetting everything
 
-  /// - Parameter onceDecided: Called when nothing can stop it any more.
-  func forgetEverything(onceDecided: () -> Void) throws {
+  /// Needs neither the key nor a store that opens. If it throws `partlyForgotten`, something was deleted, and otherwise
+  /// nothing was.
+  ///
+  /// - Parameters:
+  ///   - mayAskForKey: False if the Keychain has just refused it. Each time could put the same question on the screen.
+  ///   - onceDecided: Called when nothing can stop it any more.
+  func forgetEverything(mayAskForKey: Bool = true, onceDecided: () -> Void) throws {
     try withLock {
-      // Without a key there is nothing that a note could be needed for.
-      if let key = loaded?.key ?? (try? keys.load()).map(StoreKey.init) {
-        let note = header(.forgetting, Self.forgettingID, 1, Ledger(), bodyCount: 0)
+      var key = loaded?.key
+      if key == nil, mayAskForKey, !isKeyRefused { key = (try? keys.load()).map(StoreKey.init) }
+      // With the note it goes on if the app is stopped in the middle. Only the key can seal one that counts.
+      var isNoted = false
+      if let key {
         do {
-          try replace(folder.forgetting, in: folder.root, note, front: Data(), body: Data(), key, sync: .complete)
-        } catch StoreProblem.diskFull {
-          // It goes on without the note, because deleting is what makes space.
+          try writeNote(key)
+          isNoted = true
+        } catch {
+          // It can have got there all the same, and then it counts. And on a full disk it goes on without one, because
+          // deleting is what makes space.
+          isNoted = (try? isToForgetEverything(key)) == true
+          guard isNoted || error as? StoreProblem == .diskFull else { throw error }
         }
       }
       onceDecided()
-      try finishForgetting()
+      do { try finishForgetting() } catch {
+        if !isNoted, let key { isNoted = (try? writeNote(key)) != nil }
+        throw StoreProblem.partlyForgotten(StoreProblem(any: error), goesOn: isNoted)
+      }
     }
+  }
+
+  private func writeNote(_ key: StoreKey) throws {
+    let note = header(.forgetting, Self.forgettingID, 1, Ledger(), bodyCount: 0)
+    try replace(folder.forgetting, in: folder.root, note, front: Data(), body: Data(), key, sync: .complete)
   }
 
   /// Whether the person asked for everything to be forgotten and that wasn't finished. Anything else
@@ -480,10 +561,16 @@ final class Records {
       } catch {
         // Not written by the app.
       }
-    } else if Header.claimedKind(folder.forgetting) == .forgetting {
-      // The key goes first, so this is what a crash just after that looks like. The note can't be checked
-      // any more, but what it deletes can't be opened by anyone either.
-      return true
+    } else if let number = Header.claimedKey(ofNote: folder.forgetting) {
+      // The key goes first, so this is what a crash just after that looks like. Nothing can prove the note any more. It
+      // has to be a whole one at least, with the number of the key that the list was sealed with.
+      let others = [folder.ledger] + (try recordIDs()).map(folder.record)
+      guard let other = others.lazy.compactMap({ Header.claimedKey($0) }).first else {
+        // Everything else is gone already, and the list went last.
+        try Disk.remove(folder.forgetting)
+        return false
+      }
+      if other == number { return true }
     }
     setAside("forgetting", at: folder.forgetting, .request, .unexpected)
     return false
@@ -495,19 +582,25 @@ final class Records {
     // The key goes first. Whatever stops the rest, what is left can't be opened any more.
     var failure: (any Error)?
     do { try keys.delete() } catch { failure = error }
+    var isEmpty = true
     for folder in [folder.records, folder.aside, folder.incoming, folder.claims] {
       for name in try Disk.names(in: folder) {
         do {
           try Disk.remove("\(folder)/\(name)")
         } catch {
           // What isn't the store's own can stay if it has to. It must not stop the store for good.
-          if UUID(uuidString: name) != nil || AsideName(name) != nil { failure = failure ?? error }
+          guard UUID(uuidString: name) != nil || AsideName(name) != nil else { continue }
+          failure = failure ?? error
+          isEmpty = false
         }
       }
     }
-    try Disk.remove(folder.ledger)
+    // The list goes last. As long as anything is left, it shows that the note belongs here.
+    if isEmpty {
+      try Disk.remove(folder.ledger)
+      markAsUsed(false)
+    }
     if let failure { throw failure }
-    markAsUsed(false)
     try Disk.remove(folder.forgetting)
     try Disk.syncFolder(folder.root)
   }
@@ -525,8 +618,13 @@ final class Records {
 
   private func load() throws -> Ledger {
     epoch += 1
-    if Disk.exists(folder.forgetting), try isToForgetEverything(try keys.load().map(StoreKey.init)) {
-      try finishForgetting()
+    if Disk.exists(folder.forgetting) {
+      let key = try asking(keys.load).map(StoreKey.init)
+      if try isToForgetEverything(key) {
+        try finishForgetting()
+        // Without the key nothing proves that the person wanted it, so it isn't done in silence.
+        if key == nil { onReport(Report(what: .everything, why: .asked, isSetAside: false)) }
+      }
     }
     for folder in [folder.incoming, folder.claims] { removeLeftovers(in: folder) }
     let ids = try recordIDs()
@@ -535,7 +633,7 @@ final class Records {
       return Ledger()
     }
 
-    guard let found = try keys.load() else { throw StoreProblem.keyMissing }
+    guard let found = try asking(keys.load) else { throw StoreProblem.keyMissing }
     let key = StoreKey(found)
     var ledger: Ledger
     do {
@@ -553,7 +651,9 @@ final class Records {
     // full disk, the same is found again the next time.
     try? finishRemoving(Set(ledger.entries.filter { $0.value.state == .forgotten }.map(\.key)), &ledger)
     let there = headers(ids.filter { Disk.exists(folder.record($0)) }, key)
-    if isOlder(ledger, than: there) { return try makeAgain(Array(there.keys), key, because: .older) }
+    if isOlder(ledger, than: there) {
+      return try makeAgain(Array(there.keys), key, because: .older, isLastKnown: false)
+    }
     tidy(&ledger, there, key)
     if ledger != before { _ = try? save(&ledger) }
     return ledger
@@ -561,7 +661,7 @@ final class Records {
 
   /// Something deleted every record and the list. That isn't the same as a store that was never used.
   private func reportIfEmptied() {
-    let isKeyLeft = { [keys] in keys.isOnlyMadeByAStore && (try? keys.load()) != nil }
+    let isKeyLeft = { [self] in keys.isOnlyMadeByAStore && (try? asking(keys.load)) != nil }
     guard wasUsed || !wasFolderComplete && isKeyLeft() else { return }
     tell(Report(what: .everything, why: .missing, isSetAside: false), about: "everything")
     markAsUsed(false)
@@ -594,10 +694,19 @@ final class Records {
     }
   }
 
-  /// Makes the list again from the records, which each say what they are. What it can't know is
-  /// whether one of them is an older version or had been forgotten, so the loss is always reported.
-  private func makeAgain(_ ids: [UUID], _ key: StoreKey, because why: Report.Why) throws -> Ledger {
+  /// Makes the list again from the records, which each say what they are.
+  ///
+  /// Whatever the list in memory knows to be older or deleted is set aside. Without one, nothing can tell an older version
+  /// from the last one, or what was forgotten from what wasn't. So the loss is always reported, and what may be older
+  /// is marked.
+  ///
+  /// - Parameter isLastKnown: False if the list in memory is an older one that was put back. What it names may then be
+  ///   older too.
+  private func makeAgain(
+    _ ids: [UUID], _ key: StoreKey, because why: Report.Why, isLastKnown: Bool = true
+  ) throws -> Ledger {
     epoch += 1
+    let old = loaded?.list
     var entries: [UUID: Ledger.Entry] = [:]
     var failures: [(UUID, Unreadable)] = []
     var newest: Header?
@@ -605,7 +714,10 @@ final class Records {
       do {
         let record = try RecordFile(folder.record(id), key: key, format: options.format)
         guard record.header.id == id else { throw Unreadable.damaged }
-        entries[id] = try newEntry(record)
+        let isKnown = try old?.knows(record.header) ?? false
+        var entry = try newEntry(record)
+        entry.mayBeOlder = isKnown && isLastKnown ? old?.entries[id]?.mayBeOlder : true
+        entries[id] = entry
         if record.header.revision >= newest?.revision ?? 0 { newest = record.header }
       } catch Unreadable.newerVersion {
         throw StoreProblem.madeByNewerVersion
@@ -621,7 +733,6 @@ final class Records {
     let isOtherKey = why == .anotherKey || failures.contains { $0.1 == .anotherKey }
     if newest == nil, isOtherKey { throw StoreProblem.keyDoesNotFit }
 
-    let old = loaded?.list
     var ledger = Ledger(again: old?.mark ?? newest?.store, after: max(old?.counter ?? 0, newest?.revision ?? 0))
     ledger.entries = entries
     for (id, error) in failures {

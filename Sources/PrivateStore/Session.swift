@@ -18,6 +18,9 @@ final class Session: Sendable {
     /// Counts the changes, so it is clear which ones a finished save covered.
     var change: UInt64 = 0
     var saved: UInt64 = 0
+    /// The last one that somebody made. Opening a document saves it again as it was, and nothing is lost if
+    /// that can't be done.
+    var made: UInt64 = 0
     var pending: Encode?
     var timer: Task<Void, Never>?
     var running: Task<Void, any Error>?
@@ -80,10 +83,13 @@ final class Session: Sendable {
   }
 
   /// Returns at once, so it can be called on every mouse movement.
-  func update(_ encode: @escaping Encode) {
+  ///
+  /// - Parameter isMade: False for what was there already when the document was opened.
+  func update(isMade: Bool = true, _ encode: @escaping Encode) {
     let ended = box.use { box -> StoreProblem? in
       // Counted also when it is too late, so that the next `saveNow` doesn't claim it was saved.
       box.change &+= 1
+      if isMade { box.made = box.change }
       if let ended = box.ended { return ended }
       box.pending = encode
       if box.timer == nil { box.timer = timer(after: delay) }
@@ -92,7 +98,8 @@ final class Session: Sendable {
     if let ended { report(.failed(ended)) }
   }
 
-  /// Returns when everything up to now is on disk, or throws what stopped it.
+  /// Returns when everything up to now is on disk, or throws what stopped it. It doesn't throw if all that
+  /// couldn't be saved is what is there already.
   func saveNow() async throws {
     let target = box.use { $0.change }
     while true {
@@ -111,7 +118,11 @@ final class Session: Sendable {
       case .done: return
       case .failed(let problem): throw problem
       case .wait(let task): _ = await task.result
-      case .own(let task): try await task.value
+      case .own(let task):
+        do { try await task.value } catch {
+          if box.use({ $0.ended == nil && $0.made <= $0.saved }) { return }
+          throw error
+        }
       }
     }
   }
@@ -119,13 +130,16 @@ final class Session: Sendable {
   func close() async throws {
     repeat {
       try await saveNow()
-    } while !endIfSaved(.closed)
+    } while !endIfSafe()
   }
 
   /// For a window that went away without closing its document.
   func closeWhenSaved() {
-    box.use { $0.endsWhenSaved = true }
-    _ = endIfSaved(.closed)
+    let isSaved = box.use { box in
+      box.endsWhenSaved = true
+      return box.saved == box.change && box.running == nil
+    }
+    if isSaved { end(.closed) }
   }
 
   func end(_ why: StoreProblem) {
@@ -137,11 +151,11 @@ final class Session: Sendable {
     if isNews, why != .closed { report(.failed(why)) }
   }
 
-  private func endIfSaved(_ why: StoreProblem) -> Bool {
+  private func endIfSafe() -> Bool {
     box.use { box in
       if box.ended != nil { return true }
-      guard box.saved == box.change, box.running == nil else { return false }
-      Self.end(&box, why)
+      guard box.made <= box.saved, box.running == nil else { return false }
+      Self.end(&box, .closed)
       return true
     }
   }
@@ -157,7 +171,7 @@ final class Session: Sendable {
   private func write(_ encode: Encode, _ number: UInt64) async throws {
     do {
       let state = try encode()
-      try await store.save(state, of: self)
+      try await store.save(state, of: self, isRepeated: box.use { $0.made <= $0.saved })
       let isLast = box.use { box in
         box.running = nil
         box.failures = 0
@@ -166,17 +180,23 @@ final class Session: Sendable {
         return box.endsWhenSaved && box.saved == box.change
       }
       report(.saved)
-      if isLast { _ = endIfSaved(.closed) }
+      if isLast { _ = endIfSafe() }
     } catch {
       let problem = error as? StoreProblem ?? .cannotBeEncoded
-      box.use { box in
+      let isOver = box.use { box in
         box.running = nil
         box.failures += 1
+        // What was there already isn't there any more.
+        if problem == .storeReplaced { box.made = box.change }
+        // Nobody has it open any more, and nothing is lost.
+        if box.endsWhenSaved, box.made <= box.saved { return true }
         // A full disk can get space again, so it keeps trying, less and less often.
         if box.ended == nil, box.timer == nil {
           box.timer = timer(after: min(delay * (1 << min(box.failures, 6)), .seconds(60)))
         }
+        return false
       }
+      if isOver { end(.closed) }
       // Why it ended matters more than what the last save ran into.
       report(.failed(ended ?? problem))
       throw problem

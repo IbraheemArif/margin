@@ -88,6 +88,46 @@ struct SavingTests {
     try expectRefused(added)
   }
 
+  /// In a later sitting, with the files as they were kept with the work: moved, changed or both.
+  @Test func knowsTheOriginalsAgainThatWereKeptWithTheWork() throws {
+    let files = FileManager.default
+    let photo = folder.url.appending(path: "Photo.png")
+    let picture = try PagePicture(PagesTests.picture(60, 80))
+    try picture.data.write(to: photo)
+    var packet = packet
+    packet.protect(Original(photo, holding: picture.data, shownAs: picture))
+    let kept = try JSONEncoder().encode(packet.originals)
+    let originals = try JSONDecoder().decode([Original].self, from: kept)
+    #expect(originals == packet.originals && originals.compactMap(\.picture) == [picture.digest])
+
+    var later = Packet(try folder.open(RawPDF.pages(["OTHER"]).data, as: "other.pdf"))
+    for original in originals { later.protect(original) }
+    let moved = folder.url.appending(path: "Moved.png")
+    try files.moveItem(at: photo, to: moved)
+    let same = folder.url.appending(path: "The same on another disk.png")
+    try picture.data.write(to: same)
+    let handle = try FileHandle(forWritingTo: added)
+    try handle.write(contentsOf: Data("changed".utf8))
+    try handle.close()
+    let addedNow = folder.url.appending(path: "Changed.pdf")
+    try files.moveItem(at: added, to: addedNow)
+    for file in [photo, moved, same, addedNow, added, original] {
+      #expect(later.isOriginal(file), "\(file.lastPathComponent)")
+      if files.fileExists(atPath: file.path) {
+        #expect(throws: Problem.wouldReplaceSource) { try later.save(copy, to: file) }
+      }
+    }
+    #expect(!later.isOriginal(folder.url.appending(path: "copy.pdf")))
+
+    // The first version only noted the place.
+    let place = try #require(Original(path: original.path))
+    var older = Packet(try folder.open(RawPDF.pages(["OTHER"]).data, as: "other.pdf"))
+    older.protect(place)
+    try files.moveItem(at: original, to: folder.url.appending(path: "Original, filed.pdf"))
+    #expect(older.isOriginal(folder.url.appending(path: "Original, filed.pdf")) && older.isOriginal(original))
+    #expect(Original(path: "../a.pdf") == nil && Original(path: "/" + String(repeating: "a", count: 2_000)) == nil)
+  }
+
   @Test func leavesNothingBehindWhenSavingFails() throws {
     let files = FileManager.default
     let closed = folder.url.appending(path: "closed", directoryHint: .isDirectory)

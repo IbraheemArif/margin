@@ -49,6 +49,8 @@ final class SignatureCanvasView: NSView {
   private var inkLayers: [CAShapeLayer] = []
   /// The line being drawn, in parts. Only the last part changes, so a long name is as quick to draw as a short one.
   private var liveLayers: [CAShapeLayer] = []
+  /// Parts of finished lines that stay until their clean outline is ready.
+  private var settlingLayers: [CAShapeLayer] = []
   private static let partLength = 24
   /// The newest points may still move a little when the next ones arrive.
   private static let unsettled = 10
@@ -96,7 +98,8 @@ final class SignatureCanvasView: NSView {
   func show(_ strokes: [InkStroke]) {
     guard strokes != self.strokes else { return }
     self.strokes = strokes
-    inkLayers.forEach { $0.removeFromSuperlayer() }
+    (inkLayers + settlingLayers).forEach { $0.removeFromSuperlayer() }
+    settlingLayers = []
     inkLayers = strokes.map { stroke in
       let layer = makeLayer()
       layer.path = Ink.outline([stroke])
@@ -289,14 +292,16 @@ final class SignatureCanvasView: NSView {
     strokes.append(stroke)
     let parts = liveLayers
     liveLayers = []
+    settlingLayers += parts
     let layer = makeLayer()
     inkLayers.append(layer)
     onStroke(stroke)
     // The parts stay until the clean outline is ready, so the line is never missing and the next one never waits.
-    Task { [weak layer] in
+    Task { [weak self, weak layer] in
       let outline = await Task.detached(priority: .userInitiated) { Outline(path: Ink.outline([stroke])) }.value
       layer?.path = outline.path
       parts.forEach { $0.removeFromSuperlayer() }
+      self?.settlingLayers.removeAll { parts.contains($0) }
     }
   }
 

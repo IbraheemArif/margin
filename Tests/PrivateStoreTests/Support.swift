@@ -44,6 +44,7 @@ final class Heard<Value: Sendable>: Sendable {
   private let list = Guarded<[Value]>([])
   var all: [Value] { list.use { $0 } }
   func add(_ value: Value) { list.use { $0.append(value) } }
+  func forget() { list.use { $0 = [] } }
 }
 
 /// What is in a store's folder, for looking at it from the outside and for damaging it.
@@ -109,19 +110,11 @@ extension PrivateStore {
   }
 
   func text(on file: URL) async throws -> String? {
-    guard case .same(let document) = try find(opened(file)) else { return nil }
+    guard let document = try find(opened(file)).same.first else { return nil }
     let work = try resume(document.id, in: opened(file), as: Work.self)
     try await work.close()
     return work.restored?.text
   }
-}
-
-extension Match {
-  var isNone: Bool { self == .none }
-  var same: DocumentID? { if case .same(let document) = self { document.id } else { nil } }
-  var changed: DocumentID? { if case .changed(let document) = self { document.id } else { nil } }
-  var several: [DocumentID]? { if case .several(let all) = self { all.map(\.id) } else { nil } }
-  var sameContents: [DocumentID]? { if case .sameContents(let all) = self { all.map(\.id) } else { nil } }
 }
 
 /// Runs the developer tool as a second process.

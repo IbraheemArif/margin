@@ -169,6 +169,36 @@ extension WindowTests {
     }
   }
 
+  @Test("What is copied from a field stays on this Mac too, and a password can't be copied at all")
+  func copyingFromFields() async throws {
+    try await Desk.work(.agreement) { desk in
+      let everyones = NSPasteboard.general.changeCount
+      desk.hand.command("f")
+      desk.hand.settle(0.2)
+      #expect(desk.isInField)
+      desk.hand.type("tenant")
+      desk.hand.command("a")
+      desk.hand.command("c")
+      #expect(desk.hand.clipboard.string(forType: .string) == "tenant" && desk.model.find.text == "tenant")
+      desk.hand.command("x")
+      desk.hand.settle(0.1)
+      #expect(desk.model.find.text.isEmpty)
+      desk.hand.type("landlord")
+      #expect(desk.model.find.text == "landlord")
+      #expect(NSPasteboard.general.changeCount == everyones)
+    }
+    let (field, letters) = (NSSecureTextField(), NSTextView())
+    // As macOS does when it lends them to each other.
+    letters.setValue(field, forKey: "delegate")
+    letters.string = "a password"
+    letters.selectAll(nil)
+    #expect(!Application.copies(#selector(NSText.copy(_:)), in: letters), "that is left to the Mac, which refuses")
+    // And the real app sends everything through this.
+    let send = #selector(NSApplication.sendAction(_:to:from:))
+    #expect(
+      class_getMethodImplementation(Application.self, send) != class_getMethodImplementation(NSApplication.self, send))
+  }
+
   @Test("A double click on the magnifier opens find and leaves it open")
   func doubleClickOnFind() async throws {
     try await Desk.work(.agreement) { desk in

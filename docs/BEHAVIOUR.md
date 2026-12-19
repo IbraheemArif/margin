@@ -19,8 +19,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A click beside a sheet closes it only if nothing would be lost. With ink in the signature box it does nothing.
 - Escape undoes one thing at a time: first the drag, then the typing, then the selection, then the tool. With nothing in hand it closes the message. During a drag everything goes back to how it was, also for pages in the strip.
 - Nothing is lost without a question: not by closing, not by quitting, not by Forget. Return never answers it with a loss.
+- Whatever the app keeps can be deleted in it, also what it can't open any more. It says what is gone and what isn't, and never that nothing was deleted when something was.
 - The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed.
-- While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed.
+- While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
 
 ## The hand
@@ -76,6 +77,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A message says what happened, can be closed, and goes when its reason is gone. Once it is closed, going to another window and back doesn't bring it back. Its button never does something to a page that looks different by now. One that asks for something is seen again after a newer one.
 - What goes wrong with a copy is said on the slip it is on, with the copy still there.
 - *Sent* is a document that was handed over to be sent, and only until something on it changes. Saving isn't sending.
+- What someone did on a PDF is there when they open it again, or the app says why not. If it isn't sure whose work it is, it asks, shows nothing of it, and asks again the next time if nobody answered.
+- Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
 - What can't be done is said when it is asked for, and not at the end of the work.
 - The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, a digital signature, a password.

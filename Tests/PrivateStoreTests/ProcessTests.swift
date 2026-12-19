@@ -30,7 +30,7 @@ struct ProcessTests {
   }
 
   private func number(in store: PrivateStore) async throws -> Int? {
-    guard case .same(let document) = try await store.find(opened(file)) else { return nil }
+    guard let document = try await store.find(opened(file)).same.first else { return nil }
     let work = try await store.resume(document.id, in: opened(file), as: Check.self)
     try await work.close()
     return work.restored?.number
@@ -146,6 +146,9 @@ struct ProcessTests {
       #expect(try await store.documents().isEmpty)
       #expect(keys.load() == nil)
       #expect(try Inside(folder).snapshot().isEmpty)
+      // Without the key nothing proves that the note is from the app.
+      #expect(reports.all == (isKeyLeft ? [] : [Report(what: .everything, why: .asked, isSetAside: false)]))
+      reports.forget()
     } else if isKeyLeft {
       #expect(try await reopened().text(on: file) == "mine")
     }

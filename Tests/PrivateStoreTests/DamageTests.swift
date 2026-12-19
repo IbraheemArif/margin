@@ -36,7 +36,7 @@ struct DamageTests {
     let damaged = try Data(contentsOf: record)
 
     let store = try await reopened()
-    #expect(try await store.find(opened(file)).same == id)
+    #expect(try await store.find(opened(file)).same.map(\.id) == [id])
     let expected = Report(what: .document, why: .damaged, isSetAside: true)
     await #expect(throws: StoreProblem.unreadable(expected)) {
       _ = try await store.resume(id, in: opened(file), as: Work.self)
@@ -46,7 +46,7 @@ struct DamageTests {
     #expect(try await store.setAside() == [expected])
 
     // From here on there is simply no work for it, and new work can't touch what was set aside.
-    #expect(try await store.find(opened(file)).isNone)
+    #expect(try await store.find(opened(file)).isEmpty)
     try await store.keep("new", on: file)
     #expect(try await store.text(on: file) == "new")
     #expect(try await store.text(on: other) == "other")
@@ -153,9 +153,94 @@ struct DamageTests {
     try await work.close()
     try old.write(to: record)
 
-    #expect(try await reopened().find(opened(file)).isNone)
+    #expect(try await reopened().find(opened(file)).isEmpty)
     #expect(reports.all == [Report(what: .document, why: .older, isSetAside: true)])
     #expect(try asideContents() == [old])
+  }
+
+  // MARK: Older records without their list
+
+  /// The store that is in use still knows what the list said.
+  @Test func noticesAnOlderVersionWhoseListIsGoneWhileInUse() async throws {
+    let file = try folder.pdf("one")
+    let store = try await reopened()
+    let other = try await store.keep("other", on: folder.pdf("two", as: "two.pdf"))
+    let forgotten = try await store.keep("forget me", on: folder.pdf("three", as: "three.pdf"))
+    let id = try await store.keep("without black", on: file)
+    let records = [id, forgotten].map { inside.record($0.value.uuidString) }
+    let old = try records.map { try Data(contentsOf: $0) }
+    let work = try await store.resume(id, in: opened(file), as: Work.self)
+    work.update(Work(text: "with black"))
+    try await work.close()
+    try await store.forget(forgotten)
+    for (record, contents) in zip(records, old) { try contents.write(to: record) }
+    try files.removeItem(at: inside.index)
+
+    let documents = try await store.documents()
+    #expect(documents.map(\.id) == [other] && documents.allSatisfy { !$0.mayBeOlder })
+    #expect(Set(try asideContents()) == Set(old))
+    #expect(
+      Set(reports.all) == [
+        Report(what: .index, why: .missing, isSetAside: false),
+        Report(what: .document, why: .older, isSetAside: true),
+        Report(what: .document, why: .unexpected, isSetAside: true),
+      ])
+    #expect(try await reopened().documents().map(\.id) == [other])
+    #expect(reports.all.count == 3)
+  }
+
+  /// What another copy of the app has saved since is later than the list that this one knows.
+  @Test func keepsWhatAnotherCopySavedAlthoughTheListIsGone() async throws {
+    let one = try folder.pdf("one", as: "one.pdf")
+    let store = try await reopened()
+    let id = try await store.keep("first", on: one)
+    let other = try await reopened()
+    let work = try await other.resume(id, in: opened(one), as: Work.self)
+    work.update(Work(text: "second"))
+    try await work.close()
+    try await other.keep("new", on: folder.pdf("two", as: "two.pdf"))
+    try files.removeItem(at: inside.index)
+    let documents = try await store.documents()
+    #expect(documents.count == 2 && documents.allSatisfy(\.mayBeOlder), "nothing here proves that they are the last")
+    #expect(try await store.text(on: one) == "second")
+    #expect(reports.all == [Report(what: .index, why: .missing, isSetAside: false)])
+  }
+
+  /// When the store is opened nobody knows what the list said. So the older version is used, and it says that it may be one
+  /// until something is changed in it.
+  @Test(arguments: ["gone", "damaged", "older"]) func marksWhatMayBeOlder(_ list: String) async throws {
+    let file = try folder.pdf("one")
+    let store = try await reopened()
+    let id = try await store.keep("without black", on: file)
+    let old = try Data(contentsOf: inside.record(id.value.uuidString))
+    let oldList = try Data(contentsOf: inside.index)
+    let work = try await store.resume(id, in: opened(file), as: Work.self)
+    work.update(Work(text: "with black"))
+    try await work.close()
+    try await store.keep("later", on: folder.pdf("two", as: "two.pdf"))
+    try old.write(to: inside.record(id.value.uuidString))
+    switch list {
+    case "gone": try files.removeItem(at: inside.index)
+    case "damaged": try inside.index.change { $0[$0.count / 2] ^= 1 }
+    default: try oldList.write(to: inside.index)
+    }
+
+    func document(_ store: PrivateStore) async throws -> Document? { try await store.documents().first { $0.id == id } }
+    for _ in 0..<2 {
+      let again = try await reopened()
+      #expect(try await document(again)?.mayBeOlder == true)
+      #expect(try await again.text(on: file) == "without black")
+      #expect(try await document(again)?.mayBeOlder == true, "looking at it proves nothing")
+    }
+    #expect(reports.all.map(\.what) == [.index])
+    let last = try await reopened()
+    let resumed = try await last.resume(id, in: opened(file), as: Work.self)
+    resumed.update(Work(text: "with black again"))
+    try await resumed.close()
+    #expect(try await document(last)?.mayBeOlder == false)
+    let after = try await reopened()
+    #expect(try await document(after)?.mayBeOlder == false)
+    #expect(try await after.documents().filter(\.mayBeOlder).count == 1, "the other one")
   }
 
   @Test func noticesSomethingForgottenThatCameBack() async throws {
@@ -168,7 +253,7 @@ struct DamageTests {
     #expect(!files.fileExists(atPath: record.path()))
     try old.write(to: record)
 
-    #expect(try await reopened().find(opened(file)).isNone)
+    #expect(try await reopened().find(opened(file)).isEmpty)
     #expect(reports.all == [Report(what: .document, why: .unexpected, isSetAside: true)])
   }
 
@@ -178,7 +263,7 @@ struct DamageTests {
     try files.removeItem(at: inside.record(id.value.uuidString))
     let store = try await reopened()
     #expect(reports.all == [Report(what: .document, why: .missing, isSetAside: false)])
-    #expect(try await store.find(opened(file)).isNone)
+    #expect(try await store.find(opened(file)).isEmpty)
     _ = try await reopened()
     #expect(reports.all.count == 1)
   }
@@ -244,12 +329,33 @@ struct DamageTests {
     let again = try await reopened()
     #expect(try await again.documents().isEmpty)
     #expect(inside.names("records").count == 1)
+    #expect(try await again.hasSetAside())
     try await again.deleteSetAside()
     #expect(inside.names("aside").isEmpty)
     #expect(inside.names("records").isEmpty)
     #expect(try await again.setAside().isEmpty)
+    #expect(try await !again.hasSetAside())
     _ = try await reopened()
     #expect(reports.all.count == 1)
+  }
+
+  /// Nothing was set aside, because there is nothing left of the document itself. Its files are still there, and nobody can
+  /// choose it any more.
+  @Test func deletesTheFilesOfADocumentThatIsGone() async throws {
+    let store = try await reopened()
+    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
+    _ = try await work.attach(Data("a passport".utf8), named: "Passport.pdf")
+    work.update(Work(text: "mine"))
+    try await work.close()
+    #expect(try await !store.hasSetAside())
+    try files.removeItem(at: inside.record(work.document.value.uuidString))
+    let again = try await reopened()
+    #expect(try await again.documents().isEmpty)
+    #expect(try await again.setAside().isEmpty)
+    #expect(try await again.hasSetAside())
+    try await again.deleteSetAside()
+    #expect(inside.names("records").isEmpty)
+    #expect(try await !again.hasSetAside())
   }
 
   @Test func ignoresFilesThatAreNotItsOwn() async throws {
@@ -409,13 +515,14 @@ struct DamageTests {
       $0.step = { kind, _ in if kind == .ledger { throw CancellationError() } }
     }
     let work = try await newer.resume(id, in: opened(one), as: Work.self)
+    work.update(Work(text: "one"))
     await #expect(throws: (any Error).self) { try await work.flush() }
     let before = try Data(contentsOf: inside.record(id.value.uuidString))
     #expect(before[9] == 2)
 
     let store = try await reopened()
     #expect(try await store.text(on: two) == "two")
-    #expect(try await store.find(opened(one)).isNone)
+    #expect(try await store.find(opened(one)).isEmpty)
     #expect(reports.all == [Report(what: .document, why: .newerVersion, isSetAside: false)])
     #expect(try Data(contentsOf: inside.record(id.value.uuidString)) == before)
     withExtendedLifetime(work) {}
@@ -444,7 +551,7 @@ struct DamageTests {
         isFailing.use { $0 = round.isMultiple(of: 3) ? 0 : 9 }
         do {
           let work: DocumentWork<Work>
-          if case .same(let document) = try await store.find(opened(file)) {
+          if let document = try await store.find(opened(file)).same.first {
             work = try await store.resume(document.id, in: opened(file), as: Work.self)
             let found = Int(work.restored?.number ?? 0)
             #expect(found >= promised[number] && found <= tried[number], "round \(round)")
@@ -564,6 +671,15 @@ struct DamageTests {
 
   // MARK: Asking for everything to be forgotten
 
+  /// A note as the app leaves it if it can't finish, of a store with another key.
+  private func noteOfAnotherStore() async throws -> Data {
+    let other = try TemporaryFolder()
+    let store = try await PrivateStore.manual(other, Stubborn())
+    try await store.keep("other", on: folder.pdf("another", as: "another.pdf"))
+    await #expect(throws: StoreProblem.self) { try await store.forgetEverything() }
+    return try Data(contentsOf: other.store.appending(path: "forgetting"))
+  }
+
   /// Whatever has the name of the note and wasn't written by this store: nothing at all, rubbish, a
   /// record, the list, and a real note that belongs to another key.
   @Test(arguments: ["empty", "rubbish", "record", "list", "other note", "closed"])
@@ -577,14 +693,7 @@ struct DamageTests {
     case "rubbish": try Data(repeating: 7, count: 500).write(to: note)
     case "record": try files.copyItem(at: inside.record(id.value.uuidString), to: note)
     case "list": try files.copyItem(at: inside.index, to: note)
-    default:
-      let other = try TemporaryFolder()
-      let dying = try await PrivateStore.manual(other, KeyInMemory()) {
-        $0.step = { if $0 == .forgetting, $1 == .renamed { throw CancellationError() } }
-      }
-      try await dying.keep("other", on: file)
-      await #expect(throws: CancellationError.self) { try await dying.forgetEverything() }
-      try files.copyItem(at: other.store.appending(path: "forgetting"), to: note)
+    default: try await noteOfAnotherStore().write(to: note)
     }
     if what == "closed" { chmod(note.path(), 0) }
 
@@ -601,13 +710,68 @@ struct DamageTests {
     #expect(keys.load() != nil)
   }
 
-  /// The key is lost for another reason, and then the name alone must not delete what it would open.
-  @Test func anEmptyNoteDoesNotDeleteRecordsWhoseKeyIsLost() async throws {
+  /// The key is lost for another reason, and then neither the name nor the start of a note must delete what it would open.
+  @Test(arguments: ["empty", "eleven bytes", "other note"])
+  func anyNoteDoesNotDeleteRecordsWhoseKeyIsLost(_ what: String) async throws {
     let file = try folder.pdf("one")
     try await reopened().keep("mine", on: file)
-    try Data().write(to: folder.store.appending(path: "forgetting"))
-    await #expect(throws: StoreProblem.keyMissing) { _ = try await PrivateStore.manual(folder, KeyInMemory()) }
+    let note =
+      switch what {
+      case "empty": Data()
+      case "eleven bytes": Data("PRIVSTOR".utf8) + [0, 1, Kind.forgetting.rawValue]
+      default: try await noteOfAnotherStore()
+      }
+    try note.write(to: folder.store.appending(path: "forgetting"))
+    await #expect(throws: StoreProblem.keyMissing) {
+      _ = try await PrivateStore.manual(folder, KeyInMemory(), reports: reports)
+    }
+    #expect(reports.all == [Report(what: .request, why: .unexpected, isSetAside: true)])
     #expect(try await reopened().text(on: file) == "mine")
+  }
+
+  /// Without the key nothing can prove a whole note with the right number, which is in the clear in every record. It has to
+  /// count, because that is what a crash during forgetting leaves. But it isn't done in silence.
+  @Test func aNoteThatCannotBeProvenIsFollowedAndReported() async throws {
+    try await reopened().keep("mine", on: folder.pdf("one"))
+    var note = try Data(contentsOf: inside.index).prefix(Header.byteCount + Sealed.overhead)
+    note[10] = Kind.forgetting.rawValue
+    try note.write(to: folder.store.appending(path: "forgetting"))
+    let store = try await PrivateStore.manual(folder, KeyInMemory(), reports: reports)
+    #expect(try await store.documents().isEmpty)
+    #expect(try inside.snapshot().isEmpty)
+    #expect(reports.all == [Report(what: .everything, why: .asked, isSetAside: false)])
+  }
+
+  /// Because its key is gone or another one, the Keychain refuses it, or a newer version made the store.
+  @Test(arguments: [StoreProblem.keyMissing, .keyDoesNotFit, .keyRefused, .madeByNewerVersion])
+  func forgetsEverythingInAStoreThatDoesNotOpen(_ problem: StoreProblem) async throws {
+    let store = try await PrivateStore.manual(folder, keys) {
+      if problem == .madeByNewerVersion { $0.format = Format(current: 2, upgrades: [:]) }
+    }
+    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
+    _ = try await work.attach(Data("x".utf8), named: "x")
+    work.update(Work(text: "mine"))
+    try await work.close()
+    try inside.index.change { $0[$0.count - 1] ^= 1 }
+
+    let refusing = Refusing(keys)
+    let its: any KeyKeeper =
+      switch problem {
+      case .keyMissing: KeyInMemory()
+      case .keyDoesNotFit: KeyInMemory(Data(repeating: 1, count: 32))
+      case .keyRefused: refusing
+      default: keys
+      }
+    await #expect(throws: problem) { _ = try await PrivateStore.manual(folder, its) }
+    let asked = refusing.asked
+    try await PrivateStore.forgetEverything(at: folder.store, keys: its, mayAskForKey: problem != .keyRefused)
+    #expect(refusing.asked == asked, "it could put the same question on the screen again")
+    #expect(try inside.snapshot().isEmpty)
+    #expect(try problem == .keyRefused || its.load() == nil)
+    #expect(problem == .keyMissing || problem == .keyDoesNotFit || keys.load() == nil)
+    // It opens now, and nothing is said about what was asked for.
+    let next = try await PrivateStore.manual(folder, KeyInMemory(), reports: reports)
+    #expect(try await next.documents().isEmpty && reports.all.isEmpty)
   }
 
   /// Folders that nobody may look into, locked files and links, in every place that is emptied.
@@ -687,6 +851,44 @@ struct DamageTests {
     #expect(try await reopened().text(on: file) == "before")
   }
 
+  /// Something else puts another key in its place while the app has the right one. Nothing that is saved now could be
+  /// opened the next time.
+  @Test func savesNothingWhileAnotherKeyIsInThePlaceOfItsOwn() async throws {
+    let file = try folder.pdf("one")
+    let store = try await reopened()
+    let gone = try await store.keep("forget me", on: folder.pdf("two", as: "two.pdf"))
+    let id = try await store.keep("before", on: file)
+    let own = try #require(keys.load())
+    let other = Data(repeating: 9, count: 32)
+    keys.exchange(for: other)
+
+    let work = try await store.resume(id, in: opened(file), as: Work.self)
+    work.update(Work(text: "after"))
+    for _ in 0..<2 { await #expect(throws: StoreProblem.keyDoesNotFit) { try await work.flush() } }
+    await #expect(throws: StoreProblem.keyDoesNotFit) { try await store.changeDetails { $0.list = [] } }
+    #expect(keys.load() == SymmetricKey(data: other), "it may open something else, so it is left alone")
+    try await store.forget(gone)
+    #expect(inside.names("records").count == 1, "deleting needs no key")
+
+    // Somebody asks for it.
+    try await store.putKeyBack()
+    try await work.close()
+    #expect(keys.load() == own && reports.all.isEmpty)
+    #expect(try await reopened().text(on: file) == "after")
+  }
+
+  /// That is why a key that is there already is used for a new store, and not exchanged for a new one.
+  @Test func opensABackupOfTheFolderAfterThatWasDeleted() async throws {
+    let file = try folder.pdf("one")
+    try await reopened().keep("mine", on: file)
+    let backup = folder.url.appending(path: "backup")
+    try files.moveItem(at: folder.store, to: backup)
+    try await reopened().keep("new", on: file)
+    try files.removeItem(at: folder.store)
+    try files.moveItem(at: backup, to: folder.store)
+    #expect(try await reopened().text(on: file) == "mine")
+  }
+
   /// The same with a place for the key that can't put it back.
   @Test func savesNothingWithoutAKeyThatCanBeFoundAgain() async throws {
     final class Simple: KeyKeeper {
@@ -705,12 +907,23 @@ struct DamageTests {
     work.update(Work(text: "after"))
     await #expect(throws: StoreProblem.keyMissing) { try await work.flush() }
     await #expect(throws: StoreProblem.keyMissing) { try await store.flush() }
+    keys.real.exchange(for: Data(repeating: 9, count: 32))
+    await #expect(throws: StoreProblem.keyDoesNotFit) { try await work.flush() }
   }
 
-  private struct Refusing: KeyKeeper {
-    func load() throws -> SymmetricKey? { throw StoreProblem.keyRefused }
+  /// Says no to everybody who wants the key, and lets anyone delete it, as the login Keychain does.
+  private final class Refusing: KeyKeeper {
+    private let real: KeyInMemory
+    private let count = Guarded(0)
+    var asked: Int { count.use { $0 } }
+    init(_ real: KeyInMemory = KeyInMemory()) { self.real = real }
+
+    func load() throws -> SymmetricKey? {
+      count.use { $0 += 1 }
+      throw StoreProblem.keyRefused
+    }
     func create() throws -> SymmetricKey { throw StoreProblem.keyRefused }
-    func delete() throws { throw StoreProblem.keyRefused }
+    func delete() { real.delete() }
   }
 
   @Test func explainsALostKeyAndTouchesNothing() async throws {
@@ -778,25 +991,31 @@ struct DamageTests {
     #expect(try await store.text(on: file) == "mine")
   }
 
-  @Test func aKeyThatCannotBeDeletedIsReportedAndTriedAgain() async throws {
-    final class Stubborn: KeyKeeper {
-      let real = KeyInMemory()
-      let refuses = Guarded(true)
-      func load() -> SymmetricKey? { real.load() }
-      func create() -> SymmetricKey { real.create() }
-      func delete() throws {
-        if refuses.use({ $0 }) { throw StoreProblem.keychainFailed(-1) }
-        real.delete()
-      }
+  /// Doesn't let go of its key.
+  private final class Stubborn: KeyKeeper {
+    let real = KeyInMemory()
+    let refuses = Guarded(true)
+    func load() -> SymmetricKey? { real.load() }
+    func create() -> SymmetricKey { real.create() }
+    func delete() throws {
+      if refuses.use({ $0 }) { throw StoreProblem.keychainFailed(-1) }
+      real.delete()
     }
+  }
+
+  @Test func aKeyThatCannotBeDeletedIsReportedAndTriedAgain() async throws {
     let keys = Stubborn()
     let store = try await PrivateStore.manual(folder, keys)
     try await store.keep("mine", on: folder.pdf("one"))
-    await #expect(throws: StoreProblem.keychainFailed(-1)) { try await store.forgetEverything() }
+    let left = StoreProblem.partlyForgotten(.keychainFailed(-1), goesOn: true)
+    await #expect(throws: left) { try await store.forgetEverything() }
     #expect(inside.names("records").isEmpty)
     #expect(keys.load() != nil)
+    // Nothing is begun before that is done.
+    await #expect(throws: StoreProblem.keychainFailed(-1)) { try await store.keep("new", on: folder.pdf("one")) }
     keys.refuses.use { $0 = false }
-    _ = try await PrivateStore.manual(folder, keys)
-    #expect(keys.load() == nil)
+    _ = try await PrivateStore.manual(folder, keys, reports: reports)
+    #expect(keys.load() == nil && reports.all.isEmpty)
+    #expect(try inside.snapshot().isEmpty)
   }
 }

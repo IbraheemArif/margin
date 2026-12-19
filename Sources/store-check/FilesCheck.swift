@@ -53,7 +53,7 @@ final class FilesCheck: NSObject, NSApplicationDelegate {
       defer { if isAllowed { url.stopAccessingSecurityScopedResource() } }
       guard let contents = try? Data(contentsOf: url) else { return "located, and it can’t be read" }
       let match = try await store.find(OpenedFile(url: url, contents: contents))
-      guard case .same(let found) = match, found.id == document.id else { return "read, and not recognised" }
+      guard match.same.map(\.id) == [document.id] else { return "read, and not recognised" }
       try FileManager.default.removeItem(at: self.folder)
       return "found and read as \(url.lastPathComponent)"
     }
