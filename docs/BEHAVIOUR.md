@@ -19,7 +19,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A click beside a sheet closes it only if nothing would be lost. With ink in the signature box it does nothing.
 - Escape undoes one thing at a time: first the drag, then the typing, then the selection, then the tool, then Find, and at last it closes the message. In a field it is for that field before anything else on the paper: it leaves the number for the size, and closes Find. During a drag everything goes back to how it was, also what Redo can do, and also for pages in the strip and for the size that is dragged in the bar.
 - Nothing is lost without a question: not by closing, not by quitting, not by Forget, and not a signature that is kept. A name on the pad that isn't kept yet counts as well. Return never answers it with a loss.
-- The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed, nor to a note that has moved up under the pointer. On the paper it never ticks, signs, makes a blank or begins a text.
+- The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed, nor to a note that has moved up under the pointer. Two quick presses in different places are two presses, and both count. On the paper it never ticks, signs, makes a blank or begins a text.
 - While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed, and earlier work that is found meanwhile is shown then.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
 
