@@ -28,6 +28,7 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
     case pencil
     /// Answers and signatures.
     case pen
+    case blue
     case black
     case yellow
   }

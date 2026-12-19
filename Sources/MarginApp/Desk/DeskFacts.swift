@@ -1,0 +1,24 @@
+import CoreGraphics
+import MarginCore
+import MarginUI
+
+// What tests and the tools for developers want to know.
+
+extension DeskController {
+  /// Where a place on a page is in the window, from its bottom left. `place` is from the page's top
+  /// left.
+  package func inWindow(page: Int, _ place: CGPoint) -> CGPoint {
+    let sheet = layout.sheets[page]
+    let point = sheet.onDesk(CGPoint(x: place.x, y: sheet.size.height - place.y))
+    return view.convert(point, to: nil)
+  }
+
+  package var isMoving: Bool { glider.isMoving || !flights.all.isEmpty }
+  package var currentLayout: DeskLayout { layout }
+  package var scrolledTo: CGPoint { origin }
+  package var typedCaret: CGRect? { overlay.caretFrame }
+  package var wordsAreMissing: Bool {
+    model.packet.pages.contains { pageLayers[$0.id] != nil && words[$0.id]?.look != $0.look }
+  }
+  package func finishPictures() -> Bool { pictures.isComplete }
+}

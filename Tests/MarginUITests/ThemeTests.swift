@@ -1,0 +1,143 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import MarginUI
+
+@Suite("Colour, type and movement")
+struct ThemeTests {
+  static let plain = Theme()
+  static let contrast = Theme(increasesContrast: true)
+
+  @Test("A hex value comes back as it was written")
+  func hex() {
+    let tint = Tint(0x182F25)
+    #expect(tint.red * 255 == 0x18 && tint.green * 255 == 0x2F && tint.blue * 255 == 0x25)
+    #expect(abs(Tint(0xFFFFFF).contrast(on: Tint(0x000000)) - 21) < 0.001)
+    #expect(abs(Tint(0xFFFFFF).contrast(on: Tint(0xFFFFFF)) - 1) < 0.001)
+  }
+
+  /// Every pair of words and ground the views draw, at the place where the ground is least kind to it.
+  static func pairs(_ theme: Theme) -> [(name: String, words: Tint, ground: Tint)] {
+    let here = Palette.sage.opacity(0.13).over(Palette.marginLit)
+    return [
+      ("name in the bar", theme.text, Palette.bar),
+      ("status in the bar", theme.faint, Palette.bar),
+      ("zoom", theme.soft, Palette.bar),
+      ("page number", theme.faint, Palette.desk),
+      ("recent document's status", theme.faint, Palette.desk),
+      ("paragraph on the lit desk", theme.soft, Palette.deskLit),
+      ("note", theme.text, Palette.marginLit),
+      ("second line of a note", theme.softOnMargin, Palette.marginLit),
+      ("active note", theme.text, here),
+      ("tool", theme.toolText, Palette.tray),
+      ("chosen tool", Palette.ink, Palette.cream),
+      ("chosen option", theme.text, Palette.sage.opacity(0.2).over(Palette.tray)),
+      ("message's second line", theme.toolText, Palette.tray),
+      ("cream button, pressed", Palette.ink, Palette.cream.mixed(with: Palette.ink, by: 0.14)),
+      ("deep button", Palette.cream, Palette.deep),
+      ("deep button under the pointer", Palette.cream, Palette.deep.mixed(with: Palette.tray, by: 0.5)),
+      ("words on paper", Palette.ink, Palette.paper),
+      ("soft words on paper", theme.paperSoft, Palette.paper),
+      ("soft words at the foot of a sheet", theme.paperSoft, Palette.paperFoot),
+      ("a line that needs a look", Palette.pencil, Palette.paper),
+      ("an answer", Palette.pen, Palette.paper),
+    ]
+  }
+
+  @Test("Text on its ground is at least 4.5 to 1", arguments: [plain, contrast])
+  func textContrast(theme: Theme) {
+    for pair in Self.pairs(theme) {
+      let ratio = pair.words.contrast(on: pair.ground)
+      #expect(ratio >= 4.5, "\(pair.name) is \(ratio)")
+    }
+  }
+
+  @Test("The focus ring can be seen on its ground")
+  func focusContrast() {
+    for ground in [Palette.bar, Palette.desk, Palette.marginLit, Palette.tray] {
+      #expect(Ground.green.focus.contrast(on: ground) >= 3)
+    }
+    for ground in [Palette.paper, Palette.paperFoot] {
+      #expect(Ground.paper.focus.contrast(on: ground) >= 3)
+    }
+  }
+
+  @Test("Increase Contrast doubles the hairlines and makes soft text plain")
+  func increasedContrast() {
+    #expect(Self.contrast.hairline.alpha == Self.plain.hairline.alpha * 2)
+    #expect(Self.contrast.soft == Palette.text)
+    #expect(Self.contrast.paperSoft == Palette.ink)
+    for pair in [
+      (Self.plain.paperLine, Self.contrast.paperLine), (Self.plain.paperOutline, Self.contrast.paperOutline),
+    ] {
+      let before = Palette.paper.green - pair.0.green
+      let after = Palette.paper.green - pair.1.green
+      #expect(abs(after - 2 * before) < 0.001)
+    }
+  }
+
+  @Test("Reduce Transparency mixes the same colour beforehand")
+  func mixing() {
+    let mixed = Palette.sage.opacity(0.2).over(Palette.tray)
+    #expect(mixed.alpha == 1)
+    #expect(abs(mixed.red - (Palette.tray.red * 0.8 + Palette.sage.red * 0.2)) < 0.0001)
+  }
+
+  @Test("Movements last as long as the design says")
+  func durations() {
+    #expect(Motion.allCases.map(\.seconds) == [0.09, 0.14, 0.32, 0.42, 0.38, 0.24])
+    #expect(Motion.fade == 0.12)
+  }
+
+  @Test("Reduce Motion leaves out changes of place and shortens the rest to a fade")
+  func reducedMotion() {
+    let still = Theme(reducesMotion: true)
+    for motion in Motion.allCases {
+      #expect(still.movement(motion) == nil)
+      #expect(still.animation(motion) == .easeOut(duration: 0.12))
+      #expect(Self.plain.movement(motion) != nil)
+    }
+  }
+
+  @Test("The display font is found, registered and drawn for its size")
+  func displayFont() throws {
+    #expect(DisplayFont.isRegistered)
+    let small = DisplayFont.font(size: 27)
+    let large = DisplayFont.font(size: 78)
+    #expect(small.familyName == "Margin Display" || small.fontName.hasPrefix("MarginDisplay"))
+    let axis = NSNumber(value: 0x6F70_737A)
+    let variation = try #require(CTFontCopyVariation(large) as? [NSNumber: NSNumber])
+    #expect(variation[axis]?.doubleValue == 60)
+  }
+
+  @Test("The display font has every letter the English words need")
+  func displayLetters() {
+    let words = Words.english
+    let lines = [
+      words.margin.leftToFill(0), words.margin.leftToFill(1), words.margin.leftToFill(17), words.margin.leftToFill(240),
+      words.look.title, words.look.attentionTitle, words.look.failedTitle, words.signature.title,
+      words.signature.noneKept, words.details.title, words.settings.kept, words.settings.nothingKept,
+      words.settings.signatures, words.settings.everythingQuestion,
+    ]
+    let font = DisplayFont.font(size: 27)
+    let letters = Array((lines + words.empty.headline).joined().utf16)
+    var glyphs = [CGGlyph](repeating: 0, count: letters.count)
+    #expect(CTFontGetGlyphsForCharacters(font, letters, &glyphs, letters.count))
+  }
+
+  @Test("Sizes follow the design")
+  func sizes() {
+    #expect(Measure.bar == 52 && Measure.strip == 132 && Measure.thumb == 78 && Measure.margin == 296)
+    #expect(Corner.small == 6 && Corner.large == 8 && Corner.tool == 10 && Corner.tray == 14 && Corner.sheet == 14)
+    #expect(MarginButton.Size.small.height >= 28)
+  }
+
+  @Test("Larger text makes controls higher, and the button still fits the bar")
+  func largerText() {
+    let large = Theme(textScale: 1.45)
+    #expect(large.grown(32) > 32)
+    #expect(large.grown(32) < Measure.bar - 8)
+    #expect(large.icon(20) > 20)
+  }
+}

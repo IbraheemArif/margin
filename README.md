@@ -1,28 +1,34 @@
 # margin.
 
-A native PDF editor for Mac, for the everyday jobs: draw on a page, sign it, black something out, choose which pages to send.
+A native PDF editor for Mac, for the everyday jobs: fill in a form, sign it, draw on a page, black something out, choose which pages to send.
 
 I needed this tool myself, and I hope it helps other people too. It is free, it runs on your Mac, and it never uploads your files: macOS doesn't let it use the network.
 
-> **This is an early version.** It works, but it is small, and it has only been checked on the sample document and on made-up test files. Please don't rely on it yet to remove sensitive information from a real document.
+> **This is an early version.** It does whole jobs from start to finish, but it has only been tried on made-up documents, and nobody independent has reviewed it. Please don't rely on it yet to remove sensitive information from a real document.
 
-![The margin. window with a sample floor plan open](docs/window.png)
+![The margin. window with a rental agreement open](docs/window.png)
 
 ## What works today
 
-- Open a PDF, add another PDF to it, extract a page, reorder pages, remove pages.
-- Pen, highlighter, arrow, rectangle, ellipse and text notes
-- A signature drawn on the page
-- Blacking out, with an export that removes what is underneath
-- Undo
+- **Open** a PDF, also a locked one, or a photo of a page. Each has a window of its own, or a tab.
+- **Scroll and zoom** one long sheet of pages. They are drawn sharp at every size, also in a document with 500 pages.
+- **Draw** with a pen, a highlighter, arrows, boxes and circles. A rough circle, box, line or arrow becomes a clean one when you hold still for a moment.
+- **Type** on the page itself.
+- **Fill** in a form with Tab, one letter to a square where there are squares.
+- **Sign.** Draw your name once. After that, a click on a line puts it there.
+- **Black out** whole words, or any part of a page. If the same is written elsewhere, it offers to cover that too.
+- **Choose pages.** Reorder them, turn them, hold them back, add PDFs and photos, or drag a page out to Finder.
+- **The margin** beside the paper lists what still needs you and what you hold back, level with the place it is about.
+- **One last look.** Before a copy can be sent or saved, it is opened again and read back to you.
+- Undo without a limit, and everything can be done with the keyboard and with VoiceOver.
 
-## What is planned
+## What isn't there yet
 
-- Forms: finding the lines, boxes and ticks on a page and setting your answers exactly on them
-- A margin beside the page that lists what still needs you and holds what you are not sending
-- A signature you can reuse, and your own details ready to fill in
-- Straightening scans
-- Blacking out that keeps the rest of the text searchable
+- **Finding blanks.** So far it only knows the blanks of its own sample form. On any other document, pick up Fill and click where you want to write.
+- **Keeping your work.** What you do, your details and your signature are kept until you quit. The window says so, and quitting asks first.
+- **Scans.** Find and the black bars know only words that are text in the PDF. Crooked pages can't be straightened yet.
+- Printing, and selecting the words of a page to copy them.
+- Blacking out that keeps the rest of the text as it was. Today such a copy is made of pictures.
 
 ## Build it
 
@@ -33,11 +39,11 @@ Scripts/build-app.sh
 open Margin.app
 ```
 
-The app opens with a made-up sample document to try things on. The build is signed only for your own Mac.
+The build is signed only for your own Mac.
 
-## How exporting works
+## How a copy is made
 
-Your original is never changed. An export is a new PDF, drawn from scratch with only the pages you kept.
+Your original is never changed. There is nothing to save: Command-S makes a copy, and so does **Send a copy**. A copy is a new PDF, drawn from scratch with only the pages you kept.
 
 Text in it can still be searched and selected. Links, bookmarks, comments, attachments and the document's title and author are not copied across, and filled-in forms become part of the page.
 
@@ -45,12 +51,11 @@ Things hidden on the pages you keep do stay, such as text under a drawn shape or
 
 ## How blacking out works
 
-Drawing a black box over text in a PDF normally leaves the text in the file. When a page has something blacked out, margin. exports a new PDF in which every page is a picture at 144 dpi. The original text, links, forms, attachments and metadata are not copied across.
+Drawing a black box over text in a PDF normally leaves the text in the file. When something is blacked out, margin. makes every page of the copy into a picture, writes the black into it, and only then does anything else with it. Print is kept at 300 dpi, photos and scans at 200. The original text, links, forms, attachments and metadata are not copied across.
 
-That has a cost: the exported copy can't be searched or selected. It also has limits:
+So that the copy can still be searched, your Mac reads the finished pictures and adds the words it finds. It never sees what is under the black.
 
-- Up to 100 pages, and up to 20 megapixels a page
-- Upright pages with a standard crop only. The app refuses to export others this way.
+Up to 300 pages can be sent this way at a time, and up to 500 in an ordinary copy. Very large pages get fewer dots, and a page that would need less than 144 dpi is refused: about 31 by 31 inches.
 
 ## Check it yourself
 
@@ -60,21 +65,23 @@ That has a cost: the exported copy can't be searched or selected. It also has li
 Scripts/check-export.sh
 ```
 
-`swift test` runs the app's own tests. They look in many more places.
+`swift test` runs the app's own tests. Some of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen. `swift run desk-check jobs` shows two whole jobs done that way, step by step.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
 | `Sources/MarginCore` | Pages, marks, undo and exporting |
-| `Sources/Margin` | The window, built on AppKit |
-| `Tests` | Tests for `MarginCore` |
+| `Sources/MarginUI` | The views, which know nothing about PDFs |
+| `Sources/MarginApp` | The app: windows, the desk the pages lie on, tools and menus |
+| `Sources/Margin` | Starts it |
+| `Tests` | Tests for all of them |
 | `Scripts/build-app.sh` | Builds, signs and checks `Margin.app` |
 | `Scripts/check-export.sh` | Checks exported copies for anything left behind |
 | `Scripts/make_sample.py` | Makes the sample document |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, and [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [docs/DESIGN.md](docs/DESIGN.md) how it should look, and [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
 
 ## Licence
 
-[GPL-3.0-or-later](LICENSE): use it, change it and share it, and keep what you share open too. The name and icon are separate, see [TRADEMARKS.md](TRADEMARKS.md).
+[GPL-3.0-or-later](LICENSE): use it, change it and share it, and keep what you share open too. The font Margin Display has a licence of its own, the [SIL Open Font License](Sources/MarginUI/Fonts/MarginDisplay-OFL.txt). The name and icon are separate, see [TRADEMARKS.md](TRADEMARKS.md).

@@ -3,15 +3,25 @@
 | Part | What it does |
 | --- | --- |
 | `Sources/MarginCore` | Opening files, pages, marks, holding back, undo, saved work, exporting and reading copies back. It knows nothing about windows, and it is what the tests test. |
-| `Sources/Margin` | The app: one window built with AppKit. It is the first one and will be replaced, so it uses only a part of what the core can do. |
-| `Sources/export-check` | A command for developers. It makes the copies that `Scripts/verify_export.py` takes apart, measures exports and tries them on a folder of PDFs. It is never put in the app. |
+| `Sources/MarginUI` | The views, in SwiftUI. They take plain values and closures and know nothing about PDFs. |
+| `Sources/MarginApp` | The app: the model of a document, the desk its pages lie on, the tools, the windows and the menus. |
+| `Sources/Margin` | Starts it. Everything else is in `MarginApp`, where tests can reach it. |
 | `Resources` | Icon, wordmark, entitlements and `Info.plist`, the only place that holds the app's name. |
 
-## The model
+These are for developers and are never put in the app:
+
+| Part | What it does |
+| --- | --- |
+| `Sources/DeskKit` | Made-up documents, and a hand that works the real window with events of its own. |
+| `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `measure` says how quick it is. |
+| `Sources/ui-gallery` | Draws every view of `MarginUI` by itself. |
+| `Sources/export-check` | Makes the copies that `Scripts/verify_export.py` takes apart, measures exports and tries them on a folder of PDFs. |
+
+## The document
 
 A `SourceFile` is a PDF read into memory once, checked against `Limits` and never changed. A `Packet` is a list of `Page`s in the order they will be sent, from one or more source files. A `Page` shows a page of a source or a `PagePicture`, says how often it was turned here, and holds the `Mark`s made on it.
 
-These are plain values. Pages are measured the way they are seen: upright, in points, from the bottom left. `Page.fromFile` turns the coordinates PDFKit uses into those. `Page.draw` is the only code that draws one. The window, the small pages beside it and both kinds of export use it, so what you see is what you send.
+These are plain values. Pages are measured the way they are seen: upright, in points, from the bottom left. `Page.fromFile` turns the coordinates PDFKit uses into those. `Page.drawSheet` and `Mark.draw` are the only code that draws one. The window, the small pages beside it and both kinds of export use them, so what you see is what you send.
 
 ### Marks
 
@@ -35,6 +45,48 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 ### Saved work
 
 `Packet.savedWork` is everything except undo, as a versioned value that can be written as JSON. It names files and pictures by the SHA-256 of their bytes and never holds them. `Packet(restoring:files:pictures:)` checks all of it as if a stranger had written it, and brings back everything or nothing: a black area that went missing would be sent uncovered. The core doesn't store it anywhere.
+
+## The app
+
+`DocumentModel` is the one place that says what is so: the packet, the tool in hand, the selected mark, the blank being filled, what was found, and which of our sheets is open. Everything that shows a document reads it, and everything a person does goes there first. It runs on the main actor. The SwiftUI views observe it. The desk is told at once, through `DeskShowing`, so that nothing on it is a frame late.
+
+### The desk
+
+`DeskController` shows the model on a scroll view. Three things are kept apart, so each can be tested alone:
+
+- **Where things lie** is arithmetic. `DeskLayout` places the pages and the margin for a zoom and a window, `TileGrid` cuts a page into pictures.
+- **Drawing.** Each page near the window has a `PageLayer`. Everything in it is measured in points of the page, and one transform makes it as large as the zoom says. So a pinch changes one number for each page, and the old pictures follow until new ones are there. `PagePainter` draws those on three threads, into memory the screen reads without another copy. A page is one picture until it is magnified, and then only the parts near the window are drawn. Until its first sharp picture is ready, a page shows its small one from the strip, never white.
+- **Input.** `Pointing` decides what a press means and makes a `PointerGesture` for it, which sees the drag and its end and can be cancelled.
+
+Each mark has a layer of its own, drawn by `Mark.draw`. A drag only moves it, undo can show it going back, and the page under it never has to be drawn again. The line being drawn is a shape layer that is changed with each report of the pointer. It reaches 12 ms ahead of the last report, where the pointer will be when the line is seen.
+
+Scrolling runs on the main thread. macOS would rather do it elsewhere, but then the margin would be a frame behind the paper.
+
+### Typing on a page
+
+`TypingView` is the Mac's own text view, and draws nothing. It takes the keys, so that input methods, dead keys, services and VoiceOver work as everywhere. The letters on the page are the mark itself, drawn by the core, and the caret stands where the core says they are. That is why nothing moves when typing ends, and why a letter can stand in a small square. `TypingPace` cuts typing into steps for undo.
+
+### What the app gets from elsewhere
+
+`Engines` holds three protocols. Each has a stand-in, and putting in the real engine means writing one adapter and changing `Engines.standIns()`.
+
+| Protocol | What for | The stand-in |
+| --- | --- | --- |
+| `FormReading` | The blanks on a page, and where the letters of an answer go | `SampleForms` knows the made-up form and agreement, and makes a blank wherever someone clicks |
+| `PageReading` | Words, finding, the same text elsewhere, what may be private, straightening | `PDFKitReader` reads the text of PDFs. It suggests nothing and straightens nothing |
+| `WorkKeeping` | Work, details and signatures | `WorkInMemory` keeps them until the app quits |
+
+A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page.
+
+### Sending
+
+`CheckedCopy` can only be made by making a copy and passing `LastLook`. `Outbox`, saving and dragging a page out take nothing else. `VisionReader` is the `WordReader` that macOS brings along.
+
+### Testing the window
+
+`DeskKit.Hand` puts together the real window, transparent, and sends it events. Nobody has to be at the computer, and the app never comes to the front. `Snapshot` draws the window with the compositor that also draws the screen. SwiftUI goes through animations in a window nobody can see as often as it can, so `desk-check measure` lets it do so once a frame.
+
+A test that works the window does it from the run loop and not from a task, with `Desk.work`. The app's own tasks would wait for it otherwise.
 
 ## Exporting
 
@@ -61,6 +113,8 @@ It shares no code with `PrintedPage`, so that a mistake in one doesn't hide in t
 
 Everything in the core can be used from any thread. PDFKit's own objects can't, so each `SourceFile` lends them out to one user at a time, and opens its bytes once more for whoever would have to wait.
 
+`SourceFile` opens its bytes anew after a while, because PDFKit remembers every page it was asked about, up to half a megabyte for one.
+
 Keep the `Packet` you change on the main thread and hand a copy of it to the background. Exports and the last look take as long as drawing every page does: run them in a task, pass `progress`, and cancel the task to stop them.
 
 ## What it costs
@@ -75,6 +129,21 @@ Measured with `swift run -c release export-check --measure <folder>` on an M3 Pr
 | 200 full pages, nothing blacked out | 0.4 s | 1.4 s | 0.7 MB |
 
 Drawing a page as a picture takes about 35 MB while it lasts, and the last look does that for four pages at once. At its highest, the run with 200 pages used 660 MB, and one with 5 pages 360 MB.
+
+The window, measured with `swift run -c release desk-check measure` on the same Mac, with a document of 500 full pages. A frame is the work of the main thread. At 120 frames a second there are 8.3 ms for it.
+
+| What | Middle | 95% | Longest |
+| --- | --- | --- | --- |
+| Scrolling as one reads, 1,200 frames | 1.1 ms | 3.9 ms | 9.0 ms |
+| Flicking through, 12 pages a second, 1,200 frames | 1.5 ms | 5.5 ms | 9.4 ms |
+| Zooming | 2.8 ms | 4.9 ms | 22 ms |
+| Ink, from a report of the pointer until the line is handed to the compositor | 0.1 ms | 0.3 ms | 0.6 ms, the very first 13 ms |
+| Moving a mark | 3.6 ms | 8.6 ms | 19 ms |
+| Typing a letter in a blank | 2.3 ms | | 7.3 ms |
+
+Each of the first two was late twice. From opening the file to a sharp first page it takes 53 ms. At 400% a page is sharp again 107 ms after it came to rest, and 90 of those are for seeing whether it has. The app uses 82 MB after opening, 191 MB after going through all pages in three ways, and 265 MB at the end, after magnifying to 400%. Going through the pages again and again adds nothing.
+
+These numbers end where the compositor begins. How it feels in front of a real screen can't be measured this way.
 
 ## Why it is done this way
 

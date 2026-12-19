@@ -1,0 +1,120 @@
+import AppKit
+import MarginUI
+import SwiftUI
+
+/// Puts the pieces together the way the window will.
+struct Stage: View {
+  var size = Measure.openingWindow
+  var document: BarDocument?
+  var find = FindState()
+  var pages: [PageItem] = []
+  var selection: Set<String> = []
+  /// The sheets of paper on the desk, and where the first one starts under the top of the window.
+  var papers: [PaperPage.Content] = []
+  var paperTop: CGFloat = 0
+  var paperLeading: CGFloat = 238
+  var paperWidth: CGFloat = 690
+  var head = MarginHead(title: "", detail: "")
+  var notes: [MarginNote] = []
+  var active: String?
+  var tool: TrayTool?
+  var options = ToolOptions()
+  var message: MarginMessage?
+  var empty: EmptyWindow?
+  var look: LookState?
+  var signature: [InkStroke]?
+  var kept: [KeptSignature] = []
+
+  @Environment(\.displayScale) private var displayScale
+
+  private var zoom: CGFloat { paperWidth / 612 }
+
+  var body: some View {
+    let bar = Measure.bar
+    let below = size.height - bar
+    ZStack(alignment: .topLeading) {
+      DeskGround()
+      if let empty {
+        empty
+          .frame(width: size.width, height: below)
+          .offset(y: bar)
+      } else {
+        desk(below: below)
+      }
+      TitleBar(
+        document: document, find: .constant(find), zoom: .constant(zoom), onFit: { _ in }, onFindStep: { _ in },
+        onSend: {})
+      WindowButtons()
+        .offset(x: 20, y: (bar - 12) / 2)
+      sheets
+    }
+    .frame(width: size.width, height: size.height)
+    .clipShape(RoundedRectangle(cornerRadius: 12, style: .circular))
+    .overlay {
+      RoundedRectangle(cornerRadius: 12, style: .circular)
+        .strokeBorder(Color.white.opacity(0.09), lineWidth: 1)
+    }
+    .background(Color(red: 12 / 255, green: 21 / 255, blue: 18 / 255))
+  }
+
+  @ViewBuilder private func desk(below: CGFloat) -> some View {
+    let bar = Measure.bar
+    // All shadows first: one page's shadow must not fall on the page before it.
+    ForEach(papers.indices, id: \.self) { index in
+      Palette.paper.color
+        .frame(width: paperWidth, height: 792 * zoom)
+        .casting(CastShadow.page)
+        .offset(x: paperLeading, y: paperTop + CGFloat(index) * (792 + 16) * zoom)
+    }
+    ForEach(Array(papers.enumerated()), id: \.offset) { index, paper in
+      PaperPage(content: paper, zoom: zoom)
+        .offset(x: paperLeading, y: paperTop + CGFloat(index) * (792 + 16) * zoom)
+    }
+    MarginColumn(
+      head: head, notes: notes, active: active, scroll: bar - paperTop, onGo: { _ in }, onUse: { _ in },
+      onPutBack: { _ in }
+    )
+    .frame(height: below)
+    .offset(x: paperLeading + paperWidth - Measure.arrowReach, y: bar)
+    PageStrip(pages: pages, current: pages.first?.id, selection: .constant(selection), onGo: { _ in }) { _, _ in
+    } menu: { _ in
+      EmptyView()
+    }
+    .frame(height: below)
+    .offset(y: bar)
+    Color.clear
+      .frame(width: paperWidth, height: below)
+      .overlay(alignment: .bottom) {
+        Tray(chosen: tool, options: .constant(options)) { _ in }
+          .fixedSize()
+          .padding(.bottom, Measure.trayBottom)
+      }
+      .marginMessage(.constant(message)) { _ in }
+      .offset(x: paperLeading, y: bar)
+  }
+
+  @ViewBuilder private var sheets: some View {
+    if let look {
+      Veil()
+      LastLook(state: look, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
+        .frame(width: size.width - 12, alignment: .trailing)
+        .offset(y: 58)
+    }
+    if let signature {
+      Veil()
+      SignaturePad(strokes: signature, kept: kept, onKeep: { _ in }, onClose: {})
+        .frame(width: size.width, height: size.height)
+    }
+  }
+}
+
+/// The window's own buttons. The system draws the real ones.
+private struct WindowButtons: View {
+  var body: some View {
+    HStack(spacing: 8) {
+      ForEach([0xFF5F57, 0xFEBC2E, 0x28C840] as [UInt32], id: \.self) { colour in
+        Circle().fill(Tint(colour).color).frame(width: 12, height: 12)
+      }
+    }
+  }
+}

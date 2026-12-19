@@ -21,7 +21,7 @@ extension Mark {
   }
 
   /// The ends of the two short lines that make the tip of an arrow.
-  func arrowBarbs(_ tail: CGPoint, _ tip: CGPoint) -> [CGPoint] {
+  public func arrowBarbs(_ tail: CGPoint, _ tip: CGPoint) -> [CGPoint] {
     let angle = atan2(tip.y - tail.y, tip.x - tail.x)
     // Five times the line looks right, but a short arrow mustn't be all tip.
     let length = min(max(width * 5, 6), tail.distance(to: tip) * 0.6)
@@ -70,7 +70,7 @@ extension Mark {
   }
 
   /// The middle of the line of a box or circle, which is drawn inside its rect.
-  func outline(in rect: CGRect) -> CGRect {
+  public func outline(in rect: CGRect) -> CGRect {
     rect.insetBy(dx: min(width, rect.width) / 2, dy: min(width, rect.height) / 2)
   }
 

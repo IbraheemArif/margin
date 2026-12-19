@@ -1,0 +1,176 @@
+import SwiftUI
+
+/// One note. `MarginColumn` places it.
+struct NoteRow: View, Equatable {
+  let note: MarginNote
+  let isActive: Bool
+  let height: CGFloat
+  /// Replaces the second line when the note is shown from out of view.
+  var detail: String?
+  let onGo: () -> Void
+  let onButton: () -> Void
+  let onPoint: (Bool) -> Void
+
+  @Themed private var theme
+  @Environment(\.controlPose) private var pose
+  @State private var isHovered = false
+
+  /// The closures only carry the note's name, so they never make a row different.
+  nonisolated static func == (a: NoteRow, b: NoteRow) -> Bool {
+    MainActor.assumeIsolated {
+      a.note == b.note && a.isActive == b.isActive && a.height == b.height && a.detail == b.detail
+    }
+  }
+
+  var body: some View {
+    HStack(spacing: NoteMeasure.gap) {
+      Button(action: onGo) {
+        HStack(spacing: NoteMeasure.gap) {
+          if case .heldPage(let image) = note.kind {
+            TiltedSheet(image: image)
+              .opacity(note.isAway ? 0 : 1)
+          }
+          lines
+        }
+        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(NoteButtonStyle())
+      .focusEffectDisabled()
+      // Only names that may be cut short need to be shown again.
+      .help(note.title.count > 24 ? note.title : "")
+      .accessibilityLabel(label)
+      .accessibilityValue(state)
+      .accessibilityHint(Words.current.margin.goHint)
+      .accessibilityAddTraits(isActive ? .isSelected : [])
+
+      if let title = note.buttonTitle {
+        MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
+          .accessibilityLabel(buttonLabel)
+          .layoutPriority(1)
+      }
+    }
+    .padding(.leading, Measure.noteLeading)
+    .padding(.trailing, Measure.noteTrailing)
+    .frame(width: Measure.margin, height: height)
+    .background {
+      LinearGradient(
+        stops: [
+          .init(color: Palette.sage.opacity(0).color, location: 0),
+          .init(color: Palette.sage.color, location: Measure.noteLeading / Measure.margin),
+        ], startPoint: .leading, endPoint: .trailing
+      )
+      .padding(.vertical, -3)
+      .opacity(isActive ? (theme.increasesContrast ? 0.2 : 0.13) : isPointedAt ? 0.06 : 0)
+      .accessibilityHidden(true)
+    }
+    .overlay(alignment: .leading) {
+      if !note.isHeld {
+        NoteArrow().offset(x: -13, y: -1)
+      }
+    }
+    .onHover {
+      isHovered = $0
+      onPoint($0)
+    }
+    .animation(theme.animation(.hover), value: isHovered)
+    .animation(theme.animation(.hover), value: isActive)
+    .accessibilityElement(children: .contain)
+  }
+
+  private var isPointedAt: Bool { isHovered || pose.contains(.hovered) }
+
+  private var lines: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text(note.title)
+        .font(theme.font(.name))
+        .foregroundStyle(theme.text.color)
+        .lineLimit(2)
+        .lineSpacing(0)
+        .truncationMode(.tail)
+        .multilineTextAlignment(.leading)
+        .frame(minHeight: theme.line(NoteMeasure.titleLine))
+      if let second {
+        ViewThatFits(in: .horizontal) {
+          Text(second)
+          // When there is no room for both, the words themselves matter more than where they come from.
+          Text(suggestion ?? second)
+        }
+        .font(theme.font(.second).monospacedDigit())
+        // The lit ground of the active note is too bright for soft text.
+        .foregroundStyle((isActive ? theme.text : theme.softOnMargin).color)
+        .lineLimit(1)
+        .frame(height: theme.line(NoteMeasure.secondLine))
+      }
+    }
+  }
+
+  private var second: String? { detail ?? note.secondLine(isActive: isActive) }
+
+  private var suggestion: String? {
+    if case .suggestion(let value) = note.kind, detail == nil { return value }
+    return nil
+  }
+
+  private var label: String { [note.title, second].compactMap { $0 }.joined(separator: ", ") }
+
+  private var state: String {
+    let words = Words.current.margin
+    return note.isHeld ? words.heldBack : isActive ? words.beingFilled : words.waiting
+  }
+
+  private var buttonLabel: String {
+    let words = Words.current.margin
+    if case .suggestion(let value) = note.kind { return words.useNamed(value) }
+    return words.putBackNamed(note.title)
+  }
+}
+
+private struct NoteButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    NoteButtonFace(label: configuration.label, isPressed: configuration.isPressed)
+  }
+}
+
+private struct NoteButtonFace<Label: View>: View {
+  let label: Label
+  let isPressed: Bool
+  @Environment(\.isFocused) private var isFocused
+  @Themed private var theme
+
+  var body: some View {
+    label
+      .opacity(isPressed ? 0.7 : 1)
+      .animation(isPressed ? nil : theme.animation(.press), value: isPressed)
+      .focusRing(isFocused, corner: 3, on: .green)
+  }
+}
+
+/// The small arrow that crosses the edge of the paper towards a blank.
+struct NoteArrow: View {
+  @Themed private var theme
+
+  var body: some View {
+    Icon(.intoPage, size: 31, weight: theme.increasesContrast ? 1.35 : 1.05)
+      .foregroundStyle(Palette.pencilOnGreen.color)
+      .allowsHitTesting(false)
+  }
+}
+
+/// A page held back, lying a little crooked beside the gap it left.
+public struct TiltedSheet: View {
+  public static let tilt = Angle.degrees(-1.6)
+  private let image: Image?
+
+  public init(image: Image?) {
+    self.image = image
+  }
+
+  public var body: some View {
+    PagePicture(image: image)
+      .frame(width: NoteMeasure.pageWidth, height: NoteMeasure.pageHeight)
+      .casting(CastShadow.heldPage)
+      .rotationEffect(Self.tilt, anchor: .center)
+      .accessibilityHidden(true)
+  }
+}

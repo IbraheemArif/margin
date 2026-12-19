@@ -5,3 +5,7 @@
 .venv/
 __pycache__/
 .swiftpm/
+
+# Pictures of the views and of the window, made anew by ui-gallery and desk-check.
+Gallery/
+Pictures/

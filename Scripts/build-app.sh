@@ -10,10 +10,14 @@ app="$name.app"
 
 swift build -c release --product "$executable"
 
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+# Made anew each time, so that nothing from an older build is left in it.
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts"
 cp Resources/Info.plist "$app/Contents/Info.plist"
-cp Resources/AppIcon.icns Resources/Wordmark.png \
-  "Samples/Linden Court - working packet.pdf" "$app/Contents/Resources/"
+cp Resources/AppIcon.icns "$app/Contents/Resources/"
+# The font goes with its licence.
+cp Sources/MarginUI/Fonts/MarginDisplay.ttf Sources/MarginUI/Fonts/MarginDisplay-OFL.txt \
+  "$app/Contents/Resources/Fonts/"
 cp "$(swift build -c release --show-bin-path)/$executable" "$app/Contents/MacOS/"
 # The symbols hold folder names from the Mac that built it.
 strip -S -x "$app/Contents/MacOS/$executable"

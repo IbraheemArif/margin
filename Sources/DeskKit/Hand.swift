@@ -1,0 +1,348 @@
+import AppKit
+import MarginApp
+import MarginCore
+import MarginUI
+
+/// Works a real window the way a person would: with a pointer, a keyboard and a trackpad.
+///
+/// The window is transparent and in no one's way, and gets real events. Nothing is called that a
+/// person couldn't reach.
+@MainActor
+public final class Hand {
+  public let controller: DocumentWindowController
+  public var window: NSWindow { unsafeWindow }
+  private let unsafeWindow: NSWindow
+  private var time = ProcessInfo.processInfo.systemUptime
+
+  public init(_ windows: Windows, size: CGSize = Measure.openingWindow) {
+    NSApplication.shared.setActivationPolicy(.accessory)
+    controller = windows.make()
+    unsafeWindow = controller.window ?? NSWindow()
+    window.alphaValue = 0
+    window.setContentSize(size)
+    window.orderFrontRegardless()
+    (window as? DocumentWindow)?.isWorkedUnseen = true
+    settle()
+  }
+
+  public convenience init(
+    engines: Engines = .standIns(), size: CGSize = Measure.openingWindow
+  ) {
+    let person = Person(engines.work)
+    self.init(Windows(engines: engines, person: person), size: size)
+    Task { await person.load() }
+    settle()
+  }
+
+  public func close() {
+    window.close()
+    settle()
+  }
+
+  public var model: DocumentModel {
+    guard let model = controller.model else { fatalError("No document is open.") }
+    return model
+  }
+
+  public var desk: DeskController {
+    guard let desk = controller.desk else { fatalError("No document is open.") }
+    return desk
+  }
+
+  // MARK: Waiting
+
+  /// Lets the app do what it has to, as it does between two events.
+  public func settle(_ seconds: Double = 0.06) {
+    window.contentView?.layoutSubtreeIfNeeded()
+    RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+  }
+
+  @discardableResult
+  public func wait(_ most: Double = 10, until isDone: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(most)
+    while !isDone() {
+      guard Date() < end else { return false }
+      settle(0.01)
+    }
+    return true
+  }
+
+  public func waitUntilSharp() {
+    settle(0.02)
+    wait { desk.isSharp && !desk.isMoving }
+    settle(0.15)
+  }
+
+  /// Opens a document and waits until it is there.
+  @discardableResult
+  public func open(_ file: URL) -> Bool {
+    controller.open(file)
+    guard wait(until: { controller.model != nil }) else { return false }
+    settle(0.1)
+    waitUntilSharp()
+    return true
+  }
+
+  // MARK: The pointer
+
+  /// Places are measured from the top left of the window.
+  public func mouse(
+    _ type: NSEvent.EventType, _ place: CGPoint, clicks: Int = 1,
+    flags: NSEvent.ModifierFlags = [], after seconds: Double = 0.008
+  ) {
+    time += seconds
+    let event = NSEvent.mouseEvent(
+      with: type, location: CGPoint(x: place.x, y: window.frame.height - place.y),
+      modifierFlags: flags, timestamp: time, windowNumber: window.windowNumber, context: nil,
+      eventNumber: 0, clickCount: clicks, pressure: type == .leftMouseUp ? 0 : 1)
+    if let event { window.sendEvent(event) }
+  }
+
+  public func click(_ place: CGPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = []) {
+    for count in 1...clicks {
+      mouse(.leftMouseDown, place, clicks: count, flags: flags)
+      mouse(.leftMouseUp, place, clicks: count, flags: flags)
+    }
+    settle()
+  }
+
+  /// - Parameter rest: How long the pointer is held still before it is let go.
+  /// - Parameters:
+  ///   - pace: Seconds between two reports of the pointer, as the events say.
+  ///   - wait: How long to wait between them in fact.
+  public func drag(
+    _ way: [CGPoint], flags: NSEvent.ModifierFlags = [], rest: Double = 0, pace: Double = 0.008,
+    wait: Double = 0.001
+  ) {
+    guard let first = way.first, let last = way.last else { return }
+    mouse(.leftMouseDown, first, flags: flags)
+    for place in way.dropFirst() {
+      mouse(.leftMouseDragged, place, flags: flags, after: pace)
+      RunLoop.main.run(until: Date().addingTimeInterval(wait))
+    }
+    if rest > 0 { settle(rest) }
+    mouse(.leftMouseUp, last, flags: flags)
+    settle()
+  }
+
+  public func drag(
+    from start: CGPoint, to end: CGPoint, flags: NSEvent.ModifierFlags = [], rest: Double = 0
+  ) {
+    drag(
+      (0...20).map { step in
+        let t = CGFloat(step) / 20
+        return CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+      }, flags: flags, rest: rest)
+  }
+
+  /// Where a place on a page is in the window. Pages count from 0, and places on them from their top
+  /// left, as they are read.
+  public func onPage(_ page: Int, _ x: CGFloat, _ y: CGFloat) -> CGPoint {
+    let place = desk.inWindow(page: page, CGPoint(x: x, y: y))
+    return CGPoint(x: place.x, y: window.frame.height - place.y)
+  }
+
+  // MARK: The keyboard
+
+  public func type(_ text: String) {
+    for letter in text { key(String(letter), code: 0) }
+  }
+
+  public func key(_ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = []) {
+    for type in [NSEvent.EventType.keyDown, .keyUp] {
+      time += 0.01
+      let event = NSEvent.keyEvent(
+        with: type, location: .zero, modifierFlags: flags, timestamp: time,
+        windowNumber: window.windowNumber, context: nil, characters: letters,
+        charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code)
+      guard let event else { continue }
+      if type == .keyDown, flags.contains(.command), choose(event) { break }
+      window.sendEvent(event)
+    }
+    settle(0.01)
+  }
+
+  // MARK: The menu bar
+
+  private lazy var menu = MainMenu.make(for: AppDelegate(engines: controller.engines))
+
+  /// Every item of the menu bar, in order.
+  public var menuItems: [NSMenuItem] {
+    func items(_ menu: NSMenu) -> [NSMenuItem] {
+      menu.items.flatMap { [$0] + ($0.submenu.map(items) ?? []) }
+    }
+    return items(menu)
+  }
+
+  /// Does what macOS does with a key while the window is in front: the first one who knows the
+  /// command is asked whether it can be done now, and then does it.
+  private func choose(_ event: NSEvent) -> Bool {
+    let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    let letter = event.charactersIgnoringModifiers?.lowercased()
+    let item = menuItems.first {
+      $0.action != nil && !$0.keyEquivalent.isEmpty && $0.keyEquivalent.lowercased() == letter
+        && $0.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control]) == flags
+    }
+    return item.map(choose) ?? false
+  }
+
+  /// Chooses an item by its name, such as *Turn Right*.
+  @discardableResult
+  public func choose(_ title: String) -> Bool {
+    let isDone = menuItems.first { $0.title == title && $0.submenu == nil }.map(choose) ?? false
+    settle()
+    return isDone
+  }
+
+  private func choose(_ item: NSMenuItem) -> Bool {
+    guard isEnabled(item), let action = item.action, let target = target(for: item) else {
+      return false
+    }
+    return target.tryToPerform(action, with: item)
+  }
+
+  private func target(for item: NSMenuItem) -> NSResponder? {
+    var next = window.firstResponder
+    while let responder = next {
+      if let action = item.action, responder.responds(to: action) { return responder }
+      next = responder === window ? controller : responder.nextResponder
+    }
+    return nil
+  }
+
+  public func isEnabled(_ item: NSMenuItem) -> Bool {
+    guard let target = target(for: item) else { return false }
+    if let judge = target as? any NSMenuItemValidation { return judge.validateMenuItem(item) }
+    if let judge = target as? any NSUserInterfaceValidations {
+      return judge.validateUserInterfaceItem(item)
+    }
+    return true
+  }
+
+  public enum Key {
+    case tab, backTab, escape, enter, delete, left, right, up, down
+
+    var event: (letters: String, code: UInt16, flags: NSEvent.ModifierFlags) {
+      func arrow(_ code: Int) -> String {
+        String(UnicodeScalar(UInt32(code)).map(Character.init) ?? " ")
+      }
+      switch self {
+      case .tab: return ("\t", 48, [])
+      case .backTab: return ("\u{19}", 48, .shift)
+      case .escape: return ("\u{1B}", 53, [])
+      case .enter: return ("\r", 36, [])
+      case .delete: return ("\u{7F}", 51, [])
+      case .left: return (arrow(NSLeftArrowFunctionKey), 123, [.function, .numericPad])
+      case .right: return (arrow(NSRightArrowFunctionKey), 124, [.function, .numericPad])
+      case .up: return (arrow(NSUpArrowFunctionKey), 126, [.function, .numericPad])
+      case .down: return (arrow(NSDownArrowFunctionKey), 125, [.function, .numericPad])
+      }
+    }
+  }
+
+  public func press(_ key: Key, flags: NSEvent.ModifierFlags = []) {
+    let event = key.event
+    self.key(event.letters, code: event.code, flags: event.flags.union(flags))
+  }
+
+  public func command(_ letter: String, _ flags: NSEvent.ModifierFlags = []) {
+    key(letter, code: 0, flags: flags.union(.command))
+    settle()
+  }
+
+  // MARK: The trackpad
+
+  /// Two fingers moving over the trackpad, in points. Positive goes down the page.
+  public func scroll(
+    _ distance: CGFloat, across: CGFloat = 0, flags: NSEvent.ModifierFlags = [],
+    at place: CGPoint? = nil
+  ) {
+    guard
+      let event = CGEvent(
+        scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: Int32(-distance),
+        wheel2: Int32(-across), wheel3: 0)
+    else { return }
+    event.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+    if let scroll = NSEvent(cgEvent: event) {
+      let target = place ?? CGPoint(x: window.frame.width / 2, y: window.frame.height / 2)
+      let hit = window.contentView?.superview?.hitTest(
+        CGPoint(x: target.x, y: window.frame.height - target.y))
+      (hit ?? desk.scrollView).scrollWheel(
+        with: PlacedEvent(
+          scroll, at: CGPoint(x: target.x, y: window.frame.height - target.y), window))
+    }
+  }
+
+  /// Two fingers moving apart, or together if `amount` is below 1.
+  public func pinch(by amount: CGFloat, at place: CGPoint, steps: Int = 12) {
+    let each = pow(amount, 1 / CGFloat(steps)) - 1
+    let point = CGPoint(x: place.x, y: window.frame.height - place.y)
+    for step in 0...steps + 1 {
+      let phase: NSEvent.Phase = step == 0 ? .began : step > steps ? .ended : .changed
+      let event = PinchEvent(at: point, window, phase: phase, amount: phase == .changed ? each : 0)
+      let hit = window.contentView?.superview?.hitTest(point)
+      (hit ?? desk.scrollView).magnify(with: event)
+      RunLoop.main.run(until: Date().addingTimeInterval(0.004))
+    }
+  }
+}
+
+/// A scroll as it came from macOS, but over this window wherever the real pointer is.
+private final class PlacedEvent: NSEvent {
+  private let real: NSEvent
+  private let place: CGPoint
+  private let target: NSWindow
+  private let number: Int
+
+  @MainActor
+  init(_ real: NSEvent, at place: CGPoint, _ window: NSWindow) {
+    (self.real, self.place, target, number) = (real, place, window, window.windowNumber)
+    super.init()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("Events are never read from a file.") }
+
+  override var type: NSEvent.EventType { .scrollWheel }
+  override var locationInWindow: NSPoint { place }
+  override var window: NSWindow? { target }
+  override var windowNumber: Int { number }
+  override var timestamp: TimeInterval { ProcessInfo.processInfo.systemUptime }
+  override var modifierFlags: NSEvent.ModifierFlags { real.modifierFlags }
+  override var hasPreciseScrollingDeltas: Bool { real.hasPreciseScrollingDeltas }
+  override var scrollingDeltaX: CGFloat { real.scrollingDeltaX }
+  override var scrollingDeltaY: CGFloat { real.scrollingDeltaY }
+  override var deltaX: CGFloat { real.deltaX }
+  override var deltaY: CGFloat { real.deltaY }
+  override var phase: NSEvent.Phase { real.phase }
+  override var momentumPhase: NSEvent.Phase { real.momentumPhase }
+  override var cgEvent: CGEvent? { real.cgEvent }
+}
+
+/// Two fingers on a trackpad. macOS has no public way to make one.
+private final class PinchEvent: NSEvent {
+  private let place: CGPoint
+  private let target: NSWindow
+  private let part: NSEvent.Phase
+  private let amount: CGFloat
+  private let number: Int
+
+  @MainActor
+  init(at place: CGPoint, _ window: NSWindow, phase: NSEvent.Phase, amount: CGFloat) {
+    (self.place, target, part, self.amount) = (place, window, phase, amount)
+    number = window.windowNumber
+    super.init()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("Events are never read from a file.") }
+
+  override var type: NSEvent.EventType { .magnify }
+  override var locationInWindow: NSPoint { place }
+  override var window: NSWindow? { target }
+  override var windowNumber: Int { number }
+  override var timestamp: TimeInterval { ProcessInfo.processInfo.systemUptime }
+  override var modifierFlags: NSEvent.ModifierFlags { [] }
+  override var phase: NSEvent.Phase { part }
+  override var magnification: CGFloat { amount }
+}

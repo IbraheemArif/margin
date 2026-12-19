@@ -6,15 +6,17 @@ It is early software written by one person, and nobody independent has reviewed 
 
 ## What is protected
 
-**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose.
+**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly one permission: to read and write the files that you pick, drop or open.
 
-**Your original is never changed.** Exports are new files. The app refuses to save over any file you opened or added, also by way of a link.
+**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added, photos too, also by way of a link.
 
 **A removed page is gone.** A copy is drawn from scratch, using only the pages you kept. The text, pictures, comments and form fields of a removed page aren't in it. Neither are the document's bookmarks, title, author, attachments, scripts or earlier versions. There is one exception, about fonts, below.
 
 **What you black out is gone.** If anything is blacked out, every page of the copy becomes a picture, and the marked pixels are overwritten with black before the picture is compressed or looked at in any other way. What was there has no effect on the copy, not even on its size. Nothing else is copied from the original, and of a cropped page only the part that others see. If one page can't be handled, nothing is saved.
 
-**What you put in is made anew.** A photo added as a page is kept as pixels. What the camera wrote into it, such as where it was taken, is not.
+**What you put in is made anew.** A photo opened or added as a page is kept as pixels. What the camera wrote into it, such as where it was taken, is not.
+
+**Nothing goes out unseen.** Every copy is opened again and read before it can be sent, saved or dragged out of the window, and one that isn't what you asked for can't be. In the code only a copy that has passed can be handed to the parts that write files, so this can't be forgotten in a new place.
 
 **Hostile files have little to reach.** A PDF may be made to attack whoever opens it. The app doesn't follow links or run scripts in a PDF, and the sandbox limits what a successful attack could get at.
 
@@ -22,7 +24,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 In an ordinary copy, with nothing blacked out:
 
-- Whatever is hidden on a page you keep stays in the file: text under a drawn shape, invisible text, and parts that were cropped off. Only Mark redaction removes things.
+- Whatever is hidden on a page you keep stays in the file: text under a drawn shape, invisible text, and parts that were cropped off. The last look tells you about words nobody can see. Only **Black out** removes things.
 - Photos that are already in a PDF keep their own details. That can include where and when they were taken.
 - If a kept page and a removed page share a font, the copy may hold the shapes of letters that only the removed page used. Someone could learn which letters those were, and sometimes the order they first appeared in, but not the text.
 
@@ -30,13 +32,14 @@ A copy with something blacked out has none of these problems. If they matter to 
 
 In every copy:
 
-- The size of a black box can hint at what was under it, and the same thing may be written somewhere else in the document. The app can't notice that for you.
+- The size of a black box can hint at what was under it.
+- The same thing may be written somewhere else in the document. If it is text, the app finds it and offers to cover it as well, and the last look stops a copy that still says it. In a picture or a scan it can't notice that for you.
 - The file says when it was exported and with which version of macOS.
 - The original still has everything. Send the copy.
 
 ## The last look
 
-The core can read a finished copy back and compare what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong there is no report, only a list of what was wrong. The window doesn't do this yet.
+Before a copy goes out, the app reads it back and compares what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong you see what it was, and nothing is sent or saved.
 
 It is a second pair of eyes and not a proof. These things it can't notice:
 
@@ -46,11 +49,19 @@ It is a second pair of eyes and not a proof. These things it can't notice:
 
 ## Searchable copies
 
-A copy made of pictures has no text. The core can add text that someone recognizes in the finished pictures, with the black already in them. Whoever does that is never shown the original, and words that touch a black area are left out. The app has no such reader yet, so its copies can't be searched.
+A copy made of pictures has no text. So the app lets macOS recognize the words in the finished pictures, with the black already in them, and adds those. This happens on your Mac. Whoever reads the pictures is never shown the original, and words that touch a black area are left out.
+
+## Files on their way
+
+Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over, when the window closes, when the app quits, and when it starts again after it was stopped in the middle.
 
 ## Your work
 
-The core can turn your work on a document into data to be kept: marks, signatures, answers, and the words you blacked out if they are known. That is as private as the document itself. The app doesn't keep any of it yet, and everything you did is gone when you close the window.
+Your marks, answers and signature, and the words you blacked out, are as private as the document itself. This version keeps them only in memory. They are still there when you close a window and open the document again, and gone when the app quits. Nothing of them is written to disk, and **Forget This Document** deletes them at once. An encrypted store that lasts is being built separately.
+
+The password of a locked PDF is kept in memory while the document is open, because a second copy of it has to be opened for drawing. It is never written down.
+
+macOS itself may keep names of files you opened, in Finder for example. The app gives it none: it keeps no list of recent documents with the Mac, and it turns off the pictures of windows that macOS keeps for the next launch.
 
 ## What nothing here can do
 
@@ -61,12 +72,12 @@ The app can't protect you from other software on your Mac, from someone using yo
 - Files up to 500 MB, and up to 500 pages altogether
 - Pages up to 200 inches on a side
 - Blacking out: up to 300 pages at a time. Pages are kept at 300 dpi, photos and scans at 200, and very large pages at less. A page that would need less than 144 dpi is refused: about 31 by 31 inches.
-- No files whose maker doesn't allow changes or copying. The core can open a locked file with its password, which it keeps in memory while the file is open and never writes down. The window can't ask for one yet.
+- No files whose maker doesn't allow changes or copying. Locked files can be opened with their password, but not added to another document.
 - Up to 5,000 marks on a page
 
 ## How it is checked
 
-The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart. All of it runs on every change.
+The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the two it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. All of it runs on every change.
 
 ## Telling me about a problem
 

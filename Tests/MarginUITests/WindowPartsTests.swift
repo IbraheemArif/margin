@@ -1,0 +1,91 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import MarginUI
+
+/// What the window needs from the views beyond how they look.
+@MainActor
+@Suite("In the window", .serialized)
+struct WindowPartsTests {
+  private final class Areas {
+    var all: [CGRect] = []
+  }
+
+  private func areas(of view: some View, in size: CGSize) -> [CGRect] {
+    let areas = Areas()
+    let host = NSHostingView(
+      rootView: view.frame(width: size.width, height: size.height)
+        .coordinateSpace(.named(PressableAreas.space))
+        .onPreferenceChange(PressableAreas.self) { new in MainActor.assumeIsolated { areas.all = new } })
+    host.frame = CGRect(origin: .zero, size: size)
+    for _ in 0..<4 {
+      host.layoutSubtreeIfNeeded()
+      RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+    }
+    return areas.all
+  }
+
+  private func tray(_ chosen: TrayTool?, styled: TrayTool?) -> some View {
+    Tray(chosen: chosen, styled: styled, options: .constant(ToolOptions())) { _ in }.fixedSize()
+  }
+
+  @Test("The tray answers on itself and on the strip above it, and nowhere else")
+  func trayAreas() {
+    let size = CGSize(width: 700, height: 240)
+    let alone = areas(of: tray(.fill, styled: .fill), in: size)
+    #expect(alone.count == 1)
+    #expect(alone.first?.height == Measure.tray && alone.first?.midX == 350)
+    let withStrip = areas(of: tray(.draw, styled: .draw), in: size)
+    #expect(withStrip.count == 2)
+    #expect(withStrip.map(\.maxY).min() ?? 0 < withStrip.map(\.maxY).max() ?? 0)
+  }
+
+  @Test("A selected mark brings the options of its tool, without picking the tool up")
+  func styledTray() {
+    #expect(areas(of: tray(nil, styled: .draw), in: CGSize(width: 700, height: 240)).count == 2)
+    #expect(areas(of: tray(nil, styled: nil), in: CGSize(width: 700, height: 240)).count == 1)
+  }
+
+  @Test("The margin lets clicks through where only its arrows are")
+  func marginAreas() {
+    let margin = MarginColumn(
+      head: MarginHead(title: "Ready to send", detail: ""), notes: [], onGo: { _ in }, onUse: { _ in },
+      onPutBack: { _ in })
+    let found = areas(of: margin, in: CGSize(width: 312, height: 500))
+    #expect(found == [CGRect(x: Measure.arrowReach, y: 0, width: Measure.margin, height: 500)])
+  }
+
+  @Test("The bar answers where its controls are, and leaves the rest for moving the window")
+  func barAreas() throws {
+    let bar = TitleBar(
+      document: BarDocument(name: "Form"), find: .constant(FindState()), zoom: .constant(1), onFit: { _ in },
+      onFindStep: { _ in }, onSend: {})
+    let found = try #require(areas(of: bar, in: CGSize(width: 1000, height: 52)).first)
+    #expect(found.maxX == 988 && found.minX > 700)
+  }
+
+  @Test("A page flies to where the sheet in its note lies")
+  func sheetPlace() throws {
+    let notes = [
+      MarginNote(id: "a", kind: .waiting, title: "Name", anchor: 90),
+      MarginNote(id: "b", kind: .heldPage(nil), title: "Page 3", detail: "My notes", anchor: 100),
+    ]
+    let frame = try #require(MarginColumn.sheetFrame(of: "b", in: notes, active: nil, scroll: 20))
+    #expect(frame.size == CGSize(width: 50, height: 65))
+    #expect(frame.minX == Measure.arrowReach + Measure.noteLeading)
+    // The first note keeps its place, and this one moved down by what it has to.
+    #expect(frame.midY > 80 && frame.midY < 130)
+    #expect(MarginColumn.sheetFrame(of: "c", in: notes, active: nil, scroll: 0) == nil)
+  }
+
+  @Test("The large button of the slip is what the person came for")
+  func aim() {
+    func sizes(_ aim: LastLook.Aim) -> CGSize {
+      let look = LastLook(
+        state: .ready([]), aim: aim, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
+      return NSHostingView(rootView: look).fittingSize
+    }
+    #expect(sizes(.send) == sizes(.save), "the slip itself stays as it is")
+  }
+}

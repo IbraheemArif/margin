@@ -1,0 +1,198 @@
+import SwiftUI
+
+/// A button with words on it. The words say what will happen.
+public struct MarginButton: View {
+  public enum Kind: CaseIterable, Sendable {
+    /// The main thing to do, on green.
+    case cream
+    case outlineOnGreen
+    /// The main thing to do, on paper.
+    case deep
+    case outlineOnPaper
+
+    var ground: Ground {
+      switch self {
+      case .cream, .outlineOnGreen: .green
+      case .deep, .outlineOnPaper: .paper
+      }
+    }
+  }
+
+  public enum Size: Sendable {
+    /// Beside a note.
+    case small
+    /// In the title bar and at the foot of a sheet.
+    case regular
+    /// The last step.
+    case large
+    /// Opening a document, in the empty window.
+    case opening
+
+    var height: CGFloat {
+      switch self {
+      case .small: Measure.press
+      case .regular: 32
+      case .large: 40
+      case .opening: 42
+      }
+    }
+
+    var padding: CGFloat {
+      switch self {
+      case .small: 11
+      case .regular: 15
+      case .large, .opening: 20
+      }
+    }
+
+    var corner: CGFloat { self == .small ? Corner.small : Corner.large }
+  }
+
+  public enum Key: Sendable {
+    /// Return.
+    case main
+    /// Escape.
+    case cancel
+  }
+
+  private let title: String
+  private let kind: Kind
+  private let size: Size
+  private let key: Key?
+  private let fillsWidth: Bool
+  private let casts: [CastShadow]
+  private let action: () -> Void
+
+  public init(
+    _ title: String, kind: Kind, size: Size = .regular, key: Key? = nil, fillsWidth: Bool = false,
+    casts: [CastShadow] = [], action: @escaping () -> Void
+  ) {
+    self.title = title
+    self.kind = kind
+    self.size = size
+    self.key = key
+    self.fillsWidth = fillsWidth
+    self.casts = casts
+    self.action = action
+  }
+
+  public var body: some View {
+    Button(action: action) {
+      Text(title).lineLimit(1)
+    }
+    .buttonStyle(MarginButtonStyle(kind: kind, size: size, fillsWidth: fillsWidth, casts: casts))
+    .keyboardShortcut(shortcut)
+    .focusEffectDisabled()
+  }
+
+  private var shortcut: KeyboardShortcut? {
+    switch key {
+    case .main: .defaultAction
+    case .cancel: .cancelAction
+    case nil: nil
+    }
+  }
+}
+
+struct MarginButtonStyle: ButtonStyle {
+  let kind: MarginButton.Kind
+  let size: MarginButton.Size
+  let fillsWidth: Bool
+  let casts: [CastShadow]
+
+  func makeBody(configuration: Configuration) -> some View {
+    MarginButtonFace(
+      label: configuration.label, isPressed: configuration.isPressed, kind: kind, size: size, fillsWidth: fillsWidth,
+      casts: casts)
+  }
+}
+
+private struct MarginButtonFace<Label: View>: View {
+  let label: Label
+  let isPressed: Bool
+  let kind: MarginButton.Kind
+  let size: MarginButton.Size
+  let fillsWidth: Bool
+  let casts: [CastShadow]
+
+  @Themed private var theme
+  @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.isFocused) private var isFocused
+  @Environment(\.controlPose) private var pose
+  @State private var isHovered = false
+
+  var body: some View {
+    let pressed = isPressed || pose.contains(.pressed)
+    let hovered = (isHovered || pose.contains(.hovered)) && isEnabled
+    let height = theme.grown(size.height)
+    let shape = RoundedRectangle(cornerRadius: size.corner, style: .circular)
+
+    label
+      .font(theme.font(size == .large || size == .opening ? .largeButton : .button))
+      .foregroundStyle(words.color)
+      .padding(.horizontal, size.padding)
+      .frame(maxWidth: fillsWidth ? .infinity : nil)
+      .frame(height: height)
+      .background {
+        shape.fill(ground(hovered: hovered, pressed: pressed))
+        if let outline {
+          shape.strokeBorder(outline.color, lineWidth: 1)
+        }
+        // A pressed button lies flat and catches no light.
+        if kind == .cream, size != .small, !pressed {
+          TopLight(corner: size.corner).fill(Tint.white.opacity(0.5).color)
+        }
+      }
+      .casting(isEnabled ? casts : [], from: shape)
+      .opacity(isEnabled ? 1 : 0.42)
+      .focusRing(isFocused || pose.contains(.focused), corner: size.corner, on: kind.ground)
+      .contentShape(Rectangle().inset(by: min(0, (height - Measure.hit) / 2)))
+      .onHover { isHovered = $0 }
+      .animation(theme.animation(.hover), value: hovered)
+      // Down at once, and back up in ninety milliseconds.
+      .animation(pressed ? nil : theme.animation(.press), value: pressed)
+  }
+
+  private var words: Tint {
+    switch kind {
+    case .cream, .outlineOnPaper: Palette.ink
+    case .outlineOnGreen: Palette.text
+    case .deep: Palette.cream
+    }
+  }
+
+  private var outline: Tint? {
+    switch kind {
+    case .outlineOnGreen: theme.hairline
+    case .outlineOnPaper: theme.paperOutline
+    case .cream, .deep: nil
+    }
+  }
+
+  private func ground(hovered: Bool, pressed: Bool) -> Color {
+    switch kind {
+    case .cream:
+      if pressed { return Palette.cream.mixed(with: Palette.ink, by: 0.14).color }
+      return (hovered ? Palette.cream.mixed(with: .white, by: 0.45) : Palette.cream).color
+    case .deep:
+      if pressed { return Palette.deep.mixed(with: Palette.shade, by: 0.4).color }
+      return (hovered ? Palette.deep.mixed(with: Palette.tray, by: 0.5) : Palette.deep).color
+    case .outlineOnGreen:
+      if pressed { return theme.wash(Palette.shade, 0.2, on: Palette.margin) }
+      return hovered ? theme.wash(Palette.line, 0.1, on: Palette.margin) : Palette.line.opacity(0).color
+    case .outlineOnPaper:
+      if pressed { return theme.wash(Palette.deep, 0.14, on: Palette.paper) }
+      return hovered ? theme.wash(Palette.deep, 0.05, on: Palette.paper) : Palette.deep.opacity(0).color
+    }
+  }
+}
+
+/// The thin light along the top edge of something raised.
+struct TopLight: Shape {
+  let corner: CGFloat
+
+  func path(in rect: CGRect) -> Path {
+    let whole = RoundedRectangle(cornerRadius: corner, style: .circular).path(in: rect)
+    return whole.subtracting(whole.offsetBy(dx: 0, dy: 1))
+  }
+}

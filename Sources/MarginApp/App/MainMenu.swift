@@ -1,0 +1,185 @@
+import AppKit
+import MarginCore
+import MarginUI
+
+/// The menu bar. Everything the app can do is in it, with the keys the Mac uses for it.
+@MainActor
+public enum MainMenu {
+  public static func make(for delegate: AppDelegate) -> NSMenu {
+    let menu = NSMenu()
+    menu.add(appMenu(delegate))
+    menu.add(fileMenu(delegate))
+    menu.add(editMenu())
+    menu.add(viewMenu())
+    menu.add(toolsMenu())
+    menu.add(pagesMenu())
+    let window = windowMenu()
+    menu.add(window)
+    NSApplication.shared.windowsMenu = window
+    let help = NSMenu(title: "Help")
+    menu.add(help)
+    NSApplication.shared.helpMenu = help
+    return menu
+  }
+
+  private static var name: String {
+    Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "margin."
+  }
+
+  private static func appMenu(_ delegate: AppDelegate) -> NSMenu {
+    let menu = NSMenu(title: name)
+    menu.item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+    menu.addItem(.separator())
+    menu.item("Settings…", #selector(AppDelegate.showSettings(_:)), ",").target = delegate
+    menu.addItem(.separator())
+    let services = NSMenu(title: "Services")
+    menu.item("Services", nil).submenu = services
+    NSApplication.shared.servicesMenu = services
+    menu.addItem(.separator())
+    menu.item("Hide \(name)", #selector(NSApplication.hide(_:)), "h")
+    menu.item(
+      "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
+    menu.item("Show All", #selector(NSApplication.unhideAllApplications(_:)))
+    menu.addItem(.separator())
+    menu.item("Quit \(name)", #selector(NSApplication.terminate(_:)), "q")
+    return menu
+  }
+
+  private static func fileMenu(_ delegate: AppDelegate) -> NSMenu {
+    let menu = NSMenu(title: "File")
+    menu.item("New Window", #selector(AppDelegate.newWindow(_:)), "n").target = delegate
+    menu.item("Open…", #selector(AppDelegate.openFile(_:)), "o").target = delegate
+    let recent = NSMenu(title: "Open Recent")
+    recent.delegate = delegate
+    menu.item("Open Recent", nil).submenu = recent
+    menu.item(
+      "Insert Pages…", #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
+    menu.addItem(.separator())
+    menu.item("Close", #selector(NSWindow.performClose(_:)), "w")
+    // There is nothing to save: work is kept by itself. What people want from this key is a file.
+    menu.item("Save a Copy…", #selector(DocumentWindowController.saveCopy(_:)), "s")
+    menu.item(
+      "Send a Copy…", #selector(DocumentWindowController.sendCopy(_:)), "s", [.command, .shift])
+    menu.addItem(.separator())
+    menu.item("Forget This Document…", #selector(DocumentWindowController.forgetDocument(_:)))
+    return menu
+  }
+
+  private static func editMenu() -> NSMenu {
+    let menu = NSMenu(title: "Edit")
+    menu.item("Undo", #selector(DocumentWindow.undo(_:)), "z")
+    menu.item("Redo", #selector(DocumentWindow.redo(_:)), "z", [.command, .shift])
+    menu.addItem(.separator())
+    menu.item("Cut", #selector(NSText.cut(_:)), "x")
+    menu.item("Copy", #selector(NSText.copy(_:)), "c")
+    menu.item("Paste", #selector(NSText.paste(_:)), "v")
+    menu.item("Duplicate", #selector(DocumentWindowController.duplicateMark(_:)), "d")
+    menu.item("Delete", #selector(NSText.delete(_:)))
+    menu.item("Select All", #selector(NSText.selectAll(_:)), "a")
+    menu.addItem(.separator())
+    let find = NSMenu(title: "Find")
+    find.item("Find…", #selector(DocumentWindowController.find(_:)), "f")
+    find.item("Find Next", #selector(DocumentWindowController.findNext(_:)), "g")
+    find.item(
+      "Find Previous", #selector(DocumentWindowController.findPrevious(_:)), "g",
+      [.command, .shift])
+    menu.item("Find", nil).submenu = find
+    let speech = NSMenu(title: "Speech")
+    speech.item("Start Speaking", #selector(NSTextView.startSpeaking(_:)))
+    speech.item("Stop Speaking", #selector(NSTextView.stopSpeaking(_:)))
+    menu.item("Speech", nil).submenu = speech
+    return menu
+  }
+
+  private static func viewMenu() -> NSMenu {
+    let menu = NSMenu(title: "View")
+    menu.item("Actual Size", #selector(DocumentWindowController.actualSize(_:)), "0")
+    menu.item("Zoom In", #selector(DocumentWindowController.zoomIn(_:)), "+")
+    // The same key without Shift, where most people press it.
+    let plain = menu.item("Zoom In", #selector(DocumentWindowController.zoomIn(_:)), "=")
+    plain.isHidden = true
+    plain.allowsKeyEquivalentWhenHidden = true
+    menu.item("Zoom Out", #selector(DocumentWindowController.zoomOut(_:)), "-")
+    menu.item("Fit the Width", #selector(DocumentWindowController.fitWidth(_:)), "8")
+    menu.item("Fit the Page", #selector(DocumentWindowController.fitPage(_:)), "9")
+    menu.addItem(.separator())
+    menu.item(
+      "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])
+    return menu
+  }
+
+  /// The letters work without Command, and a menu would take them away from typing. So they are
+  /// only shown, in the tooltips of the tray.
+  private static func toolsMenu() -> NSMenu {
+    let menu = NSMenu(title: "Tools")
+    for (index, tool) in TrayTool.allCases.enumerated() {
+      let item = menu.item(
+        tool.name, #selector(DocumentWindowController.chooseTool(_:)), "\(index + 1)")
+      item.tag = index
+    }
+    menu.item("No Tool", #selector(DocumentWindowController.putDownTool(_:)))
+    menu.addItem(.separator())
+    let shapes = NSMenu(title: "Draw With")
+    for (index, shape) in DrawShape.allCases.enumerated() {
+      shapes.item(shape.name, #selector(DocumentWindowController.chooseShape(_:))).tag = index
+    }
+    menu.item("Draw With", nil).submenu = shapes
+    menu.addItem(.separator())
+    menu.item(
+      "Next Blank", #selector(DocumentWindowController.nextBlank(_:)), "]", [.command, .option])
+    menu.item(
+      "Previous Blank", #selector(DocumentWindowController.previousBlank(_:)), "[",
+      [.command, .option])
+    menu.item("Use Suggestion", #selector(DocumentWindowController.useSuggestion(_:)), "\r")
+    return menu
+  }
+
+  private static func pagesMenu() -> NSMenu {
+    let menu = NSMenu(title: "Pages")
+    menu.item("Turn Right", #selector(DocumentWindowController.turnRight(_:)), "r")
+    menu.item("Turn Left", #selector(DocumentWindowController.turnLeft(_:)), "l")
+    menu.item("Straighten", #selector(DocumentWindowController.straighten(_:)))
+    menu.item("Use Original", #selector(DocumentWindowController.useOriginal(_:)))
+    menu.addItem(.separator())
+    menu.item(
+      "Move Up", #selector(DocumentWindowController.movePagesUp(_:)), up, [.command, .option])
+    menu.item(
+      "Move Down", #selector(DocumentWindowController.movePagesDown(_:)), down, [.command, .option])
+    menu.item("Hold Back", #selector(DocumentWindowController.holdBackPages(_:)), "\u{8}")
+    menu.item(
+      "Put Back Last", #selector(DocumentWindowController.putBackLast(_:)), "\u{8}",
+      [.command, .shift])
+    menu.addItem(.separator())
+    menu.item("Next Page", #selector(DocumentWindowController.nextPage(_:)), down)
+    menu.item("Previous Page", #selector(DocumentWindowController.previousPage(_:)), up)
+    return menu
+  }
+
+  private static let up = String(UnicodeScalar(NSUpArrowFunctionKey).map(Character.init) ?? " ")
+  private static let down = String(UnicodeScalar(NSDownArrowFunctionKey).map(Character.init) ?? " ")
+
+  private static func windowMenu() -> NSMenu {
+    let menu = NSMenu(title: "Window")
+    menu.item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")
+    menu.item("Zoom", #selector(NSWindow.performZoom(_:)))
+    menu.addItem(.separator())
+    menu.item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))
+    return menu
+  }
+}
+
+extension NSMenu {
+  fileprivate func add(_ menu: NSMenu) {
+    addItem(withTitle: menu.title, action: nil, keyEquivalent: "").submenu = menu
+  }
+
+  @discardableResult
+  fileprivate func item(
+    _ title: String, _ action: Selector?, _ key: String = "",
+    _ modifiers: NSEvent.ModifierFlags = .command
+  ) -> NSMenuItem {
+    let item = addItem(withTitle: title, action: action, keyEquivalent: key)
+    if !key.isEmpty { item.keyEquivalentModifierMask = modifiers }
+    return item
+  }
+}

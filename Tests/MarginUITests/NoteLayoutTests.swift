@@ -1,0 +1,93 @@
+import CoreGraphics
+import Testing
+
+@testable import MarginUI
+
+@Suite("Notes in the margin")
+struct NoteLayoutTests {
+  typealias Item = NoteLayout.Item<String>
+
+  func items(_ anchors: [CGFloat], height: CGFloat = 34) -> [Item] {
+    anchors.enumerated().map { Item(id: "\($0.offset)", anchor: $0.element, height: height) }
+  }
+
+  func gaps(_ places: [NoteLayout.Place<String>]) -> [CGFloat] {
+    zip(places, places.dropFirst()).map { $1.top - $0.bottom }
+  }
+
+  @Test("A note with room sits level with its place on the page")
+  func level() {
+    let places = NoteLayout.places(for: items([100, 200, 300]), active: nil)
+    #expect(places.map(\.middle) == [100, 200, 300])
+  }
+
+  @Test("Two notes that want the same place: the later one moves down, eight apart")
+  func pushedDown() {
+    let places = NoteLayout.places(for: items([100, 100, 110]), active: nil)
+    #expect(places[0].middle == 100)
+    #expect(gaps(places) == [8, 8])
+  }
+
+  @Test("The active note keeps its place, and those before it move up")
+  func activeStays() {
+    let places = NoteLayout.places(for: items([200, 200, 200, 200]), active: "2")
+    #expect(places.map(\.id) == ["0", "1", "2", "3"])
+    #expect(places[2].middle == 200)
+    #expect(gaps(places) == [8, 8, 8])
+  }
+
+  @Test("The active note moves only as far as it must when nothing fits above it")
+  func activeNearTop() {
+    let places = NoteLayout.places(for: items([20, 20, 20]), active: "2")
+    #expect(places[0].top == 0)
+    #expect(gaps(places) == [8, 8])
+  }
+
+  @Test("A note far from the crowd is not moved by it")
+  func unaffected() {
+    let places = NoteLayout.places(for: items([200, 200, 600]), active: "1")
+    #expect(places[2].middle == 600)
+  }
+
+  @Test("Notes are put in the order of the page, and equal ones keep their order")
+  func order() {
+    let places = NoteLayout.places(for: items([300, 100, 300, 100]), active: nil)
+    #expect(places.map(\.id) == ["1", "3", "0", "2"])
+  }
+
+  @Test("Forty notes never touch, whichever one is active", arguments: [nil, "0", "7", "20", "39"])
+  func many(active: String?) {
+    let crowd = (0..<40).map { Item(id: "\($0)", anchor: 60 + CGFloat($0 / 4) * 47, height: $0 % 3 == 0 ? 55 : 34) }
+    let places = NoteLayout.places(for: crowd, active: active)
+    #expect(places.count == 40)
+    #expect(gaps(places).allSatisfy { $0 >= 8 })
+    #expect(places.allSatisfy { $0.top >= 0 && $0.top == $0.top.rounded() })
+    // The order is the order of the page, whatever else moves.
+    #expect(places.map(\.id) == crowd.map(\.id))
+  }
+
+  @Test("Choosing another note never changes the order")
+  func stableOrder() {
+    let crowd = items([100, 105, 110, 115, 120])
+    let orders = crowd.map { NoteLayout.places(for: crowd, active: $0.id).map(\.id) }
+    #expect(Set(orders).count == 1)
+  }
+
+  @Test("No notes, one note and an active note that is gone")
+  func edges() {
+    #expect(NoteLayout.places(for: [Item](), active: nil).isEmpty)
+    #expect(NoteLayout.places(for: items([50]), active: "0").map(\.middle) == [50])
+    let gone = NoteLayout.places(for: items([50, 60]), active: "9")
+    #expect(gone == NoteLayout.places(for: items([50, 60]), active: nil))
+  }
+
+  @Test("What is out of view is counted on its own side, nearest first")
+  func hidden() {
+    let places = NoteLayout.places(for: items([50, 150, 250, 350, 450]), active: nil)
+    let hidden = NoteLayout.hidden(places, visible: 200...300)
+    #expect(hidden.above == ["1", "0"])
+    #expect(hidden.below == ["3", "4"])
+    let all = NoteLayout.hidden(places, visible: 0...1000)
+    #expect(all.above.isEmpty && all.below.isEmpty)
+  }
+}

@@ -1,0 +1,164 @@
+import SwiftUI
+
+/// The five tools, in the order they always lie in.
+public enum TrayTool: String, CaseIterable, Identifiable, Sendable {
+  case draw, text, fill, sign, blackOut
+
+  public var id: Self { self }
+
+  /// The letter that picks the tool up.
+  public var key: Character {
+    switch self {
+    case .draw: "d"
+    case .text: "t"
+    case .fill: "f"
+    case .sign: "s"
+    case .blackOut: "b"
+    }
+  }
+
+  public init?(key: Character) {
+    guard let tool = Self.allCases.first(where: { String($0.key) == key.lowercased() }) else { return nil }
+    self = tool
+  }
+
+  public var name: String {
+    let words = Words.current.tray
+    return switch self {
+    case .draw: words.draw
+    case .text: words.text
+    case .fill: words.fill
+    case .sign: words.sign
+    case .blackOut: words.blackOut
+    }
+  }
+
+  var icon: IconArt {
+    switch self {
+    case .draw: .draw
+    case .text: .text
+    case .fill: .fill
+    case .sign: .sign
+    case .blackOut: .blackOut
+    }
+  }
+
+  /// Filling and signing have nothing to choose.
+  public var hasOptions: Bool { self == .draw || self == .text || self == .blackOut }
+}
+
+public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
+  case pen, highlighter, arrow, box, circle
+
+  public var id: Self { self }
+
+  public var name: String {
+    let words = Words.current.tray
+    return switch self {
+    case .pen: words.pen
+    case .highlighter: words.highlighter
+    case .arrow: words.arrow
+    case .box: words.box
+    case .circle: words.circle
+    }
+  }
+
+  var icon: IconArt {
+    switch self {
+    case .pen: .pen
+    case .highlighter: .highlighter
+    case .arrow: .arrow
+    case .box: .box
+    case .circle: .circle
+    }
+  }
+}
+
+public enum LineWidth: String, CaseIterable, Identifiable, Sendable {
+  case thin, medium, thick
+
+  public var id: Self { self }
+
+  /// How wide the line is on a page, in points of that page.
+  public var points: CGFloat {
+    switch self {
+    case .thin: 1.4
+    case .medium: 2.3
+    case .thick: 4
+    }
+  }
+
+  public var name: String {
+    let words = Words.current.tray
+    return switch self {
+    case .thin: words.thin
+    case .medium: words.medium
+    case .thick: words.thick
+    }
+  }
+}
+
+/// A colour to draw or write with.
+public struct Swatch: Identifiable, Hashable, Sendable {
+  public let id: String
+  /// For VoiceOver and the tooltip, because a colour can't name itself.
+  public var name: String
+  public var tint: Tint
+
+  public init(id: String, name: String, tint: Tint) {
+    self.id = id
+    self.name = name
+    self.tint = tint
+  }
+
+  public static let rust = Swatch(id: "rust", name: Words.current.tray.rust, tint: Palette.swatchRust)
+  public static let blue = Swatch(id: "blue", name: Words.current.tray.blue, tint: Palette.swatchBlue)
+  public static let black = Swatch(id: "black", name: Words.current.tray.black, tint: Palette.swatchBlack)
+  /// For the highlighter only. A dark colour would hide the words it is drawn over.
+  public static let yellow = Swatch(id: "yellow", name: Words.current.tray.yellow, tint: Tint(0xFFCC00))
+  public static let standard = [rust, blue, black]
+  public static let forHighlighter = [yellow, rust, blue]
+}
+
+public struct DrawOptions: Equatable, Sendable {
+  public var shape: DrawShape
+  public var width: LineWidth
+  public var colour: Swatch
+
+  public init(shape: DrawShape = .pen, width: LineWidth = .medium, colour: Swatch = .rust) {
+    self.shape = shape
+    self.width = width
+    self.colour = colour
+  }
+}
+
+public struct TextOptions: Equatable, Sendable {
+  public static let sizes = 6...72
+
+  public var size: Int
+  public var colour: Swatch
+
+  public init(size: Int = 13, colour: Swatch = .black) {
+    self.size = size
+    self.colour = colour
+  }
+}
+
+public enum BlackOutMode: String, CaseIterable, Identifiable, Sendable {
+  case words, area
+
+  public var id: Self { self }
+}
+
+/// Everything the strip above the tray can change.
+public struct ToolOptions: Equatable, Sendable {
+  public var draw: DrawOptions
+  public var text: TextOptions
+  public var blackOut: BlackOutMode
+
+  public init(draw: DrawOptions = .init(), text: TextOptions = .init(), blackOut: BlackOutMode = .words) {
+    self.draw = draw
+    self.text = text
+    self.blackOut = blackOut
+  }
+}

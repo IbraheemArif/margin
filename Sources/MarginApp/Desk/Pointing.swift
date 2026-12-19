@@ -1,0 +1,345 @@
+import AppKit
+import MarginCore
+import MarginUI
+
+// What the pointer and the keys do on the desk.
+
+extension DeskController {
+  // MARK: Where it is
+
+  func point(_ event: NSEvent) -> DeskPoint? {
+    let place = view.convert(event.locationInWindow, from: nil)
+    guard let index = layout.nearestPage(to: place.y) else { return nil }
+    let sheet = layout.sheets[index]
+    return DeskPoint(
+      page: model.packet.pages[index], point: sheet.onPage(place), desk: place,
+      scale: sheet.scale.width, time: event.timestamp, flags: event.modifierFlags)
+  }
+
+  // MARK: Pressing, dragging, letting go
+
+  private func isMeant(_ event: NSEvent) -> Bool {
+    guard let frame = view.window?.contentView?.superview else { return true }
+    return frame.hitTest(event.locationInWindow)?.isDescendant(of: view) == true
+  }
+
+  func pointerDown(_ event: NSEvent) {
+    // A press that a view over the desk had no use for is passed on, and may end up here. It was
+    // never meant for the page.
+    guard isMeant(event) else { return }
+    glider.stop()
+    if view.window?.firstResponder !== view { view.window?.makeFirstResponder(view) }
+    guard let point = point(event), let sheet = sheet(of: point.page.id) else { return }
+    if event.clickCount == 2, beginEditing(at: point) { return }
+    gesture = begin(at: point, sheet)
+  }
+
+  private func begin(at point: DeskPoint, _ sheet: DeskLayout.Sheet) -> (any PointerGesture)? {
+    if let (page, mark) = model.selected, page.id == point.page.id {
+      if let handle = mark.handle(at: point.point, within: point.near(9)) {
+        return ResizeGesture(self, mark, handle, at: point, sheet)
+      }
+      if mark.frame.insetBy(dx: -point.near(4), dy: -point.near(4)).contains(point.point) {
+        return MoveGesture(self, mark, at: point, sheet)
+      }
+    }
+    if let blank = blank(at: point), model.tool == .fill || model.tool == nil,
+      blank.kind != .signature
+    {
+      return ClickGesture(at: point) { [weak self] in self?.click(blank, at: point) }
+    }
+    switch model.tool {
+    case .draw:
+      guard point.isOnPage else { break }
+      switch model.options.draw.shape {
+      case .pen, .highlighter: return InkGesture(self, at: point, sheet)
+      case .arrow, .box, .circle: return ShapeGesture(self, at: point, sheet)
+      }
+    case .blackOut:
+      guard point.isOnPage else { break }
+      return CoverGesture(self, at: point, sheet, words: knownWords(of: point.page))
+    case .text, .fill, .sign:
+      return ClickGesture(at: point) { [weak self] in self?.use(at: point) }
+    case nil:
+      if let mark = point.page.mark(at: point.point, within: point.near(6)) {
+        model.select(mark.id)
+        return MoveGesture(self, mark, at: point, sheet)
+      }
+    }
+    return ClickGesture(at: point) { [weak self] in self?.click(at: point) }
+  }
+
+  func pointerDragged(_ event: NSEvent) {
+    guard let gesture, let point = point(event) else { return }
+    if gesture.scrollsAlong { view.autoscroll(with: event) }
+    gesture.move(to: point)
+    overlay.update(self)
+  }
+
+  func pointerUp(_ event: NSEvent) {
+    guard let gesture else { return }
+    self.gesture = nil
+    if let point = point(event) { gesture.end(at: point) } else { gesture.cancel() }
+    overlay.update(self)
+  }
+
+  // MARK: Clicking
+
+  /// A click that no tool has a use for: it takes hold of a mark, or lets go of everything.
+  func click(at point: DeskPoint) {
+    if let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil {
+      model.select(mark.id)
+    } else {
+      model.endTyping()
+      model.select(nil)
+    }
+  }
+
+  private func use(at point: DeskPoint) {
+    let mark = point.page.mark(at: point.point, within: point.near(6))
+    switch model.tool {
+    case .text:
+      if let mark, case .text = mark.kind {
+        model.editText(mark.id)
+        typing.placeCaret(at: point.point)
+      } else if point.isOnPage {
+        model.beginText(at: point.point, on: point.page)
+      }
+    case .fill:
+      if let mark, mark.answer == nil { return model.select(mark.id) }
+      guard point.isOnPage else { return click(at: point) }
+      if model.activeBlank != nil { model.endTyping() }
+      if let blank = blank(at: point), blank.kind == .signature {
+        model.sign(.blank(BlankPlace(page: point.page.id, blank: blank.id)))
+      } else {
+        model.addBlank(at: point.point, on: point.page)
+      }
+    case .sign:
+      if let mark { return model.select(mark.id) }
+      guard point.isOnPage else { return click(at: point) }
+      if let blank = signatureLine(at: point) {
+        model.sign(.blank(BlankPlace(page: point.page.id, blank: blank.id)))
+      } else {
+        model.sign(.point(point.point, page: point.page.id))
+      }
+    case .draw, .blackOut, nil: click(at: point)
+    }
+  }
+
+  private func click(_ blank: FormBlank, at point: DeskPoint) {
+    let place = BlankPlace(page: point.page.id, blank: blank.id)
+    model.goToBlank(place)
+    if blank.kind == .tick { model.toggleTick(place) } else { typing.placeCaret(at: point.point) }
+  }
+
+  /// Edits text that was double-clicked, whatever tool is in hand.
+  private func beginEditing(at point: DeskPoint) -> Bool {
+    guard let mark = point.page.mark(at: point.point, within: point.near(4)),
+      case .text = mark.kind
+    else { return false }
+    model.editText(mark.id)
+    typing.placeCaret(at: point.point)
+    return true
+  }
+
+  func blank(at point: DeskPoint) -> FormBlank? {
+    model.blanks(on: point.page.id).first { blank in
+      // Small boxes are easier to hit than they are large.
+      let room = blank.kind == .tick ? max(point.near(5), 3) : point.near(2)
+      return blank.area.insetBy(dx: -room, dy: -room).contains(point.point)
+    }
+  }
+
+  /// People click near a line, and often above it.
+  private func signatureLine(at point: DeskPoint) -> FormBlank? {
+    model.blanks(on: point.page.id).first {
+      $0.kind == .signature && $0.area.insetBy(dx: -8, dy: -14).contains(point.point)
+    }
+  }
+
+  // MARK: The cursor
+
+  func pointerMoved(_ event: NSEvent) { cursor(for: event).set() }
+  func pointerLeft() { NSCursor.arrow.set() }
+  func updateCursor(_ event: NSEvent) { cursor(for: event).set() }
+
+  func cursor(for event: NSEvent) -> NSCursor {
+    guard let point = point(event) else { return .arrow }
+    if let (page, mark) = model.selected, page.id == point.page.id {
+      if mark.handle(at: point.point, within: point.near(9)) != nil { return .crosshair }
+      if mark.frame.contains(point.point) { return .openHand }
+    }
+    guard point.isOnPage else { return .arrow }
+    if let blank = blank(at: point), model.tool == .fill || model.tool == nil,
+      blank.kind != .signature
+    {
+      return blank.kind == .tick ? .pointingHand : .iBeam
+    }
+    switch model.tool {
+    case .draw: return .crosshair
+    case .text: return .iBeam
+    case .blackOut:
+      let words = knownWords(of: point.page)
+      let snaps = model.options.blackOut == .words
+      return snaps && WordRange.word(at: point.point, in: words, within: 4) != nil
+        ? .iBeam : .crosshair
+    case .sign: return signatureLine(at: point) == nil ? .crosshair : .pointingHand
+    case .fill: return .crosshair
+    case nil:
+      return point.page.mark(at: point.point, within: point.near(6)) == nil ? .arrow : .openHand
+    }
+  }
+
+  // MARK: Words
+
+  /// Reads the words on the pages that can be seen before they are needed.
+  func prepareWords() {
+    guard model.tool == .blackOut else { return }
+    for id in pageLayers.keys {
+      guard let page = model.page(id), words[id]?.look != page.look,
+        readingWords.insert(id).inserted
+      else { continue }
+      Task { [weak self, engines = model.engines] in
+        let found = (try? await engines.pages.words(on: page)) ?? []
+        self?.words[id] = (page.look, found)
+        self?.readingWords.remove(id)
+      }
+    }
+  }
+
+  func knownWords(of page: Page) -> [PageWord] {
+    guard let known = words[page.id], known.look == page.look else { return [] }
+    return known.words
+  }
+
+  // MARK: Keys
+
+  func escape() {
+    if let gesture {
+      gesture.cancel()
+      self.gesture = nil
+      overlay.update(self)
+    } else if model.typing != nil || model.activeBlank != nil {
+      model.endTyping()
+    } else if model.selectedMark != nil {
+      model.select(nil)
+    } else if model.tool != nil {
+      model.choose(nil)
+    }
+  }
+
+  /// Returns false for keys that mean nothing here.
+  func keyDown(_ event: NSEvent) -> Bool {
+    guard model.sheet == nil else { return false }
+    let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
+    guard flags.isDisjoint(with: [.command, .control]), let key = event.specialKey else {
+      return flags.isEmpty && event.charactersIgnoringModifiers == " " && press()
+        || flags.isSubset(of: .shift) && event.charactersIgnoringModifiers == " "
+          && page(down: flags.isEmpty)
+        || event.keyCode == 53
+          && {
+            escape(); return true
+          }()
+    }
+    switch key {
+    case .tab: model.goToNextBlank(backwards: false)
+    case .backTab: model.goToNextBlank(backwards: true)
+    case .carriageReturn, .enter, .newline: return press()
+    case .delete, .deleteForward, .backspace: return delete()
+    case .leftArrow, .rightArrow, .upArrow, .downArrow: arrow(key, event)
+    case .pageUp: _ = page(down: false)
+    case .pageDown: _ = page(down: true)
+    case .home: glide(to: 0)
+    case .end: glide(to: layout.size.height)
+    default: return false
+    }
+    return true
+  }
+
+  /// Return or the space bar, on whatever was reached with the keyboard.
+  private func press() -> Bool {
+    if let place = model.activeBlank, let blank = model.blank(at: place) {
+      switch blank.kind {
+      case .tick: model.toggleTick(place)
+      case .signature: model.sign(.blank(place))
+      case .line, .block, .comb: return false
+      }
+      return true
+    }
+    if let mark = model.selected?.mark, case .text = mark.kind {
+      model.editText(mark.id)
+      return true
+    }
+    return false
+  }
+
+  private func delete() -> Bool {
+    if model.selectedMark != nil {
+      model.deleteSelected()
+    } else if let place = model.activeBlank {
+      if model.answer(in: place) != nil, model.blank(at: place)?.kind == .tick {
+        model.toggleTick(place)
+      } else {
+        model.ignore(place)
+      }
+    } else {
+      return false
+    }
+    return true
+  }
+
+  private func arrow(_ key: NSEvent.SpecialKey, _ event: NSEvent) {
+    let way: CGSize =
+      switch key {
+      case .leftArrow: CGSize(width: -1, height: 0)
+      case .rightArrow: CGSize(width: 1, height: 0)
+      case .upArrow: CGSize(width: 0, height: 1)
+      default: CGSize(width: 0, height: -1)
+      }
+    guard model.selectedMark != nil else {
+      userScrolls()
+      let step: CGFloat = 56
+      return scroll(to: CGPoint(x: origin.x + way.width * step, y: origin.y - way.height * step))
+    }
+    // Many small steps after one another are one thing to undo.
+    let goesOn = nudging.map { event.timestamp - $0.at < 0.7 } ?? false
+    let gesture = goesOn ? nudging?.gesture : nil
+    let current = gesture ?? Packet.Gesture()
+    nudging = (current, event.timestamp)
+    let size: CGFloat = event.modifierFlags.contains(.shift) ? 10 : 1
+    if goesOn, let total = nudged {
+      nudged = CGSize(
+        width: total.width + way.width * size, height: total.height + way.height * size)
+    } else {
+      nudged = CGSize(width: way.width * size, height: way.height * size)
+    }
+    // A gesture counts from where the mark was when it began.
+    model.nudge(nudged ?? .zero, during: current)
+    overlay.update(self)
+  }
+
+  private func page(down: Bool) -> Bool {
+    glide(to: origin.y + (down ? 1 : -1) * (viewport.height - 80))
+    return true
+  }
+
+  private func glide(to y: CGFloat) {
+    userScrolls()
+    guard !Glide.reducesMotion else { return scroll(to: CGPoint(x: origin.x, y: y)) }
+    let furthest = max(layout.size.height - viewport.height, 0)
+    glider.go(
+      from: origin, to: CGPoint(x: origin.x, y: min(max(y, 0), furthest)),
+      seconds: Motion.slip.seconds
+    ) { [weak self] point in self?.scroll(to: point) }
+  }
+
+  // MARK: The menu under the pointer
+
+  func menu(for event: NSEvent) -> NSMenu? {
+    guard let point = point(event) else { return nil }
+    if let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil {
+      model.select(mark.id)
+    }
+    return DeskMenu.menu(for: model, at: point)
+  }
+}

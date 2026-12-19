@@ -1,0 +1,112 @@
+import MarginCore
+import MarginUI
+import SwiftUI
+
+// What lies over the desk: the pages at the left, the margin, the tray and messages.
+
+struct StripPart: View {
+  let model: DocumentModel
+  let pictures: PagePictures
+  let carrier: Carrier
+
+  var body: some View {
+    let pages = model.faces
+    let ids = Dictionary(uniqueKeysWithValues: pages.map { ($0.id.uuidString, $0.id) })
+    PageStrip(
+      pages: pages.enumerated().map { index, page in
+        PageItem(
+          id: page.id.uuidString, number: index + 1, image: nil,
+          aspect: page.size.height / page.size.width)
+      },
+      current: { model.currentPage?.uuidString },
+      selection: Binding {
+        Set(model.selectedPages.map(\.uuidString))
+      } set: {
+        model.select(pages: Set($0.compactMap { ids[$0] }))
+      },
+      picture: { id in ids[id].flatMap { pictures.strip[$0] } }, accepts: DroppedFiles.kinds,
+      onGo: { if let id = ids[$0] { model.go(to: id) } },
+      onMove: { chosen, gap in model.movePages(chosen.compactMap { ids[$0] }, to: gap) },
+      onInsert: { providers, index in
+        DroppedFiles.read(providers) { model.insert($0, at: index) }
+      },
+      onRemove: { chosen in model.holdBack(chosen.compactMap { ids[$0] }) },
+      onCarryOut: { chosen in
+        carrier.stage?.carryOut(pages.map(\.id).filter { chosen.contains($0.uuidString) }) ?? false
+      }
+    ) { chosen in
+      StripMenu(model: model, pages: pages.map(\.id).filter { chosen.contains($0.uuidString) })
+    }
+  }
+}
+
+private struct StripMenu: View {
+  let model: DocumentModel
+  let pages: [Page.ID]
+
+  var body: some View {
+    let isOne = pages.count == 1
+    Button(isOne ? "Turn Page Right" : "Turn Pages Right") { model.turnPages(pages) }
+    Button(isOne ? "Turn Page Left" : "Turn Pages Left") {
+      model.turnPages(pages, by: QuarterTurn(3))
+    }
+    Divider()
+    Button(isOne ? "Hold Back Page" : "Hold Back Pages") { model.holdBack(pages) }
+      .disabled(pages.count >= model.packet.pages.count)
+  }
+}
+
+struct MarginPart: View {
+  let model: DocumentModel
+  let state: MarginState
+  let place: DeskPlace
+
+  var body: some View {
+    MarginColumn(
+      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll,
+      onGo: { if let target = state.targets[$0] { model.go(to: target) } },
+      onUse: {
+        if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place) }
+      },
+      onPutBack: { if case .held(let id) = state.targets[$0] { model.putBack(id) } },
+      onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) }
+    )
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+struct TrayPart: View {
+  let model: DocumentModel
+
+  var body: some View {
+    Tray(
+      chosen: model.tool, styled: model.styledTool,
+      options: Binding {
+        model.options
+      } set: {
+        model.setOptions($0)
+      }, swatches: model.swatches
+    ) { tool in model.choose(tool == model.tool ? nil : tool) }
+    .fixedSize()
+    .padding(.bottom, Measure.trayBottom)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+  }
+}
+
+struct MessagePart: View {
+  let model: DocumentModel
+
+  var body: some View {
+    Color.clear
+      .allowsHitTesting(false)
+      .marginMessage(
+        Binding {
+          model.message
+        } set: {
+          model.message = $0
+        }
+      ) { _ in
+        model.answerMessage()
+      }
+  }
+}

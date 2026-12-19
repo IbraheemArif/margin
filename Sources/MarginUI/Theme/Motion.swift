@@ -1,0 +1,28 @@
+import SwiftUI
+
+/// The movements in the design. There are no others.
+public enum Motion: CaseIterable, Sendable {
+  case press, hover, note, page, travel, slip
+
+  public var seconds: Double {
+    switch self {
+    case .press: 0.09
+    case .hover: 0.14
+    case .note: 0.32
+    case .page: 0.42
+    case .travel: 0.38
+    case .slip: 0.24
+    }
+  }
+
+  /// Things fade for this long instead of moving when Reduce Motion is on.
+  public static let fade = 0.12
+
+  /// Springs, so that a movement can be turned round halfway without a jump. None of them bounces.
+  var animation: Animation {
+    switch self {
+    case .press, .hover: .easeOut(duration: seconds)
+    case .note, .page, .travel, .slip: .spring(duration: seconds, bounce: 0)
+    }
+  }
+}

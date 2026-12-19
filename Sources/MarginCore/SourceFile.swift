@@ -15,15 +15,24 @@ public final class SourceFile: Sendable {
   let faces: [Sheet.Face]
   private let readers: PDFReaders
 
+  /// The bytes of the file as they were read, for keeping a file that was added to a document.
+  public var contents: Data { readers.data }
+
   /// `password` is only used if the file is locked. It is kept in memory while the file is open,
   /// to open the same bytes again for a second thread, and never written anywhere.
-  public init(opening url: URL, password: String? = nil) throws {
+  public convenience init(opening url: URL, password: String? = nil) throws {
     let facts = try url.resolvingSymlinksInPath()
       .resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
     guard facts.isRegularFile == true, let size = facts.fileSize else { throw Problem.unreadable }
     guard size <= Limits.fileBytes else { throw Problem.fileTooLarge }
 
-    let data = try Data(contentsOf: url)
+    try self.init(contents: Data(contentsOf: url), from: url, password: password)
+  }
+
+  /// Takes bytes that were read before. `url` is where they came from, and nothing is ever saved
+  /// there.
+  public init(contents data: Data, from url: URL, password: String? = nil) throws {
+    guard data.count <= Limits.fileBytes else { throw Problem.fileTooLarge }
     guard let document = PDFDocument(data: data) else { throw Problem.unreadable }
     if document.isLocked {
       guard let password else { throw Problem.locked }
@@ -66,7 +75,25 @@ public final class SourceFile: Sendable {
     return try readers.use { document in try document.page(at: index).map(work) } ?? nil
   }
 
-  /// Whether saving to `destination` would replace this file, by whatever name it goes.
+  /// Whether `destination` is this file, by whatever name it goes.
+  public func isSameFile(as destination: URL) -> Bool {
+    Original(url: url, identity: identity).isSameFile(as: destination)
+  }
+}
+
+/// A file that was opened or added, and must never be written to.
+struct Original: Sendable {
+  let url: URL
+  /// What it was when it was opened.
+  let identity: FileIdentity?
+
+  init(url: URL, identity: FileIdentity?) {
+    self.url = url
+    self.identity = identity
+  }
+
+  init(_ url: URL) { self.init(url: url, identity: FileIdentity(url)) }
+
   func isSameFile(as destination: URL) -> Bool {
     // The path is compared as well, because the original may have been moved or deleted since.
     if url.standardizedFileURL.resolvingSymlinksInPath().path
@@ -86,24 +113,39 @@ public final class SourceFile: Sendable {
 /// an export to finish its page, so whoever comes while a document is in use gets another one, made
 /// from the same bytes.
 private final class PDFReaders: @unchecked Sendable {
-  private let data: Data
+  private struct Reader {
+    let document: PDFDocument
+    /// How often it was lent out.
+    var uses = 0
+  }
+
+  let data: Data
   private let password: String?
   private let lock = NSLock()
-  private var idle: [PDFDocument]
-  /// Each remembers the pages it has drawn, so only a few are kept.
+  private var idle: [Reader]
   private static let mostIdle = 3
+  /// A document remembers every page it was asked about, and the text of one page alone can take
+  /// half a megabyte. Opening the bytes again takes about a millisecond, so after this many uses it
+  /// is let go, with all it remembers.
+  private static let mostUses = 24
 
   init(_ document: PDFDocument, of data: Data, password: String?) {
     self.data = data
     self.password = password
-    idle = [document]
+    idle = [Reader(document: document)]
   }
 
   /// Returns nil if the bytes can't be opened once more, which only a lack of memory can cause.
   func use<Result>(_ work: (PDFDocument) throws -> Result) rethrows -> Result? {
-    guard let document = lock.withLock({ idle.popLast() }) ?? another() else { return nil }
-    defer { lock.withLock { if idle.count < Self.mostIdle { idle.append(document) } } }
-    return try work(document)
+    let free = lock.withLock { idle.popLast() }
+    guard var reader = free ?? another().map({ Reader(document: $0) }) else { return nil }
+    defer {
+      reader.uses += 1
+      if reader.uses < Self.mostUses {
+        lock.withLock { if idle.count < Self.mostIdle { idle.append(reader) } }
+      }
+    }
+    return try autoreleasepool { try work(reader.document) }
   }
 
   private func another() -> PDFDocument? {

@@ -1,0 +1,246 @@
+import SwiftUI
+import os
+
+/// A signature the person has kept.
+public struct KeptSignature: Identifiable, Equatable, Sendable {
+  public let id: String
+  public var strokes: [InkStroke]
+
+  public init(id: String, strokes: [InkStroke]) {
+    self.id = id
+    self.strokes = strokes
+  }
+}
+
+/// Draws a name once, so it can be put on any line after that.
+public struct SignaturePad: View {
+  public static let width: CGFloat = 640
+
+  private let kept: [KeptSignature]
+  private let onKeep: ([InkStroke]) -> Void
+  private let onUse: (KeptSignature.ID) -> Void
+  private let onDelete: (KeptSignature.ID) -> Void
+  private let onClose: () -> Void
+
+  @Themed private var theme
+  @State private var strokes: [InkStroke]
+  @State private var isFinished = false
+
+  /// - Parameters:
+  ///   - onKeep: The strokes as drawn, in points of the pad with the origin at its top left.
+  ///   - onUse: A signature kept earlier was chosen instead.
+  public init(
+    kept: [KeptSignature] = [], onKeep: @escaping ([InkStroke]) -> Void,
+    onUse: @escaping (KeptSignature.ID) -> Void = { _ in }, onDelete: @escaping (KeptSignature.ID) -> Void = { _ in },
+    onClose: @escaping () -> Void
+  ) {
+    self.init(strokes: [], kept: kept, onKeep: onKeep, onUse: onUse, onDelete: onDelete, onClose: onClose)
+  }
+
+  /// Starts with ink on it, for the gallery.
+  package init(
+    strokes: [InkStroke], kept: [KeptSignature] = [], onKeep: @escaping ([InkStroke]) -> Void,
+    onUse: @escaping (KeptSignature.ID) -> Void = { _ in }, onDelete: @escaping (KeptSignature.ID) -> Void = { _ in },
+    onClose: @escaping () -> Void
+  ) {
+    self.kept = kept
+    self.onKeep = onKeep
+    self.onUse = onUse
+    self.onDelete = onDelete
+    self.onClose = onClose
+    _strokes = State(initialValue: strokes)
+  }
+
+  public var body: some View {
+    let words = Words.current.signature
+    VStack(spacing: 0) {
+      SheetHeading(title: words.title, detail: isFinished ? words.finished : words.explanation)
+        .padding(EdgeInsets(top: 28, leading: 32, bottom: 0, trailing: 32))
+        .animation(theme.animation(.hover), value: isFinished)
+
+      SignatureCanvas(strokes: strokes, lineInset: Self.lineInset) { stroke in
+        strokes.append(stroke)
+      } onHold: { isHolding in
+        if !strokes.isEmpty { isFinished = !isHolding }
+      }
+      .frame(height: 238)
+      .background(alignment: .bottom) {
+        theme.signatureLine.color
+          .frame(height: 1)
+          .padding(.horizontal, Self.lineInset)
+          .offset(y: -52)
+      }
+      .accessibilityElement()
+      .accessibilityLabel("\(words.pad), \(strokes.isEmpty ? words.emptyPad : words.drawn(strokes.count))")
+      .accessibilityHint(words.explanation)
+      .accessibilityAddTraits([.isImage, .allowsDirectInteraction])
+
+      if !kept.isEmpty { keptRow }
+
+      HStack(spacing: 8) {
+        MarginButton(words.clear, kind: .outlineOnPaper) {
+          strokes = []
+          isFinished = false
+        }
+        .disabled(strokes.isEmpty)
+        Spacer()
+        MarginButton(words.keep, kind: .deep, key: .main) { onKeep(strokes) }
+          .disabled(strokes.isEmpty)
+      }
+      .padding(EdgeInsets(top: 15, leading: 18, bottom: 15, trailing: 18))
+      .background(Palette.paperFoot.color)
+    }
+    .sheetCard(width: Self.width)
+    .closes(onClose)
+    .accessibilityLabel(words.title)
+  }
+
+  private static let lineInset: CGFloat = 60
+
+  private var keptRow: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(Words.current.signature.kept)
+        .font(theme.font(.second))
+        .foregroundStyle(theme.paperSoft.color)
+        .padding(.horizontal, 32)
+      ScrollView(.horizontal) {
+        KeptSignatures(signatures: kept, onUse: onUse, onDelete: onDelete)
+          .padding(.horizontal, 32)
+          .padding(.vertical, 6)
+      }
+      .scrollIndicators(.never)
+    }
+    .padding(.top, 2)
+    .padding(.bottom, 12)
+  }
+}
+
+/// The signatures kept on this Mac, side by side. Each can be used or deleted.
+public struct KeptSignatures: View {
+  private let signatures: [KeptSignature]
+  private let onUse: ((KeptSignature.ID) -> Void)?
+  private let onDelete: (KeptSignature.ID) -> Void
+
+  @Themed private var theme
+
+  /// - Parameter onUse: Nil where there is nothing to sign, as in the settings.
+  public init(
+    signatures: [KeptSignature], onUse: ((KeptSignature.ID) -> Void)?,
+    onDelete: @escaping (KeptSignature.ID) -> Void
+  ) {
+    self.signatures = signatures
+    self.onUse = onUse
+    self.onDelete = onDelete
+  }
+
+  public var body: some View {
+    HStack(spacing: 10) {
+      ForEach(Array(signatures.enumerated()), id: \.element.id) { index, signature in
+        SignatureCard(
+          signature: signature, name: Words.current.signature.keptName(index + 1),
+          onUse: onUse.map { use in { use(signature.id) } }, onDelete: { onDelete(signature.id) }
+        )
+        .transition(theme.arrival())
+      }
+    }
+    .animation(theme.animation(.note), value: signatures.map(\.id))
+  }
+}
+
+private struct SignatureCard: View {
+  let signature: KeptSignature
+  let name: String
+  let onUse: (() -> Void)?
+  let onDelete: () -> Void
+
+  @Themed private var theme
+  @Environment(\.controlPose) private var pose
+  @State private var isHovered = false
+  @FocusState private var isFocused: Bool
+  @FocusState private var deleteHasFocus: Bool
+
+  var body: some View {
+    let words = Words.current.signature
+    let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+    let showsDelete = isHovered || deleteHasFocus || isFocused || pose.contains(.hovered)
+    Button {
+      onUse?()
+    } label: {
+      SignatureShape(strokes: signature.strokes)
+        .fill(Palette.pen.color)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(width: 138, height: 62)
+        .background(isHovered && onUse != nil ? Palette.paperFoot.color : Palette.paper.color, in: shape)
+        .overlay { shape.strokeBorder(theme.paperOutline.color) }
+        .contentShape(shape)
+    }
+    .buttonStyle(.plain)
+    .focused($isFocused)
+    .focusEffectDisabled()
+    .focusRing(isFocused, corner: Corner.large, on: .paper)
+    .onDeleteCommand(perform: onDelete)
+    .accessibilityLabel(name)
+    .accessibilityAction(named: words.delete, onDelete)
+    .overlay(alignment: .topTrailing) {
+      Button(action: onDelete) {
+        Icon(.close, size: 12, weight: 1.2)
+          .foregroundStyle(Palette.cream.color)
+          .frame(width: 20, height: 20)
+          .background(Palette.deep.color, in: Circle())
+          .contentShape(Circle().inset(by: -6))
+      }
+      .buttonStyle(.plain)
+      .focused($deleteHasFocus)
+      .focusEffectDisabled()
+      .focusRing(deleteHasFocus, corner: 10, on: .paper)
+      .help(words.delete)
+      .accessibilityLabel("\(words.delete), \(name)")
+      .offset(x: 6, y: -6)
+      .opacity(showsDelete ? 1 : 0)
+      .allowsHitTesting(showsDelete)
+    }
+    .onHover { isHovered = $0 }
+    .animation(theme.animation(.hover), value: showsDelete)
+    .contextMenu { Button(words.delete, action: onDelete) }
+  }
+}
+
+/// Strokes as a shape, as large as fits.
+public struct SignatureShape: Shape {
+  private let strokes: [InkStroke]
+
+  public init(strokes: [InkStroke]) {
+    self.strokes = strokes
+  }
+
+  public func path(in rect: CGRect) -> Path {
+    let outline = Outlines.outline(of: strokes)
+    let bounds = outline.boundingBoxOfPath
+    guard !outline.isEmpty, bounds.width > 0, bounds.height > 0 else { return Path() }
+    let scale = min(rect.width / bounds.width, rect.height / bounds.height)
+    let fit = CGAffineTransform(translationX: rect.midX, y: rect.midY)
+      .scaledBy(x: scale, y: scale)
+      .translatedBy(x: -bounds.midX, y: -bounds.midY)
+    return Path(outline).applying(fit)
+  }
+}
+
+/// The outlines worked out lately. A shape is asked for its path whenever the view round it changes.
+private enum Outlines {
+  private struct Entry: @unchecked Sendable {
+    let strokes: [InkStroke]
+    /// Nothing changes a path after it is made, so it can be shared.
+    let path: CGPath
+  }
+
+  private static let limit = 24
+  private static let entries = OSAllocatedUnfairLock(initialState: [Entry]())
+
+  static func outline(of strokes: [InkStroke]) -> CGPath {
+    if let known = entries.withLock({ $0.first { $0.strokes == strokes } }) { return known.path }
+    let entry = Entry(strokes: strokes, path: Ink.outline(strokes))
+    entries.withLock { $0 = [entry] + $0.prefix(limit - 1) }
+    return entry.path
+  }
+}

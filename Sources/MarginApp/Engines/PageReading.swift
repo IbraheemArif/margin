@@ -1,0 +1,90 @@
+import CoreGraphics
+import MarginCore
+
+/// A word on a page, with the punctuation it is written with.
+public struct PageWord: Equatable, Sendable {
+  public var text: String
+  /// On the page as it is seen.
+  public var area: CGRect
+  /// Words with the same number stand on the same line.
+  public var line: Int
+
+  public init(_ text: String, in area: CGRect, line: Int) {
+    self.text = text
+    self.area = area
+    self.line = line
+  }
+}
+
+/// Something that was looked for, where it was found.
+public struct FoundPlace: Equatable, Sendable {
+  public var page: Page.ID
+  /// More than one if it goes on in the next line.
+  public var areas: [CGRect]
+  public var text: String
+
+  public init(page: Page.ID, areas: [CGRect], text: String) {
+    self.page = page
+    self.areas = areas
+    self.text = text
+  }
+}
+
+/// A detail the person may want to hide, and everywhere it is written. It is a guess.
+public struct HidingSuggestion: Equatable, Sendable {
+  /// What it seems to be: *Possible account number*.
+  public var name: String
+  public var places: [FoundPlace]
+
+  public init(name: String, places: [FoundPlace]) {
+    self.name = name
+    self.places = places
+  }
+}
+
+/// A page made straight, and where each point of the old one went.
+public struct StraightPage: Sendable {
+  public var picture: PagePicture
+  public var size: CGSize
+  public var move: @Sendable (CGPoint) -> CGPoint
+
+  public init(picture: PagePicture, size: CGSize, move: @escaping @Sendable (CGPoint) -> CGPoint) {
+    self.picture = picture
+    self.size = size
+    self.move = move
+  }
+}
+
+/// Reads what is on pages: their words, what may be private, and whether they lie crooked.
+public protocol PageReading: Sendable {
+  /// In reading order.
+  func words(on page: Page) async throws -> [PageWord]
+  func places(of text: String, in pages: [Page]) async throws -> [FoundPlace]
+  /// Everywhere the same number or name is written, also in another way.
+  func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace]
+  func suggestions(in pages: [Page]) async throws -> [HidingSuggestion]
+  /// What some words are, for the margin: *Number, date*.
+  func name(for text: String) -> String
+
+  var canStraighten: Bool { get }
+  /// Nil if the page lies straight already.
+  func straightened(_ page: Page) async throws -> StraightPage?
+}
+
+/// Everything the app gets from elsewhere, in one place. Putting in other engines changes only this.
+public struct Engines: Sendable {
+  public var forms: any FormReading
+  public var pages: any PageReading
+  public var work: any WorkKeeping
+
+  public init(forms: any FormReading, pages: any PageReading, work: any WorkKeeping) {
+    self.forms = forms
+    self.pages = pages
+    self.work = work
+  }
+
+  /// Until the real ones are ready.
+  public static func standIns() -> Engines {
+    Engines(forms: SampleForms(), pages: PDFKitReader(), work: WorkInMemory())
+  }
+}

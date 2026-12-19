@@ -7,6 +7,7 @@ extension Mark.Ink {
     switch self {
     case .pencil: CGColor(srgbRed: 180 / 255, green: 72 / 255, blue: 50 / 255, alpha: 1)
     case .pen: CGColor(srgbRed: 35 / 255, green: 50 / 255, blue: 74 / 255, alpha: 1)
+    case .blue: CGColor(srgbRed: 63 / 255, green: 102 / 255, blue: 166 / 255, alpha: 1)
     case .black: CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1)
     case .yellow: CGColor(srgbRed: 1, green: 0.8, blue: 0, alpha: 1)
     }
@@ -96,7 +97,7 @@ extension Mark {
 
 extension QuarterTurn {
   /// From an upright box of `size` at (0, 0) to `frame`, which it fills after the turn.
-  fileprivate func placing(_ size: CGSize, in frame: CGRect) -> CGAffineTransform {
+  func placing(_ size: CGSize, in frame: CGRect) -> CGAffineTransform {
     transform(on: size)
       .concatenating(CGAffineTransform(translationX: frame.minX, y: frame.minY))
   }

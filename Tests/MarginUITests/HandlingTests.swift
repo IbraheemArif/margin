@@ -1,0 +1,210 @@
+import AppKit
+import SwiftUI
+import Testing
+
+@testable import MarginUI
+
+/// Clicks, drags and keys, sent to the views in a window that is never shown.
+@MainActor
+@Suite("Handling", .serialized)
+struct HandlingTests {
+  /// Holds what the views change, as the app would.
+  @Observable
+  final class Desk {
+    var tool: TrayTool?
+    var options = ToolOptions()
+    var zoom = 1.0
+    var order = ["1", "2", "3", "4"]
+    var selection: Set<String> = []
+    var current = "1"
+    var log: [String] = []
+  }
+
+  @MainActor
+  final class Stage {
+    let window: NSWindow
+    private var time = 100.0
+
+    init(_ view: some View, size: CGSize) {
+      NSApplication.shared.setActivationPolicy(.prohibited)
+      let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+      host.frame = CGRect(origin: .zero, size: size)
+      window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      window.contentView = host
+      // Only a window in front of the screen takes clicks. This one is clear and lies far outside it.
+      window.alphaValue = 0
+      window.setFrameOrigin(CGPoint(x: -20_000, y: -20_000))
+      window.orderFrontRegardless()
+      settle()
+    }
+
+    func settle(_ turns: Int = 4) {
+      for _ in 0..<turns {
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+      }
+    }
+
+    /// - Parameter point: From the top left, the way SwiftUI counts.
+    func send(_ type: NSEvent.EventType, _ point: CGPoint) {
+      time += 0.02
+      let height = window.contentView?.bounds.height ?? 0
+      let event = NSEvent.mouseEvent(
+        with: type, location: CGPoint(x: point.x, y: height - point.y), modifierFlags: [], timestamp: time,
+        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+      if let event { window.sendEvent(event) }
+      settle(1)
+    }
+
+    func click(_ point: CGPoint) {
+      send(.leftMouseDown, point)
+      send(.leftMouseUp, point)
+      settle()
+    }
+
+    func drag(_ points: [CGPoint]) {
+      guard let first = points.first, let last = points.last else { return }
+      send(.leftMouseDown, first)
+      for point in points.dropFirst() { send(.leftMouseDragged, point) }
+      send(.leftMouseUp, last)
+      settle(30)
+    }
+  }
+
+  struct TrayStage: View {
+    @Bindable var desk: Desk
+    var body: some View { Tray(chosen: desk.tool, options: $desk.options) { desk.tool = $0 }.fixedSize() }
+  }
+
+  @Test("A click picks up a tool, and its options can be changed")
+  func tray() {
+    let desk = Desk()
+    let stage = Stage(TrayStage(desk: desk), size: CGSize(width: 600, height: 300))
+    // The tray is 452 wide in the middle, and Draw is its first tool.
+    stage.click(CGPoint(x: 110, y: 150))
+    #expect(desk.tool == .draw)
+    // The strip above it starts with the pen and the highlighter.
+    stage.click(CGPoint(x: 130, y: 95))
+    #expect(desk.options.draw.shape == .highlighter)
+    stage.click(CGPoint(x: 490, y: 150))
+    #expect(desk.tool == .blackOut)
+  }
+
+  struct StripStage: View {
+    @Bindable var desk: Desk
+    var body: some View {
+      PageStrip(
+        pages: desk.order.enumerated().map { PageItem(id: $0.element, number: $0.offset + 1, image: nil) },
+        current: desk.current, selection: $desk.selection, onGo: { desk.current = $0 },
+        onMove: { ids, gap in
+          let lifted = Set(desk.order.indices.filter { ids.contains(desk.order[$0]) })
+          desk.order = PageStripLayout.order(count: desk.order.count, moving: lifted, to: gap).map { desk.order[$0] }
+        }
+      ) { _ in EmptyView() }
+    }
+  }
+
+  @Test("A click goes to a page")
+  func pageClick() {
+    let desk = Desk()
+    let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 620))
+    stage.click(CGPoint(x: 66, y: 200))
+    #expect(desk.current == "2")
+    #expect(desk.selection == ["2"])
+  }
+
+  @Test("A page carried down lands in the gap it was let go over")
+  func pageDrag() {
+    let desk = Desk()
+    let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 620))
+    stage.drag([60, 70, 100, 160, 230, 300, 330].map { CGPoint(x: 66, y: $0) })
+    #expect(desk.order == ["2", "3", "1", "4"])
+  }
+
+  @Test("A page held near the edge scrolls the list, however still the pointer is")
+  func pageDragFar() {
+    let desk = Desk()
+    desk.order = (1...12).map(String.init)
+    let stage = Stage(StripStage(desk: desk), size: CGSize(width: 132, height: 400))
+    stage.send(.leftMouseDown, CGPoint(x: 66, y: 60))
+    for y in [70, 200, 330, 392, 396] { stage.send(.leftMouseDragged, CGPoint(x: 66, y: y)) }
+    stage.settle(90)
+    stage.send(.leftMouseUp, CGPoint(x: 66, y: 396))
+    stage.settle(30)
+    #expect((desk.order.firstIndex(of: "1") ?? 0) > 6, "\(desk.order)")
+  }
+
+  struct ZoomStage: View {
+    @Bindable var desk: Desk
+    var body: some View { ZoomControl(zoom: $desk.zoom) { _ in } }
+  }
+
+  @Test("Dragging the zoom changes it smoothly")
+  func zoomDrag() {
+    let desk = Desk()
+    let stage = Stage(ZoomStage(desk: desk), size: CGSize(width: 400, height: 60))
+    stage.drag([200, 210, 250, 290].map { CGPoint(x: $0, y: 30) })
+    #expect(abs(desk.zoom - ZoomScale.dragged(from: 1, by: 90)) < 0.001)
+  }
+
+  struct NoteStage: View {
+    let desk: Desk
+    var body: some View {
+      MarginColumn(
+        head: MarginHead(title: "One thing left", detail: ""),
+        notes: [MarginNote(id: "a", kind: .suggestion("PE4 7LN"), title: "Postcode", anchor: 200)],
+        onGo: { desk.log.append("go \($0)") }, onUse: { desk.log.append("use \($0)") },
+        onPutBack: { desk.log.append("back \($0)") })
+    }
+  }
+
+  @Test("A note goes to its place, and its button uses the suggestion")
+  func note() {
+    let desk = Desk()
+    let stage = Stage(NoteStage(desk: desk), size: CGSize(width: 312, height: 500))
+    stage.click(CGPoint(x: 90, y: 200))
+    stage.click(CGPoint(x: 270, y: 200))
+    #expect(desk.log == ["go a", "use a"])
+  }
+
+  @Test("The pad takes ink from a mouse, and a key says it is done")
+  func pad() async throws {
+    var strokes: [InkStroke] = []
+    var holds: [Bool] = []
+    let pad = SignatureCanvasView(frame: CGRect(x: 0, y: 0, width: 640, height: 238))
+    pad.onStroke = { strokes.append($0) }
+    pad.onHold = { holds.append($0) }
+    let window = NSWindow(contentRect: pad.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = pad
+    func mouse(_ type: NSEvent.EventType, _ x: CGFloat, _ y: CGFloat, _ time: Double) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: time, windowNumber: 0, context: nil,
+          eventNumber: 0, clickCount: 1, pressure: 1))
+    }
+    pad.mouseDown(with: try mouse(.leftMouseDown, 100, 100, 1))
+    for step in 1...80 {
+      pad.mouseDragged(with: try mouse(.leftMouseDragged, 100 + CGFloat(step) * 4, 100, 1 + Double(step) / 90))
+    }
+    pad.mouseUp(with: try mouse(.leftMouseUp, 420, 100, 2))
+    let stroke = try #require(strokes.first)
+    #expect(strokes.count == 1)
+    #expect(abs((stroke.points.last?.x ?? 0) - 420) < 1)
+    // The pad counts from its top.
+    #expect(abs((stroke.points.first?.y ?? 0) - 138) < 1)
+
+    let key = try #require(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 3, windowNumber: 0, context: nil,
+        characters: "x", charactersIgnoringModifiers: "x", isARepeat: false, keyCode: 7))
+    pad.keyDown(with: key)
+    #expect(holds == [false])
+    // The clean outline replaces the parts it was drawn with.
+    try await Task.sleep(for: .milliseconds(200))
+    #expect(pad.layer?.sublayers?.count == 1)
+    pad.show([])
+    #expect((pad.layer?.sublayers?.count ?? 0) == 0)
+  }
+}

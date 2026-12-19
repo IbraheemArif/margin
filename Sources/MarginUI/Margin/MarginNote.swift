@@ -1,0 +1,122 @@
+import AppKit
+import SwiftUI
+
+/// One line of serif that says how things stand, and one soft line under it.
+public struct MarginHead: Equatable, Sendable {
+  public var title: String
+  public var detail: String
+
+  public init(title: String, detail: String) {
+    self.title = title
+    self.detail = detail
+  }
+}
+
+/// A note beside the thing it is about.
+public struct MarginNote: Identifiable, Equatable {
+  public enum Kind: Equatable {
+    /// Something on the page waits for the person. It has an arrow.
+    case waiting
+    /// The same, and one of the person's details would fit.
+    case suggestion(String)
+    /// Something blacked out. Nothing waits, so it has no arrow.
+    case heldDetail
+    /// A page that was taken out, with its picture.
+    case heldPage(Image?)
+  }
+
+  public let id: String
+  public var kind: Kind
+  public var title: String
+  public var detail: String?
+  /// The middle of the thing on the page, from the top of the first page, at the current zoom.
+  public var anchor: CGFloat
+  /// Where that is, in words: *page 2*. It is said when the note is out of view.
+  public var place: String?
+  /// Its page is still on the way to the margin, or back. The place for it is kept free.
+  public var isAway: Bool
+
+  public init(
+    id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
+    isAway: Bool = false
+  ) {
+    self.id = id
+    self.kind = kind
+    self.title = title
+    self.detail = detail
+    self.anchor = anchor
+    self.place = place
+    self.isAway = isAway
+  }
+
+  var isHeld: Bool {
+    switch kind {
+    case .heldDetail, .heldPage: true
+    case .waiting, .suggestion: false
+    }
+  }
+
+  /// The word on its button, if it has one.
+  var buttonTitle: String? {
+    switch kind {
+    case .waiting: nil
+    case .suggestion: Words.current.margin.use
+    case .heldDetail, .heldPage: Words.current.margin.putBack
+    }
+  }
+
+  /// The second line. The note being worked on has room to say where its suggestion comes from.
+  func secondLine(isActive: Bool) -> String? {
+    if case .suggestion(let value) = kind {
+      return isActive ? Words.current.margin.fromDetails(value) : value
+    }
+    return detail
+  }
+}
+
+/// How high a note will be. The layout needs this before the note is on screen, so it is worked out and not measured
+/// from the view.
+@MainActor
+final class NoteMeasure {
+  static let pageWidth: CGFloat = 50
+  static let pageHeight: CGFloat = 65
+  static let gap: CGFloat = 12
+  static let titleLine: CGFloat = 19
+  static let secondLine: CGFloat = 17
+  static let smallest: CGFloat = 34
+
+  private struct Key: Hashable {
+    var text: String
+    var size: CGFloat
+    var weight: CGFloat
+  }
+
+  private var widths: [Key: CGFloat] = [:]
+
+  func height(of note: MarginNote, isActive: Bool, scale: CGFloat) -> CGFloat {
+    let lines = titleLines(of: note, scale: scale)
+    var height = CGFloat(lines) * (Self.titleLine * scale).rounded()
+    if note.secondLine(isActive: isActive) != nil { height += (Self.secondLine * scale).rounded() }
+    if case .heldPage = note.kind { height = max(height, Self.pageHeight) }
+    return max(height, (Self.smallest * scale).rounded())
+  }
+
+  /// Names come from the page and can be long. Two lines are enough to know one by, and the tooltip has the rest.
+  func titleLines(of note: MarginNote, scale: CGFloat) -> Int {
+    var room = Measure.margin - Measure.noteLeading - Measure.noteTrailing
+    if let button = note.buttonTitle {
+      room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
+    }
+    if case .heldPage = note.kind { room -= Self.pageWidth + Self.gap }
+    return width(of: note.title, type: .name, scale: scale) > room ? 2 : 1
+  }
+
+  private func width(of text: String, type: ControlType, scale: CGFloat) -> CGFloat {
+    let key = Key(text: text, size: type.size * scale, weight: type.weight)
+    if let known = widths[key] { return known }
+    let font = SystemFont.nsFont(size: key.size, weight: key.weight)
+    let width = ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    widths[key] = width
+    return width
+  }
+}

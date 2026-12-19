@@ -17,6 +17,8 @@ public struct Packet: Sendable {
   private(set) var everyPage: [Page] { didSet { pages = everyPage.filter { !$0.isHeld } } }
   /// Every file that has been opened or added, including ones whose pages were taken out since.
   public private(set) var sources: [SourceFile]
+  /// The photos among the pages, as files. Like the PDFs, they are never written to.
+  private(set) var photos: [Original] = []
   var history = History()
 
   public init(_ source: SourceFile) {
@@ -24,6 +26,17 @@ public struct Packet: Sendable {
     pages = everyPage
     sources = [source]
   }
+
+  /// Photos or scans that are to be the pages, such as a form someone photographed.
+  public init(_ pictures: [PagePicture]) throws {
+    guard !pictures.isEmpty else { throw Problem.unreadablePicture }
+    guard pictures.count <= Limits.pages else { throw Problem.tooManyPages }
+    self.init(
+      everyPage: pictures.map { Page(Sheet($0, size: $0.pageSize)) }, sources: [])
+  }
+
+  /// Says that a photo file was read for one of the pages, so that no copy can be saved over it.
+  public mutating func protect(_ photo: URL) { photos.append(Original(photo)) }
 
   init(everyPage: [Page], sources: [SourceFile]) {
     self.everyPage = everyPage

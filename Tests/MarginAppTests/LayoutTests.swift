@@ -1,0 +1,161 @@
+import CoreGraphics
+import Foundation
+import MarginUI
+import Testing
+
+@testable import MarginApp
+
+@Suite("Where things lie")
+struct LayoutTests {
+  private let letter = CGSize(width: 612, height: 792)
+  private let viewport = CGSize(width: 1308, height: 848)
+
+  private func layout(_ sizes: [CGSize], zoom: CGFloat, in viewport: CGSize? = nil) -> DeskLayout {
+    DeskLayout(
+      pages: sizes.map { (UUID(), $0) }, zoom: zoom, viewport: viewport ?? self.viewport)
+  }
+
+  @Test("Paper and margin are centred together in what the pages at the left leave")
+  func centred() {
+    let layout = layout([letter], zoom: 690.0 / 612)
+    let frame = layout.sheets[0].frame
+    #expect(frame.width == 690)
+    #expect(frame.minX == viewport.width - frame.maxX - Measure.margin)
+    #expect(layout.marginLeft(scrolled: 0) == frame.maxX)
+    #expect(layout.size.width == viewport.width)
+  }
+
+  @Test("When the paper is wider than the window the margin stays, and the paper goes under it")
+  func wide() {
+    let layout = layout([letter], zoom: 3)
+    #expect(layout.paperWidth == 1836)
+    let most = layout.size.width - viewport.width
+    #expect(layout.marginLeft(scrolled: 0) == viewport.width - Measure.margin)
+    // Scrolled all the way, the right edge of the paper meets the margin.
+    #expect(layout.marginLeft(scrolled: most) == layout.paperRight - most)
+    #expect(layout.paperRight - most == viewport.width - Measure.margin)
+  }
+
+  @Test("In a small window the margin ends with the window, and the desk is seen on the left")
+  func small() {
+    let layout = layout([letter], zoom: 448.0 / 612, in: CGSize(width: 768, height: 548))
+    #expect(layout.sheets[0].frame.minX == 24)
+    #expect(layout.marginLeft(scrolled: 0) == 768 - Measure.margin)
+  }
+
+  @Test("Nothing jumps at the size where the paper begins to go under the margin")
+  func noJump() {
+    let room = viewport.width - Measure.margin
+    let before = layout([letter], zoom: (room - 0.5) / 612)
+    let after = layout([letter], zoom: (room + 0.5) / 612)
+    #expect(abs(before.marginLeft(scrolled: 0) - after.marginLeft(scrolled: 0)) <= 1)
+    #expect(abs(before.sheets[0].frame.minX - after.sheets[0].frame.minX) <= 1)
+  }
+
+  @Test("All pages touch the margin, however wide they are")
+  func mixed() {
+    let layout = layout([letter, CGSize(width: 792, height: 612), letter], zoom: 1)
+    #expect(Set(layout.sheets.map(\.frame.maxX)) == [layout.paperRight])
+    #expect(layout.paperWidth == 792)
+  }
+
+  @Test("Frames are made of whole pixels", arguments: [0.37, 1.127, 2.611, 7.9])
+  func pixels(zoom: CGFloat) {
+    for sheet in layout([letter, letter], zoom: zoom).sheets {
+      for edge in [sheet.frame.minX, sheet.frame.minY, sheet.frame.width, sheet.frame.height] {
+        #expect((edge * 2).rounded() == edge * 2)
+      }
+    }
+  }
+
+  @Test("A place on a page goes to the desk and back")
+  func places() {
+    let sheet = layout([letter, letter], zoom: 1.7).sheets[1]
+    let point = CGPoint(x: 123.4, y: 567.8)
+    let there = sheet.onDesk(point)
+    let back = sheet.onPage(there)
+    #expect(abs(back.x - point.x) < 0.001 && abs(back.y - point.y) < 0.001)
+    // Pages are measured from their foot, and the desk from its top.
+    #expect(sheet.onDesk(CGPoint(x: 0, y: 792)).y == sheet.frame.minY)
+    let area = sheet.onDesk(CGRect(x: 10, y: 20, width: 30, height: 40))
+    #expect(abs(area.maxY - sheet.onDesk(CGPoint(x: 10, y: 20)).y) < 0.001)
+  }
+
+  @Test("Looking for pages quickly finds the same ones as looking at all of them")
+  func finding() {
+    var sizes: [CGSize] = []
+    for index in 0..<137 {
+      sizes.append(CGSize(width: 612, height: 200 + CGFloat(index * 37 % 900)))
+    }
+    let layout = layout(sizes, zoom: 0.8)
+    for top in stride(from: -500.0, to: layout.size.height + 500, by: 331) {
+      let bottom = top + 700
+      let slow = layout.sheets.indices.filter {
+        layout.sheets[$0].frame.maxY > top && layout.sheets[$0].frame.minY < bottom
+      }
+      #expect(Array(layout.pages(from: top, to: bottom)) == slow)
+      if let nearest = layout.nearestPage(to: top) {
+        func away(_ frame: CGRect) -> CGFloat { max(frame.minY - top, top - frame.maxY, 0) }
+        let least = layout.sheets.map { away($0.frame) }.min() ?? 0
+        #expect(away(layout.sheets[nearest].frame) == least)
+      }
+    }
+  }
+
+  @Test("Sizes that go with the window")
+  func rules() {
+    func zoom(_ rule: ZoomRule, _ width: CGFloat) -> CGFloat {
+      rule.zoom(widest: 612, page: letter, viewport: CGSize(width: width, height: 848))
+    }
+    #expect(abs(zoom(.opening, 1308) * 612 - 690) < 0.01)
+    // In the smallest window the paper is as wide as there is room beside the margin.
+    #expect(abs(zoom(.opening, 768) * 612 - 448) < 0.01)
+    #expect(zoom(.width, 1308) > zoom(.opening, 1308))
+    #expect(abs(zoom(.page, 1308) * 792 - 800) < 0.01)
+    #expect(zoom(.fixed(50), 1308) == 8)
+    #expect(zoom(.fixed(0.01), 1308) == 0.25)
+  }
+
+  @Test("The gap a page left is between its neighbours")
+  func gaps() {
+    let layout = layout([letter, letter], zoom: 1)
+    let (first, second) = (layout.sheets[0].frame, layout.sheets[1].frame)
+    #expect(layout.gap(before: 0) == first.minY)
+    #expect(layout.gap(before: 1) == (first.maxY + second.minY) / 2)
+    #expect(layout.gap(before: 2) == second.maxY)
+  }
+
+  @Test(
+    "Tiles cover every pixel of a page once",
+    arguments: [(1380, 1786), (2449, 3169), (9792, 12672), (1, 1), (1025, 20000)])
+  func tiles(width: Int, height: Int) {
+    let grid = TileGrid(width: width, height: height)
+    let whole = CGRect(x: 0, y: 0, width: width, height: height)
+    let cells = grid.cells(in: whole)
+    #expect(cells.count == grid.columns * grid.rows)
+    let areas = cells.map(grid.area(of:))
+    #expect(areas.reduce(0) { $0 + $1.width * $1.height } == CGFloat(width * height))
+    #expect(areas.allSatisfy { whole.contains($0) && $0.width * $0.height <= 7_000_000 })
+    for (index, area) in areas.enumerated() {
+      #expect(!areas[(index + 1)...].contains { !$0.intersection(area).isEmpty })
+    }
+  }
+
+  @Test("Only the tiles that can be seen are asked for")
+  func someTiles() {
+    let grid = TileGrid(width: 9792, height: 12672)
+    let seen = CGRect(x: 3000, y: 5000, width: 2000, height: 1600)
+    let cells = grid.cells(in: seen)
+    #expect(cells.count < 12)
+    #expect(cells.reduce(CGRect.null) { $0.union(grid.area(of: $1)) }.contains(seen))
+    #expect(grid.cells(in: CGRect(x: -50, y: -50, width: 20, height: 20)).isEmpty)
+    #expect(grid.cells(in: .zero).isEmpty)
+  }
+
+  @Test("Beyond its ends the zoom gives way less and less")
+  func stretching() {
+    #expect(Pinch.stretched(3) == 3)
+    #expect(Pinch.stretched(10) > 8 && Pinch.stretched(1000) < 8 * 1.18)
+    #expect(Pinch.stretched(0.1) < 0.25 && Pinch.stretched(0.0001) > 0.25 * 0.81)
+  }
+}

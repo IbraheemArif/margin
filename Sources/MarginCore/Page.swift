@@ -39,6 +39,39 @@ public struct Page: Identifiable, Sendable {
     if case .picture(let picture) = sheet.content { picture } else { nil }
   }
 
+  /// What it shows before anything is marked on it. Two pages with the same one look the same, so
+  /// whoever keeps pictures of pages knows when a picture is out of date.
+  public var look: Look { Look(sheet) }
+
+  public struct Look: Hashable, Sendable {
+    private enum Content: Hashable, Sendable {
+      case file(ObjectIdentifier, page: Int)
+      case picture(ContentDigest)
+    }
+
+    private let content: Content
+    private let size: CGSize
+    private let turn: QuarterTurn
+
+    fileprivate init(_ sheet: Sheet) {
+      switch sheet.content {
+      case .file(let file, let page): content = .file(ObjectIdentifier(file), page: page)
+      case .picture(let picture): content = .picture(picture.digest)
+      }
+      size = sheet.size
+      turn = sheet.turn
+    }
+
+    public static func == (a: Look, b: Look) -> Bool {
+      a.content == b.content && a.size == b.size && a.turn == b.turn
+    }
+
+    public func hash(into hasher: inout Hasher) {
+      hasher.combine(content)
+      hasher.combine(turn)
+    }
+  }
+
   /// Whether it shows a picture that took the place of something else.
   public var hasOriginal: Bool { original != nil }
 
@@ -54,7 +87,7 @@ public struct Page: Identifiable, Sendable {
   public subscript(mark: Mark.ID) -> Mark? { marks.first { $0.id == mark } }
 
   /// Marks as they lie on each other, with the topmost last.
-  var layers: [Mark] { marks.filter { !$0.isBlackout } + marks.filter(\.isBlackout) }
+  public var layers: [Mark] { marks.filter { !$0.isBlackout } + marks.filter(\.isBlackout) }
 
   /// The mark that a click at `point` means: the topmost one right under it, or else the nearest
   /// one within `tolerance` points. Divide the tolerance by the zoom, so that it is as easy on a

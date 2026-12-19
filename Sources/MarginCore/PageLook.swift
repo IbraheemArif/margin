@@ -191,7 +191,9 @@ struct PageLook {
     guard here.count == there.count else { return false }
     let inked = zip(here, there).filter { max($0, $1) > 12 }
     let different = inked.filter { abs($0 - $1) > max(32, max($0, $1) * 0.35) }
-    return Double(different.count) <= max(Double(inked.count) * 0.12, 2)
+    // A right copy differs in next to none of them. Two pages of the same kind of print differ in
+    // about a tenth, and in fewer the thinner their letters are drawn, as they are in the app.
+    return Double(different.count) <= max(Double(inked.count) * 0.06, 2)
   }
 
   /// Whether a signature or an answer is on the copy, in its colour and its place. True for all

@@ -1,0 +1,172 @@
+import CoreGraphics
+import Testing
+
+@testable import MarginUI
+
+@Suite("Pages, zoom, empty window and words")
+struct LayoutTests {
+  let strip = PageStripLayout(heights: [100, 60, 100, 100], spacing: 18)
+
+  @Test("Pages lie eighteen apart")
+  func tops() {
+    #expect(strip.tops == [0, 118, 196, 314])
+    #expect(strip.total == 414)
+    #expect(PageStripLayout(heights: [], spacing: 18).total == 0)
+  }
+
+  @Test("The others close up behind a page in hand and open where it will land")
+  func offsets() {
+    // The first page is carried to the gap after the next two.
+    let offsets = strip.offsets(lifted: [0], gap: 2, room: 100)
+    #expect(offsets == [0, -118, -118, 0])
+    #expect(strip.gapTop(lifted: [0], gap: 2) == 196)
+    // Where it came from, nothing seems to move.
+    #expect(strip.offsets(lifted: [1], gap: 1, room: 60) == [0, 0, 0, 0])
+  }
+
+  @Test("Files from outside only open a gap")
+  func incoming() {
+    #expect(strip.offsets(lifted: [], gap: 1, room: 100) == [0, 118, 118, 118])
+    #expect(strip.offsets(lifted: [], gap: 0, room: nil) == [0, 0, 0, 0])
+  }
+
+  @Test("The gap changes when the middle of a page is passed")
+  func gap() {
+    #expect(strip.gap(at: -20, lifted: []) == 0)
+    #expect(strip.gap(at: 49, lifted: []) == 0)
+    #expect(strip.gap(at: 51, lifted: []) == 1)
+    #expect(strip.gap(at: 1000, lifted: []) == 4)
+    #expect(strip.gap(at: 1000, lifted: [1, 2]) == 2)
+  }
+
+  @Test("Carried pages land together and in order")
+  func order() {
+    #expect(PageStripLayout.order(count: 5, moving: [0, 3], to: 2) == [1, 2, 0, 3, 4])
+    #expect(PageStripLayout.order(count: 3, moving: [2], to: 0) == [2, 0, 1])
+    #expect(PageStripLayout.order(count: 3, moving: [1], to: 99) == [0, 2, 1])
+  }
+
+  @Test("Pages are chosen the way lists on a Mac do it")
+  func selection() {
+    let order = ["a", "b", "c", "d"]
+    func click(_ id: String, _ click: PageSelection.Click, _ selection: Set<String>, _ anchor: String?) -> Set<String> {
+      PageSelection.clicked(id, click, in: order, selection: selection, anchor: anchor)
+    }
+    #expect(click("b", .plain, ["a", "c"], "a") == ["b"])
+    #expect(click("b", .toggle, ["a"], "a") == ["a", "b"])
+    #expect(click("a", .toggle, ["a", "b"], "a") == ["b"])
+    #expect(click("d", .extend, ["b"], "b") == ["b", "c", "d"])
+    #expect(click("a", .extend, ["c"], "c") == ["a", "b", "c"])
+    #expect(click("a", .extend, [], nil) == ["a"])
+  }
+
+  @MainActor
+  @Test("A list scrolls faster nearer its edge, and not at all in the middle")
+  func edges() {
+    #expect(EdgeScroller.speed(at: 300, height: 600) == 0)
+    #expect(EdgeScroller.speed(at: 10, height: 600) < EdgeScroller.speed(at: 40, height: 600))
+    #expect(EdgeScroller.speed(at: 590, height: 600) > 0)
+  }
+
+  @Test("Typed zoom is read the way people write it")
+  func typedZoom() {
+    #expect(ZoomScale.typed("150") == 1.5)
+    #expect(ZoomScale.typed(" 150 % ") == 1.5)
+    #expect(ZoomScale.typed("87,5") == 0.875)
+    #expect(ZoomScale.typed("99999") == 8)
+    #expect(ZoomScale.typed("1") == 0.25)
+    for text in ["", "big", "0", "-50", "1.2.3", "nan", "inf"] { #expect(ZoomScale.typed(text) == nil) }
+  }
+
+  @Test("Zoom steps and drags stay within bounds")
+  func zoomSteps() {
+    #expect(ZoomScale.stepped(1.13, up: true) == 1.25)
+    #expect(ZoomScale.stepped(1.13, up: false) == 1)
+    #expect(ZoomScale.stepped(0.9999, up: true) == 1.25)
+    #expect(ZoomScale.stepped(8, up: true) == 8)
+    #expect(ZoomScale.stepped(0.25, up: false) == 0.25)
+    #expect(ZoomScale.dragged(from: 1, by: 180) == 2)
+    #expect(ZoomScale.dragged(from: 1, by: -5000) == 0.25)
+    #expect(ZoomScale.percent(1.127) == "113%")
+  }
+
+  @Test("The empty window is the drawing at its size")
+  func emptyDrawn() {
+    let page: CGFloat = 792 / 612
+    let layout = EmptyLayout(size: CGSize(width: 1440, height: 848), aspects: [page, page, page])
+    #expect(layout.scale == 1)
+    #expect(layout.headline == CGPoint(x: 96, y: 216))
+    #expect(layout.papers.map(\.minX) == [886, 636, 1212])
+    #expect(layout.papers.map(\.width) == [300, 224, 188])
+    #expect(layout.papers.allSatisfy { $0.maxY == 604 })
+  }
+
+  @Test(
+    "The empty window keeps everything inside and apart",
+    arguments: [(900, 548), (1100, 700), (1440, 848), (1920, 1028), (900, 1200), (2560, 1388)])
+  func emptySizes(width: Int, height: Int) {
+    let size = CGSize(width: width, height: height)
+    let layout = EmptyLayout(size: size, aspects: [1.3, 2.5, 0.7])
+    for paper in layout.papers {
+      #expect(CGRect(origin: .zero, size: size).contains(paper))
+      #expect(paper.minX >= layout.headline.x + layout.textWidth)
+    }
+    let across = layout.papers.sorted { $0.minX < $1.minX }
+    for (a, b) in zip(across, across.dropFirst()) { #expect(b.minX > a.maxX + 10) }
+    #expect(layout.textWidth > 200)
+  }
+
+  @Test("A page flies along an arc and arrives exactly")
+  func flight() {
+    let path = FlightPath(
+      start: CGRect(x: 0, y: 0, width: 600, height: 800), end: CGRect(x: 900, y: 400, width: 50, height: 65))
+    #expect(path.frame(at: 0) == path.start)
+    #expect(path.frame(at: 1) == path.end)
+    #expect(path.frame(at: 0.5).midY < (path.start.midY + path.end.midY) / 2)
+  }
+
+  @Test("The words count properly")
+  func counting() {
+    let words = Words.english.margin
+    #expect(words.leftToFill(5) == "Five left to fill")
+    #expect(words.leftToFill(1) == "One thing left")
+    #expect(words.leftToFill(0) == "Ready to send")
+    #expect(words.leftToFill(40) == "40 left to fill")
+    #expect(words.held(2, 1) == "Two details and a page are held back.")
+    #expect(words.held(0, 1) == "A page is held back.")
+    #expect(words.held(1, 0) == "One detail is held back.")
+    #expect(words.held(0, 3) == "Three pages are held back.")
+    #expect(words.held(0, 0) == nil)
+    #expect(words.below(3) == "3 more below")
+    #expect(words.further("page 2") == "Further down, page 2")
+  }
+
+  @Test("The confirmation says exactly what goes")
+  func forgetting() {
+    let some = ForgetRequest.everything(documents: 1, signatures: 2, details: 0)
+    #expect(some.goes == ["Your work on 1 document", "Your 2 signatures"])
+    #expect(ForgetRequest.document(name: "Statement").question == "Forget Statement?")
+    #expect(ForgetRequest.document(name: "Statement").goes.count == 3)
+  }
+
+  @Test("Each tool has its own letter", arguments: zip(TrayTool.allCases, ["d", "t", "f", "s", "b"]))
+  func letters(tool: TrayTool, key: String) {
+    #expect(String(tool.key) == key)
+    #expect(TrayTool(key: Character(key.uppercased())) == tool)
+  }
+
+  @MainActor
+  @Test("A long name gets a second line, and the note the height for it")
+  func noteHeights() {
+    let measure = NoteMeasure()
+    func height(_ kind: MarginNote.Kind, _ title: String, _ detail: String? = nil, scale: CGFloat = 1) -> CGFloat {
+      measure.height(
+        of: MarginNote(id: "a", kind: kind, title: title, detail: detail, anchor: 0), isActive: false, scale: scale)
+    }
+    #expect(height(.waiting, "City") == 34)
+    #expect(height(.suggestion("Port Ellery"), "City") == 36)
+    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years") == 55)
+    #expect(height(.heldPage(nil), "Page 3", "My notes") == 65)
+    #expect(height(.waiting, "City", scale: 1.45) > 40)
+  }
+}

@@ -1,0 +1,252 @@
+import AppKit
+import IOSurface
+import MarginCore
+import MarginUI
+
+/// One page on the desk: its picture, the blanks on it and its marks.
+///
+/// Everything in it is measured in points of the page from its top left, and one transform makes it
+/// as large as the zoom says. So while someone zooms only that changes, and the pictures follow
+/// until sharp ones are ready.
+@MainActor
+final class PageLayer {
+  let id: Page.ID
+  /// The sheet of paper. Its frame is the page's on the desk.
+  let paper = StillLayer()
+  private let content = StillLayer()
+  private let rough = StillLayer()
+  private let sharp = StillLayer()
+  private let blanks = StillLayer()
+  private let marks = StillLayer()
+  /// For ink that isn't a mark yet. It is measured like everything else here.
+  let live = StillLayer()
+
+  private let painter: PagePainter
+  private var page: Page
+  private var markLayers: [Mark.ID: MarkLayer] = [:]
+  private var blankLayers: [FormBlank.ID: BlankLayer] = [:]
+
+  private var grid: TileGrid?
+  private var tiles: [TileGrid.Cell: CALayer] = [:]
+  private var waiting: [TileGrid.Cell: Operation] = [:]
+  /// Pictures at the size before, which stay until the new ones cover what can be seen.
+  private var older: [CALayer] = []
+
+  init(_ page: Page, painter: PagePainter) {
+    id = page.id
+    self.page = page
+    self.painter = painter
+    paper.backgroundColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
+    paper.masksToBounds = true
+    content.anchorPoint = .zero
+    for layer in [rough, sharp, blanks, marks, live] { content.addSublayer(layer) }
+    rough.contentsGravity = .resize
+    paper.addSublayer(content)
+  }
+
+  var size: CGSize { page.size }
+
+  /// Lets go of everything that is still being drawn.
+  func discard() {
+    for operation in waiting.values { operation.cancel() }
+    waiting = [:]
+    paper.removeFromSuperlayer()
+  }
+
+  // MARK: Its place
+
+  /// - Parameter seconds: Shows how the page gets to its new place.
+  func place(_ sheet: DeskLayout.Sheet, moving seconds: Double? = nil) {
+    let middle = CGPoint(x: sheet.frame.midX, y: sheet.frame.midY)
+    let bounds = CGRect(origin: .zero, size: sheet.frame.size)
+    if let seconds, paper.superlayer != nil {
+      Glide.move(paper, to: middle, seconds: seconds)
+    } else {
+      paper.removeAnimation(forKey: "glide")
+      paper.position = middle
+    }
+    paper.bounds = bounds
+    content.bounds = CGRect(origin: .zero, size: page.size)
+    content.position = .zero
+    content.transform = CATransform3DMakeScale(sheet.scale.width, sheet.scale.height, 1)
+  }
+
+  // MARK: The picture
+
+  /// Shows another sheet of paper: the same page after it was turned or made straight.
+  func show(_ new: Page, rough picture: CGImage?) {
+    if new.look != page.look {
+      dropTiles()
+      older.forEach { $0.removeFromSuperlayer() }
+      older = []
+    }
+    page = new
+    if rough.contents == nil || picture != nil { rough.contents = picture }
+    rough.frame = CGRect(origin: .zero, size: page.size)
+  }
+
+  var hasRough: Bool { rough.contents != nil }
+
+  /// Asks for sharp pictures of what can be seen, and of what will be seen next.
+  ///
+  /// - Parameters:
+  ///   - visible: In points of the page from its top left.
+  ///   - ahead: The same, with what comes next. Beyond it pictures are dropped.
+  func sharpen(
+    for sheet: DeskLayout.Sheet, pixels: CGFloat, visible: CGRect, ahead: CGRect, isUrgent: Bool
+  ) {
+    let wanted = TileGrid(
+      width: Int((sheet.frame.width * pixels).rounded()),
+      height: Int((sheet.frame.height * pixels).rounded()))
+    if wanted != grid {
+      // Only what is complete is worth keeping under the new pictures.
+      let isComplete = waiting.isEmpty && !tiles.isEmpty
+      if isComplete || older.isEmpty {
+        older.forEach { $0.removeFromSuperlayer() }
+        older = Array(tiles.values)
+        tiles = [:]
+      }
+      dropTiles()
+      grid = wanted
+    }
+    guard let grid else { return }
+    let scale = CGSize(
+      width: CGFloat(grid.pixels.width) / page.size.width,
+      height: CGFloat(grid.pixels.height) / page.size.height)
+    func onGrid(_ rect: CGRect) -> CGRect {
+      CGRect(
+        x: rect.minX * scale.width, y: rect.minY * scale.height, width: rect.width * scale.width,
+        height: rect.height * scale.height)
+    }
+    let near = Set(grid.cells(in: onGrid(ahead)))
+    let seen = Set(grid.cells(in: onGrid(visible)))
+    for (cell, layer) in tiles where !near.contains(cell) {
+      layer.removeFromSuperlayer()
+      tiles[cell] = nil
+    }
+    for (cell, operation) in waiting where !near.contains(cell) {
+      operation.cancel()
+      waiting[cell] = nil
+    }
+    for cell in near where tiles[cell] == nil {
+      if let operation = waiting[cell] {
+        if isUrgent, seen.contains(cell) { operation.queuePriority = .veryHigh }
+        continue
+      }
+      let area = grid.area(of: cell)
+      let job = PagePainter.Job(
+        page: page, pixels: grid.pixels, area: area, isUrgent: isUrgent && seen.contains(cell))
+      waiting[cell] = painter.paint(job) { [weak self] tile in
+        self?.take(tile, for: cell, of: grid, scale: scale)
+      }
+    }
+    dropOlder(ifCovered: seen)
+    self.seen = seen
+  }
+
+  private var seen: Set<TileGrid.Cell> = []
+
+  private func take(
+    _ tile: PaintedTile, for cell: TileGrid.Cell, of grid: TileGrid, scale: CGSize
+  ) {
+    guard grid == self.grid else { return }
+    waiting[cell] = nil
+    Glide.still {
+      let layer = StillLayer()
+      let area = grid.area(of: cell)
+      layer.frame = CGRect(
+        x: area.minX / scale.width, y: area.minY / scale.height, width: area.width / scale.width,
+        height: area.height / scale.height)
+      layer.contents = tile.surface
+      sharp.addSublayer(layer)
+      tiles[cell] = layer
+      dropOlder(ifCovered: seen)
+    }
+  }
+
+  /// The page as it is shown, with its marks, if it is drawn as a whole.
+  func picture() -> CGImage? {
+    guard let grid, grid.columns == 1, grid.rows == 1, let tile = tiles.values.first?.contents,
+      let surface = tile as? IOSurface,
+      let context = CGContext(
+        data: nil, width: grid.pixels.width, height: grid.pixels.height, bitsPerComponent: 8,
+        bytesPerRow: surface.bytesPerRow, space: PagePainter.colours,
+        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+          | CGBitmapInfo.byteOrder32Little.rawValue), let memory = context.data
+    else { return nil }
+    surface.lock(options: .readOnly, seed: nil)
+    memcpy(memory, surface.baseAddress, surface.bytesPerRow * grid.pixels.height)
+    surface.unlock(options: .readOnly, seed: nil)
+    PagePainter.prepare(context)
+    context.scaleBy(
+      x: CGFloat(grid.pixels.width) / page.size.width,
+      y: CGFloat(grid.pixels.height) / page.size.height)
+    page.drawMarks(in: context)
+    return context.makeImage()
+  }
+
+  private func dropOlder(ifCovered seen: Set<TileGrid.Cell>) {
+    guard !older.isEmpty, seen.allSatisfy({ tiles[$0] != nil }) else { return }
+    older.forEach { $0.removeFromSuperlayer() }
+    older = []
+  }
+
+  private func dropTiles() {
+    for operation in waiting.values { operation.cancel() }
+    waiting = [:]
+    tiles.values.forEach { $0.removeFromSuperlayer() }
+    tiles = [:]
+    grid = nil
+  }
+
+  /// Whether everything that can be seen is sharp.
+  var isSharp: Bool { grid != nil && !seen.isEmpty && seen.allSatisfy { tiles[$0] != nil } }
+
+  // MARK: Marks
+
+  /// - Parameter moves: Shows how marks get from where they were to where they are.
+  func showMarks(of page: Page, pixels: CGFloat, visible: CGRect, moves: Bool) {
+    self.page = page
+    let shown = page.layers
+    let ids = Set(shown.map(\.id))
+    for (id, old) in markLayers where !ids.contains(id) {
+      markLayers[id] = nil
+      if moves { Glide.fadeOut(old.layer) } else { old.layer.removeFromSuperlayer() }
+    }
+    // From the top left to the bottom left, the way marks are measured.
+    let visible = CGRect(
+      x: visible.minX, y: page.size.height - visible.maxY, width: visible.width,
+      height: visible.height)
+    for (index, mark) in shown.enumerated() {
+      if let layer = markLayers[mark.id] {
+        layer.show(
+          mark, on: page.size, pixels: pixels, visible: visible,
+          moving: moves ? Motion.note.seconds : nil)
+        layer.layer.zPosition = CGFloat(index)
+        continue
+      }
+      let layer = MarkLayer(mark)
+      layer.show(mark, on: page.size, pixels: pixels, visible: visible)
+      layer.layer.zPosition = CGFloat(index)
+      marks.addSublayer(layer.layer)
+      markLayers[mark.id] = layer
+      if moves { Glide.fadeIn(layer.layer) }
+    }
+  }
+
+  // MARK: Blanks
+
+  func show(_ shown: [BlankLayer.Look]) {
+    let ids = Set(shown.map(\.blank.id))
+    for (id, layer) in blankLayers where !ids.contains(id) {
+      layer.layer.removeFromSuperlayer()
+      blankLayers[id] = nil
+    }
+    for look in shown {
+      let layer = blankLayers[look.blank.id] ?? BlankLayer()
+      if layer.layer.superlayer == nil { blanks.addSublayer(layer.layer) }
+      blankLayers[look.blank.id] = layer
+      layer.show(look, on: page.size)
+    }
+  }
+}

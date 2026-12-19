@@ -1,0 +1,27 @@
+import CoreGraphics
+import MarginUI
+import Observation
+
+/// Where the desk is scrolled to and how large it is shown, for the views that lie over it.
+@MainActor
+@Observable
+public final class DeskPlace {
+  public internal(set) var zoom: Double = 1
+  /// The point of the document at the top of the window, from the top of the first page.
+  public internal(set) var scroll: CGFloat = 0
+  /// How far wide paper is scrolled to the right.
+  public internal(set) var left: CGFloat = 0
+  /// From the left edge of the desk.
+  public internal(set) var marginLeft: CGFloat = 0
+  public internal(set) var paperMiddle: CGFloat = 0
+}
+
+/// What the margin shows. It is worked out when something changes, and not while scrolling.
+@MainActor
+@Observable
+public final class MarginState {
+  public internal(set) var head = MarginHead(title: "", detail: "")
+  public internal(set) var notes: [MarginNote] = []
+  public internal(set) var active: MarginNote.ID?
+  @ObservationIgnored var targets: [MarginNote.ID: NoteTarget] = [:]
+}

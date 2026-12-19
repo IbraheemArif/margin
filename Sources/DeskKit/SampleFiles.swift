@@ -1,0 +1,45 @@
+import Foundation
+import MarginApp
+
+/// The made-up documents as files, in a folder of their own.
+public struct SampleFiles {
+  public let folder: URL
+  public let form: URL
+  public let agreement: URL
+  public let statement: URL
+  public let invoice: URL
+
+  public init() throws {
+    folder = URL.temporaryDirectory.appending(path: "desk-check-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    form = folder.appending(path: "New patient.pdf")
+    agreement = folder.appending(path: "Rental agreement.pdf")
+    statement = folder.appending(path: "Statement.pdf")
+    invoice = folder.appending(path: "Invoice.pdf")
+    try Papers.form().write(to: form)
+    try Papers.agreement().write(to: agreement)
+    try Papers.statement().write(to: statement)
+    try Papers.invoice().write(to: invoice)
+  }
+
+  public func add(_ data: Data, named name: String) throws -> URL {
+    let file = folder.appending(path: name)
+    try data.write(to: file)
+    return file
+  }
+
+  public func delete() { try? FileManager.default.removeItem(at: folder) }
+}
+
+extension Engines {
+  /// The stand-ins, for a made-up person who has told the app her details.
+  public static func samples(hasSignature: Bool = false) -> Engines {
+    var engines = Engines.standIns()
+    engines.work = WorkInMemory(
+      details: [
+        .name: "Nora Ellis", .phone: "555-0104", .address: "14 Alder Lane, Apartment 3",
+        .city: "Port Ellery", .postcode: "PE4 7LN",
+      ], signatures: hasSignature ? [Writing.signature] : [])
+    return engines
+  }
+}

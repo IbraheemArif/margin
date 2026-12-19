@@ -1,0 +1,76 @@
+import Foundation
+
+/// The files that are handed to Mail, Messages or AirDrop.
+///
+/// Other apps can only take a file, so for a moment the copy has to be one. It lies in the sandbox,
+/// in a folder nobody else on this Mac can open, and is deleted when it isn't needed any more.
+@MainActor
+public final class Outbox {
+  private let root: URL
+  private var folders: [URL] = []
+
+  /// Every window has its own.
+  public init(in root: URL = Outbox.root) { self.root = root }
+
+  public nonisolated static var root: URL {
+    URL.temporaryDirectory.appending(path: "Copies", directoryHint: .isDirectory)
+  }
+
+  /// Writes a copy under a name that whoever receives it can make sense of.
+  public func file(for copy: CheckedCopy, named name: String) throws -> URL {
+    try Self.write(copy, named: name, in: newFolder())
+  }
+
+  private func newFolder() throws -> URL {
+    let folder = root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(
+      at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    folders.append(folder)
+    return folder
+  }
+
+  nonisolated static func write(_ copy: CheckedCopy, named name: String, in folder: URL) throws
+    -> URL
+  {
+    let file = folder.appending(path: fileName(for: name))
+    try write(copy, to: file)
+    return file
+  }
+
+  nonisolated static func write(_ copy: CheckedCopy, to file: URL) throws {
+    // Made closed from the start. Setting the rights afterwards would leave a moment in between.
+    guard
+      FileManager.default.createFile(
+        atPath: file.path, contents: copy.data, attributes: [.posixPermissions: 0o600])
+    else { throw CocoaError(.fileWriteUnknown) }
+  }
+
+  /// A name as a file can have it, and not one that hides it or leads elsewhere.
+  public nonisolated static func fileName(for name: String) -> String {
+    let allowed = name.map { "/:\\\0".contains($0) || $0.isNewline ? " " : $0 }
+    let plain = String(allowed).trimmingCharacters(in: .whitespaces.union(.init(charactersIn: ".")))
+    return (plain.isEmpty ? "Copy" : String(plain.prefix(120))) + ".pdf"
+  }
+
+  public var hasFiles: Bool { !folders.isEmpty }
+
+  /// Deletes what was handed over, after whoever took it has had time to read it.
+  public func empty(after delay: Duration = .zero) {
+    let gone = folders
+    folders = []
+    guard delay > .zero else { return Self.delete(gone) }
+    Task {
+      try? await Task.sleep(for: delay)
+      Self.delete(gone)
+    }
+  }
+
+  private nonisolated static func delete(_ folders: [URL]) {
+    for folder in folders { try? FileManager.default.removeItem(at: folder) }
+  }
+
+  /// Deletes what an earlier run of the app left behind, if it was stopped in the middle.
+  public nonisolated static func clear(_ root: URL = Outbox.root) {
+    try? FileManager.default.removeItem(at: root)
+  }
+}

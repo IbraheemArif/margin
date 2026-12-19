@@ -19,13 +19,23 @@ asked="$(plutil -convert xml1 -o - "$project/Resources/Margin.entitlements")"
 given="$(codesign --display --entitlements - --xml "$app" 2>/dev/null | plutil -convert xml1 -o - -)"
 [[ "$given" == "$asked" ]] || fail "The entitlements are $given and should be $asked."
 
+# The tools for developers are in none of the app's files.
+executable="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
+if strings -a "$executable" | grep -q -e "Harbour & Vale" -e "SampleFiles"; then
+  fail "The app holds the tools or the made-up documents for developers."
+fi
+# It has no code of its own that could use the network, also if the sandbox weren't there.
+if otool -L "$executable" | grep -q -e "Network.framework" -e "CFNetwork" -e "WebKit"; then
+  fail "The app is linked with something that uses the network."
+fi
+
 # Anything left from an older build would be signed along with the rest.
 found="$(cd "$app" && find . -type f | LC_ALL=C sort)"
 expected="./Contents/Info.plist
 ./Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
 ./Contents/Resources/AppIcon.icns
-./Contents/Resources/Linden Court - working packet.pdf
-./Contents/Resources/Wordmark.png
+./Contents/Resources/Fonts/MarginDisplay-OFL.txt
+./Contents/Resources/Fonts/MarginDisplay.ttf
 ./Contents/_CodeSignature/CodeResources"
 [[ "$found" == "$expected" ]] ||
   fail "The app holds other files than it should. Delete it and build again. Found: $found"

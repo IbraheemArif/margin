@@ -1,7 +1,5 @@
 import AppKit
+import MarginApp
 
-let app = NSApplication.shared
-let delegate = AppDelegate()
-app.delegate = delegate
-app.setActivationPolicy(.regular)
-app.run()
+// The app itself is in MarginApp, where the tests can reach it.
+MainActor.assumeIsolated { MarginApplication.run() }

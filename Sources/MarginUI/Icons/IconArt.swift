@@ -1,0 +1,70 @@
+import CoreGraphics
+
+/// The pictures on the controls, drawn on a 24 by 24 square.
+public enum IconArt: String, CaseIterable, Sendable {
+  case draw, text, fill, sign, blackOut
+  case find, previous, next, close, plus, minus, done
+  case pen, highlighter, arrow, box, circle
+  case down, up, intoPage
+
+  /// One line of an icon, and how it is drawn.
+  struct Line: Sendable {
+    var data: [String] = []
+    var ellipse: CGRect?
+    var rect: CGRect?
+    var width: CGFloat = IconArt.lineWidth
+    var isCutSquare = false
+    var opacity = 1.0
+    /// Drawn in pencil red when the tool is chosen.
+    var isMark = false
+  }
+
+  static let side: CGFloat = 24
+  static let lineWidth: CGFloat = 1.8
+
+  var lines: [Line] {
+    switch self {
+    case .draw:
+      [
+        Line(
+          data: ["m21.4 20.6-6.6-5M14.6 19l.2-3.4 3.4.2"], ellipse: CGRect(x: 2.6, y: 3.9, width: 14, height: 13.4),
+          isMark: true)
+      ]
+    case .text: [Line(data: ["M5 7.2V4.8h14v2.4M12 4.8v14.4M9.2 19.2h5.6"])]
+    case .fill: [Line(data: ["M3.5 18.6h17M3.5 5.4h6M6 10.4h1.6M12.4 14.6l7-9.2 1.8 1.4-7 9.2-2.4 1z"])]
+    case .sign:
+      [
+        Line(data: [
+          "M3.4 14.6C6.6 13 10.4 6.6 9 5 7.4 3.4 5.6 9.4 7 13.4c1 2.8 3 .6 4.2-1.8.4 2.2 1.2 2.8 2.6.8.6 1.8 1.6 2 "
+            + "2.8.4 1 1 2.2 1 3.8.2",
+          "M3 19.6h18",
+        ])
+      ]
+    case .blackOut:
+      [
+        Line(data: ["M3.5 5.2h17M3.5 18.8h10"]),
+        Line(data: ["M3.5 12h17"], width: 5.4, isCutSquare: true),
+      ]
+    case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]
+    case .previous: [Line(data: ["m6 14.6 6-6 6 6"])]
+    case .next: [Line(data: ["m6 9.4 6 6 6-6"])]
+    case .close: [Line(data: ["m6.6 6.6 10.8 10.8M17.4 6.6 6.6 17.4"])]
+    case .plus: [Line(data: ["M5.4 12h13.2M12 5.4v13.2"])]
+    case .minus: [Line(data: ["M5.4 12h13.2"])]
+    case .done: [Line(data: ["m4.6 12.8 4.8 5 10-11.4"])]
+    case .pen: [Line(data: ["M4 20c3-8 5-12 7-11s-3 7 0 7 4-8 9-11"])]
+    case .highlighter: [Line(data: ["M4 12h16"], width: 7, isCutSquare: true, opacity: 0.55)]
+    case .arrow: [Line(data: ["M4 19 20 6M11 5.4 20 6l-1.6 8.6"])]
+    case .box: [Line(rect: CGRect(x: 4, y: 6, width: 16, height: 12))]
+    case .circle: [Line(ellipse: CGRect(x: 3.4, y: 5.6, width: 17.2, height: 12.8))]
+    case .down: [Line(data: ["M12 5v13.6M6.4 13.2 12 18.8l5.6-5.6"])]
+    case .up: [Line(data: ["M12 19V5.4M6.4 10.8 12 5.2l5.6 5.6"])]
+    case .intoPage: [Line(data: ["M28 9.4 3 6.2M3 6.2l6.4-4M3 6.2l5.4 5.6"])]
+    }
+  }
+
+  /// The square, or for the note's arrow the box, that the lines are drawn in.
+  var canvas: CGSize {
+    self == .intoPage ? CGSize(width: 30, height: 14) : CGSize(width: Self.side, height: Self.side)
+  }
+}
