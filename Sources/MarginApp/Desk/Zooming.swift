@@ -134,7 +134,8 @@ extension DeskController {
     // takes as long.
     let end = CGPoint(x: log2(zoom) * 1000, y: 0)
     glider.go(
-      from: CGPoint(x: log2(layout.zoom) * 1000, y: 0), to: end, seconds: Motion.slip.seconds
+      .size, from: CGPoint(x: log2(layout.zoom) * 1000, y: 0), to: end,
+      seconds: Motion.slip.seconds, on: view.window?.screen
     ) { [weak self] place in
       let isDone = place == end
       self?.show(isDone ? zoom : pow(2, place.x / 1000), keeping: anchor)

@@ -10,13 +10,15 @@ import MarginCore
 public struct SampleForms: FormReading {
   public init() {}
 
-  public func blanks(on page: Page) async throws -> [FormBlank] {
+  private func form(on page: Page) -> Form? {
     // None of the samples is longer than that.
-    guard let (file, index) = page.source, file.pageCount <= 3 else { return [] }
+    guard let (file, index) = page.source, file.pageCount <= 3 else { return nil }
     let text = file.withPage(index) { $0.string ?? "" } ?? ""
-    guard let form = Self.forms.first(where: { $0.says.allSatisfy(text.contains) }) else {
-      return []
-    }
+    return Self.forms.first { $0.says.allSatisfy(text.contains) }
+  }
+
+  public func blanks(on page: Page) async throws -> [FormBlank] {
+    guard let form = form(on: page) else { return [] }
     return form.blanks.map { blank in
       var blank = blank
       blank.area = blank.area.applying(page.fromFile)
@@ -26,6 +28,8 @@ public struct SampleForms: FormReading {
   }
 
   public func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? {
+    // All the blanks of the samples are known, and the rest of them is bare paper.
+    guard form(on: page) == nil else { return nil }
     // People click on the line or a little above it. Nothing is known about how long it is.
     let width = min(200, page.size.width - point.x)
     guard width > 20, point.y > 10, point.y < page.size.height - 18 else { return nil }

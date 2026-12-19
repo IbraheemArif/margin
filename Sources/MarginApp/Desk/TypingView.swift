@@ -143,6 +143,8 @@ final class TypingView: NSTextView {
   }
 
   override func scrollWheel(with event: NSEvent) { nextResponder?.scrollWheel(with: event) }
+  // The desk decides what is in view. This view doesn't know where its letters are drawn.
+  override func scrollRangeToVisible(_ range: NSRange) {}
   override func magnify(with event: NSEvent) { nextResponder?.magnify(with: event) }
 
   // MARK: Keys that mean something else here

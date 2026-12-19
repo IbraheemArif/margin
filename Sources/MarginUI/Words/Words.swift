@@ -143,7 +143,11 @@ public struct Words: Sendable {
   public struct Signature: Sendable {
     public var title: String
     public var explanation: String
+    public var fingerExplanation: String
     public var finished: String
+    public var useFinger: String
+    public var useMouse: String
+    public var cancel: String
     public var clear: String
     public var keep: String
     public var pad: String

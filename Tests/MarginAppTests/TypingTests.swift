@@ -326,4 +326,92 @@ extension WindowTests {
       #expect(caret.width > caret.height, "the caret lies down with the letters")
     }
   }
+
+  // MARK: Looking elsewhere
+
+  @Test("Whoever scrolls away while typing stays there until the next letter")
+  func lookingElsewhere() async throws {
+    try await Desk.work(.form) { desk in
+      desk.hand.click(desk.hand.onPage(0, 150, 115))
+      desk.hand.type("Nor")
+      desk.hand.scroll(230)
+      desk.hand.settle(0.2)
+      let away = desk.desk.scrolledTo.y
+      #expect(away > 150)
+      // The notes pass under the pointer while the page is scrolled.
+      for (place, _) in desk.model.allBlanks {
+        desk.model.point(to: .blank(place))
+        desk.hand.settle(0.02)
+      }
+      desk.model.point(to: nil)
+      desk.hand.settle(0.2)
+      #expect(desk.desk.scrolledTo.y == away)
+      #expect(desk.model.typing != nil)
+      desk.hand.type("a")
+      desk.hand.settle(0.2)
+      #expect(desk.desk.scrolledTo.y < away)
+      #expect(desk.marks().first?.answer?.value == "Nora")
+    }
+  }
+
+  @Test("Bare paper is no blank, and a click on it puts the caret away")
+  func barePaper() async throws {
+    try await Desk.work(.form) { desk in
+      let count = desk.model.allBlanks.count
+      desk.hand.click(desk.hand.onPage(0, 150, 115))
+      desk.hand.settle(0.1)
+      #expect(desk.model.typing != nil)
+      desk.hand.click(desk.hand.onPage(0, 300, 600))
+      desk.hand.settle(0.2)
+      #expect(desk.model.typing == nil)
+      #expect(desk.model.activeBlank == nil)
+      #expect(desk.model.allBlanks.count == count)
+    }
+  }
+
+  @Test("A blank that was added and left empty is gone, and one with something in it stays")
+  func leftEmpty() async throws {
+    try await Desk.work(.statement) { desk in
+      desk.take("f")
+      let count = desk.model.allBlanks.count
+      desk.hand.click(desk.hand.onPage(0, 120, 600))
+      desk.hand.wait { desk.model.activeBlank != nil }
+      #expect(desk.model.allBlanks.count == count + 1)
+      desk.hand.press(.escape)
+      desk.hand.settle(0.1)
+      #expect(desk.model.allBlanks.count == count)
+      desk.hand.click(desk.hand.onPage(0, 120, 600))
+      desk.hand.wait { desk.model.activeBlank != nil }
+      desk.hand.type("Paid")
+      desk.hand.press(.escape)
+      desk.hand.settle(0.1)
+      #expect(desk.model.allBlanks.count == count + 1)
+      // Undone and done again, it can still be gone back to.
+      desk.model.undo()
+      desk.model.redo()
+      #expect(desk.model.allBlanks.count == count + 1)
+      #expect(desk.marks().contains { $0.answer?.value == "Paid" })
+    }
+  }
+
+  @Test("The first click on a window behind others puts the caret in a blank, and does nothing else")
+  func firstClick() async throws {
+    try await Desk.work(.form) { desk in
+      @MainActor func takes(_ x: CGFloat, _ y: CGFloat) -> Bool {
+        let place = desk.hand.onPage(0, x, y)
+        let window = desk.hand.window
+        let event = NSEvent.mouseEvent(
+          with: .leftMouseDown, location: CGPoint(x: place.x, y: window.frame.height - place.y),
+          modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+          eventNumber: 0, clickCount: 1, pressure: 1)
+        return desk.desk.view.acceptsFirstMouse(for: event)
+      }
+      #expect(takes(150, 115))
+      // Ticks change the document, and so would a tool.
+      #expect(!takes(468, 267))
+      #expect(!takes(300, 600))
+      desk.take("d")
+      #expect(!takes(150, 115))
+    }
+  }
 }

@@ -23,11 +23,19 @@ extension DeskController {
     return frame.hitTest(event.locationInWindow)?.isDescendant(of: view) == true
   }
 
+  /// Whether a press here does no more than put the caret in a blank.
+  func onlyPutsCaret(_ event: NSEvent) -> Bool {
+    guard isMeant(event), model.sheet == nil, model.tool == .fill || model.tool == nil,
+      let point = point(event), let blank = blank(at: point)
+    else { return false }
+    return blank.kind == .line || blank.kind == .block || blank.kind == .comb
+  }
+
   func pointerDown(_ event: NSEvent) {
     // A press that a view over the desk had no use for is passed on, and may end up here. It was
     // never meant for the page.
     guard isMeant(event) else { return }
-    glider.stop()
+    breakOff()
     if view.window?.firstResponder !== view { view.window?.makeFirstResponder(view) }
     guard let point = point(event), let sheet = sheet(of: point.page.id) else { return }
     if event.clickCount == 2, beginEditing(at: point) { return }
@@ -325,11 +333,10 @@ extension DeskController {
 
   private func glide(to y: CGFloat) {
     userScrolls()
-    guard !Glide.reducesMotion else { return scroll(to: CGPoint(x: origin.x, y: y)) }
-    let furthest = max(layout.size.height - viewport.height, 0)
+    let end = within(CGPoint(x: origin.x, y: y))
+    guard !Glide.reducesMotion else { return scroll(to: end) }
     glider.go(
-      from: origin, to: CGPoint(x: origin.x, y: min(max(y, 0), furthest)),
-      seconds: Motion.slip.seconds
+      .place, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
     ) { [weak self] point in self?.scroll(to: point) }
   }
 

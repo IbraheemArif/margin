@@ -11,6 +11,8 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Lea
   var isBesideTyping = false
   /// Takes everything, such as a sheet with a veil behind it.
   var takesAll = false
+  /// What scrolls and zooms when the pointer is over these views, if they don't themselves.
+  weak var scrollsThrough: NSView?
 
   init(_ content: Content) {
     super.init(rootView: OverlayRoot(content: content, areas: areas))
@@ -29,6 +31,22 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Lea
     let place = superview.map { convert(point, from: $0) } ?? point
     guard takesAll || areas.all.contains(where: { $0.contains(place) }) else { return nil }
     return super.hitTest(point)
+  }
+
+  override func scrollWheel(with event: NSEvent) {
+    if let scrollsThrough { scrollsThrough.scrollWheel(with: event) } else { super.scrollWheel(with: event) }
+  }
+
+  override func magnify(with event: NSEvent) {
+    if let scrollsThrough { scrollsThrough.magnify(with: event) } else { super.magnify(with: event) }
+  }
+
+  override func smartMagnify(with event: NSEvent) {
+    if let scrollsThrough {
+      scrollsThrough.smartMagnify(with: event)
+    } else {
+      super.smartMagnify(with: event)
+    }
   }
 
   override var mouseDownCanMoveWindow: Bool { false }

@@ -37,6 +37,10 @@ public final class DocumentWindow: NSWindow {
   package var isWorkedUnseen = false
   public override var isKeyWindow: Bool { isWorkedUnseen || super.isKeyWindow }
   public override var isMainWindow: Bool { isWorkedUnseen || super.isMainWindow }
+  /// macOS would bring it back onto the screen.
+  public override func constrainFrameRect(_ frame: NSRect, to screen: NSScreen?) -> NSRect {
+    isWorkedUnseen ? frame : super.constrainFrameRect(frame, to: screen)
+  }
   /// A window that could come to the front keeps the first click for doing so.
   public override var canBecomeKey: Bool { !isWorkedUnseen && super.canBecomeKey }
 

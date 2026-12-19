@@ -24,7 +24,8 @@ public struct SignaturePad: View {
 
   @Themed private var theme
   @State private var strokes: [InkStroke]
-  @State private var isFinished = false
+  /// Whether a finger on the trackpad writes without pressing. Only if it is asked for.
+  @State private var takesFinger = false
 
   /// - Parameters:
   ///   - onKeep: The strokes as drawn, in points of the pad with the origin at its top left.
@@ -54,14 +55,14 @@ public struct SignaturePad: View {
   public var body: some View {
     let words = Words.current.signature
     VStack(spacing: 0) {
-      SheetHeading(title: words.title, detail: isFinished ? words.finished : words.explanation)
+      SheetHeading(title: words.title, detail: explanation)
         .padding(EdgeInsets(top: 28, leading: 32, bottom: 0, trailing: 32))
-        .animation(theme.animation(.hover), value: isFinished)
+        .animation(theme.animation(.hover), value: explanation)
 
-      SignatureCanvas(strokes: strokes, lineInset: Self.lineInset) { stroke in
+      SignatureCanvas(strokes: strokes, lineInset: Self.lineInset, takesFinger: takesFinger) { stroke in
         strokes.append(stroke)
-      } onHold: { isHolding in
-        if !strokes.isEmpty { isFinished = !isHolding }
+      } onFingerDone: {
+        takesFinger = false
       }
       .frame(height: 238)
       .background(alignment: .bottom) {
@@ -78,14 +79,15 @@ public struct SignaturePad: View {
       if !kept.isEmpty { keptRow }
 
       HStack(spacing: 8) {
-        MarginButton(words.clear, kind: .outlineOnPaper) {
-          strokes = []
-          isFinished = false
+        MarginButton(words.cancel, kind: .outlineOnPaper, action: onClose)
+        MarginButton(takesFinger ? words.useMouse : words.useFinger, kind: .outlineOnPaper) {
+          takesFinger.toggle()
         }
-        .disabled(strokes.isEmpty)
         Spacer()
-        MarginButton(words.keep, kind: .deep, key: .main) { onKeep(strokes) }
+        MarginButton(words.clear, kind: .outlineOnPaper) { strokes = [] }
           .disabled(strokes.isEmpty)
+        MarginButton(words.keep, kind: .deep, key: .main) { onKeep(strokes) }
+          .disabled(!isSignature)
       }
       .padding(EdgeInsets(top: 15, leading: 18, bottom: 15, trailing: 18))
       .background(Palette.paperFoot.color)
@@ -96,6 +98,21 @@ public struct SignaturePad: View {
   }
 
   private static let lineInset: CGFloat = 60
+
+  private var explanation: String {
+    let words = Words.current.signature
+    if takesFinger { return words.fingerExplanation }
+    return isSignature ? words.finished : words.explanation
+  }
+
+  /// A click by mistake leaves a dot, and nobody is called that.
+  private var isSignature: Bool {
+    let points = strokes.flatMap(\.points)
+    guard let left = points.map(\.x).min(), let right = points.map(\.x).max(),
+      let top = points.map(\.y).min(), let foot = points.map(\.y).max()
+    else { return false }
+    return max(right - left, foot - top) > 24
+  }
 
   private var keptRow: some View {
     VStack(alignment: .leading, spacing: 8) {

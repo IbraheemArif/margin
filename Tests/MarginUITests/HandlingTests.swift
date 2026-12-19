@@ -168,13 +168,13 @@ struct HandlingTests {
     #expect(desk.log == ["go a", "use a"])
   }
 
-  @Test("The pad takes ink from a mouse, and a key says it is done")
+  @Test("The pad takes ink only while the button is pressed, and never holds the pointer")
   func pad() async throws {
     var strokes: [InkStroke] = []
-    var holds: [Bool] = []
+    var ends = 0
     let pad = SignatureCanvasView(frame: CGRect(x: 0, y: 0, width: 640, height: 238))
     pad.onStroke = { strokes.append($0) }
-    pad.onHold = { holds.append($0) }
+    pad.onFingerDone = { ends += 1 }
     let window = NSWindow(contentRect: pad.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = pad
@@ -184,6 +184,9 @@ struct HandlingTests {
           with: type, location: CGPoint(x: x, y: y), modifierFlags: [], timestamp: time, windowNumber: 0, context: nil,
           eventNumber: 0, clickCount: 1, pressure: 1))
     }
+    // Moving over it draws nothing.
+    for step in 1...20 { pad.mouseMoved(with: try mouse(.mouseMoved, 100 + CGFloat(step), 100, 0.5)) }
+    #expect(strokes.isEmpty && (pad.layer?.sublayers?.count ?? 0) == 0)
     pad.mouseDown(with: try mouse(.leftMouseDown, 100, 100, 1))
     for step in 1...80 {
       pad.mouseDragged(with: try mouse(.leftMouseDragged, 100 + CGFloat(step) * 4, 100, 1 + Double(step) / 90))
@@ -200,10 +203,24 @@ struct HandlingTests {
         with: .keyDown, location: .zero, modifierFlags: [], timestamp: 3, windowNumber: 0, context: nil,
         characters: "x", charactersIgnoringModifiers: "x", isARepeat: false, keyCode: 7))
     pad.keyDown(with: key)
-    #expect(holds == [false])
+    #expect(ends == 0)
+    // Far outside, the ink stays on the pad.
+    pad.mouseDown(with: try mouse(.leftMouseDown, 300, 100, 4))
+    pad.mouseDragged(with: try mouse(.leftMouseDragged, 2_000, -900, 4.1))
+    pad.mouseUp(with: try mouse(.leftMouseUp, 2_000, -900, 4.2))
+    let far = try #require(strokes.last)
+    #expect(far.points.allSatisfy { (-1...641).contains($0.x) && (-41...239).contains($0.y) })
+    // Writing with a finger is asked for, and a key or a press ends it without a mark.
+    pad.takesFinger = true
+    pad.keyDown(with: key)
+    #expect(ends == 1)
+    pad.mouseDown(with: try mouse(.leftMouseDown, 200, 100, 5))
+    pad.mouseUp(with: try mouse(.leftMouseUp, 200, 100, 5.1))
+    #expect(ends == 2)
+    #expect(strokes.count == 2)
     // The clean outline replaces the parts it was drawn with.
     try await Task.sleep(for: .milliseconds(200))
-    #expect(pad.layer?.sublayers?.count == 1)
+    #expect(pad.layer?.sublayers?.count == 2)
     pad.show([])
     #expect((pad.layer?.sublayers?.count ?? 0) == 0)
   }

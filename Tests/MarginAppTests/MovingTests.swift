@@ -41,6 +41,98 @@ extension WindowTests {
     }
   }
 
+  @Test("A wheel glides from step to step and ends where its steps add up to")
+  func wheel() async throws {
+    try await Desk.work(.agreement) { desk in
+      var places: [CGFloat] = []
+      for _ in 0..<6 {
+        desk.hand.wheel(1)
+        for _ in 0..<4 {
+          desk.hand.settle(0.01)
+          places.append(desk.desk.scrolledTo.y)
+        }
+      }
+      desk.hand.wait { !desk.desk.isMoving }
+      places.append(desk.desk.scrolledTo.y)
+      #expect(desk.desk.scrolledTo.y == 288)
+      #expect(places == places.sorted())
+      #expect(Set(places).count > 10)
+      // The other way, before it has come to rest.
+      desk.hand.wheel(2)
+      desk.hand.settle(0.05)
+      desk.hand.wheel(-4)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.scrolledTo.y == 192)
+    }
+  }
+
+  @Test("A wheel that is turned quickly stays inside the document")
+  func wheelEnds() async throws {
+    try await Desk.work(.agreement) { desk in
+      let layout = desk.desk.currentLayout
+      let end = layout.size.height - layout.viewport.height
+      for (steps, place) in [(Int32(40), end), (-40, 0)] {
+        for _ in 0..<12 {
+          desk.hand.wheel(steps)
+          desk.hand.settle(0.01)
+          #expect((0...end + 1).contains(desk.desk.scrolledTo.y))
+        }
+        desk.hand.wait { !desk.desk.isMoving }
+        #expect(abs(desk.desk.scrolledTo.y - place) <= 1)
+      }
+    }
+  }
+
+  @Test("The pages scroll wherever the pointer rests on them, also on the tray")
+  func scrollingOverParts() async throws {
+    try await Desk.work(.agreement) { desk in
+      let window = desk.hand.window.frame
+      let tray = CGPoint(x: 640, y: window.height - 45)
+      for (index, place) in [CGPoint(x: 600, y: 400), CGPoint(x: 1150, y: 500), tray].enumerated() {
+        let before = desk.desk.scrolledTo.y
+        desk.hand.wheel(1, at: place)
+        desk.hand.wait { !desk.desk.isMoving }
+        #expect(desk.desk.scrolledTo.y == before + 48, "place \(index)")
+        desk.hand.scroll(30, at: place)
+        desk.hand.settle()
+        #expect(desk.desk.scrolledTo.y == before + 78, "place \(index)")
+      }
+      let zoom = desk.desk.place.zoom
+      desk.hand.pinch(by: 1.5, at: tray)
+      #expect(abs(desk.desk.place.zoom - zoom * 1.5) < 0.05)
+    }
+  }
+
+  @Test("Fingers on the trackpad take over from the wheel, and a push runs on and comes to rest")
+  func pushing() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.hand.wheel(10)
+      desk.hand.settle(0.03)
+      desk.hand.swipe([10, 20, 30, 30, 20], runningOn: [18, 14, 10, 6, 3, 1])
+      let rest = desk.desk.scrolledTo.y
+      desk.hand.settle(0.4)
+      #expect(desk.desk.scrolledTo.y == rest)
+      #expect(rest > 100)
+      desk.hand.swipe([40, 900, 900, 900], runningOn: [600, 400, 200, 80, 20])
+      desk.hand.settle(1)
+      let layout = desk.desk.currentLayout
+      #expect(abs(desk.desk.scrolledTo.y - (layout.size.height - layout.viewport.height)) <= 1)
+      #expect(desk.desk.place.scroll == desk.desk.scrolledTo.y - layout.paperTop)
+    }
+  }
+
+  @Test("Scrolling while the pages change their size leaves them at the size that was chosen")
+  func scrollingWhileZooming() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.desk.setZoom(2, isGentle: true)
+      desk.hand.settle(0.04)
+      desk.hand.wheel(1)
+      #expect(desk.desk.place.zoom == 2)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.place.zoom == 2)
+    }
+  }
+
   // MARK: Zooming
 
   @Test("A pinch keeps the paper under the fingers")

@@ -94,6 +94,7 @@ extension DocumentModel {
 
   public func endTyping() {
     guard typing != nil || activeBlank != nil else { return }
+    if let activeBlank { forgetIfUnused(activeBlank) }
     typing = nil
     activeBlank = nil
     typingPace.rest()

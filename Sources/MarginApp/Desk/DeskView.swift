@@ -24,8 +24,11 @@ public final class DeskView: NSView {
   public override var isFlipped: Bool { true }
   public override var acceptsFirstResponder: Bool { true }
   public override var mouseDownCanMoveWindow: Bool { false }
-  // A click that brings the window to the front must not draw on the page as well.
-  public override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+  // A click that brings the window to the front must not draw on the page as well. But it may put
+  // the caret in a blank, which changes nothing and saves a second click.
+  public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+    event.map { controller?.onlyPutsCaret($0) == true } ?? false
+  }
   // Scrolling happens on the main thread, so that the margin is never a frame behind the paper.
   public override class var isCompatibleWithResponsiveScrolling: Bool { false }
 
@@ -117,6 +120,12 @@ public final class DeskScrollView: NSScrollView {
   public override func scrollWheel(with event: NSEvent) {
     if event.modifierFlags.contains(.command) {
       controller?.zoom(withScroll: event)
+      return
+    }
+    // The fingers on a trackpad move the paper themselves. A wheel goes round in steps, and the
+    // paper would jump with each of them.
+    if !event.hasPreciseScrollingDeltas, event.phase.isEmpty, event.momentumPhase.isEmpty {
+      controller?.turnWheel(event)
       return
     }
     controller?.userScrolls()

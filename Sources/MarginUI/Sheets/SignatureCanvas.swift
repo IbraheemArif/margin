@@ -1,14 +1,21 @@
 import AppKit
 import SwiftUI
 
-/// The part of the pad that takes ink. It is AppKit because only a view there can see where on the trackpad a finger
-/// is, and it draws straight into layers so that ink never waits for SwiftUI.
+/// The part of the pad that takes ink, while the button of the mouse or the trackpad is pressed.
+///
+/// A finger that only lies on the trackpad draws nothing, unless the person chose to write that way. Even then the
+/// pointer is held still for no longer than the finger is down, so it can never be trapped.
+///
+/// It is AppKit because only a view there can see where on the trackpad a finger is, and it draws straight into layers
+/// so that ink never waits for SwiftUI.
 struct SignatureCanvas: NSViewRepresentable {
   let strokes: [InkStroke]
   let lineInset: CGFloat
+  /// Whether a finger on the trackpad writes without pressing.
+  let takesFinger: Bool
   let onStroke: (InkStroke) -> Void
-  /// True while the trackpad draws and the pointer is held still.
-  let onHold: (Bool) -> Void
+  /// A key or a press ended writing with the finger.
+  let onFingerDone: () -> Void
 
   func makeNSView(context: Context) -> SignatureCanvasView {
     SignatureCanvasView()
@@ -17,7 +24,8 @@ struct SignatureCanvas: NSViewRepresentable {
   func updateNSView(_ view: SignatureCanvasView, context: Context) {
     view.lineInset = lineInset
     view.onStroke = onStroke
-    view.onHold = onHold
+    view.onFingerDone = onFingerDone
+    view.takesFinger = takesFinger
     view.show(strokes)
   }
 
@@ -29,7 +37,13 @@ struct SignatureCanvas: NSViewRepresentable {
 final class SignatureCanvasView: NSView {
   var lineInset: CGFloat = 60
   var onStroke: (InkStroke) -> Void = { _ in }
-  var onHold: (Bool) -> Void = { _ in }
+  var onFingerDone: () -> Void = {}
+  var takesFinger = false {
+    didSet {
+      guard takesFinger != oldValue else { return }
+      if takesFinger { bringPointer() } else { finishStroke() }
+    }
+  }
 
   /// One layer for each finished line.
   private var inkLayers: [CAShapeLayer] = []
@@ -45,9 +59,8 @@ final class SignatureCanvasView: NSView {
   private var finger: (any NSCopying & NSObjectProtocol)?
   private var startTime = 0.0
   private var isHolding = false
-  /// A key was pressed. From then on the finger moves the pointer again, to reach the buttons, and draws nothing until
-  /// the pad is clicked or cleared.
-  private var isFinished = false
+  /// How far above its own area ink may go.
+  private static let overshoot: CGFloat = 40
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -83,7 +96,6 @@ final class SignatureCanvasView: NSView {
   func show(_ strokes: [InkStroke]) {
     guard strokes != self.strokes else { return }
     self.strokes = strokes
-    if strokes.isEmpty { isFinished = false }
     inkLayers.forEach { $0.removeFromSuperlayer() }
     inkLayers = strokes.map { stroke in
       let layer = makeLayer()
@@ -104,20 +116,17 @@ final class SignatureCanvasView: NSView {
     centre.addObserver(
       self, selector: #selector(lostWindow), name: NSApplication.didResignActiveNotification, object: nil)
     window.makeFirstResponder(self)
-    // After the sheet has its place.
-    DispatchQueue.main.async { [weak self] in self?.bringPointer() }
   }
 
   override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
 
-  @objc private func lostWindow() {
-    cancelStroke()
-    letGo()
-  }
+  /// What was written so far stays.
+  @objc private func lostWindow() { finishStroke() }
 
   // MARK: The pointer
 
-  /// Touches go to the view under the pointer. Without this, the first thing a finger would do is look for the pad.
+  /// Touches go to the view under the pointer, which was on a button just now. This happens only when someone chooses to
+  /// write with a finger. Nothing else may move the pointer.
   private func bringPointer() {
     guard let window, window.isKeyWindow, window.isVisible, NSApp.isActive, let primary = NSScreen.screens.first
     else { return }
@@ -126,13 +135,12 @@ final class SignatureCanvasView: NSView {
     CGWarpMouseCursorPosition(CGPoint(x: frame.midX, y: primary.frame.maxY - frame.midY))
   }
 
-  /// Keeps the pointer still and out of sight while the finger draws with it.
+  /// Keeps the pointer still and out of sight while a finger writes, and not a moment longer.
   private func hold() {
     guard !isHolding else { return }
     isHolding = true
     CGAssociateMouseAndMouseCursorPosition(0)
     NSCursor.hide()
-    onHold(true)
   }
 
   func letGo() {
@@ -140,7 +148,6 @@ final class SignatureCanvasView: NSView {
     isHolding = false
     CGAssociateMouseAndMouseCursorPosition(1)
     NSCursor.unhide()
-    onHold(false)
   }
 
   // MARK: The trackpad
@@ -152,7 +159,8 @@ final class SignatureCanvasView: NSView {
       if touching.count > 1, event.timestamp - startTime < 0.08 { cancelStroke() }
       return
     }
-    guard !isFinished, window?.isKeyWindow == true, touching.count == 1, let touch = touching.first, isTrackpad(touch)
+    guard takesFinger, pen == nil, window?.isKeyWindow == true, touching.count == 1, let touch = touching.first,
+      isTrackpad(touch)
     else { return }
     hold()
     finger = touch.identity
@@ -166,12 +174,11 @@ final class SignatureCanvasView: NSView {
 
   override func touchesEnded(with event: NSEvent) {
     guard mine(event.touches(matching: .ended, in: self)) != nil else { return }
-    finger = nil
-    end()
+    finishStroke()
   }
 
   override func touchesCancelled(with event: NSEvent) {
-    finger = nil
+    guard finger != nil else { return }
     cancelStroke()
   }
 
@@ -191,26 +198,32 @@ final class SignatureCanvasView: NSView {
   // MARK: Mouse and pen
 
   override func mouseDown(with event: NSEvent) {
-    // Pressing the trackpad while drawing on it is not a second way to draw.
-    guard !isHolding else { return }
     window?.makeFirstResponder(self)
-    guard !isFinished else {
-      isFinished = false
+    guard !takesFinger else {
+      // Pressing is how to stop writing with a finger.
+      finishStroke()
+      onFingerDone()
       return
     }
     NSEvent.isMouseCoalescingEnabled = false
-    begin(at: convert(event.locationInWindow, from: nil), time: event.timestamp, pressure: pressure(of: event))
+    begin(at: location(of: event), time: event.timestamp, pressure: pressure(of: event))
   }
 
   override func mouseDragged(with event: NSEvent) {
-    guard !isHolding else { return }
-    extend(to: convert(event.locationInWindow, from: nil), time: event.timestamp, pressure: pressure(of: event))
+    guard finger == nil else { return }
+    extend(to: location(of: event), time: event.timestamp, pressure: pressure(of: event))
   }
 
   override func mouseUp(with event: NSEvent) {
-    guard !isHolding else { return }
-    NSEvent.isMouseCoalescingEnabled = true
-    end()
+    guard finger == nil else { return }
+    finishStroke()
+  }
+
+  /// Ink stays on the pad when the hand goes beyond it.
+  private func location(of event: NSEvent) -> CGPoint {
+    let place = convert(event.locationInWindow, from: nil)
+    return CGPoint(
+      x: min(max(place.x, 0), bounds.width), y: min(max(place.y, -Self.overshoot), bounds.height))
   }
 
   private func pressure(of event: NSEvent) -> Double? {
@@ -221,13 +234,12 @@ final class SignatureCanvasView: NSView {
 
   override func keyDown(with event: NSEvent) {
     // Tab still goes on to the buttons.
-    guard event.charactersIgnoringModifiers != "\t", isHolding || !strokes.isEmpty else {
+    guard takesFinger, event.charactersIgnoringModifiers != "\t" else {
       super.keyDown(with: event)
       return
     }
-    end()
-    isFinished = isHolding
-    if isHolding { letGo() } else { onHold(false) }
+    finishStroke()
+    onFingerDone()
   }
 
   // MARK: Ink
@@ -262,6 +274,14 @@ final class SignatureCanvasView: NSView {
     draw(to: points.count - 1)
   }
 
+  /// Ends the line where it is, and gives the pointer back.
+  private func finishStroke() {
+    NSEvent.isMouseCoalescingEnabled = true
+    finger = nil
+    letGo()
+    end()
+  }
+
   private func end() {
     guard var pen else { return }
     let stroke = pen.finish()
@@ -286,6 +306,7 @@ final class SignatureCanvasView: NSView {
   }
 
   private func cancelStroke() {
+    letGo()
     pen = nil
     finger = nil
     liveLayers.forEach { $0.removeFromSuperlayer() }

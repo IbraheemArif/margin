@@ -82,11 +82,13 @@ final class TypingController {
     guard !isTaking, let view else { return }
     model.type(view.string)
     place()
+    followCaret()
   }
 
   func selectionChanged() {
     guard !isTaking else { return }
     showCaret()
+    followCaret()
   }
 
   /// Undo, a suggestion or the size of the letters changed the text from outside.
@@ -106,6 +108,7 @@ final class TypingController {
       isTaking = false
     }
     place()
+    followCaret()
   }
 
   // MARK: Places
@@ -164,18 +167,26 @@ final class TypingController {
         ? []
         : geometry.areas(of: range.location..<range.location + range.length).map(sheet.onDesk)
     }
-    var caret: CGRect?
-    if range.length == 0, let line = geometry.caret(before: range.location) {
-      let place = sheet.onDesk(line)
-      let width = max(1.5, min(1.4 * sheet.scale.width, 3))
-      // Turned words have a caret that lies down.
-      caret =
-        place.height >= place.width
-        ? CGRect(x: place.midX - width / 2, y: place.minY, width: width, height: place.height)
-        : CGRect(x: place.minX, y: place.midY - width / 2, width: place.width, height: width)
-    }
     desk.overlay.showTyping(caret: caret, selected: letters(range), marked: letters(marked))
-    if let caret, !caret.isNull { view.scrollsTo(caret, in: desk) }
+  }
+
+  /// Where the caret is on the desk. There is none while something is selected.
+  private var caret: CGRect? {
+    guard let view, let sheet, let geometry else { return nil }
+    let range = view.selectedRange()
+    guard range.length == 0, let line = geometry.caret(before: range.location) else { return nil }
+    let place = sheet.onDesk(line)
+    let width = max(1.5, min(1.4 * sheet.scale.width, 3))
+    // Turned words have a caret that lies down.
+    return place.height >= place.width
+      ? CGRect(x: place.midX - width / 2, y: place.minY, width: width, height: place.height)
+      : CGRect(x: place.minX, y: place.midY - width / 2, width: place.width, height: width)
+  }
+
+  /// Brings the caret back into view, and only when someone types or moves it. Whoever scrolls away
+  /// to look something up stays there, whatever else changes meanwhile.
+  private func followCaret() {
+    if let caret, !caret.isNull { view?.scrollsTo(caret, in: desk) }
   }
 
   private func onPage(_ point: NSPoint) -> CGPoint? {

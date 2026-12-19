@@ -91,6 +91,8 @@ extension DocumentModel {
 
   public func goToBlank(_ place: BlankPlace?, isGentle: Bool = true) {
     if typing != nil { endTyping() }
+    // It may have been one that was added and left empty.
+    let place = place.flatMap { blank(at: $0) == nil ? nil : $0 }
     if let place, tool != .fill, blank(at: place)?.kind != .signature { tool = .fill }
     selectedMark = nil
     activeBlank = place
@@ -210,6 +212,18 @@ extension DocumentModel {
       guard let found = try? await engines.forms.blank(at: point, on: page) else { return }
       self?.add(found, on: page)
     }
+  }
+
+  /// A blank someone added and then left empty is gone again. It can't be seen, so nobody could
+  /// take it away.
+  func forgetIfUnused(_ place: BlankPlace) {
+    guard let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }),
+      answer(in: place) == nil,
+      // What was undone may come back, and needs its blank.
+      !packet.canRedo
+    else { return }
+    blankChanges.added[place.page]?.remove(at: index)
+    keepSoon()
   }
 
   private func add(_ found: FormBlank, on page: Page) {

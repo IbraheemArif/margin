@@ -272,12 +272,9 @@ public final class DeskController: NSObject, DeskShowing {
   private var startingPoint: CGPoint { .zero }
 
   func scroll(to point: CGPoint) {
-    let furthest = CGPoint(
-      x: max(layout.size.width - viewport.width, 0), y: max(layout.size.height - viewport.height, 0)
-    )
+    let place = within(point)
     let point = CGPoint(
-      x: (min(max(point.x, 0), furthest.x) * pixels).rounded() / pixels,
-      y: (min(max(point.y, 0), furthest.y) * pixels).rounded() / pixels)
+      x: (place.x * pixels).rounded() / pixels, y: (place.y * pixels).rounded() / pixels)
     scrollView.contentView.setBoundsOrigin(point)
     scrollView.reflectScrolledClipView(scrollView.contentView)
   }
@@ -342,8 +339,46 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// The person scrolls, so nothing else may.
   func userScrolls() {
-    glider.stop()
+    breakOff()
     chosenPage = nil
+  }
+
+  /// Ends what moves by itself. Pages on their way to another size get there at once, because
+  /// nobody asked for a size in between.
+  func breakOff() {
+    if glider.purpose == .size { glider.finish() } else { glider.stop() }
+  }
+
+  /// How far one step of a wheel goes. macOS counts in lines, and says more of them for a wheel
+  /// that is turned quickly, but less than one for a slow step.
+  private static let wheelStep: CGFloat = 48
+
+  /// A step of a mouse wheel. The paper glides there, and goes on gliding with the next step.
+  func turnWheel(_ event: NSEvent) {
+    let isTurning = glider.isMoving && glider.purpose == .wheel
+    if !isTurning { userScrolls() }
+    func way(_ lines: CGFloat, _ room: CGFloat) -> CGFloat {
+      guard lines != 0 else { return 0 }
+      let distance = min(max(abs(lines), 1) * Self.wheelStep, room * 0.8)
+      return lines > 0 ? -distance : distance
+    }
+    let start = isTurning ? glider.goal : origin
+    let end = within(
+      CGPoint(
+        x: start.x + way(event.scrollingDeltaX, viewport.width),
+        y: start.y + way(event.scrollingDeltaY, viewport.height)))
+    guard end != origin else { return }
+    guard !Glide.reducesMotion else { return scroll(to: end) }
+    glider.go(
+      .wheel, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
+    ) { [weak self] point in self?.scroll(to: point) }
+  }
+
+  /// The nearest place that can be scrolled to.
+  func within(_ point: CGPoint) -> CGPoint {
+    CGPoint(
+      x: min(max(point.x, 0), max(layout.size.width - viewport.width, 0)),
+      y: min(max(point.y, 0), max(layout.size.height - viewport.height, 0)))
   }
 
   /// Draws sharp pictures once nothing has moved for a moment.
@@ -471,12 +506,9 @@ public final class DeskController: NSObject, DeskShowing {
       glider.stop()
       return scroll(to: point)
     }
-    let furthest = CGPoint(
-      x: max(layout.size.width - viewport.width, 0), y: max(layout.size.height - viewport.height, 0)
-    )
-    let end = CGPoint(x: min(max(point.x, 0), furthest.x), y: min(max(point.y, 0), furthest.y))
-    glider.go(from: origin, to: end, seconds: Motion.travel.seconds) { [weak self] point in
-      self?.scroll(to: point)
-    }
+    glider.go(
+      .place, from: origin, to: within(point), seconds: Motion.travel.seconds,
+      on: view.window?.screen
+    ) { [weak self] point in self?.scroll(to: point) }
   }
 }

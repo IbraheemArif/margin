@@ -5,7 +5,8 @@ import MarginUI
 
 /// Works a real window the way a person would: with a pointer, a keyboard and a trackpad.
 ///
-/// The window is transparent and in no one's way, and gets real events. Nothing is called that a
+/// The window gets real events. It can't be seen, lies behind all others with one point of it on the
+/// screen, and never takes a click or a key from whoever works at this Mac meanwhile. Nothing is called that a
 /// person couldn't reach.
 @MainActor
 public final class Hand {
@@ -15,13 +16,18 @@ public final class Hand {
   private var time = ProcessInfo.processInfo.systemUptime
 
   public init(_ windows: Windows, size: CGSize = Measure.openingWindow) {
-    NSApplication.shared.setActivationPolicy(.accessory)
+    NSApplication.shared.setActivationPolicy(.prohibited)
     controller = windows.make()
     unsafeWindow = controller.window ?? NSWindow()
-    window.alphaValue = 0
-    window.setContentSize(size)
-    window.orderFrontRegardless()
     (window as? DocumentWindow)?.isWorkedUnseen = true
+    window.alphaValue = 0
+    window.ignoresMouseEvents = true
+    window.setContentSize(size)
+    // macOS scrolls only what is on a screen, so a corner of it has to be.
+    let screen = NSScreen.main?.frame ?? .zero
+    window.setFrameOrigin(
+      CGPoint(x: screen.minX - window.frame.width + 1, y: screen.minY - window.frame.height + 1))
+    window.orderBack(nil)
     settle()
   }
 
@@ -263,14 +269,50 @@ public final class Hand {
         wheel2: Int32(-across), wheel3: 0)
     else { return }
     event.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
-    if let scroll = NSEvent(cgEvent: event) {
-      let target = place ?? CGPoint(x: window.frame.width / 2, y: window.frame.height / 2)
-      let hit = window.contentView?.superview?.hitTest(
-        CGPoint(x: target.x, y: window.frame.height - target.y))
-      (hit ?? desk.scrollView).scrollWheel(
-        with: PlacedEvent(
-          scroll, at: CGPoint(x: target.x, y: window.frame.height - target.y), window))
+    send(event, at: place)
+  }
+
+  /// One step of the wheel of a mouse, or several at once if it is turned quickly. Positive goes down
+  /// the page.
+  public func wheel(_ steps: Int32, at place: CGPoint? = nil) {
+    guard
+      let event = CGEvent(
+        scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -steps, wheel2: 0,
+        wheel3: 0)
+    else { return }
+    send(event, at: place)
+  }
+
+  /// Two fingers pushing the page and letting it go, as a trackpad reports it: they touch, they
+  /// move, they are lifted, and the page runs on by itself.
+  public func swipe(_ distances: [CGFloat], runningOn: [CGFloat] = [], at place: CGPoint? = nil) {
+    func report(_ distance: CGFloat, phase: Int64, momentum: Int64) {
+      guard
+        let event = CGEvent(
+          scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance),
+          wheel2: 0, wheel3: 0)
+      else { return }
+      event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+      event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+      event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+      send(event, at: place)
+      RunLoop.main.run(until: Date().addingTimeInterval(0.004))
     }
+    report(0, phase: 1, momentum: 0)
+    for distance in distances { report(distance, phase: 2, momentum: 0) }
+    report(0, phase: 4, momentum: 0)
+    for (index, distance) in runningOn.enumerated() {
+      report(distance, phase: 0, momentum: index == 0 ? 1 : 2)
+    }
+    if !runningOn.isEmpty { report(0, phase: 0, momentum: 3) }
+  }
+
+  private func send(_ event: CGEvent, at place: CGPoint?) {
+    guard let scroll = NSEvent(cgEvent: event) else { return }
+    let place = place ?? CGPoint(x: window.frame.width / 2, y: window.frame.height / 2)
+    let point = CGPoint(x: place.x, y: window.frame.height - place.y)
+    let hit = window.contentView?.superview?.hitTest(point)
+    (hit ?? desk.scrollView).scrollWheel(with: PlacedEvent(scroll, at: point, window))
   }
 
   /// Two fingers moving apart, or together if `amount` is below 1.
