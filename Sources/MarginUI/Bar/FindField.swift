@@ -89,6 +89,8 @@ public struct FindField: View {
     .focusRing(isFocused || pose.contains(.focused), corner: Corner.large, on: .green)
     .onExitCommand(perform: close)
     .onAppear { isFocused = true }
+    // The word it was opened with makes way for the next one that is typed.
+    .background { SelectsWhatIsThere(hasFocus: isFocused) }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.find)
   }

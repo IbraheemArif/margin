@@ -231,7 +231,7 @@ extension DocumentModel {
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
     // That a word everybody uses stands elsewhere too is worth a line, and no reason to stop.
-    let telling = report.alsoWritten.filter { !Telling.isOrdinary($0.text) }
+    let telling = report.alsoWritten.filter { tells($0.text) }
     let also = Set(telling.map(\.page)).sorted()
     let blanks = max(report.blanksLeft.count, waiting - unsigned)
     var rows = [

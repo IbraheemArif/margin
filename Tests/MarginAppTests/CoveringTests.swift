@@ -157,7 +157,8 @@ extension WindowTests {
       cover(desk, 75...200, 675)
       desk.hand.settle(0.5)
       #expect(desk.model.message?.title == "The same is written on page 2.")
-      desk.desk.reveal(desk.pages[1].id, nil, isGentle: false)
+      // Up to where nothing lies over the paper.
+      desk.desk.reveal(desk.pages[1].id, CGRect(x: 320, y: 60, width: 40, height: 90), isGentle: false)
       desk.hand.waitUntilSharp()
       desk.readWords()
       cover(desk, 324...360, 643, page: 1)

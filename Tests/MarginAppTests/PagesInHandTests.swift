@@ -143,8 +143,8 @@ extension WindowTests {
         #expect(Hand.frame(of: name, in: one) != nil, "\(name)")
       }
       #expect(
-        desk.hand.menu(at: desk.hand.onPage(0, 300, 500))?.items.map(\.title).suffix(3)
-          == ["Turn Page Right", "Turn Page Left", "Hold Back Page"])
+        desk.hand.menu(at: desk.hand.onPage(0, 300, 500))?.items.map(\.title).suffix(5)
+          == ["Turn Page Right", "Turn Page Left", "Hold Back Page", "Delete Page", "Add Blank Page"])
       #expect(desk.model.packet.undoName == nil)
       desk.hand.press(.delete, flags: .command)
       #expect(desk.pages.count == 3 && desk.model.packet.undoName == "Hold Back Pages")

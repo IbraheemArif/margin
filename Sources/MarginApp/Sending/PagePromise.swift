@@ -52,8 +52,9 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
     _ onProblem: @escaping @MainActor @Sendable (any Error) -> Void
   ) async throws {
     do {
+      let places = await PDFKitReader().placesOfHeldWords(on: [page])
       let copy = try await Task.detached(priority: .userInitiated) {
-        try CheckedCopy.make(of: [page], numbered: [number])
+        try CheckedCopy.make(of: [page], numbered: [number], places: places)
       }.value
       // Not over anything: Finder has already found a name that is free.
       try copy.data.write(to: url, options: .withoutOverwriting)

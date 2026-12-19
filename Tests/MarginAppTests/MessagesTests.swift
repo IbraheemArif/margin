@@ -57,16 +57,17 @@ extension WindowTests {
   @Test("The button of the offer says what it does after pages were held back")
   func buttonOfTheOffer() async throws {
     try await Desk.report(3) { desk in
-      // The title of each page says “Part”.
-      desk.take("b")
-      desk.hand.drag(from: desk.hand.onPage(0, 76, 92), to: desk.hand.onPage(0, 110, 92))
+      // Each page was signed with the same number.
+      for page in desk.pages { desk.model.add(.text("4417 9901", at: CGPoint(x: 400, y: 700), on: page), to: page.id) }
+      desk.model.blackOut(
+        [Cover(area: CGRect(x: 390, y: 680, width: 120, height: 30), text: "4417 9901")], on: desk.pages[0].id)
       #expect(desk.hand.wait { desk.model.message?.title == "The same is written in 2 more places." })
       #expect(desk.model.message?.action == "Cover them too")
       desk.model.holdBack([desk.pages[1].id])
       #expect(desk.model.message?.title == "The same is written on page 2.")
       #expect(desk.model.message?.action == "Cover it too")
       desk.hand.press("Cover it too")
-      #expect(desk.marks(1).count == 1 && desk.model.message == nil)
+      #expect(desk.marks(1).count == 2 && desk.model.message == nil)
     }
   }
 
@@ -114,7 +115,7 @@ extension WindowTests {
       #expect(desk.model.message?.title == "The same is written on page 2.")
       desk.hand.settle(0.4)
       desk.hand.press("Cover it too")
-      #expect(desk.marks(1).count == 1 && desk.model.message == nil)
+      #expect(desk.marks(1).count == 2 && desk.model.message == nil)
     }
   }
 

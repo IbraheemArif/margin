@@ -145,8 +145,25 @@ extension DocumentModel {
 
   // MARK: The same elsewhere
 
+  /// Whether some words give something away: a number, a name, anything that isn't just a word everybody uses.
+  func tells(_ text: String) -> Bool { !Telling.isOrdinary(text) || isNamed(text) }
+
+  /// Whether a word is written with a capital in the middle of a sentence somewhere, as *Olive* is if that is a name.
+  /// *Address* is only at the beginning of a line or of a label.
+  private func isNamed(_ text: String) -> Bool {
+    let wanted = text.withoutLoosePunctuation
+    guard wanted.first?.isUppercase == true, !wanted.contains(where: \.isWhitespace) else { return false }
+    return packet.pages.contains { page in
+      let words = texts.words(on: page)
+      return zip(words, words.dropFirst()).contains { before, word in
+        before.line == word.line && before.text.first?.isLowercase == true && before.text.last?.isLetter == true
+          && word.text.withoutLoosePunctuation == wanted
+      }
+    }
+  }
+
   private func offerTheSameElsewhere(_ text: String, as marks: Set<Mark.ID>) {
-    let wanted = Telling.parts(of: text)
+    let wanted = Telling.parts(of: text, isName: isNamed)
     guard !wanted.isEmpty else { return }
     let pages = packet.pages
     let looks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
@@ -247,7 +264,7 @@ extension DocumentModel {
   /// Someone went back from a slip that says what is still written somewhere. All of that is offered
   /// again, whatever became of it before, also if it was never offered in this window.
   func offerAgain(after copy: CheckedCopy) {
-    let left = Set(copy.report.alsoWritten.map(\.text).filter { !Telling.isOrdinary($0) })
+    let left = Set(copy.report.alsoWritten.map(\.text).filter(tells))
     guard !left.isEmpty else { return }
     for index in offers.indices { offers[index].isDeclined = false }
     let black = copy.pages.flatMap(\.marks).compactMap { mark in

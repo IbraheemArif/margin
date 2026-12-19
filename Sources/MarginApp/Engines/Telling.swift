@@ -13,8 +13,10 @@ enum Telling {
   }
 
   /// The parts of it to look for elsewhere: all of it, long numbers, and names in the middle of other words.
-  static func parts(of text: String) -> [String] {
-    guard !isOrdinary(text) else { return [] }
+  ///
+  /// - Parameter isName: Whether a word of the language is a name in this document.
+  static func parts(of text: String, isName: (String) -> Bool = { _ in false }) -> [String] {
+    guard !isOrdinary(text) || isName(text) else { return [] }
     var parts = LastLook.heldWords(in: [text])
     var name: [String] = []
     func end() {
@@ -30,7 +32,7 @@ enum Telling {
       if word.last.map({ ",;:.".contains($0) }) == true { end() }
     }
     end()
-    return parts.filter { !isOrdinary($0) }
+    return parts.filter { !isOrdinary($0) || isName($0) }
   }
 
   private static var known: [String: Bool] = [:]
