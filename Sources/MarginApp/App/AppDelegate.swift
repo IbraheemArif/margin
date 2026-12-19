@@ -38,7 +38,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
     -> Bool
   {
-    if !flag { windows.showEmpty() }
+    // One that is in the Dock comes back by itself.
+    if windows.all.isEmpty { windows.showEmpty() }
     return true
   }
 

@@ -56,9 +56,6 @@ final class Shelf {
   static func work(_ work: @escaping @MainActor (Shelf) throws -> Void) async throws {
     try await Desk.onRunLoop {
       let shelf = try Shelf()
-      atexit {
-        for line in Thread.callStackSymbols { FileHandle.standardError.write(Data(("EXIT " + line + "\n").utf8)) }
-      }
       // Nobody is there to answer an alert, so none may ever come up.
       Asking.answer = { saying in
         Issue.record("It asked: \(saying.title)")

@@ -90,8 +90,8 @@ extension DeskLayout {
 
 extension DocumentModel {
   /// Adds what was dropped as one step.
-  func insert(dropped files: [URL], at index: Int) {
-    let reading = insert(files, at: index)
+  func insert(dropped files: [URL], at index: Int, goesThere: Bool = false) {
+    let reading = insert(files, at: index, goesThere: goesThere)
     Task {
       await reading.value
       DroppedFiles.deleteCopies(files)

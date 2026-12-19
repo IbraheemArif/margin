@@ -44,6 +44,89 @@ public final class DocumentWindow: NSWindow {
   /// A window that could come to the front keeps the first click for doing so.
   public override var canBecomeKey: Bool { !isWorkedUnseen && super.canBecomeKey }
 
+  // MARK: The keyboard
+
+  /// A press is being handed to whatever lies under the pointer.
+  private(set) var isPressing = false
+
+  public override func sendEvent(_ event: NSEvent) {
+    if isLeftOver(event) { return }
+    if event.type == .leftMouseDown { controller?.pressed(pressedPart) }
+    if event.type == .keyDown, event.keyCode == 53, controller?.desk?.callOffDrag() == true { return }
+    if event.type == .keyDown, event.specialKey == .tab || event.specialKey == .backTab,
+      event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
+      controller?.stage?.tab(backwards: event.modifierFlags.contains(.shift)) == true
+    {
+      return
+    }
+    // In the pages at the left.
+    if event.isHeldDelete, controller?.stage?.isInStrip == true { return }
+    isPressing = event.type == .leftMouseDown
+    super.sendEvent(event)
+    isPressing = false
+  }
+
+  /// The window gets the keys itself while nothing in it has the keyboard, as before a document is
+  /// open.
+  public override func keyDown(with event: NSEvent) {
+    if event.keyCode == 53, let state = controller?.state, state.model == nil, state.message != nil {
+      return state.endMessage(nil)
+    }
+    super.keyDown(with: event)
+  }
+
+  /// While someone types, the keys that delete and that go through a text are for the text, also
+  /// with Command. The menus would take them for pages.
+  public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    let keys: [NSEvent.SpecialKey] = [
+      .delete, .backspace, .deleteForward, .upArrow, .downArrow, .leftArrow, .rightArrow,
+    ]
+    if event.type == .keyDown, event.modifierFlags.contains(.command),
+      let text = firstResponder as? NSTextView, let key = event.specialKey, keys.contains(key)
+    {
+      text.keyDown(with: event)
+      return true
+    }
+    if event.isHeldDelete, event.modifierFlags.contains(.command) { return true }
+    return super.performKeyEquivalent(with: event)
+  }
+
+  // MARK: Double clicks
+
+  /// What the first press of a row was on.
+  private weak var pressedPart: NSView?
+  private var pressedAt: TimeInterval = 0
+  /// Nothing hears of this press until the button is up again.
+  private var isIgnored = false
+
+  /// The second press of a double click is about what the first one was on. macOS hands it to the same
+  /// view again, also if that lies under a sheet by now, or to whatever is there if the view is gone.
+  /// Neither was meant.
+  private func isLeftOver(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .leftMouseDown:
+      let part = part(at: event.locationInWindow)
+      // The first press may have been on something else than this window.
+      let follows = event.timestamp - pressedAt < 2 * NSEvent.doubleClickInterval
+      isIgnored = event.clickCount > 1 && !(follows && part === pressedPart)
+      pressedAt = event.timestamp
+      if !isIgnored { pressedPart = part }
+      return isIgnored
+    case .leftMouseDragged: return isIgnored
+    case .leftMouseUp:
+      defer { isIgnored = false }
+      return isIgnored
+    default: return false
+    }
+  }
+
+  private func part(at point: NSPoint) -> NSView? {
+    let hit = contentView?.superview?.hitTest(point)
+    var view = hit
+    while let next = view, !(next is any WindowPart) { view = next.superview }
+    return view ?? hit
+  }
+
   // MARK: Undo
 
   private var field: NSTextView? {
@@ -77,8 +160,19 @@ public final class DocumentWindow: NSWindow {
   private var canChange: Bool { controller?.model?.sheet == nil }
 }
 
+extension NSEvent {
+  /// Delete held down goes on deleting letters. Pages it takes out one for each press, or a moment too
+  /// long would empty a document.
+  fileprivate var isHeldDelete: Bool {
+    type == .keyDown && isARepeat && [.delete, .backspace, .deleteForward].contains(specialKey)
+  }
+}
+
+/// Something in the window that a person sees as one thing: the paper, the margin, the tray, a sheet.
+protocol WindowPart: NSView {}
+
 /// The part of the bar where the window can be taken hold of.
-final class BarHandle: NSView {
+final class BarHandle: NSView, WindowPart {
   override func mouseDown(with event: NSEvent) {
     if event.clickCount == 2 {
       switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
@@ -86,7 +180,7 @@ final class BarHandle: NSView {
       case "None": break
       default: window?.performZoom(nil)
       }
-    } else {
+    } else if event.clickCount == 1 {
       window?.performDrag(with: event)
     }
   }

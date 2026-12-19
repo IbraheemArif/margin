@@ -35,6 +35,10 @@ extension DeskController {
     if margin.notes != notes { margin.notes = notes }
     let active = model.activeBlank.map { NoteTarget.blank($0).id }
     if margin.active != active { margin.active = active }
+    updateHead()
+  }
+
+  func updateHead() {
     let head = model.head
     if margin.head != head { margin.head = head }
   }

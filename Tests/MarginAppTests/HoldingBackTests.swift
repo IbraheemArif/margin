@@ -157,7 +157,7 @@ extension WindowTests {
       desk.model.holdBack([desk.pages[0].id])
       #expect(desk.pages.count == 1)
       #expect(desk.model.message?.kind == .problem)
-      #expect(desk.hand.choose("Hold Back") == false, "the menu doesn't offer it")
+      #expect(desk.hand.choose("Hold Back Page") == false, "the menu doesn't offer it")
     }
   }
 
@@ -180,11 +180,11 @@ extension WindowTests {
   func turning() async throws {
     try await Desk.work(.agreement) { desk in
       desk.model.add(.box(CGRect(x: 100, y: 700, width: 50, height: 20)), to: desk.pages[0].id)
-      #expect(desk.hand.choose("Turn Right"))
+      #expect(desk.hand.choose("Turn Page Right"))
       #expect(desk.pages[0].size == CGSize(width: 792, height: 612))
       #expect(desk.marks()[0].frame.isNear(CGRect(x: 700, y: 462, width: 20, height: 50)))
       desk.hand.waitUntilSharp()
-      #expect(desk.hand.choose("Turn Left"))
+      #expect(desk.hand.choose("Turn Page Left"))
       #expect(desk.marks()[0].frame.isNear(CGRect(x: 100, y: 700, width: 50, height: 20)))
     }
   }
@@ -215,18 +215,35 @@ extension WindowTests {
     defer { files.delete() }
     let packet = Packet(try SourceFile(opening: files.agreement))
     let place = files.folder.appending(path: "Page.pdf")
-    try await PagePromise.write(packet.pages[1], to: place) { _ in }
+    try await PagePromise.write(packet.pages[1], number: 2, to: place) { _ in }
     let copy = try #require(PDFDocument(url: place))
     #expect(copy.pageCount == 1 && copy.string?.contains("What we agreed") == true)
     #expect(copy.documentAttributes?[PDFDocumentAttribute.titleAttribute] == nil)
     // Finder finds a free name. Should there be a file after all, it stays as it is.
     await #expect(throws: (any Error).self) {
-      try await PagePromise.write(packet.pages[0], to: place) { _ in }
+      try await PagePromise.write(packet.pages[0], number: 1, to: place) { _ in }
     }
     #expect(PDFDocument(url: place)?.string == copy.string)
-    let promise = PagePromise.provider(for: packet.pages[0], named: "a/b: c") { _ in }
+    let promise = PagePromise.provider(for: packet.pages[0], number: 1, named: "a/b: c") { _ in }
     let name = promise.delegate?.filePromiseProvider(promise, fileNameForType: "com.adobe.pdf")
     #expect(name == "a b  c.pdf")
+  }
+
+  @Test("What stops a page that is carried out is said with the number that is written under it")
+  func carryingOutFails() async throws {
+    let files = try SampleFiles()
+    defer { files.delete() }
+    var packet = Packet(try SourceFile(opening: files.agreement))
+    // Black, but not where the name is.
+    let area = CGRect(x: 60, y: 60, width: 80, height: 20)
+    try packet.add(.blackout(area, text: "Nora Ellis"), to: packet.pages[1].id)
+    let place = files.folder.appending(path: "Page.pdf")
+    var said: (any Error)?
+    await #expect(throws: CopyMismatch.self) {
+      try await PagePromise.write(packet.pages[1], number: 2, to: place) { said = $0 }
+    }
+    #expect(said?.localizedDescription.contains("in the text of page 2.") == true)
+    #expect(!FileManager.default.fileExists(atPath: place.path))
   }
 
   // MARK: Signing

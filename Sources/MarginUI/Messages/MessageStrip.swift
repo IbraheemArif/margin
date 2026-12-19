@@ -172,6 +172,8 @@ private struct MessageHost: ViewModifier {
 
   @Themed private var theme
   @State private var isPointedAt = false
+  /// Once a message is closed the next one may lie in its place, with its buttons under the pointer.
+  @State private var press = DoublePress()
   @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
 
   func body(content: Content) -> some View {
@@ -179,9 +181,9 @@ private struct MessageHost: ViewModifier {
       ZStack {
         if let message {
           MessageStrip(message: message) { answer in
-            onEnd(message, answer)
+            if !press.isSecond(on: Self.press) { onEnd(message, answer) }
           } onClose: {
-            onEnd(message, nil)
+            if !press.isSecond(on: Self.press) { onEnd(message, nil) }
           }
           .answersToPointer()
           .onHover { isPointedAt = $0 }
@@ -198,6 +200,8 @@ private struct MessageHost: ViewModifier {
       AccessibilityNotification.Announcement(message.spoken).post()
     }
   }
+
+  private static let press = "message"
 
   private struct Wait: Equatable {
     var id: String

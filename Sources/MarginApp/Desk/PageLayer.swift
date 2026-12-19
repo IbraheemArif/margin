@@ -55,12 +55,14 @@ final class PageLayer {
 
   // MARK: Its place
 
-  /// - Parameter seconds: Shows how the page gets to its new place.
-  func place(_ sheet: DeskLayout.Sheet, moving seconds: Double? = nil) {
+  /// - Parameters:
+  ///   - seconds: Shows how the page gets to its new place.
+  ///   - shift: How far the desk was scrolled at the same time.
+  func place(_ sheet: DeskLayout.Sheet, moving seconds: Double? = nil, scrolledBy shift: CGSize = .zero) {
     let middle = CGPoint(x: sheet.frame.midX, y: sheet.frame.midY)
     let bounds = CGRect(origin: .zero, size: sheet.frame.size)
     if let seconds, paper.superlayer != nil {
-      Glide.move(paper, to: middle, seconds: seconds)
+      Glide.move(paper, to: middle, scrolledBy: shift, seconds: seconds)
     } else {
       paper.removeAnimation(forKey: "glide")
       paper.position = middle

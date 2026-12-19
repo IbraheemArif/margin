@@ -71,7 +71,7 @@ struct AccessibilityTests {
     let found = elements(
       of: TitleBar(
         document: BarDocument(name: "Rental agreement"), find: .constant(FindState()), zoom: .constant(1.13),
-        onFit: { _ in }, onFindStep: { _ in }, onSend: {}))
+        onZoom: { _ in }, onFindStep: { _ in }, onSend: {}))
     expectNames(found, atLeast: 3)
     #expect(found.contains { $0.label == "Rental agreement" && $0.role == "AXHeading" })
     #expect(found.contains { $0.label == "Zoom" && $0.value == "113%" && !$0.actions.isEmpty })
@@ -132,7 +132,7 @@ struct AccessibilityTests {
     let rows = [LookRow("Pages", "2 of 3"), LookRow("Blanks left", "2 on page 1", needsLook: true)]
     let found = elements(
       of: LastLook(
-        state: .attention(rows, message: "Two blanks are still empty.", canSend: true), onSend: {}, onSave: {},
+        state: .attention(rows, message: "Two blanks are still empty.", canSend: true), onSend: { _ in }, onSave: {},
         onRetry: {}, onClose: {}))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.words == "Pages, 2 of 3" })
@@ -168,6 +168,23 @@ struct AccessibilityTests {
     expectNames(elements(of: view), atLeast: 5)
     let question = elements(of: ForgetSheet(request: .document(name: "Statement"), onForget: {}, onCancel: {}))
     expectNames(question, atLeast: 2)
+  }
+
+  @Test("While nothing lasts, the settings don't promise that it does")
+  func settingsForNow() {
+    func says(_ words: String, in section: SettingsSection, lasts: Bool) -> Bool {
+      elements(
+        of: SettingsView(
+          section: .constant(section), fields: .constant([]), signatures: [], documents: [], lastsAfterQuitting: lasts,
+          onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in }, onForgetEverything: {})
+      ).contains { $0.words.contains(words) }
+    }
+    #expect(says("for the next time", in: .signatures, lasts: true))
+    #expect(!says("for the next time", in: .signatures, lasts: false))
+    #expect(says("until you quit", in: .signatures, lasts: false))
+    #expect(says("They stay on this Mac", in: .details, lasts: true))
+    #expect(!says("They stay on this Mac", in: .details, lasts: false))
+    #expect(says("until you quit", in: .details, lasts: false))
   }
 
   @Test("Every page of the help is named, and its tools and keys are read in words")

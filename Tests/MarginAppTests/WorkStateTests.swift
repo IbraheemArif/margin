@@ -53,6 +53,15 @@ struct WorkStateTests {
     #expect(glance == state.glance)
   }
 
+  @Test("Places of files that can't be real are left out, and the work is read all the same")
+  func originals() throws {
+    let places = #"["/Users/nora/Form.pdf","../Form.pdf","/\#(String(repeating: "a", count: 2_000))"]"#
+    let state = try read(
+      Self.first.replacing(#""added":[{"id":"0"#, with: "\"originals\":\(places),\"added\":[{\"id\":\"0"))
+    #expect(state.originals == ["/Users/nora/Form.pdf"])
+    #expect(try read(Self.first).originals.isEmpty)
+  }
+
   @Test("A newer version is refused whatever is in it")
   func newerVersion() throws {
     #expect(throws: Problem.savedByNewerVersion) { try read(#"{"version":2}"#) }

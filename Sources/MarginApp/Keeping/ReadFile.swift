@@ -30,19 +30,18 @@ public struct ReadFile: Sendable {
       return
     }
     let data = try Data(readingLimited: url)
-    let picture: PagePicture
-    // Whatever can't be read at all was most likely meant to be a PDF.
-    do { picture = try PagePicture(reading: data) } catch Problem.unreadablePicture {
-      throw Problem.unreadable
-    }
+    let picture = try PagePicture(readingPhoto: data)
     var packet = try Packet([picture])
     packet.protect(url)
     (file, digest, self.packet) = (nil, picture.digest, packet)
     opened = try OpenedFile(url: url, contents: data)
   }
 
-  /// Puts work back on its pages. `added` has the files and photos that were put among them.
-  func packet(with work: SavedWork, added: [(name: String, contents: Data)]) throws -> Packet {
+  /// Puts work back on its pages. `added` has the files and photos that were put among them, and
+  /// `originals` says where those came from.
+  func packet(
+    with work: SavedWork, added: [(name: String, contents: Data)], originals: [String]
+  ) throws -> Packet {
     var files = [file].compactMap { $0 }
     var pictures = Dictionary(
       packet.pictures.map { ($0.digest, $0.data) }, uniquingKeysWith: { first, _ in first })
@@ -60,6 +59,7 @@ public struct ReadFile: Sendable {
     }
     var packet = try Packet(restoring: work, files: files, pictures: pictures)
     if file == nil { packet.protect(url) }
+    for path in originals { packet.protect(URL(filePath: path)) }
     return packet
   }
 }

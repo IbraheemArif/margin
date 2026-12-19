@@ -1,0 +1,377 @@
+import AppKit
+import DeskKit
+import MarginCore
+import MarginUI
+import Testing
+
+@testable import MarginApp
+
+// Windows as a whole: the sheets over them, which one takes a file, and what is left when one goes.
+
+extension Desk {
+  /// Two quick clicks, with as much time between them as a hand needs.
+  func doubleClick(_ place: CGPoint) {
+    for count in 1...2 {
+      hand.mouse(.leftMouseDown, place, clicks: count)
+      hand.mouse(.leftMouseUp, place, clicks: count)
+      hand.settle(0.12)
+    }
+  }
+}
+
+extension WindowTests {
+  // MARK: Sheets
+
+  @Test("A double click opens something, and its second half doesn't close it again")
+  func doubleClicks() async throws {
+    try await Desk.work(.agreement) { desk in
+      let send = try #require(desk.hand.frame(of: "Send a copy"))
+      let frame = desk.hand.window.frame
+      desk.doubleClick(CGPoint(x: send.midX, y: send.midY))
+      #expect(desk.model.sheet != nil && desk.hand.window.frame == frame)
+      // A click beside the slip that is meant as one closes it.
+      let beside = CGPoint(x: 300, y: 700)
+      desk.hand.settle(NSEvent.doubleClickInterval)
+      desk.hand.click(beside)
+      #expect(desk.model.sheet == nil)
+      // A note in the margin or anything else may open a sheet under the pointer as well.
+      desk.model.askForPage()
+      desk.hand.settle(0.1)
+      desk.hand.click(beside)
+      #expect(desk.model.sheet == .goToPage)
+      desk.hand.press(.escape)
+
+      desk.hand.settle(0.5)
+      let draw = try #require(desk.hand.frame(of: "Draw"))
+      let middle = CGPoint(x: draw.midX, y: draw.midY)
+      desk.hand.click(middle, clicks: 2)
+      #expect(desk.model.tool == .draw)
+      desk.hand.settle(NSEvent.doubleClickInterval)
+      desk.hand.click(middle)
+      #expect(desk.model.tool == nil)
+    }
+  }
+
+  @Test("The second half of a double click does nothing to what lies there by now")
+  func secondPress() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.drawBox()
+      #expect(first.quit())
+      let hand = shelf.sit().hand
+      // On one of the recent documents, which is open before the hand is done.
+      let place = try #require(hand.frame(of: "Rental agreement"))
+      // Its left edge, where the paper will be.
+      let spot = CGPoint(x: place.minX + 50, y: place.midY)
+      hand.click(spot)
+      #expect(hand.wait { hand.controller.model != nil })
+      hand.settle(0.1)
+      hand.mouse(.leftMouseDown, spot, clicks: 2)
+      #expect(hand.desk.gesture == nil)
+      hand.mouse(.leftMouseUp, spot, clicks: 2)
+      // The next press is meant, and so is the second one on the paper itself.
+      for clicks in 1...2 {
+        hand.mouse(.leftMouseDown, spot, clicks: clicks)
+        #expect(hand.desk.gesture != nil)
+        hand.mouse(.leftMouseUp, spot, clicks: clicks)
+      }
+      // The first one may have been on a panel, or on another window.
+      hand.settle(NSEvent.doubleClickInterval)
+      hand.mouse(.leftMouseDown, spot, clicks: 2, after: 3 * NSEvent.doubleClickInterval)
+      #expect(hand.desk.gesture == nil)
+      hand.mouse(.leftMouseUp, spot, clicks: 2)
+      hand.press(.escape)
+
+      // On a button that opens a sheet over itself, it isn't a second press of that button.
+      hand.settle(0.3)
+      let send = try #require(hand.frame(of: "Send a copy"))
+      let there = CGPoint(x: send.midX, y: send.midY)
+      hand.click(there)
+      let copy = try #require(hand.model.sending)
+      hand.mouse(.leftMouseDown, there, clicks: 2)
+      hand.mouse(.leftMouseUp, there, clicks: 2)
+      hand.settle(0.02)
+      #expect(hand.model.sending == nil || hand.model.sending == copy)
+      hand.press(.escape)
+    }
+  }
+
+  @Test("A name that was written stays on the pad when one clicks beside it, and an empty pad goes")
+  func clickBesideThePad() async throws {
+    try await Desk.work(.agreement) { desk in
+      let beside = CGPoint(x: 100, y: 820)
+      @MainActor func open() {
+        desk.model.choose(.sign)
+        desk.hand.settle(0.3 + NSEvent.doubleClickInterval)
+        #expect(desk.model.sheet == .signature(nil))
+      }
+      open()
+      desk.hand.drag(from: CGPoint(x: 600, y: 420), to: CGPoint(x: 800, y: 450))
+      desk.hand.click(beside)
+      desk.hand.settle(0.2)
+      #expect(desk.model.sheet == .signature(nil))
+      desk.hand.press(.escape)
+      #expect(desk.model.sheet == nil, "there is a way out all the same")
+      desk.hand.settle(0.4)
+      open()
+      desk.hand.press("Clear")
+      desk.hand.click(beside)
+      desk.hand.settle(0.2)
+      #expect(desk.model.sheet == nil)
+    }
+  }
+
+  @Test("The window can be moved by its bar while a sheet is open, and that doesn't close it")
+  func movingUnderASheet() async throws {
+    try await Desk.work(.agreement) { desk in
+      let frame = try #require(desk.hand.window.contentView?.superview)
+      desk.model.askForPage()
+      desk.hand.settle(0.5)
+      for x in [400.0, 1374] {
+        #expect(frame.hitTest(CGPoint(x: x, y: 900 - 26)) is BarHandle)
+      }
+      #expect(frame.hitTest(CGPoint(x: 400, y: 900 - 400)) is OverlayHost<SheetPart>)
+    }
+  }
+
+  // MARK: The pointer
+
+  @Test("The pointer has a tool's shape only over the paper")
+  func pointerOverButtons() async throws {
+    try await Desk.work(.agreement) { desk in
+      let hand = desk.hand
+      let paper = hand.onPage(0, 300, 60)
+      desk.take("d")
+      hand.settle(0.3)
+      hand.mouse(.mouseMoved, paper)
+      #expect(NSCursor.current == .crosshair)
+      // The tray lies over the paper.
+      hand.mouse(.mouseMoved, CGPoint(x: 638, y: 853))
+      #expect(NSCursor.current == .arrow)
+      // From then on it belongs to what is there, such as a field with a shape of its own.
+      NSCursor.iBeam.set()
+      hand.mouse(.mouseMoved, CGPoint(x: 640, y: 853))
+      #expect(NSCursor.current == .iBeam)
+      hand.mouse(.mouseMoved, paper)
+      #expect(NSCursor.current == .crosshair)
+      desk.model.askForPage()
+      hand.settle(0.4)
+      #expect(NSCursor.current == .arrow)
+      hand.mouse(.mouseMoved, paper)
+      #expect(NSCursor.current == .arrow, "the page is under a sheet")
+    }
+  }
+
+  // MARK: Which window
+
+  /// Two windows or more of one app, all of them out of sight.
+  private func inWindows(
+    _ work: @escaping @MainActor (Windows, SampleFiles, _ made: () -> [Hand]) throws -> Void
+  ) async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let engines = Engines.samples()
+      let windows = Windows(engines: engines, person: Person(engines.keeper))
+      var made: [Hand] = []
+      // The app shows windows by itself here, and nobody should see them.
+      windows.onMake = { made.append(Hand($0)) }
+      defer {
+        windows.onMake = nil
+        // Each has a moment afterwards. AppKit may stop the run loop after a window has gone, and
+        // must not find the one that all tests run on.
+        for hand in made { hand.close() }
+      }
+      try work(windows, files) { made }
+    }
+  }
+
+  @Test("A file opens in the empty window that is in front")
+  func emptyWindowInFront() async throws {
+    try await inWindows { windows, files, made in
+      _ = (windows.make(), windows.make())
+      let (old, new) = (made()[0], made()[1])
+      old.window.orderBack(nil)
+      #expect(windows.front === new.controller)
+      windows.open([files.form])
+      #expect(new.wait { new.controller.model != nil })
+      #expect(old.controller.isFree && windows.all.count == 2)
+      // Where there is only one left, that takes the next one.
+      windows.open([files.agreement])
+      #expect(old.wait { old.controller.model != nil } && windows.all.count == 2)
+    }
+  }
+
+  @Test("A window that was made for a file goes if there is nothing to show, and another says why")
+  func windowsForNothing() async throws {
+    try await inWindows { windows, files, made in
+      let first = windows.make()
+      let hand = made()[0]
+      #expect(hand.open(files.agreement))
+      let broken = try ["One.pdf", "Two.pdf"].map {
+        try files.add(Data("no".utf8), named: $0)
+      }
+      windows.open(broken)
+      #expect(hand.wait { windows.all.count == 1 && first.state.notices.count == 2 })
+      #expect(
+        first.state.notices.map(\.message.title)
+          == ["One.pdf", "Two.pdf"].map { "“\($0)” can’t be opened." })
+
+      let locked = try files.add(Papers.locked(Papers.form(), password: "x"), named: "Locked.pdf")
+      windows.open([locked])
+      #expect(windows.all.count == 2)
+      let asking = try #require(made().last)
+      #expect(
+        asking.wait {
+          asking.controller.state.phase == .locked(locked, isWrong: false, isOpening: false)
+        })
+      asking.settle(0.5)
+      asking.press(.escape)
+      #expect(hand.wait { windows.all.count == 1 })
+      // The only window there is stays, and says it itself.
+      hand.close()
+      windows.open([broken[0]])
+      let only = try #require(made().last)
+      #expect(only.wait { only.controller.state.message != nil })
+      #expect(windows.all.count == 1 && only.controller.isFree)
+    }
+  }
+
+  @Test("The icon in the Dock makes a window only if there is none")
+  func dockIcon() async throws {
+    try await Desk.onRunLoop {
+      let app = AppDelegate(engines: .samples())
+      // They are kept, as a window's own hand would be.
+      var made: [Hand] = []
+      app.windows.onMake = { made.append(Hand($0)) }
+      let hand = Hand(app.windows)
+      // This is what macOS asks while the only window is in the Dock.
+      _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+      #expect(app.windows.all.count == 1)
+      hand.close()
+      _ = app.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+      #expect(app.windows.all.count == 1)
+      for hand in made { hand.close() }
+    }
+  }
+
+  @Test("While a panel asks for a file, nothing asks for another")
+  func onePanel() async throws {
+    try await Desk.work(.agreement) { desk in
+      var panels = 0
+      desk.hand.controller.onPanel = { _ in panels += 1 }
+      desk.hand.command("i", .shift)
+      desk.hand.command("i", .shift)
+      desk.hand.controller.chooseFile()
+      #expect(panels == 1)
+      desk.hand.controller.panel = nil
+      desk.hand.command("i", .shift)
+      #expect(panels == 2)
+      // The one for printing is one as well, whichever comes first.
+      desk.hand.command("p")
+      desk.hand.settle(2)
+      #expect(desk.hand.printed.isEmpty && desk.model.sheet == nil)
+      desk.hand.controller.panel = nil
+      desk.hand.command("p")
+      #expect(desk.hand.wait(40) { desk.hand.printed.count == 1 })
+      desk.hand.command("p")
+      desk.hand.command("i", .shift)
+      desk.hand.settle(2)
+      #expect(desk.hand.printed.count == 1 && panels == 2)
+      desk.hand.controller.printing = nil
+      desk.hand.command("p")
+      // It is asked for while the copy is still being made.
+      desk.hand.controller.chooseFile()
+      desk.hand.settle(2)
+      #expect(desk.hand.printed.count == 1 && panels == 3)
+    }
+  }
+
+  // MARK: Quitting
+
+  @Test("Pages that were only moved are work too, also after the document was opened again")
+  func movedPagesAreWork() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let app = AppDelegate(engines: .samples())
+      var asked: [String] = []
+      Asking.answer = {
+        asked.append($0.title)
+        return false
+      }
+      defer { Asking.answer = nil }
+      for _ in 0..<2 {
+        let hand = Hand(app.windows)
+        hand.open(files.agreement)
+        if hand.model.packet.pages[0].source?.index == 0 {
+          hand.model.movePages([hand.model.packet.pages[0].id], to: 2)
+        }
+        hand.settle(0.2)
+        hand.close()
+        hand.settle(0.5)
+      }
+      var isQuitting: Bool?
+      Task { isQuitting = await app.prepareToQuit() }
+      while isQuitting == nil { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+      #expect(isQuitting == false && asked == [Words.current.keeping.quitLoses.title])
+    }
+  }
+
+  @Test("Escape answers the question before quitting with Go Back, and Return with nothing")
+  func keysOfTheAlert() {
+    let alert = Asking.alert(Words.current.keeping.quitLoses, Words.current.keeping.quit)
+    #expect(alert.buttons.map(\.title) == ["Go back", Words.current.keeping.quit])
+    #expect(alert.buttons.map(\.keyEquivalent) == ["\u{1B}", ""])
+  }
+
+  // MARK: Settings
+
+  @Test("Closing the settings answers what was asked in them with no")
+  func settingsStartClean() async throws {
+    try await Desk.onRunLoop {
+      NSApplication.shared.setActivationPolicy(.prohibited)
+      NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+      let engines = Engines.samples(hasSignature: true)
+      let person = Person(engines.keeper)
+      let settings = SettingsWindow(
+        engines: engines, person: person, windows: Windows(engines: engines, person: person))
+      let window = settings.make()
+      // Only a window on the screen takes clicks. This one is clear and lies far outside of it.
+      window.alphaValue = 0
+      window.ignoresMouseEvents = true
+      window.setFrameOrigin(CGPoint(x: -20_000, y: -20_000))
+      window.orderBack(nil)
+      @MainActor func settle(_ seconds: Double = 0.4) {
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+      }
+      @MainActor func has(_ button: String) -> Bool { Hand.frame(of: button, in: window) != nil }
+      settings.state.section = .kept
+      Task { await person.load() }
+      settle()
+      let place = try #require(Hand.frame(of: "Forget everything…", in: window))
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        let event = try #require(
+          NSEvent.mouseEvent(
+            with: type, location: CGPoint(x: place.midX, y: window.frame.height - place.midY),
+            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+            pressure: 1))
+        window.sendEvent(event)
+      }
+      settle()
+      #expect(has("Cancel"))
+      window.close()
+      settle()
+      #expect(!has("Cancel") && has("Forget everything…"))
+      window.orderBack(nil)
+      settings.state.isSigning = true
+      settle()
+      window.close()
+      #expect(!settings.state.isSigning)
+      settle()
+    }
+  }
+}

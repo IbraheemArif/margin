@@ -137,17 +137,20 @@ public struct SettingsView: View {
 
   private var detailsPage: some View {
     VStack(alignment: .leading, spacing: 24) {
-      SheetHeading(title: Words.current.details.title, detail: Words.current.details.explanation)
+      SheetHeading(
+        title: Words.current.details.title,
+        detail: lastsAfterQuitting ? Words.current.details.explanation : Words.current.details.forNowExplanation)
       DetailsEditor(fields: $fields)
     }
   }
 
   private var signaturesPage: some View {
     let words = Words.current.signature
+    let noneKept = lastsAfterQuitting ? words.noneKeptDetail : words.noneKeptForNowDetail
     return VStack(alignment: .leading, spacing: 24) {
       SheetHeading(
         title: signatures.isEmpty ? words.noneKept : Words.current.settings.signatures,
-        detail: signatures.isEmpty ? words.noneKeptDetail : Words.current.settings.signaturesExplanation)
+        detail: signatures.isEmpty ? noneKept : Words.current.settings.signaturesExplanation)
       if !signatures.isEmpty {
         ScrollView(.horizontal) {
           KeptSignatures(signatures: signatures, onUse: nil, onDelete: onDeleteSignature)

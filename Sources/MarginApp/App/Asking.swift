@@ -28,12 +28,17 @@ enum Asking {
 
   private static func agrees(_ saying: Words.Saying, to button: String) -> Bool {
     if let answer { return answer(saying) }
+    return alert(saying, button).runModal() == .alertSecondButtonReturn
+  }
+
+  static func alert(_ saying: Words.Saying, _ button: String) -> NSAlert {
     let alert = NSAlert()
     alert.messageText = saying.title
     alert.informativeText = saying.detail ?? ""
-    alert.addButton(withTitle: Words.current.look.goBack)
+    // Return does nothing here. Losing work should be pressed on purpose, and Escape goes back.
+    alert.addButton(withTitle: Words.current.look.goBack).keyEquivalent = "\u{1B}"
     alert.addButton(withTitle: button)
-    return alert.runModal() == .alertSecondButtonReturn
+    return alert
   }
 }
 

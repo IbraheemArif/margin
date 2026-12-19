@@ -41,6 +41,10 @@ extension DocumentModel {
 
   /// How many things still need the person.
   public var waitingCount: Int { waitingFacts.count(where: \.isCounted) }
+  /// Whether something waits besides what the person is at.
+  var somethingElseWaits: Bool {
+    waitingFacts.contains { $0.isCounted && $0.target != activeBlank.map(NoteTarget.blank) }
+  }
   func waitingCount(on pages: Set<Page.ID>) -> Int {
     waitingFacts.count { fact in
       guard fact.isCounted, case .area(_, let page) = fact.beside else { return false }
@@ -109,11 +113,24 @@ extension DocumentModel {
     return name
   }
 
+  /// Whether these pages were all read, and there are blanks on them. Otherwise nothing can be said
+  /// about what is left to fill in.
+  func knowsBlanks(on pages: Set<Page.ID>) -> Bool {
+    pages.contains { blanks(on: $0).contains { !$0.isOptional } }
+      && pages.allSatisfy { blanks[$0] != nil }
+  }
+
   /// The line of serif over the margin, and the soft one under it.
   public var head: MarginHead {
     let words = Words.current.margin
     let count = waitingCount
     let held = words.held(heldDetailCount, heldPageCount)
+    // Only a form that is filled in is ready. Of a letter nobody knows that, nor of what wasn't read.
+    guard count > 0 || knowsBlanks(on: Set(packet.pages.map(\.id))) else {
+      let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
+      return MarginHead(
+        title: words.position(page + 1, packet.pages.count), detail: held ?? "")
+    }
     return MarginHead(
       title: words.leftToFill(count),
       detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint))

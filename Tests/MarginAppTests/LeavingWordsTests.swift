@@ -19,7 +19,7 @@ extension WindowTests {
     switch state {
     case .ready(let rows): return (rows, "", true)
     case .attention(let rows, let message, let canSend): return (rows, message, canSend)
-    case .failed(let message): return ([], message, false)
+    case .failed(let message, _): return ([], message, false)
     case .working: return ([], "", false)
     }
   }
@@ -82,12 +82,12 @@ extension WindowTests {
   func savingSomePages() async throws {
     try await Desk.work(.agreement) { desk in
       desk.model.select(pages: [desk.pages[1].id, desk.pages[2].id])
-      #expect(desk.hand.choose("Save Pages as PDF…"))
+      #expect(desk.hand.choose("Save 2 Pages as PDF…"))
       #expect(
         desk.model.aim == .save && desk.model.outgoingName == "Rental agreement, pages 2 and 3")
       let slip = try slip(desk)
       #expect(slip.rows.first == LookRow("Pages", "2 of 3") && slip.canSend)
-      #expect(slip.message == "One thing left. You can still send it.")
+      #expect(slip.message == "One thing left. You can still save it.")
       let place = desk.files.folder.appending(path: "Part.pdf")
       desk.model.save(to: place)
       let copy = try #require(PDFDocument(url: place))
@@ -97,7 +97,7 @@ extension WindowTests {
       desk.hand.command("s")
       #expect(try self.slip(desk).rows.first == LookRow("Pages", "3"))
       desk.model.save(to: desk.files.folder.appending(path: "All.pdf"))
-      #expect(desk.model.sentAt != nil)
+      #expect(desk.model.sentAt == nil && desk.model.sheet == nil, "nor is saving all of it")
     }
   }
 

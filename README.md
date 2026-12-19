@@ -19,7 +19,7 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 - **Sign.** Draw your name once. After that, a click on a line puts it there.
 - **Black out** whole words, or any part of a page. If the same is written elsewhere, it offers to cover that too, and says so once more before the copy is sent.
 - **Choose pages.** Reorder them, turn them, hold them back, drop PDFs and photos between them, save some as a PDF of their own, or drag a page out to Finder.
-- **The margin** beside the paper lists what still needs you and what you hold back, level with the place it is about.
+- **The margin** beside the paper lists what still needs you and what you hold back, level with the place it is about. Where it knows no blanks, it says which page you are on.
 - **One last look.** Before a copy can be sent or saved, it is opened again and read back to you.
 - **Print** what would be sent, with the Mac's own print panel.
 - **It keeps your work** by itself, encrypted on this Mac and apart from your PDFs. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. **Forget** really deletes it.

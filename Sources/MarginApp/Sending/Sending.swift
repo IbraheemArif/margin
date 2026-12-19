@@ -13,11 +13,13 @@ extension DocumentModel {
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
     endTyping()
     sending?.cancel()
-    checked = nil
+    (checked, lookProblem, lookProgress) = (nil, nil, nil)
+    unsay(Self.noCopy)
     let isSilent = self.aim == .print && sheet == nil
     if !isSilent { sheet = .lastLook(.working) }
     let pages = outgoingPages
     let ids = Set(pages.map(\.id))
+    let numbers = pages.compactMap { packet.index(of: $0.id) }.map { $0 + 1 }
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
@@ -32,8 +34,10 @@ extension DocumentModel {
     sending = Task { [weak self, engines] in
       if isSilent { self?.showSlipIfItTakesLonger() }
       let places = await engines.pages.placesOfHeldWords(on: pages) + told
-      let work = Task.detached(priority: .userInitiated) {
-        try CheckedCopy.make(of: pages, blanks: blanks, places: places)
+      let work = Task.detached(priority: .userInitiated) { [weak self] in
+        try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, places: places) { progress in
+          Task { @MainActor in self?.show(progress) }
+        }
       }
       do {
         let copy = try await withTaskCancellationHandler {
@@ -46,8 +50,23 @@ extension DocumentModel {
       } catch {
         guard !Task.isCancelled, !(error is CancellationError), let self else { return }
         self.sending = nil
-        self.sheet = .lastLook(.failed(message: error.localizedDescription))
+        self.sheet = .lastLook(
+          .failed(message: error.localizedDescription, canRetry: Self.mayPass(error)))
       }
+    }
+  }
+
+  private func show(_ progress: LookProgress) {
+    if sheet == .lastLook(.working) { lookProgress = progress }
+  }
+
+  /// Whether the same pages may work the next time. What is wrong with them stays wrong, and the slip
+  /// says what can be changed.
+  private static func mayPass(_ error: any Error) -> Bool {
+    switch error as? Problem {
+    case .copyFailed, .pageFailed: true
+    case nil: !(error is CopyMismatch)
+    default: false
     }
   }
 
@@ -88,9 +107,16 @@ extension DocumentModel {
   public func closeSheet() {
     if case .lastLook = sheet {
       sending?.cancel()
-      checked = nil
+      (checked, lookProblem, lookProgress) = (nil, nil, nil)
     }
     sheet = nil
+  }
+
+  /// Returns once nothing lies over the document, which stays as it is until then: what is on a slip
+  /// is what goes out. Returns false if the document was closed.
+  func sheetIsClosed() async -> Bool {
+    while sheet != nil, !isClosed { await withCheckedContinuation { afterSheet.append($0) } }
+    return !isClosed
   }
 
   /// The copy on the slip, if it may go out.
@@ -102,34 +128,58 @@ extension DocumentModel {
     }
   }
 
-  /// A copy has left. The original and the work on it stay as they are.
-  public func wasSent() {
-    // A few pages of it are not the document.
-    if sendingOnly == nil { sentAt = .now }
-    sheet = nil
-    checked = nil
-    keepSoon()
+  /// A copy was handed over, which can take a while after the slip has gone. The original and the work
+  /// on it stay as they are.
+  func wasSent(_ copy: CheckedCopy.ID, of pages: [Page]) {
+    // Some pages of it aren't the document, nor is it what it was before something else was done.
+    if packet.pages.showTheSame(as: pages) {
+      sentAt = .now
+      keepSoon()
+    }
+    if checked?.id == copy { closeSheet() }
+  }
+
+  /// It is still on the slip, and can go another way.
+  func couldNotSend(_ copy: CheckedCopy.ID, _ error: any Error) {
+    let words = Words.current.look
+    if checked?.id == copy {
+      lookProblem = Words.Saying(words.notSent, error.localizedDescription)
+    } else {
+      say(words.notSent, error.localizedDescription, kind: .problem, id: Self.noCopy)
+    }
+  }
+
+  /// A page that was dragged out has no slip to say it on.
+  func saysNoCopy(_ error: any Error) {
+    guard !(error is CancellationError) else { return }
+    let title = Words.current.look.failedTitle
+    say(title, error.localizedDescription, kind: .problem, id: Self.noCopy)
   }
 
   /// Prints the copy from the slip, although something about it needed a look.
   func printAnyway() {
     guard let copy = copyToSend else { return }
-    sheet = nil
-    checked = nil
+    closeSheet()
     onPrint(copy)
   }
 
-  /// Saves the copy from the slip under a name the person chose.
+  /// Saves the copy from the slip under a name the person chose. That isn't sending it.
   public func save(to file: URL) {
     guard let copy = copyToSend else { return }
+    let words = Words.current.look
     do {
       try packet.save(copy.data, to: file)
-      wasSent()
-      say("Saved as “\(file.deletingPathExtension().lastPathComponent)”.")
-    } catch { show(error) }
+      closeSheet()
+      say(words.saved(file.deletingPathExtension().lastPathComponent))
+    } catch {
+      lookProblem = Words.Saying(words.notSaved, error.localizedDescription)
+    }
   }
 
   // MARK: The slip
+
+  /// How many rows it will have: one less if nobody knows the blanks of this document.
+  var lookLines: Int { knowsBlanks(on: Set(outgoingPages.map(\.id))) ? 6 : 5 }
 
   /// Says what was read in the file, and not what was asked for.
   func state(of copy: CheckedCopy) -> LookState {
@@ -146,7 +196,13 @@ extension DocumentModel {
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
       LookRow(
         "Signed", Self.pages(report.signedPages) ?? "No", needsLook: unsigned > 0),
-      LookRow("Blanks left", blanks == 0 ? "None" : "\(blanks)", needsLook: blanks > 0),
+    ]
+    // Where nobody found any, that says nothing about the document.
+    if knowsBlanks(on: ids) {
+      rows.append(
+        LookRow("Blanks left", blanks == 0 ? "None" : "\(blanks)", needsLook: blanks > 0))
+    }
+    rows += [
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
       LookRow("Held back", Self.held(report.blackAreas, heldPageCount)),
     ]
@@ -167,7 +223,7 @@ extension DocumentModel {
     guard aim != .print, waiting > 0 || !unseen.isEmpty else { return .ready(rows) }
     let message =
       waiting > 0
-      ? Words.current.margin.leftToFill(waiting) + ". You can still send it."
+      ? words.canStill(aim, Words.current.margin.leftToFill(waiting))
       : "There are words on it that nobody can see. They are in your PDF too."
     return .attention(rows, message: message, canSend: true)
   }
@@ -205,5 +261,15 @@ extension DocumentModel {
         .number.precision(.fractionLength(bytes < 10_000_000 ? 1 : 0))
           .locale(Locale(identifier: "en_CA"))) + " MB"
     return text + (bytes <= fitsInAnEmail ? ", fits in an email" : ", large for an email")
+  }
+}
+
+extension [Page] {
+  /// Whether these are the same pages with the same on them.
+  func showTheSame(as other: [Page]) -> Bool {
+    count == other.count
+      && zip(self, other).allSatisfy {
+        $0.id == $1.id && $0.look == $1.look && $0.marks == $1.marks
+      }
   }
 }

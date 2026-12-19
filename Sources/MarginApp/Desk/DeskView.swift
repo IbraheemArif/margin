@@ -1,7 +1,7 @@
 import AppKit
 
 /// The surface the pages lie on. It passes on what happens to it and decides nothing.
-public final class DeskView: NSView {
+public final class DeskView: NSView, WindowPart {
   weak var controller: DeskController?
   let shadows = StillLayer()
   let pages = StillLayer()
@@ -60,7 +60,7 @@ public final class DeskView: NSView {
         owner: self))
   }
 
-  public override func cursorUpdate(with event: NSEvent) { controller?.updateCursor(event) }
+  public override func cursorUpdate(with event: NSEvent) { controller?.pointerMoved(event) }
 
   // MARK: Keys
 
@@ -100,19 +100,51 @@ public final class DeskScrollView: NSScrollView {
     documentView = document
     hasVerticalScroller = true
     hasHorizontalScroller = true
-    autohidesScrollers = true
-    scrollerStyle = .overlay
     scrollerKnobStyle = .light
     verticalScrollElasticity = .allowed
     horizontalScrollElasticity = .automatic
     usesPredominantAxisScrolling = true
     automaticallyAdjustsContentInsets = false
+    followScrollerStyle()
+    // The scrollers move the paper by themselves, and that is someone scrolling like any other.
+    for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification] {
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(isScrolledByHand), name: name, object: self)
+    }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("This view is never read from a file.") }
 
   public override class var isCompatibleWithResponsiveScrolling: Bool { false }
+
+  @objc private func isScrolledByHand() { controller?.userScrolls() }
+
+  // MARK: The scrollers
+
+  /// With a mouse, or if the settings of the Mac say so, there is a bar to take hold of all the time.
+  /// It has a place of its own then, and doesn't come and go: the pages would be another size with
+  /// every time it did, and might need it again because of that.
+  private func followScrollerStyle() {
+    autohidesScrollers = scrollerStyle == .overlay
+    showAcross()
+  }
+
+  public override var scrollerStyle: NSScroller.Style {
+    didSet { if scrollerStyle != oldValue { followScrollerStyle() } }
+  }
+
+  /// The bar at the foot is only there while the paper is wider than the window.
+  func showAcross() {
+    let isNeeded = scrollerStyle == .overlay || controller?.isWide == true
+    if hasHorizontalScroller != isNeeded { hasHorizontalScroller = isNeeded }
+  }
+
+  public override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    // What a test sees doesn't depend on whether this Mac has a mouse.
+    if (window as? DocumentWindow)?.isWorkedUnseen == true { scrollerStyle = .overlay }
+  }
 
   public override func tile() {
     super.tile()

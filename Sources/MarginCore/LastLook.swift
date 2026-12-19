@@ -287,12 +287,26 @@ public struct CopyMismatch: LocalizedError, Equatable {
 
   init(_ findings: [Finding]) { self.findings = findings }
 
-  /// The first thing that was wrong, in words the window can show.
+  /// The first thing that was wrong and what can be done about it, in words the window can show.
   public var errorDescription: String? {
-    let first = findings.first.map(Self.words) ?? ""
+    // Of the same words in the file and on a page, the page is where something can be done.
+    let onPage = findings.first { if case .heldText(_, page: .some) = $0 { true } else { false } }
+    guard let first = onPage ?? findings.first else { return nil }
     let rest = findings.count - 1
     let more = rest > 0 ? " \(rest) more thing\(rest == 1 ? " was" : "s were") wrong." : ""
-    return first + more + " Nothing was sent."
+    return Self.words(first) + more + " " + Self.help(first)
+  }
+
+  private static func help(_ finding: Finding) -> String {
+    switch finding {
+    case .heldText(_, page: .some): "Cover it there too, or hold that page back."
+    case .wrongSize, .wrongPage, .notPictures, .notBlack, .onlyCovered, .textAtBlack,
+      .unexpectedText, .signatureMissing, .answerMissing:
+      "Hold that page back, and the others can go."
+    case .unreadable, .pageCount, .heldText, .links, .attachments, .scripts, .bookmarks,
+      .annotations, .details, .otherVersion, .leftovers:
+      "That is a mistake of the app. The Help menu says where to report it."
+    }
   }
 
   private static func words(_ finding: Finding) -> String {
@@ -300,10 +314,10 @@ public struct CopyMismatch: LocalizedError, Equatable {
     case .unreadable: "The copy can't be opened again."
     case .pageCount(let count, let expected):
       "The copy has \(count) page\(count == 1 ? "" : "s") and should have \(expected)."
-    case .wrongSize(let page): "Page \(page) of the copy has the wrong size."
-    case .wrongPage(let page): "Page \(page) of the copy doesn't look like the page you chose."
+    case .wrongSize(let page): "The copy of page \(page) has the wrong size."
+    case .wrongPage(let page): "The copy of page \(page) doesn't look like the page."
     case .notPictures(let page):
-      "Page \(page) of the copy should be a single picture, and there is more on it."
+      "The copy of page \(page) should be a single picture, and there is more on it."
     case .heldText(let text, let page):
       "“\(text.prefix(80))” is blacked out, but it is still in the text of "
         + (page.map { "page \($0)." } ?? "the copy.")
@@ -311,7 +325,7 @@ public struct CopyMismatch: LocalizedError, Equatable {
     case .onlyCovered(let page):
       "Something you blacked out on page \(page) is only covered, and still there underneath."
     case .textAtBlack(let page): "There is text under a black area on page \(page)."
-    case .unexpectedText(let page): "Page \(page) of the copy has text that can't be seen on it."
+    case .unexpectedText(let page): "The copy of page \(page) has text that can't be seen on it."
     case .signatureMissing(let page): "The signature on page \(page) can't be seen in the copy."
     case .answerMissing(let page): "An answer on page \(page) can't be seen in the copy."
     case .links(let count): "The copy has \(count) link\(count == 1 ? "" : "s") in it."

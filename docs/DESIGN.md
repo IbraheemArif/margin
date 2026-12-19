@@ -38,7 +38,7 @@ Text on its ground is at least 4.5 to 1. With Increase Contrast on, hairlines do
 Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows.
 
 - **Bar**, 52. Document name, *Kept on this Mac*, find, zoom, **Send a copy**.
-- **Pages**, 132 on the left. Each 78 wide, 18 apart. No panel behind them: they lie on the desk.
+- **Pages**, 132 on the left. Each 78 wide, 18 apart. No panel behind them: they lie on the desk. A ring is round the one in view. Chosen ones lie on a plate of sage.
 - **The paper**, with the margin attached to its right edge. Together they are centred in what is left.
 - **The margin**, 296. It scrolls with the paper. When the paper is wider than the window, the margin stays at the right and the paper slides under it.
 - **The tray**, 50 high, 22 from the bottom, centred under the paper. Tools never move. A tool's own options rise in a second strip above it.
@@ -73,9 +73,10 @@ Motion shows where something went, and nothing else moves.
 | A note arriving or leaving | spring, 320 ms, no bounce |
 | A page going to the margin or coming back | spring, 420 ms, along a slight arc |
 | Going to a blank | 380 ms, only if it is out of view |
+| Another size, from the bar, the menus, the keys or a wheel | 240 ms. Pinching and dragging the number follow the hand |
 | Last look | 240 ms from the button that opened it |
 
-Every movement can be interrupted and reversed from where it is. With Reduce Motion on, things fade in 120 ms instead of moving. Typing, drawing and scrolling are never animated or delayed.
+Every movement can be interrupted and reversed from where it is. With Reduce Motion on, things fade in 120 ms instead of moving. Typing and drawing are never animated or delayed, and neither is scrolling with the fingers. A wheel and the keys go in steps, and the paper glides from one to the next in 240 ms.
 
 ## Words
 
@@ -83,4 +84,4 @@ Plain and short, in sentence case. Say what happened and what to do next. No exc
 
 - *This PDF is locked. Type its password to open it.*
 - *This copy would replace the PDF you opened. Choose another name.*
-- *Page 4 can't be blacked out yet. Nothing was saved.*
+- *Page 4 is too large for a copy with something blacked out. Hold it back, and the others can go.*

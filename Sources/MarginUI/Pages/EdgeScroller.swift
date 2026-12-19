@@ -4,11 +4,12 @@ import SwiftUI
 /// Scrolls a list while something is held near its top or bottom edge, faster the nearer it is.
 @MainActor
 final class EdgeScroller {
-  fileprivate weak var view: NSView?
+  weak var view: NSView?
   private var timer: Timer?
   private var last = ContinuousClock.now
   private var speed: CGFloat = 0
   private var moved: () -> Void = {}
+  private var wheel: (any NSObjectProtocol)?
 
   private static let reach: CGFloat = 56
   private static let fastest: CGFloat = 900
@@ -17,10 +18,17 @@ final class EdgeScroller {
 
   var offset: CGFloat { scrollView?.contentView.bounds.minY ?? 0 }
 
-  /// - Parameter moved: Called after every step, because the pointer is now over something else.
+  /// - Parameter moved: Called whenever the list has scrolled, also by a wheel, because the pointer is now over
+  ///   something else.
   func follow(_ y: CGFloat, height: CGFloat, moved: @escaping () -> Void) {
     speed = Self.speed(at: y, height: height)
     self.moved = moved
+    if wheel == nil, let clip = scrollView?.contentView {
+      clip.postsBoundsChangedNotifications = true
+      wheel = NotificationCenter.default.addObserver(
+        forName: NSView.boundsDidChangeNotification, object: clip, queue: nil
+      ) { [weak self] _ in MainActor.assumeIsolated { self?.moved() } }
+    }
     // One timer for the whole drag. Starting it again with every report would never let it take a step.
     guard speed != 0, timer == nil else { return }
     last = .now
@@ -37,6 +45,8 @@ final class EdgeScroller {
     timer = nil
     speed = 0
     moved = {}
+    if let wheel { NotificationCenter.default.removeObserver(wheel) }
+    wheel = nil
   }
 
   private func step() {
@@ -44,7 +54,7 @@ final class EdgeScroller {
     let seconds = CGFloat((now - last) / .seconds(1))
     last = now
     // After a pause it goes on from where it is, and doesn't make up for the time.
-    if speed != 0, scroll(by: speed * min(seconds, 0.05)) { moved() }
+    if speed != 0 { scroll(by: speed * min(seconds, 0.05)) }
   }
 
   static func speed(at y: CGFloat, height: CGFloat) -> CGFloat {
@@ -55,15 +65,14 @@ final class EdgeScroller {
     return 0
   }
 
-  private func scroll(by distance: CGFloat) -> Bool {
-    guard let scrollView, let document = scrollView.documentView else { return false }
+  private func scroll(by distance: CGFloat) {
+    guard let scrollView, let document = scrollView.documentView else { return }
     let clip = scrollView.contentView
     let furthest = max(0, document.frame.height - clip.bounds.height)
     let next = min(max(clip.bounds.minY + distance, 0), furthest)
-    guard next != clip.bounds.minY else { return false }
+    guard next != clip.bounds.minY else { return }
     clip.scroll(to: NSPoint(x: clip.bounds.minX, y: next))
     scrollView.reflectScrolledClipView(clip)
-    return true
   }
 }
 

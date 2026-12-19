@@ -6,16 +6,21 @@ import SwiftUI
 ///
 /// A hosting view answers for its whole rectangle, also where nothing can be seen. This one answers
 /// only where its views say so, and lets the rest through to the pages.
-final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, LeavesTyping {
+final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, WindowPart {
   private let areas = Areas()
-  var isBesideTyping = false
   /// Takes everything, such as a sheet with a veil behind it.
   var takesAll = false
+  /// Where the window can be taken hold of, also while this lies over it.
+  weak var grip: NSView?
+  /// Whether a press here moves the keyboard here. Only the pages at the left have a use for it.
+  var takesKeyboard = false
   /// What scrolls and zooms when the pointer is over these views, if they don't themselves.
   weak var scrollsThrough: NSView?
 
-  init(_ content: Content) {
-    super.init(rootView: OverlayRoot(content: content, areas: areas))
+  /// - Parameter onEscape: Escape was pressed here, and nothing here had a use for it. SwiftUI would
+  ///   keep that to itself.
+  init(_ content: Content, onEscape: (() -> Void)? = nil) {
+    super.init(rootView: OverlayRoot(content: content, areas: areas, onEscape: onEscape))
     sizingOptions = []
     safeAreaRegions = []
   }
@@ -28,6 +33,7 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Lea
 
   override func hitTest(_ point: NSPoint) -> NSView? {
     guard !isHidden else { return nil }
+    if takesAll, let grip, grip.frame.contains(point) { return grip }
     let place = superview.map { convert(point, from: $0) } ?? point
     guard takesAll || areas.all.contains(where: { $0.contains(place) }) else { return nil }
     return super.hitTest(point)
@@ -49,17 +55,28 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Lea
     }
   }
 
+  // MARK: The keyboard
+
+  /// A press on a button leaves the keyboard where it is: in the text being typed, or on the paper.
+  /// So nothing has to be given back, and Delete and the arrows go on working on what is selected.
+  override var acceptsFirstResponder: Bool {
+    let isPressed = (window as? DocumentWindow)?.isPressing == true
+    return (takesKeyboard || !isPressed) && super.acceptsFirstResponder
+  }
+
+  /// Whether Tab stops here. Buttons are for those who have *Keyboard navigation* on in the settings
+  /// of their Mac, as everywhere.
+  var isStop: Bool {
+    !isHidden
+      && (takesKeyboard || NSApplication.shared.isFullKeyboardAccessEnabled && !areas.all.isEmpty)
+  }
+
+  // MARK: The window
+
   override var mouseDownCanMoveWindow: Bool { false }
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
     (window as? DocumentWindow)?.isWorkedUnseen == true
   }
-}
-
-/// Something that can be pressed while someone types on the page, without an end to the typing: the
-/// notes that belong to the blank, and the options for the text.
-@MainActor
-protocol LeavesTyping {
-  var isBesideTyping: Bool { get }
 }
 
 @MainActor
@@ -70,8 +87,14 @@ final class Areas {
 struct OverlayRoot<Content: View>: View {
   let content: Content
   let areas: Areas
+  let onEscape: (() -> Void)?
 
   var body: some View {
+    // Without anything to do with it, SwiftUI would still take Escape away from a sheet.
+    if let onEscape { whole.onExitCommand(perform: onEscape) } else { whole }
+  }
+
+  private var whole: some View {
     content
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .coordinateSpace(.named(PressableAreas.space))

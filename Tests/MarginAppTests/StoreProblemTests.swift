@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import DeskKit
 import Foundation
@@ -30,6 +31,37 @@ extension WindowTests {
   }
 
   // MARK: It doesn't open
+
+  @Test("In the settings it is said once that nothing can be kept, and again the next time they open")
+  func storeInTheSettings() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.drawBox()
+      #expect(first.quit())
+      let keys = shelf.place.keys
+      shelf.place.keys = KeyInMemory()
+      let second = shelf.sit()
+      #expect(!second.keeper.lasts)
+      let settings = SettingsWindow(
+        engines: second.app.engines, person: second.app.person, windows: second.windows)
+      let window = settings.make()
+      @MainActor func click() {
+        // This is what the Mac says when one clicks the window.
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+        second.hand.settle(0.3)
+      }
+      click()
+      #expect(settings.state.notice?.message.id == Notice.store)
+      settings.state.notice = nil
+      click()
+      #expect(settings.state.notice == nil, "it was read")
+      NotificationCenter.default.post(name: NSWindow.willCloseNotification, object: window)
+      click()
+      #expect(settings.state.notice?.message.id == Notice.store)
+      shelf.place.keys = keys
+    }
+  }
 
   @Test("If the Keychain says no, work is kept in memory and moves into the store once it opens")
   func keyRefused() async throws {

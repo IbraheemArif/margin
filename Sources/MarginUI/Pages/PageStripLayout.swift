@@ -81,24 +81,27 @@ public struct PageStripLayout: Equatable, Sendable {
   }
 }
 
-/// Which pages are chosen, the way lists on a Mac do it.
+/// Which pages are chosen. Most of the time none is, and what is done to a page is done to the one that is open.
 public enum PageSelection {
   public enum Click: Sendable {
+    /// Only goes to the page, and lets go of the chosen ones.
     case plain
     /// With Command: adds one page, or takes it out.
     case toggle
-    /// With Shift: everything from the last click to here.
+    /// With Shift: everything from where it began to here.
     case extend
   }
 
+  /// - Parameter anchor: The page where choosing began, which is the open one as long as none is chosen.
   public static func clicked<ID: Hashable>(
     _ id: ID, _ click: Click, in order: [ID], selection: Set<ID>, anchor: ID?
   ) -> Set<ID> {
     switch click {
     case .plain:
-      return [id]
+      return []
     case .toggle:
-      return selection.symmetricDifference([id])
+      // The first one is added to the page that is open, which looks chosen already.
+      return selection.isEmpty ? Set([anchor, id].compactMap { $0 }) : selection.symmetricDifference([id])
     case .extend:
       guard let anchor, let start = order.firstIndex(of: anchor), let end = order.firstIndex(of: id) else {
         return [id]

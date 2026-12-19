@@ -8,7 +8,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
 
-**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added, photos too, also by way of a link.
+**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added, photos too, also by way of a link, and also after the document was closed and opened again.
 
 **A removed page is gone.** A copy is drawn from scratch, using only the pages you kept. The text, pictures, comments and form fields of a removed page aren't in it. Neither are the document's bookmarks, title, author, attachments, scripts or earlier versions. There is one exception, about fonts, below.
 
@@ -55,7 +55,7 @@ A copy made of pictures has no text. So the app lets macOS recognize the words i
 
 ## Files on their way
 
-Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over, when the window closes, when the app quits, and when it starts again after it was stopped in the middle.
+Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over or the window was closed, when the app quits, and when it starts again after it was stopped in the middle.
 
 A PDF or a picture that you drop on the window without its file, from a web page for example, lies in the same folder until it was read. If you open it that way instead of adding it to a document, it stays there until the app quits.
 

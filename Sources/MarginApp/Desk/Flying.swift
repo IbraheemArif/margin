@@ -21,7 +21,8 @@ extension DeskController {
     }.map { Leaving(id: $0.id, frame: $0.frame, image: picture(of: $0.id)) }
   }
 
-  func letLeave(_ pages: [Leaving]) {
+  /// - Parameter shift: How far the desk was scrolled since they were seen.
+  func letLeave(_ pages: [Leaving], _ shift: CGSize) {
     for page in pages {
       guard
         let note = MarginColumn.sheetFrame(
@@ -29,13 +30,14 @@ extension DeskController {
       else { continue }
       flights.start(
         .init(
-          id: page.id, image: page.image, page: page.frame,
+          id: page.id, image: page.image,
+          page: page.frame.offsetBy(dx: shift.width, dy: shift.height),
           note: note.offsetBy(dx: -Measure.arrowReach, dy: 0), goesToMargin: true))
     }
     if !pages.isEmpty { updateMargin() }
   }
 
-  func letComeBack(_ pages: [Page], from notes: [MarginNote]) {
+  func letComeBack(_ pages: [Page], from notes: [MarginNote], _ shift: CGSize) {
     for page in pages where !shownBefore.contains(page.id) {
       guard let sheet = sheet(of: page.id),
         let note = MarginColumn.sheetFrame(
@@ -44,7 +46,7 @@ extension DeskController {
       flights.start(
         .init(
           id: page.id, image: pictures.strip[page.id], page: sheet.frame,
-          note: note.offsetBy(dx: -Measure.arrowReach, dy: 0), goesToMargin: false))
+          note: note.offsetBy(dx: -Measure.arrowReach, dy: shift.height), goesToMargin: false))
     }
   }
 

@@ -6,8 +6,6 @@ extension Hand {
   /// Clicks the button with this name. Returns false if there is none.
   @discardableResult
   public func press(_ name: String) -> Bool {
-    // SwiftUI only tells a window's content to assistive apps once one of them has asked.
-    NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
     var place: CGRect?
     wait(2) {
       place = frame(of: name)
@@ -22,7 +20,17 @@ extension Hand {
 
   /// Where a button is in the window, from its top left.
   public func frame(of name: String) -> CGRect? {
-    guard let content = window.contentView, let button = Self.button(name, in: content) else {
+    Self.frame(of: name, in: window)
+  }
+
+  /// The same for any window of the app.
+  package static func frame(of name: String, in window: NSWindow) -> CGRect? {
+    // SwiftUI only tells a window's content to assistive apps once one of them has asked.
+    if NSApplication.shared.value(forKey: "accessibilityEnhancedUserInterface") as? Bool != true {
+      NSApplication.shared.setValue(true, forKey: "accessibilityEnhancedUserInterface")
+      RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    }
+    guard let content = window.contentView, let button = button(name, in: content) else {
       return nil
     }
     guard let frame = (button.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue,

@@ -16,10 +16,21 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private var bar: OverlayHost<BarPart>?
   private(set) var sheets: OverlayHost<SheetPart>?
   private var empty: OverlayHost<EmptyPart>?
-  var share: SharePicker?
-  private var printing: Printing?
+  private var isFinding = false
+  /// Where the keyboard was before a sheet or a field in the bar borrowed it.
+  private weak var lender: NSView?
+  /// Copies that are being handed over. Each stays until it has arrived or was given up, which can take
+  /// longer than the next one.
+  var sharing: [SharePicker] = []
+  /// The panel of the Mac that hangs on this window, until it is answered.
+  var panel: NSSavePanel?
+  var printing: Printing?
   /// Tools for developers take the copy here, so that no panel opens.
   package var onPrint: ((CheckedCopy) -> Void)?
+  /// The same for panels that ask for a file.
+  package var onPanel: ((NSSavePanel) -> Void)?
+  /// And for the list of ways to send one, with the button it would open at.
+  package var onShare: ((SharePicker, NSView) -> Void)?
   /// Tools for developers have one of their own, so that they never touch what someone copied.
   package var clipboard = NSPasteboard.general
   private var opening: Task<Void, Never>?
@@ -45,8 +56,9 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private(set) var file: URL?
   /// The work someone asked for, until it is open.
   private var wanted: Document?
-  /// It was made for one file, and has no use if that is open already.
-  var isOnlyForOneFile = false
+  /// It was made for one file, and has no use without it. Says what there is to say in another
+  /// window and closes this one, or returns false if there is no other.
+  var onGiveUp: ((DocumentWindowController, Notice?) -> Bool)?
   /// The window is about to close, and what was done in it is being saved.
   private var closing: Task<Void, Never>?
 
@@ -80,47 +92,73 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
             guard let self else { return }
             self.onOpen(urls, self)
           }
-        }))
+        }), onEscape: { [state] in state.endMessage(nil) })
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
-        state: state, keeper: engines.keeper,
-        zoom: { [weak self] in self?.desk?.place },
-        onZoom: { [weak self] in self?.desk?.setZoom($0) },
-        onFit: { [weak self] in self?.desk?.fit($0) }))
+        state: state, keeper: engines.keeper, desk: { [weak self] in self?.desk },
+        onTyped: { [weak self] in self?.giveKeyboardBack() }),
+      onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(
       SheetPart(
         state: state, person: person,
         onPassword: { [weak self] url, password in self?.unlock(url, with: password) },
         onCancelPassword: { [weak self] in self?.cancelOpening() },
-        onShare: { [weak self] in self?.shareCopy() },
+        onShare: { [weak self] in self?.shareCopy(at: $0) },
         onSave: { [weak self] in self?.chooseWhereToSave() },
         onPrint: { [weak self] in self?.model?.printAnyway() },
         onForget: { [weak self] in self?.forget() }))
     sheets.takesAll = true
+    sheets.grip = root.grip
     (self.empty, self.bar, self.sheets) = (empty, bar, sheets)
     root.set(content: empty, bar: bar, sheets: sheets)
     followSheets()
     followFind()
   }
 
-  /// Typing goes to the find field when it opens, and back to the pages when it closes.
+  // MARK: The keyboard
+
+  /// The one way the keyboard goes to a sheet or to the bar.
+  private func lendKeyboard(to view: NSView) {
+    view.layoutSubtreeIfNeeded()
+    // SwiftUI moves the keyboard only within a view that has it already.
+    let target = view.firstField ?? view
+    let first = window?.firstResponder as? NSView
+    guard first?.isDescendant(of: target) != true else { return }
+    if first?.isDescendant(of: view) != true {
+      // Letters in a field are taken by a text view that is lent to it.
+      lender = (first as? NSTextView)?.delegate as? NSTextField ?? first
+    }
+    window?.makeFirstResponder(target)
+  }
+
+  /// And the one way it comes back to where it was: the text being typed, the pages at the left, the
+  /// find field, or else the paper. If the person has put it there already, it stays.
+  private func giveKeyboardBack() {
+    guard let window, sheets?.takesAll != true else { return }
+    defer { lender = nil }
+    if let stage, (window.firstResponder as? NSView)?.isDescendant(of: stage) == true { return }
+    let place = lender.flatMap { lender in
+      lender.window === window && (lender is NSTextField || stage?.isStrip(lender) == true)
+        ? lender : nil
+    }
+    window.makeFirstResponder(place ?? stage?.desk.keyboard ?? window)
+  }
+
+  /// Typing goes to the find field when it opens, and back when it closes. While it is open, the
+  /// keyboard stays wherever the person has put it.
   private func followFind() {
     let isOpen = withObservationTracking {
       state.model?.find.isOpen == true
     } onChange: { [weak self] in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.followFind() } }
     }
-    guard let bar, let window, let desk else { return }
-    let isInBar = (window.firstResponder as? NSView)?.isDescendant(of: bar) == true
-    if isOpen, !isInBar {
-      bar.layoutSubtreeIfNeeded()
-      // SwiftUI moves the keyboard only within a view that has it already.
-      window.makeFirstResponder(bar.firstField ?? bar)
-    } else if !isOpen, isInBar {
-      window.makeFirstResponder(desk.view)
-    }
+    guard isOpen != isFinding else { return }
+    isFinding = isOpen
+    if isOpen { goToFindField() } else { giveKeyboardBack() }
   }
+
+  func goToFindField() { if let bar { lendKeyboard(to: bar) } }
 
   /// The views of a sheet lie over everything, so they are hidden while there is none.
   private func followSheets() {
@@ -134,19 +172,23 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     if hasSheet {
       sheets.takesAll = true
       sheets.isHidden = false
-      // Escape and Return are for the sheet now, and not for the page under it.
-      if let first = window?.firstResponder as? NSView, !first.isDescendant(of: sheets) {
-        sheets.layoutSubtreeIfNeeded()
-        window?.makeFirstResponder(sheets.firstField ?? sheets)
-      }
+      // Escape and Return are for the sheet now, and not for the page under it. Nor is the pointer.
+      lendKeyboard(to: sheets)
+      desk?.pointerLeft()
     } else {
       // It still has to be seen going.
       sheets.takesAll = false
-      let first = window?.firstResponder
-      if first is NSWindow || (first as? NSView)?.isDescendant(of: sheets) != false {
-        window?.makeFirstResponder(desk?.view)
-      }
+      giveKeyboardBack()
     }
+  }
+
+  /// Pages that are chosen in the strip are let go of by a click anywhere else in the window. Moving the
+  /// window or the scroller isn't one.
+  func pressed(_ part: NSView?) {
+    guard let model, model.sheet == nil, let stage, let part = part as? any WindowPart,
+      !(part is BarHandle), !stage.isStrip(part)
+    else { return }
+    model.select(pages: [])
   }
 
   // MARK: Opening
@@ -167,7 +209,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// Opens a document with the work that was done on it, also if its file was renamed or moved.
   func open(_ document: Document) {
     wanted = document
-    state.unsay(Notice.opening)
+    state.unsayOpening()
     state.phase = .opening(document.title)
     opening = Task { [weak self] in
       // Looking for it can wait for a disk that has gone to sleep.
@@ -185,7 +227,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   private func read(_ url: URL, password: String? = nil) {
     file = url
-    state.unsay(Notice.opening)
+    state.unsayOpening()
     if password == nil { state.phase = .opening(url.lastPathComponent) }
     opening = Task { [weak self, engines, wanted] in
       do {
@@ -217,12 +259,19 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         return isMissing(document)
       }
       wanted = nil
-      state.say(
-        Notice(
+      giveUp(
+        saying: Notice(
           Words.Saying(
             "“\(url.lastPathComponent)” can’t be opened.", error.localizedDescription),
-          id: Notice.opening))
+          id: Notice.opening + url.path))
     }
+  }
+
+  /// There is no document for this window. If it was made for one it goes, and what there is to say
+  /// is said in the window behind it.
+  private func giveUp(saying notice: Notice? = nil) {
+    if let onGiveUp, onGiveUp(self, notice) { return }
+    if let notice { state.say(notice) }
   }
 
   private func isOpenElsewhere(_ open: WorkIsOpen) {
@@ -231,7 +280,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       return show(OpenedDocument(file: open.file, found: .none, problem: StoreProblem.openElsewhere))
     }
     (file, wanted, state.phase) = (nil, nil, .empty)
-    if isOnlyForOneFile { window?.close() }
+    giveUp()
   }
 
   private func isMissing(_ document: Document) {
@@ -239,7 +288,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let words = Words.current.keeping
     state.say(
       Notice(
-        words.missing(document.title), id: Notice.opening, button: words.findIt, other: words.forgetWork
+        words.missing(document.title), id: Notice.opening, button: words.findIt,
+        other: words.forgetWork
       ) { [weak self] answer in
         if answer == .action {
           self?.chooseFile(for: document)
@@ -259,18 +309,21 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     opening?.cancel()
     (file, wanted) = (nil, nil)
     state.phase = .empty
+    giveUp()
   }
 
   public func show(_ document: OpenedDocument) {
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
     model.onPrint = { [weak self] in self?.showPrintPanel(for: $0) }
     model.onOpenElsewhere = { [weak self] in self?.onOpenElsewhere($0) ?? false }
-    model.saver.onFirstKept = { [weak self] in self?.onKept() }
+    model.saver.onKept = { [weak self] in self?.onKept() }
     file = document.file.url
     wanted = nil
+    onGiveUp = nil
     state.model = model
     let stage = DocumentStage(model, state)
     self.stage = stage
+    stage.bar = bar
     root.set(content: stage)
     state.phase = .document
     window?.title = model.name
@@ -283,10 +336,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 
   private func showPrintPanel(for copy: CheckedCopy) {
-    guard let window, let model else { return }
-    if let onPrint { return onPrint(copy) }
+    guard let window, let model, !hasPanel else { return }
     let printing = Printing { [weak self] in self?.printing = nil }
     self.printing = printing
+    if let onPrint { return onPrint(copy) }
     printing.run(copy, named: model.name, in: window)
   }
 
@@ -357,7 +410,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     [.fullScreen, .autoHideMenuBar, .autoHideToolbar]
   }
 
-  /// Letters pick up tools, wherever in the window the keyboard is.
+  /// Letters pick up tools, wherever in the window the keyboard is. And whatever the part that has it
+  /// doesn't know is for the paper, which is what the person is working on.
   public override func keyDown(with event: NSEvent) {
     let flags = event.modifierFlags.intersection([.command, .control, .option])
     if event.keyCode == 53, state.forgetting != nil {
@@ -373,20 +427,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         desk?.escape()
         return
       }
-      if event.specialKey == .tab { return model.goToNextBlank() }
     }
+    let first = window?.firstResponder
+    if first !== desk?.view, !(first is NSText), desk?.keyDown(event) == true { return }
     super.keyDown(with: event)
-  }
-}
-
-extension NSView {
-  /// The first place to type in, among everything in this view.
-  fileprivate var firstField: NSTextField? {
-    for view in subviews {
-      if let field = view as? NSTextField, field.isEditable { return field }
-      if let field = view.firstField { return field }
-    }
-    return nil
   }
 }
 
@@ -406,6 +450,9 @@ final class WindowRoot: NSView {
     for part in [ground, content, handle, bar, sheets] { addSubview(part) }
     (self.content, self.bar, self.sheets) = (content, bar, sheets)
   }
+
+  /// The window can be moved by its bar, also while a sheet lies over it.
+  var grip: NSView { handle }
 
   func set(content new: NSView) {
     guard let old = content, old !== new else { return }

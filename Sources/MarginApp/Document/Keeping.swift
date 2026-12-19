@@ -37,7 +37,10 @@ extension DocumentModel {
     glance.aspect = first.height / first.width
     glance.continues = continued
     return Saver.Content(
-      state: WorkState(document: origin, work: work, blanks: blankChanges, glance: glance),
+      state: WorkState(
+        document: origin, work: work,
+        originals: packet.originals.map(\.path).filter { $0 != file.url.path },
+        blanks: blankChanges, glance: glance),
       added: added)
   }
 
@@ -47,11 +50,8 @@ extension DocumentModel {
   }
 
   func savingFailed(_ error: (any Error)?) {
-    guard let error else {
-      // It worked after all.
-      if message?.id == "saving" { message = nil }
-      return
-    }
+    // It worked after all.
+    guard let error else { return unsay("saving") }
     show(Notice.notKept(error) { [weak self] in self?.saver.moveHouse() })
   }
 
@@ -83,6 +83,8 @@ extension DocumentModel {
     packet = restored.packet
     currentPage = packet.pages.first?.id
     showChange(moves: false)
+    // Their order isn't known any more.
+    heldInOrder = []
   }
 
   func couldNotRestore(_ error: any Error) {

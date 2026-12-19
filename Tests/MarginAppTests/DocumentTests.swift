@@ -218,6 +218,7 @@ extension WindowTests {
       desk.hand.settle(0.4)
       desk.hand.click(CGPoint(x: 545, y: 798))
       #expect(desk.model.options.draw.shape == .box)
+      desk.hand.settle(NSEvent.doubleClickInterval)
       desk.hand.click(CGPoint(x: 465, y: 853))
       #expect(desk.model.tool == nil, "a second press puts it down")
     }
@@ -253,7 +254,7 @@ extension WindowTests {
         "\($0.keyEquivalentModifierMask.rawValue) \($0.keyEquivalent)"
       }
       #expect(Set(keys).count == keys.count)
-      for name in ["Send a Copy…", "Find…", "Zoom In", "Next Page", "Hold Back", "Turn Right"] {
+      for name in ["Send a Copy…", "Find…", "Zoom In", "Next Page", "Hold Back Page", "Turn Page Right"] {
         let item = try #require(items.first { $0.title == name })
         #expect(desk.hand.isEnabled(item), "\(name) can't be chosen")
       }
@@ -264,7 +265,7 @@ extension WindowTests {
       // Under a sheet the document stays as it is.
       desk.model.send()
       #expect(!desk.hand.isEnabled(undo))
-      #expect(!items.filter { $0.title == "Turn Right" }.contains(where: desk.hand.isEnabled))
+      #expect(!items.filter { $0.title == "Turn Page Right" }.contains(where: desk.hand.isEnabled))
     }
   }
 

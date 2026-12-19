@@ -13,7 +13,9 @@ extension Words {
         "Pen, highlighter, arrow, box and circle. Draw one roughly and hold still for a moment, and it becomes a clean "
           + "one. The highlighter follows the words it begins on."
       case .text: "Click anywhere and type on the page itself."
-      case .fill: "Goes from blank to blank with Tab. Where none was found, click to make one."
+      case .fill:
+        "Goes from blank to blank with Tab. Where none was found, click to make one. If one isn’t a blank, its menu "
+          + "says so."
       case .sign: "Draw your name once. After that, a click on a line puts it there."
       case .blackOut: "Drag over words, or over any part of a page. What is under the black isn’t in the copy."
       }
@@ -56,7 +58,8 @@ extension Words {
     keys: Help.Page(
       name: "Keys", title: "Every key.", explanation: "First the ones that no menu shows, and then the menu bar."),
     toolKeys: [
-      HelpKey("Put it down, or let go", "Esc"), HelpKey("Next blank", "⇥"), HelpKey("Previous blank", "⇧⇥"),
+      HelpKey("Put it down, or let go", "Esc"), HelpKey("Next blank, or next part of the window", "⇥"),
+      HelpKey("Previous blank", "⇧⇥"),
       HelpKey("Tick a box, or sign a line", "Space"),
     ],
     otherKeys: [
@@ -70,7 +73,7 @@ extension Words {
         "Marks",
         [
           HelpKey("Pick several", "⌘ click"), HelpKey("Move by 1 point", "← → ↑ ↓"),
-          HelpKey("Move by 10 points", "⇧ ← → ↑ ↓"), HelpKey("Delete, or say that a blank isn’t one", "⌫"),
+          HelpKey("Move by 10 points", "⇧ ← → ↑ ↓"), HelpKey("Delete", "⌫"),
           HelpKey("Edit text", "↩"),
         ]),
       HelpKeyGroup(
@@ -83,7 +86,8 @@ extension Words {
       HelpKeyGroup(
         "Pages at the left",
         [
-          HelpKey("Pick a row of pages", "⇧ click"), HelpKey("Add a page, or take it away", "⌘ click"),
+          HelpKey("Choose a row of pages", "⇧ click"), HelpKey("Add a page, or take it away", "⌘ click"),
+          HelpKey("Go from page to page", "↑ ↓"), HelpKey("Choose them on the way", "⇧ ↑ ↓"),
           HelpKey("Move pages", "⌥ ↑ ↓"), HelpKey("Hold back", "⌫"),
         ]),
       HelpKeyGroup(

@@ -97,7 +97,9 @@ extension WorkKeeping {
     let added = state.added.filter { needed.contains($0.digest) }
     var files: [(name: String, contents: Data)] = []
     for item in added { files.append((item.name, try await work.attachment(item.id))) }
-    let packet = try await aside { [files] in try file.packet(with: state.work, added: files) }
+    let packet = try await aside { [files] in
+      try file.packet(with: state.work, added: files, originals: state.originals)
+    }
     // Nothing can be undone yet, so nothing can need the others any more.
     try? await work.keepOnly(Set(added.map(\.id)))
     var state = state

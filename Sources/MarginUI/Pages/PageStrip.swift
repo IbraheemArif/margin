@@ -1,7 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The pages, lying on the desk. They can be chosen, carried to another place, and joined by files from outside.
+/// The pages, lying on the desk. A click goes to one. They can be chosen, carried to another place, and joined by files
+/// from outside.
 public struct PageStrip<Menu: View>: View {
   private let pages: [PageItem]
   /// Only the two pages it is about ask for it, so that scrolling through hundreds doesn't go through all of them.
@@ -14,14 +15,15 @@ public struct PageStrip<Menu: View>: View {
   private let onMove: (Set<PageItem.ID>, _ gap: Int) -> Void
   private let onInsert: ([NSItemProvider], _ index: Int) -> Bool
   private let onRemove: (Set<PageItem.ID>) -> Void
-  private let onCarryOut: (Set<PageItem.ID>) -> Bool
+  private let onCarryOut: (Set<PageItem.ID>, CGPoint) -> Bool
   private let menu: (Set<PageItem.ID>) -> Menu
 
   @Themed private var theme
   @State private var carry: Carry?
-  /// The pages in hand were handed on, and the rest of this drag isn't for the strip.
-  @State private var isCarriedOut = false
+  /// The pages in hand were handed on or went back, and the rest of this drag does nothing.
+  @State private var isLetGo = false
   @State private var incoming: Int?
+  /// Where choosing pages began.
   @State private var anchor: PageItem.ID?
   @State private var scroller = EdgeScroller()
   @State private var follow = Follow()
@@ -36,6 +38,8 @@ public struct PageStrip<Menu: View>: View {
     var grip: CGFloat
     var top: CGFloat
     var gap: Int
+    /// The gap they were taken from.
+    var start: Int
     var isLanding = false
   }
 
@@ -47,7 +51,8 @@ public struct PageStrip<Menu: View>: View {
   ///     before returning, so nothing jumps.
   ///   - onInsert: What was dropped, and the index the new pages start at. Return false to refuse.
   ///   - onRemove: Delete was pressed. The app holds the pages back.
-  ///   - onCarryOut: Pages were carried off the strip. Return true to take them over, for a drag to another app.
+  ///   - onCarryOut: Pages were carried off the strip, to a place that is measured from its top left. Return true to
+  ///     take them over, for a drag to another app.
   ///   - menu: The context menu for the pages it is opened on.
   public init(
     pages: [PageItem], current: @escaping @MainActor () -> PageItem.ID?, selection: Binding<Set<PageItem.ID>>,
@@ -55,7 +60,7 @@ public struct PageStrip<Menu: View>: View {
     onGo: @escaping (PageItem.ID) -> Void, onMove: @escaping (Set<PageItem.ID>, _ gap: Int) -> Void,
     onInsert: @escaping ([NSItemProvider], _ index: Int) -> Bool = { _, _ in false },
     onRemove: @escaping (Set<PageItem.ID>) -> Void = { _ in },
-    onCarryOut: @escaping (Set<PageItem.ID>) -> Bool = { _ in false },
+    onCarryOut: @escaping (Set<PageItem.ID>, CGPoint) -> Bool = { _, _ in false },
     @ViewBuilder menu: @escaping (Set<PageItem.ID>) -> Menu
   ) {
     self.pages = pages
@@ -77,7 +82,7 @@ public struct PageStrip<Menu: View>: View {
     onGo: @escaping (PageItem.ID) -> Void, onMove: @escaping (Set<PageItem.ID>, _ gap: Int) -> Void,
     onInsert: @escaping ([NSItemProvider], _ index: Int) -> Bool = { _, _ in false },
     onRemove: @escaping (Set<PageItem.ID>) -> Void = { _ in },
-    onCarryOut: @escaping (Set<PageItem.ID>) -> Bool = { _ in false },
+    onCarryOut: @escaping (Set<PageItem.ID>, CGPoint) -> Bool = { _, _ in false },
     @ViewBuilder menu: @escaping (Set<PageItem.ID>) -> Menu
   ) {
     self.init(
@@ -90,7 +95,7 @@ public struct PageStrip<Menu: View>: View {
   /// Starts with pages in hand, for the gallery.
   package func carrying(_ ids: Set<PageItem.ID>, held: PageItem.ID, top: CGFloat, gap: Int) -> PageStrip {
     var strip = self
-    strip._carry = State(initialValue: Carry(ids: ids, held: held, grip: 0, top: top, gap: gap))
+    strip._carry = State(initialValue: Carry(ids: ids, held: held, grip: 0, top: top, gap: gap, start: gap))
     return strip
   }
 
@@ -131,14 +136,21 @@ public struct PageStrip<Menu: View>: View {
         }
         .padding(.vertical, Measure.stripTop)
         .frame(width: Measure.strip)
-        .frame(minHeight: viewport, alignment: .top)
+        // With a mouse there may be a bar at the right all the time. It has the room beside the pages, which stay where
+        // they are whether it is there or not.
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: viewport, alignment: .topLeading)
         .background { EdgeScrollerView(scroller: scroller) }
         .contentShape(Rectangle())
+        // Beside the pages it lets go of the chosen ones.
+        .onTapGesture {
+          isFocused = true
+          selection = []
+        }
         .onDrop(of: accepts, delegate: dropDelegate())
         .animation(theme.movement(.note), value: gap)
         .animation(theme.animation(.hover), value: gap == nil)
       }
-      .scrollIndicators(.never)
+      .scrollIndicators(.automatic)
       .coordinateSpace(.named(Space.viewport))
       .onGeometryChange(for: CGFloat.self) {
         $0.size.height
@@ -146,12 +158,14 @@ public struct PageStrip<Menu: View>: View {
         viewport = $0
       }
       .background {
-        CurrentPage(now: now) { old, new in
-          guard let new, carry == nil else { return }
+        CurrentPage(now: now, order: pages.map(\.id)) { old, new in
+          guard let id = new.id, carry == nil else { return }
+          // Whoever has scrolled away from the page stays there when only its place changes.
+          if old.id == new.id, !isInView(old.index) { return }
           // Scrolls only as far as it must, and not at all when the page is in view. Over a long way, or while one
           // page follows the other quickly, gliding would only be a blur, so then it goes there at once.
           let isCalm = follow.isCalm()
-          withAnimation(isCalm && isNear(old, new) ? theme.movement(.travel) : nil) { proxy.scrollTo(new) }
+          withAnimation(isCalm && isNear(old, new) ? theme.movement(.travel) : nil) { proxy.scrollTo(id) }
         }
       }
     }
@@ -184,10 +198,16 @@ public struct PageStrip<Menu: View>: View {
     .accessibilityAction(named: words.moveDown) { nudge([page.id], by: 1) }
   }
 
-  private func isNear(_ old: PageItem.ID?, _ new: PageItem.ID) -> Bool {
-    guard let from = pages.firstIndex(where: { $0.id == old }), let to = pages.firstIndex(where: { $0.id == new })
-    else { return false }
+  private func isNear(_ old: CurrentPage.Place, _ new: CurrentPage.Place) -> Bool {
+    guard let from = old.index, let to = new.index else { return false }
     return abs(from - to) < 4
+  }
+
+  private func isInView(_ index: Int?) -> Bool {
+    let layout = layout
+    guard let index, layout.heights.indices.contains(index) else { return false }
+    let top = layout.tops[index] + Measure.stripTop - scroller.offset
+    return top + layout.heights[index] > 0 && top < viewport
   }
 
   private var numberHeight: CGFloat { theme.line(15) }
@@ -228,12 +248,18 @@ public struct PageStrip<Menu: View>: View {
   }
 
   private func choose(_ id: PageItem.ID, _ click: PageSelection.Click) {
-    selection = PageSelection.clicked(
-      id, click, in: pages.map(\.id), selection: selection, anchor: anchor ?? current)
-    if click != .extend { anchor = id }
+    let start = (selection.isEmpty ? nil : anchor) ?? current
+    selection = PageSelection.clicked(id, click, in: pages.map(\.id), selection: selection, anchor: start)
+    anchor = click == .extend ? start : id
   }
 
   private func press(_ key: KeyPress) -> KeyPress.Result {
+    if key.key == .escape, carry?.isLanding == false {
+      isLetGo = true
+      scroller.stop()
+      land(moves: false)
+      return .handled
+    }
     if key.modifiers.contains(.command), key.characters == "a" {
       selection = Set(pages.map(\.id))
       return .handled
@@ -270,27 +296,39 @@ public struct PageStrip<Menu: View>: View {
   private func carryGesture(_ page: PageItem, index: Int) -> some Gesture {
     DragGesture(minimumDistance: 4, coordinateSpace: .named(Space.viewport))
       .onChanged { value in
-        guard !isCarriedOut else { return }
-        if let ids = carry?.ids, value.location.x > Measure.strip + 24, onCarryOut(ids) {
-          isCarriedOut = true
+        guard !isLetGo else { return }
+        let strip = CGRect(x: 0, y: 0, width: Measure.strip + 24, height: viewport)
+        if let ids = carry?.ids, !strip.contains(value.location), onCarryOut(ids, value.location) {
+          isLetGo = true
           scroller.stop()
           withAnimation(theme.animation(.note)) { carry = nil }
           return
         }
         let layout = self.layout
         if carry == nil || carry?.isLanding == true {
-          let start = value.startLocation.y + scroller.offset - Measure.stripTop
+          // Escape is for the pages in hand now.
+          isFocused = true
+          let top = value.startLocation.y + scroller.offset - Measure.stripTop
+          let gap = pages[..<index].count { !targets(page.id).contains($0.id) }
           carry = Carry(
-            ids: targets(page.id), held: page.id, grip: start - layout.tops[index], top: layout.tops[index],
-            gap: pages[..<index].count { !targets(page.id).contains($0.id) })
+            ids: targets(page.id), held: page.id, grip: top - layout.tops[index], top: layout.tops[index], gap: gap,
+            start: gap)
         }
         follow(value.location.y)
         scroller.follow(value.location.y, height: viewport) { follow(value.location.y) }
       }
-      .onEnded { _ in
+      .onEnded { value in
         scroller.stop()
-        isCarriedOut = false
-        land()
+        defer { isLetGo = false }
+        guard !isLetGo else { return }
+        follow(value.location.y)
+        if hypot(value.translation.width, value.translation.height) < 10, carry?.gap == carry?.start {
+          // The hand shook a little during a click.
+          carry = nil
+          click(page.id)
+        } else {
+          land()
+        }
       }
   }
 
@@ -304,17 +342,20 @@ public struct PageStrip<Menu: View>: View {
     if next != carry { carry = next }
   }
 
-  private func land() {
-    guard let carry else { return }
-    let target = layout.gapTop(lifted: indices(carry), gap: carry.gap)
+  /// - Parameter moves: False if the pages go back to where they were taken from.
+  private func land(moves: Bool = true) {
+    guard let carry, !carry.isLanding else { return }
+    let gap = moves ? carry.gap : carry.start
+    let target = layout.gapTop(lifted: indices(carry), gap: gap)
     withAnimation(theme.animation(.note), completionCriteria: .logicallyComplete) {
       self.carry?.isLanding = true
+      self.carry?.gap = gap
       self.carry?.top = target
     } completion: {
       // Picked up again before it landed: the new hand decides.
       guard self.carry?.isLanding == true else { return }
       let move = {
-        onMove(carry.ids, carry.gap)
+        if moves { onMove(carry.ids, gap) }
         self.carry = nil
       }
       if carry.ids.count == 1 {
@@ -356,7 +397,7 @@ private struct StripThumb: View {
     let words = Words.current.pages
     let current = now()
     let isCurrent = page.id == current
-    let isSelected = selection.contains(page.id) && selection != current.map { [$0] }
+    let isSelected = selection.contains(page.id)
     let page = page.image == nil ? page.with(picture(page.id)) : page
     PageThumb(
       page: page, isCurrent: isCurrent, isSelected: isSelected, hasFocus: hasFocus && isCurrent,
@@ -385,13 +426,21 @@ private final class Follow {
   }
 }
 
-/// Follows the page that is open, without the whole strip being worked out again for it.
+/// Follows the page that is open, also to another place among the pages, without the whole strip being worked out again
+/// for it.
 private struct CurrentPage: View {
+  struct Place: Equatable {
+    var id: PageItem.ID?
+    var index: Int?
+  }
+
   let now: @MainActor () -> PageItem.ID?
-  let onChange: (PageItem.ID?, PageItem.ID?) -> Void
+  let order: [PageItem.ID]
+  let onChange: (Place, Place) -> Void
 
   var body: some View {
-    Color.clear.onChange(of: now()) { onChange($0, $1) }
+    let id = now()
+    Color.clear.onChange(of: Place(id: id, index: id.flatMap { order.firstIndex(of: $0) })) { onChange($0, $1) }
   }
 }
 

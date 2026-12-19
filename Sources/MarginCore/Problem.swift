@@ -1,6 +1,7 @@
 import Foundation
 
-/// Everything that can go wrong with a file or a copy, in words the window can show as they are.
+/// Everything that can go wrong with a file or a copy, in words the window can show as they are. That
+/// there is no copy then is said over them.
 public enum Problem: LocalizedError, Equatable {
   case unreadable
   case fileTooLarge
@@ -31,7 +32,7 @@ public enum Problem: LocalizedError, Equatable {
   public var errorDescription: String? {
     switch self {
     case .unreadable:
-      "This file can't be read as a PDF. It may be damaged, empty or something else."
+      "This file can't be read as a PDF or a picture. It may be damaged, empty or something else."
     case .fileTooLarge:
       "This file is too large. The limit is \(Limits.fileBytes / 1_000_000) MB."
     case .locked:
@@ -55,17 +56,17 @@ public enum Problem: LocalizedError, Equatable {
     case .marksWouldShift:
       "The marks on this page would no longer be in the right place. Remove them first."
     case .lastPage:
-      "This is the only page, so it can't be taken out."
+      "One page has to stay, or there would be nothing to send."
     case .nothingToExport:
       "There are no pages to export."
     case .tooManyPagesToBlackOut:
-      "Blacking out works on up to \(Limits.blackoutPages) pages at a time. Nothing was saved."
+      "With something blacked out, a copy can have up to \(Limits.blackoutPages) pages. Hold some back, or save a few of them by themselves."
     case .tooLargeToBlackOut(let number):
-      "Page \(number) is too large to black out. Nothing was saved."
+      "Page \(number) is too large for a copy with something blacked out. Hold it back, and the others can go."
     case .pageFailed(let number):
-      "Page \(number) couldn't be drawn. Nothing was saved."
+      "Page \(number) couldn't be drawn."
     case .copyFailed:
-      "The copy couldn't be made. Nothing was saved."
+      "macOS couldn't finish the PDF."
     case .wouldReplaceSource:
       "That is one of the files you opened. Choose another name so the original stays as it is."
     case .savedByNewerVersion:

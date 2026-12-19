@@ -42,7 +42,7 @@ struct Stage: View {
         desk(below: below)
       }
       TitleBar(
-        document: document, find: .constant(find), zoom: .constant(zoom), onFit: { _ in }, onFindStep: { _ in },
+        document: document, find: .constant(find), zoom: .constant(zoom), onZoom: { _ in }, onFindStep: { _ in },
         onSend: {})
       WindowButtons()
         .offset(x: 20, y: (bar - 12) / 2)
@@ -96,7 +96,7 @@ struct Stage: View {
   @ViewBuilder private var sheets: some View {
     if let look {
       Veil()
-      LastLook(state: look, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
+      LastLook(state: look, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
         .frame(width: size.width - 12, alignment: .trailing)
         .offset(y: 58)
     }

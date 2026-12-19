@@ -19,7 +19,10 @@ extension DocumentModel {
   }
 
   public func movePages(_ ids: [Page.ID], to gap: Int) {
+    let open = currentPage
     change(moves: true) { $0.move(ids, to: gap) }
+    // The page that was in view goes on being the one, and may be out of sight where it went.
+    if let open, ids.contains(open), currentPage != open { look(at: open) }
   }
 
   public func turnPages(_ ids: [Page.ID], by turn: QuarterTurn = QuarterTurn(1)) {
@@ -32,21 +35,34 @@ extension DocumentModel {
     change(moves: true) { try $0.takeOut(ids) }
   }
 
-  /// Puts back a page, or uncovers an area.
+  /// Puts back a page, or uncovers an area, and shows where it is.
   public func putBack(_ id: HeldItem.ID) {
+    let covered = packet.page(with: id).flatMap { page in page[id].map { (page.id, $0.frame) } }
     change(moves: true) { $0.putBack(id) }
-    if let page = page(id) { desk?.reveal(page.id, nil, isGentle: true) }
+    if let (page, area) = covered { look(at: page, area.insetBy(dx: 0, dy: -24)) } else { look(at: id) }
+  }
+
+  /// What was held back last and still is. Nobody knows the order of what was held back before the
+  /// document was opened, so that is put back in the margin, where one sees what it is.
+  var lastHeldBack: HeldItem.ID? { heldInOrder.last }
+
+  /// Follows what is held back, whichever way it came about.
+  func followHeldBack() {
+    let held = packet.heldBack.map(\.id)
+    guard held != heldBefore else { return }
+    let (now, before) = (Set(held), Set(heldBefore))
+    heldBefore = held
+    heldInOrder = heldInOrder.filter(now.contains) + held.filter { !before.contains($0) }
   }
 
   public func straighten(_ id: Page.ID) {
     guard let page = page(id) else { return }
     Task { [engines, weak self] in
       do {
-        guard let straight = try await engines.pages.straightened(page) else {
-          self?.say("This page is straight already.")
-          return
-        }
-        self?.change(moves: true) {
+        let straight = try await engines.pages.straightened(page)
+        guard let self, await self.sheetIsClosed() else { return }
+        guard let straight else { return self.say("This page is straight already.") }
+        self.change(moves: true) {
           try $0.replace(
             id, with: straight.picture, size: straight.size, movingMarksBy: straight.move)
         }
@@ -55,37 +71,64 @@ extension DocumentModel {
   }
 
   /// Adds PDFs and photos so that the first page of them becomes number `index`. All of them are one
-  /// step for undo.
+  /// step for undo. What can't be added is said once, with the name of every file it is about.
+  ///
+  /// - Parameter goesThere: False if they were dropped where the person is looking.
   @discardableResult
-  public func insert(_ files: [URL], at index: Int) -> Task<Void, Never> {
+  public func insert(_ files: [URL], at index: Int, goesThere: Bool = false) -> Task<Void, Never> {
     Task { [weak self] in
-      let gesture = Packet.Gesture()
-      var place = index
+      var read: [(name: String, file: AddedFile)] = []
+      var refused: [(name: String, why: any Error)] = []
       for file in files {
-        do {
-          let added = try await AddedFile(reading: file)
-          guard let self else { return }
-          place += self.insert(added, at: place, during: gesture)
-        } catch Problem.locked {
-          self?.say(
-            "“\(file.lastPathComponent)” is locked, so it can’t be added.",
-            "Open it by itself, and send yourself a copy without a password.", kind: .problem)
-        } catch { self?.show(error) }
+        let name = file.lastPathComponent
+        do { read.append((name, try await AddedFile(reading: file))) } catch {
+          refused.append((name, error))
+        }
       }
+      guard let self, await self.sheetIsClosed() else { return }
+      self.put(read, at: index, goesThere: goesThere, &refused)
+      self.sayNotAdded(refused)
     }
   }
 
-  private func insert(_ added: AddedFile, at index: Int, during gesture: Packet.Gesture) -> Int {
-    let before = packet.pages.count
+  private func put(
+    _ files: [(name: String, file: AddedFile)], at index: Int, goesThere: Bool,
+    _ refused: inout [(name: String, why: any Error)]
+  ) {
+    let before = Set(packet.pages.map(\.id))
+    let gesture = Packet.Gesture()
     change(moves: true) { packet in
-      switch added {
-      case .pdf(let file): try packet.insert(file, at: min(index, before), during: gesture)
-      case .photo(let picture, let url):
-        try packet.insert(picture, at: min(index, before), during: gesture)
-        packet.protect(url)
+      var place = min(index, packet.pages.count)
+      for (name, file) in files {
+        let count = packet.pages.count
+        do { try file.insert(in: &packet, at: place, during: gesture) } catch {
+          refused.append((name, error))
+        }
+        place += packet.pages.count - count
       }
     }
-    return packet.pages.count - before
+    if goesThere, let first = packet.pages.first(where: { !before.contains($0.id) }) {
+      go(to: first.id)
+    }
+  }
+
+  private func sayNotAdded(_ refused: [(name: String, why: any Error)]) {
+    guard !refused.isEmpty else { return unsay("adding") }
+    let words = Words.current.pages
+    var reasons: [(why: String, names: [String])] = []
+    for (name, why) in refused {
+      let why = why as? Problem == .locked ? words.lockedDetail : why.localizedDescription
+      if let index = reasons.firstIndex(where: { $0.why == why }) {
+        reasons[index].names.append(name)
+      } else {
+        reasons.append((why, [name]))
+      }
+    }
+    let detail =
+      reasons.count == 1
+      ? reasons[0].why
+      : reasons.prefix(3).map { words.notAddedBecause($0.names, $0.why) }.joined(separator: "\n")
+    say(words.notAdded(refused.map(\.name)), detail, kind: .problem, id: "adding")
   }
 }
 
@@ -113,8 +156,24 @@ enum AddedFile: Sendable {
       let isOpen = url.startAccessingSecurityScopedResource()
       defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
       if try url.isPDF { return .pdf(try SourceFile(opening: url)) }
-      return .photo(try PagePicture(reading: Data(readingLimited: url)), url)
+      return .photo(try PagePicture(readingPhoto: Data(readingLimited: url)), url)
     }.value
+  }
+
+  func insert(in packet: inout Packet, at index: Int, during gesture: Packet.Gesture) throws {
+    switch self {
+    case .pdf(let file): try packet.insert(file, at: index, during: gesture)
+    case .photo(let picture, let url):
+      try packet.insert(picture, at: index, during: gesture)
+      packet.protect(url)
+    }
+  }
+}
+
+extension PagePicture {
+  /// For a file that isn't a PDF. If it isn't a picture either, nobody knows what it was meant to be.
+  convenience init(readingPhoto file: Data) throws {
+    do { try self.init(reading: file) } catch Problem.unreadablePicture { throw Problem.unreadable }
   }
 }
 

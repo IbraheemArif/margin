@@ -92,6 +92,65 @@ extension WindowTests {
     }
   }
 
+  @Test("No copy goes over a file that was added, also after the document was opened again")
+  func addedFilesAreSafe() async throws {
+    try await Shelf.work { shelf in
+      let files = shelf.files
+      let photo = try files.add(try #require(Papers.photo()), named: "Photo.jpg")
+      let first = shelf.sit()
+      #expect(first.hand.open(files.agreement))
+      first.model.insert([files.form, files.invoice, photo], at: 1)
+      #expect(first.hand.wait { first.model.packet.pages.count == 6 })
+      #expect(first.quit())
+
+      // One of them has moved meanwhile.
+      let moved = files.folder.appending(path: "Moved.pdf")
+      try FileManager.default.moveItem(at: files.invoice, to: moved)
+      for _ in 0..<2 {
+        let second = shelf.sit()
+        #expect(second.hand.open(files.agreement) && second.model.packet.pages.count == 6)
+        for file in [files.form, photo, moved, files.agreement] {
+          let before = try Data(contentsOf: file)
+          #expect(throws: Problem.wouldReplaceSource) {
+            try second.model.packet.save(Data([1]), to: file)
+          }
+          #expect(try Data(contentsOf: file) == before)
+        }
+        second.drawBox()
+        #expect(second.quit())
+      }
+      // Any other may be replaced.
+      let third = shelf.sit()
+      #expect(third.hand.open(files.agreement))
+      try third.model.packet.save(Data([1]), to: files.statement)
+      #expect(try Data(contentsOf: files.statement) == Data([1]))
+    }
+  }
+
+  @Test("The list of recent documents and the settings follow what is done in another window")
+  func listsFollow() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let settings = SettingsWindow(
+        engines: sitting.app.engines, person: sitting.app.person, windows: sitting.windows)
+      let window = settings.make()
+      let other = sitting.window()
+      #expect(sitting.hand.open(shelf.files.statement))
+      @MainActor func status() -> String? { other.controller.state.recents.first?.status }
+      #expect(sitting.hand.wait { status() == "Opened today" })
+      sitting.model.add(
+        .blackout(CGRect(x: 60, y: 60, width: 90, height: 20)),
+        to: sitting.model.packet.pages[0].id)
+      #expect(sitting.hand.wait { status() == "One detail held back" })
+
+      // This is what the Mac says when one clicks the window.
+      #expect(settings.state.documents.isEmpty)
+      NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+      #expect(sitting.hand.wait { settings.state.documents.map(\.detail) == ["One detail held back"] })
+      #expect(settings.state.documents.map(\.isOpen) == [true])
+    }
+  }
+
   // MARK: When it is kept
 
   @Test("The bar says it is kept only when it is, and a change is kept within about a second")

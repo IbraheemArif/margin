@@ -102,6 +102,23 @@ struct LayoutTests {
     }
   }
 
+  @Test("From the top to the end every page is the one that is read for a while", arguments: [0.1, 0.25, 0.6, 1.5, 4])
+  func reading(zoom: CGFloat) {
+    let layout = layout(Array(repeating: letter, count: 5), zoom: zoom)
+    let end = layout.size.height - viewport.height
+    #expect(layout.pageRead(scrolled: 0) == 0)
+    guard end > 0 else { return }
+    let read = stride(from: 0, through: end, by: end / 400).compactMap(layout.pageRead)
+    #expect(read == read.sorted() && Set(read) == Set(0..<5))
+    #expect(layout.pageRead(scrolled: end) == 4)
+    // In the middle of a long document it is the page a little above the middle of the window.
+    if zoom == 1.5 {
+      let middle = layout.sheets[2].frame
+      #expect(layout.pageRead(scrolled: middle.minY - viewport.height * 0.43) == 1)
+      #expect(layout.pageRead(scrolled: middle.minY - viewport.height * 0.39) == 2)
+    }
+  }
+
   @Test("Sizes that go with the window")
   func rules() {
     func zoom(_ rule: ZoomRule, _ width: CGFloat) -> CGFloat {

@@ -2,57 +2,58 @@ import AppKit
 
 /// The Mac's list of ways to send a file, and what became of it.
 @MainActor
-final class SharePicker: NSObject, @preconcurrency NSSharingServicePickerDelegate,
+package final class SharePicker: NSObject, @preconcurrency NSSharingServicePickerDelegate,
   NSSharingServiceDelegate
 {
-  private let picker: NSSharingServicePicker
-  private let finish: (Bool) -> Void
+  enum Outcome {
+    case handedOver
+    case givenUp
+    case failed(any Error)
+  }
 
-  /// `finish` says whether the file was handed over. It is called once.
-  init(_ file: URL, finish: @escaping (Bool) -> Void) {
+  package let file: URL
+  private let picker: NSSharingServicePicker
+  private var finish: ((Outcome) -> Void)?
+
+  /// `finish` is called once.
+  init(_ file: URL, finish: @escaping (Outcome) -> Void) {
+    self.file = file
     picker = NSSharingServicePicker(items: [file])
     self.finish = finish
     super.init()
     picker.delegate = self
   }
 
-  func show(at place: CGRect, in view: NSView) {
-    picker.show(relativeTo: place, of: view, preferredEdge: .maxY)
+  /// Opens the list under a button.
+  func show(at button: NSView) {
+    picker.show(
+      relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .maxY : .minY)
   }
 
-  /// The place of a button that is drawn by SwiftUI.
-  func place(of name: String, in view: NSView) -> CGRect? {
-    guard let window = view.window, let button = Self.button(name, in: view) else { return nil }
-    let frame = view.convert(window.convertFromScreen(button.accessibilityFrame()), from: nil)
-    return frame.isEmpty ? nil : frame
+  private func end(_ outcome: Outcome) {
+    let finish = finish
+    self.finish = nil
+    finish?(outcome)
   }
 
-  private static func button(_ name: String, in element: Any) -> (any NSAccessibilityProtocol)? {
-    guard let element = element as? any NSAccessibilityProtocol else { return nil }
-    if element.accessibilityRole() == .button,
-      element.accessibilityLabel() == name || element.accessibilityTitle() == name
-    {
-      return element
-    }
-    for child in element.accessibilityChildren() ?? [] {
-      if let found = button(name, in: child) { return found }
-    }
-    return nil
-  }
-
-  func sharingServicePicker(
+  package func sharingServicePicker(
     _ picker: NSSharingServicePicker, didChoose service: NSSharingService?
   ) {
-    if service == nil { finish(false) }
+    if service == nil { end(.givenUp) }
   }
 
-  func sharingServicePicker(
+  package func sharingServicePicker(
     _ picker: NSSharingServicePicker, delegateFor service: NSSharingService
   ) -> (any NSSharingServiceDelegate)? { self }
 
-  func sharingService(_ service: NSSharingService, didShareItems items: [Any]) { finish(true) }
+  package func sharingService(_ service: NSSharingService, didShareItems items: [Any]) {
+    end(.handedOver)
+  }
 
-  func sharingService(
+  package func sharingService(
     _ service: NSSharingService, didFailToShareItems items: [Any], error: any Error
-  ) { finish(false) }
+  ) {
+    let isGivenUp = (error as? CocoaError)?.code == .userCancelled
+    end(isGivenUp ? .givenUp : .failed(error))
+  }
 }

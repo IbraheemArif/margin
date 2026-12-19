@@ -16,12 +16,19 @@ public final class Hand {
   public let clipboard = NSPasteboard.withUniqueName()
   /// What would have gone to the print panel.
   public private(set) var printed: [CheckedCopy] = []
+  /// The lists of ways to send a copy that would have opened, and where the button was for each.
+  package private(set) var shared: [(picker: SharePicker, button: CGRect)] = []
   private let unsafeWindow: NSWindow
   private var time = ProcessInfo.processInfo.systemUptime
 
-  public init(_ windows: Windows, size: CGSize = Measure.openingWindow) {
+  public convenience init(_ windows: Windows, size: CGSize = Measure.openingWindow) {
+    self.init(windows.make(), size: size)
+  }
+
+  /// Takes over a window that the app has made by itself and not shown yet.
+  public init(_ controller: DocumentWindowController, size: CGSize = Measure.openingWindow) {
     NSApplication.shared.setActivationPolicy(.prohibited)
-    controller = windows.make()
+    self.controller = controller
     unsafeWindow = controller.window ?? NSWindow()
     (window as? DocumentWindow)?.isWorkedUnseen = true
     window.alphaValue = 0
@@ -34,6 +41,17 @@ public final class Hand {
     window.orderBack(nil)
     controller.clipboard = clipboard
     controller.onPrint = { [weak self] in self?.printed.append($0) }
+    controller.onShare = { [weak self] picker, button in
+      guard let self else { return }
+      let place = button.convert(button.bounds, to: nil)
+      shared.append(
+        (
+          picker,
+          CGRect(
+            x: place.minX, y: window.frame.height - place.maxY, width: place.width,
+            height: place.height)
+        ))
+    }
     settle()
   }
 
@@ -161,15 +179,23 @@ public final class Hand {
     for letter in text { key(String(letter), code: 0) }
   }
 
-  public func key(_ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = []) {
+  /// - Parameter isHeld: One of those that come by themselves while the key stays down.
+  public func key(
+    _ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], isHeld: Bool = false
+  ) {
     for type in [NSEvent.EventType.keyDown, .keyUp] {
       time += 0.01
       let event = NSEvent.keyEvent(
         with: type, location: .zero, modifierFlags: flags, timestamp: time,
         windowNumber: window.windowNumber, context: nil, characters: letters,
-        charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code)
+        charactersIgnoringModifiers: letters, isARepeat: isHeld && type == .keyDown, keyCode: code)
       guard let event else { continue }
-      if type == .keyDown, flags.contains(.command), choose(event) { break }
+      // The window is asked before the menu bar.
+      if type == .keyDown, flags.contains(.command),
+        window.performKeyEquivalent(with: event) || choose(event)
+      {
+        break
+      }
       window.sendEvent(event)
     }
     settle(0.01)
@@ -191,7 +217,9 @@ public final class Hand {
   /// command is asked whether it can be done now, and then does it.
   private func choose(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
-    let letter = event.charactersIgnoringModifiers?.lowercased()
+    // Menus write the key above Return in another way than the keyboard does.
+    let typed = event.charactersIgnoringModifiers?.lowercased()
+    let letter = typed == "\u{7F}" ? "\u{8}" : typed
     let item = menuItems.first {
       $0.action != nil && !$0.keyEquivalent.isEmpty && $0.keyEquivalent.lowercased() == letter
         && $0.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control]) == flags
@@ -202,6 +230,8 @@ public final class Hand {
   /// Chooses an item by its name, such as *Turn Right*.
   @discardableResult
   public func choose(_ title: String) -> Bool {
+    // Some names say how many pages it would be, which the Mac asks about before it shows a menu.
+    for item in menuItems { _ = isEnabled(item) }
     let isDone = menuItems.first { $0.title == title && $0.submenu == nil }.map(choose) ?? false
     settle()
     return isDone
@@ -253,9 +283,18 @@ public final class Hand {
     }
   }
 
-  public func press(_ key: Key, flags: NSEvent.ModifierFlags = []) {
+  public func press(_ key: Key, flags: NSEvent.ModifierFlags = [], isHeld: Bool = false) {
     let event = key.event
-    self.key(event.letters, code: event.code, flags: event.flags.union(flags))
+    self.key(event.letters, code: event.code, flags: event.flags.union(flags), isHeld: isHeld)
+  }
+
+  /// The menu that the other button of the mouse opens at a place.
+  package func menu(at place: CGPoint) -> NSMenu? {
+    NSEvent.mouseEvent(
+      with: .rightMouseDown, location: CGPoint(x: place.x, y: window.frame.height - place.y),
+      modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+      eventNumber: 0, clickCount: 1, pressure: 1
+    ).flatMap { desk.menu(for: $0) }
   }
 
   public func command(_ letter: String, _ flags: NSEvent.ModifierFlags = []) {
@@ -281,12 +320,13 @@ public final class Hand {
 
   /// One step of the wheel of a mouse, or several at once if it is turned quickly. Positive goes down
   /// the page.
-  public func wheel(_ steps: Int32, at place: CGPoint? = nil) {
+  public func wheel(_ steps: Int32, flags: NSEvent.ModifierFlags = [], at place: CGPoint? = nil) {
     guard
       let event = CGEvent(
         scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -steps, wheel2: 0,
         wheel3: 0)
     else { return }
+    event.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
     send(event, at: place)
   }
 

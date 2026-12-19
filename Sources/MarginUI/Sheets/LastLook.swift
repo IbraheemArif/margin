@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// One line of what the app read back from the copy.
@@ -23,7 +24,22 @@ public enum LookState: Equatable, Sendable {
   case ready([LookRow])
   /// Something in the copy isn't as asked. `canSend` is true when that is only something the person left undone.
   case attention([LookRow], message: String, canSend: Bool)
-  case failed(message: String)
+  /// There is no copy. `canRetry` is true only if the same pages may work the next time.
+  case failed(message: String, canRetry: Bool)
+}
+
+/// How far a copy is that takes a while.
+public struct LookProgress: Equatable, Sendable {
+  public var page: Int
+  public var count: Int
+  /// The copy is finished, and is being read back.
+  public var isReading: Bool
+
+  public init(page: Int, of count: Int, isReading: Bool) {
+    self.page = page
+    self.count = count
+    self.isReading = isReading
+  }
 }
 
 /// The last look before sending. It comes down from the button that opened it.
@@ -37,7 +53,10 @@ public struct LastLook: View {
 
   private let state: LookState
   private let aim: Aim
-  private let onSend: () -> Void
+  private let progress: LookProgress?
+  private let lines: Int
+  private let problem: Words.Saying?
+  private let onSend: (NSView?) -> Void
   private let onSave: () -> Void
   private let onPrint: () -> Void
   private let onRetry: () -> Void
@@ -46,15 +65,22 @@ public struct LastLook: View {
   @Themed private var theme
 
   /// - Parameters:
+  ///   - progress: Nil until it has taken long enough to say so.
+  ///   - lines: How many rows the finished slip will have, so that it doesn't grow under the pointer.
+  ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
+  ///   - onSend: The ways to send it are shown as a list at the button, which is this view.
   ///   - onRetry: Make the copy again, after it failed.
   ///   - onClose: Back to the page, also with Escape.
   public init(
-    state: LookState, aim: Aim = .send, onSend: @escaping () -> Void, onSave: @escaping () -> Void,
-    onPrint: @escaping () -> Void = {}, onRetry: @escaping () -> Void,
-    onClose: @escaping () -> Void
+    state: LookState, aim: Aim = .send, progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil,
+    onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void, onPrint: @escaping () -> Void = {},
+    onRetry: @escaping () -> Void, onClose: @escaping () -> Void
   ) {
     self.state = state
     self.aim = aim
+    self.progress = progress
+    self.lines = lines
+    self.problem = problem
     self.onSend = onSend
     self.onSave = onSave
     self.onPrint = onPrint
@@ -73,10 +99,25 @@ public struct LastLook: View {
       buttons
     }
     .padding(EdgeInsets(top: 28, leading: 28, bottom: 20, trailing: 28))
+    .overlay(alignment: .topTrailing) {
+      // The way back, whatever the slip says and while it still works.
+      QuietButton(
+        name: Words.current.general.close, size: CGSize(width: 28, height: 28), ground: .paper, action: onClose
+      ) {
+        Icon(.close, size: 14).foregroundStyle(theme.paperSoft.color)
+      }
+      .padding(12)
+    }
     .sheetCard(width: Self.width)
     .closes(onClose)
     .animation(theme.animation(.hover), value: state)
+    .animation(theme.animation(.hover), value: problem)
     .accessibilityLabel(title)
+    .onChange(of: problem) {
+      guard let problem else { return }
+      AccessibilityNotification.Announcement([problem.title, problem.detail].compactMap { $0 }.joined(separator: " "))
+        .post()
+    }
   }
 
   /// Grows out of the button that opened it, or only fades.
@@ -86,6 +127,7 @@ public struct LastLook: View {
   }
 
   private var title: String {
+    if let problem { return problem.title }
     let words = Words.current.look
     return switch state {
     case .working: words.workingTitle
@@ -96,11 +138,12 @@ public struct LastLook: View {
   }
 
   private var detail: String {
+    if let problem { return problem.detail ?? "" }
     let words = Words.current.look
     return switch state {
-    case .working: words.working
+    case .working: progress.map(words.progress) ?? words.working
     case .ready: words.ready
-    case .attention(_, let message, _), .failed(let message): message
+    case .attention(_, let message, _), .failed(let message, _): message
     }
   }
 
@@ -111,62 +154,95 @@ public struct LastLook: View {
       case .ready(let rows), .attention(let rows, _, _):
         ForEach(rows) { LookLine(row: $0) }
       case .working:
-        // As many lines as the finished slip, so it doesn't grow under the pointer.
-        ForEach(0..<6, id: \.self) { PendingLine(index: $0) }
+        ForEach(0..<lines, id: \.self) { PendingLine(index: $0) }
       case .failed:
         EmptyView()
       }
     }
   }
 
-  @ViewBuilder private var buttons: some View {
+  private var buttons: some View {
     let words = Words.current.look
-    HStack(spacing: 8) {
+    return VStack(spacing: 8) {
       switch state {
       case .working, .ready:
-        let isReady = state != .working
-        MarginButton(name(of: aim), kind: .deep, size: .large, key: .main, fillsWidth: true, action: action(for: aim))
-          .disabled(!isReady)
-        if aim != .print {
-          let other = aim == .send ? Aim.save : .send
-          MarginButton(name(of: other), kind: .outlineOnPaper, size: .large, action: action(for: other))
-            .disabled(!isReady)
+        HStack(spacing: 8) {
+          button(for: aim, isMain: true)
+          if let otherAim { button(for: otherAim) }
         }
+        .disabled(state == .working)
       case .attention(_, _, let canSend):
-        MarginButton(words.goBack, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onClose)
+        goBack(isMain: true)
         if canSend {
-          let name =
-            switch aim {
-            case .send: words.sendAnyway
-            case .save: words.save
-            case .print: words.printAnyway
-            }
-          MarginButton(name, kind: .outlineOnPaper, size: .large, action: action(for: aim))
+          HStack(spacing: 8) {
+            button(for: aim, isAnyway: true, fillsWidth: true)
+            if let otherAim { button(for: otherAim, isAnyway: true, fillsWidth: true) }
+          }
         }
-      case .failed:
-        MarginButton(words.tryAgain, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onRetry)
-        MarginButton(words.goBack, kind: .outlineOnPaper, size: .large, action: onClose)
+      case .failed(_, let canRetry):
+        HStack(spacing: 8) {
+          if canRetry {
+            MarginButton(words.tryAgain, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onRetry)
+          }
+          goBack(isMain: !canRetry)
+        }
       }
     }
   }
 }
 
 extension LastLook {
-  private func name(of aim: Aim) -> String {
-    let words = Words.current.look
-    return switch aim {
-    case .send: words.send
-    case .save: words.save
-    case .print: words.print
+  /// Whoever came to send a copy may keep it as a file instead, and the other way round.
+  private var otherAim: Aim? {
+    switch aim {
+    case .send: .save
+    case .save: .send
+    case .print: nil
     }
   }
 
-  private func action(for aim: Aim) -> () -> Void {
-    switch aim {
-    case .send: onSend
-    case .save: onSave
-    case .print: onPrint
+  private func goBack(isMain: Bool) -> some View {
+    MarginButton(
+      Words.current.look.goBack, kind: isMain ? .deep : .outlineOnPaper, size: .large, key: isMain ? .main : nil,
+      fillsWidth: isMain, action: onClose)
+  }
+
+  @ViewBuilder private func button(
+    for aim: Aim, isMain: Bool = false, isAnyway: Bool = false, fillsWidth: Bool = false
+  ) -> some View {
+    let words = Words.current.look
+    let name =
+      switch aim {
+      case .send: isAnyway ? words.sendAnyway : words.send
+      case .save: words.save
+      case .print: isAnyway ? words.printAnyway : words.print
+      }
+    LookButton(name: name, isMain: isMain, fillsWidth: isMain || fillsWidth) { place in
+      switch aim {
+      case .send: onSend(place)
+      case .save: onSave()
+      case .print: onPrint()
+      }
     }
+  }
+}
+
+/// A button that knows where it is, for a list that opens at it. Each has a place of its own, also while one takes the
+/// place of another.
+private struct LookButton: View {
+  let name: String
+  let isMain: Bool
+  let fillsWidth: Bool
+  let action: (NSView?) -> Void
+  @State private var anchor = MenuAnchor()
+
+  var body: some View {
+    MarginButton(
+      name, kind: isMain ? .deep : .outlineOnPaper, size: .large, key: isMain ? .main : nil, fillsWidth: fillsWidth
+    ) {
+      action(anchor.view)
+    }
+    .background { MenuAnchorView(anchor: anchor) }
   }
 }
 

@@ -11,10 +11,19 @@ enum Glide {
   static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
   /// Puts a layer in its new place, and lets it be seen on its way there.
-  static func move(_ layer: CALayer, to position: CGPoint, seconds: Double) {
-    let start = layer.presentation()?.position ?? layer.position
+  ///
+  /// - Parameter shift: How far what it lies on was scrolled at the same time. It still begins where it
+  ///   was seen.
+  static func move(
+    _ layer: CALayer, to position: CGPoint, scrolledBy shift: CGSize = .zero, seconds: Double
+  ) {
+    var start = layer.presentation()?.position ?? layer.position
+    start.x += shift.width
+    start.y += shift.height
     layer.position = position
-    guard start != position, !reducesMotion else { return }
+    guard abs(start.x - position.x) > 0.01 || abs(start.y - position.y) > 0.01, !reducesMotion else {
+      return layer.removeAnimation(forKey: "glide")
+    }
     let spring = spring("position", seconds)
     spring.fromValue = start
     spring.toValue = position

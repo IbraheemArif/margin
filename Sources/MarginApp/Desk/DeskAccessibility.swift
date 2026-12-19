@@ -145,7 +145,10 @@ final class DeskAccessibility {
             actions.append(
               (Words.current.margin.useNamed(value), { model.useSuggestion(at: place) }))
           }
-          return actions + [("Not a blank", { model.ignore(place) })]
+          if let blank = blank(), model.isEmpty(blank, at: place) {
+            actions.append((Words.current.menus.notABlank, { model.ignore(place) }))
+          }
+          return actions
         }), in: parent)
   }
 

@@ -567,11 +567,28 @@ struct LastLookTests {
     let mismatch = CopyMismatch([.heldText("555-0104", page: 2), .links(1), .bookmarks])
     #expect(
       mismatch.localizedDescription
-        == "“555-0104” is blacked out, but it is still in the text of page 2. 2 more things were wrong. Nothing was sent."
+        == "“555-0104” is blacked out, but it is still in the text of page 2. 2 more things were wrong. Cover it there too, or hold that page back."
     )
     #expect(
       CopyMismatch([.notBlack(page: 1)]).localizedDescription
-        == "Something you blacked out on page 1 isn't solid black. Nothing was sent.")
+        == "Something you blacked out on page 1 isn't solid black. Hold that page back, and the others can go."
+    )
+  }
+
+  @Test func callsThePagesByTheirNumbersInTheDocument() {
+    let mismatch = CopyMismatch([.heldText("555-0104", page: 1), .wrongPage(2), .heldText("x", page: nil)])
+    #expect(
+      mismatch.counted(as: [4, 7]).findings
+        == [.heldText("555-0104", page: 4), .wrongPage(7), .heldText("x", page: nil)])
+    #expect(Problem.pageFailed(2).counted(as: [4, 7]) == .pageFailed(7))
+    #expect(Problem.tooLargeToBlackOut(1).counted(as: [4, 7]) == .tooLargeToBlackOut(4))
+    #expect(Problem.locked.counted(as: [4, 7]) == .locked)
+    var report = CopyReport(pages: 2, bytes: 1)
+    (report.signedPages, report.searchablePages) = ([2], [1, 2])
+    report.alsoWritten = [.init(page: 1, text: "Nora")]
+    let counted = report.counted(as: [4, 7])
+    #expect(counted.signedPages == [7] && counted.searchablePages == [4, 7])
+    #expect(counted.alsoWritten.map(\.page) == [4] && counted.pages == 2)
   }
 
   @Test func canBeCancelled() async throws {

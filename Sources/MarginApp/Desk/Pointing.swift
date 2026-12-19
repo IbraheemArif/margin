@@ -37,7 +37,10 @@ extension DeskController {
     guard isMeant(event) else { return }
     breakOff()
     if view.window?.firstResponder !== view { view.window?.makeFirstResponder(view) }
+    // Someone who typed here may have been in a field of the bar meanwhile.
+    typing.lostFocus()
     guard let point = point(event), let sheet = sheet(of: point.page.id) else { return }
+    if point.isOnPage { works(on: point.page.id) }
     if event.clickCount == 2, beginEditing(at: point) { return }
     gesture = begin(at: point, sheet, clicks: event.clickCount)
   }
@@ -107,7 +110,7 @@ extension DeskController {
 
   func pointerDragged(_ event: NSEvent) {
     guard let gesture, let point = point(event) else { return }
-    if gesture.scrollsAlong { view.autoscroll(with: event) }
+    if gesture.scrollsAlong, view.autoscroll(with: event) { userScrolls() }
     gesture.move(to: point)
     overlay.update(self)
   }
@@ -195,9 +198,19 @@ extension DeskController {
 
   // MARK: The cursor
 
-  func pointerMoved(_ event: NSEvent) { cursor(for: event).set() }
-  func pointerLeft() { NSCursor.arrow.set() }
-  func updateCursor(_ event: NSEvent) { cursor(for: event).set() }
+  /// The pointer has a tool's shape only over the paper. Over what lies on it, it becomes an arrow
+  /// once, and after that it belongs to whatever is there.
+  func pointerMoved(_ event: NSEvent) {
+    guard model.sheet == nil, isMeant(event) else { return pointerLeft() }
+    isPointedAt = true
+    cursor(for: event).set()
+  }
+
+  func pointerLeft() {
+    guard isPointedAt else { return }
+    isPointedAt = false
+    NSCursor.arrow.set()
+  }
 
   func cursor(for event: NSEvent) -> NSCursor {
     guard let point = point(event) else { return .arrow }
@@ -245,17 +258,30 @@ extension DeskController {
 
   // MARK: Keys
 
+  /// Escape is for a drag before it is for anything else, wherever the keyboard is. Everything goes
+  /// back to how it was, and the rest of the drag does nothing. Returns false if there is none.
+  func callOffDrag() -> Bool {
+    if callOffSizeDrag() { return true }
+    guard let gesture else { return false }
+    gesture.cancel()
+    self.gesture = nil
+    overlay.update(self)
+    return true
+  }
+
   func escape() {
-    if let gesture {
-      gesture.cancel()
-      self.gesture = nil
-      overlay.update(self)
-    } else if model.typing != nil || model.activeBlank != nil {
+    if callOffDrag() { return }
+    if model.typing != nil || model.activeBlank != nil {
       model.endTyping()
-    } else if !model.selectedMarks.isEmpty || model.wordSelection != nil {
+    } else if !model.selectedMarks.isEmpty || model.wordSelection != nil
+      || !model.selectedPages.isEmpty
+    {
       model.select(nil)
+      model.select(pages: [])
     } else if model.tool != nil {
       model.choose(nil)
+    } else {
+      onLastEscape()
     }
   }
 
@@ -273,15 +299,15 @@ extension DeskController {
           }()
     }
     switch key {
-    case .tab: model.goToNextBlank(backwards: false)
-    case .backTab: model.goToNextBlank(backwards: true)
+    case .tab: goOn()
+    case .backTab: goOn(backwards: true)
     case .carriageReturn, .enter, .newline: return press()
     case .delete, .deleteForward, .backspace: return delete()
     case .leftArrow, .rightArrow, .upArrow, .downArrow: arrow(key, event)
     case .pageUp: _ = page(down: false)
     case .pageDown: _ = page(down: true)
-    case .home: glide(to: 0)
-    case .end: glide(to: layout.size.height)
+    case .home: step(down: -layout.size.height)
+    case .end: step(down: layout.size.height)
     default: return false
     }
     return true
@@ -304,14 +330,13 @@ extension DeskController {
     return false
   }
 
+  /// Takes away what is selected, or the tick in a box. A blank stays.
   private func delete() -> Bool {
     if !model.selectedMarks.isEmpty {
       model.deleteSelected()
     } else if let place = model.activeBlank {
-      if model.answer(in: place) != nil, model.blank(at: place)?.kind == .tick {
+      if model.blank(at: place)?.kind == .tick, model.answer(in: place) != nil {
         model.toggleTick(place)
-      } else {
-        model.ignore(place)
       }
     } else {
       return false
@@ -329,9 +354,7 @@ extension DeskController {
       }
     guard !model.selectedMarks.isEmpty else {
       if event.modifierFlags.contains(.shift), extendSelection(key, event.modifierFlags) { return }
-      userScrolls()
-      let step: CGFloat = 56
-      return scroll(to: CGPoint(x: origin.x + way.width * step, y: origin.y - way.height * step))
+      return step(across: way.width * 56, down: -way.height * 56)
     }
     // Many small steps after one another are one thing to undo.
     let goesOn = nudging.map { event.timestamp - $0.at < 0.7 } ?? false
@@ -351,23 +374,15 @@ extension DeskController {
   }
 
   private func page(down: Bool) -> Bool {
-    glide(to: origin.y + (down ? 1 : -1) * (viewport.height - 80))
+    step(down: (down ? 1 : -1) * (viewport.height - 80))
     return true
-  }
-
-  private func glide(to y: CGFloat) {
-    userScrolls()
-    let end = within(CGPoint(x: origin.x, y: y))
-    guard !Glide.reducesMotion else { return scroll(to: end) }
-    glider.go(
-      .place, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
-    ) { [weak self] point in self?.scroll(to: point) }
   }
 
   // MARK: The menu under the pointer
 
-  func menu(for event: NSEvent) -> NSMenu? {
+  package func menu(for event: NSEvent) -> NSMenu? {
     guard let point = point(event) else { return nil }
+    if point.isOnPage { works(on: point.page.id) }
     if let mark = point.page.mark(at: point.point, within: point.near(6)), mark.answer == nil {
       if !model.selectedMarks.contains(mark.id) { model.select(mark.id) }
     } else {
@@ -375,6 +390,10 @@ extension DeskController {
     }
     let menu = DeskMenu.menu(for: model, at: point)
     if model.hasSelectedWords { addWordItems(to: menu) }
+    if let blank = blank(at: point), model.selectedMarks.isEmpty {
+      let place = BlankPlace(page: point.page.id, blank: blank.id)
+      if model.isEmpty(blank, at: place) { DeskMenu.addBlankItem(for: place, to: menu, model) }
+    }
     return menu
   }
 }

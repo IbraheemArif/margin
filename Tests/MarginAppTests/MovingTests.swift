@@ -121,6 +121,158 @@ extension WindowTests {
     }
   }
 
+  @Test("The arrows glide like the wheel, and quick presses add up")
+  func arrows() async throws {
+    try await Desk.work(.agreement) { desk in
+      var places: [CGFloat] = []
+      for _ in 0..<5 {
+        desk.hand.press(.down)
+        for _ in 0..<4 {
+          desk.hand.settle(0.01)
+          places.append(desk.desk.scrolledTo.y)
+        }
+      }
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.scrolledTo.y == 280)
+      #expect(places == places.sorted() && Set(places).count > 10)
+      desk.hand.press(.up)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.scrolledTo.y == 224)
+      // Space goes a window further each time, however quickly it is pressed.
+      for _ in 0..<2 { desk.hand.key(" ", code: 49) }
+      desk.hand.wait { !desk.desk.isMoving }
+      let window = desk.desk.viewport.height - 80
+      #expect(desk.desk.scrolledTo.y == 224 + window * 2)
+    }
+  }
+
+  @Test("Every press of Zoom In is a step, however quickly they follow each other")
+  func quickZoom() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.desk.setZoom(1)
+      for _ in 0..<3 { desk.hand.command("+") }
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.place.zoom == 2)
+      desk.hand.command("-")
+      desk.hand.command("-")
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.place.zoom == 1.25)
+      // Space right after it is a window and not a size.
+      desk.hand.command("+")
+      desk.hand.key(" ", code: 49)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.place.zoom == 1.5)
+      #expect(desk.desk.scrolledTo.y > 300 && desk.desk.scrolledTo.y < 1200)
+    }
+  }
+
+  @Test("Command and a wheel zooms in even steps that glide, with the paper under the pointer still")
+  func wheelZoom() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.desk.setZoom(1)
+      let place = desk.hand.onPage(0, 330, 400)
+      var zooms: [Double] = []
+      // However fast it is turned, and whatever macOS says about that.
+      for steps in [Int32(-1), -1, -1, -4, -9, -1] {
+        desk.hand.wheel(steps, flags: .command, at: place)
+        for _ in 0..<4 {
+          desk.hand.settle(0.01)
+          zooms.append(desk.desk.place.zoom)
+        }
+      }
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(abs(desk.desk.place.zoom - 2) < 0.001)
+      #expect(zooms == zooms.sorted() && Set(zooms).count > 12)
+      #expect(desk.hand.onPage(0, 330, 400).isNear(place, within: 1.5))
+      desk.hand.wheel(1, flags: .command, at: place)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(abs(desk.desk.place.zoom - 2 / pow(2, 1.0 / 6)) < 0.001)
+    }
+  }
+
+  @Test("A size from the bar glides like one from the menu bar, and dragging it follows the hand")
+  func zoomFromTheBar() async throws {
+    try await Desk.work(.agreement) { desk in
+      let bar = try #require(desk.hand.frame(of: "Zoom"))
+      let middle = CGPoint(x: bar.midX, y: bar.midY)
+      desk.desk.show(.size(2))
+      desk.hand.settle(0.03)
+      #expect(desk.desk.place.zoom > 1.13 && desk.desk.place.zoom < 2)
+      desk.hand.wait { !desk.desk.isMoving }
+      desk.hand.mouse(.leftMouseDown, middle)
+      desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 10, y: middle.y))
+      desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 100, y: middle.y))
+      #expect(!desk.desk.isMoving && abs(desk.desk.place.zoom - 2 / sqrt(2)) < 0.01)
+      desk.hand.mouse(.leftMouseUp, CGPoint(x: middle.x - 100, y: middle.y))
+    }
+  }
+
+  @Test("Escape while the number is dragged puts the pages back, before it is for anything else")
+  func callingOffTheSize() async throws {
+    try await Desk.report(8) { desk in
+      let bar = try #require(desk.hand.frame(of: "Zoom"))
+      @MainActor func place(_ x: CGFloat) -> CGPoint { CGPoint(x: bar.midX + x, y: bar.midY) }
+      @MainActor func drag(to ways: [CGFloat]) {
+        desk.hand.mouse(.leftMouseDown, place(0))
+        for x in ways {
+          desk.hand.mouse(.leftMouseDragged, place(x))
+          desk.hand.settle(0.02)
+        }
+      }
+      desk.hand.choose("Fit the Width")
+      desk.hand.wait { !desk.desk.isMoving }
+      desk.model.go(to: desk.pages[4].id)
+      desk.hand.wait { !desk.desk.isMoving }
+      desk.take("d")
+      let (zoom, origin) = (desk.desk.place.zoom, desk.desk.scrolledTo)
+      // Out to where the whole document lies in the window, and nothing keeps its place.
+      drag(to: [-10, -120, -320])
+      #expect(desk.desk.place.zoom < zoom / 2)
+      desk.hand.press(.escape)
+      #expect(desk.desk.place.zoom == zoom && desk.desk.scrolledTo == origin)
+      desk.hand.mouse(.leftMouseDragged, place(200))
+      desk.hand.mouse(.leftMouseUp, place(200))
+      desk.hand.settle(0.3)
+      #expect(desk.desk.place.zoom == zoom && desk.desk.scrolledTo == origin)
+      #expect(desk.model.tool == .draw && desk.desk.fitted == .width)
+      // The next one is as good as any, and comes back to its place by itself as well.
+      drag(to: [-10, -320, -10])
+      desk.hand.mouse(.leftMouseUp, place(-10))
+      #expect(desk.desk.place.zoom == zoom && abs(desk.desk.scrolledTo.y - origin.y) < 2)
+
+      // It comes before the typing, too.
+      desk.take("t")
+      desk.hand.click(desk.hand.onPage(4, 250, 60))
+      desk.hand.type("Keys")
+      drag(to: [10, 60])
+      desk.hand.press(.escape)
+      desk.hand.mouse(.leftMouseUp, place(60))
+      #expect(desk.desk.place.zoom == zoom && desk.model.typing != nil)
+      desk.hand.press(.escape)
+      #expect(desk.model.typing == nil)
+    }
+  }
+
+  @Test("A size that was chosen arrives, whatever is done before it has")
+  func sizeArrives() async throws {
+    try await Desk.report(6) { desk in
+      desk.desk.setZoom(1)
+      desk.hand.command("+")
+      #expect(desk.desk.isMoving)
+      desk.hand.press(.down, flags: .command)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.place.zoom == 1.25 && desk.model.currentPage == desk.pages[1].id)
+      desk.hand.command("+")
+      desk.hand.command("r")
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.place.zoom == 1.5 && desk.pages[1].turn.count == 1)
+      desk.hand.choose("Fit the Width")
+      desk.hand.press(.delete, flags: .command)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.fitted == .width && desk.desk.place.zoom == desk.desk.zoom(by: .width))
+    }
+  }
+
   @Test("Scrolling while the pages change their size leaves them at the size that was chosen")
   func scrollingWhileZooming() async throws {
     try await Desk.work(.agreement) { desk in
@@ -199,6 +351,44 @@ extension WindowTests {
       #expect(desk.hand.choose("Actual Size"))
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.desk.place.zoom == 1)
+    }
+  }
+
+  @Test("Fitting the page, its size and its place arrive together")
+  func fittingThePage() async throws {
+    try await Desk.report(5) { desk in
+      @MainActor func middle() -> CGFloat {
+        desk.desk.currentLayout.sheets[2].frame.midY - desk.desk.scrolledTo.y
+      }
+      /// How far the middle of the page is from the middle of the window, whenever the paper was drawn.
+      @MainActor func fit() -> [(zoom: Double, off: CGFloat)] {
+        var seen: [(zoom: Double, off: CGFloat)] = []
+        #expect(desk.hand.choose("Fit the Page"))
+        repeat {
+          seen.append((desk.desk.place.zoom, middle() - desk.desk.viewport.height / 2))
+          desk.hand.settle(0.005)
+        } while desk.desk.isMoving
+        seen.append((desk.desk.place.zoom, middle() - desk.desk.viewport.height / 2))
+        return seen
+      }
+      desk.desk.setZoom(2)
+      let sheet = desk.desk.currentLayout.sheets[2].frame
+      desk.hand.scroll(sheet.minY + sheet.height * 0.6 - desk.desk.scrolledTo.y)
+      desk.hand.settle(0.3)
+      #expect(desk.model.currentPage == desk.pages[2].id)
+      let seen = fit()
+      let end = try #require(seen.last)
+      #expect(abs(end.off) < 1 && desk.desk.fitted == .page)
+      for (last, next) in zip(seen, seen.dropFirst()) {
+        // Once it is nearly as large as it will be, it is nearly there.
+        if abs(last.zoom / end.zoom - 1) < 0.02 { #expect(abs(next.off - last.off) < 30) }
+      }
+      // If it has the size already, it glides to its place all the same.
+      desk.hand.wheel(2)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(middle() < desk.desk.viewport.height / 2 - 90)
+      let again = fit()
+      #expect(Set(again.map(\.off)).count > 4 && abs(middle() - desk.desk.viewport.height / 2) < 1)
     }
   }
 

@@ -9,6 +9,7 @@ public struct Words: Sendable {
   public var tray: Tray
   public var pages: Pages
   public var margin: Margin
+  public var elsewhere: Elsewhere
   public var look: Look
   public var signature: Signature
   public var password: Password
@@ -16,6 +17,7 @@ public struct Words: Sendable {
   public var details: Details
   public var settings: Settings
   public var selecting: Selecting
+  public var typing: Typing
   public var goToPage: GoToPage
   public var menus: Menus
   public var help: Help
@@ -40,9 +42,19 @@ public struct Words: Sendable {
     public var copy: String
     public var lookUp: @Sendable (_ words: String) -> String
     public var highlight: String
+    /// Says that nothing belongs in the one under the pointer.
+    public var notABlank: String
+    /// With the number of pages that are chosen, if it is more than one.
+    public var turnRight: @Sendable (_ count: Int) -> String
+    public var turnLeft: @Sendable (_ count: Int) -> String
+    public var moveUp: @Sendable (_ count: Int) -> String
+    public var moveDown: @Sendable (_ count: Int) -> String
+    public var holdBack: @Sendable (_ count: Int) -> String
     public var print: String
     public var savePages: @Sendable (_ count: Int) -> String
     public var goToPage: String
+    /// Puts the keyboard in the pages at the left.
+    public var choosePages: String
     public var helpMenu: String
     public var help: @Sendable (_ app: String) -> String
     public var report: String
@@ -99,6 +111,21 @@ public struct Words: Sendable {
     public var noWordsDetail: String
     /// Said by VoiceOver.
     public var allWords: String
+  }
+
+  public struct Typing: Sendable {
+    /// Someone said that a blank isn't one.
+    public var notCounted: @Sendable (_ name: String) -> String
+  }
+
+  /// The same as what was just blacked out stands somewhere else too.
+  public struct Elsewhere: Sendable {
+    public var onPage: @Sendable (_ number: Int) -> String
+    public var inPlaces: @Sendable (_ count: Int) -> String
+    /// - Parameter text: Nil if it is about several.
+    public var wouldStay: @Sendable (_ text: String?) -> String
+    public var coverIt: String
+    public var coverThem: String
   }
 
   public struct General: Sendable {
@@ -178,6 +205,11 @@ public struct Words: Sendable {
     public var moveUp: String
     public var moveDown: String
     public var carried: @Sendable (_ count: Int) -> String
+    /// Files that can't be put among the pages.
+    public var notAdded: @Sendable (_ files: [String]) -> String
+    /// Why, if it isn't the same for all of them.
+    public var notAddedBecause: @Sendable (_ files: [String], _ why: String) -> String
+    public var lockedDetail: String
   }
 
   public struct Margin: Sendable {
@@ -193,6 +225,8 @@ public struct Words: Sendable {
     public var oneHint: String
     public var held: @Sendable (_ details: Int, _ pages: Int) -> String?
     public var ready: String
+    /// The page that is in view, on a document where nothing is to be filled in.
+    public var position: @Sendable (_ page: Int, _ count: Int) -> String
     public var above: @Sendable (_ count: Int) -> String
     public var below: @Sendable (_ count: Int) -> String
     public var further: @Sendable (_ place: String?) -> String
@@ -209,6 +243,14 @@ public struct Words: Sendable {
     public var failedTitle: String
     public var ready: String
     public var working: String
+    /// The same once it has taken a while.
+    public var progress: @Sendable (_ progress: LookProgress) -> String
+    /// What is left to fill in is no reason not to.
+    public var canStill: @Sendable (_ aim: LastLook.Aim, _ left: String) -> String
+    /// The copy is there, and couldn't leave.
+    public var notSaved: String
+    public var notSent: String
+    public var saved: @Sendable (_ name: String) -> String
     public var send: String
     public var sendAnyway: String
     public var save: String
@@ -243,6 +285,8 @@ public struct Words: Sendable {
     public var delete: String
     public var noneKept: String
     public var noneKeptDetail: String
+    /// The same while nothing can be kept for longer.
+    public var noneKeptForNowDetail: String
     public var new: String
   }
 
@@ -268,6 +312,8 @@ public struct Words: Sendable {
   public struct Details: Sendable {
     public var title: String
     public var explanation: String
+    /// The same while nothing can be kept for longer.
+    public var forNowExplanation: String
     public var name: String
     public var phone: String
     public var email: String

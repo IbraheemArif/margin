@@ -188,28 +188,46 @@ extension DocumentModel {
 
   // MARK: Blanks that aren't, and others that are
 
-  /// Says that a blank isn't one.
+  /// Says that an empty blank isn't one.
   public func ignore(_ place: BlankPlace) {
-    guard let blank = blank(at: place) else { return }
+    guard let blank = blank(at: place), isEmpty(blank, at: place) else { return }
     endTyping()
-    let before = blankChanges
     if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
       blankChanges.added[place.page]?.remove(at: index)
     } else {
       blankChanges.ignored[place.page, default: []].insert(place.blank)
+      let words = Words.current.typing
+      say(words.notCounted(blank.name), button: Words.current.margin.putBack) { [weak self] in
+        self?.countAgain(place)
+      }
     }
-    activeBlank = nil
-    desk?.handChanged()
-    keepSoon()
-    say("“\(blank.name)” isn’t counted any more.", button: "Put back") { [weak self] in
-      self?.blankChanges = before
-      self?.desk?.handChanged()
-      self?.keepSoon()
-    }
+    blanksChanged()
   }
 
-  /// Makes a blank where someone clicked with Fill and none was found.
+  private func countAgain(_ place: BlankPlace) {
+    guard blankChanges.ignored[place.page]?.remove(place.blank) != nil else { return }
+    if blankChanges.ignored[place.page]?.isEmpty == true { blankChanges.ignored[place.page] = nil }
+    blanksChanged()
+  }
+
+  private func blanksChanged() {
+    // Something else is left to do than when it was sent.
+    sentAt = nil
+    desk?.handChanged()
+    keepSoon()
+  }
+
+  /// Makes a blank where someone clicked with Fill and none was found. If someone said before that
+  /// there is none, it is one again.
   public func addBlank(at point: CGPoint, on page: Page) {
+    let ignored = blankChanges.ignored[page.id] ?? []
+    if let blank = blanks[page.id]?.first(where: {
+      ignored.contains($0.id) && $0.area.insetBy(dx: -2, dy: -2).contains(point)
+    }) {
+      let place = BlankPlace(page: page.id, blank: blank.id)
+      countAgain(place)
+      return goToBlank(place)
+    }
     Task { [engines, weak self] in
       guard let found = try? await engines.forms.blank(at: point, on: page) else { return }
       self?.add(found, on: page)

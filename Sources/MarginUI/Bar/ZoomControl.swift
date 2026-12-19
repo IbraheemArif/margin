@@ -1,19 +1,27 @@
 import AppKit
 import SwiftUI
 
-public enum ZoomFit: Sendable {
+/// What someone can ask for, apart from dragging the size to where it looks right.
+public enum ZoomChoice: Equatable, Sendable {
+  /// These two go with the window from then on.
   case width, page
+  case size(Double)
+  case larger, smaller
 }
 
 /// The zoom in the bar. A click opens sizes, a drag changes it smoothly, and a number can be typed.
 public struct ZoomControl: View {
   @Binding private var zoom: Double
-  private let onFit: (ZoomFit) -> Void
+  private let fitted: @MainActor () -> ZoomChoice?
+  private let onChoose: (ZoomChoice) -> Void
+  private let onDragged: () -> Void
+  private let onTyped: () -> Void
 
   @Themed private var theme
   @Environment(\.controlPose) private var pose
   @State private var isHovered = false
-  @State private var dragStart: Double?
+  /// The size when a drag began, and how far the pointer had gone by then.
+  @State private var dragStart: (zoom: Double, way: CGFloat)?
   @State private var typed: String?
   @State private var menu = MenuAnchor()
   @FocusState private var focus: Focus?
@@ -22,9 +30,18 @@ public struct ZoomControl: View {
     case control, field
   }
 
-  public init(zoom: Binding<Double>, onFit: @escaping (ZoomFit) -> Void) {
+  /// - Parameters:
+  ///   - zoom: Only set while someone drags the number. Whoever calls that off leaves it as it is from then on.
+  ///   - onDragged: The number was let go.
+  public init(
+    zoom: Binding<Double>, fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
+    onChoose: @escaping (ZoomChoice) -> Void, onDragged: @escaping () -> Void = {}, onTyped: @escaping () -> Void = {}
+  ) {
     _zoom = zoom
-    self.onFit = onFit
+    self.fitted = fitted
+    self.onChoose = onChoose
+    self.onDragged = onDragged
+    self.onTyped = onTyped
   }
 
   public var body: some View {
@@ -65,9 +82,7 @@ public struct ZoomControl: View {
     .accessibilityValue(ZoomScale.percent(zoom))
     .accessibilityAddTraits(.isButton)
     .accessibilityAction { showMenu() }
-    .accessibilityAdjustableAction { direction in
-      zoom = ZoomScale.stepped(zoom, up: direction == .increment)
-    }
+    .accessibilityAdjustableAction { onChoose($0 == .increment ? .larger : .smaller) }
     .accessibilityAction(named: words.typeNumber) { startTyping(nil) }
   }
 
@@ -78,8 +93,14 @@ public struct ZoomControl: View {
       .foregroundStyle(theme.text.color)
       .tint(Palette.sage.color)
       .focused($focus, equals: .field)
-      .onSubmit { finishTyping() }
-      .onExitCommand { typed = nil }
+      .onSubmit {
+        finishTyping()
+        onTyped()
+      }
+      .onExitCommand {
+        typed = nil
+        onTyped()
+      }
       .accessibilityLabel(Words.current.bar.zoom)
   }
 
@@ -87,18 +108,24 @@ public struct ZoomControl: View {
     DragGesture(minimumDistance: 0)
       .onChanged { value in
         // Small shakes during a click are not a drag.
-        if dragStart == nil, abs(value.translation.width) > 3 {
-          dragStart = zoom
+        if dragStart == nil, abs(value.translation.width) > 8 {
+          dragStart = (zoom, value.translation.width)
           NSCursor.resizeLeftRight.push()
         }
-        if let dragStart { zoom = ZoomScale.dragged(from: dragStart, by: value.translation.width) }
+        if let dragStart {
+          zoom = ZoomScale.dragged(from: dragStart.zoom, by: value.translation.width - dragStart.way)
+        }
       }
-      .onEnded { _ in
-        if dragStart == nil {
-          showMenu()
-        } else {
+      .onEnded { value in
+        if dragStart != nil {
           dragStart = nil
           NSCursor.pop()
+          onDragged()
+        } else if let size = menu.view?.bounds.size,
+          CGRect(origin: .zero, size: size).insetBy(dx: -1, dy: -1).contains(value.location)
+        {
+          // Whoever lets go somewhere else has thought better of it.
+          showMenu()
         }
       }
   }
@@ -106,8 +133,8 @@ public struct ZoomControl: View {
   private func press(_ key: KeyPress) -> KeyPress.Result {
     guard typed == nil else { return .ignored }
     switch key.key {
-    case .upArrow, .rightArrow: zoom = ZoomScale.stepped(zoom, up: true)
-    case .downArrow, .leftArrow: zoom = ZoomScale.stepped(zoom, up: false)
+    case .upArrow, .rightArrow: onChoose(.larger)
+    case .downArrow, .leftArrow: onChoose(.smaller)
     case .space, .return: showMenu()
     default:
       guard key.modifiers.isEmpty, let digit = key.characters.first, digit.isNumber else { return .ignored }
@@ -118,30 +145,31 @@ public struct ZoomControl: View {
 
   private func startTyping(_ text: String?) {
     typed = text ?? String(Int((zoom * 100).rounded()))
-    focus = .field
-    guard text != nil else { return }
-    // A field selects everything when it gets the focus. The next digit would then replace the first one.
     DispatchQueue.main.async {
-      let editor = menu.view?.window?.firstResponder as? NSTextView
-      editor?.setSelectedRange(NSRange(location: editor?.string.utf16.count ?? 0, length: 0))
+      // The keyboard may be anywhere in the window, and SwiftUI moves it only within a view that has it.
+      guard let view = menu.view, let window = view.window, let field = view.fieldOver else { return }
+      window.makeFirstResponder(field)
+      guard text != nil, let editor = field.currentEditor() else { return }
+      // A field selects everything when it gets the keyboard. The next digit would then replace the first one.
+      editor.selectedRange = NSRange(location: editor.string.utf16.count, length: 0)
     }
   }
 
   private func finishTyping() {
-    if let typed, let value = ZoomScale.typed(typed) { zoom = value }
+    if let typed, let value = ZoomScale.typed(typed) { onChoose(.size(value)) }
     typed = nil
   }
 
   private func showMenu() {
     let words = Words.current.bar
     var items: [MenuAnchor.Item] = [
-      .choice(words.fitWidth, isOn: false) { onFit(.width) },
-      .choice(words.fitPage, isOn: false) { onFit(.page) },
-      .choice(words.actualSize, isOn: false) { zoom = 1 },
+      .choice(words.fitWidth, isOn: fitted() == .width) { onChoose(.width) },
+      .choice(words.fitPage, isOn: fitted() == .page) { onChoose(.page) },
+      .choice(words.actualSize, isOn: false) { onChoose(.size(1)) },
       .divider,
     ]
     items += ZoomScale.steps.filter { (0.5...4).contains($0) }.map { step in
-      .choice(ZoomScale.percent(step), isOn: abs(step - zoom) < 0.005) { zoom = step }
+      .choice(ZoomScale.percent(step), isOn: fitted() == nil && abs(step - zoom) < 0.005) { onChoose(.size(step)) }
     }
     items += [.divider, .choice(words.typeNumber, isOn: false) { startTyping(nil) }]
     menu.show(items)
@@ -157,9 +185,12 @@ final class MenuAnchor {
   }
 
   weak var view: NSView?
+  /// Takes the list instead of a person, for tests.
+  static var onShow: (([Item]) -> Void)?
 
   func show(_ items: [Item]) {
     guard let view else { return }
+    if let onShow = Self.onShow { return onShow(items) }
     let menu = NSMenu()
     menu.autoenablesItems = false
     for item in items {
@@ -200,4 +231,25 @@ struct MenuAnchorView: NSViewRepresentable {
   }
 
   func updateNSView(_ view: NSView, context: Context) { anchor.view = view }
+}
+
+extension NSView {
+  /// The first place to type in, among everything in this view.
+  public var firstField: NSTextField? { fields.first }
+
+  fileprivate var fields: [NSTextField] {
+    subviews.flatMap { view in
+      if let field = view as? NSTextField, field.isEditable { [field] } else { view.fields }
+    }
+  }
+
+  /// The one that SwiftUI put in the same place as this view.
+  fileprivate var fieldOver: NSTextField? {
+    var host: NSView = self
+    while let next = host.superview { host = next }
+    return host.fields.first { field in
+      let middle = CGPoint(x: field.bounds.midX, y: field.bounds.midY)
+      return bounds.contains(convert(middle, from: field))
+    }
+  }
 }

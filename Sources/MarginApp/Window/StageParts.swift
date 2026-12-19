@@ -25,14 +25,22 @@ struct StripPart: View {
         model.select(pages: Set($0.compactMap { ids[$0] }))
       },
       picture: { id in ids[id].flatMap { pictures.strip[$0] } }, accepts: DroppedFiles.kinds,
-      onGo: { if let id = ids[$0] { model.go(to: id) } },
+      onGo: {
+        model.endTyping()
+        if let id = ids[$0] { model.go(to: id) }
+      },
       onMove: { chosen, gap in model.movePages(chosen.compactMap { ids[$0] }, to: gap) },
       onInsert: { providers, index in
-        DroppedFiles.read(providers) { model.insert(dropped: $0, at: index) }
+        // Under one of our sheets the document stays as it is.
+        model.sheet == nil
+          && DroppedFiles.read(providers) {
+            model.insert(dropped: $0, at: index, goesThere: true)
+          }
       },
       onRemove: { chosen in model.holdBack(chosen.compactMap { ids[$0] }) },
-      onCarryOut: { chosen in
-        carrier.stage?.carryOut(pages.map(\.id).filter { chosen.contains($0.uuidString) }) ?? false
+      onCarryOut: { chosen, place in
+        let ids = pages.map(\.id).filter { chosen.contains($0.uuidString) }
+        return carrier.stage?.carryOut(ids, to: place) ?? false
       }
     ) { chosen in
       StripMenu(model: model, pages: pages.map(\.id).filter { chosen.contains($0.uuidString) })
@@ -40,21 +48,19 @@ struct StripPart: View {
   }
 }
 
-private struct StripMenu: View {
+struct StripMenu: View {
   let model: DocumentModel
   let pages: [Page.ID]
 
   var body: some View {
-    let isOne = pages.count == 1
-    Button(isOne ? "Turn Page Right" : "Turn Pages Right") { model.turnPages(pages) }
-    Button(isOne ? "Turn Page Left" : "Turn Pages Left") {
-      model.turnPages(pages, by: QuarterTurn(3))
-    }
+    let words = Words.current.menus
+    Button(words.turnRight(pages.count)) { model.turnPages(pages) }
+    Button(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
     Divider()
-    Button(isOne ? "Hold Back Page" : "Hold Back Pages") { model.holdBack(pages) }
+    Button(words.holdBack(pages.count)) { model.holdBack(pages) }
       .disabled(pages.count >= model.packet.pages.count)
     Divider()
-    Button(Words.current.menus.savePages(pages.count)) { model.send(aim: .save, only: pages) }
+    Button(words.savePages(pages.count)) { model.send(aim: .save, only: pages) }
   }
 }
 
@@ -79,6 +85,7 @@ struct MarginPart: View {
 
 struct TrayPart: View {
   let model: DocumentModel
+  @State private var press = DoublePress()
 
   var body: some View {
     Tray(
@@ -88,30 +95,22 @@ struct TrayPart: View {
       } set: {
         model.setOptions($0)
       }, swatches: model.swatches
-    ) { tool in model.choose(tool == model.tool ? nil : tool) }
+    ) { tool in
+      // A second press puts it down again, but not the second one of a double click.
+      if !press.isSecond(on: tool) { model.choose(tool == model.tool ? nil : tool) }
+    }
     .fixedSize()
     .padding(.bottom, Measure.trayBottom)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
   }
 }
 
-/// One message at a time: what just happened to the document, then a question about it, and then
-/// anything else.
 struct MessagePart: View {
-  let model: DocumentModel
   let state: WindowState
 
   var body: some View {
     Color.clear
       .allowsHitTesting(false)
-      .marginMessage(model.message ?? model.question?.message() ?? state.message) { _, answer in
-        if model.message != nil {
-          model.endMessage(answer)
-        } else if model.question != nil {
-          model.endQuestion(answer)
-        } else {
-          state.endMessage(answer)
-        }
-      }
+      .marginMessage(state.shown) { state.endShown($1) }
   }
 }

@@ -17,6 +17,8 @@ final class TypingController {
   private var model: DocumentModel { desk.model }
   private var sheet: DeskLayout.Sheet? { (current?.page).flatMap { desk.sheet(of: $0) } }
   var isTyping: Bool { view != nil }
+  /// What takes the letters.
+  var field: NSView? { view }
 
   // MARK: Beginning and ending
 
@@ -59,20 +61,15 @@ final class TypingController {
     isEnding = false
   }
 
-  /// Clicking somewhere else in the window ends typing. A sheet or another window doesn't.
+  /// Going somewhere else in the window ends typing. A field in the bar only borrows the keyboard, and
+  /// so do a sheet and another window.
   func lostFocus() {
     guard !isEnding, let window = view?.window else { return }
     DispatchQueue.main.async { [weak self] in
       guard let self, let view = self.view, window.firstResponder !== view, window.isKeyWindow,
-        !(window.firstResponder is NSWindow)
+        !(window.firstResponder is NSWindow), !(window.firstResponder is NSText)
       else { return }
-      let taker = sequence(first: window.firstResponder as? NSView) { $0?.superview }
-        .prefix { $0 != nil }.lazy.compactMap { $0 as? any LeavesTyping }.first
-      if taker?.isBesideTyping == true {
-        window.makeFirstResponder(view)
-      } else {
-        self.model.endTyping()
-      }
+      self.model.endTyping()
     }
   }
 
@@ -232,21 +229,16 @@ final class TypingController {
   /// Returns true if the key did something here and the text view shouldn't see it.
   @discardableResult
   func perform(_ selector: Selector) -> Bool {
-    guard let view, let current else { return false }
+    guard let current else { return false }
     let blank: FormBlank? =
       if case .blank(let place) = current.target { model.blank(at: place) } else { nil }
     switch selector {
     case #selector(NSResponder.cancelOperation), #selector(NSStandardKeyBindingResponding.complete):
       model.endTyping()
-    case #selector(NSResponder.insertTab) where blank != nil: model.goToNextBlank()
-    case #selector(NSResponder.insertBacktab) where blank != nil:
-      model.goToNextBlank(backwards: true)
+    case #selector(NSResponder.insertTab) where blank != nil: desk.goOn()
+    case #selector(NSResponder.insertBacktab) where blank != nil: desk.goOn(backwards: true)
     case #selector(NSResponder.insertNewline) where blank != nil && blank?.kind != .block:
       model.goToNextBlank()
-    case #selector(NSResponder.deleteBackward), #selector(NSResponder.deleteForward):
-      // Delete in a blank that is empty already says that it isn't one.
-      guard view.string.isEmpty, case .blank(let place) = current.target else { return false }
-      model.ignore(place)
     case #selector(NSResponder.moveUp): return step(up: true, selects: false)
     case #selector(NSResponder.moveDown): return step(up: false, selects: false)
     case #selector(NSResponder.moveUpAndModifySelection): return step(up: true, selects: true)

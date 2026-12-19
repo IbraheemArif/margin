@@ -19,36 +19,92 @@ struct Pinch {
   }
 }
 
+/// The number in the bar, from when it begins to be dragged until the button is let go.
+struct SizeDrag {
+  /// How the pages lay before, to go back there.
+  let rule: ZoomRule
+  let zoom: CGFloat
+  let origin: CGPoint
+  /// The place in the middle of the window, which comes back there after sizes at which it can't be.
+  let anchor: DeskController.Anchor?
+  /// Escape was pressed, and the rest of the drag does nothing.
+  var isCalledOff = false
+}
+
 extension DeskController {
   // MARK: From the bar and the menu
 
+  /// Takes a size that someone chose. The pages glide to it, wherever it was chosen.
+  public func show(_ choice: ZoomChoice) {
+    switch choice {
+    case .width: follow(.width)
+    case .page: follow(.page)
+    case .size(let zoom): setZoom(zoom, isGentle: true)
+    case .larger: setZoom(ZoomScale.stepped(Double(zoomGoal), up: true), isGentle: true)
+    case .smaller: setZoom(ZoomScale.stepped(Double(zoomGoal), up: false), isGentle: true)
+    }
+  }
+
+  /// Whether the pages fit the window, for the ticks in the menus.
+  var fitted: ZoomChoice? {
+    switch rule {
+    case .width: .width
+    case .page: .page
+    case .opening, .fixed: nil
+    }
+  }
+
   public func setZoom(_ zoom: Double, isGentle: Bool = false) {
-    let middle = CGPoint(x: place.paperMiddle, y: viewport.height / 2)
-    self.zoom(to: CGFloat(ZoomScale.clamped(zoom)), around: middle, isGentle: isGentle)
+    self.zoom(
+      to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: anchor(at: middle), isGentle: isGentle)
   }
 
-  public func stepZoom(up: Bool) {
-    setZoom(ZoomScale.stepped(Double(layout.zoom), up: up), isGentle: true)
-  }
+  private var middle: CGPoint { CGPoint(x: place.paperMiddle, y: viewport.height / 2) }
 
-  public func fit(_ fit: ZoomFit) { fit == .width ? follow(.width) : follow(.page) }
+  var isZooming: Bool { glider.isMoving && glider.purpose == .size }
+
+  /// The size the pages have, or will have in a moment. Steps count from here, so that each of them
+  /// counts.
+  var zoomGoal: CGFloat { isZooming ? zoom(by: rule) : layout.zoom }
 
   /// Takes a size that goes with the window from now on.
   func follow(_ rule: ZoomRule, around point: CGPoint? = nil) {
-    let widest = model.packet.pages.map(\.size.width).max() ?? 612
-    let page = model.currentPage.flatMap { model.page($0) }?.size ?? .zero
-    let zoom = rule.zoom(widest: widest, page: page, viewport: viewport)
-    self.zoom(
-      to: zoom, around: point ?? CGPoint(x: place.paperMiddle, y: viewport.height / 3),
-      isGentle: true
-    ) { [weak self] in
-      guard let self else { return }
-      self.rule = rule
-      if rule == .page, let current = self.model.currentPage, let sheet = self.sheet(of: current) {
-        self.scroll(
-          to: CGPoint(x: self.origin.x, y: sheet.frame.midY - self.viewport.height / 2))
-      }
+    if rule == .page, let sheet = model.currentPage.flatMap({ sheet(of: $0) }) {
+      // The whole page is in the middle when it has its size.
+      let centre = CGPoint(x: sheet.frame.midX, y: sheet.frame.midY)
+      let anchor = Anchor(
+        page: sheet.id, point: sheet.onPage(centre),
+        seen: CGPoint(x: centre.x - origin.x, y: centre.y - origin.y))
+      zoom(to: rule, keeping: anchor, arrivingAt: viewport.height / 2, isGentle: true)
+    } else {
+      let point = point ?? CGPoint(x: place.paperMiddle, y: viewport.height / 3)
+      zoom(to: rule, keeping: anchor(at: point), isGentle: true)
     }
+  }
+
+  // MARK: With the number in the bar
+
+  /// Follows the hand that drags the number.
+  func dragSize(to zoom: Double) {
+    if sizeDrag == nil {
+      breakOff()
+      sizeDrag = SizeDrag(
+        rule: rule, zoom: layout.zoom, origin: origin, anchor: anchor(at: middle))
+    }
+    guard let sizeDrag, !sizeDrag.isCalledOff else { return }
+    self.zoom(to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: sizeDrag.anchor)
+  }
+
+  func endSizeDrag() { sizeDrag = nil }
+
+  /// Puts the pages back as they were. Returns false if the number isn't being dragged.
+  func callOffSizeDrag() -> Bool {
+    guard let drag = sizeDrag, !drag.isCalledOff else { return false }
+    sizeDrag?.isCalledOff = true
+    zoom(to: .fixed(drag.zoom), keeping: drag.anchor)
+    rule = drag.rule
+    scroll(to: drag.origin)
+    return true
   }
 
   // MARK: With the trackpad
@@ -56,6 +112,8 @@ extension DeskController {
   func magnify(_ event: NSEvent) {
     switch event.phase {
     case .began, .mayBegin:
+      // The fingers have it now, at whatever size it is.
+      if isZooming { rule = .fixed(layout.zoom) }
       glider.stop()
       pinch = Pinch(zoom: layout.zoom, anchor: anchor(at: seen(event)))
     case .ended, .cancelled:
@@ -67,40 +125,48 @@ extension DeskController {
     pinch.zoom *= 1 + event.magnification
     pinch.anchor?.seen = seen(event)
     self.pinch = pinch
-    zoom(to: Pinch.stretched(pinch.zoom), keeping: pinch.anchor)
+    zoom(to: .fixed(Pinch.stretched(pinch.zoom)), keeping: pinch.anchor)
   }
 
   private func endPinch(around point: CGPoint) {
     let anchor = pinch?.anchor ?? anchor(at: point)
     pinch = nil
     let zoom = CGFloat(ZoomScale.clamped(Double(layout.zoom)))
-    if zoom != layout.zoom { self.zoom(to: zoom, keeping: anchor, isGentle: true) }
+    if zoom != layout.zoom { self.zoom(to: .fixed(zoom), keeping: anchor, isGentle: true) }
     settleSoon()
   }
 
+  /// Six steps of a mouse wheel make the pages twice as large.
+  private static let wheelZoom: CGFloat = pow(2, 1.0 / 6)
+
   func zoom(withScroll event: NSEvent) {
+    let way = event.scrollingDeltaY
     // What is left of a scroll after the fingers were lifted must not go on zooming.
-    guard event.momentumPhase.isEmpty else { return }
-    glider.stop()
-    let steps =
-      event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / 100 : event.scrollingDeltaY / 8
-    guard steps != 0 else { return }
-    let zoom = ZoomScale.clamped(Double(layout.zoom) * exp(Double(min(max(steps, -0.5), 0.5))))
+    guard event.momentumPhase.isEmpty, way != 0 else { return }
+    // Fingers move the size themselves. A wheel goes round in steps, and macOS says more of them for
+    // one that is turned quickly. Here each is as large as the last, and the pages glide there.
+    let isWheel = !event.hasPreciseScrollingDeltas
+    let start = isWheel ? zoomGoal : layout.zoom
     let point = seen(event)
-    let goesOn = wheel.map { turn in
-      event.timestamp - turn.time < 0.4
-        && turn.anchor.map { hypot($0.seen.x - point.x, $0.seen.y - point.y) < 3 } == true
-    }
-    if goesOn != true { wheel = Pinch(zoom: layout.zoom, anchor: anchor(at: point)) }
+    let goesOn =
+      wheel.map { turn in
+        event.timestamp - turn.time < 0.4
+          && turn.anchor.map { hypot($0.seen.x - point.x, $0.seen.y - point.y) < 3 } == true
+      } ?? false
+    if !isWheel || !goesOn { glider.stop() }
+    if !goesOn { wheel = Pinch(zoom: layout.zoom, anchor: anchor(at: point)) }
     wheel?.time = event.timestamp
-    self.zoom(to: CGFloat(zoom), keeping: wheel?.anchor)
+    let factor =
+      isWheel ? (way > 0 ? Self.wheelZoom : 1 / Self.wheelZoom) : exp(min(max(way / 100, -0.5), 0.5))
+    zoom(
+      to: .fixed(CGFloat(ZoomScale.clamped(Double(start * factor)))), keeping: wheel?.anchor,
+      isGentle: isWheel)
   }
 
   /// A double tap with two fingers fits the width, and from there the whole page.
   func smartMagnify(_ event: NSEvent) {
-    let widest = model.packet.pages.map(\.size.width).max() ?? 612
-    let fit = ZoomRule.width.zoom(widest: widest, page: .zero, viewport: viewport)
-    follow(abs(layout.zoom - fit) < 0.005 ? .page : .width, around: seen(event))
+    let isFitted = abs(layout.zoom - zoom(by: .width)) < 0.005
+    follow(isFitted ? .page : .width, around: seen(event))
   }
 
   private func seen(_ event: NSEvent) -> CGPoint {
@@ -110,44 +176,40 @@ extension DeskController {
 
   // MARK: Doing it
 
-  /// Shows the pages at another size, with the paper under `point` staying where it is.
+  /// Shows the pages at another size, with the paper at the anchor staying where it is.
   ///
-  /// - Parameter point: From the top left of what is seen.
-  func zoom(
-    to zoom: CGFloat, around point: CGPoint, isGentle: Bool = false,
-    then finish: @escaping () -> Void = {}
-  ) {
-    self.zoom(to: zoom, keeping: anchor(at: point), isGentle: isGentle, then: finish)
-  }
-
+  /// - Parameter height: Where the anchor is in the end, from the top of what is seen, if not where it is
+  ///   now. The size and the place arrive together.
   private func zoom(
-    to zoom: CGFloat, keeping anchor: Anchor?, isGentle: Bool = false,
-    then finish: @escaping () -> Void = {}
+    to rule: ZoomRule, keeping anchor: Anchor?, arrivingAt height: CGFloat? = nil,
+    isGentle: Bool = false
   ) {
-    rule = .fixed(zoom)
-    guard let anchor else { return finish() }
-    guard isGentle, !Glide.reducesMotion, abs(zoom - layout.zoom) > 0.001 else {
-      show(zoom, keeping: anchor)
-      return finish()
+    self.rule = rule
+    guard var anchor else { return }
+    // Fingers may pull it a little further than it stays.
+    let zoom = if case .fixed(let zoom) = rule { zoom } else { zoom(by: rule) }
+    let height = height ?? anchor.seen.y
+    let isThere = abs(zoom - layout.zoom) < 0.001 && abs(height - anchor.seen.y) < 0.5
+    guard isGentle, !Glide.reducesMotion, !isThere else {
+      // A glide to somewhere ends as well: it leads to a place among pages of another size.
+      if isZooming || !isThere { glider.stop() }
+      anchor.seen.y = height
+      return show(zoom, keeping: anchor)
     }
-    // The glider carries a point. Here it carries a single number, on a scale where doubling always
-    // takes as long.
-    let end = CGPoint(x: log2(zoom) * 1000, y: 0)
+    // The glider carries a point. Here it carries two numbers: the size, on a scale where doubling
+    // always takes as long, and the height of the anchor.
+    let end = CGPoint(x: log2(zoom) * 1000, y: height)
     glider.go(
-      .size, from: CGPoint(x: log2(layout.zoom) * 1000, y: 0), to: end,
+      .size, from: CGPoint(x: log2(layout.zoom) * 1000, y: anchor.seen.y), to: end,
       seconds: Motion.slip.seconds, on: view.window?.screen
     ) { [weak self] place in
-      let isDone = place == end
-      self?.show(isDone ? zoom : pow(2, place.x / 1000), keeping: anchor)
-      if isDone { finish() }
+      anchor.seen.y = place.y
+      self?.show(place == end ? zoom : pow(2, place.x / 1000), keeping: anchor)
     }
   }
 
   private func show(_ zoom: CGFloat, keeping anchor: Anchor) {
-    let pages = model.packet.pages.map { (id: $0.id, size: $0.size) }
-    let next = DeskLayout(pages: pages, zoom: zoom, viewport: viewport, pixels: pixels)
-    guard next != layout else { return }
-    lay(out: next, keeping: anchor, moves: false)
+    lay(out: makeLayout(zoom: zoom), keeping: anchor, moves: false)
     showVisible(isResting: false)
     settleSoon()
     overlay.update(self)

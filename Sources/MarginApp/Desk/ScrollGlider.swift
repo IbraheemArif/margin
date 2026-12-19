@@ -10,8 +10,8 @@ final class ScrollGlider {
   enum Purpose {
     /// Going to a place someone chose.
     case place
-    /// The wheel of a mouse, which is turned in steps.
-    case wheel
+    /// The wheel of a mouse, or a key. Both go in steps, and each begins where the last one ends.
+    case step
     /// Not a place at all, but how large the pages are.
     case size
   }

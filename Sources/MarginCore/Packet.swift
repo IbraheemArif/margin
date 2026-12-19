@@ -17,8 +17,9 @@ public struct Packet: Sendable {
   private(set) var everyPage: [Page] { didSet { pages = everyPage.filter { !$0.isHeld } } }
   /// Every file that has been opened or added, including ones whose pages were taken out since.
   public private(set) var sources: [SourceFile]
-  /// The photos among the pages, as files. Like the PDFs, they are never written to.
-  private(set) var photos: [Original] = []
+  /// Other files that are never written to: the photos among the pages, and what was added before the
+  /// work was brought back.
+  private(set) var protected: [Original] = []
   var history = History()
 
   public init(_ source: SourceFile) {
@@ -35,8 +36,15 @@ public struct Packet: Sendable {
       everyPage: pictures.map { Page(Sheet($0, size: $0.pageSize)) }, sources: [])
   }
 
-  /// Says that a photo file was read for one of the pages, so that no copy can be saved over it.
-  public mutating func protect(_ photo: URL) { photos.append(Original(photo)) }
+  /// Says that a file was read for one of the pages, so that no copy can be saved over it.
+  public mutating func protect(_ file: URL) { protected.append(Original(file)) }
+
+  /// Where the files are that no copy may be saved over, for keeping it with the work.
+  public var originals: [URL] {
+    var seen: Set<String> = []
+    return (sources.filter { $0.identity != nil }.map(\.url) + protected.map(\.url))
+      .filter { seen.insert($0.path).inserted }
+  }
 
   init(everyPage: [Page], sources: [SourceFile]) {
     self.everyPage = everyPage
@@ -226,7 +234,7 @@ extension Packet {
     guard !chosen.isEmpty else { return }
     guard chosen.count < pages.count else { throw Problem.lastPage }
     perform(
-      chosen.count == 1 ? "Take Out Page" : "Take Out Pages",
+      chosen.count == 1 ? "Hold Back Page" : "Hold Back Pages",
       on: chosen.count == 1 ? chosen[0] : nil, [.held(chosen, true)])
   }
 

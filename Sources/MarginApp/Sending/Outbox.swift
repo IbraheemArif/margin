@@ -54,10 +54,20 @@ public final class Outbox {
 
   public var hasFiles: Bool { !folders.isEmpty }
 
+  /// How long whoever takes a file has for reading it.
+  static let patience = Duration.seconds(120)
+
   /// Deletes what was handed over, after whoever took it has had time to read it.
-  public func empty(after delay: Duration = .zero) {
-    let gone = folders
-    folders = []
+  public func empty(after delay: Duration = .zero) { delete(folders, after: delay) }
+
+  /// The same for one file. Others may still be on their way.
+  func delete(_ file: URL, after delay: Duration) {
+    let folder = file.deletingLastPathComponent().standardizedFileURL
+    delete(folders.filter { $0.standardizedFileURL == folder }, after: delay)
+  }
+
+  private func delete(_ gone: [URL], after delay: Duration) {
+    folders.removeAll(where: gone.contains)
     guard delay > .zero else { return Self.delete(gone) }
     Task {
       try? await Task.sleep(for: delay)
