@@ -1,5 +1,29 @@
 import SwiftUI
 
+/// What someone can do with their own marks and remarks.
+public struct RemarkActions {
+  /// The bare margin was pressed, this far down the document.
+  var onGround: (CGFloat) -> Void
+  var onWrite: (MarginNote.ID) -> Void
+  var onType: (String) -> Void
+  var onDone: () -> Void
+  var onDelete: (MarginNote.ID) -> Void
+  var onHighlight: () -> Void
+
+  public init(
+    onGround: @escaping (CGFloat) -> Void = { _ in }, onWrite: @escaping (MarginNote.ID) -> Void = { _ in },
+    onType: @escaping (String) -> Void = { _ in }, onDone: @escaping () -> Void = {},
+    onDelete: @escaping (MarginNote.ID) -> Void = { _ in }, onHighlight: @escaping () -> Void = {}
+  ) {
+    self.onGround = onGround
+    self.onWrite = onWrite
+    self.onType = onType
+    self.onDone = onDone
+    self.onDelete = onDelete
+    self.onHighlight = onHighlight
+  }
+}
+
 /// The margin: its ground, the head that says how things stand, the notes, and the count of those out of view.
 ///
 /// It is `Measure.arrowReach` wider than the margin itself, on the left, because the arrows cross the paper's edge. Lay
@@ -18,6 +42,7 @@ public struct MarginColumn: View {
   private let onIgnore: (MarginNote.ID) -> Void
   private let onPoint: (MarginNote.ID?) -> Void
   private let foot: CGFloat
+  private let remarks: RemarkActions
 
   @Themed private var theme
   @State private var measure = NoteMeasure()
@@ -37,8 +62,9 @@ public struct MarginColumn: View {
     onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
     onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
-    onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }
+    onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }, remarks: RemarkActions = RemarkActions()
   ) {
+    self.remarks = remarks
     self.head = head
     self.notes = notes
     self.active = active
@@ -92,6 +118,9 @@ public struct MarginColumn: View {
           .allowsHitTesting(false)
           .accessibilityHidden(true)
         MarginGround(paperTop: -scroll)
+          .contentShape(Rectangle())
+          // Nothing lies there, so it is a place to write.
+          .onTapGesture(coordinateSpace: .local) { remarks.onGround($0.y + scroll) }
         visibleNotes(places, height: free)
           .mask(alignment: .topLeading) {
             NotesWindow(
@@ -142,7 +171,17 @@ public struct MarginColumn: View {
     let near = (scroll - 400)...(scroll + height + 400)
     return ZStack(alignment: .topLeading) {
       ForEach(places.filter { near.contains($0.middle) || $0.id == active }, id: \.id) { place in
-        if let note = byID[place.id] {
+        if let note = byID[place.id], note.isOwn {
+          RemarkRow(
+            note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
+            onWrite: { remarks.onWrite(note.id) }, onType: { remarks.onType($0) }, onDone: remarks.onDone,
+            onDelete: { act(remarks.onDelete, note.id) }, onHighlight: remarks.onHighlight,
+            onPoint: { onPoint($0 ? note.id : nil) }
+          )
+          .equatable()
+          .offset(y: place.top)
+          .transition(.opacity)
+        } else if let note = byID[place.id] {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
             onGo: { act(onGo, note.id) },

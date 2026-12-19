@@ -75,6 +75,7 @@ extension Mark {
       context.setShouldAntialias(false)
       context.setFillColor(paper.colour)
       context.fill(blackout.area)
+    case .place: break
     }
   }
 

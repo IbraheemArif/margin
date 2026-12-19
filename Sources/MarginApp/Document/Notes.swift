@@ -8,11 +8,16 @@ import SwiftUI
 public enum NoteTarget: Hashable, Sendable {
   case blank(BlankPlace)
   case held(HeldItem.ID)
+  /// A highlight or a remark.
+  case mark(Mark.ID)
+  case chosenWords
 
   var id: String {
     switch self {
     case .blank(let place): "\(place.page) \(place.blank)"
     case .held(let id): id.uuidString
+    case .mark(let id): "mark " + id.uuidString
+    case .chosenWords: "chosen"
     }
   }
 }
@@ -37,12 +42,14 @@ struct NoteFact: Equatable {
   var beside: Beside
   var isCounted = true
   var isPage = false
+  /// How it looks if it is the person's own.
+  var own: MarginNote.Kind?
 }
 
 extension DocumentModel {
   /// Everything that waits for the person, and everything held back.
   var noteFacts: [NoteFact] {
-    waitingFacts + heldFacts
+    waitingFacts + heldFacts + ownFacts
   }
 
   /// How many things still need the person.
@@ -148,6 +155,12 @@ extension DocumentModel {
     findStart = nil
     switch target {
     case .blank(let place): goToBlank(place)
+    case .mark(let id):
+      desk?.takeKeyboard()
+      guard let page = packet.page(with: id), let mark = page[id] else { return }
+      if !mark.isPlace { select(id) }
+      desk?.reveal(page.id, mark.frame, isGentle: true)
+    case .chosenWords: break
     case .held(let id):
       desk?.takeKeyboard()
       guard let page = packet.page(with: id), let mark = page[id] else {

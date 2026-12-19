@@ -9,7 +9,8 @@ import Foundation
 ///
 /// Marks say what was under a black area, so this is as private as the document itself.
 public struct SavedWork: Codable, Equatable, Sendable {
-  public static let currentVersion = 1
+  /// The second one knows remarks in the margin. Work without any is still written the way the first one was.
+  public static let currentVersion = 2
 
   public struct Source: Codable, Equatable, Sendable {
     public let digest: ContentDigest
@@ -79,6 +80,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
     var (marks, points, text) = (0, 0, 0)
     for mark in pages.lazy.flatMap(\.marks) {
       marks += 1
+      text += mark.remark?.utf8.count ?? 0
       switch mark.kind {
       case .pen(let stroke), .highlighter(let stroke): points += stroke.points.count
       case .highlight(let words): points += words.areas.count
@@ -87,7 +89,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
       case .text(let note): text += note.text.utf8.count
       case .answer(let answer): text += answer.value.utf8.count
       case .blackout(let blackout): text += blackout.text?.utf8.count ?? 0
-      case .line, .arrow, .box, .circle: break
+      case .line, .arrow, .box, .circle, .place: break
       }
     }
     guard marks <= Limits.savedMarks, points <= Limits.savedPoints, text <= Limits.savedText else {
@@ -95,8 +97,12 @@ public struct SavedWork: Codable, Equatable, Sendable {
     }
   }
 
+  private static func version(for pages: [SavedPage]) -> Int {
+    pages.contains { $0.marks.contains { $0.remark != nil || $0.isPlace } } ? 2 : 1
+  }
+
   init(sources: [Source], pages: [SavedPage]) {
-    (version, self.sources, self.pages) = (Self.currentVersion, sources, pages)
+    (version, self.sources, self.pages) = (Self.version(for: pages), sources, pages)
   }
 
   init(_ packet: Packet) {
@@ -121,7 +127,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
         isHeld: !page.isSent, isGone: page.isGone ? true : nil, marks: page.marks)
     }
     self.sources = sources
-    version = Self.currentVersion
+    version = Self.version(for: pages)
   }
 }
 
@@ -143,7 +149,7 @@ extension Packet {
   public init(
     restoring work: SavedWork, files: [SourceFile], pictures: [ContentDigest: Data] = [:]
   ) throws {
-    guard work.version == SavedWork.currentVersion else { throw Problem.savedByNewerVersion }
+    guard (1...SavedWork.currentVersion).contains(work.version) else { throw Problem.savedByNewerVersion }
     guard !work.pages.isEmpty, work.pages.count <= Limits.pages,
       work.sources.count <= Limits.pages * 2, work.pages.contains(where: { !$0.isHeld }),
       Set(work.pages.map(\.id)).count == work.pages.count

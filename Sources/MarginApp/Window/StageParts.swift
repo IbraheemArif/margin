@@ -97,7 +97,23 @@ struct MarginPart: View {
       onChoose: { if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place, $1) } },
       onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onIgnore: { if case .blank(let place) = state.targets[$0] { model.ignore(place) } },
-      onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) }
+      onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) },
+      remarks: RemarkActions(
+        onGround: { y in
+          guard model.sheet == nil else { return }
+          if model.remark != nil { return model.endRemark() }
+          if let (page, height) = model.desk?.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
+        },
+        onWrite: {
+          switch state.targets[$0] {
+          case .mark(let id): model.write(beside: id)
+          case .chosenWords: model.remarkOnSelectedWords()
+          default: break
+          }
+        },
+        onType: { model.typeRemark($0) }, onDone: { model.endRemark() },
+        onDelete: { if case .mark(let id) = state.targets[$0] { model.deleteRemark(id) } },
+        onHighlight: { model.highlightSelectedWords() })
     )
     .overlay(alignment: .bottomLeading) {
       SavedShelf(

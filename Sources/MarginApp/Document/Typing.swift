@@ -109,6 +109,7 @@ extension DocumentModel {
   }
 
   public func endTyping() {
+    endRemark()
     guard typing != nil || activeBlank != nil else { return }
     let seen = typedMark
     let blank = activeBlank

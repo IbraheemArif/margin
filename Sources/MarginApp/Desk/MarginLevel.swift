@@ -23,6 +23,7 @@ extension DeskController {
       }
       let kind: MarginNote.Kind =
         switch fact.target {
+        case .mark, .chosenWords: fact.own ?? .waiting
         case .blank:
           fact.suggestion.map { fact.isToday ? .today(TodaysDate.spoken()) : .suggestion($0) }
             ?? (fact.isSavable ? .savable : .waiting)

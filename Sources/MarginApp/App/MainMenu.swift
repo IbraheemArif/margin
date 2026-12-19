@@ -83,6 +83,8 @@ public enum MainMenu {
     menu.item(
       words.highlight, #selector(DocumentWindowController.highlightWords(_:)), "h",
       [.command, .shift])
+    menu.item(
+      Words.current.remarks.menu, #selector(DocumentWindowController.addRemark(_:)), "m", [.command, .shift])
     menu.addItem(.separator())
     let find = NSMenu(title: "Find")
     find.item("Find…", #selector(DocumentWindowController.find(_:)), "f")

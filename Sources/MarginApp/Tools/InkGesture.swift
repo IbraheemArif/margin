@@ -215,7 +215,7 @@ extension Mark {
       for barb in arrowBarbs(from, to) { path.addLines(between: [to, barb]) }
     case .box(let rect): path.addRect(outline(in: rect))
     case .circle(let rect): path.addEllipse(in: outline(in: rect))
-    case .text, .answer, .signature, .blackout: break
+    case .text, .answer, .signature, .blackout, .place: break
     }
     return path
   }

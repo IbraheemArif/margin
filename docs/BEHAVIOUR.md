@@ -104,6 +104,13 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A click with Fill where nothing was found makes a blank there.
 - A link on the page leads to its page, and a message offers the way back. For the web the app asks first and shows the whole address. Links to files and to other apps do nothing, and neither does a link under a black area.
 
+## Notes in the margin
+
+- Words that are selected have *Highlight* and *Note* beside them in the margin. N writes a note as well, and so does the menu under the pointer.
+- A highlight stands in the margin with its first words, and what someone wrote about it under them. A press on it goes there.
+- A press on the bare margin begins a note at that height. One that says nothing is gone again.
+- Notes are for the person alone. They are kept with the rest of the work, and are never drawn, printed or in a copy. That is said once in each document.
+
 ## What the app fills in for someone
 
 - Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and they can be changed and deleted in the settings.

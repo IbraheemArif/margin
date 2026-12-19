@@ -18,6 +18,7 @@ extension Mark {
     case .answer(let answer): answer.area
     case .signature(let placed): placed.frame
     case .blackout(let blackout): blackout.area
+    case .place(let area): area
     }
   }
 
@@ -64,7 +65,7 @@ extension Mark {
             y: middle.midY + middle.height / 2 * sin(angle))
         })
     case .text(let note): return note.lineAreas.map { $0.distance(to: point) }.min() ?? .infinity
-    case .answer, .signature, .blackout: return frame.distance(to: point)
+    case .answer, .signature, .blackout, .place: return frame.distance(to: point)
     }
   }
 
@@ -103,7 +104,7 @@ extension Mark {
     case .line(let a, let b), .arrow(let a, let b): return [.start: a, .end: b]
     case .highlight(let words):
       return words.corners.map { [.start: $0.start, .end: $0.end] } ?? [:]
-    case .answer: return [:]
+    case .answer, .place: return [:]
     // The height of a text follows from its width, and a signature keeps its proportions.
     case .text(let note): choice = note.turn.isOnItsSide ? [.bottom, .top] : [.left, .right]
     case .signature: choice = [.bottomLeft, .bottomRight, .topRight, .topLeft]
@@ -180,7 +181,7 @@ extension Mark {
       blackout.area = resize(
         blackout.area, handle, to: point, least: 2, isFixed: keepingShape, on: page)
       mark.kind = .blackout(blackout)
-    case .answer: break
+    case .answer, .place: break
     }
     return mark
   }
@@ -317,6 +318,7 @@ extension Mark {
     case .blackout(var blackout):
       blackout.area = rect(blackout.area)
       mark.kind = .blackout(blackout)
+    case .place(let area): mark.kind = .place(rect(area))
     }
     return mark
   }

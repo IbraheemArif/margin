@@ -49,6 +49,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.title = Words.current.menus.deletePages(model.chosenPages.count)
       return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
     case #selector(addBlankPage(_:)): return true
+    case #selector(addRemark(_:)): return true
     case #selector(putBackLast(_:)): return model.lastHeldBack != nil
     case #selector(savePages(_:)):
       item.title = Words.current.menus.savePages(model.chosenPages.count)
@@ -150,6 +151,13 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func movePagesUp(_ sender: Any?) { model?.moveChosenPages(by: -1) }
   @objc func movePagesDown(_ sender: Any?) { model?.moveChosenPages(by: 1) }
   @objc func deletePages(_ sender: Any?) { model.map { $0.delete(pages: $0.chosenPages) } }
+  /// Beside the words that are selected, or else beside the middle of what can be seen.
+  @objc func addRemark(_ sender: Any?) {
+    guard let model, let desk else { return }
+    if model.hasSelectedWords { return model.remarkOnSelectedWords() }
+    let y = desk.place.scroll + desk.viewport.height / 3
+    if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
+  }
   @objc func addBlankPage(_ sender: Any?) { model?.insertBlankPage() }
   @objc func holdBackPages(_ sender: Any?) { model.map { $0.holdBack($0.chosenPages) } }
   @objc func putBackLast(_ sender: Any?) { model?.putBackLast() }

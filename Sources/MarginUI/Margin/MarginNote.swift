@@ -35,6 +35,12 @@ public struct MarginNote: Identifiable, Equatable {
     case suggestion(String)
     /// What is typed there could be saved, and offered on other forms.
     case savable
+    /// Highlighted words, with what the person wrote beside them, or a remark beside a place on the page.
+    case marked(quote: String?, remark: String?)
+    /// A remark that is being written. `title` is what it says so far.
+    case writing(quote: String?)
+    /// Words that are selected, and what can be done with them.
+    case chosen
     /// The same for a place that asks for a date, with today's in words.
     case today(String)
     /// Something blacked out. Nothing waits, so it has no arrow.
@@ -73,14 +79,22 @@ public struct MarginNote: Identifiable, Equatable {
   var isHeld: Bool {
     switch kind {
     case .heldDetail, .heldPage: true
-    case .waiting, .suggestion, .savable, .today: false
+    case .waiting, .suggestion, .savable, .today, .marked, .writing, .chosen: false
+    }
+  }
+
+  /// Whether it is the person's own, and waits for nothing.
+  var isOwn: Bool {
+    switch kind {
+    case .marked, .writing, .chosen: true
+    default: false
     }
   }
 
   /// The word on its button, if it has one.
   var buttonTitle: String? {
     switch kind {
-    case .waiting: nil
+    case .waiting, .marked, .writing, .chosen: nil
     case .suggestion: Words.current.margin.use
     case .today: Words.current.margin.today
     case .savable: Words.current.margin.save
@@ -119,6 +133,13 @@ final class NoteMeasure {
   private var widths: [Key: CGFloat] = [:]
 
   func height(of note: MarginNote, isActive: Bool, scale: CGFloat) -> CGFloat {
+    switch note.kind {
+    case .chosen: return (30 * scale).rounded()
+    case .marked(let quote, let remark): return RemarkRow.height(quote: quote, remark: remark, scale: scale)
+    case .writing(let quote):
+      return RemarkRow.height(quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale) + 8
+    default: break
+    }
     let lines = titleLines(of: note, scale: scale)
     var height = CGFloat(lines) * (Self.titleLine * scale).rounded()
     if note.secondLine(isActive: isActive) != nil { height += (Self.secondLine * scale).rounded() }

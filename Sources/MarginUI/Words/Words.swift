@@ -20,6 +20,7 @@ public struct Words: Sendable {
   public var typing: Typing
   public var links: Links
   public var shelf: Shelf
+  public var remarks: Remarks
   public var blanks: Blanks
   public var goToPage: GoToPage
   public var menus: Menus
@@ -123,6 +124,17 @@ public struct Words: Sendable {
     /// Find has no words to look through on some pages, or on all of them.
     public var unread: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
     public var unreadDetail: @Sendable (_ count: Int) -> String
+  }
+
+  /// What someone writes in the margin.
+  public struct Remarks: Sendable {
+    public var highlight: String
+    public var note: String
+    public var hint: String
+    public var write: String
+    public var delete: String
+    public var menu: String
+    public var staysHere: String
   }
 
   /// Everything that was saved, at the foot of the margin.

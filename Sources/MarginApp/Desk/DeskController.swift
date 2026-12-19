@@ -38,6 +38,8 @@ public final class DeskController: NSObject, DeskShowing {
   private var faces: [PageFace] = []
 
   let glider = ScrollGlider()
+  /// How the pages were before the last change to them, where the paper was then, and where it was afterwards.
+  private var placeBefore: (faces: [PageFace], came: CGPoint, left: CGPoint)?
   var pinch: Pinch?
   /// The same for Command and scrolling.
   var wheel: Pinch?
@@ -171,6 +173,7 @@ public final class DeskController: NSObject, DeskShowing {
   public func documentChanged(moves: Bool) {
     let pages = model.packet.pages
     if faces == model.faces, !shown.isEmpty { return marksChanged(pages, moves: moves) }
+    let facesBefore = faces
     faces = model.faces
     let known = Set(shown.map(\.id))
     // Someone who goes on at once still means the same page, or the one that took its place, although
@@ -183,7 +186,11 @@ public final class DeskController: NSObject, DeskShowing {
       // What was left of a glide is a part of this movement.
       let resting = resting
       glider.stop()
+      let wasHere = placeBefore.flatMap { $0.faces == faces && $0.left == resting ? $0.came : nil }
       lay(out: next, keeping: anchor(for: next, from: resting), from: resting, moves: moves)
+      // Undo at once leads back to where it was, however much was above it meanwhile.
+      if let wasHere { scroll(to: wasHere) }
+      placeBefore = (facesBefore, came: resting, left: origin)
     }
     // What flies begins where it was seen, however far the paper was scrolled for it.
     let shift = CGSize(width: origin.x - before.x, height: origin.y - before.y)
@@ -241,6 +248,13 @@ public final class DeskController: NSObject, DeskShowing {
     prepareWords()
     accessibility.changed()
     showPointer()
+  }
+
+  public func place(besideMargin y: CGFloat) -> (page: Page.ID, height: CGFloat)? {
+    let y = y + layout.paperTop
+    guard let index = layout.nearestPage(to: y) else { return nil }
+    let sheet = layout.sheets[index]
+    return (sheet.id, sheet.onPage(CGPoint(x: sheet.frame.midX, y: min(max(y, sheet.frame.minY), sheet.frame.maxY))).y)
   }
 
   public func insert(_ text: String) { typing.insert(text) }

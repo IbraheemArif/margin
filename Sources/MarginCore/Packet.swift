@@ -375,6 +375,15 @@ extension Packet {
 
   /// Changes what a text says. Pass the same gesture for each letter typed. Text with nothing left
   /// in it is gone, and `add` brings it back if typing goes on.
+  /// Changes what stands beside a mark in the margin. Without any words, a mark that is only a place for them goes.
+  public mutating func setRemark(of id: Mark.ID, to text: String?, during gesture: Gesture? = nil) throws {
+    guard let page = page(with: id), var mark = page[id] else { throw Problem.unusableMark }
+    let words = text.flatMap { $0.isEmpty ? nil : $0 }
+    if words == nil, mark.isPlace { return delete(marks: [id], during: gesture) }
+    mark.remark = words
+    try put(mark, on: page.id, named: "Write Note", during: gesture)
+  }
+
   public mutating func setText(
     of id: Mark.ID, to text: String, during gesture: Gesture? = nil
   ) throws {
@@ -498,6 +507,7 @@ extension Mark {
     case .answer: ("Answer", "Fill In")
     case .signature: ("Signature", "Sign")
     case .blackout(let area): area.paper == nil ? ("Black Area", "Black Out") : ("White Area", "White Out")
+    case .place: ("Note", "Write Note")
     }
   }
 }

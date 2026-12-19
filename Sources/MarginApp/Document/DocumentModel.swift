@@ -116,6 +116,10 @@ public final class DocumentModel {
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
+  /// What is being written in the margin.
+  var remark: RemarkInHand?
+  @ObservationIgnored var saidNotesStay = false
+  @ObservationIgnored var quotes: [Mark.ID: (areas: [CGRect], text: String)] = [:]
   /// Whether someone opened or closed what lies at the foot of the margin.
   var shelfChoice: Bool?
   /// One that is being dragged.
@@ -303,6 +307,10 @@ public final class DocumentModel {
   /// A letter picks up its tool, unless it may be meant for something else. Returns false if it does
   /// nothing.
   func choose(letter: Character) -> Bool {
+    if letter.lowercased() == "n", typing == nil, hasSelectedWords {
+      remarkOnSelectedWords()
+      return true
+    }
     guard let tool = TrayTool(key: letter), typing == nil, activeBlank == nil, !hasSelection
     else { return false }
     take(tool)
@@ -476,6 +484,8 @@ public protocol DeskShowing: AnyObject {
   func write(_ mark: Mark, on page: Page.ID, for duration: Double) async
   /// The keys go to the paper from now on, or to the text that is being typed there.
   func takeKeyboard()
+  /// The place on a page beside a place in the margin, measured from the top of the first page.
+  func place(besideMargin y: CGFloat) -> (page: Page.ID, height: CGFloat)?
   /// Puts words into the text that is being typed, where the caret is.
   func insert(_ text: String)
 }

@@ -22,6 +22,8 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
     case signature(PlacedSignature)
     /// Removed from the copy, not just covered. See `Export`.
     case blackout(Blackout)
+    /// Nothing that can be seen: only the place beside which a remark stands in the margin.
+    case place(CGRect)
   }
 
   public enum Ink: String, Sendable, Codable, CaseIterable {
@@ -40,6 +42,9 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
   /// Of the line, in points. It means nothing for highlighted words, text, answers, signatures and
   /// black areas.
   public var width: CGFloat
+  /// What the person wrote beside it in the margin. It is theirs alone: nothing that draws, prints or exports a page
+  /// knows about it.
+  public var remark: String?
 
   public init(_ kind: Kind, ink: Ink? = nil, width: CGFloat? = nil, id: UUID = UUID()) {
     self.id = id
@@ -125,6 +130,15 @@ extension Mark {
     if case .blackout(let blackout) = kind { blackout } else { nil }
   }
 
+  public var isPlace: Bool { if case .place = kind { true } else { false } }
+
+  /// A remark beside a place where nothing is marked.
+  public static func remark(_ text: String, beside area: CGRect) -> Mark {
+    var mark = Mark(.place(area))
+    mark.remark = text
+    return mark
+  }
+
   public var isWhiteOut: Bool { cover?.paper != nil }
 
   /// What is under it is gone from every copy, and `paper` is what it looks like there.
@@ -154,7 +168,7 @@ extension Mark {
   /// False for a mark that would show nothing, or whose place on the page can't be known. Saved
   /// work is checked with this too, so it can't rely on how a mark was made.
   func isUsable(on size: CGSize) -> Bool {
-    guard Limits.lineWidth.contains(width) else { return false }
+    guard Limits.lineWidth.contains(width), (remark?.utf8.count ?? 0) <= Limits.textLength else { return false }
     // Far more room than a page needs, and little enough that no sum below can overflow.
     let room = CGRect(origin: .zero, size: size)
       .insetBy(dx: -Limits.pageSide, dy: -Limits.pageSide)
@@ -182,6 +196,7 @@ extension Mark {
       case .blackout(let blackout):
         isArea(blackout.area) && (blackout.text?.utf8.count ?? 0) <= Limits.coveredTextLength
           && (blackout.reason?.utf8.count ?? 0) <= Limits.nameLength
+      case .place(let area): isArea(area)
       }
     return isSound && frame.intersects(CGRect(origin: .zero, size: size))
   }

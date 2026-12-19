@@ -102,7 +102,7 @@ public struct Page: Identifiable, Sendable {
     at point: CGPoint, within tolerance: CGFloat = 5, where isWanted: (Mark) -> Bool = { _ in true }
   ) -> Mark? {
     var nearest: (mark: Mark, distance: CGFloat)?
-    for mark in layers.reversed() where isWanted(mark) {
+    for mark in layers.reversed() where !mark.isPlace && isWanted(mark) {
       // Most marks are nowhere near, and that is quicker to see from their frame.
       guard mark.frame.insetBy(dx: -tolerance, dy: -tolerance).contains(point) else { continue }
       let distance = mark.distance(to: point)

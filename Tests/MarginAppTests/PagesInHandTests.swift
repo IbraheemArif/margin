@@ -503,7 +503,8 @@ extension WindowTests {
       let fitted = desk.desk.place.zoom
       desk.hand.command("r")
       desk.hand.settle(0.5)
-      #expect(desk.pages[0].size.width == 792 && view.hasHorizontalScroller)
+      // It is shown smaller, so nothing has to be scrolled to the side.
+      #expect(desk.pages[0].size.width == 792 && !view.hasHorizontalScroller)
       #expect(desk.desk.place.zoom == fitted)
       desk.hand.command("l")
       desk.hand.settle(0.5)

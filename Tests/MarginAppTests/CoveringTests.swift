@@ -287,6 +287,8 @@ extension WindowTests {
       // Once it was closed it isn't said again with everything else that is done.
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Close"))
+      desk.desk.reveal(desk.pages[0].id, nil, isGentle: false)
+      desk.hand.settle(0.2)
       cover(desk, 60...100, 178)
       #expect(desk.model.message == nil && desk.marks().count == 2)
     }
