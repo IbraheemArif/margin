@@ -72,6 +72,31 @@ extension WindowTests {
     }
   }
 
+  /// Nobody can ask a clipboard whether what is on it may go to other devices. But every way to copy has to go through
+  /// the one function that says that it may not.
+  @Test("What is copied and cut while typing stays on this Mac, like everything else that is copied")
+  func copying() async throws {
+    try await Desk.work(.agreement) { desk in
+      let everyones = NSPasteboard.general.changeCount
+      desk.take("t")
+      desk.hand.click(desk.hand.onPage(0, 320, 180))
+      desk.hand.type("one two three")
+      desk.hand.press(.left, flags: [.option, .shift])
+      desk.hand.command("c")
+      #expect(desk.hand.clipboard.string(forType: .string) == "three" && desk.model.typedText == "one two three")
+      desk.hand.press(.left, flags: [.option, .shift])
+      desk.hand.command("x")
+      #expect(desk.hand.clipboard.string(forType: .string) == "two three" && desk.model.typedText == "one ")
+      // With nothing selected, what was copied stays.
+      let view = try textView(desk)
+      for action in [#selector(NSText.copy(_:)), #selector(NSText.cut(_:))] {
+        #expect(Application.copies(action, in: view))
+      }
+      #expect(desk.hand.clipboard.string(forType: .string) == "two three" && desk.model.typedText == "one ")
+      #expect(NSPasteboard.general.changeCount == everyones)
+    }
+  }
+
   @Test("Clicks and drags find the letters under them")
   func clicking() async throws {
     try await Desk.work(.agreement) { desk in

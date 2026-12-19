@@ -1,9 +1,13 @@
 import Foundation
 import MarginCore
+import MarginUI
 import Observation
 import PrivateStore
 
-/// Keeps the work on one open document, without anyone having to ask for it.
+/// Keeps the work on one document, without anyone having to ask for it.
+///
+/// Whatever was done and isn't safe on disk is held by one of these, whether or not a window shows it. So there is one
+/// question to ask before something goes: whether it is settled.
 ///
 /// A change is written down within about a second. Changes that follow each other, such as a line of
 /// typing, share one save. Nothing a person does waits for any of it.
@@ -24,14 +28,18 @@ public final class Saver {
   public private(set) var standing = Standing.nothingYet
   /// The document in the store. Nil until there is something to keep.
   public var document: DocumentID? { work?.document }
+  /// False if what is kept of it is gone when the app quits.
+  public var lasts: Bool { work?.lastsAfterQuitting ?? keeper.lasts }
 
   @ObservationIgnored private let keeper: Keeper
   @ObservationIgnored private let file: OpenedFile
-  @ObservationIgnored private var work: (any OpenWork)?
+  private var work: (any OpenWork)?
   /// Files and photos that are kept beside the state, each of them once.
   @ObservationIgnored private var attached: [ContentDigest: AttachmentID] = [:]
   @ObservationIgnored private var changes = 0
   @ObservationIgnored private var saved = 0
+  /// Only what the list of documents shows is different.
+  @ObservationIgnored private var isTouched = false
   @ObservationIgnored private var failures = 0
   @ObservationIgnored private var waiting: Task<Void, Never>?
   @ObservationIgnored private var running: Task<Void, any Error>?
@@ -54,6 +62,8 @@ public final class Saver {
   package struct Content {
     var state: WorkState
     var added: [(digest: ContentDigest, name: String, contents: Data)]
+    /// The one of them that is the document itself, if it has no file of its own.
+    var own: ContentDigest?
   }
 
   /// How long a change may wait for others.
@@ -62,6 +72,8 @@ public final class Saver {
   /// The bar says that all is kept only after a moment without a change. Saves happen in between while
   /// someone types slowly, and the words would come and go with every letter.
   private static let rest = Duration.seconds(1.4)
+  /// So many files may stay that only Undo could need. It attaches them again if they are gone.
+  static let spareFiles = 100
 
   init(_ file: OpenedFile, in keeper: Keeper) {
     (self.file, self.keeper) = (file, keeper)
@@ -73,21 +85,67 @@ public final class Saver {
     attached = Dictionary(
       restored.state.added.map { ($0.digest, $0.id) }, uniquingKeysWith: { first, _ in first })
     saved = changes
+    isTouched = false
     standing = .kept
+    if restored.isCopy { changed() }
+    follow()
   }
 
-  /// Whether nothing would be lost if the app were gone now.
-  var isSettled: Bool { isEnded || saved == changes }
+  /// What the bar says: no more than is so.
+  package var status: String {
+    let words = Words.current.bar
+    return switch standing {
+    case _ where !lasts: words.keptForNow
+    case .nothingYet: ""
+    case .keeping: words.keeping
+    case .kept: words.kept
+    case .failed: words.notKept
+    }
+  }
+
+  /// Whether anything is kept of the document, or is about to be. Nothing is while it is asked whose work there is.
+  var isInUse: Bool { work != nil || isTouched || standing != .nothingYet }
+
+  /// False while it is in memory although the store is open by now. It moves there with the next save.
+  private var isInPlace: Bool { lasts == keeper.lasts }
+
+  /// Whether nothing would be lost if the app were gone now, as far as it can be helped: while the store doesn't open,
+  /// `lasts` is false.
+  var isSettled: Bool { isEnded || saved == changes && isInPlace }
 
   // MARK: Saving
 
   /// Something is different. It returns at once.
   func changed() {
-    guard !isEnded else { return }
+    // Counted also while it is being forgotten. That may not work, and then it is still here.
     changes += 1
     lastChange = .now
+    guard !isEnded else { return }
     if standing != .failed, standing != .keeping { standing = .keeping }
     saveSoon(after: Self.delay)
+  }
+
+  /// Something is different that only the list of documents shows, such as that it was opened. It is saved like the
+  /// rest, but nobody is told or asked if it can't be, because nothing is lost.
+  func touch() {
+    isTouched = true
+    saveSoon(after: Self.delay)
+  }
+
+  /// Things may be kept somewhere else now than before.
+  func follow() {
+    guard !isInPlace else { return }
+    if standing != .failed { standing = .keeping }
+    saveSoon(after: Self.delay)
+  }
+
+  /// Something may have changed that stopped it before. Whoever asked for this hears about it if it hasn't.
+  func tryAgain() {
+    guard standing == .failed || isTouched else { return }
+    told = nil
+    waiting?.cancel()
+    waiting = nil
+    saveSoon(after: .zero)
   }
 
   private func saveSoon(after delay: Duration) {
@@ -104,7 +162,7 @@ public final class Saver {
   func save() async throws {
     let wanted = changes
     var isReplaced = false
-    while saved < wanted, !isEnded {
+    while !isEnded, saved < wanted || isTouched || !isInPlace {
       let task =
         running
         ?? Task {
@@ -121,11 +179,20 @@ public final class Saver {
 
   private func write() async throws {
     let stay = stay
+    let isOnlyTouched = isSettled
+    isTouched = false
     do {
-      if work == nil {
+      // The store has opened since, and what is there already stays beside it. From here on nobody but this one has the
+      // work that was in memory.
+      if !isInPlace {
+        if let work { keeper.takeFromMemory(work.document) }
+        (work, attached) = (nil, [:])
+      }
+      while work == nil {
         let new = try await keeper.work.begin(file)
-        guard stay == self.stay else { return try await new.close() }
-        work = new
+        guard stay == self.stay else { return await new.abandon() }
+        // It may have opened just now.
+        if new.lastsAfterQuitting == keeper.lasts { work = new } else { await new.abandon() }
       }
       // Files first. A state that names one that isn't there couldn't be opened again. The store may
       // have been deleted since, and those files with it.
@@ -145,16 +212,27 @@ public final class Saver {
       content.state.added = content.added.compactMap { item in
         attached[item.digest].map { .init(id: $0, digest: item.digest, name: item.name) }
       }
+      content.state.glance.file = content.own.flatMap { attached[$0] }
       let now = changes
       work.update(content.state)
       try await work.flush()
       guard stay == self.stay else { return }
       saved = max(saved, now)
+      await letGoOfFiles(except: Set(content.state.added.map(\.id)), in: work)
+      guard stay == self.stay else { return }
       succeeded()
     } catch {
-      if stay == self.stay { failed(error) }
+      if stay == self.stay { failed(error, isOnlyTouched: isOnlyTouched) }
       throw error
     }
+  }
+
+  /// Someone may exchange photos all day. Only once a state is safe that doesn't name them any more can they go: until
+  /// then the one before it is on disk, and couldn't be opened without them.
+  private func letGoOfFiles(except named: Set<AttachmentID>, in work: any OpenWork) async {
+    guard attached.count > named.count + Self.spareFiles else { return }
+    attached = attached.filter { named.contains($0.value) }
+    try? await work.keepOnly(named)
   }
 
   private func succeeded() {
@@ -165,39 +243,44 @@ public final class Saver {
       told = nil
       onProblem(nil)
     }
-    guard saved == changes else { return saveSoon(after: Self.delay) }
+    guard isSettled else { return saveSoon(after: Self.delay) }
     resting?.cancel()
     resting = Task { [weak self, lastChange] in
       try? await Task.sleep(until: lastChange + Self.rest, clock: .continuous)
-      guard let self, !Task.isCancelled, saved == changes else { return }
+      guard let self, !Task.isCancelled, isSettled else { return }
       standing = .kept
       onKept()
     }
   }
 
-  private func failed(_ error: any Error) {
+  private func failed(_ error: any Error, isOnlyTouched: Bool) {
     guard !isEnded else { return }
     failures += 1
-    guard error as? StoreProblem != .storeReplaced else { return saveSoon(after: Self.delay) }
-    standing = .failed
-    if told != "\(error)" {
-      told = "\(error)"
-      onProblem(error)
+    let problem = error as? StoreProblem
+    isTouched = isTouched || isOnlyTouched
+    guard problem != .storeReplaced else { return saveSoon(after: Self.delay) }
+    // That it was forgotten elsewhere has to be known, whatever was to be saved.
+    if !isOnlyTouched || problem == .forgotten {
+      standing = .failed
+      if told != "\(error)" {
+        told = "\(error)"
+        onProblem(error)
+      }
     }
     // Trying again won't bring back what someone forgot.
-    guard error as? StoreProblem != .forgotten else { return }
+    guard problem != .forgotten else { return isTouched = false }
     saveSoon(after: min(Self.delay * (1 << min(failures, 6)), Self.longestPause))
   }
 
   /// Lets go of what it was kept as. The next change makes new work of it, wherever that is kept then.
-  func letGo() {
+  private func letGo() {
     leave()
     saved = changes
     standing = .nothingYet
   }
 
-  /// Keeps it as new work from now on.
-  func moveHouse() {
+  /// It was forgotten while it was open, and is to be kept again all the same.
+  func keepAgain() {
     letGo()
     changed()
   }
@@ -219,24 +302,36 @@ public final class Saver {
   /// Saves what is left, and lets another window open it. If it throws, nothing was given up.
   func close() async throws {
     try await settle()
-    try await release()?.close()
+    if isTouched { try? await save() }
+    guard let work = release() else { return }
+    // Everything that was done is safe. What isn't is at most what the list shows.
+    do { try await work.close() } catch { await work.abandon() }
   }
 
-  /// Saves nothing while `forget` deletes what these keep, and nothing after that if it worked.
-  static func stop(_ savers: [Saver], for forget: () async throws -> Void) async throws {
+  /// Lets another window open it without the last changes, because the person agreed to that.
+  func giveUp() async { await release()?.abandon() }
+
+  /// Saves nothing while `forget` deletes what these keep, and nothing after that if it was begun. Returns what stopped
+  /// it before all of it was gone, and throws only if nothing was deleted.
+  static func stop(_ savers: [Saver], for forget: () async throws -> Void) async throws -> StoreProblem? {
     for saver in savers { saver.isEnded = true }
-    do { try await forget() } catch {
+    let left: StoreProblem?
+    do { left = try await leftover(of: forget) } catch {
       for saver in savers {
         saver.isEnded = false
-        if saver.saved < saver.changes { saver.saveSoon(after: delay) }
+        guard !saver.isSettled else { continue }
+        saver.standing = .keeping
+        saver.saveSoon(after: delay)
       }
       throw error
     }
     for saver in savers { saver.leave() }
+    return left
   }
 
   private func leave() {
     stay += 1
+    isTouched = false
     resting?.cancel()
     waiting?.cancel()
     (waiting, work, attached) = (nil, nil, [:])

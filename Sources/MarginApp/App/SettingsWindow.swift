@@ -7,11 +7,12 @@ import SwiftUI
 
 /// The person's details, their signatures, and what is kept on this Mac.
 @MainActor
-package final class SettingsWindow: NSObject, NSWindowDelegate {
+package final class SettingsWindow: NSObject {
   private let engines: Engines
   private let person: Person
   private let windows: Windows
   package let state = SettingsState()
+  private lazy var closing = Closing(state)
   private var window: NSWindow?
   /// The sitting in which it was said that the store doesn't open.
   private var saidIn: Int?
@@ -44,14 +45,16 @@ package final class SettingsWindow: NSObject, NSWindowDelegate {
     window.isReleasedWhenClosed = false
     window.isRestorable = false
     window.tabbingMode = .disallowed
-    window.delegate = self
     let host = NSHostingView(
       rootView: SettingsPart(
         state: state, person: person, keeper: engines.keeper,
-        onForget: { [weak self] in self?.forget($0) }))
+        onAskToForget: { [weak self] in self?.countOtherWork(of: $0) },
+        onForget: { [weak self] in self?.forget($0) },
+        onForgetSetAside: { [weak self] in self?.forgetSetAside() }))
     host.safeAreaRegions = []
     host.frame = CGRect(origin: .zero, size: SettingsView.size)
     window.contentView = host
+    window.delegate = closing
     window.center()
     // Meanwhile something may have been done in another window.
     NotificationCenter.default.addObserver(
@@ -62,10 +65,6 @@ package final class SettingsWindow: NSObject, NSWindowDelegate {
       forName: NSWindow.willCloseNotification, object: window, queue: nil
     ) { [state] _ in MainActor.assumeIsolated { state.close() } }
     return window
-  }
-
-  package func windowShouldClose(_ sender: NSWindow) -> Bool {
-    !state.holdsWork || Asking.mayCloseThePad()
   }
 
   /// Reads the list. How a document stands follows for the first few dozen, and nobody has to wait
@@ -90,7 +89,8 @@ package final class SettingsWindow: NSObject, NSWindowDelegate {
     } else if state.notice?.message.id == Notice.store {
       state.notice = nil
     }
-    guard let all = try? await engines.keeper.work.documents() else { return }
+    state.hasSetAside = (try? await keeper.work.hasSetAside()) ?? false
+    guard let all = try? await keeper.work.documents() else { return }
     let open = Set(windows.all.compactMap { $0.model?.saver.document })
     var list = all.map { document in
       KeptDocument(
@@ -104,20 +104,57 @@ package final class SettingsWindow: NSObject, NSWindowDelegate {
     state.documents = list
   }
 
+  /// What else goes with a document is only looked up when someone asks about it.
+  private func countOtherWork(of id: String) {
+    guard let document = DocumentID(id) else { return }
+    Task {
+      let family = try? await engines.keeper.work.family(of: document)
+      guard let index = state.documents.firstIndex(where: { $0.id == id }) else { return }
+      state.documents[index].otherWork = max((family?.count ?? 1) - 1, 0)
+    }
+  }
+
+  /// - Parameter id: Nil for everything.
   package func forget(_ id: String?) {
+    delete { [windows, state] in
+      guard let id else {
+        let left = try await leftover { try await windows.forgetEverything() }
+        state.documents = []
+        Traces.remove()
+        if let left { throw left }
+        return
+      }
+      if let document = DocumentID(id) { try await windows.forget(document) }
+    }
+  }
+
+  /// Deletes what can't be opened any more, and nothing else.
+  package func forgetSetAside() {
+    delete { [engines] in try await engines.keeper.work.deleteSetAside() }
+  }
+
+  private func delete(_ work: @escaping @MainActor () async throws -> Void) {
     Task {
       do {
-        if let id {
-          if let document = DocumentID(id) { try await windows.forget(document) }
-        } else {
-          try await windows.forgetEverything()
-          Traces.remove()
-        }
+        try await work()
         state.notice = nil
-      } catch { return state.notice = .notForgotten(error) }
+      } catch {
+        state.notice = .notForgotten(error) { [weak self] in self?.delete(work) }
+        // Otherwise everything is as it was.
+        guard case .partlyForgotten = error as? StoreProblem else { return }
+      }
       await update()
     }
   }
+}
+
+/// Asks before ink on the signature pad goes with the window.
+private final class Closing: NSObject, NSWindowDelegate {
+  private let state: SettingsState
+
+  init(_ state: SettingsState) { self.state = state }
+
+  func windowShouldClose(_ sender: NSWindow) -> Bool { !state.hasInk || Asking.mayLoseInk(isQuitting: false) }
 }
 
 @MainActor
@@ -125,15 +162,18 @@ package final class SettingsWindow: NSObject, NSWindowDelegate {
 package final class SettingsState {
   package var section = SettingsSection.details
   package internal(set) var documents: [KeptDocument] = []
+  /// Something is there that can't be opened any more.
+  package internal(set) var hasSetAside = false
   var isSigning = false
-  /// There is a name on the pad that isn't kept yet.
-  var holdsWork = false
+  /// There is ink on the signature pad that nobody has kept yet.
+  var hasInk = false
   var notice: Notice?
   /// How often the window was opened. What its views remember is of this one time.
   private(set) var sitting = 0
 
   func close() {
-    (isSigning, holdsWork) = (false, false)
+    isSigning = false
+    hasInk = false
     sitting += 1
   }
 }
@@ -142,7 +182,9 @@ private struct SettingsPart: View {
   @Bindable var state: SettingsState
   let person: Person
   let keeper: Keeper
+  let onAskToForget: (String) -> Void
   let onForget: (String?) -> Void
+  let onForgetSetAside: () -> Void
   @Themed private var theme
 
   var body: some View {
@@ -152,25 +194,26 @@ private struct SettingsPart: View {
         signatures: person.signatures.map {
           KeptSignature(id: $0.id.uuidString, strokes: $0.strokes)
         },
-        documents: state.documents, lastsAfterQuitting: keeper.lasts,
+        documents: state.documents, hasSetAside: state.hasSetAside, lastsAfterQuitting: keeper.lasts,
         onNewSignature: { state.isSigning = true },
         onDeleteSignature: { if let id = UUID(uuidString: $0) { person.delete(id) } },
-        onForget: { onForget($0) }, onForgetEverything: { onForget(nil) }
+        onAskToForget: onAskToForget, onForget: { onForget($0) }, onForgetSetAside: onForgetSetAside,
+        onForgetEverything: { onForget(nil) }
       )
       .id(state.sitting)
       if state.isSigning {
-        Veil { if !state.holdsWork { state.isSigning = false } }.transition(.opacity)
-        SignaturePad(onKeep: {
-          person.add($0)
-          state.isSigning = false
-        }) {
+        Veil { if !state.hasInk { state.isSigning = false } }.transition(.opacity)
+        SignaturePad(
+          most: person.isFull ? Person.mostSignatures : nil,
+          onKeep: { if person.add($0) { state.isSigning = false } }
+        ) {
           state.isSigning = false
         }
         .transition(theme.arrival(y: 8))
       }
     }
-    .onPreferenceChange(HoldsWork.self) { [state] holdsWork in
-      MainActor.assumeIsolated { state.holdsWork = holdsWork }
+    .onPreferenceChange(HoldsWork.self) { [state] hasInk in
+      MainActor.assumeIsolated { state.hasInk = hasInk }
     }
     .animation(theme.animation(.slip), value: state.isSigning)
     .marginMessage(state.notice?.message) { _, answer in

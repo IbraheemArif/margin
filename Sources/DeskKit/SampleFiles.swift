@@ -32,6 +32,14 @@ public struct SampleFiles {
 }
 
 extension Engines {
+  /// Those of the app, except that the blanks of the samples are known.
+  @MainActor
+  public static func standIns(_ keeper: Keeper? = nil) -> Engines {
+    var engines = Engines.real(keeper)
+    engines.forms = SampleForms()
+    return engines
+  }
+
   /// The stand-ins, for a made-up person who has told the app her details. Nothing is written
   /// anywhere.
   @MainActor

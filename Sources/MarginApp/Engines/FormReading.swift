@@ -29,7 +29,7 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   }
 
   /// The same each time the same page is read. Answers remember it, also between sittings.
-  public let id: String
+  public internal(set) var id: String
   public var kind: Kind
   /// Where the answer goes, without the line under it.
   public var area: CGRect
@@ -42,12 +42,29 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   public var choice: Choice?
   /// Nobody has to fill it in, so it isn't counted.
   public var isOptional: Bool
+  /// How writing goes in it, if the page itself says so.
+  public var writing: Writing?
   /// How long it may become with what is written in it. Nil if its end is printed.
   public var longest: CGFloat?
 
+  /// The lines to write on, measured the way the writing runs.
+  public struct Writing: Equatable, Sendable, Codable {
+    /// How large letters look right here. They only get smaller if there are many.
+    public var size: CGFloat
+    public var rows: Int
+    /// How far the last line is over the lower edge.
+    public var foot: CGFloat
+
+    public init(size: CGFloat, rows: Int = 1, foot: CGFloat) {
+      self.size = size
+      self.rows = rows
+      self.foot = foot
+    }
+  }
+
   public init(
     id: String, kind: Kind, area: CGRect, cells: [CGRect] = [], name: String,
-    detail: DetailKind? = nil, choice: Choice? = nil, isOptional: Bool = false,
+    detail: DetailKind? = nil, choice: Choice? = nil, isOptional: Bool = false, writing: Writing? = nil,
     longest: CGFloat? = nil
   ) {
     self.id = id
@@ -58,6 +75,7 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
     self.detail = detail
     self.choice = choice
     self.isOptional = isOptional
+    self.writing = writing
     self.longest = longest
   }
 }
@@ -84,12 +102,37 @@ public struct PlacedAnswer: Sendable {
   }
 }
 
+/// What was found on one page.
+public struct FormPage: Equatable, Sendable {
+  public var blanks: [FormBlank]
+  /// Whether it is so clearly a form that its blanks may be shown before anybody asks for them.
+  public var isClearlyForm: Bool
+  /// It was left out, because it would take long and nobody has asked.
+  public var isLeftOut: Bool
+
+  public init(_ blanks: [FormBlank], isClearlyForm: Bool = false, isLeftOut: Bool = false) {
+    self.blanks = blanks
+    self.isClearlyForm = isClearlyForm
+    self.isLeftOut = isLeftOut
+  }
+}
+
 /// Finds blanks and works out where answers go. The window knows nothing about how.
 public protocol FormReading: Sendable {
   /// The blanks on a page, in reading order.
-  func blanks(on page: Page) async throws -> [FormBlank]
+  ///
+  /// - Parameter isAsked: Someone wants to fill something in. Otherwise what would take long is left out.
+  func read(_ page: Page, isAsked: Bool) async throws -> FormPage
   /// The blank someone means who clicks where none was found, or nil if nothing could go there.
   func blank(at point: CGPoint, on page: Page) async throws -> FormBlank?
   /// Called for each letter typed, so it has to be quick.
   func placement(of text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer
+}
+
+extension FormReading {
+  public func blanks(on page: Page) async throws -> [FormBlank] { try await read(page, isAsked: true).blanks }
+
+  public func placement(of text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
+    AnswerSetting.placement(of: text, in: blank, on: page)
+  }
 }

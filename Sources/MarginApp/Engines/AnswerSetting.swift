@@ -3,56 +3,9 @@ import CoreText
 import Foundation
 import MarginCore
 
-/// Knows the blanks of the made-up sample documents, and makes one wherever someone clicks.
-///
-/// It stands in for the engine that finds blanks from what is printed, so on any other document a
-/// person has to show where to write.
-public struct SampleForms: FormReading {
-  public init() {}
-
-  private func form(on page: Page) -> Form? {
-    // None of the samples is longer than that.
-    guard let (file, index) = page.source, file.pageCount <= 3 else { return nil }
-    let text = file.withPage(index) { $0.string ?? "" } ?? ""
-    return Self.forms.first { $0.says.allSatisfy(text.contains) }
-  }
-
-  public func blanks(on page: Page) async throws -> [FormBlank] {
-    guard let form = form(on: page) else { return [] }
-    return form.blanks.map { blank in
-      var blank = blank
-      blank.area = blank.area.applying(page.fromFile)
-      blank.cells = blank.cells.map { $0.applying(page.fromFile) }
-      return blank
-    }
-  }
-
-  public func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? {
-    // All the blanks of the samples are known, and the rest of them is bare paper.
-    guard form(on: page) == nil else { return nil }
-    // People click on the line or a little above it. Nothing is known about how long it is, but it
-    // ends before the next word and before the edge of the paper.
-    let line = CGRect(
-      x: point.x, y: point.y - 4, width: page.size.width - Self.edge - point.x, height: 20)
-    let end = try await PDFKitReader().words(on: page).map(\.area).filter {
-      $0.minX > point.x && $0.midY > line.minY && $0.midY < line.maxY
-    }.map { $0.minX - 4 }.min()
-    let longest = min(line.maxX, end ?? line.maxX) - point.x
-    guard longest > 20, point.y > 10, point.y < page.size.height - 18 else { return nil }
-    return FormBlank(
-      id: "added " + UUID().uuidString, kind: .line,
-      area: CGRect(
-        x: point.x, y: line.minY, width: min(longest, Self.usualLength), height: line.height),
-      name: "Added by you", isOptional: true, longest: longest)
-  }
-
-  /// What a blank that someone made is long before its words need more.
-  private static let usualLength: CGFloat = 200
-  private static let edge: CGFloat = 12
-
-  // MARK: Where letters go
-
-  public func placement(of text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
+/// Works out where the letters of an answer go.
+enum AnswerSetting {
+  static func placement(of text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
     let box = Upright(blank.area, turns: page.turn.count)
     switch blank.kind {
     case .tick:
@@ -61,7 +14,7 @@ public struct SampleForms: FormReading {
       return comb(text, blank.cells.map { Upright($0, turns: page.turn.count) }, box)
     case .line, .block, .signature:
       guard let longest = blank.longest else {
-        return lines(text, in: box, isBlock: blank.kind == .block)
+        return lines(text, in: box, isBlock: blank.kind == .block, writing: blank.writing)
       }
       let least = min(longest, Self.usualLength)
       let needed = min(max(Self.width(text, Self.size) + 6, least), longest)
@@ -74,11 +27,15 @@ public struct SampleForms: FormReading {
 
   private static let size: CGFloat = 13
   private static let leastSize: CGFloat = 7
+  /// What a blank that someone made is long before its words need more.
+  static let usualLength: CGFloat = 200
 
-  private func lines(_ text: String, in box: Upright, isBlock: Bool) -> PlacedAnswer {
+  private static func lines(_ text: String, in box: Upright, isBlock: Bool, writing: FormBlank.Writing? = nil)
+    -> PlacedAnswer
+  {
     let room = box.size.width - 4
-    let count = isBlock ? max(Int(box.size.height / 24), 1) : 1
-    var size = Self.size
+    let count = isBlock ? max(writing?.rows ?? Int(box.size.height / 24), 1) : 1
+    var size = writing.map { min(max($0.size, leastSize), Self.size) } ?? Self.size
     if !isBlock {
       // Small letters are a little wider than large ones made smaller, so this takes a few tries.
       var width = Self.width(text, size)
@@ -102,7 +59,7 @@ public struct SampleForms: FormReading {
       rest = rest.dropFirst(part.count)
       let height = box.size.height / CGFloat(count)
       // Just above the printed line, so that the tails of letters cross it as in handwriting.
-      let foot = CGPoint(x: 2, y: height * CGFloat(count - 1 - number) + 3.6)
+      let foot = CGPoint(x: 2, y: height * CGFloat(count - 1 - number) + (writing?.foot ?? 3.6))
       let set = Self.set(String(part), size)
       let from = isNewLine ? 0 : 1
       for index in from...max(part.utf16.count, from) where index <= part.utf16.count {
@@ -135,7 +92,7 @@ public struct SampleForms: FormReading {
     return part
   }
 
-  private func comb(_ text: String, _ cells: [Upright], _ box: Upright) -> PlacedAnswer {
+  private static func comb(_ text: String, _ cells: [Upright], _ box: Upright) -> PlacedAnswer {
     let font = Lettering.font(ofSize: Self.size)
     var runs: [Answer.Run] = []
     var carets: [CGRect] = []
@@ -225,71 +182,4 @@ private struct Upright {
       x: min(low.x, high.x), y: min(low.y, high.y), width: abs(low.x - high.x),
       height: abs(low.y - high.y))
   }
-}
-
-extension SampleForms {
-  private struct Form {
-    /// Words that are on this page and on no other.
-    let says: [String]
-    let blanks: [FormBlank]
-  }
-
-  /// `top` is measured down from the top of a letter-size page, the way the samples are laid out.
-  private static func area(_ x: CGFloat, top: CGFloat, _ width: CGFloat, _ height: CGFloat)
-    -> CGRect
-  {
-    CGRect(x: x, y: 792 - top - height, width: width, height: height)
-  }
-
-  private static func comb(_ count: Int, in area: CGRect) -> [CGRect] {
-    let width = area.width / CGFloat(count)
-    return (0..<count).map {
-      CGRect(x: area.minX + width * CGFloat($0), y: area.minY, width: width, height: area.height)
-    }
-  }
-
-  private static let forms: [Form] = {
-    let postcode = area(392, top: 199, 102.75, 20)
-    let born = area(292, top: 257, 136.75, 20)
-    let animal = FormBlank.Choice(id: "animal", name: "Cat or dog")
-    return [
-      Form(
-        says: ["New patient", "Foundry Lane Animal Clinic"],
-        blanks: [
-          FormBlank(
-            id: "name", kind: .line, area: area(40, top: 104, 322, 22), name: "Your name",
-            detail: .name),
-          FormBlank(
-            id: "phone", kind: .line, area: area(392, top: 104, 180, 22), name: "Phone",
-            detail: .phone),
-          FormBlank(
-            id: "address", kind: .line, area: area(40, top: 150, 532, 22), name: "Address",
-            detail: .address),
-          FormBlank(
-            id: "city", kind: .line, area: area(40, top: 196, 322, 22), name: "City",
-            detail: .city),
-          FormBlank(
-            id: "postcode", kind: .comb, area: postcode, cells: comb(6, in: postcode),
-            name: "Postcode", detail: .postcode),
-          FormBlank(
-            id: "animal", kind: .line, area: area(40, top: 254, 212, 22), name: "Animal’s name"),
-          FormBlank(
-            id: "born", kind: .comb, area: born, cells: comb(8, in: born), name: "Date of birth"),
-          FormBlank(
-            id: "cat", kind: .tick, area: area(462, top: 261, 12, 12), name: "Cat", choice: animal),
-          FormBlank(
-            id: "dog", kind: .tick, area: area(512, top: 261, 12, 12), name: "Dog", choice: animal),
-          FormBlank(
-            id: "more", kind: .block, area: area(40, top: 300, 532, 48),
-            name: "Anything we should know?", isOptional: true),
-        ]),
-      Form(
-        says: ["What we agreed", "Agreement 2046"],
-        blanks: [
-          FormBlank(
-            id: "tenant", kind: .signature, area: area(320, top: 594, 237, 38),
-            name: "Your signature")
-        ]),
-    ]
-  }()
 }

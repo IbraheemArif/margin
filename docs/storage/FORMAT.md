@@ -34,7 +34,7 @@ Numbers are big-endian. Each sealed part is a 12-byte nonce, the data and a 16-b
 
 The **front** is what has to be read without the rest: for a document where its PDF is, its SHA-256 and its size, and for an added file its name and its document. A thousand documents can so be searched without opening any of the work.
 
-The **body** of a document is the app's state as JSON. Infinity and "not a number" are written as text. Each state is read back before it is saved, because some values can be written and not read, and those must not count as saved.
+The **body** of a document is the app's state as JSON. [KEEPING.md](KEEPING.md) says what is in it. Infinity and "not a number" are written as text. Each state is read back before it is saved, because some values can be written and not read, and those must not count as saved.
 
 ## Tickets
 
@@ -48,6 +48,13 @@ The list has two random numbers for every record: the ticket of the version that
 | Another one | From another store, or from a time that a backup has undone |
 
 A revision alone can't tell the last two from a newer version. The key can outlive a store, and after a backup is put back the same numbers are used again.
+
+## When the list is made again
+
+The records say what they are, and not whether they are the last version. Two things help:
+
+- The list that a running app has in memory. Every number up to its count had been given out when it was written. So a record with such a number that this list doesn't name is an older version, or was forgotten, and is set aside. One with a higher number may be from another copy of the app.
+- `mayBeOlder`, a mark in the new list for every record that nothing proves to be the last version: all of them when the store is opened, and while it is in use the ones that the list in memory doesn't name. Opening a document saves it once more as it was, and the mark stays. It goes with the first change.
 
 The Keychain key seals nothing itself. HKDF-SHA256 makes one key for sealing, one for the proof in the header, and the 16 bytes that say which key it was.
 
@@ -69,21 +76,28 @@ The tests show this by killing the process at each of these moments. They can't 
 
 Large added files are sealed without the lock, between steps 2 and 5, so other documents can be saved meanwhile.
 
+The files of a document can be there before its first state, as when work is copied to another file. If the process ends in between, nothing refers to them, and they are deleted when the store is next opened.
+
+Opening a document saves its last state once more, so that it counts as the last one used and its place is up to date. That changes nothing in it. If it can't be done, nothing is lost, and it closes all the same.
+
 Revisions count every write in the whole store. When the list has to be made again, they go on from the next multiple of 2³², so that no revision is used twice and other processes can tell. Nothing is ever ordered or decided by the clock. The date in a document's record is only there to be shown.
 
 ## When something is wrong
 
 | What | What happens |
 | --- | --- |
-| A record is damaged, swapped, older than the list says, from another store, or not in the list | It is moved to `aside/` and reported once. The others go on working |
+| A record is damaged, swapped, older than the list says, from another store, or not in the list | It is moved to `aside/` and reported once. The others go on working. If its document is open, its window saves it again |
 | A record is missing | It is reported once |
 | A record can't be read, because of its permissions or a broken disk, or is from a newer version | It stays where it is and is reported once each time the app runs. The others go on working |
-| The list is damaged or missing | It is made again from the records and reported. An older or forgotten record can't be noticed that one time. What is open stays open |
+| The list is damaged or missing | It is made again from the records and reported. What the store knows to be older or forgotten is set aside, and what it can't know is marked (see above). What is open stays open |
 | Records are newer than the list | An older list was put back. The same happens as for a damaged one |
 | The list and every record are gone | It is reported once, as long as there is a sign that there was something: the lock, or the key without its folder |
 | Something else has the name `forgetting` | It is moved to `aside/` and reported. Nothing is deleted |
+| There is a note in `forgetting` and no key | If it is a whole one with the number of the key that the list was sealed with, the app was stopped just after it deleted the key. It goes on, and reports it, because without the key nothing proves the note. Anything else is set aside |
+| Something can't be deleted | Everything else is, and it throws `partlyForgotten`. The list says what is still to go, or the note does, and it is tried again when the store is next opened. The list itself goes last |
 | The whole store is deleted or replaced while it is in use | `storeReplaced` is thrown once. What is open is saved to the store that is there then |
 | The key is deleted while the app runs | It is put back with the next save and reported |
+| Another key takes its place while the app runs | Every save throws `keyDoesNotFit` before anything counts as saved. The other key stays until someone asks for the right one |
 | The key is missing or another one | `open` throws. Nothing is touched |
 | The list is from a newer version, or it has to be made again and one of the records is | It throws. Nothing is touched, and what is open stays open without being saved |
 | The disk is full or the folder can't be written to | The save fails, the last state stays, and the change stays in memory and is tried again |
@@ -94,7 +108,7 @@ Damage in a document's state or in an added file is found when it is opened, not
 
 ## Versions
 
-Version 1 is the only one there is. It got its last form before anything was released: at first, states were property lists and lists had no tickets. Both can still be read. The rules for the next:
+Version 1 is the only one there is. It got its last form before anything was released: at first, states were property lists and lists had no tickets. Both can still be read. `mayBeOlder` came to the list later and is optional, so lists without it are read as they are, and nothing is marked in them. The rules for the next:
 
 - Bytes 0 to 95 keep their meaning for good, so that an older app can tell "newer" from "damaged".
 - Records from before there were tickets have random bytes in 48 to 63. Nothing is compared with those, only the revision, until the record is saved again.

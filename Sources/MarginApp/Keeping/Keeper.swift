@@ -7,7 +7,8 @@ import PrivateStore
 ///
 /// That is the encrypted store on this Mac. It may not open, because its key is gone or the disk is
 /// broken. Until it does, everything is kept in memory, the windows say so, and what was done in the
-/// meantime moves into the store once it opens.
+/// meantime moves into the store once it opens. Each document that is open moves by itself, with its `Saver`.
+/// Those whose window is closed by then have nobody left but this.
 @MainActor
 @Observable
 public final class Keeper {
@@ -20,8 +21,16 @@ public final class Keeper {
     @Sendable (PrivateStore.LostKey, @escaping @Sendable (Report) -> Void) async throws
     -> PrivateStore
 
+  /// Deletes everything in a store that doesn't open.
+  typealias Forget = @Sendable (_ mayAskForKey: Bool) async throws -> Void
+
   @ObservationIgnored private let open: Open?
+  @ObservationIgnored private let forgetUnopened: Forget
   @ObservationIgnored private var opening: Task<Void, Never>?
+  /// Where everything was kept while the store was closed.
+  @ObservationIgnored private let memory: WorkInMemory?
+  /// Work of closed windows on its way from there into the store.
+  @ObservationIgnored private var leftBehind: [Saver] = []
   /// Why it isn't open.
   @ObservationIgnored private(set) var problem: (any Error)?
   @ObservationIgnored private var reports: [Report] = []
@@ -39,7 +48,7 @@ public final class Keeper {
 
   /// Keeps everything in one place, whatever happens.
   public init(_ work: any WorkKeeping = WorkInMemory()) {
-    (self.work, open) = (work, nil)
+    (self.work, memory, open, forgetUnopened) = (work, nil, nil, { _ in })
   }
 
   /// Keeps everything in a store, once `start` has opened it.
@@ -48,10 +57,15 @@ public final class Keeper {
   }
 
   package init(at folder: URL, keys: any KeyKeeper, options: PrivateStore.Options) {
-    work = WorkInMemory()
+    let memory = WorkInMemory()
+    (work, self.memory) = (memory, memory)
     open = { lostKey, onReport in
       try await PrivateStore.open(
         at: folder, keys: keys, ifKeyIsLost: lostKey, options: options, onReport: onReport)
+    }
+    forgetUnopened = { mayAskForKey in
+      try await PrivateStore.forgetEverything(
+        at: folder, keys: keys, mayAskForKey: mayAskForKey, options: options)
     }
   }
 
@@ -77,7 +91,8 @@ public final class Keeper {
     guard let open, !lasts, opening == nil else { return }
     opening = Task {
       do {
-        await move(into: try await opened(lostKey, open))
+        use(try await opened(lostKey, open))
+        await moveEverything()
       } catch {
         problem = error
         say(.storeIsClosed(error) { [weak self] lostKey in self?.openStore(lostKey) })
@@ -95,12 +110,10 @@ public final class Keeper {
     return store
   }
 
-  private func use(_ store: PrivateStore) -> WorkInStore {
-    let new = WorkInStore(store) { [weak self] in
+  private func use(_ store: PrivateStore) {
+    work = WorkInStore(store) { [weak self] in
       Task { @MainActor in self?.storeWasReplaced() }
     }
-    work = new
-    return new
   }
 
   /// Waits until it is clear whether the store opens, but not for long: what was asked for can be
@@ -110,45 +123,90 @@ public final class Keeper {
     await finished(within: limit) { await opening.value }
   }
 
-  /// Waits until everything that was in memory is in the store. While that isn't open there is nothing
-  /// to wait for: macOS may be asking the person about the key.
+  /// Waits until everyone knows that the store is open. While it isn't there is nothing to wait for: macOS may be
+  /// asking the person about the key.
   func hasMoved() async {
     if lasts { await opening?.value }
   }
 
   /// What was done in the meantime goes into the store, beside whatever is there already.
-  private func move(into store: PrivateStore) async {
-    let memory = work as? WorkInMemory
-    let new = use(store)
+  private func moveEverything() async {
     // Whose window is closed goes first, so that those that are open find it there.
-    let everything = await memory?.everything() ?? []
-    // Asked only now: one that is open may have been kept for the first time a moment ago.
-    let open = Set(everyone.compactMap(\.openDocument))
-    for kept in everything where !open.contains(kept.id) {
-      do { try await move(kept.state, kept.file, kept.added, to: new) } catch { say(.notKept(error)) }
-    }
+    await moveWhatIsClosed()
     for listener in everyone { await listener.storeOpened() }
     for listener in everyone { listener.keptElsewhere() }
   }
 
-  /// Work on a document whose window is closed.
-  private func move(
-    _ state: WorkState, _ file: OpenedFile, _ added: [AttachmentID: Data], to new: WorkInStore
-  ) async throws {
-    if !state.glance.hasWork, try await new.find(file) != .none { return }
-    let work = try await new.begin(file)
-    var state = state
-    for index in state.added.indices {
-      guard let contents = added[state.added[index].id] else { continue }
-      state.added[index].id = try await work.attach(contents, named: state.added[index].name)
+  /// Takes over what is in memory and in no window, if the store is open. It returns after the first attempt, and tries
+  /// again by itself for as long as it takes.
+  func moveWhatIsClosed() async {
+    guard lasts, let memory else { return }
+    // All of it at once, so that nothing is left here that nobody knows about if the app is asked to quit meanwhile.
+    let new = memory.takeWhatIsClosed().filter { $0.state.glance.hasWork }.map(saver)
+    leftBehind += new
+    for saver in new {
+      saver.changed()
+      try? await saver.save()
     }
-    work.update(state)
-    try await work.close()
+  }
+
+  /// Somebody holds this and takes it to the store.
+  func takeFromMemory(_ document: DocumentID) { memory?.drop(document) }
+
+  private func saver(for kept: WorkInMemory.Left) -> Saver {
+    let saver = Saver(kept.file, in: self)
+    let added = kept.state.added.compactMap { item in
+      kept.added[item.id].map { (digest: item.digest, name: item.name, contents: $0) }
+    }
+    let own = kept.state.added.first { $0.id == kept.state.glance.file }?.digest
+    saver.content = { Saver.Content(state: kept.state, added: added, own: own) }
+    saver.onProblem = { [weak self, weak saver] error in
+      guard let self else { return }
+      if let error { return sayNotKept(error) }
+      // It is one message for all of them.
+      if !leftBehind.contains(where: { $0 !== saver && $0.standing == .failed }) { unsay(Notice.leftBehind) }
+    }
+    saver.onKept = { [weak self, weak saver] in
+      guard let self, let saver else { return }
+      // It is settled, and this only lets go of it.
+      finish { try? await saver.close() }
+      leftBehind.removeAll { $0 === saver }
+      for listener in everyone { listener.keptElsewhere() }
+    }
+    return saver
+  }
+
+  private func sayNotKept(_ error: any Error) {
+    say(
+      Notice.notKept(error, id: Notice.leftBehind) { [weak self] in self?.helpWithKey(after: error) })
+  }
+
+  /// Somebody pressed the button of a message that says that something can't be saved. Does what it promised if it is
+  /// about the key, and returns false if it isn't.
+  ///
+  /// Without that the Keychain isn't asked twice after it said no, because macOS may put each time the same question on
+  /// the screen. Nor is another key replaced that has taken the place of this one: it may open something else.
+  @discardableResult
+  func helpWithKey(after error: any Error) -> Bool {
+    let problem = error as? StoreProblem
+    guard problem == .keyRefused || problem == .keyDoesNotFit else { return false }
+    Task {
+      let store = work as? WorkInStore
+      // If it can't be put back, the next save says so again.
+      if problem == .keyRefused { await store?.askForKeyAgain() } else { try? await store?.putKeyBack() }
+      for listener in everyone { listener.keyMayBeThere() }
+      for saver in leftBehind { saver.tryAgain() }
+    }
+    return true
   }
 
   // MARK: What the store says
 
   private func heard(_ report: Report) {
+    let isAboutWork = report.what == .document || report.what == .attachment
+    if isAboutWork, report.isSetAside || report.why == .missing {
+      for listener in everyone { listener.recordWasLost() }
+    }
     reports.append(report)
     guard reports.count == 1 else { return }
     // Several of them come together, and are said in one sentence.
@@ -181,48 +239,81 @@ public final class Keeper {
     for task in leaving.values { await task.value }
   }
 
-  /// Whether something was done that is gone when the app quits.
+  /// Returns when all work that isn't in a window is safe, or throws what stopped it.
+  func settle() async throws {
+    await moveWhatIsClosed()
+    var problem: (any Error)?
+    for saver in leftBehind {
+      do { try await saver.settle() } catch { problem = problem ?? error }
+    }
+    if let problem { throw problem }
+  }
+
+  /// Whether something was done that is gone when the app quits, because the store doesn't open.
   var wouldLoseWork: Bool {
     get async { await (work as? WorkInMemory)?.holdsWork ?? false }
   }
 
   // MARK: Forgetting
 
-  public func forget(_ document: DocumentID) async throws {
+  /// Deletes all of these in one step.
+  func forget(_ documents: [DocumentID]) async throws {
     await everyWindowHasClosed()
-    try await work.forget(document)
+    try await work.forget(documents)
   }
 
   /// Deletes everything that is kept, also in a store that doesn't open.
   public func forgetEverything() async throws {
     await everyWindowHasClosed()
-    guard !lasts, let open else { return try await work.forgetEverything() }
-    let isLost = [.keyMissing, .keyDoesNotFit].contains(problem as? StoreProblem)
-    let store = try await opened(isLost ? .startAgain : .explain, open)
-    try await store.forgetEverything()
+    guard !lasts, let open else {
+      let left = try await Saver.stop(leftBehind) { try await work.forgetEverything() }
+      leftBehind = []
+      if let left { throw left }
+      return
+    }
+    // Whatever stops it from opening doesn't have to stop this.
+    let left = try await leftover { try await forgetUnopened(problem as? StoreProblem != .keyRefused) }
     try await work.forgetEverything()
-    _ = use(store)
+    if let left { throw left }
+    // It is empty now, so nothing is in the way any more. If something is, that isn't about what was forgotten.
+    do { use(try await opened(.explain, open)) } catch {
+      problem = error
+      say(.storeIsClosed(error) { [weak self] lostKey in self?.openStore(lostKey) })
+    }
   }
+}
+
+/// Deletes something, and returns what stopped it before all of it was gone. It throws only if nothing was deleted.
+@MainActor
+func leftover(of forget: () async throws -> Void) async throws -> StoreProblem? {
+  do { try await forget() } catch let problem as StoreProblem {
+    guard case .partlyForgotten = problem else { throw problem }
+    return problem
+  }
+  return nil
 }
 
 /// Shows something that is kept, and has to know when the store comes or goes.
 @MainActor
 protocol KeeperListening: AnyObject {
-  /// The document it has open, if it is one.
-  var openDocument: DocumentID? { get }
   /// The store is open now. Until then everything was kept in memory.
   func storeOpened() async
   /// Everything that was in memory is in the store.
   func keptElsewhere()
   /// Something else removed the store, or put another one in its place.
   func storeWasReplaced()
+  /// The Keychain is asked for the key again.
+  func keyMayBeThere()
+  /// A record of some document can't be used any more. What a window shows may be all that is left of it.
+  func recordWasLost()
 }
 
 extension KeeperListening {
-  var openDocument: DocumentID? { nil }
   func storeOpened() async {}
   func keptElsewhere() {}
   func storeWasReplaced() {}
+  func keyMayBeThere() {}
+  func recordWasLost() {}
 }
 
 /// Waits for something, but not for ever. Returns nil if it took too long, and lets it go on.

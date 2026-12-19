@@ -1,6 +1,7 @@
 import Foundation
 import MarginUI
 import Observation
+import PrivateStore
 
 /// The person's details and signatures. All windows share them.
 @MainActor
@@ -14,6 +15,8 @@ public final class Person {
   @ObservationIgnored private var waiting: Task<Void, Never>?
   @ObservationIgnored private var running: Task<Void, any Error>?
   @ObservationIgnored private var failures = 0
+  /// What was said about it last.
+  @ObservationIgnored private var told: String?
 
   public init(_ keeper: Keeper) {
     self.keeper = keeper
@@ -29,9 +32,17 @@ public final class Person {
     keepSoon()
   }
 
-  public func add(_ strokes: [InkStroke]) {
+  /// How many signatures can be kept.
+  static let mostSignatures = StoreLimits.signatures
+  var isFull: Bool { signatures.count >= Self.mostSignatures }
+
+  /// Returns false if there are as many as can be kept. Letting go of the oldest one is up to the person.
+  @discardableResult
+  public func add(_ strokes: [InkStroke]) -> Bool {
+    guard !isFull else { return false }
     signatures.insert(StoredSignature(strokes: strokes), at: 0)
     keepSoon()
+    return true
   }
 
   /// The one used last is the one that is used next.
@@ -92,30 +103,40 @@ public final class Person {
       running = task
       do { try await task.value } catch {
         failures += 1
-        if failures == 1 { keeper.say(.personNotKept(error)) }
+        if told != "\(error)" {
+          keeper.say(
+            .personNotKept(error) { [weak self] in
+              self?.told = nil
+              self?.keeper.helpWithKey(after: error)
+            })
+        }
+        told = "\(error)"
         keepSoon(after: .seconds(min(1 << failures, 20)))
         throw error
       }
       if failures > 0 { keeper.unsay("person") }
-      failures = 0
+      (failures, told) = (0, nil)
     }
   }
 
-  /// Writes only what was changed here. What couldn't be read stays as it is.
+  /// Writes only what was changed here. What couldn't be read stays as it is. Each thing is kept by itself, so that
+  /// one that can't be doesn't hold up the others.
   private func write() async throws {
     let (details, signatures) = (details, signatures)
-    var changes: [DetailKind: String?] = [:]
+    var problem: (any Error)?
     for kind in DetailKind.allCases where details[kind] != kept.details[kind] {
-      changes[kind] = .some(details[kind])
-    }
-    if !changes.isEmpty {
-      try await keeper.work.change(changes)
-      kept.details = details
+      do {
+        try await keeper.work.change([kind: details[kind]])
+        kept.details[kind] = details[kind]
+      } catch { problem = problem ?? error }
     }
     if signatures != kept.signatures {
-      try await keeper.work.keep(signatures, insteadOf: Set(kept.signatures.map(\.id)))
-      kept.signatures = signatures
+      do {
+        try await keeper.work.keep(signatures, insteadOf: Set(kept.signatures.map(\.id)))
+        kept.signatures = signatures
+      } catch { problem = problem ?? error }
     }
+    if let problem { throw problem }
   }
 
   /// They were deleted with everything else.
@@ -137,5 +158,12 @@ extension Person: KeeperListening {
   func storeWasReplaced() {
     kept = ([:], [])
     Task { await load() }
+  }
+
+  func keyMayBeThere() {
+    guard failures > 0 else { return }
+    waiting?.cancel()
+    waiting = nil
+    keepSoon(after: .zero)
   }
 }

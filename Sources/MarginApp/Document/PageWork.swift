@@ -148,7 +148,7 @@ extension DocumentModel {
 /// A file that can be put among the pages.
 enum AddedFile: Sendable {
   case pdf(SourceFile)
-  case photo(PagePicture, URL)
+  case photo(PagePicture, Original)
 
   /// Reads it away from the main thread.
   init(reading url: URL) async throws {
@@ -156,16 +156,18 @@ enum AddedFile: Sendable {
       let isOpen = url.startAccessingSecurityScopedResource()
       defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
       if try url.isPDF { return .pdf(try SourceFile(opening: url)) }
-      return .photo(try PagePicture(readingPhoto: Data(readingLimited: url)), url)
+      let data = try Data(readingLimited: url)
+      let picture = try PagePicture(readingPhoto: data)
+      return .photo(picture, Original(url, holding: data, shownAs: picture))
     }.value
   }
 
   func insert(in packet: inout Packet, at index: Int, during gesture: Packet.Gesture) throws {
     switch self {
     case .pdf(let file): try packet.insert(file, at: index, during: gesture)
-    case .photo(let picture, let url):
+    case .photo(let picture, let file):
       try packet.insert(picture, at: index, during: gesture)
-      packet.protect(url)
+      packet.protect(file)
     }
   }
 }

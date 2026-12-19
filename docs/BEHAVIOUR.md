@@ -19,8 +19,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A click beside a sheet closes it only if nothing would be lost. With ink in the signature box it does nothing.
 - Escape undoes one thing at a time: first the drag, then the typing, then the selection, then the tool, then Find, and at last it closes the message. In a field it is for that field before anything else on the paper: it leaves the number for the size, and closes Find. During a drag everything goes back to how it was, also what Redo can do, and also for pages in the strip and for the size that is dragged in the bar.
 - Nothing is lost without a question: not by closing, not by quitting, not by Forget, and not a signature that is kept. A name on the pad that isn't kept yet counts as well. Return never answers it with a loss.
+- Whatever the app keeps can be deleted in it, also what it can't open any more. It says what is gone and what isn't, and never that nothing was deleted when something was.
 - The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed, nor to a note that has moved up under the pointer. Two quick presses in different places are two presses, and both count. On the paper it never ticks, signs, makes a blank or begins a text.
-- While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed, and earlier work that is found meanwhile is shown then.
+- While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
 
 ## The hand
@@ -90,6 +91,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - There is one offer to cover the same elsewhere, for everything that is blacked out. Once it is closed only new places are offered, and all of them again to someone who goes back from the last look because of them.
 - What goes wrong with a copy is said on the slip it is on, with the copy still there.
 - *Sent* is a document that was handed over to be sent, and only until something on it changes. Saving isn't sending.
+- What someone did on a PDF is there when they open it again, or the app says why not. If it isn't sure whose work it is, it asks, shows nothing of it, and asks again the next time if nobody answered.
+- Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
 - What can't be done is said when it is asked for, and not at the end of the work. Find says which pages it can't read, and also finds what was written on them here. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
 - The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password.

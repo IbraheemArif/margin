@@ -12,6 +12,8 @@ public final class Windows {
   /// What was to be said before there was a window to say it in.
   private var unsaid: [Notice] = []
   private var corner = NSPoint.zero
+  /// Copies from windows that are closed by now. Whoever took them may still be reading.
+  private var handedOver: [(document: DocumentID, outbox: Outbox)] = []
 
   public init(engines: Engines, person: Person) {
     self.engines = engines
@@ -57,6 +59,9 @@ public final class Windows {
     }
     controller.onOpenElsewhere = { [weak self] id in self?.comeForward(id) ?? false }
     controller.onForget = { [weak self] in try await self?.forget($0) }
+    controller.isOpenSomewhere = { [weak self] file in
+      self?.all.contains { $0.shows(file) || $0.model?.packet.isOriginal(file) == true } ?? false
+    }
     controller.onNewTab = { [weak self] in self?.make() }
     controller.state.recents = recents.papers
     all.append(controller)
@@ -72,6 +77,10 @@ public final class Windows {
 
   private func hasClosed(_ closed: DocumentWindowController) {
     all.removeAll { $0 === closed }
+    handedOver.removeAll { !$0.outbox.hasFiles }
+    if let model = closed.model, model.outbox.hasFiles, let document = model.saver.document {
+      handedOver.append((document, model.outbox))
+    }
     // Nobody may have read what was still to be said in it.
     for notice in closed.state.notices where notice.isAboutEverything { say(notice) }
   }
@@ -120,7 +129,7 @@ public final class Windows {
   /// Returns false if no window has this document.
   @discardableResult
   private func comeForward(_ document: DocumentID) -> Bool {
-    guard let open = all.first(where: { $0.model?.saver.document == document }) else {
+    guard let open = all.first(where: { $0.model?.saver.document == document || $0.isOpening(document) }) else {
       return false
     }
     open.window?.makeKeyAndOrderFront(nil)
@@ -159,6 +168,7 @@ public final class Windows {
     for controller in all {
       do { try await controller.model?.settle() } catch { problem = problem ?? error }
     }
+    do { try await engines.keeper.settle() } catch { problem = problem ?? error }
     await engines.keeper.everyWindowHasClosed()
     do { try await person.save() } catch { problem = problem ?? error }
     if let problem { throw problem }
@@ -170,32 +180,45 @@ public final class Windows {
 
   // MARK: Forgetting
 
-  /// Really deletes the work on one document. A window that shows it is empty afterwards.
+  /// Really deletes the work on one document, and whatever else there is of it: see `family`. Windows that show any of it
+  /// are empty afterwards, also if it throws `StoreProblem.partlyForgotten`. If it throws anything else, nothing was
+  /// deleted and nothing is closed.
   func forget(_ document: DocumentID) async throws {
-    if let open = all.first(where: { $0.model?.saver.document == document }) {
-      try await open.forgetOpenDocument()
-    } else {
-      try await engines.keeper.forget(document)
+    let family = try await engines.keeper.work.family(of: document).map(\.id)
+    let gone = Set(family + [document])
+    let open = all.filter { $0.model?.saver.document.map(gone.contains) ?? false }
+    let left = try await Saver.stop(open.compactMap { $0.model?.saver }) {
+      do { try await engines.keeper.forget(Array(gone)) } catch StoreProblem.noSuchDocument where !open.isEmpty {
+        // It was opened and never changed.
+      }
     }
-    for controller in all { controller.model?.forgot(document) }
-    await recents.update()
-  }
-
-  /// Really deletes everything, and puts away what is open of it. If it throws, nothing was deleted
-  /// and nothing is closed.
-  func forgetEverything() async throws {
-    let kept = all.filter { $0.model.map { $0.saver.standing != .nothingYet } ?? false }
-    try await Saver.stop(kept.compactMap { $0.model?.saver }) {
-      try await engines.keeper.forgetEverything()
-    }
-    for controller in kept {
-      controller.model?.outbox.empty()
+    for controller in open {
+      controller.model?.outbox.deleteAll()
       controller.putAway()
     }
-    // What was only opened, and not kept yet, can stay. There is nothing left to ask about it.
-    for controller in all { controller.model?.question = nil }
-    person.wereForgotten()
+    for copy in handedOver where gone.contains(copy.document) { copy.outbox.deleteAll() }
+    for controller in all { controller.model?.forgot(gone) }
     await recents.update()
+    if let left { throw left }
+  }
+
+  /// Really deletes everything, and puts away what is open of it. The same holds for what it throws.
+  func forgetEverything() async throws {
+    let kept = all.filter { $0.model?.saver.isInUse ?? false }
+    let left = try await Saver.stop(kept.compactMap { $0.model?.saver }) {
+      try await engines.keeper.forgetEverything()
+    }
+    // What was only opened, and not kept yet, can stay. There is nothing left to ask about it.
+    for controller in all {
+      controller.model?.question = nil
+      controller.model?.outbox.deleteAll()
+    }
+    for copy in handedOver { copy.outbox.deleteAll() }
+    for controller in kept { controller.putAway() }
+    person.wereForgotten()
+    recents.wereForgotten()
+    await recents.update()
+    if let left { throw left }
   }
 }
 

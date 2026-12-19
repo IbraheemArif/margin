@@ -218,6 +218,86 @@ extension WindowTests {
     NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}
   }
 
+  /// SECURITY.md says it of any file that was opened, and this one is open in the window beside it.
+  @Test("A copy is never saved over a file that is open in another window, or was added there")
+  func otherWindowsFile() async throws {
+    try await Shelf.work { shelf in
+      let files = shelf.files
+      let sitting = shelf.sit()
+      let other = sitting.window()
+      other.open(files.statement)
+      other.model.insert([files.invoice], at: 1)
+      #expect(other.wait { other.model.packet.sources.count == 2 })
+      sitting.hand.open(files.agreement)
+      for file in [files.statement, files.invoice] {
+        let before = try Data(contentsOf: file)
+        sitting.hand.command("s")
+        #expect(sitting.hand.wait(20) { sitting.model.copyToSend != nil })
+        sitting.model.save(to: file)
+        #expect(try Data(contentsOf: file) == before)
+        #expect(sitting.model.lookProblem?.detail == Problem.wouldReplaceSource.localizedDescription)
+        sitting.model.closeSheet()
+      }
+      other.close()
+      sitting.hand.command("s")
+      #expect(sitting.hand.wait(20) { sitting.model.copyToSend != nil })
+      sitting.model.save(to: files.invoice)
+      #expect(sitting.model.sheet == nil, "it isn't open any more")
+    }
+  }
+
+  enum Arrival: CaseIterable, Sendable {
+    /// The Keychain answers while the last look is open.
+    case storeOpensLate
+    /// *Carry on* was pressed, and Command-S before the work was there.
+    case carriedOn
+  }
+
+  /// The black areas come back to the page while a copy without them waits to go out.
+  @Test("A copy that was made before earlier work came back is made again", arguments: Arrival.allCases)
+  func staleCopy(_ arrival: Arrival) async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      let page = first.model.packet.pages[0]
+      first.model.add(.blackout(CGRect(x: 60, y: 60, width: 480, height: 660)), to: page.id)
+      #expect(first.quit())
+      var file = shelf.files.agreement
+      let keys = LateKeys(shelf.place.keys)
+      if arrival == .storeOpensLate { shelf.place.keys = keys } else { file = try shelf.copy(file, to: "Copy.pdf") }
+
+      let second = shelf.sit()
+      second.hand.open(file)
+      #expect(second.model.heldDetailCount == 0)
+      var old: CheckedCopy?
+      switch arrival {
+      case .storeOpensLate:
+        second.hand.command("s")
+        #expect(second.hand.wait(20) { second.model.copyToSend != nil })
+        old = second.model.copyToSend
+        keys.agree()
+        second.keeper.openStore(.explain)
+      case .carriedOn:
+        second.model.endQuestion(.action)
+        second.model.send(aim: .save)
+      }
+      #expect(second.hand.wait(20) { second.model.heldDetailCount == 1 })
+      #expect(second.model.copyToSend == nil, "not before there is another one")
+      #expect(second.hand.wait(40) { second.model.copyToSend != nil })
+      #expect(second.model.copyToSend?.id != old?.id)
+      let place = shelf.files.folder.appending(path: "Out.pdf")
+      second.model.save(to: place)
+      let words = try #require(PDFDocument(url: place)?.page(at: 0)).string ?? ""
+      #expect(!words.contains("Rental") && !words.contains("rent"), "\(words.prefix(60))")
+
+      // The second lock: whatever puts other work there, what is on the slip isn't it any more.
+      second.model.send(aim: .save)
+      #expect(second.hand.wait(40) { second.model.copyToSend != nil })
+      second.model.packet = second.model.file.packet
+      #expect(second.model.copyToSend == nil)
+    }
+  }
+
   @Test("The ways to send it open at the button, and when one fails the slip says so")
   func sharing() async throws {
     try await Desk.work(.form) { desk in
@@ -328,6 +408,13 @@ extension WindowTests {
     #expect(try rights(file.deletingLastPathComponent()) == 0o700)
     outbox.empty()
     #expect(!FileManager.default.fileExists(atPath: file.path) && !outbox.hasFiles)
+    // What somebody has taken isn't taken away from them, unless it is to be forgotten.
+    let taken = try outbox.file(for: copy, named: "Statement")
+    outbox.delete(taken, after: .seconds(60))
+    outbox.empty()
+    #expect(FileManager.default.fileExists(atPath: taken.path) && outbox.hasFiles)
+    outbox.deleteAll()
+    #expect(!FileManager.default.fileExists(atPath: taken.path) && !outbox.hasFiles)
     _ = try outbox.file(for: copy, named: "Left behind")
     Outbox.clear(root)
     #expect(!FileManager.default.fileExists(atPath: root.path))

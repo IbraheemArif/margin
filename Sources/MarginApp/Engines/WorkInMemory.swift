@@ -58,12 +58,29 @@ public actor WorkInMemory: WorkKeeping {
       || !names.isEmpty
   }
 
-  /// Everything, for taking it into the store once that can be opened.
-  func everything() -> [(id: DocumentID, file: OpenedFile, state: WorkState, added: [AttachmentID: Data])] {
+  struct Left: Sendable {
+    let file: OpenedFile
+    let state: WorkState
+    let added: [AttachmentID: Data]
+  }
+
+  /// Hands over everything that no window has open, the oldest first. It isn't here any more then.
+  nonisolated func takeWhatIsClosed() -> [Left] {
     shelf.withLock { shelf in
-      shelf.works.sorted { $0.value.revision < $1.value.revision }.map { id, kept in
-        (id, kept.file, kept.state, shelf.added[id] ?? [:])
+      let closed = shelf.works.filter { !shelf.open.contains($0.key) }
+        .sorted { $0.value.revision < $1.value.revision }
+      return closed.map { id, kept in
+        defer { (shelf.works[id], shelf.added[id]) = (nil, nil) }
+        return Left(file: kept.file, state: kept.state, added: shelf.added[id] ?? [:])
       }
+    }
+  }
+
+  /// Lets go of one that is open, for whoever takes it somewhere else.
+  nonisolated func drop(_ document: DocumentID) {
+    shelf.withLock { shelf in
+      (shelf.works[document], shelf.added[document]) = (nil, nil)
+      shelf.open.remove(document)
     }
   }
 
@@ -93,19 +110,21 @@ public actor WorkInMemory: WorkKeeping {
     return Opened(document: document, restored: state, file: file, shelf: shelf)
   }
 
-  public func forget(_ document: DocumentID) {
-    shelf.withLock { shelf in
-      shelf.works[document] = nil
-      shelf.added[document] = nil
-      shelf.open.remove(document)
-    }
+  public func attachment(_ id: AttachmentID, of document: DocumentID) throws -> Data {
+    guard let data = shelf.withLock({ $0.added[document]?[id] }) else { throw StoreProblem.noSuchAttachment }
+    return data
   }
+
+  public func forget(_ documents: [DocumentID]) { documents.forEach(drop) }
 
   public func forgetEverything() {
     shelf.withLock { $0 = Shelf(revision: $0.revision) }
     known = [:]
     names = []
   }
+
+  public func hasSetAside() -> Bool { false }
+  public func deleteSetAside() {}
 
   // MARK: The person
 
@@ -130,6 +149,7 @@ extension Array where Element: Identifiable {
 }
 
 private final class Opened: OpenWork {
+  let lastsAfterQuitting = false
   let document: DocumentID
   let restored: WorkState?
   private let file: OpenedFile
@@ -170,6 +190,8 @@ private final class Opened: OpenWork {
     }
     if wasOpen { shelf.withLock { [document] in _ = $0.open.remove(document) } }
   }
+
+  func abandon() { close() }
 
   func attach(_ contents: Data, named name: String) -> AttachmentID {
     let id = AttachmentID()

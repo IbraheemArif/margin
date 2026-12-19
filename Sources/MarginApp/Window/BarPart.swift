@@ -5,27 +5,14 @@ import SwiftUI
 /// The bar, for whatever the window shows.
 struct BarPart: View {
   let state: WindowState
-  let keeper: Keeper
   let desk: () -> DeskController?
   /// The keyboard was in the bar for a moment, and can go back.
   let onTyped: () -> Void
 
-  /// Says no more than is so.
-  private func status(of model: DocumentModel) -> String {
-    let words = Words.current.bar
-    guard keeper.lasts else { return words.keptForNow }
-    return switch model.saver.standing {
-    case .nothingYet: ""
-    case .keeping: words.keeping
-    case .kept: words.kept
-    case .failed: words.notKept
-    }
-  }
-
   var body: some View {
     let model = state.model
     TitleBar(
-      document: model.map { BarDocument(name: $0.name, status: status(of: $0)) },
+      document: model.map { BarDocument(name: $0.name, status: $0.saver.status) },
       leading: state.isFullScreen ? 20 : Measure.barLeading,
       find: Binding {
         model?.find ?? FindState()
@@ -109,22 +96,22 @@ struct SheetPart: View {
         .transition(theme.arrival(y: 8))
       }
       if let model = state.model, let sheet = model.sheet {
-        Veil { if !state.holdsWork { model.leaveSheet() } }
+        Veil { if !model.hasInk { model.leaveSheet() } }
           .transition(.opacity)
         card(sheet, model)
       }
       if let document = state.forgetting {
         Veil { state.forgetting = nil }
           .transition(.opacity)
-        ForgetSheet(request: .document(name: document.name), onForget: onForget) {
+        ForgetSheet(request: document.request, onForget: onForget) {
           state.forgetting = nil
         }
         .transition(theme.arrival(y: 8))
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .onPreferenceChange(HoldsWork.self) { [state] holdsWork in
-      MainActor.assumeIsolated { state.holdsWork = holdsWork }
+    .onPreferenceChange(HoldsWork.self) { [state] hasInk in
+      MainActor.assumeIsolated { state.model?.hasInk = hasInk }
     }
     .animation(theme.animation(.slip), value: state.model?.sheet?.kind)
     .animation(theme.animation(.slip), value: state.phase)
@@ -146,6 +133,7 @@ struct SheetPart: View {
     case .signature:
       SignaturePad(
         kept: person.signatures.map { KeptSignature(id: $0.id.uuidString, strokes: $0.strokes) },
+        most: person.isFull ? Person.mostSignatures : nil,
         onKeep: { model.keepSignature($0) },
         onUse: { if let id = UUID(uuidString: $0) { model.useSignature(id) } },
         onDelete: { if let id = UUID(uuidString: $0) { person.delete(id) } },
@@ -153,7 +141,9 @@ struct SheetPart: View {
       )
       .transition(theme.arrival(y: 8))
     case .forget:
-      ForgetSheet(request: .document(name: model.name, isOpen: true), onForget: onForget) {
+      ForgetSheet(
+        request: .document(name: model.name, isOpen: true, otherWork: model.otherWork), onForget: onForget
+      ) {
         model.closeSheet()
       }
       .transition(theme.arrival(y: 8))

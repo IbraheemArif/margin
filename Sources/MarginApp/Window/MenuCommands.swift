@@ -159,7 +159,16 @@ extension DocumentWindowController: NSMenuItemValidation {
 }
 
 extension DocumentModel {
-  func askToForget() { sheet = .forget }
+  func askToForget() {
+    sheet = .forget
+    otherWork = 0
+    guard let document = saver.document else { return }
+    Task {
+      let family = try? await engines.keeper.work.family(of: document)
+      otherWork = max((family?.count ?? 1) - 1, 0)
+    }
+  }
+
   func askForPage() { sheet = .goToPage }
 
   /// - Parameter number: Counted from 1, as people do.

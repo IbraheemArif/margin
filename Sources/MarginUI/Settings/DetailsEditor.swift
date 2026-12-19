@@ -19,6 +19,9 @@ public struct DetailField: Identifiable, Equatable, Sendable {
     self.width = width
   }
 
+  /// More letters than this can't be kept, and nobody has an address that long.
+  public static let mostLetters = 10_000
+
   /// The fields forms ask for most, in the order people write them.
   public static func standard(_ values: [String: String] = [:]) -> [DetailField] {
     let words = Words.current.details
@@ -96,6 +99,12 @@ private struct BlankField: View {
     VStack(alignment: .leading, spacing: 5) {
       TextField("", text: $text)
         .textFieldStyle(.plain)
+        .onChange(of: text) { before, now in
+          // Said here and not when it is kept. Something long on the clipboard is the likeliest reason.
+          guard now.count > DetailField.mostLetters, before.count <= DetailField.mostLetters else { return }
+          text = before
+          NSSound.beep()
+        }
         .font(.system(size: 14.5 * theme.textScale, weight: .medium))
         .foregroundStyle(Palette.pen.color)
         .tint(Palette.find.color)

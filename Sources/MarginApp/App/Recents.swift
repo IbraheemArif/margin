@@ -17,7 +17,7 @@ final class Recents {
   var onChange: () -> Void = {}
 
   private let keeper: Keeper
-  private var known: [DocumentID: (savedAt: Date, glance: WorkGlance, image: Image?)] = [:]
+  private var known: [DocumentID: (revision: UInt64, glance: WorkGlance, image: Image?)] = [:]
   private var updating: Task<Void, Never>?
   private var isOutOfDate = false
   private static let most = 10
@@ -40,16 +40,20 @@ final class Recents {
     await updating?.value
   }
 
+  /// Everything was deleted, also if what is there can't be read right now.
+  func wereForgotten() {
+    (documents, papers, known) = ([], [], [:])
+    onChange()
+  }
+
   private func read() async {
     // Nothing is said when it can't be read. Whoever opens a document hears about it.
     guard let all = try? await keeper.work.documents() else { return }
     var shown: [(document: Document, glance: WorkGlance?)] = []
-    var older: Set<DocumentID> = []
-    for document in all where shown.count < Self.most && !older.contains(document.id) {
-      let glance = await glance(at: document)
-      // It has everything from the work on an older version of the same PDF.
-      if let continued = glance?.continues { older.insert(continued) }
-      shown.append((document, glance))
+    for document in all where shown.count < Self.most {
+      // What a newer one in the same place was begun with isn't shown twice.
+      let isOlder = shown.contains { EarlierWork(document: $0.document, glance: $0.glance).hasEverything(of: document) }
+      if !isOlder { shown.append((document, await glance(at: document))) }
     }
     let left = Set(all.map(\.id))
     known = known.filter { left.contains($0.key) }
@@ -66,12 +70,12 @@ final class Recents {
   /// Nil for work that can't be read, for example because a newer version saved it. It is still
   /// listed, because it is still there.
   func glance(at document: Document) async -> WorkGlance? {
-    if let known = known[document.id], known.savedAt == document.savedAt { return known.glance }
+    if let known = known[document.id], known.revision == document.revision { return known.glance }
     guard let glance = try? await keeper.work.glance(at: document.id) else { return nil }
     let cover = glance.cover
     let image = await Task.detached(priority: .userInitiated) { cover.flatMap(Self.picture) }.value
     known[document.id] = (
-      document.savedAt, glance,
+      document.revision, glance,
       image.map {
         Image(nsImage: NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)))
       }
@@ -111,12 +115,16 @@ final class Recents {
 
   func fill(_ menu: NSMenu, open: @escaping @MainActor (Document) -> Void) {
     let names = documents.map(\.title)
-    for (document, name) in zip(documents, names) {
-      // The same form for two people has the same name twice.
-      let isAlone = names.count { $0 == name } == 1
-      let when = Words.current.keeping.moment(document.savedAt, .now)
-      menu.add(isAlone ? name : "\(name), \(when)") { open(document) }
+    func all(_ isExact: Bool) -> [String] {
+      zip(documents, names).map { document, name in
+        // The same form for two people has the same name twice.
+        guard names.count(where: { $0 == name }) > 1 else { return name }
+        return "\(name), \(Words.current.keeping.moment(document.savedAt, .now, isExact))"
+      }
     }
+    let short = all(false)
+    let titles = Set(short).count == short.count ? short : all(true)
+    for (document, title) in zip(documents, titles) { menu.add(title) { open(document) } }
   }
 }
 

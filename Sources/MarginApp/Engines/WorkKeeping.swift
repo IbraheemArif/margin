@@ -33,13 +33,22 @@ public protocol WorkKeeping: Sendable {
 
   /// Starts new work on a file. Nothing is kept until its first `update`.
   func begin(_ file: OpenedFile) async throws -> any OpenWork
-  /// Starts with a copy of the work on another document, which stays as it is.
+  /// Starts with a copy of the work on another document, which stays as it is. Nothing of it is kept until its first
+  /// `update` either. Files that can't be read any more are missing in it.
   func begin(_ file: OpenedFile, copying other: DocumentID) async throws -> any OpenWork
   /// Goes on with work that was kept. The file has to hold what it held then.
   func resume(_ document: DocumentID, in file: OpenedFile) async throws -> any OpenWork
 
-  func forget(_ document: DocumentID) async throws
+  /// Reads a file that is kept with a document, without opening it.
+  func attachment(_ id: AttachmentID, of document: DocumentID) async throws -> Data
+
+  /// Deletes all of these in one step. If this or one of the other two that delete throws
+  /// `StoreProblem.partlyForgotten`, something was deleted, and otherwise nothing was.
+  func forget(_ documents: [DocumentID]) async throws
   func forgetEverything() async throws
+  /// Whether anything is there that can't be opened any more, because it was damaged or exchanged or its key is gone.
+  func hasSetAside() async throws -> Bool
+  func deleteSetAside() async throws
 
   func details() async throws -> [DetailKind: String]
   /// Changes these details, or with nil deletes them. Others stay, also ones the caller doesn't know.
@@ -55,6 +64,9 @@ public protocol OpenWork: Sendable {
   var document: DocumentID { get }
   /// What was kept before, or nil for new work.
   var restored: WorkState? { get }
+  /// The same as for the place it is kept in. This is the one to ask about a document: the place may be another one by
+  /// now.
+  var lastsAfterQuitting: Bool { get }
 
   /// Takes the newest state. It returns at once, and `flush` says when it is safe.
   func update(_ state: WorkState)
@@ -62,6 +74,8 @@ public protocol OpenWork: Sendable {
   func flush() async throws
   /// The same, and lets another window open the document. If it throws, nothing was given up.
   func close() async throws
+  /// Lets go of it without what couldn't be saved.
+  func abandon() async
 
   /// Keeps a file that was added. It may not be there any more the next time.
   func attach(_ contents: Data, named name: String) async throws -> AttachmentID

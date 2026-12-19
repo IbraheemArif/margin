@@ -170,6 +170,39 @@ struct DiskTests {
 
   private struct Failed: Error {}
 
+  /// One file that can't be deleted doesn't keep the others, and it isn't said that nothing was deleted.
+  @Test func whatCannotBeDeletedGoesTheNextTime() async throws {
+    let file = try folder.pdf("one")
+    let heard = Heard<SaveStatus>()
+    let store = try await PrivateStore.manual(folder, keys)
+    let work = try await store.begin(opened(file), as: Work.self) { heard.add($0) }
+    _ = try await work.attach(Data("x".utf8), named: "x")
+    work.update(Work(text: "mine"))
+    try await work.flush()
+    let records = folder.store.appending(path: "records").path()
+    let stuck = Inside(folder).record(work.document.value.uuidString).path()
+    try run("/bin/chmod", "+a", "everyone deny delete_child", records)
+    for name in Inside(folder).names("records") {
+      try run(
+        "/bin/chmod", "+a", "everyone \(records + "/" + name == stuck ? "deny" : "allow") delete", "\(records)/\(name)")
+    }
+
+    await #expect(throws: StoreProblem.partlyForgotten(.readOnly, goesOn: true)) {
+      try await store.forget(work.document)
+    }
+    #expect(Inside(folder).names("records") == [work.document.value.uuidString])
+    #expect(try await store.documents().isEmpty)
+    work.update(Work(text: "more"))
+    await #expect(throws: StoreProblem.forgotten) { try await work.flush() }
+    #expect(heard.all.last == .failed(.forgotten))
+
+    try run("/bin/chmod", "-N", records)
+    try run("/bin/chmod", "-N", stuck)
+    let reports = Heard<Report>()
+    _ = try await PrivateStore.manual(folder, keys, reports: reports)
+    #expect(Inside(folder).names("records").isEmpty && reports.all.isEmpty)
+  }
+
   private func run(_ tool: String, _ arguments: String...) throws {
     let process = Process()
     process.executableURL = URL(filePath: tool)
@@ -199,6 +232,6 @@ struct DiskTests {
     isFull.use { $0 = true }
     try await store.forget(id)
     #expect(Inside(folder).names("records").isEmpty)
-    #expect(try await PrivateStore.manual(folder, keys).find(opened(file)).isNone)
+    #expect(try await PrivateStore.manual(folder, keys).find(opened(file)).isEmpty)
   }
 }

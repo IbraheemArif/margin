@@ -41,6 +41,7 @@ public final class Sitting {
     app = AppDelegate(
       engines: .standIns(Keeper(at: place.folder, keys: place.keys, options: place.options)))
     let windows = app.windows
+    windows.onMake = { if let window = $0.window { Hand.putOutOfSight(window, size: size) } }
     app.engines.keeper.start()
     hand = Hand(windows, size: size)
     let keeper = app.engines.keeper

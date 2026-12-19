@@ -10,6 +10,8 @@ import PrivateStore
 /// What comes back is checked as if a stranger had written it.
 public struct WorkState: Codable, Equatable, Sendable {
   public static let currentVersion = 1
+  /// Also the ones that were added and taken away again are never written to.
+  private static let mostFiles = 10_000
 
   /// A file or photo that was added. The store has its bytes.
   public struct Added: Codable, Equatable, Sendable {
@@ -24,9 +26,11 @@ public struct WorkState: Codable, Equatable, Sendable {
   public var document: ContentDigest
   public var work: SavedWork
   public var added: [Added]
-  /// Where the files that were added are, only so that no copy is ever saved over one of them.
-  public var originals: [String]
+  /// The files that were added, as they are on this Mac, only so that no copy is ever saved over one of them.
+  public var originals: [Original]
   public var blanks: Blanks
+  /// Earlier work that may belong to this PDF. It was asked about, and nobody answered yet.
+  public var unanswered: [DocumentID]
   public var glance: WorkGlance
   /// Where the person was reading. Nil at the beginning of the document.
   public var place: Place?
@@ -42,16 +46,25 @@ public struct WorkState: Codable, Equatable, Sendable {
   }
 
   public init(
-    document: ContentDigest, work: SavedWork, added: [Added] = [], originals: [String] = [],
-    blanks: Blanks = Blanks(), glance: WorkGlance = WorkGlance(), place: Place? = nil
+    document: ContentDigest, work: SavedWork, added: [Added] = [], originals: [Original] = [],
+    blanks: Blanks = Blanks(), unanswered: [DocumentID] = [], glance: WorkGlance = WorkGlance(),
+    place: Place? = nil
   ) {
     self.document = document
     self.work = work
     self.added = added
     self.originals = originals
     self.blanks = blanks
+    self.unanswered = unanswered
     self.glance = glance
     self.place = place
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case version, document, work, added, blanks, unanswered, glance, place
+    case originals = "files"
+    /// Where they were, and nothing else about them. Only read.
+    case places = "originals"
   }
 
   public init(from decoder: any Decoder) throws {
@@ -64,16 +77,34 @@ public struct WorkState: Codable, Equatable, Sendable {
     document = try values.decode(ContentDigest.self, forKey: .document)
     work = try values.decode(SavedWork.self, forKey: .work)
     added = try values.decode([Added].self, forKey: .added)
-    // One that can't be a place protects nothing, and is no reason to refuse the work.
-    originals = (try values.decodeIfPresent([String].self, forKey: .originals) ?? [])
-      .prefix(Limits.pages * 2).filter { $0.hasPrefix("/") && $0.utf8.count <= PATH_MAX }
+    if let files = try values.decodeIfPresent([Original].self, forKey: .originals) {
+      originals = Array(files.prefix(Self.mostFiles))
+    } else {
+      // One that can't be a place protects nothing, and is no reason to refuse the work.
+      originals = (try values.decodeIfPresent([String].self, forKey: .places) ?? [])
+        .prefix(Self.mostFiles).compactMap(Original.init(path:))
+    }
     blanks = try values.decode(Blanks.self, forKey: .blanks)
+    unanswered = Array((try values.decodeIfPresent([DocumentID].self, forKey: .unanswered) ?? []).prefix(1_000))
     glance = try values.decode(WorkGlance.self, forKey: .glance)
     // One that can't be found is no reason to refuse the work either.
     let place = try? values.decodeIfPresent(Place.self, forKey: .place)
     self.place = place?.isUsable == true ? place : nil
     guard added.count <= Limits.pages * 2 else { throw Problem.savedWorkDamaged }
     try work.checkSize()
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var values = encoder.container(keyedBy: CodingKeys.self)
+    try values.encode(version, forKey: .version)
+    try values.encode(document, forKey: .document)
+    try values.encode(work, forKey: .work)
+    try values.encode(added, forKey: .added)
+    try values.encode(originals, forKey: .originals)
+    try values.encode(blanks, forKey: .blanks)
+    if !unanswered.isEmpty { try values.encode(unanswered, forKey: .unanswered) }
+    try values.encode(glance, forKey: .glance)
+    try values.encodeIfPresent(place, forKey: .place)
   }
 
   /// The same, when only the list of documents wants to know.
@@ -92,7 +123,8 @@ public struct WorkState: Codable, Equatable, Sendable {
   }
 }
 
-/// How a document stands, for the list of recent ones.
+/// How a document stands, for the list of recent ones and for recognising it. Everything that was added to it after
+/// the first version is optional.
 public struct WorkGlance: Codable, Equatable, Sendable {
   /// Whether anything was done. Otherwise it was only looked at.
   public var hasWork = false
@@ -105,8 +137,15 @@ public struct WorkGlance: Codable, Equatable, Sendable {
   public var cover: Data?
   /// Height divided by width of the first page.
   public var aspect = 792.0 / 612
-  /// The work on an older version of the same PDF that this one took everything from.
+  /// The work that this one took everything from: on an older version of the same PDF, or on one with the same
+  /// contents. As long as both lie in the same place, nobody needs to be shown both.
   public var continues: DocumentID?
+  /// When something was last done to it. Looking at it makes it the last one that was opened, and changes nothing here.
+  public var changedAt: Date?
+  /// The likeness of each page of the document itself, for knowing them again in another version of it.
+  public var pages: [PageLikeness?] = []
+  /// The document itself, if it has no file on this Mac because it was dropped without one.
+  public var file: AttachmentID?
 
   public init() {}
 
@@ -120,9 +159,13 @@ public struct WorkGlance: Codable, Equatable, Sendable {
     cover = try values.decodeIfPresent(Data.self, forKey: .cover)
     aspect = try values.decode(Double.self, forKey: .aspect)
     continues = try values.decodeIfPresent(DocumentID.self, forKey: .continues)
+    changedAt = try values.decodeIfPresent(Date.self, forKey: .changedAt)
+    pages = try values.decodeIfPresent([PageLikeness?].self, forKey: .pages) ?? []
+    file = try values.decodeIfPresent(AttachmentID.self, forKey: .file)
     guard [waiting, heldDetails, heldPages].allSatisfy({ (0...10_000_000).contains($0) }),
       (1 / Limits.pageSide...Limits.pageSide).contains(aspect),
-      sentAt.map({ abs($0.timeIntervalSinceReferenceDate) < 1e11 }) ?? true
+      [sentAt, changedAt].allSatisfy({ abs($0?.timeIntervalSinceReferenceDate ?? 0) < 1e11 }),
+      pages.count <= Limits.pages
     else { throw Problem.savedWorkDamaged }
   }
 }

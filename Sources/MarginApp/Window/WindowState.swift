@@ -20,8 +20,6 @@ final class WindowState {
   var model: DocumentModel?
   var recents: [RecentDocument] = []
   var isFullScreen = false
-  /// There is something on the open sheet that would be gone with it, such as a name on the pad.
-  var holdsWork = false
   /// Work that the person wants to forget without opening it, because its file is gone.
   var forgetting: KeptDocument?
 

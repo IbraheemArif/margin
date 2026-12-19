@@ -12,6 +12,7 @@ The PDFs themselves are never written to. There is no network code, no logging a
 | --- | --- |
 | [PROTECTION.md](PROTECTION.md) | What is protected and what isn't, where the key lives, what deleting can promise |
 | [FORMAT.md](FORMAT.md) | What is on disk, how a save works, what happens when something breaks |
+| [KEEPING.md](KEEPING.md) | How the app uses it: who holds what isn't safe yet, how a PDF is recognised, and how work gets to another version |
 | [MEASUREMENTS.md](MEASUREMENTS.md) | How fast it is, and how to measure it again |
 
 ## Using it
@@ -25,15 +26,12 @@ let store = try await PrivateStore.open(
 // A PDF was opened. Away from the main thread, because this reads every byte.
 let file = try OpenedFile(url: url, contents: data)
 
-switch try await store.find(file) {
-case .same(let document):
-  let work = try await store.resume(document.id, in: file, as: MyState.self)
+let match = try await store.find(file)
+if match.same.count == 1 {
+  let work = try await store.resume(match.same[0].id, in: file, as: MyState.self)
   show(work.restored)
-case .several(let documents): break       // Ask which one. It was open in two windows.
-case .sameContents(let documents): break  // Ask: go on with that work, start with a copy of it, or start empty.
-case .changed(let document): break        // Ask. The old work may not fit any more.
-case .none: break
 }
+// More than one: ask which. And there may be work in `match.sameContents` and `match.changed` to ask about.
 
 let work = try await store.begin(file, as: MyState.self) { status in /* .saved or .failed(problem) */ }
 work.update(state)                        // With every change, on the main thread. It never waits.
@@ -44,14 +42,17 @@ try await work.close()
 
 ### What each match allows
 
+`Match` has three lists, each with the last one saved first. It is all that is known about a file, and what is in one doesn't hide the others.
+
 | Match | It means | Then |
 | --- | --- | --- |
-| `same` | The same file with the same contents, also if it was renamed or moved on the same disk | `resume` |
-| `several` | The same, and there is more than one work on it, the last one saved first | Ask which one, then `resume` |
-| `sameContents` | A file with the same contents that can't be proven to be the same one. It may be a copy, the same file on another disk or written again, or the same blank form for another person, and nothing can tell these apart | Ask, then `resume` to go on with that work, `begin(copying:)` to leave the old work as it is, or `begin` |
+| `same` | The same file with the same contents, also if it was renamed or moved on the same disk | `resume`. If there is more than one, ask which |
+| `sameContents` | Files with the same contents that can't be proven to be the same one. It may be a copy, the same file on another disk or written again, or the same blank form for another person, and nothing can tell these apart | Ask, then `begin(copying:)` to leave the old work as it is, or `begin` |
 | `changed` | The same file, or another one in its place, with other contents | Ask, then `begin(copying:)` to take the work over, or `begin` |
 
-`resume` refuses a file with other contents, so work can't end up on the wrong one by mistake.
+`resume` refuses a file with other contents, so work can't end up on the wrong one by mistake. It takes one with the same contents, for when someone has shown where a document has gone.
+
+`begin(copying:)` saves nothing before the first `update`. The state it hands over may have to be made to fit the new file first, and until then it must not count.
 
 The proof for `same` is the number that the file system gave the file. The place alone is not enough: a blank form that is downloaded again for the next person gets the same name in the same folder. Two consequences:
 
@@ -64,11 +65,15 @@ A disk that was copied as a whole, block by block, has the same numbers as the f
 
 - **Quitting.** Return `terminateLater` from `applicationShouldTerminate`, call `flush()`, then reply. If it throws, something isn't saved, so say so before quitting. While `SaveStatus` is `failed`, don't allow sudden termination.
 - **A store that is deleted or replaced while the app runs.** The next call throws `storeReplaced`, once. What is open stays open and is saved to the store that is there from then on. Files that were added to it before are gone with the old store. Only forgetting ends an open document.
-- **Reports.** Show what `onReport` gets. It is also told about work that can't be read right now, which `find` and `documents` then leave out.
+- **Reports.** Show what `onReport` gets. It is also told about work that can't be read right now, which `find` and `documents` then leave out. If one is about a document or an added file, hand over the state of every open document once more: its window may have the only copy that is left.
+- **Work that may be older.** `Document.mayBeOlder` is true if the list of what was saved last was lost. Read it before `resume`, and say it when the document is opened.
+- **Forgetting.** If it throws `partlyForgotten`, something was deleted and can't be saved or opened any more, so close it, and say that not all of it is gone. Any other problem means that nothing was deleted. `PrivateStore.forgetEverything(at:keys:)` is for a store that doesn't open. Offer `deleteSetAside` while `hasSetAside` is true, because nothing of that can be chosen in a list.
 - **A lost key.** `open` throws `keyMissing` or `keyDoesNotFit` and touches nothing. Show the message. Open again with `ifKeyIsLost: .startAgain` only if the person agrees. It sets the old records aside.
-- **A refused key.** `keyRefused` means the person or macOS said no. Work without the store and offer to try again.
+- **An exchanged key.** A save throws `keyDoesNotFit` while another key is in the Keychain in the place of the store's own. Say so, and offer `putKeyBack`, which deletes the other one. It is tried again by itself, and does nothing before that.
+- **A refused key.** `keyRefused` means the person or macOS said no. Work without the store and offer to try again. An empty store opens without its key, and then the first save throws it. The Keychain isn't asked again before `askForKeyAgain`, because each time could put the same question on the screen.
+- **A disk that can't be written to.** `close` throws as long as a change isn't safe, and the document stays open. `abandon` lets go of it without that change, once the person has agreed. What was only opened closes without either.
 - **State from a newer version.** Put a version number in the state and throw when decoding one that is too new. The record is then left alone.
-- **Unused added files.** Call `keepOnly` right after opening, when no undo can need them any more.
+- **Unused added files.** Call `keepOnly` right after opening, when no undo can need them any more, and otherwise only for files that the last saved state doesn't name.
 - **Recent documents.** `documents()` has them, newest first. macOS keeps its own lists outside this store: the recent documents of `NSDocumentController` and the saved state of windows. Both hold file names in the clear, so the app has to leave them off or empty them when it forgets.
 - **Opening a recent document again.** `locate()` uses a security-scoped bookmark if macOS gave one, and otherwise an ordinary one that a sandboxed app can't open the file with after it was quit. On macOS 26.4 it gives one to an app that only has the entitlement for files the person chose, and the file can be read again after quitting, renaming and moving: `Scripts/check-files.sh` shows it. Older versions of macOS haven't been tried. If one needs it, `com.apple.security.files.bookmarks.app-scope` is the entitlement to add, and without it a recent document has to be shown to the app again.
 

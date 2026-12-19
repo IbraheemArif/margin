@@ -136,7 +136,9 @@ extension DocumentModel {
   public var copyToSend: CheckedCopy? {
     guard case .lastLook(let state) = sheet else { return nil }
     switch state {
-    case .ready, .attention(_, _, canSend: true): return checked
+    case .ready, .attention(_, _, canSend: true):
+      // It is put away when something else comes to the pages. Should that ever be forgotten, it still stays here.
+      return checked.flatMap { $0.pages.showTheSame(as: outgoingPages) ? $0 : nil }
     case .working, .failed, .attention: return nil
     }
   }
@@ -181,6 +183,7 @@ extension DocumentModel {
     guard let copy = copyToSend else { return }
     let words = Words.current.look
     do {
+      guard !isOpenSomewhere(file) else { throw Problem.wouldReplaceSource }
       try packet.save(copy.data, to: file)
       closeSheet()
       say(words.saved(file.deletingPathExtension().lastPathComponent))

@@ -9,7 +9,9 @@ let package = Package(
     .target(name: "MarginUI", resources: [.copy("Fonts")]),
     // Keeps a person's work, details and signatures, encrypted on this Mac.
     .target(name: "PrivateStore"),
-    .target(name: "MarginApp", dependencies: ["MarginCore", "MarginUI", "PrivateStore"]),
+    // Finds the places on a page where someone is meant to write.
+    .target(name: "FormReading"),
+    .target(name: "MarginApp", dependencies: ["FormReading", "MarginCore", "MarginUI", "PrivateStore"]),
     .executableTarget(name: "Margin", dependencies: ["MarginApp"]),
 
     // For developers only. Scripts/build-app.sh never puts any of these in the app.

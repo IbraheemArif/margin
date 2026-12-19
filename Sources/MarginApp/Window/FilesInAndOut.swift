@@ -99,18 +99,15 @@ extension DocumentWindowController {
     }
     model?.closeSheet()
     state.forgetting = nil
+    forget(gone)
+  }
+
+  private func forget(_ document: DocumentID) {
     Task {
-      do { try await onForget(gone) } catch {
-        let notice = Notice.notForgotten(error)
+      do { try await onForget(document) } catch {
+        let notice = Notice.notForgotten(error) { [weak self] in self?.forget(document) }
         if let model { model.show(notice) } else { state.say(notice) }
       }
     }
-  }
-
-  /// Deletes the work on the document that is open, and closes it, because there is nothing left to
-  /// show of it.
-  func forgetOpenDocument() async throws {
-    try await model?.forget()
-    putAway()
   }
 }

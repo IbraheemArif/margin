@@ -2,17 +2,26 @@ import SwiftUI
 
 /// What someone asked the app to forget.
 public enum ForgetRequest: Equatable, Sendable {
-  /// - Parameter isOpen: It is shown in a window, which is empty afterwards.
-  case document(name: String, isOpen: Bool = false)
-  /// - Parameter open: How many of the documents are.
-  case everything(documents: Int, signatures: Int, details: Int, open: Int = 0)
+  /// - Parameters:
+  ///   - isOpen: It is shown in a window, which is empty afterwards.
+  ///   - otherWork: How many other pieces of work on the same PDF go with it.
+  case document(name: String, isOpen: Bool = false, otherWork: Int = 0)
+  /// What can't be opened any more.
+  case setAside
+  /// - Parameters:
+  ///   - open: How many of the documents are.
+  ///   - hasSetAside: Something else is there that can't be opened any more.
+  ///   - isClosed: What was saved can't be opened right now, so nobody knows how much it is.
+  case everything(
+    documents: Int, signatures: Int, details: Int, open: Int = 0, hasSetAside: Bool = false, isClosed: Bool = false)
   /// One that is kept for signing.
   case signature
 
   var question: String {
     let words = Words.current.settings
     return switch self {
-    case .document(let name, _): words.forgetQuestion(name)
+    case .document(let name, _, _): words.forgetQuestion(name)
+    case .setAside: words.forgetSetAsideQuestion
     case .everything: words.everythingQuestion
     case .signature: words.signatureQuestion
     }
@@ -21,9 +30,12 @@ public enum ForgetRequest: Equatable, Sendable {
   var goes: [String] {
     let words = Words.current.settings
     return switch self {
-    case .document: words.forgetDocumentGoes
-    case .everything(let documents, let signatures, let details, _):
-      words.everythingGoes(documents, signatures, details)
+    case .document(_, _, let others):
+      words.forgetDocumentGoes + (others > 0 ? [words.forgetOtherWork(others)] : [])
+    case .setAside: words.forgetSetAsideGoes
+    case .everything(let documents, let signatures, let details, _, let hasSetAside, let isClosed):
+      (isClosed ? [words.everythingClosed] : []) + words.everythingGoes(documents, signatures, details)
+        + (hasSetAside ? [words.setAside] : [])
     case .signature: [words.signatureGoes]
     }
   }
@@ -31,8 +43,9 @@ public enum ForgetRequest: Equatable, Sendable {
   var stays: String {
     let words = Words.current.settings
     return switch self {
-    case .document(_, let isOpen): words.forgetDocumentStays(isOpen)
-    case .everything(_, _, _, let open): words.everythingStays(open)
+    case .document(_, let isOpen, _): words.forgetDocumentStays(isOpen)
+    case .setAside: words.forgetSetAsideStays
+    case .everything(_, _, _, let open, _, _): words.everythingStays(open)
     case .signature: words.signatureStays
     }
   }

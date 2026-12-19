@@ -21,13 +21,14 @@ public final class DocumentWork<State: Codable & Sendable>: Sendable {
     self.store = store
   }
 
-  /// Saves what was there again, unchanged, so that the document counts as the last one used and its
-  /// place is up to date if the file was moved.
-  init(_ saved: Data, _ session: Session, in store: PrivateStore) throws {
+  /// - Parameter isCopy: The state is that of another document. Nothing of it is saved before the first
+  ///   `update`, because it may have to be changed for this one first. Otherwise what was there is saved again,
+  ///   so that the document counts as the last one used and its place is up to date if the file was moved.
+  init(_ saved: Data, _ session: Session, in store: PrivateStore, isCopy: Bool) throws {
     restored = try decodeState(saved)
     self.session = session
     self.store = store
-    session.update { saved }
+    if !isCopy { session.update(isMade: false) { saved } }
   }
 
   deinit { session.closeWhenSaved() }
@@ -44,6 +45,10 @@ public final class DocumentWork<State: Codable & Sendable>: Sendable {
   /// Saves what is left and lets another window open the document. If it throws, nothing was given up
   /// and it can be called again.
   public func close() async throws { try await session.close() }
+
+  /// Lets another window open the document without the changes that couldn't be saved. Only for when the person
+  /// has agreed to that.
+  public func abandon() { session.end(.closed) }
 
   /// Keeps a copy of a file that the state refers to, such as a PDF whose pages were added. Put the
   /// result in the state. Cancelling the task stops it and leaves nothing behind.

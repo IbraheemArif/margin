@@ -25,8 +25,7 @@ extension DocumentModel {
 
   /// The signature was drawn. It is kept, and goes where it was wanted.
   public func keepSignature(_ strokes: [InkStroke]) {
-    guard Signature(StoredSignature(strokes: strokes)) != nil else { return }
-    person.add(strokes)
+    guard Signature(StoredSignature(strokes: strokes)) != nil, person.add(strokes) else { return }
     useNextSignature()
   }
 

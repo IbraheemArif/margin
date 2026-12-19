@@ -401,14 +401,14 @@ extension WindowTests {
         settle(0.01)
       }
       settle()
-      #expect(settings.state.holdsWork)
+      #expect(settings.state.hasInk)
       window.performClose(nil)
       settle()
       #expect(window.isVisible && settings.state.isSigning)
       answer = true
       window.performClose(nil)
       settle()
-      #expect(!window.isVisible && !settings.state.isSigning && !settings.state.holdsWork)
+      #expect(!window.isVisible && !settings.state.isSigning && !settings.state.hasInk)
     }
   }
 }

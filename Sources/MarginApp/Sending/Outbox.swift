@@ -7,13 +7,22 @@ import Foundation
 @MainActor
 public final class Outbox {
   private let root: URL
+  /// Those that nobody has taken.
   private var folders: [URL] = []
+  /// Those that somebody has, and may still be reading.
+  private var taken: [URL] = []
 
   /// Every window has its own.
   public init(in root: URL = Outbox.root) { self.root = root }
 
   public nonisolated static var root: URL {
     URL.temporaryDirectory.appending(path: "Copies", directoryHint: .isDirectory)
+  }
+
+  /// Whether a file is a copy of ours, which is gone when the app quits. Nobody else has files there.
+  nonisolated static func holds(_ file: URL) -> Bool {
+    let (root, place) = (root.resolvingSymlinksInPath().path, file.resolvingSymlinksInPath().path)
+    return place.hasPrefix(root + "/")
   }
 
   /// Writes a copy under a name that whoever receives it can make sense of.
@@ -52,12 +61,13 @@ public final class Outbox {
     return (plain.isEmpty ? "Copy" : String(plain.prefix(120))) + ".pdf"
   }
 
-  public var hasFiles: Bool { !folders.isEmpty }
+  /// Whether anything is there that is going to be deleted.
+  public var hasFiles: Bool { !folders.isEmpty || !taken.isEmpty }
 
   /// How long whoever takes a file has for reading it.
   static let patience = Duration.seconds(120)
 
-  /// Deletes what was handed over, after whoever took it has had time to read it.
+  /// Deletes what nobody has taken yet. With a delay it counts as taken, and whoever took it has that long to read it.
   public func empty(after delay: Duration = .zero) { delete(folders, after: delay) }
 
   /// The same for one file. Others may still be on their way.
@@ -66,12 +76,20 @@ public final class Outbox {
     delete(folders.filter { $0.standardizedFileURL == folder }, after: delay)
   }
 
+  /// Deletes everything at once, also what somebody is still reading. Only for when the document is forgotten.
+  func deleteAll() {
+    Self.delete(folders + taken)
+    (folders, taken) = ([], [])
+  }
+
   private func delete(_ gone: [URL], after delay: Duration) {
     folders.removeAll(where: gone.contains)
     guard delay > .zero else { return Self.delete(gone) }
+    taken += gone
     Task {
       try? await Task.sleep(for: delay)
       Self.delete(gone)
+      taken.removeAll(where: gone.contains)
     }
   }
 

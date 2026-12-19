@@ -52,12 +52,14 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   public var model: DocumentModel? { state.model }
   public var desk: DeskController? { stage?.desk }
   var onForget: (DocumentID) async throws -> Void = { _ in }
+  /// Whether a file is open in any window, or was added to what is open there.
+  var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Makes an empty window that can become a tab of this one.
   var onNewTab: () -> DocumentWindowController? = { nil }
   /// What the window shows or is about to show.
   private(set) var file: URL?
   /// The work someone asked for, until it is open.
-  private var wanted: Document?
+  private var wanted: WantedWork?
   /// It was made for one file, and has no use without it. Says what there is to say in another
   /// window and closes this one, or returns false if there is no other.
   var onGiveUp: ((DocumentWindowController, (DocumentWindowController) -> Notice?) -> Bool)?
@@ -98,7 +100,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
-        state: state, keeper: engines.keeper, desk: { [weak self] in self?.desk },
+        state: state, desk: { [weak self] in self?.desk },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(
@@ -201,10 +203,15 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// Whether a file can be opened here without putting another one away.
   var isFree: Bool { state.phase == .empty }
 
+  /// Whether it is this file that the window shows, and not an older version of it or another one that lay in its place.
   func shows(_ url: URL) -> Bool {
-    guard let file else { return false }
-    return file.isSameFile(as: url)
+    guard let file, file.isSameFile(as: url) else { return false }
+    guard let version = model?.file.version else { return true }
+    return version == FileVersion(url)
   }
+
+  /// Whether the window is about to show this work.
+  func isOpening(_ document: DocumentID) -> Bool { model == nil && wanted?.document.id == document }
 
   public func open(_ url: URL, password: String? = nil) {
     if password == nil { wanted = nil }
@@ -213,21 +220,28 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   /// Opens a document with the work that was done on it, also if its file was renamed or moved.
   func open(_ document: Document) {
-    wanted = document
+    wanted = WantedWork(document: document)
     state.unsayOpening()
     state.phase = .opening(document.title)
     opening = Task { [weak self] in
       // Looking for it can wait for a disk that has gone to sleep.
       let url = await Task.detached(priority: .userInitiated) { document.locate() }.value
       guard !Task.isCancelled, let self else { return }
-      if let url { self.read(url) } else { self.isMissing(document) }
+      if let url { self.read(url) } else { await self.lookInTheStore(for: document) }
     }
   }
 
   /// Someone showed where a document has gone.
   func open(_ document: Document, at url: URL) {
-    wanted = document
+    wanted = WantedWork(document: document, isShown: true)
     read(url)
+  }
+
+  /// What was dropped without a file has none on this Mac. It is kept with its work.
+  private func lookInTheStore(for document: Document) async {
+    let url = await engines.keeper.file(of: document)
+    guard !Task.isCancelled else { return }
+    if let url { open(document, at: url) } else { isMissing(document) }
   }
 
   private func read(_ url: URL, password: String? = nil) {
@@ -256,7 +270,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     case .locked: state.phase = .locked(url, isWrong: false, isOpening: false)
     case .wrongPassword: state.phase = .locked(url, isWrong: true, isOpening: false)
     default:
-      let document = wanted
+      let document = wanted?.document
       file = nil
       state.phase = .empty
       // It was found a moment ago, so what was found may have been a name without a file.
@@ -285,7 +299,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private func isOpenElsewhere(_ open: WorkIsOpen) {
     guard onOpenElsewhere(open.document) else {
       // Another copy of the app has it. The document itself can still be read here.
-      return show(OpenedDocument(file: open.file, found: .none, problem: StoreProblem.openElsewhere))
+      return show(OpenedDocument(file: open.file, found: FoundWork(), problem: StoreProblem.openElsewhere))
     }
     (file, wanted, state.phase) = (nil, nil, .empty)
     giveUp()
@@ -306,9 +320,18 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       if answer == .action {
         self?.chooseFile(for: document)
       } else {
-        self?.state.forgetting = KeptDocument(
-          id: document.id.description, name: document.title, detail: "")
+        self?.askToForget(document)
       }
+    }
+  }
+
+  private func askToForget(_ document: Document) {
+    let id = document.id.description
+    state.forgetting = KeptDocument(id: id, name: document.title, detail: "")
+    Task {
+      guard let family = try? await engines.keeper.work.family(of: document.id), state.forgetting?.id == id
+      else { return }
+      state.forgetting?.otherWork = max(family.count - 1, 0)
     }
   }
 
@@ -328,6 +351,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
     model.onPrint = { [weak self] in self?.showPrintPanel(for: $0) }
     model.onOpenElsewhere = { [weak self] in self?.onOpenElsewhere($0) ?? false }
+    model.isOpenSomewhere = { [weak self] in self?.isOpenSomewhere($0) ?? false }
     model.saver.onKept = { [weak self] in self?.onKept() }
     file = document.file.url
     wanted = nil
@@ -343,7 +367,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     stage.begin()
     window?.makeFirstResponder(stage.desk.view)
     // A document that is new here is among the recent ones from now on, also if nothing is done to it.
-    if case .none = document.found, document.problem == nil { model.keepSoon() }
+    if document.found.work == nil, document.found.question == nil, document.problem == nil { model.saver.touch() }
+    model.readLikenesses()
     onKept()
   }
 
@@ -379,13 +404,14 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// The window stays until what was done in it is safe, which takes a moment nobody notices. If it
   /// can't be saved, the person decides.
   public func windowShouldClose(_ sender: NSWindow) -> Bool {
-    if state.holdsWork, !Asking.mayCloseThePad() { return false }
-    guard let model, !model.saver.isSettled else { return true }
+    guard let model else { return true }
     guard closing == nil else { return false }
+    if model.hasInk, !Asking.mayLoseInk(isQuitting: false) { return false }
+    guard !model.saver.isSettled else { return true }
     closing = Task {
       let problem = await unsaved(within: Self.patience) { try await model.settle() }
       closing = nil
-      if let problem, engines.keeper.lasts, !Asking.mayCloseUnsaved(problem) { return }
+      if let problem, !Asking.mayCloseUnsaved(problem) { return }
       sender.close()
     }
     return false

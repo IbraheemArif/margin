@@ -102,7 +102,7 @@ struct Measurements {
       "Finding a file among \(count), after that", try await measure(50) { _ = try await store.find(wanted) },
       target: 10)
 
-    guard case .same(let document) = try await store.find(wanted) else { fail("It wasn't found.") }
+    guard let document = try await store.find(wanted).same.first else { fail("It wasn't found.") }
     let work = try await store.resume(document.id, in: wanted, as: State.self)
     let saves = try await measure(50) {
       work.update(state)

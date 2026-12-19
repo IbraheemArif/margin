@@ -71,7 +71,7 @@ struct PrivacyTests {
     try look()
   }
 
-  /// What can be learned without the key. If this changes, docs/PROTECTION.md has to change with it.
+  /// What can be learned without the key. If this changes, docs/storage/PROTECTION.md has to change with it.
   @Test func theNamesOnDiskAreOnlyNumbers() async throws {
     _ = try await fill(try await PrivateStore.manual(folder, keys))
     let all = try FileManager.default.subpathsOfDirectory(atPath: folder.store.path())
@@ -106,6 +106,7 @@ struct PrivacyTests {
       .keyMissing, .keyDoesNotFit, .keyRefused, .keychainFailed(-1), .readOnly, .diskFull, .busy, .diskFailed(5),
       .madeByNewerVersion, .notUnderstood, .cannotBeEncoded, .tooLarge, .openElsewhere, .contentsChanged,
       .noSuchDocument, .noSuchAttachment, .forgotten, .storeReplaced, .closed,
+      .partlyForgotten(.diskFailed(5), goesOn: true), .partlyForgotten(.diskFailed(5), goesOn: false),
     ]
     for what in Report.What.allCases {
       for why in Report.Why.allCases {

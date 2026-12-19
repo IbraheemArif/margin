@@ -15,7 +15,7 @@ struct MatchTests {
   @Test func findsNothingForANewFile() async throws {
     let store = try await PrivateStore.manual(folder, keys)
     try await store.keep("mine", on: folder.pdf("one", as: "one.pdf"))
-    #expect(try await store.find(opened(folder.pdf("two", as: "two.pdf"))).isNone)
+    #expect(try await store.find(opened(folder.pdf("two", as: "two.pdf"))).isEmpty)
   }
 
   @Test func findsAFileAgainAfterItWasRenamedAndMoved() async throws {
@@ -23,12 +23,12 @@ struct MatchTests {
     let store = try await PrivateStore.manual(folder, keys)
     let id = try await store.keep("mine", on: original)
     try files.moveItem(at: original, to: url("renamed.pdf"))
-    #expect(try await store.find(opened(url("renamed.pdf"))).same == id)
+    #expect(try await store.find(opened(url("renamed.pdf"))).same.map(\.id) == [id])
 
     try files.createDirectory(at: url("sub"), withIntermediateDirectories: true)
     try files.moveItem(at: url("renamed.pdf"), to: url("sub/renamed.pdf"))
     let again = try await PrivateStore.manual(folder, keys)
-    #expect(try await again.find(opened(url("sub/renamed.pdf"))).same == id)
+    #expect(try await again.find(opened(url("sub/renamed.pdf"))).same.map(\.id) == [id])
     #expect(try await again.text(on: url("sub/renamed.pdf")) == "mine")
     // Opening it there updated the name and the place.
     #expect(try await again.documents().first?.name == "renamed.pdf")
@@ -46,7 +46,7 @@ struct MatchTests {
     let id = try await store.keep("mine", on: original)
     if how == "deleted first" { try files.removeItem(at: original) }
     try Data("one".utf8).write(to: original, options: .atomic)
-    #expect(try await store.find(opened(original)).sameContents == [id])
+    #expect(try await store.find(opened(original)).sameContents.map(\.id) == [id])
     #expect(try await store.text(on: original) == nil)
 
     // One answer is enough.
@@ -61,11 +61,11 @@ struct MatchTests {
     try files.copyItem(at: file, to: copy)
     let store = try await PrivateStore.manual(folder, keys)
     let first = try await store.keep("first", on: file)
-    #expect(try await store.find(opened(file)).same == first)
+    #expect(try await store.find(opened(file)).same.map(\.id) == [first])
     let second = try await store.keep("second", on: file)
-    #expect(try await store.find(opened(file)).several == [second, first])
+    #expect(try await store.find(opened(file)).same.map(\.id) == [second, first])
     // The copy isn't that file, whichever of the two is meant.
-    #expect(try await store.find(opened(copy)).sameContents == [second, first])
+    #expect(try await store.find(opened(copy)).sameContents.map(\.id) == [second, first])
     try await store.forget(second)
     #expect(try await store.text(on: file) == "first")
   }
@@ -78,17 +78,17 @@ struct MatchTests {
     try files.copyItem(at: hers, to: his)
     let store = try await PrivateStore.manual(folder, keys)
     let herWork = try await store.keep("hers", on: hers)
-    #expect(try await store.find(opened(his)).sameContents == [herWork])
+    #expect(try await store.find(opened(his)).sameContents.map(\.id) == [herWork])
 
     let hisWork = try await store.keep("his", on: his)
-    #expect(try await store.find(opened(hers)).same == herWork)
-    #expect(try await store.find(opened(his)).same == hisWork)
+    #expect(try await store.find(opened(hers)).same.map(\.id) == [herWork])
+    #expect(try await store.find(opened(his)).same.map(\.id) == [hisWork])
     #expect(try await store.text(on: hers) == "hers")
 
     // Also once hers is gone and another copy turns up.
     try files.removeItem(at: hers)
     let third = try folder.pdf("form", as: "third.pdf")
-    let found = try #require(try await store.find(opened(third)).sameContents)
+    let found = try await store.find(opened(third)).sameContents.map(\.id)
     #expect(Set(found) == [herWork, hisWork])
   }
 
@@ -101,10 +101,10 @@ struct MatchTests {
     let handle = try FileHandle(forWritingTo: original)
     try handle.write(contentsOf: Data("ONE".utf8))
     try handle.close()
-    #expect(try await store.find(opened(original)).changed == id)
+    #expect(try await store.find(opened(original)).changed.map(\.id) == [id])
     try Data("another document".utf8).write(to: original, options: .atomic)
     let changed = try opened(original)
-    #expect(try await store.find(changed).changed == id)
+    #expect(try await store.find(changed).changed.map(\.id) == [id])
 
     await #expect(throws: StoreProblem.contentsChanged) {
       _ = try await store.resume(id, in: changed, as: Work.self)
@@ -112,12 +112,63 @@ struct MatchTests {
     // New work on the new contents, next to the old work.
     let second = try await store.keep("new", on: original)
     #expect(second != id)
-    #expect(try await store.find(opened(original)).same == second)
+    #expect(try await store.find(opened(original)).same.map(\.id) == [second])
     #expect(try await store.documents().count == 2)
 
     // Back to the old contents, back to the old work, as soon as someone says that it is the same file.
     try Data("one".utf8).write(to: original, options: .atomic)
-    #expect(try await store.find(opened(original)).sameContents == [id])
+    #expect(try await store.find(opened(original)).sameContents.map(\.id) == [id])
+  }
+
+  /// What is known doesn't hide the rest. Only the app can tell which of it was ever worked on, or asked about.
+  @Test func tellsOfEveryWorkThatMayBelongToAFile() async throws {
+    let file = try folder.pdf("version 1")
+    let copy = url("copy.pdf")
+    try files.copyItem(at: file, to: copy)
+    let store = try await PrivateStore.manual(folder, keys)
+    let first = try await store.keep("first", on: file)
+    try Data("version 2".utf8).write(to: file)
+    let second = try await store.keep("second", on: file)
+    try Data("version 3".utf8).write(to: file)
+    #expect(try await store.find(opened(file)).changed.map(\.id) == [second, first], "the last one saved first")
+
+    try Data("version 1".utf8).write(to: file)
+    let onCopy = try await store.keep("on the copy", on: copy)
+    let match = try await store.find(opened(file))
+    #expect(match.same.map(\.id) == [first])
+    #expect(match.sameContents.map(\.id) == [onCopy])
+    #expect(match.changed.map(\.id) == [second])
+  }
+
+  /// Most apps write a new file and put it in the place of the old one. So another number doesn't mean that it is
+  /// another document, and the same place doesn't mean that it is the same one.
+  @Test func aNewVersionOftenIsAnotherFile() async throws {
+    let store = try await PrivateStore.manual(folder, keys)
+    let file = try folder.pdf("version 1")
+    try await store.keep("mine", on: file)
+    let before = try #require(try await store.documents().first)
+    try Data("version 2".utf8).write(to: file, options: .atomic)
+    try await store.keep("more", on: file)
+    let after = try #require(try await store.documents().first)
+    #expect(!before.isSameFile(as: after) && before.isInSamePlace(as: after))
+    #expect(try !before.isSameFile(as: opened(file)) && !before.holdsTheSame(as: opened(file)))
+    try files.moveItem(at: file, to: url("filed.pdf"))
+    try await store.resume(after.id, in: opened(url("filed.pdf")), as: Work.self).close()
+    let filed = try #require(try await store.documents().first)
+    #expect(filed.isSameFile(as: after) && !filed.isInSamePlace(as: before))
+  }
+
+  /// A bookmark goes by the place first. So whether the first file can still be found doesn't tell whether the one that is
+  /// open now is a copy of it.
+  @Test func aFileThatWasFiledAwayIsFoundUnlessAnotherLiesInItsPlace() async throws {
+    let store = try await PrivateStore.manual(folder, keys)
+    let file = try folder.pdf("form")
+    try await store.keep("hers", on: file)
+    let document = try #require(try await store.documents().first)
+    try files.moveItem(at: file, to: url("filed.pdf"))
+    #expect(document.locate()?.lastPathComponent == "filed.pdf")
+    _ = try folder.pdf("form")
+    #expect(document.locate()?.lastPathComponent == "a.pdf")
   }
 
   @Test func noticesASingleChangedByte() async throws {
@@ -128,7 +179,7 @@ struct MatchTests {
     let id = try await store.keep("mine", on: original)
     contents[19_999_999] = 8
     try contents.write(to: original)
-    #expect(try await store.find(opened(original)).changed == id)
+    #expect(try await store.find(opened(original)).changed.map(\.id) == [id])
   }
 
   @Test func prefersTheFileItselfOverItsOldPlace() async throws {
@@ -141,8 +192,8 @@ struct MatchTests {
     try files.moveItem(at: first, to: url("x"))
     try files.moveItem(at: second, to: first)
     try files.moveItem(at: url("x"), to: second)
-    #expect(try await store.find(opened(first)).same == secondWork)
-    #expect(try await store.find(opened(second)).same == firstWork)
+    #expect(try await store.find(opened(first)).same.map(\.id) == [secondWork])
+    #expect(try await store.find(opened(second)).same.map(\.id) == [firstWork])
   }
 
   @Test func sameNameOnAnotherDiskIsAnotherPlace() throws {
@@ -163,7 +214,7 @@ struct MatchTests {
     let store = try await PrivateStore.manual(folder, keys)
     let id = try await store.keep("mine", on: original)
     try files.createSymbolicLink(at: url("link.pdf"), withDestinationURL: original)
-    #expect(try await store.find(opened(url("link.pdf"))).same == id)
+    #expect(try await store.find(opened(url("link.pdf"))).same.map(\.id) == [id])
   }
 
   @Test func stopsReadingWhenItIsCancelled() async throws {

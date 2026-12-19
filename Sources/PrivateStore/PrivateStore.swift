@@ -112,6 +112,14 @@ public actor PrivateStore {
 
   // MARK: Documents
 
+  /// Asks the Keychain for the key again, the next time it is needed. macOS or the person refused it once, and
+  /// nothing here asks twice by itself.
+  public func askForKeyAgain() { records.askForKeyAgain() }
+
+  /// Puts the key of this store back into the Keychain after a save threw `keyDoesNotFit`, and deletes the one that is
+  /// in its place. Only if the person asked for it.
+  public func putKeyBack() throws { try locked { _ in try records.putKeyBack() } }
+
   /// Looks for saved work for a file. It never changes anything, and it never guesses: see `Match`. Work
   /// that can't be read right now is not found. `onReport` is told about it.
   public func find(_ file: OpenedFile) throws -> Match {
@@ -171,11 +179,15 @@ public actor PrivateStore {
         throw error
       }
     }
-    return try work(saved, session)
+    return try work(saved, session, isCopy: false)
   }
 
   /// Starts work on a file with a copy of the work on another one, which stays as it is. This is also
   /// the way to take work over to a file whose contents changed, once the person has agreed.
+  ///
+  /// Nothing of it is there before the first `update`. So if the app is stopped before the state was made to fit
+  /// its new file, it is as if nobody had asked for it. Files that were added to the other one and can't be read
+  /// any more are missing here too: ask `attachments`.
   public func begin<State>(
     _ file: OpenedFile, copying other: DocumentID, as state: State.Type = State.self,
     onStatus: @escaping @Sendable (SaveStatus) -> Void = { _ in }
@@ -196,11 +208,16 @@ public actor PrivateStore {
     }
     do {
       for id in used {
-        let attachment = try await attachment(id, of: other.value)
-        // The copy keeps the same names for them, because the state refers to them by those.
-        try await attach(attachment.contents, named: attachment.name, as: id, to: session)
+        do {
+          let attachment = try await attachment(id, of: other.value)
+          // The copy keeps the same names for them, because the state refers to them by those.
+          try await attach(attachment.contents, named: attachment.name, as: id, to: session)
+        } catch let problem as StoreProblem where problem.isGone {
+          // It has been reported.
+          continue
+        }
       }
-      return try work(saved, session)
+      return try work(saved, session, isCopy: true)
     } catch {
       if session.isKnown { try? forget(DocumentID(session.id)) }
       session.end(.closed)
@@ -208,9 +225,14 @@ public actor PrivateStore {
     }
   }
 
-  private func work<State>(_ saved: Data, _ session: Session) throws -> DocumentWork<State> {
+  /// Reads a file that was added to a document, without opening the document.
+  public nonisolated func attachment(_ id: AttachmentID, of document: DocumentID) async throws -> Attachment {
+    try await attachment(id, of: document.value)
+  }
+
+  private func work<State>(_ saved: Data, _ session: Session, isCopy: Bool) throws -> DocumentWork<State> {
     do {
-      return try DocumentWork(saved, session, in: self)
+      return try DocumentWork(saved, session, in: self, isCopy: isCopy)
     } catch {
       session.end(.closed)
       throw error
@@ -243,23 +265,37 @@ public actor PrivateStore {
   // MARK: Forgetting
 
   /// Deletes the work on a document, the files added to it, and anything of it that was set aside. If
-  /// it is open here, it stops being saved. docs/PROTECTION.md says what deleting can't promise.
-  public func forget(_ document: DocumentID) throws {
-    let id = document.value
+  /// it is open here, it stops being saved. docs/storage/PROTECTION.md says what deleting can't promise.
+  public func forget(_ document: DocumentID) throws { try forget([document]) }
+
+  /// The same for several that belong together. Either all of them go or none does, also if the app is stopped in
+  /// the middle: what was begun is finished when the store is next opened. If it throws `partlyForgotten`, they can't
+  /// be opened or saved any more, and something of them is still on the disk.
+  public func forget(_ documents: [DocumentID]) throws {
     try locked { ledger in
-      let open = sessions[id]?.session.flatMap { $0.ended == nil ? $0 : nil }
-      // Open here is fine. Open in another process is not, because it would go on as if it was there.
-      let claim = open == nil ? try records.claim(id) : nil
-      defer { claim?.removeFile() }
-      guard !ledger.ids(of: id).isEmpty else {
-        // It was opened and never changed, so there is nothing to delete.
-        guard let open else { throw StoreProblem.noSuchDocument }
-        open.end(.forgotten)
-        return
+      var claims: [FileLock] = []
+      defer { for claim in claims { claim.removeFile() } }
+      var open: [Session] = []
+      var found: [UUID] = []
+      for id in Set(documents.map(\.value)) {
+        // Open here is fine. Open in another process is not, because it would go on as if it was there.
+        if let session = sessions[id]?.session, session.ended == nil {
+          open.append(session)
+        } else if let claim = try records.claim(id) {
+          claims.append(claim)
+        }
+        found += ledger.ids(of: id)
       }
-      cards[id] = nil
-      try records.remove(ledger.ids(of: id), &ledger)
-      open?.end(.forgotten)
+      // One that was opened and never changed has nothing to delete.
+      guard !found.isEmpty || !open.isEmpty else { throw StoreProblem.noSuchDocument }
+      var left: StoreProblem?
+      do { try records.remove(found, &ledger) } catch let problem as StoreProblem {
+        guard case .partlyForgotten = problem else { throw problem }
+        left = problem
+      }
+      for document in documents { cards[document.value] = nil }
+      for session in open { session.end(.forgotten) }
+      if let left { throw left }
     }
   }
 
@@ -269,9 +305,32 @@ public actor PrivateStore {
     try records.forgetEverything(onceDecided: endAll)
   }
 
+  /// The same for a store that doesn't open, because its key is gone or refused, or because a newer version made it.
+  ///
+  /// - Parameter mayAskForKey: False if the Keychain has just refused it. Each time could put the same question on the
+  ///   screen.
+  public static func forgetEverything(at folder: URL, keys: any KeyKeeper, mayAskForKey: Bool = true) async throws {
+    try await forgetEverything(at: folder, keys: keys, mayAskForKey: mayAskForKey, options: Options())
+  }
+
+  package static func forgetEverything(
+    at folder: URL, keys: any KeyKeeper, mayAskForKey: Bool = true, options: Options
+  ) async throws {
+    try await PrivateStore(folder, keys, options) { _ in }.forgetUnopened(mayAskForKey)
+  }
+
+  private func forgetUnopened(_ mayAskForKey: Bool) throws {
+    try records.forgetEverything(mayAskForKey: mayAskForKey, onceDecided: endAll)
+  }
+
   /// What was set aside, so the person can be told that it is still there.
   public func setAside() throws -> [Report] {
     try records.setAside()
+  }
+
+  /// Whether there is anything for `deleteSetAside` to delete.
+  public func hasSetAside() throws -> Bool {
+    try locked { try records.hasSetAside($0) }
   }
 
   /// Deletes what was set aside, with the files that were added to a document that was. A document that
@@ -282,15 +341,19 @@ public actor PrivateStore {
 
   // MARK: For open documents
 
-  func save(_ state: Data, of session: Session) throws {
+  /// - Parameter isRepeated: Nothing was changed since it was opened.
+  func save(_ state: Data, of session: Session, isRepeated: Bool) throws {
     try locked { ledger in
       try check(session, ledger)
       let card = Card(
         place: session.file.place, contents: session.file.contents, byteCount: session.file.byteCount,
         savedAt: options.now())
-      let revision = try records.write(.document, session.id, front: encode(card), body: state, &ledger)
+      let revision = try records.write(
+        .document, session.id, front: encode(card), body: state, isRepeated: isRepeated, &ledger)
       session.isKnown = true
-      cards[session.id] = Document(id: DocumentID(session.id), card: card, revision: revision)
+      cards[session.id] = Document(
+        id: DocumentID(session.id), card: card, revision: revision,
+        mayBeOlder: ledger.entries[session.id]?.mayBeOlder == true)
     }
   }
 
@@ -478,10 +541,11 @@ public actor PrivateStore {
         continue
       }
       do {
-        let found = try records.read(id, .document, &ledger) { record in
-          Document(
-            id: DocumentID(id), card: try decode(Card.self, try record.front()), revision: record.header.revision)
+        let read = try records.read(id, .document, &ledger) {
+          (try decode(Card.self, try $0.front()), $0.header.revision)
         }
+        let mayBeOlder = ledger.entries[id]?.mayBeOlder == true
+        let found = read.map { Document(id: DocumentID(id), card: $0, revision: $1, mayBeOlder: mayBeOlder) }
         if let found { documents.append(found) }
         cards[id] = found
       } catch StoreProblem.unreadable {

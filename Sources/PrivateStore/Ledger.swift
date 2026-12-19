@@ -27,6 +27,9 @@ struct Ledger: Codable, Equatable, Sendable {
     /// What the next version will say. It is known before that version is written, so that after a crash
     /// a version the list didn't get to hear of can be told from a real one of another time.
     var next: UInt64? = .random(in: .min ... .max)
+    /// True if the list had to be made again, and nothing proves that this is the last version. It stays until
+    /// somebody changes the record. Nil otherwise, and in lists from before that was noted.
+    var mayBeOlder: Bool?
 
     /// The kind of a record that couldn't be read when the list was made again.
     static let unread: UInt8 = 0
@@ -61,6 +64,28 @@ struct Ledger: Codable, Equatable, Sendable {
       store = UUID(uuid: bytes)
     }
     self.counter = (counter >> 32 &+ 1) << 32
+  }
+
+  /// What this list says about a record that is there, for when the one after it is lost. It may not be the last list,
+  /// but whatever it had counted by then it knows.
+  ///
+  /// Returns whether it is the very version that this list names. Throws if it was replaced or deleted before this list
+  /// was written. A later one may be from another copy of the app, and isn't held against it.
+  func knows(_ header: Header) throws(Unreadable) -> Bool {
+    guard let entry = entries[header.id], entry.state == .present else {
+      if header.revision <= counter { throw .unexpected }
+      return false
+    }
+    guard entry.kind != Entry.unread else { return false }
+    switch entry.fit(header) {
+    case .current: return true
+    // Another copy of the app may have saved more than once since.
+    case .next: return false
+    case .older: throw .older
+    case .stranger:
+      if header.revision <= counter { throw .unexpected }
+      return false
+    }
   }
 
   /// How often it was made again.

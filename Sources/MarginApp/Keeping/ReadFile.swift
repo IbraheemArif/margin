@@ -12,6 +12,11 @@ public struct ReadFile: Sendable {
   let digest: ContentDigest
   /// It needed a password, so nobody should see anything of it without one.
   let isLocked: Bool
+  /// Which version of the file was read. Another app may put a new one in its place meanwhile.
+  let version: FileVersion?
+  /// Everything in it, if it has no file of its own on this Mac: it was dropped without one, and what was read is only a
+  /// copy that is deleted when the app quits.
+  let contents: (digest: ContentDigest, data: Data)?
   private let file: SourceFile?
   var isPhoto: Bool { file == nil }
 
@@ -23,24 +28,28 @@ public struct ReadFile: Sendable {
     isLocked = password != nil
     let isOpen = url.startAccessingSecurityScopedResource()
     defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
+    // Asked first. If it changes while it is read, it is another one.
+    version = FileVersion(url)
     if try url.isPDF {
       let file = try SourceFile(opening: url, password: password)
       (self.file, digest, packet) = (file, file.digest, Packet(file))
       opened = try OpenedFile(url: url, contents: file.contents)
+      contents = Outbox.holds(url) ? (file.digest, file.contents) : nil
       return
     }
     let data = try Data(readingLimited: url)
     let picture = try PagePicture(readingPhoto: data)
     var packet = try Packet([picture])
-    packet.protect(url)
+    packet.protect(Original(url, holding: data, shownAs: picture))
     (file, digest, self.packet) = (nil, picture.digest, packet)
     opened = try OpenedFile(url: url, contents: data)
+    contents = Outbox.holds(url) ? (ContentDigest(of: data), data) : nil
   }
 
   /// Puts work back on its pages. `added` has the files and photos that were put among them, and
-  /// `originals` says where those came from.
+  /// `originals` says which files those came from.
   func packet(
-    with work: SavedWork, added: [(name: String, contents: Data)], originals: [String]
+    with work: SavedWork, added: [(name: String, contents: Data)], originals: [Original]
   ) throws -> Packet {
     var files = [file].compactMap { $0 }
     var pictures = Dictionary(
@@ -58,8 +67,40 @@ public struct ReadFile: Sendable {
       }
     }
     var packet = try Packet(restoring: work, files: files, pictures: pictures)
-    if file == nil { packet.protect(url) }
-    for path in originals { packet.protect(URL(filePath: path)) }
+    for file in originals + (isPhoto ? self.packet.originals : []) { packet.protect(file) }
     return packet
+  }
+
+  /// What each of its pages says, for knowing them again in another version.
+  func likenesses() throws -> [PageLikeness?] {
+    try packet.pages.map { page in
+      try Task.checkCancellation()
+      return PageLikeness(page)
+    }
+  }
+
+  /// Whether any of its pages is one of these. The first one mostly is.
+  func hasPage(in known: Set<PageLikeness>) throws -> Bool {
+    try packet.pages.contains { page in
+      try Task.checkCancellation()
+      return PageLikeness(page).map(known.contains) ?? false
+    }
+  }
+}
+
+/// Which file it is, and whether something else was written to it since.
+struct FileVersion: Equatable, Sendable {
+  private let device: dev_t
+  private let number: ino_t
+  private let size: off_t
+  private let seconds: Int
+  private let fraction: Int
+
+  /// Nil if there is none, or if nobody may look at it.
+  init?(_ url: URL) {
+    var facts = stat()
+    guard stat(url.resolvingSymlinksInPath().path, &facts) == 0 else { return nil }
+    (device, number, size) = (facts.st_dev, facts.st_ino, facts.st_size)
+    (seconds, fraction) = (facts.st_mtimespec.tv_sec, facts.st_mtimespec.tv_nsec)
   }
 }

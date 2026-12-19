@@ -10,9 +10,13 @@ extension DocumentModel {
 
   /// Reads the pages that haven't been read yet, or look different since.
   func readNewPages() {
-    let new = packet.pages.filter { readLooks[$0.id] != $0.look }
+    var new = packet.pages.filter { readLooks[$0.id] != $0.look }
     guard !new.isEmpty else { return }
+    if let here = new.firstIndex(where: { $0.id == currentPage }) { new = Array(new[here...] + new[..<here]) }
     for page in new { readLooks[page.id] = page.look }
+    // What was filled in before is gone on with.
+    if packet.pages.contains(where: { $0.marks.contains { $0.answer != nil } }) { blanksAreAsked = true }
+    let isAsked = blanksAreAsked
     let before = reading
     // Reading hundreds of pages must not slow down drawing the one that is looked at.
     reading = Task(priority: .utility) { [engines, weak self] in
@@ -20,7 +24,7 @@ extension DocumentModel {
       for page in new {
         guard !Task.isCancelled else { return }
         do {
-          let found = try await engines.forms.blanks(on: page)
+          let found = try await engines.forms.read(page, isAsked: isAsked)
           self?.take(found, on: page.id)
         } catch { self?.readLooks[page.id] = nil }
       }
@@ -28,7 +32,23 @@ extension DocumentModel {
     }
   }
 
-  private func take(_ found: [FormBlank], on page: Page.ID) {
+  /// Someone wants to fill something in, so every blank is shown, and looked for where that was put off. What is in
+  /// view comes first.
+  func askForBlanks() {
+    guard !blanksAreAsked else { return }
+    blanksAreAsked = true
+    for page in unreadForms { readLooks[page] = nil }
+    unreadForms = []
+    readNewPages()
+  }
+
+  /// Whether what was found is shown. On a letter or a report nobody wants to see where a rule thinks one could write.
+  private var showsBlanks: Bool { blanksAreAsked || !clearForms.isEmpty }
+
+  private func take(_ read: FormPage, on page: Page.ID) {
+    if read.isLeftOut { unreadForms.insert(page) } else { unreadForms.remove(page) }
+    if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
+    let found = read.blanks
     let before = blanks[page]
     guard before != found else { return }
     blanks[page] = found
@@ -49,7 +69,7 @@ extension DocumentModel {
   /// The blanks on a page with what the person said about them.
   public func blanks(on page: Page.ID) -> [FormBlank] {
     let ignored = blankChanges.ignored[page] ?? []
-    let found = (blanks[page] ?? []).filter { !ignored.contains($0.id) }
+    let found = showsBlanks ? (blanks[page] ?? []).filter { !ignored.contains($0.id) } : []
     guard let added = blankChanges.added[page], let shown = self.page(page) else { return found }
     return found
       + added.map { blank in

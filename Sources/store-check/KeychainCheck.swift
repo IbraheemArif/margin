@@ -39,7 +39,7 @@ func checkKeychain(_ action: String, service: String) async throws {
     work.update(CheckState(number: 7))
     try await work.close()
     let second = try await PrivateStore.open(at: folder, keys: keychain)
-    guard case .same(let document) = try await second.find(opened(file.path())) else { fail("Not found") }
+    guard let document = try await second.find(opened(file.path())).same.first else { fail("Not found") }
     let found = try await second.resume(document.id, in: opened(file.path()), as: CheckState.self).restored
     say("store: saved and found \(found?.number ?? 0), its file can be found again: \(document.locate() != nil)")
     try await second.forgetEverything()

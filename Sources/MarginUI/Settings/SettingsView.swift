@@ -8,13 +8,18 @@ public struct KeptDocument: Identifiable, Equatable, Sendable {
   public var detail: String
   /// A window shows it, and would close it if it were forgotten.
   public var isOpen: Bool
+  /// How many other pieces of work on the same PDF would be forgotten with it.
+  public var otherWork: Int
 
-  public init(id: String, name: String, detail: String, isOpen: Bool = false) {
+  public init(id: String, name: String, detail: String, isOpen: Bool = false, otherWork: Int = 0) {
     self.id = id
     self.name = name
     self.detail = detail
     self.isOpen = isOpen
+    self.otherWork = otherWork
   }
+
+  public var request: ForgetRequest { .document(name: name, isOpen: isOpen, otherWork: otherWork) }
 }
 
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
@@ -40,10 +45,13 @@ public struct SettingsView: View {
   @Binding private var fields: [DetailField]
   private let signatures: [KeptSignature]
   private let documents: [KeptDocument]
+  private let hasSetAside: Bool
   private let lastsAfterQuitting: Bool
   private let onNewSignature: () -> Void
   private let onDeleteSignature: (KeptSignature.ID) -> Void
+  private let onAskToForget: (KeptDocument.ID) -> Void
   private let onForget: (KeptDocument.ID) -> Void
+  private let onForgetSetAside: () -> Void
   private let onForgetEverything: () -> Void
 
   @Themed private var theme
@@ -53,6 +61,7 @@ public struct SettingsView: View {
   private struct Asking: Equatable {
     enum Thing: Equatable {
       case everything
+      case setAside
       case document(KeptDocument.ID)
       case signature(KeptSignature.ID)
     }
@@ -62,22 +71,31 @@ public struct SettingsView: View {
   }
 
   /// - Parameters:
-  ///   - lastsAfterQuitting: False if everything kept is gone when the app quits, which it then says.
+  ///   - hasSetAside: Something is there that can't be opened any more. It has a row of its own.
+  ///   - lastsAfterQuitting: False if everything kept is gone when the app quits, which it then says. What was saved
+  ///     before can't be opened then, and can still be forgotten.
+  ///   - onAskToForget: Called when someone is asked about a document. It takes a moment to find out what else goes with
+  ///     it, and the sheet says it as soon as `documents` does.
   ///   - onForget: Called after the person has read what goes and agreed. Really delete it.
   public init(
     section: Binding<SettingsSection>, fields: Binding<[DetailField]>, signatures: [KeptSignature],
-    documents: [KeptDocument], lastsAfterQuitting: Bool = true, onNewSignature: @escaping () -> Void,
-    onDeleteSignature: @escaping (KeptSignature.ID) -> Void, onForget: @escaping (KeptDocument.ID) -> Void,
-    onForgetEverything: @escaping () -> Void
+    documents: [KeptDocument], hasSetAside: Bool = false, lastsAfterQuitting: Bool = true,
+    onNewSignature: @escaping () -> Void,
+    onDeleteSignature: @escaping (KeptSignature.ID) -> Void,
+    onAskToForget: @escaping (KeptDocument.ID) -> Void = { _ in }, onForget: @escaping (KeptDocument.ID) -> Void,
+    onForgetSetAside: @escaping () -> Void = {}, onForgetEverything: @escaping () -> Void
   ) {
     _section = section
     _fields = fields
     self.signatures = signatures
     self.documents = documents
+    self.hasSetAside = hasSetAside
     self.lastsAfterQuitting = lastsAfterQuitting
     self.onNewSignature = onNewSignature
     self.onDeleteSignature = onDeleteSignature
+    self.onAskToForget = onAskToForget
     self.onForget = onForget
+    self.onForgetSetAside = onForgetSetAside
     self.onForgetEverything = onForgetEverything
   }
 
@@ -102,10 +120,11 @@ public struct SettingsView: View {
         if let asking {
           Veil { self.asking = nil }
             .transition(.opacity)
-          ForgetSheet(request: asking.request) {
+          ForgetSheet(request: request(asking)) {
             self.asking = nil
             switch asking.thing {
             case .everything: onForgetEverything()
+            case .setAside: onForgetSetAside()
             case .document(let id): onForget(id)
             case .signature(let id): onDeleteSignature(id)
             }
@@ -120,6 +139,11 @@ public struct SettingsView: View {
     .animation(theme.animation(.hover), value: section)
     .frame(width: Self.size.width, height: Self.size.height)
     .background(Palette.desk.color)
+  }
+
+  private func request(_ asking: Asking) -> ForgetRequest {
+    guard case .document(let id) = asking.thing else { return asking.request }
+    return documents.first { $0.id == id }?.request ?? asking.request
   }
 
   private var sections: some View {
@@ -177,7 +201,9 @@ public struct SettingsView: View {
   private var keptPage: some View {
     let words = Words.current.settings
     let details = fields.count { !$0.value.isEmpty }
-    let isEmpty = documents.isEmpty && signatures.isEmpty && details == 0
+    let canList = !documents.isEmpty || !signatures.isEmpty || details > 0
+    // If nothing lasts, something was saved before that can't be listed, and that is what someone may want to be rid of.
+    let isEmpty = !canList && !hasSetAside && lastsAfterQuitting
     return VStack(alignment: .leading, spacing: 20) {
       SheetHeading(
         title: isEmpty ? words.nothingKept : words.kept,
@@ -186,18 +212,25 @@ public struct SettingsView: View {
       ScrollView {
         LazyVStack(spacing: 0) {
           ForEach(documents) { document in
-            KeptRow(document: document) {
-              asking = Asking(
-                request: .document(name: document.name, isOpen: document.isOpen), thing: .document(document.id))
+            KeptRow(name: document.name, detail: document.detail, help: words.forgetNamed(document.name)) {
+              asking = Asking(request: document.request, thing: .document(document.id))
+              onAskToForget(document.id)
+            }
+            .transition(.opacity)
+          }
+          if hasSetAside {
+            KeptRow(name: words.setAside, detail: words.setAsideDetail, help: words.forgetSetAside) {
+              asking = Asking(request: .setAside, thing: .setAside)
             }
             .transition(.opacity)
           }
         }
         .animation(theme.animation(.note), value: documents.map(\.id))
+        .animation(theme.animation(.note), value: hasSetAside)
       }
       .scrollIndicators(.automatic)
       HStack {
-        Text(words.everythingSummary(documents.count, signatures.count, details))
+        Text(canList || isEmpty ? words.everythingSummary(documents.count, signatures.count, details) : "")
           .font(theme.font(.second).monospacedDigit())
           .foregroundStyle(theme.paperSoft.color)
         Spacer()
@@ -205,7 +238,8 @@ public struct SettingsView: View {
           asking = Asking(
             request: .everything(
               documents: documents.count, signatures: signatures.count, details: details,
-              open: documents.count(where: \.isOpen)), thing: .everything)
+              open: documents.count(where: \.isOpen), hasSetAside: hasSetAside, isClosed: !lastsAfterQuitting),
+            thing: .everything)
         }
         .disabled(isEmpty)
       }
@@ -247,7 +281,10 @@ struct SectionButton: View {
 }
 
 private struct KeptRow: View {
-  let document: KeptDocument
+  let name: String
+  let detail: String
+  /// What the button does, for VoiceOver.
+  let help: String
   let onForget: () -> Void
   @Themed private var theme
 
@@ -255,13 +292,13 @@ private struct KeptRow: View {
     let words = Words.current.settings
     HStack(spacing: 16) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(document.name)
+        Text(name)
           .font(theme.font(.name))
           .foregroundStyle(Palette.ink.color)
           .lineLimit(1)
           .truncationMode(.middle)
-          .help(document.name)
-        Text(document.detail)
+          .help(name)
+        Text(detail)
           .font(theme.font(.second))
           .foregroundStyle(theme.paperSoft.color)
           .lineLimit(1)
@@ -269,7 +306,7 @@ private struct KeptRow: View {
       .accessibilityElement(children: .combine)
       Spacer(minLength: 0)
       MarginButton(words.forget, kind: .outlineOnPaper, size: .small, action: onForget)
-        .accessibilityLabel(words.forgetNamed(document.name))
+        .accessibilityLabel(help)
     }
     .padding(.vertical, 11)
     .overlay(alignment: .bottom) { theme.paperLine.color.frame(height: 1) }

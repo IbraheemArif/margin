@@ -21,7 +21,7 @@ struct WrongFileTests {
     let bens = try place.pdf("form.pdf", "the same blank form")
 
     // Anna's own file is still known, so the store can tell that the new one is another file.
-    guard case .same(let document) = try await store.find(opened(moved)) else {
+    guard let document = try await store.find(opened(moved)).same.first else {
       Issue.record("The moved file isn't found")
       return
     }
@@ -31,8 +31,8 @@ struct WrongFileTests {
     #expect(try await store.shown(for: moved) == "Anna's address", "Anna's file has lost its work")
   }
 
-  /// Two windows on one file that has no work yet. Both save. When the file is opened again, only one
-  /// of the two is offered, and nothing says that there is another.
+  /// Two windows on one file that has no work yet. Both save. When the file is opened again, nobody can know which of the
+  /// two is meant.
   @Test func twoWorksOnOneFileAreBothMentioned() async throws {
     let file = try place.pdf("one.pdf", "one")
     let store = try await place.open()
@@ -43,10 +43,6 @@ struct WrongFileTests {
     second.update(Work(text: "one stray mark"))
     try await second.close()
 
-    let match = try await store.find(opened(file))
-    guard case .same(let document) = match else { return }
-    #expect(
-      document.id != second.document,
-      "The last one saved is handed over as the only one, and the hour of work isn't mentioned")
+    #expect(try await store.find(opened(file)).same.map(\.id) == [second.document, first.document])
   }
 }

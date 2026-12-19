@@ -211,6 +211,20 @@ extension Header {
     else { return nil }
     return start.last.flatMap(Kind.init)
   }
+
+  /// The number of the key that a record says it was sealed with. Nothing proves it without that key.
+  static func claimedKey(_ path: String) -> Data? {
+    guard claimedKind(path) != nil, let file = try? Descriptor(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK),
+      let bytes = try? file.read(byteCount, at: 0)
+    else { return nil }
+    return bytes.dropLast(tagCount).suffix(16)
+  }
+
+  /// The same for a note that everything is to be forgotten, if the file is at least as long as one.
+  static func claimedKey(ofNote path: String) -> Data? {
+    guard claimedKind(path) == .forgetting, Disk.size(path) == byteCount + Sealed.overhead else { return nil }
+    return claimedKey(path)
+  }
 }
 
 /// A record is its header, then a small sealed part (the front) that can be read alone, then the body
