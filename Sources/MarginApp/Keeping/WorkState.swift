@@ -156,7 +156,8 @@ extension FormBlank {
       return edges.allSatisfy { $0.isFinite && abs($0) <= Limits.pageOffset } && !rect.isEmpty
     }
     let words = [id, name, choice?.id ?? "", choice?.name ?? ""]
-    return isArea(area) && cells.count <= 1_000 && cells.allSatisfy(isArea)
+    let isLengthSound = longest.map { $0.isFinite && (0...Limits.pageOffset).contains($0) } ?? true
+    return isArea(area) && isLengthSound && cells.count <= 1_000 && cells.allSatisfy(isArea)
       && words.allSatisfy { $0.utf8.count <= 1_000 }
   }
 }

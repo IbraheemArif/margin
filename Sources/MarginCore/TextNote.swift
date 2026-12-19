@@ -8,6 +8,10 @@ public struct TextNote: Equatable, Sendable, Codable {
   public static let usualSize: CGFloat = 12
   /// Narrow enough for a word, wide enough to get hold of.
   static let leastWidth: CGFloat = 24
+  /// Near the edge of the paper a text moves away from it until it has this much room for a line.
+  private static let leastRoom: CGFloat = 230
+  /// What it keeps free at the edge when it breaks there.
+  private static let edge: CGFloat = 12
 
   public var text: String { didSet { fit() } }
   /// Of the letters, in points.
@@ -16,12 +20,25 @@ public struct TextNote: Equatable, Sendable, Codable {
   public internal(set) var frame: CGRect
   /// Which way the words run in the frame, if the page was turned under them.
   public internal(set) var turn = QuarterTurn.none
+  /// It is as wide as its words, wherever it stands, and goes on in the next line where the paper
+  /// ends. False once someone gave it a width.
+  public internal(set) var followsWords = false
 
   public init(_ text: String, topLeft: CGPoint, width: CGFloat, size: CGFloat = usualSize) {
     self.text = text
     self.size = size
     frame = CGRect(x: topLeft.x, y: topLeft.y, width: width, height: 0)
     fit()
+  }
+
+  /// Work that was kept before doesn't say `followsWords`. A text in it keeps the width it has.
+  public init(from decoder: any Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    text = try values.decode(String.self, forKey: .text)
+    size = try values.decode(CGFloat.self, forKey: .size)
+    frame = try values.decode(CGRect.self, forKey: .frame)
+    turn = try values.decode(QuarterTurn.self, forKey: .turn)
+    followsWords = try values.decodeIfPresent(Bool.self, forKey: .followsWords) ?? false
   }
 
   var isUsable: Bool {
@@ -39,6 +56,48 @@ public struct TextNote: Equatable, Sendable, Codable {
   }
 }
 
+extension TextNote {
+  /// The same text with other words, or with letters of another size.
+  public func with(
+    _ text: String? = nil, size: CGFloat? = nil, on page: CGSize
+  ) -> TextNote {
+    var note = self
+    if let size { note.size = size }
+    if let text { note.text = text }
+    return followsWords ? note.asWideAsItsWords(on: page) : note
+  }
+
+  func asWideAsItsWords(on page: CGSize) -> TextNote {
+    let upright = frame.applying((-turn).aboutOrigin)
+    let width = usualWidth(on: page)
+    var note = self
+    note.followsWords = true
+    // Set anew it would be a hair off, and a drag back to where it was would be something to undo.
+    guard abs(width - upright.width) > 0.01 else { return note }
+    note.frame = CGRect(
+      x: upright.minX, y: upright.minY, width: width, height: upright.height
+    ).applying(turn.aboutOrigin)
+    note.fit()
+    return note
+  }
+
+  private func usualWidth(on page: CGSize) -> CGFloat {
+    let paper = CGRect(origin: .zero, size: page).applying((-turn).aboutOrigin)
+    let left = frame.applying((-turn).aboutOrigin).minX
+    let room = max(paper.maxX - left - Self.edge, min(Self.leastRoom, paper.width))
+    return min(max(Lettering.width(of: text, size: size), size), room)
+  }
+
+  /// Whether all of it can lie on a page.
+  public func fits(on page: CGSize) -> Bool {
+    frame.width <= page.width && frame.height <= page.height
+  }
+
+  /// Where it is meant when someone points at it: its lines, each with the room for one more letter.
+  /// Its frame can be a lot larger than its words.
+  public var lineAreas: [CGRect] { letterPlaces.lineAreas }
+}
+
 /// The one font for everything people type, and how it is set.
 ///
 /// Whoever works out where the letters of an answer go has to measure them with this font.
@@ -54,6 +113,17 @@ public enum Lettering {
       CGSize(width: width, height: .greatestFiniteMagnitude), nil)
     // A little more than that, or rounding can make Core Text leave out the last line.
     return ceil(fitted.height) + 4
+  }
+
+  /// The width of the longest line, if none is broken.
+  static func width(of text: String, size: CGFloat) -> CGFloat {
+    let longest = text.split(whereSeparator: \.isNewline).map { line in
+      CTLineGetTypographicBounds(
+        CTLineCreateWithAttributedString(attributed(String(line), size: size, colour: nil)), nil,
+        nil, nil)
+    }.max()
+    // A hair more, or rounding can make Core Text break the line after all.
+    return ceil(longest ?? 0) + 1
   }
 
   static func framesetter(_ text: String, size: CGFloat, colour: CGColor?) -> CTFramesetter {

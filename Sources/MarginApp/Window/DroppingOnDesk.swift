@@ -24,7 +24,8 @@ extension DocumentStage {
       desk.showDrop(at: nil)
       return []
     }
-    desk.scrollNearEdge(at: convert(sender.draggingLocation, from: nil).y)
+    desk.scrollNearEdge(
+      at: CGPoint(x: desk.viewport.width / 2, y: convert(sender.draggingLocation, from: nil).y))
     desk.showDrop(at: gap(sender))
     return .copy
   }
@@ -55,21 +56,6 @@ extension DeskController {
           x: layout.paperRight - layout.paperWidth, y: layout.line(before: index) - 1.5,
           width: layout.paperWidth, height: 3)
       })
-  }
-
-  /// Scrolls while something is held near the top or the foot of the window, faster the nearer it
-  /// is. `y` is from the top.
-  func scrollNearEdge(at y: CGFloat) {
-    let reach: CGFloat = 56
-    let (above, below) = (reach - y, y - (viewport.height - reach))
-    let now = ProcessInfo.processInfo.systemUptime
-    defer { lastDropStep = now }
-    let depth = min(max(above, below) / reach, 1)
-    guard depth > 0 else { return }
-    // After a pause it goes on from where it is, and doesn't make up for the time.
-    let step = 900 * depth * depth * CGFloat(min(now - lastDropStep, 0.05))
-    userScrolls()
-    scroll(to: CGPoint(x: origin.x, y: origin.y + (above > below ? -step : step)))
   }
 }
 

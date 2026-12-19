@@ -54,4 +54,38 @@ enum TypingGeometry {
     let across = max(caret.minX - point.x, point.x - caret.maxX, 0)
     return caret.width > caret.height ? up + across * 8 : across + up * 8
   }
+
+  // MARK: Lines
+
+  /// The places of the line that one is in, out of `count` letters.
+  func line(around index: Int, of count: Int) -> ClosedRange<Int> {
+    guard let here = caret(before: index) else { return 0...count }
+    let isUpright = here.height >= here.width
+    func isLevel(_ index: Int) -> Bool {
+      guard let caret = caret(before: index) else { return false }
+      return abs(isUpright ? caret.midY - here.midY : caret.midX - here.midX) < 0.5
+    }
+    var (low, high) = (index, index)
+    while low > 0, isLevel(low - 1) { low -= 1 }
+    while high < count, isLevel(high + 1) { high += 1 }
+    return low...high
+  }
+
+  /// The place a line further up or down that is nearest to `column`, or to where a letter stands.
+  /// Above the first line is the beginning, and under the last one the end.
+  func index(from index: Int, up: Bool, column: CGPoint?, of count: Int) -> Int {
+    let line = line(around: index, of: count)
+    if up ? line.lowerBound == 0 : line.upperBound == count { return up ? 0 : count }
+    let next = self.line(around: up ? line.lowerBound - 1 : line.upperBound + 1, of: count)
+    guard let here = column ?? middle(index) else { return index }
+    func away(_ index: Int) -> CGFloat {
+      guard let caret = caret(before: index) else { return .infinity }
+      return caret.height >= caret.width ? abs(caret.midX - here.x) : abs(caret.midY - here.y)
+    }
+    return next.min { away($0) < away($1) } ?? index
+  }
+
+  func middle(_ index: Int) -> CGPoint? {
+    caret(before: index).map { CGPoint(x: $0.midX, y: $0.midY) }
+  }
 }

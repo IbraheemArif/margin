@@ -54,6 +54,20 @@ struct SavedWorkTests {
     #expect(try text(of: Export.data(for: [back.pages[0]])) == "X")
   }
 
+  /// It was made before texts said whether someone gave them their width.
+  @Test func leavesOldTextsAsWideAsTheyAre() throws {
+    let fresh = Mark.text("word", at: CGPoint(x: 100, y: 500), on: packet.pages[0])
+    var object = try #require(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(fresh)) as? [String: Any])
+    var kind = try #require(object["kind"] as? [String: [String: [String: Any]]])
+    #expect(kind["text"]?["_0"]?.removeValue(forKey: "followsWords") as? Bool == true)
+    object["kind"] = kind
+    let old = try JSONDecoder().decode(
+      Mark.self, from: JSONSerialization.data(withJSONObject: object))
+    guard case .text(let note) = old.kind else { return #expect(Bool(false), "it is no text") }
+    #expect(!note.followsWords && note.frame == fresh.frame && note.text == "word")
+  }
+
   @Test func stillPutsThingsBackAfterwards() throws {
     var (back, packet) = (try restored(packet.savedWork), packet)
     for item in packet.heldBack {

@@ -60,7 +60,7 @@ public final class DeskView: NSView {
         owner: self))
   }
 
-  public override func cursorUpdate(with event: NSEvent) { controller?.updateCursor(event) }
+  public override func cursorUpdate(with event: NSEvent) { controller?.pointerMoved(event) }
 
   // MARK: Keys
 

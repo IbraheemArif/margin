@@ -90,7 +90,10 @@ extension DocumentModel {
       sending?.cancel()
       checked = nil
     }
+    // Without a signature there is nothing to do with Sign, and it would only ask again.
+    let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
     sheet = nil
+    if isWithout { choose(nil) }
   }
 
   /// The copy on the slip, if it may go out.

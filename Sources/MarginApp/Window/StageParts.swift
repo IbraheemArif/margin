@@ -87,8 +87,9 @@ struct TrayPart: View {
         model.options
       } set: {
         model.setOptions($0)
-      }, swatches: model.swatches
-    ) { tool in model.choose(tool == model.tool ? nil : tool) }
+      }, swatches: model.swatches, shown: model.shownOptions, signature: model.nextSignature,
+      onSignature: { model.askForSignature() }
+    ) { model.press($0) }
     .fixedSize()
     .padding(.bottom, Measure.trayBottom)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

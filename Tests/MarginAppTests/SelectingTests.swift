@@ -170,15 +170,9 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       desk.hand.wait { !desk.desk.wordsAreMissing }
       @MainActor func cursor(_ x: CGFloat, _ y: CGFloat, _ flags: NSEvent.ModifierFlags = [])
-        -> NSCursor?
+        -> NSCursor
       {
-        let place = desk.hand.onPage(0, x, y)
-        return NSEvent.mouseEvent(
-          with: .mouseMoved,
-          location: CGPoint(x: place.x, y: desk.hand.window.frame.height - place.y),
-          modifierFlags: flags, timestamp: 0, windowNumber: desk.hand.window.windowNumber,
-          context: nil, eventNumber: 0, clickCount: 0, pressure: 0
-        ).map(desk.desk.cursor(for:))
+        desk.pointer(at: desk.hand.onPage(0, x, y), flags: flags)
       }
       #expect(cursor(200, 526) == .iBeam)
       #expect(cursor(300, 250) == .arrow)
@@ -190,6 +184,30 @@ extension WindowTests {
       #expect(cursor(200, 526) == .iBeam)
       #expect(cursor(200, 526, .option) == .crosshair)
       #expect(cursor(300, 250) == .crosshair)
+      #expect(cursor(44, 526) == .iBeam, "beside a line it begins with the line")
+    }
+  }
+
+  @Test("Over the tray, the margin and a sheet the pointer is an arrow, and the tool's again after")
+  func pointerElsewhere() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      let paper = desk.hand.onPage(0, 300, 250)
+      let tray = CGPoint(x: 638, y: 853)
+      #expect(desk.pointer(at: paper) == .crosshair)
+      #expect(desk.pointer(at: tray) == .arrow)
+      // Whatever lies there may show a pointer of its own, and nothing takes it away again.
+      desk.desk.show(.iBeam)
+      #expect(desk.pointer(at: tray + CGPoint(x: 4, y: 0)) == .iBeam)
+      #expect(desk.pointer(at: paper) == .crosshair)
+      #expect(desk.pointer(at: CGPoint(x: 1100, y: 400)) == .arrow)
+      #expect(desk.pointer(at: desk.hand.onPage(0, -40, 250)) == .arrow, "beside the paper")
+      _ = desk.pointer(at: paper)
+      desk.hand.press(.escape)
+      #expect(desk.desk.pointer == .arrow, "also if it doesn't move")
+      desk.hand.command("g", .option)
+      desk.hand.settle(0.4)
+      #expect(desk.pointer(at: paper) == .arrow)
     }
   }
 
@@ -302,6 +320,8 @@ extension WindowTests {
       desk.hand.click(desk.hand.onPage(0, 110, 539), clicks: 2)
       let word = try #require(desk.model.selectedText)
       desk.take("d")
+      #expect(desk.model.tool == nil && desk.model.selectedText == word, "a letter lets them be")
+      desk.hand.command("1")
       #expect(desk.model.selectedText == word && desk.marks().count == 1)
       var options = desk.model.options
       options.draw.shape = .highlighter
@@ -310,12 +330,120 @@ extension WindowTests {
       // The next time it has the highlighter in it already.
       desk.hand.press(.escape)
       desk.hand.click(desk.hand.onPage(0, 400, 526), clicks: 2)
-      desk.take("d")
+      desk.hand.command("1")
       #expect(desk.marks().count == 3)
       desk.hand.press(.escape)
       desk.hand.click(desk.hand.onPage(0, 420, 539), clicks: 2)
-      desk.take("t")
+      desk.hand.command("2")
       #expect(desk.marks().count == 3 && desk.model.wordSelection == nil)
+      // Another shape in the menu is only that, whatever was drawn with last.
+      desk.hand.press(.escape)
+      desk.hand.click(desk.hand.onPage(0, 420, 552), clicks: 2)
+      #expect(desk.hand.choose("Box"))
+      #expect(desk.marks().count == 3 && desk.model.hasSelectedWords)
+      #expect(desk.model.options.draw.shape == .box && desk.model.tool == .draw)
+    }
+  }
+
+  @Test("Highlighted words can still be selected and copied, and a click picks the highlight")
+  func wordsUnderHighlight() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.readWords()
+      desk.hand.click(desk.hand.onPage(0, 205, 526), clicks: 3)
+      desk.hand.command("h", .shift)
+      let before = try #require(desk.marks().first)
+      desk.hand.drag(from: desk.hand.onPage(0, 182, 526), to: desk.hand.onPage(0, 232, 526))
+      #expect(desk.model.selectedText?.contains("Nora Ellis") == true, "\(desk.model.selectedText ?? "")")
+      #expect(desk.marks() == [before], "it stays on its words")
+      desk.hand.click(desk.hand.onPage(0, 205, 526))
+      #expect(desk.model.selectedMark == before.id)
+      desk.hand.click(desk.hand.onPage(0, 205, 526), clicks: 2)
+      #expect(desk.model.selectedText == "Ellis")
+      let menu = try #require(desk.menu(at: desk.hand.onPage(0, 205, 526)))
+      #expect(menu.items.map(\.title).contains("Copy"))
+      menu.performActionForItem(at: menu.indexOfItem(withTitle: "Delete Highlight"))
+      #expect(desk.marks().isEmpty)
+    }
+  }
+
+  @Test("Highlights of one colour that overlap become one, when they are drawn or pulled")
+  func overlappingHighlights() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set { $0.draw.shape = .highlighter }
+      desk.readWords()
+      let text = try #require(desk.model.texts.text(on: desk.pages[0]))
+      @MainActor func words() -> [String] {
+        desk.marks().compactMap(\.highlight).compactMap(text.letters(under:)).map {
+          text.text(of: $0)
+        }
+      }
+      @MainActor func mark(_ from: CGFloat, _ to: CGFloat) {
+        desk.hand.drag(from: desk.hand.onPage(0, from, 526), to: desk.hand.onPage(0, to, 526))
+      }
+      mark(182, 212)
+      let first = desk.marks()
+      mark(205, 280)
+      #expect(words() == ["Nora Ellis, who will live"])
+      let areas = try #require(desk.marks().first?.highlight).areas
+      #expect(areas.count == 1 && desk.model.packet.undoName == "Highlight")
+      desk.hand.command("z")
+      #expect(desk.marks() == first, "one step")
+
+      mark(238, 280)
+      #expect(words() == ["Nora Ellis,", "who will live"])
+      desk.hand.press(.escape)
+      desk.hand.click(desk.hand.onPage(0, 190, 526))
+      let dot = try desk.dot(.end)
+      desk.hand.drag(from: dot, to: desk.hand.onPage(0, 250, 526))
+      #expect(words() == ["Nora Ellis, who will live"])
+      desk.hand.command("z")
+      #expect(words() == ["Nora Ellis,", "who will live"], "\(words())")
+    }
+  }
+
+  @Test("Marking the same words again changes their colour and adds nothing")
+  func highlightingTwice() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set { $0.draw.shape = .highlighter }
+      desk.readWords()
+      @MainActor func mark(to x: CGFloat) {
+        desk.hand.drag(from: desk.hand.onPage(0, 182, 526), to: desk.hand.onPage(0, x, 526))
+      }
+      mark(to: 212)
+      mark(to: 212)
+      #expect(desk.marks().count == 1)
+      desk.set { $0.draw.colour = .blue }
+      mark(to: 260)
+      #expect(desk.marks().map(\.ink) == [.blue], "the larger one takes its place")
+      desk.hand.command("z")
+      #expect(desk.marks().map(\.ink) == [.yellow])
+    }
+  }
+
+  @Test("The highlighter takes the word that is clicked, and whole lines from beside them")
+  func highlightingWords() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set { $0.draw.shape = .highlighter }
+      desk.readWords()
+      let text = try #require(desk.model.texts.text(on: desk.pages[0]))
+      @MainActor func words() -> String? {
+        guard case .highlight(let words) = desk.marks().last?.kind else { return nil }
+        return text.letters(under: words).map { text.text(of: $0) }
+      }
+      let place = desk.hand.onPage(0, 190, 526)
+      desk.hand.mouse(.leftMouseDown, place)
+      let live = desk.desk.pageLayers[desk.pages[0].id]?.live.sublayers?.first as? InkLayer
+      #expect(live?.path?.isEmpty == false, "it is shown as soon as the button is down")
+      desk.hand.mouse(.leftMouseUp, place)
+      #expect(words() == "Nora")
+      desk.hand.click(place)
+      #expect(desk.marks().count == 1 && desk.model.selectedMark == desk.marks()[0].id)
+      // From the white space before the line, with a hand that isn't quite level.
+      desk.hand.drag(from: desk.hand.onPage(0, 46, 537), to: desk.hand.onPage(0, 130, 541))
+      #expect(words()?.hasPrefix("there and") == true, "\(words() ?? "nothing")")
     }
   }
 }
@@ -360,6 +488,70 @@ extension WindowTests {
       #expect(desk.model.selectedMarks.count == 2)
       desk.hand.click(desk.hand.onPage(0, 200, 792 - 575))
       #expect(desk.model.selectedMarks == [boxes[1].id])
+    }
+  }
+
+  @Test("Marks that are moved together stop together at the edge of the paper")
+  func severalAtTheEdge() async throws {
+    try await Desk.work(.agreement) { desk in
+      let boxes = [60.0, 200].map { Mark.box(CGRect(x: $0, y: 560, width: 50, height: 30)) }
+      for box in boxes { desk.model.add(box, to: desk.pages[0].id) }
+      let edge = desk.hand.onPage(0, 200, 792 - 575)
+      desk.hand.click(desk.hand.onPage(0, 60, 792 - 575))
+      desk.hand.click(edge, flags: .command)
+      @MainActor func places() -> [CGFloat] { desk.marks().map { $0.frame.minX.rounded() } }
+      desk.hand.drag(from: edge, to: desk.hand.onPage(0, -200, 792 - 560))
+      #expect(places() == [0, 140])
+      #expect(desk.marks().allSatisfy { abs($0.frame.minY - 545) < 1 }, "along the edge they go on")
+      desk.hand.command("z")
+      #expect(places() == [60, 200])
+      // With the keys too, and what was pressed in vain doesn't have to be taken back.
+      for _ in 0..<9 { desk.hand.press(.left, flags: .shift) }
+      #expect(places() == [0, 140])
+      for _ in 0..<3 { desk.hand.press(.right) }
+      #expect(places() == [3, 143])
+      desk.hand.press(.left, flags: .shift)
+      desk.hand.press(.right)
+      #expect(places() == [1, 141])
+    }
+  }
+
+  @Test("A highlight stays on its words: nothing offers to move, copy or duplicate it")
+  func highlightsStay() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.readWords()
+      desk.hand.click(desk.hand.onPage(0, 205, 526), clicks: 2)
+      desk.hand.command("h", .shift)
+      let before = desk.marks()
+      desk.hand.click(desk.hand.onPage(0, 205, 526))
+      #expect(desk.model.selectedMark == before.first?.id)
+      desk.hand.command("d")
+      desk.hand.command("c")
+      desk.hand.command("v")
+      #expect(desk.marks() == before && !desk.hand.choose("Duplicate") && !desk.hand.choose("Cut"))
+
+      // Together with a box, it is only about the box.
+      let box = Mark.box(CGRect(x: 100, y: 560, width: 50, height: 30))
+      desk.model.add(box, to: desk.pages[0].id)
+      desk.hand.click(desk.hand.onPage(0, 100, 792 - 575), flags: .command)
+      #expect(desk.model.selectedMarks.count == 2)
+      desk.hand.command("d")
+      #expect(desk.marks().map(\.spokenName) == ["Highlight", "Box", "Box"])
+      desk.hand.command("z")
+      desk.model.select(box.id)
+      desk.model.pick(before[0].id)
+      desk.hand.command("x")
+      #expect(desk.marks() == before)
+      desk.hand.command("v")
+      #expect(desk.marks().map(\.spokenName) == ["Highlight", "Box"])
+
+      let parts = desk.desk.accessibility.elements[0].accessibilityChildren() ?? []
+      @MainActor func actions(_ name: String) -> [String]? {
+        parts.compactMap { $0 as? NSAccessibilityElement }
+          .first { $0.accessibilityLabel() == name }?.accessibilityCustomActions()?.map(\.name)
+      }
+      #expect(actions("Highlight") == ["Delete"])
+      #expect(actions("Box") == ["Move left", "Move right", "Move up", "Move down", "Delete"])
     }
   }
 

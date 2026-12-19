@@ -91,10 +91,12 @@ public struct Page: Identifiable, Sendable {
 
   /// The mark that a click at `point` means: the topmost one right under it, or else the nearest
   /// one within `tolerance` points. Divide the tolerance by the zoom, so that it is as easy on a
-  /// page that is shown small.
-  public func mark(at point: CGPoint, within tolerance: CGFloat = 5) -> Mark? {
+  /// page that is shown small. Those that aren't wanted are looked through.
+  public func mark(
+    at point: CGPoint, within tolerance: CGFloat = 5, where isWanted: (Mark) -> Bool = { _ in true }
+  ) -> Mark? {
     var nearest: (mark: Mark, distance: CGFloat)?
-    for mark in layers.reversed() {
+    for mark in layers.reversed() where isWanted(mark) {
       // Most marks are nowhere near, and that is quicker to see from their frame.
       guard mark.frame.insetBy(dx: -tolerance, dy: -tolerance).contains(point) else { continue }
       let distance = mark.distance(to: point)

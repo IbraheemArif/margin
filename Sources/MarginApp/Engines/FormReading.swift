@@ -42,10 +42,13 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   public var choice: Choice?
   /// Nobody has to fill it in, so it isn't counted.
   public var isOptional: Bool
+  /// How long it may become with what is written in it. Nil if its end is printed.
+  public var longest: CGFloat?
 
   public init(
     id: String, kind: Kind, area: CGRect, cells: [CGRect] = [], name: String,
-    detail: DetailKind? = nil, choice: Choice? = nil, isOptional: Bool = false
+    detail: DetailKind? = nil, choice: Choice? = nil, isOptional: Bool = false,
+    longest: CGFloat? = nil
   ) {
     self.id = id
     self.kind = kind
@@ -55,6 +58,7 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
     self.detail = detail
     self.choice = choice
     self.isOptional = isOptional
+    self.longest = longest
   }
 }
 
@@ -67,11 +71,16 @@ public struct PlacedAnswer: Sendable {
   public var carets: [CGRect]
   /// What there was no room for. It is never drawn past the blank.
   public var remainder: String
+  /// The whole blank, if it became longer with the words.
+  public var area: CGRect?
 
-  public init(place: Answer.Place?, carets: [CGRect], remainder: String = "") {
+  public init(
+    place: Answer.Place?, carets: [CGRect], remainder: String = "", area: CGRect? = nil
+  ) {
     self.place = place
     self.carets = carets
     self.remainder = remainder
+    self.area = area
   }
 }
 

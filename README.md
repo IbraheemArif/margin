@@ -13,9 +13,10 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 - **Open** a PDF, also a locked one, or a photo of a page. Each has a window of its own, or a tab.
 - **Scroll and zoom** one long sheet of pages. They are drawn sharp at every size, also in a document with 500 pages.
 - **Select** the words of a page to copy them, look them up or mark them.
-- **Draw** with a pen, a highlighter, arrows, boxes and circles. A rough circle, box, line or arrow becomes a clean one when you hold still for a moment, and the highlighter follows the words it begins on.
+- **Draw** with a pen, a highlighter, arrows, boxes and circles. A rough circle, box, line or arrow becomes a clean one when you hold still at the end, and Undo gives back yours. The highlighter takes whole words.
 - **Type** on the page itself.
-- **Fill** in a form with Tab, one letter to a square where there are squares.
+- **Fill** in a form: Tab goes to what waits next, and one letter goes in each square where there are squares.
+- **Find** words, also the ones you wrote yourself. It says which pages it can't read.
 - **Sign.** Draw your name once. After that, a click on a line puts it there.
 - **Black out** whole words, or any part of a page. If the same is written elsewhere, it offers to cover that too, and says so once more before the copy is sent.
 - **Choose pages.** Reorder them, turn them, hold them back, drop PDFs and photos between them, save some as a PDF of their own, or drag a page out to Finder.

@@ -65,14 +65,12 @@ extension DocumentModel {
         }
         // One question, however many boxes it has.
         guard asked.insert(choice.id).inserted else { return nil }
-        let boxes = all.filter { $0.choice?.id == choice.id }
-        let isAnswered = boxes.contains {
-          !isEmpty($0, at: BlankPlace(page: page.id, blank: $0.id))
+        let active = all.first {
+          $0.choice?.id == choice.id && activeBlank == BlankPlace(page: page.id, blank: $0.id)
         }
-        let active = boxes.first {
-          activeBlank == BlankPlace(page: page.id, blank: $0.id)
+        guard active != nil || (!blank.isOptional && !isAnswered(choice, on: page.id)) else {
+          return nil
         }
-        guard active != nil || (!isAnswered && !blank.isOptional) else { return nil }
         return NoteFact(
           target: .blank(BlankPlace(page: page.id, blank: (active ?? blank).id)),
           title: choice.name, beside: .area((active ?? blank).area, page: page.id),
@@ -114,6 +112,12 @@ extension DocumentModel {
     let words = Words.current.margin
     let count = waitingCount
     let held = words.held(heldDetailCount, heldPageCount)
+    // Only a form that is filled in is ready. Of a letter nobody knows that.
+    guard packet.pages.contains(where: { blanks(on: $0.id).contains { !$0.isOptional } }) else {
+      let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
+      return MarginHead(
+        title: words.position(page + 1, packet.pages.count), detail: held ?? "")
+    }
     return MarginHead(
       title: words.leftToFill(count),
       detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint))
@@ -130,11 +134,18 @@ extension DocumentModel {
         goToGap(of: id)
         return
       }
-      endTyping()
-      tool = nil
-      select(id)
-      desk?.reveal(page.id, mark.frame.insetBy(dx: 0, dy: -24), isGentle: true)
+      // These tools begin something anywhere, also right beside the area, where its dots would be.
+      select(tool == .draw || tool == .blackOut ? nil : id)
+      desk?.takeKeyboard()
+      desk?.reveal(page.id, mark.frame, isGentle: true)
     }
+  }
+
+  /// The black area that the pointer is on the note of.
+  var pointedArea: (page: Page, mark: Mark)? {
+    guard case .held(let id) = pointedNote, let page = packet.page(with: id), let mark = page[id]
+    else { return nil }
+    return (page, mark)
   }
 
   private func goToGap(of id: HeldItem.ID) {

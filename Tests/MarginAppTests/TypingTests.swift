@@ -209,22 +209,6 @@ extension WindowTests {
 
   // MARK: Blanks
 
-  @Test("Tab goes through the blanks in order, and back, and round")
-  func tabOrder() async throws {
-    try await Desk.work(.form) { desk in
-      let order = [
-        "name", "phone", "address", "city", "postcode", "animal", "born", "cat", "dog", "more",
-      ]
-      for blank in order + ["name"] {
-        desk.hand.press(.tab)
-        #expect(desk.model.activeBlank?.blank == blank)
-        #expect(desk.desk.margin.active?.hasSuffix(blank) == true)
-      }
-      desk.hand.press(.backTab)
-      #expect(desk.model.activeBlank?.blank == "more")
-    }
-  }
-
   @Test("One letter goes in each square, in its middle, without spaces")
   func squares() async throws {
     try await Desk.work(.form) { desk in
@@ -270,26 +254,13 @@ extension WindowTests {
     try await Desk.work(.form) { desk in
       desk.hand.click(desk.hand.onPage(0, 468, 267))
       #expect(desk.marks().compactMap { $0.answer?.blank } == ["cat"])
-      #expect(desk.model.waitingCount == 8, "the question is still in hand")
+      #expect(desk.model.waitingCount == 7 && desk.model.activeBlank == nil)
       desk.hand.click(desk.hand.onPage(0, 518, 267))
       #expect(desk.marks().compactMap { $0.answer?.blank } == ["dog"])
-      desk.hand.press(.escape)
       #expect(desk.model.waitingCount == 7)
       // Both changes were one click, and are one step.
       desk.hand.command("z")
       #expect(desk.marks().compactMap { $0.answer?.blank } == ["cat"])
-    }
-  }
-
-  @Test("Delete in an empty blank says that it isn't one, and it can be put back")
-  func ignoring() async throws {
-    try await Desk.work(.form) { desk in
-      desk.hand.press(.tab)
-      desk.hand.press(.delete)
-      #expect(desk.model.waitingCount == 7 && desk.model.activeBlank == nil)
-      #expect(desk.model.message?.action == "Put back")
-      desk.model.answerMessage()
-      #expect(desk.model.waitingCount == 8)
     }
   }
 

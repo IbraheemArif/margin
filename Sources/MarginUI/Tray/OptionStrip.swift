@@ -5,6 +5,10 @@ struct OptionStrip: View {
   let tool: TrayTool
   @Binding var options: ToolOptions
   let swatches: [Swatch]
+  var shown = Set(DrawOption.allCases)
+  /// The one that is used next, if any is kept.
+  var signature: [InkStroke]?
+  var onSignature: () -> Void = {}
   @Themed private var theme
 
   var body: some View {
@@ -12,8 +16,9 @@ struct OptionStrip: View {
       switch tool {
       case .draw: draw
       case .text: text
+      case .sign: sign
       case .blackOut: blackOut
-      case .fill, .sign: EmptyView()
+      case .fill: EmptyView()
       }
     }
     .padding(5)
@@ -24,27 +29,50 @@ struct OptionStrip: View {
 
   @ViewBuilder private var draw: some View {
     let words = Words.current.tray
-    OptionGroup(name: words.shape) {
-      ForEach(DrawShape.allCases) { shape in
-        OptionButton(name: shape.name, isOn: options.draw.shape == shape) {
-          options.draw.shape = shape
-        } label: {
-          Icon(shape.icon, size: theme.icon(19))
+    if shown.contains(.shape) {
+      OptionGroup(name: words.shape) {
+        ForEach(DrawShape.allCases) { shape in
+          OptionButton(name: shape.name, isOn: options.draw.shape == shape) {
+            options.draw.shape = shape
+          } label: {
+            Icon(shape.icon, size: theme.icon(19))
+          }
         }
       }
+      OptionDivider()
     }
-    OptionDivider()
-    OptionGroup(name: words.width) {
-      ForEach(LineWidth.allCases) { width in
-        OptionButton(name: width.name, isOn: options.draw.width == width) {
-          options.draw.width = width
-        } label: {
-          WidthSample(width: width)
+    if shown.contains(.width) {
+      OptionGroup(name: words.width) {
+        ForEach(LineWidth.allCases) { width in
+          OptionButton(name: width.name, isOn: options.draw.width == width) {
+            options.draw.width = width
+          } label: {
+            WidthSample(width: width)
+          }
         }
       }
+      OptionDivider()
     }
-    OptionDivider()
     SwatchRow(swatches: swatches, chosen: $options.draw.colour)
+  }
+
+  /// What will be put on the line, and the way to another one.
+  @ViewBuilder private var sign: some View {
+    let words = Words.current.signature
+    if let signature {
+      SignatureShape(strokes: signature)
+        .fill(theme.text.color)
+        .frame(width: 84, height: 24)
+        .padding(.horizontal, 10)
+        .accessibilityElement()
+        .accessibilityLabel(words.inUse)
+        .accessibilityAddTraits(.isImage)
+      OptionDivider()
+    }
+    let name = signature == nil ? words.drawName : words.another
+    OptionButton(name: name, isOn: false, action: onSignature) { OptionLabel(text: name) }
+      // The line beside it would take the room otherwise.
+      .fixedSize()
   }
 
   @ViewBuilder private var text: some View {
@@ -143,12 +171,12 @@ private struct WidthSample: View {
 
 private struct SwatchRow: View {
   let swatches: [Swatch]
-  @Binding var chosen: Swatch
+  @Binding var chosen: Swatch?
 
   var body: some View {
     OptionGroup(name: Words.current.tray.colour) {
       ForEach(swatches) { swatch in
-        SwatchButton(swatch: swatch, isOn: swatch.id == chosen.id) { chosen = swatch }
+        SwatchButton(swatch: swatch, isOn: swatch.id == chosen?.id) { chosen = swatch }
       }
     }
     .padding(.horizontal, 1)

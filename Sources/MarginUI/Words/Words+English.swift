@@ -88,6 +88,7 @@ extension Words {
         return sentence.prefix(1).uppercased() + sentence.dropFirst()
       },
       ready: "Nothing is waiting for you.",
+      position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
       above: { "\($0) more above" },
       below: { "\($0) more below" },
       further: { place in place.map { "Further down, \($0)" } ?? "Further down" },
@@ -135,7 +136,11 @@ extension Words {
       delete: "Delete",
       noneKept: "No signature yet",
       noneKeptDetail: "The first time you sign, it is kept here for the next time.",
-      new: "Draw a new one"),
+      new: "Draw a new one",
+      inUse: "Your signature",
+      drawName: "Draw your name…",
+      another: "Another…",
+      whereToPut: "Click where it should go."),
     password: Password(
       title: "This PDF is locked.",
       explanation: "Type its password to open it. It isn’t kept.",
@@ -205,7 +210,19 @@ extension Words {
     selecting: Selecting(
       noWords: "There are no words on this page.",
       noWordsDetail: "It may be a picture of a page. You can still draw on it.",
-      allWords: "All words on this page are selected."),
+      allWords: "All words on this page are selected.",
+      unread: { pages, isAll in
+        let these = isAll ? (pages.count == 1 ? "this page" : "these pages") : list(pages)
+        return "Find can’t read \(these)."
+      },
+      unreadDetail: { count in
+        count == 1
+          ? "There are no words on it. It may be a picture." : "There are no words on them. They may be pictures."
+      }),
+    typing: Typing(
+      noRoomInBlank: "There is no more room here.",
+      noRoomOnPage: "There is no more room on this page.",
+      notCounted: { "“\($0)” isn’t counted any more." }),
     goToPage: GoToPage(
       title: "Go to a page.",
       explanation: { "Type a number from 1 to \($0)." },
@@ -215,6 +232,9 @@ extension Words {
       copy: "Copy",
       lookUp: { "Look Up “\($0)”" },
       highlight: "Highlight",
+      deleteHighlight: "Delete Highlight",
+      notABlank: "Not a Blank",
+      signature: "Choose a Signature…",
       print: "Print…",
       savePages: { $0 == 1 ? "Save Page as PDF…" : "Save Pages as PDF…" },
       goToPage: "Go to Page…",

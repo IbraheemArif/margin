@@ -76,6 +76,7 @@ public struct MarginGround: View {
 public struct Veil: View {
   private let onClose: (() -> Void)?
   @Themed private var theme
+  @State private var shownAt = ContinuousClock.now
 
   public init(onClose: (() -> Void)? = nil) {
     self.onClose = onClose
@@ -84,7 +85,12 @@ public struct Veil: View {
   public var body: some View {
     theme.veil
       .contentShape(Rectangle())
-      .onTapGesture { onClose?() }
+      .onAppear { shownAt = .now }
+      .onTapGesture {
+        // The second press of a double click belongs to whatever opened the sheet.
+        guard ContinuousClock.now - shownAt > .seconds(NSEvent.doubleClickInterval) else { return }
+        onClose?()
+      }
       // Escape and the sheet's own buttons do the same, and they have names.
       .accessibilityHidden(true)
   }

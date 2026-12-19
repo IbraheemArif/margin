@@ -8,9 +8,9 @@ The first version for other people.
 
 ### What it does
 
-- **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line. One letter goes in each small square, and Tab goes to the next blank.
+- **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line. One letter goes in each small square, and Tab goes to what waits next.
 - **Signing.** Draw your name once. After that, a click on a line puts it there.
-- **Drawing and typing** on the page itself. A rough circle or arrow becomes a clean one when you hold still.
+- **Drawing and typing** on the page itself. A rough circle or arrow becomes a clean one when you hold still at the end.
 - **Blacking out** that takes away what is underneath. If the same thing is written elsewhere, it offers to cover that too.
 - **Pages.** Reorder, turn, hold back and add them, from other PDFs and from photos.
 - **The margin** beside the paper lists what still needs you and what you are not sending.

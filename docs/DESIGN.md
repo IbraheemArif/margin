@@ -75,7 +75,7 @@ Motion shows where something went, and nothing else moves.
 | Going to a blank | 380 ms, only if it is out of view |
 | Last look | 240 ms from the button that opened it |
 
-Every movement can be interrupted and reversed from where it is. With Reduce Motion on, things fade in 120 ms instead of moving. Typing, drawing and scrolling are never animated or delayed.
+Every movement can be interrupted and reversed from where it is. With Reduce Motion on, things fade in 120 ms instead of moving. Typing, drawing and scrolling with two fingers are never animated or delayed. The wheel and the keys go in steps, and the paper glides from one to the next.
 
 ## Words
 

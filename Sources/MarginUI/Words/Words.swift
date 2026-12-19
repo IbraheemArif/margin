@@ -16,6 +16,7 @@ public struct Words: Sendable {
   public var details: Details
   public var settings: Settings
   public var selecting: Selecting
+  public var typing: Typing
   public var goToPage: GoToPage
   public var menus: Menus
   public var help: Help
@@ -40,6 +41,11 @@ public struct Words: Sendable {
     public var copy: String
     public var lookUp: @Sendable (_ words: String) -> String
     public var highlight: String
+    /// For the one under the pointer, while the words it lies on are selected.
+    public var deleteHighlight: String
+    /// Says that nothing belongs in the one under the pointer.
+    public var notABlank: String
+    public var signature: String
     public var print: String
     public var savePages: @Sendable (_ count: Int) -> String
     public var goToPage: String
@@ -99,6 +105,16 @@ public struct Words: Sendable {
     public var noWordsDetail: String
     /// Said by VoiceOver.
     public var allWords: String
+    /// Find has no words to look through on some pages, or on all of them.
+    public var unread: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
+    public var unreadDetail: @Sendable (_ count: Int) -> String
+  }
+
+  public struct Typing: Sendable {
+    public var noRoomInBlank: String
+    public var noRoomOnPage: String
+    /// Someone said that a blank isn't one.
+    public var notCounted: @Sendable (_ name: String) -> String
   }
 
   public struct General: Sendable {
@@ -193,6 +209,8 @@ public struct Words: Sendable {
     public var oneHint: String
     public var held: @Sendable (_ details: Int, _ pages: Int) -> String?
     public var ready: String
+    /// The page that is in view, on a document where nothing is to be filled in.
+    public var position: @Sendable (_ page: Int, _ count: Int) -> String
     public var above: @Sendable (_ count: Int) -> String
     public var below: @Sendable (_ count: Int) -> String
     public var further: @Sendable (_ place: String?) -> String
@@ -244,6 +262,11 @@ public struct Words: Sendable {
     public var noneKept: String
     public var noneKeptDetail: String
     public var new: String
+    /// What VoiceOver calls the picture of it above the tray.
+    public var inUse: String
+    public var drawName: String
+    public var another: String
+    public var whereToPut: String
   }
 
   public struct Password: Sendable {

@@ -315,6 +315,9 @@ extension WindowTests {
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.model.currentPage == desk.pages[1].id, "the page went there")
       desk.hand.press(.enter)
+      #expect(desk.marks(1).isEmpty, "Return only goes on")
+      desk.hand.press(.tab)
+      desk.hand.key(" ", code: 49)
       #expect(desk.marks(1).first?.isSignature == true)
     }
   }

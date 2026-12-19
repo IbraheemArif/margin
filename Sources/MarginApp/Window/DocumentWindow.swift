@@ -44,6 +44,25 @@ public final class DocumentWindow: NSWindow {
   /// A window that could come to the front keeps the first click for doing so.
   public override var canBecomeKey: Bool { !isWorkedUnseen && super.canBecomeKey }
 
+  // MARK: Keys
+
+  /// These mean something in every text on a Mac, and the menu would take them away for pages.
+  private static let textKeys: Set<NSEvent.SpecialKey> = [
+    .delete, .deleteForward, .backspace, .upArrow, .downArrow,
+  ]
+
+  /// macOS asks here before it asks the menu.
+  public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    let flags = event.modifierFlags.intersection([.command, .option, .control])
+    if flags == .command, let key = event.specialKey, Self.textKeys.contains(key),
+      let text = firstResponder as? NSTextView
+    {
+      text.keyDown(with: event)
+      return true
+    }
+    return super.performKeyEquivalent(with: event)
+  }
+
   // MARK: Undo
 
   private var field: NSTextView? {

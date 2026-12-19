@@ -13,7 +13,7 @@ public struct QuarterTurn: Hashable, Sendable {
   static prefix func - (turn: QuarterTurn) -> QuarterTurn { QuarterTurn(-turn.count) }
 
   /// True when width and height change places.
-  var isOnItsSide: Bool { count % 2 == 1 }
+  public var isOnItsSide: Bool { count % 2 == 1 }
 
   func size(_ size: CGSize) -> CGSize {
     isOnItsSide ? CGSize(width: size.height, height: size.width) : size

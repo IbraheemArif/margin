@@ -81,6 +81,48 @@ final class Desk {
     files.delete()
   }
 
+  func mark(_ id: Mark.ID?) -> Mark? { id.flatMap { id in pages.lazy.compactMap { $0[id] }.first } }
+
+  /// Changes something in the strip above the tray.
+  func set(_ change: (inout ToolOptions) -> Void) {
+    var options = model.options
+    change(&options)
+    model.setOptions(options)
+  }
+
+  /// Where a dot of the selected mark is in the window, as it is drawn.
+  func dot(_ handle: Mark.Handle) throws -> CGPoint {
+    let (page, mark) = try #require(model.selected)
+    let place = try #require(desk.sheet(of: page.id).flatMap { mark.dots(on: $0)[handle] })
+    let point = desk.view.convert(place, to: nil)
+    return CGPoint(x: point.x, y: hand.window.frame.height - point.y)
+  }
+
+  /// Moves the pointer, and says what it looks like then.
+  func pointer(at place: CGPoint, flags: NSEvent.ModifierFlags = []) -> NSCursor {
+    hand.mouse(.mouseMoved, place, flags: flags)
+    return desk.pointer
+  }
+
+  /// The menu that a click with the other button would open, whatever lies under it. It isn't shown.
+  func menu(at place: CGPoint) -> NSMenu? {
+    let point = CGPoint(x: place.x, y: hand.window.frame.height - place.y)
+    let event = NSEvent.mouseEvent(
+      with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+      windowNumber: hand.window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+      pressure: 1)
+    let view = hand.window.contentView?.superview?.hitTest(point)
+    return event.flatMap { view?.menu(for: $0) }
+  }
+
+  /// Scrolls until a place on a page is this far from the top of the window.
+  func scroll(_ page: Int, _ y: CGFloat, to height: CGFloat) {
+    hand.scroll(hand.onPage(page, 0, y).y - height)
+    hand.settle(0.2)
+  }
+
+  func readWords() { hand.wait { !self.desk.wordsAreMissing } }
+
   /// Picks a tool up with its letter.
   func take(_ letter: String) {
     hand.type(letter)
@@ -92,4 +134,7 @@ extension CGPoint {
   func isNear(_ other: CGPoint, within distance: CGFloat = 0.6) -> Bool {
     hypot(x - other.x, y - other.y) <= distance
   }
+
+  static func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
+  static func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
 }

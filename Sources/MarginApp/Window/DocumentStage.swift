@@ -37,12 +37,14 @@ final class DocumentStage: NSView {
     strip.takesAll = true
     margin.isBesideTyping = true
     tray.isBesideTyping = true
+    messages.isBesideTyping = true
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
     for part in [flights, strip, tray, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
+    desk.covers = { [weak self] in self?.tray.covered ?? [] }
     takeFiles()
   }
 

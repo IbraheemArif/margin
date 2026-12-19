@@ -18,9 +18,9 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(forgetDocument(_:)): return model.saver.document != nil
     case #selector(chooseShape(_:)):
       let shape = DrawShape.allCases.indices.contains(item.tag) ? DrawShape.allCases[item.tag] : nil
-      item.state = model.tool == .draw && model.options.draw.shape == shape ? .on : .off
+      item.state = model.tool == .draw && model.inHand.draw.shape == shape ? .on : .off
       return true
-    case #selector(duplicateMark(_:)): return !model.looseMarks.isEmpty
+    case #selector(duplicateMark(_:)): return !model.movableMarks.isEmpty
     case #selector(delete(_:)): return !model.selectedMarks.isEmpty
     case #selector(copy(_:)): return canCopy
     case #selector(cut(_:)): return canCut
@@ -87,7 +87,11 @@ extension DocumentWindowController: NSMenuItemValidation {
       }
     }
   }
-  @objc func find(_ sender: Any?) { model?.openFind() }
+  @objc func find(_ sender: Any?) {
+    model?.openFind()
+    // It may be open already, and the keyboard somewhere else.
+    if findIsOpen { goToFindField() }
+  }
   @objc func findNext(_ sender: Any?) { model?.findStep(.next) }
   @objc func findPrevious(_ sender: Any?) { model?.findStep(.previous) }
 
@@ -106,16 +110,15 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   @objc func chooseShape(_ sender: NSMenuItem) {
     guard let model, DrawShape.allCases.indices.contains(sender.tag) else { return }
-    model.choose(.draw)
-    var options = model.options
-    options.draw.shape = DrawShape.allCases[sender.tag]
-    model.setOptions(options)
+    model.choose(DrawShape.allCases[sender.tag])
   }
+
+  @objc func chooseSignature(_ sender: Any?) { model?.askForSignature() }
 
   @objc func highlightWords(_ sender: Any?) { model?.highlightSelectedWords() }
 
-  @objc func nextBlank(_ sender: Any?) { model?.goToNextBlank() }
-  @objc func previousBlank(_ sender: Any?) { model?.goToNextBlank(backwards: true) }
+  @objc func nextBlank(_ sender: Any?) { model?.goOn() }
+  @objc func previousBlank(_ sender: Any?) { model?.goBack() }
   @objc func useSuggestion(_ sender: Any?) {
     if let activeSuggestion { model?.useSuggestion(at: activeSuggestion) }
   }

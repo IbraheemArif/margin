@@ -14,6 +14,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private let root = WindowRoot()
   private(set) var stage: DocumentStage?
   private var bar: OverlayHost<BarPart>?
+  private(set) var findIsOpen = false
   private(set) var sheets: OverlayHost<SheetPart>?
   private var empty: OverlayHost<EmptyPart>?
   var share: SharePicker?
@@ -88,6 +89,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         zoom: { [weak self] in self?.desk?.place },
         onZoom: { [weak self] in self?.desk?.setZoom($0) },
         onFit: { [weak self] in self?.desk?.fit($0) }))
+    bar.isBesideTyping = true
     let sheets = OverlayHost(
       SheetPart(
         state: state, person: person,
@@ -104,22 +106,30 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     followFind()
   }
 
-  /// Typing goes to the find field when it opens, and back to the pages when it closes.
+  /// The keyboard goes to the find field when it opens, and when it closes back to where it was.
+  /// Meanwhile it stays wherever the person puts it, whatever is found.
   private func followFind() {
     let isOpen = withObservationTracking {
       state.model?.find.isOpen == true
     } onChange: { [weak self] in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.followFind() } }
     }
-    guard let bar, let window, let desk else { return }
-    let isInBar = (window.firstResponder as? NSView)?.isDescendant(of: bar) == true
-    if isOpen, !isInBar {
-      bar.layoutSubtreeIfNeeded()
-      // SwiftUI moves the keyboard only within a view that has it already.
-      window.makeFirstResponder(bar.firstField ?? bar)
-    } else if !isOpen, isInBar {
-      window.makeFirstResponder(desk.view)
+    guard isOpen != findIsOpen else { return }
+    findIsOpen = isOpen
+    if isOpen { return goToFindField() }
+    let first = window?.firstResponder
+    if first === window || bar.map({ (first as? NSView)?.isDescendant(of: $0) == true }) == true {
+      desk?.takeKeyboard()
     }
+  }
+
+  func goToFindField() {
+    guard let bar, (window?.firstResponder as? NSView)?.isDescendant(of: bar) != true else {
+      return
+    }
+    bar.layoutSubtreeIfNeeded()
+    // SwiftUI moves the keyboard only within a view that has it already.
+    window?.makeFirstResponder(bar.firstField ?? bar)
   }
 
   /// The views of a sheet lie over everything, so they are hidden while there is none.
@@ -357,7 +367,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     [.fullScreen, .autoHideMenuBar, .autoHideToolbar]
   }
 
-  /// Letters pick up tools, wherever in the window the keyboard is.
+  /// Keys that nobody had a use for. Letters pick up tools, and after a press on a button beside the
+  /// paper all others still mean the paper, or the text that was being typed.
   public override func keyDown(with event: NSEvent) {
     let flags = event.modifierFlags.intersection([.command, .control, .option])
     if event.keyCode == 53, state.forgetting != nil {
@@ -365,16 +376,22 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       return
     }
     if event.keyCode == 53, let model, model.sheet != nil { return model.closeSheet() }
+    let first = window?.firstResponder
+    let isInStrip = stage?.isInStrip == true
+    let isElsewhere = first !== desk?.view && !(first is NSText) && !isInStrip
+    if isElsewhere, model?.sheet == nil, desk?.typing.takeKey(event) == true { return }
     if flags.isEmpty, let model, model.sheet == nil,
       let letter = event.charactersIgnoringModifiers?.first
     {
-      if let tool = TrayTool(key: letter) { return model.choose(tool) }
+      // A capital begins a word and not a tool.
+      if !event.modifierFlags.contains(.shift), model.choose(letter: letter) { return }
       if event.keyCode == 53 {
         desk?.escape()
         return
       }
-      if event.specialKey == .tab { return model.goToNextBlank() }
+      if isInStrip, event.specialKey == .tab { return desk?.tab(backwards: false) ?? () }
     }
+    if isElsewhere, desk?.keyDown(event) == true { return }
     super.keyDown(with: event)
   }
 }

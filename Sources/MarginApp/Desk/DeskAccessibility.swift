@@ -137,7 +137,7 @@ final class DeskAccessibility {
         },
         setText: { text in
           guard let kind = blank()?.kind, kind != .tick, kind != .signature else { return }
-          model.fill(place, with: text, during: nil)
+          model.write(text, in: place)
         },
         actions: {
           var actions: [(name: String, perform: () -> Void)] = []
@@ -145,7 +145,10 @@ final class DeskAccessibility {
             actions.append(
               (Words.current.margin.useNamed(value), { model.useSuggestion(at: place) }))
           }
-          return actions + [("Not a blank", { model.ignore(place) })]
+          if let blank = blank(), model.isEmpty(blank, at: place) {
+            actions.append((Words.current.menus.notABlank, { model.ignore(place) }))
+          }
+          return actions
         }), in: parent)
   }
 
@@ -186,7 +189,7 @@ final class DeskAccessibility {
             ("Move up", CGSize(width: 0, height: 10)),
             ("Move down", CGSize(width: 0, height: -10)),
           ]
-          let moves = ways.map { name, way in
+          let moves = (now()?.canBeMoved == true ? ways : []).map { name, way in
             (
               name: name,
               perform: {

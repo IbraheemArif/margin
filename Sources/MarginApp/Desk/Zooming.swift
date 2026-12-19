@@ -152,5 +152,6 @@ extension DeskController {
     settleSoon()
     overlay.update(self)
     typing.place()
+    follow()
   }
 }

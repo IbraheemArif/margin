@@ -32,9 +32,14 @@ extension DeskController {
         isAway: fact.isPage && isFlying(fact.target))
     }
     margin.targets = targets
+    if let pointed = model.pointedNote, targets[pointed.id] == nil { model.pointedNote = nil }
     if margin.notes != notes { margin.notes = notes }
     let active = model.activeBlank.map { NoteTarget.blank($0).id }
     if margin.active != active { margin.active = active }
+    updateHead()
+  }
+
+  func updateHead() {
     let head = model.head
     if margin.head != head { margin.head = head }
   }

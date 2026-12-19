@@ -121,8 +121,10 @@ public final class Keeper {
     let memory = work as? WorkInMemory
     let new = use(store)
     // Whose window is closed goes first, so that those that are open find it there.
+    let everything = await memory?.everything() ?? []
+    // Asked only now: one that is open may have been kept for the first time a moment ago.
     let open = Set(everyone.compactMap(\.openDocument))
-    for kept in await memory?.everything() ?? [] where !open.contains(kept.id) {
+    for kept in everything where !open.contains(kept.id) {
       do { try await move(kept.state, kept.file, kept.added, to: new) } catch { say(.notKept(error)) }
     }
     for listener in everyone { await listener.storeOpened() }

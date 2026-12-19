@@ -237,9 +237,7 @@ extension WindowTests {
       let page = desk.pages[1].id
       desk.desk.reveal(page, nil, isGentle: false)
       desk.hand.waitUntilSharp()
-      desk.model.choose(.sign)
-      desk.model.closeSheet()
-      desk.hand.settle(0.4)
+      desk.take("s")
       desk.hand.click(desk.hand.onPage(1, 420, 618))
       #expect(desk.model.sheet == .signature(.blank(BlankPlace(page: page, blank: "tenant"))))
       desk.hand.settle(0.5)
@@ -255,6 +253,8 @@ extension WindowTests {
       #expect(placed.frame.minX > 320 && placed.frame.maxX < 557)
       #expect(desk.model.waitingCount == 0)
       // After that a click is enough, also where there is no line.
+      desk.hand.press(.escape)
+      desk.take("s")
       desk.hand.click(desk.hand.onPage(1, 100, 700))
       #expect(desk.marks(1).count == 2)
     }

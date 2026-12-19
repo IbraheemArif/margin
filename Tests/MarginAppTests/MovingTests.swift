@@ -66,6 +66,24 @@ extension WindowTests {
     }
   }
 
+  @Test("The arrow keys and Space glide too, and no press gets lost on the way")
+  func keysGlide() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.hand.press(.down)
+      #expect(desk.desk.scrolledTo.y < 50, "it doesn't jump")
+      for _ in 0..<5 { desk.hand.press(.down) }
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.scrolledTo.y == 336)
+      desk.hand.press(.up)
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(desk.desk.scrolledTo.y == 280)
+      let window = desk.desk.currentLayout.viewport.height - 80
+      for _ in 0..<2 { desk.hand.key(" ", code: 49) }
+      desk.hand.wait { !desk.desk.isMoving }
+      #expect(abs(desk.desk.scrolledTo.y - 280 - 2 * window) < 1)
+    }
+  }
+
   @Test("A wheel that is turned quickly stays inside the document")
   func wheelEnds() async throws {
     try await Desk.work(.agreement) { desk in

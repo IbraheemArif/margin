@@ -41,11 +41,18 @@ public final class DeskController: NSObject, DeskShowing {
   private var isGoingDown = true
 
   var gesture: (any PointerGesture)?
-  var nudging: (gesture: Packet.Gesture, at: TimeInterval)?
-  /// How far the arrow keys have moved a mark since they were first pressed.
-  var nudged: CGSize?
-  /// When the desk was last scrolled by files that are held near its edge.
-  var lastDropStep: TimeInterval = 0
+  /// The press that `gesture` belongs to.
+  var held: Held?
+  let edge = EdgePull()
+  /// When the desk was last scrolled by something that is held near its edge.
+  var lastEdgeStep: TimeInterval = 0
+  var nudging: Nudging?
+  /// Where the pointer was seen last, while it is over the desk and nothing that lies on it.
+  var pointed: NSEvent?
+  /// What the pointer looks like, as far as the desk decides.
+  package var pointer = NSCursor.arrow
+  /// What lies over the paper at the foot of the window, such as the tray, in the window's points.
+  var covers: () -> [CGRect] = { [] }
   lazy var overlay = DeskOverlay(in: view.overlay)
   lazy var typing = TypingController(self)
   lazy var accessibility = DeskAccessibility(self)
@@ -75,10 +82,26 @@ public final class DeskController: NSObject, DeskShowing {
     documentChanged(moves: false)
     model.readNewPages()
     model.readTitles()
+    followDetails()
+  }
+
+  /// What is written down in the settings is offered at once.
+  private func followDetails() {
+    withObservationTracking {
+      _ = model.person.details
+    } onChange: { [weak self] in
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+          self?.followDetails()
+          self?.updateMargin()
+        }
+      }
+    }
   }
 
   public func end() {
     NotificationCenter.default.removeObserver(self)
+    breakOffGesture()
     glider.stop()
     settling?.cancel()
     pictures.stop()
@@ -171,13 +194,14 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   public func handChanged() {
-    for id in pageLayers.keys { showBlanks(on: id) }
+    // First the notes. A blank isn't pointed at any more when its note has gone.
     updateMargin()
+    for id in pageLayers.keys { showBlanks(on: id) }
     typing.update()
     overlay.update(self)
     prepareWords()
     accessibility.changed()
-    if view.window != nil { view.window?.invalidateCursorRects(for: view) }
+    showPointer()
   }
 
   public func typedTextChanged() { typing.takeFromModel() }
@@ -193,15 +217,9 @@ public final class DeskController: NSObject, DeskShowing {
         guard isPointed || (model.isEmpty(blank, at: place) && !blank.isOptional),
           isPointed || (blank.kind == .signature ? tool == .sign : tool == .fill)
         else { return nil }
-        if let choice = blank.choice, !isPointed, isAnswered(choice, on: id) { return nil }
+        if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
         return .init(blank: blank, state: isPointed ? .pointed : .waiting)
       })
-  }
-
-  private func isAnswered(_ choice: FormBlank.Choice, on page: Page.ID) -> Bool {
-    model.blanks(on: page).contains {
-      $0.choice == choice && !model.isEmpty($0, at: BlankPlace(page: page, blank: $0.id))
-    }
   }
 
   // MARK: Laying out
@@ -313,6 +331,7 @@ public final class DeskController: NSObject, DeskShowing {
     // Past a window at a time nobody reads, and what comes to rest is drawn then.
     showVisible(isResting: distance < viewport.height * 0.8)
     if distance >= viewport.height * 0.8 { settleSoon() }
+    follow()
   }
 
   private func updatePlace() {
@@ -339,12 +358,14 @@ public final class DeskController: NSObject, DeskShowing {
     guard chosenPage != nil || now - pageSaidAt > 0.15 else { return settleSoon() }
     pageSaidAt = now
     model.currentPage = current
+    updateHead()
   }
 
   /// The person scrolls, so nothing else may.
   func userScrolls() {
     breakOff()
     chosenPage = nil
+    model.findStart = nil
   }
 
   /// Ends what moves by itself. Pages on their way to another size get there at once, because
@@ -357,24 +378,30 @@ public final class DeskController: NSObject, DeskShowing {
   /// that is turned quickly, but less than one for a slow step.
   private static let wheelStep: CGFloat = 48
 
-  /// A step of a mouse wheel. The paper glides there, and goes on gliding with the next step.
+  /// A step of a mouse wheel.
   func turnWheel(_ event: NSEvent) {
-    let isTurning = glider.isMoving && glider.purpose == .wheel
-    if !isTurning { userScrolls() }
     func way(_ lines: CGFloat, _ room: CGFloat) -> CGFloat {
       guard lines != 0 else { return 0 }
       let distance = min(max(abs(lines), 1) * Self.wheelStep, room * 0.8)
       return lines > 0 ? -distance : distance
     }
-    let start = isTurning ? glider.goal : origin
-    let end = within(
-      CGPoint(
-        x: start.x + way(event.scrollingDeltaX, viewport.width),
-        y: start.y + way(event.scrollingDeltaY, viewport.height)))
-    guard end != origin else { return }
+    glide(
+      by: CGSize(
+        width: way(event.scrollingDeltaX, viewport.width),
+        height: way(event.scrollingDeltaY, viewport.height)))
+  }
+
+  /// A step with the wheel or a key. The paper glides there, and a next step goes on from where this
+  /// one ends.
+  func glide(by way: CGSize) {
+    let goesOn = glider.isMoving && glider.purpose == .step
+    if !goesOn { userScrolls() }
+    let start = goesOn ? glider.goal : origin
+    let end = within(CGPoint(x: start.x + way.width, y: start.y + way.height))
+    guard end != origin else { return glider.stop() }
     guard !Glide.reducesMotion else { return scroll(to: end) }
     glider.go(
-      .wheel, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
+      .step, from: origin, to: end, seconds: Motion.slip.seconds, on: view.window?.screen
     ) { [weak self] point in self?.scroll(to: point) }
   }
 
@@ -393,6 +420,7 @@ public final class DeskController: NSObject, DeskShowing {
         self?.pageSaidAt = 0
         self?.updateCurrentPage()
         self?.showVisible()
+        self?.showPointer()
       }
     }
     settling = work
@@ -421,7 +449,7 @@ public final class DeskController: NSObject, DeskShowing {
         let page = model.packet.pages[index]
         let layer = pageLayers[sheet.id] ?? add(page, sheet)
         guard isResting else { continue }
-        if model.worksWithWords { model.texts.read(page) }
+        model.texts.read(page)
         let seen = seen(of: sheet)
         layer.sharpen(
           for: sheet, pixels: pixels, visible: seen,
@@ -439,7 +467,7 @@ public final class DeskController: NSObject, DeskShowing {
     layer.place(sheet)
     view.pages.addSublayer(layer.paper)
     pageLayers[page.id] = layer
-    if model.wordSelection != nil { overlay.update(self) }
+    if model.wordSelection != nil || model.find.isOpen { overlay.update(self) }
     let shadow = PageShadow.layer()
     shadow.frame = PageShadow.frame(around: sheet.frame)
     view.shadows.addSublayer(shadow)
@@ -485,26 +513,96 @@ public final class DeskController: NSObject, DeskShowing {
   public func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool) {
     guard let sheet = sheet(of: page) else { return }
     chosenPage = page
+    defer {
+      updatePlace()
+      updateHead()
+    }
     guard let area else {
       // A whole page goes to the top, with a little of the desk over it.
       let top = sheet.frame.minY - min(layout.paperTop, 24)
-      go(to: CGPoint(x: origin.x, y: top), isGentle: isGentle)
-      return updatePlace()
+      return go(to: CGPoint(x: origin.x, y: top), isGentle: isGentle)
     }
     let target = sheet.onDesk(area)
-    // The tray covers the foot of the window.
+    if !isSeen(target) {
+      let point = place(toSee: target, isGentle: isGentle)
+      if point != origin { go(to: point, isGentle: isGentle) }
+    }
+  }
+
+  /// Brings the caret into view, and no further than it has to. Typing isn't going somewhere, unless
+  /// the person has scrolled away.
+  func keepInView(_ caret: CGRect) {
+    let target = caret.insetBy(dx: -2, dy: -2)
+    guard !isSeen(target) else { return }
+    let isNear = visible.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
+    scroll(to: place(toSee: target, isGentle: !isNear))
+  }
+
+  /// To the text that is being typed, or else to the paper.
+  public func takeKeyboard() {
+    if !typing.takeKeyboard() { view.window?.makeFirstResponder(view) }
+  }
+
+  /// What can be seen of the paper, beside the margin and over the foot of the window.
+  private var free: CGRect {
     var free = visible
-    free.size.height -= 96
     free.size.width = min(free.width, layout.marginLeft(scrolled: origin.x))
+    return free
+  }
+
+  public var seesSelectedWords: Bool {
+    model.selectedLetters.contains { page, letters in
+      guard let sheet = sheet(of: page.id), let text = model.texts.text(on: page) else {
+        return false
+      }
+      return text.areas(of: letters, except: page.blackAreas).contains {
+        sheet.onDesk($0).intersects(free)
+      }
+    }
+  }
+
+  /// Whether a place can be seen well enough, so that the page stays where it is. Of something
+  /// small that is all of it, and of something large a good part.
+  private func isSeen(_ target: CGRect) -> Bool {
+    let seen = target.intersection(free)
+    guard !seen.isNull else { return false }
+    if seen.height >= free.height / 2 { return true }
+    func size(_ rect: CGRect) -> CGFloat {
+      rect.isNull ? 0 : max(rect.width, 1) * max(rect.height, 1)
+    }
+    let hidden = covers().reduce(0) { sum, cover in
+      sum + size(view.convert(cover, from: nil).intersection(seen))
+    }
+    return (size(seen) - hidden) / size(target) >= (target.height < 60 ? 0.95 : 0.5)
+  }
+
+  /// Where to scroll. Someone who goes somewhere sees it in the upper half of the window, and what
+  /// is typed or moved by the arrow keys comes just into view, so that it can be followed.
+  private func place(toSee target: CGRect, isGentle: Bool) -> CGPoint {
+    let free = free
     var point = origin
-    if target.minY < free.minY + 8 || target.maxY > free.maxY - 8 {
-      point.y = target.midY - free.height * 0.42
+    // The tray and its options cover the foot of the window.
+    let foot = covers().reduce(80) { max($0, free.maxY - view.convert($1, from: nil).minY) } + 16
+    let room = CGRect(
+      x: free.minX, y: free.minY + 16, width: free.width, height: max(free.height - 16 - foot, 1))
+    if target.minY < room.minY || target.maxY > room.maxY {
+      if isGentle || target.height > room.height {
+        point.y = target.midY - (free.height - foot) * 0.42
+      } else {
+        point.y += target.minY < room.minY ? target.minY - room.minY : target.maxY - room.maxY
+      }
     }
-    if target.width < free.width, target.minX < free.minX || target.maxX > free.maxX {
-      point.x = target.midX - free.width / 2
+    if target.minX < free.minX || target.maxX > free.maxX {
+      if target.width > free.width - 48 {
+        // Of something that is wider than the window the beginning matters.
+        point.x = target.minX - 24
+      } else if isGentle {
+        point.x = target.midX - free.width / 2
+      } else {
+        point.x += target.minX < free.minX ? target.minX - free.minX - 24 : target.maxX - free.maxX + 24
+      }
     }
-    if point != origin { go(to: point, isGentle: isGentle) }
-    updatePlace()
+    return point
   }
 
   private func go(to point: CGPoint, isGentle: Bool) {

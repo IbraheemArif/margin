@@ -8,14 +8,17 @@ extension DocumentModel {
   /// The marks that are selected, from the first page to the last and from the lowest to the
   /// topmost.
   var pickedMarks: [(page: Page, mark: Mark)] {
-    guard !selectedMarks.isEmpty else { return [] }
-    return packet.pages.flatMap { page in
-      page.layers.filter { selectedMarks.contains($0.id) }.map { (page, $0) }
+    var found: [(page: Page, mark: Mark)] = []
+    // Asked with every report of the pointer. There can be hundreds of pages after the last one.
+    for page in packet.pages where found.count < selectedMarks.count {
+      guard page.marks.contains(where: { selectedMarks.contains($0.id) }) else { continue }
+      found += page.layers.filter { selectedMarks.contains($0.id) }.map { (page, $0) }
     }
+    return found
   }
 
-  /// The ones that can go anywhere. An answer belongs to its blank.
-  var looseMarks: [Mark.ID] { pickedMarks.map(\.mark).filter { $0.answer == nil }.map(\.id) }
+  /// The ones that can go anywhere. An answer belongs to its blank, and a highlight to its words.
+  var movableMarks: [Mark.ID] { pickedMarks.map(\.mark).filter(\.canBeMoved).map(\.id) }
 
   /// Adds a mark to the ones that are selected, or takes it out again.
   public func pick(_ mark: Mark.ID) {
@@ -26,17 +29,17 @@ extension DocumentModel {
     endTyping()
     wordSelection = nil
     selectedMarks.insert(mark)
-    if selectedMark == mark { takeStyle(of: mark) }
     desk?.handChanged()
   }
 
   public func duplicateSelected() {
-    let marks = looseMarks
+    let marks = movableMarks
     guard !marks.isEmpty else { return }
     let gesture = Packet.Gesture()
     var twins: [Mark.ID] = []
     change { packet in
-      for mark in marks { twins.append(try packet.duplicate(mark: mark, during: gesture)) }
+      twins = try packet.duplicate(marks: marks, during: gesture)
+      try lookUnder(twins, in: &packet, during: gesture)
     }
     selectedMarks = Set(twins)
     desk?.handChanged()

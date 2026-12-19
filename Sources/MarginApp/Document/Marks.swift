@@ -18,110 +18,141 @@ extension DocumentModel {
 
   // MARK: Style
 
-  /// The tool whose options are shown: the one in hand, or the one that made the selected mark.
+  /// The marks that the options above the tray are about: the text being typed, or the ones that
+  /// are selected, as far as they have a colour.
+  private var styledMarks: [Mark] {
+    if typing?.target == .text { return [typedMark ?? draft].compactMap { $0 } }
+    return pickedMarks.map(\.mark).filter(\.hasStyle)
+  }
+
+  /// The tool whose options are shown: the one that made the marks that are selected, or else the
+  /// one in hand.
   public var styledTool: TrayTool? {
-    if tool != nil, selectedMarks.isEmpty { return tool }
-    guard let kind = selected?.mark.kind else { return tool }
-    switch kind {
-    case .pen, .highlighter, .highlight, .line, .arrow, .box, .circle: return .draw
-    case .text: return .text
-    case .answer, .signature, .blackout: return nil
+    if typing?.target == .text { return .text }
+    return styledMarks.first.map { $0.isText ? .text : .draw } ?? tool
+  }
+
+  /// How the marks look that the options are about, and without any what the tools draw and write
+  /// with. So they can never show something else than what is there.
+  public var options: ToolOptions {
+    var shown = inHand
+    let marks = styledMarks
+    guard let first = marks.first else { return shown }
+    let colour = Self.common(marks.map { Swatch($0.ink) }) ?? nil
+    if case .text(let note) = first.kind {
+      shown.text = TextOptions(size: Int(note.size.rounded()), colour: colour)
+    } else {
+      shown.draw.colour = colour
+      shown.draw.width = Self.common(marks.compactMap(\.lineWidth))
     }
+    return shown
+  }
+
+  private static func common<Value: Equatable>(_ values: [Value]) -> Value? {
+    values.allSatisfy { $0 == values.first } ? values.first : nil
+  }
+
+  /// The options for drawing that do something. A mark doesn't become another one, and highlighted
+  /// words are as high as their lines.
+  public var shownOptions: Set<DrawOption> {
+    let marks = styledMarks
+    guard !marks.isEmpty else { return Set(DrawOption.allCases) }
+    return marks.contains { $0.lineWidth != nil } ? [.width, .colour] : [.colour]
   }
 
   /// The colours that go with what is being drawn.
   public var swatches: [Swatch] {
-    let isHighlighter =
-      switch selected?.mark.kind {
-      case .highlighter, .highlight: true
-      default: selectedMarks.isEmpty && options.draw.shape == .highlighter
-      }
-    return isHighlighter && styledTool == .draw ? Swatch.forHighlighter : Swatch.standard
+    let marks = styledMarks
+    let isLight = marks.map(\.isHighlighter)
+    guard !marks.isEmpty else {
+      let isInHand = tool == .draw && inHand.draw.shape == .highlighter
+      return isInHand ? Swatch.forHighlighter : Swatch.standard
+    }
+    guard isLight.contains(true) else { return Swatch.standard }
+    return Swatch.forHighlighter.filter { !isLight.contains(false) || Swatch.standard.contains($0) }
   }
 
   public func setOptions(_ new: ToolOptions) {
     let old = options
     guard new != old else { return }
-    options = new
-    if new.draw.shape != old.draw.shape {
-      // A highlighter starts yellow, and nothing else can be.
-      if new.draw.shape == .highlighter { options.draw.colour = .yellow }
-      if old.draw.shape == .highlighter, options.draw.colour == .yellow {
-        options.draw.colour = .rust
-      }
+    let marks = styledMarks
+    if marks.contains(where: { !hasRoom(for: $0, ofSize: new.text.size) }) {
+      sayThereIsNoRoom(in: .text)
+      return
     }
-    restyleSelected(from: old)
-    if tool == .draw, new.draw.shape == .highlighter { highlightSelectedWords() }
-    if typing?.target == .text { restyleTyped(from: old) }
+    // What is chosen for a new text is meant for the next one too.
+    if marks.isEmpty || typing?.isNew == true { takeInHand(new, from: old) }
+    if !marks.isEmpty { restyle(marks, from: old, to: new) }
+    if typing?.target == .text { desk?.typedTextChanged() }
     desk?.handChanged()
   }
 
-  private func restyleSelected(from old: ToolOptions) {
-    guard let mark = selected?.mark else { return }
-    let draw = options.draw
-    switch mark.kind {
-    case .text:
-      let text = options.text
-      change {
-        try $0.restyle(
-          mark: mark.id, ink: text.colour == old.text.colour ? nil : text.colour.ink,
-          textSize: text.size == old.text.size ? nil : CGFloat(text.size))
-      }
-    case .highlight:
-      // As high as its lines, however wide the highlighter is.
-      if draw.shape != old.draw.shape { return select(nil) }
-      guard draw.colour != old.draw.colour else { return }
-      change { try $0.restyle(mark: mark.id, ink: draw.colour.ink) }
-    case .pen, .highlighter, .line, .arrow, .box, .circle:
-      if draw.shape != old.draw.shape { return select(nil) }
-      change {
-        try $0.restyle(
-          mark: mark.id, ink: draw.colour == old.draw.colour ? nil : draw.colour.ink,
-          width: draw.width == old.draw.width ? nil : draw.lineWidth)
-      }
-    case .answer, .signature, .blackout: break
+  /// What the tools draw and write with from now on.
+  private func takeInHand(_ new: ToolOptions, from old: ToolOptions) {
+    let before = inHand.draw
+    inHand = new
+    let shape = new.draw.shape
+    if (shape == .highlighter) != (before.shape == .highlighter) {
+      // Each of the two inks keeps its own colour and width.
+      inHand.draw = otherInk
+      inHand.draw.shape = shape
+      if new.draw.width != old.draw.width { inHand.draw.width = new.draw.width }
+      if new.draw.colour != old.draw.colour { inHand.draw.colour = new.draw.colour }
+      otherInk = before
     }
+    if tool == .draw, shape == .highlighter, before.shape != shape { useOnSelectedWords() }
   }
 
-  private func restyleTyped(from old: ToolOptions) {
-    let text = options.text
-    textStart.size = CGFloat(text.size)
-    guard let typing, page(typing.page)?[typing.mark] != nil else { return }
+  /// Picks up Draw with one of its shapes.
+  public func choose(_ shape: DrawShape) {
+    let old = inHand
+    var new = old
+    new.draw.shape = shape
+    // First the shape. Words that are selected are marked only if it is the highlighter.
+    takeInHand(new, from: old)
+    choose(.draw)
+  }
+
+  private func restyle(_ marks: [Mark], from old: ToolOptions, to new: ToolOptions) {
+    let colour =
+      new.draw.colour != old.draw.colour
+      ? new.draw.colour : new.text.colour != old.text.colour ? new.text.colour : nil
+    let width = new.draw.width != old.draw.width ? new.draw.width : nil
+    let size = new.text.size != old.text.size ? CGFloat(new.text.size) : nil
     typingPace.rest()
-    change {
-      try $0.restyle(
-        mark: typing.mark, ink: text.colour == old.text.colour ? nil : text.colour.ink,
-        textSize: text.size == old.text.size ? nil : CGFloat(text.size))
+    if typing?.target == .text, typedMark == nil, var mark = draft, let note = mark.note,
+      let page = typing.flatMap({ page($0.page) })
+    {
+      // It isn't on the page before it has a letter.
+      if let ink = colour?.ink { mark.ink = ink }
+      mark.kind = .text(note.with(size: size, on: page.size))
+      draft = mark
+      return
     }
-    desk?.typedTextChanged()
+    // Pressing a button again and again is one thing to undo, as typing a word is.
+    let restyling = Restyling(
+      marks: Set(marks.map(\.id)), isSize: size != nil, isWidth: width != nil)
+    let goesOn = stylePace.gesture.map(packet.goesOn) ?? false
+    if self.restyling != restyling || !goesOn { stylePace.rest() }
+    self.restyling = restyling
+    let gesture = stylePace.next()
+    change { packet in
+      for mark in marks {
+        try packet.restyle(
+          mark: mark.id, ink: colour?.ink,
+          width: mark.lineWidth == nil ? nil : width?.points(forHighlighter: mark.isHighlighter),
+          textSize: size, during: gesture)
+      }
+    }
   }
 
-  /// Shows in the options how a mark looks, so that changing one thing leaves the rest.
-  func takeStyle(of id: Mark.ID) {
-    guard let mark = packet.page(with: id)?[id] else { return }
-    var draw = options.draw
-    switch mark.kind {
-    case .text(let note):
-      options.text.size = Int(note.size.rounded())
-      if let colour = Swatch(mark.ink) { options.text.colour = colour }
-      return
-    case .pen: draw.shape = .pen
-    case .highlighter: draw.shape = .highlighter
-    case .highlight:
-      options.draw.shape = .highlighter
-      if let colour = Swatch(mark.ink) { options.draw.colour = colour }
-      return
-    case .line, .arrow: draw.shape = .arrow
-    case .box: draw.shape = .box
-    case .circle: draw.shape = .circle
-    case .answer, .signature, .blackout: return
+  /// Whether a text would still lie on its page. Smaller letters always may.
+  private func hasRoom(for mark: Mark, ofSize size: Int) -> Bool {
+    let size = CGFloat(size)
+    guard let note = mark.note, size > note.size, let page = packet.page(with: mark.id) else {
+      return true
     }
-    if let colour = Swatch(mark.ink) { draw.colour = colour }
-    draw.width =
-      LineWidth.allCases.min {
-        abs(draw.with($0).lineWidth - mark.width) < abs(draw.with($1).lineWidth - mark.width)
-      } ?? draw.width
-    options.draw = draw
+    return note.with(size: size, on: page.size).fits(on: page.size)
   }
 
   // MARK: Changing one
@@ -130,17 +161,32 @@ extension DocumentModel {
     change { try $0.add(mark, to: page, during: gesture) }
   }
 
-  public func move(_ marks: [Mark.ID], by distance: CGSize, during gesture: Packet.Gesture) {
-    change { try $0.move(marks: marks, by: distance, during: gesture) }
+  /// A drawing becomes a clean shape.
+  func tidy(_ mark: Mark) { change { try $0.tidy(mark) } }
+
+  /// - Parameter page: Where they go, unless each stays on its own page.
+  /// - Returns: How far they have gone, which is less if one of them reached the edge of the paper.
+  @discardableResult
+  public func move(
+    _ marks: [Mark.ID], by distance: CGSize, to page: Page.ID? = nil,
+    during gesture: Packet.Gesture
+  ) -> CGSize {
+    var gone = distance
+    change { packet in
+      gone = try packet.move(marks: marks, by: distance, to: page, during: gesture)
+      try lookUnder(marks, in: &packet, during: gesture)
+    }
+    return gone
   }
 
   public func resize(
     _ mark: Mark.ID, _ handle: Mark.Handle, to point: CGPoint, keepingShape: Bool,
     during gesture: Packet.Gesture
   ) {
-    change {
-      try $0.resize(
+    change { packet in
+      try packet.resize(
         mark: mark, handle, to: point, keepingShape: keepingShape, during: gesture)
+      try lookUnder([mark], in: &packet, during: gesture)
     }
   }
 
@@ -153,37 +199,79 @@ extension DocumentModel {
 
   public func cancel(_ gesture: Packet.Gesture) { change(moves: true) { $0.cancel(gesture) } }
 
-  /// Moves what is selected with the arrow keys.
-  public func nudge(_ distance: CGSize, during gesture: Packet.Gesture = Packet.Gesture()) {
-    let marks = looseMarks
-    guard !marks.isEmpty else { return }
-    move(marks, by: distance, during: gesture)
+  /// Moves what is selected with the arrow keys, and says how far it has gone since `gesture` began.
+  @discardableResult
+  public func nudge(
+    _ distance: CGSize, during gesture: Packet.Gesture = Packet.Gesture()
+  ) -> CGSize {
+    let marks = movableMarks
+    guard !marks.isEmpty else { return .zero }
+    let gone = move(marks, by: distance, during: gesture)
     if let (page, mark) = selected { desk?.reveal(page.id, mark.frame, isGentle: false) }
+    return gone
   }
 
   public func deleteSelected() {
     let marks = selectedMarks
     guard !marks.isEmpty else { return }
     selectedMarks = []
-    change(moves: true) { $0.delete(marks: Array(marks)) }
+    delete(Array(marks))
     desk?.handChanged()
   }
+
+  func delete(_ marks: [Mark.ID]) { change(moves: true) { $0.delete(marks: marks) } }
+}
+
+/// What was changed about which marks.
+struct Restyling: Equatable {
+  let marks: Set<Mark.ID>
+  let isSize, isWidth: Bool
 }
 
 extension DrawOptions {
-  /// A highlighter is as wide as a line of print, and everything else as a pen.
+  var ink: Mark.Ink { colour?.ink ?? .pencil }
   public var lineWidth: CGFloat {
-    guard shape == .highlighter else { return width.points }
-    return switch width {
+    (width ?? .medium).points(forHighlighter: shape == .highlighter)
+  }
+}
+
+extension LineWidth {
+  /// A highlighter is as wide as a line of print, and everything else as a pen.
+  func points(forHighlighter isHighlighter: Bool) -> CGFloat {
+    guard isHighlighter else { return points }
+    return switch self {
     case .thin: 9
     case .medium: 14
     case .thick: 20
     }
   }
+}
 
-  func with(_ width: LineWidth) -> DrawOptions {
-    var options = self
-    options.width = width
-    return options
+extension Mark {
+  var isText: Bool { if case .text = kind { true } else { false } }
+  /// An answer belongs to its blank. Every other mark can be taken hold of.
+  var isLoose: Bool { answer == nil }
+  /// The words it is laid over, if it is a highlight and not a free stroke.
+  var highlight: Highlight? { if case .highlight(let words) = kind { words } else { nil } }
+  /// Highlighted words are marked where they stand. Every other mark can be put somewhere else.
+  var canBeMoved: Bool { isLoose && highlight == nil }
+  /// Takes up all of its area, so that nothing under it can be meant.
+  var isSolid: Bool { isText || isSignature || isBlackout }
+  var isHighlighter: Bool {
+    switch kind {
+    case .highlighter, .highlight: true
+    default: false
+    }
+  }
+  /// Whether its colour can be changed.
+  var hasStyle: Bool { isText || !isSolid && isLoose }
+
+  /// The width in the options that comes nearest. Nil if it means nothing for this mark.
+  var lineWidth: LineWidth? {
+    guard hasStyle, !isText, highlight == nil else { return nil }
+    func away(_ width: LineWidth) -> CGFloat {
+      abs(width.points(forHighlighter: isHighlighter) - self.width)
+    }
+    return LineWidth.allCases.min { away($0) < away($1) }
   }
 }

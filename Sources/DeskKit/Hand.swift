@@ -158,18 +158,26 @@ public final class Hand {
   // MARK: The keyboard
 
   public func type(_ text: String) {
-    for letter in text { key(String(letter), code: 0) }
+    for letter in text { key(String(letter), code: 0, flags: letter.isUppercase ? .shift : []) }
   }
 
-  public func key(_ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = []) {
+  /// - Parameter isRepeat: The key is held down, and this is one more of it.
+  public func key(
+    _ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], isRepeat: Bool = false
+  ) {
     for type in [NSEvent.EventType.keyDown, .keyUp] {
       time += 0.01
       let event = NSEvent.keyEvent(
         with: type, location: .zero, modifierFlags: flags, timestamp: time,
         windowNumber: window.windowNumber, context: nil, characters: letters,
-        charactersIgnoringModifiers: letters, isARepeat: false, keyCode: code)
+        charactersIgnoringModifiers: letters, isARepeat: isRepeat, keyCode: code)
       guard let event else { continue }
-      if type == .keyDown, flags.contains(.command), choose(event) { break }
+      // macOS asks the window first, then the menu, and only then sends the key.
+      if type == .keyDown, flags.contains(.command),
+        window.performKeyEquivalent(with: event) || choose(event)
+      {
+        break
+      }
       window.sendEvent(event)
     }
     settle(0.01)
@@ -191,7 +199,9 @@ public final class Hand {
   /// command is asked whether it can be done now, and then does it.
   private func choose(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
+    // Menus know the Delete key by another letter than the one it types.
     let letter = event.charactersIgnoringModifiers?.lowercased()
+      .replacingOccurrences(of: "\u{7F}", with: "\u{8}")
     let item = menuItems.first {
       $0.action != nil && !$0.keyEquivalent.isEmpty && $0.keyEquivalent.lowercased() == letter
         && $0.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control]) == flags
