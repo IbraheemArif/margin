@@ -23,6 +23,16 @@ final class DeskAccessibility {
     }
   }
 
+  /// For what changed without anything on the screen that VoiceOver would read by itself.
+  func say(_ words: String) {
+    guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+    NSAccessibility.post(
+      element: desk.view.window ?? desk.view, notification: .announcementRequested,
+      userInfo: [
+        .announcement: words, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
+      ])
+  }
+
   var elements: [SpokenElement] {
     model.packet.pages.map { page in
       if let known = pages[page.id] { return known }
@@ -157,7 +167,7 @@ final class DeskAccessibility {
         label: { now()?.spokenName },
         frame: { [unowned self] in now().map { self.frame($0.frame, on: page) } ?? .zero },
         value: { if case .text(let note) = now()?.kind { note.text } else { nil } },
-        isFocused: { model.selectedMark == id },
+        isFocused: { model.selectedMarks.contains(id) },
         focus: take,
         press: {
           take()
@@ -181,7 +191,7 @@ final class DeskAccessibility {
               name: name,
               perform: {
                 take()
-                model.nudge(way, during: nil)
+                model.nudge(way)
               }
             )
           }
@@ -203,7 +213,7 @@ extension Mark {
   var spokenName: String {
     switch kind {
     case .pen: "Drawing"
-    case .highlighter: "Highlight"
+    case .highlighter, .highlight: "Highlight"
     case .line: "Line"
     case .arrow: "Arrow"
     case .box: "Box"
@@ -211,7 +221,8 @@ extension Mark {
     case .text: "Text"
     case .answer: "Answer"
     case .signature: "Signature"
-    case .blackout(let blackout): "Blacked out" + (blackout.text.map { ", \($0)" } ?? "")
+    case .blackout(let blackout):
+      "Blacked out" + (blackout.text.map { ", \($0.withoutLoosePunctuation)" } ?? "")
     }
   }
 }

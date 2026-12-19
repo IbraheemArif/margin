@@ -46,6 +46,27 @@ struct LayoutTests {
     #expect(PageStripLayout.order(count: 3, moving: [1], to: 99) == [0, 2, 1])
   }
 
+  @Test(
+    "Pages are named the way one would say them",
+    arguments: [
+      ([2], "page 2"), ([2, 3], "pages 2 and 3"), ([1, 3, 5], "pages 1, 3 and 5"), ([2, 3, 4, 5], "pages 2 to 5"),
+      ([1, 2, 4, 5, 7, 8, 9, 11], "8 pages"),
+    ])
+  func pageNames(pages: [Int], name: String) {
+    let words = Words.english.look
+    #expect(words.part("Lease", pages) == "Lease, \(name)")
+    #expect(words.alsoWrittenMessage("X", pages).hasPrefix("“X” is blacked out, but \(name) still say"))
+    #expect(words.part("Lease", []) == "Lease")
+  }
+
+  @Test("Keys are read in words")
+  func keys() {
+    let spoken = Words.english.help.spoken
+    #expect(spoken("⌥⌘[") == "Option Command Left Bracket" && spoken("Esc") == "Esc")
+    #expect(spoken("⇧ drag") == "Shift drag" && spoken("Double click") == "Double click")
+    #expect(spoken("⌘0") == "Command 0" && spoken("⌥⇧ ← →") == "Option Shift Left Arrow Right Arrow")
+  }
+
   @Test("Pages are chosen the way lists on a Mac do it")
   func selection() {
     let order = ["a", "b", "c", "d"]

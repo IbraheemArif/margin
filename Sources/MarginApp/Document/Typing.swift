@@ -53,7 +53,7 @@ extension DocumentModel {
   /// Begins to type at a point, with its first line level with it.
   public func beginText(at point: CGPoint, on page: Page) {
     endTyping()
-    selectedMark = nil
+    letGo()
     let size = CGFloat(options.text.size)
     textStart = TextStart(point: CGPoint(x: point.x, y: point.y + size * 0.7), size: size)
     typing = Typing(target: .text, page: page.id, mark: UUID())
@@ -66,7 +66,7 @@ extension DocumentModel {
     guard let page = packet.page(with: mark), case .text = page[mark]?.kind else { return }
     endTyping()
     takeStyle(of: mark)
-    selectedMark = nil
+    letGo()
     typing = Typing(target: .text, page: page.id, mark: mark)
     typingPace.rest()
     desk?.handChanged()

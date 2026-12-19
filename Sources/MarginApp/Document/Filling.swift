@@ -36,7 +36,7 @@ extension DocumentModel {
 
   /// Filling is what a form is for, so its tool is picked up without being asked.
   private func finishReading() {
-    guard tool == nil, selectedMark == nil, sheet == nil, !packet.canUndo,
+    guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
       allBlanks.contains(where: { $0.blank.kind != .signature && !$0.blank.isOptional })
     else { return }
     tool = .fill
@@ -94,7 +94,7 @@ extension DocumentModel {
     // It may have been one that was added and left empty.
     let place = place.flatMap { blank(at: $0) == nil ? nil : $0 }
     if let place, tool != .fill, blank(at: place)?.kind != .signature { tool = .fill }
-    selectedMark = nil
+    letGo()
     activeBlank = place
     if let place, let blank = blank(at: place) {
       if blank.kind != .tick, blank.kind != .signature {

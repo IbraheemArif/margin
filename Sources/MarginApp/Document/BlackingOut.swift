@@ -39,12 +39,26 @@ extension DocumentModel {
     guard !text.isEmpty else { return }
     let pages = packet.pages
     Task { [engines, weak self] in
-      let found = (try? await engines.pages.places(sameAs: text, in: pages)) ?? []
-      self?.offer(found, sameAs: text)
+      var found: [FoundPlace] = []
+      // A number gives something away without the words beside it.
+      for text in MarginCore.LastLook.heldWords(in: [text]) {
+        let more = (try? await engines.pages.places(sameAs: text, in: pages)) ?? []
+        self?.remember(more, sameAs: text)
+        found += more.filter { place in !found.contains { $0.holds(place) } }
+      }
+      self?.offer(found)
     }
   }
 
-  private func offer(_ found: [FoundPlace], sameAs text: String) {
+  /// The last look has to know about them, whatever the person decides.
+  private func remember(_ found: [FoundPlace], sameAs text: String) {
+    toldPlaces += found.compactMap { found in
+      guard let page = page(found.page) else { return nil }
+      return (.init(page: page.id, areas: found.areas, text: text), page.look)
+    }
+  }
+
+  private func offer(_ found: [FoundPlace]) {
     let open = found.filter { place in
       guard let page = page(place.page) else { return false }
       let black = page.marks.compactMap(\.blackout?.area)

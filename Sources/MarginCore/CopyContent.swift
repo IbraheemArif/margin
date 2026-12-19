@@ -108,6 +108,8 @@ final class CopyContent {
     /// From where its first letter begins to where the next would, and as high as letters are.
     let area: CGRect
     let isInvisible: Bool
+    /// Its letters as the file writes them.
+    let bytes: Data
   }
 
   private struct State {
@@ -241,21 +243,29 @@ final class CopyContent {
   private func show(_ scanner: CGPDFScannerRef) {
     var string: CGPDFStringRef?
     guard CGPDFScannerPopString(scanner, &string), let string else { return }
-    write(width(of: string))
+    write(width(of: string), Self.bytes(of: string))
   }
 
   private func show(_ pieces: CGPDFArrayRef) {
     var width: CGFloat = 0
+    var bytes = Data()
     for index in 0..<CGPDFArrayGetCount(pieces) {
       var string: CGPDFStringRef?
       var gap: CGPDFReal = 0
       if CGPDFArrayGetString(pieces, index, &string), let string {
         width += self.width(of: string)
+        // In the file there is something between them.
+        bytes += Self.bytes(of: string) + [0]
       } else if CGPDFArrayGetNumber(pieces, index, &gap) {
         width -= gap / 1000 * state.size * state.stretch
       }
     }
-    write(width)
+    write(width, bytes)
+  }
+
+  private static func bytes(of string: CGPDFStringRef) -> Data {
+    CGPDFStringGetBytePtr(string).map { Data(bytes: $0, count: CGPDFStringGetLength(string)) }
+      ?? Data()
   }
 
   private func width(of string: CGPDFStringRef) -> CGFloat {
@@ -267,12 +277,12 @@ final class CopyContent {
     }
   }
 
-  private func write(_ width: CGFloat) {
+  private func write(_ width: CGFloat, _ bytes: Data) {
     let height = state.size
     // Letters reach from a fifth below their line to four fifths above it, near enough.
     let area = CGRect(x: 0, y: state.rise - height * 0.2, width: width, height: height)
       .applying(letter).applying(state.place)
-    texts.append(Text(area: area, isInvisible: state.isTextInvisible))
+    texts.append(Text(area: area, isInvisible: state.isTextInvisible, bytes: bytes))
     letter = CGAffineTransform(translationX: width, y: 0).concatenating(letter)
   }
 

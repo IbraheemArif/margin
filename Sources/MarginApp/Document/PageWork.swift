@@ -54,15 +54,18 @@ extension DocumentModel {
     }
   }
 
-  /// Adds PDFs and photos so that the first page of them becomes number `index`.
-  public func insert(_ files: [URL], at index: Int) {
+  /// Adds PDFs and photos so that the first page of them becomes number `index`. All of them are one
+  /// step for undo.
+  @discardableResult
+  public func insert(_ files: [URL], at index: Int) -> Task<Void, Never> {
     Task { [weak self] in
+      let gesture = Packet.Gesture()
       var place = index
       for file in files {
         do {
           let added = try await AddedFile(reading: file)
           guard let self else { return }
-          place += self.insert(added, at: place)
+          place += self.insert(added, at: place, during: gesture)
         } catch Problem.locked {
           self?.say(
             "“\(file.lastPathComponent)” is locked, so it can’t be added.",
@@ -72,13 +75,13 @@ extension DocumentModel {
     }
   }
 
-  private func insert(_ added: AddedFile, at index: Int) -> Int {
+  private func insert(_ added: AddedFile, at index: Int, during gesture: Packet.Gesture) -> Int {
     let before = packet.pages.count
     change(moves: true) { packet in
       switch added {
-      case .pdf(let file): try packet.insert(file, at: min(index, before))
+      case .pdf(let file): try packet.insert(file, at: min(index, before), during: gesture)
       case .photo(let picture, let url):
-        try packet.insert(picture, at: min(index, before))
+        try packet.insert(picture, at: min(index, before), during: gesture)
         packet.protect(url)
       }
     }

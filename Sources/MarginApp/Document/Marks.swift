@@ -6,6 +6,9 @@ import MarginUI
 // Marks that are on a page already: how they look, where they are, and whether they stay.
 
 extension DocumentModel {
+  /// The mark that is selected, if it is the only one.
+  public var selectedMark: Mark.ID? { selectedMarks.count == 1 ? selectedMarks.first : nil }
+
   public var selected: (page: Page, mark: Mark)? {
     guard let id = selectedMark, let page = packet.page(with: id), let mark = page[id] else {
       return nil
@@ -17,10 +20,10 @@ extension DocumentModel {
 
   /// The tool whose options are shown: the one in hand, or the one that made the selected mark.
   public var styledTool: TrayTool? {
-    if tool != nil, selectedMark == nil { return tool }
+    if tool != nil, selectedMarks.isEmpty { return tool }
     guard let kind = selected?.mark.kind else { return tool }
     switch kind {
-    case .pen, .highlighter, .line, .arrow, .box, .circle: return .draw
+    case .pen, .highlighter, .highlight, .line, .arrow, .box, .circle: return .draw
     case .text: return .text
     case .answer, .signature, .blackout: return nil
     }
@@ -29,10 +32,9 @@ extension DocumentModel {
   /// The colours that go with what is being drawn.
   public var swatches: [Swatch] {
     let isHighlighter =
-      if case .highlighter = selected?.mark.kind {
-        true
-      } else {
-        selectedMark == nil && options.draw.shape == .highlighter
+      switch selected?.mark.kind {
+      case .highlighter, .highlight: true
+      default: selectedMarks.isEmpty && options.draw.shape == .highlighter
       }
     return isHighlighter && styledTool == .draw ? Swatch.forHighlighter : Swatch.standard
   }
@@ -49,6 +51,7 @@ extension DocumentModel {
       }
     }
     restyleSelected(from: old)
+    if tool == .draw, new.draw.shape == .highlighter { highlightSelectedWords() }
     if typing?.target == .text { restyleTyped(from: old) }
     desk?.handChanged()
   }
@@ -64,6 +67,11 @@ extension DocumentModel {
           mark: mark.id, ink: text.colour == old.text.colour ? nil : text.colour.ink,
           textSize: text.size == old.text.size ? nil : CGFloat(text.size))
       }
+    case .highlight:
+      // As high as its lines, however wide the highlighter is.
+      if draw.shape != old.draw.shape { return select(nil) }
+      guard draw.colour != old.draw.colour else { return }
+      change { try $0.restyle(mark: mark.id, ink: draw.colour.ink) }
     case .pen, .highlighter, .line, .arrow, .box, .circle:
       if draw.shape != old.draw.shape { return select(nil) }
       change {
@@ -99,6 +107,10 @@ extension DocumentModel {
       return
     case .pen: draw.shape = .pen
     case .highlighter: draw.shape = .highlighter
+    case .highlight:
+      options.draw.shape = .highlighter
+      if let colour = Swatch(mark.ink) { options.draw.colour = colour }
+      return
     case .line, .arrow: draw.shape = .arrow
     case .box: draw.shape = .box
     case .circle: draw.shape = .circle
@@ -118,8 +130,8 @@ extension DocumentModel {
     change { try $0.add(mark, to: page, during: gesture) }
   }
 
-  public func move(_ mark: Mark.ID, by distance: CGSize, during gesture: Packet.Gesture) {
-    change { try $0.move(mark: mark, by: distance, during: gesture) }
+  public func move(_ marks: [Mark.ID], by distance: CGSize, during gesture: Packet.Gesture) {
+    change { try $0.move(marks: marks, by: distance, during: gesture) }
   }
 
   public func resize(
@@ -132,26 +144,28 @@ extension DocumentModel {
     }
   }
 
+  /// Lays a highlight over other words.
+  func relay(_ id: Mark.ID, over words: Highlight, during gesture: Packet.Gesture) {
+    guard var mark = packet.page(with: id)?[id] else { return }
+    mark.kind = .highlight(words)
+    change { try $0.replace(mark, during: gesture) }
+  }
+
   public func cancel(_ gesture: Packet.Gesture) { change(moves: true) { $0.cancel(gesture) } }
 
-  /// Moves the selected mark with the arrow keys.
-  public func nudge(_ distance: CGSize, during gesture: Packet.Gesture?) {
-    guard let mark = selectedMark else { return }
-    change { try $0.move(mark: mark, by: distance, during: gesture) }
+  /// Moves what is selected with the arrow keys.
+  public func nudge(_ distance: CGSize, during gesture: Packet.Gesture = Packet.Gesture()) {
+    let marks = looseMarks
+    guard !marks.isEmpty else { return }
+    move(marks, by: distance, during: gesture)
     if let (page, mark) = selected { desk?.reveal(page.id, mark.frame, isGentle: false) }
   }
 
-  public func duplicateSelected() {
-    guard let mark = selected?.mark, mark.answer == nil else { return }
-    var twin: Mark.ID?
-    change { twin = try $0.duplicate(mark: mark.id) }
-    if let twin { select(twin) }
-  }
-
   public func deleteSelected() {
-    guard let mark = selectedMark else { return }
-    selectedMark = nil
-    change(moves: true) { $0.delete(marks: [mark]) }
+    let marks = selectedMarks
+    guard !marks.isEmpty else { return }
+    selectedMarks = []
+    change(moves: true) { $0.delete(marks: Array(marks)) }
     desk?.handChanged()
   }
 }

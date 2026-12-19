@@ -2,22 +2,29 @@ import CoreGraphics
 import CoreText
 import Foundation
 
-/// Where every letter of some typed words is on the page, for a caret, a selection and clicks.
+/// Where every letter of some words is on the page, for a caret, a selection and clicks.
 ///
-/// It comes from the same lines that are drawn, so a caret is never beside its letter. Letters are
-/// counted the way text views count them, in UTF-16 units.
+/// For words that were typed it comes from the same lines that are drawn, so a caret is never beside
+/// its letter. `PrintedText` uses it for the words that were on the page before. Letters are counted
+/// the way text views count them, in UTF-16 units.
 public struct LetterPlaces: Sendable {
-  private struct Line: Sendable {
-    let letters: Range<Int>
+  struct Line: Sendable {
+    var letters: Range<Int>
     /// From the top of the line to its foot, before any turn.
     let area: CGRect
     /// Where the caret is before each letter, and after the last one, from the left of the line.
     let offsets: [CGFloat]
   }
 
-  private let lines: [Line]
+  let lines: [Line]
   private let count: Int
   private let placing: CGAffineTransform
+
+  /// Lines that were measured elsewhere, from the left to the right and from the top down.
+  /// `placing` puts them on the page. `count` is the number of letters in the whole text.
+  init(_ lines: [Line], count: Int, placing: CGAffineTransform) {
+    (self.lines, self.count, self.placing) = (lines, count, placing)
+  }
 
   init(_ note: TextNote) {
     let box = note.turn.size(note.frame.size)

@@ -15,9 +15,12 @@ extension DocumentModel {
   func findChanged(from old: FindState) {
     if !find.isOpen, old.isOpen {
       finding?.cancel()
+      let last = currentFound
       foundPlaces = []
       find.text = ""
       find.result = .idle
+      // What was found stays selected, so that it can be copied, marked or extended with the keys.
+      if tool == nil, let last { select(last) }
       desk?.handChanged()
       return
     }

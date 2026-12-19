@@ -44,11 +44,11 @@ public final class DeskController: NSObject, DeskShowing {
   var nudging: (gesture: Packet.Gesture, at: TimeInterval)?
   /// How far the arrow keys have moved a mark since they were first pressed.
   var nudged: CGSize?
+  /// When the desk was last scrolled by files that are held near its edge.
+  var lastDropStep: TimeInterval = 0
   lazy var overlay = DeskOverlay(in: view.overlay)
   lazy var typing = TypingController(self)
   lazy var accessibility = DeskAccessibility(self)
-  var words: [Page.ID: (look: Page.Look, words: [PageWord])] = [:]
-  var readingWords: Set<Page.ID> = []
 
   public init(_ model: DocumentModel) {
     self.model = model
@@ -417,6 +417,7 @@ public final class DeskController: NSObject, DeskShowing {
         let page = model.packet.pages[index]
         let layer = pageLayers[sheet.id] ?? add(page, sheet)
         guard isResting else { continue }
+        if model.worksWithWords { model.texts.read(page) }
         let seen = seen(of: sheet)
         layer.sharpen(
           for: sheet, pixels: pixels, visible: seen,
@@ -434,6 +435,7 @@ public final class DeskController: NSObject, DeskShowing {
     layer.place(sheet)
     view.pages.addSublayer(layer.paper)
     pageLayers[page.id] = layer
+    if model.wordSelection != nil { overlay.update(self) }
     let shadow = PageShadow.layer()
     shadow.frame = PageShadow.frame(around: sheet.frame)
     view.shadows.addSublayer(shadow)

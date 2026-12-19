@@ -39,14 +39,15 @@ struct Pictures {
     try draw("more-left-undone", leftUndone)
     try draw("more-flight", flight)
     try draw("more-settings", settings)
+    try drawEveryday()
   }
 
-  private func draw(_ name: String, _ work: (String) throws -> Void) throws {
+  func draw(_ name: String, _ work: (String) throws -> Void) throws {
     guard names.isEmpty || names.contains(where: name.contains) else { return }
     try work(name)
   }
 
-  private func take(_ name: String, _ hand: Hand) throws {
+  func take(_ name: String, _ hand: Hand) throws {
     let image = Snapshot.framed(try snapshot.picture(of: hand.window), hand.window)
     try Snapshot.write(image, to: folder.appending(path: name + ".png"))
     print(name)
@@ -71,7 +72,7 @@ struct Pictures {
 
   /// A date circled, an arrow to it with a few words, two details blacked out, and a page of notes
   /// held back.
-  private func workedOn(_ hand: Hand) -> Hand {
+  func workedOn(_ hand: Hand) -> Hand {
     hand.open(files.agreement)
     hand.model.choose(nil)
     hand.type("d")

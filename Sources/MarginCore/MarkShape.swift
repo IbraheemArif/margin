@@ -9,6 +9,7 @@ extension Mark {
     switch kind {
     case .pen(let stroke), .highlighter(let stroke):
       stroke.points.bounds.insetBy(dx: -width / 2, dy: -width / 2)
+    case .highlight(let words): words.areas.reduce(CGRect.null) { $0.union($1) }
     case .line(let a, let b): [a, b].bounds.insetBy(dx: -width / 2, dy: -width / 2)
     case .arrow(let tail, let tip):
       ([tail, tip] + arrowBarbs(tail, tip)).bounds.insetBy(dx: -width / 2, dy: -width / 2)
@@ -35,12 +36,18 @@ extension Mark {
   /// How far `point` is from the ink, or from the area for words, signatures and black. Boxes and
   /// circles count as their outline only, so what is inside one can still be clicked.
   public func distance(to point: CGPoint) -> CGFloat {
+    func fromArea(_ area: CGRect) -> CGFloat {
+      hypot(
+        max(area.minX - point.x, point.x - area.maxX, 0),
+        max(area.minY - point.y, point.y - area.maxY, 0))
+    }
     func fromLine(_ points: [CGPoint]) -> CGFloat {
       let nearest = zip(points, points.dropFirst()).map { point.distance(toSegment: $0, $1) }.min()
       return max((nearest ?? .infinity) - width / 2, 0)
     }
     switch kind {
     case .pen(let stroke), .highlighter(let stroke): return fromLine(stroke.points)
+    case .highlight(let words): return words.areas.map(fromArea).min() ?? .infinity
     case .line(let a, let b): return fromLine([a, b])
     case .arrow(let tail, let tip):
       let barbs = arrowBarbs(tail, tip)
@@ -61,11 +68,7 @@ extension Mark {
             x: middle.midX + middle.width / 2 * cos(angle),
             y: middle.midY + middle.height / 2 * sin(angle))
         })
-    case .text, .answer, .signature, .blackout:
-      let area = frame
-      return hypot(
-        max(area.minX - point.x, point.x - area.maxX, 0),
-        max(area.minY - point.y, point.y - area.maxY, 0))
+    case .text, .answer, .signature, .blackout: return fromArea(frame)
     }
   }
 
@@ -78,7 +81,7 @@ extension Mark {
 
   public enum Handle: String, Sendable, CaseIterable {
     case bottomLeft, bottom, bottomRight, right, topRight, top, topLeft, left
-    /// Of a line or an arrow.
+    /// Of a line or an arrow, or of highlighted words.
     case start, end
 
     /// Which way it lies from the middle.
@@ -102,6 +105,8 @@ extension Mark {
     let choice: [Handle]
     switch kind {
     case .line(let a, let b), .arrow(let a, let b): return [.start: a, .end: b]
+    case .highlight(let words):
+      return words.corners.map { [.start: $0.start, .end: $0.end] } ?? [:]
     case .answer: return [:]
     // The height of a text follows from its width, and a signature keeps its proportions.
     case .text(let note): choice = note.turn.isOnItsSide ? [.bottom, .top] : [.left, .right]
@@ -141,6 +146,7 @@ extension Mark {
     guard handles[handle] != nil, point.x.isFinite, point.y.isFinite else { return self }
     var mark = self
     switch kind {
+    case .highlight(let words): mark.kind = .highlight(words.stretched(handle, to: point))
     case .line(let a, let b):
       mark.kind = handle == .start ? .line(from: point, to: b) : .line(from: a, to: point)
     case .arrow(let a, let b):
@@ -218,6 +224,9 @@ extension Mark {
   func turned(_ turn: QuarterTurn, on size: CGSize) -> Mark {
     var mark = mapped(by: turn.transform(on: size))
     switch mark.kind {
+    case .highlight(var words):
+      words.turn = words.turn + turn
+      mark.kind = .highlight(words)
     case .text(var note):
       note.turn = note.turn + turn
       mark.kind = .text(note)
@@ -266,6 +275,9 @@ extension Mark {
     switch kind {
     case .pen(let stroke): mark.kind = .pen(Stroke(stroke.points.map(move)))
     case .highlighter(let stroke): mark.kind = .highlighter(Stroke(stroke.points.map(move)))
+    case .highlight(var words):
+      words.areas = words.areas.map(rect)
+      mark.kind = .highlight(words)
     case .line(let a, let b): mark.kind = .line(from: move(a), to: move(b))
     case .arrow(let a, let b): mark.kind = .arrow(from: move(a), to: move(b))
     case .box(let area): mark.kind = .box(rect(area))

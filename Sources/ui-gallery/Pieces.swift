@@ -11,6 +11,7 @@ extension Gallery {
     try drawMargin(stages)
     try drawSheets(stages)
     try drawSettings(stages)
+    try drawHelp()
   }
 
   private func drawControls() throws {
@@ -65,9 +66,12 @@ extension Gallery {
   }
 
   private func drawBar() throws {
-    func bar(_ document: BarDocument?, find: FindState = FindState(), width: CGFloat = 900) -> some View {
+    func bar(_ document: BarDocument?, find: FindState = FindState(), width: CGFloat = 900)
+      -> some View
+    {
       TitleBar(
-        document: document, find: .constant(find), zoom: .constant(1.13), onFit: { _ in }, onFindStep: { _ in },
+        document: document, find: .constant(find), zoom: .constant(1.13), onFit: { _ in },
+        onFindStep: { _ in },
         onSend: {}
       )
       .frame(width: width)
@@ -77,12 +81,17 @@ extension Gallery {
         bar(BarDocument(name: "Rental agreement"))
         bar(BarDocument(name: "Rental agreement", status: "Keeping…", canSend: false))
         bar(
-          BarDocument(name: "Application for a residential tenancy, second floor, with both references and the annex"))
+          BarDocument(
+            name:
+              "Application for a residential tenancy, second floor, with both references and the annex"
+          ))
         bar(BarDocument(name: "Rental agreement"), find: FindState(isOpen: true))
         bar(
           BarDocument(name: "Rental agreement"),
           find: FindState(isOpen: true, text: "deposit", result: .found(current: 3, total: 12)))
-        bar(BarDocument(name: "Rental agreement"), find: FindState(isOpen: true, text: "garage", result: .nothing))
+        bar(
+          BarDocument(name: "Rental agreement"),
+          find: FindState(isOpen: true, text: "garage", result: .nothing))
         bar(nil)
       }
     }
@@ -100,7 +109,8 @@ extension Gallery {
         ForEach(tools, id: \.self) { tool in
           Tray(
             chosen: tool,
-            options: .constant(ToolOptions(draw: DrawOptions(shape: .pen, width: .thin, colour: .blue)))
+            options: .constant(
+              ToolOptions(draw: DrawOptions(shape: .pen, width: .thin, colour: .blue)))
           ) { _ in }
           .fixedSize()
         }
@@ -115,11 +125,15 @@ extension Gallery {
     let shown = [stages.leaseThumb, stages.secondThumb, stages.formThumb]
     let pages = (1...9).map { number in
       PageItem(
-        id: "\(number)", number: number, image: number == 6 ? nil : number == 4 ? stages.photo : shown[number % 3],
+        id: "\(number)", number: number,
+        image: number == 6 ? nil : number == 4 ? stages.photo : shown[number % 3],
         aspect: number == 4 ? 2800.0 / 3600 : 792.0 / 612)
     }
     func strip(_ pages: [PageItem], selection: Set<String>) -> PageStrip<EmptyView> {
-      PageStrip(pages: pages, current: "2", selection: .constant(selection), onGo: { _ in }, onMove: { _, _ in }) {
+      PageStrip(
+        pages: pages, current: "2", selection: .constant(selection), onGo: { _ in },
+        onMove: { _, _ in }
+      ) {
         _ in EmptyView()
       }
     }
@@ -129,7 +143,8 @@ extension Gallery {
         strip(pages, selection: ["2"])
         strip(Array(pages.suffix(from: 1)), selection: ["2", "3", "5"])
         strip(pages, selection: ["2"]).carrying(["4"], held: "4", top: layout * 1.3, gap: 1)
-        strip(pages, selection: ["1", "3", "4"]).carrying(["1", "3", "4"], held: "3", top: layout * 1.4, gap: 1)
+        strip(pages, selection: ["1", "3", "4"]).carrying(
+          ["1", "3", "4"], held: "3", top: layout * 1.4, gap: 1)
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.desk.color)
@@ -141,7 +156,8 @@ extension Gallery {
       _ head: MarginHead, _ notes: [MarginNote], active: String? = nil, scroll: CGFloat = 0
     ) -> some View {
       MarginColumn(
-        head: head, notes: notes, active: active, scroll: scroll, onGo: { _ in }, onUse: { _ in }, onPutBack: { _ in }
+        head: head, notes: notes, active: active, scroll: scroll, onGo: { _ in }, onUse: { _ in },
+        onPutBack: { _ in }
       )
       .padding(.leading, 40)
       .background(Palette.paper.color)
@@ -165,15 +181,20 @@ extension Gallery {
     }
     try picture("margin", size: CGSize(width: 1128, height: 640)) {
       HStack(spacing: 24) {
-        column(MarginHead(title: words.leftToFill(3), detail: words.nextHint), kinds, active: "active")
-        column(MarginHead(title: words.leftToFill(40), detail: words.nextHint), many, active: "13", scroll: 240)
+        column(
+          MarginHead(title: words.leftToFill(3), detail: words.nextHint), kinds, active: "active")
+        column(
+          MarginHead(title: words.leftToFill(40), detail: words.nextHint), many, active: "13",
+          scroll: 240)
         column(MarginHead(title: words.leftToFill(0), detail: words.ready), [])
       }
       .background(Palette.desk.color)
     }
     try picture("margin-hover", size: CGSize(width: 352, height: 640)) {
-      column(MarginHead(title: words.leftToFill(3), detail: words.nextHint), kinds, active: "active")
-        .environment(\.controlPose, .hovered)
+      column(
+        MarginHead(title: words.leftToFill(3), detail: words.nextHint), kinds, active: "active"
+      )
+      .environment(\.controlPose, .hovered)
     }
   }
 
@@ -183,6 +204,8 @@ extension Gallery {
     }
     var waiting = Stages.rows
     waiting[2] = LookRow("Blanks left", "2 on page 1", needsLook: true)
+    var also = Stages.rows
+    also.insert(LookRow("Also written", "Page 2", needsLook: true), at: 5)
     var wrong = Stages.rows
     wrong[3] = LookRow("Hidden text", "Found on page 1", needsLook: true)
     try picture("last-look", size: CGSize(width: 1640, height: 960)) {
@@ -194,11 +217,20 @@ extension Gallery {
         }
         GridRow(alignment: .top) {
           look(
-            .attention(waiting, message: "Two blanks are still empty. You can send it as it is.", canSend: true))
+            .attention(
+              waiting, message: "Two blanks are still empty. You can send it as it is.",
+              canSend: true))
           look(
             .attention(
-              wrong, message: "Some hidden text is still in the copy. It wasn’t sent, and nothing was saved.",
+              wrong,
+              message:
+                "Some hidden text is still in the copy. It wasn’t sent, and nothing was saved.",
               canSend: false))
+          LastLook(
+            state: .attention(
+              also, message: Words.current.look.alsoWrittenMessage("Nora Ellis", [2]), canSend: true
+            ),
+            aim: .print, onSend: {}, onSave: {}, onRetry: {}, onClose: {})
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -206,12 +238,14 @@ extension Gallery {
     }
 
     let kept = [
-      KeptSignature(id: "1", strokes: stages.name), KeptSignature(id: "2", strokes: Handwriting.strokes(tremble: 0.5)),
+      KeptSignature(id: "1", strokes: stages.name),
+      KeptSignature(id: "2", strokes: Handwriting.strokes(tremble: 0.5)),
     ]
     try picture("signature-pad", size: CGSize(width: 1400, height: 620)) {
       HStack(spacing: 40) {
         SignaturePad(onKeep: { _ in }, onClose: {})
-        SignaturePad(strokes: Handwriting.strokes(tremble: 0.5), kept: kept, onKeep: { _ in }, onClose: {})
+        SignaturePad(
+          strokes: Handwriting.strokes(tremble: 0.5), kept: kept, onKeep: { _ in }, onClose: {})
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.desk.color)
@@ -221,7 +255,8 @@ extension Gallery {
     try picture("forget", size: CGSize(width: 920, height: 440)) {
       HStack(alignment: .top, spacing: 28) {
         ForgetSheet(request: .document(name: "Rental agreement"), onForget: {}, onCancel: {})
-        ForgetSheet(request: .everything(documents: 4, signatures: 2, details: 6), onForget: {}, onCancel: {})
+        ForgetSheet(
+          request: .everything(documents: 4, signatures: 2, details: 6), onForget: {}, onCancel: {})
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.desk.color)
@@ -240,13 +275,65 @@ extension Gallery {
     MarginMessage(id: "1", kind: .notice, title: "Page 3 is in the margin.", action: "Put back"),
     MarginMessage(id: "2", kind: .notice, title: "Saved beside the original."),
     MarginMessage(
-      id: "3", kind: .problem, title: "This copy would replace the PDF you opened.", detail: "Choose another name.",
+      id: "3", kind: .problem, title: "This copy would replace the PDF you opened.",
+      detail: "Choose another name.",
       action: "Choose…"),
     MarginMessage(
       id: "4", kind: .problem, title: "Page 4 can’t be blacked out yet. Nothing was saved.",
-      detail: "It has a picture that this version can’t read. Take the page out, or send the rest without it.",
+      detail:
+        "It has a picture that this version can’t read. Take the page out, or send the rest without it.",
       action: "Go to page 4"),
   ]
+
+  private func drawHelp() throws {
+    let keys = [
+      HelpKeyGroup("File", [HelpKey("Save a Copy", "⌘S"), HelpKey("Send a Copy", "⇧⌘S")])
+    ]
+    let larger = Theme(textScale: 1.45)
+    func help(_ section: HelpSection) -> some View {
+      HelpView(section: .constant(section), keys: keys, onReport: {})
+    }
+    let size = HelpView.size
+    try picture("help", size: CGSize(width: size.width * 2 + 24, height: size.height * 3 + 48)) {
+      Grid(horizontalSpacing: 24, verticalSpacing: 24) {
+        GridRow {
+          help(.tools)
+          help(.margin)
+        }
+        GridRow {
+          help(.sending)
+          help(.keys)
+        }
+        GridRow {
+          help(.tools).environment(\.themeOverride, larger)
+          help(.keys).environment(\.themeOverride, Theme(increasesContrast: true))
+        }
+      }
+      .background(Color.black)
+    }
+    func about(reads: Bool = false) -> some View {
+      AboutView(
+        name: "margin.", version: "0.1", icon: nil, licence: DisplayFont.licence, isReading: reads,
+        onSource: {})
+    }
+    let page = AboutView.size
+    try picture("about", size: CGSize(width: page.width * 3 + 48, height: page.height)) {
+      HStack(spacing: 24) {
+        about()
+        about(reads: true)
+        about().environment(\.themeOverride, larger)
+      }
+      .background(Color.black)
+    }
+    try picture("go-to-page", size: CGSize(width: 780, height: 240)) {
+      HStack(alignment: .top, spacing: 28) {
+        GoToPageSheet(current: 3, count: 12, onGo: { _ in }, onCancel: {})
+        GoToPageSheet(current: 40, count: 12, onGo: { _ in }, onCancel: {})
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Palette.desk.color)
+    }
+  }
 
   private func drawSettings(_ stages: Stages) throws {
     let fields = DetailField.standard([
@@ -254,19 +341,23 @@ extension Gallery {
       "city": "Port Ellery", "postcode": "PE4 7LN", "birthDate": "9 June 1994",
     ])
     let documents = [
-      KeptDocument(id: "1", name: "Rental agreement", detail: "Open now. Two details and a page held back"),
+      KeptDocument(
+        id: "1", name: "Rental agreement", detail: "Open now. Two details and a page held back"),
       KeptDocument(id: "2", name: "Statement", detail: "Yesterday. Two details held back"),
       KeptDocument(id: "3", name: "Invoice", detail: "Sent on Tuesday"),
       KeptDocument(id: "4", name: "New patient", detail: "12 December. Five left to fill"),
     ]
     let kept = [
-      KeptSignature(id: "1", strokes: stages.name), KeptSignature(id: "2", strokes: Handwriting.strokes(tremble: 0.5)),
+      KeptSignature(id: "1", strokes: stages.name),
+      KeptSignature(id: "2", strokes: Handwriting.strokes(tremble: 0.5)),
     ]
     func settings(
-      _ section: SettingsSection, _ fields: [DetailField], _ signatures: [KeptSignature], _ documents: [KeptDocument]
+      _ section: SettingsSection, _ fields: [DetailField], _ signatures: [KeptSignature],
+      _ documents: [KeptDocument]
     ) -> some View {
       SettingsView(
-        section: .constant(section), fields: .constant(fields), signatures: signatures, documents: documents,
+        section: .constant(section), fields: .constant(fields), signatures: signatures,
+        documents: documents,
         onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in }, onForgetEverything: {})
     }
     let size = SettingsView.size

@@ -43,6 +43,7 @@ final class DocumentStage: NSView {
     for part in [flights, strip, tray, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
+    takeFiles()
   }
 
   @available(*, unavailable)
@@ -79,6 +80,11 @@ final class DocumentStage: NSView {
         x: middle - room.width / 2, y: height - room.height, width: room.width, height: room.height)
     )
     put(messages, CGRect(x: middle - 300, y: 0, width: 600, height: 170))
+  }
+
+  /// Whether the keyboard is in the small pages at the left.
+  var isInStrip: Bool {
+    (window?.firstResponder as? NSView)?.isDescendant(of: strip) == true
   }
 
   func begin() {

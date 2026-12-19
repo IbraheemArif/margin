@@ -16,11 +16,13 @@ public enum MainMenu {
     let window = windowMenu()
     menu.add(window)
     NSApplication.shared.windowsMenu = window
-    let help = NSMenu(title: "Help")
+    let help = helpMenu()
     menu.add(help)
     NSApplication.shared.helpMenu = help
     return menu
   }
+
+  private static var words: Words.Menus { Words.current.menus }
 
   private static var name: String {
     Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "margin."
@@ -28,7 +30,8 @@ public enum MainMenu {
 
   private static func appMenu(_ delegate: AppDelegate) -> NSMenu {
     let menu = NSMenu(title: name)
-    menu.item("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+    menu.item(Words.current.about.title(name), #selector(Guide.showAbout(_:))).target =
+      Guide.shared
     menu.addItem(.separator())
     menu.item("Settings…", #selector(AppDelegate.showSettings(_:)), ",").target = delegate
     menu.addItem(.separator())
@@ -60,6 +63,7 @@ public enum MainMenu {
     menu.item("Save a Copy…", #selector(DocumentWindowController.saveCopy(_:)), "s")
     menu.item(
       "Send a Copy…", #selector(DocumentWindowController.sendCopy(_:)), "s", [.command, .shift])
+    menu.item(words.print, #selector(DocumentWindowController.printDocument(_:)), "p")
     menu.addItem(.separator())
     menu.item("Forget This Document…", #selector(DocumentWindowController.forgetDocument(_:)))
     return menu
@@ -76,6 +80,9 @@ public enum MainMenu {
     menu.item("Duplicate", #selector(DocumentWindowController.duplicateMark(_:)), "d")
     menu.item("Delete", #selector(NSText.delete(_:)))
     menu.item("Select All", #selector(NSText.selectAll(_:)), "a")
+    menu.item(
+      words.highlight, #selector(DocumentWindowController.highlightWords(_:)), "h",
+      [.command, .shift])
     menu.addItem(.separator())
     let find = NSMenu(title: "Find")
     find.item("Find…", #selector(DocumentWindowController.find(_:)), "f")
@@ -149,9 +156,12 @@ public enum MainMenu {
     menu.item(
       "Put Back Last", #selector(DocumentWindowController.putBackLast(_:)), "\u{8}",
       [.command, .shift])
+    menu.item(words.savePages(2), #selector(DocumentWindowController.savePages(_:)))
     menu.addItem(.separator())
     menu.item("Next Page", #selector(DocumentWindowController.nextPage(_:)), down)
     menu.item("Previous Page", #selector(DocumentWindowController.previousPage(_:)), up)
+    menu.item(
+      words.goToPage, #selector(DocumentWindowController.askForPage(_:)), "g", [.command, .option])
     return menu
   }
 
@@ -164,6 +174,17 @@ public enum MainMenu {
     menu.item("Zoom", #selector(NSWindow.performZoom(_:)))
     menu.addItem(.separator())
     menu.item("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)))
+    return menu
+  }
+}
+
+extension MainMenu {
+  /// The Mac puts its own field for searching the menus over these.
+  private static func helpMenu() -> NSMenu {
+    let menu = NSMenu(title: words.helpMenu)
+    menu.item(words.help(name), #selector(Guide.showHelp(_:)), "?").target = Guide.shared
+    menu.addItem(.separator())
+    menu.item(words.report, #selector(Guide.reportProblem(_:))).target = Guide.shared
     return menu
   }
 }

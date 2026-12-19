@@ -212,6 +212,7 @@ extension Mark {
     let path = CGMutablePath()
     switch kind {
     case .pen(let stroke), .highlighter(let stroke): return stroke.path
+    case .highlight(let words): return words.path
     case .line(let from, let to): path.addLines(between: [from, to])
     case .arrow(let from, let to):
       path.addLines(between: [from, to])

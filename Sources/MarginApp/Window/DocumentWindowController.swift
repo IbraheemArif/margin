@@ -16,6 +16,11 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private(set) var sheets: OverlayHost<SheetPart>?
   private var empty: OverlayHost<EmptyPart>?
   var share: SharePicker?
+  private var printing: Printing?
+  /// Tools for developers take the copy here, so that no panel opens.
+  package var onPrint: ((CheckedCopy) -> Void)?
+  /// Tools for developers have one of their own, so that they never touch what someone copied.
+  package var clipboard = NSPasteboard.general
   private var opening: Task<Void, Never>?
 
   /// The window has closed.
@@ -76,6 +81,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         onCancelPassword: { [weak self] in self?.cancelOpening() },
         onShare: { [weak self] in self?.shareCopy() },
         onSave: { [weak self] in self?.chooseWhereToSave() },
+        onPrint: { [weak self] in self?.model?.printAnyway() },
         onForget: { [weak self] in self?.forget($0) }))
     sheets.takesAll = true
     (self.empty, self.bar, self.sheets) = (empty, bar, sheets)
@@ -116,7 +122,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       sheets.isHidden = false
       // Escape and Return are for the sheet now, and not for the page under it.
       if let first = window?.firstResponder as? NSView, !first.isDescendant(of: sheets) {
-        window?.makeFirstResponder(sheets)
+        sheets.layoutSubtreeIfNeeded()
+        window?.makeFirstResponder(sheets.firstField ?? sheets)
       }
     } else {
       // It still has to be seen going.
@@ -183,6 +190,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   public func show(_ document: OpenedDocument) {
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
+    model.onPrint = { [weak self] in self?.showPrintPanel(for: $0) }
     file = document.url
     state.model = model
     let stage = DocumentStage(model)
@@ -195,6 +203,14 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     window?.makeFirstResponder(stage.desk.view)
     model.keepSoon()
     onKept()
+  }
+
+  private func showPrintPanel(for copy: CheckedCopy) {
+    guard let window, let model else { return }
+    if let onPrint { return onPrint(copy) }
+    let printing = Printing { [weak self] in self?.printing = nil }
+    self.printing = printing
+    printing.run(copy, named: model.name, in: window)
   }
 
   private func openRecent(_ id: String) {

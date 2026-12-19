@@ -34,6 +34,10 @@ extension Mark {
       context.setLineCap(.butt)
       context.addPath(stroke.path)
       context.strokePath()
+    case .highlight(let words):
+      context.setAlpha(0.4)
+      context.addPath(words.path)
+      context.fillPath(using: .winding)
     case .line(let a, let b):
       context.addLines(between: [a, b])
       context.strokePath()

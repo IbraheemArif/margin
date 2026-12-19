@@ -16,6 +16,8 @@ public final class DeskView: NSView {
       part.zPosition = CGFloat(index)
       layer?.addSublayer(part)
     }
+    // The Services menu offers only what some view has said it can give.
+    NSApplication.shared.registerServicesMenuSendTypes([.string], returnTypes: [])
   }
 
   @available(*, unavailable)

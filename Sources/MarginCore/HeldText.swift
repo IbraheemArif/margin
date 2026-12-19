@@ -28,9 +28,12 @@ struct HeldText {
   }
 
   static func words(of text: String) -> [String] {
+    plain(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+  }
+
+  static func plain(_ text: String) -> String {
     text.folding(
-      options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil
-    ).split { !$0.isLetter && !$0.isNumber }.map(String.init)
+      options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
   }
 
   /// Whether `text` says it: all of it, or a part of it that gives something away by itself, such
@@ -40,29 +43,57 @@ struct HeldText {
   }
 
   func isFound(amongWords others: [String]) -> Bool {
-    guard !isEmpty else { return false }
-    if Self.contains(joined, in: others) { return true }
-    return tellingParts.contains { Self.contains($0, in: others) }
+    !places(amongWords: others).isEmpty
+  }
+
+  /// Which of the words of a page say it, each time they do.
+  func places(amongWords others: [String]) -> [Range<Int>] {
+    guard !isEmpty else { return [] }
+    return ([joined] + tellingParts.map { Self.words(of: $0).joined() }).flatMap {
+      Self.places(of: $0, in: others)
+    }
   }
 
   /// Pieces without a space in them that have digits and are long enough to be someone's.
-  private var tellingParts: [String] {
-    original.split(whereSeparator: \.isWhitespace).map { Self.words(of: String($0)).joined() }
-      .filter { $0.count >= 6 && $0 != joined && $0.contains(where: \.isNumber) }
+  var tellingParts: [String] {
+    original.split(whereSeparator: \.isWhitespace).map(String.init).filter { part in
+      let plain = Self.words(of: part).joined()
+      return plain.count >= 6 && plain != joined && plain.contains(where: \.isNumber)
+    }
   }
 
-  private static func contains(_ wanted: String, in words: [String]) -> Bool {
+  private static func places(of wanted: String, in words: [String]) -> [Range<Int>] {
     // Long enough that finding it inside something else is no coincidence.
-    if wanted.count >= 6 { return words.joined().contains(wanted) }
+    if wanted.count >= 6 { return inside(words, wanted) }
     // Otherwise it has to be whole words, or 1234 would be found in 512345.
-    for start in words.indices {
+    return words.indices.compactMap { start in
       var candidate = ""
-      for word in words[start...] {
+      for (index, word) in words[start...].enumerated() {
         candidate += word
-        if candidate == wanted { return true }
+        if candidate == wanted { return start..<start + index + 1 }
         if !wanted.hasPrefix(candidate) { break }
       }
+      return nil
     }
-    return false
+  }
+
+  /// As if the words had no spaces between them, because the same number can be written in groups.
+  private static func inside(_ words: [String], _ wanted: String) -> [Range<Int>] {
+    let all = words.joined()
+    let found = all.ranges(of: wanted)
+    guard !found.isEmpty else { return [] }
+    // Where each word ends, for telling which ones it was.
+    var end = 0
+    let ends = words.map { word in
+      end += word.utf16.count
+      return end
+    }
+    return found.map { range in
+      let (from, to) = (
+        range.lowerBound.utf16Offset(in: all), range.upperBound.utf16Offset(in: all)
+      )
+      let first = ends.firstIndex { $0 > from } ?? 0
+      return first..<(ends.firstIndex { $0 >= to } ?? words.count - 1) + 1
+    }
   }
 }

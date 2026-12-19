@@ -12,6 +12,10 @@ import MarginUI
 public final class Hand {
   public let controller: DocumentWindowController
   public var window: NSWindow { unsafeWindow }
+  /// What was copied, apart from what the person at this Mac has copied.
+  public let clipboard = NSPasteboard.withUniqueName()
+  /// What would have gone to the print panel.
+  public private(set) var printed: [CheckedCopy] = []
   private let unsafeWindow: NSWindow
   private var time = ProcessInfo.processInfo.systemUptime
 
@@ -28,6 +32,8 @@ public final class Hand {
     window.setFrameOrigin(
       CGPoint(x: screen.minX - window.frame.width + 1, y: screen.minY - window.frame.height + 1))
     window.orderBack(nil)
+    controller.clipboard = clipboard
+    controller.onPrint = { [weak self] in self?.printed.append($0) }
     settle()
   }
 
@@ -43,6 +49,7 @@ public final class Hand {
   public func close() {
     window.close()
     settle()
+    clipboard.releaseGlobally()
   }
 
   public var model: DocumentModel {

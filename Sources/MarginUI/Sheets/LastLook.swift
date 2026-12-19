@@ -32,13 +32,14 @@ public struct LastLook: View {
 
   /// What the person came for. It gets the large button and the Return key.
   public enum Aim: Sendable {
-    case send, save
+    case send, save, print
   }
 
   private let state: LookState
   private let aim: Aim
   private let onSend: () -> Void
   private let onSave: () -> Void
+  private let onPrint: () -> Void
   private let onRetry: () -> Void
   private let onClose: () -> Void
 
@@ -49,13 +50,14 @@ public struct LastLook: View {
   ///   - onClose: Back to the page, also with Escape.
   public init(
     state: LookState, aim: Aim = .send, onSend: @escaping () -> Void, onSave: @escaping () -> Void,
-    onRetry: @escaping () -> Void,
+    onPrint: @escaping () -> Void = {}, onRetry: @escaping () -> Void,
     onClose: @escaping () -> Void
   ) {
     self.state = state
     self.aim = aim
     self.onSend = onSend
     self.onSave = onSave
+    self.onPrint = onPrint
     self.onRetry = onRetry
     self.onClose = onClose
   }
@@ -123,27 +125,47 @@ public struct LastLook: View {
       switch state {
       case .working, .ready:
         let isReady = state != .working
-        MarginButton(
-          aim == .send ? words.send : words.save, kind: .deep, size: .large, key: .main, fillsWidth: true,
-          action: aim == .send ? onSend : onSave
-        )
-        .disabled(!isReady)
-        MarginButton(
-          aim == .send ? words.save : words.send, kind: .outlineOnPaper, size: .large,
-          action: aim == .send ? onSave : onSend
-        )
-        .disabled(!isReady)
+        MarginButton(name(of: aim), kind: .deep, size: .large, key: .main, fillsWidth: true, action: action(for: aim))
+          .disabled(!isReady)
+        if aim != .print {
+          let other = aim == .send ? Aim.save : .send
+          MarginButton(name(of: other), kind: .outlineOnPaper, size: .large, action: action(for: other))
+            .disabled(!isReady)
+        }
       case .attention(_, _, let canSend):
         MarginButton(words.goBack, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onClose)
         if canSend {
-          MarginButton(
-            aim == .send ? words.sendAnyway : words.save, kind: .outlineOnPaper, size: .large,
-            action: aim == .send ? onSend : onSave)
+          let name =
+            switch aim {
+            case .send: words.sendAnyway
+            case .save: words.save
+            case .print: words.printAnyway
+            }
+          MarginButton(name, kind: .outlineOnPaper, size: .large, action: action(for: aim))
         }
       case .failed:
         MarginButton(words.tryAgain, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onRetry)
         MarginButton(words.goBack, kind: .outlineOnPaper, size: .large, action: onClose)
       }
+    }
+  }
+}
+
+extension LastLook {
+  private func name(of aim: Aim) -> String {
+    let words = Words.current.look
+    return switch aim {
+    case .send: words.send
+    case .save: words.save
+    case .print: words.print
+    }
+  }
+
+  private func action(for aim: Aim) -> () -> Void {
+    switch aim {
+    case .send: onSend
+    case .save: onSave
+    case .print: onPrint
     }
   }
 }

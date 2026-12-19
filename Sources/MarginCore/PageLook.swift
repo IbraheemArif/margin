@@ -19,6 +19,8 @@ struct PageLook {
   private let shown: CGRect
   private let uncropped: PDFPage
   private let text: String
+  /// Where each of the words that are blacked out may still stand on this page.
+  private let left: [(held: HeldText, places: LeftPlaces.OnPage)]
 
   private var size: CGSize {
     isPictures ? shown.size : page.size
@@ -31,9 +33,10 @@ struct PageLook {
   /// `uncropped` is the same page without its crop, for reading its words.
   init?(
     _ copied: PDFPage, uncropped: PDFPage, _ drawing: CGPDFPage, of page: Page, number: Int,
-    isPictures: Bool, isSearchable: Bool
+    isPictures: Bool, isSearchable: Bool, left: [(held: HeldText, places: LeftPlaces)] = []
   ) {
     self.copied = copied
+    self.left = left.map { ($0.held, $0.places.on(page.id)) }.filter { !$0.places.isEmpty }
     self.page = page
     self.number = number
     self.isPictures = isPictures
@@ -117,7 +120,7 @@ struct PageLook {
     if isPictures { findings += pictureFindings }
 
     let said = HeldText.words(of: text)
-    for held in held where held.isFound(amongWords: said) {
+    for held in held where held.isFound(amongWords: said) && !isOnlyLeft(held) {
       findings.append(.heldText(held.original, page: number))
     }
     for mark in page.marks where !isSeen(mark) {
@@ -172,6 +175,82 @@ struct PageLook {
   }
 
   private var photoScale: CGFloat { photo?.scale ?? 1 }
+
+  // MARK: Words that were left where they are
+
+  /// Whether everything on the page that says it stands where the person was told about it, and can
+  /// be seen there, all of it.
+  private func isOnlyLeft(_ held: HeldText) -> Bool {
+    let (places, signatures) = (placesLeft(for: held), signatures(for: held))
+    guard !places.isEmpty || !signatures.isEmpty else { return false }
+    let words = words
+    let said = held.places(amongWords: words.map(\.text))
+    return !said.isEmpty
+      && said.allSatisfy { range in
+        places.contains { place in words[range].allSatisfy { isAt(place, $0.area) } }
+          || signatures.contains { name in words[range].allSatisfy { isPart(of: name, $0.area) } }
+      }
+  }
+
+  /// How often the words are written out in the instructions that write what was left.
+  func spelled(_ held: HeldText) -> Int {
+    let (places, signatures) = (placesLeft(for: held), signatures(for: held))
+    let wanted = Data(held.original.utf8)
+    return content.texts.filter { text in
+      places.contains { isAt($0, text.area) }
+        || signatures.contains { isPart(of: $0, text.area) }
+    }.reduce(0) { $0 + $1.bytes.count(of: wanted) }
+  }
+
+  /// On the copy, and only where something can be seen.
+  private func placesLeft(for held: HeldText) -> [[CGRect]] {
+    left.filter { $0.held.original == held.original }.flatMap(\.places.found).map { place in
+      place.map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
+    }.filter { place in
+      place.allSatisfy { !seen.isBlank(in: $0.insetBy(dx: 0, dy: $0.height * 0.25)) }
+    }
+  }
+
+  /// That they can be seen is looked at for themselves.
+  private func signatures(for held: HeldText) -> [CGRect] {
+    left.filter { $0.held.original == held.original }.flatMap(\.places.signatures)
+      .map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
+  }
+
+  /// For the most part. Where handwriting begins and ends is seen differently each time.
+  private func isPart(of name: CGRect, _ word: CGRect) -> Bool {
+    let part = name.intersection(word)
+    return !part.isNull && part.width * part.height > word.width * word.height * 0.6
+      && !black.contains { $0.intersects(word) } && !seen.isBlank(in: word)
+  }
+
+  /// Whoever reads a picture doesn't put a word exactly where the file has it, but near enough to
+  /// tell it from the ones beside it.
+  private func isAt(_ place: [CGRect], _ word: CGRect) -> Bool {
+    guard !black.contains(where: { $0.intersects(word) }),
+      !seen.isBlank(in: word.insetBy(dx: 0, dy: word.height * 0.25))
+    else { return false }
+    return place.contains { area in
+      // Less than half way to the next line.
+      abs(word.midY - area.midY) < area.height * 0.35
+        && (area.height * 0.3...area.height * 2).contains(word.height)
+        && word.minX > area.minX - area.height && word.maxX < area.maxX + area.height
+    }
+  }
+
+  /// The words of the page with their places, each looked up for itself, which is slow.
+  private var words: [(text: String, area: CGRect)] {
+    var found: [(String, CGRect)] = []
+    var start = text.startIndex
+    while let first = text[start...].firstIndex(where: { $0.isLetter || $0.isNumber }) {
+      let end = text[first...].firstIndex { !$0.isLetter && !$0.isNumber } ?? text.endIndex
+      let range = NSRange(first..<end, in: text)
+      let area = uncropped.selection(for: range)?.bounds(for: uncropped) ?? .null
+      found += HeldText.words(of: String(text[first..<end])).map { ($0, area) }
+      start = end
+    }
+    return found
+  }
 
   /// Compares how dark the page is here and there. It is meant for a page that was swapped, left
   /// empty or lost a part, and not for small differences: colours can shift a little in a copy.
@@ -232,6 +311,13 @@ struct PageLook {
       report.signedPages.append(number)
     }
     report.blackAreas += black.count
+    let said = left.isEmpty ? [] : HeldText.words(of: text)
+    // Where they can be seen, whether or not whoever read the picture could read them. And wherever
+    // they were read: anywhere else they would have stopped the copy.
+    for (held, _) in left
+    where !placesLeft(for: held).isEmpty || held.isFound(amongWords: said) {
+      report.alsoWritten.append(CopyReport.Words(page: number, text: held.original))
+    }
     if !isPictures {
       if content.texts.contains(where: \.isInvisible) {
         report.pagesWithInvisibleText.append(number)
@@ -239,7 +325,7 @@ struct PageLook {
       let unseen = unseenWords
       if !unseen.isEmpty {
         report.unseenText.append(
-          CopyReport.UnseenText(page: number, text: unseen.joined(separator: " ")))
+          CopyReport.Words(page: number, text: unseen.joined(separator: " ")))
       }
     }
     report.blanksLeft += blanks.filter(isLeft)

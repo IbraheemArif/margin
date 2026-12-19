@@ -41,6 +41,12 @@ extension DocumentModel {
 
   /// How many things still need the person.
   public var waitingCount: Int { waitingFacts.count(where: \.isCounted) }
+  func waitingCount(on pages: Set<Page.ID>) -> Int {
+    waitingFacts.count { fact in
+      guard fact.isCounted, case .area(_, let page) = fact.beside else { return false }
+      return pages.contains(page)
+    }
+  }
   public var heldDetailCount: Int { packet.pages.reduce(0) { $0 + $1.blackoutCount } }
   public var heldPageCount: Int { packet.heldBack.count - heldDetailCount }
 
@@ -82,8 +88,8 @@ extension DocumentModel {
       case .area(let blackout, let page):
         return NoteFact(
           target: .held(item.id),
-          title: blackout.text.map { engines.pages.name(for: $0) } ?? "Part of the page",
-          detail: blackout.text, beside: .area(blackout.area, page: page))
+          title: name(of: blackout, on: page) ?? "Part of the page",
+          detail: blackout.text?.withoutLoosePunctuation, beside: .area(blackout.area, page: page))
       case .page(let page, let gap):
         pagesBefore += 1
         return NoteFact(

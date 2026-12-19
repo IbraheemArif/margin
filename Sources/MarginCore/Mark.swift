@@ -12,6 +12,7 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
   public enum Kind: Equatable, Sendable, Codable {
     case pen(Stroke)
     case highlighter(Stroke)
+    case highlight(Highlight)
     case line(from: CGPoint, to: CGPoint)
     case arrow(from: CGPoint, to: CGPoint)
     case box(CGRect)
@@ -36,7 +37,8 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
   public let id: UUID
   public var kind: Kind
   public var ink: Ink
-  /// Of the line, in points. It means nothing for text, answers, signatures and black areas.
+  /// Of the line, in points. It means nothing for highlighted words, text, answers, signatures and
+  /// black areas.
   public var width: CGFloat
 
   public init(_ kind: Kind, ink: Ink? = nil, width: CGFloat? = nil, id: UUID = UUID()) {
@@ -44,6 +46,7 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
     self.kind = kind
     switch kind {
     case .highlighter: (self.ink, self.width) = (ink ?? .yellow, width ?? 14)
+    case .highlight: (self.ink, self.width) = (ink ?? .yellow, 1)
     case .answer, .signature: (self.ink, self.width) = (ink ?? .pen, width ?? 1)
     case .blackout: (self.ink, self.width) = (.black, 1)
     default: (self.ink, self.width) = (ink ?? .pencil, width ?? 2.6)
@@ -153,6 +156,8 @@ extension Mark {
       case .pen(let stroke), .highlighter(let stroke):
         (2...Limits.pointsPerMark).contains(stroke.points.count)
           && stroke.points.allSatisfy(isKnown)
+      case .highlight(let words):
+        (1...Limits.linesPerHighlight).contains(words.areas.count) && words.areas.allSatisfy(isArea)
       case .line(let a, let b), .arrow(let a, let b): a != b && isKnown(a) && isKnown(b)
       case .box(let rect), .circle(let rect): isArea(rect)
       case .text(let note): isArea(note.frame) && note.isUsable
