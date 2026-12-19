@@ -94,7 +94,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - What someone did on a PDF is there when they open it again, or the app says why not. If it isn't sure whose work it is, it asks, shows nothing of it, and asks again the next time if nobody answered.
 - Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
-- What can't be done is said when it is asked for, and not at the end of the work. Find says which pages it can't read, and also finds what was written on them here. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
+- What can't be done is said when it is asked for, and not at the end of the work. Find also finds what was written on the pages here. Scans are read while it looks, and what is found comes as it is read. If nothing is found, it says which pages are scans, because a word that is hard to read can be missed. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
 - The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password.
 
 ## Blanks and links
@@ -116,7 +116,16 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A press on the head of the margin opens what the document holds: the chapters the PDF brings along, with the person's bookmarks among them, and a list of everything they highlighted and wrote. A press on a line goes there, and Escape closes it.
 - Under the number of the page stands the chapter that is being read, unless something is held back.
 - A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
-- Two pages can lie side by side, as large as they fit. Everything works on both of them.
+- What Find found is listed in the margin with the words around each place. The cross leaves only the arrows in the bar.
+- Comments that others left in the PDF stand beside their place, with their names. They can't be changed here, they don't go out with a copy, and one under a black area isn't shown.
+- The button beside the size has every way to look at the pages: one after another, two side by side, all at a glance, and dark paper. Everything works on all of them.
+- All pages at a glance lie over the window. A press goes to a page, with Command it is chosen, a drag puts pages in another order, and Escape goes back.
+- Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
+
+## Scans
+
+- The words of a scanned page can be selected, copied, highlighted and blacked out like any others. macOS reads them on this Mac, the page in view first, and they are forgotten when the document is closed.
+- A page with a line by the program that scanned it is a scan all the same. One that was already read by such a program isn't read again.
 
 ## What the app fills in for someone
 

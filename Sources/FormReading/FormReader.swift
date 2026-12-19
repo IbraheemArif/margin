@@ -108,6 +108,19 @@ public enum FormReader {
       .map { (Blank($0, order: 0, in: space), $0.sureness.text) }
   }
 
+  /// Whether what has to be read on a page is in its pictures, and no program has put the words there yet.
+  package static func isUnreadScan(_ page: PDFPage) -> Bool {
+    guard let content = page.pageRef, let space = try? PageSpace(page) else { return false }
+    let watch = Watch(isCancelled: { false })
+    guard let shapes = try? DrawingReader.shapes(on: content, in: space, watch: watch) else { return false }
+    var kind = PageKind(shapes, on: space.bounds)
+    guard kind.hasBackdrop, let look = try? Picture(content, in: space, pixelsPerPoint: 1.5),
+      let letters = try? LetterReader.read(page, in: space, watch: watch)
+    else { return false }
+    kind.compare(look, with: letters, and: shapes)
+    return kind.isScan && !kind.hasHiddenWords
+  }
+
   private static func search(
     _ page: PDFPage, options: Options, isCancelled: @escaping @Sendable () -> Bool
   ) throws -> (finder: BlankFinder, space: PageSpace) {

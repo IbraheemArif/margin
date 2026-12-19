@@ -16,6 +16,7 @@ public struct PDFKitReader: PageReading {
   public func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
 
   public func words(on page: Page) async throws -> [PageWord] {
+    if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
     return file.withPage(index) { content in
@@ -58,6 +59,16 @@ public struct PDFKitReader: PageReading {
     for page in pages {
       try Task.checkCancellation()
       let left = Self.mostFound - found.places.count
+      if ScanWords.shared.isScan(page) {
+        // Reading takes a while, so the caller decides when that is done.
+        if let words = ScanWords.shared.known(page) {
+          found.scans.append(page.id)
+          found.places += words.places(on: page.id) { search.places(in: $0, atMost: left) }
+        } else {
+          found.unread.append(page.id)
+        }
+        continue
+      }
       let places = page.source.flatMap { file, index in
         file.withPage(index) { content -> [FoundPlace]? in
           let text = content.string ?? ""
@@ -86,6 +97,11 @@ public struct PDFKitReader: PageReading {
     var found: [FoundPlace] = []
     for page in pages {
       try Task.checkCancellation()
+      if ScanWords.shared.isScan(page) {
+        let words = (try? await ScanWords.shared.words(on: page)) ?? []
+        try Task.checkCancellation()
+        found += words.places(on: page.id) { Self.ranges(of: wanted, in: $0) }
+      }
       let here = page.source.flatMap { file, index in
         file.withPage(index) { content -> [FoundPlace] in
           let text = content.string ?? ""

@@ -49,6 +49,11 @@ final class PageTexts {
     return await begin(page).value
   }
 
+  /// The document is closed, and nobody waits for its words.
+  func stop() {
+    for (_, task) in reading.values { task.cancel() }
+  }
+
   @discardableResult
   private func begin(_ page: Page) -> Task<PrintedText, Never> {
     let task = Task { [reader, weak self] in

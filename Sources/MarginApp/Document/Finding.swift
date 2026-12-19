@@ -57,6 +57,7 @@ extension DocumentModel {
     find.result = .idle
     unsay(Self.unreadPages)
     saidUnread = false
+    saidReadingScans = false
     // What was found stays selected, so that it can be copied, marked or extended with the keys. But
     // someone who was typing goes on with that.
     if typing == nil, tool == nil || tool == .fill, let last { select(last) }
@@ -76,10 +77,44 @@ extension DocumentModel {
       guard !Task.isCancelled, let self, self.find.text == text else { return }
       self.foundPrinted = found
       self.foundPlaces = self.everyFound
-      done()
-      self.sayWhatIsUnread()
+      if found.unread.isEmpty || !self.foundPlaces.isEmpty { done() }
       self.desk?.handChanged()
+      if !found.unread.isEmpty { await self.lookThroughScans(for: text, done) }
+      guard !Task.isCancelled, self.find.isOpen, self.find.text == text else { return }
+      self.sayWhatIsUnread()
     }
+  }
+
+  /// Reads the pages that are only pictures, from the one in view on, and adds what is found there as it comes.
+  private func lookThroughScans(for text: String, _ done: () -> Void) async {
+    let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
+    let unread = Set(foundPrinted.unread)
+    let scans = (packet.pages[here...] + packet.pages[..<here]).filter { unread.contains($0.id) }
+    for (number, page) in scans.enumerated() {
+      // Two or three pages are read before anybody could read a message.
+      if scans.count > 3 { sayScans(Words.current.selecting.readingScans(number + 1, scans.count), nil) }
+      _ = try? await engines.pages.words(on: page)
+      let more = try? await engines.pages.search(for: text, in: [page])
+      guard !Task.isCancelled, find.isOpen, find.text == text else { return }
+      guard let more, more.unread.isEmpty else { continue }
+      foundPrinted.unread.removeAll { $0 == page.id }
+      foundPrinted.scans += more.scans
+      guard !more.places.isEmpty else { continue }
+      let (isFirst, current) = (foundPlaces.isEmpty, currentFound)
+      foundPrinted.places += more.places
+      foundPlaces = everyFound
+      if isFirst { done() } else if let index = current.flatMap(foundPlaces.firstIndex) { showFound(index) }
+      desk?.handChanged()
+    }
+    if foundPlaces.isEmpty { done() }
+  }
+
+  private func sayScans(_ title: String, _ detail: String?) {
+    if !resay(Self.unreadPages, title, detail, button: nil), !saidReadingScans {
+      say(title, detail, id: Self.unreadPages)
+    }
+    // Someone who closed it doesn't want to see it count on.
+    saidReadingScans = true
   }
 
   // MARK: What was found
@@ -222,13 +257,17 @@ extension DocumentModel {
   /// The name of the message that says which pages can't be searched.
   private static let unreadPages = "unread"
 
-  /// Someone who looks for a number before sending must not take a picture for a page without it.
+  /// Someone who looks for a number before sending must not take a picture for a page without it, and has to know that
+  /// one can be missed on a scan.
   private func sayWhatIsUnread() {
-    let pages = foundPrinted.unread.compactMap { packet.index(of: $0) }.map { $0 + 1 }
-    guard !pages.isEmpty else { return unsay(Self.unreadPages) }
     let words = Words.current.selecting
-    let title = words.unread(pages, pages.count == packet.pages.count)
-    let detail = words.unreadDetail(pages.count)
+    let isBlind = !foundPrinted.unread.isEmpty
+    let pages = (isBlind ? foundPrinted.unread : foundPlaces.isEmpty ? foundPrinted.scans : [])
+      .compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted()
+    guard !pages.isEmpty else { return unsay(Self.unreadPages) }
+    let isAll = pages.count == packet.pages.count
+    let title = isBlind ? words.unread(pages, isAll) : words.areScans(pages, isAll)
+    let detail = isBlind ? words.unreadDetail(pages.count) : words.areScansDetail
     // Once is enough for as long as Find is open.
     if resay(Self.unreadPages, title, detail, button: nil) || saidUnread { return }
     saidUnread = true

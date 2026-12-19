@@ -4,17 +4,27 @@ import AppKit
 /// one picked up, and doesn't close what the first one opened.
 @MainActor
 public final class DoublePress {
-  private var last = ProcessInfo.processInfo.systemUptime
+  private var last: TimeInterval
   private var thing: AnyHashable?
   private let clicks: @MainActor () -> Int?
+  private let time: @MainActor () -> TimeInterval
 
   /// Made when something opens, because it may have been a press that opened it.
   public convenience init() {
     self.init { DoublePress.clicksOfTheMouse }
   }
 
-  /// - Parameter clicks: How many clicks in a row macOS counts with this press, or nil if it comes from elsewhere.
-  init(clicks: @escaping @MainActor () -> Int?) { self.clicks = clicks }
+  /// - Parameters:
+  ///   - time: In seconds, from any beginning.
+  ///   - clicks: How many clicks in a row macOS counts with this press, or nil if it comes from elsewhere.
+  init(
+    time: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+    clicks: @escaping @MainActor () -> Int?
+  ) {
+    self.time = time
+    self.clicks = clicks
+    last = time()
+  }
 
   /// Asked with every press, and says whether it only is the second half of the one before.
   public func isSecond(on thing: AnyHashable? = nil) -> Bool {
@@ -28,7 +38,7 @@ public final class DoublePress {
   }
 
   private func isIgnored(on thing: AnyHashable?, after isBefore: (AnyHashable?) -> Bool) -> Bool {
-    let now = ProcessInfo.processInfo.systemUptime
+    let now = time()
     let isIgnored = isBefore(self.thing) && isSecondHalf(after: now - last)
     (last, self.thing) = (isIgnored ? 0 : now, thing)
     return isIgnored

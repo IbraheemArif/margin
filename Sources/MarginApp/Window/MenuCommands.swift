@@ -187,8 +187,17 @@ extension DocumentWindowController: NSMenuItemValidation {
     }
     desk?.showPaper()
   }
-  @objc func showOnePage(_ sender: Any?) { desk?.show(columns: 1) }
-  @objc func showTwoPages(_ sender: Any?) { desk?.show(columns: 2) }
+  @objc func showOnePage(_ sender: Any?) { show(.single) }
+  @objc func showTwoPages(_ sender: Any?) { show(.double) }
+  func show(_ view: PagesView) {
+    switch view {
+    case .single, .double:
+      model?.gridIsOpen = false
+      desk?.show(columns: view == .double ? 2 : 1)
+    case .all: toggleGrid(nil)
+    case .dark: toggleDarkPaper(nil)
+    }
+  }
   @objc func toggleBookmark(_ sender: Any?) { model?.toggleBookmark() }
   @objc func showContents(_ sender: Any?) { model.map { $0.openIndex($0.indexTab == .contents ? nil : .contents) } }
   @objc func showMarks(_ sender: Any?) { model.map { $0.openIndex($0.indexTab == .marks ? nil : .marks) } }

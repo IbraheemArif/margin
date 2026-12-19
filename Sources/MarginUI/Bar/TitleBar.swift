@@ -21,6 +21,8 @@ public struct TitleBar: View {
   @Binding private var find: FindState
   @Binding private var zoom: Double
   private let fitted: @MainActor () -> ZoomChoice?
+  private let views: @MainActor () -> Set<PagesView>
+  private let onView: (PagesView) -> Void
   private let onZoom: (ZoomChoice) -> Void
   private let onZoomDragged: () -> Void
   private let onTyped: () -> Void
@@ -36,12 +38,15 @@ public struct TitleBar: View {
   ///   - leading: Where the name starts. Make it smaller in full screen, where the window's buttons are gone.
   ///   - zoom: The size of the pages. It is set while someone drags the number, and follows the hand.
   ///   - fitted: Whether the pages fit the window, for the menu of sizes.
+  ///   - views: How the pages are shown now.
   ///   - onZoom: A size was chosen.
   ///   - onZoomDragged: The number was let go.
   ///   - onTyped: A number was typed for the size, or wasn't after all. The keyboard can go back.
   public init(
     document: BarDocument?, leading: CGFloat = Measure.barLeading, find: Binding<FindState>, zoom: Binding<Double>,
-    fitted: @escaping @MainActor () -> ZoomChoice? = { nil }, onZoom: @escaping (ZoomChoice) -> Void,
+    fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
+    views: @escaping @MainActor () -> Set<PagesView> = { [] }, onView: @escaping (PagesView) -> Void = { _ in },
+    onZoom: @escaping (ZoomChoice) -> Void,
     onZoomDragged: @escaping () -> Void = {}, onTyped: @escaping () -> Void = {},
     onFindStep: @escaping (FindStep) -> Void, onSend: @escaping () -> Void
   ) {
@@ -50,6 +55,8 @@ public struct TitleBar: View {
     _find = find
     _zoom = zoom
     self.fitted = fitted
+    self.views = views
+    self.onView = onView
     self.onZoom = onZoom
     self.onZoomDragged = onZoomDragged
     self.onTyped = onTyped
@@ -91,10 +98,12 @@ public struct TitleBar: View {
             }
             .transition(.opacity)
           }
+          ViewsButton(views: views, onChoose: onView)
+            .padding(.leading, 2)
           ZoomControl(
             zoom: $zoom, fitted: fitted, onChoose: onZoom, onDragged: onZoomDragged, onTyped: onTyped
           )
-          .padding(.leading, 6)
+          .padding(.leading, 2)
           MarginButton(words.send, kind: .cream, casts: [CastShadow(y: 2, blur: 6, strength: 0.4)], action: onSend)
             .disabled(!document.canSend)
             .padding(.leading, 14)

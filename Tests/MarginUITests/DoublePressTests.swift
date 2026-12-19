@@ -12,6 +12,12 @@ struct DoublePressTests {
     var clicks: Int? = 1
   }
 
+  /// Time that only passes when a test says so.
+  @MainActor
+  final class Clock {
+    var now: TimeInterval = 100
+  }
+
   @Test("The second half of a double click does nothing, and the press after it counts again")
   func doubleClick() {
     let mouse = Mouse()
@@ -52,22 +58,23 @@ struct DoublePressTests {
   }
 
   @Test("Without a mouse the time between them decides")
-  func keys() async throws {
-    let press = DoublePress { nil }
+  func keys() {
+    let clock = Clock()
+    let press = DoublePress(time: { clock.now }) { nil }
     #expect(!press.isSecond(on: "draw"))
     #expect(press.isSecond(on: "draw"))
     #expect(!press.isSecond(on: "draw"))
     #expect(press.isLeftOver(on: "text"))
-    try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval * 1.2))
+    clock.now += NSEvent.doubleClickInterval * 1.2
     #expect(!press.isLeftOver(on: "draw"))
   }
 
   @Test("A second press that is held for a while is still the second half")
-  func held() async throws {
-    let mouse = Mouse()
-    let press = DoublePress { mouse.clicks }
+  func held() {
+    let (mouse, clock) = (Mouse(), Clock())
+    let press = DoublePress(time: { clock.now }) { mouse.clicks }
     #expect(!press.isLeftOver(on: "name"))
-    try await Task.sleep(for: .seconds(NSEvent.doubleClickInterval * 1.2))
+    clock.now += NSEvent.doubleClickInterval * 1.2
     mouse.clicks = 2
     #expect(press.isLeftOver(on: "telephone"))
   }

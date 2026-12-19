@@ -107,7 +107,7 @@ extension WindowTests {
   @Test("On a page without words a drag with Fill makes no blank, and a click does")
   func draggingOverAPicture() async throws {
     try await Desk.work(.nothing) { desk in
-      let photo = try desk.files.add(try #require(Papers.photo()), named: "Photo.jpg")
+      let photo = try desk.files.add(try Scans.picture(of: []), named: "Photo.png")
       #expect(desk.hand.open(photo))
       desk.readWords()
       desk.take("f")

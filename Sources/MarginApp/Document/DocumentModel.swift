@@ -149,6 +149,7 @@ public final class DocumentModel {
   @ObservationIgnored var isBeforeFound = false
   /// Whether it was said which pages can't be searched, since Find was opened.
   @ObservationIgnored var saidUnread = false
+  @ObservationIgnored var saidReadingScans = false
   @ObservationIgnored var sending: Task<Void, Never>?
   @ObservationIgnored var checked: CheckedCopy?
   /// Where the same as something blacked out is written, as the person was told, and how the page
@@ -457,6 +458,7 @@ public final class DocumentModel {
     engines.keeper.remove(self)
     reading?.cancel()
     finding?.cancel()
+    texts.stop()
     sending?.cancel()
     recognising?.cancel()
     endTyping()

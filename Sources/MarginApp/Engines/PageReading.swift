@@ -41,6 +41,8 @@ public struct FoundWords: Equatable, Sendable {
   public var places: [FoundPlace] = []
   /// Pages without any words to read. They may be pictures.
   public var unread: [Page.ID] = []
+  /// Pages whose words were read from a picture, so that some may be missing.
+  public var scans: [Page.ID] = []
 
   public init() {}
 }

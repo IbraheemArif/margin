@@ -1,7 +1,7 @@
 import DeskKit
 import Foundation
 import MarginCore
-import MarginUI
+@testable import MarginUI
 import PDFKit
 import Testing
 
@@ -145,6 +145,33 @@ extension WindowTests {
       model.openIndex(.contents)
       hand.press(.escape)
       #expect(!model.gridIsOpen && model.indexTab == .contents)
+    }
+  }
+
+  @Test("The button in the bar offers every way to look at the pages")
+  func ways() async throws {
+    let wasDark = DarkPaper.isOn
+    defer { DarkPaper.isOn = wasDark }
+    DarkPaper.isOn = false
+    try await withChapters { hand in
+      let model = hand.model
+      @MainActor func choose(_ number: Int) -> [Bool] {
+        var items: [MenuAnchor.Item] = []
+        MenuAnchor.onShow = { items = $0 }
+        defer { MenuAnchor.onShow = nil }
+        #expect(hand.press("Pages"))
+        let choices = items.compactMap { item in
+          if case .choice(_, let isOn, let act) = item { (isOn, act) } else { nil }
+        }
+        choices[number].1()
+        hand.settle(0.4)
+        return choices.map(\.0)
+      }
+      #expect(choose(1) == [true, false, false, false] && model.columns == 2)
+      #expect(choose(2) == [false, true, false, false] && model.gridIsOpen)
+      #expect(choose(0) == [false, false, true, false] && model.columns == 1 && !model.gridIsOpen)
+      #expect(choose(3) == [true, false, false, false] && DarkPaper.isOn)
+      #expect(choose(3) == [true, false, false, true] && !DarkPaper.isOn)
     }
   }
 

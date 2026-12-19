@@ -6,6 +6,7 @@ public enum IconArt: String, CaseIterable, Sendable {
   case find, previous, next, close, plus, minus, done
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
+  case pages
 
   /// One line of an icon, and how it is drawn.
   struct Line: Sendable {
@@ -45,6 +46,8 @@ public enum IconArt: String, CaseIterable, Sendable {
         Line(data: ["M3.5 5.2h17M3.5 18.8h10"]),
         Line(data: ["M3.5 12h17"], width: 5.4, isCutSquare: true),
       ]
+    case .pages:
+      [Line(rect: CGRect(x: 3.6, y: 5, width: 7, height: 14)), Line(rect: CGRect(x: 13.4, y: 5, width: 7, height: 14))]
     case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]
     case .previous: [Line(data: ["m6 14.6 6-6 6 6"])]
     case .next: [Line(data: ["m6 9.4 6 6 6-6"])]

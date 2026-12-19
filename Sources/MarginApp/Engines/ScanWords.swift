@@ -1,0 +1,188 @@
+import CoreGraphics
+import FormReading
+import Foundation
+import MarginCore
+import Vision
+import os
+
+/// The words on pages that are only pictures, read by the text recognition of macOS. Nothing leaves the Mac.
+final class ScanWords: Sendable {
+  static let shared = ScanWords()
+
+  private struct Entry: Sendable {
+    let look: Page.Look
+    /// The look only knows its file by where it lies in memory, and another file can lie there later.
+    let file: WeakFile?
+    /// Nil if the page can be read without this.
+    let words: [PageWord]?
+
+    func isFor(_ page: Page) -> Bool {
+      look == page.look && (file == nil || file?.file != nil && file?.file === page.source?.file)
+    }
+  }
+
+  private struct WeakFile: Sendable {
+    weak let file: SourceFile?
+  }
+
+  private struct Request: Sendable {
+    let id: UUID
+    let page: Page
+    let done: CheckedContinuation<[PageWord], any Error>
+  }
+
+  private struct State: Sendable {
+    var known: [Entry] = []
+    var waiting: [Request] = []
+    var cancelled: Set<UUID> = []
+  }
+
+  /// Enough for a long scan. The words of a page are small, and reading it again takes a second.
+  private static let most = 800
+  private let state = OSAllocatedUnfairLock(initialState: State())
+  /// One page after another, and not on the threads that Swift runs tasks on: recognition waits for those itself.
+  private let queue = DispatchQueue(label: "ScanWords", qos: .userInitiated)
+
+  /// Whether the words of a page have to be read from its picture.
+  func isScan(_ page: Page) -> Bool {
+    if let entry = entry(page) { return entry.words != nil }
+    guard Self.looksUnread(page) else {
+      keep(nil, of: page)
+      return false
+    }
+    return true
+  }
+
+  /// Nil if the page isn't a scan, or wasn't read yet.
+  func known(_ page: Page) -> [PageWord]? { entry(page)?.words }
+
+  /// The page that was asked for last comes first. It is the one that somebody looks at.
+  func words(on page: Page) async throws -> [PageWord] {
+    if let words = known(page) { return words }
+    let id = UUID()
+    return try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { done in
+        let isCancelled = state.withLock { state in
+          if state.cancelled.remove(id) != nil { return true }
+          state.waiting.append(Request(id: id, page: page, done: done))
+          return false
+        }
+        if isCancelled { return done.resume(throwing: CancellationError()) }
+        queue.async { self.readNext() }
+      }
+    } onCancel: {
+      let request = state.withLock { state -> Request? in
+        guard let index = state.waiting.firstIndex(where: { $0.id == id }) else {
+          // Either it is being read, or it hasn't begun to wait.
+          state.cancelled.insert(id)
+          return nil
+        }
+        return state.waiting.remove(at: index)
+      }
+      request?.done.resume(throwing: CancellationError())
+    }
+  }
+
+  private func readNext() {
+    guard let request = state.withLock({ $0.waiting.popLast() }) else { return }
+    defer { state.withLock { _ = $0.cancelled.remove(request.id) } }
+    // Someone else may have asked for it while this waited.
+    if let words = known(request.page) { return request.done.resume(returning: words) }
+    do {
+      let words = try autoreleasepool { try Self.read(request.page) }
+      keep(words, of: request.page)
+      request.done.resume(returning: words)
+    } catch {
+      request.done.resume(throwing: error)
+    }
+  }
+
+  private func entry(_ page: Page) -> Entry? {
+    state.withLock { $0.known.first { $0.isFor(page) } }
+  }
+
+  private func keep(_ words: [PageWord]?, of page: Page) {
+    let entry = Entry(look: page.look, file: page.source.map { WeakFile(file: $0.file) }, words: words)
+    state.withLock { state in
+      // Nothing stays of a document that was closed.
+      state.known.removeAll { $0.file != nil && $0.file?.file == nil || $0.isFor(page) }
+      state.known.insert(entry, at: 0)
+      if state.known.count > Self.most { state.known.removeLast() }
+    }
+  }
+
+  // MARK: Reading
+
+  /// Programs that scan often put a line of their own on the page, and that isn't what it says.
+  private static let mostOfStamp = 160
+
+  private static func looksUnread(_ page: Page) -> Bool {
+    guard let (file, index) = page.source else { return true }
+    return file.withPage(index) { content in
+      let letters = (content.string ?? "").count { $0.isLetter || $0.isNumber }
+      return letters == 0 || letters <= mostOfStamp && FormReader.isUnreadScan(content)
+    } ?? false
+  }
+
+  private static func read(_ page: Page) throws -> [PageWord] {
+    let size = page.size
+    // As sharp as a good scan, and no larger than recognition has a use for.
+    let scale = min(3, 4_000 / max(size.width, size.height, 1))
+    let (width, height) = (Int(size.width * scale), Int(size.height * scale))
+    guard width > 0, height > 0,
+      let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+    else { return [] }
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    context.scaleBy(x: scale, y: scale)
+    guard page.drawSheet(in: context), let picture = context.makeImage() else { return [] }
+
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.automaticallyDetectsLanguage = true
+    try VNImageRequestHandler(cgImage: picture).perform([request])
+    func onPage(_ box: CGRect) -> CGRect {
+      CGRect(
+        x: box.minX * size.width, y: box.minY * size.height, width: box.width * size.width,
+        height: box.height * size.height)
+    }
+    // What it can hardly read is more often a stain than a word.
+    let lines = (request.results ?? []).compactMap { line -> (area: CGRect, text: VNRecognizedText)? in
+      guard let best = line.topCandidates(1).first, best.confidence >= 0.3 else { return nil }
+      return (onPage(line.boundingBox), best)
+    }
+    return ReadingOrder.of(lines.map(\.area)).enumerated().flatMap { number, index in
+      let text = lines[index].text
+      return text.string.split(whereSeparator: \.isWhitespace).compactMap { word -> PageWord? in
+        guard let box = try? text.boundingBox(for: word.startIndex..<word.endIndex)?.boundingBox else { return nil }
+        return PageWord(String(word), in: onPage(box), line: number)
+      }
+    }
+  }
+}
+
+extension [PageWord] {
+  /// Where something is said, as if the words were one long text with a space between each two.
+  /// - Parameter ranges: Finds it in that text, in UTF-16 units.
+  func places(on page: Page.ID, _ ranges: (String) -> [NSRange]) -> [FoundPlace] {
+    var starts: [Int] = []
+    var count = 0
+    for word in self {
+      starts.append(count)
+      count += word.text.utf16.count + 1
+    }
+    let text = map(\.text).joined(separator: " ")
+    return ranges(text).compactMap { found in
+      guard let first = starts.lastIndex(where: { $0 <= found.location }),
+        let last = starts.lastIndex(where: { $0 < found.upperBound }), first <= last
+      else { return nil }
+      var place = FoundPlace(
+        page: page, areas: Array(self[first...last]).areasByLine, text: (text as NSString).substring(with: found))
+      place.before = self[Swift.max(first - 5, 0)..<first].map(\.text).joined(separator: " ")
+      place.after = self[(last + 1)..<Swift.min(last + 9, self.count)].map(\.text).joined(separator: " ")
+      return place
+    }
+  }
+}

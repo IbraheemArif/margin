@@ -100,7 +100,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
-        state: state, desk: { [weak self] in self?.desk },
+        state: state, desk: { [weak self] in self?.desk }, onView: { [weak self] in self?.show($0) },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(

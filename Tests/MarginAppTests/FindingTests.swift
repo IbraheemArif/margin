@@ -207,7 +207,8 @@ extension WindowTests {
     }
   }
 
-  @Test("What was written on the page is found too, and pages that are pictures are named")
+  @Test(
+    "What was written on the page is found too, and words on pictures as well, and it is said where one can be missed")
   func findingWhatWasWritten() async throws {
     try await Desk.work(.form) { desk in
       desk.hand.click(desk.hand.onPage(0, 150, 115))
@@ -231,7 +232,13 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.pages.count == 2 })
       self.find("rent", desk)
       #expect(desk.model.find.result == .found(current: 1, total: 1))
-      #expect(desk.model.message?.title == "Find can’t read page 2.")
+      #expect(desk.model.message == nil)
+      desk.hand.press(.escape)
+      self.find("photographed", desk)
+      #expect(desk.hand.wait { desk.model.foundPlaces.map(\.page) == [desk.pages[1].id] })
+      desk.hand.press(.escape)
+      self.find("zebra", desk)
+      #expect(desk.hand.wait { desk.model.message?.title == "Page 2 is a scan." })
       desk.hand.press(.escape)
       #expect(desk.model.message == nil, "it is only about Find")
     }

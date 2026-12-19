@@ -22,7 +22,13 @@ extension Words {
       fitWidth: "Fit the width",
       fitPage: "Fit the page",
       actualSize: "Actual size",
-      typeNumber: "Type a number…"),
+      typeNumber: "Type a number…",
+      views: "Pages",
+      viewsHelp: "One page, two pages, all pages, or dark paper",
+      singlePages: "One page after another",
+      twoPages: "Two pages side by side",
+      allPages: "All pages at a glance",
+      darkPaper: "Dark paper"),
     tray: Tray(
       tools: "Tools",
       draw: "Draw",
@@ -297,7 +303,7 @@ extension Words {
       goes: "This goes:"),
     selecting: Selecting(
       noWords: "There are no words on this page.",
-      noWordsDetail: "It may be a picture of a page. You can still draw on it.",
+      noWordsDetail: "If it is a scan, nothing on it could be read. You can still draw on it.",
       allWords: "All words on this page are selected.",
       unread: { pages, isAll in
         let these = isAll ? (pages.count == 1 ? "this page" : "these pages") : list(pages)
@@ -306,7 +312,15 @@ extension Words {
       unreadDetail: { count in
         count == 1
           ? "There are no words on it. It may be a picture." : "There are no words on them. They may be pictures."
-      }),
+      },
+      readingScans: { "Reading scanned pages: \($0) of \($1)" },
+      areScans: { pages, isAll in
+        let some = list(pages)
+        let these =
+          isAll ? (pages.count == 1 ? "This page" : "These pages") : some.prefix(1).uppercased() + some.dropFirst()
+        return pages.count == 1 ? "\(these) is a scan." : "\(these) are scans."
+      },
+      areScansDetail: "Words that are hard to read there may have been missed."),
     typing: Typing(
       noRoomInBlank: "There is no more room here.",
       noRoomOnPage: "There is no more room on this page.",
