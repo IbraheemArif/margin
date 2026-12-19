@@ -22,6 +22,7 @@ struct Press: Equatable {
     case tick(BlankPlace)
     case makeBlank
     case sign(SignPlace)
+    case follow(PageLink)
     /// It is the shortest drag: a dot, or the word under the pointer. So it can be seen as soon as
     /// the button is down.
     case asDrag
@@ -31,7 +32,7 @@ struct Press: Equatable {
     fileprivate var putsSomethingDown: Bool {
       switch self {
       case .write, .tick, .makeBlank, .sign: true
-      case .nothing, .letGo, .pick, .pickAnother, .edit, .fill, .asDrag: false
+      case .nothing, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .asDrag: false
       }
     }
   }
@@ -90,6 +91,11 @@ extension DeskController {
       if let mark = hand.mark { return .pick(mark.id) }
       if let blank = hand.blank { return click(on: blank, hand) }
       if let mark = hand.nearMark { return .pick(mark.id) }
+      if hand.clicks == 1, !model.hasSelection, let link = model.links.link(at: hand.point.point, on: hand.page),
+        model.leadsSomewhere(link, on: hand.page)
+      {
+        return .follow(link)
+      }
       let isBare = hand.isOnPage && !model.hasSelection && !hand.isOnWord
       return model.tool == .fill && isBare ? .makeBlank : .letGo
 
@@ -313,7 +319,7 @@ extension DeskController {
     switch press.click {
     case .fill, .write: return .iBeam
     case .edit where model.tool == .text: return .iBeam
-    case .tick, .sign(.blank): return .pointingHand
+    case .tick, .sign(.blank), .follow: return .pointingHand
     case .sign(.point), .makeBlank: return .crosshair
     default: break
     }

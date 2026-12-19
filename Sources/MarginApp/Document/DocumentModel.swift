@@ -103,6 +103,7 @@ public final class DocumentModel {
   /// Those who wait until no sheet is open.
   @ObservationIgnored var afterSheet: [CheckedContinuation<Void, Never>] = []
   @ObservationIgnored private(set) var isClosed = false
+  @ObservationIgnored let links = PageLinks()
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
   /// Someone picked up Fill or Sign, or something was filled in before.

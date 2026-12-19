@@ -18,6 +18,7 @@ public struct Words: Sendable {
   public var settings: Settings
   public var selecting: Selecting
   public var typing: Typing
+  public var links: Links
   public var blanks: Blanks
   public var goToPage: GoToPage
   public var menus: Menus
@@ -118,6 +119,13 @@ public struct Words: Sendable {
     /// Find has no words to look through on some pages, or on all of them.
     public var unread: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
     public var unreadDetail: @Sendable (_ count: Int) -> String
+  }
+
+  public struct Links: Sendable {
+    public var openQuestion: String
+    public var open: String
+    public var nowOn: @Sendable (_ page: Int) -> String
+    public var back: @Sendable (_ page: Int) -> String
   }
 
   /// What a blank is called if nothing printed beside it says so.

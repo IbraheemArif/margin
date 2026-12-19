@@ -278,6 +278,9 @@ extension Words {
       noRoomInBlank: "There is no more room here.",
       noRoomOnPage: "There is no more room on this page.",
       notCounted: { "“\($0)” isn’t counted any more." }),
+    links: Links(
+      openQuestion: "Open this link in your browser?", open: "Open", nowOn: { "This is page \($0)." },
+      back: { "Back to page \($0)" }),
     blanks: Blanks(line: "Empty line", box: "Box to tick", signature: "Your signature"),
     goToPage: GoToPage(
       title: "Go to a page.",

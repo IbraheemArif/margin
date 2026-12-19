@@ -167,6 +167,7 @@ extension DeskController {
       if model.activeBlank != nil { model.endTyping() }
       model.addBlank(at: point.point, on: point.page)
     case .sign(let place): model.sign(place)
+    case .follow(let link): model.follow(link, on: point.page)
     }
   }
 
@@ -202,7 +203,10 @@ extension DeskController {
 
   /// Reads the words on the pages that can be seen before they are needed.
   func prepareWords() {
-    for id in pageLayers.keys { if let page = model.page(id) { model.texts.read(page) } }
+    for page in pageLayers.keys.compactMap(model.page) {
+      model.texts.read(page)
+      model.links.read(page)
+    }
   }
 
   // MARK: Keys

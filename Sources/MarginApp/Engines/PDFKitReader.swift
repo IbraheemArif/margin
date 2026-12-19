@@ -129,7 +129,8 @@ public struct PDFKitReader: PageReading {
     let kinds = finder?.matches(in: text, range: range).map { match in
       switch match.resultType {
       case .date: "date"
-      case .phoneNumber: "phone number"
+      // Longer ones are the numbers of accounts and cards.
+      case .phoneNumber: text.filter(\.isNumber).count <= 11 || text.contains("+") ? "phone number" : "number"
       default: match.url?.scheme == "mailto" ? "email address" : "web address"
       }
     }
