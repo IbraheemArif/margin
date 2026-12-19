@@ -70,16 +70,32 @@ struct FormFinder: FormReading {
       cells: found.cells.map { $0.applying(page.fromFile) }, name: name, detail: Self.detail(for: found.purpose))
     // Nobody has to tick every box, so boxes don't count.
     blank.isOptional = found.kind == .tick || found.confidence < Self.counted
-    if let line = found.baselines.last, found.kind == .line || found.kind == .block {
-      let up = CGVector(dx: -sin(found.angle), dy: cos(found.angle))
-      let isOnItsSide = Int((found.angle / (.pi / 2)).rounded()) % 2 != 0
-      let height = isOnItsSide ? rect.width : rect.height
-      let middle = CGPoint(x: (line.start.x + line.end.x) / 2, y: (line.start.y + line.end.y) / 2)
-      let foot = height / 2 + (middle.x - rect.midX) * up.dx + (middle.y - rect.midY) * up.dy
-      blank.writing = FormBlank.Writing(
-        size: found.textSize, rows: max(found.baselines.count, 1), foot: max(foot, 0) + (found.isRuled ? 2.4 : 0))
-    }
+    if found.kind == .line || found.kind == .block { blank.writing = Self.writing(in: found) }
     return blank
+  }
+
+  /// Where the lines of writing are. Everything is measured along and across the way the writing runs.
+  private static func writing(in blank: Blank) -> FormBlank.Writing? {
+    let isOnItsSide = Int((blank.angle / (.pi / 2)).rounded()) % 2 != 0
+    let height = isOnItsSide ? blank.rect.width : blank.rect.height
+    guard let first = blank.baselines.first, let last = blank.baselines.last else { return nil }
+    if blank.kind == .block, !blank.isRuled {
+      // An open box is written in from the top, with as many lines as it takes.
+      let size = min(blank.textSize, 13)
+      let pitch = size * 1.5
+      let rows = max(Int((height - size * 0.7) / pitch), 1)
+      return FormBlank.Writing(
+        size: size, rows: rows, pitch: pitch, foot: max(height - size * 1.2 - pitch * CGFloat(rows - 1), 2))
+    }
+    func over(_ line: Blank.Baseline) -> CGFloat {
+      let across = (line.start.x + line.end.x) / 2 - blank.rect.midX
+      let up = (line.start.y + line.end.y) / 2 - blank.rect.midY
+      return height / 2 - across * sin(blank.angle) + up * cos(blank.angle)
+    }
+    let rows = blank.baselines.count
+    return FormBlank.Writing(
+      size: blank.textSize, rows: rows, pitch: rows > 1 ? (over(first) - over(last)) / CGFloat(rows - 1) : 0,
+      foot: max(over(last), 0) + (blank.isRuled ? 2.4 : 0))
   }
 
   private static func name(of blank: Blank) -> String {

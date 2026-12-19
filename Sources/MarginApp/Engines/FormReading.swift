@@ -52,12 +52,15 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
     /// How large letters look right here. They only get smaller if there are many.
     public var size: CGFloat
     public var rows: Int
+    /// From one line to the next.
+    public var pitch: CGFloat
     /// How far the last line is over the lower edge.
     public var foot: CGFloat
 
-    public init(size: CGFloat, rows: Int = 1, foot: CGFloat) {
+    public init(size: CGFloat, rows: Int = 1, pitch: CGFloat = 0, foot: CGFloat) {
       self.size = size
       self.rows = rows
+      self.pitch = pitch
       self.foot = foot
     }
   }

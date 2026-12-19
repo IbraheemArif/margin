@@ -97,6 +97,13 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - What can't be done is said when it is asked for, and not at the end of the work. Find says which pages it can't read, and also finds what was written on them here. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
 - The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password.
 
+## Blanks and links
+
+- A page that is clearly a form shows its blanks as soon as it is read, and Fill is in hand. On every other page they are shown once someone picks up Fill or Sign. Nothing is ever asked of a letter, a report or a newspaper.
+- A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
+- A click with Fill where nothing was found makes a blank there.
+- A link on the page leads to its page, and a message offers the way back. For the web the app asks first and shows the whole address. Links to files and to other apps do nothing, and neither does a link under a black area.
+
 ## The margin, on every document
 
 It says one of four things, level with what it is about:

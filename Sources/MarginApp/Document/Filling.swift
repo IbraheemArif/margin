@@ -37,6 +37,12 @@ extension DocumentModel {
   func askForBlanks() {
     guard !blanksAreAsked else { return }
     blanksAreAsked = true
+    desk?.handChanged()
+    readWhatWasLeftOut()
+  }
+
+  private func readWhatWasLeftOut() {
+    guard blanksAreAsked, !unreadForms.isEmpty else { return }
     for page in unreadForms { readLooks[page] = nil }
     unreadForms = []
     readNewPages()
@@ -60,6 +66,8 @@ extension DocumentModel {
   private func finishReading() {
     // Only now is it known what is left to do, also if the last pages have no blanks.
     defer { desk?.handChanged() }
+    // Someone may have asked while pages were being read that nobody had asked for.
+    readWhatWasLeftOut()
     guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
       allBlanks.contains(where: { $0.blank.kind != .signature && !$0.blank.isOptional })
     else { return }

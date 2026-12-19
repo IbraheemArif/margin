@@ -59,7 +59,7 @@ enum AnswerSetting {
       rest = rest.dropFirst(part.count)
       let height = box.size.height / CGFloat(count)
       // Just above the printed line, so that the tails of letters cross it as in handwriting.
-      let foot = CGPoint(x: 2, y: height * CGFloat(count - 1 - number) + (writing?.foot ?? 3.6))
+      let foot = CGPoint(x: 2, y: (writing?.pitch ?? height) * CGFloat(count - 1 - number) + (writing?.foot ?? 3.6))
       let set = Self.set(String(part), size)
       let from = isNewLine ? 0 : 1
       for index in from...max(part.utf16.count, from) where index <= part.utf16.count {
