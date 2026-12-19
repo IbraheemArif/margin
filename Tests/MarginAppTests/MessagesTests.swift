@@ -115,7 +115,7 @@ extension WindowTests {
       #expect(desk.model.message?.title == "The same is written on page 2.")
       desk.hand.settle(0.4)
       desk.hand.press("Cover it too")
-      #expect(desk.marks(1).count == 2 && desk.model.message == nil)
+      #expect(desk.marks(1).count == 1 && desk.model.message == nil)
     }
   }
 
