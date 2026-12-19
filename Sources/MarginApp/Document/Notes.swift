@@ -100,6 +100,15 @@ extension DocumentModel {
     }
   }
 
+  /// What some words under a black area are. It is worked out once for each, because that takes a
+  /// third of a millisecond, and the margin is asked again with every change.
+  func heldName(of text: String) -> String {
+    if let name = heldNames[text] { return name }
+    let name = engines.pages.name(for: text)
+    heldNames[text] = name
+    return name
+  }
+
   /// The line of serif over the margin, and the soft one under it.
   public var head: MarginHead {
     let words = Words.current.margin

@@ -1,6 +1,7 @@
 import AppKit
 import MarginCore
 import MarginUI
+import PrivateStore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -29,13 +30,25 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var onKept: () -> Void = {}
   /// Someone asked for another file, which may be open elsewhere.
   var onOpen: ([URL], DocumentWindowController) -> Void = { _, _ in }
+  /// The same for one of the recent documents.
+  var onOpenRecent: (String, DocumentWindowController) -> Void = { _, _ in }
+  /// Work that was asked for here is open already. Brings its window to the front if it is one of
+  /// this app's, and returns false if not.
+  var onOpenElsewhere: (DocumentID) -> Bool = { _ in false }
 
   public var model: DocumentModel? { state.model }
   public var desk: DeskController? { stage?.desk }
+  var onForget: (DocumentID) async throws -> Void = { _ in }
   /// Makes an empty window that can become a tab of this one.
   var onNewTab: () -> DocumentWindowController? = { nil }
   /// What the window shows or is about to show.
   private(set) var file: URL?
+  /// The work someone asked for, until it is open.
+  private var wanted: Document?
+  /// It was made for one file, and has no use if that is open already.
+  var isOnlyForOneFile = false
+  /// The window is about to close, and what was done in it is being saved.
+  private var closing: Task<Void, Never>?
 
   public init(engines: Engines, person: Person) {
     self.engines = engines
@@ -59,18 +72,19 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let empty = OverlayHost(
       EmptyPart(
         state: state, onOpen: { [weak self] in self?.chooseFile() },
-        onOpenRecent: { [weak self] in self?.openRecent($0) },
+        onOpenRecent: { [weak self] id in
+          if let self { self.onOpenRecent(id, self) }
+        },
         onDrop: { [weak self] providers in
           DroppedFiles.read(providers) { urls in
             guard let self else { return }
             self.onOpen(urls, self)
           }
-        }, onMessage: {}))
+        }))
     empty.takesAll = true
-    let words = Words.current.bar
     let bar = OverlayHost(
       BarPart(
-        state: state, status: engines.work.lastsAfterQuitting ? words.kept : words.keptForNow,
+        state: state, keeper: engines.keeper,
         zoom: { [weak self] in self?.desk?.place },
         onZoom: { [weak self] in self?.desk?.setZoom($0) },
         onFit: { [weak self] in self?.desk?.fit($0) }))
@@ -82,7 +96,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         onShare: { [weak self] in self?.shareCopy() },
         onSave: { [weak self] in self?.chooseWhereToSave() },
         onPrint: { [weak self] in self?.model?.printAnyway() },
-        onForget: { [weak self] in self?.forget($0) }))
+        onForget: { [weak self] in self?.forget() }))
     sheets.takesAll = true
     (self.empty, self.bar, self.sheets) = (empty, bar, sheets)
     root.set(content: empty, bar: bar, sheets: sheets)
@@ -112,7 +126,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private func followSheets() {
     let hasSheet = withObservationTracking {
       if case .locked = state.phase { return true }
-      return state.model?.sheet != nil
+      return state.model?.sheet != nil || state.forgetting != nil
     } onChange: { [weak self] in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.followSheets() } }
     }
@@ -146,12 +160,37 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 
   public func open(_ url: URL, password: String? = nil) {
+    if password == nil { wanted = nil }
+    read(url, password: password)
+  }
+
+  /// Opens a document with the work that was done on it, also if its file was renamed or moved.
+  func open(_ document: Document) {
+    wanted = document
+    state.unsay(Notice.opening)
+    state.phase = .opening(document.title)
+    opening = Task { [weak self] in
+      // Looking for it can wait for a disk that has gone to sleep.
+      let url = await Task.detached(priority: .userInitiated) { document.locate() }.value
+      guard !Task.isCancelled, let self else { return }
+      if let url { self.read(url) } else { self.isMissing(document) }
+    }
+  }
+
+  /// Someone showed where a document has gone.
+  func open(_ document: Document, at url: URL) {
+    wanted = document
+    read(url)
+  }
+
+  private func read(_ url: URL, password: String? = nil) {
     file = url
-    state.message = nil
+    state.unsay(Notice.opening)
     if password == nil { state.phase = .opening(url.lastPathComponent) }
-    opening = Task { [weak self, engines] in
+    opening = Task { [weak self, engines, wanted] in
       do {
-        let document = try await OpenedDocument.open(url, password: password, engines: engines)
+        let document = try await OpenedDocument.open(
+          url, password: password, wanted: wanted, engines: engines)
         guard !Task.isCancelled else { return }
         self?.show(document)
       } catch {
@@ -165,16 +204,50 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   public func opened() async { await opening?.value }
 
   private func couldNotOpen(_ url: URL, _ error: any Error) {
+    if let open = error as? WorkIsOpen { return isOpenElsewhere(open) }
     switch error as? Problem {
     case .locked: state.phase = .locked(url, isWrong: false, isOpening: false)
     case .wrongPassword: state.phase = .locked(url, isWrong: true, isOpening: false)
     default:
+      let document = wanted
       file = nil
       state.phase = .empty
-      state.message = MarginMessage(
-        kind: .problem, title: "“\(url.lastPathComponent)” can’t be opened.",
-        detail: error.localizedDescription)
+      // It was found a moment ago, so what was found may have been a name without a file.
+      if let document, !FileManager.default.isReadableFile(atPath: url.path) {
+        return isMissing(document)
+      }
+      wanted = nil
+      state.say(
+        Notice(
+          Words.Saying(
+            "“\(url.lastPathComponent)” can’t be opened.", error.localizedDescription),
+          id: Notice.opening))
     }
+  }
+
+  private func isOpenElsewhere(_ open: WorkIsOpen) {
+    guard onOpenElsewhere(open.document) else {
+      // Another copy of the app has it. The document itself can still be read here.
+      return show(OpenedDocument(file: open.file, found: .none, problem: StoreProblem.openElsewhere))
+    }
+    (file, wanted, state.phase) = (nil, nil, .empty)
+    if isOnlyForOneFile { window?.close() }
+  }
+
+  private func isMissing(_ document: Document) {
+    (file, wanted, state.phase) = (nil, nil, .empty)
+    let words = Words.current.keeping
+    state.say(
+      Notice(
+        words.missing(document.title), id: Notice.opening, button: words.findIt, other: words.forgetWork
+      ) { [weak self] answer in
+        if answer == .action {
+          self?.chooseFile(for: document)
+        } else {
+          self?.state.forgetting = KeptDocument(
+            id: document.id.description, name: document.title, detail: "")
+        }
+      })
   }
 
   private func unlock(_ url: URL, with password: String) {
@@ -184,24 +257,28 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   private func cancelOpening() {
     opening?.cancel()
-    file = nil
+    (file, wanted) = (nil, nil)
     state.phase = .empty
   }
 
   public func show(_ document: OpenedDocument) {
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
     model.onPrint = { [weak self] in self?.showPrintPanel(for: $0) }
-    file = document.url
+    model.onOpenElsewhere = { [weak self] in self?.onOpenElsewhere($0) ?? false }
+    model.saver.onFirstKept = { [weak self] in self?.onKept() }
+    file = document.file.url
+    wanted = nil
     state.model = model
-    let stage = DocumentStage(model)
+    let stage = DocumentStage(model, state)
     self.stage = stage
     root.set(content: stage)
     state.phase = .document
-    window?.title = document.name
+    window?.title = model.name
     window?.representedURL = nil
     stage.begin()
     window?.makeFirstResponder(stage.desk.view)
-    model.keepSoon()
+    // A document that is new here is among the recent ones from now on, also if nothing is done to it.
+    if case .none = document.found, document.problem == nil { model.keepSoon() }
     onKept()
   }
 
@@ -211,14 +288,6 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let printing = Printing { [weak self] in self?.printing = nil }
     self.printing = printing
     printing.run(copy, named: model.name, in: window)
-  }
-
-  private func openRecent(_ id: String) {
-    guard let digest = ContentDigest(hex: id) else { return }
-    Task {
-      guard let kept = try? await engines.work.work(on: digest) else { return }
-      onOpen([kept.url], self)
-    }
   }
 
   /// Goes back to the empty window.
@@ -242,11 +311,28 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     new.makeKeyAndOrderFront(nil)
   }
 
+  /// The window stays until what was done in it is safe, which takes a moment nobody notices. If it
+  /// can't be saved, the person decides.
+  public func windowShouldClose(_ sender: NSWindow) -> Bool {
+    guard let model, !model.saver.isSettled else { return true }
+    guard closing == nil else { return false }
+    closing = Task {
+      let problem = await unsaved(within: Self.patience) { try await model.settle() }
+      closing = nil
+      if let problem, engines.keeper.lasts, !Asking.mayCloseUnsaved(problem) { return }
+      sender.close()
+    }
+    return false
+  }
+
+  /// How long a disk may take before someone is asked what to do.
+  static let patience = Duration.seconds(8)
+
   public func windowWillClose(_ notification: Notification) {
     opening?.cancel()
     let model = model
     stage?.desk.end()
-    Task {
+    engines.keeper.finish { [onKept] in
       await model?.close()
       onKept()
     }
@@ -274,6 +360,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// Letters pick up tools, wherever in the window the keyboard is.
   public override func keyDown(with event: NSEvent) {
     let flags = event.modifierFlags.intersection([.command, .control, .option])
+    if event.keyCode == 53, state.forgetting != nil {
+      state.forgetting = nil
+      return
+    }
     if event.keyCode == 53, let model, model.sheet != nil { return model.closeSheet() }
     if flags.isEmpty, let model, model.sheet == nil,
       let letter = event.charactersIgnoringModifiers?.first

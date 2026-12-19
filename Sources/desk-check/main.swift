@@ -6,7 +6,29 @@ import MarginUI
 //
 //     swift run -c release desk-check pictures <folder>
 //     swift run -c release desk-check jobs
-//     swift run -c release desk-check measure
+//     swift run -c release desk-check measure [marks]
+//
+// The tests run `keep` as a second process, and kill it while it works.
+
+/// Draws one box after another, and says how many there are whenever the bar says they are kept.
+@MainActor
+func keepOnWorking(on file: URL, at place: StorePlace) throws {
+  let sitting = Sitting(at: place)
+  guard sitting.hand.open(file) else { exit(1) }
+  let model = sitting.hand.model
+  var said = 0
+  while true {
+    model.add(
+      .box(CGRect(x: 100, y: 200, width: 80, height: 40)), to: model.packet.pages[0].id)
+    let count = model.packet.pages[0].marks.count
+    // Most of them one soon after the other, as someone draws, and now and then a rest.
+    sitting.hand.wait(count % 4 == 0 ? 5 : 0.12) { model.saver.standing == .kept }
+    if model.saver.standing == .kept, count > said {
+      print(count)
+      said = count
+    }
+  }
+}
 
 @MainActor
 func run() throws {
@@ -33,7 +55,11 @@ func run() throws {
     try job.signAgreement()
     print(job.problems.isEmpty ? "All of it worked." : "\(job.problems.count) things went wrong.")
     if !job.problems.isEmpty { exit(1) }
-  case "measure": try Measures().run()
+  case "measure": try Measures().run(arguments.dropFirst().first)
+  case "keep":
+    guard arguments.count == 4 else { exit(64) }
+    let place = StorePlace(in: URL(filePath: arguments[1]), key: arguments[2])
+    try keepOnWorking(on: URL(filePath: arguments[3]), at: place)
   default:
     FileHandle.standardError.write(
       Data("Use: desk-check pictures <folder> | jobs | measure\n".utf8))

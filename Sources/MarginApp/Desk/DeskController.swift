@@ -59,6 +59,10 @@ public final class DeskController: NSObject, DeskShowing {
     scrollView.controller = self
     model.desk = self
     model.cover = { [pictures] in pictures.cover }
+    model.finishCover = { [pictures, weak model] in
+      await pictures.updateCover(model?.packet.pages.first)
+    }
+    pictures.onCover = { [weak model] in model?.coverChanged() }
     pictures.onSheet = { [weak self] id in self?.roughIsReady(id) }
     flights.landed = { [weak self] id in self?.landed(id) }
     NotificationCenter.default.addObserver(

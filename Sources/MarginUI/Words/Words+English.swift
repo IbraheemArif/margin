@@ -5,6 +5,8 @@ extension Words {
   public static let english = Words(
     bar: Bar(
       kept: "Kept on this Mac",
+      keeping: "Keeping…",
+      notKept: "Not kept yet",
       keptForNow: "Kept until you quit",
       send: "Send a copy",
       find: "Find",
@@ -167,7 +169,7 @@ extension Words {
       keptExplanation:
         "Your work is kept apart from your PDFs, never inside them, and locked with a key on this Mac.",
       keptForNowExplanation:
-        "This version keeps your work only until you quit. It is never put inside your PDFs, and nothing is written down.",
+        "What was saved can’t be opened right now. What you do is kept only until you quit, and nothing is written down.",
       nothingKept: "Nothing is kept",
       nothingKeptDetail: "When you work on a PDF, it is listed here.",
       forget: "Forget",
@@ -183,7 +185,9 @@ extension Words {
         "What you held back from it",
         "Its place in your recent documents",
       ],
-      forgetDocumentStays: "The PDF itself stays where it is. This can’t be undone.",
+      forgetDocumentStays: { isOpen in
+        "The PDF itself stays where it is\(isOpen ? ", and is closed here" : ""). This can’t be undone."
+      },
       everythingQuestion: "Forget everything?",
       everythingGoes: { documents, signatures, details in
         var goes: [String] = []
@@ -192,7 +196,11 @@ extension Words {
         if details > 0 { goes.append("Your details") }
         return goes
       },
-      everythingStays: "Your PDFs and the copies you saved stay where they are. This can’t be undone.",
+      everythingStays: { open in
+        let closes =
+          open == 0 ? "" : " \(open == 1 ? "The document that is open is" : "The \(open) open documents are") closed."
+        return "Your PDFs and the copies you saved stay where they are.\(closes) This can’t be undone."
+      },
       goes: "This goes:"),
     selecting: Selecting(
       noWords: "There are no words on this page.",
@@ -226,13 +234,15 @@ extension Words {
         + "License 1.1.",
       source: "Source code",
       readFont: "Licence of the font"),
+    keeping: .english,
     general: General(
       cancel: "Cancel",
       close: "Close",
       done: "Done",
       withKey: { "\($0) (\($1))" },
       message: "Message",
-      problem: "Problem"))
+      problem: "Problem",
+      question: "Question"))
 
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
   private static func list(_ pages: [Int]) -> String {

@@ -4,15 +4,27 @@ import SwiftUI
 /// The bar, for whatever the window shows.
 struct BarPart: View {
   let state: WindowState
-  let status: String
+  let keeper: Keeper
   let zoom: () -> DeskPlace?
   let onZoom: (Double) -> Void
   let onFit: (ZoomFit) -> Void
 
+  /// Says no more than is so.
+  private func status(of model: DocumentModel) -> String {
+    let words = Words.current.bar
+    guard keeper.lasts else { return words.keptForNow }
+    return switch model.saver.standing {
+    case .nothingYet: ""
+    case .keeping: words.keeping
+    case .kept: words.kept
+    case .failed: words.notKept
+    }
+  }
+
   var body: some View {
     let model = state.model
     TitleBar(
-      document: model.map { BarDocument(name: $0.name, status: status) },
+      document: model.map { BarDocument(name: $0.name, status: status(of: $0)) },
       leading: state.isFullScreen ? 20 : Measure.barLeading,
       find: Binding {
         model?.find ?? FindState()
@@ -36,7 +48,6 @@ struct EmptyPart: View {
   let onOpen: () -> Void
   let onOpenRecent: (String) -> Void
   let onDrop: ([NSItemProvider]) -> Bool
-  let onMessage: () -> Void
 
   var body: some View {
     ZStack {
@@ -50,13 +61,7 @@ struct EmptyPart: View {
       case .locked: Color.clear
       }
     }
-    .marginMessage(
-      Binding {
-        state.message
-      } set: {
-        state.message = $0
-      }
-    ) { _ in onMessage() }
+    .marginMessage(state.message) { _, answer in state.endMessage(answer) }
   }
 }
 
@@ -87,7 +92,7 @@ struct SheetPart: View {
   let onShare: () -> Void
   let onSave: () -> Void
   let onPrint: () -> Void
-  let onForget: (DocumentModel) -> Void
+  let onForget: () -> Void
 
   @Themed private var theme
 
@@ -105,10 +110,19 @@ struct SheetPart: View {
           .transition(.opacity)
         card(sheet, model)
       }
+      if let document = state.forgetting {
+        Veil { state.forgetting = nil }
+          .transition(.opacity)
+        ForgetSheet(request: .document(name: document.name), onForget: onForget) {
+          state.forgetting = nil
+        }
+        .transition(theme.arrival(y: 8))
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .animation(theme.animation(.slip), value: state.model?.sheet?.kind)
     .animation(theme.animation(.slip), value: state.phase)
+    .animation(theme.animation(.slip), value: state.forgetting)
   }
 
   @ViewBuilder private func card(_ sheet: DocumentSheet, _ model: DocumentModel) -> some View {
@@ -132,9 +146,7 @@ struct SheetPart: View {
       )
       .transition(theme.arrival(y: 8))
     case .forget:
-      ForgetSheet(request: .document(name: model.name)) {
-        onForget(model)
-      } onCancel: {
+      ForgetSheet(request: .document(name: model.name, isOpen: true), onForget: onForget) {
         model.closeSheet()
       }
       .transition(theme.arrival(y: 8))

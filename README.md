@@ -22,12 +22,12 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 - **The margin** beside the paper lists what still needs you and what you hold back, level with the place it is about.
 - **One last look.** Before a copy can be sent or saved, it is opened again and read back to you.
 - **Print** what would be sent, with the Mac's own print panel.
+- **It keeps your work** by itself, encrypted on this Mac and apart from your PDFs. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. **Forget** really deletes it.
 - Undo without a limit, and everything can be done with the keyboard and with VoiceOver.
 
 ## What isn't there yet
 
 - **Finding blanks.** So far it only knows the blanks of its own sample form. On any other document, pick up Fill and click where you want to write.
-- **Keeping your work.** What you do, your details and your signature are kept until you quit. The window says so, and quitting asks first.
 - **Scans.** Find, selecting, the highlighter and the black bars know only words that are text in the PDF. Crooked pages can't be straightened yet.
 - Blacking out that keeps the rest of the text as it was. Today such a copy is made of pictures.
 
@@ -40,7 +40,7 @@ Scripts/build-app.sh
 open Margin.app
 ```
 
-The build is signed only for your own Mac.
+The build is signed only for your own Mac. Your work is locked with a key in your Keychain, and to macOS every such build is another app: after a new one it asks for your login password before it hands over the key. Set `SIGNING_IDENTITY` to a certificate of your own to avoid that.
 
 ## How a copy is made
 
@@ -75,13 +75,14 @@ Scripts/check-export.sh
 | `Sources/MarginCore` | Pages, marks, undo and exporting |
 | `Sources/MarginUI` | The views, which know nothing about PDFs |
 | `Sources/MarginApp` | The app: windows, the desk the pages lie on, tools and menus |
+| `Sources/PrivateStore` | Keeps your work, details and signatures, encrypted |
 | `Sources/Margin` | Starts it |
 | `Tests` | Tests for all of them |
 | `Scripts/build-app.sh` | Builds, signs and checks `Margin.app` |
 | `Scripts/check-export.sh` | Checks exported copies for anything left behind |
 | `Scripts/make_sample.py` | Makes the sample document |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [docs/DESIGN.md](docs/DESIGN.md) how it should look, and [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [docs/storage](docs/storage/README.md) how your work is kept, [docs/DESIGN.md](docs/DESIGN.md) how it should look, and [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
 
 ## Licence
 

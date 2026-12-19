@@ -7,6 +7,16 @@ public struct MarginMessage: Identifiable, Equatable, Sendable {
     case notice
     /// Something didn't work. It stays until it is closed or dealt with.
     case problem
+    /// Something only the person can decide. It stays until they have, or until they close it.
+    case question
+  }
+
+  /// What the person pressed.
+  public enum Answer: Equatable, Sendable {
+    case action
+    case otherAction
+    /// One of `choices`, counted from 0.
+    case choice(Int)
   }
 
   public let id: String
@@ -17,13 +27,22 @@ public struct MarginMessage: Identifiable, Equatable, Sendable {
   public var detail: String?
   /// The word on the button, if there is something to press.
   public var action: String?
+  /// If there are any, the first button opens them as a list.
+  public var choices: [String]
+  /// The word on a second, quieter button.
+  public var otherAction: String?
 
-  public init(id: String = UUID().uuidString, kind: Kind, title: String, detail: String? = nil, action: String? = nil) {
+  public init(
+    id: String = UUID().uuidString, kind: Kind, title: String, detail: String? = nil, action: String? = nil,
+    choices: [String] = [], otherAction: String? = nil
+  ) {
     self.id = id
     self.kind = kind
     self.title = title
     self.detail = detail
     self.action = action
+    self.choices = choices
+    self.otherAction = otherAction
   }
 
   var spoken: String { [title, detail].compactMap { $0 }.joined(separator: " ") }
@@ -32,13 +51,16 @@ public struct MarginMessage: Identifiable, Equatable, Sendable {
 /// The one way the app shows a problem or a notice.
 public struct MessageStrip: View {
   private let message: MarginMessage
-  private let onAction: () -> Void
+  private let onAnswer: (MarginMessage.Answer) -> Void
   private let onClose: () -> Void
   @Themed private var theme
+  @State private var list = MenuAnchor()
 
-  public init(message: MarginMessage, onAction: @escaping () -> Void, onClose: @escaping () -> Void) {
+  public init(
+    message: MarginMessage, onAnswer: @escaping (MarginMessage.Answer) -> Void, onClose: @escaping () -> Void
+  ) {
     self.message = message
-    self.onAction = onAction
+    self.onAnswer = onAnswer
     self.onClose = onClose
   }
 
@@ -58,12 +80,19 @@ public struct MessageStrip: View {
       .modifier(AtMost(width: 380))
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(message.spoken)
-      .accessibilityValue(message.kind == .problem ? words.problem : "")
+      .accessibilityValue(kind)
       .accessibilityAddTraits(.isStaticText)
       HStack(spacing: 6) {
         if let action = message.action {
           MarginButton(
-            action, kind: message.kind == .problem ? .cream : .outlineOnGreen, size: .small, action: onAction)
+            action, kind: message.kind == .notice ? .outlineOnGreen : .cream, size: .small,
+            // Return answers a question, so that nobody has to reach for the pointer.
+            key: message.kind == .question ? .main : nil, action: act
+          )
+          .background { MenuAnchorView(anchor: list) }
+        }
+        if let other = message.otherAction {
+          MarginButton(other, kind: .outlineOnGreen, size: .small) { onAnswer(.otherAction) }
         }
         QuietButton(name: words.close, size: CGSize(width: 28, height: 28), action: onClose) {
           Icon(.close, size: 14).foregroundStyle(theme.toolText.color)
@@ -77,6 +106,23 @@ public struct MessageStrip: View {
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.message)
+  }
+
+  private var kind: String {
+    let words = Words.current.general
+    return switch message.kind {
+    case .notice: ""
+    case .problem: words.problem
+    case .question: words.question
+    }
+  }
+
+  private func act() {
+    guard !message.choices.isEmpty else { return onAnswer(.action) }
+    list.show(
+      message.choices.enumerated().map { index, choice in
+        .choice(choice, isOn: false) { onAnswer(.choice(index)) }
+      })
   }
 }
 
@@ -107,20 +153,22 @@ private struct AtMost: ViewModifier {
 }
 
 extension View {
-  /// Shows a message at the top of this view, and takes a notice away after a while.
+  /// Shows a message at the top of this view.
   ///
-  /// - Parameter onAction: The message's button was pressed. The message is gone by then.
+  /// - Parameter onEnd: One of its buttons was pressed, or without an answer it was closed, or was there for as long as
+  ///   a notice stays. Whoever has the message takes it away.
   public func marginMessage(
-    _ message: Binding<MarginMessage?>, top: CGFloat = 14, onAction: @escaping (MarginMessage) -> Void
+    _ message: MarginMessage?, top: CGFloat = 14,
+    onEnd: @escaping (MarginMessage, MarginMessage.Answer?) -> Void
   ) -> some View {
-    modifier(MessageHost(message: message, top: top, onAction: onAction))
+    modifier(MessageHost(message: message, top: top, onEnd: onEnd))
   }
 }
 
 private struct MessageHost: ViewModifier {
-  @Binding var message: MarginMessage?
+  let message: MarginMessage?
   let top: CGFloat
-  let onAction: (MarginMessage) -> Void
+  let onEnd: (MarginMessage, MarginMessage.Answer?) -> Void
 
   @Themed private var theme
   @State private var isPointedAt = false
@@ -130,11 +178,10 @@ private struct MessageHost: ViewModifier {
     content.overlay(alignment: .top) {
       ZStack {
         if let message {
-          MessageStrip(message: message) {
-            self.message = nil
-            onAction(message)
+          MessageStrip(message: message) { answer in
+            onEnd(message, answer)
           } onClose: {
-            self.message = nil
+            onEnd(message, nil)
           }
           .answersToPointer()
           .onHover { isPointedAt = $0 }
@@ -162,7 +209,7 @@ private struct MessageHost: ViewModifier {
     guard message.kind == .notice, !isPointedAt, !hasVoiceOver else { return }
     let length = message.title.count + (message.detail?.count ?? 0)
     try? await Task.sleep(for: .seconds(min(4 + Double(length) * 0.05, 10)))
-    guard !Task.isCancelled, self.message?.id == message.id else { return }
-    self.message = nil
+    guard !Task.isCancelled else { return }
+    onEnd(message, nil)
   }
 }

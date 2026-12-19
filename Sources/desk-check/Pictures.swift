@@ -34,6 +34,11 @@ struct Pictures {
     try draw("more-black-out", blackOut)
     try draw("more-find", find)
     try draw("more-message", message)
+    try draw("more-question", question)
+    try draw("more-changed", changed)
+    try draw("more-missing", missing)
+    try draw("more-problem", problem)
+    try draw("more-not-kept", notKept)
     try draw("more-password", password)
     try draw("more-typing", typing)
     try draw("more-left-undone", leftUndone)
@@ -47,6 +52,17 @@ struct Pictures {
     try work(name)
   }
 
+  /// The app on a store of its own, used by a made-up person who has told it her details.
+  private func sit(
+    at place: StorePlace? = nil, hasSignature: Bool = false, size: CGSize = Measure.openingWindow
+  ) -> Sitting {
+    let sitting = Sitting(
+      at: place ?? StorePlace(in: files.folder.appending(path: UUID().uuidString)), size: size)
+    sitting.app.person.set(Engines.nora)
+    if hasSignature { sitting.app.person.add(Writing.signature.strokes) }
+    return sitting
+  }
+
   func take(_ name: String, _ hand: Hand) throws {
     let image = Snapshot.framed(try snapshot.picture(of: hand.window), hand.window)
     try Snapshot.write(image, to: folder.appending(path: name + ".png"))
@@ -57,7 +73,7 @@ struct Pictures {
 
   /// Three blanks filled, and the fourth half typed.
   private func form(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.form)
     hand.press(.tab)
     for value in ["Nora Ellis", "555-0104", "14 Alder Lane, Apartment 3"] {
@@ -102,7 +118,7 @@ struct Pictures {
   }
 
   private func lease(_ name: String) throws {
-    let hand = workedOn(Hand(engines: .samples()))
+    let hand = workedOn(sit().hand)
     hand.scroll(342)
     hand.waitUntilSharp()
     hand.settle(0.5)
@@ -111,7 +127,7 @@ struct Pictures {
   }
 
   private func sign(_ name: String) throws {
-    let hand = workedOn(Hand(engines: .samples()))
+    let hand = workedOn(sit().hand)
     hand.scroll(342)
     hand.waitUntilSharp()
     hand.model.sign(.blank(BlankPlace(page: hand.model.packet.pages[1].id, blank: "tenant")))
@@ -127,7 +143,7 @@ struct Pictures {
   }
 
   private func look(_ name: String) throws {
-    let hand = workedOn(Hand(engines: .samples(hasSignature: true)))
+    let hand = workedOn(sit(hasSignature: true).hand)
     hand.model.sign(.blank(BlankPlace(page: hand.model.packet.pages[1].id, blank: "tenant")))
     hand.scroll(342)
     hand.waitUntilSharp()
@@ -142,7 +158,7 @@ struct Pictures {
   // MARK: More than the drawings show
 
   private func smallest(_ name: String) throws {
-    let hand = Hand(engines: .samples(), size: Measure.smallestWindow)
+    let hand = sit(size: Measure.smallestWindow).hand
     hand.open(files.form)
     hand.press(.tab)
     hand.type("Nora Ellis")
@@ -154,7 +170,7 @@ struct Pictures {
 
   /// The paper is wider than the window, and goes under the margin.
   private func wide(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.pinch(by: 2.2, at: hand.onPage(0, 300, 420))
     hand.waitUntilSharp()
@@ -163,7 +179,7 @@ struct Pictures {
   }
 
   private func selected(_ name: String) throws {
-    let hand = workedOn(Hand(engines: .samples()))
+    let hand = workedOn(sit().hand)
     hand.model.choose(nil)
     hand.click(hand.onPage(0, 172, 390))
     hand.settle(0.5)
@@ -173,7 +189,7 @@ struct Pictures {
 
   /// In the middle of a drag, before the button is let go.
   private func blackOut(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.type("b")
     hand.settle(0.4)
@@ -188,7 +204,7 @@ struct Pictures {
   }
 
   private func find(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.command("f")
     hand.settle(0.5)
@@ -199,7 +215,7 @@ struct Pictures {
   }
 
   private func message(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.type("b")
     hand.settle(0.4)
@@ -209,10 +225,106 @@ struct Pictures {
     hand.close()
   }
 
+  // MARK: What was kept
+
+  /// The same blank form, for someone else.
+  private func question(_ name: String) throws {
+    let place = StorePlace(in: files.folder.appending(path: name))
+    let first = sit(at: place)
+    first.hand.open(files.form)
+    first.hand.press(.tab)
+    first.hand.type("Nora Ellis")
+    first.quit()
+    let copy = files.folder.appending(path: "New patient, Olive.pdf")
+    try FileManager.default.copyItem(at: files.form, to: copy)
+    let second = sit(at: place)
+    second.hand.open(copy)
+    second.hand.settle(0.8)
+    try take(name, second.hand)
+    second.quit()
+  }
+
+  private func changed(_ name: String) throws {
+    let place = StorePlace(in: files.folder.appending(path: name))
+    let file = try files.add(Papers.agreement(), named: "Agreement.pdf")
+    let first = sit(at: place)
+    first.hand.open(file)
+    first.hand.model.add(
+      .circle(CGRect(x: 172, y: 386, width: 160, height: 32)), to: first.hand.model.packet.pages[0].id)
+    first.quit()
+    try Papers.report(4).write(to: file)
+    let second = sit(at: place)
+    second.hand.open(file)
+    second.hand.settle(0.8)
+    try take(name, second.hand)
+    second.hand.press("Bring my marks")
+    second.hand.settle(0.8)
+    try take(name + "-after", second.hand)
+    second.quit()
+  }
+
+  /// One of the recent documents, and its file is gone.
+  private func missing(_ name: String) throws {
+    let place = StorePlace(in: files.folder.appending(path: name))
+    let first = sit(at: place)
+    for paper in [Papers.invoice(), Papers.statement(), Papers.agreement()].enumerated() {
+      let file = try files.add(paper.element, named: ["Invoice", "Statement", "Lease"][paper.offset] + ".pdf")
+      let hand = first.window()
+      hand.open(file)
+      hand.settle(0.8)
+      hand.close()
+    }
+    first.quit()
+    try FileManager.default.removeItem(at: files.folder.appending(path: "Lease.pdf"))
+    let second = sit(at: place)
+    second.hand.settle(0.3)
+    second.hand.press("Lease")
+    second.hand.settle(0.8)
+    try take(name, second.hand)
+    second.hand.press("Forget the work…")
+    second.hand.settle(0.8)
+    try take(name + "-forget", second.hand)
+    second.quit()
+  }
+
+  /// The key to the store is gone.
+  private func problem(_ name: String) throws {
+    let folder = files.folder.appending(path: name)
+    let first = sit(at: StorePlace(in: folder, key: "the right one"))
+    first.hand.open(files.form)
+    first.quit()
+    let second = sit(at: StorePlace(in: folder))
+    second.hand.settle(0.8)
+    try take(name, second.hand)
+    second.hand.open(files.form)
+    second.hand.settle(0.8)
+    try take(name + "-open", second.hand)
+    second.hand.close()
+  }
+
+  /// The disk is full.
+  private func notKept(_ name: String) throws {
+    var place = StorePlace(in: files.folder.appending(path: name))
+    let sign = files.folder.appending(path: "full")
+    place.makeFull { sign.isThere }
+    let sitting = sit(at: place)
+    sitting.hand.open(files.form)
+    sitting.hand.settle(1.5)
+    try Data().write(to: sign)
+    sitting.hand.press(.tab)
+    sitting.hand.type("Nora")
+    sitting.hand.settle(1.6)
+    try take(name, sitting.hand)
+    try FileManager.default.removeItem(at: sign)
+    sitting.quit()
+  }
+
+  // MARK: More
+
   private func password(_ name: String) throws {
     let file = try files.add(
       Papers.locked(Papers.statement(), password: "x"), named: "Statement, locked.pdf")
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.controller.open(file)
     hand.settle(1)
     hand.type("wrong")
@@ -223,7 +335,7 @@ struct Pictures {
   }
 
   private func typing(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.type("t")
     hand.click(hand.onPage(0, 330, 170))
@@ -237,7 +349,7 @@ struct Pictures {
 
   /// Page 1 on its way to the margin.
   private func flight(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.model.holdBack([hand.model.packet.pages[0].id])
     hand.settle(0.17)
@@ -246,24 +358,33 @@ struct Pictures {
   }
 
   private func settings(_ name: String) throws {
-    let engines = Engines.samples(hasSignature: true)
-    let person = Person(engines.work)
-    let settings = SettingsWindow(engines: engines, person: person) { _ in }
+    let sitting = sit(hasSignature: true)
+    sitting.hand.open(files.agreement)
+    sitting.drawSomething()
+    let other = sitting.window()
+    other.open(files.statement)
+    other.settle(1)
+    let settings = SettingsWindow(
+      engines: sitting.app.engines, person: sitting.app.person, windows: sitting.windows)
     let window = settings.make()
     window.alphaValue = 0
     window.orderFrontRegardless()
-    Task { await person.load() }
-    let end = Date().addingTimeInterval(1)
-    while Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
-    try Snapshot.write(
-      Snapshot.framed(snapshot.picture(of: window), window),
-      to: folder.appending(path: name + ".png"))
-    print(name)
+    Task { await settings.update() }
+    for (section, ending) in [(SettingsSection.details, ""), (.kept, "-kept")] {
+      settings.state.section = section
+      let end = Date().addingTimeInterval(1)
+      while Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+      try Snapshot.write(
+        Snapshot.framed(snapshot.picture(of: window), window),
+        to: folder.appending(path: name + ending + ".png"))
+      print(name + ending)
+    }
     window.close()
+    sitting.quit()
   }
 
   private func leftUndone(_ name: String) throws {
-    let hand = Hand(engines: .samples())
+    let hand = sit().hand
     hand.open(files.agreement)
     hand.command("s")
     hand.wait(30) { hand.model.copyToSend != nil }
@@ -272,17 +393,18 @@ struct Pictures {
     hand.close()
   }
 
+  /// After quitting and opening the app again, so everything here comes from the store.
   private func empty(_ name: String) throws {
-    let engines = Engines.samples()
-    let windows = Windows(engines: engines, person: Person(engines.work))
-    let invoice = Hand(windows)
+    let place = StorePlace(in: files.folder.appending(path: name))
+    let first = sit(at: place)
+    let invoice = first.window()
     invoice.open(files.invoice)
     invoice.command("s")
     invoice.wait(30) { invoice.model.copyToSend != nil }
     invoice.model.save(to: files.folder.appending(path: "Invoice copy.pdf"))
     invoice.settle(1)
     invoice.close()
-    let statement = Hand(windows)
+    let statement = first.window()
     statement.open(files.statement)
     statement.type("b")
     statement.settle(0.3)
@@ -290,13 +412,24 @@ struct Pictures {
     statement.drag(from: statement.onPage(0, 225, 290), to: statement.onPage(0, 350, 290))
     statement.settle(1)
     statement.close()
-    let agreement = workedOn(Hand(windows))
+    let agreement = workedOn(first.window())
     agreement.settle(1)
     agreement.close()
-    let hand = Hand(windows)
-    Task { await windows.updateRecents() }
-    hand.settle(0.5)
-    try take(name, hand)
-    hand.close()
+    first.quit()
+    let second = sit(at: place)
+    second.hand.settle(0.5)
+    try take(name, second.hand)
+    second.quit()
   }
+}
+
+extension Sitting {
+  fileprivate func drawSomething() {
+    hand.model.add(
+      .circle(CGRect(x: 172, y: 386, width: 160, height: 32)), to: hand.model.packet.pages[0].id)
+  }
+}
+
+extension URL {
+  fileprivate var isThere: Bool { FileManager.default.fileExists(atPath: path) }
 }

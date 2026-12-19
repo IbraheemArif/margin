@@ -6,11 +6,14 @@ public struct KeptDocument: Identifiable, Equatable, Sendable {
   public var name: String
   /// When and how much: *Sent on Tuesday, two details held back*.
   public var detail: String
+  /// A window shows it, and would close it if it were forgotten.
+  public var isOpen: Bool
 
-  public init(id: String, name: String, detail: String) {
+  public init(id: String, name: String, detail: String, isOpen: Bool = false) {
     self.id = id
     self.name = name
     self.detail = detail
+    self.isOpen = isOpen
   }
 }
 
@@ -170,7 +173,8 @@ public struct SettingsView: View {
         LazyVStack(spacing: 0) {
           ForEach(documents) { document in
             KeptRow(document: document) {
-              asking = Asking(request: .document(name: document.name), document: document.id)
+              asking = Asking(
+                request: .document(name: document.name, isOpen: document.isOpen), document: document.id)
             }
             .transition(.opacity)
           }
@@ -185,8 +189,9 @@ public struct SettingsView: View {
         Spacer()
         MarginButton(words.forgetEverything, kind: .outlineOnPaper) {
           asking = Asking(
-            request: .everything(documents: documents.count, signatures: signatures.count, details: details),
-            document: nil)
+            request: .everything(
+              documents: documents.count, signatures: signatures.count, details: details,
+              open: documents.count(where: \.isOpen)), document: nil)
         }
         .disabled(isEmpty)
       }

@@ -29,9 +29,11 @@ extension DocumentModel {
   }
 
   private func take(_ found: [FormBlank], on page: Page.ID) {
-    guard blanks[page] != found else { return }
+    let before = blanks[page]
+    guard before != found else { return }
     blanks[page] = found
-    desk?.handChanged()
+    // Most pages have none, and saying so for each of five hundred would take a while.
+    if before?.isEmpty == false || !found.isEmpty { desk?.handChanged() }
   }
 
   /// Filling is what a form is for, so its tool is picked up without being asked.

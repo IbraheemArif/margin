@@ -369,7 +369,7 @@ extension WindowTests {
       let files = try SampleFiles()
       defer { files.delete() }
       let engines = Engines.samples()
-      let windows = Windows(engines: engines, person: Person(engines.work))
+      let windows = Windows(engines: engines, person: Person(engines.keeper))
       let first = Hand(windows)
       first.open(files.agreement)
       let page = first.model.packet.pages[0].id

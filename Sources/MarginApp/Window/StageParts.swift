@@ -95,20 +95,23 @@ struct TrayPart: View {
   }
 }
 
+/// One message at a time: what just happened to the document, then a question about it, and then
+/// anything else.
 struct MessagePart: View {
   let model: DocumentModel
+  let state: WindowState
 
   var body: some View {
     Color.clear
       .allowsHitTesting(false)
-      .marginMessage(
-        Binding {
-          model.message
-        } set: {
-          model.message = $0
+      .marginMessage(model.message ?? model.question?.message() ?? state.message) { _, answer in
+        if model.message != nil {
+          model.endMessage(answer)
+        } else if model.question != nil {
+          model.endQuestion(answer)
+        } else {
+          state.endMessage(answer)
         }
-      ) { _ in
-        model.answerMessage()
       }
   }
 }

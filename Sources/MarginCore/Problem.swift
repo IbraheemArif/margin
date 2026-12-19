@@ -26,6 +26,7 @@ public enum Problem: LocalizedError, Equatable {
   case savedWorkTooLarge
   case missingSource(String)
   case missingPicture
+  case workDoesNotFit
 
   public var errorDescription: String? {
     switch self {
@@ -77,6 +78,8 @@ public enum Problem: LocalizedError, Equatable {
       "“\(name)” is needed to bring your work back, and it isn't there or has changed."
     case .missingPicture:
       "A picture you added is needed to bring your work back, and it isn't there or has changed."
+    case .workDoesNotFit:
+      "None of the pages you meant to send are in this PDF any more, so your marks can't be brought."
     }
   }
 }

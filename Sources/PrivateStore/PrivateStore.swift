@@ -123,6 +123,22 @@ public actor PrivateStore {
     try locked { try documents(&$0) }.sorted { $0.revision > $1.revision }
   }
 
+  /// Reads the work on a document as it was last saved, without opening or changing it. It is for a list that shows
+  /// how each one stands, so `Part` only needs to have what the list shows.
+  public nonisolated func glance<Part: Decodable & Sendable>(
+    at document: DocumentID, as part: Part.Type = Part.self
+  ) async throws -> Part {
+    // Understanding a large one takes a while, and others can be saved meanwhile.
+    try decodeState(try await saved(document.value))
+  }
+
+  private func saved(_ id: UUID) throws -> Data {
+    try locked { ledger in
+      guard ledger.entries[id]?.state == .present else { throw StoreProblem.noSuchDocument }
+      return try work(id, &ledger).1
+    }
+  }
+
   /// Starts work on a file. Nothing is stored until the first `update`.
   public func begin<State>(
     _ file: OpenedFile, as state: State.Type = State.self,

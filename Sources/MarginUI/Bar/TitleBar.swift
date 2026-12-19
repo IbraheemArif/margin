@@ -60,6 +60,8 @@ public struct TitleBar: View {
             .foregroundStyle(theme.faint.color)
             .lineLimit(1)
             .layoutPriority(1)
+            .contentTransition(.opacity)
+            .animation(theme.animation(.hover), value: document.status)
         }
         Spacer(minLength: 24)
         HStack(spacing: 0) {

@@ -10,7 +10,7 @@ extension DocumentModel {
   func name(of blackout: Blackout, on id: Page.ID) -> String? {
     guard let text = blackout.text?.withoutLoosePunctuation else { return nil }
     if isBirthday(text, at: blackout.area, on: id) { return Words.current.details.birthDate }
-    return engines.pages.name(for: text)
+    return heldName(of: text)
   }
 
   /// A date, if the words with it say *born* or *birth*.

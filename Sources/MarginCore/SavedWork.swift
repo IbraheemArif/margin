@@ -71,6 +71,32 @@ public struct SavedWork: Codable, Equatable, Sendable {
     return data
   }
 
+  /// Throws if there is so much in it that bringing it back would take too long. It is asked for what
+  /// is about to be kept as well, so that nothing is kept that can't be opened again.
+  public func checkSize() throws {
+    var (marks, points, text) = (0, 0, 0)
+    for mark in pages.lazy.flatMap(\.marks) {
+      marks += 1
+      switch mark.kind {
+      case .pen(let stroke), .highlighter(let stroke): points += stroke.points.count
+      case .highlight(let words): points += words.areas.count
+      case .signature(let placed):
+        points += placed.signature.strokes.reduce(0) { $0 + $1.count }
+      case .text(let note): text += note.text.utf8.count
+      case .answer(let answer): text += answer.value.utf8.count
+      case .blackout(let blackout): text += blackout.text?.utf8.count ?? 0
+      case .line, .arrow, .box, .circle: break
+      }
+    }
+    guard marks <= Limits.savedMarks, points <= Limits.savedPoints, text <= Limits.savedText else {
+      throw Problem.savedWorkTooLarge
+    }
+  }
+
+  init(sources: [Source], pages: [SavedPage]) {
+    (version, self.sources, self.pages) = (Self.currentVersion, sources, pages)
+  }
+
   init(_ packet: Packet) {
     var sources: [Source] = []
     func saved(_ sheet: Sheet) -> SavedSheet {
@@ -120,6 +146,7 @@ extension Packet {
       work.sources.count <= Limits.pages * 2, work.pages.contains(where: { !$0.isHeld }),
       Set(work.pages.map(\.id)).count == work.pages.count
     else { throw Problem.savedWorkDamaged }
+    try work.checkSize()
 
     let found = try work.sources.map { source in
       guard let file = files.first(where: { $0.digest == source.digest }) else {
@@ -151,19 +178,27 @@ extension Packet {
     }
 
     var seen: Set<Mark.ID> = []
-    let everyPage = try work.pages.map { saved in
+    var everyPage = try work.pages.map { saved in
+      try Task.checkCancellation()
       var page = Page(try sheet(saved.sheet), id: saved.id)
       page.original = try saved.original.map(sheet)
       page.isHeld = saved.isHeld
       guard saved.marks.count <= Limits.marksPerPage else { throw Problem.savedWorkDamaged }
-      page.marks = try saved.marks.map { mark in
+      for mark in saved.marks {
         // Nothing that could be put on a page is refused here, and nothing else gets in.
         guard mark.isUsable(on: page.size), seen.insert(mark.id).inserted else {
           throw Problem.savedWorkDamaged
         }
-        return mark.refitted
       }
+      page.marks = saved.marks
       return page
+    }
+    // Setting words is most of the work, and pages don't depend on each other.
+    everyPage.withUnsafeMutableBufferPointer { pages in
+      nonisolated(unsafe) let pages = pages
+      DispatchQueue.concurrentPerform(iterations: pages.count) { index in
+        pages[index].marks = pages[index].marks.map(\.refitted)
+      }
     }
     self.init(everyPage: everyPage, sources: found)
   }

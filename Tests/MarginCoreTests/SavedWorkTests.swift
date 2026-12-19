@@ -255,6 +255,32 @@ struct SavedWorkTests {
     }
   }
 
+  /// Each of these would be allowed on its own page, and together they would keep someone waiting.
+  @Test func refusesMoreThanCanBeRestoredInTime() throws {
+    let file = try folder.open(
+      RawPDF.pages((0..<Limits.pages).map { "\($0)" }).data, as: "long.pdf")
+    func work(_ marks: [Mark]) throws -> SavedWork {
+      let data = try Packet(file).savedWork.data()
+      var pages = try SavedWork(reading: data).pages
+      pages = pages.map { page in
+        .init(
+          id: page.id, sheet: page.sheet, original: nil, isHeld: false, marks: marks.map(\.copy))
+      }
+      return SavedWork(sources: [.init(digest: file.digest, name: "long.pdf")], pages: pages)
+    }
+    let box = Mark.box(CGRect(x: 1, y: 1, width: 50, height: 50))
+    let line = Mark(
+      .pen(Stroke((0..<20_000).map { CGPoint(x: Double($0 % 600), y: Double($0 % 7)) })))
+    let note = Mark(
+      .text(
+        TextNote(String(repeating: "x ", count: 9_999), topLeft: CGPoint(x: 1, y: 100), width: 500)))
+    for marks in [Array(repeating: box, count: 401), [line], [note]] {
+      #expect(throws: Problem.savedWorkTooLarge) {
+        try Packet(restoring: work(marks), files: [file])
+      }
+    }
+  }
+
   /// JSON has no word for a number that isn't one, and the reader must not invent one.
   @Test(arguments: ["NaN", "\"nan\"", "1e999", "null", "\"inf\""])
   func refusesNumbersThatAreNone(_ number: String) throws {

@@ -20,6 +20,7 @@ public struct Words: Sendable {
   public var menus: Menus
   public var help: Help
   public var about: About
+  public var keeping: Keeping
   public var general: General
 
   /// By language code.
@@ -108,11 +109,16 @@ public struct Words: Sendable {
     public var withKey: @Sendable (_ name: String, _ key: String) -> String
     public var message: String
     public var problem: String
+    public var question: String
   }
 
   public struct Bar: Sendable {
     public var kept: String
-    /// The same, while nothing can be kept for longer.
+    /// The last changes aren't safe yet, and will be in a moment.
+    public var keeping: String
+    /// They couldn't be saved, and are tried again.
+    public var notKept: String
+    /// While nothing can be kept for longer.
     public var keptForNow: String
     public var send: String
     public var find: String
@@ -287,10 +293,10 @@ public struct Words: Sendable {
     public var everythingSummary: @Sendable (_ documents: Int, _ signatures: Int, _ details: Int) -> String
     public var forgetQuestion: @Sendable (_ name: String) -> String
     public var forgetDocumentGoes: [String]
-    public var forgetDocumentStays: String
+    public var forgetDocumentStays: @Sendable (_ isOpen: Bool) -> String
     public var everythingQuestion: String
     public var everythingGoes: @Sendable (_ documents: Int, _ signatures: Int, _ details: Int) -> [String]
-    public var everythingStays: String
+    public var everythingStays: @Sendable (_ open: Int) -> String
     public var goes: String
   }
 }
