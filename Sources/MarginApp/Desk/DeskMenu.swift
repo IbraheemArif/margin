@@ -48,6 +48,9 @@ enum DeskMenu {
     menu.add(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
     menu.add(words.holdBack(pages.count)) { model.holdBack(pages) }
       .isEnabled = pages.count < model.packet.pages.count
+    menu.add(words.deletePages(pages.count)) { model.delete(pages: pages) }
+      .isEnabled = pages.count < model.packet.pages.count
+    menu.add(words.addBlankPage) { model.insertBlankPage(after: pages.last) }
   }
 }
 

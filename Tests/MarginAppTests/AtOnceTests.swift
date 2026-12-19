@@ -1,0 +1,117 @@
+import DeskKit
+import Foundation
+import MarginCore
+import MarginUI
+import Testing
+
+@testable import MarginApp
+
+/// What is saved for other forms, and what is done in one go.
+extension WindowTests {
+  @Test("What is typed is only saved when someone says so, and is offered on the next form")
+  func savedForLater() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let hand = Hand(engines: .standIns())
+      defer { hand.close() }
+      #expect(hand.open(files.form))
+      let model = hand.model
+      let city = BlankPlace(page: model.packet.pages[0].id, blank: "city")
+      hand.click(hand.onPage(0, 100, 208))
+      hand.type("Port Ellery")
+      hand.settle(0.1)
+      #expect(hand.desk.margin.notes.contains { $0.id.hasSuffix("city") && $0.kind == .savable })
+      #expect(model.person.details.isEmpty, "nothing is saved by itself")
+      model.save(at: city)
+      #expect(model.person.details == [.city: "Port Ellery"])
+      hand.settle(0.1)
+      #expect(!hand.desk.margin.notes.contains { $0.kind == .savable }, "it is saved already")
+
+      // A second one is offered first, and the other one beside it.
+      model.person.save("Harbour End", as: .city)
+      model.person.save("harbour end", as: .city)
+      #expect(model.person.values(for: .city) == ["Harbour End", "Port Ellery"])
+      model.write("", in: city)
+      let blank = try #require(model.blank(at: city))
+      #expect(model.suggestions(for: blank, at: city) == ["Harbour End", "Port Ellery"])
+      model.useSuggestion(at: city, "Port Ellery")
+      #expect(model.answer(in: city)?.answer?.value == "Port Ellery")
+      #expect(model.person.values(for: .city).first == "Port Ellery", "the one used last is the first to be offered")
+    }
+  }
+
+  @Test("The parts of a name come from the name")
+  func partsOfTheName() {
+    let person = Person(Keeper())
+    person.set([.name: "Nora May Ellis"])
+    #expect(person.values(for: .givenName) == ["Nora May"] && person.values(for: .familyName) == ["Ellis"])
+    person.save("Ellis-Penn", as: .familyName)
+    #expect(person.values(for: .familyName) == ["Ellis-Penn", "Ellis"])
+    person.set([.city: "Port Ellery"])
+    #expect(person.values(for: .cityAndPostcode).isEmpty, "half of it is no answer")
+    person.set([.city: "Port Ellery", .postcode: "PE4 7LN"])
+    #expect(person.values(for: .cityAndPostcode) == ["Port Ellery PE4 7LN"])
+  }
+
+  @Test("Everything that is known goes in at once, and comes out with one undo")
+  func fillInAll() async throws {
+    try await Desk.work(.form) { desk in
+      let model = desk.model
+      #expect(model.head.offers.contains { $0.id == .fillIn })
+      model.take(.fillIn)
+      let answers = model.packet.pages[0].marks.compactMap(\.answer?.value)
+      #expect(answers.count > 2 && answers.contains("Nora Ellis"), "\(answers)")
+      #expect(!model.head.offers.contains { $0.id == .fillIn })
+      model.undo()
+      #expect(model.packet.pages[0].marks.isEmpty)
+    }
+  }
+
+  @Test("A page that is held back can be deleted from the margin, and blank pages can be added")
+  func pages() async throws {
+    try await Desk.report(4) { desk in
+      let model = desk.model
+      let ids = model.packet.pages.map(\.id)
+      model.holdBack([ids[1]])
+      #expect(model.heldPageCount == 1)
+      model.delete(pages: [ids[1]])
+      #expect(model.heldPageCount == 0 && model.packet.pages.count == 3)
+      #expect(model.message?.title == "The page is deleted.")
+      model.endMessage(.action)
+      #expect(model.heldPageCount == 1, "undo is in the message")
+      model.insertBlankPage(after: ids[0])
+      #expect(model.packet.pages.count == 4 && model.currentPage == model.packet.pages[1].id)
+      #expect(model.packet.pages[1].size == model.packet.pages[0].size)
+      model.delete(pages: model.packet.pages.map(\.id))
+      #expect(model.packet.pages.count == 4, "one page has to stay")
+    }
+  }
+
+  @Test("Every line is signed and dated at once, and it says to look at them")
+  func signAll() async throws {
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora, signatures: [Writing.signature]))))
+      defer { hand.close() }
+      let file = FileManager.default.temporaryDirectory.appending(path: "two-\(UUID().uuidString).pdf")
+      try Papers.twoToSign().write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file))
+      let model = hand.model
+      model.choose(.sign)
+      #expect(hand.wait(20) { model.linesToSign.count == 2 })
+      #expect(model.datesToSign.count == 2)
+      #expect(model.head.offers.contains { $0.title == "Sign and date all 2" })
+      model.take(.sign)
+      let marks = model.packet.pages[0].marks
+      let names = marks.count {
+        if case .signature = $0.kind { true } else { false }
+      }
+      #expect(names == 2 && marks.count == 4)
+      #expect(model.message?.title == "Signed in 2 places, with today’s date.")
+      #expect(model.linesToSign.isEmpty)
+      model.undo()
+      #expect(model.packet.pages[0].marks.isEmpty)
+    }
+  }
+}

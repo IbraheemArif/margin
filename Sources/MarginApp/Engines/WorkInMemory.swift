@@ -25,11 +25,11 @@ public actor WorkInMemory: WorkKeeping {
   }
 
   private let shelf = OSAllocatedUnfairLock(initialState: Shelf())
-  private var known: [DetailKind: String] = [:]
+  private var known: [DetailKind: [String]] = [:]
   private var names: [StoredSignature] = []
 
   public init(details: [DetailKind: String] = [:], signatures: [StoredSignature] = []) {
-    known = details
+    known = details.mapValues { [$0] }
     names = signatures
   }
 
@@ -128,9 +128,9 @@ public actor WorkInMemory: WorkKeeping {
 
   // MARK: The person
 
-  public func details() -> [DetailKind: String] { known }
-  public func change(_ details: [DetailKind: String?]) {
-    for (kind, value) in details { known[kind] = value }
+  public func details() -> [DetailKind: [String]] { known }
+  public func change(_ details: [DetailKind: [String]]) {
+    for (kind, values) in details { known[kind] = values.isEmpty ? nil : values }
   }
   public func signatures() -> [StoredSignature] { names }
   public func keep(_ signatures: [StoredSignature], insteadOf known: Set<StoredSignature.ID>) {

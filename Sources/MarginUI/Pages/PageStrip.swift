@@ -15,6 +15,8 @@ public struct PageStrip<Menu: View>: View {
   private let onMove: (Set<PageItem.ID>, _ gap: Int) -> Void
   private let onInsert: ([NSItemProvider], _ index: Int) -> Bool
   private let onRemove: (Set<PageItem.ID>) -> Void
+  private let onAddBlank: (() -> Void)?
+  private let onAddFiles: () -> Void
   private let onCarryOut: (Set<PageItem.ID>, CGPoint) -> Bool
   private let menu: (Set<PageItem.ID>) -> Menu
 
@@ -66,6 +68,7 @@ public struct PageStrip<Menu: View>: View {
     onGo: @escaping (PageItem.ID) -> Void, onMove: @escaping (Set<PageItem.ID>, _ gap: Int) -> Void,
     onInsert: @escaping ([NSItemProvider], _ index: Int) -> Bool = { _, _ in false },
     onRemove: @escaping (Set<PageItem.ID>) -> Void = { _ in },
+    onAddBlank: (() -> Void)? = nil, onAddFiles: @escaping () -> Void = {},
     onCarryOut: @escaping (Set<PageItem.ID>, CGPoint) -> Bool = { _, _ in false },
     @ViewBuilder menu: @escaping (Set<PageItem.ID>) -> Menu
   ) {
@@ -78,6 +81,8 @@ public struct PageStrip<Menu: View>: View {
     self.onMove = onMove
     self.onInsert = onInsert
     self.onRemove = onRemove
+    self.onAddBlank = onAddBlank
+    self.onAddFiles = onAddFiles
     self.onCarryOut = onCarryOut
     self.menu = menu
   }
@@ -139,6 +144,10 @@ public struct PageStrip<Menu: View>: View {
             )
             .offset(y: carry.top)
           }
+        }
+        .padding(.bottom, onAddBlank == nil ? 0 : AddPlace.height + Measure.thumbSpacing)
+        .overlay(alignment: .bottom) {
+          if let onAddBlank, carry == nil { AddPlace(onBlank: onAddBlank, onFiles: onAddFiles) }
         }
         .padding(.vertical, Measure.stripTop)
         .frame(width: Measure.strip)

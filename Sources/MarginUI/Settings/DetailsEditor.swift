@@ -7,7 +7,7 @@ public struct DetailField: Identifiable, Equatable, Sendable {
     case full, half
   }
 
-  public let id: String
+  public var id: String
   public var label: String
   public var value: String
   public var width: Width

@@ -12,6 +12,8 @@ enum AnswerSetting {
       return PlacedAnswer(place: text.isEmpty ? nil : .tick(blank.area), carets: [])
     case .comb:
       return comb(text, blank.cells.map { Upright($0, turns: page.turn.count) }, box)
+    case .line where (2...4).contains(blank.cells.count):
+      return parts(text, blank.cells.map { Upright($0, turns: page.turn.count) }, box, writing: blank.writing)
     case .line, .block, .signature:
       guard let longest = blank.longest else {
         return lines(text, in: box, isBlock: blank.kind == .block, writing: blank.writing)
@@ -90,6 +92,42 @@ enum AnswerSetting {
     while !part.isEmpty, width(String(part), size) > room { part = part.dropLast() }
     if !breaksWords, let space = part.lastIndex(where: \.isWhitespace) { return part[...space] }
     return part
+  }
+
+  /// For a line printed in parts, as `__/__/____` or `(___) ___-____`. What stands between two parts of an answer takes
+  /// the writing on to the next one, and isn't written, because it is printed there already.
+  private static func parts(
+    _ text: String, _ cells: [Upright], _ box: Upright, writing: FormBlank.Writing?
+  ) -> PlacedAnswer {
+    let size = min(max(writing?.size ?? Self.size, leastSize), Self.size)
+    let foot = writing?.foot ?? 3.6
+    var pieces = [[Character]](repeating: [], count: cells.count)
+    /// Before each letter and after the last one, how far into which part the writing is.
+    var places: [(cell: Int, letters: Int)] = [(0, 0)]
+    var now = 0
+    var rest = ""
+    for letter in text {
+      if letter.isLetter || letter.isNumber {
+        if rest.isEmpty { pieces[now].append(letter) } else { rest.append(letter) }
+      } else if !pieces[now].isEmpty, now + 1 < cells.count {
+        now += 1
+      }
+      places += [(cell: Int, letters: Int)](repeating: (now, pieces[now].count), count: letter.utf16.count)
+      // Wider than its part it would stand on the next one.
+      if width(String(pieces[now]), size) > cells[now].size.width + 4, let last = pieces[now].popLast() {
+        rest.append(last)
+      }
+    }
+    func start(_ cell: Int) -> CGFloat { (cells[cell].size.width - width(String(pieces[cell]), size)) / 2 }
+    let runs = cells.indices.filter { !pieces[$0].isEmpty }.map { cell in
+      Answer.Run(String(pieces[cell]), at: cells[cell].seen(CGPoint(x: start(cell), y: foot)))
+    }
+    let carets = places.map { place in
+      let before = width(String(pieces[place.cell].prefix(place.letters)), size)
+      return cells[place.cell].caret(at: CGPoint(x: start(place.cell) + before, y: foot), size)
+    }
+    return PlacedAnswer(
+      place: runs.isEmpty ? nil : .letters(runs, size: size, angle: box.angle), carets: carets, remainder: rest)
   }
 
   private static func comb(_ text: String, _ cells: [Upright], _ box: Upright) -> PlacedAnswer {

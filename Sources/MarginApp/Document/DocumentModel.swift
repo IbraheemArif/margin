@@ -108,6 +108,8 @@ public final class DocumentModel {
   @ObservationIgnored var reading: Task<Void, Never>?
   /// Someone picked up Fill or Sign, or something was filled in before.
   @ObservationIgnored var blanksAreAsked = false
+  /// The pad is open because every line is to be signed.
+  @ObservationIgnored var signsAll = false
   /// Pages that are so clearly forms that nobody has to ask first.
   @ObservationIgnored var clearForms: Set<Page.ID> = []
   /// Pages whose blanks nobody looked for yet, because that takes a moment.

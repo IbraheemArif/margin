@@ -125,7 +125,8 @@ final class DeskAccessibility {
           }
         },
         help: {
-          blank().flatMap { model.suggestion(for: $0, at: place) }.map { "Your details have \($0)" }
+          guard let blank = blank(), let value = model.suggestion(for: blank, at: place) else { return nil }
+          return blank.date == nil ? "Your details have \(value)" : "Today is \(TodaysDate.spoken())"
         },
         isFocused: { model.activeBlank == place },
         focus: { if model.activeBlank != place { model.goToBlank(place) } },
@@ -144,6 +145,9 @@ final class DeskAccessibility {
           if let blank = blank(), let value = model.suggestion(for: blank, at: place) {
             actions.append(
               (Words.current.margin.useNamed(value), { model.useSuggestion(at: place) }))
+          }
+          if let blank = blank(), model.savable(for: blank, at: place) != nil {
+            actions.append((Words.current.margin.saveForLater, { model.save(at: place) }))
           }
           if let blank = blank(), model.isEmpty(blank, at: place) {
             actions.append((Words.current.menus.notABlank, { model.ignore(place) }))

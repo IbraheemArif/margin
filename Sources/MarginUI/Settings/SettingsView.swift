@@ -173,7 +173,10 @@ public struct SettingsView: View {
       SheetHeading(
         title: Words.current.details.title,
         detail: lastsAfterQuitting ? Words.current.details.explanation : Words.current.details.forNowExplanation)
-      DetailsEditor(fields: $fields)
+      ScrollView {
+        DetailsEditor(fields: $fields).padding(.bottom, 24)
+      }
+      .scrollIndicators(.automatic)
     }
   }
 

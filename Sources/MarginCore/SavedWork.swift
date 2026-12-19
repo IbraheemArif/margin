@@ -21,7 +21,9 @@ public struct SavedWork: Codable, Equatable, Sendable {
     let id: UUID
     let sheet: SavedSheet
     let original: SavedSheet?
+    /// Also said of a page that was deleted, so that a version that doesn't know about that never sends it.
     let isHeld: Bool
+    var isGone: Bool?
     let marks: [Mark]
   }
 
@@ -116,7 +118,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
     pages = packet.everyPage.map { page in
       SavedPage(
         id: page.id, sheet: saved(page.sheet), original: page.original.map(saved),
-        isHeld: page.isHeld, marks: page.marks)
+        isHeld: !page.isSent, isGone: page.isGone ? true : nil, marks: page.marks)
     }
     self.sources = sources
     version = Self.currentVersion
@@ -183,6 +185,7 @@ extension Packet {
       var page = Page(try sheet(saved.sheet), id: saved.id)
       page.original = try saved.original.map(sheet)
       page.isHeld = saved.isHeld
+      page.isGone = saved.isGone == true && saved.isHeld
       guard saved.marks.count <= Limits.marksPerPage else { throw Problem.savedWorkDamaged }
       for mark in saved.marks {
         // Nothing that could be put on a page is refused here, and nothing else gets in.

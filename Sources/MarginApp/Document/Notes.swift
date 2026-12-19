@@ -23,6 +23,12 @@ struct NoteFact: Equatable {
   var title: String
   var detail: String?
   var suggestion: String?
+  /// Other things that could be put there.
+  var others: [String] = []
+  /// What is typed there could be saved for other forms.
+  var isSavable = false
+  /// What is suggested is today's date.
+  var isToday = false
   /// What it stands beside: a place on a page, or the gap before a page that is sent.
   enum Beside: Equatable {
     case area(CGRect, page: Page.ID)
@@ -65,6 +71,8 @@ extension DocumentModel {
           guard isActive || (isEmpty(blank, at: place) && !blank.isOptional) else { return nil }
           return NoteFact(
             target: .blank(place), title: blank.name, suggestion: suggestion(for: blank, at: place),
+            others: Array(suggestions(for: blank, at: place).dropFirst()),
+            isSavable: savable(for: blank, at: place) != nil, isToday: blank.date != nil,
             beside: .area(blank.area, page: page.id), isCounted: !blank.isOptional)
         }
         // One question, however many boxes it has.
@@ -130,7 +138,7 @@ extension DocumentModel {
     }
     return MarginHead(
       title: words.leftToFill(count),
-      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint))
+      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: headOffers)
   }
 
   // MARK: What the notes do

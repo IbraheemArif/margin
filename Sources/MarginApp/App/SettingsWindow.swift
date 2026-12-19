@@ -225,14 +225,26 @@ private struct SettingsPart: View {
 
   private var fields: Binding<[DetailField]> {
     Binding {
-      DetailField.standard(
-        Dictionary(uniqueKeysWithValues: person.details.map { ($0.key.rawValue, $0.value) }))
+      // After the first of each kind come the others, such as a second address.
+      DetailField.standard().flatMap { field -> [DetailField] in
+        let values = DetailKind(rawValue: field.id).flatMap { person.every[$0] } ?? []
+        return (values.isEmpty ? [""] : values).enumerated().map { index, value in
+          var field = field
+          field.value = value
+          if index > 0 {
+            field.id += "#\(index)"
+            field.label += " \(index + 1)"
+          }
+          return field
+        }
+      }
     } set: { new in
-      person.set(
-        Dictionary(
-          uniqueKeysWithValues: new.compactMap { field in
-            DetailKind(rawValue: field.id).map { ($0, field.value) }
-          }))
+      var every = person.every
+      for (kind, fields) in Dictionary(grouping: new, by: { DetailKind(rawValue: String($0.id.prefix { $0 != "#" })) })
+      {
+        if let kind { every[kind] = fields.map(\.value) }
+      }
+      person.set(every: every)
     }
   }
 }

@@ -40,6 +40,8 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   /// Which of the person's details would fit.
   public var detail: DetailKind?
   public var choice: Choice?
+  /// It asks for a date, and not for the day someone was born.
+  public var date: DateAsked?
   /// Nobody has to fill it in, so it isn't counted.
   public var isOptional: Bool
   /// How writing goes in it, if the page itself says so.

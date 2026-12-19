@@ -5,10 +5,24 @@ import SwiftUI
 public struct MarginHead: Equatable, Sendable {
   public var title: String
   public var detail: String
+  /// What can be done at once, under the two lines.
+  public var offers: [Offer]
 
-  public init(title: String, detail: String) {
+  public struct Offer: Identifiable, Equatable, Sendable {
+    public enum ID: Sendable { case fillIn, sign }
+    public var id: ID
+    public var title: String
+
+    public init(id: ID, title: String) {
+      self.id = id
+      self.title = title
+    }
+  }
+
+  public init(title: String, detail: String, offers: [Offer] = []) {
     self.title = title
     self.detail = detail
+    self.offers = offers
   }
 }
 
@@ -19,6 +33,10 @@ public struct MarginNote: Identifiable, Equatable {
     case waiting
     /// The same, and one of the person's details would fit.
     case suggestion(String)
+    /// What is typed there could be saved, and offered on other forms.
+    case savable
+    /// The same for a place that asks for a date, with today's in words.
+    case today(String)
     /// Something blacked out. Nothing waits, so it has no arrow.
     case heldDetail
     /// A page that was taken out, with its picture.
@@ -35,10 +53,12 @@ public struct MarginNote: Identifiable, Equatable {
   public var place: String?
   /// Its page is still on the way to the margin, or back. The place for it is kept free.
   public var isAway: Bool
+  /// Other things that were saved and would fit as well.
+  public var others: [String]
 
   public init(
     id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
-    isAway: Bool = false
+    isAway: Bool = false, others: [String] = []
   ) {
     self.id = id
     self.kind = kind
@@ -47,12 +67,13 @@ public struct MarginNote: Identifiable, Equatable {
     self.anchor = anchor
     self.place = place
     self.isAway = isAway
+    self.others = others
   }
 
   var isHeld: Bool {
     switch kind {
     case .heldDetail, .heldPage: true
-    case .waiting, .suggestion: false
+    case .waiting, .suggestion, .savable, .today: false
     }
   }
 
@@ -61,6 +82,8 @@ public struct MarginNote: Identifiable, Equatable {
     switch kind {
     case .waiting: nil
     case .suggestion: Words.current.margin.use
+    case .today: Words.current.margin.today
+    case .savable: Words.current.margin.save
     case .heldDetail, .heldPage: Words.current.margin.putBack
     }
   }
@@ -70,6 +93,8 @@ public struct MarginNote: Identifiable, Equatable {
     if case .suggestion(let value) = kind {
       return isActive ? Words.current.margin.fromDetails(value) : value
     }
+    if case .today(let date) = kind { return date }
+    if kind == .savable { return Words.current.margin.saveForLater }
     return detail
   }
 }
@@ -106,6 +131,7 @@ final class NoteMeasure {
     var room = Measure.margin - Measure.noteLeading - Measure.noteTrailing
     if let button = note.buttonTitle {
       room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
+      if !note.others.isEmpty { room -= 26 }
     }
     if case .heldPage = note.kind { room -= Self.pageWidth + Self.gap }
     return width(of: note.title, type: .name, scale: scale) > room ? 2 : 1

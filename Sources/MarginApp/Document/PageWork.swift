@@ -35,6 +35,28 @@ extension DocumentModel {
     change(moves: true) { try $0.takeOut(ids) }
   }
 
+  /// Deletes pages for good. There is no question, because undo is offered at once, and the file itself never changes.
+  public func delete(pages ids: [Page.ID]) {
+    endTyping()
+    let count = ids.count
+    let before = packet.pages.count + packet.heldBack.count
+    change(moves: true) { try $0.delete(pages: ids) }
+    guard packet.pages.count + packet.heldBack.count != before else { return }
+    say(Words.current.pages.deleted(count), id: "deleted", button: Words.current.pages.undo) { [weak self] in
+      self?.undo()
+    }
+  }
+
+  /// Adds an empty page after a page, or after the one in view, as large as that one is.
+  public func insertBlankPage(after page: Page.ID? = nil) {
+    endTyping()
+    guard let index = (page ?? currentPage).flatMap({ packet.index(of: $0) }) ?? packet.pages.indices.last else {
+      return
+    }
+    change(moves: true) { try $0.insert(.blank($0.pages[index].size), at: index + 1) }
+    if packet.pages.indices.contains(index + 1) { go(to: packet.pages[index + 1].id) }
+  }
+
   /// Puts back a page, or uncovers an area, and shows where it is.
   public func putBack(_ id: HeldItem.ID) {
     let covered = packet.page(with: id).flatMap { page in page[id].map { (page.id, $0.frame) } }

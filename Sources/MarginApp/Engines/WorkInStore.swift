@@ -119,23 +119,23 @@ public struct WorkInStore: WorkKeeping {
 
   // MARK: The person
 
-  public func details() async throws -> [DetailKind: String] {
+  public func details() async throws -> [DetailKind: [String]] {
     let kept = try await asking { try await store.details() }
-    let known = DetailKind.allCases.compactMap { kind in kept[kind.stored].map { (kind, $0) } }
-    return Dictionary(uniqueKeysWithValues: known)
+    let known = DetailKind.allCases.map { kind in
+      (kind, kept.list.filter { $0.kind == kind.stored }.map(\.value))
+    }
+    return Dictionary(uniqueKeysWithValues: known.filter { !$0.1.isEmpty })
   }
 
-  public func change(_ details: [DetailKind: String?]) async throws {
+  public func change(_ details: [DetailKind: [String]]) async throws {
     try await asking {
       try await store.changeDetails { kept in
-        for (kind, value) in details {
-          let index = kept.list.firstIndex { $0.kind == kind.stored }
-          switch (index, value) {
-          case (let index?, let value?): kept.list[index].value = value
-          case (let index?, nil): kept.list.remove(at: index)
-          case (nil, let value?): kept.list.append(Detail(kind.stored, value))
-          case (nil, nil): break
-          }
+        for (kind, values) in details {
+          let before = kept.list.filter { $0.kind == kind.stored }
+          let place = kept.list.firstIndex { $0.kind == kind.stored } ?? kept.list.count
+          kept.list.removeAll { $0.kind == kind.stored }
+          let new = values.map { value in before.first { $0.value == value } ?? Detail(kind.stored, value) }
+          kept.list.insert(contentsOf: new, at: min(place, kept.list.count))
         }
       }
     }
@@ -169,6 +169,9 @@ extension DetailKind {
     case .city: .city
     case .postcode: .postcode
     case .birthDate: .dateOfBirth
+    case .givenName: .firstName
+    case .familyName: .lastName
+    case .cityAndPostcode: Detail.Kind(rawValue: "cityAndPostcode")
     }
   }
 }

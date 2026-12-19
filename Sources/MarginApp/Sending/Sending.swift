@@ -122,6 +122,7 @@ extension DocumentModel {
     // Without a signature there is nothing to do with Sign, and it would only ask again.
     let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
     sheet = nil
+    signsAll = false
     if isWithout { choose(nil) }
   }
 

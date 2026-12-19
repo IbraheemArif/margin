@@ -14,6 +14,8 @@ struct FormFinder: FormReading {
     let file: SourceFile
     let index: Int
     let reading: FormReader.Reading
+    /// What is printed at the blanks that ask for a date, by their place in the order.
+    let atDates: [Int: String]
   }
 
   /// From here on it is shown to someone who wants to fill something in.
@@ -23,9 +25,10 @@ struct FormFinder: FormReading {
 
   func read(_ page: Page, isAsked: Bool) async throws -> FormPage {
     do {
-      guard let reading = try await reading(of: page, withScans: isAsked) else { return FormPage([]) }
-      let found = reading.blanks.filter { $0.confidence >= Self.shown }
-      return FormPage(found.map { blank(from: $0, on: page) }, isClearlyForm: reading.canBeFilledIn)
+      guard let known = try await known(page, withScans: isAsked) else { return FormPage([]) }
+      let found = known.reading.blanks.filter { $0.confidence >= Self.shown }
+      return FormPage(
+        found.map { blank(from: $0, on: page, atDates: known.atDates) }, isClearlyForm: known.reading.canBeFilledIn)
     } catch FormReadingError.isScan {
       return FormPage([], isLeftOut: true)
     } catch is FormReadingError {
@@ -36,9 +39,10 @@ struct FormFinder: FormReading {
 
   func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? {
     // Whoever clicks on a place knows better than any rule that it is one.
-    let near = (try? await reading(of: page, withScans: true))?.blanks
+    let known = try? await known(page, withScans: true)
+    let near = known?.reading.blanks
       .filter { $0.kind != .signature && $0.kind != .tick }
-      .map { blank(from: $0, on: page) }
+      .map { blank(from: $0, on: page, atDates: known?.atDates ?? [:]) }
       .filter { $0.area.insetBy(dx: -2, dy: -3).contains(point) }
       .min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
     guard var near else { return try await OwnBlank.at(point, on: page) }
@@ -48,28 +52,39 @@ struct FormFinder: FormReading {
   }
 
   /// Everything that was considered on a page. Nil for a page that is no page of a file.
-  private func reading(of page: Page, withScans: Bool) async throws -> FormReader.Reading? {
+  private func known(_ page: Page, withScans: Bool) async throws -> Known? {
     guard let (file, index) = page.source else { return nil }
-    if let known = last.withLock({ $0.first { $0.file === file && $0.index == index } }) { return known.reading }
+    if let known = last.withLock({ $0.first { $0.file === file && $0.index == index } }) { return known }
     let options = FormReader.Options(minimumConfidence: 0, readsScans: withScans)
-    let reading = try await ReadingQueue.run { isCancelled in
-      try file.withPage(index) { try FormReader.readHere($0, options: options, isCancelled: isCancelled) }
+    let known = try await ReadingQueue.run { isCancelled in
+      try file.withPage(index) { page in
+        let reading = try FormReader.readHere(page, options: options, isCancelled: isCancelled)
+        // How a date is meant, such as `MM/DD/YYYY`, is often printed under its squares.
+        let dates = reading.blanks.filter { $0.purpose == .date }.prefix(100).map { blank in
+          (blank.order, page.selection(for: blank.rect.insetBy(dx: -8, dy: -16))?.string ?? "")
+        }
+        return Known(
+          file: file, index: index, reading: reading,
+          atDates: Dictionary(dates, uniquingKeysWith: { first, _ in first }))
+      }
     }
-    guard let reading else { return nil }
-    last.withLock { $0 = Array(([Known(file: file, index: index, reading: reading)] + $0).prefix(8)) }
-    return reading
+    guard let known else { return nil }
+    last.withLock { $0 = Array(([known] + $0).prefix(8)) }
+    return known
   }
 
-  private func blank(from found: Blank, on page: Page) -> FormBlank {
+  private func blank(from found: Blank, on page: Page, atDates: [Int: String]) -> FormBlank {
     let rect = found.rect
     let name = found.label ?? Self.name(of: found)
     var blank = FormBlank(
       // The same place has the same name each time, whatever else is found on the page.
       id: "\(found.kind.rawValue) \(Int(rect.midX.rounded())) \(Int(rect.midY.rounded()))",
       kind: FormBlank.Kind(rawValue: found.kind.rawValue) ?? .line, area: rect.applying(page.fromFile),
-      cells: found.cells.map { $0.applying(page.fromFile) }, name: name, detail: Self.detail(for: found.purpose))
+      cells: found.cells.map { $0.applying(page.fromFile) }, name: name,
+      detail: Self.asksForCityAndPostcode(name) ? .cityAndPostcode : Self.detail(for: found.purpose))
     // Nobody has to tick every box, so boxes don't count.
     blank.isOptional = found.kind == .tick || found.confidence < Self.counted
+    if found.purpose == .date { blank.date = DateAsked(label: found.label ?? "", printed: atDates[found.order] ?? "") }
     if found.kind == .line || found.kind == .block { blank.writing = Self.writing(in: found) }
     return blank
   }
@@ -107,6 +122,12 @@ struct FormFinder: FormReading {
     }
   }
 
+  private static func asksForCityAndPostcode(_ label: String) -> Bool {
+    let words = Set(label.lowercased().split { !$0.isLetter }.map(String.init))
+    return !words.isDisjoint(with: ["city", "town", "ort", "stadt", "ville", "ciudad", "plaats"])
+      && !words.isDisjoint(with: ["zip", "postcode", "postal", "postleitzahl", "plz", "cp"])
+  }
+
   private static func detail(for purpose: Blank.Purpose?) -> DetailKind? {
     switch purpose {
     case .name: .name
@@ -116,7 +137,9 @@ struct FormFinder: FormReading {
     case .city: .city
     case .postcode: .postcode
     case .dateOfBirth: .birthDate
-    case .givenName, .familyName, .date, .signature, nil: nil
+    case .givenName: .givenName
+    case .familyName: .familyName
+    case .date, .signature, nil: nil
     }
   }
 }

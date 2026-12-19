@@ -14,7 +14,7 @@ public struct Packet: Sendable {
   public private(set) var pages: [Page]
   /// Those and the ones that were taken out. A page that was taken out keeps its place among its
   /// neighbours, so it goes back where it was however the others were moved meanwhile.
-  private(set) var everyPage: [Page] { didSet { pages = everyPage.filter { !$0.isHeld } } }
+  private(set) var everyPage: [Page] { didSet { pages = everyPage.filter(\.isSent) } }
   /// Every file that has been opened or added, including ones whose pages were taken out since.
   public private(set) var sources: [SourceFile]
   /// Other files that are never written to: the photos among the pages, and what was added before the
@@ -56,7 +56,7 @@ public struct Packet: Sendable {
 
   init(everyPage: [Page], sources: [SourceFile]) {
     self.everyPage = everyPage
-    pages = everyPage.filter { !$0.isHeld }
+    pages = everyPage.filter(\.isSent)
     self.sources = sources
   }
 
@@ -215,12 +215,11 @@ public struct HeldItem: Identifiable, Sendable {
 }
 
 extension Packet {
-  /// Everything held back, from the first page to the last. There is no way to remove any of it
-  /// for good, because the original always has it.
+  /// Everything held back, from the first page to the last. Pages that were deleted aren't among it.
   public var heldBack: [HeldItem] {
     var items: [HeldItem] = []
     var gap = 0
-    for page in everyPage {
+    for page in everyPage where !page.isGone {
       if page.isHeld {
         items.append(HeldItem(id: page.id, kind: .page(page, gap: gap)))
         continue
@@ -246,11 +245,22 @@ extension Packet {
       on: chosen.count == 1 ? chosen[0] : nil, [.held(chosen, true)])
   }
 
+  /// Deletes pages for good, also some that were held back. Only undo brings them back. The file they came from still
+  /// has them, because it is never changed.
+  public mutating func delete(pages ids: [Page.ID]) throws {
+    let chosen = everyPage.filter { ids.contains($0.id) && !$0.isGone }.map(\.id)
+    guard !chosen.isEmpty else { return }
+    guard pages.contains(where: { !chosen.contains($0.id) }) else { throw Problem.lastPage }
+    perform(
+      chosen.count == 1 ? "Delete Page" : "Delete Pages", on: chosen.count == 1 ? chosen[0] : nil,
+      [.gone(chosen, true)])
+  }
+
   /// Puts back a page or uncovers an area, whichever has this identity. A page comes back where it
   /// was among its neighbours, with everything that was on it.
   public mutating func putBack(_ id: HeldItem.ID) {
     if let page = everyPage.first(where: { $0.id == id }) {
-      guard page.isHeld else { return }
+      guard page.isHeld, !page.isGone else { return }
       perform("Put Back Page", on: id, [.held([id], false)])
     } else if let page = page(with: id), let mark = page[id], mark.isBlackout {
       perform(
@@ -543,6 +553,12 @@ extension Packet {
       for index in all.indices where ids.contains(all[index].id) { all[index].isHeld = isHeld }
       everyPage = all
       return .held(ids, !isHeld)
+
+    case .gone(let ids, let isGone):
+      var all = everyPage
+      for index in all.indices where ids.contains(all[index].id) { all[index].isGone = isGone }
+      everyPage = all
+      return .gone(ids, !isGone)
 
     case .insert(let placed):
       var all = everyPage

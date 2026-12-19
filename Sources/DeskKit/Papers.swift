@@ -47,6 +47,23 @@ public enum Papers {
     }
   }
 
+  /// A short agreement with a line to sign and a date for each of two people.
+  public static func twoToSign() -> Data {
+    pdf(1) { paper, _ in
+      paper.write("Garden share", .display(31), at: (54, 80))
+      paper.paragraph(
+        "Nora Ellis and Olive Penn look after the garden behind 22 Quill Street together. Each of them waters it on "
+          + "three days of the week, and both of them pick what grows there. They sign below to say so.",
+        .serif(12), in: CGRect(x: 54, y: 110, width: 500, height: 90), leading: 18)
+      for (y, name) in [(300.0, "Signature of Nora Ellis"), (400.0, "Signature of Olive Penn")] {
+        paper.line(54, y, 260)
+        paper.write(name, .plain(9.5), at: (54, y + 13))
+        paper.line(370, y, 150)
+        paper.write("Date", .plain(9.5), at: (370, y + 13))
+      }
+    }
+  }
+
   private static func agreementHead(_ paper: Paper, _ number: Int) {
     paper.write("Whitlock & Daughter", .serif(10.5, grey: 0.25), at: (54, 60))
     paper.write("Agreement 2046", .serif(10.5, grey: 0.25), right: (558, 60))

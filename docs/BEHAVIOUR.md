@@ -104,6 +104,19 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A click with Fill where nothing was found makes a blank there.
 - A link on the page leads to its page, and a message offers the way back. For the web the app asks first and shows the whole address. Links to files and to other apps do nothing, and neither does a link under a black area.
 
+## What the app fills in for someone
+
+- Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and they can be changed and deleted in the settings.
+- A blank that something is known for offers it with *Use*. If more than one was saved, the arrow beside it has the others. The one used last is offered first the next time.
+- A blank for a date offers *Today*, written the way the page asks for it. If the page doesn't say, the month has its name. A date that is about something else, such as *Date of accident*, offers it only once someone is in it.
+- *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo. Lines for a signature may be somebody else's, so it says to look at them.
+
+## Pages that go and pages that come
+
+- *Hold back* puts a page in the margin, and it can be put back at any time. *Delete* takes it away for good, also from the margin. There is no question, because the message offers undo and the file itself never changes.
+- A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it is in the margin and the app says to look.
+- A blank page is as large as the one before it. The plus under the last page adds one, or pages from a file.
+
 ## The margin, on every document
 
 It says one of four things, level with what it is about:

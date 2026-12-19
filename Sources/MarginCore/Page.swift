@@ -18,6 +18,12 @@ public struct Page: Identifiable, Sendable {
   public internal(set) var marks: [Mark] = []
   /// Taken out of the packet, but still in its place in `Packet.everyPage`.
   var isHeld = false
+  /// Deleted. It is only remembered, so that undo can bring it back, and so that it doesn't come back by itself when
+  /// the work is opened again on the file that still has it.
+  var isGone = false
+
+  /// Whether it is among the pages that are sent.
+  var isSent: Bool { !isHeld && !isGone }
 
   init(_ sheet: Sheet, id: UUID = UUID()) {
     self.id = id

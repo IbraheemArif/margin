@@ -64,14 +64,37 @@ extension Words {
       carried: { $0 == 1 ? "1 page" : "\($0) pages" },
       notAdded: { names($0) + " can’t be added." },
       notAddedBecause: { "\(names($0)): \($1)" },
-      lockedDetail: "Open it by itself, and send yourself a copy without a password."),
+      lockedDetail: "Open it by itself, and send yourself a copy without a password.",
+      add: "Add pages",
+      blank: "Blank Page",
+      fromFile: "From a File…",
+      deleted: { $0 == 1 ? "The page is deleted." : "\($0) pages are deleted." },
+      undo: "Undo"),
     margin: Margin(
       margin: "Margin",
       use: "Use",
+      today: "Today",
       putBack: "Put back",
+      delete: "Delete",
       useNamed: { "Use \($0)" },
       putBackNamed: { "Put back \($0)" },
       fromDetails: { "\($0), from your details" },
+      save: "Save",
+      saveForLater: "Save it for other forms?",
+      savedForLater: "Saved. You’ll be offered it on other forms.",
+      others: "Others you saved",
+      editDetails: "Edit Your Details…",
+      fillInAll: { "Fill in all \($0)" },
+      filledIn: {
+        $0 == 1 ? "Filled in from your details." : "\(spelled($0, capital: true)) filled in from your details."
+      },
+      signAll: { count, hasDates in
+        count == 1 ? "Sign and date" : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
+      },
+      signed: { count, hasDates in
+        (count == 1 ? "Signed" : "Signed in \(count) places") + (hasDates ? ", with today’s date." : ".")
+      },
+      lookAtThem: "Check that every line is yours to sign.",
       leftToFill: { count in
         switch count {
         case ...0: "Ready to send"
@@ -160,12 +183,16 @@ extension Words {
       title: "Sign once.",
       explanation: "Hold the button down and write your name on the line.",
       fingerExplanation: "Write with one finger on the trackpad. Press it, or any key, to stop.",
-      finished: "Keep it, or clear it and write it again.",
+      finished: "Keep it, or rub out small mistakes with the eraser.",
       full: { "You have \($0) signatures. Delete one to keep another." },
       useFinger: "Write with a finger",
       useMouse: "Use the pointer",
       cancel: "Cancel",
       clear: "Clear",
+      erase: "Eraser",
+      write: "Pen",
+      undo: "Undo",
+      eraserExplanation: "Hold the button down and rub out what went wrong. Press Pen to write again.",
       keep: "Keep this one",
       pad: "Signature",
       emptyPad: "empty",
@@ -299,6 +326,8 @@ extension Words {
       moveUp: { $0 > 1 ? "Move \($0) Pages Up" : "Move Page Up" },
       moveDown: { $0 > 1 ? "Move \($0) Pages Down" : "Move Page Down" },
       holdBack: { $0 > 1 ? "Hold Back \($0) Pages" : "Hold Back Page" },
+      deletePages: { $0 > 1 ? "Delete \($0) Pages" : "Delete Page" },
+      addBlankPage: "Add Blank Page",
       print: "Print…",
       savePages: { $0 > 1 ? "Save \($0) Pages as PDF…" : "Save Page as PDF…" },
       goToPage: "Go to Page…",

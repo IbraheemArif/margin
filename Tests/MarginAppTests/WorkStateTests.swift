@@ -179,9 +179,9 @@ struct WorkStateTests {
       try Data("%PDF- something else".utf8).write(to: copy)
       #expect(try await place.find(opened(copy)).changed.map(\.id) == [second.document])
 
-      try await place.change([.name: "Nora Ellis", .city: "Port Ellery", .phone: "555-0104"])
-      try await place.change([.name: "Nora Whitlock", .city: nil])
-      #expect(try await place.details() == [.name: "Nora Whitlock", .phone: "555-0104"])
+      try await place.change([.name: ["Nora Ellis"], .city: ["Port Ellery"], .phone: ["555-0104"]])
+      try await place.change([.name: ["Nora Whitlock"], .city: []])
+      #expect(try await place.details() == [.name: ["Nora Whitlock"], .phone: ["555-0104"]])
       let names = [StoredSignature(strokes: Writing.signature.strokes), Writing.signature]
       try await place.keep(names, insteadOf: [])
       #expect(try await place.signatures() == names)

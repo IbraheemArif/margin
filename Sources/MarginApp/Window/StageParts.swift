@@ -40,6 +40,10 @@ struct StripPart: View {
           }
       },
       onRemove: { chosen in model.holdBack(chosen.compactMap { ids[$0] }) },
+      onAddBlank: { if model.sheet == nil { model.insertBlankPage(after: model.packet.pages.last?.id) } },
+      onAddFiles: {
+        NSApplication.shared.sendAction(#selector(DocumentWindowController.insertPages(_:)), to: nil, from: nil)
+      },
       onCarryOut: { chosen, place in
         let ids = pages.map(\.id).filter { chosen.contains($0.uuidString) }
         return carrier.stage?.carryOut(ids, to: place) ?? false
@@ -59,7 +63,11 @@ struct StripMenu: View {
     Button(words.turnRight(pages.count)) { model.turnPages(pages) }
     Button(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
     Divider()
+    Button(words.addBlankPage) { model.insertBlankPage(after: pages.last) }
+    Divider()
     Button(words.holdBack(pages.count)) { model.holdBack(pages) }
+      .disabled(pages.count >= model.packet.pages.count)
+    Button(words.deletePages(pages.count)) { model.delete(pages: pages) }
       .disabled(pages.count >= model.packet.pages.count)
     Divider()
     Button(words.savePages(pages.count)) { model.send(aim: .save, only: pages) }
@@ -76,9 +84,18 @@ struct MarginPart: View {
       head: state.head, notes: state.notes, active: state.active, scroll: place.scroll,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
-        if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place) }
+        guard case .blank(let place) = state.targets[$0] else { return }
+        if state.notes.first(where: { [id = $0] in $0.id == id })?.kind == .savable {
+          model.save(at: place)
+        } else {
+          model.useSuggestion(at: place)
+        }
       },
       onPutBack: { if case .held(let id) = state.targets[$0] { model.putBack(id) } },
+      onDelete: { if case .held(let id) = state.targets[$0] { model.delete(pages: [id]) } },
+      onChoose: { if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place, $1) } },
+      onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
+      onOffer: { model.take($0) },
       onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) }
     )
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

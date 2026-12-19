@@ -45,6 +45,10 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(holdBackPages(_:)):
       item.title = Words.current.menus.holdBack(model.chosenPages.count)
       return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
+    case #selector(deletePages(_:)):
+      item.title = Words.current.menus.deletePages(model.chosenPages.count)
+      return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
+    case #selector(addBlankPage(_:)): return true
     case #selector(putBackLast(_:)): return model.lastHeldBack != nil
     case #selector(savePages(_:)):
       item.title = Words.current.menus.savePages(model.chosenPages.count)
@@ -145,6 +149,8 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func useOriginal(_ sender: Any?) { model.map { $0.useOriginals($0.chosenPages) } }
   @objc func movePagesUp(_ sender: Any?) { model?.moveChosenPages(by: -1) }
   @objc func movePagesDown(_ sender: Any?) { model?.moveChosenPages(by: 1) }
+  @objc func deletePages(_ sender: Any?) { model.map { $0.delete(pages: $0.chosenPages) } }
+  @objc func addBlankPage(_ sender: Any?) { model?.insertBlankPage() }
   @objc func holdBackPages(_ sender: Any?) { model.map { $0.holdBack($0.chosenPages) } }
   @objc func putBackLast(_ sender: Any?) { model?.putBackLast() }
   @objc func savePages(_ sender: Any?) { model.map { $0.send(aim: .save, only: $0.chosenPages) } }

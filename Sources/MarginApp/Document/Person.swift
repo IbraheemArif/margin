@@ -7,11 +7,13 @@ import PrivateStore
 @MainActor
 @Observable
 public final class Person {
-  public private(set) var details: [DetailKind: String] = [:]
+  /// All that were saved of each kind, with the one to offer first at the front. One that is being changed in the
+  /// settings may be empty for a moment.
+  public private(set) var every: [DetailKind: [String]] = [:]
   public private(set) var signatures: [StoredSignature] = []
   @ObservationIgnored private let keeper: Keeper
   /// What is kept, as far as this knows.
-  @ObservationIgnored private var kept = (details: [DetailKind: String](), signatures: [StoredSignature]())
+  @ObservationIgnored private var kept = (details: [DetailKind: [String]](), signatures: [StoredSignature]())
   @ObservationIgnored private var waiting: Task<Void, Never>?
   @ObservationIgnored private var running: Task<Void, any Error>?
   @ObservationIgnored private var failures = 0
@@ -25,11 +27,59 @@ public final class Person {
 
   // MARK: Changing them
 
-  public func set(_ details: [DetailKind: String]) {
-    let filled = details.filter { !$0.value.isEmpty }
-    guard filled != self.details else { return }
-    self.details = filled
+  /// The ones that are offered first.
+  public var details: [DetailKind: String] { every.compactMapValues { values in values.first { !$0.isEmpty } } }
+
+  public func set(_ details: [DetailKind: String]) { set(every: details.mapValues { [$0] }) }
+
+  func set(every details: [DetailKind: [String]]) {
+    guard details != every else { return }
+    every = details
     keepSoon()
+  }
+
+  /// As many as fit in a menu that someone still reads.
+  static let mostOfAKind = 12
+
+  func isSaved(_ value: String, as kind: DetailKind) -> Bool {
+    values(for: kind).contains { $0.caseInsensitiveCompare(value) == .orderedSame }
+  }
+
+  /// What can be offered for a kind, the likeliest first. The parts of a name come from the names.
+  func values(for kind: DetailKind) -> [String] {
+    if kind == .cityAndPostcode {
+      let both = [details[.city], details[.postcode]].compactMap { $0 }
+      return both.count == 2 ? [both.joined(separator: " ")] : []
+    }
+    var values = (every[kind] ?? []).filter { !$0.isEmpty }
+    if kind == .givenName || kind == .familyName {
+      for name in every[.name] ?? [] {
+        let parts = name.split(separator: " ")
+        guard parts.count > 1, let last = parts.last else { continue }
+        let part = kind == .familyName ? String(last) : parts.dropLast().joined(separator: " ")
+        if !values.contains(part) { values.append(part) }
+      }
+    }
+    return values
+  }
+
+  /// Saves one more, which is then the first to be offered.
+  func save(_ value: String, as kind: DetailKind) {
+    guard !value.isEmpty, !isSaved(value, as: kind) else { return }
+    every[kind] = Array(([value] + (every[kind] ?? []).filter { !$0.isEmpty }).prefix(Self.mostOfAKind))
+    keepSoon()
+  }
+
+  /// The one used last is offered first the next time.
+  func prefer(_ value: String, as kind: DetailKind) {
+    guard var values = every[kind], let index = values.firstIndex(of: value), index > 0 else { return }
+    values.insert(values.remove(at: index), at: 0)
+    every[kind] = values
+    keepSoon()
+  }
+
+  private var filled: [DetailKind: [String]] {
+    every.mapValues { $0.filter { !$0.isEmpty } }.filter { !$0.value.isEmpty }
   }
 
   /// How many signatures can be kept.
@@ -63,8 +113,8 @@ public final class Person {
   public func load() async {
     do {
       let new = (details: try await keeper.work.details(), signatures: try await keeper.work.signatures())
-      for kind in DetailKind.allCases where details[kind] == kept.details[kind] {
-        details[kind] = new.details[kind]
+      for kind in DetailKind.allCases where (filled[kind] ?? []) == (kept.details[kind] ?? []) {
+        every[kind] = new.details[kind]
       }
       let deleted = Set(kept.signatures.map(\.id)).subtracting(signatures.map(\.id))
       let added = signatures.filter { mine in
@@ -78,7 +128,7 @@ public final class Person {
     }
   }
 
-  private var isChanged: Bool { details != kept.details || signatures != kept.signatures }
+  private var isChanged: Bool { filled != kept.details || signatures != kept.signatures }
 
   /// A line of typing is one save and not one for each letter.
   private func keepSoon(after delay: Duration = .milliseconds(600)) {
@@ -122,11 +172,11 @@ public final class Person {
   /// Writes only what was changed here. What couldn't be read stays as it is. Each thing is kept by itself, so that
   /// one that can't be doesn't hold up the others.
   private func write() async throws {
-    let (details, signatures) = (details, signatures)
+    let (details, signatures) = (filled, signatures)
     var problem: (any Error)?
     for kind in DetailKind.allCases where details[kind] != kept.details[kind] {
       do {
-        try await keeper.work.change([kind: details[kind]])
+        try await keeper.work.change([kind: details[kind] ?? []])
         kept.details[kind] = details[kind]
       } catch { problem = problem ?? error }
     }
@@ -143,7 +193,7 @@ public final class Person {
   func wereForgotten() {
     waiting?.cancel()
     waiting = nil
-    (details, signatures, kept) = ([:], [], ([:], []))
+    (every, signatures, kept) = ([:], [], ([:], []))
   }
 }
 

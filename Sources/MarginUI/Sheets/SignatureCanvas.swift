@@ -13,7 +13,11 @@ struct SignatureCanvas: NSViewRepresentable {
   let lineInset: CGFloat
   /// Whether a finger on the trackpad writes without pressing.
   let takesFinger: Bool
+  /// Whether the pointer rubs out instead of writing.
+  let erases: Bool
   let onStroke: (InkStroke) -> Void
+  /// What is left after something was rubbed out.
+  let onErase: ([InkStroke]) -> Void
   /// A key or a press ended writing with the finger.
   let onFingerDone: () -> Void
 
@@ -24,6 +28,8 @@ struct SignatureCanvas: NSViewRepresentable {
   func updateNSView(_ view: SignatureCanvasView, context: Context) {
     view.lineInset = lineInset
     view.onStroke = onStroke
+    view.onErase = onErase
+    view.erases = erases
     view.onFingerDone = onFingerDone
     view.takesFinger = takesFinger
     view.show(strokes)
@@ -37,6 +43,13 @@ struct SignatureCanvas: NSViewRepresentable {
 final class SignatureCanvasView: NSView {
   var lineInset: CGFloat = 60
   var onStroke: (InkStroke) -> Void = { _ in }
+  var onErase: ([InkStroke]) -> Void = { _ in }
+  var erases = false {
+    didSet { if erases != oldValue { window?.invalidateCursorRects(for: self) } }
+  }
+  private let eraser = Eraser()
+  /// Where the eraser was last, while it is pressed.
+  private var rubbed: CGPoint?
   var onFingerDone: () -> Void = {}
   var takesFinger = false {
     didSet {
@@ -121,7 +134,28 @@ final class SignatureCanvasView: NSView {
     window.makeFirstResponder(self)
   }
 
-  override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
+  override func resetCursorRects() { addCursorRect(bounds, cursor: erases ? Self.ring(eraser.radius) : .crosshair) }
+
+  /// As large as what it takes away.
+  private static func ring(_ radius: CGFloat) -> NSCursor {
+    let side = radius * 2 + 4
+    let image = NSImage(size: CGSize(width: side, height: side), flipped: false) { area in
+      let ring = NSBezierPath(ovalIn: area.insetBy(dx: 2, dy: 2))
+      NSColor.white.withAlphaComponent(0.7).setFill()
+      ring.fill()
+      Palette.ink.nsColor.setStroke()
+      ring.lineWidth = 1.25
+      ring.stroke()
+      return true
+    }
+    return NSCursor(image: image, hotSpot: CGPoint(x: side / 2, y: side / 2))
+  }
+
+  private func rub(to place: CGPoint) {
+    let left = eraser.rub(strokes, from: rubbed ?? place, to: place)
+    rubbed = place
+    show(left)
+  }
 
   /// What was written so far stays.
   @objc private func lostWindow() { finishStroke() }
@@ -208,17 +242,23 @@ final class SignatureCanvasView: NSView {
       onFingerDone()
       return
     }
+    if erases { return rub(to: location(of: event)) }
     NSEvent.isMouseCoalescingEnabled = false
     begin(at: location(of: event), time: event.timestamp, pressure: pressure(of: event))
   }
 
   override func mouseDragged(with event: NSEvent) {
     guard finger == nil else { return }
+    if rubbed != nil { return rub(to: location(of: event)) }
     extend(to: location(of: event), time: event.timestamp, pressure: pressure(of: event))
   }
 
   override func mouseUp(with event: NSEvent) {
     guard finger == nil else { return }
+    if rubbed != nil {
+      rubbed = nil
+      return onErase(strokes)
+    }
     finishStroke()
   }
 

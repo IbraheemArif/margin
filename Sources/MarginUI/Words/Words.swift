@@ -55,6 +55,9 @@ public struct Words: Sendable {
     public var moveUp: @Sendable (_ count: Int) -> String
     public var moveDown: @Sendable (_ count: Int) -> String
     public var holdBack: @Sendable (_ count: Int) -> String
+    /// For good, and not into the margin.
+    public var deletePages: @Sendable (_ count: Int) -> String
+    public var addBlankPage: String
     public var print: String
     public var savePages: @Sendable (_ count: Int) -> String
     public var goToPage: String
@@ -234,15 +237,35 @@ public struct Words: Sendable {
     /// Why, if it isn't the same for all of them.
     public var notAddedBecause: @Sendable (_ files: [String], _ why: String) -> String
     public var lockedDetail: String
+    public var add: String
+    public var blank: String
+    public var fromFile: String
+    public var deleted: @Sendable (_ count: Int) -> String
+    public var undo: String
   }
 
   public struct Margin: Sendable {
     public var margin: String
     public var use: String
+    /// Writes today's date where a date is asked for.
+    public var today: String
     public var putBack: String
+    /// Of a page that is held back: for good.
+    public var delete: String
     public var useNamed: @Sendable (_ value: String) -> String
     public var putBackNamed: @Sendable (_ name: String) -> String
     public var fromDetails: @Sendable (_ value: String) -> String
+    /// Saves what was just typed, for other forms.
+    public var save: String
+    public var saveForLater: String
+    public var savedForLater: String
+    public var others: String
+    public var editDetails: String
+    public var fillInAll: @Sendable (_ count: Int) -> String
+    public var filledIn: @Sendable (_ count: Int) -> String
+    public var signAll: @Sendable (_ count: Int, _ hasDates: Bool) -> String
+    public var signed: @Sendable (_ count: Int, _ hasDates: Bool) -> String
+    public var lookAtThem: String
     public var leftToFill: @Sendable (_ count: Int) -> String
     public var nextHint: String
     /// The same, when there is only one.
@@ -320,6 +343,11 @@ public struct Words: Sendable {
     public var useMouse: String
     public var cancel: String
     public var clear: String
+    public var erase: String
+    /// Goes back from the eraser.
+    public var write: String
+    public var undo: String
+    public var eraserExplanation: String
     public var keep: String
     public var pad: String
     public var emptyPad: String

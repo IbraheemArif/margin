@@ -288,23 +288,116 @@ extension DocumentModel {
     }
   }
 
-  /// One of the person's details that would fit, unless something else was typed.
+  /// One of the person's details that would fit, or today's date, unless something else was typed.
   public func suggestion(for blank: FormBlank, at place: BlankPlace) -> String? {
-    guard let kind = blank.detail, let detail = person.details[kind], !detail.isEmpty else {
-      return nil
+    let value: String
+    if let date = blank.date {
+      // Beside a signature it is nearly always today. Any other date is offered today only once someone is at it.
+      guard date.isPlain || activeBlank == place, let today = today(in: blank, at: place) else { return nil }
+      value = today
+    } else {
+      return suggestions(for: blank, at: place).first
     }
     let typed = answer(in: place)?.answer?.value ?? ""
-    guard typed != detail, detail.lowercased().hasPrefix(typed.lowercased()),
-      hasRoom(for: detail, in: place)
+    guard typed != value, value.lowercased().hasPrefix(typed.lowercased()), hasRoom(for: value, in: place)
     else { return nil }
-    return detail
+    return value
+  }
+
+  /// All the saved details that would fit in a blank and go on with what is typed there.
+  func suggestions(for blank: FormBlank, at place: BlankPlace) -> [String] {
+    guard blank.date == nil, let kind = blank.detail else { return [] }
+    let typed = answer(in: place)?.answer?.value ?? ""
+    return person.values(for: kind).filter {
+      $0 != typed && $0.lowercased().hasPrefix(typed.lowercased()) && hasRoom(for: $0, in: place)
+    }
+  }
+
+  /// What is typed in the blank in hand, if it could be saved for other forms and isn't yet.
+  func savable(for blank: FormBlank, at place: BlankPlace) -> String? {
+    guard activeBlank == place, let kind = blank.detail, kind != .cityAndPostcode,
+      let typed = answer(in: place)?.answer?.value.trimmingCharacters(in: .whitespaces), typed.count > 1,
+      !person.isSaved(typed, as: kind)
+    else { return nil }
+    return typed
+  }
+
+  func save(at place: BlankPlace) {
+    guard let blank = blank(at: place), let kind = blank.detail, let value = savable(for: blank, at: place)
+    else { return }
+    person.save(value, as: kind)
+    say(Words.current.margin.savedForLater, id: "saved")
+    desk?.handChanged()
+  }
+
+  // MARK: All at once
+
+  /// Every blank that waits and something is known for.
+  private var fillable: [(place: BlankPlace, value: String)] {
+    allBlanks.compactMap { place, blank in
+      guard blank.kind != .signature, blank.kind != .tick, waits(blank, at: place) else { return nil }
+      return suggestion(for: blank, at: place).map { (place, $0) }
+    }
+  }
+
+  /// Fills in everything that is known, in one step for undo.
+  public func fillInAll() {
+    endTyping()
+    let all = fillable
+    guard !all.isEmpty else { return }
+    tool = .fill
+    let gesture = Packet.Gesture()
+    for (place, value) in all { fill(place, with: value, during: gesture) }
+    sayDone(Words.current.margin.filledIn(all.count))
+  }
+
+  /// Undo is offered with it, because nobody looked at each of them first.
+  func sayDone(_ title: String, _ detail: String? = nil) {
+    desk?.handChanged()
+    say(title, detail, id: "done", button: Words.current.pages.undo) { [weak self] in self?.undo() }
+  }
+
+  /// What the head of the margin offers to do at once.
+  var headOffers: [MarginHead.Offer] {
+    let words = Words.current.margin
+    var offers: [MarginHead.Offer] = []
+    let known = fillable.count
+    if known > 1 { offers.append(MarginHead.Offer(id: .fillIn, title: words.fillInAll(known))) }
+    let (lines, dates) = (linesToSign.count, datesToSign.count)
+    if lines > 1 || lines == 1 && dates > 0 {
+      offers.append(MarginHead.Offer(id: .sign, title: words.signAll(lines, dates > 0)))
+    }
+    return offers
+  }
+
+  func take(_ offer: MarginHead.Offer.ID) {
+    switch offer {
+    case .fillIn: fillInAll()
+    case .sign: signAll()
+    }
+  }
+
+  /// Today's date with the name of the month if there is room for it, and shorter before its letters get smaller.
+  private func today(in blank: FormBlank, at place: BlankPlace) -> String? {
+    guard let page = page(place.page) else { return nil }
+    func size(_ text: String) -> CGFloat? {
+      guard case .letters(_, let size, _) = engines.forms.placement(of: text, in: blank, on: page).place
+      else { return nil }
+      return size
+    }
+    let ways = TodaysDate.ways(toFill: blank)
+    let natural = size("1")
+    return ways.first { size($0) == natural && hasRoom(for: $0, in: place) } ?? ways.last
   }
 
   /// Fills in the suggested detail and goes to the next blank that waits.
-  public func useSuggestion(at place: BlankPlace) {
-    guard let blank = blank(at: place), let value = suggestion(for: blank, at: place) else {
+  ///
+  /// - Parameter chosen: One of the others that were offered.
+  public func useSuggestion(at place: BlankPlace, _ chosen: String? = nil) {
+    guard let blank = blank(at: place), let value = chosen ?? suggestion(for: blank, at: place) else {
       return
     }
+    if let kind = blank.detail, blank.date == nil { person.prefer(value, as: kind) }
     let wasActive = activeBlank == place
     write(value, in: place)
     if wasActive, !goToNextWaiting() { endTyping() }

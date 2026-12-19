@@ -9,6 +9,11 @@ struct NoteRow: View, Equatable {
   var detail: String?
   let onGo: () -> Void
   let onButton: () -> Void
+  /// Only for a page that is held back.
+  var onDelete: () -> Void = {}
+  /// One of the others was chosen.
+  var onChoose: (String) -> Void = { _ in }
+  var onEditDetails: () -> Void = {}
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
@@ -45,9 +50,21 @@ struct NoteRow: View, Equatable {
       .accessibilityAddTraits(isActive ? .isSelected : [])
 
       if let title = note.buttonTitle {
-        MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
-          .accessibilityLabel(buttonLabel)
-          .layoutPriority(1)
+        VStack(spacing: 4) {
+          HStack(spacing: 2) {
+            MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
+              .accessibilityLabel(buttonLabel)
+            if !note.others.isEmpty, detail == nil {
+              OtherDetails(others: note.others, onChoose: onChoose, onEdit: onEditDetails)
+            }
+          }
+          if isPage {
+            Button(Words.current.margin.delete, action: onDelete)
+              .buttonStyle(DeleteStyle())
+              .accessibilityLabel(Words.current.margin.delete + ", " + note.title)
+          }
+        }
+        .layoutPriority(1)
       }
     }
     .padding(.leading, Measure.noteLeading)
@@ -76,6 +93,10 @@ struct NoteRow: View, Equatable {
     .animation(theme.animation(.hover), value: isHovered)
     .animation(theme.animation(.hover), value: isActive)
     .accessibilityElement(children: .contain)
+  }
+
+  private var isPage: Bool {
+    if case .heldPage = note.kind { detail == nil } else { false }
   }
 
   private var isPointedAt: Bool { isHovered || pose.contains(.hovered) }
@@ -122,7 +143,55 @@ struct NoteRow: View, Equatable {
   private var buttonLabel: String {
     let words = Words.current.margin
     if case .suggestion(let value) = note.kind { return words.useNamed(value) }
+    if case .today(let date) = note.kind { return words.useNamed(date) }
     return words.putBackNamed(note.title)
+  }
+}
+
+/// The others that were saved, such as a second address.
+private struct OtherDetails: View {
+  let others: [String]
+  let onChoose: (String) -> Void
+  let onEdit: () -> Void
+  @Themed private var theme
+  @State private var isHovered = false
+
+  var body: some View {
+    let words = Words.current.margin
+    Menu {
+      ForEach(others, id: \.self) { value in Button(value) { onChoose(value) } }
+      Divider()
+      Button(words.editDetails, action: onEdit)
+    } label: {
+      Image(systemName: "chevron.down")
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
+        .frame(width: 24, height: 28)
+        .contentShape(Rectangle())
+    }
+    .menuStyle(.button)
+    .buttonStyle(.plain)
+    .menuIndicator(.hidden)
+    .fixedSize()
+    .onHover { isHovered = $0 }
+    .help(words.others)
+    .accessibilityLabel(words.others)
+  }
+}
+
+/// Quieter than the button over it, because it is wanted less often.
+private struct DeleteStyle: ButtonStyle {
+  @Themed private var theme
+  @State private var isHovered = false
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(theme.font(.second))
+      .foregroundStyle((isHovered || configuration.isPressed ? theme.text : theme.softOnMargin).color)
+      .padding(.horizontal, 10)
+      .frame(minHeight: 24)
+      .contentShape(Rectangle())
+      .onHover { isHovered = $0 }
   }
 }
 

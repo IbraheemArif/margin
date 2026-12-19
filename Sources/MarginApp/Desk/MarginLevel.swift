@@ -23,13 +23,15 @@ extension DeskController {
       }
       let kind: MarginNote.Kind =
         switch fact.target {
-        case .blank: fact.suggestion.map { .suggestion($0) } ?? .waiting
+        case .blank:
+          fact.suggestion.map { fact.isToday ? .today(TodaysDate.spoken()) : .suggestion($0) }
+            ?? (fact.isSavable ? .savable : .waiting)
         case .held(let id): fact.isPage ? .heldPage(pictures.strip[id]) : .heldDetail
         }
       return MarginNote(
         id: id, kind: kind, title: fact.title, detail: fact.detail,
         anchor: anchor - layout.paperTop, place: place,
-        isAway: fact.isPage && isFlying(fact.target))
+        isAway: fact.isPage && isFlying(fact.target), others: fact.others)
     }
     margin.targets = targets
     if let pointed = model.pointedNote, targets[pointed.id] == nil { model.pointedNote = nil }

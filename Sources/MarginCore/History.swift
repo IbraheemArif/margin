@@ -32,6 +32,7 @@ struct History: Sendable {
     case sheet(Page.ID, Sheet, original: Sheet?, marks: [Mark])
     case order([Page.ID])
     case held([Page.ID], Bool)
+    case gone([Page.ID], Bool)
     case insert([Placed])
     case remove([Page.ID])
 
@@ -42,7 +43,7 @@ struct History: Sendable {
       case .mark(let id, let page, _, _): .mark(id, on: page)
       case .sheet(let id, _, _, _): .sheet(id)
       case .order: .order
-      case .held, .insert, .remove: nil
+      case .held, .gone, .insert, .remove: nil
       }
     }
   }

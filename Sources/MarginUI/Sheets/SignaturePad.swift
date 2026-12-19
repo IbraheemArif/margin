@@ -27,6 +27,10 @@ public struct SignaturePad: View {
   @State private var strokes: [InkStroke]
   /// Whether a finger on the trackpad writes without pressing. Only if it is asked for.
   @State private var takesFinger = false
+  /// Whether the pointer rubs out.
+  @State private var erases = false
+  /// What was on the pad before each thing that was done to it.
+  @State private var before: [[InkStroke]] = []
   /// The kept one that someone wants to delete, until they have answered.
   @State private var deleting: KeptSignature.ID?
 
@@ -64,8 +68,12 @@ public struct SignaturePad: View {
         .padding(EdgeInsets(top: 28, leading: 32, bottom: 0, trailing: 32))
         .animation(theme.animation(.hover), value: explanation)
 
-      SignatureCanvas(strokes: strokes, lineInset: Self.lineInset, takesFinger: takesFinger) { stroke in
-        strokes.append(stroke)
+      SignatureCanvas(
+        strokes: strokes, lineInset: Self.lineInset, takesFinger: takesFinger, erases: erases && !strokes.isEmpty
+      ) { stroke in
+        change(to: strokes + [stroke])
+      } onErase: { left in
+        change(to: left)
       } onFingerDone: {
         takesFinger = false
       }
@@ -87,9 +95,17 @@ public struct SignaturePad: View {
         MarginButton(words.cancel, kind: .outlineOnPaper, action: onClose)
         MarginButton(takesFinger ? words.useMouse : words.useFinger, kind: .outlineOnPaper) {
           takesFinger.toggle()
+          erases = false
         }
         Spacer()
-        MarginButton(words.clear, kind: .outlineOnPaper) { strokes = [] }
+        MarginButton(erases ? words.write : words.erase, kind: .outlineOnPaper) {
+          erases.toggle()
+          takesFinger = false
+        }
+        .disabled(strokes.isEmpty)
+        MarginButton(words.undo, kind: .outlineOnPaper) { strokes = before.popLast() ?? [] }
+          .disabled(before.isEmpty)
+        MarginButton(words.clear, kind: .outlineOnPaper) { change(to: []) }
           .disabled(strokes.isEmpty)
         MarginButton(words.keep, kind: .deep, key: .main) { onKeep(strokes) }
           .disabled(!isSignature || most != nil)
@@ -104,6 +120,14 @@ public struct SignaturePad: View {
     .closes { if deleting == nil { onClose() } else { deleting = nil } }
     .preference(key: HoldsWork.self, value: !strokes.isEmpty)
     .accessibilityLabel(words.title)
+  }
+
+  private func change(to new: [InkStroke]) {
+    guard new != strokes else { return }
+    before.append(strokes)
+    strokes = new
+    // There is nothing left to rub out.
+    if new.isEmpty { erases = false }
   }
 
   private var question: some View {
@@ -129,6 +153,7 @@ public struct SignaturePad: View {
     let words = Words.current.signature
     if let most { return words.full(most) }
     if takesFinger { return words.fingerExplanation }
+    if erases { return words.eraserExplanation }
     return isSignature ? words.finished : words.explanation
   }
 

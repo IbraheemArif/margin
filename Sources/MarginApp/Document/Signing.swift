@@ -38,9 +38,50 @@ extension DocumentModel {
     guard case .signature(let place) = sheet else { return }
     sheet = nil
     if let place { return sign(place) }
+    if signsAll { return signAll() }
     // Nobody has said yet where it goes.
     saidHowToSign = false
     choose(.sign)
+  }
+
+  // MARK: Everywhere at once
+
+  /// The lines that wait for a signature.
+  var linesToSign: [BlankPlace] {
+    allBlanks.filter { $0.blank.kind == .signature && waits($0.blank, at: $0.place) }.map(\.place)
+  }
+
+  /// The dates that belong to them: those on the same pages that ask for nothing but the date.
+  var datesToSign: [(place: BlankPlace, value: String)] {
+    let pages = Set(linesToSign.map(\.page))
+    return allBlanks.compactMap { place, blank in
+      guard pages.contains(place.page), blank.date?.isPlain == true, isEmpty(blank, at: place) else { return nil }
+      return suggestion(for: blank, at: place).map { (place, $0) }
+    }
+  }
+
+  /// Signs every line and writes today's date beside them, in one step for undo. Some of the lines may be somebody
+  /// else's, so it says to look.
+  public func signAll() {
+    endTyping()
+    guard let name = person.signatures.first.flatMap({ Signature($0) }) else {
+      signsAll = true
+      sheet = .signature(nil)
+      return
+    }
+    signsAll = false
+    let (lines, dates) = (linesToSign, datesToSign)
+    let gesture = Packet.Gesture()
+    for line in lines {
+      guard let blank = blank(at: line), let page = page(line.page) else { continue }
+      let mark = Mark.signature(name, along: blank).whole(on: page.size)
+      change { try $0.add(mark, to: page.id, during: gesture) }
+    }
+    for (place, value) in dates { fill(place, with: value, during: gesture) }
+    if tool == .sign { tool = nil }
+    unsayHowToSign()
+    let words = Words.current.margin
+    sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem)
   }
 
   /// Says once in a document what to do with Sign in hand, unless something else is being said.
@@ -78,11 +119,7 @@ extension DocumentModel {
     switch place {
     case .blank(let place):
       guard let blank = blank(at: place) else { return }
-      // It may rise above the space meant for it, as real ones do, and stands on the line.
-      mark = Mark.signature(
-        name, on: CGPoint(x: blank.area.minX + 6, y: blank.area.minY),
-        height: min(max(blank.area.height * 1.25, 24), 52),
-        width: max(blank.area.width - 12, 24))
+      mark = Mark.signature(name, along: blank)
       id = place.page
     case .point(let point, let page):
       mark = Mark.signature(name, on: point, height: 40, width: 180)
@@ -95,6 +132,15 @@ extension DocumentModel {
     if tool == .sign { tool = nil }
     unsayHowToSign()
     select(mark.id)
+  }
+}
+
+extension Mark {
+  /// It may rise above the space meant for it, as real ones do, and stands on the line.
+  fileprivate static func signature(_ name: Signature, along blank: FormBlank) -> Mark {
+    Mark.signature(
+      name, on: CGPoint(x: blank.area.minX + 6, y: blank.area.minY),
+      height: min(max(blank.area.height * 1.25, 24), 52), width: max(blank.area.width - 12, 24))
   }
 }
 

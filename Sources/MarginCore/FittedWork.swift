@@ -77,11 +77,14 @@ extension SavedWork {
       let marks = page.marks.filter { mark in size.map { mark.isUsable(on: $0) } ?? true }
       left += page.marks.count - marks.count
       // A straightened page shows a picture, and is still that page.
+      var isGone = page.isGone
       if let number = number(of: page.sheet) ?? page.original.flatMap(number), let place = pairs.places[number] {
         places[place] = all.count
         if !pairs.known.contains(number) {
           if page.isHeld {
             held.append(place)
+            // It may not be the one that was deleted, so it is in the margin, where someone sees it.
+            isGone = nil
           } else if shown != nil, marks.contains(where: \.isBlackout) {
             black.append(page.id)
           }
@@ -90,7 +93,7 @@ extension SavedWork {
       all.append(
         SavedPage(
           id: page.id, sheet: sheet, original: page.original.flatMap(moved), isHeld: page.isHeld,
-          marks: marks))
+          isGone: isGone, marks: marks))
     }
     // What the person never saw can't have been held back, and a page that is missing from a copy without a word
     // would be worse than one too many.
@@ -121,7 +124,8 @@ extension SavedWork {
     let left = try pages.compactMap { page in
       try found(page.sheet).map { sheet in
         SavedPage(
-          id: page.id, sheet: sheet, original: try page.original.flatMap(found), isHeld: page.isHeld, marks: page.marks)
+          id: page.id, sheet: sheet, original: try page.original.flatMap(found), isHeld: page.isHeld,
+          isGone: page.isGone, marks: page.marks)
       }
     }
     guard left.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }

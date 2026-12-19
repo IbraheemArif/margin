@@ -153,10 +153,15 @@ public enum MainMenu {
       words.moveUp(1), #selector(DocumentWindowController.movePagesUp(_:)), up, [.command, .option])
     menu.item(
       words.moveDown(1), #selector(DocumentWindowController.movePagesDown(_:)), down, [.command, .option])
+    menu.item(
+      words.addBlankPage, #selector(DocumentWindowController.addBlankPage(_:)), "n", [.command, .option])
+    menu.addItem(.separator())
     menu.item(words.holdBack(1), #selector(DocumentWindowController.holdBackPages(_:)), "\u{8}")
     menu.item(
       "Put Back Last", #selector(DocumentWindowController.putBackLast(_:)), "\u{8}",
       [.command, .shift])
+    menu.item(
+      words.deletePages(1), #selector(DocumentWindowController.deletePages(_:)), "\u{8}", [.command, .option])
     menu.item(words.savePages(1), #selector(DocumentWindowController.savePages(_:)))
     menu.addItem(.separator())
     menu.item("Next Page", #selector(DocumentWindowController.nextPage(_:)), down)

@@ -5,6 +5,10 @@ import PrivateStore
 /// The person's details that a blank can ask for. The names are those of the fields in the settings.
 public enum DetailKind: String, Sendable, Codable, CaseIterable {
   case name, phone, email, address, city, postcode, birthDate
+  /// Parts of the name. Unless they were saved by themselves, they are taken from it.
+  case givenName, familyName
+  /// *City, state and ZIP code* in one line. It is put together from the city and the postcode, and never saved.
+  case cityAndPostcode
 }
 
 public struct StoredSignature: Identifiable, Equatable, Sendable, Codable {
@@ -50,9 +54,10 @@ public protocol WorkKeeping: Sendable {
   func hasSetAside() async throws -> Bool
   func deleteSetAside() async throws
 
-  func details() async throws -> [DetailKind: String]
-  /// Changes these details, or with nil deletes them. Others stay, also ones the caller doesn't know.
-  func change(_ details: [DetailKind: String?]) async throws
+  /// All that were saved of each kind, with the one to offer first at the front.
+  func details() async throws -> [DetailKind: [String]]
+  /// Puts these in the place of everything of their kinds. Other kinds stay, also ones the caller doesn't know.
+  func change(_ details: [DetailKind: [String]]) async throws
   func signatures() async throws -> [StoredSignature]
   /// Puts these in the place of the ones the caller knew. Any others stay.
   func keep(_ signatures: [StoredSignature], insteadOf known: Set<StoredSignature.ID>) async throws

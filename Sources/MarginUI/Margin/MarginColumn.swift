@@ -12,6 +12,10 @@ public struct MarginColumn: View {
   private let onGo: (MarginNote.ID) -> Void
   private let onUse: (MarginNote.ID) -> Void
   private let onPutBack: (MarginNote.ID) -> Void
+  private let onDelete: (MarginNote.ID) -> Void
+  private let onChoose: (MarginNote.ID, String) -> Void
+  private let onEditDetails: () -> Void
+  private let onOffer: (MarginHead.Offer.ID) -> Void
   private let onPoint: (MarginNote.ID?) -> Void
 
   @Themed private var theme
@@ -27,7 +31,10 @@ public struct MarginColumn: View {
   public init(
     head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
-    onPutBack: @escaping (MarginNote.ID) -> Void, onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }
+    onPutBack: @escaping (MarginNote.ID) -> Void, onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
+    onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
+    onOffer: @escaping (MarginHead.Offer.ID) -> Void = { _ in },
+    onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }
   ) {
     self.head = head
     self.notes = notes
@@ -36,6 +43,10 @@ public struct MarginColumn: View {
     self.onGo = onGo
     self.onUse = onUse
     self.onPutBack = onPutBack
+    self.onDelete = onDelete
+    self.onChoose = onChoose
+    self.onEditDetails = onEditDetails
+    self.onOffer = onOffer
     self.onPoint = onPoint
   }
 
@@ -85,7 +96,7 @@ public struct MarginColumn: View {
             .frame(width: Measure.margin + Measure.arrowReach, height: size.height)
             .offset(x: -Measure.arrowReach)
           }
-        HeadView(head: head)
+        HeadView(head: head, onOffer: onOffer)
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
@@ -131,6 +142,8 @@ public struct MarginColumn: View {
             note: note, isActive: note.id == active, height: place.height,
             onGo: { act(onGo, note.id) },
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },
+            onDelete: { act(onDelete, note.id) },
+            onChoose: { onChoose(note.id, $0) }, onEditDetails: onEditDetails,
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()
@@ -163,6 +176,7 @@ public struct MarginColumn: View {
 
   private var headHeight: CGFloat {
     14 + (29 * theme.displayScale).rounded() + 5 + theme.line(18) + 16
+      + (head.offers.isEmpty ? 0 : theme.line(28) + 10)
   }
 
   private var footHeight: CGFloat { 48 + theme.line(34) }
@@ -198,9 +212,38 @@ private struct NotesWindow: View {
 /// Stays at the top while the notes go under it.
 private struct HeadView: View {
   let head: MarginHead
+  let onOffer: (MarginHead.Offer.ID) -> Void
   @Themed private var theme
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      lines
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits([.isHeader, .updatesFrequently])
+      if !head.offers.isEmpty {
+        HStack(spacing: 8) {
+          ForEach(head.offers) { offer in
+            MarginButton(offer.title, kind: .outlineOnGreen, size: .small) { onOffer(offer.id) }
+          }
+        }
+        .transition(.opacity)
+      }
+    }
+    .padding(.top, 14)
+    .padding(.leading, Measure.noteLeading)
+    .padding(.trailing, 14)
+    .frame(width: Measure.margin, alignment: .topLeading)
+    .frame(maxHeight: .infinity, alignment: .top)
+    // Notes that have gone under the head can't be pressed through it.
+    .contentShape(Rectangle())
+    .onTapGesture {}
+    .animation(theme.animation(.hover), value: head)
+    // It lies over the notes, and would be read after them.
+    .accessibilityElement(children: .contain)
+    .accessibilitySortPriority(1)
+  }
+
+  private var lines: some View {
     VStack(alignment: .leading, spacing: 5) {
       DisplayLine(head.title, type: .margin)
         .foregroundStyle(theme.text.color)
@@ -215,19 +258,6 @@ private struct HeadView: View {
         .id(head.detail)
         .transition(.opacity)
     }
-    .padding(.top, 14)
-    .padding(.leading, Measure.noteLeading)
-    .padding(.trailing, 14)
-    .frame(width: Measure.margin, alignment: .topLeading)
-    .frame(maxHeight: .infinity, alignment: .top)
-    // Notes that have gone under the head can't be pressed through it.
-    .contentShape(Rectangle())
-    .onTapGesture {}
-    .animation(theme.animation(.hover), value: head)
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits([.isHeader, .updatesFrequently])
-    // It lies over the notes, and would be read after them.
-    .accessibilitySortPriority(1)
   }
 }
 
