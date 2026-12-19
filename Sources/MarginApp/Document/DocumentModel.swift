@@ -110,6 +110,16 @@ public final class DocumentModel {
   @ObservationIgnored var blanksAreAsked = false
   /// The pad is open because every line is to be signed.
   @ObservationIgnored var signsAll = false
+  /// What is being put on the pages one after another, see `walk`.
+  @ObservationIgnored var stepsLeft: [WalkStep] = []
+  @ObservationIgnored var walking: Task<Void, Never>?
+  @ObservationIgnored var walkDone: (@MainActor () -> Void)?
+  /// One of the saved things, until someone clicks where it should go.
+  public internal(set) var carried: SavedThing.ID?
+  /// Whether someone opened or closed what lies at the foot of the margin.
+  var shelfChoice: Bool?
+  /// One that is being dragged.
+  @ObservationIgnored var dragged: SavedThing.ID?
   /// Pages that are so clearly forms that nobody has to ask first.
   @ObservationIgnored var clearForms: Set<Page.ID> = []
   /// Pages whose blanks nobody looked for yet, because that takes a moment.
@@ -304,6 +314,7 @@ public final class DocumentModel {
     endTyping()
     self.tool = tool
     if tool == .fill || tool == .sign { askForBlanks() }
+    putAwayCarried()
     if tool != nil { selectedMarks = [] }
     switch tool {
     // Words that are selected wait for the highlighter, which may only be chosen next.
@@ -459,8 +470,14 @@ public protocol DeskShowing: AnyObject {
   func sees(_ page: Page.ID) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
+  /// Whether the paper is still on its way somewhere.
+  var isMoving: Bool { get }
+  /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.
+  func write(_ mark: Mark, on page: Page.ID, for duration: Double) async
   /// The keys go to the paper from now on, or to the text that is being typed there.
   func takeKeyboard()
+  /// Puts words into the text that is being typed, where the caret is.
+  func insert(_ text: String)
 }
 
 /// Which page it is, and what it shows before anything is marked on it.

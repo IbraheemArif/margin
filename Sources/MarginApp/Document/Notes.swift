@@ -138,7 +138,7 @@ extension DocumentModel {
     }
     return MarginHead(
       title: words.leftToFill(count),
-      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: headOffers)
+      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint))
   }
 
   // MARK: What the notes do

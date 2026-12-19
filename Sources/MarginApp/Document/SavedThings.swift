@@ -1,0 +1,170 @@
+import CoreGraphics
+import Foundation
+import MarginCore
+import MarginUI
+
+// What lies at the foot of the margin, and putting it on a page.
+
+extension DocumentModel {
+  private static let today = "today"
+
+  /// Today's date, the signatures, and everything the person has saved. What the blank in hand asks for comes first.
+  public var savedThings: [SavedThing] {
+    let blank = activeBlank.flatMap(blank(at:))
+    let words = Words.current
+    var things = [
+      SavedThing(
+        id: Self.today, kind: .today, name: words.shelf.today, value: TodaysDate.spoken(), isWanted: blank?.date != nil)
+    ]
+    things += person.signatures.enumerated().map { index, signature in
+      SavedThing(
+        id: "signature " + signature.id.uuidString, kind: .signature(signature.strokes),
+        name: words.signature.keptName(index + 1), value: "", isWanted: blank?.kind == .signature)
+    }
+    for kind in DetailKind.saved {
+      // Parts of a name are offered where they are asked for, and would only be in the way otherwise.
+      let values = blank?.detail == kind ? person.values(for: kind) : person.every[kind] ?? []
+      things += values.filter { !$0.isEmpty }.map { value in
+        SavedThing(
+          id: "\(kind.rawValue) \(value)", kind: .detail, name: kind.name, value: value, isWanted: blank?.detail == kind
+        )
+      }
+    }
+    return things.filter(\.isWanted) + things.filter { !$0.isWanted }
+  }
+
+  /// Open where something is to be filled in, unless someone has said otherwise.
+  public var shelfIsOpen: Bool {
+    shelfChoice ?? (tool == .fill || tool == .sign || tool == .text || carried != nil)
+  }
+
+  /// It was pressed. It goes where the person is typing, or else waits for a click on the page.
+  func takeSaved(_ id: SavedThing.ID) {
+    guard let thing = savedThings.first(where: { $0.id == id }) else { return }
+    if carried == id { return putAwayCarried() }
+    if case .signature = thing.kind {
+      if let name = signature(of: id) { person.prefer(name) }
+      if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place)) }
+    }
+    if let typing, thing.kind != .signature([]) {
+      switch typing.target {
+      case .blank(let place):
+        if let value = value(of: thing, in: place) {
+          remember(thing)
+          write(value, in: place)
+          if !goToNextWaiting() { endTyping() }
+          return
+        }
+      case .text:
+        desk?.insert(thing.value)
+        return
+      }
+    }
+    endTyping()
+    select(nil)
+    tool = nil
+    askForBlanks()
+    carried = id
+    say(Words.current.shelf.whereToPut, id: Self.carrying)
+    desk?.handChanged()
+  }
+
+  func putAwayCarried() {
+    guard carried != nil else { return }
+    carried = nil
+    unsay(Self.carrying)
+    desk?.handChanged()
+  }
+  private static let carrying = "carrying"
+
+  /// Puts it down where someone clicked or let go of it. On a blank it fills it, and anywhere else it stands there as a
+  /// text or a signature of its own.
+  ///
+  /// - Returns: Whether anything was put there.
+  @discardableResult
+  func putDown(_ id: SavedThing.ID, at point: CGPoint, on page: Page) -> Bool {
+    putAwayCarried()
+    guard let thing = savedThings.first(where: { $0.id == id }) else { return false }
+    let place = blankPlace(at: point, on: page, for: thing)
+    if case .signature = thing.kind {
+      guard let name = signature(of: id) else { return false }
+      person.prefer(name)
+      sign(place.map(SignPlace.blank) ?? .point(CGPoint(x: point.x - 60, y: point.y - 12), page: page.id))
+      return true
+    }
+    if let place, let value = value(of: thing, in: place) {
+      remember(thing)
+      blanksAreAsked = true
+      write(value, in: place)
+      tool = .fill
+      desk?.handChanged()
+      return true
+    }
+    let text = thing.kind == .today ? today(near: point, on: page) : thing.value
+    let size = CGFloat(inHand.text.size)
+    let mark = Mark.text(text, at: CGPoint(x: point.x, y: point.y + size * 0.7), on: page, size: size)
+    remember(thing)
+    endTyping()
+    add(Mark(mark.kind, ink: inHand.text.colour?.ink), to: page.id)
+    return true
+  }
+
+  /// The blank under a point that takes it, also one that isn't shown.
+  func blankPlace(at point: CGPoint, on page: Page, for thing: SavedThing) -> BlankPlace? {
+    let ignored = blankChanges.ignored[page.id] ?? []
+    let all = (blanks[page.id] ?? []).filter { !ignored.contains($0.id) } + (blankChanges.added[page.id] ?? [])
+    let isSignature = if case .signature = thing.kind { true } else { false }
+    return all.filter { blank in
+      blank.area.insetBy(dx: -4, dy: -6).contains(point) && blank.kind != .tick
+        && (blank.kind == .signature) == isSignature
+    }.min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
+      .map { BlankPlace(page: page.id, blank: $0.id) }
+  }
+
+  private func signature(of id: SavedThing.ID) -> StoredSignature.ID? {
+    person.signatures.first { "signature " + $0.id.uuidString == id }?.id
+  }
+
+  private func value(of thing: SavedThing, in place: BlankPlace) -> String? {
+    guard let blank = blanks[place.page]?.first(where: { $0.id == place.blank }) ?? blank(at: place) else { return nil }
+    guard thing.kind == .today else { return thing.value }
+    return today(in: blank, at: place)
+  }
+
+  /// The way the words beside it ask for a date, such as *YYYY-MM-DD*, or else with the name of the month.
+  private func today(near point: CGPoint, on page: Page) -> String {
+    let near = CGRect(x: point.x - 230, y: point.y - 22, width: 320, height: 58)
+    let words = texts.words(on: page).filter { $0.area.intersects(near) }.map(\.text).joined(separator: " ")
+    var blank = FormBlank(id: "", kind: .line, area: near, name: "")
+    blank.date = DateAsked(label: "", printed: words)
+    return TodaysDate.ways(toFill: blank).first ?? TodaysDate.spoken()
+  }
+
+  /// The one used last comes first the next time.
+  private func remember(_ thing: SavedThing) {
+    guard thing.kind == .detail,
+      let kind = DetailKind.saved.first(where: { thing.id == "\($0.rawValue) \(thing.value)" })
+    else { return }
+    person.prefer(thing.value, as: kind)
+  }
+}
+
+extension DetailKind {
+  /// Those that are kept, in the order people write them.
+  static let saved: [DetailKind] = [
+    .name, .givenName, .familyName, .address, .city, .postcode, .phone, .email, .birthDate,
+  ]
+
+  var name: String {
+    let words = Words.current.details
+    return switch self {
+    case .name, .givenName, .familyName: words.name
+    case .address, .cityAndPostcode: words.address
+    case .city: words.city
+    case .postcode: words.postcode
+    case .phone: words.phone
+    case .email: words.email
+    case .birthDate: words.birthDate
+    }
+  }
+}

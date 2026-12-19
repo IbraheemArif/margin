@@ -78,10 +78,11 @@ struct MarginPart: View {
   let model: DocumentModel
   let state: MarginState
   let place: DeskPlace
+  @State private var shelf: CGFloat = 0
 
   var body: some View {
     MarginColumn(
-      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll,
+      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll, foot: shelf,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }
@@ -96,9 +97,27 @@ struct MarginPart: View {
       onChoose: { if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place, $1) } },
       onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onIgnore: { if case .blank(let place) = state.targets[$0] { model.ignore(place) } },
-      onOffer: { model.take($0) },
       onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) }
     )
+    .overlay(alignment: .bottomLeading) {
+      SavedShelf(
+        things: model.savedThings, offers: model.headOffers, carried: model.carried, isOpen: model.shelfIsOpen,
+        onOpen: { model.shelfChoice = $0 }, onTake: { model.takeSaved($0) },
+        onDrag: { id in
+          model.dragged = id
+          let value = model.savedThings.first { $0.id == id }?.value ?? ""
+          return NSItemProvider(object: (value.isEmpty ? " " : value) as NSString)
+        },
+        onOffer: { model.take($0) },
+        onEdit: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) }
+      )
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        shelf = $0
+      }
+      .padding(.leading, Measure.arrowReach)
+    }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }

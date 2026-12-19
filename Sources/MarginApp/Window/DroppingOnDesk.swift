@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 extension DocumentStage {
   func takeFiles() {
     registerForDraggedTypes(
-      [.fileURL, .pdf, .png, .tiff]
+      [.fileURL, .pdf, .png, .tiff, .string]
         + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
   }
 
@@ -20,23 +20,65 @@ extension DocumentStage {
   override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
     // Under one of our sheets the document stays as it is. Pages carried out of the strip offer no
     // copy to this app.
-    guard model.sheet == nil, sender.draggingSourceOperationMask.contains(.copy) else {
+    let isSaved = carriesSaved(sender)
+    guard model.sheet == nil, sender.draggingSourceOperationMask.contains(.copy), isSaved || hasFiles(sender) else {
       desk.showDrop(at: nil)
       return []
     }
+    if isSaved { return overPage(sender) }
     desk.scrollNearEdge(
       at: CGPoint(x: desk.viewport.width / 2, y: convert(sender.draggingLocation, from: nil).y))
     desk.showDrop(at: gap(sender))
     return .copy
   }
 
-  override func draggingExited(_ sender: (any NSDraggingInfo)?) { desk.showDrop(at: nil) }
-  override func draggingEnded(_ sender: any NSDraggingInfo) { desk.showDrop(at: nil) }
+  override func draggingExited(_ sender: (any NSDraggingInfo)?) {
+    desk.showDrop(at: nil)
+    if model.dragged != nil { model.point(to: nil) }
+  }
+  override func draggingEnded(_ sender: any NSDraggingInfo) {
+    desk.showDrop(at: nil)
+    if model.dragged != nil { model.point(to: nil) }
+    model.dragged = nil
+  }
+
+  // MARK: Something that was saved
+
+  /// Only what was taken from the foot of this margin. Words from elsewhere mean nothing to the paper.
+  private func carriesSaved(_ sender: any NSDraggingInfo) -> Bool {
+    model.dragged != nil && sender.draggingPasteboard.types?.contains(.string) == true
+  }
+
+  private func hasFiles(_ sender: any NSDraggingInfo) -> Bool {
+    let kinds: Set<NSPasteboard.PasteboardType> = [.fileURL, .pdf, .png, .tiff]
+    let promises = Set(NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
+    return !kinds.union(promises).isDisjoint(with: sender.draggingPasteboard.types ?? [])
+  }
+
+  /// Lights the blank it would go into.
+  private func overPage(_ sender: any NSDraggingInfo) -> NSDragOperation {
+    desk.scrollNearEdge(
+      at: convert(sender.draggingLocation, from: nil).applying(.init(translationX: -Measure.strip, y: 0)))
+    guard let (point, page) = desk.paper(at: sender.draggingLocation), let id = model.dragged,
+      let thing = model.savedThings.first(where: { $0.id == id })
+    else {
+      model.point(to: nil)
+      return []
+    }
+    model.point(to: model.blankPlace(at: point, on: page, for: thing).map(NoteTarget.blank))
+    return .copy
+  }
 
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     let index = gap(sender)
     desk.showDrop(at: nil)
     guard model.sheet == nil else { return false }
+    if carriesSaved(sender) {
+      guard let id = model.dragged, let (point, page) = desk.paper(at: sender.draggingLocation) else { return false }
+      model.dragged = nil
+      model.point(to: nil)
+      return model.putDown(id, at: point, on: page)
+    }
     return DroppedFiles.read(sender.draggingPasteboard) { [model] in
       model.insert(dropped: $0, at: index)
     }
@@ -48,6 +90,18 @@ extension DocumentStage {
 }
 
 extension DeskController {
+  /// The place on a page under a point of the window. Nil beside the paper and under what lies over it.
+  func paper(at window: CGPoint) -> (point: CGPoint, page: Page)? {
+    let place = view.convert(window, from: nil)
+    guard place.x - origin.x < layout.marginLeft(scrolled: origin.x), let index = layout.nearestPage(to: place.y) else {
+      return nil
+    }
+    let sheet = layout.sheets[index]
+    let page = model.packet.pages[index]
+    let point = sheet.onPage(place)
+    return CGRect(origin: .zero, size: page.size).contains(point) ? (point, page) : nil
+  }
+
   /// The line where pages would go, or nil for none.
   func showDrop(at index: Int?) {
     overlay.showDrop(

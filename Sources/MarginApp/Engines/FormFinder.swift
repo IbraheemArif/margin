@@ -27,8 +27,16 @@ struct FormFinder: FormReading {
     do {
       guard let known = try await known(page, withScans: isAsked) else { return FormPage([]) }
       let found = known.reading.blanks.filter { $0.confidence >= Self.shown }
-      return FormPage(
-        found.map { blank(from: $0, on: page, atDates: known.atDates) }, isClearlyForm: known.reading.canBeFilledIn)
+      var blanks = found.map { blank(from: $0, on: page, atDates: known.atDates) }
+      if found.count >= 3, let words = try? await PDFKitReader().words(on: page), !words.isEmpty,
+        let room = LabelledRoom(page)
+      {
+        blanks += room.blanks(among: words, besides: blanks.map(\.area))
+        blanks.sort { a, b in
+          abs(a.area.midY - b.area.midY) > 7 ? a.area.midY > b.area.midY : a.area.minX < b.area.minX
+        }
+      }
+      return FormPage(blanks, isClearlyForm: known.reading.canBeFilledIn)
     } catch FormReadingError.isScan {
       return FormPage([], isLeftOut: true)
     } catch is FormReadingError {

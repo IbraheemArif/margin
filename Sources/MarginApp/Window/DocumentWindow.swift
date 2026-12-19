@@ -59,6 +59,11 @@ public final class DocumentWindow: NSWindow {
 
   public override func sendEvent(_ event: NSEvent) {
     if isLeftOver(event) { return }
+    if event.type == .leftMouseDown || event.type == .keyDown, let model = controller?.model, model.isWalking {
+      model.hurry()
+      // The key only said that nobody wants to watch.
+      if event.type == .keyDown { return }
+    }
     if event.type == .leftMouseDown { controller?.pressed(pressedPart) }
     if event.type == .keyDown, event.keyCode == 53, controller?.desk?.callOffDrag() == true { return }
     if event.type == .keyDown, event.specialKey == .tab || event.specialKey == .backTab,

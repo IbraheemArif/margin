@@ -214,6 +214,7 @@ extension DocumentModel {
 extension DocumentModel {
   /// Returns when everything up to now is safe, with the picture for the list of recent documents.
   func settle() async throws {
+    hurry()
     rememberPlace()
     await finishCover?()
     // For one or two pages this is over long before. For hundreds nobody should wait.

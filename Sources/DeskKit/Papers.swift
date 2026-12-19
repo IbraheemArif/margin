@@ -76,8 +76,13 @@ public enum Papers {
       guard number == 1 else { return }
       paper.write("Sign within border", .plain(10), at: (230, 420))
       paper.box(CGRect(x: 120, y: 430, width: 320, height: 60), columns: 1)
-      paper.write("Date (YYYY-MM-DD)", .plain(9), at: (54, 530))
-      paper.box(CGRect(x: 54, y: 536, width: 150, height: 24), columns: 1)
+      // One wide cell for two things, and nothing between them but a short stroke.
+      paper.box(CGRect(x: 120, y: 500, width: 320, height: 44), columns: 1)
+      paper.write("Date (YYYY-MM-DD)", .plain(9), at: (123, 511))
+      paper.write("Signed at", .plain(9), at: (222, 511))
+      paper.box(CGRect(x: 217, y: 516, width: 0.5, height: 28), columns: 1)
+      paper.write("City", .plain(8), at: (222, 541))
+      paper.write("Prov./Terr./State", .plain(8), at: (368, 541))
     }
   }
 

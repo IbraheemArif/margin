@@ -58,11 +58,13 @@ extension WindowTests {
   func fillInAll() async throws {
     try await Desk.work(.form) { desk in
       let model = desk.model
-      #expect(model.head.offers.contains { $0.id == .fillIn })
+      #expect(model.headOffers.contains { $0.id == .fillIn })
       model.take(.fillIn)
+      #expect(model.isWalking, "one sees each of them being written")
+      #expect(desk.hand.wait(20) { !model.isWalking })
       let answers = model.packet.pages[0].marks.compactMap(\.answer?.value)
       #expect(answers.count > 2 && answers.contains("Nora Ellis"), "\(answers)")
-      #expect(!model.head.offers.contains { $0.id == .fillIn })
+      #expect(!model.headOffers.contains { $0.id == .fillIn })
       model.undo()
       #expect(model.packet.pages[0].marks.isEmpty)
     }
@@ -101,8 +103,12 @@ extension WindowTests {
       model.choose(.sign)
       #expect(hand.wait(20) { model.linesToSign.count == 2 })
       #expect(model.datesToSign.count == 2)
-      #expect(model.head.offers.contains { $0.title == "Sign and date all 2" })
+      #expect(model.headOffers.contains { $0.title == "Sign and date all 2" })
       model.take(.sign)
+      #expect(model.isWalking && model.packet.pages[0].marks.isEmpty)
+      // Whoever doesn't want to wait presses anything.
+      hand.press(.escape)
+      #expect(!model.isWalking)
       let marks = model.packet.pages[0].marks
       let names = marks.count {
         if case .signature = $0.kind { true } else { false }

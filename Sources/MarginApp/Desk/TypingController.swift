@@ -7,6 +7,12 @@ import MarginUI
 final class TypingController {
   private unowned let desk: DeskController
   private var view: TypingView?
+
+  /// As if it had been typed where the caret is.
+  func insert(_ text: String) {
+    guard let view else { return }
+    view.insertText(fitting(text), replacementRange: view.selectedRange())
+  }
   /// What is being typed now, to see when it becomes something else.
   private var current: Typing?
   /// The end of the selection that stays when Shift and a key change it.

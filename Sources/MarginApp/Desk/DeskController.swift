@@ -154,12 +154,12 @@ public final class DeskController: NSObject, DeskShowing {
     let pages = model.packet.pages
     let page = model.currentPage.flatMap { model.page($0) } ?? pages.first
     return rule.zoom(
-      widest: pages.map(\.size.width).max() ?? 612, page: page?.size ?? .zero, viewport: viewport)
+      widest: model.usualWidth, page: page?.size ?? .zero, viewport: viewport)
   }
 
   func makeLayout(zoom: CGFloat) -> DeskLayout {
     DeskLayout(
-      pages: model.packet.pages.map { ($0.id, $0.size) }, zoom: zoom, viewport: viewport,
+      pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, zoom: zoom, viewport: viewport,
       pixels: pixels)
   }
 
@@ -242,6 +242,8 @@ public final class DeskController: NSObject, DeskShowing {
     accessibility.changed()
     showPointer()
   }
+
+  public func insert(_ text: String) { typing.insert(text) }
 
   public func typedTextChanged() { typing.takeFromModel() }
 

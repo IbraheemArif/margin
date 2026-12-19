@@ -113,6 +113,10 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
 
+- Everything that was saved lies at the foot of the margin, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for comes first and is lit.
+- What is done at once is written out place by place, and the paper goes to each of them. A press or a key does the rest at once.
+- The pages of the document itself decide how wide the paper is. A wider one among them is shown smaller, so that the margin never lies on a page.
+
 ## Covering and whiting out
 
 - *White out* covers with the colour of the paper around it, and what is written there later lies on it. What was there is gone from the copy, just like under black.

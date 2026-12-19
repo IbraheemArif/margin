@@ -314,6 +314,11 @@ extension Words {
     links: Links(
       openQuestion: "Open this link in your browser?", open: "Open", nowOn: { "This is page \($0)." },
       back: { "Back to page \($0)" }),
+    shelf: Shelf(
+      title: "Yours", open: "open", closed: "closed", edit: "Edit", add: "Add",
+      empty: "Save your name, address and phone number once, and drag them onto any page.", today: "Today",
+      help: { "\($0): drag it onto the page, or click it and then the place" },
+      whereToPut: "Click where it should go."),
     blanks: Blanks(line: "Empty line", box: "Box to tick", signature: "Your signature"),
     goToPage: GoToPage(
       title: "Go to a page.",

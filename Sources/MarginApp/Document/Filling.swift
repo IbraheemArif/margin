@@ -347,8 +347,19 @@ extension DocumentModel {
     guard !all.isEmpty else { return }
     tool = .fill
     let gesture = Packet.Gesture()
-    for (place, value) in all { fill(place, with: value, during: gesture) }
-    sayDone(Words.current.margin.filledIn(all.count))
+    walk(all.compactMap { step(filling: $0.place, with: $0.value, during: gesture) }) { [weak self] in
+      self?.sayDone(Words.current.margin.filledIn(all.count))
+    }
+  }
+
+  func step(filling place: BlankPlace, with value: String, during gesture: Packet.Gesture) -> WalkStep? {
+    guard let page = page(place.page), let blank = blank(at: place) else { return nil }
+    let set = engines.forms.placement(of: value, in: blank, on: page)
+    guard let letters = set.place else { return nil }
+    let answer = Answer(value, place: letters, area: set.area ?? blank.area, blank: blank.id)
+    return WalkStep(page: place.page, mark: Mark(.answer(answer))) { [weak self] in
+      self?.fill(place, with: value, during: gesture)
+    }
   }
 
   /// Undo is offered with it, because nobody looked at each of them first.
@@ -378,7 +389,7 @@ extension DocumentModel {
   }
 
   /// Today's date with the name of the month if there is room for it, and shorter before its letters get smaller.
-  private func today(in blank: FormBlank, at place: BlankPlace) -> String? {
+  func today(in blank: FormBlank, at place: BlankPlace) -> String? {
     guard let page = page(place.page) else { return nil }
     func size(_ text: String) -> CGFloat? {
       guard case .letters(_, let size, _) = engines.forms.placement(of: text, in: blank, on: page).place

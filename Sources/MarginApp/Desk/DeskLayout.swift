@@ -54,15 +54,18 @@ public struct DeskLayout: Equatable, Sendable {
   /// Under the last page, so that the tray never has to cover its foot.
   static let foot: CGFloat = 112
 
-  /// - Parameter pixels: How many pixels of the screen make a point.
+  /// - Parameters:
+  ///   - usual: How wide the pages of this document are. One that is wider, such as a plan among letters, is shown
+  ///     smaller, or it would push all the others under the margin. Without it, the widest page decides.
+  ///   - pixels: How many pixels of the screen make a point.
   public init(
-    pages: [(id: Page.ID, size: CGSize)], zoom: CGFloat, viewport: CGSize, pixels: CGFloat = 2
+    pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, zoom: CGFloat, viewport: CGSize, pixels: CGFloat = 2
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
     self.viewport = viewport
     paperTop = Self.paperTop(for: viewport.height)
-    let widest = pages.map(\.size.width).max() ?? 612
+    let widest = usual ?? pages.map(\.size.width).max() ?? 612
     paperWidth = whole(widest * zoom)
 
     // The paper and the margin are centred together in what the small pages leave. When they don't
@@ -76,6 +79,7 @@ public struct DeskLayout: Equatable, Sendable {
     paperRight = right
     var top = paperTop
     sheets = pages.map { page in
+      let zoom = zoom * min(widest / max(page.size.width, 1), 1)
       let size = CGSize(
         width: max(whole(page.size.width * zoom), 1), height: max(whole(page.size.height * zoom), 1)
       )

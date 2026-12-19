@@ -16,8 +16,8 @@ public struct MarginColumn: View {
   private let onChoose: (MarginNote.ID, String) -> Void
   private let onEditDetails: () -> Void
   private let onIgnore: (MarginNote.ID) -> Void
-  private let onOffer: (MarginHead.Offer.ID) -> Void
   private let onPoint: (MarginNote.ID?) -> Void
+  private let foot: CGFloat
 
   @Themed private var theme
   @State private var measure = NoteMeasure()
@@ -28,14 +28,15 @@ public struct MarginColumn: View {
   ///   - active: The note for the blank being filled.
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view. Negative while
   ///     the paper starts further down. It is followed exactly and never animated.
+  ///   - foot: How much of it is covered at its lower end.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
-    head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
+    head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0, foot: CGFloat = 0,
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
-    onPutBack: @escaping (MarginNote.ID) -> Void, onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
+    onPutBack: @escaping (MarginNote.ID) -> Void,
+    onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
     onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
-    onOffer: @escaping (MarginHead.Offer.ID) -> Void = { _ in },
     onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }
   ) {
     self.head = head
@@ -49,8 +50,8 @@ public struct MarginColumn: View {
     self.onChoose = onChoose
     self.onEditDetails = onEditDetails
     self.onIgnore = onIgnore
-    self.onOffer = onOffer
     self.onPoint = onPoint
+    self.foot = foot
   }
 
   /// Where the small sheet of a page held back lies, from the top left of this view, for `PageFlight`.
@@ -80,7 +81,8 @@ public struct MarginColumn: View {
       }
       // The first page's top edge is the highest place, unless the document starts below the head.
       let places = NoteLayout.places(for: items, active: active)
-      let hidden = hidden(places, height: size.height)
+      let free = max(size.height - foot, 1)
+      let hidden = hidden(places, height: free)
 
       ZStack(alignment: .topLeading) {
         // The margin lies a little above the desk on its other side.
@@ -90,16 +92,16 @@ public struct MarginColumn: View {
           .allowsHitTesting(false)
           .accessibilityHidden(true)
         MarginGround(paperTop: -scroll)
-        visibleNotes(places, height: size.height)
+        visibleNotes(places, height: free)
           .mask(alignment: .topLeading) {
             NotesWindow(
               head: headHeight, foot: hidden.above.isEmpty && hidden.below.isEmpty ? 0 : footHeight,
               isSoft: !theme.reducesTransparency
             )
-            .frame(width: Measure.margin + Measure.arrowReach, height: size.height)
+            .frame(width: Measure.margin + Measure.arrowReach, height: free)
             .offset(x: -Measure.arrowReach)
           }
-        HeadView(head: head, onOffer: onOffer)
+        HeadView(head: head)
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
@@ -108,7 +110,7 @@ public struct MarginColumn: View {
           onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }
         )
         .frame(height: footHeight)
-        .frame(maxHeight: .infinity, alignment: .bottom)
+        .frame(height: free, alignment: .bottom)
       }
       .frame(width: Measure.margin, height: size.height, alignment: .topLeading)
       .offset(x: Measure.arrowReach)
@@ -180,7 +182,6 @@ public struct MarginColumn: View {
 
   private var headHeight: CGFloat {
     14 + (29 * theme.displayScale).rounded() + 5 + theme.line(18) + 16
-      + (head.offers.isEmpty ? 0 : theme.line(28) + 10)
   }
 
   private var footHeight: CGFloat { 48 + theme.line(34) }
@@ -216,7 +217,6 @@ private struct NotesWindow: View {
 /// Stays at the top while the notes go under it.
 private struct HeadView: View {
   let head: MarginHead
-  let onOffer: (MarginHead.Offer.ID) -> Void
   @Themed private var theme
 
   var body: some View {
@@ -224,14 +224,6 @@ private struct HeadView: View {
       lines
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits([.isHeader, .updatesFrequently])
-      if !head.offers.isEmpty {
-        HStack(spacing: 8) {
-          ForEach(head.offers) { offer in
-            MarginButton(offer.title, kind: .outlineOnGreen, size: .small) { onOffer(offer.id) }
-          }
-        }
-        .transition(.opacity)
-      }
     }
     .padding(.top, 14)
     .padding(.leading, Measure.noteLeading)

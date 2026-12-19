@@ -75,6 +75,68 @@ extension WindowTests {
     }
   }
 
+  @Test("A date that shares its cell with something else is found, and so is the place beside it")
+  func sharedCell() async throws {
+    try await office { hand in
+      let model = hand.model
+      model.choose(.fill)
+      #expect(hand.wait(20) { model.allBlanks.contains { $0.blank.date != nil } })
+      let blanks = model.allBlanks.map(\.blank)
+      let date = try #require(blanks.first { $0.name == "Date (YYYY-MM-DD)" })
+      let city = try #require(blanks.first { $0.name == "City" })
+      #expect(date.area.maxX < 218 && city.area.minX > 218 && city.area.maxX < 370 && city.detail == .city)
+      #expect(TodaysDate.ways(toFill: date).first?.wholeMatch(of: /\d{4}-\d{2}-\d{2}/) != nil)
+    }
+  }
+
+  @Test("A wide page among others is shown smaller, and the margin lies on none of them")
+  func wideAmongOthers() async throws {
+    try await office { hand in
+      let model = hand.model
+      let before = hand.desk.layout.sheets[0].frame.width
+      let wide = FileManager.default.temporaryDirectory.appending(path: "wide-\(UUID().uuidString).pdf")
+      try SourceFile.blank(CGSize(width: 1_400, height: 800)).contents.write(to: wide)
+      defer { try? FileManager.default.removeItem(at: wide) }
+      model.insert([wide], at: 1)
+      #expect(hand.wait { model.packet.pages.count == 3 })
+      hand.settle(0.5)
+      let layout = hand.desk.layout
+      #expect(layout.sheets.allSatisfy { $0.frame.maxX <= layout.marginLeft(scrolled: 0) + 0.5 })
+      #expect(abs(layout.sheets[1].frame.width - before) < 1 && layout.sheets[0].frame.width == before)
+      #expect(!hand.desk.isWide)
+    }
+  }
+
+  @Test("A saved thing is put where someone clicks, in a blank if there is one")
+  func shelf() async throws {
+    try await office { hand in
+      let model = hand.model
+      let id = model.packet.pages[0].id
+      #expect(hand.wait { model.savedThings.contains { $0.name == "Address" } })
+      let address = try #require(model.savedThings.first { $0.name == "Address" })
+      model.takeSaved(address.id)
+      #expect(model.carried == address.id && model.message?.title == "Click where it should go.")
+      hand.press(.escape)
+      #expect(model.carried == nil && model.message == nil)
+
+      // On empty paper it is a text of its own.
+      model.takeSaved(address.id)
+      hand.click(hand.onPage(0, 400, 200))
+      #expect(model.page(id)?.marks.map { $0.note?.text } == [address.value] && model.carried == nil)
+
+      // In a blank it is the answer, and today's date is written the way the page asks for it.
+      model.choose(.fill)
+      #expect(hand.wait(20) { model.allBlanks.contains { $0.blank.date != nil } })
+      model.takeSaved("today")
+      hand.click(hand.onPage(0, 160, 530))
+      #expect(model.page(id)?.marks.compactMap(\.answer?.value).first?.hasPrefix("20") == true)
+      let name = try #require(model.savedThings.first { $0.id.hasPrefix("signature") })
+      let page = try #require(model.page(id))
+      #expect(model.putDown(name.id, at: CGPoint(x: 280, y: 792 - 460), on: page))
+      #expect(model.linesToSign.isEmpty)
+    }
+  }
+
   @Test("What is whited out can be written on")
   func whiteOut() async throws {
     try await office { hand in

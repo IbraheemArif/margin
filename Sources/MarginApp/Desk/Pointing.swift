@@ -146,7 +146,9 @@ extension DeskController {
   func click(_ click: Press.Click, at point: DeskPoint) {
     switch click {
     case .nothing, .asDrag: break
+    case .putDown: if let id = model.carried { model.putDown(id, at: point.point, on: point.page) }
     case .letGo:
+      model.putAwayCarried()
       model.endTyping()
       model.select(nil)
     case .pick(let mark): model.select(mark)
@@ -213,6 +215,7 @@ extension DeskController {
 
   func escape() {
     if callOffDrag() { return }
+    if model.carried != nil { return model.putAwayCarried() }
     if model.typing != nil || model.activeBlank != nil {
       model.endTyping()
     } else if !model.selectedMarks.isEmpty || model.wordSelection != nil

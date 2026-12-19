@@ -5,7 +5,7 @@ extension Blank.Purpose {
   ///
   /// The app offers a person's own details from this, so every doubt counts against it: a name is only theirs if
   /// no word of the label speaks of anyone or anything else.
-  init?(label: String) {
+  package init?(label: String) {
     let all = Self.words(in: label)
     guard !all.isEmpty, all.count <= 14 else { return nil }
     // `Address (number, street, town)` asks for what stands in front, and what stands in brackets says how. In

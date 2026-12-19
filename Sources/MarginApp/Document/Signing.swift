@@ -72,16 +72,31 @@ extension DocumentModel {
     signsAll = false
     let (lines, dates) = (linesToSign, datesToSign)
     let gesture = Packet.Gesture()
-    for line in lines {
-      guard let blank = blank(at: line), let page = page(line.page) else { continue }
+    var steps = lines.compactMap { line -> (area: CGRect, step: WalkStep)? in
+      guard let blank = blank(at: line), let page = page(line.page) else { return nil }
       let mark = Mark.signature(name, along: blank).whole(on: page.size)
-      change { try $0.add(mark, to: page.id, during: gesture) }
+      let step = WalkStep(page: page.id, mark: mark) { [weak self] in
+        self?.change { try $0.add(mark, to: page.id, during: gesture) }
+      }
+      return (blank.area, step)
     }
-    for (place, value) in dates { fill(place, with: value, during: gesture) }
+    steps += dates.compactMap { place, value in
+      guard let area = blank(at: place)?.area else { return nil }
+      return step(filling: place, with: value, during: gesture).map { (area, $0) }
+    }
     if tool == .sign { tool = nil }
     unsayHowToSign()
-    let words = Words.current.margin
-    sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem)
+    // From the top to the bottom, with each date after the name it belongs to.
+    let order = steps.sorted { a, b in
+      let (first, second) = (packet.index(of: a.step.page) ?? 0, packet.index(of: b.step.page) ?? 0)
+      if first != second { return first < second }
+      if abs(a.area.midY - b.area.midY) > 14 { return a.area.midY > b.area.midY }
+      return a.area.minX < b.area.minX
+    }
+    walk(order.map(\.step)) { [weak self] in
+      let words = Words.current.margin
+      self?.sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem)
+    }
   }
 
   /// Says once in a document what to do with Sign in hand, unless something else is being said.
