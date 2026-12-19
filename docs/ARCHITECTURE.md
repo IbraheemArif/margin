@@ -4,6 +4,7 @@
 | --- | --- |
 | `Sources/MarginCore` | Opening files, pages, marks, holding back, undo, saved work, exporting and reading copies back. It knows nothing about windows, and it is what the tests test. |
 | `Sources/MarginUI` | The views, in SwiftUI. They take plain values and closures and know nothing about PDFs. |
+| `Sources/PrivateStore` | Keeps work, details and signatures, encrypted on this Mac. It knows nothing about PDFs or windows. [docs/storage](storage/README.md) has all about it. |
 | `Sources/MarginApp` | The app: the model of a document, the desk its pages lie on, the tools, the windows and the menus. |
 | `Sources/Margin` | Starts it. Everything else is in `MarginApp`, where tests can reach it. |
 | `Resources` | Icon, wordmark, entitlements and `Info.plist`, the only place that holds the app's name. |
@@ -15,6 +16,7 @@ These are for developers and are never put in the app:
 | `Sources/DeskKit` | Made-up documents, and a hand that works the real window with events of its own. |
 | `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `measure` says how quick it is. |
 | `Sources/ui-gallery` | Draws every view of `MarginUI` by itself. |
+| `Sources/store-check` | The process that the tests of the store kill half way through a save, and the store's measurements. |
 | `Sources/export-check` | Makes the copies that `Scripts/verify_export.py` takes apart, measures exports and tries them on a folder of PDFs. |
 
 ## The document

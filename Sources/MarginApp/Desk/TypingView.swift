@@ -100,8 +100,7 @@ final class TypingView: NSTextView {
     controller?.index(at: point) ?? super.characterIndexForInsertion(at: point)
   }
 
-  override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect
-  {
+  override func firstRect(forCharacterRange range: NSRange, actualRange: NSRangePointer?) -> NSRect {
     actualRange?.pointee = range
     return controller?.screenRect(of: range)
       ?? super.firstRect(forCharacterRange: range, actualRange: actualRange)

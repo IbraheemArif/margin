@@ -115,8 +115,7 @@ final class CopyContent {
     var isTextInvisible = false
     var font: Font?
     var size: CGFloat = 0
-    var (letterGap, wordGap, stretch, leading, rise):
-      (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 1, 0, 0)
+    var (letterGap, wordGap, stretch, leading, rise): (CGFloat, CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 1, 0, 0)
   }
   /// Where the next letter goes, and where its line began.
   private var (letter, line) = (CGAffineTransform.identity, CGAffineTransform.identity)

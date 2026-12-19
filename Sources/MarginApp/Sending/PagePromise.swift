@@ -39,8 +39,7 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
 
   func operationQueue(for provider: NSFilePromiseProvider) -> OperationQueue { queue }
 
-  func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL) async throws
-  {
+  func filePromiseProvider(_ provider: NSFilePromiseProvider, writePromiseTo url: URL) async throws {
     try await Self.write(page, to: url, onProblem)
   }
 

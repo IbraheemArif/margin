@@ -80,8 +80,7 @@ public final class Snapshot {
     return try picture(from: texture, width, height)
   }
 
-  private func picture(from texture: any MTLTexture, _ width: Int, _ height: Int) throws -> CGImage
-  {
+  private func picture(from texture: any MTLTexture, _ width: Int, _ height: Int) throws -> CGImage {
     let rowBytes = width * 4
     var pixels = [UInt8](repeating: 0, count: rowBytes * height)
     texture.getBytes(

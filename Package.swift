@@ -6,8 +6,9 @@ let package = Package(
   platforms: [.macOS(.v14)],
   targets: [
     .target(name: "MarginCore"),
-    .target(
-      name: "MarginUI", exclude: [".swift-format"], resources: [.copy("Fonts")]),
+    .target(name: "MarginUI", resources: [.copy("Fonts")]),
+    // Keeps a person's work, details and signatures, encrypted on this Mac.
+    .target(name: "PrivateStore"),
     .target(name: "MarginApp", dependencies: ["MarginCore", "MarginUI"]),
     .executableTarget(name: "Margin", dependencies: ["MarginApp"]),
 
@@ -16,15 +17,22 @@ let package = Package(
     // Makes the copies that Scripts/verify_export.py reads.
     .executableTarget(name: "export-check", dependencies: ["MarginCore"]),
     // Draws every view to PNG files without opening a window.
-    .executableTarget(name: "ui-gallery", dependencies: ["MarginUI"], exclude: [".swift-format"]),
+    .executableTarget(name: "ui-gallery", dependencies: ["MarginUI"]),
     // Made-up documents, and a hand that works the real window without a person.
     .target(name: "DeskKit", dependencies: ["MarginApp", "MarginCore", "MarginUI"]),
     // Uses that hand to do whole jobs, to measure and to make pictures of the window.
     .executableTarget(name: "desk-check", dependencies: ["DeskKit"]),
+    // The process that the tests of the store kill half way through a save, and its measurements.
+    .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
     .testTarget(name: "MarginCoreTests", dependencies: ["MarginCore"]),
-    .testTarget(name: "MarginUITests", dependencies: ["MarginUI"], exclude: [".swift-format"]),
+    .testTarget(name: "MarginUITests", dependencies: ["MarginUI"]),
     .testTarget(name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp"]),
+    .testTarget(
+      name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],
+      exclude: ["Fixtures"]),
+    // Each test here stands for something that went wrong once.
+    .testTarget(name: "PrivateStoreAttack", dependencies: ["PrivateStore", "store-check"]),
   ],
   swiftLanguageModes: [.v6]
 )

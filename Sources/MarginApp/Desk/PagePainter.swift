@@ -32,8 +32,7 @@ final class PagePainter: Sendable {
 
   /// `finish` isn't called if it was cancelled before it was done.
   @discardableResult
-  func paint(_ job: Job, finish: @escaping @MainActor @Sendable (PaintedTile) -> Void) -> Operation
-  {
+  func paint(_ job: Job, finish: @escaping @MainActor @Sendable (PaintedTile) -> Void) -> Operation {
     let operation = BlockOperation()
     operation.queuePriority = job.isUrgent ? .veryHigh : .normal
     operation.addExecutionBlock { [unowned operation] in

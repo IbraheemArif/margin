@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+
+@testable import PrivateStore
+
+struct AutosaveTests {
+  let folder: TemporaryFolder
+  let keys = KeyInMemory()
+
+  init() throws { folder = try TemporaryFolder() }
+
+  /// Opens a store that counts its saves and can be told to fail or to take its time.
+  private func store(
+    delay: Duration, saves: Heard<Date>, failing: Guarded<StoreProblem?> = Guarded(nil), slow: UInt32 = 0
+  ) async throws -> PrivateStore {
+    try await PrivateStore.manual(folder, keys) {
+      $0.saveDelay = delay
+      $0.step = { kind, step in
+        guard kind == .document, step == .created else { return }
+        if let problem = failing.use({ $0 }) { throw problem }
+        usleep(slow)
+        saves.add(Date())
+      }
+    }
+  }
+
+  @Test func savesByItselfAndOnlyOnceForManyChanges() async throws {
+    let saves = Heard<Date>()
+    let store = try await store(delay: .milliseconds(300), saves: saves)
+    let file = try folder.pdf("one")
+    let work = try await store.begin(opened(file), as: Work.self)
+    for number in 1...10_000 { work.update(Work(text: "x", number: Double(number))) }
+    #expect(saves.all.isEmpty)
+    for _ in 0..<100 where saves.all.isEmpty { try await Task.sleep(for: .milliseconds(50)) }
+    try await Task.sleep(for: .milliseconds(500))
+    #expect(saves.all.count == 1)
+    // Nothing was flushed or closed: this reads what the timer saved.
+    let document = try #require(try await PrivateStore.manual(folder, keys).documents().first)
+    #expect(document.id == work.document)
+    try await work.close()
+    #expect(saves.all.count == 1)
+    let resumed = try await store.resume(work.document, in: opened(file), as: Work.self)
+    #expect(resumed.restored?.number == 10_000)
+    try await resumed.close()
+  }
+
+  /// Someone who never pauses must not be at risk for longer than the delay.
+  @Test func doesNotWaitForAPause() async throws {
+    let saves = Heard<Date>()
+    let store = try await store(delay: .milliseconds(100), saves: saves)
+    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
+    // It changes every few milliseconds and never stops, until it has been saved a few times.
+    let start = ContinuousClock.now
+    var number = 0.0
+    while saves.all.count < 5, ContinuousClock.now - start < .seconds(20) {
+      number += 1
+      work.update(Work(text: "x", number: number))
+      try await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(saves.all.count >= 5)
+    // And not more often than the delay allows.
+    #expect(Double(saves.all.count) <= (ContinuousClock.now - start) / .milliseconds(100) + 1)
+    try await work.close()
+  }
+
+  @Test func alwaysEndsWithTheNewestState() async throws {
+    let saves = Heard<Date>()
+    let store = try await store(delay: .milliseconds(1), saves: saves, slow: 2_000)
+    let file = try folder.pdf("one")
+    let work = try await store.begin(opened(file), as: Work.self)
+    // Saves, flushes and changes all at once, from several threads.
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for _ in 0..<4 { group.addTask { for _ in 0..<20 { try await work.flush() } } }
+      for number in 1...2000 {
+        work.update(Work(text: "x", number: Double(number)))
+        if number.isMultiple(of: 100) { try await Task.sleep(for: .milliseconds(3)) }
+      }
+      try await group.waitForAll()
+    }
+    try await work.close()
+    #expect(saves.all.count > 1)
+    let resumed = try await store.resume(work.document, in: opened(file), as: Work.self)
+    #expect(resumed.restored?.number == 2000)
+    try await resumed.close()
+  }
+
+  @Test func whatWasFlushedIsOnDisk() async throws {
+    let store = try await store(delay: .seconds(3600), saves: Heard())
+    let file = try folder.pdf("one")
+    let work = try await store.begin(opened(file), as: Work.self)
+    for number in 1...20 {
+      work.update(Work(text: "x", number: Double(number)))
+      try await work.flush()
+      // Read past the store, straight from the disk.
+      let key = StoreKey(try #require(keys.load()))
+      let path = Inside(folder).record(work.document.value.uuidString).path()
+      let body = try RecordFile(path, key: key, format: .released).body()
+      let saved = try JSONSerialization.jsonObject(with: body) as? [String: [String: Any]]
+      #expect(saved?["state"]?["number"] as? Double == Double(number))
+    }
+  }
+
+  @Test func flushesEveryDocumentAlsoWhenOneFails() async throws {
+    let files = try (1...3).map { try folder.pdf("\($0)", as: "\($0).pdf") }
+    let store = try await store(delay: .seconds(3600), saves: Heard())
+    let good = try await store.begin(opened(files[0]), as: Work.self)
+    let bad = try await store.begin(opened(files[1]), as: DocumentTests.Unencodable.self)
+    let alsoGood = try await store.begin(opened(files[2]), as: Work.self)
+    good.update(Work(text: "one"))
+    bad.update(.init())
+    alsoGood.update(Work(text: "three"))
+    await #expect(throws: StoreProblem.cannotBeEncoded) { try await store.flush() }
+    #expect(try await store.documents().count == 2)
+    _ = bad
+  }
+
+  @Test func triesAgainAfterAFailureAndSaysWhenItIsFine() async throws {
+    let failing = Guarded<StoreProblem?>(.diskFull)
+    let heard = Heard<SaveStatus>()
+    let store = try await store(delay: .milliseconds(20), saves: Heard(), failing: failing)
+    let file = try folder.pdf("one")
+    let work = try await store.begin(opened(file), as: Work.self) { heard.add($0) }
+    work.update(Work(text: "kept"))
+    for _ in 0..<100 where heard.all.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+    try await Task.sleep(for: .milliseconds(200))
+    // It failed several times by now, and said so once.
+    #expect(heard.all == [.failed(.diskFull)])
+    await #expect(throws: StoreProblem.diskFull) { try await work.close() }
+    failing.use { $0 = nil }
+    for _ in 0..<200 where heard.all.count < 2 { try await Task.sleep(for: .milliseconds(20)) }
+    #expect(heard.all == [.failed(.diskFull), .saved])
+    try await work.close()
+    #expect(try await store.text(on: file) == "kept")
+  }
+
+  @Test func neverMakesTheCallerWait() async throws {
+    let store = try await store(delay: .milliseconds(1), saves: Heard(), slow: 100_000)
+    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
+    let large = Work(text: String(repeating: "x", count: 5_000_000))
+    var slowest = Duration.zero
+    for _ in 0..<300 {
+      slowest = max(slowest, ContinuousClock().measure { work.update(large) })
+      try await Task.sleep(for: .milliseconds(1))
+    }
+    // One frame on a 120 Hz screen is 8 ms. A single save here takes over 100.
+    #expect(slowest < .milliseconds(8), "\(slowest)")
+    try await work.close()
+  }
+}

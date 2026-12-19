@@ -69,8 +69,7 @@ public final class SourceFile: Sendable {
   /// uses it meanwhile. It must not be kept, changed or handed to another thread.
   ///
   /// Its measurements are the file's own. `Page.fromFile` turns them into the ones used here.
-  public func withPage<Result>(_ index: Int, _ work: (PDFPage) throws -> Result) rethrows -> Result?
-  {
+  public func withPage<Result>(_ index: Int, _ work: (PDFPage) throws -> Result) rethrows -> Result? {
     guard faces.indices.contains(index) else { return nil }
     return try readers.use { document in try document.page(at: index).map(work) } ?? nil
   }
