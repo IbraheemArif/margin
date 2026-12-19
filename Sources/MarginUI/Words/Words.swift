@@ -125,8 +125,6 @@ public struct Words: Sendable {
     /// Find has no words to look through on some pages, or on all of them.
     public var unread: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
     public var unreadDetail: @Sendable (_ count: Int) -> String
-    /// While Find reads pages that are only pictures.
-    public var readingScans: @Sendable (_ number: Int, _ count: Int) -> String
     /// Nothing was found, and these pages were only read from their pictures.
     public var areScans: @Sendable (_ pages: [Int], _ isAll: Bool) -> String
     public var areScansDetail: String
@@ -230,6 +228,8 @@ public struct Words: Sendable {
     public var previous: String
     public var closeFind: String
     public var count: @Sendable (_ current: Int, _ total: Int) -> String
+    /// While there are still pages to read.
+    public var countSoFar: @Sendable (_ current: Int, _ total: Int) -> String
     public var nothingFound: String
     public var looking: String
     public var zoom: String

@@ -90,6 +90,20 @@ struct ScanTests {
     #expect(try await PDFKitReader().words(on: blank).isEmpty)
   }
 
+  @Test("A page that several ask for is read once, and whoever stops waiting doesn't stop the others")
+  func asking() async throws {
+    let page = try #require(try pages(Scans.file([["Read me once \(UUID().uuidString.prefix(6))"]])).first)
+    let tasks = (0..<6).map { _ in Task { try await ScanWords.shared.words(on: page) } }
+    tasks[1].cancel()
+    tasks[4].cancel()
+    for (index, task) in tasks.enumerated() where index != 1 && index != 4 {
+      #expect(try await task.value.prefix(3).map(\.text) == ["Read", "me", "once"])
+    }
+    _ = await tasks[1].result
+    _ = await tasks[4].result
+    #expect(ScanWords.shared.known(page) != nil)
+  }
+
   @Test("Two columns are read one after the other")
   func columns() async throws {
     let left = ["The left column begins", "with these three lines", "and it ends right here"]
@@ -129,7 +143,8 @@ extension WindowTests {
       hand.type("alder")
       #expect(hand.wait(20) { model.foundPlaces.count == 2 })
       #expect(model.foundItems.map(\.page) == [2, 4])
-      #expect(hand.wait(20) { model.foundPrinted.unread.isEmpty && !model.isSaid("unread") })
+      #expect(hand.wait(20) { model.foundPrinted.unread.isEmpty && model.find.progress == nil })
+      #expect(!model.isSaid("unread"))
       hand.command("a")
       hand.type("elephant")
       #expect(

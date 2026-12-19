@@ -37,6 +37,7 @@ extension DocumentModel {
       finding?.cancel()
       foundPlaces = []
       find.result = .idle
+      find.progress = nil
       desk?.handChanged()
       return
     }
@@ -55,9 +56,9 @@ extension DocumentModel {
     foundPlaces = []
     find.text = ""
     find.result = .idle
+    find.progress = nil
     unsay(Self.unreadPages)
     saidUnread = false
-    saidReadingScans = false
     // What was found stays selected, so that it can be copied, marked or extended with the keys. But
     // someone who was typing goes on with that.
     if typing == nil, tool == nil || tool == .fill, let last { select(last) }
@@ -69,6 +70,7 @@ extension DocumentModel {
   ) {
     finding?.cancel()
     find.result = .looking
+    find.progress = nil
     let pages = packet.pages
     finding = Task { [engines, weak self] in
       if pause > .zero { try? await Task.sleep(for: pause) }
@@ -91,8 +93,7 @@ extension DocumentModel {
     let unread = Set(foundPrinted.unread)
     let scans = (packet.pages[here...] + packet.pages[..<here]).filter { unread.contains($0.id) }
     for (number, page) in scans.enumerated() {
-      // Two or three pages are read before anybody could read a message.
-      if scans.count > 3 { sayScans(Words.current.selecting.readingScans(number + 1, scans.count), nil) }
+      find.progress = Double(number) / Double(scans.count)
       _ = try? await engines.pages.words(on: page)
       let more = try? await engines.pages.search(for: text, in: [page])
       guard !Task.isCancelled, find.isOpen, find.text == text else { return }
@@ -106,15 +107,8 @@ extension DocumentModel {
       if isFirst { done() } else if let index = current.flatMap(foundPlaces.firstIndex) { showFound(index) }
       desk?.handChanged()
     }
+    find.progress = nil
     if foundPlaces.isEmpty { done() }
-  }
-
-  private func sayScans(_ title: String, _ detail: String?) {
-    if !resay(Self.unreadPages, title, detail, button: nil), !saidReadingScans {
-      say(title, detail, id: Self.unreadPages)
-    }
-    // Someone who closed it doesn't want to see it count on.
-    saidReadingScans = true
   }
 
   // MARK: What was found

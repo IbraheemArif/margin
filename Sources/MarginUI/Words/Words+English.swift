@@ -15,6 +15,7 @@ extension Words {
       previous: "Previous",
       closeFind: "Close find",
       count: { "\($0) of \($1)" },
+      countSoFar: { "\($0) of \($1) so far" },
       nothingFound: "Not found",
       looking: "Looking",
       zoom: "Zoom",
@@ -313,7 +314,6 @@ extension Words {
         count == 1
           ? "There are no words on it. It may be a picture." : "There are no words on them. They may be pictures."
       },
-      readingScans: { "Reading scanned pages: \($0) of \($1)" },
       areScans: { pages, isAll in
         let some = list(pages)
         let these =

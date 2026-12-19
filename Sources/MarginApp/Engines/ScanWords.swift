@@ -25,22 +25,26 @@ final class ScanWords: Sendable {
     weak let file: SourceFile?
   }
 
-  private struct Request: Sendable {
-    let id: UUID
+  /// A page that is read once, for everybody who asked for it.
+  private struct Job: Sendable {
     let page: Page
-    let done: CheckedContinuation<[PageWord], any Error>
+    var isRunning = false
+    var waiting: [UUID: CheckedContinuation<[PageWord], any Error>]
+
+    func isFor(_ other: Page) -> Bool { page.look == other.look && page.source?.file === other.source?.file }
   }
 
   private struct State: Sendable {
     var known: [Entry] = []
-    var waiting: [Request] = []
+    var jobs: [Job] = []
     var cancelled: Set<UUID> = []
   }
 
   /// Enough for a long scan. The words of a page are small, and reading it again takes a second.
   private static let most = 800
   private let state = OSAllocatedUnfairLock(initialState: State())
-  /// One page after another, and not on the threads that Swift runs tasks on: recognition waits for those itself.
+  /// One page after another, because two at once take as long. And not on the threads that Swift runs tasks on:
+  /// recognition waits for those itself.
   private let queue = DispatchQueue(label: "ScanWords", qos: .userInitiated)
 
   /// Whether the words of a page have to be read from its picture.
@@ -64,37 +68,43 @@ final class ScanWords: Sendable {
       try await withCheckedThrowingContinuation { done in
         let isCancelled = state.withLock { state in
           if state.cancelled.remove(id) != nil { return true }
-          state.waiting.append(Request(id: id, page: page, done: done))
+          var job = Job(page: page, waiting: [:])
+          if let index = state.jobs.firstIndex(where: { $0.isFor(page) }) { job = state.jobs.remove(at: index) }
+          job.waiting[id] = done
+          state.jobs.append(job)
           return false
         }
         if isCancelled { return done.resume(throwing: CancellationError()) }
         queue.async { self.readNext() }
       }
     } onCancel: {
-      let request = state.withLock { state -> Request? in
-        guard let index = state.waiting.firstIndex(where: { $0.id == id }) else {
-          // Either it is being read, or it hasn't begun to wait.
+      let waiting = state.withLock { state -> CheckedContinuation<[PageWord], any Error>? in
+        guard let index = state.jobs.firstIndex(where: { $0.waiting[id] != nil }) else {
+          // It hasn't begun to wait.
           state.cancelled.insert(id)
           return nil
         }
-        return state.waiting.remove(at: index)
+        let done = state.jobs[index].waiting.removeValue(forKey: id)
+        if state.jobs[index].waiting.isEmpty, !state.jobs[index].isRunning { state.jobs.remove(at: index) }
+        return done
       }
-      request?.done.resume(throwing: CancellationError())
+      waiting?.resume(throwing: CancellationError())
     }
   }
 
   private func readNext() {
-    guard let request = state.withLock({ $0.waiting.popLast() }) else { return }
-    defer { state.withLock { _ = $0.cancelled.remove(request.id) } }
-    // Someone else may have asked for it while this waited.
-    if let words = known(request.page) { return request.done.resume(returning: words) }
-    do {
-      let words = try autoreleasepool { try Self.read(request.page) }
-      keep(words, of: request.page)
-      request.done.resume(returning: words)
-    } catch {
-      request.done.resume(throwing: error)
+    let page = state.withLock { state -> Page? in
+      guard let index = state.jobs.lastIndex(where: { !$0.isRunning }) else { return nil }
+      state.jobs[index].isRunning = true
+      return state.jobs[index].page
     }
+    guard let page else { return }
+    let result = known(page).map { .success($0) } ?? Result { try autoreleasepool { try Self.read(page) } }
+    if case .success(let words) = result { keep(words, of: page) }
+    let waiting = state.withLock { state in
+      state.jobs.firstIndex { $0.isRunning && $0.isFor(page) }.map { state.jobs.remove(at: $0).waiting } ?? [:]
+    }
+    for done in waiting.values { done.resume(with: result) }
   }
 
   private func entry(_ page: Page) -> Entry? {

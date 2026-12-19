@@ -13,6 +13,8 @@ public struct FindState: Equatable, Sendable {
   public var isOpen: Bool
   public var text: String
   public var result: Result
+  /// How much is read, from 0 to 1, while pages have to be read from their pictures.
+  public var progress: Double?
 
   public init(isOpen: Bool = false, text: String = "", result: Result = .idle) {
     self.isOpen = isOpen
@@ -86,6 +88,16 @@ public struct FindField: View {
     .frame(width: 300, height: theme.grown(32))
     .background { shape.fill(Palette.shade.opacity(theme.reducesTransparency ? 1 : 0.34).over(Palette.bar).color) }
     .overlay { shape.strokeBorder(theme.hairline.color).allowsHitTesting(false) }
+    .overlay(alignment: .bottomLeading) {
+      if let progress = find.progress {
+        Palette.sage.color
+          .frame(width: max(300 * progress, 6), height: 2)
+          .animation(theme.animation(.slip), value: progress)
+          .transition(.opacity)
+          .accessibilityHidden(true)
+      }
+    }
+    .clipShape(shape)
     .focusRing(isFocused || pose.contains(.focused), corner: Corner.large, on: .green)
     .onExitCommand(perform: close)
     .onAppear { isFocused = true }
@@ -102,7 +114,8 @@ public struct FindField: View {
       case .idle: nil
       case .looking: words.looking
       case .nothing: words.nothingFound
-      case .found(let current, let total): words.count(current, total)
+      case .found(let current, let total):
+        find.progress == nil ? words.count(current, total) : words.countSoFar(current, total)
       }
     if let text {
       Text(text)
