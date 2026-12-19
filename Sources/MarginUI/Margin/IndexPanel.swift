@@ -68,7 +68,7 @@ public struct IndexPanel: View {
   public var body: some View {
     let words = Words.current.index
     VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 16) {
+      HStack(spacing: found.isEmpty ? 16 : 13) {
         ForEach(IndexTab.allCases.filter { $0 != .found || !found.isEmpty }) { item in
           let isOn = item == tab
           Button {
@@ -76,6 +76,8 @@ public struct IndexPanel: View {
           } label: {
             Text(item == .contents ? words.contents : item == .marks ? words.marks : words.found)
               .font(theme.font(.name))
+              .lineLimit(1)
+              .fixedSize()
               .foregroundStyle((isOn ? theme.text : theme.softOnMargin).color)
               .padding(.vertical, 6)
               .overlay(alignment: .bottom) { Palette.sage.color.frame(height: 2).opacity(isOn ? 1 : 0) }

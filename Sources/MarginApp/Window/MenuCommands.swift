@@ -55,6 +55,9 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.title = model.isBookmarked ? Words.current.index.removeBookmark : Words.current.index.addBookmark
       return true
     case #selector(showContents(_:)), #selector(showMarks(_:)): return true
+    case #selector(toggleDarkPaper(_:)):
+      item.state = DarkPaper.isOn ? .on : .off
+      return true
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 ? .on : .off
       return true
@@ -168,6 +171,14 @@ extension DocumentWindowController: NSMenuItemValidation {
     if model.hasSelectedWords { return model.remarkOnSelectedWords() }
     let y = desk.place.scroll + desk.viewport.height / 3
     if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
+  }
+  @objc func toggleDarkPaper(_ sender: Any?) {
+    DarkPaper.isOn.toggle()
+    // All windows show the same paper.
+    for window in NSApplication.shared.windows {
+      (window.windowController as? DocumentWindowController)?.desk?.showPaper()
+    }
+    desk?.showPaper()
   }
   @objc func showOnePage(_ sender: Any?) { desk?.show(columns: 1) }
   @objc func showTwoPages(_ sender: Any?) { desk?.show(columns: 2) }

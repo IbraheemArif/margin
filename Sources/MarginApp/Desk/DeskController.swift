@@ -599,6 +599,7 @@ public final class DeskController: NSObject, DeskShowing {
     let layer = PageLayer(page, painter: painter)
     layer.show(page, rough: pictures.sheet(of: page))
     layer.place(sheet)
+    if DarkPaper.isOn { layer.paper.filters = DarkPaper.filters() }
     view.pages.addSublayer(layer.paper)
     pageLayers[page.id] = layer
     if model.wordSelection != nil || model.find.isOpen { overlay.update(self) }

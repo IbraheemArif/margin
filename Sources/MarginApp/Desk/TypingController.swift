@@ -8,6 +8,13 @@ final class TypingController {
   private unowned let desk: DeskController
   private var view: TypingView?
 
+  /// Letters that are being typed look like the paper they lie on.
+  func show(_ filters: [CIFilter]) {
+    view?.wantsLayer = true
+    view?.layerUsesCoreImageFilters = true
+    view?.layer?.filters = filters
+  }
+
   /// As if it had been typed where the caret is.
   func insert(_ text: String) {
     guard let view else { return }

@@ -10,6 +10,7 @@ public final class DeskView: NSView, WindowPart {
   init() {
     super.init(frame: .zero)
     wantsLayer = true
+    layerUsesCoreImageFilters = true
     layerContentsRedrawPolicy = .never
     for (index, part) in [shadows, pages, overlay].enumerated() {
       part.anchorPoint = .zero
