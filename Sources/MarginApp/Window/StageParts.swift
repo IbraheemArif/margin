@@ -117,15 +117,17 @@ struct MarginPart: View {
       onHead: { model.openIndex(.contents) }
     )
     .overlay(alignment: .topLeading) {
-      if let tab = model.indexTab {
+      if let tab = model.shownIndex {
         IndexPanel(
           tab: Binding {
             tab
           } set: {
             model.openIndex($0)
           }, contents: model.contents.map(\.item),
-          marks: tab == .marks ? model.markedItems.map(\.item) : [], isBookmarked: model.isBookmarked,
+          marks: tab == .marks ? model.markedItems.map(\.item) : [], found: model.find.isOpen ? model.foundItems : [],
+          isBookmarked: model.isBookmarked,
           onGo: { id in
+            if id.hasPrefix("found "), let index = Int(id.dropFirst(6)) { return model.goToFound(index) }
             if let goal = model.contents.first(where: { $0.item.id == id }) {
               model.go(to: goal.page)
             } else if let goal = model.markedItems.first(where: { $0.item.id == id }) {
@@ -143,7 +145,7 @@ struct MarginPart: View {
         .transition(.opacity)
       }
     }
-    .animation(.easeOut(duration: 0.16), value: model.indexTab)
+    .animation(.easeOut(duration: 0.16), value: model.shownIndex)
     .overlay(alignment: .bottomLeading) {
       SavedShelf(
         things: model.savedThings, offers: model.headOffers, carried: model.carried, isOpen: model.shelfIsOpen,

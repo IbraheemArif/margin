@@ -83,6 +83,27 @@ extension WindowTests {
     }
   }
 
+  @Test("What was found is listed with the words beside it, and leads there")
+  func foundList() async throws {
+    try await withChapters { hand in
+      let model = hand.model
+      hand.command("f")
+      hand.settle(0.4)
+      hand.type("Part")
+      #expect(hand.wait { model.foundPlaces.count == 6 })
+      #expect(model.shownIndex == .found && model.foundItems.map(\.page) == [1, 2, 3, 4, 5, 6])
+      guard case .found(_, let after) = model.foundItems[3].kind else { return #expect(Bool(false), "not a place") }
+      #expect(after.hasPrefix("4 "), "\(after)")
+      model.goToFound(3)
+      #expect(hand.wait { model.currentPage == model.packet.pages[3].id } && model.foundItems[3].isCurrent)
+      model.openIndex(nil)
+      #expect(model.shownIndex == nil && model.find.isOpen)
+      model.openIndex(.found)
+      hand.press(.escape)
+      #expect(model.shownIndex == nil)
+    }
+  }
+
   @Test("Two pages lie side by side, and each of them can be worked on")
   func twoPages() async throws {
     try await withChapters { hand in

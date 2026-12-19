@@ -123,9 +123,30 @@ extension DocumentModel {
 
   /// Opens the contents or the notes, or closes both.
   public func openIndex(_ tab: IndexTab?) {
+    if tab == nil || tab != .found { foundListIsClosed = true }
+    if tab == .found {
+      foundListIsClosed = false
+      indexTab = nil
+      return
+    }
     endTyping()
     indexTab = tab
     if tab == .marks { readMarkedPages() }
+  }
+
+  /// What lies in the place of the notes. While someone looks for words, that is the list of where they are.
+  public var shownIndex: IndexTab? {
+    indexTab ?? (find.isOpen && foundPlaces.count > 1 && !foundListIsClosed ? .found : nil)
+  }
+
+  var foundItems: [IndexItem] {
+    let numbers = Dictionary(uniqueKeysWithValues: packet.pages.enumerated().map { ($0.element.id, $0.offset + 1) })
+    let current = if case .found(let current, _) = find.result { current - 1 } else { -1 }
+    return foundPlaces.enumerated().map { index, place in
+      IndexItem(
+        id: "found \(index)", kind: .found(before: place.before, after: place.after), title: place.text,
+        page: numbers[place.page] ?? 0, isCurrent: index == current)
+    }
   }
 
   // MARK: Bookmarks

@@ -64,11 +64,13 @@ public struct PDFKitReader: PageReading {
           guard text.contains(where: { !$0.isWhitespace }) else { return nil }
           return search.places(in: text, atMost: left).compactMap { range in
             guard let selection = content.selection(for: range) else { return nil }
-            return FoundPlace(
+            var place = FoundPlace(
               page: page.id,
               areas: selection.selectionsByLine().map {
                 $0.bounds(for: content).applying(page.fromFile)
               }, text: (text as NSString).substring(with: range))
+            (place.before, place.after) = Self.around(range, in: text as NSString)
+            return place
           }
         } ?? nil
       }
@@ -138,6 +140,20 @@ public struct PDFKitReader: PageReading {
       }
     }
     return found
+  }
+
+  /// Up to a few words on both sides, in one line.
+  private static func around(_ range: NSRange, in text: NSString) -> (String, String) {
+    func inOneLine(_ part: NSRange) -> String {
+      text.substring(with: text.rangeOfComposedCharacterSequences(for: part))
+        .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+    let start = max(range.location - 36, 0)
+    let end = min(range.upperBound + 60, text.length)
+    var before = inOneLine(NSRange(location: start, length: range.location - start))
+    // Half a word at the beginning says nothing.
+    if start > 0, let space = before.firstIndex(of: " ") { before = "…" + before[before.index(after: space)...] }
+    return (before, inOneLine(NSRange(location: range.upperBound, length: end - range.upperBound)))
   }
 
   private static func plain(_ text: String) -> String {

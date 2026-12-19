@@ -7,6 +7,8 @@ public struct IndexItem: Identifiable, Equatable, Sendable {
     case chapter(level: Int)
     case bookmark
     case mark(quote: String?, remark: String?)
+    /// Words that were looked for, with what stands beside them.
+    case found(before: String, after: String)
   }
 
   public let id: String
@@ -28,6 +30,8 @@ public struct IndexItem: Identifiable, Equatable, Sendable {
 
 public enum IndexTab: CaseIterable, Identifiable, Sendable {
   case contents, marks
+  /// Only while someone looks for words.
+  case found
   public var id: Self { self }
 }
 
@@ -36,6 +40,7 @@ public struct IndexPanel: View {
   @Binding private var tab: IndexTab
   private let contents: [IndexItem]
   private let marks: [IndexItem]
+  private let found: [IndexItem]
   private let isBookmarked: Bool
   private let onGo: (IndexItem.ID) -> Void
   private let onBookmark: () -> Void
@@ -45,13 +50,14 @@ public struct IndexPanel: View {
   @Themed private var theme
 
   public init(
-    tab: Binding<IndexTab>, contents: [IndexItem], marks: [IndexItem], isBookmarked: Bool,
+    tab: Binding<IndexTab>, contents: [IndexItem], marks: [IndexItem], found: [IndexItem] = [], isBookmarked: Bool,
     onGo: @escaping (IndexItem.ID) -> Void, onBookmark: @escaping () -> Void, onCopy: @escaping () -> Void,
     onClose: @escaping () -> Void
   ) {
     _tab = tab
     self.contents = contents
     self.marks = marks
+    self.found = found
     self.isBookmarked = isBookmarked
     self.onGo = onGo
     self.onBookmark = onBookmark
@@ -63,12 +69,12 @@ public struct IndexPanel: View {
     let words = Words.current.index
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 16) {
-        ForEach(IndexTab.allCases) { item in
+        ForEach(IndexTab.allCases.filter { $0 != .found || !found.isEmpty }) { item in
           let isOn = item == tab
           Button {
             tab = item
           } label: {
-            Text(item == .contents ? words.contents : words.marks)
+            Text(item == .contents ? words.contents : item == .marks ? words.marks : words.found)
               .font(theme.font(.name))
               .foregroundStyle((isOn ? theme.text : theme.softOnMargin).color)
               .padding(.vertical, 6)
@@ -92,7 +98,7 @@ public struct IndexPanel: View {
       .padding(.top, 12)
       .padding(.bottom, 8)
 
-      let items = tab == .contents ? contents : marks
+      let items = tab == .contents ? contents : tab == .marks ? marks : found
       ScrollViewReader { proxy in
         ScrollView(.vertical) {
           LazyVStack(alignment: .leading, spacing: 0) {
@@ -110,6 +116,7 @@ public struct IndexPanel: View {
           .padding(.bottom, 16)
         }
         .scrollIndicators(.automatic)
+        .onChange(of: items.first(where: \.isCurrent)?.id) { _, here in if let here { proxy.scrollTo(here) } }
         .onAppear { if let here = items.first(where: \.isCurrent) { proxy.scrollTo(here.id, anchor: .center) } }
       }
 
@@ -118,7 +125,7 @@ public struct IndexPanel: View {
           MarginButton(
             isBookmarked ? words.removeBookmark : words.addBookmark, kind: .outlineOnGreen, size: .small,
             action: onBookmark)
-        } else if !marks.isEmpty {
+        } else if tab == .marks, !marks.isEmpty {
           MarginButton(words.copyAll, kind: .outlineOnGreen, size: .small, action: onCopy)
         }
       }
@@ -193,6 +200,13 @@ private struct IndexRow: View {
         }
       }
       .multilineTextAlignment(.leading)
+    case .found(let before, let after):
+      (Text(before + " ").foregroundStyle(theme.softOnMargin.color)
+        + Text(item.title).foregroundStyle(theme.text.color).bold()
+        + Text(" " + after).foregroundStyle(theme.softOnMargin.color))
+        .font(.system(size: 12.5 * theme.textScale))
+        .lineLimit(2)
+        .multilineTextAlignment(.leading)
     }
   }
 }

@@ -131,6 +131,7 @@ public struct Words: Sendable {
   public struct Index: Sendable {
     public var contents: String
     public var marks: String
+    public var found: String
     public var close: String
     public var noContents: String
     public var noMarks: String

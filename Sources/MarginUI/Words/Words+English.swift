@@ -323,7 +323,7 @@ extension Words {
       highlight: "Highlight", note: "Note", hint: "Write a note", write: "Write a note", delete: "Delete",
       menu: "Add Note", staysHere: "Notes stay on this Mac. They are never in a copy."),
     index: Index(
-      contents: "Contents", marks: "Your notes", close: "Close",
+      contents: "Contents", marks: "Your notes", found: "Found", close: "Close",
       noContents: "This PDF brings no table of contents. Bookmarks you add are listed here.",
       noMarks: "Select some words and press Highlight or Note. They are all listed here.",
       addBookmark: "Bookmark this page", removeBookmark: "Remove bookmark", copyAll: "Copy all",

@@ -120,6 +120,8 @@ public final class DocumentModel {
   public internal(set) var columns = 1
   /// Contents or notes are open in the place of the margin.
   public internal(set) var indexTab: IndexTab?
+  /// Someone closed the list of what was found, and only wants the arrows.
+  var foundListIsClosed = false
   var chapters: [ObjectIdentifier: [Chapter]] = [:]
   /// What is being written in the margin.
   var remark: RemarkInHand?

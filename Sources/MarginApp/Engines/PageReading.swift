@@ -24,6 +24,9 @@ public struct FoundPlace: Equatable, Sendable {
   public var text: String
   /// The mark that says it, if it isn't printed on the page.
   public var mark: Mark.ID?
+  /// A few words before and after it, for telling one place from another.
+  public var before = ""
+  public var after = ""
 
   public init(page: Page.ID, areas: [CGRect], text: String, mark: Mark.ID? = nil) {
     self.page = page

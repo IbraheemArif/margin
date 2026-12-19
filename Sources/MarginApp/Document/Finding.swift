@@ -23,6 +23,7 @@ extension DocumentModel {
 
   func findChanged(from old: FindState) {
     if find.isOpen != old.isOpen {
+      foundListIsClosed = false
       findStart = nil
       if !find.isOpen { endFinding() }
       // Whoever opens it looks for the last word by itself.
@@ -97,7 +98,13 @@ extension DocumentModel {
       let all = (printed[page.id] ?? []) + page.marks.flatMap { written(in: $0, on: page, search) }
       // What is blacked out can't be read any more, and nobody should think that it can.
       let black = page.blackAreas
-      return black.isEmpty ? all : all.filter { !$0.isHidden(under: black) }
+      guard !black.isEmpty else { return all }
+      return all.filter { !$0.isHidden(under: black) }.map { place in
+        // What stands beside it may be under black.
+        var place = place
+        (place.before, place.after) = ("", "")
+        return place
+      }
     }
   }
 
@@ -153,6 +160,14 @@ extension DocumentModel {
 
   /// Whether there is another place to go to, also after Find was closed.
   var canFindMore: Bool { currentFound != nil || !find.isOpen && lastFind != nil }
+
+  /// Goes to one of the places that were chosen from the list.
+  func goToFound(_ index: Int) {
+    guard foundPlaces.indices.contains(index) else { return }
+    (findStart, isBeforeFound) = (nil, false)
+    showFound(index)
+    revealFound()
+  }
 
   public func findStep(_ step: FindStep) {
     guard find.isOpen else {
