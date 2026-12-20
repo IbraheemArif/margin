@@ -87,7 +87,8 @@ public struct ZoomControl: View {
   }
 
   private var field: some View {
-    TextField("", text: Binding(get: { typed ?? "" }, set: { typed = $0 }))
+    // Once it is left, the field still hands over what stood in it, which would open it again.
+    TextField("", text: Binding(get: { typed ?? "" }, set: { if typed != nil { typed = $0 } }))
       .textFieldStyle(.plain)
       .multilineTextAlignment(.center)
       .foregroundStyle(theme.text.color)
