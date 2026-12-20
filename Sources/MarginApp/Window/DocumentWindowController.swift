@@ -106,7 +106,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
             guard let self else { return }
             self.onOpen(urls, self)
           }
-        }), onEscape: { [state] in state.endMessage(nil) })
+        }, onCancel: { [weak self] in self?.cancelOpening() }), onEscape: { [weak self] in self?.escapeEmpty() })
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
@@ -415,6 +415,11 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private func unlock(_ url: URL, with password: String) {
     state.phase = .locked(url, isWrong: false, isOpening: true)
     open(url, password: password)
+  }
+
+  /// Escape while there is no document: first what is being opened, and then what is said.
+  func escapeEmpty() {
+    if state.isOpening { cancelOpening() } else { state.endMessage(nil) }
   }
 
   private func cancelOpening() {

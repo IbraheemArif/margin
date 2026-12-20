@@ -45,6 +45,7 @@ struct EmptyPart: View {
   let onOpen: () -> Void
   let onOpenRecent: (String) -> Void
   let onDrop: ([NSItemProvider]) -> Bool
+  let onCancel: () -> Void
 
   var body: some View {
     ZStack {
@@ -54,7 +55,7 @@ struct EmptyPart: View {
         EmptyWindow(
           recents: state.recents, accepts: DroppedFiles.kinds, onOpen: onOpen,
           onOpenRecent: onOpenRecent, onDrop: onDrop)
-      case .opening(let name): OpeningNotice(name: name)
+      case .opening(let name): OpeningNotice(name: name, onCancel: onCancel)
       case .locked: Color.clear
       }
     }
@@ -62,21 +63,31 @@ struct EmptyPart: View {
   }
 }
 
-/// Appears only when a file takes longer to read than anyone would notice.
+/// Appears only when a file takes longer to read than anyone would notice. A disk that sleeps or doesn't answer can take
+/// any time, so there is a way out.
 private struct OpeningNotice: View {
   let name: String
+  let onCancel: () -> Void
   @State private var isLate = false
   @Themed private var theme
 
   var body: some View {
-    Text("Opening \(name)")
-      .font(theme.font(.lead))
-      .foregroundStyle(theme.soft.color)
-      .opacity(isLate ? 1 : 0)
-      .task {
-        try? await Task.sleep(for: .milliseconds(400))
-        withAnimation(theme.animation(.hover)) { isLate = true }
-      }
+    VStack(spacing: 18) {
+      Text(Words.current.empty.opening(name))
+        .font(theme.font(.lead))
+        .foregroundStyle(theme.soft.color)
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .help(name)
+      MarginButton(Words.current.general.cancel, kind: .outlineOnGreen, action: onCancel)
+    }
+    .frame(maxWidth: 560)
+    .padding(.horizontal, 40)
+    .opacity(isLate ? 1 : 0)
+    .task {
+      try? await Task.sleep(for: .milliseconds(400))
+      withAnimation(theme.animation(.hover)) { isLate = true }
+    }
   }
 }
 

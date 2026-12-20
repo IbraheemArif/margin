@@ -80,7 +80,9 @@ extension DocumentWindowController {
     Task { [weak self] in
       // A file with a password waits for somebody, and a large one takes a moment.
       for _ in 0..<600 {
-        if let model = self?.model { return _ = model.insert(others, at: model.packet.pages.count) }
+        // Somebody may have thought better of the first one, and opened something else since.
+        guard let self, self.file == first else { return }
+        if let model = self.model { return _ = model.insert(others, at: model.packet.pages.count) }
         try? await Task.sleep(for: .milliseconds(200))
       }
     }

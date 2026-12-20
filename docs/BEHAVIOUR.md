@@ -22,6 +22,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Whatever the app keeps can be deleted in it, also what it can't open any more. It says what is gone and what isn't, and never that nothing was deleted when something was.
 - The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed, nor to a note that has moved up under the pointer. Two quick presses in different places are two presses, and both count. On the paper it never ticks, signs, makes a blank or begins a text.
 - While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
+- A file that takes a moment to open, because its disk sleeps or it is very large, can be left with *Cancel* or Escape. What is open otherwise stays as it is.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
 
 ## The hand

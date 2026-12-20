@@ -17,6 +17,8 @@ final class WindowState {
   }
 
   var phase = Phase.empty
+  /// A file is being read, and no sheet asks for anything.
+  var isOpening: Bool { if case .opening = phase { true } else { false } }
   var model: DocumentModel?
   var recents: [RecentDocument] = []
   var isFullScreen = false

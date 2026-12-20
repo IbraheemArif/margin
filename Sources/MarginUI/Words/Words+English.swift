@@ -428,6 +428,7 @@ extension Words {
       open: "Open a PDF",
       openKey: "⌘O",
       drop: "Let go to open it.",
+      opening: { "Opening \($0)" },
       recents: "Recent documents",
       emptyPlace: "Drop a PDF here"),
     details: Details(

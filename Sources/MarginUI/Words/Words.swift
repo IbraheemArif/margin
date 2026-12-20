@@ -639,6 +639,8 @@ public struct Words: Sendable {
     public var open: String
     public var openKey: String
     public var drop: String
+    /// While a file takes a moment, with its name.
+    public var opening: @Sendable (String) -> String
     public var recents: String
     public var emptyPlace: String
   }
