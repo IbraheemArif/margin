@@ -69,7 +69,7 @@ struct NoteRow: View, Equatable {
                 .accessibilityLabel(buttonLabel)
             }
             if !note.others.isEmpty, detail == nil {
-              OtherDetails(others: note.others, onChoose: onChoose, onEdit: onEditDetails)
+              OtherDetails(name: note.title, others: note.others, onChoose: onChoose, onEdit: onEditDetails)
             }
           }
           if isPage {
@@ -175,9 +175,11 @@ struct NoteRow: View, Equatable {
 
   private var buttonLabel: String {
     let words = Words.current.margin
-    if case .suggestion(let value) = note.kind { return words.useNamed(value) }
-    if case .today(let date) = note.kind { return words.useNamed(date) }
-    return words.putBackNamed(note.title)
+    return switch note.kind {
+    case .suggestion(let value), .today(let value): words.useNamed(value, note.title)
+    case .savable: words.saveNamed(note.title)
+    default: words.putBackNamed(note.title)
+    }
   }
 }
 
@@ -206,6 +208,8 @@ struct NoteCross: View {
 
 /// The others that were saved, such as a second address.
 private struct OtherDetails: View {
+  /// Of the blank.
+  let name: String
   let others: [String]
   let onChoose: (String) -> Void
   let onEdit: () -> Void
@@ -231,7 +235,7 @@ private struct OtherDetails: View {
     .fixedSize()
     .onHover { isHovered = $0 }
     .help(words.others)
-    .accessibilityLabel(words.others)
+    .accessibilityLabel(words.othersNamed(name))
   }
 }
 

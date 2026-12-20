@@ -280,20 +280,21 @@ public final class DeskController: NSObject, DeskShowing {
 
   public func typedTextChanged() { typing.takeFromModel() }
 
-  func showBlanks(on id: Page.ID) {
-    guard let layer = pageLayers[id] else { return }
+  func showBlanks(on id: Page.ID) { pageLayers[id]?.show(litBlanks(on: id)) }
+
+  /// The blanks that are shown on a page now, and how.
+  func litBlanks(on id: Page.ID) -> [BlankLayer.Look] {
     let tool = model.tool
-    layer.show(
-      model.blanks(on: id).compactMap { blank in
-        let place = BlankPlace(page: id, blank: blank.id)
-        if model.activeBlank == place { return .init(blank: blank, state: .active) }
-        let isPointed = model.pointedNote == .blank(place)
-        guard isPointed || (model.isEmpty(blank, at: place) && !blank.isOptional),
-          isPointed || (blank.kind == .signature ? tool == .sign : tool == .fill)
-        else { return nil }
-        if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
-        return .init(blank: blank, state: isPointed ? .pointed : .waiting)
-      })
+    return model.blanks(on: id).compactMap { blank in
+      let place = BlankPlace(page: id, blank: blank.id)
+      if model.activeBlank == place { return .init(blank: blank, state: .active) }
+      let isPointed = model.pointedNote == .blank(place)
+      guard isPointed || (model.isEmpty(blank, at: place) && !blank.isOptional),
+        isPointed || (blank.kind == .signature ? tool == .sign : tool == .fill) || model.takesCarried(blank)
+      else { return nil }
+      if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
+      return .init(blank: blank, state: isPointed ? .pointed : .waiting)
+    }
   }
 
   // MARK: Laying out

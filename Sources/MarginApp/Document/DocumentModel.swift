@@ -42,6 +42,8 @@ public final class DocumentModel {
 
   public internal(set) var blanks: [Page.ID: [FormBlank]] = [:]
   public internal(set) var blankChanges = WorkState.Blanks()
+  /// What each step of undo about blanks says, see `count`.
+  @ObservationIgnored var blankSteps: [UUID: BlankStep] = [:]
   public internal(set) var find = FindState() { didSet { findChanged(from: oldValue) } }
   public internal(set) var foundPlaces: [FoundPlace] = []
   /// The first line on pages that are held back.
@@ -92,8 +94,10 @@ public final class DocumentModel {
   @ObservationIgnored var recognising: Task<Void, Never>?
   /// How much other work goes with this one if it is forgotten.
   var otherWork = 0
-  /// There is ink on the signature pad that nobody has kept yet.
-  var hasInk = false
+  /// What was written on the signature pad and neither kept nor cleared. It is there again the next time, until the
+  /// window closes, and is never written to the disk.
+  var padInk: [InkStroke] = []
+  var hasInk: Bool { !padInk.isEmpty }
   /// Whether a file is open in any window, or was added to what is open there.
   @ObservationIgnored var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Another window may have the document that was asked for. Returns false if none has.
@@ -113,12 +117,15 @@ public final class DocumentModel {
   @ObservationIgnored var blanksAreAsked = false
   /// The pad is open because every line is to be signed.
   @ObservationIgnored var signsAll = false
+  /// What was last done at once, as long as the message about it offers to take it back.
+  @ObservationIgnored var doneAtOnce: Packet.Gesture?
   /// What is being put on the pages one after another, see `walk`.
   @ObservationIgnored var stepsLeft: [WalkStep] = []
   @ObservationIgnored var walking: Task<Void, Never>?
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
+  @ObservationIgnored var toolBeforeCarrying: TrayTool?
   /// All pages are shown at a glance, over everything else.
   public internal(set) var gridIsOpen = false {
     didSet { if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) } }
@@ -291,6 +298,7 @@ public final class DocumentModel {
     followLimits()
     followFound(isOtherPages: isOtherPages)
     followSplitting()
+    followDone()
     desk?.documentChanged(moves: moves)
     if hidingIsOutdated { endHiding() }
     if isOtherPages {
@@ -320,13 +328,16 @@ public final class DocumentModel {
     if let page = gridHand.page, !pages.contains(page) { gridHand.page = next(to: page) }
   }
 
-  public func undo() { goThere { $0.undo() } }
-  public func redo() { goThere { $0.redo() } }
+  public func undo() { goThere(isBack: true) { $0.undo() } }
+  public func redo() { goThere(isBack: false) { $0.redo() } }
 
   /// Takes a step back or forward, and shows where that was.
-  private func goThere(_ step: (inout Packet) -> Packet.Change?) {
+  private func goThere(isBack: Bool, _ step: (inout Packet) -> Packet.Change?) {
+    // Half of what is done at once is no step.
+    if isWalking { hurry() }
     let before = Set(faces.map(\.id))
     let change = stepping(step)
+    if let aside = change?.aside { blankStep(aside, isBack: isBack) }
     desk?.typedTextChanged()
     guard let change, let page = change.page else { return }
     // Something about all of a page, which was there and can be seen: that is where they are looking.

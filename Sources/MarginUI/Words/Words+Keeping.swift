@@ -247,8 +247,10 @@ extension Words.Keeping {
         + "Send or save a copy first if you need it. Your PDFs stay as they are."),
     quitUnsaved: "Quit without your last changes?",
     closeUnsaved: "Close it without your last changes?",
-    quitWithInk: Words.Saying("Quit without keeping your signature?", "What you just wrote is gone then."),
-    closeWithInk: Words.Saying("Close it without keeping your signature?", "What you just wrote is gone then."),
+    quitWithInk: Words.Saying(
+      "Quit without keeping your signature?", "The name you wrote but didn’t keep is gone then."),
+    closeWithInk: Words.Saying(
+      "Close it without keeping your signature?", "The name you wrote but didn’t keep is gone then."),
     quit: "Quit",
     day: day,
     moment: { moment($0, $1, isExact: $2) },

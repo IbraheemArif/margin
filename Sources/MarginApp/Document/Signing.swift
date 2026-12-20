@@ -26,6 +26,7 @@ extension DocumentModel {
   /// The signature was drawn. It is kept, and goes where it was wanted.
   public func keepSignature(_ strokes: [InkStroke]) {
     guard Signature(StoredSignature(strokes: strokes)) != nil, person.add(strokes) else { return }
+    padInk = []
     useNextSignature()
   }
 
@@ -95,7 +96,7 @@ extension DocumentModel {
     }
     walk(order.map(\.step)) { [weak self] in
       let words = Words.current.margin
-      self?.sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem)
+      self?.sayDone(gesture, words.signed(lines.count, !dates.isEmpty), words.lookAtThem)
     }
   }
 

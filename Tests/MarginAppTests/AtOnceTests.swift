@@ -41,6 +41,41 @@ extension WindowTests {
     }
   }
 
+  @Test("With as many saved as there can be, another one is refused and said, and none is lost")
+  func fullDetails() async throws {
+    try await Desk.work(.form) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      model.person.set(every: [.city: (1...Person.mostOfAKind).map { "Harbour \($0)" }])
+      hand.click(hand.onPage(0, 100, 208))
+      hand.type("Port Ellery")
+      model.save(at: try #require(model.activeBlank))
+      #expect(model.message?.title == "You have saved 12 of these. Delete one to save another.")
+      #expect(model.message?.action == "Edit your details…" && model.typing != nil)
+      #expect(model.person.values(for: .city).count == 12 && !model.person.isSaved("Port Ellery", as: .city))
+    }
+  }
+
+  @Test("An address that was saved in several lines stands in one line where there is only one")
+  func addressInLines() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let details = [DetailKind.address: "14 Alder Lane\nApartment 3", .city: "Port Ellery"]
+      let hand = Hand(engines: .standIns(Keeper(WorkInMemory(details: details))))
+      defer { hand.close() }
+      #expect(hand.open(files.form))
+      let model = hand.model
+      let place = BlankPlace(page: model.packet.pages[0].id, blank: "address")
+      #expect(hand.desk.margin.notes.contains { $0.kind == .suggestion("14 Alder Lane Apartment 3") })
+      model.fillInAll()
+      model.hurry()
+      let answer = model.answer(in: place)?.answer
+      #expect(answer?.value == "14 Alder Lane Apartment 3")
+      model.goToBlank(place)
+      #expect(model.blank(at: place).flatMap { model.savable(for: $0, at: place) } == nil, "it is saved already")
+    }
+  }
+
   @Test("The parts of a name come from the name")
   func partsOfTheName() {
     let person = Person(Keeper())
@@ -52,6 +87,22 @@ extension WindowTests {
     #expect(person.values(for: .cityAndPostcode).isEmpty, "half of it is no answer")
     person.set([.city: "Port Ellery", .postcode: "PE4 7LN"])
     #expect(person.values(for: .cityAndPostcode) == ["Port Ellery PE4 7LN"])
+  }
+
+  @Test("A first or last name that was saved by itself is in the settings, and can be changed and deleted there")
+  func partsInTheSettings() {
+    let person = Person(Keeper())
+    let fields = SettingsPart.fields(of: person)
+    #expect(!fields.wrappedValue.contains { $0.label == "First name" || $0.label == "Last name" })
+    person.save("Nora", as: .givenName)
+    person.save("Ellis", as: .familyName)
+    person.save("Ellis-Penn", as: .familyName)
+    #expect(
+      fields.wrappedValue.prefix(5).map(\.label) == ["Your name", "First name", "Last name", "Last name 2", "Phone"])
+    var new = fields.wrappedValue
+    (new[1].value, new[2].value) = ("", "Ellis-Pen")
+    fields.wrappedValue = new
+    #expect(person.values(for: .givenName).isEmpty && person.values(for: .familyName) == ["Ellis-Pen", "Ellis"])
   }
 
   @Test("Everything that is known goes in at once, and comes out with one undo")

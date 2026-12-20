@@ -644,6 +644,8 @@ extension Packet {
         .map { History.Placed(page: $0.element, index: $0.offset) }
       everyPage = everyPage.filter { !ids.contains($0.id) }
       return .insert(gone)
+
+    case .aside: return .aside
     }
   }
 }

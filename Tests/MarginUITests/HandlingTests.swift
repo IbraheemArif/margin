@@ -321,7 +321,7 @@ struct HandlingTests {
       @Bindable var details: Details
       var body: some View {
         SignaturePad(
-          strokes: [InkStroke(points: [InkPoint(x: 100, y: 100, width: 2), InkPoint(x: 300, y: 120, width: 2)])],
+          ink: [InkStroke(points: [InkPoint(x: 100, y: 100, width: 2), InkPoint(x: 300, y: 120, width: 2)])],
           most: details.most, onKeep: { _ in details.kept += 1 }, onClose: {})
       }
     }

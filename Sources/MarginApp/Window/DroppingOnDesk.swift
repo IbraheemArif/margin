@@ -46,7 +46,9 @@ extension DocumentStage {
 
   /// Only what was taken from the foot of this margin. Words from elsewhere mean nothing to the paper.
   private func carriesSaved(_ sender: any NSDraggingInfo) -> Bool {
-    model.dragged != nil && sender.draggingPasteboard.types?.contains(.string) == true
+    // One that was let go of outside of the window is still remembered here when other words come from another app.
+    model.dragged != nil && sender.draggingSource != nil
+      && sender.draggingPasteboard.types?.contains(.string) == true
   }
 
   private func hasFiles(_ sender: any NSDraggingInfo) -> Bool {

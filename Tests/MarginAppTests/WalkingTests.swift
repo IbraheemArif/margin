@@ -82,6 +82,44 @@ extension WindowTests {
     }
   }
 
+  @Test("Undo and closing the window while it is filled in are about all of it")
+  func walkingAndUndo() async throws {
+    try await Desk.work(.form) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let all = model.headOffers.count
+      model.fillInAll()
+      hand.settle(0.3)
+      // Like every other key it only says that nobody wants to watch.
+      hand.command("z")
+      let filled = desk.marks().count
+      #expect(!model.isWalking && filled > 2 && model.message?.action == "Undo")
+      hand.command("z")
+      #expect(desk.marks().isEmpty && model.headOffers.count == all)
+      #expect(model.message == nil, "there is nothing to take back any more")
+      // From the menu bar, with the pointer.
+      model.fillInAll()
+      hand.settle(0.3)
+      model.undo()
+      #expect(!model.isWalking && desk.marks().isEmpty && model.packet.redoName != nil)
+      hand.settle(1)
+      #expect(desk.marks().isEmpty)
+
+      // The message is about the last thing that was done, and goes with the next one.
+      model.fillInAll()
+      model.hurry()
+      #expect(model.message?.action == "Undo")
+      hand.click(hand.onPage(0, 150, 265))
+      hand.type("Olive")
+      #expect(model.message == nil)
+      hand.press(.escape)
+      for _ in 0..<2 { model.undo() }
+      #expect(desk.marks().isEmpty)
+      model.fillInAll()
+      #expect(hand.controller.windowShouldClose(hand.window) == false || desk.marks().count == filled)
+      #expect(!model.isWalking && desk.marks().count == filled)
+    }
+  }
+
   @Test("The paper glides out of the way of the options, and stays if somebody has scrolled since")
   func glidesOutOfTheWay() async throws {
     try await Desk.work(.form, size: CGSize(width: 1100, height: 640)) { desk in

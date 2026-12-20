@@ -97,8 +97,14 @@ struct AnswerSetting {
     _ text: Substring, _ size: CGFloat, _ room: CGFloat, breaksWords: Bool
   ) -> Substring {
     guard width(String(text), size) > room + 0.01 else { return text }
-    var part = text
-    while !part.isEmpty, width(String(part), size) > room { part = part.dropLast() }
+    // Halved again and again, because a whole book may have been pasted.
+    let ends = Array(text.indices)
+    var (fits, tooLong) = (0, ends.count)
+    while tooLong - fits > 1 {
+      let middle = (fits + tooLong) / 2
+      if width(String(text[..<ends[middle]]), size) > room { tooLong = middle } else { fits = middle }
+    }
+    let part = text[..<ends[fits]]
     if !breaksWords, let space = part.lastIndex(where: \.isWhitespace) { return part[...space] }
     return part
   }

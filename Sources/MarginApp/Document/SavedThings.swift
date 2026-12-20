@@ -7,6 +7,8 @@ import MarginUI
 
 extension DocumentModel {
   private static let today = "today"
+  private static let signature = "signature "
+  private static let stamp = "stamp "
 
   /// Today's date, the signatures, and everything the person has saved.
   public var savedThings: [SavedThing] {
@@ -18,7 +20,7 @@ extension DocumentModel {
     ]
     things += person.signatures.enumerated().map { index, signature in
       SavedThing(
-        id: "signature " + signature.id.uuidString, kind: .signature(signature.strokes),
+        id: Self.signature + signature.id.uuidString, kind: .signature(signature.strokes),
         name: words.signature.keptName(index + 1), value: "", isWanted: blank?.kind == .signature)
     }
     for kind in DetailKind.saved {
@@ -31,7 +33,7 @@ extension DocumentModel {
       }
     }
     things += Words.current.shelf.stampWords.map { word in
-      SavedThing(id: "stamp " + word, kind: .stamp, name: words.shelf.stamps, value: word)
+      SavedThing(id: Self.stamp + word, kind: .stamp, name: words.shelf.stamps, value: word)
     }
     return things
   }
@@ -47,7 +49,7 @@ extension DocumentModel {
   /// It was pressed. It goes where the person is typing, or else waits for a click on the page.
   func takeSaved(_ id: SavedThing.ID) {
     guard let thing = savedThings.first(where: { $0.id == id }) else { return }
-    if carried == id { return putAwayCarried() }
+    if carried == id { return thinkBetterOfCarried() }
     if case .signature = thing.kind {
       if let name = signature(of: id) { person.prefer(name) }
       if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place)) }
@@ -56,8 +58,9 @@ extension DocumentModel {
       switch typing.target {
       case .blank(let place):
         if let value = value(of: thing, in: place) {
+          // What has no room there leaves them where they are.
+          guard write(value, in: place) else { return }
           remember(thing)
-          write(value, in: place)
           if !goToNextWaiting() { endTyping() }
           return
         }
@@ -68,11 +71,24 @@ extension DocumentModel {
     }
     endTyping()
     select(nil)
+    if carried == nil { toolBeforeCarrying = tool }
     tool = nil
     askForBlanks()
     carried = id
     say(Words.current.shelf.whereToPut, id: Self.carrying)
     desk?.handChanged()
+  }
+
+  /// Nothing is put anywhere, and everything is as it was before.
+  func thinkBetterOfCarried() {
+    tool = toolBeforeCarrying
+    putAwayCarried()
+  }
+
+  /// Whether what is carried could go into a blank, so that it is seen where that is.
+  func takesCarried(_ blank: FormBlank) -> Bool {
+    guard let carried, blank.kind != .tick, !carried.hasPrefix(Self.stamp) else { return false }
+    return carried.hasPrefix(Self.signature) == (blank.kind == .signature)
   }
 
   func putAwayCarried() {
@@ -110,12 +126,12 @@ extension DocumentModel {
       return true
     }
     if let place, let value = value(of: thing, in: place) {
-      remember(thing)
       blanksAreAsked = true
-      write(value, in: place)
       tool = .fill
+      let isWritten = write(value, in: place)
+      if isWritten { remember(thing) }
       desk?.handChanged()
-      return true
+      return isWritten
     }
     let text = thing.kind == .today ? today(near: point, on: page) : thing.value
     remember(thing)
@@ -132,10 +148,11 @@ extension DocumentModel {
     return putDown(carried, at: CGPoint(x: blank.area.midX, y: blank.area.midY), on: page)
   }
 
-  /// Return puts it into the blank in hand, and goes on to what waits next.
+  /// Return puts it into the blank in hand, and goes on to what waits next. If there is no room for it, it stays there.
+  /// Returns false if nothing is carried.
   func putDownInHand() -> Bool {
-    guard let place = activeBlank, putDownCarried(in: place) else { return false }
-    if activeBlank == place, typing != nil, !goToNextWaiting() { endTyping() }
+    guard carried != nil, let place = activeBlank else { return false }
+    if putDownCarried(in: place), activeBlank == place, typing != nil, !goToNextWaiting() { endTyping() }
     return true
   }
 
@@ -152,7 +169,7 @@ extension DocumentModel {
   }
 
   private func signature(of id: SavedThing.ID) -> StoredSignature.ID? {
-    person.signatures.first { "signature " + $0.id.uuidString == id }?.id
+    person.signatures.first { Self.signature + $0.id.uuidString == id }?.id
   }
 
   private func value(of thing: SavedThing, in place: BlankPlace) -> String? {
@@ -188,7 +205,9 @@ extension DetailKind {
   var name: String {
     let words = Words.current.details
     return switch self {
-    case .name, .givenName, .familyName: words.name
+    case .name: words.name
+    case .givenName: words.givenName
+    case .familyName: words.familyName
     case .address, .cityAndPostcode: words.address
     case .city: words.city
     case .postcode: words.postcode

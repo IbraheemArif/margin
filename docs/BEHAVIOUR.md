@@ -18,7 +18,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Every sheet has a button that leaves it, and Escape does the same.
 - A click beside a sheet closes it only if nothing would be lost. With ink in the signature box it does nothing.
 - Escape undoes one thing at a time: first the drag, then the typing, then the selection, then the tool, then Find, and at last it closes the message. In a field it is for that field before anything else on the paper: it leaves the number for the size, and closes Find. During a drag everything goes back to how it was, also what Redo can do, and also for pages in the strip and for the size that is dragged in the bar.
-- Nothing is lost without a question: not by closing, not by quitting, not by Forget, and not a signature that is kept. A name on the pad that isn't kept yet counts as well. Return never answers it with a loss.
+- Nothing is lost without a question: not by closing, not by quitting, not by Forget, and not a signature that is kept. A name on the pad that isn't kept yet counts as well: *Cancel* and Escape only put the pad away, and the name is on it again the next time, until the window closes. Return never answers it with a loss.
 - Whatever the app keeps can be deleted in it, also what it can't open any more. It says what is gone and what isn't, and never that nothing was deleted when something was.
 - The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed, nor to a note that has moved up under the pointer. Two quick presses in different places are two presses, and both count. On the paper it never ticks, signs, makes a blank or begins a text.
 - While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
@@ -113,6 +113,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A page that is clearly a form shows its blanks as soon as it is read, and Fill is in hand. On every other page they are shown once someone picks up Fill or Sign. Nothing is ever asked of a letter, a report or a newspaper.
 - A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
 - A click with Fill where nothing was found makes a blank there.
+- A *Yes* and the *No* beside it answer one question, and so do the buttons that the form itself calls one field. Ticking one takes the tick away from the other. Every other box is ticked by itself, because nobody can tell from a page that only one is meant.
 - A link on the page leads to its page, and a message offers the way back. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
 
 ## Notes in the margin
@@ -147,14 +148,14 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## What the app fills in for someone
 
-- Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and they can be changed and deleted in the settings.
+- Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and all of them can be changed and deleted in the settings, also a first or last name that was saved by itself. Twelve of a kind are as many as there can be. Another one is refused then and said, and none is lost for it.
 - A blank that something is known for offers it with *Use*. If more than one was saved, the arrow beside it has the others. The one used last is offered first the next time.
 - A blank for a date offers *Today*, written the way the page asks for it. If the page doesn't say, the month has its name. A date that is about something else, such as *Date of accident*, offers it only once someone is in it.
-- *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo. Lines for a signature may be somebody else's, so it says to look at them.
+- *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo as long as nothing else was done. Lines for a signature may be somebody else's, so it says to look at them.
 
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
 
-- Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there. Without a pointer, Return puts what was pressed into the blank in hand and goes on to the next one that waits, and pressing a blank or a page with VoiceOver puts it there.
+- Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. Meanwhile the blanks it could go into are lit, and Escape gives back the tool that was in hand. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there. Without a pointer, Return puts what was pressed into the blank in hand and goes on to the next one that waits, and pressing a blank or a page with VoiceOver puts it there.
 - The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin. It comes and goes softly, and the paper slides to its new place, but everything can be used there at once.
 - What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
 - The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match*, font, size and colour over the tray, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The ring is round the colour they are written in, and the first one is the pen, which is used where the form doesn't say. In the ink of the form none has a ring. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
@@ -216,7 +217,7 @@ It says one of four things, level with what it is about:
 3. **What you marked:** highlights with their first words, and what you wrote.
 4. **Where you are:** the page, the chapters, and the way back after a jump.
 
-A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. One message brings them back together.
+A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. One message brings them back together, and so does Undo, for one as for many.
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 

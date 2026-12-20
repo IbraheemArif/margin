@@ -18,6 +18,7 @@ public struct SignaturePad: View {
 
   private let kept: [KeptSignature]
   private let most: Int?
+  private let onInk: ([InkStroke]) -> Void
   private let onKeep: ([InkStroke]) -> Void
   private let onUse: (KeptSignature.ID) -> Void
   private let onDelete: (KeptSignature.ID) -> Void
@@ -35,30 +36,25 @@ public struct SignaturePad: View {
   @State private var deleting: KeptSignature.ID?
 
   /// - Parameters:
+  ///   - ink: What was written on it before and neither kept nor cleared.
   ///   - most: How many can be kept, if that many are kept already. It says so then, and takes no other one.
+  ///   - onInk: Something else is on it now. Whoever shows the pad remembers it for the next time.
   ///   - onKeep: The strokes as drawn, in points of the pad with the origin at its top left.
   ///   - onUse: A signature kept earlier was chosen instead.
   public init(
-    kept: [KeptSignature] = [], most: Int? = nil, onKeep: @escaping ([InkStroke]) -> Void,
-    onUse: @escaping (KeptSignature.ID) -> Void = { _ in }, onDelete: @escaping (KeptSignature.ID) -> Void = { _ in },
-    onClose: @escaping () -> Void
-  ) {
-    self.init(strokes: [], kept: kept, most: most, onKeep: onKeep, onUse: onUse, onDelete: onDelete, onClose: onClose)
-  }
-
-  /// Starts with ink on it, for the gallery.
-  package init(
-    strokes: [InkStroke], kept: [KeptSignature] = [], most: Int? = nil, onKeep: @escaping ([InkStroke]) -> Void,
+    ink: [InkStroke] = [], kept: [KeptSignature] = [], most: Int? = nil,
+    onInk: @escaping ([InkStroke]) -> Void = { _ in }, onKeep: @escaping ([InkStroke]) -> Void,
     onUse: @escaping (KeptSignature.ID) -> Void = { _ in }, onDelete: @escaping (KeptSignature.ID) -> Void = { _ in },
     onClose: @escaping () -> Void
   ) {
     self.kept = kept
     self.most = most
+    self.onInk = onInk
     self.onKeep = onKeep
     self.onUse = onUse
     self.onDelete = onDelete
     self.onClose = onClose
-    _strokes = State(initialValue: strokes)
+    _strokes = State(initialValue: ink)
   }
 
   public var body: some View {
@@ -118,7 +114,7 @@ public struct SignaturePad: View {
     .sheetCard(width: Self.width)
     // Escape answers the question first.
     .closes { if deleting == nil { onClose() } else { deleting = nil } }
-    .preference(key: HoldsWork.self, value: !strokes.isEmpty)
+    .onChange(of: strokes) { onInk($1) }
     .accessibilityLabel(words.title)
   }
 

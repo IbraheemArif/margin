@@ -381,13 +381,18 @@ public struct Words: Sendable {
     public var putBack: String
     /// Of a page that is held back: for good.
     public var delete: String
-    public var useNamed: @Sendable (_ value: String) -> String
+    /// What the buttons of a note do, for VoiceOver: with what would be written, and the name of the blank.
+    public var useNamed: @Sendable (_ value: String, _ blank: String) -> String
+    public var saveNamed: @Sendable (_ blank: String) -> String
+    public var othersNamed: @Sendable (_ blank: String) -> String
     public var putBackNamed: @Sendable (_ name: String) -> String
     public var fromDetails: @Sendable (_ value: String) -> String
     /// Saves what was just typed, for other forms.
     public var save: String
     public var saveForLater: String
     public var savedForLater: String
+    /// As many as can be saved of one kind.
+    public var savedIsFull: @Sendable (_ most: Int) -> String
     public var others: String
     public var editDetails: String
     public var fillInAll: @Sendable (_ count: Int) -> String
@@ -649,6 +654,9 @@ public struct Words: Sendable {
     /// The same while nothing can be kept for longer.
     public var forNowExplanation: String
     public var name: String
+    /// Parts of it, if they were saved by themselves.
+    public var givenName: String
+    public var familyName: String
     public var phone: String
     public var email: String
     public var address: String

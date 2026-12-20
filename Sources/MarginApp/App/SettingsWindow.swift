@@ -165,20 +165,22 @@ package final class SettingsState {
   /// Something is there that can't be opened any more.
   package internal(set) var hasSetAside = false
   var isSigning = false
-  /// There is ink on the signature pad that nobody has kept yet.
-  var hasInk = false
+  /// What was written on the signature pad and neither kept nor cleared. It is there again the next time, until the
+  /// window closes.
+  var padInk: [InkStroke] = []
+  var hasInk: Bool { !padInk.isEmpty }
   var notice: Notice?
   /// How often the window was opened. What its views remember is of this one time.
   private(set) var sitting = 0
 
   func close() {
     isSigning = false
-    hasInk = false
+    padInk = []
     sitting += 1
   }
 }
 
-private struct SettingsPart: View {
+struct SettingsPart: View {
   @Bindable var state: SettingsState
   let person: Person
   let keeper: Keeper
@@ -190,7 +192,7 @@ private struct SettingsPart: View {
   var body: some View {
     ZStack {
       SettingsView(
-        section: $state.section, fields: fields,
+        section: $state.section, fields: Self.fields(of: person),
         signatures: person.signatures.map {
           KeptSignature(id: $0.id.uuidString, strokes: $0.strokes)
         },
@@ -204,16 +206,15 @@ private struct SettingsPart: View {
       if state.isSigning {
         Veil { if !state.hasInk { state.isSigning = false } }.transition(.opacity)
         SignaturePad(
+          ink: state.padInk,
           most: person.isFull ? Person.mostSignatures : nil,
-          onKeep: { if person.add($0) { state.isSigning = false } }
+          onInk: { state.padInk = $0 },
+          onKeep: { if person.add($0) { (state.isSigning, state.padInk) = (false, []) } }
         ) {
           state.isSigning = false
         }
         .transition(theme.arrival(y: 8))
       }
-    }
-    .onPreferenceChange(HoldsWork.self) { [state] hasInk in
-      MainActor.assumeIsolated { state.hasInk = hasInk }
     }
     .animation(theme.animation(.slip), value: state.isSigning)
     .marginMessage(state.notice?.message) { _, answer in
@@ -223,10 +224,12 @@ private struct SettingsPart: View {
     }
   }
 
-  private var fields: Binding<[DetailField]> {
+  static func fields(of person: Person) -> Binding<[DetailField]> {
     Binding {
       // After the first of each kind come the others, such as a second address.
-      DetailField.standard().flatMap { field -> [DetailField] in
+      DetailField.standard(
+        withGivenNames: person.every[.givenName]?.count ?? 0, familyNames: person.every[.familyName]?.count ?? 0
+      ).flatMap { field -> [DetailField] in
         let values = DetailKind(rawValue: field.id).flatMap { person.every[$0] } ?? []
         return (values.isEmpty ? [""] : values).enumerated().map { index, value in
           var field = field

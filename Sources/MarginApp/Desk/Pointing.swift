@@ -219,7 +219,7 @@ extension DeskController {
 
   func escape() {
     if callOffDrag() { return }
-    if model.carried != nil { return model.putAwayCarried() }
+    if model.carried != nil { return model.thinkBetterOfCarried() }
     if lensIsOpen { return toggleLens() }
     if model.cropping != nil { return model.endCropping() }
     if model.hiding != nil { return model.endHiding() }

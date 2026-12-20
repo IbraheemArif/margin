@@ -10,6 +10,8 @@ extension Packet {
     public let page: Page.ID?
     /// Where on that page, if it was about one mark.
     public let area: CGRect?
+    /// Set if it was about something that isn't on the pages themselves, see `Packet.note(aside:)`.
+    public var aside: UUID?
   }
 
   /// Makes one step of undo out of everything done with it: a drag, a line of typing, or covering the
@@ -36,6 +38,8 @@ struct History: Sendable {
     case gone([Page.ID], Bool)
     case insert([Placed])
     case remove([Page.ID])
+    /// Something that only the one who did it knows about.
+    case aside
 
     /// What it decides completely. Of two edits about the same thing in one step, undoing needs
     /// only the older one.
@@ -44,7 +48,7 @@ struct History: Sendable {
       case .mark(let id, let page, _, _): .mark(id, on: page)
       case .sheet(let id, _, _, _): .sheet(id)
       case .order: .order
-      case .held, .gone, .insert, .remove: nil
+      case .held, .gone, .insert, .remove, .aside: nil
       }
     }
   }
@@ -151,6 +155,18 @@ extension Packet {
   /// What `undo` would take back, for the menu: *Undo Draw Circle*.
   public var undoName: String? { history.last?.name }
   public var redoName: String? { history.next?.name }
+
+  /// The last step, if it was one of those.
+  public var undoAside: UUID? { history.last?.aside }
+
+  /// Makes one step of undo of something that isn't on the pages, such as that a blank isn't one. Nothing here changes.
+  /// Whoever did it takes it back when `undo` returns this id, and does it again when `redo` does.
+  public mutating func note(aside name: String, on page: Page.ID?, at area: CGRect? = nil) -> UUID {
+    let id = UUID()
+    let change = Change(name: name, page: page, area: area, aside: id)
+    history.record(change, [.aside], during: nil, startingFrom: nil) { _, _ in nil }
+    return id
+  }
 
   /// Whether something was done with `gesture`, and nothing since.
   public func goesOn(_ gesture: Gesture) -> Bool { history.isLast(gesture) }

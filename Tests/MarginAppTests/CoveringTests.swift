@@ -315,7 +315,7 @@ extension WindowTests {
     }
     try await Desk.work(.form) { desk in
       desk.hand.settle(0.5)
-      let use = try #require(desk.hand.frame(of: "Use Nora Ellis"))
+      let use = try #require(desk.hand.frame(of: "Use Nora Ellis for Your name"))
       desk.doubleClick(CGPoint(x: use.midX, y: use.midY), pause: 0.3)
       #expect(desk.marks().compactMap(\.answer?.value) == ["Nora Ellis"])
     }

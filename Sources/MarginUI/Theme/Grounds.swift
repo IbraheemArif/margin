@@ -72,13 +72,6 @@ public struct MarginGround: View {
   private static let softness: CGFloat = 30
 }
 
-/// Said by a sheet with something on it that would be gone with it, such as a name that was just written. A click beside
-/// it does nothing then.
-public struct HoldsWork: PreferenceKey {
-  public static let defaultValue = false
-  public static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
-}
-
 /// Dims the window behind a sheet, and closes the sheet when it is clicked.
 public struct Veil: View {
   private let onClose: (() -> Void)?

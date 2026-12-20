@@ -105,6 +105,48 @@ extension WindowTests {
     }
   }
 
+  @Test("What was written on the pad is there again after Cancel and Escape, until it is kept or cleared")
+  func inkComesBack() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let hand = sitting.hand
+      hand.open(shelf.files.agreement)
+      let model = hand.model
+      @MainActor func open() {
+        model.choose(.sign)
+        hand.settle(0.5)
+      }
+      open()
+      self.write(hand)
+      let ink = model.padInk
+      #expect(!ink.isEmpty)
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil } && model.padInk == ink && sitting.app.person.signatures.isEmpty)
+      hand.settle(0.5)
+      var asked = 0
+      Asking.answer = { _ in
+        asked += 1
+        return false
+      }
+      hand.window.performClose(nil)
+      #expect(asked == 1 && hand.window.isVisible, "it would be gone with the window")
+
+      open()
+      #expect(hand.press("Cancel") && model.padInk == ink)
+      hand.settle(0.5)
+      open()
+      #expect(hand.press("Clear") && !model.hasInk)
+      #expect(hand.press("Cancel"))
+      hand.settle(0.5)
+      open()
+      #expect(!model.hasInk)
+      self.write(hand)
+      #expect(hand.press("Keep this one"))
+      #expect(hand.wait { sitting.app.person.signatures.count == 1 } && !model.hasInk)
+      #expect(sitting.quit() && asked == 1)
+    }
+  }
+
   @Test("Ink on the pad of the settings is asked about as well")
   func inkInTheSettings() async throws {
     try await Shelf.work { shelf in
@@ -116,7 +158,7 @@ extension WindowTests {
         return false
       }
       let state = sitting.app.settings.state
-      state.hasInk = true
+      state.padInk = [InkStroke(points: [InkPoint(x: 1, y: 1, width: 2)])]
       #expect(!sitting.quit() && asked == 1)
       let window = sitting.app.settings.make()
       #expect(window.delegate?.windowShouldClose?(window) == false && asked == 2)

@@ -39,6 +39,7 @@ public struct SavedColumn: View {
 
   private let things: [SavedThing]
   private let carried: SavedThing.ID?
+  private let foot: CGFloat
   private let onTake: (SavedThing.ID) -> Void
   private let onDrag: (SavedThing.ID) -> NSItemProvider
   private let onSign: () -> Void
@@ -49,15 +50,17 @@ public struct SavedColumn: View {
 
   /// - Parameters:
   ///   - carried: The one that waits for a click on the page.
+  ///   - foot: How much of the list may lie under something else. It can be scrolled out from there.
   ///   - onSign: Makes the first signature.
   ///   - onEdit: Opens everything that is saved, to add to it or to change it.
   public init(
-    things: [SavedThing], carried: SavedThing.ID? = nil, onTake: @escaping (SavedThing.ID) -> Void,
+    things: [SavedThing], carried: SavedThing.ID? = nil, foot: CGFloat = 0, onTake: @escaping (SavedThing.ID) -> Void,
     onDrag: @escaping (SavedThing.ID) -> NSItemProvider, onSign: @escaping () -> Void = {},
     onEdit: @escaping () -> Void, onClose: @escaping () -> Void = {}
   ) {
     self.things = things
     self.carried = carried
+    self.foot = foot
     self.onTake = onTake
     self.onDrag = onDrag
     self.onSign = onSign
@@ -101,9 +104,6 @@ public struct SavedColumn: View {
       ScrollViewReader { proxy in
         ScrollView(.vertical) {
           VStack(alignment: .leading, spacing: 18) {
-            if !things.contains(where: \.isSignature) {
-              section(words.signature) { addition(words.addSignature, onSign) }
-            }
             ForEach(groups) { group in
               section(group.id) {
                 ForEach(group.things) { thing in
@@ -115,6 +115,10 @@ public struct SavedColumn: View {
                   .id(thing.id)
                 }
               }
+              // Where the signatures will be, so that nothing changes its place with the first one.
+              if group.id == words.today, !things.contains(where: \.isSignature) {
+                section(words.signature) { addition(words.addSignature, onSign) }
+              }
             }
             if !things.contains(where: { $0.kind == .detail }) {
               Text(words.empty)
@@ -124,7 +128,8 @@ public struct SavedColumn: View {
                 .padding(.horizontal, Self.side)
             }
           }
-          .padding(.vertical, 6)
+          .padding(.top, 6)
+          .padding(.bottom, 6 + foot)
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.automatic)
@@ -229,6 +234,11 @@ private struct SavedRow: View {
     .onHover { isInside in
       isHovered = isInside
       if isInside { NSCursor.openHand.push() } else { NSCursor.pop() }
+    }
+    // It may go from under the pointer, which then never leaves it.
+    .onDisappear {
+      if isHovered { NSCursor.pop() }
+      isHovered = false
     }
     .onDrag(onDrag) { preview }
     .animation(theme.animation(.hover), value: isHovered)

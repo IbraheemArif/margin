@@ -39,6 +39,10 @@ struct FormFinder: FormReading {
           blanks = (blanks + more).inRows(leaning: lean)
         }
       }
+      let groups = zip(found, found.map { Self.id(of: $0) }).compactMap { blank, id in
+        blank.field.flatMap { field in field.isOneOfSeveral ? field.name.map { (id, $0) } : nil }
+      }
+      blanks = blanks.withQuestions(Dictionary(groups, uniquingKeysWith: { first, _ in first }), among: words)
       let style = words.usualStyle
       for index in blanks.indices { blanks[index].take(style) }
       return FormPage(blanks, isClearlyForm: known.reading.canBeFilledIn)
@@ -97,8 +101,7 @@ struct FormFinder: FormReading {
     let name = found.label ?? Self.name(of: found)
     let isToSign = found.kind == .signature || Self.saysToSign(name) && (found.kind == .line || found.kind == .block)
     var blank = FormBlank(
-      // The same place has the same name each time, whatever else is found on the page.
-      id: "\(found.kind.rawValue) \(Int(rect.midX.rounded())) \(Int(rect.midY.rounded()))",
+      id: Self.id(of: found),
       kind: isToSign ? .signature : FormBlank.Kind(rawValue: found.kind.rawValue) ?? .line,
       area: rect.applying(page.fromFile),
       cells: found.cells.map { $0.applying(page.fromFile) }, name: name,
@@ -113,6 +116,11 @@ struct FormFinder: FormReading {
       blank.writing = Self.writing(in: found)
     }
     return blank
+  }
+
+  /// The same place has the same name each time, whatever else is found on the page.
+  private static func id(of blank: Blank) -> String {
+    "\(blank.kind.rawValue) \(Int(blank.rect.midX.rounded())) \(Int(blank.rect.midY.rounded()))"
   }
 
   /// Where the lines of writing are. Everything is measured along and across the way the writing runs.
