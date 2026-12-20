@@ -142,6 +142,8 @@ extension DocumentModel {
   public func goToBlank(_ place: BlankPlace, isInView: Bool = false) {
     if typing != nil { endTyping() }
     letGo()
+    // Nobody could see what is typed under all the pages.
+    if gridIsOpen { gridIsOpen = false }
     // It may have been one that was added and left empty.
     guard let blank = blank(at: place) else {
       activeBlank = nil

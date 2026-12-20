@@ -628,7 +628,9 @@ public final class DeskController: NSObject, DeskShowing {
     if DarkPaper.isOn { layer.paper.filters = DarkPaper.filters() }
     view.pages.addSublayer(layer.paper)
     pageLayers[page.id] = layer
-    if model.wordSelection != nil || model.find.isOpen { overlay.update(self) }
+    if model.wordSelection != nil || model.find.isOpen || model.hiding != nil || !model.differences.isEmpty {
+      overlay.update(self)
+    }
     let shadow = PageShadow.layer()
     shadow.frame = PageShadow.frame(around: sheet.frame)
     view.shadows.addSublayer(shadow)
@@ -706,11 +708,13 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// Brings the caret into view, and no further than it has to. Typing isn't going somewhere, unless
   /// the person has scrolled away.
-  func keepInView(_ caret: CGRect) {
+  ///
+  /// - Parameter glides: Typing is followed at once. What moves by itself is seen moving.
+  func keepInView(_ caret: CGRect, glides: Bool = false) {
     let target = caret.insetBy(dx: -2, dy: -2)
     guard !isZooming, !isSeen(target) else { return }
     let isNear = restingView.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
-    go(to: place(toSee: target, isGentle: !isNear), isGentle: false)
+    go(to: place(toSee: target, isGentle: !isNear), isGentle: glides)
   }
 
   /// The options of a tool rise over the tray a moment after a press. If they would lie over what was pressed, the paper
@@ -722,7 +726,7 @@ public final class DeskController: NSObject, DeskShowing {
       // Whoever has scrolled since wants to see something else.
       guard let self, origin == here, gesture == nil, model.activeBlank?.page == id, let sheet = sheet(of: id)
       else { return }
-      keepInView(sheet.onDesk(area))
+      keepInView(sheet.onDesk(area), glides: true)
     }
   }
 

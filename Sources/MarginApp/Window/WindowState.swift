@@ -21,7 +21,13 @@ final class WindowState {
   var recents: [RecentDocument] = []
   var isFullScreen = false
   /// What hangs from the bar just now.
-  var card: OpenCard?
+  var card: OpenCard? { didSet { if card?.card != oldValue?.card { (lit, keyedAt) = (nil, nil) } } }
+  /// The thing on it that the pointer or the keys are at. They share one light.
+  var lit: CardItem.ID?
+  /// Where the pointer rested when a key moved the light.
+  @ObservationIgnored var keyedAt: CGPoint?
+  /// Where the words are that the cards hang from.
+  @ObservationIgnored var words: [BarCard: CGFloat] = [:]
   /// Work that the person wants to forget without opening it, because its file is gone.
   var forgetting: KeptDocument?
 

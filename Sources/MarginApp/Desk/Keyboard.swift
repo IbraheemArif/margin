@@ -11,6 +11,11 @@ extension DeskController {
   /// Tab goes to what waits next, and back one blank with Shift. When there is nothing to go to, the
   /// keyboard goes on to the next part of the window.
   func tab(backwards: Bool) {
+    if model.hiding != nil {
+      // Nothing else on the paper can be worked on until somebody has decided.
+      if model.goToPrivatePlace(backwards: backwards) { return accessibility.sayPlaceInHand() }
+      return onLeave(backwards)
+    }
     if backwards ? model.goBack() : model.goToNextWaiting() { return }
     model.endTyping()
     onLeave(backwards)

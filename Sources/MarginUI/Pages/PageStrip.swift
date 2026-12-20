@@ -275,26 +275,16 @@ public struct PageStrip<Menu: View>: View {
       land(moves: false)
       return .handled
     }
-    if key.modifiers.contains(.command), key.characters == "a" {
-      selection = Set(pages.map(\.id))
-      return .handled
+    switch PageKey(key, count: pages.count) {
+    case nil: return .ignored
+    case .all: selection = Set(pages.map(\.id))
+    case .move(let step): nudge(chosen, by: step)
+    case .go(let step), .extend(let step):
+      guard let index = pages.firstIndex(where: { $0.id == current }) else { return .ignored }
+      let next = pages[min(max(index + step, 0), pages.count - 1)].id
+      choose(next, key.modifiers.contains(.shift) ? .extend : .plain)
+      onGo(next)
     }
-    let step: Int
-    switch key.key {
-    case .upArrow: step = -1
-    case .downArrow: step = 1
-    case .home: step = -pages.count
-    case .end: step = pages.count
-    default: return .ignored
-    }
-    if key.modifiers.contains(.option) {
-      nudge(chosen, by: step)
-      return .handled
-    }
-    guard let index = pages.firstIndex(where: { $0.id == current }) else { return .ignored }
-    let next = pages[min(max(index + step, 0), pages.count - 1)].id
-    choose(next, key.modifiers.contains(.shift) ? .extend : .plain)
-    onGo(next)
     return .handled
   }
 

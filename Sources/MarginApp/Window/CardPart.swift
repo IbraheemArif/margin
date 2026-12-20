@@ -13,6 +13,7 @@ struct CardPart: View {
   let state: WindowState
   let content: (BarCard) -> CardContent
   let onChoose: (CardItem) -> Void
+  let onPoint: (CardItem.ID?) -> Void
   @Themed private var theme
 
   var body: some View {
@@ -22,23 +23,21 @@ struct CardPart: View {
         if let open = state.card {
           Color.clear.contentShape(Rectangle()).onTapGesture { state.card = nil }
             .accessibilityHidden(true)
-          CommandCard(content(open.card)) { item in
-            if !item.isRepeated { state.card = nil }
-            onChoose(item)
-          }
-          .fixedSize()
-          .alignmentGuide(.leading) { size in
-            // Under its word, and never over the edge of the window.
-            -min(max(open.middle - size.width / 2, 12), max(width - size.width - 12, 12))
-          }
-          .padding(.top, 8)
-          .id(open.card)
-          .transition(theme.arrival(y: -8))
+          CommandCard(content(open.card), lit: Binding(get: { state.lit }, set: { onPoint($0) }), onChoose: onChoose)
+            .fixedSize()
+            .alignmentGuide(.leading) { size in
+              // Under its word, and never over the edge of the window.
+              -min(max(open.middle - size.width / 2, 12), max(width - size.width - 12, 12))
+            }
+            .padding(.top, 8)
+            .id(open.card)
+            .transition(theme.arrival(y: -8))
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    .animation(theme.animation(.hover), value: state.card)
+    // Only the first one arrives and only the last one leaves. From one to the next nobody waits.
+    .animation(theme.animation(state.card == nil ? .press : .hover), value: state.card == nil)
   }
 }
 

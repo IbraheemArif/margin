@@ -9,6 +9,10 @@ final class DeskAccessibility {
   private unowned let desk: DeskController
   private var pages: [Page.ID: SpokenElement] = [:]
   private var children: [Page.ID: [NSAccessibilityElement]] = [:]
+  /// Whether private details were still being looked for.
+  private var wasLooking = false
+  /// What was said last, whether or not anybody listened.
+  private(set) var said = ""
 
   init(_ desk: DeskController) {
     self.desk = desk
@@ -21,6 +25,7 @@ final class DeskAccessibility {
     children = [:]
     let ids = Set(model.packet.pages.map(\.id))
     pages = pages.filter { ids.contains($0.key) }
+    sayWhatWasFound()
     if NSWorkspace.shared.isVoiceOverEnabled {
       NSAccessibility.post(element: desk.view, notification: .layoutChanged)
     }
@@ -28,12 +33,30 @@ final class DeskAccessibility {
 
   /// For what changed without anything on the screen that VoiceOver would read by itself.
   func say(_ words: String) {
+    said = words
     guard NSWorkspace.shared.isVoiceOverEnabled else { return }
     NSAccessibility.post(
       element: desk.view.window ?? desk.view, notification: .announcementRequested,
       userInfo: [
         .announcement: words, .priority: NSAccessibilityPriorityLevel.medium.rawValue,
       ])
+  }
+
+  private func sayWhatWasFound() {
+    let hiding = model.hiding
+    if wasLooking, let hiding, hiding.progress == nil { say(Words.current.hiding.ready(hiding.covered.count)) }
+    wasLooking = hiding?.progress != nil
+  }
+
+  /// The keys have reached one of the private places, or switched it.
+  func sayPlaceInHand() {
+    guard let hiding = model.hiding, let index = hiding.inHand else { return }
+    let words = Words.current.hiding
+    say(name(of: hiding.found[index]) + ", " + (hiding.isCovered(index) ? words.goes : words.stays))
+  }
+
+  private func name(of item: PrivatePlace) -> String {
+    Words.current.hiding.oneKind(item.kind) + ", " + item.place.text
   }
 
   var elements: [SpokenElement] {
@@ -86,15 +109,34 @@ final class DeskAccessibility {
         },
         children: { [unowned self] in self.parts(of: id) },
         press: { [unowned self] in
+          if self.putDownCarried(on: id) { return true }
           self.model.go(to: id)
           return true
         }), in: desk.view)
+  }
+
+  /// Something that was saved goes onto the page that was pressed, where one can see it.
+  private func putDownCarried(on id: Page.ID) -> Bool {
+    guard let carried = model.carried, let page = model.page(id), let sheet = desk.sheet(of: id) else { return false }
+    let isSeen = desk.sees(id)
+    let part = isSeen ? sheet.frame.intersection(desk.visible) : sheet.frame
+    let place = sheet.onPage(CGPoint(x: part.midX, y: part.midY))
+    guard model.putDown(carried, at: place, on: page) else { return false }
+    if !isSeen { model.look(at: id, CGRect(x: place.x - 30, y: place.y - 20, width: 60, height: 40)) }
+    return true
   }
 
   private func parts(of id: Page.ID) -> [NSAccessibilityElement] {
     if let known = children[id] { return known }
     guard let page = model.page(id) else { return [] }
     let parent = pages[id]
+    if let hiding = model.hiding {
+      // Until somebody has decided about them there is nothing else to be done on a page.
+      let places = hiding.found.indices.filter { hiding.isMarked($0) && hiding.found[$0].place.page == id }
+        .map { element(forPrivatePlace: $0, hiding.found[$0], in: parent) }
+      children[id] = places
+      return places
+    }
     let blanks = model.blanks(on: id).map { blank in
       element(for: BlankPlace(page: id, blank: blank.id), in: parent)
     }
@@ -103,6 +145,29 @@ final class DeskAccessibility {
       .map { element(for: $0, on: id, in: parent) }
     children[id] = links + blanks + marks
     return links + blanks + marks
+  }
+
+  // MARK: Private places
+
+  private func element(forPrivatePlace index: Int, _ item: PrivatePlace, in parent: SpokenElement?) -> SpokenElement {
+    let model = model
+    /// Nil if another search has found other things meanwhile.
+    func now() -> Hiding? { model.hiding.flatMap { $0.isMarked(index) && $0.found[index] == item ? $0 : nil } }
+    return SpokenElement(
+      Speech(
+        role: { .checkBox },
+        label: { [unowned self] in self.name(of: item) },
+        frame: { [unowned self] in
+          item.place.areas.map { self.frame($0, on: item.place.page) }.reduce(.null) { $0.union($1) }
+        },
+        value: { now()?.isCovered(index) == true ? 1 : 0 },
+        isFocused: { now()?.inHand == index },
+        focus: { if now() != nil { model.goToPrivatePlace(index) } },
+        press: {
+          guard now() != nil else { return false }
+          model.toggleHiding(at: index)
+          return true
+        }), in: parent)
   }
 
   // MARK: Links
@@ -165,6 +230,7 @@ final class DeskAccessibility {
         isFocused: { model.activeBlank == place },
         focus: { if model.activeBlank != place { model.goToBlank(place) } },
         press: {
+          if model.putDownCarried(in: place) { return true }
           model.goToBlank(place)
           if blank()?.kind == .tick { model.toggleTick(place) }
           if blank()?.kind == .signature { model.sign(.blank(place)) }

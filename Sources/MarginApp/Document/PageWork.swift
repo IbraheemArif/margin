@@ -6,10 +6,11 @@ import MarginUI
 // Pages as a whole: their order, which way up they are, and which of them are sent.
 
 extension DocumentModel {
-  /// What a command about pages acts on: the chosen ones, or the one that is open.
+  /// What a command about pages acts on: the chosen ones, or the one that is open. Among all pages at a glance it is
+  /// the one that the keys are at.
   public var chosenPages: [Page.ID] {
-    let chosen =
-      selectedPages.isEmpty ? Set([currentPage].compactMap { $0 }) : selectedPages
+    let open = gridIsOpen ? gridHand.page ?? currentPage : currentPage
+    let chosen = selectedPages.isEmpty ? Set([open].compactMap { $0 }) : selectedPages
     return packet.pages.map(\.id).filter(chosen.contains)
   }
 

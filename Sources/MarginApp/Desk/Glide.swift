@@ -30,6 +30,17 @@ enum Glide {
     layer.add(spring, forKey: "glide")
   }
 
+  /// Lets something that has its new place already come from where it was, whatever else moves it. Several of them add
+  /// up, so that it can be turned round halfway.
+  static func slide(_ layer: CALayer, from distance: CGFloat, seconds: Double = Motion.slip.seconds) {
+    guard abs(distance) > 0.5, !reducesMotion else { return }
+    let spring = spring("position.x", seconds)
+    spring.isAdditive = true
+    spring.fromValue = distance
+    spring.toValue = 0
+    layer.add(spring, forKey: "slide " + UUID().uuidString)
+  }
+
   /// The same for a size, such as a page that was turned on its side.
   static func resize(_ layer: CALayer, to bounds: CGRect, seconds: Double) {
     let start = layer.presentation()?.bounds ?? layer.bounds
@@ -60,6 +71,19 @@ enum Glide {
     CATransaction.begin()
     CATransaction.setCompletionBlock { MainActor.assumeIsolated { layer.removeFromSuperlayer() } }
     fade(layer, from: opacity, to: 0, seconds: seconds)
+    CATransaction.commit()
+  }
+
+  /// Fades a view from how it is seen just now, so that it can be turned round halfway.
+  static func fade(
+    _ layer: CALayer, of view: NSView, from start: Float? = nil, to end: Float, seconds: Double,
+    then done: @escaping @MainActor () -> Void
+  ) {
+    let start = start ?? layer.presentation()?.opacity ?? layer.opacity
+    view.alphaValue = CGFloat(end)
+    CATransaction.begin()
+    CATransaction.setCompletionBlock { MainActor.assumeIsolated { done() } }
+    fade(layer, from: start, to: end, seconds: seconds)
     CATransaction.commit()
   }
 

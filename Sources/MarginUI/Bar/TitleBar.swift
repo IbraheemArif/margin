@@ -23,6 +23,7 @@ public struct TitleBar: View {
   private let fitted: @MainActor () -> ZoomChoice?
   private let card: BarCard?
   private let onCard: (BarCard, _ middle: CGFloat) -> Void
+  private let onWord: (BarCard, _ middle: CGFloat) -> Void
   private let hasLens: Bool
   private let onLens: () -> Void
   private let onZoom: (ZoomChoice) -> Void
@@ -48,6 +49,7 @@ public struct TitleBar: View {
   ///   - fitted: Whether the pages fit the window, for the menu of sizes.
   ///   - card: The one that hangs from the bar just now.
   ///   - onCard: One of the words was pressed, also the one whose card is open.
+  ///   - onWord: Where one of the words stands, so that its card can be opened without pressing it.
   ///   - hasLens: Whether the magnifier is in hand.
   ///   - onZoom: A size was chosen.
   ///   - onZoomDragged: The number was let go.
@@ -56,6 +58,7 @@ public struct TitleBar: View {
     document: BarDocument?, leading: CGFloat = Measure.barLeading, find: Binding<FindState>, zoom: Binding<Double>,
     fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
     card: BarCard? = nil, onCard: @escaping (BarCard, _ middle: CGFloat) -> Void = { _, _ in },
+    onWord: @escaping (BarCard, _ middle: CGFloat) -> Void = { _, _ in },
     hasLens: Bool = false, onLens: @escaping () -> Void = {},
     onZoom: @escaping (ZoomChoice) -> Void,
     onZoomDragged: @escaping () -> Void = {}, onTyped: @escaping () -> Void = {},
@@ -68,6 +71,7 @@ public struct TitleBar: View {
     self.fitted = fitted
     self.card = card
     self.onCard = onCard
+    self.onWord = onWord
     self.hasLens = hasLens
     self.onLens = onLens
     self.onZoom = onZoom
@@ -149,7 +153,7 @@ public struct TitleBar: View {
     .frame(height: Measure.bar)
     .overlay {
       if document != nil, showsWords {
-        CardWords(open: card, onOpen: onCard)
+        CardWords(open: card, onOpen: onCard, onPlace: onWord)
           .answersToPointer()
           .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { wordsWidth = $0 })
           .transition(.opacity)

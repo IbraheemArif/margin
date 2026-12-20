@@ -15,7 +15,7 @@ final class DocumentStage: NSView {
   private let yoursSwitch: OverlayHost<YoursSwitchPart>
   private let tray: OverlayHost<TrayPart>
   private let messages: OverlayHost<MessagePart>
-  private let grid: OverlayHost<GridPart>
+  let grid: OverlayHost<GridPart>
   /// It belongs to the window, and stays when the document goes.
   weak var bar: OverlayHost<BarPart>?
   private let flights: OverlayHost<FlightsView>
@@ -49,6 +49,7 @@ final class DocumentStage: NSView {
     yours.takesAll = true
     yoursSwitch.takesAll = true
     strip.takesKeyboard = true
+    grid.takesKeyboard = true
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
@@ -83,18 +84,50 @@ final class DocumentStage: NSView {
     // In a small window the column takes the place of the pages, so that the paper keeps its size.
     let stripWidth = isOpen && !hasRoom ? 0 : Measure.strip
     let before = left
+    let seen = (middle: before + desk.place.paperMiddle, zoom: desk.currentLayout.zoom)
     left = stripWidth + (isOpen ? SavedColumn.width : 0)
     let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
     if left != before { desk.roomChanged(by: before - left) }
     let foot: CGFloat = 52
-    (strip.isHidden, yoursSwitch.isHidden, yours.isHidden) = (stripWidth == 0, stripWidth == 0, !isOpen)
+    (strip.isHidden, yoursSwitch.isHidden) = (stripWidth == 0, stripWidth == 0)
     strip.frame = CGRect(x: 0, y: 0, width: Measure.strip, height: max(bounds.height - foot, 1))
     yoursSwitch.frame = CGRect(x: 0, y: bounds.height - foot, width: Measure.strip, height: foot)
-    yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height)
+    // While it is still seen going it stays where it was.
+    if isOpen { yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height) }
     flights.frame = beside
     grid.frame = bounds
     placeParts()
+    showYours(isOpen)
+    // Everything has its place already. Only what one sees of the paper still comes from where it was, unless the pages
+    // have another size now, or the window has.
+    if laidOut?.isOpen == !isOpen, laidOut?.size == bounds.size, seen.zoom == desk.currentLayout.zoom {
+      for part in [desk.scrollView, flights, tray, messages] as [NSView] {
+        part.layer.map { Glide.slide($0, from: seen.middle - left - desk.place.paperMiddle) }
+      }
+    }
+    laidOut = (isOpen, bounds.size)
+  }
+
+  /// How it was when everything was laid out last.
+  private var laidOut: (isOpen: Bool, size: CGSize)?
+
+  /// The column comes and goes softly. What it takes or gives back is there at once.
+  private func showYours(_ isOpen: Bool) {
+    guard laidOut?.isOpen != isOpen else { return }
+    yours.takesAll = isOpen
+    guard laidOut != nil else {
+      yours.isHidden = !isOpen
+      return
+    }
+    let start: Float? = yours.isHidden ? 0 : nil
+    yours.isHidden = false
+    guard let layer = yours.layer else { return }
+    Glide.fade(layer, of: yours, from: start, to: isOpen ? 1 : 0, seconds: (isOpen ? Motion.hover : .press).seconds) {
+      [weak self] in
+      // It may have been opened again meanwhile.
+      if let self, !self.model.yoursIsOpen { self.yours.isHidden = true }
+    }
   }
 
   /// Where the desk begins, right of the pages and of what was saved.
@@ -141,15 +174,26 @@ final class DocumentStage: NSView {
   var isInStrip: Bool { (window?.firstResponder as? NSView).map(isStrip) == true }
 
   func isStrip(_ view: NSView) -> Bool { view.isDescendant(of: strip) }
-  func goToStrip() { window?.makeFirstResponder(strip) }
+
+  /// The same for all pages at a glance.
+  var isInGrid: Bool { (window?.firstResponder as? NSView).map(isGrid) == true }
+  func isGrid(_ view: NSView) -> Bool { view.isDescendant(of: grid) }
+  /// What takes the keys in it, which is one of SwiftUI's own views.
+  var gridKeys: NSView { grid.keyPlaces.first ?? grid }
+  /// Among small pages, wherever they lie, Delete and Select All are about pages.
+  var isAmongPages: Bool { isInStrip || isInGrid }
+  func goToStrip() { window?.makeFirstResponder(strip.keyPlaces.first ?? strip) }
 
   /// The parts of the window in the order Tab goes through them.
   private var parts: [(view: NSView, isStop: Bool)] {
-    [
-      (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && !yours.isHidden),
+    let bar = bar.map { [($0 as NSView, $0.isStop)] } ?? []
+    // Nothing that lies under all pages has a use for the keys then.
+    if model.gridIsOpen { return [(grid, true)] + bar }
+    return [
+      (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && model.yoursIsOpen),
       (margin, margin.isStop), (tray, tray.isStop),
       (messages, messages.isStop),
-    ] + (bar.map { [($0, $0.isStop)] } ?? [])
+    ] + bar
   }
 
   /// SwiftUI goes round and round within each of its views. Where there is nothing more in one of
@@ -170,7 +214,8 @@ final class DocumentStage: NSView {
   private func goOn(from part: NSView, backwards: Bool) {
     let parts = backwards ? parts.reversed() : parts
     guard let here = parts.firstIndex(where: { $0.view === part }) else { return }
-    let next = (parts[(here + 1)...] + parts[..<here]).first { $0.isStop }?.view ?? desk.view
+    let next =
+      (parts[(here + 1)...] + parts[..<here]).first { $0.isStop }?.view ?? (model.gridIsOpen ? grid : desk.view)
     // A text that was left for a field in the bar still waits, and goes on.
     if next === desk.view { return desk.takeKeyboard() }
     let places = next.keyPlaces
@@ -181,6 +226,13 @@ final class DocumentStage: NSView {
     layoutSubtreeIfNeeded()
     desk.begin()
     placeParts()
+  }
+
+  // MARK: VoiceOver
+
+  /// All pages at a glance lie over everything else, so nothing else is found then.
+  override func accessibilityChildren() -> [Any]? {
+    model.gridIsOpen ? [grid] : super.accessibilityChildren()
   }
 
   // MARK: Carrying pages out of the window

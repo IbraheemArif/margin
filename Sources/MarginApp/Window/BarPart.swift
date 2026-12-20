@@ -7,6 +7,7 @@ struct BarPart: View {
   let state: WindowState
   let desk: () -> DeskController?
   let onLens: () -> Void
+  let onCard: (BarCard, _ middle: CGFloat) -> Void
   /// The keyboard was in the bar for a moment, and can go back.
   let onTyped: () -> Void
 
@@ -29,10 +30,7 @@ struct BarPart: View {
         desk()?.dragSize(to: $0)
       },
       fitted: { desk()?.fitted },
-      card: state.card?.card,
-      onCard: { card, middle in
-        state.card = state.card?.card == card ? nil : OpenCard(card: card, middle: middle)
-      },
+      card: state.card?.card, onCard: onCard, onWord: { state.words[$0] = $1 },
       hasLens: desk()?.place.hasLens ?? false, onLens: onLens, onZoom: { desk()?.show($0) },
       onZoomDragged: { desk()?.endSizeDrag() }, onTyped: onTyped,
       onFindStep: { model?.findStep($0) }, onSend: { model?.send(aim: .send) }

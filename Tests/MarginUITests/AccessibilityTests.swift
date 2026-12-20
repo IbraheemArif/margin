@@ -118,7 +118,7 @@ struct AccessibilityTests {
     ) { _ in EmptyView() }
     let found = elements(of: strip)
     let page = try #require(found.first { $0.label == "Page 2" })
-    #expect(page.value.contains("current page"))
+    #expect(page.value.contains("the page you are on"))
     #expect(Set(page.actions) == ["Move up", "Move down"])
   }
 

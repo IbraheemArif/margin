@@ -44,6 +44,28 @@ extension WindowTests {
     }
   }
 
+  @Test("The column comes and goes softly, the paper slides beside it, and both can be turned round halfway")
+  func yoursMovesSoftly() async throws {
+    try await withForm { hand in
+      let model = hand.model
+      let stage = try #require(hand.desk.scrollView.superview as? DocumentStage)
+      let paper = try #require(hand.desk.scrollView.layer)
+      @MainActor func slides() -> Int { paper.animationKeys()?.count ?? 0 }
+      hand.settle(0.5)
+      let (size, still) = (hand.desk.currentLayout.zoom, slides())
+      model.switchYours()
+      #expect(hand.wait { stage.left == Measure.strip }, "everything has its place at once")
+      #expect(slides() > still || Glide.reducesMotion || hand.desk.currentLayout.zoom != size)
+      #expect(hand.frame(of: "Hide Yours") != nil, "it is still seen going")
+      model.switchYours()
+      #expect(hand.wait { slides() == still } && hand.frame(of: "Hide Yours") != nil)
+      model.switchYours()
+      #expect(hand.wait { slides() == still && hand.frame(of: "Hide Yours") == nil })
+      #expect(hand.press("Yours") && hand.wait { stage.left > Measure.strip } && hand.press("Hide Yours"))
+      #expect(hand.wait { !model.yoursIsOpen })
+    }
+  }
+
   @Test("In a small window it takes the place of the pages, and the paper fits and gets its size back")
   func yoursInASmallWindow() async throws {
     try await withForm(CGSize(width: 1000, height: 700)) { hand in

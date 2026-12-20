@@ -130,11 +130,11 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   @objc func duplicateMark(_ sender: Any?) { model?.duplicateSelected() }
   @objc func delete(_ sender: Any?) { model?.deleteSelected() }
-  /// All words of the page, or all pages while the keyboard is in the strip. Someone who types has
+  /// All words of the page, or all pages while the keyboard is among the small ones. Someone who types has
   /// it from the text view.
   public override func selectAll(_ sender: Any?) {
     guard let model else { return }
-    if stage?.isInStrip == true {
+    if stage?.isAmongPages == true {
       model.select(pages: Set(model.packet.pages.map(\.id)))
     } else {
       model.selectAllWords { [weak self] in

@@ -89,7 +89,9 @@ extension Words {
     pages: Pages(
       pages: "Pages",
       page: { "Page \($0)" },
-      current: "current page",
+      current: "the page you are on",
+      chosen: "chosen",
+      choose: "Choose",
       drawing: "not drawn yet",
       moveUp: "Move up",
       moveDown: "Move down",
@@ -250,7 +252,7 @@ extension Words {
       these: { $0 > 1 ? "These \($0) pages" : "This page" }, add: "Add and arrange", look: "Look",
       goTo: "Find your way",
       copies: "Files", check: "Check and keep", sort: "Sort All Pages", sortDetail: "Drag them into another order",
-      scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All",
+      scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",
       titles: {
         switch $0 {
         case "left": "Turn Left"
@@ -320,7 +322,20 @@ extension Words {
         case .amount: "Amounts"
         }
       },
-      looking: "Looking through all pages", hint: "Click one on the page to leave it as it is.",
+      oneKind: {
+        switch $0 {
+        case .name: "Name"
+        case .phone: "Phone"
+        case .email: "Email"
+        case .address: "Address"
+        case .number: "Account or ID"
+        case .date: "Date"
+        case .amount: "Amount"
+        }
+      },
+      looking: "Looking through all pages",
+      ready: { ($0 == 1 ? "One place is marked." : "\($0) places are marked.") + " Tab goes from one to the next." },
+      goes: "will be blacked out", stays: "stays as it is", hint: "Click one on the page to leave it as it is.",
       hide: { $0 == 0 ? "Black Out" : "Black Out \($0)" },
       done: { $0 == 1 ? "One place is blacked out." : "\($0) places are blacked out." },
       none: "Nothing private was found.",

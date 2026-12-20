@@ -19,7 +19,7 @@ public struct SavedThing: Identifiable, Equatable, Sendable {
   /// The blank in hand asks for it.
   public var isWanted: Bool
 
-  var isSignature: Bool { if case .signature = kind { true } else { false } }
+  public var isSignature: Bool { if case .signature = kind { true } else { false } }
   /// The name it stands under, together with others of its kind.
   var group: String { isSignature ? Words.current.shelf.signature : name }
 
@@ -236,6 +236,7 @@ private struct SavedRow: View {
     .help(Words.current.shelf.help(thing.name))
     .accessibilityLabel(thing.name + ", " + thing.value)
     .accessibilityHint(Words.current.shelf.help(thing.name))
+    .accessibilityAddTraits(isLit ? .isSelected : [])
   }
 
   /// What is carried looks the way it will on the page.

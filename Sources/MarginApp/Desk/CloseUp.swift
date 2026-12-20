@@ -60,6 +60,8 @@ extension DeskController {
   /// Goes back to how it was before. If the last place couldn't be seen there, it is gone to.
   public func endCloseUp(isGentle: Bool) {
     guard let closeUp else { return }
+    // It has begun already, and can only be over sooner.
+    if closeUp.isReturning { return isGentle ? () : finishCloseUp() }
     if let last = closeUp.places.last, let sheet = sheet(of: last.page) {
       let place = sheet.onDesk(CGPoint(x: last.area.midX, y: last.area.midY))
       if !visible.insetBy(dx: 0, dy: 60).contains(CGPoint(x: visible.midX, y: place.y)) {

@@ -334,6 +334,8 @@ public struct Words: Sendable {
     public var pages: String
     public var page: @Sendable (_ number: Int) -> String
     public var current: String
+    public var chosen: String
+    public var choose: String
     public var drawing: String
     public var moveUp: String
     public var moveDown: String
@@ -470,6 +472,8 @@ public struct Words: Sendable {
     public var onePage: String
     public var twoPages: String
     public var allPages: String
+    /// For VoiceOver, of a way to look at the pages.
+    public var isOn: String
     /// Where the menu says it in another way. Nil for what it calls it.
     public var titles: @Sendable (_ item: String) -> String?
     public var details: @Sendable (_ item: String) -> String?
@@ -480,7 +484,14 @@ public struct Words: Sendable {
     public var findHelp: String
     public var title: String
     public var kinds: @Sendable (PrivateKind) -> String
+    /// One place of that kind.
+    public var oneKind: @Sendable (PrivateKind) -> String
     public var looking: String
+    /// For VoiceOver, once everything was looked through.
+    public var ready: @Sendable (_ count: Int) -> String
+    /// And what will become of a place.
+    public var goes: String
+    public var stays: String
     public var hint: String
     public var hide: @Sendable (_ count: Int) -> String
     public var done: @Sendable (_ count: Int) -> String

@@ -25,7 +25,8 @@ struct WalkStep {
 }
 
 extension DocumentModel {
-  var isWalking: Bool { !stepsLeft.isEmpty }
+  /// Until the last thing is put and has been seen.
+  var isWalking: Bool { walkDone != nil }
 
   /// Goes to each place and writes there, so that nobody has to look for what was done. A press or a key does the rest
   /// at once.
@@ -57,21 +58,19 @@ extension DocumentModel {
     }
   }
 
-  /// Does at once whatever is left of it.
+  /// Does at once whatever is left of it, also if that is only the way back.
   func hurry() {
-    guard isWalking else { return }
+    let (left, done) = (stepsLeft, walkDone)
     walking?.cancel()
-    let left = stepsLeft
-    stepsLeft = []
+    (stepsLeft, walkDone, walking) = ([], nil, nil)
     for step in left { step.put() }
     desk?.endCloseUp(isGentle: false)
-    endWalk()
+    done?()
   }
 
   private func endWalk() {
-    walking = nil
     let done = walkDone
-    walkDone = nil
+    (walkDone, walking) = (nil, nil)
     done?()
   }
 }

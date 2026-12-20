@@ -10,6 +10,8 @@ final class DeskOverlay {
   private let found = StillLayer()
   private let words = StillLayer()
   private let selection = StillLayer()
+  /// Round the private place that the keys are at.
+  private let place = StillLayer()
   private let frame = CAShapeLayer()
   private let handles = CAShapeLayer()
   private let caret = StillLayer()
@@ -43,7 +45,7 @@ final class DeskOverlay {
     cut.actions = none
     cut.fillRule = .evenOdd
     cut.fillColor = Palette.shade.opacity(0.55).cgColor
-    for layer in [cut, found, words, selection, frame, handles, composing, caret, drop] {
+    for layer in [cut, found, place, words, selection, frame, handles, composing, caret, drop] {
       host.addSublayer(layer)
     }
   }
@@ -130,6 +132,7 @@ final class DeskOverlay {
         found.addSublayer(layer)
       }
     }
+    place.sublayers?.forEach { $0.removeFromSuperlayer() }
     if let hiding = desk.model.hiding { return showPrivate(hiding, desk) }
     guard desk.model.find.isOpen else { return }
     let current = desk.model.currentFound
@@ -171,9 +174,25 @@ final class DeskOverlay {
         layer.lineWidth = isCovered ? 1.5 : 1
         if !isCovered { layer.lineDashPattern = [4, 3] }
         found.addSublayer(layer)
+        if hiding.inHand == index { showInHand(frame) }
       }
     }
   }
+
+  /// The green of a blank that is being filled in, round the place and not on it.
+  private func showInHand(_ area: CGRect) {
+    let layer = StillLayer()
+    layer.frame = area.insetBy(dx: -4.5, dy: -4.5)
+    layer.cornerRadius = 6
+    layer.cornerCurve = .continuous
+    layer.borderWidth = 2.2
+    layer.borderColor = Palette.find.cgColor
+    layer.backgroundColor = Palette.blank.opacity(0.15).cgColor
+    place.addSublayer(layer)
+  }
+
+  /// Where the keys are among the private places, on the desk.
+  var placeInHand: [CGRect] { place.sublayers?.map(\.frame) ?? [] }
 
   var foundAreas: [CGRect] { found.sublayers?.map(\.frame) ?? [] }
 

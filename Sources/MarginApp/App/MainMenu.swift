@@ -117,8 +117,10 @@ public enum MainMenu {
     menu.item("Two Pages Side by Side", #selector(DocumentWindowController.showTwoPages(_:)), "2", [.command, .option])
     menu.item("All Pages", #selector(DocumentWindowController.toggleGrid(_:)), "3", [.command, .option])
     menu.addItem(.separator())
-    menu.item(Words.current.menus.lens, #selector(DocumentWindowController.toggleLens(_:)), "`", [])
-    menu.item("Dark Paper", #selector(DocumentWindowController.toggleDarkPaper(_:)), "d", [.command, .option])
+    // Its key works without Command, and here it would be taken away from typing. See `PaperKey`.
+    menu.item(Words.current.menus.lens, #selector(DocumentWindowController.toggleLens(_:)))
+    // With Option it would be the Dock's.
+    menu.item("Dark Paper", #selector(DocumentWindowController.toggleDarkPaper(_:)), "d", [.command, .shift])
     menu.addItem(.separator())
     menu.item("Contents", #selector(DocumentWindowController.showContents(_:)), "k", [.command, .option])
     menu.item("Your Notes", #selector(DocumentWindowController.showMarks(_:)), "j", [.command, .option])

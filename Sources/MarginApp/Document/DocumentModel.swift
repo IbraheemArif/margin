@@ -120,7 +120,11 @@ public final class DocumentModel {
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
   /// All pages are shown at a glance, over everything else.
-  public internal(set) var gridIsOpen = false
+  public internal(set) var gridIsOpen = false {
+    didSet { if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) } }
+  }
+  /// The page there that the keys are at.
+  var gridHand = GridHand()
   /// While someone decides what is kept of a page.
   var cropping: CropFrame?
   /// What was found to be private, while somebody looks at it.
@@ -306,13 +310,14 @@ public final class DocumentModel {
     if let place = activeBlank, !pages.contains(place.page) { activeBlank = nil }
     if let typed = typing, !pages.contains(typed.page) { typing = nil }
     if !selectedPages.isSubset(of: pages) { selectedPages.formIntersection(pages) }
-    if let page = currentPage, !pages.contains(page) {
-      // The one that takes its place: the page after it, or else the one before it.
+    /// The one that takes its place: the page after it, or else the one before it.
+    func next(to page: Page.ID) -> Page.ID? {
       let place = before.firstIndex(of: page) ?? 0
-      currentPage =
-        before[place...].first(where: pages.contains) ?? before[..<place].last(where: pages.contains)
+      return before[place...].first(where: pages.contains) ?? before[..<place].last(where: pages.contains)
         ?? packet.pages.first?.id
     }
+    if let page = currentPage, !pages.contains(page) { currentPage = next(to: page) }
+    if let page = gridHand.page, !pages.contains(page) { gridHand.page = next(to: page) }
   }
 
   public func undo() { goThere { $0.undo() } }

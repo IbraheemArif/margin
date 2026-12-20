@@ -74,10 +74,13 @@ public struct CommandCard: View {
 
   private let content: CardContent
   private let onChoose: (CardItem) -> Void
+  @Binding private var lit: CardItem.ID?
   @Themed private var theme
 
-  public init(_ content: CardContent, onChoose: @escaping (CardItem) -> Void) {
+  /// - Parameter lit: The item that the pointer or the keys are at.
+  public init(_ content: CardContent, lit: Binding<CardItem.ID?>, onChoose: @escaping (CardItem) -> Void) {
     self.content = content
+    _lit = lit
     self.onChoose = onChoose
   }
 
@@ -85,7 +88,7 @@ public struct CommandCard: View {
     VStack(alignment: .leading, spacing: 10) {
       if !content.layouts.isEmpty {
         HStack(spacing: 6) {
-          ForEach(content.layouts) { item in LayoutTile(item: item) { onChoose(item) } }
+          ForEach(content.layouts) { item in LayoutTile(item: item, lit: $lit) { onChoose(item) } }
         }
         .accessibilityElement(children: .contain)
         theme.hairline.color.frame(height: 1).padding(.horizontal, 8).accessibilityHidden(true)
@@ -100,7 +103,7 @@ public struct CommandCard: View {
               .padding(.top, 3)
               .padding(.bottom, 5)
               .accessibilityAddTraits(.isHeader)
-            ForEach(group.items) { item in CardRow(item: item) { onChoose(item) } }
+            ForEach(group.items) { item in CardRow(item: item, lit: $lit) { onChoose(item) } }
           }
           .frame(width: Self.column)
         }
@@ -113,11 +116,24 @@ public struct CommandCard: View {
   }
 }
 
+extension View {
+  /// The pointer takes the light with it wherever it moves, also if the keys have just moved it elsewhere.
+  fileprivate func lights(_ item: CardItem, _ lit: Binding<CardItem.ID?>) -> some View {
+    onContinuousHover { phase in
+      switch phase {
+      case .active: if lit.wrappedValue != item.id { lit.wrappedValue = item.id }
+      case .ended: if lit.wrappedValue == item.id { lit.wrappedValue = nil }
+      }
+    }
+  }
+}
+
 private struct CardRow: View {
   let item: CardItem
+  @Binding var lit: CardItem.ID?
   let action: () -> Void
   @Themed private var theme
-  @State private var isHovered = false
+  private var isHovered: Bool { lit == item.id }
 
   var body: some View {
     Button(action: action) {
@@ -147,7 +163,7 @@ private struct CardRow: View {
     .buttonStyle(CardRowStyle(isHovered: isHovered && item.isEnabled))
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.38)
-    .onHover { isHovered = $0 }
+    .lights(item, $lit)
     .focusEffectDisabled()
     .accessibilityLabel(item.title)
     .accessibilityHint(item.detail ?? "")
@@ -170,16 +186,16 @@ private struct CardRowStyle: ButtonStyle {
               : isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color)
       }
       .focusRing(isFocused, corner: Corner.large, on: .green)
-      .animation(theme.animation(.hover), value: isHovered)
   }
 }
 
 /// A way to look at the pages, drawn small.
 private struct LayoutTile: View {
   let item: CardItem
+  @Binding var lit: CardItem.ID?
   let action: () -> Void
   @Themed private var theme
-  @State private var isHovered = false
+  private var isHovered: Bool { lit == item.id }
 
   var body: some View {
     Button(action: action) {
@@ -196,17 +212,17 @@ private struct LayoutTile: View {
         let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
         shape.fill(
           item.isOn
-            ? theme.wash(Palette.sage, 0.2, on: Palette.tray)
+            ? theme.wash(Palette.sage, isHovered ? 0.28 : 0.2, on: Palette.tray)
             : isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color)
-        if item.isOn { shape.strokeBorder(Palette.sage.opacity(0.35).color) }
+        // The light has to be seen on one that is on as well.
+        if item.isOn { shape.strokeBorder(Palette.sage.opacity(isHovered ? 0.9 : 0.35).color) }
       }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.38)
-    .onHover { isHovered = $0 }
-    .animation(theme.animation(.hover), value: isHovered)
+    .lights(item, $lit)
     .focusEffectDisabled()
     .accessibilityLabel(item.title)
     .accessibilityAddTraits(item.isOn ? .isSelected : [])
@@ -246,11 +262,12 @@ struct CardWords: View {
   let open: BarCard?
   /// - Parameter middle: Of the word, from the left of the window.
   let onOpen: (BarCard, _ middle: CGFloat) -> Void
+  let onPlace: (BarCard, _ middle: CGFloat) -> Void
   @Themed private var theme
 
   var body: some View {
     HStack(spacing: 2) {
-      ForEach(BarCard.allCases) { card in CardWord(card: card, open: open, onOpen: onOpen) }
+      ForEach(BarCard.allCases) { card in CardWord(card: card, open: open, onOpen: onOpen, onPlace: onPlace) }
     }
     .fixedSize()
     .accessibilityElement(children: .contain)
@@ -262,6 +279,7 @@ private struct CardWord: View {
   let card: BarCard
   let open: BarCard?
   let onOpen: (BarCard, CGFloat) -> Void
+  let onPlace: (BarCard, CGFloat) -> Void
   @Themed private var theme
   @State private var middle: CGFloat = 0
 
@@ -278,6 +296,7 @@ private struct CardWord: View {
     .fixedSize()
     // While one is open, the others open when the pointer comes to them, as in a menu bar.
     .onHover { if $0, let open, open != card { onOpen(card, middle) } }
+    .onChange(of: middle) { onPlace(card, $1) }
     .background {
       GeometryReader { room in
         Color.clear

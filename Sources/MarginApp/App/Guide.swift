@@ -135,10 +135,20 @@ extension Guide {
   }
 }
 
+/// Keys without Command, which the paper knows and no menu may have: a menu would take them away from whoever types.
+/// Wherever keys are shown, they are read from here.
+enum PaperKey {
+  static let lens = "`"
+
+  static func key(for action: Selector?) -> String? {
+    action == #selector(DocumentWindowController.toggleLens(_:)) ? lens : nil
+  }
+}
+
 extension NSMenuItem {
   /// The way menus write it: *⇧⌘S*.
   var writtenKey: String? {
-    guard let letter = keyEquivalent.first else { return nil }
+    guard let letter = keyEquivalent.first else { return PaperKey.key(for: action) }
     let signs: [(NSEvent.ModifierFlags, String)] = [
       (.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘"),
     ]

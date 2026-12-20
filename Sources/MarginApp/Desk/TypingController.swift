@@ -342,6 +342,7 @@ final class TypingController {
     case #selector(NSResponder.insertBacktab): desk.tab(backwards: true)
     case #selector(NSResponder.insertNewline), #selector(NSResponder.insertLineBreak),
       #selector(NSResponder.insertNewlineIgnoringFieldEditor):
+      if model.putDownInHand() { return true }
       // Only a text and a large blank have a next line.
       guard let blank, blank.kind != .block else { return false }
       model.goOn()

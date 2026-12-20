@@ -50,7 +50,7 @@ public final class DocumentWindow: NSWindow {
   /// Delete were about it.
   public override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
     let isDone = super.makeFirstResponder(responder)
-    if controller?.stage?.isInStrip == true { controller?.model?.letGoOnPaper() }
+    if controller?.stage?.isAmongPages == true { controller?.model?.letGoOnPaper() }
     return isDone
   }
 
@@ -58,14 +58,10 @@ public final class DocumentWindow: NSWindow {
   private(set) var isPressing = false
 
   public override func sendEvent(_ event: NSEvent) {
-    if isLeftOver(event) { return }
-    if event.type == .keyDown, let state = controller?.state, state.card != nil {
-      state.card = nil
-      if event.keyCode == 53 { return }
-    }
+    follow(event)
+    if onlyHurries(event) || isLeftOver(event) || isForCard(event) { return }
     if let model = controller?.model, model.isWalking {
       switch event.type {
-      case .leftMouseDown, .rightMouseDown: model.hurry()
       case .keyDown:
         // The key only said that nobody wants to watch.
         return model.hurry()
@@ -84,8 +80,8 @@ public final class DocumentWindow: NSWindow {
     {
       return
     }
-    // In the pages at the left.
-    if event.isHeldDelete, controller?.stage?.isInStrip == true { return }
+    // Among the small pages.
+    if event.isHeldDelete, controller?.stage?.isAmongPages == true { return }
     isPressing = event.type == .leftMouseDown
     super.sendEvent(event)
     isPressing = false
@@ -103,6 +99,12 @@ public final class DocumentWindow: NSWindow {
   /// While someone types, the keys that delete and that go through a text are for the text, also
   /// with Command. The menus would take them for pages.
   public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    if event.type == .keyDown, event.modifierFlags.contains(.command), let state = controller?.state, state.card != nil
+    {
+      // The menus have the same keys as the card, and they are meant as they stand there.
+      state.card = nil
+      return super.performKeyEquivalent(with: event)
+    }
     let keys: [NSEvent.SpecialKey] = [
       .delete, .backspace, .deleteForward, .upArrow, .downArrow, .leftArrow, .rightArrow,
     ]
@@ -114,6 +116,76 @@ public final class DocumentWindow: NSWindow {
     }
     if event.isHeldDelete, event.modifierFlags.contains(.command) { return true }
     return super.performKeyEquivalent(with: event)
+  }
+
+  /// Keys that went to a card. It may be gone before they are up again, and then nothing else hears of that.
+  private var cardKeys: Set<UInt16> = []
+
+  private func isForCard(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .keyDown:
+      guard let controller, controller.state.card != nil else {
+        cardKeys.remove(event.keyCode)
+        return false
+      }
+      cardKeys.insert(event.keyCode)
+      controller.takeCardKey(event)
+      return true
+    case .keyUp: return cardKeys.remove(event.keyCode) != nil
+    default: return false
+    }
+  }
+
+  // MARK: The pointer
+
+  /// Whether the person works with the keys just now, and not with the pointer.
+  private(set) var isKeyed = false
+  private var pointerSeen = CGPoint(x: -1, y: -1)
+
+  private func follow(_ event: NSEvent) {
+    switch event.type {
+    case .keyDown, .keyUp: isKeyed = true
+    case .leftMouseDown, .leftMouseUp, .leftMouseDragged, .rightMouseDown, .rightMouseUp, .mouseMoved:
+      (isKeyed, pointerSeen) = (false, event.locationInWindow)
+    default: break
+    }
+  }
+
+  /// Where the pointer is. In a window that is worked unseen it is where it was said to be, and not where the real one
+  /// is.
+  var pointer: CGPoint { isWorkedUnseen ? pointerSeen : mouseLocationOutsideOfEventStream }
+
+  /// Says where the pointer is to somebody who hasn't heard of it for a while.
+  var restingPointer: NSEvent? {
+    NSEvent.mouseEvent(
+      with: .mouseMoved, location: pointer, modifierFlags: isWorkedUnseen ? [] : NSEvent.modifierFlags,
+      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: windowNumber, context: nil, eventNumber: 0,
+      clickCount: 0, pressure: 0)
+  }
+
+  // MARK: Presses that only say that nobody wants to watch
+
+  /// Buttons that were pressed for that, until they are up again.
+  private var hurrying: Set<Int> = []
+
+  /// While things are put on the pages one after another, or the view still flies back from there, everything moves
+  /// under the pointer. So a press means only that it should be over, and not whatever it happened to hit.
+  private func onlyHurries(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+      guard let model = controller?.model, model.isWalking || controller?.desk?.closeUp != nil else {
+        hurrying.remove(event.buttonNumber)
+        return false
+      }
+      hurrying.insert(event.buttonNumber)
+      // The second press of a double click belongs to this one, and does nothing either.
+      pressedPart = nil
+      model.hurry()
+      return true
+    case .leftMouseDragged, .rightMouseDragged, .otherMouseDragged: return hurrying.contains(event.buttonNumber)
+    case .leftMouseUp, .rightMouseUp, .otherMouseUp: return hurrying.remove(event.buttonNumber) != nil
+    default: return false
+    }
   }
 
   // MARK: Double clicks

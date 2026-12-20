@@ -52,7 +52,7 @@ extension DocumentModel {
       if let name = signature(of: id) { person.prefer(name) }
       if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place)) }
     }
-    if let typing, thing.kind != .signature([]), thing.kind != .stamp {
+    if let typing, !thing.isSignature, thing.kind != .stamp {
       switch typing.target {
       case .blank(let place):
         if let value = value(of: thing, in: place) {
@@ -121,6 +121,21 @@ extension DocumentModel {
     remember(thing)
     endTyping()
     add(textMark(text, beside: point, on: page), to: page.id)
+    return true
+  }
+
+  /// Puts what is carried into a blank, as a click on it does, for those who have no pointer. Returns false if nothing
+  /// is carried.
+  @discardableResult
+  func putDownCarried(in place: BlankPlace) -> Bool {
+    guard let carried, let blank = blank(at: place), let page = page(place.page) else { return false }
+    return putDown(carried, at: CGPoint(x: blank.area.midX, y: blank.area.midY), on: page)
+  }
+
+  /// Return puts it into the blank in hand, and goes on to what waits next.
+  func putDownInHand() -> Bool {
+    guard let place = activeBlank, putDownCarried(in: place) else { return false }
+    if activeBlank == place, typing != nil, !goToNextWaiting() { endTyping() }
     return true
   }
 

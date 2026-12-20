@@ -17,9 +17,14 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private(set) var sheets: OverlayHost<SheetPart>?
   private var cards: OverlayHost<CardPart>?
   private var empty: OverlayHost<EmptyPart>?
+  /// Takes the empty layer of the cards away, once the last one has been seen going.
+  private var hidingCards: Task<Void, Never>?
   private var isFinding = false
   /// Where the keyboard was before a sheet or a field in the bar borrowed it.
   private weak var lender: NSView?
+  /// The same before all pages were shown at a glance. A sheet may open over them.
+  private weak var gridLender: NSView?
+  private var hasGrid = false
   /// Copies that are being handed over. Each stays until it has arrived or was given up, which can take
   /// longer than the next one.
   var sharing: [SharePicker] = []
@@ -106,6 +111,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let bar = OverlayHost(
       BarPart(
         state: state, desk: { [weak self] in self?.desk }, onLens: { [weak self] in self?.toggleLens(nil) },
+        onCard: { [weak self] in self?.open($0, at: $1) },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(
@@ -122,13 +128,15 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let cards = OverlayHost(
       CardPart(
         state: state, content: { [weak self] in self?.content(of: $0) ?? CardContent(groups: []) },
-        onChoose: { [weak self] in self?.choose($0) }), onEscape: { [state] in state.card = nil })
+        onChoose: { [weak self] in self?.take($0) }, onPoint: { [weak self] in self?.pointerLights($0) }),
+      onEscape: { [state] in state.card = nil })
     cards.isHidden = true
     (self.empty, self.bar, self.sheets, self.cards) = (empty, bar, sheets, cards)
     root.set(content: empty, bar: bar, sheets: sheets, cards: cards)
     followCards()
     followSheets()
     followFind()
+    followGrid()
   }
 
   /// While none is open, nothing lies over the document.
@@ -138,17 +146,27 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     } onChange: { [weak self] in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.followCards() } }
     }
+    let wasOpen = cards?.takesAll == true
     cards?.takesAll = isOpen
+    // Another one may have opened since, and it would be taken away while somebody reads it.
+    hidingCards?.cancel()
     if isOpen {
       cards?.isHidden = false
       desk?.pointerLeft()
     } else {
-      Task { [weak self] in
+      hidingCards = Task { [weak self] in
         // It is still seen going.
         try? await Task.sleep(for: .milliseconds(350))
-        if self?.state.card == nil { self?.cards?.isHidden = true }
+        if !Task.isCancelled { self?.cards?.isHidden = true }
       }
+      if wasOpen { findPointer() }
     }
+  }
+
+  /// What lay over the paper is gone. The pointer may rest there again, and not move for a while.
+  private func findPointer() {
+    guard let window = window as? DocumentWindow, window.isKeyWindow, let event = window.restingPointer else { return }
+    desk?.pointerMoved(event)
   }
 
   // MARK: The keyboard
@@ -168,16 +186,42 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 
   /// And the one way it comes back to where it was: the text being typed, the pages at the left, the
-  /// find field, or else the paper. If the person has put it there already, it stays.
+  /// find field, or else the paper. If the person has put it there already, it stays. While all pages lie over the
+  /// document, it goes to them.
   private func giveKeyboardBack() {
     guard let window, !hasSheet else { return }
     defer { lender = nil }
-    if let stage, (window.firstResponder as? NSView)?.isDescendant(of: stage) == true { return }
-    let place = lender.flatMap { lender in
-      lender.window === window && (lender is NSTextField || stage?.isStrip(lender) == true)
-        ? lender : nil
+    let hasGrid = model?.gridIsOpen == true
+    if let stage, (window.firstResponder as? NSView)?.isDescendant(of: stage) == true, stage.isInGrid == hasGrid {
+      return
     }
-    window.makeFirstResponder(place ?? stage?.desk.keyboard ?? window)
+    let place = lender.flatMap { lender in
+      lender.window === window
+        && (lender is NSTextField || (hasGrid ? stage?.isGrid(lender) : stage?.isStrip(lender)) == true) ? lender : nil
+    }
+    window.makeFirstResponder(place ?? (hasGrid ? stage?.gridKeys : stage?.desk.keyboard) ?? window)
+  }
+
+  /// All pages at a glance have the keyboard as long as they are open, because nothing under them can be seen.
+  private func followGrid() {
+    let isOpen = withObservationTracking {
+      state.model?.gridIsOpen == true
+    } onChange: { [weak self] in
+      DispatchQueue.main.async { MainActor.assumeIsolated { self?.followGrid() } }
+    }
+    guard isOpen != hasGrid else { return }
+    hasGrid = isOpen
+    if isOpen, let stage, !hasSheet {
+      lendKeyboard(to: stage.gridKeys)
+      (gridLender, lender) = (lender, nil)
+    } else if !isOpen, stage?.isInGrid == true {
+      lender = gridLender
+      giveKeyboardBack()
+    }
+    findPointer()
+    if NSWorkspace.shared.isVoiceOverEnabled, let stage {
+      NSAccessibility.post(element: stage, notification: .layoutChanged)
+    }
   }
 
   /// Typing goes to the find field when it opens, and back when it closes. While it is open, the
@@ -209,6 +253,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     }
     guard let sheets else { return }
     if hasSheet {
+      state.card = nil
       sheets.takesAll = true
       sheets.isHidden = false
       // Escape and Return are for the sheet now, and not for the page under it. Nor is the pointer.
@@ -225,7 +270,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// window or the scroller isn't one.
   func pressed(_ part: NSView?) {
     guard let model, model.sheet == nil, let stage, let part = part as? any WindowPart,
-      !(part is BarHandle), !stage.isStrip(part)
+      !(part is BarHandle), !stage.isStrip(part), !stage.isGrid(part)
     else { return }
     model.select(pages: [])
   }
@@ -498,7 +543,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       let letter = event.charactersIgnoringModifiers?.first
     {
       // A capital begins a word and not a tool.
-      if !event.modifierFlags.contains(.shift), model.choose(letter: letter) { return }
+      if !event.modifierFlags.contains(.shift), !model.gridIsOpen, model.choose(letter: letter) { return }
       if event.keyCode == 53 {
         desk?.escape()
         return

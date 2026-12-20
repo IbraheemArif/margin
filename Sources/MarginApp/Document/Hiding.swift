@@ -14,6 +14,14 @@ struct Hiding: Equatable {
   var spared: Set<Int> = []
   /// How much was looked through, or nil when all of it was.
   var progress: Double? = 0
+  /// Where the keys are, also if its kind is switched off meanwhile.
+  var reached: Int?
+
+  /// The place in hand, if it is marked on its page.
+  var inHand: Int? { reached.flatMap { isMarked($0) ? $0 : nil } }
+
+  /// Whether it can be covered or spared. A kind that isn't wanted isn't shown.
+  func isMarked(_ index: Int) -> Bool { found.indices.contains(index) && kinds.contains(found[index].kind) }
 
   func isCovered(_ index: Int) -> Bool { kinds.contains(found[index].kind) && !spared.contains(index) }
 
@@ -39,6 +47,8 @@ extension DocumentModel {
     labels = nil
     hiding = Hiding()
     desk?.handChanged()
+    // Tab goes from place to place now, wherever the keyboard was.
+    desk?.takeKeyboard()
     let pages = packet.pages
     hidingPages = pages
     let (typed, known) = (typedPrivately, savedPrivately)
@@ -106,7 +116,35 @@ extension DocumentModel {
   func toggleHiding(at index: Int) {
     guard hiding?.found.indices.contains(index) == true else { return }
     if hiding?.spared.remove(index) == nil { hiding?.spared.insert(index) }
+    // Whoever goes round with the keys goes on from what was pressed last.
+    if hiding?.reached != nil { hiding?.reached = index }
     desk?.handChanged()
+  }
+
+  /// Tab: goes to the next place that is marked, or back one. The first is on the page in view. Returns false if there
+  /// is none any more.
+  func goToPrivatePlace(backwards: Bool) -> Bool {
+    guard let hiding else { return false }
+    let marked = hiding.found.indices.filter(hiding.isMarked)
+    let next: Int?
+    if let reached = hiding.reached {
+      next = backwards ? marked.last { $0 < reached } : marked.first { $0 > reached }
+    } else if backwards {
+      next = nil
+    } else {
+      let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
+      next = marked.first { (packet.index(of: hiding.found[$0].place.page) ?? 0) >= here } ?? marked.first
+    }
+    goToPrivatePlace(next)
+    return next != nil
+  }
+
+  func goToPrivatePlace(_ index: Int?) {
+    guard hiding != nil, hiding?.reached != index else { return }
+    hiding?.reached = index
+    desk?.handChanged()
+    guard let index, let place = hiding?.found[index].place, let first = place.areas.first else { return }
+    desk?.reveal(place.page, place.areas.dropFirst().reduce(first) { $0.union($1) }, isGentle: true)
   }
 
   /// Covers everything that was chosen, in one step. Each has its note in the margin then, where it can be put back.

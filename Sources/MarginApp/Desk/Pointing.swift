@@ -248,7 +248,15 @@ extension DeskController {
   /// Returns false for keys that mean nothing here.
   func keyDown(_ event: NSEvent) -> Bool {
     guard model.sheet == nil else { return false }
-    if event.charactersIgnoringModifiers == "`", event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
+    if model.gridIsOpen {
+      // Nobody sees the paper under all the pages.
+      guard event.keyCode == 53 else { return false }
+      escape()
+      return true
+    }
+    if event.charactersIgnoringModifiers == PaperKey.lens,
+      event.modifierFlags.isDisjoint(with: [.command, .control, .option])
+    {
       toggleLens()
       return true
     }
@@ -277,8 +285,15 @@ extension DeskController {
     return true
   }
 
-  /// The space bar, on a box or a line to sign that was reached with the keyboard.
+  /// The space bar, on a box, a line to sign or a private place that was reached with the keyboard.
   private func press(_ event: NSEvent) -> Bool {
+    if let index = model.hiding?.inHand {
+      if !event.isARepeat {
+        model.toggleHiding(at: index)
+        accessibility.sayPlaceInHand()
+      }
+      return true
+    }
     guard let place = model.activeBlank, let blank = model.blank(at: place) else { return false }
     // Held down it would tick the box and take the tick away again.
     guard !event.isARepeat else { return true }
@@ -297,7 +312,7 @@ extension DeskController {
     } else if model.hiding != nil {
       model.hideWhatWasFound()
     } else if model.activeBlank != nil {
-      model.goOn()
+      if !model.putDownInHand() { model.goOn() }
     } else if let mark = model.selected?.mark, mark.isText {
       model.editText(mark.id)
     } else {
