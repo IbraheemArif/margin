@@ -74,16 +74,15 @@ public struct IndexPanel: View {
           Button {
             tab = item
           } label: {
-            Text(item == .contents ? words.contents : item == .marks ? words.marks : words.found)
+            Text(name(of: item))
               .font(theme.font(.name))
               .lineLimit(1)
               .fixedSize()
-              .foregroundStyle((isOn ? theme.text : theme.softOnMargin).color)
               .padding(.vertical, 6)
               .overlay(alignment: .bottom) { Palette.sage.color.frame(height: 2).opacity(isOn ? 1 : 0) }
-              .contentShape(Rectangle())
           }
-          .buttonStyle(.plain)
+          .buttonStyle(IndexTabStyle(isOn: isOn))
+          .focusEffectDisabled()
           .accessibilityAddTraits(isOn ? .isSelected : [])
         }
         Spacer()
@@ -135,7 +134,81 @@ public struct IndexPanel: View {
     .onExitCommand(perform: onClose)
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(words.contents)
+    .accessibilityLabel(name(of: tab))
+  }
+
+  private func name(of tab: IndexTab) -> String {
+    let words = Words.current.index
+    return switch tab {
+    case .contents: words.contents
+    case .marks: words.marks
+    case .found: words.found
+    }
+  }
+}
+
+/// The word of a list, which is lit under the pointer and dark while it is pressed.
+private struct IndexTabStyle: ButtonStyle {
+  let isOn: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    IndexTabFace(label: configuration.label, isOn: isOn, isPressed: configuration.isPressed)
+  }
+}
+
+private struct IndexTabFace<Label: View>: View {
+  let label: Label
+  let isOn: Bool
+  let isPressed: Bool
+  @Themed private var theme
+  @Environment(\.isFocused) private var isFocused
+  @State private var isHovered = false
+
+  var body: some View {
+    label
+      .foregroundStyle((isOn || isHovered ? theme.text : theme.softOnMargin).color)
+      .opacity(isPressed ? 0.7 : 1)
+      .focusRing(isFocused, corner: Corner.small, on: .green)
+      .contentShape(Rectangle())
+      .onHover { isHovered = $0 }
+      .animation(theme.animation(.hover), value: isHovered)
+      .animation(isPressed ? nil : theme.animation(.press), value: isPressed)
+  }
+}
+
+/// A line of the list, from one edge of the margin to the other. So its ring lies inside.
+private struct IndexRowStyle: ButtonStyle {
+  let isCurrent: Bool
+
+  func makeBody(configuration: Configuration) -> some View {
+    IndexRowFace(label: configuration.label, isCurrent: isCurrent, isPressed: configuration.isPressed)
+  }
+}
+
+private struct IndexRowFace<Label: View>: View {
+  let label: Label
+  let isCurrent: Bool
+  let isPressed: Bool
+  @Themed private var theme
+  @Environment(\.isFocused) private var isFocused
+  @State private var isHovered = false
+
+  var body: some View {
+    label
+      .background {
+        Palette.sage.opacity(isCurrent ? 0.16 : isHovered ? 0.08 : 0).color
+        if isPressed { theme.wash(Palette.shade, 0.2, on: Palette.margin) }
+      }
+      .overlay {
+        RoundedRectangle.rounded(Corner.small)
+          .strokeBorder(Palette.sage.color, lineWidth: Measure.focusWidth)
+          .padding(.horizontal, 4)
+          .opacity(isFocused ? 1 : 0)
+      }
+      .contentShape(Rectangle())
+      .onHover { isHovered = $0 }
+      .animation(theme.animation(.hover), value: isHovered)
+      .animation(isPressed ? nil : theme.animation(.press), value: isPressed)
   }
 }
 
@@ -143,7 +216,6 @@ private struct IndexRow: View {
   let item: IndexItem
   let onGo: () -> Void
   @Themed private var theme
-  @State private var isHovered = false
 
   var body: some View {
     Button(action: onGo) {
@@ -156,12 +228,9 @@ private struct IndexRow: View {
       .padding(.leading, Measure.noteLeading + indent)
       .padding(.trailing, Measure.noteTrailing)
       .padding(.vertical, 6)
-      .background(Palette.sage.opacity(item.isCurrent ? 0.16 : isHovered ? 0.08 : 0).color)
-      .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
-    .onHover { isHovered = $0 }
-    .animation(theme.animation(.hover), value: isHovered)
+    .buttonStyle(IndexRowStyle(isCurrent: item.isCurrent))
+    .focusEffectDisabled()
     .accessibilityAddTraits(item.isCurrent ? .isSelected : [])
   }
 
