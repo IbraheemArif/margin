@@ -23,13 +23,29 @@ public struct PageItem: Identifiable, Equatable {
     return item
   }
 
-  /// Very long or very wide pages keep a size that can be pressed.
-  var height: CGFloat { (Measure.thumb * min(max(aspect, 0.35), 2.4)).rounded() }
+  var height: CGFloat { (Measure.thumb * PageShape.shown(aspect)).rounded() }
+}
+
+/// Very long or very wide pages keep a size that can be pressed. One sees where they begin then, and not all of them.
+public enum PageShape {
+  public static func shown(_ aspect: CGFloat) -> CGFloat { min(max(aspect, 0.35), 2.4) }
+
+  /// How large all of a page is if its beginning fills this much room.
+  public static func whole(_ aspect: CGFloat, filling room: CGSize) -> CGSize {
+    let shape = room.height / max(room.width, 1)
+    // Nearly the same is the same, and stays sharp.
+    if abs(aspect / max(shape, 0.001) - 1) < 0.03 { return room }
+    return aspect > shape
+      ? CGSize(width: room.width, height: room.width * aspect)
+      : CGSize(width: room.height / max(aspect, 0.001), height: room.height)
+  }
 }
 
 /// A page picture, or plain paper until there is one.
 struct PagePicture: View {
   let image: Image?
+  /// Of all of the page. Without it the picture is as large as the paper.
+  var whole: CGSize?
 
   @Themed private var theme
 
@@ -37,9 +53,11 @@ struct PagePicture: View {
     ZStack {
       Color.white
       if let image {
-        image
-          .resizable()
-          .interpolation(.high)
+        Color.clear
+          .overlay(alignment: .topLeading) {
+            image.resizable().interpolation(.high).frame(width: whole?.width, height: whole?.height)
+          }
+          .clipped()
           .transition(.opacity)
       } else {
         // Paper that waits: a little of the desk shows through, so it isn't taken for an empty page.
@@ -70,8 +88,9 @@ struct PageThumb: View, Equatable {
 
   var body: some View {
     VStack(spacing: 7) {
-      PagePicture(image: page.image)
-        .frame(width: Measure.thumb, height: page.height)
+      let room = CGSize(width: Measure.thumb, height: page.height)
+      PagePicture(image: page.image, whole: PageShape.whole(page.aspect, filling: room))
+        .frame(width: room.width, height: room.height)
         .casting(CastShadow.thumb)
         .overlay {
           Rectangle()

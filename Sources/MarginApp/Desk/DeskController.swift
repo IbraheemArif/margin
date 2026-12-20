@@ -396,6 +396,7 @@ public final class DeskController: NSObject, DeskShowing {
       layer.place(sheet, moving: seconds, scrolledBy: shift)
       if let shadow = shadows[id] {
         let frame = PageShadow.frame(around: sheet.frame)
+        PageShadow.fit(shadow, around: sheet.frame)
         if let seconds {
           Glide.resize(shadow, to: CGRect(origin: .zero, size: frame.size), seconds: seconds)
           Glide.move(
@@ -634,6 +635,7 @@ public final class DeskController: NSObject, DeskShowing {
     }
     let shadow = PageShadow.layer()
     shadow.frame = PageShadow.frame(around: sheet.frame)
+    PageShadow.fit(shadow, around: sheet.frame)
     view.shadows.addSublayer(shadow)
     shadows[page.id] = shadow
     if flights.isFlying(page.id) {

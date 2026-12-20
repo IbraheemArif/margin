@@ -132,7 +132,7 @@ private struct GridPage: View {
         Color.white
         if let picture { Image(decorative: picture, scale: 2).resizable().interpolation(.high) }
       }
-      .aspectRatio(page.size.width / max(page.size.height, 1), contentMode: .fit)
+      .aspectRatio(1 / Self.shape(of: page), contentMode: .fit)
       .casting(CastShadow.thumb)
       .overlay {
         Rectangle().strokeBorder(Palette.sage.color, lineWidth: isCurrent ? 3 : isHovered ? 1.5 : 0)
@@ -166,19 +166,25 @@ private struct GridPage: View {
     let marks: [Mark]
   }
 
+  nonisolated private static func aspect(of page: Page) -> CGFloat { page.size.height / max(page.size.width, 1) }
+  /// Height divided by width, as it is shown.
+  nonisolated private static func shape(of page: Page) -> CGFloat { PageShape.shown(aspect(of: page)) }
+
   nonisolated private static func draw(_ page: Page) async -> CGImage? {
     await Task.detached(priority: .userInitiated) {
       let width = 400
-      let scale = CGFloat(width) / max(page.size.width, 1)
-      let height = Int((page.size.height * scale).rounded())
-      guard height > 0, height < 8_000, !Task.isCancelled, let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let height = Int((CGFloat(width) * shape(of: page)).rounded())
+      let whole = PageShape.whole(aspect(of: page), filling: CGSize(width: width, height: height))
+      guard height > 0, !Task.isCancelled, let space = CGColorSpace(name: CGColorSpace.sRGB),
         let context = CGContext(
           data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
           bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
       else { return nil }
       context.setFillColor(CGColor(gray: 1, alpha: 1))
       context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-      context.scaleBy(x: scale, y: scale)
+      // From its top left corner, as it is read.
+      context.translateBy(x: 0, y: CGFloat(height) - whole.height)
+      context.scaleBy(x: whole.width / max(page.size.width, 1), y: whole.height / max(page.size.height, 1))
       page.draw(in: context)
       return context.makeImage()
     }.value

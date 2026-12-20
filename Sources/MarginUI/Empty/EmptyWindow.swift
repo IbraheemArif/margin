@@ -164,9 +164,12 @@ private struct RecentPaper: View {
   var body: some View {
     Button(action: action) {
       VStack(alignment: .leading, spacing: 1) {
-        PagePicture(image: recent.image)
-          .frame(width: width, height: height)
-          .padding(.bottom, 12)
+        PagePicture(
+          image: recent.image,
+          whole: PageShape.whole(recent.aspect, filling: CGSize(width: width, height: height))
+        )
+        .frame(width: width, height: height)
+        .padding(.bottom, 12)
         Text(recent.name)
           .font(theme.font(.tool))
           .foregroundStyle(theme.text.color)

@@ -9,7 +9,7 @@ import MarginUI
 enum PageShadow {
   private static let reach: CGFloat = 110
   private static let corner: CGFloat = 80
-  private static let side = 2 * (reach + corner) + 4
+  static let side = 2 * (reach + corner) + 4
 
   private static let picture: CGImage? = {
     let pixels: CGFloat = 2
@@ -44,5 +44,15 @@ enum PageShadow {
     return layer
   }
 
-  static func frame(around page: CGRect) -> CGRect { page.insetBy(dx: -reach, dy: -reach) }
+  /// The corners can't be narrower than they were drawn, so a page with less room between them has a smaller shadow.
+  private static func size(for page: CGSize) -> CGFloat {
+    max(min(min(page.width, page.height) / (2 * corner + 4), 1), 0.01)
+  }
+
+  static func frame(around page: CGRect) -> CGRect {
+    let reach = reach * size(for: page.size)
+    return page.insetBy(dx: -reach, dy: -reach)
+  }
+
+  static func fit(_ layer: CALayer, around page: CGRect) { layer.contentsScale = 2 / size(for: page.size) }
 }

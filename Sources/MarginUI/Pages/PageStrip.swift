@@ -139,8 +139,8 @@ public struct PageStrip<Menu: View>: View {
         .overlay(alignment: .top) {
           if let carry, let held = pages.first(where: { $0.id == carry.held }) {
             CarriedPages(
-              image: held.image ?? picture(held.id), height: held.height, count: carry.ids.count,
-              isLanding: carry.isLanding
+              image: held.image ?? picture(held.id), aspect: held.aspect, height: held.height,
+              count: carry.ids.count, isLanding: carry.isLanding
             )
             .offset(y: carry.top)
           }
@@ -463,6 +463,7 @@ private struct GapPlace: View {
 /// The pages in hand: the held one on top, and the edges of up to two more.
 private struct CarriedPages: View {
   let image: Image?
+  let aspect: CGFloat
   let height: CGFloat
   let count: Int
   let isLanding: Bool
@@ -476,8 +477,10 @@ private struct CarriedPages: View {
           .casting(CastShadow.thumb)
           .offset(x: isLanding ? 0 : CGFloat(depth) * 4, y: isLanding ? 0 : CGFloat(depth) * 4)
       }
-      PagePicture(image: image)
-        .casting(isLanding ? CastShadow.thumb : CastShadow.lifted)
+      PagePicture(
+        image: image, whole: PageShape.whole(aspect, filling: CGSize(width: Measure.thumb, height: height))
+      )
+      .casting(isLanding ? CastShadow.thumb : CastShadow.lifted)
     }
     .frame(width: Measure.thumb, height: height)
     .overlay(alignment: .topTrailing) {
