@@ -8,7 +8,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - Ink, black, text and signatures appear only while a button is pressed, or where one was clicked. Moving the pointer or resting a finger does nothing.
 - The pointer is never hidden, held or moved. The one exception is writing a signature with a finger, which has to be chosen, and it lasts only while the finger is down.
-- The page moves by itself only to show something that can't be seen, after the person went there. Undo, the arrow keys, notes and typing leave it alone as long as the place is in view, and a click on the paper never moves it, unless the options that rise from the tray would lie over the blank that was clicked. Then it glides out of their way, or stays if someone has scrolled meanwhile. What lies under the tray isn't in view, and while the paper still glides, what counts is where it will be.
+- The page moves by itself only to show something that can't be seen, after the person went there. Undo, the arrow keys, notes and typing leave it alone as long as the place is in view, and a click on the paper never moves it. While the paper still glides, what counts is where it will be. Another tool never moves it either, because the toolbar is as high with each of them.
 - The size of the pages changes only when someone zooms, or with the window if they chose to fit. Turning or adding a page doesn't change it.
 - Whether there is a scroll bar all the time is up to the settings of the Mac. If there is, it has a place of its own and doesn't come and go.
 - What is put on the page is exactly what was typed or drawn. Guesses by macOS are never written in. What there is no room for is refused and said, and never cut off.
@@ -31,46 +31,56 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 | In hand | Click on the paper | Drag on the paper |
 | --- | --- | --- |
 | Nothing | Follows a link, picks a mark, goes into a blank, ticks a box or signs a line, or lets go | Selects words, or letters in a blank; moves a mark |
-| Draw | A dot with the pen; the word under the pointer with the highlighter; nothing with a shape | Draws, also over other marks |
-| Text | Goes into the text under the pointer, also into words that were filled in, or begins a new one right there | Moves a text; on bare paper it counts as a click where it began |
-| Fill | Goes into a blank or ticks a box, or makes a blank on a printed line | Selects words, or letters in a blank |
+| Fill in | Goes into a blank or ticks a box, or makes a blank on a printed line | Selects words, or letters in a blank |
+| Add text | Goes into the text under the pointer, also into words that were filled in, or begins a new one right there | Moves a text; on bare paper it counts as a click where it began |
 | Sign | Signs | Moves a signature |
-| Black out | Covers the word under the pointer | Covers words, or an area where there are none |
+| Date, Stamp | Puts it there: the date into a blank, or either of them anywhere on the page | The same, where it began |
+| Highlight | Marks the word under the pointer | Marks words, and draws freely where there are none |
+| Note | Begins one at that height, or goes on with the one of the highlight under the pointer | Highlights words and begins a note beside them; where there are none it counts as a click |
+| Draw | A dot | Draws, also over other marks |
+| Shapes | Picks a mark | Draws the shape |
+| Edit text | Makes the printed line under the pointer editable, or says why it can't be | Moves a text; anywhere else it counts as a click |
+| White out, Black out | Covers the word under the pointer, if it is set to words | Covers words, or an area |
 
 - A mark that is selected can be moved by pressing inside it, in every tool. A click there takes what lies there, or lets go. Its dots resize it and lie outside it, so that a small mark can be moved as well.
-- What has just been placed is selected, and one drag moves it. After a signature, Sign is put down. What was drawn, written or covered isn't selected, so that the next one can begin anywhere. For the same reason a click on a note about a black area selects it only if neither Draw nor Black out is in hand. While the pointer is on the note, a frame shows where the area is.
+- What has just been placed is selected, and one drag moves it. After a signature, Sign is put down. What was drawn, written or covered isn't selected, so that the next one can begin anywhere. For the same reason a click on a note about a black area selects it only if nothing is in hand that draws or covers. While the pointer is on the note, a frame shows where the area is.
 - Ticking, signing and making a blank take a click. Whoever slides away before letting go has thought better of it, and a drag that begins there selects words as anywhere else.
 - Several marks that are selected move together and go on lying as they do. Where the first of them reaches the edge of the paper, all of them stop.
-- While something is selected, a click on bare paper only lets go of it. Draw and Black out are the exception: they begin something new, and let go of the old one first.
+- While something is selected, a click on bare paper only lets go of it. What draws or covers is the exception: it begins something new, and lets go of the old one first.
 - What lies on top is taken first: marks before blanks, blanks before words. A line that is signed isn't signed again.
 - A box or a circle is taken by its line, not by what is inside it, and a text by its words. Beside a short line of it is bare paper. A click close to a mark picks it too, but with the pen only one right on it, because beside it a dot is meant.
 - A text is as wide as its words and goes on in the next line where the paper ends, also after it was moved. Once it was given a width by hand, it keeps that.
 - Words that stand in a blank fill it, whatever they were written with.
-- That a blank isn't one is said in its menu, and only while it is empty. A click there with Fill brings it back.
+- That a blank isn't one is said in its menu, and only while it is empty. A click there with Fill in brings it back.
 - A highlight is see-through for the hand too: a blank under it can be used, and a drag over highlighted words selects the words. A click on them picks the highlight. It belongs to its words, so it can't be moved, copied or duplicated, and two of one colour that overlap become one.
 - The highlighter and Black out take whole words, also if the hand begins a little beside the line, and draw freely only where there are none, or with Option.
-- Words that were selected first are marked or covered when the highlighter or Black out is picked up, if they can be seen then. Otherwise they are only let go of.
+- On words that were selected first, Highlight, Note, Edit text, White out and Black out work at once when they are picked up, if the words can be seen then. Otherwise they are only let go of. Note isn't in hand afterwards, so that the next click only ends it.
+- White out and Black out each remember whether they cover words or areas. White out begins with areas, and Black out with words.
+- With Edit text a thin frame shows the line that a click would take. There is none where nothing can be changed: on a scan, on a line with something covered, or on one that stands upright. A click there says why, and one where nothing is printed says nothing. The tool stays in hand for the next line.
 - A new mark lies on the paper whole. It belongs to one page, and goes to another one whole.
 - What is shown while the button is down is what stays.
 - A shape is tidied only if the hand rests at the very end, and Undo gives back the drawing as it was.
-- Picking a mark doesn't change the tool in hand. The pen, with its arrows, boxes and circles, and the highlighter each remember their own colour and width.
+- Picking a mark doesn't change the tool in hand. The pen, the highlighter and the shapes each remember their own colour and width, and Shapes and Stamp also what was used last.
 - Pressing the tool in hand again puts it down. The second press of a double click doesn't.
-- The options above the tray are about the mark that is selected, or else the tool in hand. An option that does nothing just now stays in its place, dimmed. With Sign they show the signature that will be used, and lead to another one.
+- One tool is always lit: the one in hand, or else Select. *Find private* is lit for as long as it looks or asks, and taking another tool ends it. *Yours* is a switch beside them, lit while the column of saved things is open, and changes nothing about what is in hand.
+- What Date and Stamp put down leaves the hand, and the tool from before comes back.
+- The options in the toolbar are about the mark that is selected, or else the tool in hand. While pages are cropped, numbered or given a watermark, and while private details are looked for, that takes the place of the options, always with *Cancel*. With Sign they show the signature that will be used, and lead to another one.
 - What is held stays under the pointer, also when the paper is scrolled or made larger under it. At the edge of the window the paper goes on by itself, but not under the pen, which would draw a line of its own there.
 - A command from the keyboard in the middle of a drag finishes the drag first, so that a copy has what was just being drawn or covered.
 - The other button does nothing during a drag. The menu it opens is about what lies under the pointer.
 - The pointer has a tool's shape only over the paper. Over buttons, sheets and messages it is an arrow.
 
-## The bar and its cards
+## The bars
 
-- *Pages*, *View* and *Document* in the bar each open a card with everything there is to do of that kind, with a few words on what each of them means. There are no lists within lists on it.
-- Whatever is on a card is in the menus too, with the same key, and works only when it does there. The menus have more: what is only for the keyboard, or only for something that is selected.
-- While a card is open, the others open when the pointer comes to their word. A press beside it closes it and does nothing else, and then the pointer is the paper's again.
-- While a card is open the keys are for it, and the keyboard stays where it was. The arrows go up and down a column, over to the next one and on to the next card, and Tab goes through everything. What can't be chosen now is passed over. Return and Space choose, as a click does. Escape closes it. Keys that mean nothing on a card close it and do nothing else, and a key of the menu bar closes it and does what it says.
-- The pointer and the keys share one light on a card, and whichever moved last has it. A card that was opened with the keys begins with its first item lit. With the pointer nothing is lit until it is on something, or until an arrow is pressed.
-- A card closes when something on it was chosen, and when a sheet opens. Turning a page is the exception, because it is often done twice.
-- From one card to the next nothing fades, so nobody waits for it.
-- In a small window the words make room for the find field.
+- Whatever is in the title bar, in the toolbar and on the card is in the menus too, with the same key, and works only when it does there. The menus have more: what is only for the keyboard, or only for something that is selected.
+- Undo and Redo in the bar are those of the menu. They name the step in their tooltips, are dimmed when there is none, and are about the letters of a field while somebody types in one.
+- Between the controls of both bars the window can be taken hold of and moved.
+- Without a document there is only the title bar.
+- The sign *View* opens a card with every way to look at the pages, with a few words on what each of them means. A press beside it closes it and does nothing else, and then the pointer is the paper's again.
+- While the card is open the keys are for it, and the keyboard stays where it was. The arrows go up and down a column and over to the next one, and Tab goes through everything. What can't be chosen now is passed over. Return and Space choose, as a click does. Escape closes it. Keys that mean nothing on the card close it and do nothing else, and a key of the menu bar closes it and does what it says.
+- The pointer and the keys share one light on the card, and whichever moved last has it. If it was opened with the keys it begins with its first item lit. With the pointer nothing is lit until it is on something, or until an arrow is pressed.
+- It closes when something on it was chosen, and when a sheet opens.
+- In a small window the name of the document makes room for the find field.
 
 ## The keyboard
 
@@ -80,7 +90,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - In every text, also in blanks, the keys do what they do everywhere on a Mac. Command-Delete deletes to the beginning of the line.
 - Delete takes away what is selected. It never takes away a blank, and a page only when the keyboard is in the strip. Nothing is selected on the paper then. Held down it goes on deleting letters, and takes out one page only.
 - Tab goes to the next thing that waits. When nothing waits any more, or there are no blanks, it goes on to the next part of the window. Shift-Tab goes back one blank, also to one that is filled in. Return goes on to the next blank and after the last one to what still waits, and begins a new line in a large one. Only Space ticks a box or signs.
-- Letters pick up tools only when nothing is selected, lit or being typed. They never open a sheet. A key without Command can be typed in every text, also the one for the magnifier, so no menu has it. The card and the help show it all the same.
+- Letters pick up tools only when nothing is selected, lit or being typed. Those of the tools that work on selected words work with such words as well. They never open a sheet, and no menu has them as its key: they only stand beside the names there.
+- In the toolbar Tab stops once. The arrows go from tool to tool, and Space or Return presses the one with the ring. A key without Command can be typed in every text, also the one for the magnifier, so no menu has it. The card and the help show it all the same.
 - The arrow keys glide the paper, and move what is selected. Highlighted words stay where they are. Each press of a key and each step of a wheel counts, however quickly they come, and goes on from where the last one ends.
 - A key that a part of the window has no use for is for the paper.
 
@@ -115,15 +126,15 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Blanks and links
 
-- A page that is clearly a form shows its blanks as soon as it is read, and Fill is in hand. On every other page they are shown once someone picks up Fill or Sign. Nothing is ever asked of a letter, a report or a newspaper.
+- A page that is clearly a form shows its blanks as soon as it is read, and Fill in is in hand. On every other page they are shown once someone picks up Fill in or Sign. Nothing is ever asked of a letter, a report or a newspaper.
 - A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
-- A click with Fill where nothing was found makes a blank there. If there is none on any page, the head of the margin says so, and while the pages are still being looked through it says that.
+- A click with Fill in where nothing was found makes a blank there. If there is none on any page, the head of the margin says so, and while the pages are still being looked through it says that.
 - A *Yes* and the *No* beside it answer one question, and so do the buttons that the form itself calls one field. Ticking one takes the tick away from the other. Every other box is ticked by itself, because nobody can tell from a page that only one is meant.
 - A link on the page leads to its page, and a message offers the way back to the line it stands in. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
 
 ## Notes in the margin
 
-- Words that are selected have *Highlight* and *Note* beside them in the margin. N writes a note as well, and so does the menu under the pointer.
+- Words that are selected have *Highlight* and *Note* beside them in the margin. The tool Note and its letter N do the same, and so does the menu under the pointer. If the margin is closed it opens as soon as Note is taken.
 - A highlight stands in the margin with its first words, and what someone wrote about it under them. A press on it goes there.
 - A press on the bare margin begins a note at that height. One that says nothing is gone again.
 - Notes are for the person alone. They are kept with the rest of the work, and are never drawn, printed or in a copy. That is said once in each document.
@@ -139,7 +150,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
 - All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order and they settle from where the hand lets go, and Escape goes back. What is asked of the document itself puts them away: Find, a tool, another size, the magnifier, the contents. Messages lie over them.
 - They have the keyboard as long as they are open, and nothing that lies under them hears a key or is found by VoiceOver. The arrows go from page to page, and a ring shows where they are once one was pressed. Return goes to that page, Space chooses it or lets go of it, the arrows with Shift choose a row, and with Option they move pages. Command-A chooses all. Delete holds back what is chosen, or else the page with that ring, and commands of the menu bar are about the same pages. Afterwards the keyboard is back where it was.
-- The magnifier is taken from the bar. It follows the pointer and shows what is under it larger, also while the paper is scrolled or gets another size. The same button or Escape puts it away.
+- The magnifier is taken from the card *View*. It follows the pointer and shows what is under it larger, also while the paper is scrolled or gets another size. The same button or Escape puts it away.
 - *Start Speaking* reads the words that are selected aloud, or else the page in view, with the voice of the Mac. What is blacked out isn't read. *Stop Speaking* or closing the window ends it.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
 - *Join Files* makes one document of several, in the order of their names.
@@ -163,8 +174,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. Meanwhile the blanks it could go into are lit, and Escape gives back the tool that was in hand. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there. Without a pointer, Return puts what was pressed into the blank in hand and goes on to the next one that waits, and pressing a blank or a page with VoiceOver puts it there.
 - The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin. It comes and goes softly, and the paper slides to its new place, but everything can be used there at once.
-- What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
-- The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match*, font, size and colour over the tray, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The ring is round the colour they are written in, and the first one is the pen, which is used where the form doesn't say. In the ink of the form none has a ring. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
+- What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match the page* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
+- The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match the form*, font, size and colour in the toolbar, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The ring is round the colour they are written in, and the first one is the pen, which is used where the form doesn't say. In the ink of the form none has a ring. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
 - What is done at once is written out place by place. The view flies from one to the next and goes close to each, and back at the end. The margin makes room for that time, because it isn't level with anything then. A press or a key does the rest at once, and nothing else: whatever lay under the pointer isn't ticked, opened or chosen, also while the view still flies back.
 - The pages of the document itself decide how wide the paper is. A wider one among them is shown smaller, so that the margin never lies on a page.
 
@@ -196,7 +207,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Words of the language, such as *Address*, are not looked for elsewhere, and never stop a copy. Names and numbers are, as whole words and however they are spaced.
 - If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for. A page that is dragged out of the window has nobody to ask, so there it is stopped by any words that are blacked out on it and can still be read on it, also by one like *Address*.
 
-- *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there, here or in another program, and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right. Then a message says that nothing was blacked out.
+- *Find private* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there, here or in another program, and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right. Then a message says that nothing was blacked out.
 - With the keys, Tab and Shift-Tab go from place to place, the paper goes along, and a green frame shows which one it is. Space leaves it as it is or takes it again, and Return blacks out the rest. After the last one Tab goes on to the next part of the window. VoiceOver says how many places there are once all pages were looked through, and finds each of them as a check box with its kind and its words.
 - Then everything goes as one step. An address or a name that goes on in the next line is one to switch on and off, and makes two black areas, which is how the button, the message and the margin count it. Each place has its note, which says what it was found as, and can be put back by itself, and the message says to read the pages once more, because not everything is recognised. The head of the margin goes on saying so for as long as something is covered that was found this way. If nothing was found, that is said as what it is: nothing was recognised. A page that couldn't be looked through is named.
 

@@ -75,7 +75,7 @@ Each mark has a layer of its own, drawn by `Mark.draw`. A drag only moves it, un
 
 Words are selected with no tool or with Fill. A `WordSelection` is where it began and where it ends, each a page and a number of letters, so it can reach over several pages. The words of a page are read by `PageTexts` in the background, once they may be needed, and the ones used last are remembered.
 
-The page in view is `DocumentModel.currentPage`. `DeskLayout.pageRead` works it out from where the desk is scrolled to, and a page someone went to or clicked on counts until they scroll or until it is out of sight. `userScrolls` is called for everything that is someone scrolling: the wheel, the trackpad, the scroller, the keys and a drag past the edge. Steps of a wheel and of keys go through `DeskController.step`, and sizes that are chosen through `DeskController.show`. What happens while the paper still glides counts from `resting`, where it will be in a moment. Whether a place can be seen is asked in one way, `DeskController.isSeen`, for `reveal` as for the caret: where the paper comes to rest, beside the margin, and not under the tray.
+The page in view is `DocumentModel.currentPage`. `DeskLayout.pageRead` works it out from where the desk is scrolled to, and a page someone went to or clicked on counts until they scroll or until it is out of sight. `userScrolls` is called for everything that is someone scrolling: the wheel, the trackpad, the scroller, the keys and a drag past the edge. Steps of a wheel and of keys go through `DeskController.step`, and sizes that are chosen through `DeskController.show`. What happens while the paper still glides counts from `resting`, where it will be in a moment. Whether a place can be seen is asked in one way, `DeskController.isSeen`, for `reveal` as for the caret: where the paper comes to rest, beside the margin, and not under anything.
 
 Scrolling runs on the main thread. macOS would rather do it elsewhere, but then the margin would be a frame behind the paper.
 
@@ -110,9 +110,13 @@ A blank is measured on the page as it is seen and has an identity that stays the
 
 `PrivateKinds` finds what people often have to hold back. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
 
-### The bar
+### The bars
 
-`CommandCard` shows what `DocumentWindowController.content(of:)` says. Each item on a card names a command of the menus, and `validateMenuItem` decides for both whether it can be used now. So a card can't offer something that the menus wouldn't.
+`TitleBar` and `Toolbar` each lie in a view of their own over the window, and `WindowRoot` puts them and the document under each other. How high the toolbar is comes from `ToolbarMeasure`, which is worked out from the window and the size of text alone. The toolbar draws itself by the same numbers, so the paper begins right under it and never moves when another tool is taken.
+
+What stands in the toolbar is a `ToolbarTool`, and what is in hand is a `HandTool` with its options, something saved that is carried, or a search for private details. `DocumentModel.litTool` is the one place that says which button that lights, and `DocumentModel.pickUp` the one that says what a button takes.
+
+The buttons of the title bar send the commands of the menus. `CommandCard` shows what `DocumentWindowController.card` says. Each item on it names a command of the menus, and `validateMenuItem` decides for both whether it can be used now. So neither can offer something that the menus wouldn't.
 
 ### Keeping work
 
