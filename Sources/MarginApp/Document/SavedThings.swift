@@ -30,6 +30,9 @@ extension DocumentModel {
         )
       }
     }
+    things += Words.current.shelf.stampWords.map { word in
+      SavedThing(id: "stamp " + word, kind: .stamp, name: words.shelf.stamps, value: word)
+    }
     return things
   }
 
@@ -49,7 +52,7 @@ extension DocumentModel {
       if let name = signature(of: id) { person.prefer(name) }
       if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place)) }
     }
-    if let typing, thing.kind != .signature([]) {
+    if let typing, thing.kind != .signature([]), thing.kind != .stamp {
       switch typing.target {
       case .blank(let place):
         if let value = value(of: thing, in: place) {
@@ -88,11 +91,22 @@ extension DocumentModel {
   func putDown(_ id: SavedThing.ID, at point: CGPoint, on page: Page) -> Bool {
     putAwayCarried()
     guard let thing = savedThings.first(where: { $0.id == id }) else { return false }
-    let place = blankPlace(at: point, on: page, for: thing)
+    let place = thing.kind == .stamp ? nil : blankPlace(at: point, on: page, for: thing)
     if case .signature = thing.kind {
       guard let name = signature(of: id) else { return false }
       person.prefer(name)
       sign(place.map(SignPlace.blank) ?? .point(CGPoint(x: point.x - 60, y: point.y - 12), page: page.id))
+      return true
+    }
+    if thing.kind == .stamp {
+      endTyping()
+      let stamp = Stamp.usual(thing.value, at: point)
+      let mark = Mark(.stamp(stamp), ink: .pencil)
+      // All of it lies on the paper, also if it was let go of at the edge.
+      let area = CGRect(origin: .zero, size: page.size)
+      let x = min(max(stamp.rect.minX, 0), max(area.width - stamp.rect.width, 0)) - stamp.rect.minX
+      let y = min(max(stamp.rect.minY, 0), max(area.height - stamp.rect.height, 0)) - stamp.rect.minY
+      add(mark.moved(by: x, y), to: page.id)
       return true
     }
     if let place, let value = value(of: thing, in: place) {

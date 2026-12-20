@@ -260,6 +260,26 @@ extension Words {
       usual: "Good",
       forPrint: "For printing",
       inFolder: { "\($0) pictures, in a folder with this name." }),
+    labels: Labels(
+      numbers: "Page Numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
+      positions: {
+        switch $0 {
+        case .bottomMiddle: "Bottom, middle"
+        case .bottomRight: "Bottom, right"
+        case .bottomLeft: "Bottom, left"
+        case .topRight: "Top, right"
+        }
+      }, style: "Style",
+      number: { style, number, count in
+        switch style {
+        case .plain: "\(number)"
+        case .page: "Page \(number)"
+        case .ofAll: "\(number) of \(count)"
+        }
+      },
+      all: { $0 == 1 ? "Add" : "Add to all \($0) pages" }, one: "Only this page",
+      numbered: { $0 == 1 ? "The page has a number now." : "\($0) pages have numbers now." },
+      marked: { $0 == 1 ? "The page has a watermark now." : "\($0) pages have a watermark now." }),
     signature: Signature(
       title: "Sign once.",
       explanation: "Hold the button down and write your name on the line.",
@@ -400,6 +420,7 @@ extension Words {
       title: "Yours", open: "open", closed: "closed", edit: "Add or change", add: "Add your details",
       empty: "Save your name, address and phone number once, and drag them onto any page.", today: "Today",
       help: { "\($0): drag it onto the page, or click it and then the place" },
+      stamps: "Stamps", stampWords: ["PAID", "APPROVED", "DRAFT", "CONFIDENTIAL", "RECEIVED", "VOID"],
       whereToPut: "Click where it should go.",
       hint: "Drag onto the page, or click one, then the place.", close: "Hide Yours", signature: "Signature",
       addSignature: "Add your signature", switchHelp: "Your name, address, signature and more"),

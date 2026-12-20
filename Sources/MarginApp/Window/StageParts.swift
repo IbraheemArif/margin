@@ -197,7 +197,24 @@ struct TrayPart: View {
   @State private var press = DoublePress()
 
   var body: some View {
-    if model.cropping != nil { cropBar } else { tray }
+    if model.cropping != nil { cropBar } else if let labels = model.labels { labelsBar(labels) } else { tray }
+  }
+
+  private func labelsBar(_ labels: PageLabels) -> some View {
+    LabelsBar(
+      labels: Binding {
+        labels
+      } set: {
+        model.labels = $0
+      }, pages: model.packet.pages.count
+    ) {
+      model.putLabels(isEverywhere: $0)
+    } onCancel: {
+      model.labels = nil
+    }
+    .fixedSize()
+    .padding(.bottom, Measure.trayBottom)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
   }
 
   private var cropBar: some View {

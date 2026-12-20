@@ -551,6 +551,7 @@ extension Mark {
       case .hexagon: ("Hexagon", "Draw Hexagon")
       case .bubble: ("Speech Bubble", "Draw Speech Bubble")
       }
+    case .stamp: ("Stamp", "Stamp")
     case .text: ("Text", "Add Text")
     case .answer: ("Answer", "Fill In")
     case .signature: ("Signature", "Sign")

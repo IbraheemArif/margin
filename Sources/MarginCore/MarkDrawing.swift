@@ -77,6 +77,7 @@ extension Mark {
       context.setLineJoin(.round)
       context.addPath(figure.path(in: outline(in: figure.rect)))
       context.strokePath()
+    case .stamp(let stamp): stamp.draw(in: context, colour: ink.colour)
     case .text(let note):
       let box = note.turn.size(note.frame.size)
       context.concatenate(note.turn.placing(box, in: note.frame))

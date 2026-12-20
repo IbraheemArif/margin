@@ -310,6 +310,41 @@ extension WindowTests {
     }
   }
 
+  @Test("Page numbers, a watermark and stamps: each is one step, stays on the paper, and is in the copy")
+  func labels() async throws {
+    var copy = Data()
+    try await withChapters { hand in
+      let model = hand.model
+      model.beginLabels(PageLabels(.numbers))
+      model.labels?.style = .ofAll
+      hand.settle(0.3)
+      #expect(hand.press("Add to all 6 pages"))
+      #expect(model.packet.pages.map { $0.marks.last?.note?.text } == (1...6).map { "\($0) of 6" })
+      let middle = try #require(model.packet.pages[2].marks.last?.frame.midX)
+      #expect(abs(middle - model.packet.pages[2].size.width / 2) < 1)
+      hand.command("z")
+      #expect(model.packet.pages.allSatisfy { $0.marks.isEmpty })
+      model.beginLabels(PageLabels(.watermark, word: "DRAFT"))
+      hand.settle(0.3)
+      hand.press(.escape)
+      #expect(model.labels == nil)
+      model.beginLabels(PageLabels(.watermark, word: "DRAFT"))
+      model.putLabels(isEverywhere: true)
+      #expect(model.packet.pages.allSatisfy { $0.marks.count == 1 })
+      // What is under it can still be reached.
+      #expect(model.packet.pages[0].mark(at: CGPoint(x: 90, y: 700)) == nil)
+      #expect(model.putDown("stamp PAID", at: CGPoint(x: 5, y: 5), on: model.packet.pages[0]))
+      let stamp = try #require(model.packet.pages[0].marks.last)
+      #expect(CGRect(origin: .zero, size: model.packet.pages[0].size).insetBy(dx: -0.1, dy: -0.1).contains(stamp.frame))
+      #expect(model.packet.undoName == "Stamp" && stamp.spokenName == "Stamp, PAID")
+      let kept = try JSONDecoder().decode(Mark.self, from: JSONEncoder().encode(stamp))
+      #expect(kept == stamp)
+      copy = try Export.data(for: model.packet.pages)
+    }
+    let first = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
+    #expect(first.contains("DRAFT") && first.contains("PAID"), "\(first)")
+  }
+
   @Test("Two pages lie side by side, and each of them can be worked on")
   func twoPages() async throws {
     try await withChapters { hand in

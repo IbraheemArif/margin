@@ -15,6 +15,7 @@ extension Mark {
       ([tail, tip] + arrowBarbs(tail, tip)).bounds.insetBy(dx: -width / 2, dy: -width / 2)
     case .box(let rect), .circle(let rect): rect
     case .figure(let figure): figure.rect
+    case .stamp(let stamp): stamp.rect
     case .text(let note): note.frame
     case .answer(let answer): answer.area
     case .signature(let placed): placed.frame
@@ -69,6 +70,10 @@ extension Mark {
             y: middle.midY + middle.height / 2 * sin(angle))
         })
     case .text(let note): return note.lineAreas.map { $0.distance(to: point) }.min() ?? .infinity
+    // A word across the whole page is only taken near its middle, or nothing under it could be reached.
+    case .stamp(let stamp):
+      let area = stamp.hasFrame ? frame : frame.insetBy(dx: frame.width * 0.42, dy: frame.height * 0.42)
+      return area.distance(to: point)
     case .answer, .signature, .blackout, .place: return frame.distance(to: point)
     }
   }
@@ -121,7 +126,7 @@ extension Mark {
     case .answer, .place: return [:]
     // The height of a text follows from its width, and a signature keeps its proportions.
     case .text(let note): choice = note.turn.isOnItsSide ? [.bottom, .top] : [.left, .right]
-    case .signature: choice = [.bottomLeft, .bottomRight, .topRight, .topLeft]
+    case .signature, .stamp: choice = [.bottomLeft, .bottomRight, .topRight, .topLeft]
     default: choice = Handle.allCases.filter { $0.side != (0, 0) }
     }
     let area = handleFrame
@@ -191,6 +196,9 @@ extension Mark {
       mark.kind = .circle(
         resize(
           rect, handle, to: point, least: max(width * 2, 4), isFixed: keepingShape, on: page))
+    case .stamp(var stamp):
+      stamp.rect = resize(stamp.rect, handle, to: point, least: 12, isFixed: true, on: page)
+      mark.kind = .stamp(stamp)
     case .figure(var figure):
       figure.rect = resize(
         figure.rect, handle, to: point, least: max(width * 4, 8), isFixed: keepingShape, on: page)
@@ -263,6 +271,9 @@ extension Mark {
     case .highlight(var words):
       words.turn = words.turn + turn
       mark.kind = .highlight(words)
+    case .stamp(var stamp):
+      stamp.turn = stamp.turn + turn
+      mark.kind = .stamp(stamp)
     case .figure(var figure):
       figure.turn = figure.turn + turn
       mark.kind = .figure(figure)
@@ -321,6 +332,9 @@ extension Mark {
     case .arrow(let a, let b): mark.kind = .arrow(from: move(a), to: move(b))
     case .box(let area): mark.kind = .box(rect(area))
     case .circle(let area): mark.kind = .circle(rect(area))
+    case .stamp(var stamp):
+      stamp.rect = rect(stamp.rect)
+      mark.kind = .stamp(stamp)
     case .figure(var figure):
       figure.rect = rect(figure.rect)
       mark.kind = .figure(figure)

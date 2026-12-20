@@ -120,6 +120,8 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false
   /// While someone decides what is kept of a page.
   var cropping: CropFrame?
+  /// Page numbers or a watermark, while someone decides how they look.
+  var labels: PageLabels?
   /// Printed words that were made editable, until typing ends.
   @ObservationIgnored var rewriting: Rewriting?
   /// How many pages lie side by side.
@@ -328,6 +330,7 @@ public final class DocumentModel {
 
   public func choose(_ tool: TrayTool?) {
     endCropping()
+    labels = nil
     take(tool)
     guard tool == .sign else { return }
     // A signature has to exist before it can be put anywhere.

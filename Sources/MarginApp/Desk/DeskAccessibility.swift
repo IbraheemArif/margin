@@ -225,6 +225,7 @@ extension Mark {
     case .arrow: "Arrow"
     case .box: "Box"
     case .circle: "Circle"
+    case .stamp(let stamp): "Stamp, " + stamp.text
     case .figure(let figure):
       switch figure.form {
       case .star: "Star"

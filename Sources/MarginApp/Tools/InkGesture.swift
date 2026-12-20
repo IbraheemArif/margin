@@ -223,7 +223,7 @@ extension Mark {
     case .box(let rect): path.addRect(outline(in: rect))
     case .circle(let rect): path.addEllipse(in: outline(in: rect))
     case .figure(let figure): return figure.path(in: outline(in: figure.rect))
-    case .text, .answer, .signature, .blackout, .place: break
+    case .text, .answer, .signature, .stamp, .blackout, .place: break
     }
     return path
   }

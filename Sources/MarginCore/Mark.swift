@@ -19,6 +19,7 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
     case circle(CGRect)
     /// A star, a hexagon or a speech bubble.
     case figure(Figure)
+    case stamp(Stamp)
     case text(TextNote)
     case answer(Answer)
     case signature(PlacedSignature)
@@ -197,6 +198,7 @@ extension Mark {
       case .line(let a, let b), .arrow(let a, let b): a != b && isKnown(a) && isKnown(b)
       case .box(let rect), .circle(let rect): isArea(rect)
       case .figure(let figure): isArea(figure.rect)
+      case .stamp(let stamp): isArea(stamp.rect) && stamp.isUsable
       case .text(let note): isArea(note.frame) && note.isUsable
       case .answer(let answer):
         isArea(answer.area) && answer.isUsable && answer.places.allSatisfy(isKnown)

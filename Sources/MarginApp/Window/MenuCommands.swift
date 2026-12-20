@@ -202,6 +202,10 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
   @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
+  @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(PageLabels(.numbers)) }
+  @objc func addWatermark(_ sender: Any?) {
+    model?.beginLabels(PageLabels(.watermark, word: Words.current.labels.usualWord))
+  }
   @objc func toggleGrid(_ sender: Any?) {
     model?.endTyping()
     model?.gridIsOpen.toggle()

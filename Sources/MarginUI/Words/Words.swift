@@ -12,6 +12,7 @@ public struct Words: Sendable {
   public var elsewhere: Elsewhere
   public var look: Look
   public var saving: Saving
+  public var labels: Labels
   public var signature: Signature
   public var password: Password
   public var empty: Empty
@@ -177,6 +178,8 @@ public struct Words: Sendable {
     public var empty: String
     public var today: String
     public var help: @Sendable (_ name: String) -> String
+    public var stamps: String
+    public var stampWords: [String]
     public var whereToPut: String
     /// Under the title, in one or two lines.
     public var hint: String
@@ -415,6 +418,22 @@ public struct Words: Sendable {
     public var chooseAll: String
     public var cancel: String
     public var areNotCounted: @Sendable (_ count: Int) -> String
+  }
+
+  /// Page numbers, and a word that lies across every page.
+  public struct Labels: Sendable {
+    public var numbers: String
+    public var watermark: String
+    public var usualWord: String
+    public var word: String
+    public var position: String
+    public var positions: @Sendable (PageLabels.Position) -> String
+    public var style: String
+    public var number: @Sendable (PageLabels.Style, _ number: Int, _ count: Int) -> String
+    public var all: @Sendable (_ count: Int) -> String
+    public var one: String
+    public var numbered: @Sendable (_ count: Int) -> String
+    public var marked: @Sendable (_ count: Int) -> String
   }
 
   /// Under the name of the file, when a copy is saved.

@@ -6,6 +6,8 @@ public struct SavedThing: Identifiable, Equatable, Sendable {
     case today
     case signature([InkStroke])
     case detail
+    /// A word to be stamped on a page.
+    case stamp
   }
 
   public let id: String
@@ -194,6 +196,17 @@ private struct SavedRow: View {
             .fill((isLit ? Palette.ink : theme.text).color)
             .frame(width: 128, height: 36)
             .padding(.vertical, 3)
+        } else if thing.kind == .stamp {
+          Text(thing.value)
+            .font(.system(size: 11.5 * theme.textScale, weight: .bold))
+            .tracking(0.8)
+            .foregroundStyle((isLit ? Palette.pencil : Palette.pencilOnGreen).color)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .overlay {
+              RoundedRectangle(cornerRadius: 4).strokeBorder(
+                (isLit ? Palette.pencil : Palette.pencilOnGreen).color, lineWidth: 1.2)
+            }
         } else {
           Text(thing.value)
             .font(theme.font(.body))

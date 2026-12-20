@@ -305,6 +305,7 @@ extension Mark {
   /// The width in the options that comes nearest. Nil if it means nothing for this mark.
   var lineWidth: LineWidth? {
     guard hasStyle, !isText, highlight == nil else { return nil }
+    if case .stamp = kind { return nil }
     func away(_ width: LineWidth) -> CGFloat {
       abs(width.points(forHighlighter: isHighlighter) - self.width)
     }

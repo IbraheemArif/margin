@@ -99,6 +99,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
       case .answer(let answer): text += answer.value.utf8.count
       case .blackout(let blackout): text += blackout.text?.utf8.count ?? 0
       case .line, .arrow, .box, .circle, .figure, .place: break
+      case .stamp(let stamp): text += stamp.text.utf8.count
       }
     }
     guard marks <= Limits.savedMarks, points <= Limits.savedPoints, text <= Limits.savedText else {
@@ -109,7 +110,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
   private static func version(for pages: [SavedPage]) -> Int {
     let marks = pages.lazy.flatMap(\.marks)
     let isNew =
-      pages.contains { $0.trim != nil } || marks.contains { if case .figure = $0.kind { true } else { false } }
+      pages.contains { $0.trim != nil } || marks.contains(where: \.isOfVersion3)
     if isNew { return 3 }
     return marks.contains { $0.remark != nil || $0.isPlace } ? 2 : 1
   }
@@ -251,5 +252,15 @@ extension Mark {
     var mark = self
     mark.kind = .text(note)
     return mark
+  }
+}
+
+extension Mark {
+  /// Whether an app that only knows the second version couldn't read it.
+  fileprivate var isOfVersion3: Bool {
+    switch kind {
+    case .figure, .stamp: true
+    default: false
+    }
   }
 }
