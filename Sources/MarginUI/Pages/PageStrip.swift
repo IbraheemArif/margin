@@ -161,6 +161,7 @@ public struct PageStrip<Menu: View>: View {
           isFocused = true
           selection = []
         }
+        .gesture(carrying)
         .onDrop(of: accepts, delegate: dropDelegate())
         .animation(theme.movement(.note), value: gap)
         .animation(theme.animation(.hover), value: gap == nil)
@@ -206,7 +207,6 @@ public struct PageStrip<Menu: View>: View {
       page: page, now: now, picture: picture, selection: selection, hasFocus: isFocused, numberHeight: numberHeight
     )
     .onTapGesture { click(page.id) }
-    .gesture(carryGesture(page, index: index))
     .contextMenu { menu(targets(page.id)) }
     .accessibilityAction { onGo(page.id) }
     .accessibilityAction(named: words.moveUp) { nudge([page.id], by: -1) }
@@ -298,7 +298,9 @@ public struct PageStrip<Menu: View>: View {
 
   // MARK: Carrying
 
-  private func carryGesture(_ page: PageItem, index: Int) -> some Gesture {
+  /// It belongs to the whole list. A page that was scrolled far out of sight is gone from it, and a gesture of its own
+  /// would go with it and never end.
+  private var carrying: some Gesture {
     DragGesture(minimumDistance: 4, coordinateSpace: .named(Space.viewport))
       .onChanged { value in
         guard !isLetGo else { return }
@@ -311,6 +313,11 @@ public struct PageStrip<Menu: View>: View {
         }
         let layout = self.layout
         if carry == nil || carry?.isLanding == true {
+          guard let index = index(at: value.startLocation) else {
+            isLetGo = true
+            return
+          }
+          let page = pages[index]
           // Escape is for the pages in hand now.
           isFocused = true
           let top = value.startLocation.y + scroller.offset - Measure.stripTop
@@ -325,16 +332,24 @@ public struct PageStrip<Menu: View>: View {
       .onEnded { value in
         scroller.stop()
         defer { isLetGo = false }
-        guard !isLetGo else { return }
+        guard !isLetGo, let held = carry?.held else { return }
         follow(value.location.y)
         if hypot(value.translation.width, value.translation.height) < 10, carry?.gap == carry?.start {
           // The hand shook a little during a click.
           carry = nil
-          click(page.id)
+          click(held)
         } else {
           land()
         }
       }
+  }
+
+  /// The page under a place in the window of the strip. Nil beside them.
+  private func index(at place: CGPoint) -> Int? {
+    let layout = layout
+    let y = place.y + scroller.offset - Measure.stripTop
+    guard abs(place.x - Measure.strip / 2) <= Measure.thumb / 2 + 8 else { return nil }
+    return zip(layout.tops, layout.heights).enumerated().first { y >= $1.0 - 8 && y <= $1.0 + $1.1 + 8 }?.offset
   }
 
   /// Keeps the held page under the pointer, also while the strip scrolls beneath it.
@@ -461,14 +476,18 @@ private struct GapPlace: View {
 }
 
 /// The pages in hand: the held one on top, and the edges of up to two more.
-private struct CarriedPages: View {
-  let image: Image?
-  let height: CGFloat
-  let count: Int
-  let isLanding: Bool
+package struct CarriedPages: View {
+  private let image: Image?
+  private let height: CGFloat
+  private let count: Int
+  private let isLanding: Bool
   @Themed private var theme
 
-  var body: some View {
+  package init(image: Image?, height: CGFloat, count: Int, isLanding: Bool) {
+    (self.image, self.height, self.count, self.isLanding) = (image, height, count, isLanding)
+  }
+
+  package var body: some View {
     ZStack {
       ForEach(Array((1..<max(min(count, 3), 1)).reversed()), id: \.self) { depth in
         Color.white

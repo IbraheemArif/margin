@@ -8,8 +8,12 @@ struct GridPart: View {
   let model: DocumentModel
 
   private static let narrowest: CGFloat = 168
-  private static let gap: CGFloat = 26
+  static let gap: CGFloat = 26
+  @Themed private var theme
   @State private var width: CGFloat = 0
+  @State private var viewport = CGSize.zero
+  @State private var carry = GridCarry()
+  @State private var scroller = EdgeScroller()
   @FocusState private var isFocused: Bool
 
   /// As many as `LazyVGrid` puts side by side. It doesn't say so itself.
@@ -28,26 +32,40 @@ struct GridPart: View {
                   page: page, number: index + 1, isCurrent: page.id == model.currentPage,
                   isChosen: model.selectedPages.contains(page.id),
                   hasFocus: isFocused && model.gridHand.isSeen && page.id == model.gridHand.page,
-                  onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) }
+                  onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) },
+                  onDraw: { carry.pictures[page.id] = $0 }
                 )
                 .id(page.id)
-                .draggable(page.id.uuidString)
-                .dropDestination(for: String.self) { ids, _ in move(ids, before: index) }
+                // What is in hand stays where it was until it is let go of, so that the others lie still under it.
+                .opacity(carry.pages.contains(page.id) ? 0.35 : 1)
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
+                  carry.cells[page.id] = $0
+                }
+                .onDisappear { carry.lostSight(of: page.id) }
                 .contextMenu { StripMenu(model: model, pages: chosen(with: page.id)) }
               }
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
             .padding(EdgeInsets(top: 28, leading: 40, bottom: 120, trailing: 40))
+            .frame(minHeight: viewport.height, alignment: .top)
+            .overlay(alignment: .topLeading) { GridCarryView(carry: carry, model: model) }
+            .background { EdgeScrollerView(scroller: scroller) }
+            .coordinateSpace(.named(Space.content))
             .contentShape(Rectangle())
+            .onDrop(of: DroppedFiles.kinds, delegate: dropping)
             // Beside the pages it lets go of the chosen ones, as in the strip.
             .onTapGesture { model.select(pages: []) }
+            .gesture(carrying)
           }
           // Also if the page in hand is moved to another place.
           .onChange(of: model.gridHand.page.flatMap { model.packet.index(of: $0) }) {
             if $1 != nil, let page = model.gridHand.page { proxy.scrollTo(page) }
           }
           .onAppear { if let page = model.currentPage { proxy.scrollTo(page, anchor: .center) } }
+          .coordinateSpace(.named(Space.viewport))
+          .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { viewport = $0 })
+          .onDisappear { letGo() }
         }
         .background(Palette.desk.color)
         .answersToPointer()
@@ -66,7 +84,16 @@ struct GridPart: View {
     .environment(\.colorScheme, .dark)
   }
 
+  private enum Space: Hashable {
+    case viewport, content
+  }
+
   // MARK: Clicks and keys
+
+  private func pressed(_ id: Page.ID) {
+    let flags = NSEvent.modifierFlags
+    press(id, flags.contains(.command) ? .toggle : flags.contains(.shift) ? .extend : .plain)
+  }
 
   private func press(_ id: Page.ID, _ click: PageSelection.Click) {
     isFocused = true
@@ -75,6 +102,11 @@ struct GridPart: View {
 
   private func press(_ key: KeyPress) -> KeyPress.Result {
     guard model.gridIsOpen else { return .ignored }
+    if key.key == .escape, carry.held != nil {
+      carry.isLetGo = true
+      letGo()
+      return .handled
+    }
     if key.modifiers.isDisjoint(with: [.command, .control, .option, .shift]), [.return, .space].contains(key.key) {
       // Held down it would choose the page and let go of it again.
       guard key.phase == .down else { return .handled }
@@ -101,14 +133,77 @@ struct GridPart: View {
     return model.packet.pages.map(\.id).filter(chosen.contains)
   }
 
-  private func move(_ ids: [String], before index: Int) -> Bool {
-    guard model.sheet == nil, let id = ids.first.flatMap(UUID.init(uuidString:)), model.page(id) != nil else {
-      return false
+  /// As in the strip. The Mac's own dragging wouldn't say where they go, and has no place after the last one.
+  private var carrying: some Gesture {
+    DragGesture(minimumDistance: 4, coordinateSpace: .named(Space.viewport))
+      .onChanged { value in
+        guard !carry.isLetGo, model.sheet == nil else { return }
+        if carry.held == nil {
+          guard isMeant(value) else { return }
+          guard let id = page(at: value.startLocation) else {
+            carry.isLetGo = true
+            return
+          }
+          // Escape is for the pages in hand now.
+          isFocused = true
+          carry.take(Set(chosen(with: id)), holding: id)
+        }
+        follow(value.location)
+        scroller.follow(value.location.y, height: viewport.height) { follow(value.location) }
+      }
+      .onEnded { value in
+        let (gap, held, isLetGo) = (carry.gap, carry.held, carry.isLetGo)
+        letGo()
+        carry.isLetGo = false
+        guard !isLetGo else { return }
+        guard let id = held else {
+          // The hand shook a little during a click.
+          if let id = page(at: value.startLocation) { pressed(id) }
+          return
+        }
+        if let gap, model.sheet == nil {
+          let moving = chosen(with: id)
+          let index = model.packet.pages[..<gap.index].count { !moving.contains($0.id) }
+          // The keys go on from what was moved, and not from where the last click was.
+          model.gridHand.page = id
+          withAnimation(theme.movement(.note)) { model.movePages(moving, to: index) }
+        }
+      }
+  }
+
+  private func isMeant(_ drag: DragGesture.Value) -> Bool {
+    hypot(drag.translation.width, drag.translation.height) >= 10
+  }
+
+  private func page(at place: CGPoint) -> Page.ID? {
+    let place = CGPoint(x: place.x, y: place.y + scroller.offset)
+    return carry.cells.first { $0.value.contains(place) }?.key
+  }
+
+  private func follow(_ place: CGPoint) {
+    carry.move(
+      to: CGPoint(x: place.x, y: place.y + scroller.offset),
+      isOver: CGRect(origin: .zero, size: viewport).contains(place), among: model.packet.pages.map(\.id))
+  }
+
+  private func letGo() {
+    scroller.stop()
+    carry.end()
+  }
+
+  private var dropping: GridDrop {
+    GridDrop { place in
+      guard let place else { return letGo() }
+      let seen = CGPoint(x: place.x, y: place.y - scroller.offset)
+      follow(seen)
+      scroller.follow(seen.y, height: viewport.height) { follow(seen) }
+    } drop: { providers in
+      let index = carry.gap?.index ?? model.packet.pages.count
+      letGo()
+      return DroppedFiles.read(providers) { model.insert(dropped: $0, at: index) }
+    } mayDrop: {
+      model.sheet == nil
     }
-    let moving = chosen(with: id)
-    let gap = model.packet.pages[..<index].count { !moving.contains($0.id) }
-    model.movePages(moving, to: gap)
-    return true
   }
 }
 
@@ -121,6 +216,7 @@ private struct GridPage: View {
   /// With Command or Shift it is chosen, and the grid stays.
   let onPress: (PageSelection.Click) -> Void
   let onMove: (_ step: Int) -> Void
+  let onDraw: (CGImage) -> Void
 
   @State private var picture: CGImage?
   @State private var isHovered = false
@@ -158,7 +254,10 @@ private struct GridPage: View {
     .accessibilityAction(named: words.choose) { onPress(.toggle) }
     .accessibilityAction(named: words.moveUp) { onMove(-1) }
     .accessibilityAction(named: words.moveDown) { onMove(1) }
-    .task(id: Face(look: page.look, marks: page.marks)) { picture = await Self.draw(page) ?? picture }
+    .task(id: Face(look: page.look, marks: page.marks)) {
+      picture = await Self.draw(page) ?? picture
+      if let picture { onDraw(picture) }
+    }
   }
 
   private struct Face: Equatable {

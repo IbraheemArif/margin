@@ -91,6 +91,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A click on a small page goes there and chooses nothing. Only Command or Shift and a click choose pages, they look different from the ring, and Escape or a click anywhere else in the window lets go of them. Scrolling and moving the window don't.
 - A press that shakes a little is still a click. A page that is carried can leave the strip and come back. It goes to the Mac only where the pointer is over something else than the window.
 - Pages that are carried have their place as soon as they are let go of.
+- Among all pages at a glance they are carried in the same way, and so are files that come from outside. A line shows where they will be, also after the last page. Where there is none, letting go changes nothing.
+- What is said about pages lies over all of them as well. A command that is for the paper, such as a tool, *Crop*, *Find* or *Go to Page*, puts them away first. Escape lets go of the chosen ones, and then goes back.
 - Put Back Last is about what was held back since the document was opened. It shows what it puts back.
 - Notes, messages and the last look call pages by the number that is written under them now. A page that is held back has none, so its note calls it by its first line.
 - A document that is opened again begins where the person was reading.
@@ -107,7 +109,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
 - What can't be done is said when it is asked for, and not at the end of the work. Find also finds what was written on the pages here. Scans are read while it looks, and what is found comes as it is read. If nothing is found, it says which pages are scans, because a word that is hard to read can be missed. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
-- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password.
+- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password. In a low window its rows scroll, and its buttons are always there.
 
 ## Blanks and links
 
@@ -142,7 +144,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Scans
 
-- A scan that lies crooked has *Straighten* beside its top, once. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later. Marks and black areas go with what they are on.
+- A scan that lies crooked has *Straighten* beside its top, once. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later. A page that couldn't be straightened is never called straight: the message names it and says why. Marks and black areas go with what they are on.
 - Straightening cuts nothing off. If something would stick out at a corner, the page is made a little smaller.
 - The words of a scanned page can be selected, copied, highlighted and blacked out like any others. macOS reads them on this Mac, the page in view first, and they are forgotten when the document is closed.
 - A page with a line by the program that scanned it is a scan all the same. One that was already read by such a program isn't read again.
@@ -175,14 +177,15 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - *Crop* puts a frame round what is printed. It can be pulled, moved or drawn anew, for one page or for all of them. Nothing changes before *Crop* is pressed, and Escape puts the frame away.
 - What was cut off is not in the copy. Other programs only hide it. So a cropped page is a sharp picture there, with words that can be searched. *Show Whole Page* brings everything back, also in another sitting.
 - Marks move with the page. Those on what was cut off are out of sight with it: they aren't drawn, listed, counted or in a copy. *Show Whole Page* brings them back in their place, also after the page was turned, straightened or cropped once more, so what was black there is black again.
-- Words that were blacked out and then cut off are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
+- Words that were blacked out and then cut off, or on a page that is held back since, are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
 
 ## Other files of a copy
 
 - The window for saving offers a smaller file, a password, and pictures in place of a PDF. All of them are made from the copy that the last look has passed.
 - A smaller file has smaller pictures, and its words and lines stay as they are. How large it will be is said before anyone decides, and if it can't get smaller, that is said as well.
-- A password is kept nowhere. The file is opened with it once before it is saved, to be sure that it works.
-- Several pictures go into a folder. A folder that is there already is never replaced, and nothing in it is written over.
+- Saving can take a moment then. The slip says so, can be left meanwhile, and goes by itself only if it is still there. That a file couldn't be saved is always said: on the slip, or once that is gone as a question that stays until somebody answers it. *Try again* makes another last look if the pages have changed since. A window that is closed, and the app when it quits, wait for a file that is being written, and stay if it couldn't be.
+- A password is typed twice, because nobody sees what they type, and nothing is saved while the two differ. It is kept nowhere. The file is opened with it once before it is saved, to be sure that it works.
+- Several pictures go into a folder. A folder that is there already is never replaced, and nothing in it is written over. All of them get there, or none.
 
 ## Covering and whiting out
 
@@ -196,17 +199,18 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Two versions
 
-- *Compare With* reads another version and lights every word that is different. Beside it stands what it said before. Nothing is put on the pages, nothing is in a copy, and Escape ends it. Only words are compared, and that is said if there is no difference. No copy can be saved over the other version.
+- *Compare With* reads another version and lights every word that is different. Beside it stands what it said before. Nothing is put on the pages, nothing is in a copy, and Escape ends it. So does turning, cropping or straightening a page, because the places would no longer be right. Only words are compared, and that is said if there is no difference. No copy can be saved over the other version.
 
 ## Pages with something on each
 
 - Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark needs a word before it can be put anywhere. It is only taken near its middle, so that what is under it can still be reached.
-- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split anyway* writes them. The message goes as soon as a page is changed.
+- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written, and if one of them can't be written, none stays. Should some be there all the same, the message names them. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split anyway* writes them. The message goes as soon as a page is changed.
 
 ## Pages that go and pages that come
 
 - *Hold back* puts a page in the margin, and it can be put back at any time. *Delete* takes it away for good, also from the margin. There is no question, because the message offers undo and the file itself never changes.
 - A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it is in the margin and the app says to look.
+- *Join Files* puts several files into the open document, or makes a new one of them if none is open. One that can't be opened is left out and named, and the others don't go with it.
 - A blank page is as large as the one before it. The plus under the last page adds one, or pages from a file.
 
 ## The margin, on every document

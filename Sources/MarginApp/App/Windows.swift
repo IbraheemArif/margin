@@ -51,6 +51,7 @@ public final class Windows {
     controller.onClose = { [weak self] closed in self?.hasClosed(closed) }
     controller.onKept = { [weak self] in Task { await self?.recents.update() } }
     controller.onOpen = { [weak self] urls, window in self?.open(urls, in: window) }
+    controller.onJoin = { [weak self] files, window in self?.join(files, in: window) }
     controller.onFound = { [weak self] document, url, window in
       self?.free(window).open(document, at: url)
     }
@@ -95,6 +96,36 @@ public final class Windows {
         continue
       }
       free(preferred).open(url)
+    }
+  }
+
+  /// Opens the first file, and adds the others at its end. One that can't be opened is left out and named, so that the
+  /// others don't go with it. Whoever doesn't give the password of the first one has thought better of it.
+  func join(_ files: [URL], in preferred: DocumentWindowController) {
+    Task {
+      var left = files
+      var refused: [NotAdded] = []
+      while !left.isEmpty {
+        let first = left.removeFirst()
+        open([first], in: preferred)
+        guard let window = all.first(where: { $0.shows(first) }) else { return }
+        // A file with a password waits for somebody, and a large one takes a moment.
+        while window.model == nil, window.shows(first), all.contains(where: { $0 === window }) {
+          try? await Task.sleep(for: .milliseconds(100))
+        }
+        // It may have another document by now.
+        if let model = window.model, window.shows(first) {
+          if !left.isEmpty || !refused.isEmpty {
+            _ = model.insert(left, at: model.packet.pages.count, goesThere: false, besides: refused)
+          }
+          return
+        }
+        guard let failure = window.failure, failure.file == first else { return }
+        refused.append((first.lastPathComponent, failure.why))
+      }
+      guard refused.count > 1, let front else { return }
+      front.state.unsayOpening()
+      front.state.say(DocumentModel.notAdded(refused))
     }
   }
 
@@ -159,6 +190,15 @@ public final class Windows {
   }
 
   // MARK: The end
+
+  var areWriting: Bool { all.contains { $0.model?.isWriting == true } }
+
+  /// Returns when no file is being written in any window any more. False if one couldn't be.
+  func haveWritten() async -> Bool {
+    var isAll = true
+    for controller in all { if await controller.model?.hasWritten() == false { isAll = false } }
+    return isAll
+  }
 
   /// Returns when everything that was done in any window is safe, or throws what stopped it. One
   /// that fails doesn't stop the others.

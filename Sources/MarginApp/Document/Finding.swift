@@ -245,6 +245,7 @@ extension DocumentModel {
   private func revealFound() {
     desk?.handChanged()
     guard let place = currentFound else { return }
+    gridIsOpen = false
     desk?.reveal(place.page, place.areas.first, isGentle: true)
   }
 

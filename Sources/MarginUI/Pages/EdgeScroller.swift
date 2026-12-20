@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Scrolls a list while something is held near its top or bottom edge, faster the nearer it is.
 @MainActor
-final class EdgeScroller {
+package final class EdgeScroller {
   weak var view: NSView?
   private var timer: Timer?
   private var last = ContinuousClock.now
@@ -14,13 +14,15 @@ final class EdgeScroller {
   private static let reach: CGFloat = 56
   private static let fastest: CGFloat = 900
 
+  package init() {}
+
   private var scrollView: NSScrollView? { view?.enclosingScrollView }
 
-  var offset: CGFloat { scrollView?.contentView.bounds.minY ?? 0 }
+  package var offset: CGFloat { scrollView?.contentView.bounds.minY ?? 0 }
 
   /// - Parameter moved: Called whenever the list has scrolled, also by a wheel, because the pointer is now over
   ///   something else.
-  func follow(_ y: CGFloat, height: CGFloat, moved: @escaping () -> Void) {
+  package func follow(_ y: CGFloat, height: CGFloat, moved: @escaping () -> Void) {
     speed = Self.speed(at: y, height: height)
     self.moved = moved
     if wheel == nil, let clip = scrollView?.contentView {
@@ -40,7 +42,7 @@ final class EdgeScroller {
     self.timer = timer
   }
 
-  func stop() {
+  package func stop() {
     timer?.invalidate()
     timer = nil
     speed = 0
@@ -76,14 +78,16 @@ final class EdgeScroller {
   }
 }
 
-struct EdgeScrollerView: NSViewRepresentable {
-  let scroller: EdgeScroller
+package struct EdgeScrollerView: NSViewRepresentable {
+  private let scroller: EdgeScroller
 
-  func makeNSView(context: Context) -> NSView {
+  package init(scroller: EdgeScroller) { self.scroller = scroller }
+
+  package func makeNSView(context: Context) -> NSView {
     let view = NSView()
     scroller.view = view
     return view
   }
 
-  func updateNSView(_ view: NSView, context: Context) { scroller.view = view }
+  package func updateNSView(_ view: NSView, context: Context) { scroller.view = view }
 }

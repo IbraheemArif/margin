@@ -38,7 +38,7 @@ final class DocumentStage: NSView {
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
     flights = OverlayHost(
       FlightsView(flights: desk.flights, place: desk.place) { [unowned desk] in desk.paperTop })
-    grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.gridIsOpen = false })
+    grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.escapeGrid() })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
     // Between the paper and the scrollers, so that scrolling over the margin scrolls the paper and
@@ -53,7 +53,8 @@ final class DocumentStage: NSView {
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
-    for part in [flights, strip, yoursSwitch, yours, tray, messages, grid] as [NSView] { addSubview(part) }
+    // What is said about pages is also for whoever has all of them before them.
+    for part in [flights, strip, yoursSwitch, yours, tray, grid, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
     desk.onCloseUp = { [weak self] isClose in
@@ -178,6 +179,8 @@ final class DocumentStage: NSView {
   /// The same for all pages at a glance.
   var isInGrid: Bool { (window?.firstResponder as? NSView).map(isGrid) == true }
   func isGrid(_ view: NSView) -> Bool { view.isDescendant(of: grid) }
+  /// Over them a wheel doesn't scroll the paper that nobody sees.
+  func gridIsOver(_ isOver: Bool) { messages.scrollsThrough = isOver ? nil : desk.scrollView }
   /// What takes the keys in it, which is one of SwiftUI's own views.
   var gridKeys: NSView { grid.keyPlaces.first ?? grid }
   /// Among small pages, wherever they lie, Delete and Select All are about pages.
@@ -188,7 +191,7 @@ final class DocumentStage: NSView {
   private var parts: [(view: NSView, isStop: Bool)] {
     let bar = bar.map { [($0 as NSView, $0.isStop)] } ?? []
     // Nothing that lies under all pages has a use for the keys then.
-    if model.gridIsOpen { return [(grid, true)] + bar }
+    if model.gridIsOpen { return [(grid, true), (messages, messages.isStop)] + bar }
     return [
       (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && model.yoursIsOpen),
       (margin, margin.isStop), (tray, tray.isStop),
@@ -232,7 +235,7 @@ final class DocumentStage: NSView {
 
   /// All pages at a glance lie over everything else, so nothing else is found then.
   override func accessibilityChildren() -> [Any]? {
-    model.gridIsOpen ? [grid] : super.accessibilityChildren()
+    model.gridIsOpen ? [grid, messages] : super.accessibilityChildren()
   }
 
   // MARK: Carrying pages out of the window

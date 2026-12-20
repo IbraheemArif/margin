@@ -7,6 +7,8 @@ import MarginUI
 extension DocumentWindowController: NSMenuItemValidation {
   public func validateMenuItem(_ item: NSMenuItem) -> Bool {
     guard let action = item.action else { return true }
+    // Several files can also be a new document.
+    if action == #selector(joinFiles(_:)), model == nil { return isFree && !hasPanel && state.forgetting == nil }
     // Nothing under one of our sheets changes while it is open.
     guard let model, let desk, model.sheet == nil else { return false }
     switch action {
@@ -73,7 +75,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       return true
     case #selector(editWords(_:)): return model.canRewrite
     case #selector(copyAsTable(_:)): return model.hasSelectedWords
-    case #selector(splitFile(_:)): return model.packet.pages.count > 1
+    case #selector(splitFile(_:)): return model.packet.pages.count > 1 && model.splitting == nil
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 && !model.isPaged ? .on : .off
       return true
@@ -190,6 +192,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   /// Beside the words that are selected, or else beside the middle of what can be seen.
   @objc func addRemark(_ sender: Any?) {
     guard let model, let desk else { return }
+    model.gridIsOpen = false
     if model.hasSelectedWords { return model.remarkOnSelectedWords() }
     let y = desk.place.scroll + desk.viewport.height / 3
     if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
@@ -202,9 +205,16 @@ extension DocumentWindowController: NSMenuItemValidation {
     change(&options.text)
     model.setOptions(options)
   }
-  @objc func cropPage(_ sender: Any?) { model?.beginCropping() }
+  @objc func cropPage(_ sender: Any?) {
+    // Among all pages it is about the one that the keys are at, like everything else there.
+    if let model, model.gridIsOpen, let page = model.chosenPages.first { model.go(to: page) }
+    model?.beginCropping()
+  }
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
-  @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
+  @objc func toggleLens(_ sender: Any?) {
+    model?.gridIsOpen = false
+    desk?.toggleLens()
+  }
   @objc func findPrivate(_ sender: Any?) { model?.beginHiding() }
   @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
   @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(PageLabels(.numbers)) }
@@ -272,6 +282,7 @@ extension DocumentModel {
   func goToPage(number: Int) {
     closeSheet()
     guard packet.pages.indices.contains(number - 1) else { return }
+    gridIsOpen = false
     // Letters that go on somewhere out of sight would bring the paper back.
     endTyping()
     go(to: packet.pages[number - 1].id)

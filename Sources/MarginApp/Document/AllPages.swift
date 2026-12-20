@@ -19,6 +19,11 @@ extension DocumentModel {
     if let page { go(to: page) }
   }
 
+  /// Escape there: first it lets go of the pages that are chosen.
+  func escapeGrid() {
+    if selectedPages.isEmpty { gridIsOpen = false } else { select(pages: []) }
+  }
+
   /// Chooses a page, or a row of them. The keys go on from there.
   func chooseInGrid(_ id: Page.ID, _ click: PageSelection.Click) {
     let start = (selectedPages.isEmpty ? nil : gridHand.anchor) ?? gridHand.page ?? currentPage

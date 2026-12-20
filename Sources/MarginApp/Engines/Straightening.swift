@@ -1,6 +1,23 @@
 import CoreGraphics
 import Foundation
 import MarginCore
+import MarginUI
+
+/// Why a page can't be laid straight, so that nobody is told that it is straight already.
+enum NotStraightened: LocalizedError {
+  /// It has no lines that say which way is straight.
+  case noLines
+  /// The Mac couldn't draw it.
+  case notDrawn
+
+  var errorDescription: String? {
+    let words = Words.current.pages
+    return switch self {
+    case .noLines: words.hasNoLines
+    case .notDrawn: words.notDrawn
+    }
+  }
+}
 
 /// Turns the picture of a page until its lines lie level.
 enum Straightening {
@@ -9,13 +26,13 @@ enum Straightening {
   /// Nobody lays a page into a scanner more crooked than this, and a line at such an angle is meant to be.
   static let most = 15 * Double.pi / 180
 
-  /// How far the lines of a page rise to the right, in radians, or 0 if that can't be said.
+  /// How far the lines of a page rise to the right, in radians, or nil if that can't be said.
   ///
   /// The words tell it to a fraction of a degree. Then the page is summed up row by row at angles around that. Where
   /// it is right, rows full of ink and empty ones lie sharply beside each other.
-  static func lean(of picture: CGImage, lines: [Double]) -> Double {
+  static func lean(of picture: CGImage, lines: [Double]) -> Double? {
     let lines = lines.filter { abs($0) < most }.sorted()
-    guard lines.count >= 2, let ink = Ink(picture) else { return 0 }
+    guard lines.count >= 2, let ink = Ink(picture) else { return nil }
     var best = lines[lines.count / 2]
     var top = -Double.infinity
     let degree = Double.pi / 180
@@ -27,11 +44,11 @@ enum Straightening {
         if sharpness > top { (top, best) = (sharpness, angle) }
       }
     }
-    return abs(best) < most ? best : 0
+    return abs(best) < most ? best : nil
   }
 
   /// The page with its lines level, as large as before.
-  static func straight(_ page: Page, leaning lean: Double) throws -> StraightPage? {
+  static func straight(_ page: Page, leaning lean: Double) throws -> StraightPage {
     let size = page.size
     // As good as a scanner that is set to fine, unless the page is very large.
     let scale = min(300 / 72, 4_400 / max(size.width, size.height))
@@ -46,7 +63,7 @@ enum Straightening {
       let context = CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
         bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-    else { return nil }
+    else { throw NotStraightened.notDrawn }
     context.setFillColor(
       CGColor(
         srgbRed: CGFloat(paper.red) / 255, green: CGFloat(paper.green) / 255, blue: CGFloat(paper.blue) / 255, alpha: 1)
@@ -55,7 +72,9 @@ enum Straightening {
     context.scaleBy(x: scale, y: scale)
     context.concatenate(move)
     context.interpolationQuality = .high
-    guard page.drawSheet(in: context), let picture = context.makeImage() else { return nil }
+    guard page.drawSheet(in: context), let picture = context.makeImage() else {
+      throw NotStraightened.notDrawn
+    }
     return StraightPage(
       picture: try PagePicture(withoutColour(picture) ?? picture), size: size, move: { $0.applying(move) })
   }

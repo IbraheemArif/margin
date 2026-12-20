@@ -11,6 +11,7 @@ extension DocumentModel {
     comparing?.cancel()
     let words = Words.current.comparing
     let (pages, id) = (packet.pages, Self.comparison)
+    comparedLooks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
     say(words.working, kind: .problem, id: id)
     comparing = Task { [weak self, engines] in
       do {
@@ -23,6 +24,8 @@ extension DocumentModel {
         let found = try await Differences.between(old.pages, and: pages, with: engines.pages)
         guard let self, !Task.isCancelled else { return }
         self.differences = found
+        // Nobody could see them under all pages at a glance.
+        if !found.isEmpty { self.gridIsOpen = false }
         self.desk?.handChanged()
         let name = file.deletingPathExtension().lastPathComponent
         guard let first = found.first else { return self.say(words.none, words.noneDetail(name), id: id) }
@@ -33,7 +36,9 @@ extension DocumentModel {
         self.desk?.reveal(first.page, first.areas.first, isGentle: true)
       } catch is CancellationError {} catch {
         self?.unsay(id)
-        self?.show(error)
+        let name = file.deletingPathExtension().lastPathComponent
+        let why = error as? Problem == .locked ? Words.current.pages.lockedDetail : error.localizedDescription
+        self?.say(words.failed(name), why, kind: .problem, id: "notCompared")
       }
     }
   }
@@ -50,6 +55,14 @@ extension DocumentModel {
     guard !differences.isEmpty else { return }
     differences = []
     desk?.handChanged()
+  }
+
+  /// On a page that was turned, cropped or straightened since, they would lie beside what they are about.
+  func followComparing() {
+    let isOutdated = packet.pages.contains { page in comparedLooks[page.id].map { $0 != page.look } ?? false }
+    guard isOutdated else { return }
+    comparedLooks = [:]
+    endComparing()
   }
 
   private static let comparison = "comparison"

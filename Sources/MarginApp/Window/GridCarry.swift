@@ -1,0 +1,111 @@
+import MarginCore
+import MarginUI
+import SwiftUI
+
+/// Pages in hand among all pages at a glance, or files over them, and where they would go.
+@MainActor
+@Observable
+final class GridCarry {
+  /// A place between two pages.
+  struct Gap: Equatable {
+    /// How many pages lie before it.
+    var index: Int
+    /// The line that shows it.
+    var line: CGRect
+  }
+
+  /// Nothing while only files are over the pages.
+  private(set) var pages: Set<Page.ID> = []
+  private(set) var held: Page.ID?
+  /// Where the pointer is, from the top left of everything there is to scroll.
+  private(set) var pointer = CGPoint.zero
+  /// Nil where letting go changes nothing.
+  private(set) var gap: Gap?
+  /// Escape was pressed, and the rest of this drag does nothing.
+  @ObservationIgnored var isLetGo = false
+  /// Where each page lies that can be seen, and its picture.
+  @ObservationIgnored var cells: [Page.ID: CGRect] = [:]
+  @ObservationIgnored var pictures: [Page.ID: CGImage] = [:]
+
+  /// The picture of a page in hand is still seen under the pointer.
+  func lostSight(of page: Page.ID) {
+    cells[page] = nil
+    if page != held { pictures[page] = nil }
+  }
+
+  func take(_ pages: Set<Page.ID>, holding held: Page.ID) { (self.pages, self.held) = (pages, held) }
+
+  func end() { (pages, held, gap) = ([], nil, nil) }
+
+  /// - Parameter isOver: False where the pointer is beside all of them. Nothing goes anywhere then.
+  func move(to place: CGPoint, isOver: Bool, among order: [Page.ID]) {
+    pointer = place
+    let next = isOver ? nearest(to: place, among: order).flatMap { changes($0, order) ? $0 : nil } : nil
+    if next != gap { gap = next }
+  }
+
+  /// Pages that are let go of beside themselves stay where they are.
+  private func changes(_ gap: Gap, _ order: [Page.ID]) -> Bool {
+    guard !pages.isEmpty else { return true }
+    let after = order[..<gap.index].filter { !pages.contains($0) } + order.filter(pages.contains)
+    return Array(order.prefix(after.count)) != after
+  }
+
+  private func nearest(to place: CGPoint, among order: [Page.ID]) -> Gap? {
+    let known = order.enumerated().compactMap { index, id in cells[id].map { (index: index, frame: $0) } }
+    func distance(_ frame: CGRect) -> CGFloat { max(frame.minY - place.y, place.y - frame.maxY, 0) }
+    guard let middle = known.min(by: { distance($0.frame) < distance($1.frame) })?.frame.midY else { return nil }
+    let row = known.filter { abs($0.frame.midY - middle) < 1 }
+    let height = row.map(\.frame.height).max() ?? 0
+    func line(at x: CGFloat) -> CGRect { CGRect(x: x - 1.5, y: middle - height / 2, width: 3, height: height) }
+    if let next = row.first(where: { place.x < $0.frame.midX }) {
+      return Gap(index: next.index, line: line(at: next.frame.minX - GridPart.gap / 2))
+    }
+    return row.last.map { Gap(index: $0.index + 1, line: line(at: $0.frame.maxX + GridPart.gap / 2)) }
+  }
+}
+
+/// The line where they would go, and the pages under the pointer.
+struct GridCarryView: View {
+  let carry: GridCarry
+  let model: DocumentModel
+
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      if let line = carry.gap?.line {
+        Rectangle().fill(Palette.sage.color)
+          .frame(width: line.width, height: line.height)
+          .offset(x: line.minX, y: line.minY)
+      }
+      if let held = carry.held, let page = model.page(held) {
+        let height = PageItem(id: "", number: 0, image: nil, aspect: page.size.height / page.size.width).height
+        CarriedPages(
+          image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, height: height, count: carry.pages.count,
+          isLanding: false
+        )
+        .offset(x: carry.pointer.x - Measure.thumb / 2, y: carry.pointer.y - height / 2)
+      }
+    }
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+}
+
+/// Files from elsewhere go between the pages, where the line is.
+struct GridDrop: DropDelegate {
+  /// Where they are, or nil when they have left.
+  let move: (CGPoint?) -> Void
+  let drop: ([NSItemProvider]) -> Bool
+  let mayDrop: () -> Bool
+
+  func validateDrop(info: DropInfo) -> Bool { mayDrop() && info.hasItemsConforming(to: DroppedFiles.kinds) }
+  func dropEntered(info: DropInfo) { move(info.location) }
+  func dropExited(info: DropInfo) { move(nil) }
+
+  func dropUpdated(info: DropInfo) -> DropProposal? {
+    move(info.location)
+    return DropProposal(operation: .copy)
+  }
+
+  func performDrop(info: DropInfo) -> Bool { drop(info.itemProviders(for: DroppedFiles.kinds)) }
+}

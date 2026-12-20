@@ -67,6 +67,22 @@ extension WindowTests {
     }
   }
 
+  @Test("Where nothing can be written, splitting says so with the names that were chosen, and leaves nothing")
+  func splittingWithoutRights() async throws {
+    try await Desk.report(4) { desk in
+      let folder = desk.files.folder.appending(path: "Closed")
+      let files = FileManager.default
+      try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+      defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+      desk.model.split(.every(2), to: folder)
+      #expect(!desk.hand.choose("Split…"), "one after another")
+      #expect(desk.hand.wait(30) { desk.model.message?.title == "It wasn’t split." })
+      let why = desk.model.message?.detail ?? ""
+      #expect(why.contains("Closed") && !why.contains(".margin"), "\(why)")
+      #expect(inFolder(folder).isEmpty && desk.model.splitting == nil)
+    }
+  }
+
   @Test("A page that says somewhere else what is black on it can't be dragged out")
   func draggingOutStopsForWordsElsewhere() async throws {
     let files = try SampleFiles()
@@ -109,6 +125,41 @@ extension WindowTests {
       }
       #expect(rows(of: 1).contains { $0.contains("Ellis") }, "the name is black on the first page")
       #expect(rows(of: 2).isEmpty)
+    }
+  }
+
+  @Test("What is black on a page that is held back is looked for on the pages that go, and can be covered there")
+  func blackOnAHeldPage() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let offer = "The same is written on page 2."
+      desk.take("b")
+      hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+      #expect(hand.wait { model.message?.title == offer })
+      model.holdBack([desk.pages[0].id])
+      #expect(model.message?.title == "The same is written on page 1.", "it has another number now")
+      model.endMessage(nil)
+      model.send(aim: .save)
+      #expect(hand.wait(60) { model.sheet != .lastLook(.working) })
+      guard case .lastLook(.attention(_, let message, true)) = model.sheet else {
+        return #expect(Bool(false), "\(model.sheet as Any)")
+      }
+      #expect(message.contains("is blacked out, but page 1 still says it"), "\(message)")
+      // Going back offers to cover it there.
+      model.leaveSheet()
+      #expect(model.message?.title == "The same is written on page 1.")
+      model.answerMessage()
+      #expect(desk.pages[0].hasBlackout)
+      model.send(aim: .save)
+      #expect(hand.wait(60) { model.copyToSend != nil })
+      #expect(model.copyToSend?.report.alsoWritten.isEmpty == true)
+      model.leaveSheet()
+      // A page that is deleted for good has no say any more.
+      model.undo()
+      model.delete(pages: [try #require(model.heldPages.first).id])
+      model.send(aim: .save)
+      #expect(hand.wait(60) { model.copyToSend != nil })
+      #expect(model.copyToSend?.report.alsoWritten.isEmpty == true)
     }
   }
 }

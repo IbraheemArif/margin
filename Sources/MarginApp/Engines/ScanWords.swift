@@ -15,8 +15,8 @@ final class ScanWords: Sendable {
     let file: WeakFile?
     /// Nil if the page can be read without this.
     let words: [PageWord]?
-    /// How far its lines rise to the right, in radians.
-    var lean = 0.0
+    /// How far its lines rise to the right, in radians. Nil if it has none that say so.
+    var lean: Double?
 
     func isFor(_ page: Page) -> Bool {
       look == page.look && (file == nil || file?.file != nil && file?.file === page.source?.file)
@@ -62,7 +62,7 @@ final class ScanWords: Sendable {
   /// Nil if the page isn't a scan, or wasn't read yet.
   func known(_ page: Page) -> [PageWord]? { entry(page)?.words }
 
-  /// Nil if it wasn't read yet.
+  /// Nil if it wasn't read yet, or has no lines that say how it lies.
   func lean(of page: Page) -> Double? { entry(page).flatMap { $0.words == nil ? nil : $0.lean } }
 
   /// The page that was asked for last comes first. It is the one that somebody looks at.
@@ -121,7 +121,7 @@ final class ScanWords: Sendable {
     state.withLock { $0.known.first { $0.isFor(page) } }
   }
 
-  private func keep(_ words: [PageWord]?, leaning lean: Double = 0, of page: Page) {
+  private func keep(_ words: [PageWord]?, leaning lean: Double? = nil, of page: Page) {
     let entry = Entry(look: page.look, file: page.source.map { WeakFile(file: $0.file) }, words: words, lean: lean)
     state.withLock { state in
       // Nothing stays of a document that was closed.
@@ -144,7 +144,7 @@ final class ScanWords: Sendable {
     } ?? false
   }
 
-  private static func read(_ page: Page) throws -> (words: [PageWord], lean: Double) {
+  private static func read(_ page: Page) throws -> (words: [PageWord], lean: Double?) {
     let size = page.size
     // As sharp as a good scan, and no larger than recognition has a use for.
     let scale = min(3, 4_000 / max(size.width, size.height, 1))
@@ -153,11 +153,11 @@ final class ScanWords: Sendable {
       let context = CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-    else { return ([], 0) }
+    else { return ([], nil) }
     context.setFillColor(gray: 1, alpha: 1)
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     context.scaleBy(x: scale, y: scale)
-    guard page.drawSheet(in: context), let picture = context.makeImage() else { return ([], 0) }
+    guard page.drawSheet(in: context), let picture = context.makeImage() else { return ([], nil) }
 
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate

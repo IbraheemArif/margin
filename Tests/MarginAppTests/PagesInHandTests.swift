@@ -760,6 +760,30 @@ extension WindowTests {
 extension WindowTests {
   // MARK: The strip
 
+  @Test("While a file takes a moment to be read, the window says that it is being added")
+  func slowFile() async throws {
+    try await Desk.work(.statement) { desk in
+      // A pipe is read only as quickly as somebody writes into it.
+      let pipe = desk.files.folder.appending(path: "Slow.pdf")
+      #expect(mkfifo(pipe.path, 0o600) == 0)
+      desk.model.insert([pipe], at: 1)
+      #expect(desk.model.message == nil)
+      #expect(desk.hand.wait(5) { desk.model.message?.title == "Adding “Slow.pdf”" })
+      Thread.detachNewThread {
+        for _ in 0..<2 {
+          let end = FileHandle(forWritingAtPath: pipe.path)
+          try? end?.write(contentsOf: Data("no file".utf8))
+          try? end?.close()
+          // Whoever reads it again has to have let go of it first.
+          Thread.sleep(forTimeInterval: 0.3)
+        }
+      }
+      #expect(desk.hand.wait(10) { desk.model.message?.title == "“Slow.pdf” can’t be added." })
+      desk.model.insert([desk.files.invoice], at: 1)
+      #expect(desk.hand.wait(10) { desk.pages.count == 2 } && desk.model.message == nil)
+    }
+  }
+
   @Test("A page that is moved with the keys stays in view in the strip")
   func movingWithKeys() async throws {
     try await Desk.report(20) { desk in
@@ -812,6 +836,30 @@ extension WindowTests {
       desk.model.select(pages: Set(order[1...2]))
       desk.hand.drag([114, 130, 200].map { CGPoint(x: 66, y: $0 + 141) } + [CGPoint(x: -40, y: 400)], wait: 0.03)
       #expect(handedOver.last == Array(order[1...2]))
+    }
+  }
+
+  @Test("A page can be carried past a hundred others, also once the place it came from is far out of sight")
+  func carryingFar() async throws {
+    try await Desk.report(120, size: CGSize(width: 900, height: 600)) { desk in
+      let first = desk.pages[0].id
+      let from = Desk.small(0)
+      desk.hand.mouse(.leftMouseDown, from)
+      for y in stride(from: from.y, through: 530, by: 20) {
+        desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: y))
+        desk.hand.settle(0.01)
+      }
+      desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: 546))
+      desk.hand.settle(5)
+      let place = CGPoint(x: from.x, y: 300)
+      desk.hand.mouse(.leftMouseDragged, place)
+      desk.hand.settle(0.1)
+      desk.hand.mouse(.leftMouseUp, place)
+      desk.hand.settle(0.6)
+      let index = try #require(desk.model.packet.index(of: first))
+      #expect(index > 12, "\(index)")
+      let seen = desk.hand.frame(of: "Page \(index + 1)")
+      #expect(seen.map { $0.contains(CGPoint(x: from.x, y: 300)) } == true, "\(seen as Any)")
     }
   }
 

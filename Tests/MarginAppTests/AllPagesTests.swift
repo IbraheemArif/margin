@@ -136,4 +136,81 @@ extension WindowTests {
       #expect(!model.gridIsOpen && model.currentPage == pages[3] && hand.frame(of: "Draw") != nil && desk.isOnPaper)
     }
   }
+
+  /// Holds the button on a page and goes over the others.
+  @MainActor private func carry(_ hand: Hand, _ way: [CGPoint]) {
+    guard let first = way.first else { return }
+    hand.mouse(.leftMouseDown, first)
+    for (from, to) in zip(way, way.dropFirst()) {
+      for step in 1...10 {
+        let part = CGFloat(step) / 10
+        hand.mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part))
+        hand.settle(0.01)
+      }
+    }
+    hand.settle(0.1)
+  }
+
+  @Test("Among all pages one is carried to any place, also after the last one, and a line shows where it goes")
+  func carryingAmongAllPages() async throws {
+    try await Desk.report(9, size: CGSize(width: 900, height: 600)) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let pages = desk.pages.map(\.id)
+      hand.command("3", .option)
+      hand.settle(0.5)
+      @MainActor func place(_ number: Int, _ side: CGFloat = 0.5) throws -> CGPoint {
+        let frame = try #require(hand.frame(of: "Page \(number)"))
+        return CGPoint(x: frame.minX + frame.width * side, y: frame.midY)
+      }
+      // The right half of a page is after it, and the left half before it.
+      self.carry(hand, [try place(1), try place(3, 0.8)])
+      hand.mouse(.leftMouseUp, try place(3, 0.8))
+      hand.settle(0.5)
+      #expect(desk.pages.map(\.id) == [pages[1], pages[2], pages[0]] + pages[3...])
+      #expect(model.gridIsOpen && model.gridHand.page == pages[0])
+      self.carry(hand, [try place(3), try place(1, 0.2)])
+      hand.mouse(.leftMouseUp, try place(1, 0.2))
+      hand.settle(0.5)
+      #expect(desk.pages.map(\.id) == pages)
+
+      // Escape puts it back and the pages stay open. So does letting go of it over the bar, or beside itself.
+      self.carry(hand, [try place(1), try place(4)])
+      hand.press(.escape)
+      hand.mouse(.leftMouseUp, try place(4))
+      hand.settle(0.3)
+      #expect(model.gridIsOpen && desk.pages.map(\.id) == pages)
+      self.carry(hand, [try place(2), CGPoint(x: 400, y: 20)])
+      hand.mouse(.leftMouseUp, CGPoint(x: 400, y: 20))
+      hand.settle(0.3)
+      #expect(model.gridIsOpen && desk.pages.map(\.id) == pages)
+      self.carry(hand, [try place(2), try place(2, 0.95)])
+      hand.mouse(.leftMouseUp, try place(2, 0.95))
+      hand.settle(0.3)
+      #expect(model.gridIsOpen && desk.pages.map(\.id) == pages)
+
+      // Those that were chosen go together, at the edge the pages go on by themselves, and there is a place at the end.
+      model.select(pages: [pages[0], pages[2]])
+      self.carry(hand, [try place(1), CGPoint(x: 450, y: 596)])
+      hand.settle(1.5)
+      let last = try #require(hand.frame(of: "Page 9"))
+      #expect(last.maxY < 600)
+      let end = CGPoint(x: last.maxX + 60, y: last.midY)
+      hand.mouse(.leftMouseDragged, end)
+      hand.settle(0.1)
+      hand.mouse(.leftMouseUp, end)
+      hand.settle(0.5)
+      #expect(desk.pages.map(\.id) == [pages[1]] + pages[3...] + [pages[0], pages[2]])
+      hand.command("z")
+      #expect(desk.pages.map(\.id) == pages)
+
+      // A hand that shakes a little still clicks.
+      hand.press(.home)
+      hand.settle(0.4)
+      let shaken = try place(1)
+      self.carry(hand, [shaken, CGPoint(x: shaken.x + 6, y: shaken.y)])
+      hand.mouse(.leftMouseUp, CGPoint(x: shaken.x + 6, y: shaken.y))
+      hand.settle(0.5)
+      #expect(!model.gridIsOpen && model.currentPage == pages[0])
+    }
+  }
 }

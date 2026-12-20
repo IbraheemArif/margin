@@ -21,7 +21,10 @@ extension DocumentStage {
     // Under one of our sheets the document stays as it is. Pages carried out of the strip offer no
     // copy to this app.
     let isSaved = carriesSaved(sender)
-    guard model.sheet == nil, sender.draggingSourceOperationMask.contains(.copy), isSaved || hasFiles(sender) else {
+    // Nor can anybody see where it would go while all pages lie over it.
+    guard model.sheet == nil, !model.gridIsOpen, sender.draggingSourceOperationMask.contains(.copy),
+      isSaved || hasFiles(sender)
+    else {
       desk.showDrop(at: nil)
       return []
     }
@@ -74,7 +77,7 @@ extension DocumentStage {
   override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
     let index = gap(sender)
     desk.showDrop(at: nil)
-    guard model.sheet == nil else { return false }
+    guard model.sheet == nil, !model.gridIsOpen else { return false }
     if carriesSaved(sender) {
       guard let id = model.dragged, let (point, page) = desk.paper(at: sender.draggingLocation) else { return false }
       model.dragged = nil

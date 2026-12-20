@@ -16,6 +16,14 @@ extension DocumentModel {
     return kind == .number && text.hasPrefix(name) ? name : Words.current.hiding.kind(kind)
   }
 
+  /// Pages that are in the margin. Nobody who blacked something out on one meant it to be read on the others.
+  var heldPages: [Page] {
+    packet.heldBack.compactMap { if case .page(let page, _) = $0.kind { page } else { nil } }
+  }
+
+  /// Everything that is blacked out in the document, on the pages that go and on those that don't.
+  var wordsToHide: [String] { (packet.pages + heldPages).flatMap(\.coveredWords) }
+
   /// A date, if the words with it say *born* or *birth*.
   private func isBirthday(_ text: String, at area: CGRect, on id: Page.ID) -> Bool {
     guard text.contains(where: \.isNumber) else { return false }
