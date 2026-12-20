@@ -145,7 +145,6 @@ public struct SavedColumn: View {
     .background {
       Palette.shade.opacity(0.16).over(Palette.desk).color
         .overlay(alignment: .trailing) { theme.hairline.color.frame(width: 1) }
-        .overlay(alignment: .leading) { theme.hairline.color.frame(width: 1) }
     }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
@@ -254,34 +253,5 @@ private struct SavedRow: View {
       Text(thing.value).font(.system(size: 14)).foregroundStyle(Palette.pen.color).padding(6)
         .background(Palette.paper.color.opacity(0.92), in: .rounded(5))
     }
-  }
-}
-
-/// Opens and closes the column, at the foot of the pages.
-public struct SavedSwitch: View {
-  private let isOpen: Bool
-  private let action: () -> Void
-  @Themed private var theme
-
-  public init(isOpen: Bool, action: @escaping () -> Void) {
-    self.isOpen = isOpen
-    self.action = action
-  }
-
-  public var body: some View {
-    let words = Words.current.shelf
-    QuietButton(
-      name: words.title, help: words.switchHelp, size: CGSize(width: Measure.strip - 24, height: 32), isOn: isOpen,
-      action: action
-    ) {
-      HStack(spacing: 7) {
-        Icon(.sign, size: 17)
-        Text(words.title).font(theme.font(.button))
-      }
-      .foregroundStyle((isOpen ? theme.text : theme.soft).color)
-    }
-    .accessibilityValue(isOpen ? words.open : words.closed)
-    .frame(width: Measure.strip, height: 52)
-    .overlay(alignment: .top) { theme.hairline.color.frame(height: 1).padding(.horizontal, 12) }
   }
 }

@@ -66,9 +66,11 @@ public struct Words: Sendable {
     public var moveUp: @Sendable (_ count: Int) -> String
     public var moveDown: @Sendable (_ count: Int) -> String
     public var holdBack: @Sendable (_ count: Int) -> String
-    /// For good, and not into the margin.
+    /// For good, and not to where pages stay.
     public var deletePages: @Sendable (_ count: Int) -> String
     public var addBlankPage: String
+    public var insertPages: String
+    public var putBack: String
     public var print: String
     public var savePages: @Sendable (_ count: Int) -> String
     public var goToPage: String
@@ -197,8 +199,6 @@ public struct Words: Sendable {
   /// Everything that was saved, at the foot of the margin.
   public struct Shelf: Sendable {
     public var title: String
-    public var open: String
-    public var closed: String
     public var edit: String
     public var add: String
     public var empty: String
@@ -378,6 +378,8 @@ public struct Words: Sendable {
     public var notAddedBecause: @Sendable (_ files: [String], _ why: String) -> String
     public var lockedDetail: String
     public var add: String
+    /// What the plus under the last page adds.
+    public var addHelp: String
     public var blank: String
     public var fromFile: String
     public var deleted: @Sendable (_ count: Int) -> String
@@ -402,6 +404,21 @@ public struct Words: Sendable {
     public var croppedDetail: String
     /// Takes cropping back, also long after.
     public var showWhole: String
+    /// Opens all of them.
+    public var glance: String
+    // The signs on a page and the buttons under all of them. The short ones are written under the buttons.
+    public var turn: String
+    public var delete: String
+    public var cropShort: String
+    public var more: String
+    public var turnThese: @Sendable (_ count: Int) -> String
+    public var holdThese: @Sendable (_ count: Int) -> String
+    public var deleteThese: @Sendable (_ count: Int) -> String
+    /// The same for VoiceOver, with the number of the only page it is about.
+    public var onPage: @Sendable (_ what: String, _ number: Int) -> String
+    /// Where the pages lie that aren't in the copy.
+    public var staysHere: String
+    public var staysHereHint: String
   }
 
   public struct Margin: Sendable {
@@ -410,8 +427,6 @@ public struct Words: Sendable {
     /// Writes today's date where a date is asked for.
     public var today: String
     public var putBack: String
-    /// Of a page that is held back: for good.
-    public var delete: String
     /// What the buttons of a note do, for VoiceOver: with what would be written, and the name of the blank.
     public var useNamed: @Sendable (_ value: String, _ blank: String) -> String
     public var saveNamed: @Sendable (_ blank: String) -> String

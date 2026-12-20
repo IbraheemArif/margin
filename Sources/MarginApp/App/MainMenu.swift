@@ -58,7 +58,7 @@ public enum MainMenu {
     recent.delegate = delegate
     menu.item("Open Recent", nil).submenu = recent
     menu.item(
-      "Insert Pages…", #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
+      words.insertPages, #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
     menu.item(Words.current.menus.join, #selector(DocumentWindowController.joinFiles(_:)), "j", [.command, .shift])
     menu.item(Words.current.comparing.compare, #selector(DocumentWindowController.compareFile(_:)))
     menu.item(Words.current.splitting.split, #selector(DocumentWindowController.splitFile(_:)))

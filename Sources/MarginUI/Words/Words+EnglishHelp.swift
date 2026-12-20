@@ -54,7 +54,9 @@ extension Words {
             + "and never in a copy."),
         Help.Part(
           name: "What is held back",
-          text: "Everything you black out and every page you take out waits here. Press Put back, and it is as it was."),
+          text:
+            "Everything you black out waits here. Press Put back, and it is as it was. Pages that aren’t in the copy lie "
+            + "under the others, in the place called Stays here."),
       ]),
     sending: Help.Page(
       name: "Sending", title: "Sending.",

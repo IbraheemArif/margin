@@ -461,10 +461,13 @@ extension WindowTests {
         list.scrollerStyle = style
         desk.hand.settle(0.3)
         let page = try #require(desk.hand.frame(of: "Page 1"))
-        #expect(page.midX == Measure.strip / 2)
+        let size = PagesSize.usual
+        #expect(page.midX == size.strip / 2)
+        // Also the ring round the page is whole. What answers to a press goes a little further.
+        let edge = page.midX + size.thumb / 2 + Measure.focusDistance + Measure.focusWidth
         let bar = try #require(list.verticalScroller)
         let place = bar.convert(bar.bounds, to: nil)
-        #expect(place.minX >= page.maxX && place.maxX <= Measure.strip)
+        #expect(place.minX >= edge && place.maxX <= size.strip)
         let hit = desk.hand.window.contentView?.superview?.hitTest(
           CGPoint(x: place.midX, y: place.midY))
         if style == .legacy { #expect(hit === bar, "it can be taken hold of") }
@@ -550,55 +553,35 @@ extension WindowTests {
   @MainActor
   private func seen(_ y: CGFloat, _ desk: Desk) -> CGFloat { y - desk.desk.scrolledTo.y }
 
-  /// Where the picture of a page in the air begins and ends, from the top of the paper.
-  @MainActor
-  private func flight(_ page: Page.ID, _ desk: Desk) throws -> (page: CGRect, note: CGRect) {
-    let flight = try #require(desk.desk.flights.all.first { $0.id == page })
-    let top = desk.desk.currentLayout.paperTop
-    return (
-      flight.page.offsetBy(dx: 0, dy: -desk.desk.scrolledTo.y),
-      flight.note.offsetBy(dx: 0, dy: top - desk.desk.scrolledTo.y)
-    )
-  }
-
   @Test(
-    "A page flies from where it was to a note one can see, and the same way back",
-    arguments: [2, 4])
-  func flyingOff(_ number: Int) async throws {
-    try await Desk.report(5) { desk in
+    "When a page is held back the others glide from where they were seen, and put back it is in view",
+    arguments: [2, 3])
+  func makingRoom(_ number: Int) async throws {
+    try await Desk.report(4) { desk in
       let ids = desk.pages.map(\.id)
       desk.hand.click(Desk.small(number))
       desk.hand.wait { !desk.desk.isMoving }
-      let before = desk.desk.currentLayout.sheets[number].frame
-      let top = self.seen(before.minY, desk)
+      let top = self.seen(desk.desk.currentLayout.sheets[number].frame.minY, desk)
       // Of the page beside it, which makes room.
-      let beside = number < 4 ? number + 1 : number - 1
+      let beside = number < 3 ? number + 1 : number - 1
       let middle = self.seen(desk.desk.currentLayout.sheets[beside].frame.midY, desk)
       desk.hand.press(.delete)
+      #expect(desk.model.heldPages.map(\.id) == [ids[number]])
       let glide = desk.desk.pageLayers[ids[beside]]?.paper.animation(forKey: "glide")
       if let from = (glide as? CASpringAnimation)?.fromValue as? CGPoint {
         #expect(abs(self.seen(from.y, desk) - middle) < 1, "it glides from where it was seen")
       } else {
-        #expect(number == 4 || Glide.reducesMotion, "only the last one leaves the others in peace")
+        #expect(number == 3 || Glide.reducesMotion, "only the last one leaves the others in peace")
       }
-      let out = try self.flight(ids[number], desk)
-      #expect(abs(out.page.minY - top) < 1 && out.page.size == before.size, "it doesn't jump")
-      // Under the head of the margin, and whole.
-      #expect(out.note.minY > 80 && out.note.maxY <= desk.desk.viewport.height, "\(out.note)")
       let sheets = desk.desk.currentLayout.sheets
-      if number < 4 {
+      if number < 3 {
         // The next one has its place, whole from its top.
         let next = self.seen(sheets[number].frame.minY, desk)
         #expect(next >= top - 1 && next < top + 120)
       }
-      #expect(desk.hand.wait(3) { desk.desk.flights.all.isEmpty })
-      desk.hand.settle(0.4)
-      let place = try #require(desk.desk.margin.notes.first { $0.id == ids[number].uuidString })
-      let gap = self.seen(place.anchor + desk.desk.currentLayout.paperTop, desk)
+      desk.hand.settle(0.5)
 
       desk.model.putBack(ids[number])
-      let back = try self.flight(ids[number], desk)
-      #expect(abs(back.note.midY - gap) < 40, "it comes out of its note")
       desk.hand.wait { !desk.desk.isMoving }
       let sheet = desk.desk.currentLayout.sheets[number].frame
       #expect((0...desk.desk.viewport.height - 90).contains(self.seen(sheet.minY, desk)))
@@ -676,7 +659,7 @@ extension WindowTests {
     }
   }
 
-  @Test("What was held back before the document was opened again is only put back in the margin")
+  @Test("What was held back before the document was opened again is only put back where it lies")
   func putBackAfterOpening() async throws {
     try await Desk.onRunLoop {
       let files = try SampleFiles()
@@ -810,7 +793,7 @@ extension WindowTests {
       // Out over the paper and back: it lands in the gap where it is let go.
       let ids = desk.pages.map(\.id)
       let way =
-        [(66, 216), (66, 232), (120, 282), (300, 302), (300, 322), (90, 342), (66, 352)]
+        [(66, 265), (66, 282), (120, 332), (300, 352), (300, 372), (90, 392), (66, 407)]
         .map { CGPoint(x: $0.0, y: $0.1) }
       desk.hand.drag(way, wait: 0.03)
       desk.hand.settle(0.8)
@@ -832,9 +815,11 @@ extension WindowTests {
         #expect(handedOver == Array(repeating: [order[0]], count: index + 1), "way \(index)")
         #expect(desk.pages.map(\.id) == order)
       }
-      // Finder takes several as well.
+      // Finder takes several as well. The last one was held at the foot of the list, which went along.
+      desk.hand.scroll(-1000, at: Desk.small(1))
+      desk.hand.settle(0.3)
       desk.model.select(pages: Set(order[1...2]))
-      desk.hand.drag([216, 232, 302].map { CGPoint(x: 66, y: $0 + 141) } + [CGPoint(x: -40, y: 400)], wait: 0.03)
+      desk.hand.drag([0, 16, 86].map { Desk.small(1) + CGPoint(x: 0, y: $0) } + [CGPoint(x: -40, y: 400)], wait: 0.03)
       #expect(handedOver.last == Array(order[1...2]))
     }
   }
@@ -859,7 +844,8 @@ extension WindowTests {
       let index = try #require(desk.model.packet.index(of: first))
       #expect(index > 12, "\(index)")
       let seen = desk.hand.frame(of: "Page \(index + 1)")
-      #expect(seen.map { $0.contains(CGPoint(x: from.x, y: 402)) } == true, "\(seen as Any)")
+      // In the gap that opened for it, which is less than one page away from the hand wherever the list stopped.
+      #expect(seen.map { abs($0.midY - 402) < 155 } == true, "\(seen as Any)")
     }
   }
 
@@ -869,12 +855,12 @@ extension WindowTests {
       let ids = desk.pages.map(\.id)
       desk.take("d")
       desk.hand.mouse(.leftMouseDown, Desk.small(0))
-      for y in [232.0, 302, 422, 502] {
+      for y in [282.0, 352, 462, 542] {
         desk.hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: y))
         desk.hand.settle(0.03)
       }
       desk.hand.press(.escape)
-      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 502))
+      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 542))
       desk.hand.settle(0.8)
       #expect(desk.pages.map(\.id) == ids && desk.model.tool == .draw)
     }
@@ -912,12 +898,12 @@ extension WindowTests {
     try await Desk.report(5) { desk in
       let ids = desk.pages.map(\.id)
       desk.hand.mouse(.leftMouseDown, Desk.small(0))
-      for y in [232.0, 302, 422] {
+      for y in [282.0, 352, 462] {
         desk.hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: y))
         desk.hand.settle(0.03)
       }
       desk.hand.command("s", .shift)
-      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 422))
+      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 462))
       desk.hand.settle(0.6)
       #expect(desk.model.sheet != nil && desk.pages.map(\.id) == ids)
     }

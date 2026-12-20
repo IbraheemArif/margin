@@ -74,7 +74,7 @@ struct Stages {
     leaseFirst = .lease(try art.picture("lease-1"), marks: marks, keys: art.keys)
     leaseSecond = .picture(try art.picture("lease-2"))
     leaseSigned = .signed(try art.picture("lease-2"), name: art.name)
-    func thumb(_ content: PaperPage.Content, width: CGFloat = Measure.thumb) throws -> Image {
+    func thumb(_ content: PaperPage.Content, width: CGFloat = PagesSize.usual.thumb) throws -> Image {
       let large = try snapshot.image(of: PaperPage(content: content, zoom: 2), size: CGSize(width: 1224, height: 1584))
       return Snapshot.picture(try Snapshot.reduced(large, width: Int(width * 2)))
     }
@@ -83,7 +83,7 @@ struct Stages {
     leaseRecent = try thumb(leaseFirst, width: 300)
     secondThumb = try thumb(leaseSecond)
     signedThumb = try thumb(leaseSigned)
-    notesPage = try art.picture("lease-3", width: 100)
+    notesPage = try art.picture("lease-3", width: 184)
     statement = try art.picture("statement", width: 448)
     invoice = try art.picture("invoice", width: 376)
     photo = try art.picture("score-photo", width: 156)
@@ -114,7 +114,7 @@ struct Stages {
       pages: [
         PageItem(id: "1", number: 1, image: leaseThumb), PageItem(id: "2", number: 2, image: secondThumb),
       ],
-      papers: [leaseFirst, leaseSecond], paperTop: -222,
+      staying: Stage.notes, notesPage: notesPage, papers: [leaseFirst, leaseSecond], paperTop: -222,
       head: MarginHead(title: words.leftToFill(1), detail: words.held(2, 1) ?? ""),
       notes: held + [note("sign", .waiting, "Your signature", y: 808 + 612, place: "page 2")],
       tool: .draw, options: ToolOptions(draw: DrawOptions(shape: .circle)))
@@ -155,8 +155,7 @@ struct Stages {
   private var held: [MarginNote] {
     [
       note(
-        "passport", .heldDetail, "Passport, birth date", "5550104728, 9 June 1994", y: 673, place: "page 1"),
-      note("page3", .heldPage(notesPage), "Page 3", "My notes", y: 974 / Self.zoom, place: "page 3"),
+        "passport", .heldDetail, "Passport, birth date", "5550104728, 9 June 1994", y: 673, place: "page 1")
     ]
   }
 
@@ -206,7 +205,6 @@ struct Stages {
       note("animal", .waiting, "Name and telephone number of the person to call in an emergency", y: 265),
       note(
         "held", .heldDetail, "Passport, birth date and national insurance number", "5550104728, 9 June 1994", y: 330),
-      note("page", .heldPage(notesPage), "Pages 14 to 17", "My notes on what the owner said about the deposit", y: 420),
     ]
     return stage
   }

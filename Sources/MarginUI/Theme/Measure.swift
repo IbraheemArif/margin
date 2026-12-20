@@ -10,12 +10,6 @@ public enum Measure {
   /// Where the name starts, past the window's own three buttons.
   public static let barLeading: CGFloat = 94
 
-  public static let strip: CGFloat = 132
-  public static let thumb: CGFloat = 78
-  public static let thumbSpacing: CGFloat = 18
-  /// From the top of the strip to the first page.
-  public static let stripTop: CGFloat = 12
-
   public static let margin: CGFloat = 296
   /// The small arrows cross the edge of the paper by this much. `MarginColumn` is this much wider than the margin.
   public static let arrowReach: CGFloat = 16
@@ -33,6 +27,7 @@ public enum Measure {
   /// Between what can be pressed and the edge of what it lies on.
   static let messagePadding: CGFloat = 5
   static let cardPadding: CGFloat = 8
+  static let signPadding: CGFloat = 2
 
   /// The smallest a thing to press may be, and the space that answers to it.
   public static let press: CGFloat = 28
@@ -40,6 +35,35 @@ public enum Measure {
 
   public static let focusWidth: CGFloat = 2
   public static let focusDistance: CGFloat = 3
+}
+
+/// How large the place of the pages is, and everything in it. What lays it out, draws it, makes the pictures and carries
+/// pages has the sizes from here.
+public struct PagesSize: Equatable, Sendable {
+  public static let usual = PagesSize(
+    strip: 132, thumb: 92, sign: 28, signIcon: 16, add: 36, words: 11.5, footIcon: 18, footButton: 48)
+  public static let large = PagesSize(
+    strip: 212, thumb: 150, sign: 34, signIcon: 19, add: 42, words: 12.5, footIcon: 21, footButton: 58)
+
+  public static func fitting(_ window: CGSize) -> PagesSize { Measure.isLarge(window) ? large : usual }
+
+  public let strip: CGFloat
+  public let thumb: CGFloat
+  /// The signs over the foot of a page.
+  let sign: CGFloat
+  let signIcon: CGFloat
+  let add: CGFloat
+  /// Of the names under the signs at the foot, and of what is said where pages stay.
+  let words: CGFloat
+  let footIcon: CGFloat
+  let footButton: CGFloat
+
+  public static let head: CGFloat = 44
+  /// From there to the first page.
+  static let top: CGFloat = 8
+  static let spacing: CGFloat = 14
+  /// Between a page and its number.
+  static let overNumber: CGFloat = 7
 }
 
 /// What lies around something else bends around it: its corner is the one inside and the distance between them.
@@ -50,6 +74,10 @@ public enum Corner {
   static let message = tool + Measure.messagePadding
   /// What hangs from the bar.
   static let card = large + Measure.cardPadding
+  /// The small plate of signs over a page.
+  static let signs = small + Measure.signPadding
+  /// Where the pages lie that stay here.
+  static let staying: CGFloat = 12
   public static let sheet: CGFloat = 18
 }
 

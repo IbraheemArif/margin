@@ -319,12 +319,18 @@ struct AccessibilityTests {
   func pages() throws {
     let pages = (1...3).map { PageItem(id: "\($0)", number: $0, image: nil) }
     let strip = PageStrip(
-      pages: pages, current: "2", selection: .constant([]), onGo: { _ in }, onMove: { _, _ in }
+      pages: pages, staying: [StayingPage(id: "4", name: "My notes", aspect: 1.3)], current: "2",
+      selection: .constant([]), onGo: { _ in }, onMove: { _, _ in },
+      actions: PageActions(onTurn: { _ in }, onHoldBack: { _ in true }, onDelete: { _ in }, onPutBack: { _, _ in })
     ) { _ in EmptyView() }
     let found = elements(of: strip)
     let page = try #require(found.first { $0.label == "Page 2" })
     #expect(page.value.contains("the page you are on"))
-    #expect(Set(page.actions) == ["Move up", "Move down"])
+    #expect(Set(page.actions) == ["Move up", "Move down", "Turn", "Hold back", "Delete"])
+    // It has no number, and says where it is.
+    let staying = try #require(found.first { $0.label == "My notes" })
+    #expect(staying.value == "held back" && staying.role == "AXButton")
+    #expect(Set(staying.actions) == ["Put back", "Delete"])
   }
 
   @Test("The margin is read from its head down, and each button says what it is for")

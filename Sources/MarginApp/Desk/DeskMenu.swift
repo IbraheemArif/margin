@@ -19,7 +19,7 @@ enum DeskMenu {
         menu.add("Edit Text") { model.editText(mark.id) }
       }
       if mark.isBlackout {
-        menu.add("Put Back") { model.putBack(mark.id) }
+        menu.add(Words.current.menus.putBack) { model.putBack(mark.id) }
       } else {
         if mark.canBeMoved { menu.add("Duplicate") { model.duplicateSelected() } }
         menu.add("Delete") { model.deleteSelected() }

@@ -93,7 +93,7 @@ struct ThemeTests {
 
   @Test("Movements last as long as the design says")
   func durations() {
-    #expect(Motion.allCases.map(\.seconds) == [0.09, 0.14, 0.32, 0.42, 0.38, 0.24])
+    #expect(Motion.allCases.map(\.seconds) == [0.09, 0.14, 0.32, 0.42, 0.38, 0.24, 0.18])
     #expect(Motion.fade == 0.12)
   }
 
@@ -135,7 +135,12 @@ struct ThemeTests {
 
   @Test("Sizes follow the design")
   func sizes() {
-    #expect(Measure.bar == 52 && Measure.strip == 132 && Measure.thumb == 78 && Measure.margin == 296)
+    #expect(Measure.bar == 52 && Measure.margin == 296)
+    let (usual, large) = (PagesSize.usual, PagesSize.large)
+    #expect(usual.strip == 132 && usual.thumb == 92 && large.strip == 212 && large.thumb == 150)
+    #expect(PagesSize.fitting(CGSize(width: 1750, height: 980)) == large)
+    #expect(PagesSize.fitting(CGSize(width: 1749, height: 980)) == usual)
+    #expect(PagesSize.fitting(CGSize(width: 2505, height: 979)) == usual)
     #expect(Corner.small == 6 && Corner.large == 8 && Corner.tool == 10 && Corner.sheet == 18)
     #expect(Corner.message == 15 && Corner.card == 16)
     #expect(MarginButton.Size.small.height >= 28)

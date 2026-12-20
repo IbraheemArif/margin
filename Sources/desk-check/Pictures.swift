@@ -347,7 +347,7 @@ struct Pictures {
     hand.close()
   }
 
-  /// Page 1 on its way to the margin.
+  /// Page 1 on its way to where it stays.
   private func flight(_ name: String) throws {
     let hand = sit().hand
     hand.open(files.agreement)

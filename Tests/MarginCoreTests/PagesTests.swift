@@ -52,6 +52,21 @@ struct PagesTests {
 
   // MARK: Holding back
 
+  @Test(arguments: [(0, "CABE"), (1, "ACBE"), (2, "ABCE"), (3, "ABEC")])
+  mutating func aPageIsPutBackBetweenOthers(_ gap: Int, _ result: String) throws {
+    try packet.takeOut([ids[2], ids[3]])
+    packet.putBack(ids[2], at: gap)
+    #expect(order == result && packet.heldBack.map(\.id) == [ids[3]])
+    #expect(packet.undoName == "Put Back Page")
+    packet.undo()
+    #expect(order == "ABE" && packet.heldBack.map(\.id) == [ids[2], ids[3]], "in one step, and where they were")
+    packet.redo()
+    #expect(order == result)
+    for wrong in [-1, 6] { packet.putBack(ids[3], at: wrong) }
+    packet.putBack(ids[0], at: 0)
+    #expect(order == result, "there is no such place, and that one isn't held back")
+  }
+
   @Test mutating func aPageTakenOutIsHeldAndNotSent() throws {
     try packet.add(.box(CGRect(x: 10, y: 10, width: 90, height: 90)), to: ids[2])
     try packet.takeOut(ids[2])

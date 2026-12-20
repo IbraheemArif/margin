@@ -5,7 +5,7 @@ public struct PageItem: Identifiable, Equatable {
   public let id: String
   /// The number under it.
   public var number: Int
-  /// A picture of the page, at least twice the strip's width in pixels. Nil while it is being drawn.
+  /// A picture of the page, at least twice as wide in pixels as it is shown. Nil while it is being drawn.
   public var image: Image?
   /// Height divided by width, as the page is seen.
   public var aspect: CGFloat
@@ -23,12 +23,25 @@ public struct PageItem: Identifiable, Equatable {
     return item
   }
 
-  package var height: CGFloat { (Measure.thumb * PageShape.shown(aspect)).rounded() }
+  package func height(at width: CGFloat) -> CGFloat { PageShape.height(aspect, at: width) }
+}
+
+/// A page that isn't in the copy. It has no number.
+public struct StayingPage: Identifiable, Equatable {
+  public let id: PageItem.ID
+  /// What it is called by: its first words.
+  public var name: String
+  public var aspect: CGFloat
+
+  public init(id: PageItem.ID, name: String, aspect: CGFloat) { (self.id, self.name, self.aspect) = (id, name, aspect) }
 }
 
 /// Very long or very wide pages keep a size that can be pressed. One sees where they begin then, and not all of them.
 public enum PageShape {
   public static func shown(_ aspect: CGFloat) -> CGFloat { min(max(aspect, 0.35), 2.4) }
+
+  /// How high a page is that is shown this wide, in whole points.
+  public static func height(_ aspect: CGFloat, at width: CGFloat) -> CGFloat { (width * shown(aspect)).rounded() }
 
   /// How large all of a page is if its beginning fills this much room.
   public static func whole(_ aspect: CGFloat, filling room: CGSize) -> CGSize {
@@ -71,24 +84,25 @@ struct PagePicture: View {
 
 struct PageThumb: View, Equatable {
   let page: PageItem
+  let width: CGFloat
   let isCurrent: Bool
   let isSelected: Bool
+  let isHovered: Bool
   let hasFocus: Bool
   let numberHeight: CGFloat
 
   @Themed private var theme
-  @State private var isHovered = false
 
   nonisolated static func == (a: PageThumb, b: PageThumb) -> Bool {
     MainActor.assumeIsolated {
-      a.page == b.page && a.isCurrent == b.isCurrent && a.isSelected == b.isSelected && a.hasFocus == b.hasFocus
-        && a.numberHeight == b.numberHeight
+      a.page == b.page && a.width == b.width && a.isCurrent == b.isCurrent && a.isSelected == b.isSelected
+        && a.isHovered == b.isHovered && a.hasFocus == b.hasFocus && a.numberHeight == b.numberHeight
     }
   }
 
   var body: some View {
-    VStack(spacing: 7) {
-      let room = CGSize(width: Measure.thumb, height: page.height)
+    VStack(spacing: PagesSize.overNumber) {
+      let room = CGSize(width: width, height: page.height(at: width))
       PagePicture(image: page.image, whole: PageShape.whole(page.aspect, filling: room))
         .frame(width: room.width, height: room.height)
         .casting(CastShadow.thumb)
@@ -114,10 +128,8 @@ struct PageThumb: View, Equatable {
         .opacity(isSelected ? 1 : 0)
     }
     .contentShape(Rectangle().inset(by: -8))
-    .onHover { isHovered = $0 }
     .animation(theme.animation(.hover), value: isHovered)
     .animation(theme.animation(.hover), value: isSelected)
-
   }
 
   /// The ring is heavier while the arrow keys move it.

@@ -129,18 +129,13 @@ extension Gallery {
         image: number == 6 ? nil : number == 4 ? stages.photo : shown[number % 3],
         aspect: number == 4 ? 2800.0 / 3600 : 792.0 / 612)
     }
-    func strip(_ pages: [PageItem], selection: Set<String>) -> PageStrip<EmptyView> {
-      PageStrip(
-        pages: pages, current: "2", selection: .constant(selection), onGo: { _ in },
-        onMove: { _, _ in }
-      ) {
-        _ in EmptyView()
-      }
+    func strip(_ pages: [PageItem], staying: [StayingPage] = [], selection: Set<String>) -> PageStrip<EmptyView> {
+      Stage.strip(pages, staying: staying, current: "2", selection: selection, notes: stages.notesPage)
     }
-    let layout = 141.0
+    let layout = 155.0
     try picture("pages", size: CGSize(width: 620, height: 620)) {
       HStack(spacing: 24) {
-        strip(pages, selection: ["2"])
+        strip(Array(pages.prefix(2)), staying: Stage.notes, selection: ["2"])
         strip(Array(pages.suffix(from: 1)), selection: ["2", "3", "5"])
         strip(pages, selection: ["2"]).carrying(["4"], held: "4", top: layout * 1.3, gap: 1)
         strip(pages, selection: ["1", "3", "4"]).carrying(
@@ -169,7 +164,6 @@ extension Gallery {
       stages.note("suggestion", .suggestion("PE4 7LN"), "Postcode", y: 190),
       stages.note("active", .suggestion("Port Ellery"), "City", y: 250),
       stages.note("detail", .heldDetail, "Passport, birth date", "5550104728, 9 June 1994", y: 310),
-      stages.note("page", .heldPage(stages.notesPage), "Page 3", "My notes", y: 380),
       stages.note(
         "long", .suggestion("14 Alder Lane, Apartment 3, Port Ellery"),
         "Address of the person to call in an emergency, if not the same", y: 460),

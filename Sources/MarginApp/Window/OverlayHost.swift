@@ -12,7 +12,7 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Win
   var takesAll = false
   /// Where the window can be taken hold of, also while this lies over it.
   weak var grip: NSView?
-  /// Whether a press here moves the keyboard here. Only the pages at the left have a use for it.
+  /// Whether a press here moves the keyboard here. Only small pages have a use for it, and not the buttons among them.
   var takesKeyboard = false
   /// What scrolls and zooms when the pointer is over these views, if they don't themselves.
   weak var scrollsThrough: NSView?
@@ -62,6 +62,12 @@ final class OverlayHost<Content: View>: NSHostingView<OverlayRoot<Content>>, Win
   override var acceptsFirstResponder: Bool {
     let isPressed = (window as? DocumentWindow)?.isPressing == true
     return (takesKeyboard || !isPressed) && super.acceptsFirstResponder
+  }
+
+  /// Whether one of its buttons lies there, in the window's points.
+  func hasButton(at point: CGPoint) -> Bool {
+    let place = convert(point, from: nil)
+    return areas.all.contains { $0.contains(place) }
   }
 
   /// Whether Tab stops here. Buttons are for those who have *Keyboard navigation* on in the settings

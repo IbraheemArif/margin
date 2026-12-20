@@ -195,7 +195,7 @@ struct HandlingTests {
     stage.send(.leftMouseDown, CGPoint(x: 66, y: 60))
     for y in [70, 160, 300] { stage.send(.leftMouseDragged, CGPoint(x: 66, y: y)) }
     let list = try #require(stage.scrollView)
-    list.contentView.scroll(to: CGPoint(x: list.contentView.bounds.minX, y: 5 * 141))
+    list.contentView.scroll(to: CGPoint(x: list.contentView.bounds.minX, y: 5 * 155))
     list.reflectScrolledClipView(list.contentView)
     stage.settle()
     stage.send(.leftMouseUp, CGPoint(x: 66, y: 300))

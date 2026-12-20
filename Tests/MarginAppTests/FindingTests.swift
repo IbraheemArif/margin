@@ -142,12 +142,12 @@ extension WindowTests {
       desk.hand.settle(0.4)
       desk.hand.type("part")
       #expect(desk.model.find.result == .looking)
-      desk.hand.click(Desk.small(4))
+      desk.hand.click(Desk.small(3))
       #expect(desk.hand.wait { desk.model.foundPlaces.count == 6 })
       desk.hand.wait { !desk.desk.isMoving }
       desk.hand.settle(0.5)
-      #expect(desk.model.currentPage == desk.pages[4].id)
-      #expect(desk.model.find.result == .found(current: 5, total: 6))
+      #expect(desk.model.currentPage == desk.pages[3].id)
+      #expect(desk.model.find.result == .found(current: 4, total: 6))
     }
   }
 
@@ -292,7 +292,7 @@ extension WindowTests {
     try await Desk.report(6) { desk in
       let beside = CGPoint(x: 160, y: 500)
       let paper = desk.desk.currentLayout.sheets[0].frame
-      #expect(beside.x < Measure.strip + paper.minX)
+      #expect(beside.x < PagesSize.usual.strip + paper.minX)
       desk.hand.command("f")
       desk.hand.settle(0.4)
       desk.hand.type("part 4")

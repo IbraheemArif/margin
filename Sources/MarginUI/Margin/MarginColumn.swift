@@ -41,7 +41,6 @@ public struct MarginColumn: View {
   private let onGo: (MarginNote.ID) -> Void
   private let onUse: (MarginNote.ID) -> Void
   private let onPutBack: (MarginNote.ID) -> Void
-  private let onDelete: (MarginNote.ID) -> Void
   private let onChoose: (MarginNote.ID, String) -> Void
   private let onEditDetails: () -> Void
   private let onIgnore: (MarginNote.ID) -> Void
@@ -71,7 +70,6 @@ public struct MarginColumn: View {
     paperTop: CGFloat? = nil, chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
-    onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
     onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
     onChooseNote: @escaping (MarginNote.ID, _ isRange: Bool) -> Void = { _, _ in },
@@ -91,32 +89,10 @@ public struct MarginColumn: View {
     self.onGo = onGo
     self.onUse = onUse
     self.onPutBack = onPutBack
-    self.onDelete = onDelete
     self.onChoose = onChoose
     self.onEditDetails = onEditDetails
     self.onIgnore = onIgnore
     self.onPoint = onPoint
-  }
-
-  /// Where the small sheet of a page held back lies, from the top left of this view, for `PageFlight`.
-  ///
-  /// - Parameter textScale: How much larger than usual the person reads.
-  public static func sheetFrame(
-    of id: MarginNote.ID, in notes: [MarginNote], active: MarginNote.ID?, scroll: CGFloat, highest: CGFloat = 0,
-    textScale: CGFloat = 1
-  ) -> CGRect? {
-    let measure = NoteMeasure()
-    let items = notes.map {
-      NoteLayout.Item(
-        id: $0.id, anchor: $0.anchor, height: measure.height(of: $0, isActive: $0.id == active, scale: textScale))
-    }
-    guard let place = NoteLayout.places(for: items, active: active, top: highest).first(where: { $0.id == id }) else {
-      return nil
-    }
-    let size = NoteMeasure.sheet(notes.first { $0.id == id }?.shape ?? 1.3)
-    return CGRect(
-      x: Measure.arrowReach + Measure.noteLeading + (NoteMeasure.pageWidth - size.width) / 2,
-      y: place.middle - size.height / 2 - scroll, width: size.width, height: size.height)
   }
 
   public var body: some View {
@@ -211,7 +187,6 @@ public struct MarginColumn: View {
             isChosen: chosen.contains(note.id), isChoosing: !chosen.isEmpty,
             onGo: { act(onGo, note.id) },
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },
-            onDelete: { act(onDelete, note.id) },
             onChoose: { onChoose(note.id, $0) }, onEditDetails: onEditDetails,
             onIgnore: { act(onIgnore, note.id) }, onChooseNote: { onChooseNote(note.id, $0) },
             onPoint: { onPoint($0 ? note.id : nil) }

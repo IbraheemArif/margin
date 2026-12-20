@@ -2,8 +2,7 @@ import SwiftUI
 
 /// The place under the last page, where more are added.
 struct AddPlace: View {
-  static let height: CGFloat = 44
-
+  let size: PagesSize
   let onBlank: () -> Void
   let onFiles: () -> Void
   @Themed private var theme
@@ -11,19 +10,23 @@ struct AddPlace: View {
 
   var body: some View {
     let words = Words.current.pages
+    let shape = RoundedRectangle.rounded(Corner.large)
     Menu {
       Button(words.blank, action: onBlank)
       Button(words.fromFile, action: onFiles)
     } label: {
-      Image(systemName: "plus")
-        .font(.system(size: 14, weight: .medium))
-        .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
-        .frame(width: Measure.thumb, height: Self.height)
-        .background {
-          RoundedRectangle.rounded(Corner.small)
-            .strokeBorder(theme.softOnMargin.opacity(isHovered ? 0.7 : 0.35).color, style: StrokeStyle(dash: [4, 4]))
-        }
-        .contentShape(Rectangle())
+      HStack(spacing: 6) {
+        Icon(.plus, size: 15)
+        Text(words.add).font(theme.font(.button))
+      }
+      .foregroundStyle((isHovered ? theme.text : theme.soft).color)
+      .frame(width: size.thumb, height: size.add)
+      .background {
+        shape.fill(isHovered ? theme.wash(Palette.line, 0.06, on: Palette.desk) : Palette.line.opacity(0).color)
+        shape.strokeBorder(
+          Palette.line.opacity(theme.increasesContrast ? 0.6 : 0.26).color, style: StrokeStyle(dash: [3.5, 3.5]))
+      }
+      .contentShape(Rectangle())
     }
     .menuStyle(.button)
     .buttonStyle(.plain)
@@ -31,7 +34,8 @@ struct AddPlace: View {
     .fixedSize()
     .onHover { isHovered = $0 }
     .animation(theme.animation(.hover), value: isHovered)
-    .help(words.add)
-    .accessibilityLabel(words.add)
+    .help(words.addHelp)
+    .accessibilityLabel(words.addHelp)
+    .answersToPointer()
   }
 }

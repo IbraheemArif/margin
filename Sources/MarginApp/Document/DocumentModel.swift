@@ -17,6 +17,8 @@ public final class DocumentModel {
   /// The pages without what is on them. It changes far less often than `packet`, so whoever only
   /// shows which pages there are isn't disturbed by every stroke.
   public private(set) var faces: [PageFace] = []
+  /// The same of the pages that aren't in the copy.
+  private(set) var stayingFaces: [PageFace] = []
 
   // MARK: In hand
 
@@ -180,12 +182,12 @@ public final class DocumentModel {
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
   @ObservationIgnored var quotes: [Mark.ID: (areas: [CGRect], text: String)] = [:]
-  /// Whether someone opened or closed the column of saved things here.
-  var yoursChoice: Bool?
-  /// The window is wide enough for it beside a page of a comfortable size.
-  var yoursHasRoom = false
-  /// Whether the pages at the left are shown.
-  public internal(set) var pagesAreOpen = true
+  /// Whether the column of saved things is shown.
+  public internal(set) var yoursIsOpen = false
+  /// Whether the pages at the left are shown. A new window begins as the last one was left.
+  public internal(set) var pagesAreOpen = Settled.pagesAreOpen
+  /// How large they are shown, which depends on the window.
+  var pagesSize = PagesSize.usual
   /// Whether someone opened or closed the margin here.
   var marginChoice: Bool?
   /// What someone chose for new texts. In everything else they look like the print beside them.
@@ -272,6 +274,7 @@ public final class DocumentModel {
     heldNames = document.heldNames
     use(document.found)
     faces = packet.pages.map(PageFace.init)
+    stayingFaces = heldPages.map(PageFace.init)
     texts.onRead = { [weak self] in self?.wordsWereRead(on: $0) }
     if let problem = document.problem { couldNotRestore(problem) }
     engines.keeper.add(self)
@@ -305,6 +308,8 @@ public final class DocumentModel {
   func showChange(moves: Bool) {
     let now = packet.pages.map(PageFace.init)
     let before = faces
+    let staying = heldPages.map(PageFace.init)
+    if stayingFaces != staying { stayingFaces = staying }
     let isOtherPages = now != before
     if isOtherPages {
       faces = now

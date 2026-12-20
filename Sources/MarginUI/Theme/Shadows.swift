@@ -24,7 +24,7 @@ public struct CastShadow: Hashable, Sendable {
   ]
   public static let thumb = [CastShadow(y: 3, blur: 9, strength: 0.5)]
   public static let lifted = [CastShadow(y: 2, blur: 5, strength: 0.4), CastShadow(y: 14, blur: 30, strength: 0.6)]
-  public static let heldPage = [CastShadow(y: 1, blur: 2, strength: 0.3), CastShadow(y: 5, blur: 14, strength: 0.5)]
+  public static let staying = [CastShadow(y: 1, blur: 2, strength: 0.3), CastShadow(y: 5, blur: 14, strength: 0.5)]
   public static let recent = [
     CastShadow(y: 2, blur: 3, strength: 0.4), CastShadow(y: 24, blur: 50, spread: -10, strength: 0.7),
   ]

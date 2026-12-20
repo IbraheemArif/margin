@@ -5,9 +5,9 @@ import Foundation
 package enum Settled {
   package static var store = UserDefaults.standard
 
-  /// Whether the column of saved things opens by itself beside a form. Whoever closes it doesn't want that.
-  package static var opensYours: Bool {
-    get { store.object(forKey: "OpensYours") as? Bool ?? true }
-    set { store.set(newValue, forKey: "OpensYours") }
+  /// Whether a window begins with the pages at its left.
+  package static var pagesAreOpen: Bool {
+    get { store.object(forKey: "PagesAreOpen") as? Bool ?? true }
+    set { store.set(newValue, forKey: "PagesAreOpen") }
   }
 }

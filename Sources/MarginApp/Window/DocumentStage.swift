@@ -4,7 +4,7 @@ import MarginUI
 import SwiftUI
 
 /// An open document as it lies in the window: the desk, and over it the pages at the left, the
-/// margin, messages and what is in the air between them.
+/// margin and messages.
 @MainActor
 final class DocumentStage: NSView {
   let model: DocumentModel
@@ -12,13 +12,11 @@ final class DocumentStage: NSView {
   private let strip: OverlayHost<StripPart>
   private let margin: OverlayHost<MarginPart>
   private let yours: OverlayHost<YoursPart>
-  private let yoursSwitch: OverlayHost<YoursSwitchPart>
   private let messages: OverlayHost<MessagePart>
   let grid: OverlayHost<GridPart>
   /// These two belong to the window, and stay when the document goes.
   weak var bar: OverlayHost<BarPart>?
   weak var toolbar: OverlayHost<ToolbarPart>?
-  private let flights: OverlayHost<FlightsView>
   let carrier = Carrier()
 
   init(_ model: DocumentModel, _ state: WindowState) {
@@ -31,10 +29,7 @@ final class DocumentStage: NSView {
     margin = OverlayHost(
       MarginPart(model: model, state: desk.margin, place: desk.place), onEscape: escape)
     yours = OverlayHost(YoursPart(model: model), onEscape: escape)
-    yoursSwitch = OverlayHost(YoursSwitchPart(model: model), onEscape: escape)
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
-    flights = OverlayHost(
-      FlightsView(flights: desk.flights, place: desk.place) { [unowned desk] in desk.paperTop })
     grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.escapeGrid() })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
@@ -44,12 +39,11 @@ final class DocumentStage: NSView {
       margin, positioned: .below, relativeTo: desk.scrollView.verticalScroller)
     strip.takesAll = true
     yours.takesAll = true
-    yoursSwitch.takesAll = true
     strip.takesKeyboard = true
     grid.takesKeyboard = true
     messages.scrollsThrough = desk.scrollView
     // What is said about pages is also for whoever has all of them before them.
-    for part in [flights, strip, yoursSwitch, yours, grid, messages] as [NSView] { addSubview(part) }
+    for part in [strip, yours, grid, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
     desk.onCloseUp = { [weak self] isClose in
@@ -63,7 +57,7 @@ final class DocumentStage: NSView {
     }
     desk.onLastEscape = { [weak state] in state?.endShown(nil) }
     takeFiles()
-    followYours()
+    followSides()
   }
 
   @available(*, unavailable)
@@ -71,73 +65,92 @@ final class DocumentStage: NSView {
 
   override var isFlipped: Bool { true }
 
+  /// The window is wide enough for the saved things beside the pages and a page of a comfortable size.
+  private var hasRoomForYours: Bool { bounds.width >= model.pagesSize.strip + Self.roomBesidePages }
+
   override func layout() {
     super.layout()
-    let hasRoom = bounds.width >= Self.roomForYours
-    if model.yoursHasRoom != hasRoom { model.yoursHasRoom = hasRoom }
-    let isOpen = model.yoursIsOpen
+    let size = PagesSize.fitting(window?.frame.size ?? bounds.size)
+    if model.pagesSize != size {
+      model.pagesSize = size
+      desk.pagesSizeChanged()
+    }
     // In a small window the column takes the place of the pages, so that the paper keeps its size.
-    let stripWidth = isOpen && !hasRoom ? 0 : Measure.strip
+    let open = Sides(pages: model.pagesAreOpen && (hasRoomForYours || !model.yoursIsOpen), yours: model.yoursIsOpen)
     let before = left
     let seen = (middle: before + desk.place.paperMiddle, zoom: desk.currentLayout.zoom)
-    left = stripWidth + (isOpen ? SavedColumn.width : 0)
+    let stripWidth = open.pages ? size.strip : 0
+    left = stripWidth + (open.yours ? SavedColumn.width : 0)
     let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
     if left != before { desk.roomChanged(by: before - left) }
-    let foot: CGFloat = 52
-    (strip.isHidden, yoursSwitch.isHidden) = (stripWidth == 0, stripWidth == 0)
-    strip.frame = CGRect(x: 0, y: 0, width: Measure.strip, height: max(bounds.height - foot, 1))
-    yoursSwitch.frame = CGRect(x: 0, y: bounds.height - foot, width: Measure.strip, height: foot)
+    strip.frame = CGRect(x: 0, y: 0, width: size.strip, height: bounds.height)
     // While it is still seen going it stays where it was.
-    if isOpen { yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height) }
-    flights.frame = beside
+    if open.yours { yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height) }
     grid.frame = bounds
     placeParts()
-    showYours(isOpen)
+    let was = laidOut?.open
+    show(strip, open.pages, was: was?.pages) { $0.laidOut?.open.pages == true }
+    show(yours, open.yours, was: was?.yours) { $0.laidOut?.open.yours == true }
     // Everything has its place already. Only what one sees of the paper still comes from where it was, unless the pages
     // have another size now, or the window has.
-    if laidOut?.isOpen == !isOpen, laidOut?.size == bounds.size, seen.zoom == desk.currentLayout.zoom {
-      for part in [desk.scrollView, flights, messages] as [NSView] {
-        part.layer.map { Glide.slide($0, from: seen.middle - left - desk.place.paperMiddle) }
+    if let was, was != open, laidOut?.size == bounds.size, seen.zoom == desk.currentLayout.zoom {
+      let movement = left > before ? Motion.slip : .shut
+      for part in [desk.scrollView, messages] as [NSView] {
+        part.layer.map {
+          Glide.slide($0, from: seen.middle - left - desk.place.paperMiddle, seconds: movement.seconds)
+        }
       }
     }
-    laidOut = (isOpen, bounds.size)
+    laidOut = (open, bounds.size)
+  }
+
+  /// What is seen at the left of the paper.
+  private struct Sides: Equatable {
+    var pages: Bool
+    var yours: Bool
   }
 
   /// How it was when everything was laid out last.
-  private var laidOut: (isOpen: Bool, size: CGSize)?
+  private var laidOut: (open: Sides, size: CGSize)?
 
-  /// The column comes and goes softly. What it takes or gives back is there at once.
-  private func showYours(_ isOpen: Bool) {
-    guard laidOut?.isOpen != isOpen else { return }
-    yours.takesAll = isOpen
-    guard laidOut != nil else {
-      yours.isHidden = !isOpen
+  /// A part at the left comes and goes softly. What it takes or gives back is there at once.
+  ///
+  /// - Parameter isStillOpen: Asked once it has gone, because it may have been opened again meanwhile.
+  private func show<Content>(
+    _ part: OverlayHost<Content>, _ isOpen: Bool, was wasOpen: Bool?,
+    isStillOpen: @escaping @MainActor (DocumentStage) -> Bool
+  ) {
+    guard wasOpen != isOpen else { return }
+    part.takesAll = isOpen
+    // Nobody could see any more what the keys do there.
+    if !isOpen, (window?.firstResponder as? NSView)?.isDescendant(of: part) == true { desk.takeKeyboard() }
+    guard wasOpen != nil else {
+      part.isHidden = !isOpen
       return
     }
-    let start: Float? = yours.isHidden ? 0 : nil
-    yours.isHidden = false
-    guard let layer = yours.layer else { return }
-    Glide.fade(layer, of: yours, from: start, to: isOpen ? 1 : 0, seconds: (isOpen ? Motion.hover : .press).seconds) {
+    let start: Float? = part.isHidden ? 0 : nil
+    part.isHidden = false
+    guard let layer = part.layer else { return }
+    Glide.fade(layer, of: part, from: start, to: isOpen ? 1 : 0, seconds: (isOpen ? Motion.hover : .press).seconds) {
       [weak self] in
-      // It may have been opened again meanwhile.
-      if let self, !self.model.yoursIsOpen { self.yours.isHidden = true }
+      if let self, !isStillOpen(self) { part.isHidden = true }
     }
   }
 
   /// Where the desk begins, right of the pages and of what was saved.
-  private(set) var left = Measure.strip
-  /// From here on there is room for the column, the pages, a comfortable page and the margin beside each other.
-  private static let roomForYours: CGFloat = Measure.strip + SavedColumn.width + 560 + Measure.margin + 24
+  private(set) var left = PagesSize.usual.strip
+  /// From here on there is room for the column, a comfortable page and the margin beside the pages.
+  private static let roomBesidePages: CGFloat = SavedColumn.width + 560 + Measure.margin + 24
 
-  /// Lays everything out again when the column opens or closes.
-  private func followYours() {
+  /// Lays everything out again when the pages or the column open or close.
+  private func followSides() {
     withObservationTracking {
-      _ = model.yoursIsOpen
+      _ = (model.pagesAreOpen, model.yoursIsOpen)
     } onChange: { [weak self] in
       Task { @MainActor in
         self?.needsLayout = true
-        self?.followYours()
+        self?.followSides()
       }
     }
   }
@@ -164,6 +177,9 @@ final class DocumentStage: NSView {
 
   func isStrip(_ view: NSView) -> Bool { view.isDescendant(of: strip) }
 
+  /// Whether a press there is on a button among the small pages, and not on one of them.
+  func isStripButton(at point: CGPoint) -> Bool { strip.takesAll && strip.hasButton(at: point) }
+
   /// The same for all pages at a glance.
   var isInGrid: Bool { (window?.firstResponder as? NSView).map(isGrid) == true }
   func isGrid(_ view: NSView) -> Bool { view.isDescendant(of: grid) }
@@ -173,7 +189,14 @@ final class DocumentStage: NSView {
   var gridKeys: NSView { grid.keyPlaces.first ?? grid }
   /// Among small pages, wherever they lie, Delete and Select All are about pages.
   var isAmongPages: Bool { isInStrip || isInGrid }
-  func goToStrip() { window?.makeFirstResponder(strip.keyPlaces.first ?? strip) }
+  /// Opens them if they are closed, or if the column of saved things lies in their place.
+  func goToStrip() {
+    if !model.pagesAreOpen { model.switchPages() }
+    if model.yoursIsOpen, !hasRoomForYours { model.switchYours() }
+    needsLayout = true
+    layoutSubtreeIfNeeded()
+    window?.makeFirstResponder(strip.keyPlaces.first ?? strip)
+  }
 
   /// The parts of the window in the order Tab goes through them.
   private var parts: [(view: NSView, isStop: Bool)] {
@@ -182,7 +205,7 @@ final class DocumentStage: NSView {
     // Nothing that lies under all pages has a use for the keys then.
     if model.gridIsOpen { return [(grid, true), (messages, messages.isStop)] + bar }
     return [
-      (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && model.yoursIsOpen),
+      (desk.view, true), (strip, strip.isStop && strip.takesAll), (yours, yours.isStop && yours.takesAll),
       (margin, margin.isStop), (messages, messages.isStop),
     ] + bar
   }
@@ -256,7 +279,7 @@ final class DocumentStage: NSView {
       ) { [weak model] error in model?.saysNoCopy(error) }
       let item = NSDraggingItem(pasteboardWriter: promise)
       let size = CGSize(
-        width: Measure.thumb, height: Measure.thumb * page.size.height / page.size.width)
+        width: model.pagesSize.thumb, height: model.pagesSize.thumb * page.size.height / page.size.width)
       let place = convert(event.locationInWindow, from: nil)
       item.setDraggingFrame(
         CGRect(

@@ -81,6 +81,27 @@ public struct PageStripLayout: Equatable, Sendable {
   }
 }
 
+/// Where the pages lie that stay here, one under the other, from the top of their place.
+struct StayingLayout: Equatable {
+  static let edge: CGFloat = 12
+  static let spacing: CGFloat = 14
+  static let foot: CGFloat = 16
+
+  let heights: [CGFloat]
+  /// The height of the line over them.
+  let title: CGFloat
+
+  var tops: [CGFloat] {
+    var top = Self.edge + title + 10
+    return heights.map { height in
+      defer { top += height + Self.spacing }
+      return top
+    }
+  }
+
+  var height: CGFloat { (tops.last ?? 0) + (heights.last ?? 0) + Self.foot }
+}
+
 /// Which pages are chosen. Most of the time none is, and what is done to a page is done to the one that is open.
 public enum PageSelection {
   public enum Click: Sendable {
