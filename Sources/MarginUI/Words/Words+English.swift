@@ -318,6 +318,7 @@ extension Words {
       inFolder: { "\($0) pictures, in a folder with this name." }),
     finished: .english,
     standing: .english,
+    again: .english,
     card: Card(
       look: "Look", goTo: "Find your way",
       scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",

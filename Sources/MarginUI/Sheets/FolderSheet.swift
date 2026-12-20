@@ -5,6 +5,7 @@ public struct FolderSheet: View {
   private let onUse: () -> Void
   private let onEachTime: () -> Void
   private let onClose: () -> Void
+  @Themed private var theme
 
   /// - Parameters:
   ///   - onUse: Make the folder, which the person does in a window of the Mac.
@@ -27,7 +28,7 @@ public struct FolderSheet: View {
       }
     }
     .padding(EdgeInsets(top: 26, leading: 28, bottom: 20, trailing: 28))
-    .sheetCard(width: 440)
+    .sheetCard(width: 440 * theme.textScale)
     .closes(onClose)
     .accessibilityLabel(words.question)
   }

@@ -24,6 +24,8 @@ public enum StandingLine {
   /// Says something, and can't be chosen.
   case note(String)
   case command(String, () -> Void)
+  /// Opens beside it.
+  case list(String, [StandingLine])
   case divider
 }
 
@@ -282,6 +284,7 @@ extension StandingLine {
     switch self {
     case .note(let words): .note(words)
     case .command(let title, let action): .choice(title, isOn: false, action)
+    case .list(let title, let lines): .list(title, lines.map(\.item))
     case .divider: .divider
     }
   }

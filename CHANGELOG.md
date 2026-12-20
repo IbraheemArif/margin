@@ -17,6 +17,7 @@ The first version for other people.
 - **Look at the pages and at what is in the copy side by side** before you send it.
 - **Go on where you left off:** what you opened last is listed with its first page and how it stands.
 - **You can see that your work is saved.** *Saved* stands beside the name, and a press on it says when, shows your original in Finder and can forget the document. If something can't be saved, it says that, and why.
+- **Continue, or start fresh.** When you open a PDF you have worked on before, you see what there is and choose. Starting fresh keeps the earlier work, and a press on *Saved* goes back to it. If you always want to continue, tick the box, or say so in the settings.
 - **A large screen is used:** larger previews and signs, a wider margin, and a page opens so large that you see all of it.
 
 ### What it does

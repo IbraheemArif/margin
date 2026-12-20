@@ -70,6 +70,9 @@ public enum MainMenu {
       "Send a Copy…", #selector(DocumentWindowController.sendCopy(_:)), "s", [.command, .shift])
     menu.item(words.print, #selector(DocumentWindowController.printDocument(_:)), "p")
     menu.addItem(.separator())
+    let earlier = NSMenu(title: Words.current.standing.earlier)
+    earlier.delegate = delegate
+    menu.item(earlier.title, nil).submenu = earlier
     menu.item(Words.current.standing.forget, #selector(DocumentWindowController.forgetDocument(_:)))
     return menu
   }

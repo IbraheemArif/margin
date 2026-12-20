@@ -19,12 +19,27 @@ extension DocumentWindowController {
     if let folder = Settled.finished.folder {
       lines.append(.command(words.showFolder(folder.name)) { [weak self] in self?.showFolder() })
     }
+    let earlier = model.earlier
+    if !earlier.isEmpty { lines += [.divider, .list(words.earlier, Self.lines(for: earlier, in: model))] }
     if model.saver.document != nil {
       lines += [
         .divider, .command(words.forget) { [weak self] in self?.forgetDocument(nil) },
       ]
     }
     return lines
+  }
+
+  /// Other work on this PDF, each with its date.
+  private static func lines(for works: [EarlierWork], in model: DocumentModel) -> [StandingLine] {
+    zip(works, works.moments()).map { work, moment in .command(moment) { [weak model] in model?.goBack(to: work) } }
+  }
+
+  /// The same in the menu bar, where it can be found in a window that has no room for *Saved*.
+  func fillEarlier(_ menu: NSMenu) {
+    guard let model, model.sheet == nil, state.forgetting == nil else { return }
+    for (work, moment) in zip(model.earlier, model.earlier.moments()) {
+      menu.add(moment) { [weak model] in model?.goBack(to: work) }
+    }
   }
 
   /// One that was opened from the list of recent documents can only be looked at while there is access to it.

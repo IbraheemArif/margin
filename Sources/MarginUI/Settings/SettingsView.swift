@@ -58,6 +58,7 @@ public struct SettingsView: View {
   private let documents: [KeptDocument]
   private let hasSetAside: Bool
   private let lastsAfterQuitting: Bool
+  @Binding private var asksAboutWork: Bool
   private let finished: FinishedPlace
   private let finishedActions: FinishedActions
   private let onNewSignature: () -> Void
@@ -87,13 +88,15 @@ public struct SettingsView: View {
   ///   - hasSetAside: Something is there that can't be opened any more. It has a row of its own.
   ///   - lastsAfterQuitting: False if everything kept is gone when the app quits, which it then says. What was saved
   ///     before can't be opened then, and can still be forgotten.
+  ///   - asksAboutWork: Whether it is asked before earlier work on a PDF is shown.
   ///   - onAskToForget: Called when someone is asked about a document. It takes a moment to find out what else goes with
   ///     it, and the sheet says it as soon as `documents` does.
   ///   - onForget: Called after the person has read what goes and agreed. Really delete it.
   public init(
     section: Binding<SettingsSection>, fields: Binding<[DetailField]>, signatures: [KeptSignature],
     documents: [KeptDocument], hasSetAside: Bool = false, lastsAfterQuitting: Bool = true,
-    finished: FinishedPlace = .notAsked, finishedActions: FinishedActions = FinishedActions(),
+    asksAboutWork: Binding<Bool> = .constant(true), finished: FinishedPlace = .notAsked,
+    finishedActions: FinishedActions = FinishedActions(),
     onNewSignature: @escaping () -> Void,
     onDeleteSignature: @escaping (KeptSignature.ID) -> Void,
     onAskToForget: @escaping (KeptDocument.ID) -> Void = { _ in }, onForget: @escaping (KeptDocument.ID) -> Void,
@@ -105,6 +108,7 @@ public struct SettingsView: View {
     self.documents = documents
     self.hasSetAside = hasSetAside
     self.lastsAfterQuitting = lastsAfterQuitting
+    _asksAboutWork = asksAboutWork
     self.finished = finished
     self.finishedActions = finishedActions
     self.onNewSignature = onNewSignature
@@ -249,7 +253,10 @@ public struct SettingsView: View {
         .animation(theme.animation(.note), value: hasSetAside)
       }
       .scrollIndicators(.automatic)
-      FinishedRow(place: finished, actions: finishedActions)
+      VStack(spacing: 14) {
+        AgainRow(asks: $asksAboutWork)
+        FinishedRow(place: finished, actions: finishedActions)
+      }
       HStack {
         Text(canList || isEmpty ? words.everythingSummary(documents.count, signatures.count, details) : "")
           .font(theme.font(.second).monospacedDigit())
@@ -282,17 +289,38 @@ public struct FinishedActions {
   public init() {}
 }
 
-/// Where finished PDFs go, in one line above the foot.
-private struct FinishedRow: View {
-  let place: FinishedPlace
-  let actions: FinishedActions
+/// What happens when a PDF is opened again, in one line under the list.
+private struct AgainRow: View {
+  @Binding var asks: Bool
+
+  var body: some View {
+    let words = Words.current.again
+    SettingRow(title: words.setting, detail: words.settingMeans) {
+      choice(words.ask, true)
+      choice(words.goOn, false)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(words.setting)
+  }
+
+  private func choice(_ name: String, _ asks: Bool) -> some View {
+    MarginButton(name, kind: self.asks == asks ? .deep : .outlineOnPaper, size: .small) { self.asks = asks }
+      .accessibilityAddTraits(self.asks == asks ? .isSelected : [])
+  }
+}
+
+/// A title with a few soft words under it, and what can be pressed at its right.
+private struct SettingRow<Controls: View>: View {
+  let title: String
+  let detail: String
+  var isLost = false
+  @ViewBuilder let controls: Controls
   @Themed private var theme
 
   var body: some View {
-    let words = Words.current.finished
     HStack(spacing: 8) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(words.title)
+        Text(title)
           .font(theme.font(.name))
           .foregroundStyle(Palette.ink.color)
           .lineLimit(1)
@@ -305,20 +333,31 @@ private struct FinishedRow: View {
       }
       .accessibilityElement(children: .combine)
       Spacer(minLength: 8)
+      controls
+    }
+    .padding(.top, 14)
+    .padding(.trailing, 2)
+    .overlay(alignment: .top) { theme.paperLine.color.frame(height: 1) }
+  }
+}
+
+/// Where finished PDFs go, in one line above the foot.
+private struct FinishedRow: View {
+  let place: FinishedPlace
+  let actions: FinishedActions
+
+  var body: some View {
+    let words = Words.current.finished
+    SettingRow(title: words.title, detail: detail, isLost: isLost) {
       if case .folder(_, _, let isThere) = place {
         MarginButton(words.show, kind: .outlineOnPaper, size: .small, action: actions.show).disabled(!isThere)
       }
-      MarginButton(place.name == nil ? words.choose : words.change, kind: .outlineOnPaper, size: .small) {
-        actions.change()
-      }
+      MarginButton(
+        place.name == nil ? words.choose : words.change, kind: .outlineOnPaper, size: .small, action: actions.change)
       if place != .eachTime {
         MarginButton(words.eachTime, kind: .outlineOnPaper, size: .small, action: actions.chooseEachTime)
       }
     }
-    .padding(.top, 14)
-    .padding(.trailing, 2)
-    // The list above it scrolls.
-    .overlay(alignment: .top) { theme.paperLine.color.frame(height: 1) }
   }
 
   private var isLost: Bool { if case .folder(_, _, isThere: false) = place { true } else { false } }

@@ -120,6 +120,7 @@ package final class SettingsWindow: NSObject {
   /// for a thousand.
   package func update() async {
     let keeper = engines.keeper
+    state.asksAboutWork = Settled.asksAboutWork
     Task { await lookForFolder() }
     if !keeper.lasts, let problem = keeper.problem {
       // It can be closed in the other window, and this is where someone would look for it. But whoever
@@ -214,6 +215,10 @@ package final class SettingsState {
   package internal(set) var documents: [KeptDocument] = []
   /// Something is there that can't be opened any more.
   package internal(set) var hasSetAside = false
+  /// It can be changed elsewhere too, so it is read anew whenever the window is looked at.
+  package var asksAboutWork = true {
+    didSet { if asksAboutWork != Settled.asksAboutWork { Settled.asksAboutWork = asksAboutWork } }
+  }
   /// Whether the folder for finished PDFs was found when somebody last looked.
   package internal(set) var folderIsThere = true
   var isSigning = false
@@ -250,7 +255,7 @@ struct SettingsPart: View {
           KeptSignature(id: $0.id.uuidString, strokes: $0.strokes)
         },
         documents: state.documents, hasSetAside: state.hasSetAside, lastsAfterQuitting: keeper.lasts,
-        finished: finished, finishedActions: finishedActions,
+        asksAboutWork: $state.asksAboutWork, finished: finished, finishedActions: finishedActions,
         onNewSignature: { state.isSigning = true },
         onDeleteSignature: { if let id = UUID(uuidString: $0) { person.delete(id) } },
         onAskToForget: onAskToForget, onForget: { onForget($0) }, onForgetSetAside: onForgetSetAside,

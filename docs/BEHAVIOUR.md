@@ -201,6 +201,17 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Marks move with the page. Those on what was cut off are out of sight with it: they aren't drawn, listed, counted or in a copy. *Show Whole Page* brings them back in their place, also after the page was turned, straightened or cropped once more, so what was black there is black again.
 - Words that were blacked out and then cut off, or on a page that is held back since, are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
 
+## Opening a PDF again
+
+- Whoever opens a PDF that they have worked on is asked whether to go on with that, before anything of it is shown. This holds for Finder, *Open…*, *Open With*, the Dock and dropping a file. Whoever presses it under *Go on with* or in *Open Recent* has chosen already. The practice form always goes on. One that is open already comes to the front.
+- The question says when it was worked on, how much there is, and always how many details are blacked out, because they are in the open again after a fresh start. Of several works it offers the one that was worked on last. *Other work…* has the rest, and what is chosen there is offered first and not opened yet.
+- *Continue* is Return. Escape and the cross put the file away without opening it, and nothing has changed then.
+- *Start fresh* opens the PDF as it is on the disk. The earlier work isn't touched. What is begun fresh is kept beside it from the first change on, and if nothing is done nothing is left of it.
+- *Go Back to Earlier Work* has the other works on the same PDF, with their dates: in the menu under *Saved*, and in the File menu, because a narrow window has no room for *Saved*. Going there keeps what is here now, and the way back is the same.
+- *Always continue, and don't ask* counts from the moment when one of the two is pressed. From then on the last work comes at once. The settings change that: *Ask* or *Continue*. *Forget everything* brings the question back.
+- There is never a second question after this one. If the PDF has changed, if it isn't certain whose work it is, or if any of it can't be read, then the message about that comes instead. If the work is found only later, because macOS asked about the key first, the question is a message over the pages.
+- A PDF that was only read is never asked about.
+
 ## The folder for finished PDFs
 
 - The first time somebody saves a copy it is asked once where finished PDFs go. *Use Documents/margin* opens the Mac's window that makes the folder, or the one for opening if there is such a folder, and then the copy goes into it at once. *Choose each time* opens the Mac's window for saving, now and from then on. Escape and a press beside the question are *not now*: the last look is there as before, and it is asked again the next time.

@@ -348,7 +348,7 @@ private struct PrivateLineFace<Label: View>: View {
 }
 
 /// A box that is ticked or not.
-private struct MarginBox: View {
+struct MarginBox: View {
   let isOn: Bool
   @Themed private var theme
 

@@ -83,6 +83,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private(set) var failure: (file: URL, why: any Error)?
   /// The work someone asked for, until it is open.
   private var wanted: WantedWork?
+  /// Whether to ask before work on the file is shown that is being opened.
+  private var asks = true
+  /// The file that was read and the work on it, while somebody decides whether to go on with that.
+  private var offered: (file: ReadFile, works: [OfferedWork])?
   /// It was made for one file, and has no use without it. Says what there is to say in another
   /// window and closes this one, or returns false if there is no other.
   var onGiveUp: ((DocumentWindowController, (DocumentWindowController) -> Notice?) -> Bool)?
@@ -140,7 +144,9 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       SheetPart(
         state: state, person: person, place: { [weak self] in self?.desk?.place },
         onPassword: { [weak self] url, password in self?.unlock(url, with: password) },
-        onCancelPassword: { [weak self] in self?.cancelOpening() },
+        onCancelOpening: { [weak self] in self?.cancelOpening() },
+        onContinue: { [weak self] in self?.goOn(with: $0, always: $1) },
+        onFresh: { [weak self] in self?.startFresh(always: $0) },
         onShare: { [weak self] in self?.shareCopy(at: $0) },
         onSave: { [weak self] in self?.save() },
         onSaveInFolder: { [weak self] in
@@ -325,6 +331,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       sheets.isHidden = false
       // Escape and Return are for the sheet now, and not for the page under it. Nor is the pointer.
       lendKeyboard(to: sheets)
+      // The field for the password that was there before is still seen going, and would take the keyboard with it.
+      if case .offering = state.phase { window?.makeFirstResponder(sheets) }
       desk?.pointerLeft()
     } else {
       // It still has to be seen going.
@@ -357,9 +365,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// Whether the window is about to show this work.
   func isOpening(_ document: DocumentID) -> Bool { model == nil && wanted?.document.id == document }
 
-  public func open(_ url: URL, password: String? = nil) {
-    if password == nil { wanted = nil }
-    read(url, password: password)
+  /// - Parameter asks: Somebody may have worked on it before. False if it is clear that they want to go on.
+  public func open(_ url: URL, asks: Bool = true) {
+    (wanted, self.asks) = (nil, asks)
+    read(url)
   }
 
   /// Opens a document with the work that was done on it, also if its file was renamed or moved.
@@ -389,20 +398,92 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 
   private func read(_ url: URL, password: String? = nil) {
-    (file, failure) = (url, nil)
+    (file, failure, offered) = (url, nil, nil)
     state.unsayOpening()
     if password == nil { state.phase = .opening(url.lastPathComponent) }
-    opening = Task { [weak self, engines, wanted] in
+    let asks = asks && wanted == nil && Settled.asksAboutWork
+    openSoon(url) { [engines, wanted] in
+      try await OpenedDocument.open(url, password: password, wanted: wanted, asks: asks, engines: engines)
+    }
+  }
+
+  private func openSoon(_ url: URL, _ open: @escaping @MainActor () async throws -> OpenedDocument) {
+    opening = Task { [weak self] in
       do {
-        let document = try await OpenedDocument.open(
-          url, password: password, wanted: wanted, engines: engines)
-        guard !Task.isCancelled else { return }
-        self?.show(document)
+        let document = try await open()
+        guard !Task.isCancelled, let self else { return }
+        if document.found.offer.isEmpty { show(document) } else { await offer(document) }
       } catch {
         guard !Task.isCancelled else { return }
         self?.couldNotOpen(url, error)
       }
     }
+  }
+
+  // MARK: Going on, or starting fresh
+
+  /// Asks before anything of the earlier work is shown.
+  private func offer(_ document: OpenedDocument) async {
+    let works = document.found.offer
+    // Under another name it may be open already, and then there is nothing to choose.
+    if works.contains(where: { onOpenElsewhere($0.work.id) }) { return leaveEmpty() }
+    let covers = await Self.pictures(works.map(\.work.glance?.cover))
+    guard !Task.isCancelled else { return }
+    offered = (document.file, works)
+    showOffers(covers)
+  }
+
+  private static func pictures(_ covers: [Data?]) async -> [CGImage?] {
+    await Task.detached(priority: .userInitiated) { covers.map { $0.flatMap(Recents.picture) } }.value
+  }
+
+  private func showOffers(_ covers: [CGImage?]) {
+    guard let works = offered?.works else { return }
+    let moments = works.map(\.work).moments()
+    let offers = works.indices.map { index in
+      let (work, tally) = (works[index].work, works[index].tally)
+      let picture = covers[index].map {
+        Image(nsImage: NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)))
+      }
+      return WorkOffer(
+        id: work.id.description, moment: moments[index], made: Words.current.again.made(Words.Made(tally)),
+        image: picture, aspect: work.glance?.aspect ?? WorkGlance().aspect)
+    }
+    state.phase = .offering(offers, isOpening: false)
+  }
+
+  private func goOn(with id: String, always: Bool) {
+    guard let offered, let work = offered.works.first(where: { $0.work.id.description == id })?.work else { return }
+    if always { Settled.asksAboutWork = false }
+    if case .offering(let offers, _) = state.phase { state.phase = .offering(offers, isOpening: true) }
+    openSoon(offered.file.url) { [engines] in
+      try await OpenedDocument.open(
+        offered.file, wanted: WantedWork(document: work.document, isShown: true), engines: engines)
+    }
+  }
+
+  /// The PDF as it is on the disk. The earlier work stays, and is found again in the menu under *Saved*.
+  private func startFresh(always: Bool) {
+    guard let offered else { return }
+    if always { Settled.asksAboutWork = false }
+    show(OpenedDocument(file: offered.file, found: FoundWork(), isFresh: true))
+  }
+
+  /// Some of what is offered was forgotten elsewhere. Without any there is nothing to ask.
+  func forgot(_ gone: Set<DocumentID>) {
+    guard let offered, case .offering(let offers, let isOpening) = state.phase, !isOpening else { return }
+    let left = offered.works.filter { !gone.contains($0.work.id) }
+    guard !left.isEmpty else { return show(OpenedDocument(file: offered.file, found: FoundWork())) }
+    self.offered?.works = left
+    let ids = Set(left.map(\.work.id.description))
+    state.phase = .offering(offers.filter { ids.contains($0.id) }, isOpening: false)
+  }
+
+  func forgotEverything() { if let offered { forgot(Set(offered.works.map(\.work.id))) } }
+
+  private func leaveEmpty() {
+    (file, wanted, offered, state.phase) = (nil, nil, nil, .empty)
+    giveUp()
   }
 
   /// Waits until the file was read, for tests.
@@ -440,8 +521,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       // Another copy of the app has it. The document itself can still be read here.
       return show(OpenedDocument(file: open.file, found: FoundWork(), problem: StoreProblem.openElsewhere))
     }
-    (file, wanted, state.phase) = (nil, nil, .empty)
-    giveUp()
+    leaveEmpty()
   }
 
   private func isMissing(_ document: Document) {
@@ -476,7 +556,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   private func unlock(_ url: URL, with password: String) {
     state.phase = .locked(url, isWrong: false, isOpening: true)
-    open(url, password: password)
+    read(url, password: password)
   }
 
   /// Escape while there is no document: first what is being opened, and then what is said.
@@ -486,9 +566,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   private func cancelOpening() {
     opening?.cancel()
-    (file, wanted) = (nil, nil)
-    state.phase = .empty
-    giveUp()
+    leaveEmpty()
   }
 
   public func show(_ document: OpenedDocument) {
@@ -503,7 +581,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     model.isOpenSomewhere = { [weak self] in self?.isOpenSomewhere($0) ?? false }
     model.saver.onKept = { [weak self] in self?.onKept() }
     file = document.file.url
-    wanted = nil
+    (wanted, offered) = (nil, nil)
     onGiveUp = nil
     state.model = model
     let stage = DocumentStage(model, state)
@@ -516,7 +594,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     stage.begin()
     window?.makeFirstResponder(stage.desk.view)
     // A document that is new here is among the recent ones from now on, also if nothing is done to it.
-    if document.found.work == nil, document.found.question == nil, document.problem == nil { model.saver.touch() }
+    if document.found.work == nil, document.found.question == nil, document.problem == nil, !document.isFresh {
+      model.saver.touch()
+    }
+    model.lookForEarlier()
     model.readLikenesses()
     onKept()
   }

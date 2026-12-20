@@ -41,6 +41,10 @@ public struct WorkInStore: WorkKeeping {
     }
   }
 
+  public func state(of document: DocumentID) async throws -> WorkState {
+    try await asking { try await store.glance(at: document, as: WorkState.self) }
+  }
+
   public func begin(_ file: OpenedFile) async throws -> any OpenWork {
     try await asking { opened(try await store.begin(file, onStatus: heard)) }
   }

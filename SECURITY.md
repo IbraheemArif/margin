@@ -93,6 +93,10 @@ Your marks, answers and signature, the words you blacked out, and the files and 
 
 Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer but when you worked on it and, if there is more than one, the names of the files.
 
+A PDF you have worked on shows nothing of that work when you open it from Finder or with *Open…*, until you have chosen to go on with it. Before that you only see when it was, how much there is, how many details are blacked out in it, and a small picture of its first page. A PDF with a password has no such picture, and nothing is said about it before you have typed the password. If you tick *Always continue*, the work is shown at once, as it is when you choose the document from the list in the app.
+
+**If you start fresh, what you blacked out before is in the open again**, because that belongs to the earlier work. A copy of the fresh one holds it, and the last look only speaks of what is in front of you. So the question names the details that are blacked out before you choose.
+
 If you bring your marks to a new version of a PDF, the app finds the pages again by their words. It can't know whether a black area is still over the right ones, so it tells you to check, names each page that is held back or has black on it and that it isn't sure about, and says so if one of them isn't there any more. What was on it may be on another page then.
 
 **Forget This Document** deletes the work on one document, with any other work on the same file and on the version it was brought from, unless that one lies somewhere else by now, and **Forget everything** in the settings deletes all of it, the key, and what macOS noted about the app's windows and open panels. Neither touches your PDFs, and neither reaches a backup. If something can't be deleted, the app says so. What was damaged or exchanged, or lost its key, is set aside and not deleted. It is listed in the settings, where you can delete it too.

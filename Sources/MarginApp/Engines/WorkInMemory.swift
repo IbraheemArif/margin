@@ -45,10 +45,12 @@ public actor WorkInMemory: WorkKeeping {
     }
   }
 
-  public func glance(at document: DocumentID) throws -> WorkGlance {
+  public func glance(at document: DocumentID) throws -> WorkGlance { try state(of: document).glance }
+
+  public func state(of document: DocumentID) throws -> WorkState {
     try shelf.withLock { shelf in
       guard let kept = shelf.works[document] else { throw StoreProblem.noSuchDocument }
-      return kept.state.glance
+      return kept.state
     }
   }
 

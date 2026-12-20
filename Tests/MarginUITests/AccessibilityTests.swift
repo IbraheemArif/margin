@@ -122,6 +122,38 @@ struct AccessibilityTests {
     #expect(!print.contains { $0.label == "Save in margin" })
   }
 
+  @Test("The sheet about earlier work reads what there is, its picture, every way out and whether the box is ticked")
+  func again() {
+    let picture = Image(nsImage: NSImage(size: CGSize(width: 10, height: 10)))
+    let offers = ["Today at 14:32", "Yesterday at 9:10"].map {
+      WorkOffer(id: $0, moment: $0, made: "12 answers", image: picture)
+    }
+    let found = elements(of: AgainSheet(offers: offers, onContinue: { _, _ in }, onFresh: { _ in }, onClose: {}))
+    // The box is none of the buttons that are counted here.
+    expectNames(found, atLeast: 4)
+    #expect(found.contains { $0.words.contains("Today at 14:32. 12 answers.") })
+    #expect(found.contains { $0.words.contains("If you start fresh, your earlier work is kept.") })
+    #expect(found.contains { $0.label == "The first page with that work" && $0.role == "AXImage" })
+    for name in ["Continue", "Start fresh", "Other work…", "Close"] { #expect(found.contains { $0.label == name }) }
+    #expect(found.contains { $0.label == "Always continue, and don’t ask" && $0.value == Words.current.general.off })
+    let one = elements(
+      of: AgainSheet(offers: [offers[0]], onContinue: { _, _ in }, onFresh: { _ in }, onClose: {}))
+    #expect(!one.contains { $0.label == "Other work…" })
+  }
+
+  @Test("Whether to ask about earlier work is in the settings, with the choice that holds")
+  func asksAboutWork() {
+    for asks in [true, false] {
+      let found = elements(
+        of: SettingsView(
+          section: .constant(.kept), fields: .constant([]), signatures: [], documents: [],
+          asksAboutWork: .constant(asks), onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in },
+          onForgetEverything: {}))
+      #expect(found.first { $0.label == "Ask" }?.isSelected == asks)
+      #expect(found.first { $0.label == "Continue" }?.isSelected == !asks)
+    }
+  }
+
   @Test("Where finished PDFs go is one line of the settings, with what can be done about it")
   func finishedPlace() {
     func found(_ place: FinishedPlace) -> [Element] {

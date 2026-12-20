@@ -35,6 +35,8 @@ public final class Hand {
     // What a test opens or closes isn't remembered by anything else.
     Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
     Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
+    // Whoever opens a file here again has come to go on. What is asked of everybody else has tests of its own.
+    Settled.asksAboutWork = false
     // Nor does anything look into their Documents.
     FinishedPDFs.documents = .temporaryDirectory.appending(path: "hand-documents", directoryHint: .isDirectory)
     unsafeWindow = controller.window ?? NSWindow()

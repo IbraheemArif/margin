@@ -28,7 +28,7 @@ Three things can be known about a file, and each proves something else.
 
 `PrivateStore.find` returns all work for each of the three and judges nothing. `WorkKeeping.look` in `FoundWork.swift` decides, and it is the only place that does:
 
-1. Work on **this very file** is shown at once. If there are several, it asks which.
+1. Work on **this very file** is offered (`FoundWork.offer`): the window asks whether to go on with it or to start fresh, and shows nothing of it before. Reading what there is for that opens nothing and changes nothing. If nobody wants to be asked, the one that was worked on last is gone on with. But if any of them can't be read, or has a question of its own that was never answered, then it is shown or asked about by a message, and there is no offer: never two questions, one after the other.
 2. Otherwise it asks about work on a file with **the same contents**.
 3. Otherwise it asks about the last work on what lay **in this place**. If the two PDFs have a page in common, it is another version, and the app offers to bring the marks. If they have none, it says that this isn't the PDF that was worked on here, and Return starts fresh.
 
@@ -38,6 +38,8 @@ What is left out of every question:
 - Work that a newer one in the same place was begun with, because that has everything from it.
 
 A question that someone closes, or works past, isn't answered. Its works are noted in the state (`unanswered`), and the next time it is asked again beside what was done since. *Start fresh* and forgetting are answers, and so is *Carry on* once the work is there: if the app ends before that, it is asked again.
+
+Starting fresh begins another work on the same file, as if there were none, and only once something is done. `WorkKeeping.earlier` finds the others, and going back to one is like carrying on: what is open is saved and closed first, and deleted only if nothing was done in it.
 
 Choosing a document from the list names the work and not the file. If another file lies in its old place by now, the app asks about it like about any other. Only when someone has shown it the file as well is there nothing to ask.
 

@@ -94,6 +94,12 @@ extension AppDelegate: NSMenuDelegate {
   /// document wouldn't reach it.
   public func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
+    let words = Words.current.standing
+    if menu.title == words.earlier {
+      windows.front?.fillEarlier(menu)
+      if menu.items.isEmpty { menu.add(words.noEarlier) {}.isEnabled = false }
+      return
+    }
     windows.recents.fill(menu) { [weak self] in self?.windows.open($0) }
     if menu.items.isEmpty { menu.add("No Recent Documents") {}.isEnabled = false }
   }

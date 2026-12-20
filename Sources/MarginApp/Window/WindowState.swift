@@ -11,6 +11,8 @@ final class WindowState {
     /// A file is being read. Only said if it takes a while.
     case opening(String)
     case locked(URL, isWrong: Bool, isOpening: Bool)
+    /// There is earlier work on the PDF, and nobody has said yet whether to go on with it.
+    case offering([WorkOffer], isOpening: Bool)
     case document
 
     var isWaiting: Bool { self != .document }
@@ -44,7 +46,10 @@ final class WindowState {
   @ObservationIgnored var viewIsAt: CGFloat = 0
   /// One of our sheets lies over the window, and nothing under it is for anybody now.
   var isCovered: Bool {
-    if case .locked = phase { return true }
+    switch phase {
+    case .locked, .offering: return true
+    case .empty, .opening, .document: break
+    }
     return model?.sheet != nil || forgetting != nil
   }
   /// Work that the person wants to forget without opening it, because its file is gone.

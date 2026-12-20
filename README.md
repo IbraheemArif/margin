@@ -34,7 +34,7 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 - **One folder for finished PDFs**, if you like. The first time you save a copy you are asked, and from then on **Save in margin** puts it there with one press, and never in the place of another file. *Save as…* asks for the name and the place.
 - The copy can be made smaller, locked with a password, or saved as pictures. Your original is never changed.
 
-**Your work is saved** by itself, encrypted on this Mac and apart from your PDFs. *Saved* beside the name says so, and when. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
+**Your work is saved** by itself, encrypted on this Mac and apart from your PDFs. *Saved* beside the name says so, and when. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. Open a PDF you have worked on, and you choose between going on with that and **starting fresh**. Either way nothing is lost: *Saved* leads back to the other one. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
 
 ## What isn't there yet
 

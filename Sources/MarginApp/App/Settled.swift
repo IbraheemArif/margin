@@ -11,6 +11,12 @@ package enum Settled {
     set { store.set(newValue, forKey: "PagesAreOpen") }
   }
 
+  /// Whether it is asked before work that was done on a PDF earlier is shown, and not just gone on with.
+  package static var asksAboutWork: Bool {
+    get { store.object(forKey: "AsksAboutWork") as? Bool ?? true }
+    set { store.set(newValue, forKey: "AsksAboutWork") }
+  }
+
   /// Where finished PDFs go.
   package static let finished = FinishedPDFs()
 }

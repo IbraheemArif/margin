@@ -88,13 +88,15 @@ public final class Windows {
   // MARK: Opening
 
   /// Opens each file in a window of its own. One that is open already comes to the front instead.
-  public func open(_ urls: [URL], in preferred: DocumentWindowController? = nil) {
+  ///
+  /// - Parameter asks: Whether somebody is asked before earlier work on one of them is shown.
+  public func open(_ urls: [URL], in preferred: DocumentWindowController? = nil, asks: Bool = true) {
     for url in urls {
       if let open = all.first(where: { $0.shows(url) }) {
         open.window?.makeKeyAndOrderFront(nil)
         continue
       }
-      free(preferred).open(url)
+      free(preferred).open(url, asks: asks)
     }
   }
 
@@ -103,7 +105,8 @@ public final class Windows {
     let form = engines.practice
     do {
       try form.writeIfMissing()
-      open([form.file], in: preferred)
+      // Whoever practises goes on with that.
+      open([form.file], in: preferred, asks: false)
     } catch {
       let window = preferred ?? front ?? showEmpty()
       window.state.unsayOpening()
@@ -256,7 +259,10 @@ public final class Windows {
       controller.putAway()
     }
     for copy in handedOver where gone.contains(copy.document) { copy.outbox.deleteAll() }
-    for controller in all { controller.model?.forgot(gone) }
+    for controller in all {
+      controller.model?.forgot(gone)
+      controller.forgot(gone)
+    }
     await recents.update()
     if let left { throw left }
   }
@@ -270,7 +276,9 @@ public final class Windows {
     // What was only opened, and not kept yet, can stay. There is nothing left to ask about it.
     for controller in all {
       controller.model?.question = nil
+      controller.model?.earlier = []
       controller.model?.outbox.deleteAll()
+      controller.forgotEverything()
     }
     for copy in handedOver { copy.outbox.deleteAll() }
     for controller in kept { controller.putAway() }

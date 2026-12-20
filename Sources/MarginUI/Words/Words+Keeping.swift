@@ -188,7 +188,7 @@ extension Words.Keeping {
       },
       keptApart: Words.Saying(
         "This is your earlier work.",
-        "What you did just now is saved too, and offered the next time you open this PDF."),
+        "What you did just now is saved too. You can go back to it from the word beside the name."),
       mayBeOlder: Words.Saying(
         "This may be an older state of your work.",
         "The list that says which one was the last is gone. "

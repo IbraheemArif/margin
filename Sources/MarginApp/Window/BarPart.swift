@@ -162,7 +162,7 @@ struct EmptyPart: View {
           accepts: DroppedFiles.kinds, onOpen: onOpen, onPractice: onPractice, onOpenRecent: onOpenRecent,
           onDrop: onDrop)
       case .opening(let name): OpeningNotice(name: name, onCancel: onCancel)
-      case .locked: Color.clear
+      case .locked, .offering: Color.clear
       }
     }
     .marginMessage(state.message) { _, answer in state.endMessage(answer) }
@@ -203,7 +203,9 @@ struct SheetPart: View {
   let person: Person
   let place: () -> DeskPlace?
   let onPassword: (URL, String) -> Void
-  let onCancelPassword: () -> Void
+  let onCancelOpening: () -> Void
+  let onContinue: (_ id: String, _ always: Bool) -> Void
+  let onFresh: (_ always: Bool) -> Void
   let onShare: (NSView?) -> Void
   let onSave: () -> Void
   let onSaveInFolder: () -> Void
@@ -220,7 +222,13 @@ struct SheetPart: View {
       if case .locked(let url, let isWrong, let isOpening) = state.phase {
         PasswordSheet(
           name: url.lastPathComponent, isWrong: isWrong, isOpening: isOpening,
-          onOpen: { onPassword(url, $0) }, onCancel: onCancelPassword
+          onOpen: { onPassword(url, $0) }, onCancel: onCancelOpening
+        )
+        .transition(theme.arrival(y: 8))
+      }
+      if case .offering(let offers, let isOpening) = state.phase {
+        AgainSheet(
+          offers: offers, isOpening: isOpening, onContinue: onContinue, onFresh: onFresh, onClose: onCancelOpening
         )
         .transition(theme.arrival(y: 8))
       }

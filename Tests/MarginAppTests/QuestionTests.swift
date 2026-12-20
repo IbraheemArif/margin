@@ -1,11 +1,11 @@
 import DeskKit
 import Foundation
 import MarginCore
-import MarginUI
 import PDFKit
 import Testing
 
 @testable import MarginApp
+@testable import MarginUI
 @testable import PrivateStore
 
 // A file that may or may not be one there is work on.
@@ -15,6 +15,26 @@ extension WindowTests {
   private func question(_ hand: Hand) throws -> MarginMessage {
     hand.settle(0.2)
     return try #require(hand.model.question).message()
+  }
+
+  /// Opens a file that was worked on more than once, and goes on with one of those that aren't offered first.
+  @MainActor
+  private func goOnWithOther(_ sitting: Sitting, _ file: URL) throws {
+    Settled.asksAboutWork = true
+    sitting.hand.controller.open(file)
+    var offers: [WorkOffer] = []
+    sitting.hand.wait {
+      if case .offering(let all, _) = sitting.state.phase { offers = all }
+      return !offers.isEmpty
+    }
+    #expect(offers.count == 2 && offers.allSatisfy { $0.moment.hasPrefix("Today at ") })
+    #expect(Set(offers.map(\.moment)).count == 2, "their dates tell them apart")
+    #expect(sitting.hand.controller.model == nil)
+    MenuAnchor.onShow = { items in if case .choice(_, _, let choose) = items.last { choose() } }
+    defer { MenuAnchor.onShow = nil }
+    #expect(sitting.hand.press("Other work…"))
+    #expect(sitting.hand.press("Continue"))
+    try #require(sitting.hand.wait { sitting.hand.controller.model != nil })
   }
 
   @Test("The same form for someone else shows nothing of the first one, and asks")
@@ -130,14 +150,8 @@ extension WindowTests {
 
       // Now there are two works on this one file, and their dates tell them apart.
       let third = shelf.sit()
-      third.hand.open(copy)
-      let asked = try self.question(third.hand)
-      #expect(asked.title == "You worked on this PDF more than once.")
-      #expect(asked.choices.count == 2 && asked.choices.allSatisfy { $0.hasPrefix("Today at ") })
-      #expect(third.hand.boxes().isEmpty)
-      third.model.endQuestion(.choice(1))
-      #expect(third.hand.wait { !third.hand.boxes().isEmpty })
-      #expect(third.hand.boxes() == [own], "the older one")
+      try self.goOnWithOther(third, copy)
+      #expect(third.hand.boxes() == [own] && third.model.question == nil, "the older one")
     }
   }
 
@@ -289,12 +303,8 @@ extension WindowTests {
 
       // It was answered. What there is now are two works on one file.
       let fourth = shelf.sit()
-      fourth.hand.open(file)
-      let asked = try self.question(fourth.hand)
-      #expect(asked.title == "You worked on this PDF more than once." && asked.choices.count == 2)
-      fourth.model.endQuestion(.choice(1))
-      #expect(fourth.hand.wait { fourth.hand.boxes() == [own] })
-      #expect(fourth.model.question == nil)
+      try self.goOnWithOther(fourth, file)
+      #expect(fourth.hand.boxes() == [own] && fourth.model.question == nil)
     }
   }
 
@@ -599,15 +609,19 @@ extension WindowTests {
 
       let third = shelf.sit()
       let other = third.window()
-      for hand in [third.hand, other] {
-        hand.open(copy)
-        #expect(try self.question(hand).choices.count == 2)
+      Settled.asksAboutWork = true
+      @MainActor func isOffered(in hand: Hand) -> Bool {
+        if case .offering(let offers, _) = hand.controller.state.phase { offers.count == 2 } else { false }
       }
-      third.model.endQuestion(.choice(0))
-      #expect(third.hand.wait { third.hand.boxes() == [box] })
-      other.model.endQuestion(.choice(0))
-      other.settle(0.4)
-      #expect(other.boxes().isEmpty && other.model.question != nil, "the other window came forward")
+      for hand in [third.hand, other] {
+        hand.controller.open(copy)
+        #expect(hand.wait { isOffered(in: hand) })
+      }
+      #expect(third.hand.press("Continue"))
+      #expect(third.hand.wait { third.hand.controller.model != nil && third.hand.boxes() == [box] })
+      #expect(other.press("Continue"))
+      #expect(other.wait { other.controller.state.phase == .empty }, "the other window came forward")
+      #expect(other.controller.model == nil)
       #expect(third.hand.boxes() == [box] && third.said.allSatisfy { $0.kind == .notice })
     }
   }

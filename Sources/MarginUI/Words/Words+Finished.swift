@@ -57,6 +57,9 @@ extension Words {
     public var isUnchanged: @Sendable (_ isPDF: Bool) -> String
     public var showOriginal: String
     public var showFolder: @Sendable (_ folder: String) -> String
+    /// Opens a list of the others, each with its date.
+    public var earlier: String
+    public var noEarlier: String
     public var forget: String
     /// Everything is in memory, and nobody knows yet why.
     public var notOpenYet: String
@@ -108,6 +111,8 @@ extension Words.Standing {
     isUnchanged: { $0 ? "Your original PDF is unchanged" : "Your original file is unchanged" },
     showOriginal: "Show Original in Finder",
     showFolder: { "Show \($0) Folder in Finder" },
+    earlier: "Go Back to Earlier Work",
+    noEarlier: "No Earlier Work",
     forget: "Forget This Document…",
     notOpenYet: "Your saved work isn’t open yet.")
 
