@@ -177,7 +177,8 @@ final class ScanWords: Sendable {
       let text = lines[index].text
       return text.string.split(whereSeparator: \.isWhitespace).compactMap { word -> PageWord? in
         guard let box = try? text.boundingBox(for: word.startIndex..<word.endIndex)?.boundingBox else { return nil }
-        return PageWord(String(word), in: onPage(box), line: number)
+        return PageWord(
+          String(word), in: onPage(box), line: number, style: .guessed(height: lines[index].area.height))
       }
     }
     // Short lines say little about how the page lies.

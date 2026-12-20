@@ -28,14 +28,15 @@ struct FormFinder: FormReading {
       guard let known = try await known(page, withScans: isAsked) else { return FormPage([]) }
       let found = known.reading.blanks.filter { $0.confidence >= Self.shown }
       var blanks = found.map { blank(from: $0, on: page, atDates: known.atDates) }
-      if found.count >= 3, let words = try? await PDFKitReader().words(on: page), !words.isEmpty,
-        let room = LabelledRoom(page)
-      {
+      let words = found.isEmpty ? [] : (try? await PDFKitReader().words(on: page)) ?? []
+      if found.count >= 3, !words.isEmpty, let room = LabelledRoom(page) {
         blanks += room.blanks(among: words, besides: blanks.map(\.area))
         blanks.sort { a, b in
           abs(a.area.midY - b.area.midY) > 7 ? a.area.midY > b.area.midY : a.area.minX < b.area.minX
         }
       }
+      let style = words.usualStyle
+      for index in blanks.indices { blanks[index].take(style) }
       return FormPage(blanks, isClearlyForm: known.reading.canBeFilledIn)
     } catch FormReadingError.isScan {
       return FormPage([], isLeftOut: true)
@@ -53,7 +54,13 @@ struct FormFinder: FormReading {
       .map { blank(from: $0, on: page, atDates: known?.atDates ?? [:]) }
       .filter { $0.area.insetBy(dx: -2, dy: -3).contains(point) }
       .min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
-    guard var near else { return try await OwnBlank.at(point, on: page) }
+    let style = try? await PDFKitReader().words(on: page).usualStyle
+    guard var near else {
+      var own = try await OwnBlank.at(point, on: page)
+      own?.take(style)
+      return own
+    }
+    near.take(style)
     near.id = "added " + near.id
     near.isOptional = true
     return near

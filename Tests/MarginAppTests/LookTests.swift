@@ -1,0 +1,158 @@
+import AppKit
+import DeskKit
+import MarginCore
+import MarginUI
+import PDFKit
+import Testing
+
+@testable import MarginApp
+
+/// What is typed looks like what is printed beside it.
+extension WindowTests {
+  /// One page with a title, lines of print, and light words on a dark band at its foot.
+  private static func paper(font: String, bold: String, size: CGFloat) throws -> Data {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    func write(_ text: String, _ name: String, _ size: CGFloat, at point: CGPoint, _ colour: CGColor = .black) {
+      let font = CTFontCreateWithName(name as CFString, size, nil)
+      let line = CTLineCreateWithAttributedString(
+        NSAttributedString(
+          string: text,
+          attributes: [
+            .init(kCTFontAttributeName as String): font, .init(kCTForegroundColorAttributeName as String): colour,
+          ]))
+      context.textPosition = point
+      CTLineDraw(line, context)
+    }
+    write("A title in bold letters", bold, 20, at: CGPoint(x: 72, y: 700))
+    for row in 0..<12 {
+      write(
+        "The tenant pays the rent on the first day of month \(row)", font, size, at: CGPoint(x: 72, y: 640 - row * 20))
+    }
+    context.setFillColor(CGColor(srgbRed: 0.1, green: 0.2, blue: 0.3, alpha: 1))
+    context.fill(CGRect(x: 0, y: 40, width: 612, height: 160))
+    write("Light words on a dark ground", font, 30, at: CGPoint(x: 72, y: 110), CGColor(gray: 0.95, alpha: 1))
+    context.endPDFPage()
+    context.closePDF()
+    return data as Data
+  }
+
+  private func withPaper(font: String, bold: String, size: CGFloat, _ work: @escaping @MainActor (Hand) throws -> Void)
+    async throws
+  {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "look-\(UUID().uuidString).pdf")
+      try Self.paper(font: font, bold: bold, size: size).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
+      defer { hand.close() }
+      #expect(hand.open(file))
+      #expect(hand.wait(20) { !hand.desk.wordsAreMissing })
+      try work(hand)
+    }
+  }
+
+  @MainActor private func type(_ text: String, at place: CGPoint, _ hand: Hand) -> TextNote? {
+    if hand.model.tool != .text { hand.model.choose(.text) }
+    hand.click(hand.onPage(0, place.x, place.y))
+    hand.type(text)
+    hand.press(.escape)
+    return hand.model.packet.pages[0].marks.last?.note
+  }
+
+  @Test(
+    "A text looks like the print beside it",
+    arguments: [
+      ("TimesNewRomanPSMT", "TimesNewRomanPS-BoldMT", 11.0), ("Georgia", "Georgia-Bold", 10.0),
+      ("ArialMT", "Arial-BoldMT", 9.0),
+    ])
+  func textLooksLikeThePrint(font: String, bold: String, size: Double) async throws {
+    try await withPaper(font: font, bold: bold, size: size) { hand in
+      let note = try #require(self.type("Nora", at: CGPoint(x: 420, y: 792 - 560), hand))
+      #expect(note.look?.font == font && abs(note.size - size) < 0.6, "\(String(describing: note.look)) \(note.size)")
+      #expect(note.look?.colour == PaperColour(red: 0, green: 0, blue: 0))
+      // Beside a title nobody writes another one.
+      let title = try #require(self.type("Two", at: CGPoint(x: 420, y: 792 - 706), hand))
+      #expect(title.look?.font == font && abs(title.size - size) < 0.6)
+      // On a dark ground it is as light as the words there.
+      let light = try #require(self.type("Three", at: CGPoint(x: 520, y: 792 - 118), hand))
+      #expect((light.look?.colour?.red ?? 0) > 200)
+    }
+  }
+
+  @Test("Where something was whited out, the new words look like the old ones, also if they were bold")
+  func overWhite() async throws {
+    try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      let title = model.texts.words(on: page).prefix(5).map(\.area).reduce(CGRect.null) { $0.union($1) }
+      var options = model.options
+      options.cover = .paper
+      model.setOptions(options)
+      model.blackOut([Cover(area: title)], on: page.id)
+      let note = try #require(self.type("Another title", at: CGPoint(x: title.minX + 4, y: 792 - title.midY), hand))
+      #expect(note.look?.font == "Georgia-Bold" && abs(note.size - 20) < 0.6)
+    }
+  }
+
+  @Test("What someone chose stays, and Match brings the look of the page back")
+  func ownChoice() async throws {
+    try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in
+      let model = hand.model
+      model.choose(.text)
+      var options = model.options
+      options.text.size = 18
+      model.setOptions(options)
+      let large = try #require(self.type("Large", at: CGPoint(x: 420, y: 300), hand))
+      #expect(large.size == 18 && large.look?.font == "Georgia")
+      options = model.options
+      options.text.matches = false
+      model.setOptions(options)
+      let plain = try #require(self.type("Plain", at: CGPoint(x: 420, y: 340), hand))
+      #expect(plain.look == nil)
+      let id = try #require(model.packet.pages[0].marks.last?.id)
+      model.select(id)
+      options = model.options
+      #expect(!options.text.matches)
+      options.text.matches = true
+      model.setOptions(options)
+      #expect(model.packet.pages[0][id]?.note?.look?.font == "Georgia" && model.packet.pages[0][id]?.note?.size == 11)
+      hand.command("z")
+      #expect(model.packet.pages[0][id]?.note?.look == nil)
+      // Another colour is another colour, and the font stays.
+      model.select(try #require(model.packet.pages[0].marks.first?.id))
+      options = model.options
+      options.text.colour = .rust
+      model.setOptions(options)
+      let first = try #require(model.packet.pages[0].marks.first)
+      #expect(first.note?.look?.font == "Georgia" && first.note?.look?.colour == nil && first.ink == .pencil)
+    }
+  }
+
+  @Test("Answers look like the form, and can be read in a copy")
+  func answersLookLikeTheForm() async throws {
+    var copy = Data()
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
+      defer { hand.close() }
+      let file = FileManager.default.temporaryDirectory.appending(path: "form-\(UUID().uuidString).pdf")
+      try Papers.form().write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file))
+      let model = hand.model
+      #expect(hand.wait(20) { model.headOffers.contains { $0.id == .fillIn } })
+      let usual = try #require(model.allBlanks.first?.blank.look)
+      #expect(usual.font != nil)
+      model.fillInAll()
+      model.hurry()
+      #expect(hand.wait(10) { model.packet.pages[0].marks.count > 1 })
+      let answers = model.packet.pages[0].marks.compactMap(\.answer)
+      #expect(answers.allSatisfy { $0.look == usual })
+      copy = try Export.data(for: model.packet.pages)
+    }
+    #expect(PDFDocument(data: copy)?.page(at: 0)?.string?.contains("Nora Ellis") == true)
+  }
+}

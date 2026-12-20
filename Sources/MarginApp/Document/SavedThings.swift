@@ -104,11 +104,9 @@ extension DocumentModel {
       return true
     }
     let text = thing.kind == .today ? today(near: point, on: page) : thing.value
-    let size = CGFloat(inHand.text.size)
-    let mark = Mark.text(text, at: CGPoint(x: point.x, y: point.y + size * 0.7), on: page, size: size)
     remember(thing)
     endTyping()
-    add(Mark(mark.kind, ink: inHand.text.colour?.ink), to: page.id)
+    add(textMark(text, beside: point, on: page), to: page.id)
     return true
   }
 

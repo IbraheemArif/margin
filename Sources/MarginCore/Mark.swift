@@ -109,9 +109,10 @@ extension Mark {
   /// Text that begins at `point`, with the top left corner of its first line. It is as wide as its
   /// words, and only as far from `point` as it has to be to lie on the paper.
   public static func text(
-    _ text: String, at point: CGPoint, on page: Page, size: CGFloat = TextNote.usualSize
+    _ text: String, at point: CGPoint, on page: Page, size: CGFloat = TextNote.usualSize,
+    look: PrintLook? = nil
   ) -> Mark {
-    var note = TextNote(text, topLeft: point, width: size, size: size)
+    var note = TextNote(text, topLeft: point, width: size, size: size, look: look)
     note.followsWords = true
     return Mark(.text(note)).whole(on: page.size)
   }

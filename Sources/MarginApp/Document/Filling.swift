@@ -244,9 +244,9 @@ extension DocumentModel {
         return
       }
       if let existing {
-        try packet.setAnswer(of: existing.id, to: value, at: letters, in: area, during: gesture)
+        try packet.setAnswer(of: existing.id, to: value, at: letters, in: area, look: blank.look, during: gesture)
       } else {
-        let answer = Answer(value, place: letters, area: area, blank: blank.id)
+        let answer = Answer(value, place: letters, area: area, blank: blank.id, look: blank.look)
         let id = typing?.target == .blank(place) ? typing?.mark : nil
         try packet.add(
           Mark(.answer(answer), id: id ?? UUID()), to: place.page, during: gesture)
@@ -356,7 +356,7 @@ extension DocumentModel {
     guard let page = page(place.page), let blank = blank(at: place) else { return nil }
     let set = engines.forms.placement(of: value, in: blank, on: page)
     guard let letters = set.place else { return nil }
-    let answer = Answer(value, place: letters, area: set.area ?? blank.area, blank: blank.id)
+    let answer = Answer(value, place: letters, area: set.area ?? blank.area, blank: blank.id, look: blank.look)
     return WalkStep(page: place.page, mark: Mark(.answer(answer))) { [weak self] in
       self?.fill(place, with: value, during: gesture)
     }

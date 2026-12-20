@@ -139,7 +139,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
 
-- Everything that was saved lies at the foot of the margin, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for comes first and is lit.
+- Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there.
+- The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin.
+- What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
 - What is done at once is written out place by place, and the paper goes to each of them. A press or a key does the rest at once.
 - The pages of the document itself decide how wide the paper is. A wider one among them is shown smaller, so that the margin never lies on a page.
 
@@ -163,5 +165,9 @@ It says one of four things, level with what it is about:
 2. **What is held back:** black areas and pages that don't go.
 3. **What you marked:** highlights with their first words, and what you wrote.
 4. **Where you are:** the page, the chapters, and the way back after a jump.
+
+A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. One message brings them back together.
+
+Only one note has an arrow: the blank in hand, or the one that comes next.
 
 It never asks for attention with the last two. They are soft, without an arrow or a button. If it has nothing to say, it folds to a narrow edge and leaves the room to the page.

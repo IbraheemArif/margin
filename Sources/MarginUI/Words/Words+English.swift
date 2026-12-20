@@ -66,7 +66,8 @@ extension Words {
       blackHelp: "Anyone can see that something was covered",
       whiteOut: "White out",
       whiteHelp: "Like the paper around it, to write something else there",
-      options: { "Options for \($0)" }),
+      options: { "Options for \($0)" },
+      match: "Match", matchHelp: "Look like the print beside it: font, size and colour"),
     pages: Pages(
       pages: "Pages",
       page: { "Page \($0)" },
@@ -347,7 +348,7 @@ extension Words {
       empty: "Save your name, address and phone number once, and drag them onto any page.", today: "Today",
       help: { "\($0): drag it onto the page, or click it and then the place" },
       whereToPut: "Click where it should go.",
-      hint: "Drag onto the page, or click one, then the place.", close: "Close", signature: "Signature",
+      hint: "Drag onto the page, or click one, then the place.", close: "Hide Yours", signature: "Signature",
       addSignature: "Add your signature", switchHelp: "Your name, address, signature and more"),
     remarks: Remarks(
       highlight: "Highlight", note: "Note", hint: "Write a note", write: "Write a note", delete: "Delete",

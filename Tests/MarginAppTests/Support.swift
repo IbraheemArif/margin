@@ -33,7 +33,11 @@ final class Desk {
       case .statement: files.statement
       case .nothing: nil
       }
-    if let file { try #require(hand.open(file)) }
+    if let file {
+      try #require(hand.open(file))
+      // These tests are about places, which depend on the font. How text matches the page has tests of its own.
+      set { $0.text.matches = false }
+    }
   }
 
   var model: DocumentModel { hand.model }

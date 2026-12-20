@@ -290,6 +290,9 @@ public struct Words: Sendable {
     public var whiteOut: String
     public var whiteHelp: String
     public var options: @Sendable (_ tool: String) -> String
+    /// Typed words look like the print beside them.
+    public var match: String
+    public var matchHelp: String
   }
 
   public struct Pages: Sendable {

@@ -200,18 +200,20 @@ final class TypingController {
     guard let view, let current, let sheet else { return }
     let area: CGRect
     var size = TextNote.usualSize
+    var look: PrintLook?
     if current.target == .text {
       guard let note else { return }
       area = note.lineAreas.reduce(note.frame) { $0.union($1) }
-      size = note.size
+      (size, look) = (note.size, note.look)
     } else {
       guard let blank else { return }
       area = blank.area
+      look = blank.look
     }
     let frame = sheet.onDesk(area)
     if view.frame != frame { view.frame = frame }
     if view.bounds.size != area.size { view.setBoundsSize(area.size) }
-    let font = Lettering.font(ofSize: size) as NSFont
+    let font = Lettering.font(ofSize: size, look) as NSFont
     if view.font != font { view.font = font }
     showCaret()
   }

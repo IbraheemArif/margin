@@ -23,10 +23,13 @@ public struct TextNote: Equatable, Sendable, Codable {
   /// It is as wide as its words, wherever it stands, and goes on in the next line where the paper
   /// ends. False once someone gave it a width.
   public internal(set) var followsWords = false
+  /// If it matches the page, or was given a font.
+  public var look: PrintLook? { didSet { fit() } }
 
-  public init(_ text: String, topLeft: CGPoint, width: CGFloat, size: CGFloat = usualSize) {
+  public init(_ text: String, topLeft: CGPoint, width: CGFloat, size: CGFloat = usualSize, look: PrintLook? = nil) {
     self.text = text
     self.size = size
+    self.look = look
     frame = CGRect(x: topLeft.x, y: topLeft.y, width: width, height: 0)
     fit()
   }
@@ -39,17 +42,19 @@ public struct TextNote: Equatable, Sendable, Codable {
     frame = try values.decode(CGRect.self, forKey: .frame)
     turn = try values.decode(QuarterTurn.self, forKey: .turn)
     followsWords = try values.decodeIfPresent(Bool.self, forKey: .followsWords) ?? false
+    look = try values.decodeIfPresent(PrintLook.self, forKey: .look)
   }
 
   var isUsable: Bool {
     !text.isEmpty && text.utf8.count <= Limits.textLength && Limits.textSize.contains(size)
+      && look?.isUsable != false
   }
 
   /// Keeps the first line where it is and gives the frame the height the words need.
   mutating func fit() {
     let upright = frame.applying((-turn).aboutOrigin)
     guard Limits.textSize.contains(size), upright.width.isFinite, upright.width > 0 else { return }
-    let height = Lettering.height(of: text, size: size, width: upright.width)
+    let height = Lettering.height(of: text, size: size, look, width: upright.width)
     frame = CGRect(
       x: upright.minX, y: upright.maxY - height, width: upright.width, height: height
     ).applying(turn.aboutOrigin)
@@ -59,9 +64,10 @@ public struct TextNote: Equatable, Sendable, Codable {
 extension TextNote {
   /// The same text with other words, or with letters of another size.
   public func with(
-    _ text: String? = nil, size: CGFloat? = nil, on page: CGSize
+    _ text: String? = nil, size: CGFloat? = nil, look: PrintLook?? = nil, on page: CGSize
   ) -> TextNote {
     var note = self
+    if let look { note.look = look }
     if let size { note.size = size }
     if let text { note.text = text }
     return followsWords ? note.asWideAsItsWords(on: page) : note
@@ -85,7 +91,7 @@ extension TextNote {
     let paper = CGRect(origin: .zero, size: page).applying((-turn).aboutOrigin)
     let left = frame.applying((-turn).aboutOrigin).minX
     let room = max(paper.maxX - left - Self.edge, min(Self.leastRoom, paper.width))
-    return min(max(Lettering.width(of: text, size: size), size), room)
+    return min(max(Lettering.width(of: text, size: size, look), size), room)
   }
 
   /// Whether all of it can lie on a page.
@@ -107,31 +113,33 @@ public enum Lettering {
       ?? CTFontCreateWithName("Helvetica" as CFString, size, nil)
   }
 
-  static func height(of text: String, size: CGFloat, width: CGFloat) -> CGFloat {
+  static func height(of text: String, size: CGFloat, _ look: PrintLook? = nil, width: CGFloat) -> CGFloat {
     let fitted = CTFramesetterSuggestFrameSizeWithConstraints(
-      framesetter(text, size: size, colour: nil), CFRange(), nil,
+      framesetter(text, size: size, look, colour: nil), CFRange(), nil,
       CGSize(width: width, height: .greatestFiniteMagnitude), nil)
     // A little more than that, or rounding can make Core Text leave out the last line.
     return ceil(fitted.height) + 4
   }
 
   /// The width of the longest line, if none is broken.
-  static func width(of text: String, size: CGFloat) -> CGFloat {
+  static func width(of text: String, size: CGFloat, _ look: PrintLook? = nil) -> CGFloat {
     let longest = text.split(whereSeparator: \.isNewline).map { line in
       CTLineGetTypographicBounds(
-        CTLineCreateWithAttributedString(attributed(String(line), size: size, colour: nil)), nil,
+        CTLineCreateWithAttributedString(attributed(String(line), size: size, look, colour: nil)), nil,
         nil, nil)
     }.max()
     // A hair more, or rounding can make Core Text break the line after all.
     return ceil(longest ?? 0) + 1
   }
 
-  static func framesetter(_ text: String, size: CGFloat, colour: CGColor?) -> CTFramesetter {
-    CTFramesetterCreateWithAttributedString(attributed(text, size: size, colour: colour))
+  static func framesetter(_ text: String, size: CGFloat, _ look: PrintLook? = nil, colour: CGColor?) -> CTFramesetter {
+    CTFramesetterCreateWithAttributedString(attributed(text, size: size, look, colour: colour))
   }
 
-  static func attributed(_ text: String, size: CGFloat, colour: CGColor?) -> CFAttributedString {
-    var attributes: [CFString: Any] = [kCTFontAttributeName: font(ofSize: size)]
+  static func attributed(_ text: String, size: CGFloat, _ look: PrintLook? = nil, colour: CGColor?)
+    -> CFAttributedString
+  {
+    var attributes: [CFString: Any] = [kCTFontAttributeName: font(ofSize: size, look)]
     attributes[kCTForegroundColorAttributeName] = colour
     return CFAttributedStringCreate(nil, text as CFString, attributes as CFDictionary)
   }

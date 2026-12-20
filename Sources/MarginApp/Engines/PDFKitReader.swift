@@ -30,6 +30,7 @@ public struct PDFKitReader: PageReading {
     return file.withPage(index) { content in
       let text = (content.string ?? "") as NSString
       var words: [PageWord] = []
+      var styles = PrintedStyles(content)
       var last: CGRect?
       var line = 0
       for range in Self.words(in: text) {
@@ -41,7 +42,9 @@ public struct PDFKitReader: PageReading {
           line += 1
         }
         last = box
-        words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
+        words.append(
+          PageWord(
+            text.substring(with: range), in: box.applying(place), line: line, style: styles.style(at: range.location)))
       }
       return words
     } ?? []

@@ -28,6 +28,11 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
     }
   }
 
+  /// How what is written in it looks, so that it matches the form.
+  public var look: PrintLook?
+  /// How large it is written at most.
+  public var size: CGFloat?
+
   /// The same each time the same page is read. Answers remember it, also between sittings.
   public internal(set) var id: String
   public var kind: Kind

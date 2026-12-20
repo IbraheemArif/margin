@@ -37,7 +37,7 @@ extension Answer {
     var lines: [(text: String, area: CGRect, isOfSingles: Bool)] = []
     for run in runs {
       let line = CTLineCreateWithAttributedString(
-        Lettering.attributed(run.text, size: size, colour: nil))
+        Lettering.attributed(run.text, size: size, look, colour: nil))
       let area = CGRect(
         x: 0, y: -size * 0.25, width: CTLineGetTypographicBounds(line, nil, nil, nil),
         height: size * 1.2

@@ -143,10 +143,13 @@ public struct TextOptions: Equatable, Sendable {
 
   public var size: Int
   public var colour: Swatch?
+  /// New text looks like the print it stands beside.
+  public var matches: Bool
 
-  public init(size: Int = 13, colour: Swatch? = .black) {
+  public init(size: Int = 13, colour: Swatch? = .black, matches: Bool = true) {
     self.size = size
     self.colour = colour
+    self.matches = matches
   }
 }
 

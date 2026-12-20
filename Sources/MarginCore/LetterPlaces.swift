@@ -31,7 +31,7 @@ public struct LetterPlaces: Sendable {
     placing = note.turn.placing(box, in: note.frame)
     let text = note.text as NSString
     count = text.length
-    let font = Lettering.font(ofSize: note.size)
+    let font = Lettering.font(ofSize: note.size, note.look)
     let (ascent, descent) = (CTFontGetAscent(font), CTFontGetDescent(font))
     let advance = ascent + descent + CTFontGetLeading(font)
     guard count > 0 else {
@@ -40,7 +40,7 @@ public struct LetterPlaces: Sendable {
     }
 
     let frame = CTFramesetterCreateFrame(
-      Lettering.framesetter(note.text, size: note.size, colour: nil), CFRange(),
+      Lettering.framesetter(note.text, size: note.size, note.look, colour: nil), CFRange(),
       CGPath(rect: CGRect(origin: .zero, size: box), transform: nil), nil)
     let set = CTFrameGetLines(frame) as? [CTLine] ?? []
     var origins = [CGPoint](repeating: .zero, count: set.count)

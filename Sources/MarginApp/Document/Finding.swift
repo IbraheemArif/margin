@@ -262,9 +262,11 @@ extension DocumentModel {
     let isAll = pages.count == packet.pages.count
     let title = isBlind ? words.unread(pages, isAll) : words.areScans(pages, isAll)
     let detail = isBlind ? words.unreadDetail(pages.count) : words.areScansDetail
-    // Once is enough for as long as Find is open.
-    if resay(Self.unreadPages, title, detail, button: nil) || saidUnread { return }
-    saidUnread = true
+    if resay(Self.unreadPages, title, detail, button: nil) { return }
+    // That a page can't be read is said once for as long as Find is open. That nothing was found on a scan is said of
+    // every word, because the next one may be the number that matters.
+    if isBlind, saidUnread { return }
+    if isBlind { saidUnread = true }
     say(title, detail, id: Self.unreadPages)
   }
 }

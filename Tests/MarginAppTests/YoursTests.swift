@@ -16,6 +16,7 @@ extension WindowTests {
       let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
       defer { hand.close() }
       hand.window.setContentSize(size)
+      Settled.opensYours = true
       let file = FileManager.default.temporaryDirectory.appending(path: "form-\(UUID().uuidString).pdf")
       try Papers.form().write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
@@ -36,7 +37,7 @@ extension WindowTests {
       // The paper has room between the column and the margin.
       let sheet = hand.desk.currentLayout.sheets[0].frame
       #expect(sheet.minX >= 0 && sheet.maxX + Measure.margin <= hand.desk.scrollView.frame.width + 1)
-      #expect(hand.press("Close"))
+      #expect(hand.press("Hide Yours"))
       #expect(hand.wait { stage.left == Measure.strip } && !model.yoursIsOpen && !Settled.opensYours)
       #expect(hand.press("Yours"))
       #expect(hand.wait { stage.left > Measure.strip } && Settled.opensYours)

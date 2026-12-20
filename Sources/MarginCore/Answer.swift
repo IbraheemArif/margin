@@ -3,7 +3,7 @@ import CoreGraphics
 /// What someone filled in: the value, and where it goes on the page.
 ///
 /// The core doesn't look for blanks and doesn't work out where letters go. Both come from whoever
-/// reads the form. It keeps them, draws them in pen blue and lets them be changed and cleared.
+/// reads the form. It keeps them, draws them and lets them be changed and cleared.
 public struct Answer: Equatable, Sendable, Codable {
   /// Letters that stand next to each other. A line has one run, a comb one for each square.
   public struct Run: Equatable, Sendable, Codable {
@@ -19,7 +19,7 @@ public struct Answer: Equatable, Sendable, Codable {
 
   public enum Place: Equatable, Sendable, Codable {
     /// `angle` is how far the baseline rises, in radians, for a page that was scanned crooked.
-    /// Letters are measured with `Lettering.font`.
+    /// Letters are measured with `Lettering.font` and the look of the answer.
     case letters([Run], size: CGFloat, angle: CGFloat)
     /// A check mark in this box.
     case tick(CGRect)
@@ -34,16 +34,20 @@ public struct Answer: Equatable, Sendable, Codable {
   public internal(set) var turn = QuarterTurn.none
   /// Whatever the caller calls the blank, to find it again after the work is restored.
   public var blank: String?
+  /// Like the form it was written in.
+  public var look: PrintLook?
 
-  public init(_ value: String, place: Place, area: CGRect, blank: String? = nil) {
+  public init(_ value: String, place: Place, area: CGRect, blank: String? = nil, look: PrintLook? = nil) {
     self.value = value
     self.place = place
     self.area = area
     self.blank = blank
+    self.look = look
   }
 
   var isUsable: Bool {
-    guard value.utf8.count <= Limits.textLength, (blank?.utf8.count ?? 0) <= Limits.nameLength
+    guard value.utf8.count <= Limits.textLength, (blank?.utf8.count ?? 0) <= Limits.nameLength,
+      look?.isUsable != false
     else { return false }
     switch place {
     case .letters(let runs, let size, let angle):

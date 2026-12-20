@@ -76,6 +76,13 @@ struct OptionStrip: View {
   }
 
   @ViewBuilder private var text: some View {
+    OptionButton(name: Words.current.tray.match, help: Words.current.tray.matchHelp, isOn: options.text.matches) {
+      options.text.matches.toggle()
+    } label: {
+      OptionLabel(text: Words.current.tray.match)
+    }
+    .fixedSize()
+    OptionDivider()
     SizeStepper(size: $options.text.size)
     OptionDivider()
     SwatchRow(swatches: swatches, chosen: $options.text.colour)

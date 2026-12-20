@@ -40,7 +40,8 @@ extension DocumentModel {
     guard let first = marks.first else { return shown }
     let colour = Self.common(marks.map { Swatch($0.ink) }) ?? nil
     if case .text(let note) = first.kind {
-      shown.text = TextOptions(size: Int(note.size.rounded()), colour: colour)
+      shown.text = TextOptions(
+        size: Int(note.size.rounded()), colour: note.look?.colour == nil ? colour : nil, matches: note.look != nil)
     } else {
       shown.draw.colour = colour
       shown.draw.width = Self.common(marks.compactMap(\.lineWidth))
@@ -80,6 +81,10 @@ extension DocumentModel {
       sayThereIsNoRoom(in: .text)
       return
     }
+    // What was chosen is meant that way from then on, and the rest goes on matching the page.
+    if new.text.matches != old.text.matches { (textSizeIsOwn, textColourIsOwn) = (false, false) }
+    if new.text.size != old.text.size { textSizeIsOwn = true }
+    if new.text.colour != old.text.colour { textColourIsOwn = true }
     // What is chosen for a new text is meant for the next one too.
     if marks.isEmpty || typing?.isNew == true { takeInHand(new, from: old) }
     if !marks.isEmpty { restyle(marks, from: old, to: new) }
@@ -119,6 +124,7 @@ extension DocumentModel {
       ? new.draw.colour : new.text.colour != old.text.colour ? new.text.colour : nil
     let width = new.draw.width != old.draw.width ? new.draw.width : nil
     let size = new.text.size != old.text.size ? CGFloat(new.text.size) : nil
+    if new.text.matches != old.text.matches { return match(marks, new.text.matches) }
     typingPace.rest()
     if typing?.target == .text, typedMark == nil, var mark = draft, let note = mark.note,
       let page = typing.flatMap({ page($0.page) })
@@ -145,6 +151,32 @@ extension DocumentModel {
       }
     }
   }
+
+  /// Gives texts the look of the print beside them, or the app's own again.
+  private func match(_ marks: [Mark], _ matches: Bool) {
+    func matched(_ mark: Mark, on page: Page) -> Mark {
+      guard let note = mark.note else { return mark }
+      var mark = mark
+      let place = CGPoint(x: note.frame.minX, y: note.frame.maxY - note.size * 0.7)
+      let style = matches ? printedStyle(at: place, on: page) : nil
+      let size = style.map { Self.size(like: $0.style) } ?? CGFloat(TextOptions().size)
+      mark.kind = .text(note.with(size: size, look: .some(style?.look), on: page.size))
+      return mark
+    }
+    if typing?.target == .text, typedMark == nil, let mark = draft, let page = typing.flatMap({ page($0.page) }) {
+      draft = matched(mark, on: page)
+      return
+    }
+    let gesture = stylePace.next()
+    change { packet in
+      for mark in marks {
+        guard let page = packet.page(with: mark.id), let note = matched(mark, on: page).note else { continue }
+        try packet.restyle(mark: mark.id, textSize: note.size, look: .some(note.look), during: gesture)
+      }
+    }
+  }
+
+  static func size(like style: PrintedStyle) -> CGFloat { min(max((style.size * 2).rounded() / 2, 6), 72) }
 
   /// Whether a text would still lie on its page. Smaller letters always may.
   private func hasRoom(for mark: Mark, ofSize size: Int) -> Bool {

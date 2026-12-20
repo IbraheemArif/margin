@@ -64,10 +64,32 @@ extension DocumentModel {
 
   /// Begins to type at a point, with the first line level with it.
   public func beginText(at point: CGPoint, on page: Page) {
-    let size = CGFloat(inHand.text.size)
-    let start = CGPoint(x: point.x, y: point.y + size * 0.7)
-    let text = Mark.text("", at: start, on: page, size: size)
-    type(in: Mark(text.kind, ink: inHand.text.colour?.ink), on: page.id, isNew: true)
+    let text = textMark("", beside: point, on: page)
+    type(in: text, on: page.id, isNew: true)
+  }
+
+  /// A text whose first line is level with a point. It looks like the print beside it, unless someone chose how.
+  func textMark(_ text: String, beside point: CGPoint, on page: Page) -> Mark {
+    let style = inHand.text.matches ? printedStyle(at: point, on: page) : nil
+    let size = textSizeIsOwn ? nil : style.map { Self.size(like: $0.style) }
+    let letters = size ?? CGFloat(inHand.text.size)
+    var look = style?.look
+    if textColourIsOwn { look?.colour = nil }
+    let start = CGPoint(x: point.x, y: point.y + letters * 0.7)
+    let mark = Mark.text(text, at: start, on: page, size: letters, look: look)
+    return Mark(mark.kind, ink: inHand.text.colour?.ink)
+  }
+
+  /// How it is printed near a point. Where something was whited out, what was there is the model, also if it was bold.
+  func printedStyle(at point: CGPoint, on page: Page) -> (style: PrintedStyle, look: PrintLook)? {
+    let words = texts.words(on: page)
+    let white = page.marks.last { $0.cover?.paper != nil && $0.frame.insetBy(dx: -3, dy: -3).contains(point) }
+    if let style = white.flatMap({ words.style(in: $0.frame) }) { return (style, style.look) }
+    guard var style = words.style(near: point) else { return nil }
+    let look = style.regularLook
+    // Beside a title nobody means to write another one.
+    if let usual = words.usualStyle, style.size > usual.size * 1.3 { style.size = usual.size }
+    return (style, look)
   }
 
   /// Goes on with text that is on the page.

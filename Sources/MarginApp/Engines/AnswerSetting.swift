@@ -4,8 +4,17 @@ import Foundation
 import MarginCore
 
 /// Works out where the letters of an answer go.
-enum AnswerSetting {
+struct AnswerSetting {
+  /// Of the letters, which are measured the way they will be drawn.
+  private let look: PrintLook?
+  /// As large as they get.
+  private let size: CGFloat
+
   static func placement(of text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
+    AnswerSetting(look: blank.look, size: min(blank.size ?? usualSize, usualSize)).place(text, in: blank, on: page)
+  }
+
+  private func place(_ text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
     let box = Upright(blank.area, turns: page.turn.count)
     switch blank.kind {
     case .tick:
@@ -19,7 +28,7 @@ enum AnswerSetting {
         return lines(text, in: box, isBlock: blank.kind == .block, writing: blank.writing)
       }
       let least = min(longest, Self.usualLength)
-      let needed = min(max(Self.width(text, Self.size) + 6, least), longest)
+      let needed = min(max(width(text, size) + 6, least), longest)
       let long = box.reaching(needed)
       var placed = lines(text, in: long, isBlock: false)
       placed.area = long.area
@@ -27,23 +36,23 @@ enum AnswerSetting {
     }
   }
 
-  private static let size: CGFloat = 13
+  private static let usualSize: CGFloat = 13
   private static let leastSize: CGFloat = 7
   /// What a blank that someone made is long before its words need more.
   static let usualLength: CGFloat = 200
 
-  private static func lines(_ text: String, in box: Upright, isBlock: Bool, writing: FormBlank.Writing? = nil)
+  private func lines(_ text: String, in box: Upright, isBlock: Bool, writing: FormBlank.Writing? = nil)
     -> PlacedAnswer
   {
     let room = box.size.width - 4
     let count = isBlock ? max(writing?.rows ?? Int(box.size.height / 24), 1) : 1
-    var size = writing.map { min(max($0.size, leastSize), Self.size) } ?? Self.size
+    var size = writing.map { min(max($0.size, Self.leastSize), self.size) } ?? self.size
     if !isBlock {
       // Small letters are a little wider than large ones made smaller, so this takes a few tries.
-      var width = Self.width(text, size)
+      var width = self.width(text, size)
       while width > room, size > Self.leastSize {
         size = max(size * min(room / width, 0.99), Self.leastSize)
-        width = Self.width(text, size)
+        width = self.width(text, size)
       }
     }
 
@@ -57,12 +66,12 @@ enum AnswerSetting {
     while number < count, isNewLine || !rest.isEmpty {
       let end = isBlock ? rest.firstIndex(where: \.isNewline) : nil
       let line = rest[..<(end ?? rest.endIndex)]
-      let part = Self.fitting(line, size, room, breaksWords: number == count - 1)
+      let part = fitting(line, size, room, breaksWords: number == count - 1)
       rest = rest.dropFirst(part.count)
       let height = box.size.height / CGFloat(count)
       // Just above the printed line, so that the tails of letters cross it as in handwriting.
       let foot = CGPoint(x: 2, y: (writing?.pitch ?? height) * CGFloat(count - 1 - number) + (writing?.foot ?? 3.6))
-      let set = Self.set(String(part), size)
+      let set = self.set(String(part), size)
       let from = isNewLine ? 0 : 1
       for index in from...max(part.utf16.count, from) where index <= part.utf16.count {
         let across = CTLineGetOffsetForStringIndex(set, index, nil)
@@ -84,7 +93,7 @@ enum AnswerSetting {
       remainder: String(rest))
   }
 
-  private static func fitting(
+  private func fitting(
     _ text: Substring, _ size: CGFloat, _ room: CGFloat, breaksWords: Bool
   ) -> Substring {
     guard width(String(text), size) > room + 0.01 else { return text }
@@ -96,10 +105,10 @@ enum AnswerSetting {
 
   /// For a line printed in parts, as `__/__/____` or `(___) ___-____`. What stands between two parts of an answer takes
   /// the writing on to the next one, and isn't written, because it is printed there already.
-  private static func parts(
+  private func parts(
     _ text: String, _ cells: [Upright], _ box: Upright, writing: FormBlank.Writing?
   ) -> PlacedAnswer {
-    let size = min(max(writing?.size ?? Self.size, leastSize), Self.size)
+    let size = min(max(writing?.size ?? self.size, Self.leastSize), self.size)
     let foot = writing?.foot ?? 3.6
     var pieces = [[Character]](repeating: [], count: cells.count)
     /// Before each letter and after the last one, how far into which part the writing is.
@@ -130,8 +139,10 @@ enum AnswerSetting {
       place: runs.isEmpty ? nil : .letters(runs, size: size, angle: box.angle), carets: carets, remainder: rest)
   }
 
-  private static func comb(_ text: String, _ cells: [Upright], _ box: Upright) -> PlacedAnswer {
-    let font = Lettering.font(ofSize: Self.size)
+  private func comb(_ text: String, _ cells: [Upright], _ box: Upright) -> PlacedAnswer {
+    // A letter fills a good half of its square.
+    let size = min(size, (cells.first?.size.height ?? 20) * 0.62)
+    let font = Lettering.font(ofSize: size, look)
     var runs: [Answer.Run] = []
     var carets: [CGRect] = []
     var rest = ""
@@ -139,7 +150,7 @@ enum AnswerSetting {
     for letter in text {
       let cell = cells[min(next, max(cells.count - 1, 0))]
       let foot = CGPoint(x: 0, y: (cell.size.height - CTFontGetCapHeight(font)) / 2)
-      let before = cell.caret(at: CGPoint(x: 3, y: foot.y), Self.size)
+      let before = cell.caret(at: CGPoint(x: 3, y: foot.y), size)
       carets += [CGRect](repeating: before, count: letter.utf16.count)
       // Nobody writes the spaces and dashes of a number into squares.
       guard letter.isLetter || letter.isNumber else { continue }
@@ -147,7 +158,7 @@ enum AnswerSetting {
         rest.append(letter)
         continue
       }
-      let width = Self.width(String(letter), Self.size)
+      let width = self.width(String(letter), size)
       runs.append(
         Answer.Run(
           String(letter), at: cell.seen(CGPoint(x: (cell.size.width - width) / 2, y: foot.y))))
@@ -160,21 +171,21 @@ enum AnswerSetting {
         cell.caret(
           at: CGPoint(
             x: isFull ? cell.size.width - 2 : 3,
-            y: (cell.size.height - CTFontGetCapHeight(font)) / 2), Self.size))
+            y: (cell.size.height - CTFontGetCapHeight(font)) / 2), size))
     }
     return PlacedAnswer(
-      place: runs.isEmpty ? nil : .letters(runs, size: Self.size, angle: box.angle),
+      place: runs.isEmpty ? nil : .letters(runs, size: size, angle: box.angle),
       carets: carets, remainder: rest)
   }
 
-  private static func set(_ text: String, _ size: CGFloat) -> CTLine {
+  private func set(_ text: String, _ size: CGFloat) -> CTLine {
     CTLineCreateWithAttributedString(
       NSAttributedString(
         string: text,
-        attributes: [.init(kCTFontAttributeName as String): Lettering.font(ofSize: size)]))
+        attributes: [.init(kCTFontAttributeName as String): Lettering.font(ofSize: size, look)]))
   }
 
-  private static func width(_ text: String, _ size: CGFloat) -> CGFloat {
+  private func width(_ text: String, _ size: CGFloat) -> CGFloat {
     CTLineGetTypographicBounds(set(text, size), nil, nil, nil)
   }
 }

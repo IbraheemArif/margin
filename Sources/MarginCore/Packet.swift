@@ -359,15 +359,20 @@ extension Packet {
   /// Changes the colour, the width of the line or the size of the letters, whichever are given.
   public mutating func restyle(
     mark id: Mark.ID, ink: Mark.Ink? = nil, width: CGFloat? = nil, textSize: CGFloat? = nil,
-    during gesture: Gesture? = nil
+    look: PrintLook?? = nil, during gesture: Gesture? = nil
   ) throws {
     guard let page = page(with: id), var mark = page[id] else { throw Problem.unusableMark }
     // A black area that is another colour would no longer be what it is.
     guard mark.cover == nil else { throw Problem.unusableMark }
     if let ink { mark.ink = ink }
     if let width { mark.width = width }
-    if let textSize, case .text(let note) = mark.kind {
-      mark.kind = .text(note.with(size: textSize, on: page.size))
+    if textSize != nil || look != nil, case .text(let note) = mark.kind {
+      mark.kind = .text(note.with(size: textSize, look: look, on: page.size))
+    }
+    // One of the inks takes the place of the colour that was matched.
+    if ink != nil, case .text(var note) = mark.kind, note.look?.colour != nil {
+      note.look?.colour = nil
+      mark.kind = .text(note)
     }
     let name = ink != nil && width == nil && textSize == nil ? "Change Colour" : "Change Style"
     try put(mark, on: page.id, named: name, during: gesture)
@@ -400,7 +405,7 @@ extension Packet {
   /// - Parameter area: The blank, if it is longer or shorter now.
   public mutating func setAnswer(
     of id: Mark.ID, to value: String, at place: Answer.Place, in area: CGRect? = nil,
-    during gesture: Gesture? = nil
+    look: PrintLook?? = nil, during gesture: Gesture? = nil
   ) throws {
     guard let page = page(with: id), var mark = page[id], var answer = mark.answer else {
       throw Problem.unusableMark
@@ -408,6 +413,7 @@ extension Packet {
     answer.value = value
     answer.place = place
     if let area { answer.area = area }
+    if let look { answer.look = look }
     // New places are for the page as it is seen now.
     answer.turn = .none
     mark.kind = .answer(answer)

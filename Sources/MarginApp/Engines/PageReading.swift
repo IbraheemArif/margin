@@ -8,11 +8,14 @@ public struct PageWord: Equatable, Sendable {
   public var area: CGRect
   /// Words with the same number stand on the same line.
   public var line: Int
+  /// How it is printed, if that is known.
+  public var style: PrintedStyle?
 
-  public init(_ text: String, in area: CGRect, line: Int) {
+  public init(_ text: String, in area: CGRect, line: Int, style: PrintedStyle? = nil) {
     self.text = text
     self.area = area
     self.line = line
+    self.style = style
   }
 }
 

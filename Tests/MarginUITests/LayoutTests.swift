@@ -199,17 +199,22 @@ struct LayoutTests {
   }
 
   @MainActor
-  @Test("A long name gets a second line, and the note the height for it")
+  @Test("What waits has one line, and a long name gets a second one once it is filled in")
   func noteHeights() {
     let measure = NoteMeasure()
-    func height(_ kind: MarginNote.Kind, _ title: String, _ detail: String? = nil, scale: CGFloat = 1) -> CGFloat {
+    func height(
+      _ kind: MarginNote.Kind, _ title: String, _ detail: String? = nil, scale: CGFloat = 1, isActive: Bool = false
+    )
+      -> CGFloat
+    {
       measure.height(
-        of: MarginNote(id: "a", kind: kind, title: title, detail: detail, anchor: 0), isActive: false, scale: scale)
+        of: MarginNote(id: "a", kind: kind, title: title, detail: detail, anchor: 0), isActive: isActive, scale: scale)
     }
-    #expect(height(.waiting, "City") == 34)
+    #expect(height(.waiting, "City") == 26 && height(.waiting, "City", isActive: true) == 34)
     #expect(height(.suggestion("Port Ellery"), "City") == 36)
-    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years") == 55)
+    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years") == 36)
+    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years", isActive: true) == 55)
     #expect(height(.heldPage(nil), "Page 3", "My notes") == 65)
-    #expect(height(.waiting, "City", scale: 1.45) > 40)
+    #expect(height(.waiting, "City", scale: 1.45) > 34)
   }
 }

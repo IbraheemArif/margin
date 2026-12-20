@@ -54,7 +54,8 @@ extension Mark {
       let box = note.turn.size(note.frame.size)
       context.concatenate(note.turn.placing(box, in: note.frame))
       context.textMatrix = .identity
-      let setter = Lettering.framesetter(note.text, size: note.size, colour: ink.colour)
+      let setter = Lettering.framesetter(
+        note.text, size: note.size, note.look, colour: note.look?.colour?.colour ?? ink.colour)
       let path = CGPath(rect: CGRect(origin: .zero, size: box), transform: nil)
       CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), path, nil), context)
     case .answer(let answer): draw(answer, in: context)
@@ -91,7 +92,8 @@ extension Mark {
         context.textPosition = .zero
         CTLineDraw(
           CTLineCreateWithAttributedString(
-            Lettering.attributed(run.text, size: size, colour: ink.colour)), context)
+            Lettering.attributed(
+              run.text, size: size, answer.look, colour: answer.look?.colour?.colour ?? ink.colour)), context)
         context.restoreGState()
       }
     case .tick(let box):

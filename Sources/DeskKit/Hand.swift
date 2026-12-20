@@ -31,6 +31,8 @@ public final class Hand {
     // What a test opens or closes isn't remembered by anything else.
     Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
     Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
+    // The same window every time, unless a test is about the column beside it.
+    Settled.opensYours = false
     unsafeWindow = controller.window ?? NSWindow()
     Self.putOutOfSight(window, size: size)
     window.orderBack(nil)
