@@ -110,6 +110,12 @@ public final class DocumentWindow: NSWindow {
       model.hurry()
       return true
     }
+    // A copy that is made now has what is being drawn or covered. Only Command-Z takes it back instead.
+    if event.type == .keyDown, event.modifierFlags.contains(.command),
+      event.modifierFlags.contains(.shift) || event.charactersIgnoringModifiers?.lowercased() != "z"
+    {
+      controller?.desk?.finishGesture()
+    }
     let keys: [NSEvent.SpecialKey] = [
       .delete, .backspace, .deleteForward, .upArrow, .downArrow, .leftArrow, .rightArrow,
     ]
@@ -237,7 +243,9 @@ public final class DocumentWindow: NSWindow {
   }
 
   @objc func undo(_ sender: Any?) {
-    if let field { field.undoManager?.undo() } else { controller?.model?.undo() }
+    if let field { return field.undoManager?.undo() ?? () }
+    // What is being done just now is the last thing, and all of it is taken back.
+    if controller?.desk?.callOffDrag() != true { controller?.model?.undo() }
   }
 
   @objc func redo(_ sender: Any?) {
@@ -249,7 +257,7 @@ public final class DocumentWindow: NSWindow {
     case #selector(undo(_:)):
       let packet = controller?.model?.packet
       item.title = (field == nil ? packet?.undoName : nil).map { "Undo \($0)" } ?? "Undo"
-      return field?.undoManager?.canUndo ?? (canChange && packet?.canUndo == true)
+      return field?.undoManager?.canUndo ?? (canChange && (packet?.canUndo == true || controller?.desk?.isHeld == true))
     case #selector(redo(_:)):
       let packet = controller?.model?.packet
       item.title = (field == nil ? packet?.redoName : nil).map { "Redo \($0)" } ?? "Redo"

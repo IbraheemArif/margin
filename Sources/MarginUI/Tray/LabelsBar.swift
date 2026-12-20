@@ -12,6 +12,9 @@ public struct PageLabels: Equatable, Sendable {
   public var style = Style.plain
   public var word: String
 
+  /// Nothing is put on the pages without a word.
+  public var saysSomething: Bool { kind == .numbers || word.contains { !$0.isWhitespace } }
+
   public init(_ kind: Kind, word: String = "") {
     self.kind = kind
     self.word = word
@@ -58,8 +61,10 @@ public struct LabelsBar: View {
           .onExitCommand(perform: onCancel)
           .onAppear { isFocused = true }
       }
-      MarginButton(words.all(pages), kind: .cream) { onPut(true) }
-      if labels.kind == .watermark, pages > 1 { MarginButton(words.one, kind: .outlineOnGreen) { onPut(false) } }
+      MarginButton(words.all(pages), kind: .cream) { onPut(true) }.disabled(!labels.saysSomething)
+      if labels.kind == .watermark, pages > 1 {
+        MarginButton(words.one, kind: .outlineOnGreen) { onPut(false) }.disabled(!labels.saysSomething)
+      }
       MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
     }
     .padding(Measure.panelPadding)

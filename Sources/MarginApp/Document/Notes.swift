@@ -71,6 +71,8 @@ extension DocumentModel {
     }
   }
   public var heldDetailCount: Int { packet.pages.reduce(0) { $0 + $1.blackoutCount } }
+  /// Whether something is covered that the app found, and not only what somebody saw.
+  private var hasFoundDetails: Bool { packet.pages.contains { $0.marks.contains { $0.blackout?.kind != nil } } }
   public var heldPageCount: Int { packet.heldBack.count - heldDetailCount }
 
   private var waitingFacts: [NoteFact] {
@@ -143,7 +145,10 @@ extension DocumentModel {
     if let headOfChoosing { return headOfChoosing }
     let words = Words.current.margin
     let count = waitingCount
-    let held = words.held(heldDetailCount, heldPageCount)
+    // The message about what was found is soon gone, and nobody may take that for all there is.
+    let held =
+      hasFoundDetails
+      ? words.heldAndFound(heldDetailCount, heldPageCount) : words.held(heldDetailCount, heldPageCount)
     // Only a form that is filled in is ready. Of a letter nobody knows that, nor of what wasn't read.
     guard count > 0 || knowsBlanks(on: Set(packet.pages.map(\.id))) else {
       let page = currentPage.flatMap { packet.index(of: $0) } ?? 0

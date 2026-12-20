@@ -91,6 +91,18 @@ struct PrivateKindsTests {
       ])
   }
 
+  @Test("The name over an address is found, and not whatever else stands over one")
+  func namesOverAddresses() async throws {
+    let pages = try Reader([
+      ["Statement", "Ines Corvane", "22 Quill Street, Floor 2"], ["Our Animal Clinic", "14 Alder Lane, Floor 2"],
+      ["Balance and Rent", "Paid to the clinic"],
+    ])
+    #expect(
+      try await pages.found() == [
+        "name Ines Corvane", "address 22 Quill Street, Floor 2", "address 14 Alder Lane, Floor 2",
+      ])
+  }
+
   @Test("With four times as many names it doesn't take three times as long")
   func timeForNames() async throws {
     let line = "and nobody in the room had anything to add to what was said there before"

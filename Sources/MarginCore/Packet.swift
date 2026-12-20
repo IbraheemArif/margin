@@ -290,13 +290,13 @@ extension Packet {
 
   /// Deletes pages for good, also some that were held back. Only undo brings them back. The file they came from still
   /// has them, because it is never changed.
-  public mutating func delete(pages ids: [Page.ID]) throws {
+  public mutating func delete(pages ids: [Page.ID], during gesture: Gesture? = nil) throws {
     let chosen = everyPage.filter { ids.contains($0.id) && !$0.isGone }.map(\.id)
     guard !chosen.isEmpty else { return }
     guard pages.contains(where: { !chosen.contains($0.id) }) else { throw Problem.lastPage }
     perform(
       chosen.count == 1 ? "Delete Page" : "Delete Pages", on: chosen.count == 1 ? chosen[0] : nil,
-      [.gone(chosen, true)])
+      [.gone(chosen, true)], during: gesture)
   }
 
   /// Puts back a page or uncovers an area, whichever has this identity. A page comes back where it

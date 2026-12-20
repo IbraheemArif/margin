@@ -405,6 +405,8 @@ public struct Words: Sendable {
     /// The same, when there is only one.
     public var oneHint: String
     public var held: @Sendable (_ details: Int, _ pages: Int) -> String?
+    /// The same while some of the details were found by the app. It stays for as long as they are covered.
+    public var heldAndFound: @Sendable (_ details: Int, _ pages: Int) -> String
     /// A page that is held back and has no words to call it by.
     public var heldPage: String
     public var ready: String
@@ -507,8 +509,14 @@ public struct Words: Sendable {
     public var hint: String
     public var hide: @Sendable (_ count: Int) -> String
     public var done: @Sendable (_ count: Int) -> String
+    public var readAgain: String
+    /// Nil if all of them could be looked through.
+    public var unread: @Sendable (_ pages: [Int]) -> String?
     public var none: String
-    public var lookYourself: String
+    /// Something was done on the pages while somebody looked at what was found.
+    public var outdated: String
+    public var outdatedMeans: String
+    public var noneMeans: String
   }
 
   public struct Labels: Sendable {

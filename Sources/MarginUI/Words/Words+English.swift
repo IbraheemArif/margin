@@ -73,7 +73,7 @@ extension Words {
       blackCover: "Black",
       blackHelp: "Anyone can see that something was covered",
       whiteOut: "White out",
-      whiteHelp: "Like the paper around it, to write something else there",
+      whiteHelp: "Covers it in the colour of the paper. What was there is not in the copy",
       options: { "Options for \($0)" },
       match: "Match",
       matchHelp: "Look like the print beside it: font, size and colour",
@@ -162,6 +162,13 @@ extension Words {
         guard !parts.isEmpty else { return nil }
         let sentence = "\(parts.joined(separator: " and ")) \(details + pages == 1 ? "is" : "are") held back."
         return sentence.prefix(1).uppercased() + sentence.dropFirst()
+      },
+      heldAndFound: { details, pages in
+        let parts = [
+          "\(details) \(details == 1 ? "detail" : "details")",
+          pages > 0 ? "\(pages) \(pages == 1 ? "page" : "pages")" : nil,
+        ].compactMap { $0 }
+        return "\(parts.joined(separator: ", ")) held back. Read it again."
       },
       heldPage: "A page",
       ready: "Nothing is waiting for you.",
@@ -344,8 +351,17 @@ extension Words {
       done: {
         $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
       },
-      none: "Nothing private was found.",
-      lookYourself: "Look through it yourself as well. Not everything is recognised."),
+      readAgain: "Read the pages once more. Not everything is recognised.",
+      unread: { pages in
+        guard !pages.isEmpty else { return nil }
+        let list = list(pages)
+        return
+          "\(list.prefix(1).uppercased() + list.dropFirst()) couldn’t be looked through. Read \(pages.count == 1 ? "it" : "them") yourself, and the others once more."
+      },
+      none: "Nothing was recognised as private.",
+      outdated: "The pages have changed.",
+      outdatedMeans: "Look for private details again. Nothing was blacked out.",
+      noneMeans: "That doesn’t mean that nothing is there. Read the pages yourself."),
     labels: Labels(
       numbers: "Page numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
       positions: {

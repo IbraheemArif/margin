@@ -29,35 +29,37 @@ public struct PDFKitReader: PageReading {
     if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
-    return file.withLentPage(index) { lent in
-      let content = lent.page
-      let text = (content.string ?? "") as NSString
-      var words: [PageWord] = []
-      var starts: [Int] = []
-      var last: CGRect?
-      var line = 0
-      for range in Self.words(in: text) {
-        guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else {
-          continue
+    let printed =
+      file.withLentPage(index) { lent -> [PageWord] in
+        let content = lent.page
+        let text = (content.string ?? "") as NSString
+        var words: [PageWord] = []
+        var starts: [Int] = []
+        var last: CGRect?
+        var line = 0
+        for range in Self.words(in: text) {
+          guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else {
+            continue
+          }
+          guard page.shows(box.applying(place)) else { continue }
+          // Measured before the page is turned, because lines run across it there.
+          if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX {
+            line += 1
+          }
+          last = box
+          words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
+          starts.append(range.location)
         }
-        guard page.shows(box.applying(place)) else { continue }
-        // Measured before the page is turned, because lines run across it there.
-        if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX {
-          line += 1
+        var styles = PrintedStyles(lent, read: styled)
+        for (index, start) in starts.enumerated() {
+          words[index].style = styles.style(at: start, height: words[index].area.height)
         }
-        last = box
-        words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
-        starts.append(range.location)
-      }
-      var styles = PrintedStyles(lent, read: styled)
-      for (index, start) in starts.enumerated() {
-        words[index].style = styles.style(at: start, height: words[index].area.height)
-      }
-      return words
-    } ?? []
+        return words
+      } ?? []
+    return printed + FieldWords.on(page)
   }
 
-  private static func words(in text: NSString) -> [NSRange] {
+  static func words(in text: NSString) -> [NSRange] {
     var ranges: [NSRange] = []
     var start = 0
     let spaces = CharacterSet.whitespacesAndNewlines
@@ -105,7 +107,14 @@ public struct PDFKitReader: PageReading {
           }
         } ?? nil
       }
-      if let places { found.places += places } else { found.unread.append(page.id) }
+      let inFields = FieldWords.on(page).places(on: page.id) {
+        search.places(in: $0, atMost: max(left - (places?.count ?? 0), 0))
+      }
+      if places != nil || !inFields.isEmpty {
+        found.places += (places ?? []) + inFields
+      } else {
+        found.unread.append(page.id)
+      }
     }
     return found
   }
@@ -135,6 +144,7 @@ public struct PDFKitReader: PageReading {
         }
       }
       found += here ?? []
+      found += FieldWords.on(page).places(on: page.id) { Self.ranges(of: wanted, in: $0) }
       // What was written here is on the page as well.
       found += page.marks.compactMap { mark in
         let said = mark.answer?.value ?? mark.note?.text

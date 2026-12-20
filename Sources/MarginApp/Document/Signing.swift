@@ -96,7 +96,7 @@ extension DocumentModel {
     }
     walk(order.map(\.step)) { [weak self] in
       let words = Words.current.margin
-      self?.sayDone(gesture, words.signed(lines.count, !dates.isEmpty), words.lookAtThem)
+      self?.sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem, in: gesture)
     }
   }
 

@@ -54,13 +54,12 @@ extension DocumentModel {
       )
     }
     endCropping()
-    let isDone = change(moves: true) { try $0.crop(Dictionary(uniqueKeysWithValues: areas)) }
+    let gesture = Packet.Gesture()
+    let isDone = change(moves: true) { try $0.crop(Dictionary(uniqueKeysWithValues: areas), during: gesture) }
     guard isDone else { return }
     go(to: page.id)
     let words = Words.current.pages
-    say(words.cropped(pages.count), words.croppedDetail, id: "cropped", button: words.undo) { [weak self] in
-      self?.undo()
-    }
+    sayDone(words.cropped(pages.count), words.croppedDetail, id: "cropped", in: gesture)
   }
 
   /// Shows all of some pages again.
