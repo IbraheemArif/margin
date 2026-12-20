@@ -189,6 +189,9 @@ extension WindowTests {
       let windows = Windows(engines: engines, person: Person(engines.keeper))
       let hand = Hand(windows)
       defer { hand.close() }
+      // As when the app is started.
+      Task { await windows.recents.update() }
+      #expect(hand.wait { hand.frame(of: self.line) != nil })
       #expect(hand.press(self.line))
       let state = hand.controller.state
       #expect(hand.wait { state.message?.title == "“Practice form.pdf” can’t be opened." })
