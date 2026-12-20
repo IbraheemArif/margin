@@ -104,9 +104,6 @@ public struct SavedColumn: View {
       ScrollViewReader { proxy in
         ScrollView(.vertical) {
           VStack(alignment: .leading, spacing: 18) {
-            if !things.contains(where: \.isSignature) {
-              section(words.signature) { addition(words.addSignature, onSign) }
-            }
             ForEach(groups) { group in
               section(group.id) {
                 ForEach(group.things) { thing in
@@ -117,6 +114,10 @@ public struct SavedColumn: View {
                   }
                   .id(thing.id)
                 }
+              }
+              // Where the signatures will be, so that nothing changes its place with the first one.
+              if group.id == words.today, !things.contains(where: \.isSignature) {
+                section(words.signature) { addition(words.addSignature, onSign) }
               }
             }
             if !things.contains(where: { $0.kind == .detail }) {

@@ -82,7 +82,9 @@ extension DocumentModel {
     let there = answer(in: place)?.answer
     let look = there.map(\.look) ?? blank.look
     var size = blank.size ?? AnswerSetting.usualSize
-    if case .letters(_, let letters, _)? = there?.place { size = letters }
+    // Before the first letter it says how large that will be, so that the number doesn't change under it.
+    let set = there?.place ?? engines.forms.placement(of: "1", in: blank, on: page).place
+    if case .letters(_, let letters, _)? = set { size = letters }
     let font = Lettering.font(ofSize: 12, look)
     let traits = CTFontGetSymbolicTraits(font)
     let matches = formLook == FormLook() && look == dressed(blank, on: page).look

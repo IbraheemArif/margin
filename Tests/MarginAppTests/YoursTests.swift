@@ -120,6 +120,24 @@ extension WindowTests {
     }
   }
 
+  @Test("The first signature comes where it was asked for, and the size over the tray is the one that is written with")
+  func placesStay() async throws {
+    try await withForm { hand in
+      let model = hand.model
+      #expect(hand.wait { hand.frame(of: "Add your signature") != nil })
+      let today = try #require(hand.frame(of: "Today, " + TodaysDate.spoken())).midY
+      #expect(today < hand.frame(of: "Add your signature")?.midY ?? 0)
+      model.person.add(Writing.signature.strokes)
+      hand.settle(0.3)
+      #expect(hand.frame(of: "Today, " + TodaysDate.spoken())?.midY == today)
+
+      hand.press(.tab)
+      let size = model.options.text.size
+      hand.type("Nora")
+      #expect(model.typing != nil && model.options.text.size == size)
+    }
+  }
+
   @Test("A saved thing that has no room in the blank stays where it is, and so does the person")
   func refusedThing() async throws {
     try await withForm { hand in
