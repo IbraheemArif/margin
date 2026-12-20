@@ -9,8 +9,8 @@ import Testing
 @testable import MarginApp
 
 extension WindowTests {
-  /// The slip with a finished copy on it.
-  @MainActor private func slip(_ desk: Desk) {
+  /// The last look with a finished copy on it.
+  @MainActor private func lastLook(_ desk: Desk) {
     desk.hand.command("s")
     #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
   }
@@ -32,11 +32,11 @@ extension WindowTests {
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
   }
 
-  @Test("A copy that takes a moment is saved once, says so on the slip, and leaves another sheet alone")
+  @Test("A copy that takes a moment is saved once, says so in the last look, and leaves another sheet alone")
   func slowSaving() async throws {
     try await Desk.work(.statement) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      self.slip(desk)
+      self.lastLook(desk)
       let place = desk.files.folder.appending(path: "Closed.pdf")
       let disk = DispatchSemaphore(value: 0)
       model.waitForDisk = { disk.wait() }
@@ -63,15 +63,15 @@ extension WindowTests {
       model.closeSheet()
       #expect(hand.wait { model.message?.title == "Saved as “Closed”." })
 
-      // If the slip is still there, it goes.
+      // If the last look is still there, it goes.
       model.waitForDisk = {}
-      self.slip(desk)
+      self.lastLook(desk)
       model.save(to: desk.files.folder.appending(path: "Again.pdf"), as: SaveChoice(password: "x"))
       #expect(hand.wait(20) { model.message?.title == "Saved as “Again”." } && model.sheet == nil)
     }
   }
 
-  @Test("A file that couldn't be saved is said on its slip, or asked about once that has gone")
+  @Test("A file that couldn't be saved is said in its last look, or asked about once that has gone")
   func savingFails() async throws {
     try await Desk.work(.statement) { desk in
       let (hand, model) = (desk.hand, desk.model)
@@ -79,7 +79,7 @@ extension WindowTests {
       defer { try? self.open(folder) }
       let place = folder.appending(path: "Mine.pdf")
       let choice = SaveChoice(password: "seven quiet harbours")
-      self.slip(desk)
+      self.lastLook(desk)
       model.save(to: place, as: choice)
       #expect(hand.wait(20) { model.lookProblem?.title == "It wasn’t saved." })
       #expect(model.copyToSend != nil && !model.isSaving && model.message == nil)
@@ -115,7 +115,7 @@ extension WindowTests {
       let folder = try self.closedFolder(desk)
       defer { try? self.open(folder) }
       let place = folder.appending(path: "Mine.pdf")
-      self.slip(desk)
+      self.lastLook(desk)
       model.save(to: place, as: SaveChoice(password: "x"))
       hand.press(.escape)
       #expect(hand.wait(20) { model.message?.kind == .question })
@@ -134,7 +134,7 @@ extension WindowTests {
       let (hand, model) = (desk.hand, desk.model)
       let folder = try self.closedFolder(desk)
       defer { try? self.open(folder) }
-      self.slip(desk)
+      self.lastLook(desk)
       let disk = DispatchSemaphore(value: 0)
       model.waitForDisk = { disk.wait() }
       model.save(to: folder.appending(path: "Mine.pdf"), as: SaveChoice(password: "x"))
@@ -195,7 +195,7 @@ extension WindowTests {
       let (hand, model, controller) = (desk.hand, desk.model, desk.hand.controller)
       var panel: NSSavePanel?
       controller.onPanel = { panel = $0 }
-      self.slip(desk)
+      self.lastLook(desk)
       controller.chooseWhereToSave()
       let choices = try #require(controller.saveChoices)
       let window = try #require(panel)
@@ -224,7 +224,7 @@ extension WindowTests {
       let controller = desk.hand.controller
       var panel: NSSavePanel?
       controller.onPanel = { panel = $0 }
-      self.slip(desk)
+      self.lastLook(desk)
       controller.chooseWhereToSave()
       let (choices, window) = (try #require(controller.saveChoices), try #require(panel))
       window.nameFieldStringValue = "Lease v1.2.pdf"

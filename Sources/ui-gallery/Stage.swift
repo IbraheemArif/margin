@@ -92,13 +92,9 @@ struct Stage: View {
         .offset(x: paperLeading, y: paperTop + CGFloat(index) * (792 + 16) * zoom)
     }
     let top = max(paperTop, bar + Measure.marginFoot)
-    MarginSheet(paperTop: paperTop - top) {
-      MarginColumn(
-        head: head, notes: notes, active: active, scroll: top - paperTop, onGo: { _ in }, onUse: { _ in },
-        onPutBack: { _ in })
+    if look == nil {
+      margin(top, paperTop)
     }
-    .frame(height: size.height - top - Measure.marginFoot)
-    .offset(x: paperLeading + paperWidth - Measure.arrowReach, y: top)
     PagesPlace(
       size: .usual,
       foot: PagesFoot(
@@ -115,12 +111,27 @@ struct Stage: View {
       .offset(x: paperLeading, y: bar)
   }
 
+  private func margin(_ top: CGFloat, _ paperTop: CGFloat) -> some View {
+    MarginSheet(paperTop: paperTop - top) {
+      MarginColumn(
+        head: head, notes: notes, active: active, scroll: top - paperTop, onGo: { _ in }, onUse: { _ in },
+        onPutBack: { _ in })
+    }
+    .frame(height: size.height - top - Measure.marginFoot)
+    .offset(x: paperLeading + paperWidth - Measure.arrowReach, y: top)
+  }
+
   @ViewBuilder private var sheets: some View {
     if let look {
-      Veil()
-      LastLook(state: look, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
-        .frame(width: size.width - 12, alignment: .trailing)
-        .offset(y: 58)
+      let top = Measure.bar + toolbar.height + Measure.marginFoot
+      let width = LastLook.width(besideMargin: Measure.margin(in: size))
+      LastLook(
+        margin: Measure.margin(in: size), paperTop: paperTop + toolbar.height - top, state: look, onSend: { _ in },
+        onSave: {},
+        onRetry: {}, onClose: {}
+      )
+      .frame(height: size.height - top - Measure.marginFoot)
+      .offset(x: min(paperLeading + paperWidth, size.width - 12 - width), y: top)
     }
     if let signature {
       Veil()

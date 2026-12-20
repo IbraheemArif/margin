@@ -37,6 +37,8 @@ public struct MarginSheet<Content: View>: View {
 /// The sheet with nothing on it. It is darkest at the fold, where the paper lies on it.
 struct MarginGround: View, Equatable {
   let paperTop: CGFloat
+  /// False where it is a part of something that has one shadow as a whole.
+  var casts = true
 
   var body: some View {
     let shape: UnevenRoundedRectangle = .roundedAtRight(Corner.margin)
@@ -62,7 +64,7 @@ struct MarginGround: View, Equatable {
     .clipShape(shape)
     .background {
       // It falls on the desk and not on the paper, which lies higher.
-      Color.clear.casting(CastShadow.margin, from: shape)
+      Color.clear.casting(casts ? CastShadow.margin : [], from: shape)
         .mask { Rectangle().padding(.vertical, -Self.shadow).padding(.trailing, -Self.shadow) }
     }
     .accessibilityHidden(true)

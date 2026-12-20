@@ -37,16 +37,19 @@ public struct BarGround: View {
 
 /// Dims the window behind a sheet, and closes the sheet when it is clicked.
 public struct Veil: View {
+  private let isClear: Bool
   private let onClose: (() -> Void)?
   @Themed private var theme
   @State private var press = DoublePress()
 
-  public init(onClose: (() -> Void)? = nil) {
+  /// - Parameter isClear: What lies behind is there to be read as well.
+  public init(isClear: Bool = false, onClose: (() -> Void)? = nil) {
+    self.isClear = isClear
     self.onClose = onClose
   }
 
   public var body: some View {
-    theme.veil
+    (isClear ? Color.clear : theme.veil)
       .contentShape(Rectangle())
       .onTapGesture { if !press.isSecond() { onClose?() } }
       // Escape and the sheet's own buttons do the same, and they have names.

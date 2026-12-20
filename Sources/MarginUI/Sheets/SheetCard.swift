@@ -34,7 +34,7 @@ private struct SheetCard: ViewModifier {
           .strokeBorder(Palette.shade.opacity(theme.increasesContrast ? 0.7 : 0.2).color, lineWidth: 1)
           .allowsHitTesting(false)
       }
-      .casting(CastShadow.slip, from: shape)
+      .casting(CastShadow.sheet, from: shape)
       .environment(\.colorScheme, .light)
       .accessibilityElement(children: .contain)
       .accessibilityAddTraits(.isModal)
@@ -45,17 +45,15 @@ private struct SheetCard: ViewModifier {
 struct SheetHeading: View {
   let title: String
   let detail: String
-  var type: DisplayType = .sheet
-  var spacing: CGFloat = 6
   @Themed private var theme
 
   var body: some View {
-    VStack(alignment: .leading, spacing: spacing) {
-      DisplayLine(title, type: type)
+    VStack(alignment: .leading, spacing: 6) {
+      DisplayLine(title, type: .sheet)
         .foregroundStyle(Palette.ink.color)
         .accessibilityAddTraits(.isHeader)
       Text(detail)
-        .font(.system(size: (type == .slip ? 13 : 13.5) * theme.textScale).monospacedDigit())
+        .font(.system(size: 13.5 * theme.textScale).monospacedDigit())
         .foregroundStyle(theme.paperSoft.color)
         .lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)

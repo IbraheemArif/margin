@@ -51,7 +51,7 @@ extension DocumentWindowController {
 
   /// The ways to look at the pages, and to find one's way among them.
   var card: CardContent {
-    let (words, index) = (Words.current.cards, Words.current.index)
+    let (words, index) = (Words.current.card, Words.current.index)
     let bookmark = model?.isBookmarked == true ? index.removeBookmark : index.addBookmark
     return CardContent(
       layouts: [
@@ -75,7 +75,7 @@ extension DocumentWindowController {
   private func item(
     _ id: String, _ symbol: String, art: IconArt? = nil, title: String? = nil
   ) -> CardItem {
-    let words = Words.current.cards
+    let words = Words.current.card
     let known = Self.actions[id].flatMap { NSApplication.shared.mainMenu?.item(doing: $0) }
     let asked = NSMenuItem(title: known?.title ?? "", action: Self.actions[id], keyEquivalent: "")
     let isEnabled = validateMenuItem(asked)

@@ -119,7 +119,7 @@ extension DocumentWindowController {
     // Nothing that has the keyboard has changed, so VoiceOver wouldn't say it by itself.
     if let item = card.all.first(where: { $0.id == state.lit }) {
       desk?.accessibility.say(
-        [item.title, item.isOn ? Words.current.cards.isOn : nil, item.detail].compactMap { $0 }.joined(separator: ", "))
+        [item.title, item.isOn ? Words.current.card.isOn : nil, item.detail].compactMap { $0 }.joined(separator: ", "))
     }
   }
 

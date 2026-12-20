@@ -652,7 +652,7 @@ extension WindowTests {
       second.model.send(aim: .save, only: [second.model.packet.pages[1].id])
       #expect(second.hand.wait(30) { second.model.copyToSend != nil })
       #expect(second.model.copyToSend?.pages.count == 1)
-      // The save panel is open by now, and lies over the slip.
+      // The save panel is open by now, and lies over the last look.
       keys.agree()
       second.keeper.openStore(.explain)
       #expect(second.hand.wait { second.model.heldDetailCount == 1 })

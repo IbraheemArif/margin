@@ -78,7 +78,7 @@ public final class DocumentModel {
   public internal(set) var aim = LastLook.Aim.send
   /// How far it is, if it takes a while.
   public internal(set) var lookProgress: LookProgress?
-  /// Why the copy on the slip couldn't leave.
+  /// Why the copy in the last look couldn't leave.
   public internal(set) var lookProblem: Words.Saying?
   public internal(set) var sentAt: Date?
 
@@ -121,7 +121,7 @@ public final class DocumentModel {
   @ObservationIgnored let links = PageLinks()
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
-  /// Someone picked up Fill or Sign, or something was filled in before.
+  /// Someone picked up Fill in or Sign, or something was filled in before.
   @ObservationIgnored var blanksAreAsked = false
   /// Somebody wants to fill something in, and looking for the places takes longer than anyone would notice.
   var looksForBlanks = false
@@ -169,7 +169,7 @@ public final class DocumentModel {
   var crooked: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
-  /// Copies that are being written into a file, also after their slip was closed.
+  /// Copies that are being written into a file, also after their last look was closed.
   var saves: [CheckedCopy.ID: Task<Void, Never>] = [:]
   /// Tools for developers make a slow disk here. It is called aside, before a copy is written.
   @ObservationIgnored var waitForDisk: @Sendable () -> Void = {}

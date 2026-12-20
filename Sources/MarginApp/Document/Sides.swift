@@ -8,7 +8,7 @@ import MarginUI
 struct MarginRule: Equatable {
   /// What lies in it now. Any of these opens it by itself.
   enum Reason: CaseIterable {
-    /// There are blanks, or Fill is in hand to make some.
+    /// There are blanks, or Fill in is in hand to make some.
     case form
     /// The person or somebody else wrote a note about a place on the pages. Highlights alone are no reason, or the
     /// paper would go aside under the hand that marks one after another.

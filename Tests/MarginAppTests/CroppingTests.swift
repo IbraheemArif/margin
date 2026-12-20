@@ -18,7 +18,7 @@ extension WindowTests {
     desk.model.crop(isEverywhere: false)
   }
 
-  private func slip(_ desk: Desk) throws -> CheckedCopy {
+  private func lastLook(_ desk: Desk) throws -> CheckedCopy {
     desk.hand.command("s")
     #expect(desk.hand.wait(40) { desk.model.sheet != .lastLook(.working) })
     return try #require(desk.model.copyToSend)
@@ -38,7 +38,7 @@ extension WindowTests {
       desk.model.showWhole([desk.pages[0].id])
       #expect(desk.marks().map(\.id) == [id])
       #expect(desk.hand.wait { desk.desk.margin.notes.contains { $0.detail == "Passport 5550104728" } })
-      let copy = try slip(desk)
+      let copy = try lastLook(desk)
       #expect(copy.report.blackAreas == 1 && copy.report.alsoWritten.isEmpty)
       #expect(copy.data.range(of: Data("5550104728".utf8)) == nil)
       let text = try #require(PDFDocument(data: copy.data)?.string)
@@ -55,7 +55,7 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.model.message?.title == offer })
       crop(desk, to: CGRect(x: 40, y: 250, width: 530, height: 200))
       #expect(desk.model.isSaid(SameElsewhere.id), "the name on page 2 is as much of a secret as before")
-      let copy = try slip(desk)
+      let copy = try lastLook(desk)
       #expect(copy.report.alsoWritten.map(\.page) == [2] && copy.report.blackAreas == 0)
       desk.model.leaveSheet()
       #expect(desk.model.message?.title == offer)

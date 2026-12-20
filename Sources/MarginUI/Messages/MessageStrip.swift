@@ -102,7 +102,7 @@ public struct MessageStrip: View {
     .fixedSize()
     .padding(EdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 9))
     .frame(minHeight: Measure.message)
-    .background { TrayPlate() }
+    .background { RaisedPlate() }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.message)

@@ -54,11 +54,11 @@ public struct ToolOptionsRow: View {
       }
     }
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(Words.current.tray.options(tool.name))
+    .accessibilityLabel(Words.current.tools.options(tool.name))
   }
 
   @ViewBuilder private var draw: some View {
-    let words = Words.current.tray
+    let words = Words.current.tools
     if tool == .shapes, shown.contains(.shape) {
       OptionGroup(name: words.shape) {
         ForEach(DrawShape.shapes) { shape in
@@ -88,7 +88,7 @@ public struct ToolOptionsRow: View {
   }
 
   private var lineStyle: some View {
-    let words = Words.current.tray
+    let words = Words.current.tools
     let (isDashed, fill) = (options.draw.isDashed, options.draw.fill)
     return MenuButton(
       name: words.lineStyle,
@@ -138,9 +138,9 @@ public struct ToolOptionsRow: View {
   }
 
   @ViewBuilder private var text: some View {
-    match(Words.current.tray.matchPage, Words.current.tray.matchHelp)
+    match(Words.current.tools.matchPage, Words.current.tools.matchHelp)
     letters {
-      let words = Words.current.tray
+      let words = Words.current.tools
       MenuButton(
         name: words.alignment, value: words.alignments(options.text.alignment), symbol: options.text.alignment.symbol
       ) {
@@ -163,7 +163,7 @@ public struct ToolOptionsRow: View {
 
   /// All answers on a form look alike, so where they stand and what is behind them isn't a choice.
   @ViewBuilder private var answers: some View {
-    match(Words.current.tray.matchForm, Words.current.tray.matchFormHelp)
+    match(Words.current.tools.matchForm, Words.current.tools.matchFormHelp)
     letters { EmptyView() }
   }
 
@@ -181,7 +181,7 @@ public struct ToolOptionsRow: View {
     FontChoice(font: $options.text.font)
     SizeStepper(size: $options.text.size)
     OptionDivider()
-    let words = Words.current.tray
+    let words = Words.current.tools
     OptionGroup(name: words.style) {
       OptionButton(name: words.bold, isOn: options.text.isBold) {
         options.text.isBold.toggle()
@@ -200,7 +200,7 @@ public struct ToolOptionsRow: View {
   }
 
   private var covering: some View {
-    let words = Words.current.tray
+    let words = Words.current.tools
     return OptionGroup(name: tool.name) {
       ForEach(BlackOutMode.allCases) { mode in
         let name = mode == .words ? words.wordsOnly : words.area
@@ -328,7 +328,7 @@ private struct FontChoice: View {
   @Themed private var theme
 
   var body: some View {
-    let words = Words.current.tray
+    let words = Words.current.tools
     OptionButton(name: words.font, isOn: false, action: show) {
       HStack(spacing: 5) {
         Text(font ?? words.ownFont).font(theme.font(.tool)).lineLimit(1).truncationMode(.tail)
@@ -344,7 +344,7 @@ private struct FontChoice: View {
   }
 
   private func show() {
-    let words = Words.current.tray
+    let words = Words.current.tools
     func choice(_ name: String) -> MenuAnchor.Item { .choice(name, isOn: font == name) { font = name } }
     let all = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
     let known = TextOptions.fonts.filter(all.contains)
@@ -388,7 +388,7 @@ private struct SwatchRow: View {
   @Binding var chosen: Swatch?
 
   var body: some View {
-    OptionGroup(name: Words.current.tray.colour) {
+    OptionGroup(name: Words.current.tools.colour) {
       ForEach(swatches) { swatch in
         SwatchButton(swatch: swatch, isOn: swatch.id == chosen?.id) { chosen = swatch }
       }
@@ -461,7 +461,7 @@ private struct SizeStepper: View {
   @Themed private var theme
 
   var body: some View {
-    let words = Words.current.tray
+    let words = Words.current.tools
     HStack(spacing: 0) {
       OptionButton(name: words.smaller, isOn: false) {
         step(-1)

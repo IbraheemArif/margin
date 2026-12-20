@@ -51,15 +51,15 @@ struct ThemeTests {
       ("tool in hand, at its foot", .white, Palette.plateFoot),
       ("hint", theme.soft, Palette.shade.opacity(0.2).over(Palette.bar)),
       ("chosen tool", Palette.ink, Palette.cream),
-      ("heading, second line and key on a card", theme.softOnMargin, Palette.tray),
-      ("the same under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.tray)),
-      ("a kind that stays, under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.tray)),
-      ("a kind that goes, under the pointer", theme.text, Palette.sage.opacity(0.25).over(Palette.tray)),
-      ("chosen option", theme.text, Palette.sage.opacity(0.2).over(Palette.tray)),
-      ("message's second line", theme.toolText, Palette.tray),
+      ("heading, second line and key on a card", theme.softOnRaised, Palette.raised),
+      ("the same under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.raised)),
+      ("a kind that stays, under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.raised)),
+      ("a kind that goes, under the pointer", theme.text, Palette.sage.opacity(0.25).over(Palette.raised)),
+      ("chosen option", theme.text, Palette.sage.opacity(0.2).over(Palette.raised)),
+      ("message's second line", theme.toolText, Palette.raised),
       ("cream button, pressed", Palette.ink, Palette.cream.mixed(with: Palette.ink, by: 0.14)),
       ("deep button", Palette.cream, Palette.deep),
-      ("deep button under the pointer", Palette.cream, Palette.deep.mixed(with: Palette.tray, by: 0.5)),
+      ("deep button under the pointer", Palette.cream, Palette.deep.mixed(with: Palette.raised, by: 0.5)),
       ("words on paper", Palette.ink, Palette.paper),
       ("soft words on paper", theme.paperSoft, Palette.paper),
       ("soft words at the foot of a sheet", theme.paperSoft, Palette.paperFoot),
@@ -78,7 +78,7 @@ struct ThemeTests {
 
   @Test("The focus ring can be seen on its ground")
   func focusContrast() {
-    for ground in [Palette.bar, Palette.desk, Palette.tray] {
+    for ground in [Palette.bar, Palette.desk, Palette.raised] {
       #expect(Ground.green.focus.contrast(on: ground) >= 3)
     }
     for ground in [Palette.paper, Palette.paperFoot] {
@@ -110,9 +110,9 @@ struct ThemeTests {
 
   @Test("Reduce Transparency mixes the same colour beforehand")
   func mixing() {
-    let mixed = Palette.sage.opacity(0.2).over(Palette.tray)
+    let mixed = Palette.sage.opacity(0.2).over(Palette.raised)
     #expect(mixed.alpha == 1)
-    #expect(abs(mixed.red - (Palette.tray.red * 0.8 + Palette.sage.red * 0.2)) < 0.0001)
+    #expect(abs(mixed.red - (Palette.raised.red * 0.8 + Palette.sage.red * 0.2)) < 0.0001)
   }
 
   @Test("Movements last as long as the design says")

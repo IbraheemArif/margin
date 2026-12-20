@@ -45,7 +45,7 @@ extension DocumentModel {
     }
   }
 
-  /// What there is to say to somebody with Fill in hand while no blank is known.
+  /// What there is to say to somebody with Fill in in hand while no blank is known.
   var aboutNoBlanks: String? {
     guard tool == .fill else { return nil }
     if looksForBlanks { return Words.current.margin.looksForBlanks }
@@ -571,7 +571,7 @@ extension DocumentModel {
     keepSoon()
   }
 
-  /// Makes a blank where someone clicked with Fill and none was found. If someone said before that
+  /// Makes a blank where someone clicked with Fill in and none was found. If someone said before that
   /// there is none, it is one again.
   public func addBlank(at point: CGPoint, on page: Page) {
     let ignored = blankChanges.ignored[page.id] ?? []

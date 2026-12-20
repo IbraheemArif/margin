@@ -190,6 +190,23 @@ struct LayoutTests {
     #expect(abs(width(letter, large, large: nil) - 690) < 0.01)
   }
 
+  @Test("The last look lies where the margin does, and inside the window if there is no room")
+  func placeOfTheLook() {
+    func place(_ right: CGFloat, _ margin: CGFloat, scroll: CGFloat = -24, _ width: CGFloat, _ height: CGFloat)
+      -> LookPlace
+    {
+      LookPlace(
+        paperRight: right, margin: margin, paperTop: 24, scroll: scroll, under: 154,
+        in: CGSize(width: width, height: height))
+    }
+    let usual = place(983, 296, 1440, 900)
+    #expect(usual.frame == CGRect(x: 983, y: 178, width: 340, height: 698) && usual.paperTop == 0)
+    #expect(place(1700, 400, 2505, 1303).frame.width == 400)
+    #expect(place(1300, 296, 1440, 900).frame.maxX == 1428)
+    #expect(place(592, 296, 900, 600).frame.maxX == 888)
+    #expect(place(983, 296, scroll: 300, 1440, 900).paperTop == -324)
+  }
+
   @Test("The gap a page left is between its neighbours")
   func gaps() {
     let layout = layout([letter, letter], zoom: 1)

@@ -95,7 +95,7 @@ struct ToolbarPart: View {
 
   private func hint(for model: DocumentModel) -> String? {
     if model.cropping != nil || model.labels != nil || model.hiding?.progress != nil { return nil }
-    return Words.current.tray.hints(model.litTool)
+    return Words.current.tools.hints(model.litTool)
   }
 
   @ViewBuilder private func options(_ tool: ToolbarTool, _ model: DocumentModel) -> some View {
@@ -152,9 +152,10 @@ struct EmptyPart: View {
       switch state.phase {
       case .empty, .document:
         EmptyWindow(
-          recents: state.recents, offersPractice: state.knowsRecents, accepts: DroppedFiles.kinds, onOpen: onOpen,
-          onPractice: onPractice,
-          onOpenRecent: onOpenRecent, onDrop: onDrop)
+          recents: state.recents, offersPractice: state.knowsRecents,
+          practicePicture: state.recents.isEmpty ? PracticePage.picture.map(Image.init(nsImage:)) : nil,
+          accepts: DroppedFiles.kinds, onOpen: onOpen, onPractice: onPractice, onOpenRecent: onOpenRecent,
+          onDrop: onDrop)
       case .opening(let name): OpeningNotice(name: name, onCancel: onCancel)
       case .locked: Color.clear
       }
@@ -195,6 +196,7 @@ private struct OpeningNotice: View {
 struct SheetPart: View {
   let state: WindowState
   let person: Person
+  let place: () -> DeskPlace?
   let onPassword: (URL, String) -> Void
   let onCancelPassword: () -> Void
   let onShare: (NSView?) -> Void
@@ -214,7 +216,7 @@ struct SheetPart: View {
         .transition(theme.arrival(y: 8))
       }
       if let model = state.model, let sheet = model.sheet {
-        Veil { if !model.hasInk { model.leaveSheet() } }
+        Veil(isClear: sheet.isLook) { if !model.hasInk { model.leaveSheet() } }
           .transition(.opacity)
         card(sheet, model)
       }
@@ -236,15 +238,17 @@ struct SheetPart: View {
   @ViewBuilder private func card(_ sheet: DocumentSheet, _ model: DocumentModel) -> some View {
     switch sheet {
     case .lastLook(let look):
+      let place = LookPlace(beside: place(), under: state.deskTop, in: state.size)
       LastLook(
-        state: look, aim: model.aim, progress: model.lookProgress, lines: model.lookLines,
-        problem: model.lookProblem, isSaving: model.isSaving, onSend: onShare, onSave: onSave, onPrint: onPrint,
-        onRetry: { model.send() }, onClose: { model.leaveSheet() }
+        margin: place.margin, paperTop: place.paperTop, state: look, aim: model.aim, progress: model.lookProgress,
+        lines: model.lookLines, problem: model.lookProblem, isSaving: model.isSaving, onSend: onShare, onSave: onSave,
+        onPrint: onPrint, onRetry: { model.send() }, onClose: { model.leaveSheet() }
       )
-      .padding(.top, Measure.bar + 6)
-      .padding([.trailing, .bottom], 12)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-      .transition(LastLook.transition(theme))
+      .frame(height: place.frame.height)
+      .offset(x: place.frame.minX, y: place.frame.minY)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      // It comes from the paper, as the margin does.
+      .transition(theme.arrival(x: -8))
     case .signature:
       SignaturePad(
         ink: model.padInk,
@@ -275,8 +279,45 @@ struct SheetPart: View {
   }
 }
 
+/// Where the last look lies: where the margin does, with its left edge at the paper's right edge and its top level with
+/// the first page at rest. If there is no room for that, it stays inside the window.
+struct LookPlace: Equatable {
+  let frame: CGRect
+  /// How wide the margin is in this window.
+  let margin: CGFloat
+  /// Where the paper beside it begins, from its top.
+  let paperTop: CGFloat
+
+  private static let edge: CGFloat = 12
+
+  @MainActor
+  init(beside place: DeskPlace?, under bars: CGFloat, in window: CGSize) {
+    self.init(
+      paperRight: (place?.left ?? 0) + (place?.marginLeft ?? window.width),
+      margin: place?.marginWidth ?? Measure.margin,
+      paperTop: place?.paperTop ?? 0, scroll: place?.scroll ?? 0, under: bars, in: window)
+  }
+
+  /// - Parameters:
+  ///   - paperTop: From the bars to the first page before anybody scrolls.
+  ///   - scroll: The point of the document at the top of the desk.
+  init(
+    paperRight: CGFloat, margin: CGFloat, paperTop: CGFloat, scroll: CGFloat, under bars: CGFloat, in window: CGSize
+  ) {
+    let width = min(LastLook.width(besideMargin: margin), window.width - 2 * Self.edge)
+    let top = bars + paperTop
+    frame = CGRect(
+      x: max(min(paperRight, window.width - Self.edge - width), Self.edge), y: top, width: width,
+      height: max(window.height - Measure.marginFoot - top, 0))
+    self.margin = margin
+    self.paperTop = -(scroll + paperTop)
+  }
+}
+
 extension DocumentSheet {
-  /// The slip stays the same slip while its state changes.
+  var isLook: Bool { if case .lastLook = self { true } else { false } }
+
+  /// The last look stays the same one while its state changes.
   fileprivate var kind: Int {
     switch self {
     case .lastLook: 0

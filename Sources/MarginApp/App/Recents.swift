@@ -10,9 +10,9 @@ import SwiftUI
 /// reach it.
 @MainActor
 final class Recents {
-  /// For the menu, which has room for more than the empty window.
+  /// For the menu.
   private(set) var documents: [Document] = []
-  /// For the empty window.
+  /// The same for the empty window, with their first pages.
   private(set) var papers: [RecentDocument] = []
   var onChange: () -> Void = {}
 
@@ -68,7 +68,7 @@ final class Recents {
     let left = Set(all.map(\.id))
     known = known.filter { left.contains($0.key) }
     documents = shown.map(\.document)
-    papers = shown.prefix(3).map { document, glance in
+    papers = shown.map { document, glance in
       RecentDocument(
         id: document.id.description, name: document.title,
         status: Self.status(of: document, glance), image: known[document.id]?.image,

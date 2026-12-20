@@ -106,7 +106,7 @@ extension Gallery {
       return VStack(spacing: 30) {
         ForEach(tools) { tool in
           Toolbar(
-            measure, lit: tool, hint: Words.current.tray.hints(tool), hasOptions: ToolOptionsRow.isFor(tool),
+            measure, lit: tool, hint: Words.current.tools.hints(tool), hasOptions: ToolOptionsRow.isFor(tool),
             onChoose: { _ in }
           ) {
             ToolOptionsRow(tool: tool, options: .constant(ToolOptions()), stamp: "PAID")
@@ -302,7 +302,7 @@ extension Gallery {
       HelpView(section: .constant(section), keys: keys, onReport: {})
     }
     let size = HelpView.size
-    try picture("help", size: CGSize(width: size.width * 2 + 24, height: size.height * 3 + 48)) {
+    try picture("help", size: CGSize(width: size.width * 2 + 24, height: size.height * 4 + 72)) {
       Grid(horizontalSpacing: 24, verticalSpacing: 24) {
         GridRow {
           help(.tools)
@@ -314,6 +314,8 @@ extension Gallery {
         }
         GridRow {
           help(.tools).environment(\.themeOverride, larger)
+        }
+        GridRow {
           help(.keys).environment(\.themeOverride, Theme(increasesContrast: true))
         }
       }

@@ -187,10 +187,10 @@ private struct MarginButtonFace<Label: View>: View {
       return (hovered ? Palette.plate.mixed(with: .white, by: 0.08) : Palette.plate).color
     case .deep:
       if pressed { return Palette.deep.mixed(with: Palette.shade, by: 0.4).color }
-      return (hovered ? Palette.deep.mixed(with: Palette.tray, by: 0.5) : Palette.deep).color
+      return (hovered ? Palette.deep.mixed(with: Palette.raised, by: 0.5) : Palette.deep).color
     case .outlineOnGreen:
-      if pressed { return theme.wash(Palette.shade, 0.2, on: Palette.tray) }
-      return hovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color
+      if pressed { return theme.wash(Palette.shade, 0.2, on: Palette.raised) }
+      return hovered ? theme.wash(Palette.line, 0.1, on: Palette.raised) : Palette.line.opacity(0).color
     case .outlineOnPaper:
       if pressed { return theme.wash(Palette.deep, 0.14, on: Palette.paper) }
       return hovered ? theme.wash(Palette.deep, 0.05, on: Palette.paper) : Palette.deep.opacity(0).color

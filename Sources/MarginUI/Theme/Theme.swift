@@ -35,7 +35,7 @@ public struct Theme: Equatable, Sendable {
 
   public var text: Tint { Palette.text }
   public var soft: Tint { increasesContrast ? Palette.text : Palette.soft }
-  public var softOnMargin: Tint { increasesContrast ? Palette.text : Palette.softOnMargin }
+  public var softOnRaised: Tint { increasesContrast ? Palette.text : Palette.softOnRaised }
   public var faint: Tint { increasesContrast ? Palette.soft : Palette.faint }
   public var toolText: Tint { increasesContrast ? Palette.text : Palette.toolText }
 

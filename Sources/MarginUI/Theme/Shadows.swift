@@ -31,13 +31,13 @@ public struct CastShadow: Hashable, Sendable {
   public static let thumb = [CastShadow(y: 3, blur: 9, strength: 0.5)]
   public static let lifted = [CastShadow(y: 2, blur: 5, strength: 0.4), CastShadow(y: 14, blur: 30, strength: 0.6)]
   public static let staying = [CastShadow(y: 1, blur: 2, strength: 0.3), CastShadow(y: 5, blur: 14, strength: 0.5)]
-  public static let recent = [
-    CastShadow(y: 2, blur: 3, strength: 0.4), CastShadow(y: 24, blur: 50, spread: -10, strength: 0.7),
-  ]
-  public static let tray = [
+  /// A small page on a warm ground.
+  static let small = [CastShadow(y: 1, blur: 2, strength: 0.22), CastShadow(y: 4, blur: 10, spread: -2, strength: 0.2)]
+  /// What lies over the window: a card from the bar, and messages.
+  public static let raised = [
     CastShadow(y: 3, blur: 8, strength: 0.35), CastShadow(y: 16, blur: 40, spread: -8, strength: 0.7),
   ]
-  public static let slip = [
+  public static let sheet = [
     CastShadow(y: 2, blur: 6, strength: 0.25), CastShadow(y: 40, blur: 90, spread: -12, strength: 0.75),
   ]
 }

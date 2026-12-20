@@ -83,7 +83,7 @@ extension DocumentModel {
           (part.places, part.held) = (places, held)
           let copy = try await aside { [part] in try part.copy() }
           guard !Task.isCancelled, let self else { return }
-          // As on the slip of a copy: a word that everybody uses is no reason to stop.
+          // As in the last look of a copy: a word that everybody uses is no reason to stop.
           if copy.report.alsoWritten.contains(where: { self.tells($0.text) }) { open.append(number + 1) }
           bytes += copy.data.count
           if bytes <= Self.mostHeld { part.data = copy.data }

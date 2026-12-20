@@ -18,7 +18,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The slip says what is left undone, and it can still be sent")
+  @Test("The last look says what is left undone, and it can still be sent")
   func attention() async throws {
     try await Desk.work(.form) { desk in
       desk.model.send()
@@ -40,7 +40,7 @@ extension WindowTests {
     }
   }
 
-  @Test("However much the slip has to say, its buttons can be reached in the smallest window")
+  @Test("However much the last look has to say, its buttons can be reached in the smallest window")
   func longSlip() async throws {
     try await Desk.work(.statement, size: Measure.smallestWindow) { desk in
       let (hand, model) = (desk.hand, desk.model)
@@ -60,7 +60,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The slip can be left with the pointer at any time, and says how far it is")
+  @Test("The last look can be left with the pointer at any time, and says how far it is")
   func leavingTheSlip() async throws {
     try await Desk.report(14) { desk in
       desk.model.add(
@@ -83,7 +83,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Of a document without blanks the slip doesn't say that none are left")
+  @Test("Of a document without blanks the last look doesn't say that none are left")
   func unknownBlanks() async throws {
     try await Desk.work(.statement) { desk in
       #expect(desk.desk.margin.head.title == "One page")
@@ -97,7 +97,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The slip names what a copy can't take along, also for some pages and for a locked file")
+  @Test("The last look names what a copy can't take along, also for some pages and for a locked file")
   func whatStaysBehind() async throws {
     try await Desk.work(.nothing) { desk in
       let document = try #require(PDFDocument(data: Papers.report(3)))
@@ -208,7 +208,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The copy is never saved over the original, and the slip says why")
+  @Test("The copy is never saved over the original, and the last look says why")
   func overOriginal() async throws {
     try await Desk.work(.statement) { desk in
       let before = try Data(contentsOf: desk.files.statement)
@@ -220,7 +220,7 @@ extension WindowTests {
       #expect(
         desk.model.lookProblem
           == Words.Saying("It wasn’t saved.", Problem.wouldReplaceSource.localizedDescription))
-      #expect(desk.model.message == nil, "nothing is said behind the slip")
+      #expect(desk.model.message == nil, "nothing is said behind the last look")
       // Another name can be chosen at once.
       let place = desk.files.folder.appending(path: "Another.pdf")
       desk.model.save(to: place)
@@ -310,7 +310,7 @@ extension WindowTests {
       let words = try #require(PDFDocument(url: place)?.page(at: 0)).string ?? ""
       #expect(!words.contains("Rental") && !words.contains("rent"), "\(words.prefix(60))")
 
-      // The second lock: whatever puts other work there, what is on the slip isn't it any more.
+      // The second lock: whatever puts other work there, what is in the last look isn't it any more.
       second.model.send(aim: .save)
       #expect(second.hand.wait(40) { second.model.copyToSend != nil })
       second.model.packet = second.model.file.packet
@@ -318,7 +318,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The ways to send it open at the button, and when one fails the slip says so")
+  @Test("The ways to send it open at the button, and when one fails the last look says so")
   func sharing() async throws {
     try await Desk.work(.form) { desk in
       desk.hand.command("s", .shift)
@@ -397,7 +397,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Files that are read while the slip is open are added once it is closed")
+  @Test("Files that are read while the last look is open are added once it is closed")
   func addingUnderTheSlip() async throws {
     try await Desk.work(.agreement) { desk in
       desk.hand.command("s", .shift)
@@ -476,8 +476,8 @@ extension WindowTests {
     }
   }
 
-  @Test("Sizes and pages, the way the slip says them")
-  func slipWords() {
+  @Test("Sizes and pages, the way the last look says them")
+  func lookWords() {
     #expect(DocumentModel.size(246_900) == "247 KB, fits in an email")
     #expect(DocumentModel.size(40) == "1 KB, fits in an email")
     #expect(DocumentModel.size(1_240_000) == "1.2 MB, fits in an email")
@@ -488,5 +488,44 @@ extension WindowTests {
     #expect(DocumentModel.pages([1, 2, 3, 4, 5]) == "5 pages")
     #expect(DocumentModel.held(2, 1) == "2 details, 1 page")
     #expect(DocumentModel.held(0, 0) == "Nothing")
+  }
+
+  @Test("The last look lies beside the first page, in the place of the margin, and a press on the paper leaves it")
+  func lookBesideThePaper() async throws {
+    for size in [CGSize(width: 1440, height: 900), CGSize(width: 2505, height: 1303)] {
+      for kind in [Desk.Kind.form, .statement] {
+        try await Desk.work(kind, size: size) { desk in
+          let (hand, model) = (desk.hand, desk.model)
+          hand.waitUntilSharp()
+          let paper = try #require(desk.desk.sheet(of: desk.pages[0].id)).frame
+          let corner = desk.desk.view.convert(CGPoint(x: paper.maxX, y: paper.minY), to: nil)
+          #expect(hand.press("Send a copy"))
+          #expect(hand.wait(20) { model.copyToSend != nil })
+          hand.settle(0.5)
+          let state = hand.controller.state
+          let place = LookPlace(beside: desk.desk.place, under: state.deskTop, in: state.size)
+          #expect(abs(place.frame.minY - (size.height - corner.y)) < 1 && place.paperTop == 0)
+          if corner.x + place.frame.width > size.width - 12 {
+            // A letter that has the usual window for itself leaves a little too little at its right.
+            #expect(place.frame.maxX == size.width - 12 && corner.x - place.frame.minX < 50)
+          } else {
+            #expect(abs(place.frame.minX - corner.x) < 1)
+          }
+          let save = try #require(hand.frame(of: "Save…"))
+          #expect(place.frame.insetBy(dx: 18, dy: 18).contains(save), "\(save) in \(place.frame)")
+          let close = try #require(hand.frame(of: "Close"))
+          #expect(abs(close.midX - (place.frame.maxX - 16)) < 1)
+          // In it nothing happens, and beside it one is back.
+          hand.settle(NSEvent.doubleClickInterval)
+          hand.click(CGPoint(x: place.frame.midX, y: place.frame.maxY - 150))
+          hand.settle(0.1)
+          #expect(model.sheet != nil)
+          hand.settle(NSEvent.doubleClickInterval)
+          hand.click(CGPoint(x: corner.x - 200, y: place.frame.midY))
+          hand.settle(0.1)
+          #expect(model.sheet == nil && model.copyToSend == nil)
+        }
+      }
+    }
   }
 }

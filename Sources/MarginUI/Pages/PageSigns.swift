@@ -30,7 +30,7 @@ struct PageSigns: View {
     }
     .padding(Measure.signPadding)
     .background {
-      shape.fill(Palette.tray.color)
+      shape.fill(Palette.raised.color)
       shape.strokeBorder(Palette.line.opacity(theme.increasesContrast ? 0.6 : 0.16).color, lineWidth: 1)
     }
     .casting([CastShadow(y: 1, blur: 3, strength: 0.35), CastShadow(y: 5, blur: 14, strength: 0.45)], from: shape)

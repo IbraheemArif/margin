@@ -78,7 +78,7 @@ private struct Chip: View {
         // Quieter by its weight alone. Any paler, and it can't be read on green.
         Text("\(kind.count)").font(theme.font(.second).monospacedDigit())
       }
-      .foregroundStyle((kind.isOn ? theme.text : isLit ? theme.toolText : theme.softOnMargin).color)
+      .foregroundStyle((kind.isOn ? theme.text : isLit ? theme.toolText : theme.softOnRaised).color)
       .fixedSize()
       .padding(.horizontal, 9)
     }

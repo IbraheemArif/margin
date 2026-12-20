@@ -25,6 +25,8 @@ final class WindowState {
   var knowsRecents = true
   var isFullScreen = false
   var size = Measure.openingWindow
+  /// Where the bars end and the desk begins, from the top of the window.
+  var deskTop = Measure.bar
   /// How large the person has text on their Mac, as the toolbar heard it.
   var textScale: CGFloat = 1
   /// How large everything in the toolbar is. Nil while there is none: without a document nothing could be done with it.

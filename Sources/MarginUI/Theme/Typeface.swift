@@ -94,12 +94,11 @@ enum HandFont {
 
 /// Margin Display at the sizes the design allows.
 public enum DisplayType: Sendable {
-  case margin, slip, sheet, empty
+  case margin, sheet, empty
 
   var size: CGFloat {
     switch self {
     case .margin: 28
-    case .slip: 35
     case .sheet: 33
     case .empty: 78
     }
@@ -109,7 +108,6 @@ public enum DisplayType: Sendable {
   var tracking: CGFloat {
     switch self {
     case .margin: -0.022
-    case .slip: -0.03
     case .sheet: -0.028
     case .empty: -0.038
     }
@@ -118,7 +116,6 @@ public enum DisplayType: Sendable {
   var lineHeight: CGFloat {
     switch self {
     case .margin: 1.08
-    case .slip: 1.02
     case .sheet: 1.05
     case .empty: 0.96
     }

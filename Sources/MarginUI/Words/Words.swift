@@ -6,13 +6,13 @@ import Foundation
 /// that language counts. To add one, copy `Words+English.swift`, translate it and add it to `all`.
 public struct Words: Sendable {
   public var bar: Bar
-  public var tray: Tray
+  public var tools: Tools
   public var pages: Pages
   public var margin: Margin
   public var elsewhere: Elsewhere
   public var look: Look
   public var saving: Saving
-  public var cards: Cards
+  public var card: Card
   public var hiding: Hiding
   public var labels: Labels
   public var splitting: Splitting
@@ -303,7 +303,7 @@ public struct Words: Sendable {
     public var saveHelp: String
   }
 
-  public struct Tray: Sendable {
+  public struct Tools: Sendable {
     public var tools: String
     /// Under their signs, so they are short.
     public var names: @Sendable (_ tool: ToolbarTool) -> String
@@ -460,7 +460,7 @@ public struct Words: Sendable {
     /// A page that is held back and has no words to call it by.
     public var heldPage: String
     public var ready: String
-    /// With Fill in hand, while pages are still looked through, and when nothing was found on any.
+    /// With Fill in in hand, while pages are still looked through, and when nothing was found on any.
     public var looksForBlanks: String
     public var noBlanks: String
     /// The page that is in view, on a document where nothing is to be filled in.
@@ -524,8 +524,8 @@ public struct Words: Sendable {
   }
 
   /// Page numbers, and a word that lies across every page.
-  /// On the cards that hang from the bar.
-  public struct Cards: Sendable {
+  /// On the card that hangs from *View* in the title bar.
+  public struct Card: Sendable {
     public var look: String
     public var goTo: String
     public var scroll: String
@@ -708,13 +708,17 @@ public struct Words: Sendable {
     public var explanation: String
     public var open: String
     public var openKey: String
-    /// Opens the form that the app draws itself, while there is nothing else to open.
+    /// Over the form that the app draws itself, for whoever has opened nothing yet.
+    public var newHere: String
+    /// What it is.
+    public var practiceLine: String
+    /// Opens it.
     public var practice: String
     public var drop: String
     /// While a file takes a moment, with its name.
     public var opening: @Sendable (String) -> String
+    /// Over what was open last.
     public var recents: String
-    public var emptyPlace: String
   }
 
   public struct Details: Sendable {
