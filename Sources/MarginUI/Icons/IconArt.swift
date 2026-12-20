@@ -7,6 +7,7 @@ public enum IconArt: String, CaseIterable, Sendable {
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
   case pages
+  case line, star, hexagon, bubble, more
 
   /// One line of an icon, and how it is drawn.
   struct Line: Sendable {
@@ -46,6 +47,13 @@ public enum IconArt: String, CaseIterable, Sendable {
         Line(data: ["M3.5 5.2h17M3.5 18.8h10"]),
         Line(data: ["M3.5 12h17"], width: 5.4, isCutSquare: true),
       ]
+    case .line: [Line(data: ["M4.5 19 19.5 5"])]
+    case .star:
+      [Line(data: ["m12 3.8 2.5 5.4 5.9.7-4.4 4 1.2 5.8L12 16.8l-5.2 2.9L8 13.9l-4.4-4 5.9-.7z"])]
+    case .hexagon: [Line(data: ["M8 5h8l4.4 7L16 19H8l-4.4-7z"])]
+    case .bubble:
+      [Line(data: ["M5.4 5h13.2c1.2 0 2 .8 2 2v7c0 1.2-.8 2-2 2h-8L6 20v-4h-.6c-1.2 0-2-.8-2-2V7c0-1.2.8-2 2-2z"])]
+    case .more: [Line(data: ["M6 12h.01M12 12h.01M18 12h.01"], width: 2.6)]
     case .pages:
       [Line(rect: CGRect(x: 3.6, y: 5, width: 7, height: 14)), Line(rect: CGRect(x: 13.4, y: 5, width: 7, height: 14))]
     case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]

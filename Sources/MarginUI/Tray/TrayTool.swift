@@ -49,6 +49,16 @@ public enum TrayTool: String, CaseIterable, Identifiable, Sendable {
 
 public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
   case pen, highlighter, arrow, box, circle
+  /// These are behind the last button of the row.
+  case line, star, hexagon, bubble
+
+  public static let first: [DrawShape] = [.pen, .highlighter, .arrow, .box, .circle]
+  public static let more: [DrawShape] = [.line, .star, .hexagon, .bubble]
+
+  /// Whether it has an inside that can be filled.
+  public var isClosed: Bool { [.box, .circle, .star, .hexagon, .bubble].contains(self) }
+  /// Whether its line can be dashed.
+  public var isShape: Bool { self != .pen && self != .highlighter }
 
   public var id: Self { self }
 
@@ -60,6 +70,10 @@ public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
     case .arrow: words.arrow
     case .box: words.box
     case .circle: words.circle
+    case .line: words.line
+    case .star: words.star
+    case .hexagon: words.hexagon
+    case .bubble: words.bubble
     }
   }
 
@@ -70,6 +84,10 @@ public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
     case .arrow: .arrow
     case .box: .box
     case .circle: .circle
+    case .line: .line
+    case .star: .star
+    case .hexagon: .hexagon
+    case .bubble: .bubble
     }
   }
 }
@@ -130,6 +148,8 @@ public struct DrawOptions: Equatable, Sendable {
   /// Nil if several marks are selected that differ, and the same for their colour.
   public var width: LineWidth?
   public var colour: Swatch?
+  public var isDashed = false
+  public var fill = TextOptions.Ground.none
 
   public init(shape: DrawShape = .pen, width: LineWidth? = .medium, colour: Swatch? = .rust) {
     self.shape = shape

@@ -185,6 +185,13 @@ final class InkLayer: CAShapeLayer {
     if options.shape == .box { lineJoin = .miter }
   }
 
+  /// Dashes and what it is filled with, which a line by hand has none of.
+  func style(like mark: Mark) {
+    lineDashPattern = mark.dashes.map { $0.map { NSNumber(value: Double($0)) } }
+    if lineDashPattern != nil { lineCap = .butt }
+    fillColor = mark.fill?.cgColour
+  }
+
   /// `path` is measured from the bottom left of the page.
   func show(_ path: CGPath, on page: CGSize) {
     var upright = CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: page.height)
@@ -215,6 +222,7 @@ extension Mark {
       for barb in arrowBarbs(from, to) { path.addLines(between: [to, barb]) }
     case .box(let rect): path.addRect(outline(in: rect))
     case .circle(let rect): path.addEllipse(in: outline(in: rect))
+    case .figure(let figure): return figure.path(in: outline(in: figure.rect))
     case .text, .answer, .signature, .blackout, .place: break
     }
     return path

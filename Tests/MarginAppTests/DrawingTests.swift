@@ -75,11 +75,48 @@ extension WindowTests {
       let mark = try #require(desk.marks().first)
       #expect(mark.width == desk.model.options.draw.lineWidth)
       switch (shape, mark.kind) {
-      case (.pen, .pen), (.arrow, .arrow), (.box, .box), (.circle, .circle):
+      case (.pen, .pen), (.arrow, .arrow), (.box, .box), (.circle, .circle), (.line, .line), (.star, .figure),
+        (.hexagon, .figure), (.bubble, .figure):
         #expect(mark.ink == .pencil)
       case (.highlighter, .highlighter): #expect(mark.ink == .yellow)
       default: #expect(Bool(false), "\(shape) made \(mark.kind)")
       }
+    }
+  }
+
+  @Test("A shape can be dashed and filled, before and after it is drawn, and is taken by its inside then")
+  func fillAndDashes() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("d")
+      desk.set {
+        $0.draw.shape = .bubble
+        $0.draw.fill = .yellow
+        $0.draw.isDashed = true
+      }
+      desk.hand.drag(from: desk.hand.onPage(0, 100, 200), to: desk.hand.onPage(0, 260, 320))
+      let mark = try #require(desk.marks().first)
+      #expect(mark.fill != nil && mark.dashes != nil && mark.spokenName == "Speech bubble")
+      #expect(desk.model.packet.undoName == "Draw Speech Bubble")
+      desk.hand.press(.escape)
+      desk.hand.click(desk.hand.onPage(0, 180, 250))
+      #expect(desk.model.selectedMark == mark.id, "its inside is a part of it")
+      #expect(desk.model.options.draw.fill == .yellow && desk.model.options.draw.isDashed)
+      desk.set { $0.draw.fill = .none }
+      desk.set { $0.draw.isDashed = false }
+      #expect(desk.marks().first?.fill == nil && desk.marks().first?.dashes == nil)
+      desk.hand.command("z")
+      desk.hand.command("z")
+      #expect(desk.marks().first == mark)
+      // It goes round with the page, and back.
+      desk.model.turnPages([desk.pages[0].id])
+      let turned = try #require(desk.marks().first)
+      #expect(abs(turned.frame.width - mark.frame.height) < 0.01)
+      desk.hand.command("z")
+      #expect(desk.marks().first == mark)
+      // A copy of it has the same.
+      desk.model.select(mark.id)
+      desk.hand.command("d")
+      #expect(desk.marks().count == 2 && desk.marks()[1].fill == mark.fill && desk.marks()[1].isDashed == true)
     }
   }
 

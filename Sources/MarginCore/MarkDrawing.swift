@@ -15,6 +15,15 @@ extension Mark.Ink {
 }
 
 extension Mark {
+  /// The lengths of the dashes and of what is between them. Nil if the line is whole.
+  public var dashes: [CGFloat]? {
+    guard isDashed == true else { return nil }
+    return switch kind {
+    case .line, .arrow, .box, .circle, .figure: [max(width * 3.2, 4), max(width * 2.2, 3)]
+    default: nil
+    }
+  }
+
   public func draw(in context: CGContext) {
     context.saveGState()
     defer { context.restoreGState() }
@@ -23,6 +32,16 @@ extension Mark {
     context.setStrokeColor(ink.colour)
     context.setFillColor(ink.colour)
     context.setLineWidth(width)
+    if let fill, let closed = closedPath {
+      context.setFillColor(fill.colour)
+      context.addPath(closed)
+      context.fillPath()
+      context.setFillColor(ink.colour)
+    }
+    if let dashes {
+      context.setLineCap(.butt)
+      context.setLineDash(phase: 0, lengths: dashes)
+    }
 
     switch kind {
     case .pen(let stroke):
@@ -43,6 +62,10 @@ extension Mark {
       context.strokePath()
     case .arrow(let tail, let tip):
       context.addLines(between: [tail, tip])
+      context.strokePath()
+      // The tip itself is always whole.
+      context.setLineDash(phase: 0, lengths: [])
+      context.setLineCap(.round)
       for barb in arrowBarbs(tail, tip) { context.addLines(between: [tip, barb]) }
       context.strokePath()
     case .box(let rect):
@@ -50,6 +73,10 @@ extension Mark {
       context.stroke(outline(in: rect))
     case .circle(let rect):
       context.strokeEllipse(in: outline(in: rect))
+    case .figure(let figure):
+      context.setLineJoin(.round)
+      context.addPath(figure.path(in: outline(in: figure.rect)))
+      context.strokePath()
     case .text(let note):
       let box = note.turn.size(note.frame.size)
       context.concatenate(note.turn.placing(box, in: note.frame))

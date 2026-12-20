@@ -14,6 +14,7 @@ extension Mark {
     case .arrow(let tail, let tip):
       ([tail, tip] + arrowBarbs(tail, tip)).bounds.insetBy(dx: -width / 2, dy: -width / 2)
     case .box(let rect), .circle(let rect): rect
+    case .figure(let figure): figure.rect
     case .text(let note): note.frame
     case .answer(let answer): answer.area
     case .signature(let placed): placed.frame
@@ -41,8 +42,11 @@ extension Mark {
       let nearest = zip(points, points.dropFirst()).map { point.distance(toSegment: $0, $1) }.min()
       return max((nearest ?? .infinity) - width / 2, 0)
     }
+    // What is filled can be taken anywhere.
+    if fill != nil, let closed = closedPath, closed.contains(point) { return 0 }
     switch kind {
     case .pen(let stroke), .highlighter(let stroke): return fromLine(stroke.points)
+    case .figure(let figure): return fromLine(figure.path(in: outline(in: figure.rect)).points)
     case .highlight(let words): return words.areas.map { $0.distance(to: point) }.min() ?? .infinity
     case .line(let a, let b): return fromLine([a, b])
     case .arrow(let tail, let tip):
@@ -66,6 +70,16 @@ extension Mark {
         })
     case .text(let note): return note.lineAreas.map { $0.distance(to: point) }.min() ?? .infinity
     case .answer, .signature, .blackout, .place: return frame.distance(to: point)
+    }
+  }
+
+  /// The middle of the line of a shape that can be filled.
+  public var closedPath: CGPath? {
+    switch kind {
+    case .box(let rect): CGPath(rect: outline(in: rect), transform: nil)
+    case .circle(let rect): CGPath(ellipseIn: outline(in: rect), transform: nil)
+    case .figure(let figure): figure.path(in: outline(in: figure.rect))
+    default: nil
     }
   }
 
@@ -177,6 +191,10 @@ extension Mark {
       mark.kind = .circle(
         resize(
           rect, handle, to: point, least: max(width * 2, 4), isFixed: keepingShape, on: page))
+    case .figure(var figure):
+      figure.rect = resize(
+        figure.rect, handle, to: point, least: max(width * 4, 8), isFixed: keepingShape, on: page)
+      mark.kind = .figure(figure)
     case .blackout(var blackout):
       blackout.area = resize(
         blackout.area, handle, to: point, least: 2, isFixed: keepingShape, on: page)
@@ -245,6 +263,9 @@ extension Mark {
     case .highlight(var words):
       words.turn = words.turn + turn
       mark.kind = .highlight(words)
+    case .figure(var figure):
+      figure.turn = figure.turn + turn
+      mark.kind = .figure(figure)
     case .text(var note):
       note.turn = note.turn + turn
       mark.kind = .text(note)
@@ -300,6 +321,9 @@ extension Mark {
     case .arrow(let a, let b): mark.kind = .arrow(from: move(a), to: move(b))
     case .box(let area): mark.kind = .box(rect(area))
     case .circle(let area): mark.kind = .circle(rect(area))
+    case .figure(var figure):
+      figure.rect = rect(figure.rect)
+      mark.kind = .figure(figure)
     case .text(var note):
       note.frame = rect(note.frame)
       mark.kind = .text(note)

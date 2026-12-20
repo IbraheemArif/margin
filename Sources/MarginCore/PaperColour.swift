@@ -15,6 +15,8 @@ public struct PaperColour: Equatable, Hashable, Sendable, Codable {
     self.blue = blue
   }
 
+  public var cgColour: CGColor { colour }
+
   var colour: CGColor {
     CGColor(
       srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)

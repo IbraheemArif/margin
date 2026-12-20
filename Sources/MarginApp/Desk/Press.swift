@@ -171,7 +171,7 @@ extension DeskController {
       switch model.inHand.draw.shape {
       case .pen: return .ink
       case .highlighter: return hand.startsHighlight ? .highlight : .ink
-      case .arrow, .box, .circle: return .shape
+      case .arrow, .box, .circle, .line, .star, .hexagon, .bubble: return .shape
       }
     case .blackOut: return hand.isBesidePage ? .cover : .nothing
     }

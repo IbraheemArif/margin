@@ -9,8 +9,9 @@ import Foundation
 ///
 /// Marks say what was under a black area, so this is as private as the document itself.
 public struct SavedWork: Codable, Equatable, Sendable {
-  /// The second one knows remarks in the margin. Work without any is still written the way the first one was.
-  public static let currentVersion = 2
+  /// The second one knows remarks in the margin, and the third one stars, hexagons and speech bubbles. Work without
+  /// any is still written the way it was before.
+  public static let currentVersion = 3
 
   public struct Source: Codable, Equatable, Sendable {
     public let digest: ContentDigest
@@ -89,7 +90,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
       case .text(let note): text += note.text.utf8.count
       case .answer(let answer): text += answer.value.utf8.count
       case .blackout(let blackout): text += blackout.text?.utf8.count ?? 0
-      case .line, .arrow, .box, .circle, .place: break
+      case .line, .arrow, .box, .circle, .figure, .place: break
       }
     }
     guard marks <= Limits.savedMarks, points <= Limits.savedPoints, text <= Limits.savedText else {
@@ -98,7 +99,9 @@ public struct SavedWork: Codable, Equatable, Sendable {
   }
 
   private static func version(for pages: [SavedPage]) -> Int {
-    pages.contains { $0.marks.contains { $0.remark != nil || $0.isPlace } } ? 2 : 1
+    let marks = pages.lazy.flatMap(\.marks)
+    if marks.contains(where: { if case .figure = $0.kind { true } else { false } }) { return 3 }
+    return marks.contains { $0.remark != nil || $0.isPlace } ? 2 : 1
   }
 
   init(sources: [Source], pages: [SavedPage]) {

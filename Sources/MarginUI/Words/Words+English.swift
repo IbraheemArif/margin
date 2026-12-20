@@ -43,6 +43,20 @@ extension Words {
       arrow: "Arrow",
       box: "Box",
       circle: "Circle",
+      line: "Line",
+      star: "Star",
+      hexagon: "Hexagon",
+      bubble: "Speech bubble",
+      moreShapes: "More shapes",
+      lineStyle: "Dashes and fill",
+      whole: "Whole line",
+      dashed: "Dashed line",
+      fills: {
+        [
+          "none": "Not filled", "white": "Filled white", "yellow": "Filled yellow", "green": "Filled green",
+          "blue": "Filled blue",
+        ][$0.rawValue] ?? ""
+      },
       shape: "Shape",
       width: "Width",
       thin: "Thin",

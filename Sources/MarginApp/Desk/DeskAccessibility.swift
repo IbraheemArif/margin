@@ -225,6 +225,12 @@ extension Mark {
     case .arrow: "Arrow"
     case .box: "Box"
     case .circle: "Circle"
+    case .figure(let figure):
+      switch figure.form {
+      case .star: "Star"
+      case .hexagon: "Hexagon"
+      case .bubble: "Speech bubble"
+      }
     case .text: "Text"
     case .answer: "Answer"
     case .signature: "Signature"

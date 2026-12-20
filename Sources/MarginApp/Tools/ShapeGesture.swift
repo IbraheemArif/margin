@@ -34,10 +34,14 @@ final class ShapeGesture: PointerGesture {
     let isMeant =
       switch kind {
       case .box(let rect), .circle(let rect): min(rect.width, rect.height) >= least
-      case .arrow(let tail, let tip): hypot(tip.x - tail.x, tip.y - tail.y) >= least
+      case .figure(let figure): min(figure.rect.width, figure.rect.height) >= least
+      case .arrow(let tail, let tip), .line(let tail, let tip): hypot(tip.x - tail.x, tip.y - tail.y) >= least
       default: false
       }
     mark = isMeant ? Mark(kind, ink: options.ink, width: options.lineWidth) : nil
+    mark?.isDashed = options.isDashed ? true : nil
+    mark?.fill = options.shape.isClosed ? options.fill.colour : nil
+    if let mark { layer.style(like: mark) }
     layer.show(mark?.linePath ?? CGMutablePath(), on: page.size)
   }
 
@@ -47,18 +51,18 @@ final class ShapeGesture: PointerGesture {
     on page: CGSize, width: CGFloat
   ) -> Mark.Kind {
     let (across, up) = (end.x - start.x, end.y - start.y)
-    if shape == .arrow {
-      guard flags.contains(.shift) else {
-        return .arrow(from: start, to: end.kept(on: page, inset: width / 2))
+    if shape == .arrow || shape == .line {
+      func drawn(to end: CGPoint) -> Mark.Kind {
+        shape == .line ? .line(from: start, to: end) : .arrow(from: start, to: end)
       }
+      guard flags.contains(.shift) else { return drawn(to: end.kept(on: page, inset: width / 2)) }
       let step = CGFloat.pi / 4
       let angle = (atan2(up, across) / step).rounded() * step
       let way = CGPoint(x: cos(angle), y: sin(angle))
       let length = min(
         hypot(across, up), room(from: start.x, along: way.x, to: page.width, inset: width / 2),
         room(from: start.y, along: way.y, to: page.height, inset: width / 2))
-      return .arrow(
-        from: start, to: CGPoint(x: start.x + way.x * length, y: start.y + way.y * length))
+      return drawn(to: CGPoint(x: start.x + way.x * length, y: start.y + way.y * length))
     }
     let isMiddle = flags.contains(.option)
     func limit(_ place: CGFloat, _ way: CGFloat, _ side: CGFloat) -> CGFloat {
@@ -77,7 +81,13 @@ final class ShapeGesture: PointerGesture {
     let rect = CGRect(
       x: corner.x, y: corner.y, width: size.width * (isMiddle ? 2 : 1),
       height: size.height * (isMiddle ? 2 : 1))
-    return shape == .box ? .box(rect) : .circle(rect)
+    return switch shape {
+    case .box: .box(rect)
+    case .star: .figure(Figure(.star, in: rect))
+    case .hexagon: .figure(Figure(.hexagon, in: rect))
+    case .bubble: .figure(Figure(.bubble, in: rect))
+    default: .circle(rect)
+    }
   }
 
   /// How far a line can go before it reaches the edge of the page.

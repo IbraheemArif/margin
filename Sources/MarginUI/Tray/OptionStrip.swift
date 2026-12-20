@@ -31,11 +31,17 @@ struct OptionStrip: View {
     let words = Words.current.tray
     if shown.contains(.shape) {
       OptionGroup(name: words.shape) {
-        ForEach(DrawShape.allCases) { shape in
+        ForEach(DrawShape.first) { shape in
           OptionButton(name: shape.name, isOn: options.draw.shape == shape) {
             options.draw.shape = shape
           } label: {
             Icon(shape.icon, size: theme.icon(19))
+          }
+        }
+        let other = DrawShape.more.first { $0 == options.draw.shape }
+        MenuButton(name: other?.name ?? words.moreShapes, art: other?.icon ?? .more, isOn: other != nil) {
+          DrawShape.more.map { shape in
+            .choice(shape.name, isOn: options.draw.shape == shape) { options.draw.shape = shape }
           }
         }
       }
@@ -48,6 +54,20 @@ struct OptionStrip: View {
             options.draw.width = width
           } label: {
             WidthSample(width: width)
+          }
+        }
+        if options.draw.shape.isShape {
+          MenuButton(
+            name: words.lineStyle, symbol: options.draw.isDashed ? "square.dashed" : "square",
+            isOn: options.draw.fill != .none || options.draw.isDashed
+          ) {
+            [
+              .choice(words.whole, isOn: !options.draw.isDashed) { options.draw.isDashed = false },
+              .choice(words.dashed, isOn: options.draw.isDashed) { options.draw.isDashed = true }, .divider,
+            ]
+              + TextOptions.Ground.allCases.map { fill in
+                .choice(words.fills(fill), isOn: options.draw.fill == fill) { options.draw.fill = fill }
+              }
           }
         }
       }
@@ -205,15 +225,18 @@ private struct OptionButton<Label: View>: View {
 /// Opens a short list of choices.
 private struct MenuButton: View {
   let name: String
-  let symbol: String
+  var symbol = ""
+  /// Instead of a symbol, one of our own pictures.
+  var art: IconArt?
+  var isOn = false
   let items: () -> [MenuAnchor.Item]
   @State private var menu = MenuAnchor()
 
   var body: some View {
-    OptionButton(name: name, isOn: false) {
+    OptionButton(name: name, isOn: isOn) {
       menu.show(items())
     } label: {
-      Image(systemName: symbol).font(.system(size: 14))
+      if let art { Icon(art, size: 19) } else { Image(systemName: symbol).font(.system(size: 14)) }
     }
     .background { MenuAnchorView(anchor: menu) }
   }

@@ -17,6 +17,8 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
     case arrow(from: CGPoint, to: CGPoint)
     case box(CGRect)
     case circle(CGRect)
+    /// A star, a hexagon or a speech bubble.
+    case figure(Figure)
     case text(TextNote)
     case answer(Answer)
     case signature(PlacedSignature)
@@ -45,6 +47,10 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
   /// What the person wrote beside it in the margin. It is theirs alone: nothing that draws, prints or exports a page
   /// knows about it.
   public var remark: String?
+  /// What a closed shape is filled with.
+  public var fill: PaperColour?
+  /// Nil in work that was kept before there were dashes.
+  public var isDashed: Bool?
 
   public init(_ kind: Kind, ink: Ink? = nil, width: CGFloat? = nil, id: UUID = UUID()) {
     self.id = id
@@ -190,6 +196,7 @@ extension Mark {
         (1...Limits.linesPerHighlight).contains(words.areas.count) && words.areas.allSatisfy(isArea)
       case .line(let a, let b), .arrow(let a, let b): a != b && isKnown(a) && isKnown(b)
       case .box(let rect), .circle(let rect): isArea(rect)
+      case .figure(let figure): isArea(figure.rect)
       case .text(let note): isArea(note.frame) && note.isUsable
       case .answer(let answer):
         isArea(answer.area) && answer.isUsable && answer.places.allSatisfy(isKnown)

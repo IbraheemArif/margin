@@ -498,7 +498,11 @@ extension Packet {
 
 extension Mark {
   /// The same mark once more, with an identity of its own.
-  public var twin: Mark { Mark(kind, ink: ink, width: width) }
+  public var twin: Mark {
+    var twin = Mark(kind, ink: ink, width: width)
+    (twin.fill, twin.isDashed) = (fill, isDashed)
+    return twin
+  }
 
   /// What it is called in the Edit menu, such as *Undo Draw Circle* and *Undo Move Circle*.
   fileprivate var menuName: (noun: String, adding: String) {
@@ -509,6 +513,12 @@ extension Mark {
     case .arrow: ("Arrow", "Draw Arrow")
     case .box: ("Box", "Draw Box")
     case .circle: ("Circle", "Draw Circle")
+    case .figure(let figure):
+      switch figure.form {
+      case .star: ("Star", "Draw Star")
+      case .hexagon: ("Hexagon", "Draw Hexagon")
+      case .bubble: ("Speech Bubble", "Draw Speech Bubble")
+      }
     case .text: ("Text", "Add Text")
     case .answer: ("Answer", "Fill In")
     case .signature: ("Signature", "Sign")

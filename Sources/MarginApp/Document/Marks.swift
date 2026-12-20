@@ -44,6 +44,9 @@ extension DocumentModel {
     } else {
       shown.draw.colour = colour
       shown.draw.width = Self.common(marks.compactMap(\.lineWidth))
+      shown.draw.isDashed = marks.allSatisfy { $0.dashes != nil }
+      shown.draw.fill = TextOptions.Ground.allCases.first { $0.colour == first.fill } ?? .none
+      shown.draw.shape = first.shape ?? (first.isHighlighter ? .highlighter : .pen)
     }
     return shown
   }
@@ -130,7 +133,9 @@ extension DocumentModel {
     }
     // Pressing a button again and again is one thing to undo, as typing a word is.
     let restyling = Restyling(
-      marks: Set(marks.map(\.id)), isSize: isSize, isWidth: width != nil, text: new.text.choices(since: old.text))
+      marks: Set(marks.map(\.id)), isSize: isSize, isWidth: width != nil, text: new.text.choices(since: old.text),
+      isFill: new.draw.fill != old.draw.fill,
+      isDash: new.draw.isDashed != old.draw.isDashed)
     let goesOn = stylePace.gesture.map(packet.goesOn) ?? false
     if self.restyling != restyling || !goesOn { stylePace.rest() }
     self.restyling = restyling
@@ -146,9 +151,20 @@ extension DocumentModel {
           try packet.restyle(
             mark: mark.id, ink: colour?.ink,
             width: mark.lineWidth == nil ? nil : width?.points(forHighlighter: mark.isHighlighter), during: gesture)
+          try refill(mark.id, from: old.draw, to: new.draw, in: &packet, during: gesture)
         }
       }
     }
+  }
+
+  /// Dashes and fill, for marks that can have them.
+  private func refill(
+    _ id: Mark.ID, from old: DrawOptions, to new: DrawOptions, in packet: inout Packet, during gesture: Packet.Gesture
+  ) throws {
+    guard new.isDashed != old.isDashed || new.fill != old.fill, var mark = packet.page(with: id)?[id] else { return }
+    if new.isDashed != old.isDashed { mark.isDashed = new.isDashed ? true : nil }
+    if new.fill != old.fill, mark.closedPath != nil { mark.fill = new.fill.colour }
+    if mark != packet.page(with: id)?[id] { try packet.replace(mark, named: "Change Style", during: gesture) }
   }
 
   /// Whether a text would still lie on its page. Smaller letters always may.
@@ -233,6 +249,7 @@ struct Restyling: Equatable {
   let isSize, isWidth: Bool
   /// Bold and then a ground are two things to undo, and a size that is pressed several times is one.
   let text: Set<TextChoice>
+  let isFill, isDash: Bool
 }
 
 extension DrawOptions {
@@ -271,6 +288,18 @@ extension Mark {
     }
   }
   /// Whether its colour can be changed.
+  /// The tool that draws one like it, if it is a shape.
+  var shape: DrawShape? {
+    switch kind {
+    case .line: .line
+    case .arrow: .arrow
+    case .box: .box
+    case .circle: .circle
+    case .figure(let figure): DrawShape(rawValue: figure.form.rawValue)
+    default: nil
+    }
+  }
+
   var hasStyle: Bool { isText || !isSolid && isLoose }
 
   /// The width in the options that comes nearest. Nil if it means nothing for this mark.

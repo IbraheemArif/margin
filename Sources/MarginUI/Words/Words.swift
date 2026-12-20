@@ -266,6 +266,16 @@ public struct Words: Sendable {
     public var arrow: String
     public var box: String
     public var circle: String
+    public var line: String
+    public var star: String
+    public var hexagon: String
+    public var bubble: String
+    public var moreShapes: String
+    /// Dashes, and what a shape is filled with.
+    public var lineStyle: String
+    public var whole: String
+    public var dashed: String
+    public var fills: @Sendable (TextOptions.Ground) -> String
     public var shape: String
     public var width: String
     public var thin: String
