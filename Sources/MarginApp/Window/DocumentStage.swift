@@ -282,9 +282,10 @@ final class DocumentStage: NSView {
 
   // MARK: VoiceOver
 
-  /// All pages at a glance lie over everything else, so nothing else is found then.
+  /// All pages at a glance lie over everything else, so nothing else is found then. Under one of our sheets nothing is.
   override func accessibilityChildren() -> [Any]? {
-    model.gridIsOpen ? [grid, messages] : super.accessibilityChildren()
+    if model.sheet != nil { return [] }
+    return model.gridIsOpen ? [grid, messages] : super.accessibilityChildren()
   }
 
   // MARK: Carrying pages out of the window

@@ -211,6 +211,7 @@ extension WindowTests {
       #expect(desk.hand.press("Delete"))
       desk.hand.settle(0.4)
       #expect(desk.model.signatureCount == 0 && desk.model.sheet == .signature(nil))
+      #expect(desk.hand.frame(of: "Turn") == nil, "what lies under a sheet is for nobody")
     }
   }
 }

@@ -141,7 +141,7 @@ extension WindowTests {
     }
   }
 
-  @Test("A page that is held back has no note in the margin, whose head still counts it")
+  @Test("A page that is held back has no note in the margin, whose head gives the reason for what it offers")
   func heldPage() async throws {
     try await Desk.work(.agreement) { desk in
       let third = desk.pages[2].id
@@ -149,7 +149,7 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.model.title(ofHeld: third) == "My notes" })
       desk.hand.settle(0.6)
       #expect(!desk.desk.margin.notes.contains { $0.id == third.uuidString })
-      #expect(desk.model.head.detail == "A page is held back.")
+      #expect(desk.model.heldPageCount == 1 && desk.model.head.detail == "Your signature is missing.")
       desk.model.putBack(third)
       #expect(desk.pages.count == 3)
     }

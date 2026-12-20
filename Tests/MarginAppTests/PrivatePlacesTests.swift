@@ -26,7 +26,7 @@ extension WindowTests {
     try await withPrivateDetails { hand in
       let (model, desk) = (hand.model, hand.desk)
       // It may have been in the small pages.
-      hand.command("p", .option)
+      hand.command("p", .control)
       model.beginHiding()
       #expect(hand.window.firstResponder === desk.view)
       #expect(hand.wait(20) { model.hiding?.progress == nil })

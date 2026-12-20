@@ -25,7 +25,7 @@ extension WindowTests {
       model.undo()
       // What somebody covered by hand was looked at.
       model.blackOut([Cover(area: CGRect(x: 60, y: 700, width: 80, height: 20))], on: desk.pages[0].id)
-      #expect(model.head.detail == "One detail is held back.")
+      #expect(model.heldDetailCount == 1 && model.head.detail == "Your signature is missing.")
     }
   }
 

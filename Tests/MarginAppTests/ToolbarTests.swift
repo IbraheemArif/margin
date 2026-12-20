@@ -68,7 +68,10 @@ extension WindowTests {
   func pressingTools() async throws {
     try await Desk.work(.agreement, hasSignature: true) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      #expect(model.litTool == .select)
+      // Its head offers Sign as well.
+      model.switchMargin()
+      #expect(model.litTool == .select && hand.wait { hand.desk.scrollView.frame.width > 0 && !model.marginIsOpen })
+      hand.settle(0.5)
       for tool in ToolbarTool.allCases where tool != .select && tool != .findPrivate {
         #expect(hand.press(tool.name), "\(tool)")
         #expect(model.litTool == tool, "\(tool)")
