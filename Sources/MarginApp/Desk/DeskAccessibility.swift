@@ -44,7 +44,7 @@ final class DeskAccessibility {
 
   private func sayWhatWasFound() {
     let hiding = model.hiding
-    if wasLooking, let hiding, hiding.progress == nil { say(Words.current.hiding.ready(hiding.covered.count)) }
+    if wasLooking, let hiding, hiding.progress == nil { say(Words.current.hiding.ready(hiding.covered.areaCount)) }
     wasLooking = hiding?.progress != nil
   }
 

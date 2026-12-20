@@ -7,6 +7,12 @@ import NaturalLanguage
 struct PrivatePlace: Equatable, Sendable {
   var kind: PrivateKind
   var place: FoundPlace
+
+  /// Whether another one of the same kind is a part of it.
+  func has(_ other: PrivatePlace) -> Bool {
+    kind == other.kind
+      && other.place.areas.allSatisfy { area in place.areas.contains { $0.insetBy(dx: -1, dy: -1).contains(area) } }
+  }
 }
 
 /// Finds what is private in a document: numbers, names, addresses and so on. All of it is done on this Mac.
@@ -70,12 +76,14 @@ struct PrivateKinds {
     for (page, pieces) in read {
       try Task.checkCancellation()
       let numbers = Set(try Piece.labelled(pieces, as: .number).map(\.id))
+      let across = try finder.acrossLines(pieces, on: page)
       for piece in pieces {
         try Task.checkCancellation()
         let ranges = finder.ranges(in: piece.text, isNumber: numbers.contains(piece.id))
-        found += piece.words.privatePlaces(ranges, on: page)
+        // The first line of an address is one by itself as well, and would be covered twice.
+        found += piece.words.privatePlaces(ranges, on: page).filter { place in !across.contains { $0.has(place) } }
       }
-      found += try finder.acrossLines(pieces, on: page)
+      found += across
     }
     for index in found.indices {
       guard let back = turns[found[index].place.page] else { continue }
@@ -347,7 +355,7 @@ struct PrivateKinds {
   }
 
   private static let namedNumber = finder(
-    #"(?i)\b(?:passport|licen[cs]e|iban|card|policy|account|acct|sin|ssn|nin|social (?:insurance|security)|health card|tax (?:id|file)|member(?:ship)?|case|claim)\b\.?\s*(?:(?:no|nr|num|number|id)\b\.?|#)?\s*:?\s*((?:[A-Z]{1,3}[ \-]?)?\d(?:[ \-]?\w*\d){3,})"#
+    #"(?i:\b(?:passport|licen[cs]e|iban|card|policy|account|acct|sin|ssn|nin|social (?:insurance|security)|health card|tax (?:id|file)|member(?:ship)?|case|claim)\b\.?\s*(?:(?:no|nr|num|number|id)\b\.?|#)?\s*:?\s*(?:(?:is|was)\s+)?)((?:[A-Z]{1,3}[ \-]?|[a-z]{1,3}(?=\d))?\d(?:[ \-]?\w*\d){3,})"#
   )
 
   /// A number that says what it is: *Passport 5550104728*. Without that word it could be a phone number.
