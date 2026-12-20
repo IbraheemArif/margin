@@ -160,6 +160,13 @@ extension Words {
         let sentence = "\(parts.joined(separator: " and ")) \(details + pages == 1 ? "is" : "are") held back."
         return sentence.prefix(1).uppercased() + sentence.dropFirst()
       },
+      heldAndFound: { details, pages in
+        let parts = [
+          "\(details) \(details == 1 ? "detail" : "details")",
+          pages > 0 ? "\(pages) \(pages == 1 ? "page" : "pages")" : nil,
+        ].compactMap { $0 }
+        return "\(parts.joined(separator: ", ")) held back. Read it again."
+      },
       heldPage: "A page",
       ready: "Nothing is waiting for you.",
       position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
@@ -341,8 +348,9 @@ extension Words {
       done: {
         $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
       },
-      none: "Nothing private was found.",
-      lookYourself: "Look through it yourself as well. Not everything is recognised."),
+      readAgain: "Now read the pages once more. Not everything private is recognised.",
+      none: "Nothing was recognised as private.",
+      noneMeans: "That doesn’t mean that nothing is there. Read the pages yourself."),
     labels: Labels(
       numbers: "Page numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
       positions: {

@@ -287,6 +287,7 @@ public final class DocumentModel {
     dropWhatIsGone(from: before.map(\.id))
     if let typedMark { draft = typedMark }
     followHeldBack()
+    followUndo()
     updateOffer()
     followLimits()
     followFound(isOtherPages: isOtherPages)
@@ -436,6 +437,8 @@ public final class DocumentModel {
   private struct Said {
     var message: MarginMessage
     var onAnswer: (MarginMessage.Answer) -> Void
+    /// The step that its button takes back.
+    var step: Packet.Gesture?
   }
 
   /// The id of whatever says that a change couldn't be made.
@@ -470,10 +473,26 @@ public final class DocumentModel {
     show(Notice(Words.Saying(title, detail), kind, id: id, button: button) { _ in action() })
   }
 
-  func show(_ notice: Notice) {
+  /// Says what was just done in one step, and offers to take it back. All of it goes as soon as that step isn't the
+  /// next one to be taken back: something else was done, or it was taken back already. If nothing came of the step,
+  /// there is nothing to say.
+  func sayDone(_ title: String, _ detail: String? = nil, id: String, in step: Packet.Gesture) {
+    guard packet.goesOn(step) else { return }
+    let notice = Notice(
+      Words.Saying(title, detail), .notice, id: id, button: Words.current.pages.undo
+    ) { [weak self] _ in self?.undo() }
+    show(notice, about: step)
+  }
+
+  /// Nobody may be offered to take back one thing and lose another.
+  private func followUndo() {
+    said.removeAll { said in said.step.map { !packet.goesOn($0) } ?? false }
+  }
+
+  func show(_ notice: Notice, about step: Packet.Gesture? = nil) {
     // What only said that something happened isn't said again later.
     said.removeAll { $0.message.id == notice.message.id || $0.message.isPassing }
-    said.append(Said(message: notice.message, onAnswer: notice.onAnswer))
+    said.append(Said(message: notice.message, onAnswer: notice.onAnswer, step: step))
   }
 
   func unsay(_ id: String) { said.removeAll { $0.message.id == id } }

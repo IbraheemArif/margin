@@ -40,12 +40,9 @@ extension DocumentModel {
   public func delete(pages ids: [Page.ID]) {
     endTyping()
     let count = ids.count
-    let before = packet.pages.count + packet.heldBack.count
-    change(moves: true) { try $0.delete(pages: ids) }
-    guard packet.pages.count + packet.heldBack.count != before else { return }
-    say(Words.current.pages.deleted(count), id: "deleted", button: Words.current.pages.undo) { [weak self] in
-      self?.undo()
-    }
+    let gesture = Packet.Gesture()
+    change(moves: true) { try $0.delete(pages: ids, during: gesture) }
+    sayDone(Words.current.pages.deleted(count), id: "deleted", in: gesture)
   }
 
   /// Adds an empty page after a page, or after the one in view, as large as that one is.

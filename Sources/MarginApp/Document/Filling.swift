@@ -357,7 +357,7 @@ extension DocumentModel {
     tool = .fill
     let gesture = Packet.Gesture()
     walk(all.compactMap { step(filling: $0.place, with: $0.value, during: gesture) }) { [weak self] in
-      self?.sayDone(Words.current.margin.filledIn(all.count))
+      self?.sayDone(Words.current.margin.filledIn(all.count), in: gesture)
     }
   }
 
@@ -372,9 +372,9 @@ extension DocumentModel {
   }
 
   /// Undo is offered with it, because nobody looked at each of them first.
-  func sayDone(_ title: String, _ detail: String? = nil) {
+  func sayDone(_ title: String, _ detail: String? = nil, in step: Packet.Gesture) {
     desk?.handChanged()
-    say(title, detail, id: "done", button: Words.current.pages.undo) { [weak self] in self?.undo() }
+    sayDone(title, detail, id: "done", in: step)
   }
 
   /// What the head of the margin offers to do at once.

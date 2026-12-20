@@ -36,10 +36,8 @@ extension DocumentModel {
     }
     guard isDone else { return }
     let words = Words.current.labels
-    say(
-      labels.kind == .numbers ? words.numbered(pages.count) : words.marked(pages.count), id: "labels",
-      button: Words.current.pages.undo
-    ) { [weak self] in self?.undo() }
+    sayDone(
+      labels.kind == .numbers ? words.numbered(pages.count) : words.marked(pages.count), id: "labels", in: gesture)
   }
 
   private static func number(

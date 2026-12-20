@@ -73,7 +73,7 @@ extension DocumentModel {
     guard !open.isEmpty else {
       endHiding()
       let words = Words.current.hiding
-      return say(words.none, words.lookYourself, id: "hiding")
+      return say(words.none, words.noneMeans, id: "hiding")
     }
     hiding?.found = open
     hiding?.progress = nil
@@ -165,9 +165,7 @@ extension DocumentModel {
     guard isDone else { return }
     desk?.handChanged()
     let words = Words.current.hiding
-    say(words.done(places.count), words.lookYourself, id: "hiding", button: Words.current.pages.undo) { [weak self] in
-      self?.undo()
-    }
+    sayDone(words.done(places.count), words.readAgain, id: "hiding", in: gesture)
   }
 
   /// What was written on the pages, also in blanks. A blank says what it asked for.

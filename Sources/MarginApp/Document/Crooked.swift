@@ -63,17 +63,17 @@ extension DocumentModel {
           if isDone { done.append(id) }
         } catch is CancellationError { return } catch { self?.show(error) }
       }
-      self?.sayStraightened(done, of: ids)
+      self?.sayStraightened(done, of: ids, in: gesture)
     }
   }
 
-  private func sayStraightened(_ done: [Page.ID], of ids: [Page.ID]) {
+  private func sayStraightened(_ done: [Page.ID], of ids: [Page.ID], in step: Packet.Gesture) {
     let words = Words.current.pages
     unsay(Self.straightened)
     guard !done.isEmpty else { return say(words.isStraight(ids.count), id: Self.straightened) }
     let left = packet.pages.filter(isCrooked).map(\.id)
     if left.isEmpty {
-      say(words.straightened(done.count), id: Self.straightened, button: words.undo) { [weak self] in self?.undo() }
+      sayDone(words.straightened(done.count), id: Self.straightened, in: step)
     } else {
       say(
         words.straightened(done.count), words.moreCrooked(left.count), id: Self.straightened,
