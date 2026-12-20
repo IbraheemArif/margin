@@ -30,7 +30,8 @@ struct PrivateKinds {
     var kind: PrivateKind?
   }
 
-  private var known: [Known]
+  private var known: [Known] { didSet { index = KnownWords(known) } }
+  private var index: KnownWords
   private var usesMoney = false
 
   static func places(
@@ -49,25 +50,26 @@ struct PrivateKinds {
     var finder = PrivateKinds(known: known + typedKnown)
     let texts = read.flatMap { $0.pieces.map(\.text) } + typed.map(\.text)
     finder.usesMoney = texts.contains { $0.contains(where: "$€£¥".contains) || !matches(Self.currency, in: $0).isEmpty }
+    try Task.checkCancellation()
     // Who was named once is found everywhere, also where nothing says that it is a name.
     // Alone on its line a name looks like any two words, and within its page like a name.
     let whole = read.map { $0.pieces.map(\.text).joined(separator: "\n") }
-    finder.known += await finder.names(
-      among: texts + whole, labelled: read.flatMap { Piece.labelled($0.pieces, as: .name) })
+    finder.known += try await finder.names(
+      among: texts + whole, labelled: read.flatMap { try Piece.labelled($0.pieces, as: .name) })
 
     var found: [PrivatePlace] = []
     for (page, pieces) in read {
       try Task.checkCancellation()
-      let numbers = Set(Piece.labelled(pieces, as: .number).map(\.id))
+      let numbers = Set(try Piece.labelled(pieces, as: .number).map(\.id))
       for piece in pieces {
+        try Task.checkCancellation()
         let ranges = finder.ranges(in: piece.text, isNumber: numbers.contains(piece.id))
-        found += ranges.compactMap { range, kind in
-          piece.words.places(on: page) { _ in [range] }.first.map { PrivatePlace(kind: kind, place: $0) }
-        }
+        found += piece.words.privatePlaces(ranges, on: page)
       }
-      found += finder.acrossLines(pieces, on: page)
+      found += try finder.acrossLines(pieces, on: page)
     }
     for item in typed {
+      try Task.checkCancellation()
       let kinds = item.kind.map { [$0] } ?? finder.ranges(in: item.text).map(\.1)
       // All of it goes. Whoever wrote something beside it can cover that by hand.
       guard let kind = kinds.first else { continue }
@@ -75,10 +77,14 @@ struct PrivateKinds {
         PrivatePlace(
           kind: kind, place: FoundPlace(page: item.page, areas: [item.area], text: item.text, mark: item.mark)))
     }
+    try Task.checkCancellation()
     return found
   }
 
-  init(known: [Known] = []) { self.known = known.filter { $0.text.count > 2 } }
+  init(known: [Known] = []) {
+    self.known = known.filter { $0.text.count > 2 }
+    index = KnownWords(self.known)
+  }
 
   // MARK: Words that belong together
 
@@ -110,11 +116,12 @@ struct PrivateKinds {
     enum Label { case name, number }
 
     /// What stands beside, over or under a word that says what it is, such as *Tenant* or *Account no.*
-    static func labelled(_ pieces: [Piece], as label: Label) -> [Piece] {
+    static func labelled(_ pieces: [Piece], as label: Label) throws -> [Piece] {
       let pattern = label == .name ? PrivateKinds.nameLabel : PrivateKinds.numberLabel
       var found: [Int: Piece] = [:]
       for (number, piece) in pieces.enumerated() where !PrivateKinds.matches(pattern, in: piece.text).isEmpty {
         guard piece.words.count <= 5 else { continue }
+        try Task.checkCancellation()
         let after = pieces.indices.contains(number + 1) ? pieces[number + 1] : nil
         if let after, after.words.first?.line == piece.words.first?.line, after.area.minX > piece.area.maxX {
           found[after.id] = after
@@ -133,53 +140,92 @@ struct PrivateKinds {
 
   /// What is private in a piece of text. No two of them overlap, and what is surer comes first.
   func ranges(in text: String, isNumber: Bool = false) -> [(NSRange, PrivateKind)] {
-    var found: [(NSRange, PrivateKind)] = []
-    func add(_ ranges: [NSRange], _ kind: PrivateKind) {
-      for range in ranges
-      where range.length > 0 && !found.contains(where: { NSIntersectionRange($0.0, range).length > 0 }) {
-        found.append((range, kind))
+    let parts = Self.parts(of: text)
+    guard parts.count > 1 else { return ranges(inPart: text, isNumber: isNumber) }
+    return parts.flatMap { part -> [(NSRange, PrivateKind)] in
+      // Whoever asked throws the rest away.
+      guard !Task.isCancelled else { return [] }
+      return ranges(inPart: (text as NSString).substring(with: part), isNumber: isNumber).map { range, kind in
+        (NSRange(location: part.location + range.location, length: range.length), kind)
       }
     }
-    add(Self.matches(Self.email, in: text), .email)
-    for item in known { add(Self.places(of: item.text, in: text), item.kind) }
+  }
+
+  /// An email address has at most 254 letters, and nothing else that is looked for is as long.
+  private static let longestWord = 300
+  /// More than fits on a line of any page.
+  private static let longestText = 2_000
+
+  /// Looking through one endless word takes four times as long when it is twice as long, so that a page made for it
+  /// could keep the app busy for minutes. It is looked through in parts. Only what stands across a cut is missed.
+  private static func parts(of text: String) -> [NSRange] {
+    let letters = text.utf16
+    guard letters.count > longestWord else { return [NSRange(location: 0, length: letters.count)] }
+    var parts: [NSRange] = []
+    // Where the part begins, where its last word does, and how far it was read.
+    var (start, word, place) = (0, 0, 0)
+    for letter in letters {
+      let isSpace = letter == 0x20 || (0x09...0x0D).contains(letter) || letter == 0xA0
+      if isSpace { word = place + 1 }
+      if !isSpace, !UTF16.isTrailSurrogate(letter) {
+        if place - word >= longestWord {
+          parts.append(NSRange(location: start, length: place - start))
+          (start, word) = (place, place)
+        } else if place - start >= longestText, word > start {
+          parts.append(NSRange(location: start, length: word - start))
+          start = word
+        }
+      }
+      place += 1
+    }
+    return parts + [NSRange(location: start, length: place - start)]
+  }
+
+  private func ranges(inPart text: String, isNumber: Bool) -> [(NSRange, PrivateKind)] {
+    var found = ApartRanges()
+    found.add(Self.matches(Self.email, in: text), .email)
+    for (kind, ranges) in index.places(in: text) { found.add(ranges, kind) }
+    // Everything else has a number in it, and most lines have none.
+    guard Self.hasNumber(text) else { return found.all }
     let dates = Self.dates(in: text)
     let long = Self.long(in: text)
-    add(Self.named(in: text), .number)
-    add(Self.amounts(in: text, isBare: usesMoney), .amount)
-    add(Self.phones(in: text).filter { phone in !dates.contains { Self.meet($0, phone) } }, .phone)
-    add(Self.addresses(in: text), .address)
-    add(long.filter { number in !dates.contains { Self.meet($0, number) } }, .number)
-    add(dates, .date)
+    found.add(Self.named(in: text), .number)
+    found.add(Self.amounts(in: text, isBare: usesMoney), .amount)
+    found.add(Self.phones(in: text).filter { phone in !dates.contains { Self.meet($0, phone) } }, .phone)
+    found.add(Self.addresses(in: text), .address)
+    found.add(long.filter { number in !dates.contains { Self.meet($0, number) } }, .number)
+    found.add(dates, .date)
     if isNumber || !Self.matches(Self.numberLabel, in: text).isEmpty {
-      add(Self.matches(#"(?<![\w$€£¥])(?=[\w\-/]*\d[\w\-/]*\d)[A-Za-z0-9][\w\-/]{3,}"#, in: text), .number)
+      found.add(Self.matches(Self.labelledNumber, in: text), .number)
     }
-    return found.sorted { $0.0.location < $1.0.location }
+    return found.all
   }
 
   /// What begins at the end of one line and goes on in the next.
-  private func acrossLines(_ pieces: [Piece], on page: Page.ID) -> [PrivatePlace] {
-    zip(pieces, pieces.dropFirst()).flatMap { first, second -> [PrivatePlace] in
+  private func acrossLines(_ pieces: [Piece], on page: Page.ID) throws -> [PrivatePlace] {
+    try zip(pieces, pieces.dropFirst()).flatMap { first, second -> [PrivatePlace] in
       let gap = first.area.minY - second.area.maxY
       guard first.words.last?.line != second.words.first?.line, gap > -4, gap < first.area.height * 1.4,
         second.area.minX < first.area.maxX
       else { return [] }
-      let both = first.words + second.words
+      try Task.checkCancellation()
       let edge = first.text.utf16.count
-      let there = ranges(in: both.map(\.text).joined(separator: " ")).filter { range, _ in
-        range.location < edge && range.upperBound > edge + 1
+      // Only what is near the end of the line can go on in the next one.
+      let start = max(edge - Self.longestWord, 0)
+      let near = (first.text as NSString).substring(from: start) + " " + second.text.prefix(Self.longestWord)
+      var there = ranges(in: near).map { (NSRange(location: $0.location + start, length: $0.length), $1) }
+        .filter { range, _ in range.location < edge && range.upperBound > edge + 1 }
+      // What the first line has by itself was found already.
+      if there.contains(where: { $0.1 == .date }) {
+        let alone = ranges(in: first.text).map(\.0).filter { $0.upperBound == edge }
+        there.removeAll { range, kind in kind == .date && alone.contains { $0.location <= range.location } }
       }
-      return there.compactMap { range, kind in
-        // What each line has by itself was found already.
-        let parts = [first.text, second.text].map { self.ranges(in: $0).map(\.0) }
-        let isWhole = parts[0].contains { $0.location <= range.location && $0.upperBound == edge }
-        guard kind != .date || !isWhole else { return nil }
-        return both.places(on: page) { _ in [range] }.first.map { PrivatePlace(kind: kind, place: $0) }
-      }
+      return (first.words + second.words).privatePlaces(there, on: page)
     }
   }
 
   static func ranges(of kind: PrivateKind, in text: String) -> [NSRange] {
-    if kind == .name { return names(in: text) }
+    if kind == .name { return names(in: text, with: NLTagger(tagSchemes: [.nameType])) }
     var finder = PrivateKinds()
     finder.usesMoney = true
     return finder.ranges(in: text).filter { $0.1 == kind }.map(\.0)
@@ -189,106 +235,127 @@ struct PrivateKinds {
 
   // MARK: Each kind
 
-  private static let email = #"(?i)[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}"#
-  private static let currency = #"\b(?:USD|CAD|EUR|GBP|CHF|AUD|dollars|euros|pounds)\b"#
+  // Each pattern is read once and not for every line. That took far longer than looking.
 
-  fileprivate static let numberLabel =
+  private static let email = finder(#"(?i)[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}"#)
+  private static let currency = finder(#"\b(?:USD|CAD|EUR|GBP|CHF|AUD|dollars|euros|pounds)\b"#)
+  private static let labelledNumber = finder(
+    #"(?<![\w$€£¥])(?=[\w\-/]*\d[\w\-/]*\d)[A-Za-z0-9][\w\-/]{3,}"#)
+
+  fileprivate static let numberLabel = finder(
     #"(?i)\b(?:accounts?|acct|iban|bic|swift|card|policy|member(?:ship)?|licen[cs]e|passport|sin|ssn|nin|social (?:insurance|security)|health (?:card|number)|tax (?:id|number|file)|customer|client|patient|employee|student|reference|ref|file|case|claim|invoice|order|booking|serial|registration)\b\.?\s*(?:no|nr|num|number|id|#|:)"#
-  fileprivate static let nameLabel =
+  )
+  fileprivate static let nameLabel = finder(
     #"(?i)^(?:(?:your|full|first|last|legal|print(?:ed)?)\s+)*(?:name|tenants?|landlords?|patient|applicant|client|customer|employee|employer|spouse|partner|guarantor|witness|signed(?: by)?|signature|bill(?:ed)? to|ship to|account holder|card ?holder|insured|beneficiary|prepared (?:by|for)|attention|attn|contact|provider|contractor|consultant|buyer|seller|owner|parent|guardian)(?:['’]s name)?(?:\s+(?:of|name)\b.*)?\s*:?$"#
+  )
 
   private static let month =
     #"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?|JANUARY|FEBRUARY|MARCH|APRIL|MAY|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER|JAN|FEB|MAR|APR|JUN|JUL|AUG|SEPT?|OCT|NOV|DEC|[Jj]anvier|[Ff]évrier|[Mm]ars|[Aa]vril|[Mm]ai|[Jj]uin|[Jj]uillet|[Aa]oût|[Ss]eptembre|[Oo]ctobre|[Nn]ovembre|[Dd]écembre|Januar|Februar|März|Mai|Juni|Juli|Oktober|Dezember|[Ee]nero|[Ff]ebrero|[Mm]arzo|[Aa]bril|[Mm]ayo|[Jj]unio|[Jj]ulio|[Aa]gosto|[Ss]eptiembre|[Oo]ctubre|[Nn]oviembre|[Dd]iciembre)"#
   private static let weekday = #"(?:(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?\.?,?\s+)?"#
 
-  private static func dates(in text: String) -> [NSRange] {
+  private static let dateFinders: [NSRegularExpression?] = {
     let day = #"\d{1,2}(?:st|nd|rd|th)?"#
-    let patterns = [
+    return [
       #"\b"# + weekday + day + #"\.?(?:\s*(?:to|and|–|-)\s*"# + day + #")?\s+(?:of\s+|de\s+)?"# + month
         + #"\b\.?,?(?:\s+(?:de\s+)?\d{4}\b)?"#,
       #"\b"# + weekday + month + #"\.?\s+"# + day + #"\b(?:\s*(?:to|–|-)\s*"# + day + #")?(?:,?\s+\d{4}\b)?"#,
       #"\b"# + month + #"\.?,?\s+\d{4}\b"#,
       #"(?<![\d.\-/])\d{4}([\-/.])\d{1,2}\1\d{1,2}(?![\d\-/])"#,
       #"(?<![\d.\-/])\d{1,2}([\-/.])\d{1,2}\1(?:\d{4}|\d{2})(?![\d\-/])"#,
-    ]
+    ].map(finder)
+  }()
+
+  private static func dates(in text: String) -> [NSRange] {
     var found: [NSRange] = []
-    for pattern in patterns {
-      found += matches(pattern, in: text).filter { range in !found.contains { meet($0, range) } }
+    for finder in dateFinders {
+      found += matches(finder, in: text).filter { range in !found.contains { meet($0, range) } }
     }
     return found
   }
 
+  private static let number = #"\d{1,3}(?:[,. ’']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"#
+  private static let amountAfterSign = finder(
+    #"(?:[-−(]\s?)?(?:(?:US|CA|C|A)?[$€£¥]|\b(?:USD|CAD|EUR|GBP|CHF|AUD))\s?[-−]?(?:"# + number + #")(?![\d])\)?"#)
+  private static let amountBeforeSign = finder(
+    #"(?<![\d.,])(?:"# + number + #")\s?(?:USD|CAD|EUR|GBP|CHF|AUD|dollars|euros|pounds|€|£)(?![A-Za-z])"#)
+  private static let bareAmount = finder(
+    #"(?<![\d.,\-/])[-−+(]?(?:\d{1,3}(?:[, ’']\d{3})+|\d+)[.,]\d{2}(?![\d%]|[.,\-/]\d|\s?%)\)?"#)
+
   /// - Parameter isBare: In a document about money, a number with two places after the point is an amount, such as in the
   ///   columns of a statement.
   private static func amounts(in text: String, isBare: Bool) -> [NSRange] {
-    let number = #"\d{1,3}(?:[,. ’']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"#
-    let names = #"(?:USD|CAD|EUR|GBP|CHF|AUD|dollars|euros|pounds|€|£)"#
-    var found = matches(
-      #"(?:[-−(]\s?)?(?:(?:US|CA|C|A)?[$€£¥]|\b(?:USD|CAD|EUR|GBP|CHF|AUD))\s?[-−]?(?:"# + number + #")(?![\d])\)?"#,
-      in: text)
-    found += matches(#"(?<![\d.,])(?:"# + number + #")\s?"# + names + #"(?![A-Za-z])"#, in: text)
-      .filter { range in !found.contains { meet($0, range) } }
-    guard isBare else { return found }
+    var found = matches(amountAfterSign, in: text)
+    for finder in [amountBeforeSign] + (isBare ? [bareAmount] : []) {
+      found += matches(finder, in: text).filter { range in !found.contains { meet($0, range) } }
+    }
     return found
-      + matches(#"(?<![\d.,\-/])[-−+(]?(?:\d{1,3}(?:[, ’']\d{3})+|\d+)[.,]\d{2}(?![\d%]|[.,\-/]\d|\s?%)\)?"#, in: text)
-      .filter { range in !found.contains { meet($0, range) } }
   }
+
+  private static let phoneDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
+  private static let usualPhone = finder(
+    #"(?<![\d\-])(?:\+\d{1,3}[ .\-]?)?(?:\(\d{2,4}\) ?|\d{3}[ .\-])\d{3}[ .\-]\d{4}(?![\d\-])"#)
+  /// Cards, accounts and identity numbers have parts that the Mac takes for a phone number.
+  private static let noPhone = finder(
+    #"\d{4}[ \-]\d{4}[ \-]\d{4}|\b\d{3}-\d{2}-\d{4}\b|\b[A-Z]{2}\d{2} [A-Z0-9]{4} (?:\d{4} ?)+\d*"#)
 
   /// The Mac knows those of every country, and not those that are made up or written in a way of their own.
   private static func phones(in text: String) -> [NSRange] {
-    let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.phoneNumber.rawValue)
-    let known = (detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range) ?? [])
-      .filter { (7...15).contains(digits($0, in: text)) }
-    let usual = matches(
-      #"(?<![\d\-])(?:\+\d{1,3}[ .\-]?)?(?:\(\d{2,4}\) ?|\d{3}[ .\-])\d{3}[ .\-]\d{4}(?![\d\-])"#, in: text)
-    let all = known + usual.filter { range in !known.contains { meet($0, range) } }
-    // Cards, accounts and identity numbers have parts that the Mac takes for a phone number.
-    let cards = matches(
-      #"\d{4}[ \-]\d{4}[ \-]\d{4}|\b\d{3}-\d{2}-\d{4}\b|\b[A-Z]{2}\d{2} [A-Z0-9]{4} (?:\d{4} ?)+\d*"#, in: text)
+    let known = matches(phoneDetector, in: text).filter { (7...15).contains(digits($0, in: text)) }
+    let all = known + matches(usualPhone, in: text).filter { range in !known.contains { meet($0, range) } }
+    let cards = all.isEmpty ? [] : matches(noPhone, in: text)
     return all.filter { range in !cards.contains { meet($0, range) } }
   }
 
+  private static let longFinders = [
+    #"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"#,
+    #"(?<![\d.,])\d(?:[ \-–]?\d){7,}(?![\d.,]*\d)"#, #"\b\d{3}[ \-]\d{2,3}[ \-]\d{3,4}\b"#,
+    #"\b[xX*•]{2,}[ \-]?\d{3,6}\b"#,
+  ].map(finder)
+
   /// Accounts, cards and identity numbers: long, however they are parted, or with letters like an IBAN.
   private static func long(in text: String) -> [NSRange] {
-    var found = matches(#"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b"#, in: text)
-    for pattern in [
-      #"(?<![\d.,])\d(?:[ \-–]?\d){7,}(?![\d.,]*\d)"#, #"\b\d{3}[ \-]\d{2,3}[ \-]\d{3,4}\b"#,
-      #"\b[xX*•]{2,}[ \-]?\d{3,6}\b"#,
-    ] { found += matches(pattern, in: text).filter { range in !found.contains { meet($0, range) } } }
+    var found: [NSRange] = []
+    for finder in longFinders {
+      found += matches(finder, in: text).filter { range in !found.contains { meet($0, range) } }
+    }
     return found
   }
 
+  private static let namedNumber = finder(
+    #"(?i)\b(?:passport|licen[cs]e|iban|card|policy|account|acct|sin|ssn|nin|social (?:insurance|security)|health card|tax (?:id|file)|member(?:ship)?|case|claim)\b\.?\s*(?:(?:no|nr|num|number|id)\b\.?|#)?\s*:?\s*((?:[A-Z]{1,3}[ \-]?)?\d(?:[ \-]?\w*\d){3,})"#
+  )
+
   /// A number that says what it is: *Passport 5550104728*. Without that word it could be a phone number.
   private static func named(in text: String) -> [NSRange] {
-    let pattern =
-      #"(?i)\b(?:passport|licen[cs]e|iban|card|policy|account|acct|sin|ssn|nin|social (?:insurance|security)|health card|tax (?:id|file)|member(?:ship)?|case|claim)\b\.?\s*(?:(?:no|nr|num|number|id)\b\.?|#)?\s*:?\s*((?:[A-Z]{1,3}[ \-]?)?\d(?:[ \-]?\w*\d){3,})"#
-    let finder = try? NSRegularExpression(pattern: pattern)
-    return finder?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { $0.range(at: 1) } ?? []
+    namedNumber?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map { $0.range(at: 1) } ?? []
   }
 
-  private static let street =
+  private static let street = finder(
     #"\b\d{1,5}[A-Za-z]?,?\s+(?:[A-ZÀ-Ý][\w’'.\-]*\s+){1,4}(?:Street|St|Road|Rd|Lane|Ln|Avenue|Ave|Boulevard|Blvd|Drive|Dr|Court|Ct|Crescent|Cres|Place|Pl|Way|Terrace|Square|Sq|Highway|Hwy|Row|Close|Gardens|Quay|Circle|Trail|Parkway|End)\b\.?(?:\s+(?:North|South|East|West|[NSEW])\b\.?)?(?:,?\s+(?:Apt|Apartment|Unit|Suite|Ste|Flat|Floor|#)\.?\s*[\w\-]+)?"#
-  private static let postcode =
-    #"\b(?:[A-Z]\d[A-Z] ?\d[A-Z]\d|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}|[A-Z]{2} \d{5}(?:-\d{4})?)\b"#
+  )
+  /// The town stands before its postcode.
+  private static let postcode = finder(
+    #"(?:[A-ZÀ-Ý][\w’'.\-]*,?\s+){0,4}"#
+      + #"\b(?:[A-Z]\d[A-Z] ?\d[A-Z]\d|[A-Z]{1,2}\d[A-Z\d]? ?\d[A-Z]{2}|[A-Z]{2} \d{5}(?:-\d{4})?)\b"#)
+  private static let addressDetector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.address.rawValue)
 
   private static func addresses(in text: String) -> [NSRange] {
-    let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.address.rawValue)
-    var found = detector?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range) ?? []
-    found = found.filter { digits($0, in: text) > 0 }
-    found += matches(street, in: text).filter { range in !found.contains { meet($0, range) } }
-    // The town stands before its postcode.
-    found += matches(#"(?:[A-ZÀ-Ý][\w’'.\-]*,?\s+){0,4}"# + postcode, in: text)
-      .filter { range in !found.contains { meet($0, range) } }
+    var found = matches(addressDetector, in: text).filter { digits($0, in: text) > 0 }
+    for finder in [street, postcode] {
+      found += matches(finder, in: text).filter { range in !found.contains { meet($0, range) } }
+    }
     return found
   }
 
   // MARK: Names
 
   /// Everyone who is named in a document, as it is written there.
-  private func names(among texts: [String], labelled: [Piece]) async -> [Known] {
+  private func names(among texts: [String], labelled: [Piece]) async throws -> [Known] {
     var found: Set<String> = []
-    for text in texts {
-      for range in Self.names(in: text) {
+    let tagger = NLTagger(tagSchemes: [.nameType])
+    for text in Set(texts) {
+      try Task.checkCancellation()
+      for range in Self.names(in: text, with: tagger) {
         let name = (text as NSString).substring(with: range)
         if !name.contains(where: \.isNewline) { found.insert(name) }
       }
@@ -302,15 +369,16 @@ struct PrivateKinds {
     }
     let all = found.union(known.filter { $0.kind == .name }.map(\.text))
     var names: [Known] = []
-    for name in all.sorted(by: { $0.count > $1.count }) {
+    let certain = Set(labelled.map(\.text) + known.filter { $0.kind == .name }.map(\.text))
+    for name in all.sorted(by: { ($0.count, $1) > ($1.count, $0) }) {
+      try Task.checkCancellation()
       let parts = name.split(separator: " ").map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter {
         !$0.isEmpty
       }
       var areOrdinary = true
       for part in parts { if await !EverydayWords.contain(part) { areOrdinary = false } }
-      let isKnown = known.contains { $0.kind == .name && $0.text == name } || labelled.contains { $0.text == name }
       // *Animal Clinic* begins with capitals too.
-      guard isKnown || !areOrdinary, parts.count < 5 else { continue }
+      guard certain.contains(name) || !areOrdinary, parts.count < 5 else { continue }
       names.append(Known(kind: .name, text: parts.joined(separator: " ")))
       guard parts.count > 1 else { continue }
       // The family name by itself is the same person.
@@ -338,8 +406,12 @@ struct PrivateKinds {
     }
   }
 
-  private static func names(in text: String) -> [NSRange] {
-    let tagger = NLTagger(tagSchemes: [.nameType])
+  private static let titledName = finder(
+    #"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame)\b\.?\s+[A-ZÀ-Ý][\w’'\-]+(?:\s+[A-ZÀ-Ý][\w’'\-]+)?"#)
+
+  private static func names(in text: String, with tagger: NLTagger) -> [NSRange] {
+    // Every name begins with a capital, and looking for one takes a while.
+    guard text.contains(where: \.isUppercase) else { return [] }
     // In capitals nothing looks like a name.
     let isLoud = text.count > 3 && text == text.uppercased() && text != text.lowercased()
     let text = isLoud && text.utf16.count == text.capitalized.utf16.count ? text.capitalized : text
@@ -352,27 +424,123 @@ struct PrivateKinds {
       if tag == .personalName, text[range].first?.isUppercase == true { found.append(NSRange(range, in: text)) }
       return true
     }
-    found += matches(
-      #"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame)\b\.?\s+[A-ZÀ-Ý][\w’'\-]+(?:\s+[A-ZÀ-Ý][\w’'\-]+)?"#, in: text
-    )
-    .filter { range in !found.contains { meet($0, range) } }
+    found += matches(titledName, in: text).filter { range in !found.contains { meet($0, range) } }
     return found
   }
 
   // MARK: Looking
 
-  /// Where exactly some words stand, however they are written.
-  private static func places(of words: String, in text: String) -> [NSRange] {
-    let parts = words.split(whereSeparator: \.isWhitespace).map { NSRegularExpression.escapedPattern(for: String($0)) }
-    return matches(#"(?i)(?<![\p{L}\p{N}])"# + parts.joined(separator: #"\s+"#) + #"(?![\p{L}\p{N}])"#, in: text)
+  /// Also those that aren't 0 to 9, such as a Roman one or a half.
+  private static func hasNumber(_ text: String) -> Bool {
+    text.unicodeScalars.contains { $0.isASCII ? ("0"..."9").contains($0) : $0.properties.numericType != nil }
   }
 
   private static func digits(_ range: NSRange, in text: String) -> Int {
     (text as NSString).substring(with: range).count(where: \.isNumber)
   }
 
-  fileprivate static func matches(_ pattern: String, in text: String) -> [NSRange] {
-    let finder = try? NSRegularExpression(pattern: pattern)
-    return finder?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range) ?? []
+  fileprivate static func finder(_ pattern: String) -> NSRegularExpression? {
+    try? NSRegularExpression(pattern: pattern)
+  }
+
+  fileprivate static func matches(_ finder: NSRegularExpression?, in text: String) -> [NSRange] {
+    finder?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range) ?? []
+  }
+}
+
+/// Ranges that don't overlap, in the order of the text. What comes first stays.
+private struct ApartRanges {
+  private(set) var all: [(NSRange, PrivateKind)] = []
+
+  mutating func add(_ ranges: [NSRange], _ kind: PrivateKind) {
+    for range in ranges where range.length > 0 {
+      // The first one that ends after this one begins.
+      var (low, high) = (0, all.count)
+      while low < high {
+        let middle = (low + high) / 2
+        if all[middle].0.upperBound <= range.location { low = middle + 1 } else { high = middle }
+      }
+      if low == all.count || all[low].0.location >= range.upperBound { all.insert((range, kind), at: low) }
+    }
+  }
+}
+
+extension [PageWord] {
+  fileprivate func privatePlaces(_ ranges: [(NSRange, PrivateKind)], on page: Page.ID) -> [PrivatePlace] {
+    guard !ranges.isEmpty else { return [] }
+    // Each range in it has its place, because none is empty.
+    return zip(ranges, places(on: page) { _ in ranges.map(\.0) }).map { PrivatePlace(kind: $0.1, place: $1) }
+  }
+}
+
+/// Finds everything that is known in a text, however it is written there.
+///
+/// There can be hundreds of names, and looking for each of them in each line takes minutes. So only those are looked for
+/// that have their rarest word in the line.
+private final class KnownWords {
+  private struct Item {
+    let kind: PrivateKind
+    let text: String
+    let words: Set<String>
+  }
+
+  private var items: [Item] = []
+  /// The numbers of the items, by their rarest word.
+  private var byWord: [String: [Int]] = [:]
+  /// Those without a word that could be looked up.
+  private var others: [Int] = []
+  private var finders: [Int: NSRegularExpression] = [:]
+
+  init(_ known: [PrivateKinds.Known]) {
+    var seen: Set<String> = []
+    // The longest first. Otherwise a family name by itself would take its part of a whole name, and the first name would
+    // stay in sight.
+    for one in known.sorted(by: { $0.text.count > $1.text.count }) where seen.insert(one.text).inserted {
+      items.append(Item(kind: one.kind, text: one.text, words: Self.words(in: one.text) ?? []))
+    }
+    let counts = items.reduce(into: [String: Int]()) { counts, item in
+      for word in item.words { counts[word, default: 0] += 1 }
+    }
+    for (number, item) in items.enumerated() {
+      if let word = item.words.min(by: { (counts[$0] ?? 0, $0) < (counts[$1] ?? 0, $1) }) {
+        byWord[word, default: []].append(number)
+      } else {
+        others.append(number)
+      }
+    }
+  }
+
+  /// The longest first, since the first one wins where two overlap.
+  func places(in text: String) -> [(PrivateKind, [NSRange])] {
+    guard !items.isEmpty else { return [] }
+    var numbers = Array(items.indices)
+    if let words = Self.words(in: text) {
+      numbers = (others + words.flatMap { byWord[$0] ?? [] }.filter { items[$0].words.isSubset(of: words) }).sorted()
+    }
+    return numbers.map { (items[$0].kind, PrivateKinds.matches(finder(for: $0), in: text)) }
+  }
+
+  private func finder(for number: Int) -> NSRegularExpression? {
+    if let finder = finders[number] { return finder }
+    let parts = items[number].text.split(whereSeparator: \.isWhitespace)
+      .map { NSRegularExpression.escapedPattern(for: String($0)) }
+    let finder = PrivateKinds.finder(
+      #"(?i)(?<![\p{L}\p{N}])"# + parts.joined(separator: #"\s+"#) + #"(?![\p{L}\p{N}])"#)
+    finders[number] = finder
+    return finder
+  }
+
+  private static let word = PrivateKinds.finder(#"[\p{L}\p{N}]+"#)
+  /// A few Greek and other letters become a letter and an accent when case doesn't count, or the other way round.
+  private static let oddLetter = PrivateKinds.finder(
+    #"[\u0130\u01F0\u0345\u0390\u03B0\u1E96-\u1E99\u1F50-\u1FF7]"#)
+
+  /// Its words so that capitals make no difference. Nil if that can't be said, and then everything has to be tried.
+  private static func words(in text: String) -> Set<String>? {
+    let isPlain = text.utf8.allSatisfy { $0 < 0x80 }
+    guard isPlain || PrivateKinds.matches(oddLetter, in: text).isEmpty else { return nil }
+    let letters = text as NSString
+    // Both, because ß and SS are the same, and so are the two small sigmas.
+    return Set(PrivateKinds.matches(word, in: text).map { letters.substring(with: $0).lowercased().uppercased() })
   }
 }

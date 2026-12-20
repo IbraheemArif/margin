@@ -25,6 +25,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var sharing: [SharePicker] = []
   /// The panel of the Mac that hangs on this window, until it is answered.
   var panel: NSSavePanel?
+  /// What happens with the answer.
+  var onAnswer: ((NSApplication.ModalResponse) -> Void)?
   var printing: Printing?
   /// Tools for developers take the copy here, so that no panel opens.
   package var onPrint: ((CheckedCopy) -> Void)?
@@ -34,7 +36,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   package var onShare: ((SharePicker, NSView) -> Void)?
   /// Tools for developers have one of their own, so that they never touch what someone copied.
   package var clipboard = NSPasteboard.general
-  /// Those in the window for saving that was opened last.
+  /// Those in the window for saving, while it is open. A password may be among them.
   var saveChoices: SaveChoices?
   private var opening: Task<Void, Never>?
 

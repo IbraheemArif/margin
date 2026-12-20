@@ -90,14 +90,18 @@ extension DocumentWindowController {
   /// would keep it, and show it once the first one is answered.
   var hasPanel: Bool { panel != nil || printing != nil || window?.attachedSheet != nil }
 
-  private func ask(_ new: NSSavePanel, then use: @escaping () -> Void) {
+  /// - Parameter done: Whatever the answer was, after it was used.
+  private func ask(_ new: NSSavePanel, then use: @escaping () -> Void, done: @escaping () -> Void = {}) {
     guard let window, !hasPanel else { return }
     panel = new
-    if let onPanel { return onPanel(new) }
-    new.beginSheetModal(for: window) { [weak self] answer in
+    onAnswer = { [weak self] answer in
       self?.panel = nil
+      self?.onAnswer = nil
       if answer == .OK { use() }
+      done()
     }
+    if let onPanel { return onPanel(new) }
+    new.beginSheetModal(for: window) { [weak self] in self?.onAnswer?($0) }
   }
 
   /// Lets the person show where a document has gone that there is work on.
@@ -150,14 +154,20 @@ extension DocumentWindowController {
   }
 
   func chooseWhereToSave() {
-    guard let model, let copy = model.copyToSend else { return }
+    guard let model, let copy = model.copyToSend, !hasPanel else { return }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
     let name = model.sendingOnly == nil ? model.name + " copy" : model.outgoingName
     panel.nameFieldStringValue = Outbox.fileName(for: name)
     let choices = SaveChoices(copy, in: panel)
     saveChoices = choices
-    ask(panel) { if let url = panel.url { model.save(to: url, as: choices.choice) } }
+    ask(panel) {
+      if let url = panel.url { model.save(to: url, as: choices.choice) }
+    } done: { [weak self] in
+      // The Mac may hold on to its panel, and with it to the password.
+      choices.end()
+      self?.saveChoices = nil
+    }
   }
 
   // MARK: Forgetting

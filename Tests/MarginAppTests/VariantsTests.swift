@@ -94,6 +94,18 @@ struct VariantsTests {
     #expect(CGImageSourceGetType(source) as String? == format.type.identifier)
   }
 
+  @Test("Pictures are made where nobody else can look, and where the app clears up after itself")
+  func picturesInTheMaking() async throws {
+    let folder = try folder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let outbox = folder.appending(path: "Copies", directoryHint: .isDirectory)
+    let copy = try copy(of: await Self.photos())
+    try copy.writePictures(SaveChoice(format: .jpeg), to: folder.appending(path: "Trip"), by: outbox)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: outbox.path).isEmpty)
+    let made = try Outbox.newFolder(in: outbox)
+    #expect(try FileManager.default.attributesOfItem(atPath: made.path)[.posixPermissions] as? Int == 0o700)
+  }
+
   @Test("A folder that is there already keeps everything in it")
   func folderStays() async throws {
     let folder = try folder()
@@ -148,6 +160,24 @@ extension WindowTests {
       #expect(files.compactMap { PDFDocument(url: $0)?.pageCount }.sorted() == [2, 5])
       model.split(.every(5), to: folder)
       #expect(desk.hand.wait(30) { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).count) == 4 })
+    }
+  }
+
+  @Test("A document with a very long name is split like any other")
+  func splittingALongName() async throws {
+    try await Desk.onRunLoop {
+      let folder = FileManager.default.temporaryDirectory.appending(path: "split-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let file = folder.appending(path: String(repeating: "Long ", count: 40) + "name.pdf")
+      try Papers.report(3).write(to: file)
+      let hand = Hand()
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let parts = folder.appending(path: "Parts")
+      hand.model.split(.every(1), to: parts)
+      #expect(hand.wait(30) { hand.model.message?.title == "Split into 3 files." })
+      #expect(try FileManager.default.contentsOfDirectory(atPath: parts.path).count == 3)
     }
   }
 }

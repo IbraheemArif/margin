@@ -195,7 +195,8 @@ public struct Words: Sendable {
   }
 
   public struct Links: Sendable {
-    public var openQuestion: String
+    public var openQuestion: @Sendable (_ host: String) -> String
+    public var mailQuestion: @Sendable (_ person: String) -> String
     public var open: String
     public var nowOn: @Sendable (_ page: Int) -> String
     public var back: @Sendable (_ page: Int) -> String

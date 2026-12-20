@@ -368,3 +368,49 @@ extension WindowTests {
     }
   }
 }
+
+@Suite("Hostile contents")
+struct HostileContentsTests {
+  /// Entries on eight levels, seven on each, that all have the next level under them. That makes 6.7 million.
+  private static let file: Data = {
+    let (levels, across) = (8, 7)
+    var objects = [
+      "<< /Type /Catalog /Pages 2 0 R /Outlines 4 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >>",
+    ]
+    func number(_ level: Int, _ place: Int) -> Int { 5 + level * across + place }
+    let last = number(levels, 0)
+    objects.append("<< /Type /Outlines /First \(number(0, 0)) 0 R /Last \(last) 0 R /Count \(across + 1) >>")
+    for level in 0..<levels {
+      for place in 0..<across {
+        var entry = "<< /Title () /Parent \(level == 0 ? 4 : number(level - 1, 0)) 0 R "
+        if place + 1 < across { entry += "/Next \(number(level, place + 1)) 0 R " }
+        if level == 0, place + 1 == across { entry += "/Next \(last) 0 R " }
+        if level + 1 < levels {
+          entry += "/First \(number(level + 1, 0)) 0 R /Last \(number(level + 1, across - 1)) 0 R /Count \(across) "
+        }
+        objects.append(entry + ">>")
+      }
+    }
+    objects.append("<< /Title (The end) /Parent 4 0 R /Dest [3 0 R /Fit] >>")
+    var file = "%PDF-1.4\n"
+    var places: [Int] = []
+    for (index, object) in objects.enumerated() {
+      places.append(file.utf8.count)
+      file += "\(index + 1) 0 obj \(object) endobj\n"
+    }
+    let table = file.utf8.count
+    file += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+    file += places.map { String(format: "%010d 00000 n \n", $0) }.joined()
+    file += "trailer << /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF"
+    return Data(file.utf8)
+  }()
+
+  @Test("A small file with millions of entries in its contents is given up on, and not read to the end")
+  func millions() throws {
+    let file = try SourceFile(contents: Self.file, from: URL(filePath: "/nowhere/Contents.pdf"))
+    let start = ContinuousClock.now
+    #expect(file.chapters().isEmpty, "the one with a title stands after all the others")
+    #expect(ContinuousClock.now - start < .seconds(10))
+  }
+}

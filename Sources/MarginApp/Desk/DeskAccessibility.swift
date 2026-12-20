@@ -119,7 +119,7 @@ final class DeskAccessibility {
           if !words.isEmpty { return words.map(\.text).joined(separator: " ") }
           return switch link.target {
           case .page(let index): "Page \(index + 1)"
-          case .web(let address): address.host() ?? address.absoluteString
+          case .web(let address): address.goal
           }
         },
         frame: { [unowned self] in self.frame(link.area, on: id) },

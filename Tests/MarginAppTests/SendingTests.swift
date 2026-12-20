@@ -430,6 +430,32 @@ extension WindowTests {
     #expect(Outbox.fileName(for: name) == file)
   }
 
+  @Test("However long a name is, the number at its end stays")
+  func longNames() {
+    let name = String(repeating: "Long ", count: 50)
+    let files = ["", " 2", " 999"].map { Outbox.fileName(for: name, ending: $0) }
+    #expect(Set(files).count == 3 && files.allSatisfy { $0.count <= 124 })
+    #expect(files[1].hasSuffix(" 2.pdf") && files[2].hasSuffix(" 999.pdf"))
+    #expect(Outbox.fileName(for: "Report", ending: " 2") == "Report 2.pdf")
+  }
+
+  @Test("The password of a saved copy is forgotten when the window for saving closes")
+  func passwordIsForgotten() async throws {
+    try await Desk.work(.statement) { desk in
+      let controller = desk.hand.controller
+      controller.onPanel = { _ in }
+      desk.hand.command("s", .shift)
+      #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+      controller.chooseWhereToSave()
+      let choices = try #require(controller.saveChoices)
+      choices.choice.password = "seven quiet harbours"
+      // Given up, because a panel that wasn't shown would save in the person's own folder.
+      controller.onAnswer?(.cancel)
+      #expect(controller.saveChoices == nil && choices.choice.password.isEmpty)
+      #expect(controller.panel == nil && controller.onAnswer == nil)
+    }
+  }
+
   @Test("Sizes and pages, the way the slip says them")
   func slipWords() {
     #expect(DocumentModel.size(246_900) == "247 KB, fits in an email")
