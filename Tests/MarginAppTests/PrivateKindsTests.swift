@@ -86,7 +86,7 @@ struct PrivateKindsTests {
     #expect(
       try await reader.found(known: known) == [
         "name qvarn12 zelbrod12", "name QVARN150 ZELBROD150", "name zelbrod1", "name zelbrod15",
-        "name qvarn7 zelbrod7", "name zelbrod7", "name STRAUSS", "name ΣΩΚΡΆΤΗΣ", "name (+)", "name jose",
+        "name qvarn7 zelbrod7", "address zelbrod7 yard", "name STRAUSS", "name ΣΩΚΡΆΤΗΣ", "name (+)", "name jose",
         "name qvarn1 zelbrod1",
       ])
   }
