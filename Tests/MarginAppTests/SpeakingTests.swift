@@ -24,6 +24,7 @@ extension WindowTests {
       desk.hand.press(.escape)
       #expect(desk.hand.choose("Stop Speaking") && !voice.isSpeaking)
 
+      desk.scroll(0, 675, to: 500)
       let word = desk.hand.onPage(0, 170, 675)
       desk.hand.click(word, clicks: 2)
       #expect(desk.hand.wait { desk.model.selectedText == "5550104728" }, "\(desk.model.selectedText ?? "")")

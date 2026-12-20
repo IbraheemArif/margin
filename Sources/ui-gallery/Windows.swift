@@ -179,7 +179,7 @@ struct Stages {
     var stage = form
     stage.size = small
     stage.paperLeading = 156
-    stage.paperWidth = small.width - 156 - Measure.margin
+    stage.paperWidth = small.width - 156 - Measure.margin - 12
     stage.paperTop = 76
     let zoom = stage.paperWidth / 612
     stage.notes = stage.notes.map { note in

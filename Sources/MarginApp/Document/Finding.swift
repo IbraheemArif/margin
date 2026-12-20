@@ -23,6 +23,7 @@ extension DocumentModel {
   }
 
   func findChanged(from old: FindState) {
+    if find.isOpen, !find.text.isEmpty, !old.isOpen || old.text.isEmpty { marginRule.ask() }
     if find.isOpen != old.isOpen {
       foundListIsClosed = false
       findStart = nil

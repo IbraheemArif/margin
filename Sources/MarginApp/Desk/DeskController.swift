@@ -46,6 +46,8 @@ public final class DeskController: NSObject, DeskShowing {
   var ending: Task<Void, Never>?
   /// The margin isn't level with anything while the paper is seen from close by.
   var onCloseUp: (Bool) -> Void = { _ in }
+  /// Whether the margin stands beside the paper, and takes its room.
+  private(set) var hasMargin = true
   /// Of the pages before something took room away beside them, and since then.
   var sizeBefore: (zoom: CGFloat, now: CGFloat)?
   /// The same for Command and scrolling.
@@ -62,7 +64,11 @@ public final class DeskController: NSObject, DeskShowing {
   private var lastTop: CGFloat = 0
   private var isGoingDown = true
 
-  var gesture: (any PointerGesture)?
+  var gesture: (any PointerGesture)? {
+    didSet { if gesture == nil, oldValue != nil { onLetGo() } }
+  }
+  /// The button is up again, and whatever waited for that can be done.
+  var onLetGo: () -> Void = {}
   /// The press that `gesture` belongs to.
   var held: Held?
   let edge = EdgePull()
@@ -167,13 +173,29 @@ public final class DeskController: NSObject, DeskShowing {
     }
     return rule.zoom(
       widest: model.usualWidth * CGFloat(model.columns) + DeskLayout.gap * CGFloat(model.columns - 1),
-      page: page?.size ?? .zero, viewport: viewport)
+      page: page?.size ?? .zero, viewport: viewport, margin: marginRoom)
+  }
+
+  /// The right edge of the paper, from the left of what is seen. It may be out of sight.
+  var paperEdge: CGFloat { layout.paperRight - origin.x }
+
+  private var marginRoom: CGFloat { hasMargin ? place.marginWidth : 0 }
+
+  /// The margin came or went, or is as wide now as a larger window has room for. The pages lie in the middle of what is
+  /// left to them, and are as large as before if they still fit.
+  func giveMargin(_ isOpen: Bool, width: CGFloat) {
+    let before = marginRoom
+    hasMargin = isOpen
+    if place.marginWidth != width { place.marginWidth = width }
+    guard marginRoom != before, !layout.sheets.isEmpty else { return }
+    viewportChanged()
+    roomChanged(by: before - marginRoom)
   }
 
   func makeLayout(zoom: CGFloat) -> DeskLayout {
     DeskLayout(
       pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, columns: model.columns, zoom: zoom,
-      viewport: viewport, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels)
+      viewport: viewport, margin: marginRoom, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels)
   }
 
   /// Whether a part of the paper is out of sight at its side.
@@ -412,7 +434,7 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   /// What there is for the paper, whether or not there is a bar at the foot.
-  private var room: CGSize { CGSize(width: viewport.width, height: scrollView.frame.height) }
+  private var room: CGSize { CGSize(width: viewport.width - marginRoom, height: scrollView.frame.height) }
 
   /// Wide paper begins at its left edge.
   var startingPoint: CGPoint { .zero }

@@ -91,12 +91,14 @@ struct Stage: View {
       PaperPage(content: paper, zoom: zoom)
         .offset(x: paperLeading, y: paperTop + CGFloat(index) * (792 + 16) * zoom)
     }
-    MarginColumn(
-      head: head, notes: notes, active: active, scroll: bar - paperTop, onGo: { _ in }, onUse: { _ in },
-      onPutBack: { _ in }
-    )
-    .frame(height: below)
-    .offset(x: paperLeading + paperWidth - Measure.arrowReach, y: bar)
+    let top = max(paperTop, bar + Measure.marginFoot)
+    MarginSheet(paperTop: paperTop - top) {
+      MarginColumn(
+        head: head, notes: notes, active: active, scroll: top - paperTop, onGo: { _ in }, onUse: { _ in },
+        onPutBack: { _ in })
+    }
+    .frame(height: size.height - top - Measure.marginFoot)
+    .offset(x: paperLeading + paperWidth - Measure.arrowReach, y: top)
     PagesPlace(
       size: .usual,
       foot: PagesFoot(

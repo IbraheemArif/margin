@@ -267,8 +267,7 @@ extension WindowTests {
       #expect(desk.model.suggestion(for: blank, at: city) == nil)
       desk.hand.press(.delete)
       // The button of the note in the margin.
-      desk.hand.settle(0.5)
-      desk.hand.click(CGPoint(x: 1238, y: desk.hand.onPage(0, 0, 207).y))
+      #expect(desk.hand.press("Use Port Ellery for \(blank.name)"))
       #expect(desk.model.answer(in: city)?.answer?.value == "Port Ellery")
       #expect(desk.model.activeBlank?.blank == "postcode")
     }

@@ -72,7 +72,8 @@ extension DocumentModel {
     if thing.kind == .stamp || thing.kind == .today {
       unsay(Self.carrying)
     } else {
-      say(Words.current.shelf.whereToPut, id: Self.carrying)
+      // With the two that are tools the toolbar says so.
+      if ![.today, .stamp].contains(thing.kind) { say(Words.current.shelf.whereToPut, id: Self.carrying) }
     }
     desk?.handChanged()
   }

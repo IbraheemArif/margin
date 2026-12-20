@@ -22,6 +22,12 @@ public struct CastShadow: Hashable, Sendable {
     CastShadow(x: 4, y: 8, blur: 34, spread: -4, strength: 0.5),
     CastShadow(x: -14, y: 14, blur: 60, spread: -10, strength: 0.5),
   ]
+  /// The margin, which lies on the desk beside the page.
+  static let margin = [
+    CastShadow(y: 1, blur: 2, strength: 0.4), CastShadow(x: 10, y: 18, blur: 48, spread: -10, strength: 0.6),
+  ]
+  /// The wide button on it.
+  static let next = [CastShadow(y: 8, blur: 18, spread: -8, strength: 0.6)]
   public static let thumb = [CastShadow(y: 3, blur: 9, strength: 0.5)]
   public static let lifted = [CastShadow(y: 2, blur: 5, strength: 0.4), CastShadow(y: 14, blur: 30, strength: 0.6)]
   public static let staying = [CastShadow(y: 1, blur: 2, strength: 0.3), CastShadow(y: 5, blur: 14, strength: 0.5)]

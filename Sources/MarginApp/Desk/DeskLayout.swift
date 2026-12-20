@@ -45,6 +45,8 @@ public struct DeskLayout: Equatable, Sendable {
   /// The right edge of every page, which the margin is attached to.
   public let paperRight: CGFloat
   public let paperWidth: CGFloat
+  /// The room that the margin has beside the paper. Nothing while it is closed.
+  public let margin: CGFloat
   /// How many pages lie side by side.
   public let columns: Int
   /// The upper and the lower edge of the row each page is in. Its own may be higher.
@@ -53,30 +55,34 @@ public struct DeskLayout: Equatable, Sendable {
   private let stops: [ClosedRange<CGFloat>]
   public let size: CGSize
 
-  /// The desk to be seen beside the paper, if there is any room at all.
+  /// The desk to be seen over the first page, where the margin begins as well.
+  static let head: CGFloat = 24
+  /// The desk to be seen on both sides together when the pages are as wide as they can be.
   static let leastDesk: CGFloat = 24
   /// Between pages, in points of the page.
   static let gap: CGFloat = 16
   /// Under the last page, so that a note beside its end can be seen whole.
   static let foot: CGFloat = 40
   /// Over and under a page that has the window for itself.
-  static let pagedHead: CGFloat = 20
-  static let pagedFoot: CGFloat = 20
+  static let pagedHead = head
+  static let pagedFoot = head
 
   /// - Parameters:
   ///   - usual: How wide the pages of this document are. One that is wider, such as a plan among letters, is shown
   ///     smaller, or it would push all the others under the margin. Without it, the widest page decides.
+  ///   - margin: How wide the margin is, or 0 if it is closed. Then the paper has its room.
   ///   - isPaged: One page is shown at a time, and has at least the whole window for itself.
   ///   - isFitted: Each of those pages is made small enough for the window.
   ///   - pixels: How many pixels of the screen make a point.
   public init(
     pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, columns: Int = 1, zoom: CGFloat, viewport: CGSize,
-    isPaged: Bool = false, isFitted: Bool = false, pixels: CGFloat = 2
+    margin: CGFloat = Measure.margin, isPaged: Bool = false, isFitted: Bool = false, pixels: CGFloat = 2
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
     self.viewport = viewport
-    paperTop = Self.paperTop(for: viewport.height)
+    self.margin = margin
+    paperTop = Self.head
     let widest = usual ?? pages.map(\.size.width).max() ?? 612
     self.columns = max(columns, 1)
     let cell = whole(widest * zoom)
@@ -85,11 +91,8 @@ public struct DeskLayout: Equatable, Sendable {
 
     // The paper and the margin are centred together in what the small pages leave. When they don't
     // fit, the paper goes under the margin and is scrolled.
-    let both = paperWidth + Measure.margin
-    let free = viewport.width - both
-    // In a small window all that is left goes between the small pages and the paper, where it is
-    // needed, and the margin ends with the window.
-    let left = max(0, max(free / 2, min(free, Self.leastDesk)).rounded(.down))
+    let both = paperWidth + margin
+    let left = max(0, ((viewport.width - both) / 2).rounded(.down))
     let right = left + paperWidth
     paperRight = right
     var top = paperTop
@@ -127,18 +130,12 @@ public struct DeskLayout: Equatable, Sendable {
     size = CGSize(width: max(viewport.width, both), height: max(viewport.height, end))
   }
 
-  /// More of the desk is seen over the first page where there is room for it.
-  static func paperTop(for height: CGFloat) -> CGFloat {
-    let room = min(max((height - 548) / 300, 0), 1)
-    return (24 + 44 * room).rounded()
-  }
-
   // MARK: Beside the paper
 
   /// Where the margin begins, from the left of what is seen. It follows the paper, but not out of
-  /// the window.
+  /// the window. While it is closed the paper ends here.
   public func marginLeft(scrolled x: CGFloat) -> CGFloat {
-    min(paperRight - x, viewport.width - Measure.margin)
+    min(paperRight - x, viewport.width - margin)
   }
 
   /// The middle of the paper that can be seen, where messages belong.
@@ -248,9 +245,11 @@ public enum ZoomRule: Equatable, Sendable {
   /// The width of a letter-size page in the drawings.
   static let comfortable: CGFloat = 690
 
-  /// - Parameter widest: Of all pages that lie side by side, together.
-  public func zoom(widest: CGFloat, page: CGSize, viewport: CGSize) -> CGFloat {
-    let room = max(viewport.width - Measure.margin - 24, 80)
+  /// - Parameters:
+  ///   - widest: Of all pages that lie side by side, together.
+  ///   - margin: The room that the margin takes.
+  public func zoom(widest: CGFloat, page: CGSize, viewport: CGSize, margin: CGFloat = Measure.margin) -> CGFloat {
+    let room = max(viewport.width - margin - DeskLayout.leastDesk, 80)
     let fit = room / max(widest, 1)
     let zoom =
       switch self {

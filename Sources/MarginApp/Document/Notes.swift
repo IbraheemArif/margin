@@ -71,7 +71,7 @@ extension DocumentModel {
   }
   public var heldDetailCount: Int { packet.pages.reduce(0) { $0 + $1.blackoutCount } }
   /// Whether something is covered that the app found, and not only what somebody saw.
-  private var hasFoundDetails: Bool { packet.pages.contains { $0.marks.contains { $0.blackout?.kind != nil } } }
+  var hasFoundDetails: Bool { packet.pages.contains { $0.marks.contains { $0.blackout?.kind != nil } } }
   public var heldPageCount: Int { packet.heldBack.count - heldDetailCount }
 
   private var waitingFacts: [NoteFact] {
@@ -146,9 +146,12 @@ extension DocumentModel {
       return MarginHead(
         title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")
     }
+    let offers = headOffers
     return MarginHead(
       title: words.leftToFill(count),
-      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: headOffers)
+      // What was found has to be read again, whatever else there is to do. Otherwise the reason fits what stands under it.
+      detail: (hasFoundDetails ? held : nil) ?? whyNext(offers.first?.id, count) ?? held
+        ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: offers)
   }
 
   // MARK: What the notes do

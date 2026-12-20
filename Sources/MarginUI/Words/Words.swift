@@ -443,6 +443,10 @@ public struct Words: Sendable {
     public var editDetails: String
     public var fillInAll: @Sendable (_ count: Int) -> String
     public var filledIn: @Sendable (_ count: Int) -> String
+    /// Why *Fill in all* is there: how many of what is left the saved details would fit.
+    public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
+    /// Why *Sign* is there, when nothing else is left.
+    public var signatureIsMissing: @Sendable (_ count: Int) -> String
     public var signAll: @Sendable (_ count: Int, _ hasDates: Bool) -> String
     public var signed: @Sendable (_ count: Int, _ hasDates: Bool) -> String
     public var lookAtThem: String
@@ -542,6 +546,11 @@ public struct Words: Sendable {
     /// What one of them is called beside its black area.
     public var kind: @Sendable (PrivateKind) -> String
     public var looking: String
+    /// Over the list of what was found, and the line under that.
+    public var question: String
+    public var questionDetail: String
+    /// The button that brings a place into view, for VoiceOver.
+    public var show: @Sendable (_ words: String, _ page: Int) -> String
     /// For VoiceOver, once everything was looked through.
     public var ready: @Sendable (_ count: Int) -> String
     /// And what will become of a place.
@@ -683,7 +692,6 @@ public struct Words: Sendable {
     public var inUse: String
     public var drawName: String
     public var another: String
-    public var whereToPut: String
   }
 
   public struct Password: Sendable {

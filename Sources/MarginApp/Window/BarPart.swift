@@ -90,7 +90,7 @@ struct ToolbarPart: View {
 
   /// Whether the app asks something in the place of the options.
   private func isAsked(_ model: DocumentModel) -> Bool {
-    model.cropping != nil || model.hiding != nil || model.labels != nil
+    model.cropping != nil || model.labels != nil || model.hiding != nil && !model.marginIsOpen
   }
 
   private func hint(for model: DocumentModel) -> String? {
@@ -105,7 +105,7 @@ struct ToolbarPart: View {
       } onCancel: {
         model.endCropping()
       }
-    } else if let hiding = model.hiding {
+    } else if let hiding = model.hiding, !model.marginIsOpen {
       let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.areaCount)
       HidingBar(
         kinds: PrivateKind.allCases.compactMap { kind in

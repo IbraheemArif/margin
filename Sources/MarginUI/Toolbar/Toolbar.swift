@@ -260,17 +260,25 @@ private struct ToolFace<Label: View>: View {
     .frame(minWidth: measure.leastTile)
     .frame(height: measure.tileHeight)
     .background {
-      if isOn { chosen(shape) }
+      if isOn { if place == .yours { open(shape) } else { chosen(shape) } }
       // Only this fades, and only under the pointer.
-      shape.fill(theme.wash(Palette.line, isOn ? 0.07 : 0.09, on: isOn ? Palette.plate : Palette.bar))
+      shape.fill(theme.wash(Palette.line, isChosen ? 0.07 : 0.09, on: isChosen ? Palette.plate : Palette.bar))
         .opacity(hovered && !pressed ? 1 : 0)
         .animation(.easeOut(duration: Motion.fade), value: hovered)
       // Down at once, and up at once.
-      if pressed { shape.fill(theme.wash(Palette.shade, 0.3, on: isOn ? Palette.plate : Palette.bar)) }
+      if pressed { shape.fill(theme.wash(Palette.shade, 0.3, on: isChosen ? Palette.plate : Palette.bar)) }
     }
     .focusRing(hasKeys, corner: Corner.tool, on: .green)
     .contentShape(Rectangle())
     .onHover { isHovered = $0 }
+  }
+
+  private var isChosen: Bool { isOn && place != .yours }
+
+  /// A part of the window that is open isn't what is in hand, and doesn't look like it.
+  private func open(_ shape: RoundedRectangle) -> some View {
+    shape.fill(Palette.line.opacity(0.1).color)
+      .overlay { shape.strokeBorder(Palette.line.opacity(theme.increasesContrast ? 0.6 : 0.2).color, lineWidth: 1) }
   }
 
   private func chosen(_ shape: RoundedRectangle) -> some View {

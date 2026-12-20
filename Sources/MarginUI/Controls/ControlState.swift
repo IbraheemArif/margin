@@ -25,8 +25,10 @@ extension EnvironmentValues {
 /// Where a control stands, which decides the colour of its focus ring.
 public enum Ground: Sendable {
   case green, paper
+  /// The margin.
+  case warm
 
-  /// Sage can't be seen on paper, so there the ring takes the green of the line under a blank.
+  /// Sage can't be seen on paper or on the margin, so there the ring takes the green of the line under a blank.
   var focus: Tint { self == .green ? Palette.sage : Palette.find }
 }
 

@@ -11,11 +11,14 @@ public struct MarginButton: View {
     /// The main thing to do, on paper.
     case deep
     case outlineOnPaper
+    /// On the margin, where `deep` is the main thing to do as well.
+    case outlineOnMargin
 
     var ground: Ground {
       switch self {
       case .cream, .raised, .outlineOnGreen: .green
       case .deep, .outlineOnPaper: .paper
+      case .outlineOnMargin: .warm
       }
     }
   }
@@ -158,6 +161,7 @@ private struct MarginButtonFace<Label: View>: View {
   private var words: Tint {
     switch kind {
     case .cream, .outlineOnPaper: Palette.ink
+    case .outlineOnMargin: theme.margin.text
     case .outlineOnGreen, .raised: Palette.text
     case .deep: Palette.cream
     }
@@ -168,6 +172,7 @@ private struct MarginButtonFace<Label: View>: View {
     case .outlineOnGreen: theme.hairline
     case .outlineOnPaper: theme.paperOutline
     case .raised: theme.increasesContrast ? theme.hairline : nil
+    case .outlineOnMargin: theme.margin.outline
     case .cream, .deep: nil
     }
   }
@@ -184,11 +189,14 @@ private struct MarginButtonFace<Label: View>: View {
       if pressed { return Palette.deep.mixed(with: Palette.shade, by: 0.4).color }
       return (hovered ? Palette.deep.mixed(with: Palette.tray, by: 0.5) : Palette.deep).color
     case .outlineOnGreen:
-      if pressed { return theme.wash(Palette.shade, 0.2, on: Palette.margin) }
-      return hovered ? theme.wash(Palette.line, 0.1, on: Palette.margin) : Palette.line.opacity(0).color
+      if pressed { return theme.wash(Palette.shade, 0.2, on: Palette.tray) }
+      return hovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color
     case .outlineOnPaper:
       if pressed { return theme.wash(Palette.deep, 0.14, on: Palette.paper) }
       return hovered ? theme.wash(Palette.deep, 0.05, on: Palette.paper) : Palette.deep.opacity(0).color
+    case .outlineOnMargin:
+      if pressed { return theme.wash(theme.margin.pressed, on: Palette.margin) }
+      return hovered ? theme.wash(theme.margin.hovered, on: Palette.margin) : Palette.paper.opacity(0).color
     }
   }
 }

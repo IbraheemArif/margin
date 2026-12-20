@@ -285,12 +285,13 @@ struct LayoutTests {
       -> CGFloat
     {
       measure.height(
-        of: MarginNote(id: "a", kind: kind, title: title, detail: detail, anchor: 0), isActive: isActive, scale: scale)
+        of: MarginNote(id: "a", kind: kind, title: title, detail: detail, anchor: 0), isActive: isActive, scale: scale,
+        width: Measure.margin)
     }
     #expect(height(.waiting, "City") == 26 && height(.waiting, "City", isActive: true) == 34)
-    #expect(height(.suggestion("Port Ellery"), "City") == 36)
-    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years") == 36)
-    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years", isActive: true) == 55)
+    #expect(height(.suggestion("Port Ellery"), "City") == 35)
+    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years") == 35)
+    #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years", isActive: true) == 51)
     #expect(height(.waiting, "City", scale: 1.45) > 34)
   }
 }

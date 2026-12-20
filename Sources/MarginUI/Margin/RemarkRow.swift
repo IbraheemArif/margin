@@ -17,6 +17,7 @@ struct RemarkRow: View, Equatable {
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
+  @Environment(\.marginWidth) private var marginWidth
   @Environment(\.controlPose) private var pose
   @State private var isPointedAt = false
 
@@ -24,16 +25,22 @@ struct RemarkRow: View, Equatable {
     MainActor.assumeIsolated { a.note == b.note && a.isActive == b.isActive && a.height == b.height }
   }
 
-  private static let quoteSize: CGFloat = 12.5
-  private static let remarkSize: CGFloat = 13.5
+  private static let quoteSize: CGFloat = 12
+  private static let commentSize: CGFloat = 13.5
   private static let mostLines = 14
+  private static let mostOfComment = 6
 
   var body: some View {
     let words = Words.current.remarks
     content(words)
       .padding(.leading, Measure.noteLeading)
       .padding(.trailing, Self.trailing(isPlainQuote: isPlainQuote))
-      .frame(width: Measure.margin, height: height, alignment: .topLeading)
+      .frame(width: marginWidth, height: height, alignment: .topLeading)
+      .background {
+        if hasLine {
+          MarginLine(isHovered: isHovered, isActive: isActive).padding(.vertical, -Measure.noteSpacing / 2)
+        }
+      }
       .overlay(alignment: .leading) {
         if hasQuote {
           Capsule().fill(Swatch.yellow.tint.opacity(0.85).color).frame(width: 3).padding(.vertical, 2)
@@ -73,7 +80,7 @@ struct RemarkRow: View, Equatable {
           Button(action: onWrite) {
             Image(systemName: "square.and.pencil")
               .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(theme.softOnMargin.color)
+              .foregroundStyle(theme.margin.soft.color)
               .frame(width: Measure.press, height: Measure.press)
               .contentShape(Rectangle())
           }
@@ -89,6 +96,14 @@ struct RemarkRow: View, Equatable {
     }
   }
 
+  /// What can be done isn't a note of its own.
+  private var hasLine: Bool {
+    switch note.kind {
+    case .chosen, .offer: false
+    default: true
+    }
+  }
+
   private var hasQuote: Bool {
     switch note.kind {
     case .marked(let quote, _), .writing(let quote): quote != nil
@@ -100,23 +115,23 @@ struct RemarkRow: View, Equatable {
     switch note.kind {
     case .chosen(let canEdit):
       HStack(spacing: 8) {
-        MarginButton(words.highlight, kind: .outlineOnGreen, size: .small, action: onHighlight)
-        MarginButton(words.note, kind: .outlineOnGreen, size: .small, action: onWrite)
-        if canEdit { MarginButton(words.edit, kind: .outlineOnGreen, size: .small, action: onEdit) }
+        MarginButton(words.highlight, kind: .outlineOnMargin, size: .small, action: onHighlight)
+        MarginButton(words.note, kind: .outlineOnMargin, size: .small, action: onWrite)
+        if canEdit { MarginButton(words.edit, kind: .outlineOnMargin, size: .small, action: onEdit) }
       }
     case .offer(let name):
       HStack(spacing: 8) {
-        Text(note.title).font(theme.font(.second)).foregroundStyle(theme.softOnMargin.color).lineLimit(1)
+        Text(note.title).font(theme.font(.second)).foregroundStyle(theme.margin.soft.color).lineLimit(1)
         Spacer(minLength: 4)
-        MarginButton(name, kind: .outlineOnGreen, size: .small, action: onWrite)
+        MarginButton(name, kind: .outlineOnMargin, size: .small, action: onWrite)
       }
     case .marked(let quote, let remark):
       VStack(alignment: .leading, spacing: 3) {
         if let quote { quoted(quote) }
         if let remark {
           Text(remark)
-            .font(.system(size: Self.remarkSize * theme.textScale))
-            .foregroundStyle(theme.text.color)
+            .font(HandFont.font(size: HandFont.size * theme.textScale))
+            .foregroundStyle(theme.margin.pen.color)
             .lineLimit(Self.mostLines)
             .fixedSize(horizontal: false, vertical: true)
             .onTapGesture(perform: onWrite)
@@ -134,12 +149,12 @@ struct RemarkRow: View, Equatable {
           Image(systemName: "text.bubble").font(.system(size: 10.5))
           Text(note.title.isEmpty ? words.comment : note.title).font(theme.font(.second)).lineLimit(1)
         }
-        .foregroundStyle(theme.softOnMargin.color)
+        .foregroundStyle(theme.margin.soft.color)
         .frame(height: theme.line(16))
         Text(text)
-          .font(.system(size: Self.remarkSize * theme.textScale))
-          .foregroundStyle(theme.text.color)
-          .lineLimit(6)
+          .font(.system(size: Self.commentSize * theme.textScale))
+          .foregroundStyle(theme.margin.text.color)
+          .lineLimit(Self.mostOfComment)
           .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -150,7 +165,7 @@ struct RemarkRow: View, Equatable {
     case .writing(let quote):
       VStack(alignment: .leading, spacing: 3) {
         if let quote { quoted(quote) }
-        RemarkField(text: note.title, hint: words.hint, size: Self.remarkSize, onType: onType, onDone: onDone)
+        RemarkField(text: note.title, hint: words.hint, onType: onType, onDone: onDone)
       }
     default: EmptyView()
     }
@@ -158,8 +173,8 @@ struct RemarkRow: View, Equatable {
 
   private func quoted(_ quote: String) -> some View {
     Text("“" + quote + "”")
-      .font(.system(size: Self.quoteSize * theme.textScale, design: .serif).italic())
-      .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
+      .font(.system(size: Self.quoteSize * theme.textScale))
+      .foregroundStyle((isHovered ? theme.margin.text : theme.margin.soft).color)
       .lineLimit(2)
       .truncationMode(.tail)
       // A hair more than was worked out for it, and the second line would be gone.
@@ -169,20 +184,23 @@ struct RemarkRow: View, Equatable {
 
   /// Worked out before it is on the screen, like that of every note.
   @MainActor
-  static func height(quote: String?, remark: String?, scale: CGFloat, most: Int = mostLines) -> CGFloat {
-    let room = Measure.margin - Measure.noteLeading - trailing(isPlainQuote: quote != nil && remark == nil)
+  static func height(
+    quote: String?, remark: String? = nil, comment: String? = nil, scale: CGFloat, width: CGFloat
+  ) -> CGFloat {
+    let room = width - Measure.noteLeading - trailing(isPlainQuote: quote != nil && remark == nil)
     func high(_ text: String, _ font: NSFont, _ most: CGFloat) -> CGFloat {
       let area = (text as NSString).boundingRect(
         with: CGSize(width: room - 8, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
         attributes: [.font: font])
       return min(ceil(area.height), most)
     }
-    let plain = NSFont.systemFont(ofSize: remarkSize * scale)
-    let serif =
-      plain.fontDescriptor.withDesign(.serif).flatMap { NSFont(descriptor: $0, size: quoteSize * scale) } ?? plain
-    let line = ceil(plain.ascender - plain.descender + plain.leading)
-    let top = quote.map { high("“" + $0 + "”", serif, ceil(line * 2)) } ?? 0
-    let below = remark.map { high($0, plain, line * CGFloat(most)) } ?? 0
+    func line(_ font: NSFont) -> CGFloat { ceil(font.ascender - font.descender + font.leading) }
+    let (small, plain) = (NSFont.systemFont(ofSize: quoteSize * scale), NSFont.systemFont(ofSize: commentSize * scale))
+    let hand = HandFont.nsFont(size: HandFont.size * scale)
+    let top = quote.map { high("“" + $0 + "”", small, line(small) * 2) } ?? 0
+    let below =
+      remark.map { high($0, hand, line(hand) * CGFloat(mostLines)) }
+      ?? comment.map { high($0, plain, line(plain) * CGFloat(mostOfComment)) } ?? 0
     return max(top + below + (top > 0 && below > 0 ? 3 : 0), 18)
   }
 }
@@ -190,27 +208,35 @@ struct RemarkRow: View, Equatable {
 /// Grows with what is written in it. Return ends it, and Option and Return begin a new line.
 private struct RemarkField: View {
   let hint: String
-  let size: CGFloat
   let onType: (String) -> Void
   let onDone: () -> Void
   @State private var text: String
   @FocusState private var isFocused: Bool
   @Themed private var theme
 
-  init(text: String, hint: String, size: CGFloat, onType: @escaping (String) -> Void, onDone: @escaping () -> Void) {
+  init(text: String, hint: String, onType: @escaping (String) -> Void, onDone: @escaping () -> Void) {
     self.hint = hint
-    self.size = size
     self.onType = onType
     self.onDone = onDone
     _text = State(initialValue: text)
   }
 
   var body: some View {
-    TextField("", text: $text, prompt: Text(hint).foregroundStyle(theme.softOnMargin.color), axis: .vertical)
+    TextField("", text: $text, axis: .vertical)
       .textFieldStyle(.plain)
-      .font(.system(size: size * theme.textScale))
-      .foregroundStyle(theme.text.color)
-      .tint(Palette.cream.color)
+      .font(HandFont.font(size: HandFont.size * theme.textScale))
+      .foregroundStyle(theme.margin.pen.color)
+      .tint(Palette.find.color)
+      .background(alignment: .leading) {
+        // macOS has a colour of its own for the hint of a field, and it is too pale for this ground.
+        if text.isEmpty {
+          Text(hint)
+            .font(HandFont.font(size: HandFont.size * theme.textScale))
+            .foregroundStyle(theme.margin.hint.color)
+            .lineLimit(1)
+            .accessibilityHidden(true)
+        }
+      }
       .focused($isFocused)
       .onAppear {
         isFocused = true
@@ -224,7 +250,11 @@ private struct RemarkField: View {
       .onChange(of: isFocused) { before, now in if before, !now { onDone() } }
       .padding(.horizontal, 6)
       .padding(.vertical, 4)
-      .background(Palette.shade.opacity(0.22).color, in: .rounded(Corner.small))
+      .background {
+        let shape = RoundedRectangle.rounded(Corner.small)
+        shape.fill(theme.wash(theme.margin.hovered, on: Palette.margin))
+        shape.strokeBorder(theme.margin.outline.color)
+      }
       .padding(.horizontal, -6)
       .accessibilityLabel(hint)
   }

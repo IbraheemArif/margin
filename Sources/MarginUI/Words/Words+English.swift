@@ -185,8 +185,13 @@ extension Words {
       filledIn: {
         $0 == 1 ? "Filled in from your details." : "\(spelled($0, capital: true)) filled in from your details."
       },
+      detailsFit: { known, left in
+        known < left ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
+      },
+      signatureIsMissing: { $0 == 1 ? "Your signature is missing." : "Your signatures are missing." },
       signAll: { count, hasDates in
-        count == 1 ? "Sign and date" : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
+        count == 1
+          ? (hasDates ? "Sign and date" : "Sign") : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
       },
       signed: { count, hasDates in
         (count == 1 ? "Signed" : "Signed in \(count) places") + (hasDates ? ", with today’s date." : ".")
@@ -362,6 +367,8 @@ extension Words {
         }
       },
       looking: "Looking through all pages",
+      question: "Is this private?", questionDetail: "Found on the pages. Read them yourself too.",
+      show: { "Show \($0) on page \($1)" },
       ready: { ($0 == 1 ? "One place is marked." : "\($0) places are marked.") + " Tab goes from one to the next." },
       goes: "will be blacked out", stays: "stays as it is",
       hide: { $0 == 0 ? "Black out" : "Black out \($0)" },
@@ -452,8 +459,7 @@ extension Words {
       new: "Draw a new one",
       inUse: "Your signature",
       drawName: "Draw your name…",
-      another: "Another…",
-      whereToPut: "Click where it should go."),
+      another: "Another…"),
     password: Password(
       title: "This PDF is locked.",
       explanation: "Type its password to open it. It isn’t kept.",

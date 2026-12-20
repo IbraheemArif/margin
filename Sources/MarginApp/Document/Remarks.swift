@@ -44,6 +44,7 @@ extension DocumentModel {
   /// Begins one beside a place where nothing is marked.
   func beginRemark(beside height: CGFloat, on id: Page.ID) {
     leaveGrid()
+    marginRule.ask()
     endTyping()
     guard let page = page(id) else { return }
     let y = min(max(height, 8), page.size.height - 8)
@@ -56,6 +57,7 @@ extension DocumentModel {
     endTyping()
     select(nil)
     guard let page = packet.page(with: id), let mark = page[id] else { return }
+    marginRule.ask()
     remark = RemarkInHand(mark: mark, page: page.id, isNew: false, draft: mark.remark ?? "")
     desk?.handChanged()
   }
@@ -85,9 +87,9 @@ extension DocumentModel {
     desk?.handChanged()
   }
 
-  /// Once in each document.
+  /// Once in each document. With Note in hand the toolbar says it.
   private func sayThatNotesStay() {
-    guard !saidNotesStay, message == nil else { return }
+    guard !saidNotesStay, message == nil, tool != .note else { return }
     saidNotesStay = true
     say(Words.current.remarks.staysHere, id: "remarks")
   }

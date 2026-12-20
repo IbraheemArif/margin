@@ -58,11 +58,25 @@ struct LayoutTests {
     }
   }
 
-  @Test("In a small window the margin ends with the window, and the desk is seen on the left")
+  @Test("In a small window as much of the desk is seen beside the margin as beside the paper")
   func small() {
     let layout = layout([letter], zoom: 448.0 / 612, in: CGSize(width: 768, height: 548))
-    #expect(layout.sheets[0].frame.minX == 24)
-    #expect(layout.marginLeft(scrolled: 0) == 768 - Measure.margin)
+    #expect(layout.sheets[0].frame.minX == 12 && layout.paperTop == 24)
+    #expect(layout.marginLeft(scrolled: 0) == 768 - Measure.margin - 12)
+  }
+
+  @Test("While the margin is closed the paper is in the middle, and may be as wide as the window")
+  func closedMargin() {
+    let wide = CGSize(width: 400, height: 848)
+    let zoom = ZoomRule.width.zoom(widest: 612, page: letter, viewport: wide, margin: 0)
+    for margin: CGFloat in [0, 296, 400] {
+      let layout = DeskLayout(pages: [(UUID(), letter)], zoom: 1, viewport: viewport, margin: margin)
+      let free: CGFloat = viewport.width - 612 - margin
+      #expect(layout.sheets[0].frame.minX == (free / 2).rounded(.down))
+      #expect(layout.marginLeft(scrolled: 0) == layout.paperRight)
+    }
+    let layout = DeskLayout(pages: [(UUID(), letter)], zoom: zoom, viewport: wide, margin: 0)
+    #expect(layout.paperWidth == 400 - DeskLayout.leastDesk && layout.size.width == wide.width)
   }
 
   @Test("Nothing jumps at the size where the paper begins to go under the margin")

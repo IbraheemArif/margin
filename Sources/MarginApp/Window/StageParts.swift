@@ -171,9 +171,29 @@ struct MarginPart: View {
   let place: DeskPlace
 
   var body: some View {
+    // From the top of the sheet, which is where the first page begins before anybody scrolls.
+    let scroll = place.scroll + place.paperTop
+    MarginSheet(width: place.marginWidth, paperTop: -scroll) {
+      ZStack(alignment: .topLeading) {
+        if let hiding = model.hiding {
+          list(hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
+        } else if let tab = model.shownIndex {
+          index(tab).padding(.leading, Measure.arrowReach).transition(.opacity)
+        } else {
+          notes(scroll).transition(.opacity)
+        }
+      }
+      .animation(.easeOut(duration: 0.16), value: model.shownIndex)
+      .animation(.easeOut(duration: 0.16), value: model.hiding == nil)
+    }
+    .padding(.top, place.paperTop)
+    .padding(.bottom, Measure.marginFoot)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func notes(_ scroll: CGFloat) -> some View {
     MarginColumn(
-      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll,
-      paperTop: place.paperTop, chosen: state.chosen,
+      head: state.head, notes: state.notes, active: state.active, scroll: scroll, chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }
@@ -215,36 +235,50 @@ struct MarginPart: View {
         onEdit: { model.rewriteSelectedWords() }),
       onHead: { model.openIndex(.contents) }, onOffer: { model.take($0) }
     )
-    .overlay(alignment: .topLeading) {
-      if let tab = model.shownIndex {
-        IndexPanel(
-          tab: Binding {
-            tab
-          } set: {
-            model.openIndex($0)
-          }, contents: model.contents.map(\.item),
-          marks: tab == .marks ? model.markedItems.map(\.item) : [], found: model.find.isOpen ? model.foundItems : [],
-          isBookmarked: model.isBookmarked,
-          onGo: { id in
-            if id.hasPrefix("found "), let index = Int(id.dropFirst(6)) { return model.goToFound(index) }
-            if let goal = model.contents.first(where: { $0.item.id == id }) {
-              model.go(to: goal.page)
-            } else if let goal = model.markedItems.first(where: { $0.item.id == id }) {
-              model.go(to: NoteTarget.mark(goal.mark))
-            }
-          },
-          onBookmark: { model.toggleBookmark() },
-          onCopy: {
-            NSApplication.shared.sendAction(#selector(DocumentWindowController.copyAllMarks(_:)), to: nil, from: nil)
-          },
-          onClose: { model.openIndex(nil) }
-        )
-        .padding(.leading, Measure.arrowReach)
-        .transition(.opacity)
-      }
-    }
-    .animation(.easeOut(duration: 0.16), value: model.shownIndex)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func index(_ tab: IndexTab) -> some View {
+    IndexPanel(
+      tab: Binding {
+        tab
+      } set: {
+        model.openIndex($0)
+      }, contents: model.contents.map(\.item),
+      marks: tab == .marks ? model.markedItems.map(\.item) : [], found: model.find.isOpen ? model.foundItems : [],
+      isBookmarked: model.isBookmarked,
+      onGo: { id in
+        if id.hasPrefix("found "), let index = Int(id.dropFirst(6)) { return model.goToFound(index) }
+        if let goal = model.contents.first(where: { $0.item.id == id }) {
+          model.go(to: goal.page)
+        } else if let goal = model.markedItems.first(where: { $0.item.id == id }) {
+          model.go(to: NoteTarget.mark(goal.mark))
+        }
+      },
+      onBookmark: { model.toggleBookmark() },
+      onCopy: {
+        NSApplication.shared.sendAction(#selector(DocumentWindowController.copyAllMarks(_:)), to: nil, from: nil)
+      },
+      onClose: { model.openIndex(nil) }
+    )
+  }
+
+  /// What was found, kind by kind, in the order of the pages.
+  private func list(_ hiding: Hiding) -> some View {
+    let numbers = Dictionary(uniqueKeysWithValues: model.faces.enumerated().map { ($0.element.id, $0.offset + 1) })
+    let found = Dictionary(grouping: hiding.found.indices) { hiding.found[$0].kind }
+    return PrivateList(
+      kinds: PrivateKind.allCases.compactMap { kind in
+        guard let places = found[kind] else { return nil }
+        return PrivateList.Kind(
+          kind, count: places.map { hiding.found[$0] }.areaCount, isOn: hiding.kinds.contains(kind),
+          places: places.map { index in
+            let place = hiding.found[index].place
+            return PrivateList.Place(
+              id: index, words: place.text, page: numbers[place.page] ?? 0, isCovered: hiding.isCovered(index))
+          })
+      }, covered: hiding.covered.areaCount, progress: hiding.progress, current: hiding.inHand,
+      onKind: { model.toggleHiding($0) }, onPlace: { model.toggleHiding(at: $0) },
+      onShow: { model.goToPrivatePlace($0) }, onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
   }
 }
 

@@ -4,10 +4,6 @@ public enum Palette {
   public static let desk = Tint(0x182F25)
   public static let deskLit = Tint(0x234636)
   public static let bar = Tint(0x1A3328)
-  public static let marginEdge = Tint(0x193629)
-  public static let marginNear = Tint(0x254B3C)
-  public static let margin = Tint(0x2B5544)
-  public static let marginLit = Tint(0x31604E)
   public static let tray = Tint(0x315B4A)
 
   /// What the tool in hand lies on, from its top to its foot.
@@ -17,7 +13,7 @@ public enum Palette {
   // Words on green.
   public static let text = Tint(0xF3F5EA)
   public static let soft = Tint(0xB9CBBD)
-  /// `soft` reaches only 4.2 to 1 at the bright side of the margin. This is the nearest tone that keeps the 4.5 rule.
+  /// `soft` is too pale for the tray, which is the brightest green. This is the nearest tone that keeps the 4.5 rule.
   public static let softOnMargin = Tint(0xC0D1C4)
   public static let faint = Tint(0x93AF9E)
   public static let toolText = Tint(0xDCE8DE)
@@ -36,6 +32,19 @@ public enum Palette {
   public static let paperOutline = Tint(0xC8D3C8)
   public static let signatureLine = Tint(0xB9C6BA)
   public static let deep = Tint(0x1F4436)
+
+  // The warm sheet at the right of the paper: from the fold to where it lies flat, and what is on it.
+  public static let marginEdge = Tint(0xC9C6B4)
+  public static let marginNear = Tint(0xDDDAC9)
+  public static let margin = Tint(0xE9E6D7)
+  static let marginSoft = Tint(0x54675B)
+  static let marginHint = Tint(0x586A5E)
+  static let marginLink = Tint(0x28664E)
+  static let marginRust = Tint(0xA23F2A)
+  static let marginLine = Tint(0xCFCDBA)
+  static let marginOutline = Tint(0xBDBCA8)
+  static let marginBox = Tint(0x748276)
+  static let marginSwitch = Tint(0xB9B9A6)
 
   // Marks people make.
   public static let pencil = Tint(0xB44832)

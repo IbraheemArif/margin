@@ -41,7 +41,6 @@ extension DocumentModel {
     if let place { return sign(place) }
     if signsAll { return signAll() }
     // Nobody has said yet where it goes.
-    saidHowToSign = false
     choose(.sign)
   }
 
@@ -86,7 +85,6 @@ extension DocumentModel {
       return step(filling: place, with: value, during: gesture).map { (area, $0) }
     }
     if tool == .sign { tool = nil }
-    unsayHowToSign()
     // From the top to the bottom, with each date after the name it belongs to.
     let order = steps.sorted { a, b in
       let (first, second) = (packet.index(of: a.step.page) ?? 0, packet.index(of: b.step.page) ?? 0)
@@ -99,16 +97,6 @@ extension DocumentModel {
       self?.sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem, in: gesture)
     }
   }
-
-  /// Says once in a document what to do with Sign in hand, unless something else is being said.
-  func sayHowToSign() {
-    guard !saidHowToSign, message == nil else { return }
-    saidHowToSign = true
-    say(Words.current.signature.whereToPut, id: Self.howToSign)
-  }
-
-  func unsayHowToSign() { unsay(Self.howToSign) }
-  private static let howToSign = "signing"
 
   /// The signature that stands on a line.
   func signature(on place: BlankPlace) -> Mark? {
@@ -146,7 +134,6 @@ extension DocumentModel {
     }
     // It may have to go a little further, so it is selected, and the next click lets go of it.
     if tool == .sign { tool = nil }
-    unsayHowToSign()
     select(mark.id)
   }
 }

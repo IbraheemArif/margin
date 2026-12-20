@@ -17,7 +17,7 @@ extension WindowTests {
 
   /// In the upper part of *Stays here*.
   @MainActor
-  private func stays(_ desk: Desk) -> CGPoint { CGPoint(x: 66, y: 200 + 155 * Double(desk.pages.count)) }
+  private func stays(_ desk: Desk) -> CGPoint { Desk.small(desk.pages.count) + CGPoint(x: 0, y: 37) }
 
   /// Presses a sign, and not so soon after the last one that it would be the second half of a double click.
   @MainActor
@@ -217,7 +217,7 @@ extension WindowTests {
       hand.mouse(.leftMouseDown, Desk.small(0))
       for step in 1...10 {
         let t = CGFloat(step) / 10
-        hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: 163 + (place.y - 163) * t))
+        hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: Desk.small(0).y + (place.y - Desk.small(0).y) * t))
         hand.settle(0.02)
       }
       hand.press(.escape)

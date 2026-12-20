@@ -188,8 +188,8 @@ public final class DocumentModel {
   public internal(set) var pagesAreOpen = Settled.pagesAreOpen
   /// How large they are shown, which depends on the window.
   var pagesSize = PagesSize.usual
-  /// Whether someone opened or closed the margin here.
-  var marginChoice: Bool?
+  /// What someone chose about the margin here.
+  var marginRule = MarginRule()
   /// What someone chose for new texts. In everything else they look like the print beside them.
   @ObservationIgnored var textIsOwn: Set<TextChoice> = []
   /// How answers look, if somebody chose that.
@@ -233,7 +233,6 @@ public final class DocumentModel {
   @ObservationIgnored var unread: [Mark.ID: Packet.Gesture] = [:]
   @ObservationIgnored var unreadAndNew: Set<Mark.ID> = []
   /// Whether it was said once what to do with Sign in hand.
-  @ObservationIgnored var saidHowToSign = false
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
   /// Shows the print panel.
@@ -400,7 +399,7 @@ public final class DocumentModel {
     take(tool)
     guard tool == .sign else { return }
     // A signature has to exist before it can be put anywhere.
-    if opensPad, person.signatures.isEmpty { sheet = .signature(nil) } else { sayHowToSign() }
+    if opensPad, person.signatures.isEmpty { sheet = .signature(nil) }
   }
 
   private func take(_ tool: HandTool?) {
@@ -417,7 +416,8 @@ public final class DocumentModel {
     case .text, .fill, .sign, .note: wordSelection = nil
     case nil: break
     }
-    if tool != .sign { unsayHowToSign() }
+    // The margin opens now, and not later under the hand.
+    if tool == .note { marginRule.ask() }
     desk?.handChanged()
   }
 

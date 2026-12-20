@@ -88,8 +88,6 @@ extension DocumentModel {
 
   /// Words that can be seen to be selected have their note at once. Otherwise it waits for a drag over words, or a click.
   private func pickUpNote() {
-    // The paper makes room now, and not under the hand that is about to press on it.
-    if !marginIsOpen { switchMargin() }
     guard hasSelectedWords, desk?.seesSelectedWords != false else { return choose(.note) }
     // The next click is meant for the paper, and not for the tool that was in hand before.
     if tool != .fill { choose(nil) }

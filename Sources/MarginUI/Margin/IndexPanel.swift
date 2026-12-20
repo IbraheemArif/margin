@@ -35,7 +35,7 @@ public enum IndexTab: CaseIterable, Identifiable, Sendable {
   public var id: Self { self }
 }
 
-/// What the document holds, in the place of the notes. A press on the head of the margin opens it.
+/// What the document holds, on the margin in the place of the notes. A press on the head of the margin opens it.
 public struct IndexPanel: View {
   @Binding private var tab: IndexTab
   private let contents: [IndexItem]
@@ -48,6 +48,7 @@ public struct IndexPanel: View {
   private let onClose: () -> Void
 
   @Themed private var theme
+  @Environment(\.marginWidth) private var marginWidth
 
   public init(
     tab: Binding<IndexTab>, contents: [IndexItem], marks: [IndexItem], found: [IndexItem] = [], isBookmarked: Bool,
@@ -79,7 +80,7 @@ public struct IndexPanel: View {
               .lineLimit(1)
               .fixedSize()
               .padding(.vertical, 6)
-              .overlay(alignment: .bottom) { Palette.sage.color.frame(height: 2).opacity(isOn ? 1 : 0) }
+              .overlay(alignment: .bottom) { Palette.find.color.frame(height: 2).opacity(isOn ? 1 : 0) }
           }
           .buttonStyle(IndexTabStyle(isOn: isOn))
           .focusEffectDisabled()
@@ -89,7 +90,7 @@ public struct IndexPanel: View {
         NoteCross(name: words.close, action: onClose)
       }
       .padding(.leading, Measure.noteLeading)
-      .padding(.top, 12)
+      .padding(.top, 16)
       .padding(.bottom, 8)
 
       let items = tab == .contents ? contents : tab == .marks ? marks : found
@@ -100,7 +101,7 @@ public struct IndexPanel: View {
             if items.isEmpty {
               Text(tab == .contents ? words.noContents : words.noMarks)
                 .font(theme.font(.second))
-                .foregroundStyle(theme.softOnMargin.color)
+                .foregroundStyle(theme.margin.soft.color)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.leading, Measure.noteLeading)
                 .padding(.trailing, Measure.noteTrailing)
@@ -117,22 +118,19 @@ public struct IndexPanel: View {
       HStack(spacing: 8) {
         if tab == .contents {
           MarginButton(
-            isBookmarked ? words.removeBookmark : words.addBookmark, kind: .outlineOnGreen, size: .small,
+            isBookmarked ? words.removeBookmark : words.addBookmark, kind: .outlineOnMargin, size: .small,
             action: onBookmark)
         } else if tab == .marks, !marks.isEmpty {
-          MarginButton(words.copyAll, kind: .outlineOnGreen, size: .small, action: onCopy)
+          MarginButton(words.copyAll, kind: .outlineOnMargin, size: .small, action: onCopy)
         }
       }
       .padding(.leading, Measure.noteLeading)
       .padding(.vertical, 12)
     }
-    .frame(width: Measure.margin)
+    .frame(width: marginWidth)
     .frame(maxHeight: .infinity, alignment: .top)
-    .background { MarginGround(paperTop: nil) }
-    .contentShape(Rectangle())
-    .onTapGesture {}
+    .clipShape(.roundedAtRight(Corner.margin))
     .onExitCommand(perform: onClose)
-    .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(name(of: tab))
   }
@@ -166,9 +164,9 @@ private struct IndexTabFace<Label: View>: View {
 
   var body: some View {
     label
-      .foregroundStyle((isOn || isHovered ? theme.text : theme.softOnMargin).color)
+      .foregroundStyle((isOn || isHovered ? theme.margin.text : theme.margin.soft).color)
       .opacity(isPressed ? 0.7 : 1)
-      .focusRing(isFocused, corner: Corner.small, on: .green)
+      .focusRing(isFocused, corner: Corner.small, on: .warm)
       .contentShape(Rectangle())
       .onHover { isHovered = $0 }
       .animation(theme.animation(.hover), value: isHovered)
@@ -196,13 +194,14 @@ private struct IndexRowFace<Label: View>: View {
   var body: some View {
     label
       .background {
-        Palette.sage.opacity(isCurrent ? 0.16 : isHovered ? 0.08 : 0).color
-        if isPressed { theme.wash(Palette.shade, 0.2, on: Palette.margin) }
+        // Under the finger the light is gone again.
+        MarginLine(isHovered: isHovered && !isPressed, isActive: isCurrent)
       }
       .overlay {
         RoundedRectangle.rounded(Corner.small)
-          .strokeBorder(Palette.sage.color, lineWidth: Measure.focusWidth)
-          .padding(.horizontal, 4)
+          .strokeBorder(Ground.warm.focus.color, lineWidth: Measure.focusWidth)
+          .padding(.leading, MarginLine.leading)
+          .padding(.trailing, MarginLine.trailing)
           .opacity(isFocused ? 1 : 0)
       }
       .contentShape(Rectangle())
@@ -223,16 +222,18 @@ private struct IndexRow: View {
         label.frame(maxWidth: .infinity, alignment: .leading)
         Text("\(item.page)")
           .font(theme.font(.second).monospacedDigit())
-          .foregroundStyle(theme.softOnMargin.color)
+          .foregroundStyle(soft.color)
       }
       .padding(.leading, Measure.noteLeading + indent)
       .padding(.trailing, Measure.noteTrailing)
-      .padding(.vertical, 6)
+      .padding(.vertical, 10)
     }
     .buttonStyle(IndexRowStyle(isCurrent: item.isCurrent))
     .focusEffectDisabled()
     .accessibilityAddTraits(item.isCurrent ? .isSelected : [])
   }
+
+  private var soft: Tint { item.isCurrent ? theme.margin.text : theme.margin.soft }
 
   private var indent: CGFloat {
     if case .chapter(let level) = item.kind { CGFloat(min(level, 4)) * 14 } else { 0 }
@@ -243,31 +244,35 @@ private struct IndexRow: View {
     case .chapter(let level):
       Text(item.title)
         .font(.system(size: 13.5 * theme.textScale, weight: level == 0 ? .semibold : .regular))
-        .foregroundStyle((level == 0 ? theme.text : theme.softOnMargin).color)
+        .foregroundStyle((level == 0 ? theme.margin.text : soft).color)
         .lineLimit(2)
         .multilineTextAlignment(.leading)
     case .bookmark:
       HStack(spacing: 7) {
-        Image(systemName: "bookmark.fill").font(.system(size: 10)).foregroundStyle(Palette.sage.color)
-        Text(item.title).font(.system(size: 13.5 * theme.textScale)).foregroundStyle(theme.text.color).lineLimit(1)
+        Image(systemName: "bookmark.fill").font(.system(size: 10)).foregroundStyle(theme.margin.link.color)
+        Text(item.title).font(.system(size: 13.5 * theme.textScale)).foregroundStyle(theme.margin.text.color).lineLimit(
+          1)
       }
     case .mark(let quote, let remark):
       VStack(alignment: .leading, spacing: 2) {
         if let quote {
           Text("“" + quote + "”")
-            .font(.system(size: 12.5 * theme.textScale, design: .serif).italic())
-            .foregroundStyle(theme.softOnMargin.color)
+            .font(.system(size: 12 * theme.textScale))
+            .foregroundStyle(soft.color)
             .lineLimit(3)
         }
         if let remark {
-          Text(remark).font(.system(size: 13.5 * theme.textScale)).foregroundStyle(theme.text.color).lineLimit(6)
+          Text(remark)
+            .font(HandFont.font(size: HandFont.size * theme.textScale))
+            .foregroundStyle(theme.margin.pen.color)
+            .lineLimit(6)
         }
       }
       .multilineTextAlignment(.leading)
     case .found(let before, let after):
-      (Text(before + " ").foregroundStyle(theme.softOnMargin.color)
-        + Text(item.title).foregroundStyle(theme.text.color).bold()
-        + Text(" " + after).foregroundStyle(theme.softOnMargin.color))
+      (Text(before + " ").foregroundStyle(soft.color)
+        + Text(item.title).foregroundStyle(theme.margin.text.color).bold()
+        + Text(" " + after).foregroundStyle(soft.color))
         .font(.system(size: 12.5 * theme.textScale))
         .lineLimit(2)
         .multilineTextAlignment(.leading)
