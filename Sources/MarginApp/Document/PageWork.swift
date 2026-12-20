@@ -92,12 +92,20 @@ extension DocumentModel {
     Task { [weak self] in
       var read: [(name: String, file: AddedFile)] = []
       var refused = others
+      // A large one, or one on a slow disk, takes longer than anybody would wait for without a word.
+      let saying = Task { [weak self] in
+        try? await Task.sleep(for: .milliseconds(500))
+        guard !Task.isCancelled else { return }
+        self?.say(Words.current.pages.adding(files.map(\.lastPathComponent)), kind: .problem, id: "adding")
+      }
+      defer { saying.cancel() }
       for file in files {
         let name = file.lastPathComponent
         do { read.append((name, try await AddedFile(reading: file))) } catch {
           refused.append((name, error))
         }
       }
+      saying.cancel()
       guard let self, await self.sheetIsClosed() else { return }
       self.put(read, at: index, goesThere: goesThere, &refused)
       self.sayNotAdded(refused)

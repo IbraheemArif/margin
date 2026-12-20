@@ -346,6 +346,8 @@ public struct Words: Sendable {
     public var moveUp: String
     public var moveDown: String
     public var carried: @Sendable (_ count: Int) -> String
+    /// Said while they are read, if that takes a moment.
+    public var adding: @Sendable (_ files: [String]) -> String
     /// Files that can't be put among the pages.
     public var notAdded: @Sendable (_ files: [String]) -> String
     /// Why, if it isn't the same for all of them.

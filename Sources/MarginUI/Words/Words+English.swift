@@ -96,6 +96,7 @@ extension Words {
       moveUp: "Move up",
       moveDown: "Move down",
       carried: { $0 == 1 ? "1 page" : "\($0) pages" },
+      adding: { "Adding " + names($0) },
       notAdded: { names($0) + " can’t be added." },
       notAddedBecause: { "\(names($0)): \($1)" },
       lockedDetail: "Open it by itself, and send yourself a copy without a password.",
