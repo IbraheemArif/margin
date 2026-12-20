@@ -7,7 +7,7 @@ import Testing
 @testable import MarginApp
 
 extension WindowTests {
-  /// Three pages. The first one leads to the third, to the web, and to a file on this Mac.
+  /// Three pages. The first one leads to the third, to the web, to a file on this Mac, and to a host behind a name.
   private func paperWithLinks() throws -> URL {
     let document = PDFDocument()
     for index in 0..<3 { document.insert(PDFPage(), at: index) }
@@ -21,6 +21,9 @@ extension WindowTests {
     add(600, PDFActionGoTo(destination: PDFDestination(page: third, at: CGPoint(x: 0, y: 700))))
     add(500, PDFActionURL(url: try #require(URL(string: "https://example.com/bakery"))))
     add(400, PDFActionURL(url: URL(fileURLWithPath: "/System/Applications/Calculator.app")))
+    let end = String(repeating: "a", count: 400)
+    add(300, PDFActionURL(url: try #require(URL(string: "https://www.mybank.example:\(end)@evil.example/login"))))
+    add(200, PDFActionURL(url: try #require(URL(string: "https://evil.example/\(end)"))))
     let file = FileManager.default.temporaryDirectory.appending(path: "links-\(UUID().uuidString).pdf")
     try #require(document.write(to: file))
     return file
@@ -37,11 +40,13 @@ extension WindowTests {
       let (first, third) = (hand.model.packet.pages[0], hand.model.packet.pages[2])
       #expect(hand.wait { hand.model.links.link(at: CGPoint(x: 150, y: 610), on: first) != nil })
       #expect(hand.model.links.link(at: CGPoint(x: 150, y: 410), on: first) == nil, "a link to an app")
+      #expect(
+        hand.model.links.link(at: CGPoint(x: 150, y: 310), on: first) == nil, "a user name that looks like a host")
 
       // VoiceOver finds them too, and goes there in the same way.
       let spoken = (hand.desk.accessibility.elements[0].accessibilityChildren() ?? [])
         .compactMap { $0 as? NSAccessibilityElement }.filter { $0.accessibilityRole() == .link }
-      #expect(spoken.map { $0.accessibilityLabel() } == ["Page 3", "example.com"])
+      #expect(spoken.map { $0.accessibilityLabel() } == ["Page 3", "example.com", "evil.example"])
       #expect(spoken.first?.accessibilityPerformPress() == true)
       #expect(hand.wait { hand.model.currentPage == third.id })
       hand.model.endMessage(nil)
@@ -56,8 +61,39 @@ extension WindowTests {
 
       hand.settle(0.5)
       hand.click(hand.onPage(0, 150, 792 - 510))
-      #expect(hand.model.message?.title == "Open this link in your browser?")
+      #expect(hand.model.message?.title == "Open example.com in your browser?")
       #expect(hand.model.message?.detail == "https://example.com/bakery")
+      hand.model.endMessage(nil)
+
+      let long = try #require(hand.model.links.link(at: CGPoint(x: 150, y: 210), on: first))
+      hand.model.follow(long, on: first)
+      #expect(hand.model.message?.title == "Open evil.example in your browser?")
+      let detail = try #require(hand.model.message?.detail)
+      #expect(detail.hasPrefix("https://evil.example/aaa") && detail.hasSuffix("a…") && detail.count == 301)
     }
+  }
+}
+
+@Suite("Where a link leads")
+struct LinkGoalTests {
+  @Test(
+    "Its host can't be taken for another one",
+    arguments: [
+      ("https://example.com/bakery", "example.com"), ("http://EXAMPLE.com:8080/", "EXAMPLE.com"),
+      ("https://bücher.example/a", "xn--bcher-kva.example"), ("https://b%C3%BCcher.example/", "xn--bcher-kva.example"),
+      // All of it is Cyrillic.
+      ("https://аррӏе.com/", "xn--80ak6aa92e.com"),
+      ("https://bank.example%2F.evil.example/", "bank.example%2F.evil.example"),
+      ("mailto:nora@example.com?subject=Bread", "nora@example.com"),
+    ])
+  func goal(address: String, shown: String) throws {
+    #expect(try #require(URL(string: address)).goal == shown)
+  }
+
+  @Test("Of a very long host the end is shown, which says whose it is")
+  func longHost() throws {
+    let host = "www.mybank.example." + String(repeating: "a.", count: 100) + "evil.example"
+    let goal = try #require(URL(string: "https://\(host)/")).goal
+    #expect(goal.hasPrefix("…") && goal.hasSuffix(".evil.example") && goal.count == 101)
   }
 }

@@ -17,14 +17,20 @@ struct Chapter: Equatable, Sendable {
 
 extension SourceFile {
   private static let mostChapters = 3_000
+  /// Also those without a title or a page. A small file can have the same entries under each other many times over, and
+  /// millions of them in all.
+  private static let mostVisits = 20_000
 
   func chapters() -> [Chapter] {
     withPage(0) { page -> [Chapter] in
       guard let document = page.document, let root = document.outlineRoot else { return [] }
       var found: [Chapter] = []
+      var visits = 0
       func read(_ outline: PDFOutline, _ level: Int) {
         guard level < 8 else { return }
-        for index in 0..<outline.numberOfChildren where found.count < Self.mostChapters {
+        for index in 0..<outline.numberOfChildren {
+          visits += 1
+          guard found.count < Self.mostChapters, visits <= Self.mostVisits, !Task.isCancelled else { return }
           guard let child = outline.child(at: index) else { continue }
           let goal = child.destination?.page ?? (child.action as? PDFActionGoTo)?.destination.page
           let title = (child.label ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")

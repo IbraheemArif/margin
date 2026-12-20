@@ -8,7 +8,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
 
-**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened or added in any of its windows, photos too, also by way of a link, and also after the document was closed and opened again or the file was renamed.
+**Your original is never changed.** Copies are new files. The app refuses to save over any file you opened, added or compared with in any of its windows, photos too, also by way of a link, and also after the document was closed and opened again or the file was renamed.
 
 **A removed page is gone.** A copy is drawn from scratch, using only the pages you kept. The text, pictures, comments and form fields of a removed page aren't in it. Neither are the document's bookmarks, title, author, attachments, scripts or earlier versions. There is one exception, about fonts, below.
 

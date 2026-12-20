@@ -31,10 +31,16 @@ public final class Outbox {
   }
 
   private func newFolder() throws -> URL {
+    let folder = try Self.newFolder(in: root)
+    folders.append(folder)
+    return folder
+  }
+
+  /// One that nobody else can look into. What is left in it is deleted the next time the app starts.
+  nonisolated static func newFolder(in root: URL = Outbox.root) throws -> URL {
     let folder = root.appending(path: UUID().uuidString, directoryHint: .isDirectory)
     try FileManager.default.createDirectory(
       at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    folders.append(folder)
     return folder
   }
 
@@ -55,10 +61,12 @@ public final class Outbox {
   }
 
   /// A name as a file can have it, and not one that hides it or leads elsewhere.
-  public nonisolated static func fileName(for name: String) -> String {
+  ///
+  /// - Parameter ending: What tells it from others, such as a number. However long the name is, this is never cut off.
+  public nonisolated static func fileName(for name: String, ending: String = "") -> String {
     let allowed = name.map { "/:\\\0".contains($0) || $0.isNewline ? " " : $0 }
     let plain = String(allowed).trimmingCharacters(in: .whitespaces.union(.init(charactersIn: ".")))
-    return (plain.isEmpty ? "Copy" : String(plain.prefix(120))) + ".pdf"
+    return (plain.isEmpty ? "Copy" : String(plain.prefix(max(120 - ending.count, 0)))) + ending + ".pdf"
   }
 
   /// Whether anything is there that is going to be deleted.

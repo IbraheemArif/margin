@@ -129,6 +129,26 @@ extension WindowTests {
     }
   }
 
+  @Test("A file that the document was compared with isn't written over in a later sitting either")
+  func comparedFileIsSafe() async throws {
+    try await Shelf.work { shelf in
+      let files = shelf.files
+      let first = shelf.sit()
+      #expect(first.hand.open(files.agreement))
+      first.drawBox()
+      first.waitUntilKept()
+      first.model.compare(with: files.statement)
+      #expect(first.hand.wait(20) { first.model.packet.isOriginal(files.statement) })
+      #expect(first.quit())
+      let second = shelf.sit()
+      #expect(second.hand.open(files.agreement))
+      #expect(throws: Problem.wouldReplaceSource) {
+        try second.model.packet.save(Data([1]), to: files.statement)
+      }
+      #expect(second.quit())
+    }
+  }
+
   /// The record of a photo is gone. The agreement itself and what was done on it are whole.
   @Test("A file that is missing among the added ones takes only its own pages with it, and is mentioned")
   func addedFileIsMissing() async throws {

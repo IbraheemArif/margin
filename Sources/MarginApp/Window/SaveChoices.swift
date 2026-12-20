@@ -31,7 +31,11 @@ final class SaveChoices {
     follow()
   }
 
-  func stop() { trying?.cancel() }
+  /// The window has closed. Whatever is still written has its own copy of the password.
+  func end() {
+    trying?.cancel()
+    choice.password = ""
+  }
 
   /// Several pictures go into a folder, which has no ending.
   private func follow() {

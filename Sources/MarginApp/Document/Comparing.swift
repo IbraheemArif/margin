@@ -17,9 +17,10 @@ extension DocumentModel {
         let old = try await Task.detached(priority: .userInitiated) {
           let isOpen = file.startAccessingSecurityScopedResource()
           defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
-          return Packet(try SourceFile(opening: file)).pages
+          return Packet(try SourceFile(opening: file))
         }.value
-        let found = try await Differences.between(old, and: pages, with: engines.pages)
+        self?.protect(old.originals)
+        let found = try await Differences.between(old.pages, and: pages, with: engines.pages)
         guard let self, !Task.isCancelled else { return }
         self.differences = found
         self.desk?.handChanged()
@@ -35,6 +36,12 @@ extension DocumentModel {
         self?.show(error)
       }
     }
+  }
+
+  /// No copy may be saved over the other version either, also after this document was closed and opened again.
+  private func protect(_ files: [Original]) {
+    for file in files { packet.protect(file) }
+    if saver.document != nil { saver.changed() }
   }
 
   func endComparing() {

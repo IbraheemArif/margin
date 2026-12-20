@@ -70,13 +70,51 @@ extension SourceFile {
 }
 
 extension URL {
-  /// Only what a browser or Mail opens. A link to a file or to another app could do something on this Mac.
+  /// Only what a browser or Mail opens. A link to a file or to another app could do something on this Mac. One with a
+  /// user name in it is nearly always made to look like it leads elsewhere: `https://bank.example@evil.example`.
   fileprivate var canBeOpened: Bool {
     switch scheme?.lowercased() {
-    case "http", "https": host()?.isEmpty == false
+    case "http", "https": host()?.isEmpty == false && user() == nil && password() == nil
     case "mailto": true
     default: false
     }
+  }
+
+  /// Where a link leads, so that nobody takes it for another place: the host, or whom a mail would go to.
+  var goal: String {
+    if scheme?.lowercased() == "mailto" {
+      let people = path(percentEncoded: true)
+      return Self.cut(people.isEmpty ? absoluteString : people, to: 100)
+    }
+    guard let host = host(percentEncoded: false), !host.isEmpty else { return absoluteString }
+    var shown = host
+    if !Self.isPlain(host) {
+      // Letters of other alphabets can look like those of ours. So such a host is shown as it is looked up: *xn--…*
+      // One with a slash or the like in it would be taken for a shorter one, and keeps its percent signs.
+      let isWord = Self.isPlain(host.unicodeScalars.filter(\.isASCII).map(String.init).joined())
+      let found = isWord ? URL(string: "https://" + host)?.host(percentEncoded: false) : nil
+      shown =
+        found.flatMap { Self.isPlain($0) ? $0 : nil } ?? host.addingPercentEncoding(
+          withAllowedCharacters: .urlHostAllowed) ?? host
+    }
+    // Whose it is stands at its end.
+    return shown.count > 100 ? "…" + shown.suffix(100) : shown
+  }
+
+  private static func isPlain(_ host: String) -> Bool {
+    host.utf8.allSatisfy { letter in
+      switch letter {
+      case UInt8(ascii: "0")...UInt8(ascii: "9"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
+        UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: "_"),
+        UInt8(ascii: ":"):
+        true
+      default: false
+      }
+    }
+  }
+
+  fileprivate static func cut(_ text: String, to count: Int) -> String {
+    text.count > count ? text.prefix(count) + "…" : text
   }
 }
 
@@ -94,7 +132,8 @@ extension DocumentModel {
       go(to: goal.id)
       say(words.nowOn(to + 1), id: "link", button: words.back(from + 1)) { [weak self] in self?.go(to: page.id) }
     case .web(let address):
-      say(words.openQuestion, String(address.absoluteString.prefix(300)), id: "link", button: words.open) {
+      let question = address.scheme?.lowercased() == "mailto" ? words.mailQuestion : words.openQuestion
+      say(question(address.goal), URL.cut(address.absoluteString, to: 300), id: "link", button: words.open) {
         NSWorkspace.shared.open(address)
       }
     }

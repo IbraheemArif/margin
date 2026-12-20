@@ -77,7 +77,7 @@ extension CheckedCopy {
   }
 
   /// One picture for each page: in this file if there is only one, and otherwise in a folder of that name.
-  func writePictures(_ choice: SaveChoice, to place: URL) throws {
+  func writePictures(_ choice: SaveChoice, to place: URL, by outbox: URL = Outbox.root) throws {
     guard let provider = CGDataProvider(data: data as CFData), let document = CGPDFDocument(provider) else {
       throw Problem.copyFailed
     }
@@ -88,9 +88,10 @@ extension CheckedCopy {
       guard let page = document.page(at: 1) else { throw Problem.pageFailed(1) }
       return try Self.picture(of: page, choice, number: 1).write(to: place, options: .atomic)
     }
-    // Made under another name first, so that there is never half a folder.
+    // Made elsewhere first, so that there is never half a folder. Nobody can look in there, and if the app is stopped
+    // in the middle, it is deleted the next time.
     let files = FileManager.default
-    let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let folder = try Outbox.newFolder(in: outbox)
     defer { try? files.removeItem(at: folder) }
     let inside = folder.appending(path: name, directoryHint: .isDirectory)
     try files.createDirectory(at: inside, withIntermediateDirectories: true)

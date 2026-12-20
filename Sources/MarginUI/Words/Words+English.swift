@@ -496,7 +496,8 @@ extension Words {
       noRoomOnPage: "There is no more room on this page.",
       notCounted: { "“\($0)” isn’t counted any more." }),
     links: Links(
-      openQuestion: "Open this link in your browser?", open: "Open", nowOn: { "This is page \($0)." },
+      openQuestion: { "Open \($0) in your browser?" }, mailQuestion: { "Write an email to \($0)?" },
+      open: "Open", nowOn: { "This is page \($0)." },
       back: { "Back to page \($0)" }),
     shelf: Shelf(
       title: "Yours", open: "open", closed: "closed", edit: "Add or change", add: "Add your details",

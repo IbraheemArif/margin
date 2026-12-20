@@ -281,6 +281,10 @@ extension WindowTests {
       #expect(model.differences.isEmpty && model.message == nil)
       model.compare(with: new)
       #expect(hand.wait(20) { model.message?.title == "Both say the same." })
+      // Nor is a copy saved over the version from before.
+      let before = try Data(contentsOf: old)
+      #expect(throws: Problem.wouldReplaceSource) { try model.packet.save(Data([1]), to: old) }
+      #expect(try Data(contentsOf: old) == before)
     }
   }
 }

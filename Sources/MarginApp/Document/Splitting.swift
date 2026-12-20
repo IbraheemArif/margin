@@ -140,7 +140,7 @@ extension DocumentModel {
       var place = folder.appending(path: plain)
       var number = 2
       while FileManager.default.fileExists(atPath: place.path), number < 1_000 {
-        place = folder.appending(path: Outbox.fileName(for: "\(part.name) \(number)"))
+        place = folder.appending(path: Outbox.fileName(for: part.name, ending: " \(number)"))
         number += 1
       }
       try data.write(to: place, options: .withoutOverwriting)
