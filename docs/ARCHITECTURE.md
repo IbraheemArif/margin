@@ -51,7 +51,7 @@ A page that was cropped keeps the marks on what was cut off. `Page.everyMark` ha
 
 ### Undo
 
-Each step keeps only what it changed and how to take that back, about 600 bytes for moving a box, so there is no limit. Carrying out a step backwards gives the step forwards. Changes made with the same `Packet.Gesture` are one step: a drag, also to another page, a line of typing, or the same number covered in five places. A step that comes to nothing, because it was called off or went back to where it began, leaves what could be done again as it was.
+Each step keeps only what it changed and how to take that back, about 600 bytes for moving a box, so there is no limit. What isn't on the pages, such as that a blank isn't one, can be a step as well: `Packet.note(aside:)` gives it an id, and whoever did it takes it back when Undo returns that. Carrying out a step backwards gives the step forwards. Changes made with the same `Packet.Gesture` are one step: a drag, also to another page, a line of typing, or the same number covered in five places. A step that comes to nothing, because it was called off or went back to where it began, leaves what could be done again as it was.
 
 ### Saved work
 

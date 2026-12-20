@@ -216,7 +216,7 @@ It says one of four things, level with what it is about:
 3. **What you marked:** highlights with their first words, and what you wrote.
 4. **Where you are:** the page, the chapters, and the way back after a jump.
 
-A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. One message brings them back together.
+A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. One message brings them back together, and so does Undo, for one as for many.
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 

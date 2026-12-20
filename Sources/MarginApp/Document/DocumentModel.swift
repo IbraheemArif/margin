@@ -42,6 +42,8 @@ public final class DocumentModel {
 
   public internal(set) var blanks: [Page.ID: [FormBlank]] = [:]
   public internal(set) var blankChanges = WorkState.Blanks()
+  /// What each step of undo about blanks says, see `count`.
+  @ObservationIgnored var blankSteps: [UUID: BlankStep] = [:]
   public internal(set) var find = FindState() { didSet { findChanged(from: oldValue) } }
   public internal(set) var foundPlaces: [FoundPlace] = []
   /// The first line on pages that are held back.
@@ -322,13 +324,14 @@ public final class DocumentModel {
     if let page = gridHand.page, !pages.contains(page) { gridHand.page = next(to: page) }
   }
 
-  public func undo() { goThere { $0.undo() } }
-  public func redo() { goThere { $0.redo() } }
+  public func undo() { goThere(isBack: true) { $0.undo() } }
+  public func redo() { goThere(isBack: false) { $0.redo() } }
 
   /// Takes a step back or forward, and shows where that was.
-  private func goThere(_ step: (inout Packet) -> Packet.Change?) {
+  private func goThere(isBack: Bool, _ step: (inout Packet) -> Packet.Change?) {
     let before = Set(faces.map(\.id))
     let change = stepping(step)
+    if let aside = change?.aside { blankStep(aside, isBack: isBack) }
     desk?.typedTextChanged()
     guard let change, let page = change.page else { return }
     // Something about all of a page, which was there and can be seen: that is where they are looking.

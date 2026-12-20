@@ -198,6 +198,51 @@ extension WindowTests {
     }
   }
 
+  @Test("Not a Blank is a step of Undo like any other, also for a blank someone made")
+  func undoingNotABlank() async throws {
+    try await Desk.work(.form) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      let name = self.place("name", desk)
+      hand.click(hand.onPage(0, 150, 115))
+      hand.type("Nora")
+      model.ignore(self.place("phone", desk))
+      #expect(hand.menuItems.contains { hand.isEnabled($0) && $0.title == "Undo Not Needed" })
+      #expect(model.blank(at: self.place("phone", desk)) == nil)
+      // Something else was done since, so the message does it as a step of its own.
+      model.goToBlank(self.place("city", desk))
+      hand.type("Port")
+      model.answerMessage()
+      #expect(model.blank(at: self.place("phone", desk)) != nil && model.packet.undoName == "Put Back Blank")
+      for _ in 0..<2 { hand.command("z") }
+      #expect(self.value("city", desk) == nil && model.blank(at: self.place("phone", desk)) == nil)
+      hand.command("z")
+      #expect(model.blank(at: self.place("phone", desk)) != nil && self.value("name", desk) == "Nora")
+      hand.command("z")
+      #expect(model.answer(in: name) == nil && !model.packet.canUndo)
+      for _ in 0..<4 { hand.command("Z", .shift) }
+      #expect(model.blank(at: self.place("phone", desk)) != nil && self.value("city", desk) == "Port")
+      #expect(!model.packet.canRedo)
+    }
+    try await Desk.work(.statement) { desk in
+      let model = desk.model
+      desk.take("f")
+      desk.hand.click(desk.hand.onPage(0, 100, 650))
+      #expect(desk.hand.wait { model.typing != nil })
+      let own = try #require(model.activeBlank)
+      // What was undone needs its blank, so it stays although it is empty.
+      desk.hand.type("Paid")
+      desk.hand.command("z")
+      desk.hand.press(.escape)
+      #expect(model.blank(at: own) != nil)
+      model.ignore(own)
+      #expect(model.blank(at: own) == nil && model.packet.undoName == "Not Needed")
+      desk.hand.command("z")
+      #expect(model.blank(at: own) != nil)
+      desk.hand.command("Z", .shift)
+      #expect(model.blank(at: own) == nil && model.blankChanges == WorkState.Blanks())
+    }
+  }
+
   @Test("Words written on a line with Text fill it")
   func textInABlank() async throws {
     try await Desk.work(.form) { desk in

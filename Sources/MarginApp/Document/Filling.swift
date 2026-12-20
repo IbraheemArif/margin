@@ -436,6 +436,7 @@ extension DocumentModel {
     endTyping()
     var gone: [BlankPlace] = []
     var name = ""
+    var step = BlankStep(isCounted: false)
     for place in places {
       guard let blank = blank(at: place) else { continue }
       let same = blank.choice.map { choice in
@@ -445,38 +446,67 @@ extension DocumentModel {
         // With something in it, it is done already, and only has to be let go of.
         guard let blank = self.blank(at: place), isEmpty(blank, at: place) else { continue }
         if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
-          blankChanges.added[place.page]?.remove(at: index)
+          if let own = blankChanges.added[place.page]?[index] { step.own.append((place.page, own)) }
         } else {
           gone.append(place)
         }
       }
       name = blank.choice?.name ?? blank.name
     }
-    for place in gone { blankChanges.ignored[place.page, default: []].insert(place.blank) }
+    step.found = gone
+    let done = take(step)
     if !gone.isEmpty {
       let title =
         places.count == 1 ? Words.current.typing.notCounted(name) : Words.current.margin.areNotCounted(places.count)
-      let id = places.count == 1 ? Self.notCounted(places[0]) : "notCounted"
+      let id = places.count == 1 ? Self.notCounted(places[0]) : Self.severalNotCounted
       say(title, id: id, button: Words.current.margin.putBack) { [weak self] in
-        self?.unsay(id)
-        self?.countAgain(gone)
+        guard let self else { return }
+        unsay(id)
+        if let done, packet.undoAside == done { return undo() }
+        step.isCounted = true
+        take(step)
       }
     }
-    blanksChanged()
   }
 
-  private func countAgain(_ places: [BlankPlace]) {
-    for place in places {
-      blankChanges.ignored[place.page]?.remove(place.blank)
-      if blankChanges.ignored[place.page]?.isEmpty == true { blankChanges.ignored[place.page] = nil }
+  /// Does it, as one step for undo.
+  @discardableResult
+  private func take(_ step: BlankStep) -> UUID? {
+    let places = step.places
+    guard let first = places.first else { return nil }
+    let page = places.allSatisfy { $0.page == first.page } ? first.page : nil
+    let before = blank(at: first)
+    count(step, isCounted: step.isCounted)
+    let area = places.count == 1 ? (before ?? blank(at: first))?.area : nil
+    var id: UUID?
+    change { id = $0.note(aside: step.isCounted ? "Put Back Blank" : "Not Needed", on: page, at: area) }
+    if let id { blankSteps[id] = step }
+    return id
+  }
+
+  /// Undo or Redo has come to a step about blanks.
+  func blankStep(_ id: UUID, isBack: Bool) {
+    guard let step = blankSteps[id] else { return }
+    count(step, isCounted: step.isCounted != isBack)
+  }
+
+  private func count(_ step: BlankStep, isCounted: Bool) {
+    if !isCounted, let activeBlank, step.places.contains(activeBlank) { endTyping() }
+    for place in step.found {
+      if isCounted {
+        blankChanges.ignored[place.page]?.remove(place.blank)
+        if blankChanges.ignored[place.page]?.isEmpty == true { blankChanges.ignored[place.page] = nil }
+      } else {
+        blankChanges.ignored[place.page, default: []].insert(place.blank)
+      }
+      unsay(Self.notCounted(place))
     }
-    blanksChanged()
-  }
-
-  private func countAgain(_ place: BlankPlace) {
-    guard blankChanges.ignored[place.page]?.remove(place.blank) != nil else { return }
-    if blankChanges.ignored[place.page]?.isEmpty == true { blankChanges.ignored[place.page] = nil }
-    unsay(Self.notCounted(place))
+    for (page, blank) in step.own {
+      blankChanges.added[page]?.removeAll { $0.id == blank.id }
+      if isCounted { blankChanges.added[page, default: []].append(blank) }
+      if blankChanges.added[page]?.isEmpty == true { blankChanges.added[page] = nil }
+    }
+    unsay(Self.severalNotCounted)
     blanksChanged()
   }
 
@@ -484,6 +514,7 @@ extension DocumentModel {
   private static func notCounted(_ place: BlankPlace) -> String {
     "not counted \(place.page) \(place.blank)"
   }
+  private static let severalNotCounted = "notCounted"
 
   private func blanksChanged() {
     // Something else is left to do than when it was sent.
@@ -500,7 +531,7 @@ extension DocumentModel {
       ignored.contains($0.id) && $0.area.insetBy(dx: -2, dy: -2).contains(point)
     }) {
       let place = BlankPlace(page: page.id, blank: blank.id)
-      countAgain(place)
+      take(BlankStep(isCounted: true, found: [place]))
       return goToBlank(place, isInView: true)
     }
     Task { [engines, weak self] in
@@ -518,6 +549,8 @@ extension DocumentModel {
       !packet.canRedo
     else { return }
     blankChanges.added[place.page]?.remove(at: index)
+    // Whoever only clicked somewhere has done nothing.
+    if blankChanges.added[place.page]?.isEmpty == true { blankChanges.added[place.page] = nil }
     keepSoon()
   }
 
@@ -529,6 +562,17 @@ extension DocumentModel {
     keepSoon()
     goToBlank(BlankPlace(page: page.id, blank: blank.id), isInView: true)
   }
+}
+
+/// Saying of some blanks that nothing belongs there, or that something does after all.
+struct BlankStep {
+  var isCounted: Bool
+  /// Those that were found on the pages.
+  var found: [BlankPlace] = []
+  /// Those that the person has made.
+  var own: [(page: Page.ID, blank: FormBlank)] = []
+
+  var places: [BlankPlace] { found + own.map { BlankPlace(page: $0.page, blank: $0.blank.id) } }
 }
 
 extension FormBlank {
