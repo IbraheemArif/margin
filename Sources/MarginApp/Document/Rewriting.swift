@@ -21,7 +21,7 @@ enum PrintToEdit: Equatable {
   /// There is a line, and nothing of it can be changed.
   case blocked(Reason)
 
-  enum Reason { case scan, covered, upright }
+  enum Reason { case covered, upright }
 }
 
 extension DocumentModel {
@@ -34,7 +34,6 @@ extension DocumentModel {
       let line = text.lines(touching: word).first, let area = text.areas(of: line).first,
       area.insetBy(dx: -4, dy: -2).contains(point), text.text(of: line).contains(where: { !$0.isWhitespace })
     else { return nil }
-    if engines.pages.isScan(page) { return .blocked(.scan) }
     guard Self.openLines(touching: word, of: text, on: page) != nil else { return .blocked(.covered) }
     guard text.areas(of: word).allSatisfy({ $0.width >= $0.height * 0.5 }) else { return .blocked(.upright) }
     return .line(line, area)
@@ -66,7 +65,6 @@ extension DocumentModel {
     let words = Words.current.remarks
     let saying =
       switch reason {
-      case .scan: words.isScan
       case .covered: words.isCovered
       case .upright: words.isUpright
       }
@@ -87,12 +85,12 @@ extension DocumentModel {
 
   // MARK: The words that are selected
 
-  /// Whether the words that are selected can be changed: some on one page that isn't a scan, which lie level, with
-  /// nothing covered on their lines.
+  /// Whether the words that are selected can be changed: some on one page, which lie level, with nothing covered on
+  /// their lines.
   var canRewrite: Bool {
     let parts = selectedLetters
     guard parts.count == 1, let (page, letters) = parts.first, let text = texts.text(on: page),
-      !engines.pages.isScan(page), Self.openLines(touching: letters, of: text, on: page) != nil
+      Self.openLines(touching: letters, of: text, on: page) != nil
     else { return false }
     return text.areas(of: letters, except: page.blackAreas).allSatisfy { $0.width >= $0.height * 0.5 }
   }

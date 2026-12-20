@@ -56,7 +56,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - The highlighter and Black out take whole words, also if the hand begins a little beside the line, and draw freely only where there are none, or with Option.
 - On words that were selected first, Highlight, Note, Edit text, White out and Black out work at once when they are picked up, if the words can be seen then. Otherwise they are only let go of. Note isn't in hand afterwards, so that the next click only ends it.
 - White out and Black out each remember whether they cover words or areas. White out begins with areas, and Black out with words.
-- With Edit text a thin frame shows the line that a click would take. There is none where nothing can be changed: on a scan, on a line with something covered, or on one that stands upright. A click there says why, and one where nothing is printed says nothing. The tool stays in hand for the next line.
+- With Edit text a thin frame shows the line that a click would take. There is none where nothing can be changed: on a line with something covered, or on one that stands upright. On a scan the line is covered with the colour of the paper, and the same words can be typed on in a plain font. A click there says why, and one where nothing is printed says nothing. The tool stays in hand for the next line.
 - A new mark lies on the paper whole. It belongs to one page, and goes to another one whole.
 - What is shown while the button is down is what stays.
 - A shape is tidied only if the hand rests at the very end, and Undo gives back the drawing as it was.

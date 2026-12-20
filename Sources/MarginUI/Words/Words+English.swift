@@ -568,9 +568,6 @@ extension Words {
       edit: "Edit", editWords: "Edit Words", highlight: "Highlight", note: "Note", hint: "Write a note",
       write: "Write a note", delete: "Delete",
       menu: "Add Note", comment: "Comment", staysHere: "Notes stay on this Mac. They are never in a copy.",
-      isScan: Saying(
-        "This page is a scan.",
-        "Its words are a picture and can’t be changed. White them out, and add text in their place."),
       isCovered: Saying(
         "Something on this line is covered.", "Take the cover away first, or cover the whole line and add text over it."
       ),

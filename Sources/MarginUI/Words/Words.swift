@@ -190,7 +190,6 @@ public struct Words: Sendable {
     public var comment: String
     public var staysHere: String
     /// Why a line of print can't be changed.
-    public var isScan: Saying
     public var isCovered: Saying
     public var isUpright: Saying
   }

@@ -302,8 +302,8 @@ extension WindowTests {
     }
   }
 
-  @Test("On a scan Edit text says that there is nothing to change, also for words that are selected")
-  func scansCantBeEdited() async throws {
+  @Test("On a scan Edit text covers the line and lets the same words be typed on")
+  func scansCanBeEdited() async throws {
     try await Desk.work(.nothing) { desk in
       let lines = ["The rent is 900 dollars", "Pets are not allowed here"]
       try #require(desk.hand.open(desk.files.add(Scans.file([lines]), named: "Scan.pdf")))
@@ -313,15 +313,13 @@ extension WindowTests {
       let word = try #require(model.texts.words(on: page).first { $0.text == "rent" }).area
       let place = hand.onPage(0, word.midX, page.size.height - word.midY)
       desk.take("e")
-      #expect(desk.pointer(at: place) == .arrow && desk.desk.overlay.editableLine == nil)
+      #expect(desk.pointer(at: place) == .iBeam && desk.desk.overlay.editableLine != nil)
       hand.click(place)
-      #expect(model.message?.title == "This page is a scan." && desk.marks().isEmpty)
-      model.endMessage(nil)
+      #expect(model.typing != nil && model.litTool == .editText)
+      #expect(desk.marks().contains { $0.note?.text == lines[0] } && desk.marks().contains { $0.cover?.paper != nil })
+      // Whoever changes nothing has done nothing.
       hand.press(.escape)
-      hand.click(place, clicks: 2)
-      #expect(model.selectedText == "rent" && !model.canRewrite)
-      desk.take("e")
-      #expect(model.message?.title == "This page is a scan." && desk.marks().isEmpty && model.litTool == .editText)
+      #expect(desk.marks().isEmpty)
     }
   }
 
