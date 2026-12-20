@@ -64,13 +64,13 @@ public enum MainMenu {
     menu.item(Words.current.splitting.split, #selector(DocumentWindowController.splitFile(_:)))
     menu.addItem(.separator())
     menu.item("Close", #selector(NSWindow.performClose(_:)), "w")
-    // There is nothing to save: work is kept by itself. What people want from this key is a file.
+    // There is nothing to save: work is saved by itself. What people want from this key is a file.
     menu.item("Save a Copy…", #selector(DocumentWindowController.saveCopy(_:)), "s")
     menu.item(
       "Send a Copy…", #selector(DocumentWindowController.sendCopy(_:)), "s", [.command, .shift])
     menu.item(words.print, #selector(DocumentWindowController.printDocument(_:)), "p")
     menu.addItem(.separator())
-    menu.item("Forget This Document…", #selector(DocumentWindowController.forgetDocument(_:)))
+    menu.item(Words.current.standing.forget, #selector(DocumentWindowController.forgetDocument(_:)))
     return menu
   }
 

@@ -33,6 +33,7 @@ extension WindowTests {
       // Whoever wants a file after all can have it from here.
       var panels: [NSSavePanel] = []
       desk.hand.controller.onPanel = { panels.append($0) }
+      Settled.finished.place = .eachTime
       #expect(desk.hand.press("Save…") && panels.count == 1)
       #expect(panels.first?.nameFieldStringValue == "New patient copy.pdf")
       desk.hand.press(.escape)

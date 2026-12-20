@@ -41,7 +41,8 @@ Text on its ground is at least 4.5 to 1, also under the pointer and on what is c
 
 Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows.
 
-- **Title bar**, 52. From the left: a sign for the pages, the name, *Kept on this Mac*, which goes first when there is no room. From the right: **Send a copy**, *Save…*, print, a sign for the margin, the find field, a sign for the ways to look at the pages, the zoom, Undo and Redo. The field is 210 wide, 280 in a large window, 150 below 1240, and a sign below 1020. While somebody looks for something it is as wide as 300.
+- **Title bar**, 52. From the left: a sign for the pages, the name, *Saved*, which goes first when there is no room. From the right: **Send a copy**, *Save…*, print, a sign for the margin, the find field, a sign for the ways to look at the pages, the zoom, Undo and Redo. The field is 210 wide, 280 in a large window, 150 below 1240, and a sign below 1020. While somebody looks for something it is as wide as 300.
+- **Saved** is a button in quiet words with a small tick. A small arrow comes at its end under the pointer and has its place all the time, so nothing moves. *Not saved* is rust (`#E08A6B`) and keeps its place in any window: there the name gets shorter. It opens a menu of the Mac.
 - The card with the ways to look at the pages hangs 8 under its sign, with two columns of 280. Its rows are 45 high and 1 apart, with a few words on one line under each name. With larger text they take two lines, and then every row is as high as the highest.
 - **Toolbar**, on the same ground under it, over the whole window. Every tool has a sign of 21 with its name under it, 11.5 medium, on a place 54 high. In a large window that is 24, 12.5 and 66. All of them are seen with their names at every size: if room is short, they give up the space beside the names first, and only for larger text in a small window do the names get smaller. *Yours* is a switch among them and not a tool.
 - **The options** of the tool in hand stand beside the tools if the widest there are fit there. Otherwise they have a row of their own, 40 high, on a slightly darker ground. It is there with every tool, so that the paper never jumps. A short hint stands at its end, or alone in it.
@@ -86,7 +87,7 @@ A note sits level with the thing it is about, like a note in the margin of a boo
 - Corners: 6 for small buttons, 8 for large ones, 10 for the tools, 16 for the margin, 18 for sheets. What lies around something else bends around it, so its corner is the one inside and the distance between them: a message 10 + 5 = 15, a card from the bar 8 + 8 = 16, and the signs on a page 6 + 2 = 8. Paper has square corners. Corners are continuous curves and not parts of a circle, and what follows them, borders, the light along the top, shadows and focus rings, follows the same curve.
 - Nothing to press is smaller than 28 high, with at least 32 of space to hit.
 - Hover lightens the ground a little. Press darkens it at once. Keyboard focus is a 2 pt sage ring, 3 away. On paper and on the margin the ring is `#2E7358`.
-- Buttons say what happens: *Put back*, *Use*, *Save…*. No icon without a name in its tooltip and for VoiceOver.
+- Buttons say what happens: *Put back*, *Use*, *Save…*, *Save in margin*. In the last look the two ways to save stand beside each other, the folder first and wider. Sending has a row of its own then. No icon without a name in its tooltip and for VoiceOver.
 
 ## Motion
 

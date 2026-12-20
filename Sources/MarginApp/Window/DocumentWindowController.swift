@@ -38,6 +38,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   package var onPrint: ((CheckedCopy) -> Void)?
   /// The same for panels that ask for a file.
   package var onPanel: ((NSSavePanel) -> Void)?
+  /// What is chosen in such a panel. It isn't asked itself: one that wasn't shown names the person's own folders.
+  package var chosenPlace: URL?
+  /// And for what is shown in Finder.
+  package var onReveal: ((URL) -> Void)?
   /// And for the list of ways to send one, with the button it would open at.
   package var onShare: ((SharePicker, NSView) -> Void)?
   /// Tools for developers have one of their own, so that they never touch what someone copied.
@@ -127,6 +131,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
           guard let self else { return }
           NSApplication.shared.sendAction($0, to: self.window?.responds(to: $0) == true ? self.window : self, from: nil)
         },
+        onStanding: { [weak self] in self?.standingLines() ?? [] },
         onView: { [weak self] in self?.switchCard(at: $0) },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })
@@ -137,7 +142,13 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         onPassword: { [weak self] url, password in self?.unlock(url, with: password) },
         onCancelPassword: { [weak self] in self?.cancelOpening() },
         onShare: { [weak self] in self?.shareCopy(at: $0) },
-        onSave: { [weak self] in self?.chooseWhereToSave() },
+        onSave: { [weak self] in self?.save() },
+        onSaveInFolder: { [weak self] in
+          guard let self, !self.hasPanel else { return }
+          self.model?.saveInFolder()
+        },
+        onFolder: { [weak self] in self?.saveInNewFolder() },
+        onEachTime: { [weak self] in self?.saveEachTime() },
         onPrint: { [weak self] in self?.model?.printAnyway() },
         onForget: { [weak self] in self?.forget() }))
     sheets.takesAll = true
@@ -484,6 +495,11 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
     model.onPrint = { [weak self] in self?.showPrintPanel(for: $0) }
     model.onOpenElsewhere = { [weak self] in self?.onOpenElsewhere($0) ?? false }
+    model.onChoosePlace = { [weak self] in self?.chooseWhereToSaveSoon() }
+    model.onReveal = { [weak self] file in
+      if let onReveal = self?.onReveal { return onReveal(file) }
+      NSWorkspace.shared.activateFileViewerSelecting([file])
+    }
     model.isOpenSomewhere = { [weak self] in self?.isOpenSomewhere($0) ?? false }
     model.saver.onKept = { [weak self] in self?.onKept() }
     file = document.file.url

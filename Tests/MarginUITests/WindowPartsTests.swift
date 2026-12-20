@@ -128,12 +128,29 @@ struct WindowPartsTests {
       let window = CGSize(width: width, height: 1000)
       for find in [FindState(), FindState(isOpen: true, text: "Nora", result: .found(current: 13, total: 240))] {
         let bar = TitleBar(
-          document: BarDocument(name: "An application with a rather long name", status: "Kept on this Mac"),
+          document: BarDocument(name: "An application with a rather long name", status: "Saved"),
           window: window, find: .constant(find), zoom: .constant(1))
         let found = areas(of: bar, in: CGSize(width: width, height: 52)).sorted { $0.minX < $1.minX }
-        #expect(found.count == 2, "the sign for the pages, and the controls at the end")
+        // Where there is no room for both, the name stays and the word goes.
+        let hasWord = width > 1100
+        #expect(
+          found.count == (hasWord ? 3 : 2), "the sign for the pages, *Saved*, and the controls at the end: \(width)")
         #expect(found.first?.minX == Measure.barLeading && found.last?.maxX == width - 12, "\(found) in \(width)")
         #expect((found.last?.minX ?? 0) > (found.first?.maxX ?? 999), "\(found) in \(width)")
+      }
+    }
+  }
+
+  @Test("That the work isn't saved is said beside every name, however little room there is")
+  func barAtRisk() {
+    for (isAtRisk, count) in [(false, 2), (true, 3)] {
+      let document = BarDocument(
+        name: String(repeating: "A long name ", count: 12), status: "Not saved", isAtRisk: isAtRisk)
+      for width in [900.0, 1440] {
+        let bar = TitleBar(
+          document: document, window: CGSize(width: width, height: 1000), find: .constant(FindState()),
+          zoom: .constant(1))
+        #expect(areas(of: bar, in: CGSize(width: width, height: 52)).count == count, "\(width)")
       }
     }
   }

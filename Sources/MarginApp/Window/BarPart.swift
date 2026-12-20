@@ -8,6 +8,8 @@ struct BarPart: View {
   let desk: () -> DeskController?
   /// Sends what an item of the menu bar would.
   let onCommand: (Selector) -> Void
+  /// What the menu under *Saved* has.
+  let onStanding: () -> [StandingLine]
   let onView: (_ middle: CGFloat) -> Void
   /// The keyboard was in the bar for a moment, and can go back.
   let onTyped: () -> Void
@@ -17,7 +19,9 @@ struct BarPart: View {
     TitleBar(
       // What was only opened and read isn't anybody's work, also if the place is remembered.
       document: model.map {
-        BarDocument(name: $0.name, status: $0.saver.standing == .kept && !$0.hasWork ? "" : $0.saver.status)
+        BarDocument(
+          name: $0.name, status: $0.saver.standing == .kept && !$0.hasWork ? "" : $0.saver.status,
+          isAtRisk: $0.saver.standing == .failed)
       },
       window: state.size, leading: state.isFullScreen ? 12 : Measure.barLeading,
       find: Binding {
@@ -42,6 +46,7 @@ struct BarPart: View {
     var actions = BarActions()
     actions.undo = { onCommand(#selector(DocumentWindow.undo(_:))) }
     actions.redo = { onCommand(#selector(DocumentWindow.redo(_:))) }
+    actions.standing = onStanding
     actions.pages = { onCommand(#selector(DocumentWindowController.switchPages(_:))) }
     actions.margin = { onCommand(#selector(DocumentWindowController.switchMargin(_:))) }
     actions.view = onView
@@ -201,6 +206,10 @@ struct SheetPart: View {
   let onCancelPassword: () -> Void
   let onShare: (NSView?) -> Void
   let onSave: () -> Void
+  let onSaveInFolder: () -> Void
+  /// Somebody wants one folder for finished PDFs.
+  let onFolder: () -> Void
+  let onEachTime: () -> Void
   let onPrint: () -> Void
   let onForget: () -> Void
 
@@ -219,6 +228,14 @@ struct SheetPart: View {
         Veil(isClear: sheet.isLook) { if !model.hasInk { model.leaveSheet() } }
           .transition(.opacity)
         card(sheet, model)
+          .disabled(model.asksForFolder)
+          .accessibilityHidden(model.asksForFolder)
+        if model.asksForFolder {
+          Veil { model.asksForFolder = false }
+            .transition(.opacity)
+          FolderSheet(onUse: onFolder, onEachTime: onEachTime) { model.asksForFolder = false }
+            .transition(theme.arrival(y: 8))
+        }
       }
       if let document = state.forgetting {
         Veil { state.forgetting = nil }
@@ -231,6 +248,7 @@ struct SheetPart: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .animation(theme.animation(.slip), value: state.model?.sheet?.kind)
+    .animation(theme.animation(.slip), value: state.model?.asksForFolder)
     .animation(theme.animation(.slip), value: state.phase)
     .animation(theme.animation(.slip), value: state.forgetting)
   }
@@ -241,7 +259,8 @@ struct SheetPart: View {
       let place = LookPlace(beside: place(), under: state.deskTop, in: state.size)
       LastLook(
         margin: place.margin, paperTop: place.paperTop, state: look, aim: model.aim, progress: model.lookProgress,
-        lines: model.lookLines, problem: model.lookProblem, isSaving: model.isSaving, onSend: onShare, onSave: onSave,
+        lines: model.lookLines, problem: model.lookProblem, isSaving: model.isSaving,
+        folder: Settled.finished.folder?.name, onSend: onShare, onSave: onSave, onSaveInFolder: onSaveInFolder,
         onPrint: onPrint, onRetry: { model.send() }, onClose: { model.leaveSheet() }
       )
       .frame(height: place.frame.height)

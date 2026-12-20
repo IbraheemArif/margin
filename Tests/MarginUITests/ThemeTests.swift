@@ -27,6 +27,8 @@ struct ThemeTests {
     return [
       ("name in the bar", theme.text, Palette.bar),
       ("status in the bar", theme.faint, Palette.bar),
+      ("that the work isn't saved", Palette.pencilOnGreen, Palette.bar),
+      ("status under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.raised)),
       ("zoom", theme.soft, Palette.bar),
       ("page number", theme.faint, Palette.desk),
       ("recent document's status", theme.faint, Palette.desk),
@@ -149,7 +151,7 @@ struct ThemeTests {
       words.margin.leftToFill(0), words.margin.leftToFill(1), words.margin.leftToFill(17), words.margin.leftToFill(240),
       words.look.title, words.look.attentionTitle, words.look.failedTitle, words.signature.title,
       words.signature.noneKept, words.details.title, words.settings.kept, words.settings.nothingKept,
-      words.settings.signatures, words.settings.everythingQuestion,
+      words.settings.signatures, words.settings.everythingQuestion, words.finished.question,
     ]
     let font = DisplayFont.font(size: 27)
     let letters = Array((lines + words.empty.headline).joined().utf16)

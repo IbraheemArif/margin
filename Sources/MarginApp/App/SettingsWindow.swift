@@ -5,7 +5,7 @@ import Observation
 import PrivateStore
 import SwiftUI
 
-/// The person's details, their signatures, and what is kept on this Mac.
+/// The person's details, their signatures, what is saved on this Mac, and where finished PDFs go.
 @MainActor
 package final class SettingsWindow: NSObject {
   private let engines: Engines
@@ -16,6 +16,12 @@ package final class SettingsWindow: NSObject {
   private var window: NSWindow?
   /// The sitting in which it was said that the store doesn't open.
   private var saidIn: Int?
+  /// Tools for developers take the panel here, so that none opens.
+  package var onPanel: ((NSOpenPanel) -> Void)?
+  /// What is chosen in it then. A panel that wasn't shown names the person's own folders.
+  package var chosenPlace: URL?
+  /// And what is shown in Finder.
+  package var onReveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
 
   package init(engines: Engines, person: Person, windows: Windows) {
     self.engines = engines
@@ -50,7 +56,7 @@ package final class SettingsWindow: NSObject {
         state: state, person: person, keeper: engines.keeper,
         onAskToForget: { [weak self] in self?.countOtherWork(of: $0) },
         onForget: { [weak self] in self?.forget($0) },
-        onForgetSetAside: { [weak self] in self?.forgetSetAside() }))
+        onForgetSetAside: { [weak self] in self?.forgetSetAside() }, finishedActions: finishedActions))
     host.safeAreaRegions = []
     host.frame = CGRect(origin: .zero, size: SettingsView.size)
     window.contentView = host
@@ -67,10 +73,54 @@ package final class SettingsWindow: NSObject {
     return window
   }
 
+  // MARK: Finished PDFs
+
+  private var finishedActions: FinishedActions {
+    var actions = FinishedActions()
+    actions.show = { [weak self] in
+      Task {
+        if let folder = await self?.lookForFolder() { self?.onReveal(folder) }
+      }
+    }
+    actions.change = { [weak self] in self?.chooseFolder() }
+    actions.chooseEachTime = { Settled.finished.place = .eachTime }
+    return actions
+  }
+
+  @discardableResult
+  private func lookForFolder() async -> URL? {
+    let folder = await Settled.finished.look()
+    state.folderIsThere = folder != nil
+    return folder
+  }
+
+  private func chooseFolder() {
+    let panel = FolderPanel.choose(from: FinishedPDFs.documents)
+    let use = { [weak self] (answer: NSApplication.ModalResponse) in
+      guard answer == .OK, let self, let folder = onPanel == nil ? panel.url : chosenPlace else { return }
+      do {
+        try Settled.finished.use(folder)
+        (state.folderIsThere, state.notice) = (true, nil)
+      } catch {
+        state.notice = Notice(Words.Saying(Words.current.finished.notMade, error.localizedDescription))
+      }
+    }
+    if let onPanel {
+      onAnswer = use
+      return onPanel(panel)
+    }
+    guard let window, window.attachedSheet == nil else { return }
+    panel.beginSheetModal(for: window, completionHandler: use)
+  }
+
+  /// What happens with the answer, if `onPanel` took the panel.
+  package private(set) var onAnswer: ((NSApplication.ModalResponse) -> Void)?
+
   /// Reads the list. How a document stands follows for the first few dozen, and nobody has to wait
   /// for a thousand.
   package func update() async {
     let keeper = engines.keeper
+    Task { await lookForFolder() }
     if !keeper.lasts, let problem = keeper.problem {
       // It can be closed in the other window, and this is where someone would look for it. But whoever
       // closes it here as well has read it.
@@ -164,6 +214,8 @@ package final class SettingsState {
   package internal(set) var documents: [KeptDocument] = []
   /// Something is there that can't be opened any more.
   package internal(set) var hasSetAside = false
+  /// Whether the folder for finished PDFs was found when somebody last looked.
+  package internal(set) var folderIsThere = true
   var isSigning = false
   /// What was written on the signature pad and neither kept nor cleared. It is there again the next time, until the
   /// window closes.
@@ -187,6 +239,7 @@ struct SettingsPart: View {
   let onAskToForget: (String) -> Void
   let onForget: (String?) -> Void
   let onForgetSetAside: () -> Void
+  let finishedActions: FinishedActions
   @Themed private var theme
 
   var body: some View {
@@ -197,6 +250,7 @@ struct SettingsPart: View {
           KeptSignature(id: $0.id.uuidString, strokes: $0.strokes)
         },
         documents: state.documents, hasSetAside: state.hasSetAside, lastsAfterQuitting: keeper.lasts,
+        finished: finished, finishedActions: finishedActions,
         onNewSignature: { state.isSigning = true },
         onDeleteSignature: { if let id = UUID(uuidString: $0) { person.delete(id) } },
         onAskToForget: onAskToForget, onForget: { onForget($0) }, onForgetSetAside: onForgetSetAside,
@@ -221,6 +275,14 @@ struct SettingsPart: View {
       let notice = state.notice
       state.notice = nil
       if let answer { notice?.onAnswer(answer) }
+    }
+  }
+
+  private var finished: FinishedPlace {
+    switch Settled.finished.place {
+    case .notAsked: .notAsked
+    case .eachTime: .eachTime
+    case .folder(let folder): .folder(name: folder.name, parent: folder.parent, isThere: state.folderIsThere)
     }
   }
 

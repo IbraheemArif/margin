@@ -274,6 +274,8 @@ public final class Windows {
     }
     for copy in handedOver { copy.outbox.deleteAll() }
     for controller in kept { controller.putAway() }
+    // Only which folder it was. Nobody looks into it for this.
+    Settled.finished.place = .notAsked
     person.wereForgotten()
     recents.wereForgotten()
     await recents.update()

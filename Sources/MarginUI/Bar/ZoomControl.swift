@@ -183,6 +183,8 @@ final class MenuAnchor {
   enum Item {
     case choice(String, isOn: Bool, () -> Void)
     case list(String, [Item])
+    /// Says something, and can't be chosen.
+    case note(String)
     case divider
   }
 
@@ -203,6 +205,17 @@ final class MenuAnchor {
     for item in items {
       switch item {
       case .divider: menu.addItem(.separator())
+      case .note(let words):
+        let entry = NSMenuItem(title: words, action: nil, keyEquivalent: "")
+        entry.isEnabled = false
+        // A whole sentence would make the menu as wide as the window.
+        let lines = lines(of: words)
+        if lines.count > 1 {
+          entry.attributedTitle = NSAttributedString(
+            string: lines.joined(separator: "\n"),
+            attributes: [.font: NSFont.menuFont(ofSize: 0), .foregroundColor: NSColor.disabledControlTextColor])
+        }
+        menu.addItem(entry)
       case .list(let title, let items):
         let entry = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         entry.submenu = Self.menu(items)
@@ -214,6 +227,16 @@ final class MenuAnchor {
       }
     }
     return menu
+  }
+
+  private static func lines(of words: String) -> [String] {
+    words.split(separator: " ").reduce(into: [String]()) { lines, word in
+      if let last = lines.last, last.count + word.count < 48 {
+        lines[lines.count - 1] = last + " " + word
+      } else {
+        lines.append(String(word))
+      }
+    }
   }
 
   private final class ActionItem: NSMenuItem {

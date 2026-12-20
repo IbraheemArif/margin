@@ -574,7 +574,7 @@ extension WindowTests {
       #expect(second.hand.press("Bring my marks"))
       #expect(second.hand.wait { second.model.message != nil })
       #expect(second.hand.boxes() == [earlier] && second.model.message?.title == "Your marks are here.")
-      #expect(second.model.message?.detail?.contains("What you did just now is kept too") == true)
+      #expect(second.model.message?.detail?.contains("What you did just now is saved too") == true)
       second.waitUntilKept()
       #expect(second.quit())
       #expect(try shelf.isKept(own))

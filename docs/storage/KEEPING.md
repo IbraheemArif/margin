@@ -14,7 +14,7 @@ Each document that has anything to keep has a `Saver`, and only that writes it. 
 - **A record that gets lost** while its document is open, or is exchanged for an older one, is written again from the window, which has the last state. Every window does so when the store reports something of the kind, because the report doesn't say which document it was.
 - **Agreeing to lose something** is the only way to let go of work that isn't safe. Then another window can open the document at once, as it was saved last.
 
-The bar only repeats what the saver of that document knows. *Kept on this Mac* is said of work that lies in the store.
+The bar only repeats what the saver of that document knows. *Saved* is said of work that lies in the store, and *Not saved on this Mac* of work that is only in memory.
 
 ## Which PDF is this?
 

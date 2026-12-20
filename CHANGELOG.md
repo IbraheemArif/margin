@@ -16,6 +16,7 @@ The first version for other people.
 - **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
 - **Look at the pages and at what is in the copy side by side** before you send it.
 - **Go on where you left off:** what you opened last is listed with its first page and how it stands.
+- **You can see that your work is saved.** *Saved* stands beside the name, and a press on it says when, shows your original in Finder and can forget the document. If something can't be saved, it says that, and why.
 - **A large screen is used:** larger previews and signs, a wider margin, and a page opens so large that you see all of it.
 
 ### What it does
@@ -30,6 +31,7 @@ The first version for other people.
 - **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, split one, and compare two versions.
 - **The margin** beside the paper lists what still needs you and what you blacked out.
 - **One last look.** Every copy is opened again and read back to you before it can go anywhere. It can be made smaller, locked with a password or saved as pictures.
+- **One folder for finished PDFs.** The first time you save a copy, the app asks where they should go. From then on *Save in margin* is one press. A name that is taken gets a number, and nothing is ever replaced. The settings can change the folder, or go back to choosing each time.
 - **A made-up form to try it on**, for whoever has nothing harmless at hand.
-- Your work is kept encrypted on your Mac, apart from your PDFs, which are never changed.
+- Your work is saved by itself, encrypted on your Mac, apart from your PDFs, which are never changed.
 - No account, no tracking, and no permission to use the internet.

@@ -49,7 +49,7 @@ extension WindowTests {
       #expect(second.model.packet.savedWork == work)
       #expect(!second.model.packet.canUndo && !second.model.packet.canRedo)
       #expect(second.model.packet.heldBack.count == 2)
-      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.waitUntilKept() && second.bar == "Saved")
 
       // What was added can still be drawn and sent.
       second.model.send()
@@ -308,7 +308,7 @@ extension WindowTests {
 
   // MARK: When it is kept
 
-  @Test("The bar says it is kept only when it is, and a change is kept within about a second")
+  @Test("The bar says it is saved only when it is, and a change is kept within about a second")
   func standing() async throws {
     try await Shelf.work { shelf in
       let sitting = shelf.sit()
@@ -320,7 +320,7 @@ extension WindowTests {
       let before = shelf.writes.count(.document)
       let start = ContinuousClock.now
       sitting.drawBox()
-      #expect(sitting.bar == "Keeping…", "at once")
+      #expect(sitting.bar != "Saved", "at once")
       #expect(sitting.waitUntilKept())
       let time = ContinuousClock.now - start
       // 0.7 seconds and the save itself, on a Mac that may be busy with something else.
@@ -358,7 +358,7 @@ extension WindowTests {
       sitting.waitUntilKept()
       #expect(shelf.writes.count(.document) <= Int(seconds / 0.7) + 2)
       // On a very busy Mac there can be pauses, and then it is kept in between.
-      if longest < 1 { #expect(said == ["Keeping…"]) }
+      if longest < 1 { #expect(said == [""]) }
     }
   }
 

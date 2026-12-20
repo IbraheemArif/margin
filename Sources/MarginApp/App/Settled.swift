@@ -10,4 +10,7 @@ package enum Settled {
     get { store.object(forKey: "PagesAreOpen") as? Bool ?? true }
     set { store.set(newValue, forKey: "PagesAreOpen") }
   }
+
+  /// Where finished PDFs go.
+  package static let finished = FinishedPDFs()
 }

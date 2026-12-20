@@ -68,6 +68,7 @@ public final class DocumentModel {
   @ObservationIgnored var unanswered: [DocumentID] = []
   public internal(set) var sheet: DocumentSheet? {
     didSet {
+      if asksForFolder, sheet != oldValue { asksForFolder = false }
       guard sheet == nil else { return }
       let waiting = afterSheet
       afterSheet = []
@@ -78,6 +79,8 @@ public final class DocumentModel {
   public internal(set) var aim = LastLook.Aim.send
   /// How far it is, if it takes a while.
   public internal(set) var lookProgress: LookProgress?
+  /// Over the last look it is asked where finished PDFs go.
+  var asksForFolder = false
   /// Why the copy in the last look couldn't leave.
   public internal(set) var lookProblem: Words.Saying?
   public internal(set) var sentAt: Date?
@@ -110,6 +113,10 @@ public final class DocumentModel {
   @ObservationIgnored var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Another window may have the document that was asked for. Returns false if none has.
   @ObservationIgnored var onOpenElsewhere: (DocumentID) -> Bool = { _ in false }
+  /// Opens the Mac's window for choosing a name and a place, after the folder for finished PDFs couldn't be used.
+  @ObservationIgnored var onChoosePlace: () -> Void = {}
+  /// Shows a file in Finder.
+  @ObservationIgnored var onReveal: (URL) -> Void = { _ in }
   @ObservationIgnored let engines: Engines
   @ObservationIgnored let person: Person
   @ObservationIgnored let texts: PageTexts

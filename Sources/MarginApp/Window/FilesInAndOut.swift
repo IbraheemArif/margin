@@ -94,6 +94,8 @@ extension DocumentWindowController {
     new.beginSheetModal(for: window) { [weak self] in self?.onAnswer?($0) }
   }
 
+  private func place(in panel: NSSavePanel) -> URL? { onPanel == nil ? panel.url : chosenPlace }
+
   /// Lets the person show where a document has gone that there is work on.
   func chooseFile(for document: Document) {
     let panel = NSOpenPanel()
@@ -143,6 +145,45 @@ extension DocumentWindowController {
     } catch { model.couldNotSend(id, error) }
   }
 
+  /// *Save…* in the last look, while there is no folder for finished PDFs. Once it is asked whether there should be one.
+  func save() {
+    guard let model, model.copyToSend != nil, !model.isSaving, !hasPanel else { return }
+    if Settled.finished.place == .notAsked { model.asksForFolder = true } else { chooseWhereToSave() }
+  }
+
+  /// The answer to that: the person chooses each time, and isn't asked again.
+  func saveEachTime() {
+    Settled.finished.place = .eachTime
+    model?.asksForFolder = false
+    chooseWhereToSave()
+  }
+
+  /// The other answer. The folder is made by the person in the Mac's own window, which is what gives the app permission
+  /// for it, and the copy goes into it at once.
+  func saveInNewFolder() {
+    guard let model, !hasPanel else { return }
+    model.asksForFolder = false
+    let panel = FolderPanel.make()
+    ask(panel) { [weak self] in
+      guard let self, let folder = place(in: panel) else { return }
+      do {
+        try Settled.finished.use(folder)
+        model.saveInFolder()
+      } catch {
+        model.couldNotSave(error, Words.current.finished.notMade)
+        chooseWhereToSaveSoon()
+      }
+    }
+  }
+
+  /// The last of the Mac's windows may still be on its way out, and no other can open before it has gone.
+  func chooseWhereToSaveSoon() {
+    Task {
+      for _ in 0..<100 where hasPanel { try? await Task.sleep(for: .milliseconds(20)) }
+      chooseWhereToSave()
+    }
+  }
+
   func chooseWhereToSave() {
     guard let model, let copy = model.copyToSend, !model.isSaving, !hasPanel else { return }
     let panel = NSSavePanel()
@@ -151,8 +192,8 @@ extension DocumentWindowController {
     panel.nameFieldStringValue = Outbox.fileName(for: name)
     let choices = SaveChoices(copy, in: panel)
     saveChoices = choices
-    ask(panel) {
-      guard let url = panel.url else { return }
+    ask(panel) { [weak self] in
+      guard let url = self?.place(in: panel) else { return }
       // The window has asked for the same before. Should it ever let it through, no file is made.
       if choices.passwordsDiffer { return model.couldNotSave(PasswordsDiffer()) }
       model.save(to: url, as: choices.choice)

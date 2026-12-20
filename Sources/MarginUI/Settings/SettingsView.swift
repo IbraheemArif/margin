@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Work on one document that is kept on this Mac.
+/// Work on one document that is saved on this Mac.
 public struct KeptDocument: Identifiable, Equatable, Sendable {
   public let id: String
   public var name: String
@@ -37,7 +37,18 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
-/// The settings: the person's details, their signatures, and what is kept on this Mac.
+/// Where finished PDFs go, as the settings show it.
+public enum FinishedPlace: Equatable, Sendable {
+  case notAsked, eachTime
+  /// - Parameters:
+  ///   - parent: The folder it is in.
+  ///   - isThere: False if it can't be found now.
+  case folder(name: String, parent: String, isThere: Bool = true)
+
+  var name: String? { if case .folder(let name, _, _) = self { name } else { nil } }
+}
+
+/// The settings: the person's details, their signatures, what is saved on this Mac, and where finished PDFs go.
 public struct SettingsView: View {
   public static let size = CGSize(width: 760, height: 540)
 
@@ -47,6 +58,8 @@ public struct SettingsView: View {
   private let documents: [KeptDocument]
   private let hasSetAside: Bool
   private let lastsAfterQuitting: Bool
+  private let finished: FinishedPlace
+  private let finishedActions: FinishedActions
   private let onNewSignature: () -> Void
   private let onDeleteSignature: (KeptSignature.ID) -> Void
   private let onAskToForget: (KeptDocument.ID) -> Void
@@ -80,6 +93,7 @@ public struct SettingsView: View {
   public init(
     section: Binding<SettingsSection>, fields: Binding<[DetailField]>, signatures: [KeptSignature],
     documents: [KeptDocument], hasSetAside: Bool = false, lastsAfterQuitting: Bool = true,
+    finished: FinishedPlace = .notAsked, finishedActions: FinishedActions = FinishedActions(),
     onNewSignature: @escaping () -> Void,
     onDeleteSignature: @escaping (KeptSignature.ID) -> Void,
     onAskToForget: @escaping (KeptDocument.ID) -> Void = { _ in }, onForget: @escaping (KeptDocument.ID) -> Void,
@@ -91,6 +105,8 @@ public struct SettingsView: View {
     self.documents = documents
     self.hasSetAside = hasSetAside
     self.lastsAfterQuitting = lastsAfterQuitting
+    self.finished = finished
+    self.finishedActions = finishedActions
     self.onNewSignature = onNewSignature
     self.onDeleteSignature = onDeleteSignature
     self.onAskToForget = onAskToForget
@@ -207,6 +223,7 @@ public struct SettingsView: View {
     let canList = !documents.isEmpty || !signatures.isEmpty || details > 0
     // If nothing lasts, something was saved before that can't be listed, and that is what someone may want to be rid of.
     let isEmpty = !canList && !hasSetAside && lastsAfterQuitting
+    let canForget = !isEmpty || finished.name != nil
     return VStack(alignment: .leading, spacing: 20) {
       SheetHeading(
         title: isEmpty ? words.nothingKept : words.kept,
@@ -232,6 +249,7 @@ public struct SettingsView: View {
         .animation(theme.animation(.note), value: hasSetAside)
       }
       .scrollIndicators(.automatic)
+      FinishedRow(place: finished, actions: finishedActions)
       HStack {
         Text(canList || isEmpty ? words.everythingSummary(documents.count, signatures.count, details) : "")
           .font(theme.font(.second).monospacedDigit())
@@ -241,15 +259,77 @@ public struct SettingsView: View {
           asking = Asking(
             request: .everything(
               documents: documents.count, signatures: signatures.count, details: details,
-              open: documents.count(where: \.isOpen), hasSetAside: hasSetAside, isClosed: !lastsAfterQuitting),
+              open: documents.count(where: \.isOpen), hasSetAside: hasSetAside, isClosed: !lastsAfterQuitting,
+              folder: finished.name),
             thing: .everything)
         }
-        .disabled(isEmpty)
+        .disabled(!canForget)
       }
       .padding(.vertical, 15)
       .padding(.horizontal, 36)
       .background(Palette.paperFoot.color)
       .padding(.horizontal, -36)
+    }
+  }
+}
+
+/// What can be done about where finished PDFs go.
+public struct FinishedActions {
+  public var show: () -> Void = {}
+  public var change: () -> Void = {}
+  public var chooseEachTime: () -> Void = {}
+
+  public init() {}
+}
+
+/// Where finished PDFs go, in one line above the foot.
+private struct FinishedRow: View {
+  let place: FinishedPlace
+  let actions: FinishedActions
+  @Themed private var theme
+
+  var body: some View {
+    let words = Words.current.finished
+    HStack(spacing: 8) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(words.title)
+          .font(theme.font(.name))
+          .foregroundStyle(Palette.ink.color)
+          .lineLimit(1)
+        Text(detail)
+          .font(theme.font(.second))
+          .foregroundStyle((isLost ? Palette.pencil : theme.paperSoft).color)
+          .lineLimit(1)
+          .truncationMode(.middle)
+          .help(detail)
+      }
+      .accessibilityElement(children: .combine)
+      Spacer(minLength: 8)
+      if case .folder(_, _, let isThere) = place {
+        MarginButton(words.show, kind: .outlineOnPaper, size: .small, action: actions.show).disabled(!isThere)
+      }
+      MarginButton(place.name == nil ? words.choose : words.change, kind: .outlineOnPaper, size: .small) {
+        actions.change()
+      }
+      if place != .eachTime {
+        MarginButton(words.eachTime, kind: .outlineOnPaper, size: .small, action: actions.chooseEachTime)
+      }
+    }
+    .padding(.top, 14)
+    .padding(.trailing, 2)
+    // The list above it scrolls.
+    .overlay(alignment: .top) { theme.paperLine.color.frame(height: 1) }
+  }
+
+  private var isLost: Bool { if case .folder(_, _, isThere: false) = place { true } else { false } }
+
+  private var detail: String {
+    let words = Words.current.finished
+    return switch place {
+    case .notAsked: words.notAsked
+    case .eachTime: words.chosenEachTime
+    case .folder(let name, _, isThere: false): words.gone(name).title
+    case .folder(let name, let parent, _): words.place(name, parent)
     }
   }
 }

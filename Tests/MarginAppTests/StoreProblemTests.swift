@@ -59,7 +59,7 @@ extension WindowTests {
       #expect(second.state.message?.title == "Your saved work can’t be opened.")
       #expect(second.state.message?.action == "Try again")
       second.hand.open(shelf.files.agreement)
-      #expect(second.bar == "Kept until you quit")
+      #expect(second.bar == "Not saved on this Mac")
       #expect(second.hand.boxes().isEmpty)
       second.app.person.set([.city: "Port Ellery"])
       // One that was only looked at, one that was worked on, and one whose window is closed by now.
@@ -85,7 +85,7 @@ extension WindowTests {
       #expect(second.hand.press("Try again"))
       #expect(second.hand.wait { second.keeper.lasts })
       #expect(second.hand.wait { second.hand.boxes() == [earlier] }, "the earlier work is there")
-      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.waitUntilKept() && second.bar == "Saved")
       #expect(form.model.packet.pages.count == 2)
       #expect(second.hand.wait { second.app.person.details.count == 3 })
       // One of them may still be moving, and quitting waits for it.
@@ -154,7 +154,7 @@ extension WindowTests {
       let own = second.drawBox(300)
       #expect(second.hand.wait { second.model.question != nil })
       shelf.writes.slowDown(by: 0)
-      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.waitUntilKept() && second.bar == "Saved")
       #expect(second.hand.boxes() == [own])
       let names = try second.documents.map(\.name).sorted()
       #expect(names == ["Rental agreement.pdf", "Rental agreement.pdf", "Statement.pdf"])
@@ -168,7 +168,7 @@ extension WindowTests {
   enum EarlierWork: CaseIterable, Sendable { case damaged, openInAnotherCopy }
 
   /// The document was opened while the store was closed. Then the store opens, and the earlier work on it can't be shown.
-  @Test("What is only in memory is never called kept on this Mac", arguments: EarlierWork.allCases)
+  @Test("What is only in memory is never called saved", arguments: EarlierWork.allCases)
   func memoryCalledKept(_ earlier: EarlierWork) async throws {
     try await Shelf.work { shelf in
       let file = shelf.files.agreement
@@ -197,12 +197,12 @@ extension WindowTests {
       let second = shelf.sit()
       second.hand.open(file)
       second.hand.settle(1)
-      #expect(second.bar == "Kept until you quit")
+      #expect(second.bar == "Not saved on this Mac")
       keys.agree()
       #expect(second.hand.press("Try again"))
       #expect(second.hand.wait { second.keeper.lasts && second.model.message != nil })
       let own = second.drawBox(300)
-      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.waitUntilKept() && second.bar == "Saved")
       #expect(second.quit(), "without a question")
       if other != nil { try shelf.inStore { _ in try await other?.close() } }
       #expect(try shelf.isKept(own))
@@ -251,7 +251,7 @@ extension WindowTests {
       keys.agree()
       #expect(sitting.hand.press("Try again"))
       #expect(sitting.hand.wait { sitting.keeper.lasts && !sitting.said.isEmpty })
-      #expect(sitting.said.map(\.title) == ["Your last changes aren’t kept yet."])
+      #expect(sitting.said.map(\.title) == ["Your last changes aren’t saved yet."])
       var asked: [String] = []
       Asking.answer = { saying in
         asked.append(saying.title)
@@ -313,9 +313,9 @@ extension WindowTests {
       sitting.drawBox()
       sitting.app.person.set([.name: "Nora Ellis"])
       sitting.hand.settle(5)
-      #expect(keys.asked == 1 && sitting.bar == "Not kept yet")
+      #expect(keys.asked == 1 && sitting.bar == "Not saved")
       let said = try #require(sitting.model.message)
-      #expect(said.title == "Your last changes aren’t kept yet." && said.action == "Try again")
+      #expect(said.title == "Your last changes aren’t saved yet." && said.action == "Try again")
       #expect(said.detail == "This Mac’s Keychain didn’t hand over its key.")
 
       // Once more, and it is said once more.
@@ -326,7 +326,7 @@ extension WindowTests {
       // Two presses soon after each other would be a double click.
       sitting.hand.settle(NSEvent.doubleClickInterval)
       #expect(sitting.hand.press("Try again"))
-      #expect(sitting.waitUntilKept() && sitting.bar == "Kept on this Mac")
+      #expect(sitting.waitUntilKept() && sitting.bar == "Saved")
       #expect(sitting.hand.wait { sitting.said.isEmpty })
       #expect(sitting.quit())
       let later = shelf.sit()
@@ -347,9 +347,9 @@ extension WindowTests {
       keys.exchange(for: Data(repeating: 9, count: 32))
       let second = sitting.drawBox(300)
       sitting.app.person.set([.name: "Nora Ellis"])
-      #expect(sitting.hand.wait { sitting.bar == "Not kept yet" && sitting.model.message != nil })
+      #expect(sitting.hand.wait { sitting.bar == "Not saved" && sitting.model.message != nil })
       let said = try #require(sitting.model.message)
-      #expect(said.title == "Your last changes aren’t kept yet." && said.action == "Put it back")
+      #expect(said.title == "Your last changes aren’t saved yet." && said.action == "Put it back")
       #expect(said.detail?.contains("deletes the other") == true)
       var asked: [Words.Saying] = []
       Asking.answer = { saying in
@@ -360,7 +360,7 @@ extension WindowTests {
       #expect(asked.first?.detail?.contains("Start again") == false, "there is no such button")
 
       #expect(sitting.hand.press("Put it back"))
-      #expect(sitting.waitUntilKept() && sitting.bar == "Kept on this Mac")
+      #expect(sitting.waitUntilKept() && sitting.bar == "Saved")
       #expect(sitting.hand.wait { sitting.said.isEmpty })
       #expect(sitting.quit() && asked.count == 1)
       let later = shelf.sit()
@@ -452,7 +452,7 @@ extension WindowTests {
       second.hand.open(shelf.files.agreement)
       let own = second.drawBox(300)
       second.hand.settle(1)
-      #expect(second.bar == "Kept until you quit" && second.hand.boxes() == [own])
+      #expect(second.bar == "Not saved on this Mac" && second.hand.boxes() == [own])
       #expect(
         try FileManager.default.contentsOfDirectory(atPath: records.path).sorted() == before)
 
@@ -485,7 +485,7 @@ extension WindowTests {
       second.hand.open(shelf.files.agreement)
       second.drawBox()
       second.hand.settle(1)
-      #expect(second.bar == "Kept until you quit")
+      #expect(second.bar == "Not saved on this Mac")
       #expect(try Data(contentsOf: index) == before)
     }
   }
@@ -579,14 +579,14 @@ extension WindowTests {
       #expect(sitting.waitUntilKept())
       shelf.writes.fail(with: problem)
       let box = sitting.drawBox()
-      #expect(sitting.hand.wait { sitting.bar == "Not kept yet" })
-      #expect(sitting.model.message?.title == "Your last changes aren’t kept yet.")
+      #expect(sitting.hand.wait { sitting.bar == "Not saved" })
+      #expect(sitting.model.message?.title == "Your last changes aren’t saved yet.")
       #expect(sitting.model.message?.detail?.hasPrefix(Notice.reason(for: problem)) == true)
       // Everything goes on, and nothing more is said about it.
       sitting.model.message = nil
       let second = sitting.drawBox(300)
       sitting.hand.settle(1.5)
-      #expect(sitting.model.message == nil && sitting.bar == "Not kept yet")
+      #expect(sitting.model.message == nil && sitting.bar == "Not saved")
 
       var asked: [String] = []
       Asking.answer = { saying in
@@ -641,7 +641,7 @@ extension WindowTests {
       sitting.waitUntilKept()
       try shelf.inStore { try await $0.forgetEverything() }
       let box = sitting.drawBox(300)
-      #expect(sitting.hand.wait { sitting.bar == "Not kept yet" })
+      #expect(sitting.hand.wait { sitting.bar == "Not saved" })
       #expect(sitting.model.message?.title == "This document was forgotten.")
       var asked: [Words.Saying] = []
       Asking.answer = { saying in
@@ -654,9 +654,9 @@ extension WindowTests {
       #expect(asked.map(\.title) == ["Close it without your last changes?", "Quit without your last changes?"])
       #expect(
         asked.allSatisfy {
-          $0.detail == "This document was forgotten. What you do in this window isn’t kept any more."
+          $0.detail == "This document was forgotten. What you do in this window isn’t saved any more."
         })
-      #expect(sitting.hand.press("Keep it again"))
+      #expect(sitting.hand.press("Save it again"))
       #expect(sitting.waitUntilKept() && sitting.quit())
       #expect(try shelf.isKept(box))
     }

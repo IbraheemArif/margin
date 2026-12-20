@@ -6,7 +6,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 ## What is protected
 
-**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
+**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files and folders you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
 
 **Your original is never changed.** Copies are new files. The app refuses to save over any file you opened, added or compared with in any of its windows, photos too, also by way of a link, and also after the document was closed and opened again or the file was renamed.
 
@@ -62,6 +62,16 @@ A copy made of pictures has no text. So the app lets macOS recognize the words i
 Mail, Messages and AirDrop can only take a file. While you send, the copy lies in the app's own part of your Mac, in a folder only you can open. It is deleted two minutes after it was handed over or the window was closed, at once when you forget the document, when the app quits, and when it starts again after it was stopped in the middle.
 
 A PDF or a picture that you drop on the window without its file, from a web page for example, lies in the same folder until it was read. If you open it that way instead of adding it to a document, it stays there until the app quits. The app also keeps it with your work on it, encrypted like the rest and also if you only read it, because there is no other file to open from your recent documents. It goes when you forget that document.
+
+## The folder for finished PDFs
+
+If you want one, finished copies go into a folder of yours, *margin* in Documents unless you choose another. You make or choose it in the Mac's own window, and that is the only way the app gets permission for it: for this one folder and what is in it, and for nothing beside it. macOS gives the app a note of that permission, which it keeps, and uses only while it writes a copy or looks whether the folder is still there. If macOS gives no such permission, there is no folder, and you choose a place each time.
+
+Only copies that passed the last look are written there, and your work never is. Each is written under a hidden name first and gets its own once it is whole. macOS gives it that name only if nothing has it, so no file is replaced, also not one that another program puts there in the same moment. If the app is stopped in the middle, what is left under the hidden name is deleted the next time a copy is saved there.
+
+**What lies in that folder isn't encrypted.** It is like any other folder of yours: other people who use your account can read what is in it, and so can apps that may read your Documents, your backups, and iCloud if your Documents are kept there. Lock a copy with a password in *Save as…* if that matters.
+
+Which folder it is stands in the app's settings on this Mac, which aren't encrypted either. *Forget everything* deletes that note and nothing in the folder.
 
 ## On paper
 

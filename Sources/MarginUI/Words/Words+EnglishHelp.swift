@@ -95,17 +95,22 @@ extension Words {
       explanation: "Your PDF is never changed. What goes out is always a new copy.",
       parts: [
         Help.Part(
-          name: "Your work is kept",
-          text: "You don’t have to save it. Quit whenever you like, and the next time everything is where it was."),
+          name: "Your work is saved",
+          text: "It happens by itself, and Saved beside the name says so. Press it to see when, and to find your "
+            + "original. Quit whenever you like, and the next time everything is where it was."),
         Help.Part(
           name: "One last look",
           text:
             "Press Send a copy, Save… or Print. The copy is opened again and read back to you beside the page. If it "
             + "isn’t what you asked for, it isn’t sent, saved or printed."),
         Help.Part(
+          name: "One folder for finished PDFs",
+          text: "The first time you save a copy, you’re asked where finished PDFs go. From then on Save in margin puts "
+            + "them there, and never in the place of another file. You can change the folder in the settings."),
+        Help.Part(
           name: "Under another name, or smaller",
-          text: "With Save… you choose the name. The copy can also be made smaller, locked with a password or saved as "
-            + "pictures."),
+          text: "With Save as… you choose the name and the place. The copy can also be made smaller, locked with a "
+            + "password or saved as pictures."),
         Help.Part(
           name: "Blacked out means gone",
           text:

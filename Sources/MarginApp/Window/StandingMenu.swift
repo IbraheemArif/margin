@@ -1,0 +1,59 @@
+import AppKit
+import MarginUI
+
+// What opens under *Saved* in the title bar.
+
+extension DocumentWindowController {
+  func standingLines(now: Date = .now) -> [StandingLine] {
+    guard let model else { return [] }
+    let words = Words.current.standing
+    let file = model.file
+    var lines: [StandingLine] = []
+    if let said = howItStands(model.saver, now) { lines.append(.note(said)) }
+    // Dropped without a file of its own, there is no original on this Mac. And if another app has changed the file since,
+    // nobody can say that it is as it was.
+    let original = file.contents == nil ? version(of: file.url) : nil
+    if let original, original == file.version { lines.append(.note(words.isUnchanged(!file.isPhoto))) }
+    lines.append(.divider)
+    if original != nil { lines.append(.command(words.showOriginal) { model.onReveal(file.url) }) }
+    if let folder = Settled.finished.folder {
+      lines.append(.command(words.showFolder(folder.name)) { [weak self] in self?.showFolder() })
+    }
+    if model.saver.document != nil {
+      lines += [
+        .divider, .command(words.forget) { [weak self] in self?.forgetDocument(nil) },
+      ]
+    }
+    return lines
+  }
+
+  /// One that was opened from the list of recent documents can only be looked at while there is access to it.
+  private func version(of file: URL) -> FileVersion? {
+    let isOpen = file.startAccessingSecurityScopedResource()
+    defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
+    return FileVersion(file)
+  }
+
+  /// When it was saved, or why it isn't.
+  private func howItStands(_ saver: Saver, _ now: Date) -> String? {
+    let words = Words.current.standing
+    if !saver.lasts {
+      return engines.keeper.problem.map(Notice.reason) ?? words.notOpenYet
+    }
+    if let problem = saver.problem { return Notice.reason(for: problem) }
+    guard let savedAt = saver.savedAt else { return nil }
+    return saver.standing == .kept ? words.savedAt(savedAt, now) : words.lastSavedAt(savedAt, now)
+  }
+
+  private func showFolder() {
+    Task {
+      let name = Settled.finished.folder?.name
+      if let folder = await Settled.finished.look() {
+        model?.onReveal(folder)
+      } else if let name {
+        let gone = Words.current.finished.gone(name)
+        model?.say(gone.title, gone.detail, kind: .problem, id: "folder")
+      }
+    }
+  }
+}

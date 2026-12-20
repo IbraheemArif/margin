@@ -1,6 +1,7 @@
 import Foundation
 import MarginCore
 import MarginUI
+import PrivateStore
 
 // Making the copy, reading it back, and letting it go.
 
@@ -117,6 +118,7 @@ extension DocumentModel {
 
   /// The person went back from a sheet. What a last look had them look at is offered to them once more.
   public func leaveSheet() {
+    if asksForFolder { return asksForFolder = false }
     var copy: CheckedCopy?
     if case .lastLook = sheet { copy = checked }
     closeSheet()
@@ -194,12 +196,85 @@ extension DocumentModel {
   func save(to file: URL, as choice: SaveChoice) {
     // Nobody can press it twice, but another try may be on its way to the same file.
     guard let copy = copyToSend, saves[copy.id] == nil else { return }
-    save(CopyToSave(copy: copy, only: sendingOnly, file: file, choice: choice))
+    save(CopyToSave(copy: copy, only: sendingOnly, goal: .file(file, choice)))
+  }
+
+  /// Saves the copy from the last look in the folder for finished PDFs, under the name of the document. A name that is
+  /// taken there gets a number.
+  func saveInFolder() {
+    guard let copy = copyToSend, saves[copy.id] == nil, let folder = Settled.finished.folder else { return }
+    save(CopyToSave(copy: copy, only: sendingOnly, goal: .folder(folder, name: outgoingName)))
+  }
+
+  private func save(_ job: CopyToSave) {
+    switch job.goal {
+    case .file(let file, let choice): save(job, to: file, as: choice)
+    case .folder(let folder, let name): save(job, in: folder, named: name)
+    }
+  }
+
+  private func save(_ job: CopyToSave, in folder: KeptFolder, named name: String) {
+    if checked?.id == job.copy.id { lookProblem = nil }
+    saves[job.copy.id] = Task { [copy = job.copy, waitForDisk] in
+      // The folder may lie on a disk that has gone to sleep.
+      let result = await Task.detached(priority: .userInitiated) {
+        waitForDisk()
+        return try folder.use { try NewFile.write(copy.data, named: name, in: $0) }
+      }.result
+      saves[copy.id] = nil
+      switch result {
+      case .success(let saved):
+        Settled.finished.wasSeen(folder, as: saved.folder)
+        wasSaved(job, in: saved.folder, at: saved.answer)
+      case .failure(let error): couldNotSave(job, in: folder, error)
+      }
+    }
+  }
+
+  private func wasSaved(_ job: CopyToSave, in folder: KeptFolder, at file: URL) {
+    if checked?.id == job.copy.id { closeSheet() }
+    let words = Words.current.finished
+    let isCalledSo = file.lastPathComponent == Outbox.fileName(for: job.name)
+    let called = isCalledSo ? nil : words.called(file.deletingPathExtension().lastPathComponent)
+    sayOnThePaper { model in
+      model.say(words.savedIn(folder.name), called, button: words.show) { [weak model] in model?.onReveal(file) }
+    }
+  }
+
+  /// While the last look is there, the Mac's window opens over it, so that the copy can go elsewhere. Later on that is
+  /// offered, because nobody expects a window then.
+  private func couldNotSave(_ job: CopyToSave, in folder: KeptFolder, _ error: any Error) {
+    let words = Words.current.finished
+    failedWrites += 1
+    let problem = Self.folderProblem(folder, error)
+    if checked?.id == job.copy.id {
+      lookProblem = Words.Saying(
+        problem.title, [problem.detail, words.chooseNow].compactMap { $0 }.joined(separator: " "))
+      onChoosePlace()
+      return
+    }
+    sayOnThePaper { model in
+      let look = Words.current.look
+      model.say(
+        look.nameNotSaved(job.name), [problem.title, problem.detail].compactMap { $0 }.joined(separator: " "),
+        kind: .question, id: "save \(job.copy.id)", button: look.tryAgain
+      ) { [weak model] in model?.send(aim: .save, only: job.only) }
+    }
+  }
+
+  /// Why nothing could be written into the folder.
+  static func folderProblem(_ folder: KeptFolder, _ error: any Error) -> Words.Saying {
+    let words = Words.current.finished
+    if error is KeptFolder.Gone { return words.gone(folder.name) }
+    switch (error as? CocoaError)?.code {
+    case .fileWriteNoPermission, .fileWriteVolumeReadOnly: return words.closed(folder.name)
+    default: return Words.Saying(Words.current.look.notSaved, error.localizedDescription)
+    }
   }
 
   /// The copy as it is goes to the file at once. Anything else is made first, which can take a while.
-  private func save(_ job: CopyToSave) {
-    let (copy, file, choice) = (job.copy, job.file, job.choice)
+  private func save(_ job: CopyToSave, to file: URL, as choice: SaveChoice) {
+    let copy = job.copy
     do {
       guard !isOpenSomewhere(file), !packet.isOriginal(file) else { throw Problem.wouldReplaceSource }
       if choice == SaveChoice() {
@@ -226,8 +301,8 @@ extension DocumentModel {
   }
 
   /// Something in the window for saving wasn't right. The copy is still in the last look.
-  func couldNotSave(_ error: any Error) {
-    lookProblem = Words.Saying(Words.current.look.notSaved, error.localizedDescription)
+  func couldNotSave(_ error: any Error, _ title: String = Words.current.look.notSaved) {
+    lookProblem = Words.Saying(title, error.localizedDescription)
   }
 
   /// Whether the copy in the last look is on its way into a file.
@@ -404,12 +479,22 @@ private struct CopyToSave {
   let copy: CheckedCopy
   /// The pages that were chosen. Nil for all of them.
   let only: [Page.ID]?
-  let file: URL
-  let choice: SaveChoice
+  let goal: Goal
+
+  enum Goal {
+    /// Where the person said in the Mac's window.
+    case file(URL, SaveChoice)
+    /// The folder for finished PDFs.
+    case folder(KeptFolder, name: String)
+  }
 
   /// As the person knows it. A folder has no ending, and a full stop in its name is part of it.
   var name: String {
-    choice.isFolder(for: copy.report.pages) ? file.lastPathComponent : file.deletingPathExtension().lastPathComponent
+    switch goal {
+    case .file(let file, let choice):
+      choice.isFolder(for: copy.report.pages) ? file.lastPathComponent : file.deletingPathExtension().lastPathComponent
+    case .folder(_, let name): name
+    }
   }
 }
 
