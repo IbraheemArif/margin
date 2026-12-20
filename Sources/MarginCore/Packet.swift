@@ -299,6 +299,23 @@ extension Packet {
       [.gone(chosen, true)], during: gesture)
   }
 
+  /// Puts back a page between others than the ones it was taken from.
+  ///
+  /// - Parameter gap: How many of the pages that are sent lie before it then.
+  public mutating func putBack(_ id: Page.ID, at gap: Int) {
+    guard let page = everyPage.first(where: { $0.id == id }), page.isHeld, !page.isGone,
+      (0...pages.count).contains(gap)
+    else { return }
+    let before = everyPage.map(\.id)
+    var order = before.filter { $0 != id }
+    let place =
+      gap < pages.count
+      ? order.firstIndex(of: pages[gap].id)
+      : pages.last.flatMap { order.firstIndex(of: $0.id) }.map { $0 + 1 }
+    order.insert(id, at: place ?? order.count)
+    perform("Put Back Page", on: id, [.held([id], false)] + (order == before ? [] : [.order(order)]))
+  }
+
   /// Puts back a page or uncovers an area, whichever has this identity. A page comes back where it
   /// was among its neighbours, with everything that was on it.
   public mutating func putBack(_ id: HeldItem.ID) {
