@@ -20,7 +20,7 @@ extension DocumentModel {
     guard sheet == nil, let page = currentPage.flatMap({ page($0) }) else { return }
     choose(nil)
     select(nil)
-    gridIsOpen = false
+    leaveGrid()
     let whole = CGRect(origin: .zero, size: page.size)
     cropping = CropFrame(page: page.id, box: .box(whole.insetBy(dx: whole.width * 0.06, dy: whole.height * 0.06)))
     let start = cropping

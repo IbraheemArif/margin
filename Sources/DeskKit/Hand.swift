@@ -14,6 +14,8 @@ public final class Hand {
   public var window: NSWindow { unsafeWindow }
   /// What was copied, apart from what the person at this Mac has copied.
   public let clipboard = NSPasteboard.withUniqueName()
+  /// What would have been read aloud.
+  public let voice = QuietVoice()
   /// What would have gone to the print panel.
   public private(set) var printed: [CheckedCopy] = []
   /// The lists of ways to send a copy that would have opened, and where the button was for each.
@@ -37,6 +39,7 @@ public final class Hand {
     Self.putOutOfSight(window, size: size)
     window.orderBack(nil)
     controller.clipboard = clipboard
+    controller.voice = voice
     controller.onPrint = { [weak self] in self?.printed.append($0) }
     controller.onShare = { [weak self] picker, button in
       guard let self else { return }
@@ -390,6 +393,15 @@ public final class Hand {
       RunLoop.main.run(until: Date().addingTimeInterval(0.004))
     }
   }
+}
+
+/// Remembers what it was given to read, and makes no sound.
+@MainActor
+public final class QuietVoice: Voice {
+  public private(set) var text: String?
+  public var isSpeaking: Bool { text != nil }
+  package func speak(_ text: String) { self.text = text }
+  package func stop() { text = nil }
 }
 
 /// A scroll as it came from macOS, but over this window wherever the real pointer is.

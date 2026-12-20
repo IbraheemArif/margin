@@ -129,6 +129,7 @@ extension DocumentModel {
 
   /// Opens the contents or the notes, or closes both.
   public func openIndex(_ tab: IndexTab?) {
+    if tab != nil { leaveGrid() }
     if tab == nil || tab != .found { foundListIsClosed = true }
     if tab == .found {
       foundListIsClosed = false
@@ -136,7 +137,6 @@ extension DocumentModel {
       return
     }
     endTyping()
-    if tab != nil { gridIsOpen = false }
     indexTab = tab
     if tab == .marks { readMarkedPages() }
   }

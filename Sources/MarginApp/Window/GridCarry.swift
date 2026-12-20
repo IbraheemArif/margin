@@ -80,8 +80,8 @@ struct GridCarryView: View {
       if let held = carry.held, let page = model.page(held) {
         let height = PageItem(id: "", number: 0, image: nil, aspect: page.size.height / page.size.width).height
         CarriedPages(
-          image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, height: height, count: carry.pages.count,
-          isLanding: false
+          image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, aspect: height / Measure.thumb,
+          height: height, count: carry.pages.count, isLanding: false
         )
         .offset(x: carry.pointer.x - Measure.thumb / 2, y: carry.pointer.y - height / 2)
       }

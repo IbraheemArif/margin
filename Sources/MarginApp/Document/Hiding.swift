@@ -45,7 +45,7 @@ extension DocumentModel {
     guard sheet == nil, hiding == nil else { return }
     endTyping()
     select(nil)
-    gridIsOpen = false
+    leaveGrid()
     endCropping()
     labels = nil
     hiding = Hiding()

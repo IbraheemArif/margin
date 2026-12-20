@@ -8,9 +8,9 @@ import MarginUI
 extension DocumentModel {
   func beginLabels(_ labels: PageLabels) {
     guard sheet == nil else { return }
+    leaveGrid()
     choose(nil)
     select(nil)
-    gridIsOpen = false
     self.labels = labels
   }
 

@@ -41,6 +41,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   package var onShare: ((SharePicker, NSView) -> Void)?
   /// Tools for developers have one of their own, so that they never touch what someone copied.
   package var clipboard = NSPasteboard.general
+  /// And a voice that makes no sound.
+  package var voice: any Voice = SystemVoice.shared
   /// Those in the window for saving, while it is open. A password may be among them.
   var saveChoices: SaveChoices?
   private var opening: Task<Void, Never>?
@@ -110,7 +112,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
             guard let self else { return }
             self.onOpen(urls, self)
           }
-        }), onEscape: { [state] in state.endMessage(nil) })
+        }, onCancel: { [weak self] in self?.cancelOpening() }), onEscape: { [weak self] in self?.escapeEmpty() })
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
@@ -422,6 +424,11 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     open(url, password: password)
   }
 
+  /// Escape while there is no document: first what is being opened, and then what is said.
+  func escapeEmpty() {
+    if state.isOpening { cancelOpening() } else { state.endMessage(nil) }
+  }
+
   private func cancelOpening() {
     opening?.cancel()
     (file, wanted) = (nil, nil)
@@ -464,6 +471,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   /// Goes back to the empty window.
   func putAway() {
+    fallSilent()
     stage?.desk.end()
     stage = nil
     state.model = nil
@@ -514,6 +522,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   static let patience = Duration.seconds(8)
 
   public func windowWillClose(_ notification: Notification) {
+    fallSilent()
     opening?.cancel()
     let model = model
     model?.rememberPlace()
@@ -598,6 +607,16 @@ final class WindowRoot: NSView {
     content = new
     needsLayout = true
     layoutSubtreeIfNeeded()
+  }
+
+  private var watching: NSKeyValueObservation?
+
+  /// The Mac's own tabs come and go without giving this view another size.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    watching = window?.observe(\.contentLayoutRect) { [weak self] _, _ in
+      DispatchQueue.main.async { MainActor.assumeIsolated { self?.needsLayout = true } }
+    }
   }
 
   /// Under our bar, and under the Mac's own tabs if there are any.

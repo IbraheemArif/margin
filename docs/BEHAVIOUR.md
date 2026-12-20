@@ -22,6 +22,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Whatever the app keeps can be deleted in it, also what it can't open any more. It says what is gone and what isn't, and never that nothing was deleted when something was.
 - The second press of a double click is about what the first one was on. It doesn't close what that opened, and does nothing to what lies under something that closed, nor to a note that has moved up under the pointer. Two quick presses in different places are two presses, and both count. On the paper it never ticks, signs, makes a blank or begins a text.
 - While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
+- A file that takes a moment to open, because its disk sleeps or it is very large, can be left with *Cancel* or Escape. What is open otherwise stays as it is.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
 
 ## The hand
@@ -117,7 +118,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
 - A click with Fill where nothing was found makes a blank there.
 - A *Yes* and the *No* beside it answer one question, and so do the buttons that the form itself calls one field. Ticking one takes the tick away from the other. Every other box is ticked by itself, because nobody can tell from a page that only one is meant.
-- A link on the page leads to its page, and a message offers the way back. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
+- A link on the page leads to its page, and a message offers the way back to the line it stands in. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
 
 ## Notes in the margin
 
@@ -133,11 +134,12 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
 - What Find found is listed in the margin with the words around each place. The cross leaves only the arrows in the bar.
 - Comments that others left in the PDF stand beside their place, with their names. They can't be changed here, they don't go out with a copy, and one under a black area isn't shown.
-- *View* in the bar has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them.
+- *View* in the bar has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them. Back to one after another, the pages are as large as they were, and whoever went to no other page finds the same line in the same place.
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
-- All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order, and Escape goes back.
+- All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order, and Escape goes back. What is asked of the document itself puts them away: Find, a tool, another size, the magnifier, the contents. Messages lie over them.
 - They have the keyboard as long as they are open, and nothing that lies under them hears a key or is found by VoiceOver. The arrows go from page to page, and a ring shows where they are once one was pressed. Return goes to that page, Space chooses it or lets go of it, the arrows with Shift choose a row, and with Option they move pages. Command-A chooses all. Delete holds back what is chosen, or else the page with that ring, and commands of the menu bar are about the same pages. Afterwards the keyboard is back where it was.
-- The magnifier is taken from the bar. It follows the pointer and shows what is under it larger. The same button or Escape puts it away.
+- The magnifier is taken from the bar. It follows the pointer and shows what is under it larger, also while the paper is scrolled or gets another size. The same button or Escape puts it away.
+- *Start Speaking* reads the words that are selected aloud, or else the page in view, with the voice of the Mac. What is blacked out isn't read. *Stop Speaking* or closing the window ends it.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
 - *Join Files* makes one document of several, in the order of their names.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
@@ -228,4 +230,4 @@ Only one note has an arrow: the blank in hand, or the one that comes next.
 
 No note begins under the title of the margin. In a low window, where the first page lies beside it, the notes begin below it and stay there, however the document is scrolled.
 
-It never asks for attention with the last two. They are soft, without an arrow or a button. If it has nothing to say, it folds to a narrow edge and leaves the room to the page.
+It never asks for attention with the last two. They are soft, without an arrow or a button. It always keeps its place: with nothing else to say it says where the person is, and so the paper never moves sideways because of a note.

@@ -131,6 +131,6 @@ public struct AboutView: View {
       .padding(.horizontal, 32)
       .background(Palette.paperFoot.color)
     }
-    .accessibilityAction(.escape) { isReading = false }
+    .closes { isReading = false }
   }
 }

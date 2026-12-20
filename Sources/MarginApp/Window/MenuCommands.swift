@@ -9,6 +9,8 @@ extension DocumentWindowController: NSMenuItemValidation {
     guard let action = item.action else { return true }
     // Several files can also be a new document.
     if action == #selector(joinFiles(_:)), model == nil { return isFree && !hasPanel && state.forgetting == nil }
+    // Also while something else has the window, or there would be no end to it.
+    if action == #selector(stopSpeaking(_:)) { return voice.isSpeaking }
     // Nothing under one of our sheets changes while it is open.
     guard let model, let desk, model.sheet == nil else { return false }
     switch action {
@@ -29,6 +31,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(cut(_:)): return canCut
     case #selector(paste(_:)): return canPaste
     case #selector(highlightWords(_:)): return model.hasSelectedWords
+    case #selector(startSpeaking(_:)): return model.hasWordsToSpeak
     case #selector(findNext(_:)), #selector(findPrevious(_:)): return model.canFindMore
     case #selector(nextBlank(_:)), #selector(previousBlank(_:)): return !model.allBlanks.isEmpty
     case #selector(useSuggestion(_:)): return activeSuggestion != nil
@@ -192,7 +195,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   /// Beside the words that are selected, or else beside the middle of what can be seen.
   @objc func addRemark(_ sender: Any?) {
     guard let model, let desk else { return }
-    model.gridIsOpen = false
+    model.leaveGrid()
     if model.hasSelectedWords { return model.remarkOnSelectedWords() }
     let y = desk.place.scroll + desk.viewport.height / 3
     if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
@@ -211,10 +214,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     model?.beginCropping()
   }
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
-  @objc func toggleLens(_ sender: Any?) {
-    model?.gridIsOpen = false
-    desk?.toggleLens()
-  }
+  @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
   @objc func findPrivate(_ sender: Any?) { model?.beginHiding() }
   @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
   @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(PageLabels(.numbers)) }
@@ -239,10 +239,10 @@ extension DocumentWindowController: NSMenuItemValidation {
   func show(_ view: PagesView) {
     switch view {
     case .one:
-      model?.gridIsOpen = false
+      model?.leaveGrid()
       desk?.show(paged: true)
     case .single, .double:
-      model?.gridIsOpen = false
+      model?.leaveGrid()
       desk?.show(columns: view == .double ? 2 : 1)
     case .all: toggleGrid(nil)
     case .dark: toggleDarkPaper(nil)
@@ -282,9 +282,9 @@ extension DocumentModel {
   func goToPage(number: Int) {
     closeSheet()
     guard packet.pages.indices.contains(number - 1) else { return }
-    gridIsOpen = false
     // Letters that go on somewhere out of sight would bring the paper back.
     endTyping()
+    leaveGrid()
     go(to: packet.pages[number - 1].id)
   }
 

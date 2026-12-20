@@ -20,6 +20,14 @@ struct Pinch {
   }
 }
 
+/// How the pages were seen one after another, until they are again.
+struct UsualView {
+  let rule: ZoomRule
+  let page: Page.ID?
+  /// Nil at the very top.
+  let anchor: DeskController.Anchor?
+}
+
 /// The number in the bar, from when it begins to be dragged until the button is let go.
 struct SizeDrag {
   /// How the pages lay before, to go back there.
@@ -37,6 +45,7 @@ extension DeskController {
 
   /// Takes a size that someone chose. The pages glide to it, wherever it was chosen.
   public func show(_ choice: ZoomChoice) {
+    model.leaveGrid()
     switch choice {
     case .width: follow(.width)
     case .page: follow(.page)
@@ -71,20 +80,38 @@ extension DeskController {
   /// Lays this many pages side by side, as large as they fit, and stays at the page that is being read.
   func show(columns: Int) {
     guard model.columns != columns || model.isPaged else { return }
-    let page = model.currentPage
-    model.columns = columns
-    model.isPaged = false
-    rule = columns > 1 ? .width : .opening
-    layAgain(at: page)
+    if columns == 1 { return showAsBefore() }
+    layPages(columns: columns, isPaged: false, as: .width)
   }
 
   /// The pages lie in another way, and the one that is read stays in view.
-  func layAgain(at page: Page.ID?) {
+  func layPages(columns: Int, isPaged: Bool, as rule: ZoomRule) {
+    if model.columns == 1, !model.isPaged {
+      usualView = UsualView(rule: self.rule, page: model.currentPage, anchor: anchorForChange(from: resting))
+    }
+    let page = model.currentPage
+    (model.columns, model.isPaged, self.rule) = (columns, isPaged, rule)
     glider.stop()
     lay(out: makeLayout(zoom: zoom(by: rule)), keeping: nil, moves: false)
     if let page { reveal(page, nil, isGentle: false) }
     showVisible()
     handChanged()
+  }
+
+  /// One page after another again, as large as they were. Whoever went to no other page finds the same lines in the same
+  /// place.
+  func showAsBefore() {
+    let before = usualView
+    let page = model.currentPage
+    let size = before?.rule ?? .fixed(zoom(by: .opening))
+    layPages(columns: 1, isPaged: false, as: size)
+    guard let before, before.page == page else { return }
+    if let anchor = before.anchor {
+      if layout.index(of: anchor.page) != nil { lay(out: layout, keeping: anchor, moves: false) }
+    } else {
+      scroll(to: startingPoint)
+    }
+    showVisible()
   }
 
   /// Takes a size that goes with the window from now on.
@@ -124,6 +151,7 @@ extension DeskController {
   /// Follows the hand that drags the number.
   func dragSize(to zoom: Double) {
     if sizeDrag == nil {
+      model.leaveGrid()
       breakOff()
       sizeDrag = SizeDrag(
         rule: rule, zoom: layout.zoom, origin: origin, anchor: anchor(at: middle))
@@ -252,5 +280,6 @@ extension DeskController {
     overlay.update(self)
     typing.place()
     followPointer()
+    showLens()
   }
 }

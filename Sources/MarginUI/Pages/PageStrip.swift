@@ -139,8 +139,8 @@ public struct PageStrip<Menu: View>: View {
         .overlay(alignment: .top) {
           if let carry, let held = pages.first(where: { $0.id == carry.held }) {
             CarriedPages(
-              image: held.image ?? picture(held.id), height: held.height, count: carry.ids.count,
-              isLanding: carry.isLanding
+              image: held.image ?? picture(held.id), aspect: held.aspect, height: held.height,
+              count: carry.ids.count, isLanding: carry.isLanding
             )
             .offset(y: carry.top)
           }
@@ -478,13 +478,15 @@ private struct GapPlace: View {
 /// The pages in hand: the held one on top, and the edges of up to two more.
 package struct CarriedPages: View {
   private let image: Image?
+  private let aspect: CGFloat
   private let height: CGFloat
   private let count: Int
   private let isLanding: Bool
   @Themed private var theme
 
-  package init(image: Image?, height: CGFloat, count: Int, isLanding: Bool) {
-    (self.image, self.height, self.count, self.isLanding) = (image, height, count, isLanding)
+  /// - Parameter aspect: Of all that is on the picture, which is seen from its top left corner.
+  package init(image: Image?, aspect: CGFloat, height: CGFloat, count: Int, isLanding: Bool) {
+    (self.image, self.aspect, self.height, self.count, self.isLanding) = (image, aspect, height, count, isLanding)
   }
 
   package var body: some View {
@@ -495,8 +497,10 @@ package struct CarriedPages: View {
           .casting(CastShadow.thumb)
           .offset(x: isLanding ? 0 : CGFloat(depth) * 4, y: isLanding ? 0 : CGFloat(depth) * 4)
       }
-      PagePicture(image: image)
-        .casting(isLanding ? CastShadow.thumb : CastShadow.lifted)
+      PagePicture(
+        image: image, whole: PageShape.whole(aspect, filling: CGSize(width: Measure.thumb, height: height))
+      )
+      .casting(isLanding ? CastShadow.thumb : CastShadow.lifted)
     }
     .frame(width: Measure.thumb, height: height)
     .overlay(alignment: .topTrailing) {

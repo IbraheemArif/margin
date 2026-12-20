@@ -39,6 +39,7 @@ extension DocumentModel {
 
   /// Begins one beside a place where nothing is marked.
   func beginRemark(beside height: CGFloat, on id: Page.ID) {
+    leaveGrid()
     endTyping()
     guard let page = page(id) else { return }
     let y = min(max(height, 8), page.size.height - 8)

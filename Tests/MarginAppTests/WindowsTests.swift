@@ -1,7 +1,9 @@
 import AppKit
+import CryptoKit
 import DeskKit
 import MarginCore
 import MarginUI
+import PrivateStore
 import Testing
 
 @testable import MarginApp
@@ -245,6 +247,55 @@ extension WindowTests {
       #expect(only.wait { only.controller.state.message != nil })
       #expect(windows.all.count == 1 && only.controller.isFree)
     }
+  }
+
+  @Test("What takes long to open can be left, by button and by Escape, and nothing of it comes later")
+  func leavingWhatOpens() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      for isButton in [true, false] {
+        let place = StorePlace(in: files.folder, keys: SlowKeys())
+        let engines = Engines.standIns(Keeper(at: place.folder, keys: place.keys, options: place.options))
+        let windows = Windows(engines: engines, person: Person(engines.keeper))
+        var made: [Hand] = []
+        windows.onMake = { made.append(Hand($0)) }
+        defer { for hand in made { hand.close() } }
+        engines.keeper.start()
+        _ = windows.make()
+        let first = made[0]
+        windows.open([files.agreement])
+        first.settle(0.6)
+        #expect(first.controller.state.phase == .opening("Rental agreement.pdf"))
+        if isButton { #expect(first.press("Cancel")) } else { first.press(.escape) }
+        #expect(first.controller.isFree && windows.all.count == 1)
+        // Another one is opened meanwhile, and a window that is made for a second one goes again.
+        windows.open([files.form, files.agreement])
+        #expect(windows.all.count == 2)
+        let second = made[1]
+        second.settle(0.1)
+        second.press(.escape)
+        #expect(windows.all.count == 1)
+        #expect(first.wait { first.controller.model != nil })
+        first.settle(0.3)
+        #expect(first.model.name == "New patient" && windows.all.count == 1)
+        windows.onMake = nil
+      }
+    }
+  }
+
+  /// A Keychain that takes its time, as a disk would that has gone to sleep.
+  private struct SlowKeys: KeyKeeper {
+    let keys = KeyInMemory()
+    var isOnlyMadeByAStore: Bool { true }
+    func load() throws -> SymmetricKey? {
+      usleep(3_000_000)
+      return keys.load()
+    }
+    func create() throws -> SymmetricKey { keys.create() }
+    func delete() throws { keys.delete() }
+    func putBack(_ key: SymmetricKey) throws -> Bool { try keys.putBack(key) }
+    func exchange(with key: SymmetricKey) throws { keys.exchange(for: key.withUnsafeBytes { Data($0) }) }
   }
 
   @Test("The icon in the Dock makes a window only if there is none")

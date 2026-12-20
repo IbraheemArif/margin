@@ -25,7 +25,7 @@ extension DocumentModel {
         guard let self, !Task.isCancelled else { return }
         self.differences = found
         // Nobody could see them under all pages at a glance.
-        if !found.isEmpty { self.gridIsOpen = false }
+        if !found.isEmpty { self.leaveGrid() }
         self.desk?.handChanged()
         let name = file.deletingPathExtension().lastPathComponent
         guard let first = found.first else { return self.say(words.none, words.noneDetail(name), id: id) }

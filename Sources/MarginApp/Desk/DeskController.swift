@@ -42,6 +42,7 @@ public final class DeskController: NSObject, DeskShowing {
   private var placeBefore: (faces: [PageFace], came: CGPoint, left: CGPoint)?
   var pinch: Pinch?
   var pageTurn = PageTurn()
+  var usualView: UsualView?
   var lens: Lens?
   /// While one place after another is written in.
   var closeUp: CloseUp?
@@ -318,7 +319,7 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   /// The place a person reads is in the upper third. At the very top the top is kept.
-  private func anchorForChange(from place: CGPoint) -> Anchor? {
+  func anchorForChange(from place: CGPoint) -> Anchor? {
     guard place.y > 2 else { return nil }
     let before = layout.viewport
     var anchor = anchor(at: CGPoint(x: before.width / 2, y: before.height / 3), from: place)
@@ -397,6 +398,7 @@ public final class DeskController: NSObject, DeskShowing {
       layer.place(sheet, moving: seconds, scrolledBy: shift)
       if let shadow = shadows[id] {
         let frame = PageShadow.frame(around: sheet.frame)
+        PageShadow.fit(shadow, around: sheet.frame)
         if let seconds {
           Glide.resize(shadow, to: CGRect(origin: .zero, size: frame.size), seconds: seconds)
           Glide.move(
@@ -417,7 +419,7 @@ public final class DeskController: NSObject, DeskShowing {
   private var room: CGSize { CGSize(width: viewport.width, height: scrollView.frame.height) }
 
   /// Wide paper begins at its left edge.
-  private var startingPoint: CGPoint { .zero }
+  var startingPoint: CGPoint { .zero }
 
   func scroll(to point: CGPoint) {
     let place = within(point)
@@ -461,8 +463,10 @@ public final class DeskController: NSObject, DeskShowing {
     updatePlace()
     // Past a window at a time nobody reads, and what comes to rest is drawn then.
     showVisible(isResting: distance < viewport.height * 0.8)
-    if distance >= viewport.height * 0.8 || model.isPaged && !glider.isMoving { settleSoon() }
+    // Something else lies under the pointer by then.
+    if distance >= viewport.height * 0.8 || model.isPaged && !glider.isMoving || pointed != nil { settleSoon() }
     followPointer()
+    showLens()
   }
 
   private func updatePlace() {
@@ -635,6 +639,7 @@ public final class DeskController: NSObject, DeskShowing {
     }
     let shadow = PageShadow.layer()
     shadow.frame = PageShadow.frame(around: sheet.frame)
+    PageShadow.fit(shadow, around: sheet.frame)
     view.shadows.addSublayer(shadow)
     shadows[page.id] = shadow
     if flights.isFlying(page.id) {

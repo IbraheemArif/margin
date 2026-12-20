@@ -24,6 +24,9 @@ extension DocumentModel {
     if selectedPages.isEmpty { gridIsOpen = false } else { select(pages: []) }
   }
 
+  /// What is asked for now is about the document itself, and nobody could see it under all the pages.
+  func leaveGrid() { if gridIsOpen { gridIsOpen = false } }
+
   /// Chooses a page, or a row of them. The keys go on from there.
   func chooseInGrid(_ id: Page.ID, _ click: PageSelection.Click) {
     let start = (selectedPages.isEmpty ? nil : gridHand.anchor) ?? gridHand.page ?? currentPage

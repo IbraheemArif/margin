@@ -90,8 +90,10 @@ public final class DocumentWindow: NSWindow {
   /// The window gets the keys itself while nothing in it has the keyboard, as before a document is
   /// open.
   public override func keyDown(with event: NSEvent) {
-    if event.keyCode == 53, let state = controller?.state, state.model == nil, state.message != nil {
-      return state.endMessage(nil)
+    if event.keyCode == 53, let controller, controller.state.model == nil,
+      controller.state.isOpening || controller.state.message != nil
+    {
+      return controller.escapeEmpty()
     }
     super.keyDown(with: event)
   }

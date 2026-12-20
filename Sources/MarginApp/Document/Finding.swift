@@ -12,6 +12,7 @@ extension DocumentModel {
 
   private func openFind(_ then: @escaping () -> Void) {
     guard !find.isOpen else { return }
+    leaveGrid()
     let text = lastFind?.text ?? ""
     find = FindState(isOpen: true, text: text)
     if !text.isEmpty { look(for: text, then) }
@@ -245,7 +246,7 @@ extension DocumentModel {
   private func revealFound() {
     desk?.handChanged()
     guard let place = currentFound else { return }
-    gridIsOpen = false
+    leaveGrid()
     desk?.reveal(place.page, place.areas.first, isGentle: true)
   }
 

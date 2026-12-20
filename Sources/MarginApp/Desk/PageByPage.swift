@@ -87,10 +87,6 @@ extension DeskController {
   /// Shows one page at a time, or all under one another again.
   func show(paged isPaged: Bool) {
     guard model.isPaged != isPaged else { return }
-    let page = model.currentPage
-    model.isPaged = isPaged
-    model.columns = 1
-    rule = isPaged ? .page : .opening
-    layAgain(at: page)
+    if isPaged { layPages(columns: 1, isPaged: true, as: .page) } else { showAsBefore() }
   }
 }

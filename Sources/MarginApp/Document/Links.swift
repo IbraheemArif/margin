@@ -130,7 +130,10 @@ extension DocumentModel {
         let from = packet.index(of: page.id), let to = packet.index(of: goal.id)
       else { return }
       go(to: goal.id)
-      say(words.nowOn(to + 1), id: "link", button: words.back(from + 1)) { [weak self] in self?.go(to: page.id) }
+      say(words.nowOn(to + 1), id: "link", button: words.back(from + 1)) { [weak self] in
+        // To the line where they were reading, and not only to its page.
+        self?.look(at: page.id, link.area)
+      }
     case .web(let address):
       let question = address.scheme?.lowercased() == "mailto" ? words.mailQuestion : words.openQuestion
       say(question(address.goal), URL.cut(address.absoluteString, to: 300), id: "link", button: words.open) {
