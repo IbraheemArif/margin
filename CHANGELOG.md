@@ -8,7 +8,7 @@ The first version for other people.
 
 ### What it does
 
-- **Reading.** One long sheet, one page at a time, a grid of all pages, dark paper, contents, bookmarks, links and a magnifier.
+- **Reading.** One long sheet, one page at a time, a grid of all pages, dark paper, contents, bookmarks, links and a magnifier. Words or whole pages can be read aloud.
 - **Notes in the margin** beside the words they are about, with your highlights and other people's comments in one list.
 - **Scans** can be searched, selected and copied from. They are read on your Mac, and crooked ones can be straightened.
 - **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line in the font of the form. It can fill in everything it knows about you in one go, if you chose to save it.
@@ -18,5 +18,6 @@ The first version for other people.
 - **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, split one, and compare two versions.
 - **The margin** beside the paper lists what still needs you and what you are not sending.
 - **One last look.** Every copy is opened again and read back to you before it can go anywhere. It can be made smaller, locked with a password or saved as pictures.
+- **A made-up form to try it on**, for whoever has nothing harmless at hand.
 - Your work is kept encrypted on your Mac, apart from your PDFs, which are never changed.
 - No account, no tracking, and no permission to use the internet.
