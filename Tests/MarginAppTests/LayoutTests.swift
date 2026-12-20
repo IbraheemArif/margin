@@ -36,6 +36,28 @@ struct LayoutTests {
     #expect(layout.paperRight - most == viewport.width - Measure.margin)
   }
 
+  @Test("One page at a time has the window for itself, whatever its size")
+  func paged() throws {
+    let sizes = [letter, CGSize(width: 792, height: 612), letter]
+    for zoom in [0.9, 3.0] {
+      let layout = DeskLayout(
+        pages: sizes.map { (UUID(), $0) }, usual: 612, zoom: zoom, viewport: viewport, isPaged: true, isFitted: zoom < 1
+      )
+      for index in sizes.indices {
+        let frame = layout.sheets[index].frame
+        let top = layout.top(of: index)
+        let stop = try #require(layout.stop(at: top))
+        #expect(stop.lowerBound == top && layout.pageRead(scrolled: top) == index)
+        #expect(frame.minY >= top + DeskLayout.pagedHead && frame.maxY <= stop.upperBound - DeskLayout.pagedFoot + 0.5)
+        // Nothing of another page can be seen.
+        #expect(layout.pages(from: top, to: top + viewport.height) == index..<index + 1)
+        #expect((stop.upperBound - top == viewport.height) == (zoom < 1))
+        #expect(
+          layout.held(-5_000, on: index) == top && layout.held(90_000, on: index) == stop.upperBound - viewport.height)
+      }
+    }
+  }
+
   @Test("In a small window the margin ends with the window, and the desk is seen on the left")
   func small() {
     let layout = layout([letter], zoom: 448.0 / 612, in: CGSize(width: 768, height: 548))

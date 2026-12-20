@@ -120,6 +120,8 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false
   /// How many pages lie side by side.
   public internal(set) var columns = 1
+  /// One page has the window for itself, and the next one takes its place.
+  public internal(set) var isPaged = false
   /// Contents or notes are open in the place of the margin.
   public internal(set) var indexTab: IndexTab?
   /// Someone closed the list of what was found, and only wants the arrows.

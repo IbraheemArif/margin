@@ -268,7 +268,7 @@ public final class Hand {
   }
 
   public enum Key {
-    case tab, backTab, escape, enter, delete, left, right, up, down
+    case tab, backTab, escape, enter, delete, left, right, up, down, pageUp, pageDown, home, end
 
     var event: (letters: String, code: UInt16, flags: NSEvent.ModifierFlags) {
       func arrow(_ code: Int) -> String {
@@ -281,6 +281,10 @@ public final class Hand {
       case .enter: return ("\r", 36, [])
       case .delete: return ("\u{7F}", 51, [])
       case .left: return (arrow(NSLeftArrowFunctionKey), 123, [.function, .numericPad])
+      case .pageUp: return (arrow(NSPageUpFunctionKey), 116, .function)
+      case .pageDown: return (arrow(NSPageDownFunctionKey), 121, .function)
+      case .home: return (arrow(NSHomeFunctionKey), 115, .function)
+      case .end: return (arrow(NSEndFunctionKey), 119, .function)
       case .right: return (arrow(NSRightArrowFunctionKey), 124, [.function, .numericPad])
       case .up: return (arrow(NSUpArrowFunctionKey), 126, [.function, .numericPad])
       case .down: return (arrow(NSDownArrowFunctionKey), 125, [.function, .numericPad])

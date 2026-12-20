@@ -49,6 +49,8 @@ public struct DeskLayout: Equatable, Sendable {
   public let columns: Int
   /// The upper and the lower edge of the row each page is in. Its own may be higher.
   private let rows: [ClosedRange<CGFloat>]
+  /// The part of the desk that each page has for itself, if one is shown at a time.
+  private let stops: [ClosedRange<CGFloat>]
   public let size: CGSize
 
   /// The desk to be seen beside the paper, if there is any room at all.
@@ -57,14 +59,19 @@ public struct DeskLayout: Equatable, Sendable {
   static let gap: CGFloat = 16
   /// Under the last page, so that the tray never has to cover its foot.
   static let foot: CGFloat = 112
+  /// Over and under a page that has the window for itself. The tray lies under it.
+  static let pagedHead: CGFloat = 20
+  static let pagedFoot: CGFloat = 84
 
   /// - Parameters:
   ///   - usual: How wide the pages of this document are. One that is wider, such as a plan among letters, is shown
   ///     smaller, or it would push all the others under the margin. Without it, the widest page decides.
+  ///   - isPaged: One page is shown at a time, and has at least the whole window for itself.
+  ///   - isFitted: Each of those pages is made small enough for the window.
   ///   - pixels: How many pixels of the screen make a point.
   public init(
     pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, columns: Int = 1, zoom: CGFloat, viewport: CGSize,
-    pixels: CGFloat = 2
+    isPaged: Bool = false, isFitted: Bool = false, pixels: CGFloat = 2
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
@@ -88,14 +95,22 @@ public struct DeskLayout: Equatable, Sendable {
     var top = paperTop
     var sheets: [Sheet] = []
     var rows: [ClosedRange<CGFloat>] = []
+    var stops: [ClosedRange<CGFloat>] = []
+    let tallest = max(viewport.height - Self.pagedHead - Self.pagedFoot, 80)
     for start in stride(from: 0, to: pages.count, by: self.columns) {
       let row = pages[start..<min(start + self.columns, pages.count)]
       let sizes = row.map { page in
-        let zoom = zoom * min(widest / max(page.size.width, 1), 1)
+        var zoom = zoom * min(widest / max(page.size.width, 1), 1)
+        if isPaged, isFitted { zoom = min(zoom, tallest / max(page.size.height, 1)) }
         return CGSize(
           width: max(whole(page.size.width * zoom), 1), height: max(whole(page.size.height * zoom), 1))
       }
       let height = sizes.map(\.height).max() ?? 0
+      if isPaged {
+        let start = stops.last?.upperBound ?? 0
+        stops.append(start...(start + max(viewport.height, height + Self.pagedHead + Self.pagedFoot)))
+        top = start + whole(Self.pagedHead + max(tallest - height, 0) / 2)
+      }
       for (column, (page, size)) in zip(row, sizes).enumerated() {
         // Pages beside each other meet in the middle, as in a book. A single one lies at the margin.
         let edge = right - CGFloat(self.columns - 1 - column) * (cell + between)
@@ -107,7 +122,8 @@ public struct DeskLayout: Equatable, Sendable {
     }
     self.sheets = sheets
     self.rows = rows
-    let end = (rows.last?.upperBound ?? top) + Self.foot
+    self.stops = stops
+    let end = stops.last?.upperBound ?? (rows.last?.upperBound ?? top) + Self.foot
     size = CGSize(width: max(viewport.width, both), height: max(viewport.height, end))
   }
 
@@ -129,6 +145,24 @@ public struct DeskLayout: Equatable, Sendable {
   public func paperMiddle(scrolled x: CGFloat) -> CGFloat {
     let left = max(paperRight - paperWidth - x, 0)
     return ((left + marginLeft(scrolled: x)) / 2).rounded()
+  }
+
+  // MARK: One page at a time
+
+  /// The part that the page in view has for itself. Nil if all pages lie under one another.
+  func stop(at y: CGFloat) -> ClosedRange<CGFloat>? {
+    stops.first { $0.upperBound > y + viewport.height / 2 } ?? stops.last
+  }
+
+  /// A place to scroll to at which a page stays in view. It is the same one if all pages lie under one another.
+  func held(_ y: CGFloat, on index: Int) -> CGFloat {
+    guard stops.indices.contains(index) else { return y }
+    return min(max(y, stops[index].lowerBound), stops[index].upperBound - viewport.height)
+  }
+
+  /// Where to scroll for the top of a page, with a little of the desk over it.
+  func top(of index: Int) -> CGFloat {
+    stops.isEmpty ? sheets[index].frame.minY - min(paperTop, 24) : stops[index].lowerBound
   }
 
   // MARK: Finding pages

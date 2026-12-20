@@ -167,11 +167,61 @@ extension WindowTests {
         hand.settle(0.4)
         return choices.map(\.0)
       }
-      #expect(choose(1) == [true, false, false, false] && model.columns == 2)
-      #expect(choose(2) == [false, true, false, false] && model.gridIsOpen)
-      #expect(choose(0) == [false, false, true, false] && model.columns == 1 && !model.gridIsOpen)
-      #expect(choose(3) == [true, false, false, false] && DarkPaper.isOn)
-      #expect(choose(3) == [true, false, false, true] && !DarkPaper.isOn)
+      let (under, one, beside, all, dark) = (0, 1, 2, 3, 4)
+      #expect(choose(beside) == [true, false, false, false, false] && model.columns == 2)
+      #expect(choose(one) == [false, false, true, false, false] && model.isPaged && model.columns == 1)
+      #expect(choose(all) == [false, true, false, false, false] && model.gridIsOpen)
+      #expect(choose(under) == [false, false, false, true, false] && !model.isPaged && !model.gridIsOpen)
+      #expect(choose(dark) == [true, false, false, false, false] && DarkPaper.isOn)
+      #expect(choose(dark) == [true, false, false, false, true] && !DarkPaper.isOn)
+    }
+  }
+
+  @Test("One page at a time: a movement or a key turns to the next, and no more than one")
+  func pageByPage() async throws {
+    try await withChapters { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      model.go(to: model.packet.pages[1].id)
+      hand.settle(0.6)
+      desk.show(paged: true)
+      hand.settle(0.3)
+      @MainActor func isAt(_ number: Int) -> Bool {
+        hand.wait { !desk.isMoving && model.currentPage == model.packet.pages[number - 1].id }
+          && desk.scrolledTo.y == desk.currentLayout.top(of: number - 1)
+      }
+      #expect(isAt(2))
+      hand.swipe([12, 20, 30, 80, 120], runningOn: [90, 60, 30, 10])
+      #expect(isAt(3), "\(desk.scrolledTo)")
+      hand.swipe([-20, -60])
+      #expect(isAt(2))
+      // Too little to be meant.
+      hand.swipe([10, 8])
+      #expect(isAt(2))
+      hand.settle(0.3)
+      hand.wheel(1)
+      #expect(isAt(3))
+      hand.settle(0.3)
+      hand.wheel(-1)
+      #expect(isAt(2))
+      for (key, number) in [
+        (Hand.Key.pageDown, 3), (.right, 4), (.down, 5), (.left, 4), (.end, 6), (.pageDown, 6), (.home, 1),
+      ] {
+        hand.press(key)
+        #expect(isAt(number), "\(key)")
+      }
+      // A page that is larger than the window is scrolled to its end first.
+      desk.setZoom(2.5)
+      hand.settle(0.4)
+      desk.reveal(model.packet.pages[0].id, nil, isGentle: false)
+      hand.swipe([60, 30])
+      #expect(model.currentPage == model.packet.pages[0].id && desk.scrolledTo.y > 80)
+      hand.swipe(Array(repeating: 120, count: 30))
+      #expect(hand.wait { !desk.isMoving } && model.currentPage == model.packet.pages[0].id)
+      hand.swipe([60])
+      #expect(isAt(2))
+      desk.show(columns: 1)
+      hand.settle(0.3)
+      #expect(!model.isPaged && model.currentPage == model.packet.pages[1].id)
     }
   }
 

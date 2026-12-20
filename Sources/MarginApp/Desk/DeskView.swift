@@ -157,6 +157,7 @@ public final class DeskScrollView: NSScrollView {
       controller?.zoom(withScroll: event)
       return
     }
+    if controller?.turnPages(with: event) == true { return }
     // The fingers on a trackpad move the paper themselves. A wheel goes round in steps, and the
     // paper would jump with each of them.
     if !event.hasPreciseScrollingDeltas, event.phase.isEmpty, event.momentumPhase.isEmpty {

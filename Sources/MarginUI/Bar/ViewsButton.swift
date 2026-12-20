@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The ways to look at the pages.
 public enum PagesView: CaseIterable, Sendable {
-  case single, double, all, dark
+  case single, one, double, all, dark
 }
 
 /// Opens the ways to look at the pages, next to their size.
@@ -28,7 +28,8 @@ struct ViewsButton: View {
       .choice(title, isOn: now.contains(view)) { onChoose(view) }
     }
     menu.show([
-      choice(.single, words.singlePages), choice(.double, words.twoPages), choice(.all, words.allPages), .divider,
+      choice(.single, words.singlePages), choice(.one, words.onePage), choice(.double, words.twoPages),
+      choice(.all, words.allPages), .divider,
       choice(.dark, words.darkPaper),
     ])
   }

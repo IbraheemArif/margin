@@ -62,7 +62,10 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.state = model.gridIsOpen ? .on : .off
       return true
     case #selector(showOnePage(_:)):
-      item.state = model.columns == 1 ? .on : .off
+      item.state = model.columns == 1 && !model.isPaged ? .on : .off
+      return true
+    case #selector(showPageByPage(_:)):
+      item.state = model.isPaged ? .on : .off
       return true
     case #selector(showTwoPages(_:)):
       item.state = model.columns == 2 ? .on : .off
@@ -188,9 +191,13 @@ extension DocumentWindowController: NSMenuItemValidation {
     desk?.showPaper()
   }
   @objc func showOnePage(_ sender: Any?) { show(.single) }
+  @objc func showPageByPage(_ sender: Any?) { show(.one) }
   @objc func showTwoPages(_ sender: Any?) { show(.double) }
   func show(_ view: PagesView) {
     switch view {
+    case .one:
+      model?.gridIsOpen = false
+      desk?.show(paged: true)
     case .single, .double:
       model?.gridIsOpen = false
       desk?.show(columns: view == .double ? 2 : 1)

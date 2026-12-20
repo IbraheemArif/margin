@@ -41,6 +41,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// How the pages were before the last change to them, where the paper was then, and where it was afterwards.
   private var placeBefore: (faces: [PageFace], came: CGPoint, left: CGPoint)?
   var pinch: Pinch?
+  var pageTurn = PageTurn()
   /// The same for Command and scrolling.
   var wheel: Pinch?
   /// And for the number in the bar, while someone drags it.
@@ -144,7 +145,7 @@ public final class DeskController: NSObject, DeskShowing {
   }
   /// Where the paper is, or where it will be in a moment. Whatever is worked out while it still glides
   /// counts from here.
-  private var resting: CGPoint {
+  var resting: CGPoint {
     glider.isMoving && glider.purpose != .size ? glider.goal : origin
   }
   private var restingView: CGRect { CGRect(origin: resting, size: viewport) }
@@ -156,7 +157,13 @@ public final class DeskController: NSObject, DeskShowing {
   /// The size the pages have by a rule, in the window as it is now.
   func zoom(by rule: ZoomRule) -> CGFloat {
     let pages = model.packet.pages
-    let page = model.currentPage.flatMap { model.page($0) } ?? pages.first
+    var page = model.currentPage.flatMap { model.page($0) } ?? pages.first
+    var viewport = viewport
+    if model.isPaged, rule == .page {
+      // The size is that of a usual page, and stays the same from page to page.
+      page = pages.first { abs($0.size.width - model.usualWidth) < 1 } ?? pages.first
+      viewport.height -= DeskLayout.pagedHead + DeskLayout.pagedFoot - 48
+    }
     return rule.zoom(
       widest: model.usualWidth * CGFloat(model.columns) + DeskLayout.gap * CGFloat(model.columns - 1),
       page: page?.size ?? .zero, viewport: viewport)
@@ -165,8 +172,7 @@ public final class DeskController: NSObject, DeskShowing {
   func makeLayout(zoom: CGFloat) -> DeskLayout {
     DeskLayout(
       pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, columns: model.columns, zoom: zoom,
-      viewport: viewport,
-      pixels: pixels)
+      viewport: viewport, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels)
   }
 
   /// Whether a part of the paper is out of sight at its side.
@@ -371,6 +377,8 @@ public final class DeskController: NSObject, DeskShowing {
       } else {
         scroll(to: old.sheets.isEmpty ? startingPoint : start)
       }
+      // Nobody sees the paper go from between two pages to one of them.
+      if model.isPaged, !isZooming, pinch == nil { scroll(to: rest(at: origin)) }
     }
     let shift = CGSize(width: origin.x - before.x, height: origin.y - before.y)
     for (id, layer) in pageLayers {
@@ -442,7 +450,7 @@ public final class DeskController: NSObject, DeskShowing {
     updatePlace()
     // Past a window at a time nobody reads, and what comes to rest is drawn then.
     showVisible(isResting: distance < viewport.height * 0.8)
-    if distance >= viewport.height * 0.8 { settleSoon() }
+    if distance >= viewport.height * 0.8 || model.isPaged && !glider.isMoving { settleSoon() }
     followPointer()
   }
 
@@ -528,6 +536,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// One step of a wheel or a key. The paper glides there, and goes on gliding with the next one, so
   /// that quick steps add up.
   func step(across: CGFloat = 0, down: CGFloat) {
+    if turnPages(across: across, down: down) { return }
     let goesOn = glider.isMoving && glider.purpose == .step
     // What was done between two steps may have chosen a page.
     if goesOn { forgetPlace() } else { userScrolls() }
@@ -556,6 +565,7 @@ public final class DeskController: NSObject, DeskShowing {
         self?.updateCurrentPage()
         self?.showVisible()
         self?.showPointer()
+        self?.comeToRest()
       }
     }
     settling = work
@@ -669,13 +679,13 @@ public final class DeskController: NSObject, DeskShowing {
     chosenPage = page
     defer { updatePlace() }
     guard let area else {
-      // A whole page goes to the top, with a little of the desk over it.
-      let top = sheet.frame.minY - min(layout.paperTop, 24)
+      let top = layout.index(of: page).map(layout.top) ?? 0
       return go(to: CGPoint(x: resting.x, y: top), isGentle: isGentle)
     }
     let target = sheet.onDesk(area)
     guard !isSeen(target) else { return }
-    let point = place(toSee: target, isGentle: isGentle)
+    var point = place(toSee: target, isGentle: isGentle)
+    if let index = layout.index(of: page) { point.y = layout.held(point.y, on: index) }
     if point != resting { go(to: point, isGentle: isGentle) }
   }
 
@@ -766,13 +776,14 @@ public final class DeskController: NSObject, DeskShowing {
     return point
   }
 
-  private func go(to point: CGPoint, isGentle: Bool) {
+  func go(to point: CGPoint, isGentle: Bool) {
+    let point = rest(at: point)
     guard isGentle, !Glide.reducesMotion else {
       glider.stop()
       return scroll(to: point)
     }
     glider.go(
-      .place, from: origin, to: within(point), seconds: Motion.travel.seconds,
+      .place, from: origin, to: point, seconds: Motion.travel.seconds,
       on: view.window?.screen
     ) { [weak self] point in self?.scroll(to: point) }
   }

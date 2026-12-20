@@ -28,7 +28,7 @@ struct BarPart: View {
       fitted: { desk()?.fitted },
       views: {
         guard let model else { return [] }
-        let pages: PagesView = model.gridIsOpen ? .all : model.columns == 2 ? .double : .single
+        let pages: PagesView = model.gridIsOpen ? .all : model.isPaged ? .one : model.columns == 2 ? .double : .single
         return DarkPaper.isOn ? [pages, .dark] : [pages]
       },
       onView: onView, onZoom: { desk()?.show($0) },

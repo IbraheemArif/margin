@@ -241,6 +241,7 @@ public struct Words: Sendable {
     public var views: String
     public var viewsHelp: String
     public var singlePages: String
+    public var onePage: String
     public var twoPages: String
     public var allPages: String
     public var darkPaper: String

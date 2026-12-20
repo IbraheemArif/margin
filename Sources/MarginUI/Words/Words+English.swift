@@ -27,6 +27,7 @@ extension Words {
       views: "Pages",
       viewsHelp: "One page, two pages, all pages, or dark paper",
       singlePages: "One page after another",
+      onePage: "One page at a time",
       twoPages: "Two pages side by side",
       allPages: "All pages at a glance",
       darkPaper: "Dark paper"),

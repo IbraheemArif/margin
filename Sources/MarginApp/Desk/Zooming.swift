@@ -1,4 +1,5 @@
 import AppKit
+import MarginCore
 import MarginUI
 
 /// Two fingers on the trackpad, from when they touch down until they are lifted.
@@ -69,10 +70,16 @@ extension DeskController {
 
   /// Lays this many pages side by side, as large as they fit, and stays at the page that is being read.
   func show(columns: Int) {
-    guard model.columns != columns else { return }
+    guard model.columns != columns || model.isPaged else { return }
     let page = model.currentPage
     model.columns = columns
+    model.isPaged = false
     rule = columns > 1 ? .width : .opening
+    layAgain(at: page)
+  }
+
+  /// The pages lie in another way, and the one that is read stays in view.
+  func layAgain(at page: Page.ID?) {
     glider.stop()
     lay(out: makeLayout(zoom: zoom(by: rule)), keeping: nil, moves: false)
     if let page { reveal(page, nil, isGentle: false) }

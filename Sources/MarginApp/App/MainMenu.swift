@@ -103,7 +103,8 @@ public enum MainMenu {
 
   private static func viewMenu() -> NSMenu {
     let menu = NSMenu(title: "View")
-    menu.item("Single Pages", #selector(DocumentWindowController.showOnePage(_:)), "1", [.command, .option])
+    menu.item("One Page After Another", #selector(DocumentWindowController.showOnePage(_:)), "1", [.command, .option])
+    menu.item("One Page at a Time", #selector(DocumentWindowController.showPageByPage(_:)), "4", [.command, .option])
     menu.item("Two Pages Side by Side", #selector(DocumentWindowController.showTwoPages(_:)), "2", [.command, .option])
     menu.item("All Pages", #selector(DocumentWindowController.toggleGrid(_:)), "3", [.command, .option])
     menu.addItem(.separator())
