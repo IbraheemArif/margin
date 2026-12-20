@@ -121,13 +121,16 @@ struct MarginPart: View {
     let scroll = place.scroll + place.paperTop
     MarginSheet(width: place.marginWidth, paperTop: -scroll) {
       ZStack(alignment: .topLeading) {
-        if let tab = model.shownIndex {
+        if let hiding = model.hiding {
+          list(hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
+        } else if let tab = model.shownIndex {
           index(tab).padding(.leading, Measure.arrowReach).transition(.opacity)
         } else {
           notes(scroll).transition(.opacity)
         }
       }
       .animation(.easeOut(duration: 0.16), value: model.shownIndex)
+      .animation(.easeOut(duration: 0.16), value: model.hiding == nil)
     }
     .padding(.top, place.paperTop)
     .padding(.bottom, Measure.marginFoot)
@@ -204,6 +207,25 @@ struct MarginPart: View {
       },
       onClose: { model.openIndex(nil) }
     )
+  }
+
+  /// What was found, kind by kind, in the order of the pages.
+  private func list(_ hiding: Hiding) -> some View {
+    let numbers = Dictionary(uniqueKeysWithValues: model.faces.enumerated().map { ($0.element.id, $0.offset + 1) })
+    let found = Dictionary(grouping: hiding.found.indices) { hiding.found[$0].kind }
+    return PrivateList(
+      kinds: PrivateKind.allCases.compactMap { kind in
+        guard let places = found[kind] else { return nil }
+        return PrivateList.Kind(
+          kind, count: places.map { hiding.found[$0] }.areaCount, isOn: hiding.kinds.contains(kind),
+          places: places.map { index in
+            let place = hiding.found[index].place
+            return PrivateList.Place(
+              id: index, words: place.text, page: numbers[place.page] ?? 0, isCovered: hiding.isCovered(index))
+          })
+      }, covered: hiding.covered.areaCount, progress: hiding.progress, current: hiding.inHand,
+      onKind: { model.toggleHiding($0) }, onPlace: { model.toggleHiding(at: $0) },
+      onShow: { model.goToPrivatePlace($0) }, onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
   }
 }
 

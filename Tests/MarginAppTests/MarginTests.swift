@@ -207,4 +207,68 @@ extension WindowTests {
       #expect(abs(view.frame.maxX - desk.viewport.width) <= 1)
     }
   }
+
+  @Test("What was found to be private stands in the margin: each kind can be switched, each place ticked and shown")
+  func privateList() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      model.switchMargin()
+      #expect(!model.marginIsOpen)
+      model.beginHiding()
+      #expect(model.marginIsOpen && hand.wait(20) { model.hiding?.progress == nil })
+      let hiding = try #require(model.hiding)
+      let count = hiding.covered.areaCount
+      #expect(hand.wait { hand.frame(of: Words.current.hiding.hide(count)) != nil })
+      // A press on a place shows it on its page, also a second time.
+      let last = try #require(hiding.found.indices.last { hiding.kinds.contains(hiding.found[$0].kind) })
+      let place = hiding.found[last].place
+      let number = try #require(model.packet.index(of: place.page)) + 1
+      #expect(number > 1)
+      for _ in 1...2 {
+        hand.scroll(-5_000)
+        hand.settle(0.2)
+        #expect(!desk.desk.sees(place.page))
+        model.goToPrivatePlace(last)
+        #expect(hand.wait { desk.desk.sees(place.page) } && model.hiding?.inHand == last)
+      }
+      let name = try #require(hiding.found.first { $0.kind == .name }).place.text
+      // Its box stands before its words, and only decides about it.
+      let line = try #require(hand.frame(of: "Show \(name) on page 1"))
+      hand.click(CGPoint(x: line.minX + Measure.noteLeading + 8, y: line.midY))
+      #expect(model.hiding?.covered.areaCount == count - 1)
+      #expect(hand.wait { hand.frame(of: Words.current.hiding.hide(count - 1)) != nil })
+      #expect(hand.press("Show \(name) on page 1") && hand.wait { model.hiding?.inHand == 0 })
+      let names = hiding.found.filter { $0.kind == .name }.areaCount
+      #expect(hand.press("Names, \(names)") && model.hiding?.kinds.contains(.name) == false)
+      #expect(hand.wait { hand.frame(of: "Show \(name) on page 1") == nil })
+      #expect(hand.press("Cancel") && model.hiding == nil)
+    }
+  }
+
+  @Test("The keys go from line to line of the list, show each place, and switch it")
+  func privateListByKeyboard() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      model.beginHiding()
+      #expect(hand.wait(20) { model.hiding?.progress == nil })
+      hand.settle(0.5)
+      let hiding = try #require(model.hiding)
+      let list = try #require(try marginView(hand).keyPlaces.first)
+      #expect(hand.window.makeFirstResponder(list))
+      hand.press(.down)
+      // The first line is a kind, and the next ones are its places.
+      let names = hiding.found.indices.filter { hiding.found[$0].kind == .name }
+      #expect(hand.wait { model.hiding?.inHand == names[0] })
+      hand.press(.down)
+      #expect(hand.wait { model.hiding?.inHand == names[1] })
+      hand.key(" ", code: 49)
+      #expect(hand.wait { model.hiding?.isCovered(names[1]) == false } && model.hiding?.isCovered(names[0]) == true)
+      hand.press(.up)
+      hand.press(.up)
+      hand.key(" ", code: 49)
+      #expect(hand.wait { model.hiding?.kinds.contains(.name) == false })
+      hand.press(.escape)
+      #expect(model.hiding == nil)
+    }
+  }
 }

@@ -57,6 +57,7 @@ A note sits level with the thing it is about, like a note in the margin of a boo
 - A thin line closes each note, as on ruled paper. The note being worked on has a light green ground and a green line.
 - A page held back waits beside the gap it left, as a small tilted sheet.
 - The head stays at the top: one line of serif that says how things stand. *Five left to fill*, *One thing left*, *Ready to send*. One soft line under it says why. Directly under that stands what to do next, as one wide deep button: *Fill in all 5*, *Sign*. If there is something else, it is a quiet word below. With nothing left to do there is no button. The notes begin under all of it.
+- While private details are looked for, the list of them takes the place of the notes: each kind with a switch, under it its places with a box, and at the foot *Black out 13* and *Cancel*, because they come after the reading.
 - Notes that are out of view are counted at the foot: *3 more below*.
 - The small cross is the same everywhere: 14 in a target of 28, its middle 16 from the edge of the margin. A note that can have one keeps 30 free for it, so that it never lies on words and nothing moves when it comes.
 

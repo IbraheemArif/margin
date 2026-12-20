@@ -364,6 +364,8 @@ extension Words {
         }
       },
       looking: "Looking through all pages",
+      question: "Is this private?", questionDetail: "Found on the pages. Read them yourself too.",
+      show: { "Show \($0) on page \($1)" },
       ready: { ($0 == 1 ? "One place is marked." : "\($0) places are marked.") + " Tab goes from one to the next." },
       goes: "will be blacked out", stays: "stays as it is", hint: "Click one on the page to leave it as it is.",
       hide: { $0 == 0 ? "Black out" : "Black out \($0)" },

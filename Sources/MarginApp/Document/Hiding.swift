@@ -154,9 +154,11 @@ extension DocumentModel {
   }
 
   func goToPrivatePlace(_ index: Int?) {
-    guard hiding != nil, hiding?.reached != index else { return }
-    hiding?.reached = index
-    desk?.handChanged()
+    guard hiding != nil else { return }
+    if hiding?.reached != index {
+      hiding?.reached = index
+      desk?.handChanged()
+    }
     guard let index, let place = hiding?.found[index].place, let first = place.areas.first else { return }
     desk?.reveal(place.page, place.areas.dropFirst().reduce(first) { $0.union($1) }, isGentle: true)
   }

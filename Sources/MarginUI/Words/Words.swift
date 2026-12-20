@@ -522,6 +522,11 @@ public struct Words: Sendable {
     /// What one of them is called beside its black area.
     public var kind: @Sendable (PrivateKind) -> String
     public var looking: String
+    /// Over the list of what was found, and the line under that.
+    public var question: String
+    public var questionDetail: String
+    /// The button that brings a place into view, for VoiceOver.
+    public var show: @Sendable (_ words: String, _ page: Int) -> String
     /// For VoiceOver, once everything was looked through.
     public var ready: @Sendable (_ count: Int) -> String
     /// And what will become of a place.
