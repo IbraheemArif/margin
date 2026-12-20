@@ -20,7 +20,8 @@ public struct PDFKitReader: PageReading {
     // Letters that a file has itself lie as they are meant to.
     guard ScanWords.shared.isScan(page) else { return nil }
     _ = try await ScanWords.shared.words(on: page)
-    guard let lean = ScanWords.shared.lean(of: page), abs(lean) > 0.05 * .pi / 180 else { return nil }
+    guard let lean = ScanWords.shared.lean(of: page) else { throw NotStraightened.noLines }
+    guard abs(lean) > 0.05 * .pi / 180 else { return nil }
     return try await Task.detached(priority: .userInitiated) { try Straightening.straight(page, leaning: lean) }.value
   }
   public func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }

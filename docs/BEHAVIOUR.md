@@ -140,7 +140,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Scans
 
-- A scan that lies crooked has *Straighten* beside its top, once. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later. Marks and black areas go with what they are on.
+- A scan that lies crooked has *Straighten* beside its top, once. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later. A page that couldn't be straightened is never called straight: the message names it and says why. Marks and black areas go with what they are on.
 - Straightening cuts nothing off. If something would stick out at a corner, the page is made a little smaller.
 - The words of a scanned page can be selected, copied, highlighted and blacked out like any others. macOS reads them on this Mac, the page in view first, and they are forgotten when the document is closed.
 - A page with a line by the program that scanned it is a scan all the same. One that was already read by such a program isn't read again.

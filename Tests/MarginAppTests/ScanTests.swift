@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import ImageIO
 import MarginCore
+import MarginUI
 import PDFKit
 import Testing
 import UniformTypeIdentifiers
@@ -251,6 +252,63 @@ extension WindowTests {
       #expect(hand.wait(20) { model.crookedFacts.count == 2 })
       model.leaveCrooked(pages[0].id)
       #expect(model.crookedFacts.count == 1)
+    }
+  }
+
+  /// Pages that can't be laid straight, for one reason or another.
+  private struct Stubborn: PageReading {
+    let reader = PDFKitReader()
+    let why: @Sendable (Page) throws -> Void
+    var canStraighten: Bool { true }
+    func words(on page: Page) async throws -> [PageWord] { try await reader.words(on: page) }
+    func search(for text: String, in pages: [Page]) async throws -> FoundWords {
+      try await reader.search(for: text, in: pages)
+    }
+    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] {
+      try await reader.places(sameAs: text, in: pages)
+    }
+    func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
+    func name(for text: String) -> String { reader.name(for: text) }
+    func lean(of page: Page) -> Double? { reader.lean(of: page) }
+    func straightened(_ page: Page) async throws -> StraightPage? {
+      try why(page)
+      return try await reader.straightened(page)
+    }
+  }
+
+  @Test("A page that can't be laid straight isn't called straight, and it is said why")
+  func notStraightened() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "stubborn-\(UUID().uuidString).pdf")
+      let lines = (1...5).map { "Line \($0) of a letter that somebody laid down in a hurry" }
+      try Scans.file([lines, ["Alone"], lines, lines], leaning: [1.5, 3, 2, 0]).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      var engines = Engines.real(Keeper(WorkInMemory()))
+      engines.pages = Stubborn { page in
+        if page.source?.index == 2 { throw NotStraightened.notDrawn }
+      }
+      let hand = Hand(engines: engines)
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let model = hand.model
+      let pages = model.packet.pages.map(\.id)
+      @MainActor func said(_ ids: [Page.ID]) -> MarginMessage? {
+        model.unsay("straightened")
+        model.straighten(ids)
+        #expect(
+          hand.wait(30) { model.isSaid("straightened") && model.message?.title.hasPrefix("Straightening") == false })
+        return model.message
+      }
+      let one = said([pages[2]])
+      #expect(one?.title == "Page 3 couldn’t be straightened." && one?.detail == "macOS couldn’t draw it.")
+      #expect(one?.kind == .problem)
+      let none = said([pages[1]])
+      #expect(none?.title == "Page 2 couldn’t be straightened." && none?.detail?.contains("lines of text") == true)
+      #expect(said([pages[3]])?.title == "This page is straight already.")
+      let all = said(pages)
+      #expect(all?.title == "Pages 2 and 3 couldn’t be straightened.", "\(all as Any)")
+      #expect(all?.detail?.hasSuffix("The page is straight now.") == true, "\(all as Any)")
+      #expect(model.packet.pages.map(\.hasOriginal) == [true, false, false, false])
     }
   }
 

@@ -90,7 +90,7 @@ public protocol PageReading: Sendable {
   var canStraighten: Bool { get }
   /// How far a page leans, in radians, if that is known by now.
   func lean(of page: Page) -> Double?
-  /// Nil if the page lies straight already.
+  /// Nil if the page lies straight already. Throws if that can't be told, or if it can't be done.
   func straightened(_ page: Page) async throws -> StraightPage?
 }
 

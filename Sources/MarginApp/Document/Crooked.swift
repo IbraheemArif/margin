@@ -43,6 +43,8 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     straightening = Task { [engines, weak self] in
       var done: [Page.ID] = []
+      var failed: [(page: Page.ID, why: any Error)] = []
+      var isOther = false
       for (number, id) in ids.enumerated() {
         guard let page = self?.page(id) else { continue }
         if ids.count > 2 {
@@ -54,22 +56,47 @@ extension DocumentModel {
         do {
           let straight = try await engines.pages.straightened(page)
           guard !Task.isCancelled, let self, await self.sheetIsClosed() else { return }
+          guard let straight else { continue }
           // Someone turned it or took it out meanwhile.
-          guard let straight, self.page(id)?.look == page.look else { continue }
-          let isDone = self.change(moves: true) {
-            try $0.replace(
-              id, with: straight.picture, size: straight.size, movingMarksBy: straight.move, during: gesture)
+          guard self.page(id)?.look == page.look else {
+            isOther = true
+            continue
           }
-          if isDone { done.append(id) }
-        } catch is CancellationError { return } catch { self?.show(error) }
+          var problem: (any Error)?
+          self.change(moves: true) {
+            do {
+              try $0.replace(
+                id, with: straight.picture, size: straight.size, movingMarksBy: straight.move, during: gesture)
+            } catch { problem = error }
+          }
+          if let problem { failed.append((id, problem)) } else { done.append(id) }
+        } catch is CancellationError { return } catch { failed.append((id, error)) }
       }
-      self?.sayStraightened(done, of: ids)
+      guard let self else { return }
+      unsay(Self.straightened)
+      if !failed.isEmpty {
+        sayNotStraightened(failed, beside: done)
+      } else if !done.isEmpty || !isOther {
+        sayStraightened(done, of: ids)
+      }
     }
+  }
+
+  /// Never that a page is straight when it only couldn't be done.
+  private func sayNotStraightened(_ failed: [(page: Page.ID, why: any Error)], beside done: [Page.ID]) {
+    let words = Words.current.pages
+    let numbers = failed.compactMap { packet.index(of: $0.page) }.map { $0 + 1 }
+    // One that was taken out meanwhile is of no interest any more.
+    guard !numbers.isEmpty else { return done.isEmpty ? () : sayStraightened(done, of: done) }
+    // For several it is nearly always the same, and one is enough to know what to do.
+    let why = failed[0].why.localizedDescription
+    say(
+      words.notStraightened(numbers), done.isEmpty ? why : why + " " + words.straightened(done.count), kind: .problem,
+      id: Self.straightened)
   }
 
   private func sayStraightened(_ done: [Page.ID], of ids: [Page.ID]) {
     let words = Words.current.pages
-    unsay(Self.straightened)
     guard !done.isEmpty else { return say(words.isStraight(ids.count), id: Self.straightened) }
     let left = packet.pages.filter(isCrooked).map(\.id)
     if left.isEmpty {
