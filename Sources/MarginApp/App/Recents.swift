@@ -16,6 +16,9 @@ final class Recents {
   private(set) var papers: [RecentDocument] = []
   var onChange: () -> Void = {}
 
+  /// Whether they were looked for since the app was started, also if nothing came of it.
+  private(set) var isKnown = false
+
   private let keeper: Keeper
   private var known: [DocumentID: (revision: UInt64, glance: WorkGlance, image: Image?)] = [:]
   private var updating: Task<Void, Never>?
@@ -35,6 +38,10 @@ final class Recents {
           await read()
         }
         updating = nil
+        if !isKnown {
+          isKnown = true
+          onChange()
+        }
       }
     }
     await updating?.value

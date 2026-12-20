@@ -23,6 +23,7 @@ public struct RecentDocument: Identifiable, Equatable {
 /// The window before anything is open. A file can be dropped anywhere on it.
 public struct EmptyWindow: View {
   private let recents: [RecentDocument]
+  private let offersPractice: Bool
   private let accepts: [UTType]
   private let onOpen: () -> Void
   private let onPractice: () -> Void
@@ -35,24 +36,29 @@ public struct EmptyWindow: View {
   /// - Parameters:
   ///   - recents: The last one opened first. Three are shown.
   ///   - accepts: The kinds of file that can be dropped.
-  ///   - onPractice: Opens the made-up form. It is offered only as long as there are no recent documents.
+  ///   - offersPractice: The made-up form is offered as long as there are no recent documents, and only if that is known.
+  ///   - onPractice: Opens it.
   ///   - onDrop: Return false to refuse.
   public init(
-    recents: [RecentDocument], accepts: [UTType], onOpen: @escaping () -> Void, onPractice: @escaping () -> Void,
+    recents: [RecentDocument], offersPractice: Bool = true, accepts: [UTType], onOpen: @escaping () -> Void,
+    onPractice: @escaping () -> Void,
     onOpenRecent: @escaping (RecentDocument.ID) -> Void, onDrop: @escaping ([NSItemProvider]) -> Bool
   ) {
     self.init(
-      recents: recents, accepts: accepts, isTarget: false, onOpen: onOpen, onPractice: onPractice,
+      recents: recents, offersPractice: offersPractice, accepts: accepts, isTarget: false, onOpen: onOpen,
+      onPractice: onPractice,
       onOpenRecent: onOpenRecent, onDrop: onDrop)
   }
 
   /// Can start as if a file were held over it, for the gallery.
   package init(
-    recents: [RecentDocument], accepts: [UTType], isTarget: Bool, onOpen: @escaping () -> Void,
+    recents: [RecentDocument], offersPractice: Bool = true, accepts: [UTType], isTarget: Bool,
+    onOpen: @escaping () -> Void,
     onPractice: @escaping () -> Void, onOpenRecent: @escaping (RecentDocument.ID) -> Void,
     onDrop: @escaping ([NSItemProvider]) -> Bool
   ) {
     self.recents = Array(recents.prefix(3))
+    self.offersPractice = offersPractice && recents.isEmpty
     self.accepts = accepts
     self.onOpen = onOpen
     self.onPractice = onPractice
@@ -134,15 +140,17 @@ public struct EmptyWindow: View {
       .padding(.top, max(20, (30 * layout.scale).rounded()))
       .padding(.leading, 4 * layout.scale)
       .opacity(isTarget ? 0.4 : 1)
-      if recents.isEmpty {
+      if offersPractice {
         Button(words.practice, action: onPractice)
           .buttonStyle(QuietLineStyle())
           .focusEffectDisabled()
           .padding(.top, 22 - theme.roomAroundLine)
           .padding(.leading, 4 * layout.scale)
           .opacity(isTarget ? 0.4 : 1)
+          .transition(.opacity)
       }
     }
+    .animation(theme.animation(.hover), value: offersPractice)
   }
 
   private func paragraph(_ text: String) -> some View {

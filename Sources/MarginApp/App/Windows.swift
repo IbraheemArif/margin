@@ -63,7 +63,7 @@ public final class Windows {
     controller.onPractice = { [weak self] window in self?.openPractice(in: window) }
     controller.isOpenSomewhere = { [weak self] in self?.isOpen($0) ?? false }
     controller.onNewTab = { [weak self] in self?.make() }
-    controller.state.recents = recents.papers
+    (controller.state.recents, controller.state.knowsRecents) = (recents.papers, recents.isKnown)
     all.append(controller)
     if let window = controller.window {
       if corner == .zero { window.center() }
@@ -196,7 +196,9 @@ public final class Windows {
   }
 
   private func showRecents() {
-    for controller in all { controller.state.recents = recents.papers }
+    for controller in all {
+      (controller.state.recents, controller.state.knowsRecents) = (recents.papers, recents.isKnown)
+    }
   }
 
   /// Waits until windows that were closed have saved their work, and the list of recent documents

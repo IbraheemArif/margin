@@ -21,6 +21,8 @@ final class WindowState {
   var isOpening: Bool { if case .opening = phase { true } else { false } }
   var model: DocumentModel?
   var recents: [RecentDocument] = []
+  /// False for the moment in which they are looked for. Nobody who has some is taken for somebody new then.
+  var knowsRecents = true
   var isFullScreen = false
   /// What hangs from the bar just now.
   var card: OpenCard? { didSet { if card?.card != oldValue?.card { (lit, keyedAt) = (nil, nil) } } }

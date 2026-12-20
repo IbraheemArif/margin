@@ -90,6 +90,7 @@ extension WindowTests {
     try await Shelf.work { shelf in
       let first = shelf.sit()
       #expect(!FileManager.default.fileExists(atPath: first.practice.path), "nobody has asked for it")
+      #expect(first.hand.wait { first.hand.frame(of: self.line) != nil })
       // A hand that is a little too high still means it.
       let place = try #require(first.hand.frame(of: self.line))
       first.hand.settle(0.4)
@@ -113,7 +114,7 @@ extension WindowTests {
       #expect(first.quit())
 
       let second = shelf.sit()
-      #expect(second.hand.frame(of: self.line) == nil)
+      #expect(!second.hand.wait(0.4) { second.hand.frame(of: self.line) != nil }, "not even for a moment")
       try second.choosePracticeForm()
       #expect(second.hand.wait { second.hand.controller.model != nil && second.hand.boxes() == [box] })
       #expect(second.windows.all.count == 1)

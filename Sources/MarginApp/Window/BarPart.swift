@@ -59,7 +59,8 @@ struct EmptyPart: View {
       switch state.phase {
       case .empty, .document:
         EmptyWindow(
-          recents: state.recents, accepts: DroppedFiles.kinds, onOpen: onOpen, onPractice: onPractice,
+          recents: state.recents, offersPractice: state.knowsRecents, accepts: DroppedFiles.kinds, onOpen: onOpen,
+          onPractice: onPractice,
           onOpenRecent: onOpenRecent, onDrop: onDrop)
       case .opening(let name): OpeningNotice(name: name, onCancel: onCancel)
       case .locked: Color.clear
