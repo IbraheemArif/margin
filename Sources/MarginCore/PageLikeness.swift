@@ -82,6 +82,10 @@ struct PagePairs {
       pair(page, place)
       known.insert(page)
     }
+    // Two pages that look the same can't be told apart, such as scans with nothing but the name of the scanner on them.
+    // They keep the places they were given, and whoever held one of them back is told to look.
+    func isOne(_ likeness: PageLikeness?, of all: [PageLikeness?]) -> Bool { all.count { $0 == likeness } == 1 }
+    known = known.filter { isOne(old[$0], of: old) && isOne(old[$0], of: new) }
     // Between two pages that are known, the others are most likely still in their order.
     var (page, place) = (0, 0)
     for end in kept + [(old.count, new.count)] {

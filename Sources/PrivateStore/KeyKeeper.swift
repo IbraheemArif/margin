@@ -19,6 +19,8 @@ public protocol KeyKeeper: Sendable {
   /// It is called with every save, so it should not need to read the key. Without it, a key that something deletes
   /// while the app is running stops saving with `keyMissing`.
   func putBack(_ key: SymmetricKey) throws -> Bool
+  /// Puts this key in the place of another one, in one step: if the app ends in the middle, one of the two is there.
+  func exchange(with key: SymmetricKey) throws
   /// True if there can only be a key because a store made one. A key without a store then means that
   /// the store was deleted. False for a key that is handed over before there is anything to open.
   var isOnlyMadeByAStore: Bool { get }
@@ -29,6 +31,11 @@ extension KeyKeeper {
     guard let kept = try load() else { throw StoreProblem.keyMissing }
     guard kept == key else { throw StoreProblem.keyDoesNotFit }
     return false
+  }
+
+  public func exchange(with key: SymmetricKey) throws {
+    try delete()
+    _ = try putBack(key)
   }
 
   public var isOnlyMadeByAStore: Bool { true }
@@ -42,13 +49,16 @@ public struct LoginKeychain: KeyKeeper {
     package var find: @Sendable ([CFString: Any]) -> (status: OSStatus, found: CFTypeRef?)
     package var add: @Sendable ([CFString: Any]) -> OSStatus
     package var delete: @Sendable ([CFString: Any]) -> OSStatus
+    /// What is looked for, and what it has from then on.
+    package var update: @Sendable (_ item: [CFString: Any], _ new: [CFString: Any]) -> OSStatus
 
     package init(
       find: @escaping @Sendable ([CFString: Any]) -> (status: OSStatus, found: CFTypeRef?),
       add: @escaping @Sendable ([CFString: Any]) -> OSStatus,
-      delete: @escaping @Sendable ([CFString: Any]) -> OSStatus
+      delete: @escaping @Sendable ([CFString: Any]) -> OSStatus,
+      update: @escaping @Sendable (_ item: [CFString: Any], _ new: [CFString: Any]) -> OSStatus
     ) {
-      (self.find, self.add, self.delete) = (find, add, delete)
+      (self.find, self.add, self.delete, self.update) = (find, add, delete, update)
     }
 
     package static let toThisMac = Calls(
@@ -58,7 +68,8 @@ public struct LoginKeychain: KeyKeeper {
         return (status, found)
       },
       add: { SecItemAdd($0 as CFDictionary, nil) },
-      delete: { SecItemDelete($0 as CFDictionary) })
+      delete: { SecItemDelete($0 as CFDictionary) },
+      update: { SecItemUpdate($0 as CFDictionary, $1 as CFDictionary) })
   }
 
   private let service: String
@@ -131,6 +142,16 @@ public struct LoginKeychain: KeyKeeper {
       return false
     }
     return false
+  }
+
+  public func exchange(with key: SymmetricKey) throws {
+    let new: [CFString: Any] = [
+      kSecAttrGeneric: StoreKey(key).id, kSecValueData: key.withUnsafeBytes { Data($0) },
+    ]
+    let status = calls.update(item, new)
+    // It was deleted meanwhile, so there is nothing to lose.
+    guard status == errSecSuccess || status == errSecItemNotFound else { throw StoreProblem(keychain: status) }
+    _ = try putBack(key)
   }
 
   public func delete() throws {

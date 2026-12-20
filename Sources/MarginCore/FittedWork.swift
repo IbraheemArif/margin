@@ -10,6 +10,10 @@ public struct FittedWork: Sendable {
   public let doubtfulHeld: [Int]
   /// The same for pages with something blacked out.
   public let doubtfulBlack: [Page.ID]
+  /// Pages that were held back, or had something blacked out, and have no place in the new version. What was on them
+  /// may be on another page now, where nothing hides it.
+  public let lostHeld: Int
+  public let lostBlack: Int
 }
 
 extension SavedWork {
@@ -63,6 +67,7 @@ extension SavedWork {
     }
 
     var left = 0
+    var (lostHeld, lostBlack) = (0, 0)
     var (held, black): ([Int], [Page.ID]) = ([], [])
     var all: [SavedPage] = []
     /// Where the pages of the document are in `all`, by their new numbers.
@@ -70,6 +75,7 @@ extension SavedWork {
     for page in pages {
       guard let sheet = moved(page.sheet) else {
         left += 1
+        if page.isHeld { lostHeld += 1 } else if page.marks.contains(where: \.isBlackout) { lostBlack += 1 }
         continue
       }
       let shown = number(of: page.sheet).flatMap { pairs.places[$0] }
@@ -114,7 +120,8 @@ extension SavedWork {
     guard all.count <= Limits.pages else { throw Problem.tooManyPages }
     guard all.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
     return FittedWork(
-      work: SavedWork(sources: sources, pages: all), left: left, doubtfulHeld: held.sorted(), doubtfulBlack: black)
+      work: SavedWork(sources: sources, pages: all), left: left, doubtfulHeld: held.sorted(), doubtfulBlack: black,
+      lostHeld: lostHeld, lostBlack: lostBlack)
   }
 
   /// The same work without the pages of files that are lost, and how many those were. Nothing of them can be sent, so

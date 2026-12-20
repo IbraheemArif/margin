@@ -79,12 +79,12 @@ extension Notice {
       let check = Words.Check(
         hasBlack: !black.isEmpty,
         black: black.filter { fitted.doubtfulBlack.contains($0.element.id) }.map { $0.offset + 1 },
-        held: fitted.doubtfulHeld.map { $0 + 1 })
+        held: fitted.doubtfulHeld.map { $0 + 1 }, lostBlack: fitted.lostBlack, lostHeld: fitted.lostHeld)
       let hasAny = packet.pages.contains { !$0.marks.isEmpty } || !packet.heldBack.isEmpty
       sayings.append(
         fitted.left > 0
           ? questions.broughtWithout(fitted.left, hasAny, check)
-          : hasAny ? questions.brought(check) : questions.noMarks)
+          : hasAny || fitted.lostHeld > 0 || fitted.lostBlack > 0 ? questions.brought(check) : questions.noMarks)
     }
     if !restored.lost.isEmpty {
       sayings.append(questions.broughtWithoutFiles(restored.lost.filter { !$0.isEmpty }, restored.lost.count))

@@ -64,6 +64,18 @@ struct LoginKeychainTests {
             state.items.removeAll { $0.service == service && $0.account == account }
             return state.items.count == before ? errSecItemNotFound : errSecSuccess
           }
+        },
+        update: { [state] query, new in
+          let (service, account) = Self.place(query)
+          guard let key = new[kSecValueData] as? Data else { return errSecParam }
+          let number = new[kSecAttrGeneric] as? Data
+          return state.use { state in
+            guard let index = state.items.firstIndex(where: { $0.service == service && $0.account == account }) else {
+              return errSecItemNotFound
+            }
+            state.items[index] = Item(service: service, account: account, number: number, key: key)
+            return errSecSuccess
+          }
         })
     }
 
@@ -74,6 +86,19 @@ struct LoginKeychainTests {
 
   private let mac = StandIn()
   private var keychain: LoginKeychain { LoginKeychain(service: "org.example.app", label: "app", calls: mac.calls) }
+
+  @Test func oneKeyTakesThePlaceOfAnotherInOneStep() throws {
+    let other = try keychain.create()
+    let own = SymmetricKey(size: .bits256)
+    #expect(throws: StoreProblem.keyDoesNotFit) { try keychain.putBack(own) }
+    try keychain.exchange(with: own)
+    #expect(try keychain.load() == own && mac.items.count == 1 && mac.items[0].number == StoreKey(own).id)
+    #expect(try keychain.load() != other)
+    // With none there at all it is simply kept.
+    try keychain.delete()
+    try keychain.exchange(with: own)
+    #expect(try keychain.load() == own)
+  }
 
   @Test func aKeyCarriesTheNumberThatIsInEveryRecord() throws {
     let made = try keychain.create()

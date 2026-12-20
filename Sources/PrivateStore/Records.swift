@@ -160,8 +160,7 @@ final class Records {
   /// if the person asked for it, because it may open something else.
   func putKeyBack() throws {
     guard let key = loaded?.key else { return }
-    try keys.delete()
-    _ = try keys.putBack(key.original)
+    try keys.exchange(with: key.original)
   }
 
   private func asking<Key>(_ ask: () throws -> Key) throws -> Key {

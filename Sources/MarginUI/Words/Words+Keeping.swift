@@ -20,9 +20,13 @@ extension Words {
     public var black: [Int]
     /// The same for pages that are held back, by their numbers in the PDF.
     public var held: [Int]
+    /// How many pages of both kinds aren't there any more.
+    public var lostBlack: Int
+    public var lostHeld: Int
 
-    public init(hasBlack: Bool = false, black: [Int] = [], held: [Int] = []) {
+    public init(hasBlack: Bool = false, black: [Int] = [], held: [Int] = [], lostBlack: Int = 0, lostHeld: Int = 0) {
       (self.hasBlack, self.black, self.held) = (hasBlack, black, held)
+      (self.lostBlack, self.lostHeld) = (lostBlack, lostHeld)
     }
   }
 
@@ -158,14 +162,14 @@ extension Words.Keeping {
       brought: { check in
         Words.Saying(
           "Your marks are here.",
-          "This PDF isn’t the one they were made on. " + look(check, at: "they are still in their place"))
+          "This PDF isn’t the one they were made on. " + look(check, at: "they are still in their place") + gone(check))
       },
       broughtWithout: { count, hasAny, check in
         let (what, it) = count == 1 ? ("One thing was", "it") : ("\(count) things were", "them")
         let lost = "\(what) on pages that aren’t in this PDF any more. Your earlier work still has \(it)."
-        guard hasAny else { return Words.Saying("None of your marks had a place.", lost) }
+        guard hasAny else { return Words.Saying("None of your marks had a place.", lost + gone(check)) }
         return Words.Saying(
-          "Some of your marks had no place.", lost + " " + look(check, at: "the rest is in its place"))
+          "Some of your marks had no place.", lost + " " + look(check, at: "the rest is in its place") + gone(check))
       },
       noMarks: Words.Saying("There were no marks to bring.", "Your pages are in the order you gave them."),
       broughtWithoutFiles: { names, count in
@@ -297,6 +301,24 @@ extension Words.Keeping {
     return sentence + " " + held.prefix(1).uppercased() + held.dropFirst()
       + (isOne
         ? " is held back, and may not be the one you meant." : " are held back, and may not be the ones you meant.")
+  }
+
+  /// What was to be hidden may be on another page now, for everybody to see.
+  private static func gone(_ check: Words.Check) -> String {
+    var sentence = ""
+    if check.lostHeld > 0 {
+      sentence +=
+        check.lostHeld == 1
+        ? " A page that was held back isn’t in this PDF any more."
+        : " \(check.lostHeld) pages that were held back aren’t in this PDF any more."
+    }
+    if check.lostBlack > 0 {
+      sentence +=
+        check.lostBlack == 1
+        ? " A page with something blacked out isn’t in this PDF any more."
+        : " \(check.lostBlack) pages with something blacked out aren’t in this PDF any more."
+    }
+    return sentence.isEmpty ? "" : sentence + " Look whether what was on it stands on another page now."
   }
 
   private static func pages(_ numbers: [Int]) -> String {

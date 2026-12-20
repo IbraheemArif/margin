@@ -107,6 +107,8 @@ extension DocumentModel {
     let state = restored.state
     endTyping()
     let isCopying = putAwayCopy()
+    let chosen = sendingOnly.map { ids in ids.compactMap { page($0)?.source }.map { ($0.file.digest, $0.index) } }
+    let wanted = sendingOnly?.count
     (selectedMarks, selectedPages, question) = ([], [], nil)
     (wordSelection, toldPlaces, sendingOnly) = (nil, [], nil)
     (readLooks, blanks, pageTitles) = ([:], [:], [:])
@@ -129,7 +131,17 @@ extension DocumentModel {
     heldInOrder = []
     if let notice = Notice.brought(restored, to: packet, isApart: isApart) { show(notice) }
     // Whoever was looking at a copy gets one of what is here now.
-    if isCopying { send() }
+    guard isCopying else { return }
+    // The same pages as before, and never more than were chosen. If they can't all be found, nobody gets a copy that
+    // they didn't ask for.
+    if let chosen {
+      let ids = chosen.compactMap { digest, index in
+        packet.pages.first { $0.source.map { $0.file.digest == digest && $0.index == index } ?? false }?.id
+      }
+      guard ids.count == wanted, !ids.isEmpty else { return }
+      sendingOnly = ids
+    }
+    send()
   }
 
   /// A copy of what was here must not go out once something else is. Returns whether there was one, or one was being

@@ -72,6 +72,9 @@ struct RestoredWork: Sendable {
     var left = 0
     var doubtfulHeld: [Int] = []
     var doubtfulBlack: [Page.ID] = []
+    /// Pages that were held back or had something blacked out, and aren't there any more.
+    var lostHeld = 0
+    var lostBlack = 0
   }
 }
 
@@ -319,7 +322,9 @@ extension WorkState {
     }
     (document, self.work, glance.pages, glance.sentAt) = (file.digest, fitted.work, pages, nil)
     return RestoredWork.Fitted(
-      left: fitted.left, doubtfulHeld: fitted.doubtfulHeld, doubtfulBlack: fitted.doubtfulBlack)
+      left: fitted.left, doubtfulHeld: fitted.doubtfulHeld, doubtfulBlack: fitted.doubtfulBlack,
+      lostHeld: fitted.lostHeld,
+      lostBlack: fitted.lostBlack)
   }
 }
 
