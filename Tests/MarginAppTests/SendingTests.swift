@@ -492,23 +492,30 @@ extension WindowTests {
 
   @Test("The last look lies beside the first page, in the place of the margin, and a press on the paper leaves it")
   func lookBesideThePaper() async throws {
-    for size in [CGSize(width: 1440, height: 900), CGSize(width: 2505, height: 1303)] {
+    for size in [CGSize(width: 900, height: 600), CGSize(width: 1440, height: 900), CGSize(width: 2505, height: 1303)] {
       for kind in [Desk.Kind.form, .statement] {
         try await Desk.work(kind, size: size) { desk in
           let (hand, model) = (desk.hand, desk.model)
           hand.waitUntilSharp()
-          let paper = try #require(desk.desk.sheet(of: desk.pages[0].id)).frame
-          let corner = desk.desk.view.convert(CGPoint(x: paper.maxX, y: paper.minY), to: nil)
+          let zoom = desk.desk.currentLayout.zoom
           #expect(hand.press("Send a copy"))
           #expect(hand.wait(20) { model.copyToSend != nil })
           hand.settle(0.5)
           let state = hand.controller.state
           let place = LookPlace(beside: desk.desk.place, under: state.deskTop, in: state.size)
-          #expect(abs(place.frame.minY - (size.height - corner.y)) < 1 && place.paperTop == 0)
-          if corner.x + place.frame.width > size.width - 12 {
-            // A letter that has the usual window for itself leaves a little too little at its right.
-            #expect(place.frame.maxX == size.width - 12 && corner.x - place.frame.minX < 50)
+          // The paper keeps its size and makes room. What is seen of it ends where the look begins.
+          let paper = try #require(desk.desk.sheet(of: desk.pages[0].id)).frame
+          let corner = desk.desk.view.convert(CGPoint(x: paper.maxX, y: paper.minY), to: nil)
+          let seen = desk.desk.scrollView.convert(desk.desk.scrollView.contentView.frame, to: nil)
+          #expect(desk.desk.currentLayout.zoom == zoom)
+          if let above = place.above {
+            // It stands at the right edge as the margin does where they don't fit beside each other.
+            #expect(seen.maxX <= place.frame.minX + 0.5, "\(seen) under \(place.frame)")
+            #expect(place.frame.maxX == size.width && place.frame.minY == state.deskTop)
+            #expect(abs(place.frame.minY + above - (size.height - corner.y)) < 1 && place.paperTop == 0)
+            #expect(corner.x > place.frame.minX, "the paper goes on, and is scrolled to")
           } else {
+            #expect(abs(place.frame.minY - (size.height - corner.y)) < 1 && place.paperTop == 0)
             #expect(abs(place.frame.minX - corner.x) < 1)
           }
           let save = try #require(hand.frame(of: "Save…"))
@@ -521,7 +528,7 @@ extension WindowTests {
           hand.settle(0.1)
           #expect(model.sheet != nil)
           hand.settle(NSEvent.doubleClickInterval)
-          hand.click(CGPoint(x: corner.x - 200, y: place.frame.midY))
+          hand.click(CGPoint(x: min(corner.x, place.frame.minX) - 200, y: place.frame.midY))
           hand.settle(0.1)
           #expect(model.sheet == nil && model.copyToSend == nil)
         }

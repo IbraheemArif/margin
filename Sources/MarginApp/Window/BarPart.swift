@@ -265,7 +265,8 @@ struct SheetPart: View {
     case .lastLook(let look):
       let place = LookPlace(beside: place(), under: state.deskTop, in: state.size)
       LastLook(
-        margin: place.margin, paperTop: place.paperTop, state: look, aim: model.aim, progress: model.lookProgress,
+        margin: place.margin, paperTop: place.paperTop, above: place.above, state: look, aim: model.aim,
+        progress: model.lookProgress,
         lines: model.lookLines, problem: model.lookProblem, isSaving: model.isSaving,
         folder: Settled.finished.folder?.name, onSend: onShare, onSave: onSave, onSaveInFolder: onSaveInFolder,
         onPrint: onPrint, onRetry: { model.send() }, onClose: { model.leaveSheet() }
@@ -306,13 +307,16 @@ struct SheetPart: View {
 }
 
 /// Where the last look lies: where the margin does, with its left edge at the paper's right edge and its top level with
-/// the first page at rest. If there is no room for that, it stays inside the window.
+/// the first page at rest. Where there is no room beside the paper, it stands at the right edge of the window from the
+/// bars to the foot, as the margin does then, and the paper ends where it begins.
 struct LookPlace: Equatable {
   let frame: CGRect
   /// How wide the margin is in this window.
   let margin: CGFloat
-  /// Where the paper beside it begins, from its top.
+  /// Where the paper beside it begins, from the top of what lies on it.
   let paperTop: CGFloat
+  /// If it stands alone, how much higher than what lies on it it begins.
+  let above: CGFloat?
 
   private static let edge: CGFloat = 12
 
@@ -320,23 +324,31 @@ struct LookPlace: Equatable {
   init(beside place: DeskPlace?, under bars: CGFloat, in window: CGSize) {
     self.init(
       paperRight: (place?.left ?? 0) + (place?.marginLeft ?? window.width),
-      margin: place?.marginWidth ?? Measure.margin,
+      margin: place?.marginWidth ?? Measure.margin, stands: (place?.aside ?? 0) > 0,
       paperTop: place?.paperTop ?? 0, scroll: place?.scroll ?? 0, under: bars, in: window)
   }
 
   /// - Parameters:
+  ///   - stands: There is no room beside the paper, which ends at `paperRight` for it.
   ///   - paperTop: From the bars to the first page before anybody scrolls.
   ///   - scroll: The point of the document at the top of the desk.
   init(
-    paperRight: CGFloat, margin: CGFloat, paperTop: CGFloat, scroll: CGFloat, under bars: CGFloat, in window: CGSize
+    paperRight: CGFloat, margin: CGFloat, stands: Bool = false, paperTop: CGFloat, scroll: CGFloat, under bars: CGFloat,
+    in window: CGSize
   ) {
     let width = min(LastLook.width(besideMargin: margin), window.width - 2 * Self.edge)
     let top = bars + paperTop
-    frame = CGRect(
-      x: max(min(paperRight, window.width - Self.edge - width), Self.edge), y: top, width: width,
-      height: max(window.height - Measure.marginFoot - top, 0))
+    if stands {
+      frame = CGRect(
+        x: window.width - width, y: bars, width: width, height: max(window.height - bars, 0))
+    } else {
+      frame = CGRect(
+        x: max(min(paperRight, window.width - Self.edge - width), Self.edge), y: top, width: width,
+        height: max(window.height - Measure.marginFoot - top, 0))
+    }
     self.margin = margin
     self.paperTop = -(scroll + paperTop)
+    above = stands ? paperTop : nil
   }
 }
 

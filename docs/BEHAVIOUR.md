@@ -112,7 +112,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Pages are dragged to *Left out of the copy* and from there to any gap. The place lights up if they can go there. One page has to be left for the copy: if it is the last one it goes back, and a message says why. A press on a page that lies there shows its signs, *Put back* and *Delete*.
 - The pages can be closed, and the next window begins the way the last one was left. The paper slides to its new place and can be turned round halfway, and everything can be used there at once. The keyboard goes to the paper if it was among them. *Choose Pages* opens them again.
 - Put Back Last is about what was left out or blacked out since the document was opened. It shows what it puts back.
-- Notes, messages and the last look call pages by the number that is written under them now. A page that is left out has none. It is called by its first line, also by VoiceOver. Only the last look says which ones are left out by their places in the whole document, and so does a PDF of some pages that has one of them.
+- Notes, messages and the last look call pages by the number that is written under them now. A page that is left out has none. It is called by its first line, also by VoiceOver. Only the last look says which ones are left out by their places in the whole document, and so does a PDF of some pages that has one of them. Among all pages while some are picked, every page has its place in the whole document, and one that is left out says so under it: *5, left out*.
 - A document that is opened again begins where the person was reading.
 
 ## A PDF of some pages
@@ -121,7 +121,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - The field with their numbers goes along with the clicks and can be typed in: *1-3, 7-9*, *7-* up to the end, *-2* from the beginning, *all*. In whatever order they are typed, the new PDF has them in the order of the document. What isn't a number, or is one that no page has, is said under the field, and the rest counts all the same. Return goes back to the pages, and Escape out of a field does only that.
 - The new PDF is called after the document and its pages until somebody types another name. *Save as PDF…* and *Send…* make a last look like every other, about these pages alone, with everything that is checked there: what is blacked out anywhere in the document is looked for in them.
 - While pages are picked, *Save…*, *Send a copy* and *Print* in the title bar and their keys are about these pages too. Somebody who means three pages must not send all of them.
-- Once it is saved or handed over they are back among all pages, with nothing picked and a quiet line that says so, for the next one. Whoever goes back from the last look still has them picked.
+- Once it is saved or handed over they are back among all pages, with nothing picked and a quiet line that says so, for the next one. *Save in margin* in that last look saves at once and goes back there, and the message *Saved in margin.* lies under the question, with *Show in Finder*. Whoever goes back from the last look still has them picked.
 - Nothing there changes the document: pages aren't moved, what would change them is dimmed in the menus, and they have no menu of their own. *Done*, Escape and everything that is for the paper lead back to it.
 - Pages that were left out can be picked as well, and say that they are. Here every page has the number of its place in the whole document.
 - With the keys it is as among all pages at a glance, only that Space picks and Return is *Save as PDF…*.
@@ -145,7 +145,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
 - What can't be done is said when it is asked for, and not at the end of the work. Find also finds what was written on the pages here. Scans are read while it looks, and what is found comes as it is read. If nothing is found, it says which pages are scans, because a word that is hard to read can be missed. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
-- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password. In a low window its rows scroll, and its buttons are always there. It lies beside the pages that go out, in the place of the margin, and a press beside it is the way back, like *Close* and Escape.
+- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password. In a low window its rows scroll, and its buttons are always there. It lies beside the pages that go out, in the place of the margin, and never over them: where there is no room beside the paper it stands at the right edge, and the paper is scrolled left of it. A press beside it is the way back, like *Close* and Escape.
 
 ## Blanks and links
 

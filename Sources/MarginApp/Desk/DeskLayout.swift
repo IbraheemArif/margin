@@ -43,6 +43,9 @@ public struct DeskLayout: Equatable, Sendable {
   /// There is no room for the margin beside the paper. It stands at the right edge of the window, from top to bottom, and
   /// the paper has what is left of it for itself.
   public let marginStands: Bool
+  /// What stands at the right edge in this way, the margin or the last look: the paper ends where it begins. Nothing if
+  /// all of it lies beside the paper.
+  public let aside: CGFloat
   public let sheets: [Sheet]
   /// Where the first page begins.
   public let paperTop: CGFloat
@@ -76,12 +79,14 @@ public struct DeskLayout: Equatable, Sendable {
   ///     smaller, or it would push all the others aside. Without it, the widest page decides.
   ///   - viewport: Everything there is for the paper and the margin together.
   ///   - margin: How wide the margin is, or 0 if it is closed. Then the paper has its room.
+  ///   - look: How wide the last look is while it is there. It lies where the margin does, and the paper keeps its size.
   ///   - isPaged: One page is shown at a time, and has at least the whole window for itself.
   ///   - isFitted: Each of those pages is made small enough for the window.
   ///   - pixels: How many pixels of the screen make a point.
   public init(
     pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, columns: Int = 1, zoom: CGFloat, viewport: CGSize,
-    margin: CGFloat = Measure.margin, isPaged: Bool = false, isFitted: Bool = false, pixels: CGFloat = 2
+    margin: CGFloat = Measure.margin, look: CGFloat = 0, isPaged: Bool = false, isFitted: Bool = false,
+    pixels: CGFloat = 2
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
@@ -95,8 +100,10 @@ public struct DeskLayout: Equatable, Sendable {
     // The paper and the margin are centred together in what the small pages leave. When they don't fit, the margin stands
     // at the right, and the paper is scrolled in what is left.
     marginStands = margin > 0 && paperWidth + margin > viewport.width
-    let viewport = marginStands ? CGSize(width: max(viewport.width - margin, 1), height: viewport.height) : viewport
-    let margin = marginStands ? 0 : margin
+    let beside = max(margin, look)
+    aside = beside > 0 && paperWidth + beside > viewport.width ? beside : 0
+    let viewport = aside > 0 ? CGSize(width: max(viewport.width - aside, 1), height: viewport.height) : viewport
+    let margin = aside > 0 ? 0 : beside
     (self.viewport, self.margin) = (viewport, margin)
     let both = paperWidth + margin
     let left = max(0, ((viewport.width - both) / 2).rounded(.down))

@@ -7,6 +7,8 @@ import SwiftUI
 /// their own. Then they have a question over them and the answer under them, and a click is the answer.
 struct GridPart: View {
   let model: DocumentModel
+  /// How high the question over the pages is, or 0 while there is none. Messages lie under it.
+  var onHead: (CGFloat) -> Void = { _ in }
 
   /// How wide a page is at least, and at most.
   private var widths: ClosedRange<CGFloat> { isLarge ? 230...300 : 168...220 }
@@ -28,7 +30,11 @@ struct GridPart: View {
     ZStack {
       if model.gridIsOpen {
         VStack(spacing: 0) {
-          if model.picking != nil { head }
+          if model.picking != nil {
+            head
+              .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: onHead)
+              .onDisappear { onHead(0) }
+          }
           pages
           if model.picking != nil { foot }
         }

@@ -234,13 +234,19 @@ extension DocumentModel {
     }
   }
 
+  /// Where it went can't be seen, so that is said. Whoever picked pages for it is back among them, where the line under
+  /// the question says what it is called.
   private func wasSaved(_ job: CopyToSave, in folder: KeptFolder, at file: URL) {
     if checked?.id == job.copy.id { closeSheet() }
     let words = Words.current.finished
+    let name = file.deletingPathExtension().lastPathComponent
+    let isPicked = job.only.map { wentFromPicking($0, Words.current.picking.saved(name)) } ?? false
     let isCalledSo = file.lastPathComponent == Outbox.fileName(for: job.name)
-    let called = isCalledSo ? nil : words.called(file.deletingPathExtension().lastPathComponent)
+    let called = isCalledSo || isPicked ? nil : words.called(name)
     sayOnThePaper { model in
-      model.say(words.savedIn(folder.name), called, button: words.show) { [weak model] in model?.onReveal(file) }
+      model.say(words.savedIn(folder.name), called, id: "saved \(file.lastPathComponent)", button: words.show) {
+        [weak model] in model?.onReveal(file)
+      }
     }
   }
 

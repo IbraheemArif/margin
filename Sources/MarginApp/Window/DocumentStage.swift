@@ -14,6 +14,8 @@ final class DocumentStage: NSView {
   private let yours: OverlayHost<YoursPart>
   private let messages: OverlayHost<MessagePart>
   let grid: OverlayHost<GridPart>
+  /// How high the question over all pages is while some are picked there.
+  private let gridHead: GridHead
   /// These two belong to the window, and stay when the document goes.
   weak var bar: OverlayHost<BarPart>?
   weak var toolbar: OverlayHost<ToolbarPart>?
@@ -30,7 +32,10 @@ final class DocumentStage: NSView {
       MarginPart(model: model, state: desk.margin, place: desk.place), onEscape: escape)
     yours = OverlayHost(YoursPart(model: model), onEscape: escape)
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
-    grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.escapeGrid() })
+    let head = GridHead()
+    gridHead = head
+    grid = OverlayHost(
+      GridPart(model: model) { head.height = $0 }, onEscape: { [weak model] in model?.escapeGrid() })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
     // Between the paper and the scrollers, so that scrolling over the margin scrolls the paper and
@@ -46,6 +51,7 @@ final class DocumentStage: NSView {
     for part in [strip, yours, grid, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
+    gridHead.onChange = { [weak self] in self?.placeParts() }
     desk.onCloseUp = { [weak self] isClose in
       NSAnimationContext.runAnimationGroup { context in
         context.duration = 0.25
@@ -98,7 +104,7 @@ final class DocumentStage: NSView {
     let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
     if desk.place.left != left { desk.place.left = left }
-    desk.giveMargin(open.margin, width: marginWidth)
+    desk.giveMargin(open.margin, width: marginWidth, look: open.look ? LastLook.width(besideMargin: marginWidth) : 0)
     strip.frame = CGRect(x: 0, y: 0, width: size.strip, height: bounds.height)
     // While it is still seen going it stays where it was.
     if open.yours { yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height) }
@@ -127,14 +133,18 @@ final class DocumentStage: NSView {
     var pages: Bool
     var yours: Bool
     var margin: Bool
+    /// The last look lies where the margin does.
+    var look: Bool
 
     func hasMore(than other: Sides) -> Bool {
-      pages && !other.pages || yours && !other.yours || margin && !other.margin
+      pages && !other.pages || yours && !other.yours || margin && !other.margin || look && !other.look
     }
   }
 
   private var wanted: Sides {
-    Sides(pages: model.pagesAreSeen, yours: model.yoursIsOpen, margin: model.marginIsOpen)
+    Sides(
+      pages: model.pagesAreSeen, yours: model.yoursIsOpen, margin: model.marginIsOpen, look: model.sheet?.isLook == true
+    )
   }
 
   /// How it was when everything was laid out last.
@@ -207,8 +217,16 @@ final class DocumentStage: NSView {
       CGRect(
         x: place.marginLeft - Measure.arrowReach, y: 0, width: Measure.arrowReach + place.marginWidth, height: height)
     )
-    let middle = left + place.paperMiddle
-    put(messages, CGRect(x: middle - 300, y: 0, width: 600, height: 170))
+    // While pages are picked they lie under the question, which they would cover otherwise.
+    let middle = gridHead.height > 0 ? bounds.midX : left + place.paperMiddle
+    put(messages, CGRect(x: middle - 300, y: gridHead.height, width: 600, height: 170))
+  }
+
+  @MainActor private final class GridHead {
+    var height: CGFloat = 0 {
+      didSet { if height != oldValue { onChange() } }
+    }
+    var onChange: () -> Void = {}
   }
 
   // MARK: The keyboard

@@ -17,6 +17,9 @@ public final class DeskPlace {
   public internal(set) var marginLeft: CGFloat = 0
   /// It stands alone, from the top of the desk to the foot of the window.
   public internal(set) var marginStands = false
+  /// How wide what stands at the right edge in this way is, the margin or the last look. Nothing if it lies beside the
+  /// paper.
+  public internal(set) var aside: CGFloat = 0
   /// In a window of this size, whether or not it is open.
   public internal(set) var marginWidth: CGFloat = Measure.margin
   public internal(set) var paperMiddle: CGFloat = 0

@@ -29,14 +29,27 @@ extension WindowTests {
     #expect(desk.model.gridIsOpen && desk.model.picking != nil)
   }
 
-  /// The last look, and then the window of the Mac that asks for the place. Returns the file.
+  /// The last look, and then the window of the Mac that asks for the place, or the folder for finished PDFs if there is
+  /// one. Returns the file.
   @MainActor
   private func save(_ desk: Desk, click: (String) -> Void) throws -> URL {
     let (hand, model) = (desk.hand, desk.model)
-    var panel: NSSavePanel?
-    hand.controller.onPanel = { panel = $0 }
     click("Save as PDF…")
     #expect(hand.wait(40) { model.copyToSend != nil })
+    if let folder = Settled.finished.folder {
+      let place = FinishedPDFs.documents.appending(path: folder.name)
+      let before = Set(try FileManager.default.contentsOfDirectory(atPath: place.path))
+      click("Save in \(folder.name)")
+      #expect(hand.wait(20) { model.sheet == nil && !model.isSaving })
+      hand.settle(0.5)
+      let after = Set(try FileManager.default.contentsOfDirectory(atPath: place.path))
+      let name = try #require(after.subtracting(before).first)
+      return place.appending(path: name)
+    }
+    // The question where finished PDFs go has tests of its own. Here it was answered: each time.
+    if Settled.finished.place == .notAsked { Settled.finished.place = .eachTime }
+    var panel: NSSavePanel?
+    hand.controller.onPanel = { panel = $0 }
     click("Save…")
     let name = try #require(panel?.nameFieldStringValue)
     let file = desk.files.folder.appending(path: name)
@@ -47,11 +60,18 @@ extension WindowTests {
     return file
   }
 
-  @Test("Two PDFs for two people, with the mouse alone")
-  func twoPeople() async throws {
+  @Test(
+    "Two PDFs for two people, with the mouse alone, and fewer clicks with a folder for finished PDFs",
+    arguments: [false, true])
+  func twoPeople(hasFolder: Bool) async throws {
     try await Desk.report(9, size: Measure.openingWindow) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let before = desk.pages
+      if hasFolder {
+        FinishedPDFs.documents = desk.files.folder.appending(path: "Documents")
+        try FileManager.default.createDirectory(at: FinishedPDFs.documents, withIntermediateDirectories: true)
+        try Settled.finished.use(FinishedPDFs.documents.appending(path: "margin"))
+      }
       var clicks = 0
       @MainActor func click(_ name: String) {
         clicks += 1
@@ -70,18 +90,32 @@ extension WindowTests {
       try pick([1, 2, 3])
       #expect(self.picked(desk) == [1, 2, 3] && model.pickedNumbers == "1-3")
       let first = try self.save(desk, click: click)
-      clicks += 1
+      // The Mac's own button.
+      if !hasFolder { clicks += 1 }
       #expect(first.lastPathComponent == "Report, pages 1–3.pdf")
 
       // Back among all pages, with nothing picked and ready for the next one.
       #expect(model.sheet == nil && model.gridIsOpen && model.picking == Picking(said: "Saved: Report, pages 1–3"))
-      #expect(model.message == nil, "it is said once")
+      if hasFolder {
+        // Where it went can't be seen there, and only the message says it, with the way to it.
+        #expect(model.message?.title == "Saved in margin." && model.message?.detail == nil)
+        #expect(model.message?.action == Words.current.finished.show)
+        // It lies under the question, and covers nothing there.
+        hand.settle(0.4)
+        let show = try #require(hand.frame(of: Words.current.finished.show))
+        for name in ["All", "None", "Done"] {
+          let part = try #require(hand.frame(of: name), "\(name)")
+          #expect(!show.intersects(part), "\(name)")
+        }
+      } else {
+        #expect(model.message == nil, "it is said once")
+      }
       #expect(hand.controller.stage?.isInGrid == true)
       try pick([1, 3, 7, 8, 9])
       let second = try self.save(desk, click: click)
-      clicks += 1
+      if !hasFolder { clicks += 1 }
       #expect(second.lastPathComponent == "Report, pages 1, 3, 7–9.pdf")
-      #expect(clicks == 15)
+      #expect(clicks == (hasFolder ? 13 : 15))
 
       let texts = [first, second].map { file in
         let copy = PDFDocument(url: file)

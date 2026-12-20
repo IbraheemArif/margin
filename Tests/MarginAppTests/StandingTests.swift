@@ -111,7 +111,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Not saved says why in its menu, in every window that is wide enough for anything")
+  @Test("Not saved says why in its menu, in every window, where a long name gets shorter first")
   func saysNotSaved() async throws {
     try await Shelf.work { shelf in
       let sitting = Sitting(at: shelf.place, size: Measure.smallestWindow)
@@ -123,7 +123,12 @@ extension WindowTests {
       sitting.drawBox()
       #expect(sitting.waitUntilKept())
       hand.settle(0.5)
-      #expect(hand.frame(of: "Your work") == nil, "the name counts more")
+      // The name gets shorter first, but not below a length that can still be read, and nothing overlaps.
+      let words = Words.current.bar
+      let saved = try #require(hand.frame(of: "Your work"), "the name is shorter")
+      let pages = try #require(hand.frame(of: words.pages))
+      let undo = try #require(hand.frame(of: words.undo))
+      #expect(saved.minX - pages.maxX >= 8 + 120 + 4 && saved.maxX < undo.minX, "\(pages) \(saved) \(undo)")
       shelf.writes.fail(with: .diskFull)
       sitting.drawBox(300)
       #expect(hand.wait { sitting.bar == "Not saved" })

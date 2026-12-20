@@ -55,6 +55,7 @@ public struct LastLook: View {
 
   private let margin: CGFloat
   private let paperTop: CGFloat
+  private let above: CGFloat?
   private let state: LookState
   private let aim: Aim
   private let progress: LookProgress?
@@ -78,6 +79,8 @@ public struct LastLook: View {
   ///   - lines: How many rows the finished list will have, so that nothing moves under the pointer.
   ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
   ///   - isSaving: The copy is being written into a file, and can't go another way until that is done.
+  ///   - above: If it stands alone, as the margin does where it has no room beside the paper, how much further up it
+  ///     begins than what lies on it. It has no corners then: it goes from the top to the foot of the window.
   ///   - folder: What the folder is called that finished PDFs go to. Nil if there is none.
   ///   - onSend: The ways to send it are shown as a list at the button, which is this view.
   ///   - onSave: Ask for a name and a place.
@@ -85,7 +88,7 @@ public struct LastLook: View {
   ///   - onRetry: Make the copy again, after it failed.
   ///   - onClose: Back to the page, also with Escape.
   public init(
-    margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, state: LookState, aim: Aim = .send,
+    margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, above: CGFloat? = nil, state: LookState, aim: Aim = .send,
     progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil, isSaving: Bool = false,
     folder: String? = nil, onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
     onSaveInFolder: @escaping () -> Void = {}, onPrint: @escaping () -> Void = {},
@@ -93,6 +96,7 @@ public struct LastLook: View {
   ) {
     self.margin = margin
     self.paperTop = paperTop
+    self.above = above
     self.state = state
     self.aim = aim
     self.progress = progress
@@ -110,10 +114,11 @@ public struct LastLook: View {
 
   public var body: some View {
     ZStack(alignment: .topLeading) {
-      MarginGround(paperTop: max(paperTop, -MarginGround.softness)).equatable()
+      MarginGround(paperTop: max(paperTop + (above ?? 0), -MarginGround.softness), stands: above != nil).equatable()
       content
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .clipShape(.roundedAtRight(Corner.margin))
+        .clipShape(.roundedAtRight(above == nil ? Corner.margin : 0))
+        .padding(.top, above ?? 0)
     }
     .frame(width: Self.width(besideMargin: margin))
     .closes(onClose)

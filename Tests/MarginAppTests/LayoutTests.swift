@@ -199,13 +199,15 @@ struct LayoutTests {
     #expect(abs(width(letter, large, large: nil) - 690) < 0.01)
   }
 
-  @Test("The last look lies where the margin does, and inside the window if there is no room")
+  @Test(
+    "The last look lies where the margin does, and stands at the right edge where there is no room beside the paper")
   func placeOfTheLook() {
-    func place(_ right: CGFloat, _ margin: CGFloat, scroll: CGFloat = -24, _ width: CGFloat, _ height: CGFloat)
-      -> LookPlace
-    {
+    func place(
+      _ right: CGFloat, _ margin: CGFloat, stands: Bool = false, scroll: CGFloat = -24, _ width: CGFloat,
+      _ height: CGFloat
+    ) -> LookPlace {
       LookPlace(
-        paperRight: right, margin: margin, paperTop: 24, scroll: scroll, under: 154,
+        paperRight: right, margin: margin, stands: stands, paperTop: 24, scroll: scroll, under: 154,
         in: CGSize(width: width, height: height))
     }
     let usual = place(983, 296, 1440, 900)
@@ -214,6 +216,32 @@ struct LayoutTests {
     #expect(place(1300, 296, 1440, 900).frame.maxX == 1428)
     #expect(place(592, 296, 900, 600).frame.maxX == 888)
     #expect(place(983, 296, scroll: 300, 1440, 900).paperTop == -324)
+    #expect(usual.above == nil)
+    // From the bars to the foot, as the margin does then, with what lies on it as high as beside the paper.
+    let standing = place(560, 296, stands: true, 900, 600)
+    #expect(standing.frame == CGRect(x: 560, y: 154, width: 340, height: 446) && standing.above == 24)
+    #expect(standing.paperTop == 0)
+  }
+
+  @Test(
+    "The paper makes room for the last look, keeps its size, and ends where the look begins if it can't lie beside it")
+  func roomForTheLook() {
+    let pages = [(id: UUID(), size: letter)]
+    func layout(_ viewport: CGFloat, margin: CGFloat, look: CGFloat) -> DeskLayout {
+      DeskLayout(
+        pages: pages, zoom: 0.73, viewport: CGSize(width: viewport, height: 846), margin: margin, look: look)
+    }
+    // Beside each other: the paper and the look are in the middle together, as with the margin.
+    let wide = layout(1308, margin: 0, look: 340)
+    #expect(wide.aside == 0 && !wide.marginStands && wide.paperRight + 340 <= 1308)
+    #expect(wide.zoom == 0.73)
+    // A narrow window: it stands at the right, and the paper has what is left, but the margin itself had room.
+    let narrow = layout(768, margin: 296, look: 340)
+    #expect(narrow.aside == 340 && !narrow.marginStands && narrow.viewport.width == 428)
+    #expect(narrow.marginLeft(scrolled: 0) <= 428)
+    // Without the look nothing changes.
+    let before = layout(768, margin: 296, look: 0)
+    #expect(before.aside == 0 && before.paperRight + 296 <= 768)
   }
 
   @Test("The gap a page left is between its neighbours")

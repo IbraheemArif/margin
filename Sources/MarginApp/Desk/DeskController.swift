@@ -50,6 +50,8 @@ public final class DeskController: NSObject, DeskShowing {
   var onCloseUp: (Bool) -> Void = { _ in }
   /// Whether the margin stands beside the paper, and takes its room.
   private(set) var hasMargin = true
+  /// How wide the last look is while it is there. It takes the margin's place, but not its say in how large the pages are.
+  private var lookRoom: CGFloat = 0
   /// The usual page as it was when the document was opened. One that is turned stays as large as it is.
   private var openedPage: CGSize?
   /// The same for Command and scrolling.
@@ -191,17 +193,20 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// The margin came or went, or is as wide now as a larger window has room for. The pages lie in the middle of what is
   /// left to them, and those that go with the window are as large as that allows.
-  func giveMargin(_ isOpen: Bool, width: CGFloat) {
-    let before = marginRoom
-    hasMargin = isOpen
+  ///
+  /// - Parameter look: How wide the last look is, or 0 if there is none.
+  func giveMargin(_ isOpen: Bool, width: CGFloat, look: CGFloat = 0) {
+    let before = (marginRoom, lookRoom)
+    (hasMargin, lookRoom) = (isOpen, look)
     if place.marginWidth != width { place.marginWidth = width }
-    if marginRoom != before, !layout.sheets.isEmpty { viewportChanged() }
+    if (marginRoom, lookRoom) != before, !layout.sheets.isEmpty { viewportChanged() }
   }
 
   func makeLayout(zoom: CGFloat) -> DeskLayout {
     DeskLayout(
       pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, columns: model.columns, zoom: zoom,
-      viewport: wholeRoom, margin: marginRoom, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels)
+      viewport: wholeRoom, margin: marginRoom, look: lookRoom, isPaged: model.isPaged, isFitted: rule == .page,
+      pixels: pixels)
   }
 
   /// Whether a part of the paper is out of sight at its side.
@@ -403,7 +408,7 @@ public final class DeskController: NSObject, DeskShowing {
     let start = start ?? before
     layout = next
     Glide.still {
-      scrollView.aside = next.marginStands ? place.marginWidth : 0
+      scrollView.aside = next.aside
       view.setFrameSize(next.size)
       if let anchor, let index = next.index(of: anchor.page) {
         let point = next.sheets[index].onDesk(anchor.point)
@@ -502,8 +507,8 @@ public final class DeskController: NSObject, DeskShowing {
     if place.scroll != scroll { place.scroll = scroll }
     if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
     if place.marginStands != layout.marginStands { place.marginStands = layout.marginStands }
-    let left =
-      layout.marginStands ? scrollView.bounds.width - place.marginWidth : layout.marginLeft(scrolled: origin.x)
+    if place.aside != layout.aside { place.aside = layout.aside }
+    let left = layout.aside > 0 ? scrollView.bounds.width - layout.aside : layout.marginLeft(scrolled: origin.x)
     let middle = layout.paperMiddle(scrolled: origin.x)
     if place.marginLeft != left || place.paperMiddle != middle {
       place.marginLeft = left

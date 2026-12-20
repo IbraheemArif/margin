@@ -137,11 +137,19 @@ public struct TitleBar: View {
     .accessibilityElement(children: .contain)
   }
 
+  /// The name is never shorter than this for the sake of *Saved*.
+  private static let leastName: CGFloat = 120
+
   private func title(_ document: BarDocument) -> some View {
-    // Where there isn't room for both, the name counts more, unless the work isn't safe.
+    // Where room is short the name gets shorter first. Where there isn't room for both even then, the name counts more,
+    // unless the work isn't safe.
     ViewThatFits(in: .horizontal) {
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         name(document).fixedSize()
+        standing(document)
+      }
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        name(document).frame(minWidth: Self.leastName, idealWidth: Self.leastName, alignment: .leading)
         standing(document)
       }
       HStack(alignment: .firstTextBaseline, spacing: 4) {
