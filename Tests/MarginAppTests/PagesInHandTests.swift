@@ -815,6 +815,30 @@ extension WindowTests {
     }
   }
 
+  @Test("A page can be carried past a hundred others, also once the place it came from is far out of sight")
+  func carryingFar() async throws {
+    try await Desk.report(120, size: CGSize(width: 900, height: 600)) { desk in
+      let first = desk.pages[0].id
+      let from = Desk.small(0)
+      desk.hand.mouse(.leftMouseDown, from)
+      for y in stride(from: from.y, through: 530, by: 20) {
+        desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: y))
+        desk.hand.settle(0.01)
+      }
+      desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: 546))
+      desk.hand.settle(5)
+      let place = CGPoint(x: from.x, y: 300)
+      desk.hand.mouse(.leftMouseDragged, place)
+      desk.hand.settle(0.1)
+      desk.hand.mouse(.leftMouseUp, place)
+      desk.hand.settle(0.6)
+      let index = try #require(desk.model.packet.index(of: first))
+      #expect(index > 12, "\(index)")
+      let seen = desk.hand.frame(of: "Page \(index + 1)")
+      #expect(seen.map { $0.contains(CGPoint(x: from.x, y: 300)) } == true, "\(seen as Any)")
+    }
+  }
+
   @Test("Escape while a page is carried is for the page, and not for the tool in hand")
   func callingOffACarry() async throws {
     try await Desk.report(5) { desk in
