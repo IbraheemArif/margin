@@ -45,6 +45,7 @@ public struct LookProgress: Equatable, Sendable {
 /// The last look before sending. It comes down from the button that opened it.
 public struct LastLook: View {
   public static let width: CGFloat = 372
+  private static let side: CGFloat = 28
 
   /// What the person came for. It gets the large button and the Return key.
   public enum Aim: Sendable {
@@ -102,12 +103,16 @@ public struct LastLook: View {
         // In a low window they scroll, so that the buttons are always there and nothing is left out.
         ViewThatFits(in: .vertical) {
           rows
-          ScrollView(.vertical) { rows }
+          // The scroller lies in the edge of the slip, and not on the numbers.
+          ScrollView(.vertical) {
+            rows.frame(width: Self.width - 2 * Self.side).frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .padding(.trailing, 6 - Self.side)
         }
       }
       buttons.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
     }
-    .padding(EdgeInsets(top: 28, leading: 28, bottom: 20, trailing: 28))
+    .padding(EdgeInsets(top: 28, leading: Self.side, bottom: 20, trailing: Self.side))
     .overlay(alignment: .topTrailing) {
       // The way back, whatever the slip says and while it still works.
       QuietButton(
