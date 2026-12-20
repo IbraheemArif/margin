@@ -594,6 +594,16 @@ final class WindowRoot: NSView {
     layoutSubtreeIfNeeded()
   }
 
+  private var watching: NSKeyValueObservation?
+
+  /// The Mac's own tabs come and go without giving this view another size.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    watching = window?.observe(\.contentLayoutRect) { [weak self] _, _ in
+      DispatchQueue.main.async { MainActor.assumeIsolated { self?.needsLayout = true } }
+    }
+  }
+
   /// Under our bar, and under the Mac's own tabs if there are any.
   private var top: CGFloat {
     let hasTabs = window?.tabGroup?.isTabBarVisible == true
