@@ -20,7 +20,7 @@ extension DocumentModel {
     if !isSilent { sheet = .lastLook(.working) }
     let pages = outgoingPages
     let ids = Set(pages.map(\.id))
-    let numbers = pages.compactMap { packet.index(of: $0.id) }.map { $0 + 1 }
+    let numbers = numbers(of: pages.map(\.id))
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
@@ -81,16 +81,18 @@ extension DocumentModel {
     }
   }
 
-  private var outgoingPages: [Page] {
-    guard let sendingOnly else { return packet.pages }
-    return packet.pages.filter { sendingOnly.contains($0.id) }
+  private var outgoingPages: [Page] { pages(only: sendingOnly) }
+
+  /// - Parameter chosen: They may be pages that were left out. Nil for all that are sent.
+  private func pages(only chosen: [Page.ID]?) -> [Page] {
+    guard let chosen else { return packet.pages }
+    return packet.pagesInOrder.filter { chosen.contains($0.id) }
   }
 
   /// What the copy is called until someone gives it another name.
   var outgoingName: String {
     guard let sendingOnly else { return name }
-    let numbers = sendingOnly.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted()
-    return Words.current.look.part(name, numbers)
+    return picking == nil ? Words.current.look.part(name, numbers(of: sendingOnly)) : nameOfPicked
   }
 
   private func finish(_ copy: CheckedCopy) {
@@ -162,6 +164,7 @@ extension DocumentModel {
       keepSoon()
     }
     if checked?.id == copy { closeSheet() }
+    _ = wentFromPicking(pages.map(\.id), Words.current.picking.sent(nameOfPicked))
   }
 
   /// It is still in the last look, and can go another way.
@@ -236,6 +239,7 @@ extension DocumentModel {
   /// The last look goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
   private func wasSaved(_ job: CopyToSave) {
     if checked?.id == job.copy.id { closeSheet() }
+    if let pages = job.only, wentFromPicking(pages, Words.current.picking.saved(job.name)) { return }
     sayOnThePaper { $0.say(Words.current.look.saved(job.name)) }
   }
 
@@ -259,8 +263,7 @@ extension DocumentModel {
   }
 
   private func saveAgain(_ job: CopyToSave) {
-    let now = packet.pages.filter { job.only?.contains($0.id) ?? true }
-    if now.showTheSame(as: job.copy.pages) {
+    if pages(only: job.only).showTheSame(as: job.copy.pages) {
       save(job)
     } else {
       // Something may have been blacked out since, and nobody would expect a file without it.

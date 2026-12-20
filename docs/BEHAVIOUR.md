@@ -62,9 +62,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A shape is tidied only if the hand rests at the very end, and Undo gives back the drawing as it was.
 - Picking a mark doesn't change the tool in hand. The pen, the highlighter and the shapes each remember their own colour and width, and Shapes and Stamp also what was used last.
 - Pressing the tool in hand again puts it down. The second press of a double click doesn't.
-- One tool is always lit: the one in hand, or else Select. *Find private* is lit for as long as it looks or asks, and taking another tool ends it. *Yours* is a switch beside them, lit while the column of saved things is open, and changes nothing about what is in hand.
+- One tool is always lit: the one in hand, or else Select. *Find private* is lit for as long as it looks or asks, and taking another tool ends it. *Yours* is a switch beside them, lit while the column of saved things is open, and changes nothing about what is in hand. *Pick pages*, *Numbers* and *Watermark* are lit in the place of the tool for as long as they are asked about, and a second press takes them back. After *Pick pages* the tool from before is in hand again. The **»** at the end is lit if the one that would be is in its list.
 - What Date and Stamp put down leaves the hand, and the tool from before comes back.
-- The options in the toolbar are about the mark that is selected, or else the tool in hand. While pages are cropped, numbered or given a watermark, and while private details are looked for, that takes the place of the options, always with *Cancel*. With Sign they show the signature that will be used, and lead to another one.
+- The options in the toolbar are about the mark that is selected, or else the tool in hand. While pages are cropped, numbered or given a watermark, and while private details are looked for, that takes the place of the options, always with *Cancel*. While pages are picked there are none. With Sign they show the signature that will be used, and lead to another one.
 - What is held stays under the pointer, also when the paper is scrolled or made larger under it. At the edge of the window the paper goes on by itself, but not under the pen, which would draw a line of its own there.
 - A command from the keyboard in the middle of a drag finishes the drag first, so that a copy has what was just being drawn or covered.
 - The other button does nothing during a drag. The menu it opens is about what lies under the pointer.
@@ -112,6 +112,18 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Put Back Last is about what was left out or blacked out since the document was opened. It shows what it puts back.
 - Notes, messages and the last look call pages by the number that is written under them now. A page that is left out has none. It is called by its first line, also by VoiceOver. Only the last look says which ones are left out by their places in the whole document, and so does a PDF of some pages that has one of them.
 - A document that is opened again begins where the person was reading.
+
+## A PDF of some pages
+
+- *Pick pages* in the toolbar shows all pages and asks which of them go into the new PDF. A click picks a page, and another one lets go of it, without any key. Shift and a click picks everything from the last one on, and a drag picks every page it goes over, wherever it begins. A click beside the pages does nothing, or a slip would lose all that is picked. *None* does that.
+- The field with their numbers goes along with the clicks and can be typed in: *1-3, 7-9*, *7-* up to the end, *-2* from the beginning, *all*. In whatever order they are typed, the new PDF has them in the order of the document. What isn't a number, or is one that no page has, is said under the field, and the rest counts all the same. Return goes back to the pages, and Escape out of a field does only that.
+- The new PDF is called after the document and its pages until somebody types another name. *Save as PDF…* and *Send…* make a last look like every other, about these pages alone, with everything that is checked there: what is blacked out anywhere in the document is looked for in them.
+- While pages are picked, *Save…*, *Send a copy* and *Print* in the title bar and their keys are about these pages too. Somebody who means three pages must not send all of them.
+- Once it is saved or handed over they are back among all pages, with nothing picked and a quiet line that says so, for the next one. Whoever goes back from the last look still has them picked.
+- Nothing there changes the document: pages aren't moved, what would change them is dimmed in the menus, and they have no menu of their own. *Done*, Escape and everything that is for the paper lead back to it.
+- Pages that were left out can be picked as well, and say that they are. Here every page has the number of its place in the whole document.
+- With the keys it is as among all pages at a glance, only that Space picks and Return is *Save as PDF…*.
+- *Split* is for a file of every chapter or every few pages, and *Save Pages as PDF* in the menu of the small pages for those that are chosen there. They get the same kind of name.
 
 ## What is said
 

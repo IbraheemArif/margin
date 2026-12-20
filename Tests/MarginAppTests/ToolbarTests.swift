@@ -18,7 +18,8 @@ extension WindowTests {
       let hand = desk.hand
       hand.settle(0.3)
       var last: CGRect?
-      for place in ToolbarPlace.all {
+      let measure = ToolbarMeasure(window: size)
+      for place in measure.groups.joined() {
         let frame = try #require(place.frame(in: hand), "\(place)")
         #expect(frame.minX >= 0 && frame.maxX <= size.width && frame.maxY < hand.underBar, "\(place): \(frame)")
         if let last { #expect(frame.minX >= last.maxX && frame.minY == last.minY, "\(place) lies on another one") }
@@ -176,6 +177,61 @@ extension WindowTests {
         hand.settle(NSEvent.doubleClickInterval)
       }
       #expect(hand.choose("Show Your Saved Things") && model.yoursIsOpen)
+    }
+  }
+
+  /// What the list at the end of the toolbar would show.
+  @MainActor private func further(_ desk: Desk) throws -> [(title: String, isOn: Bool, action: () -> Void)] {
+    var items: [MenuAnchor.Item] = []
+    MenuAnchor.onShow = { items = $0 }
+    defer { MenuAnchor.onShow = nil }
+    desk.hand.settle(NSEvent.doubleClickInterval)
+    #expect(desk.hand.press("More tools"))
+    return items.map {
+      if case .choice(let title, let isOn, let action) = $0 { (title, isOn, action) } else { ("", false, {}) }
+    }
+  }
+
+  @Test("Page numbers and the watermark are in the toolbar, with their options in the place of the options")
+  func labelsFromTheToolbar() async throws {
+    try await Desk.report(3, size: Measure.openingWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      desk.take("d")
+      #expect(hand.press("Numbers") && model.labels?.kind == .numbers && model.litPlace == .numbers)
+      #expect(hand.press("Add to all 3 pages"))
+      #expect(desk.pages.allSatisfy { $0.marks.count == 1 } && model.labels == nil)
+      #expect(model.litPlace == .tool(.select))
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Watermark") && model.labels?.word == "DRAFT" && model.litPlace == .watermark)
+      #expect(hand.press("Only this page") && desk.pages.map(\.marks.count) == [2, 1, 1])
+      // A second press takes it back, and so does any tool.
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Numbers") && model.labels != nil)
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Numbers") && model.labels == nil)
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Watermark") && hand.press("Select") && model.labels == nil)
+    }
+  }
+
+  @Test("In a narrow window those at the end are in a list, which is lit while one of them is in use")
+  func listAtTheEnd() async throws {
+    try await Desk.report(3, size: Measure.smallestWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      #expect(hand.frame(of: "Watermark") == nil && hand.frame(of: "Find private") != nil)
+      var items = try self.further(desk)
+      #expect(items.map(\.title).last == "Watermark…" && !items.contains { $0.isOn })
+      let bar = Set(hand.menuItems.map(\.title))
+      #expect(items.allSatisfy { bar.contains($0.title) })
+      items.last?.action()
+      #expect(model.labels?.kind == .watermark)
+      hand.settle(0.2)
+      items = try self.further(desk)
+      #expect(items.last?.isOn == true)
+      #expect(hand.press("Cancel") && model.labels == nil)
+      hand.window.setContentSize(Measure.openingWindow)
+      hand.settle(0.3)
+      #expect(hand.frame(of: "More tools") == nil && hand.frame(of: "Watermark") != nil)
     }
   }
 
@@ -410,10 +466,5 @@ extension WindowTests {
 }
 
 extension ToolbarPlace {
-  @MainActor fileprivate func frame(in hand: Hand) -> CGRect? {
-    switch self {
-    case .tool(let tool): hand.frame(of: tool.name)
-    case .yours: hand.frame(of: Words.current.shelf.title)
-    }
-  }
+  @MainActor fileprivate func frame(in hand: Hand) -> CGRect? { hand.frame(of: name) }
 }

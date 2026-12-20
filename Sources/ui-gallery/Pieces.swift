@@ -106,7 +106,7 @@ extension Gallery {
       return VStack(spacing: 30) {
         ForEach(tools) { tool in
           Toolbar(
-            measure, lit: tool, hint: Words.current.tools.hints(tool), hasOptions: ToolOptionsRow.isFor(tool),
+            measure, lit: .tool(tool), hint: Words.current.tools.hints(tool), hasOptions: ToolOptionsRow.isFor(tool),
             onChoose: { _ in }
           ) {
             ToolOptionsRow(tool: tool, options: .constant(ToolOptions()), stamp: "PAID")

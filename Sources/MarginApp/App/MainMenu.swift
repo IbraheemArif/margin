@@ -213,6 +213,7 @@ public enum MainMenu {
     menu.item(
       words.deletePages(1), #selector(DocumentWindowController.deletePages(_:)), "\u{8}", [.command, .option])
     menu.item(words.savePages(1), #selector(DocumentWindowController.savePages(_:)))
+    menu.item(words.pickPages, #selector(DocumentWindowController.pickPages(_:)))
     menu.addItem(.separator())
     menu.item("Next Page", #selector(DocumentWindowController.nextPage(_:)), down)
     menu.item("Previous Page", #selector(DocumentWindowController.previousPage(_:)), up)

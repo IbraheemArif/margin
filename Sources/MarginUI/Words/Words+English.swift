@@ -30,6 +30,7 @@ extension Words {
       saveHelp: "Save a copy. Your PDF stays as it is"),
     tools: Tools(
       tools: "Tools",
+      further: "More tools",
       names: {
         switch $0 {
         case .select: "Select"
@@ -299,7 +300,12 @@ extension Words {
         attachments: "attachments",
         signature: "digital signature",
         password: "password"),
-      part: { name, pages in pages.isEmpty ? name : "\(name), \(list(pages))" }),
+      part: { name, pages in
+        guard !pages.isEmpty else { return name }
+        // A name with more numbers than that says less than how many there are.
+        guard PickedNumbers.rows(of: pages).count < 7 else { return "\(name), \(pages.count) pages" }
+        return "\(name), page\(pages.count == 1 ? "" : "s") \(PickedNumbers.text(of: pages, dash: "–"))"
+      }),
     saving: Saving(
       format: "Format:",
       formats: { ["pdf": "PDF", "png": "PNG pictures", "jpeg": "JPEG pictures", "heic": "HEIC pictures"][$0] ?? $0 },
@@ -387,7 +393,9 @@ extension Words {
       outdatedMeans: "Look for private details again. Nothing was blacked out.",
       noneMeans: "That doesn’t mean that nothing is there. Read the pages yourself."),
     labels: Labels(
-      numbers: "Page numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
+      numbers: "Page numbers", numbersTool: "Numbers", numbersHelp: "Put a number on every page",
+      watermarkHelp: "Put a pale word across every page", watermark: "Watermark", usualWord: "DRAFT",
+      word: "Word or name", position: "Place",
       positions: {
         switch $0 {
         case .bottomMiddle: "Bottom, middle"
@@ -424,6 +432,19 @@ extension Words {
       nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split anyway",
       copyTable: "Copy as Table",
       tableCopied: "Copied as a table. Paste it into Numbers or Excel."),
+    picking: Picking(
+      tool: "Pick pages", toolHelp: "Pick pages for a new PDF",
+      hint: "Click the pages that go into the new PDF. Your document stays as it is.",
+      question: "Which pages go into the new PDF?", numbers: "Page numbers", numbersHint: "1-3, 7-9",
+      problem: { problem, count in
+        switch problem {
+        case .unreadable(let part): "“\(part.count > 14 ? part.prefix(12) + "…" : part)” isn’t a page number."
+        case .missing: count == 1 ? "There is only one page." : "There are only pages 1 to \(count)."
+        }
+      },
+      all: "All", none: "None", count: { $0 == 0 ? "No page picked yet" : $0 == 1 ? "1 page" : "\($0) pages" },
+      name: "Name of the new PDF", save: "Save as PDF…", send: "Send…", saved: { "Saved: \($0)" },
+      sent: { "Sent: \($0)" }, leftOut: { "\($0), left out" }, picked: "picked"),
     comparing: Comparing(
       compare: "Compare With…", choose: "Choose the version from before.", button: "Compare", working: "Comparing",
       found: { $0 == 1 ? "One thing is different." : "\($0) things are different." },
@@ -627,7 +648,8 @@ extension Words {
       practice: "Open the Practice Form",
       report: "Report a Problem",
       lens: "Magnifier", join: "Join Files…", joinButton: "Join",
-      findPrivate: "Find Private Details", pageNumbers: "Page Numbers…", watermark: "Watermark…",
+      findPrivate: "Find Private Details", pickPages: "Pick Pages for a New PDF…", pageNumbers: "Page Numbers…",
+      watermark: "Watermark…",
       addBookmark: "Bookmark This Page", removeBookmark: "Remove Bookmark",
       showPages: "Show Pages", hidePages: "Hide Pages", showMargin: "Show Margin", hideMargin: "Hide Margin",
       showYours: "Show Your Saved Things", hideYours: "Hide Your Saved Things", shape: "Shape", stampWith: "Stamp With"),

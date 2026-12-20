@@ -4,24 +4,23 @@ import SwiftUI
 /// them if there is room for it, or else in a row of its own.
 public struct Toolbar<Options: View>: View {
   private let measure: ToolbarMeasure
-  private let lit: ToolbarTool
+  private let lit: ToolbarPlace
   private let yoursIsOpen: Bool
   private let hint: String?
   private let hasOptions: Bool
-  private let onChoose: (ToolbarTool) -> Void
-  private let onYours: () -> Void
+  private let onChoose: (ToolbarPlace) -> Void
   private let options: Options
 
   @Themed private var theme
 
   /// - Parameters:
-  ///   - lit: The tool in hand. One of them always is.
+  ///   - lit: The tool in hand, or what is done with the pages. One of them always is.
   ///   - hint: A few words on what to do with it. They give way to the options where there isn't room for both.
   ///   - hasOptions: Whether `options` shows anything.
-  ///   - onChoose: Called for every press, also on the tool that is lit.
+  ///   - onChoose: Called for every press, also on the one that is lit.
   public init(
-    _ measure: ToolbarMeasure, lit: ToolbarTool, yoursIsOpen: Bool = false, hint: String? = nil, hasOptions: Bool,
-    onChoose: @escaping (ToolbarTool) -> Void, onYours: @escaping () -> Void = {}, @ViewBuilder options: () -> Options
+    _ measure: ToolbarMeasure, lit: ToolbarPlace, yoursIsOpen: Bool = false, hint: String? = nil, hasOptions: Bool,
+    onChoose: @escaping (ToolbarPlace) -> Void, @ViewBuilder options: () -> Options
   ) {
     self.measure = measure
     self.lit = lit
@@ -29,14 +28,13 @@ public struct Toolbar<Options: View>: View {
     self.hint = hint
     self.hasOptions = hasOptions
     self.onChoose = onChoose
-    self.onYours = onYours
     self.options = options()
   }
 
   public var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        ToolRow(measure: measure, lit: lit, yoursIsOpen: yoursIsOpen, onChoose: onChoose, onYours: onYours)
+        ToolRow(measure: measure, lit: lit, yoursIsOpen: yoursIsOpen, onChoose: onChoose)
           .answersToPointer()
           .accessibilitySortPriority(1)
         if measure.hasOwnRow {
@@ -125,21 +123,24 @@ private struct GroupLine: View {
 /// The tools themselves. Tab stops at them once, and the arrows go from one to the next.
 private struct ToolRow: View {
   let measure: ToolbarMeasure
-  let lit: ToolbarTool
+  let lit: ToolbarPlace
   let yoursIsOpen: Bool
-  let onChoose: (ToolbarTool) -> Void
-  let onYours: () -> Void
+  let onChoose: (ToolbarPlace) -> Void
 
   @FocusState private var hasKeys: Bool
-  /// Where the keys are. They begin at the tool that is lit.
+  /// Where the keys are. They begin at the one that is lit.
   @State private var reached: ToolbarPlace?
+  @State private var list = MenuAnchor()
   @Environment(\.controlPose) private var pose
 
-  private var place: ToolbarPlace { reached ?? .tool(lit) }
+  private var place: ToolbarPlace {
+    let place = reached ?? lit
+    return measure.further.contains(place) ? .further : place
+  }
 
   var body: some View {
     HStack(spacing: 0) {
-      ForEach(Array(ToolbarPlace.groups.enumerated()), id: \.offset) { index, group in
+      ForEach(Array(measure.groups.enumerated()), id: \.offset) { index, group in
         if index > 0 { GroupLine(height: measure.tileHeight - 12).padding(.horizontal, measure.groupSpace) }
         HStack(spacing: 1) {
           ForEach(group, id: \.self) { place in
@@ -147,6 +148,7 @@ private struct ToolRow: View {
               place: place, measure: measure, isOn: isOn(place),
               hasKeys: self.place == place && (hasKeys || pose.contains(.focused))
             ) { press(place) }
+            .background { if place == .further { MenuAnchorView(anchor: list) } }
           }
         }
         .accessibilityElement(children: .contain)
@@ -168,28 +170,27 @@ private struct ToolRow: View {
 
   private func isOn(_ place: ToolbarPlace) -> Bool {
     switch place {
-    case .tool(let tool): tool == lit
     case .yours: yoursIsOpen
+    case .further: measure.further.contains(lit)
+    default: place == lit
     }
   }
 
   private func press(_ place: ToolbarPlace) {
-    switch place {
-    case .tool(let tool): onChoose(tool)
-    case .yours: onYours()
-    }
+    guard place == .further else { return onChoose(place) }
+    list.show(measure.further.map { place in .choice(place.menuName, isOn: place == lit) { onChoose(place) } })
   }
 
   private func go(_ key: KeyPress) -> KeyPress.Result {
-    let all = ToolbarPlace.all.count
+    let all = measure.groups.flatMap { $0 }
     let step: Int
     switch key.key {
     case .leftArrow: step = -1
     case .rightArrow: step = 1
-    case .home: step = -all
-    default: step = all
+    case .home: step = -all.count
+    default: step = all.count
     }
-    reached = place.next(step)
+    reached = place.next(step, among: all)
     return .handled
   }
 }
@@ -206,8 +207,10 @@ private struct ToolButton: View {
       .buttonStyle(ToolButtonStyle(place: place, measure: measure, isOn: isOn, hasKeys: hasKeys))
       .focusable(false)
       .help(place.help)
+      // The sign that opens the list has no words on it.
+      .accessibilityLabel(place.name)
     switch place {
-    case .tool: button.accessibilityAddTraits(isOn ? .isSelected : [])
+    case .tool, .pickPages, .numbers, .watermark, .further: button.accessibilityAddTraits(isOn ? .isSelected : [])
     case .yours:
       // It isn't one of those of which one is chosen.
       button.accessibilityAddTraits(.isToggle)
@@ -246,18 +249,21 @@ private struct ToolFace<Label: View>: View {
     let pressed = isPressed || pose.contains(.pressed)
     let hovered = isHovered || pose.contains(.hovered)
     VStack(spacing: measure.icon > 22 ? 6 : 5) {
-      Icon(place.icon, size: measure.icon)
-      ZStack {
-        // The room for the bolder letters is there before it is chosen.
-        Text(place.name).font(SystemFont.font(size: measure.fontSize, weight: 600)).hidden().accessibilityHidden(true)
-        label.font(SystemFont.font(size: measure.fontSize, weight: isOn ? 600 : 520))
+      Icon(place.icon, size: place == .further ? measure.icon - 3 : measure.icon)
+      // Everybody knows that sign from the toolbars of the Mac.
+      if place != .further {
+        ZStack {
+          // The room for the bolder letters is there before it is chosen.
+          Text(place.name).font(SystemFont.font(size: measure.fontSize, weight: 600)).hidden().accessibilityHidden(true)
+          label.font(SystemFont.font(size: measure.fontSize, weight: isOn ? 600 : 520))
+        }
+        .lineLimit(1)
+        .fixedSize()
       }
-      .lineLimit(1)
-      .fixedSize()
     }
     .foregroundStyle((isOn ? Tint.white : hovered ? theme.text : theme.toolText).color)
-    .padding(.horizontal, measure.padding)
-    .frame(minWidth: measure.leastTile)
+    .padding(.horizontal, place == .further ? 0 : measure.padding)
+    .frame(minWidth: place == .further ? ToolbarMeasure.further : measure.leastTile)
     .frame(height: measure.tileHeight)
     .background {
       if isOn { if place == .yours { open(shape) } else { chosen(shape) } }

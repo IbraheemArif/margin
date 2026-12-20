@@ -188,6 +188,10 @@ private struct HelpToolRow: View {
       switch place {
       case .tool(let tool): (words.help.about(tool), tool.key)
       case .yours: (words.help.aboutYours, nil)
+      case .pickPages: (words.help.aboutPicking, nil)
+      case .numbers: (words.help.aboutNumbers, nil)
+      case .watermark: (words.help.aboutWatermark, nil)
+      case .further: (place.help, nil)
       }
     let key = letter.map { String($0).uppercased() }
     HelpRow(name: place.name, text: about) {

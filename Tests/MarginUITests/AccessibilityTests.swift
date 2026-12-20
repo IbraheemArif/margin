@@ -110,7 +110,7 @@ struct AccessibilityTests {
   ) -> [Element] {
     let window = Measure.openingWindow
     let view = Toolbar(
-      ToolbarMeasure(window: window), lit: tool, yoursIsOpen: yoursIsOpen, hasOptions: true, onChoose: { _ in }
+      ToolbarMeasure(window: window), lit: .tool(tool), yoursIsOpen: yoursIsOpen, hasOptions: true, onChoose: { _ in }
     ) {
       ToolOptionsRow(tool: tool, options: .constant(options), signature: signature, stamp: "PAID")
     }

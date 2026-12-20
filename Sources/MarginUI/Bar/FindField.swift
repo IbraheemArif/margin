@@ -204,7 +204,7 @@ private struct FindPlaceStyle: ButtonStyle {
 
 extension View {
   /// What can be typed in lies a little deeper than the bar.
-  fileprivate func fieldGround(_ theme: Theme) -> some View {
+  func fieldGround(_ theme: Theme) -> some View {
     let shape = RoundedRectangle.rounded(Corner.large)
     return background {
       shape.fill(Palette.shade.opacity(theme.reducesTransparency ? 1 : 0.34).over(Palette.bar).color)

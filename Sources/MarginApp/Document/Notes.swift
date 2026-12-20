@@ -125,10 +125,10 @@ extension DocumentModel {
   }
 
   /// Whether these pages were all read, and there are blanks on them. Otherwise nothing can be said
-  /// about what is left to fill in.
+  /// about what is left to fill in. Nobody looks for them on pages that are left out.
   func knowsBlanks(on pages: Set<Page.ID>) -> Bool {
     pages.contains { blanks(on: $0).contains { !$0.isOptional } }
-      && pages.allSatisfy { blanks[$0] != nil }
+      && pages.allSatisfy { blanks[$0] != nil && page($0) != nil }
   }
 
   /// The line of serif over the margin, and the soft one under it.

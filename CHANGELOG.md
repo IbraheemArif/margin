@@ -11,7 +11,9 @@ The first version for other people.
 - **Every tool is in sight, with its name**, in a toolbar over the page. Its colours and sizes stand beside it or right under it, never over the paper.
 - **Put today's date** on a line, or anywhere else, with two clicks. *Yours* opens your saved details, signatures and stamps, to drag onto the page.
 - **Correct a printed line** with a click on it, also on a scan.
-- **Turn, hold back or delete a page** with the signs on its preview, and drag pages to *Stays here* to keep them out of the copy.
+- **Turn, leave out or delete a page** with the signs on its preview. A page that is left out stays in your document, but isn't in the copy you send. It lies under the others, and you can put it back whenever you like.
+- **Pick pages for a new PDF:** *Pick pages* shows all of them. Click the ones you want, or type *1-3, 7-9*, and save or send them. Then pick others for somebody else.
+- **Page numbers and a watermark** are in the toolbar as well. In a narrow window they are in the list behind » at its end.
 - **The margin says what to do next** and has the button for it. It is there when it has something to say, and gives its room to the page when it hasn't. You can open and close it yourself.
 - **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
 - **Look at the pages and at what is in the copy side by side** before you send it.

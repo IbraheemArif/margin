@@ -61,24 +61,46 @@ public enum ToolbarTool: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
-/// Every button of the toolbar. One of them is no tool: it opens and closes the column of saved things.
+/// Every button of the toolbar. Some of them are no tools: one opens and closes the column of saved things, and those at
+/// the end are about the pages as a whole.
 public enum ToolbarPlace: Hashable, Sendable {
   case tool(ToolbarTool)
   case yours
+  /// Some of the pages become a PDF of their own.
+  case pickPages
+  case numbers, watermark
+  /// The list of those that there is no room for.
+  case further
 
   /// With a thin line between one group and the next.
   public static let groups: [[ToolbarPlace]] = [
     [.tool(.select)],
     [.tool(.fill), .tool(.text), .tool(.sign), .tool(.date), .yours],
     [.tool(.highlight), .tool(.note), .tool(.draw), .tool(.shapes), .tool(.stamp)],
-    [.tool(.editText), .tool(.whiteOut), .tool(.blackOut), .tool(.findPrivate)],
+    [.tool(.editText), .tool(.whiteOut), .tool(.blackOut), .tool(.findPrivate)], lastGroup,
   ]
   public static let all = groups.flatMap { $0 }
+  /// The only ones that can be in the list, the last of them first. All others are always in sight.
+  static let lastGroup: [ToolbarPlace] = [.pickPages, .numbers, .watermark]
 
   var name: String {
     switch self {
     case .tool(let tool): tool.name
     case .yours: Words.current.shelf.title
+    case .pickPages: Words.current.picking.tool
+    case .numbers: Words.current.labels.numbersTool
+    case .watermark: Words.current.labels.watermark
+    case .further: Words.current.tools.further
+    }
+  }
+
+  /// In the list, where everything is written as in the menu bar.
+  var menuName: String {
+    switch self {
+    case .pickPages: Words.current.menus.pickPages
+    case .numbers: Words.current.menus.pageNumbers
+    case .watermark: Words.current.menus.watermark
+    case .tool, .yours, .further: name
     }
   }
 
@@ -87,6 +109,10 @@ public enum ToolbarPlace: Hashable, Sendable {
     case .tool(let tool):
       tool.key.map { Words.current.general.withKey(tool.name, String($0).uppercased()) } ?? tool.name
     case .yours: Words.current.shelf.switchHelp
+    case .pickPages: Words.current.picking.toolHelp
+    case .numbers: Words.current.labels.numbersHelp
+    case .watermark: Words.current.labels.watermarkHelp
+    case .further: name
     }
   }
 
@@ -94,12 +120,15 @@ public enum ToolbarPlace: Hashable, Sendable {
     switch self {
     case .tool(let tool): tool.icon
     case .yours: .yours
+    case .pickPages: .pickPages
+    case .numbers: .numbers
+    case .watermark: .watermark
+    case .further: .further
     }
   }
 
-  /// Where an arrow key leads. At the ends it stays.
-  func next(_ step: Int) -> ToolbarPlace {
-    let all = Self.all
+  /// Where an arrow key leads among those that are in sight. At the ends it stays.
+  func next(_ step: Int, among all: [ToolbarPlace] = all) -> ToolbarPlace {
     let here = all.firstIndex(of: self) ?? 0
     return all[min(max(here + step, 0), all.count - 1)]
   }

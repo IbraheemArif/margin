@@ -6,6 +6,10 @@ import MarginUI
 // Words that stand on every page: its number, or one that lies pale across all of it.
 
 extension DocumentModel {
+  func beginLabels(_ kind: PageLabels.Kind) {
+    beginLabels(PageLabels(kind, word: kind == .watermark ? Words.current.labels.usualWord : ""))
+  }
+
   func beginLabels(_ labels: PageLabels) {
     guard sheet == nil else { return }
     leaveGrid()

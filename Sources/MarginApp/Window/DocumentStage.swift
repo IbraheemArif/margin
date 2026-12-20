@@ -224,10 +224,10 @@ final class DocumentStage: NSView {
   func isGrid(_ view: NSView) -> Bool { view.isDescendant(of: grid) }
   /// Over them a wheel doesn't scroll the paper that nobody sees.
   func gridIsOver(_ isOver: Bool) { messages.scrollsThrough = isOver ? nil : desk.scrollView }
-  /// What takes the keys in it, which is one of SwiftUI's own views.
-  var gridKeys: NSView { grid.keyPlaces.first ?? grid }
-  /// Among small pages, wherever they lie, Delete and Select All are about pages.
-  var isAmongPages: Bool { isInStrip || isInGrid }
+  /// What takes the keys in it, which is one of SwiftUI's own views, and not a field beside them.
+  var gridKeys: NSView { grid.keyPlaces.first { !($0 is NSTextField) } ?? grid }
+  /// Among small pages, wherever they lie, Delete and Select All are about pages. In a field there they are about letters.
+  var isAmongPages: Bool { (isInStrip || isInGrid) && !(window?.firstResponder is NSText) }
   /// Opens them if they are closed, or if the column of saved things lies in their place.
   func goToStrip() {
     if !model.pagesAreOpen { model.switchPages() }

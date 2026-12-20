@@ -24,6 +24,16 @@ extension DocumentModel {
     }
   }
 
+  /// The button that is lit. Pages that are picked, numbered or given a watermark aren't a matter of the tool in hand.
+  public var litPlace: ToolbarPlace {
+    if picking != nil { return .pickPages }
+    return switch labels?.kind {
+    case .numbers: .numbers
+    case .watermark: .watermark
+    case nil: .tool(litTool)
+    }
+  }
+
   /// The tool whose options are shown: the one that made the marks that are selected, or else the one that is lit.
   public var toldTool: ToolbarTool {
     guard let mark = styledMarks.first else { return litTool }
@@ -38,8 +48,25 @@ extension DocumentModel {
     }
   }
 
+  /// A press on a button of the toolbar. A second one takes it back.
+  public func press(_ place: ToolbarPlace) {
+    switch place {
+    case .tool(let tool): press(tool)
+    case .yours:
+      // Nobody would see it under all pages.
+      leaveGrid()
+      switchYours()
+    case .pickPages: if picking == nil { beginPicking() } else { leaveGrid() }
+    case .numbers: if labels?.kind == .numbers { labels = nil } else { beginLabels(.numbers) }
+    case .watermark: if labels?.kind == .watermark { labels = nil } else { beginLabels(.watermark) }
+    case .further: break
+    }
+  }
+
   /// A press on a tool. A second one puts it down again.
   public func press(_ tool: ToolbarTool) {
+    // The one that was in hand before is in hand again.
+    if picking != nil, tool == litTool { return leaveGrid() }
     if tool == .findPrivate, hiding != nil { return endHiding() }
     if carried != nil, tool == litTool { return thinkBetterOfCarried() }
     pickUp(tool == litTool ? .select : tool)
@@ -47,6 +74,7 @@ extension DocumentModel {
 
   /// - Parameter opensPad: Whether Sign asks for a signature if there is none. A letter never opens a sheet.
   public func pickUp(_ tool: ToolbarTool, opensPad: Bool = true) {
+    if picking != nil { leaveGrid() }
     switch tool {
     case .select: choose(nil)
     case .fill: choose(.fill)

@@ -105,10 +105,8 @@ private struct StripFoot: View {
         .init(words.menus.insertPages, onAddFiles),
       ],
       [
-        .init(words.menus.pageNumbers) { model.beginLabels(PageLabels(.numbers)) },
-        .init(words.menus.watermark) {
-          model.beginLabels(PageLabels(.watermark, word: words.labels.usualWord))
-        },
+        .init(words.menus.pageNumbers) { model.beginLabels(.numbers) },
+        .init(words.menus.watermark) { model.beginLabels(.watermark) },
       ],
       (canSplit ? [.init(words.splitting.split, split)] : [])
         + [.init(words.menus.savePages(pages.count)) { model.send(aim: .save, only: pages) }],

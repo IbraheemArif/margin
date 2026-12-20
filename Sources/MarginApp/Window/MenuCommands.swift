@@ -13,9 +13,13 @@ extension DocumentWindowController: NSMenuItemValidation {
     if action == #selector(stopSpeaking(_:)) { return voice.isSpeaking }
     // Nothing under one of our sheets changes while it is open.
     guard let model, let desk, model.sheet == nil else { return false }
+    if model.picking != nil, Self.changesPages.contains(action) { return false }
     switch action {
     case #selector(chooseTool(_:)):
-      item.state = model.litTool == Self.tool(item) ? .on : .off
+      item.state = Self.tool(item).map(ToolbarPlace.tool) == model.litPlace ? .on : .off
+      return true
+    case #selector(pickPages(_:)):
+      item.state = model.picking == nil ? .off : .on
       return true
     case #selector(switchPages(_:)):
       item.title = model.pagesAreOpen ? Words.current.menus.hidePages : Words.current.menus.showPages
@@ -119,6 +123,14 @@ extension DocumentWindowController: NSMenuItemValidation {
     }
   }
 
+  /// What is done with the chosen pages. While pages are picked for a new PDF none of it can be meant: the document stays
+  /// as it is, and nobody could tell which pages it would be about.
+  private static let changesPages: Set<Selector> = [
+    #selector(turnRight(_:)), #selector(turnLeft(_:)), #selector(movePagesUp(_:)), #selector(movePagesDown(_:)),
+    #selector(straighten(_:)), #selector(useOriginal(_:)), #selector(showWholePage(_:)), #selector(holdBackPages(_:)),
+    #selector(deletePages(_:)), #selector(addBlankPage(_:)), #selector(savePages(_:)),
+  ]
+
   private static func tool(_ item: NSMenuItem) -> ToolbarTool? { one(item, of: ToolbarTool.allCases) }
   private static func shape(_ item: NSMenuItem) -> DrawShape? { one(item, of: DrawShape.shapes) }
   private static func stamp(_ item: NSMenuItem) -> String? { one(item, of: Words.current.shelf.stampWords) }
@@ -139,9 +151,10 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func splitFile(_ sender: Any?) { chooseHowToSplit() }
   @objc func compareFile(_ sender: Any?) { chooseFileToCompare() }
   @objc func joinFiles(_ sender: Any?) { chooseFilesToJoin() }
-  @objc public func sendCopy(_ sender: Any?) { model?.send(aim: .send) }
-  @objc public func saveCopy(_ sender: Any?) { model?.send(aim: .save) }
-  @objc func printDocument(_ sender: Any?) { model?.send(aim: .print) }
+  // With pages picked they are about those, or somebody would send all of the document and mean three pages of it.
+  @objc public func sendCopy(_ sender: Any?) { model.map { $0.send(aim: .send, only: $0.pagesPicked) } }
+  @objc public func saveCopy(_ sender: Any?) { model.map { $0.send(aim: .save, only: $0.pagesPicked) } }
+  @objc func printDocument(_ sender: Any?) { model.map { $0.send(aim: .print, only: $0.pagesPicked) } }
   @objc func forgetDocument(_ sender: Any?) { model?.askToForget() }
 
   // MARK: Edit
@@ -152,7 +165,9 @@ extension DocumentWindowController: NSMenuItemValidation {
   /// it from the text view.
   public override func selectAll(_ sender: Any?) {
     guard let model else { return }
-    if stage?.isAmongPages == true {
+    if model.picking != nil {
+      model.pickAll()
+    } else if stage?.isAmongPages == true {
       model.select(pages: Set(model.packet.pages.map(\.id)))
     } else {
       model.selectAllWords { [weak self] in
@@ -181,7 +196,7 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   @objc func chooseTool(_ sender: NSMenuItem) {
     // One that is carried already would be put away again.
-    if let tool = Self.tool(sender), tool != model?.litTool || tool == .select { model?.pickUp(tool) }
+    if let tool = Self.tool(sender), .tool(tool) != model?.litPlace || tool == .select { model?.pickUp(tool) }
   }
   @objc func chooseShape(_ sender: NSMenuItem) { Self.shape(sender).map { model?.choose($0) } }
   @objc func chooseStamp(_ sender: NSMenuItem) { Self.stamp(sender).map { model?.takeStamp($0) } }
@@ -231,10 +246,9 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
   @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
-  @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(PageLabels(.numbers)) }
-  @objc func addWatermark(_ sender: Any?) {
-    model?.beginLabels(PageLabels(.watermark, word: Words.current.labels.usualWord))
-  }
+  @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(.numbers) }
+  @objc func addWatermark(_ sender: Any?) { model?.beginLabels(.watermark) }
+  @objc func pickPages(_ sender: Any?) { model?.press(.pickPages) }
   @objc func toggleGrid(_ sender: Any?) { model?.toggleGrid() }
   @objc func toggleDarkPaper(_ sender: Any?) {
     DarkPaper.isOn.toggle()

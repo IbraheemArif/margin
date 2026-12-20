@@ -57,7 +57,7 @@ struct Stage: View {
           .offset(y: bar)
       } else {
         desk
-        Toolbar(toolbar, lit: tool, hasOptions: ToolOptionsRow.isFor(tool), onChoose: { _ in }) {
+        Toolbar(toolbar, lit: .tool(tool), hasOptions: ToolOptionsRow.isFor(tool), onChoose: { _ in }) {
           ToolOptionsRow(tool: tool, options: .constant(options))
         }
         .offset(y: bar)

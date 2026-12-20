@@ -30,7 +30,8 @@ struct WindowPartsTests {
     -> some View
   {
     Toolbar(
-      ToolbarMeasure(window: window), lit: tool, hint: "Drag over words.", hasOptions: ToolOptionsRow.isFor(tool),
+      ToolbarMeasure(window: window), lit: .tool(tool), hint: "Drag over words.",
+      hasOptions: ToolOptionsRow.isFor(tool),
       onChoose: { _ in }
     ) {
       ToolOptionsRow(tool: tool, options: .constant(ToolOptions()), shown: shown)
@@ -62,7 +63,7 @@ struct WindowPartsTests {
     for window in [Measure.smallestWindow, Measure.openingWindow, CGSize(width: 2505, height: 1303)] {
       let measure = ToolbarMeasure(window: window)
       @MainActor func check(_ name: String, _ view: some View) throws {
-        let bar = Toolbar(measure, lit: .select, hasOptions: true, onChoose: { _ in }) { view }
+        let bar = Toolbar(measure, lit: .tool(.select), hasOptions: true, onChoose: { _ in }) { view }
         let found = areas(of: bar, in: CGSize(width: window.width, height: measure.height))
         let place = try #require(found.max { $0.maxX < $1.maxX })
         #expect(found.count == 2 && place.maxX <= window.width - measure.side, "\(name): \(found) in \(window)")

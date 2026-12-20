@@ -16,6 +16,7 @@ public struct Words: Sendable {
   public var hiding: Hiding
   public var labels: Labels
   public var splitting: Splitting
+  public var picking: Picking
   public var comparing: Comparing
   public var signature: Signature
   public var password: Password
@@ -87,6 +88,7 @@ public struct Words: Sendable {
     public var join: String
     public var joinButton: String
     public var findPrivate: String
+    public var pickPages: String
     public var pageNumbers: String
     public var watermark: String
     public var addBookmark: String
@@ -129,6 +131,10 @@ public struct Words: Sendable {
     public var about: @Sendable (_ tool: ToolbarTool) -> String
     /// The button among the tools that is none.
     public var aboutYours: String
+    /// And of those at the end.
+    public var aboutPicking: String
+    public var aboutNumbers: String
+    public var aboutWatermark: String
     public var pages: Page
     public var margin: Page
     public var sending: Page
@@ -308,6 +314,8 @@ public struct Words: Sendable {
 
   public struct Tools: Sendable {
     public var tools: String
+    /// Opens the list of those that there is no room for.
+    public var further: String
     /// Under their signs, so they are short.
     public var names: @Sendable (_ tool: ToolbarTool) -> String
     /// What to do with the one in hand.
@@ -578,8 +586,38 @@ public struct Words: Sendable {
     public var noneMeans: String
   }
 
+  /// Some pages become a PDF of their own.
+  public struct Picking: Sendable {
+    /// In the toolbar, with what it is for, and what to do then.
+    public var tool: String
+    public var toolHelp: String
+    public var hint: String
+    public var question: String
+    /// Of the field with their numbers.
+    public var numbers: String
+    public var numbersHint: String
+    public var problem: @Sendable (PickedNumbers.Problem, _ count: Int) -> String
+    public var all: String
+    public var none: String
+    /// How many are picked, also when there are none.
+    public var count: @Sendable (_ count: Int) -> String
+    public var name: String
+    public var save: String
+    public var send: String
+    public var saved: @Sendable (_ name: String) -> String
+    public var sent: @Sendable (_ name: String) -> String
+    /// Under a page that isn't in the copy otherwise.
+    public var leftOut: @Sendable (_ number: Int) -> String
+    /// Of a page, for VoiceOver.
+    public var picked: String
+  }
+
   public struct Labels: Sendable {
     public var numbers: String
+    /// In the toolbar, where there is room for one word.
+    public var numbersTool: String
+    public var numbersHelp: String
+    public var watermarkHelp: String
     public var watermark: String
     public var usualWord: String
     public var word: String

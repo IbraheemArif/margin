@@ -43,7 +43,7 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 
 - **Title bar**, 52. From the left: a sign for the pages, the name, *Kept on this Mac*, which goes first when there is no room. From the right: **Send a copy**, *Save…*, print, a sign for the margin, the find field, a sign for the ways to look at the pages, the zoom, Undo and Redo. The field is 210 wide, 280 in a large window, 150 below 1240, and a sign below 1020. While somebody looks for something it is as wide as 300.
 - The card with the ways to look at the pages hangs 8 under its sign, with two columns of 280. Its rows are 45 high and 1 apart, with a few words on one line under each name. With larger text they take two lines, and then every row is as high as the highest.
-- **Toolbar**, on the same ground under it, over the whole window. Every tool has a sign of 21 with its name under it, 11.5 medium, on a place 54 high. In a large window that is 24, 12.5 and 66. All of them are seen with their names at every size: if room is short, they give up the space beside the names first, and only for larger text in a small window do the names get smaller. *Yours* is a switch among them and not a tool.
+- **Toolbar**, on the same ground under it, over the whole window. Every tool has a sign of 21 with its name under it, 11.5 medium, on a place 54 high. In a large window that is 24, 12.5 and 66. If room is short, they give up the space beside the names first. Then those of the last group go into a list behind **»** at the end, *Watermark* first, then *Numbers*, then *Pick pages*. The others are seen with their names at every size, and only for larger text in a small window do the names get smaller. *Yours* is a switch among them and not a tool, and *Pick pages*, *Numbers* and *Watermark* are about the pages as a whole.
 - **The options** of the tool in hand stand beside the tools if the widest there are fit there. Otherwise they have a row of their own, 40 high, on a slightly darker ground. It is there with every tool, so that the paper never jumps. A short hint stands at its end, or alone in it.
 - *Large* is a window of at least 1750 by 980.
 - A message lies 8 under the toolbar.
@@ -59,6 +59,15 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 - **The last look** lies where the margin does, looks like it and is as wide, but at least 340: its left edge at the right edge of the paper, its top level with the first page. If there is no room for that it stays inside the window, 12 from its right edge. Nothing is dimmed, so that the pages that go out and the list about them are seen beside each other. Its buttons are at the foot.
 
 The paper casts a narrow shadow onto the margin, so the margin reads as lying underneath, and the margin a soft one onto the desk at its right. None falls on the paper.
+
+## Picking pages for a new PDF
+
+All pages over the window, as at a glance: 168 to 220 wide, and 230 to 300 in a large window.
+
+- Over them the question in serif, beside it a field for the numbers, *All* and *None*, and *Done* at the right. What can't be understood is said under the field, where there is room for it all the time.
+- A picked page has a ring of 3, as far away as the one round the page in view, and a tick in a circle of 26 at its corner. Once any is picked, the others are at 55%. Under the pointer a page is whole again and has a faint ring.
+- A page that is left out of the copy has that beside its number.
+- Under them, 60 high and 68 in a large window, how many are picked, the name of the new PDF, *Save as PDF…* and *Send…*. They are there all the time, and dimmed while nothing is picked.
 
 ## Before anything is open
 
