@@ -140,16 +140,14 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     var pasted: [Mark.ID] = []
     let isDone = change { packet in
-      for var twin in marks.map(\.twin).moved(
+      for twin in marks.map(\.twin).moved(
         by: CGSize(width: shift, height: -shift), on: page.size)
       {
-        if let blackout = twin.blackout {
-          let words = texts.words(on: page)
-          twin = .blackout(blackout.area, text: WordRange.text(under: blackout.area, in: words))
-        }
         try packet.add(twin, to: page.id, during: gesture)
         pasted.append(twin.id)
       }
+      // Also on a page that nobody has read yet, which is read first then.
+      try lookUnder(pasted, in: &packet, during: gesture)
     }
     guard isDone else { return }
     if tool != nil { choose(nil) }

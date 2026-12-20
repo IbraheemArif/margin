@@ -106,7 +106,7 @@ extension DocumentModel {
       let area = CGRect(origin: .zero, size: page.size)
       let x = min(max(stamp.rect.minX, 0), max(area.width - stamp.rect.width, 0)) - stamp.rect.minX
       let y = min(max(stamp.rect.minY, 0), max(area.height - stamp.rect.height, 0)) - stamp.rect.minY
-      add(mark.moved(by: x, y), to: page.id)
+      addSelected(mark.moved(by: x, y), to: page.id)
       return true
     }
     if let place, let value = value(of: thing, in: place) {
@@ -120,8 +120,13 @@ extension DocumentModel {
     let text = thing.kind == .today ? today(near: point, on: page) : thing.value
     remember(thing)
     endTyping()
-    add(textMark(text, beside: point, on: page), to: page.id)
+    addSelected(textMark(text, beside: point, on: page), to: page.id)
     return true
+  }
+
+  /// It may have to go a little further, so it is selected, and one drag moves it.
+  private func addSelected(_ mark: Mark, to page: Page.ID) {
+    if change({ try $0.add(mark, to: page) }) { select(mark.id) }
   }
 
   /// Puts what is carried into a blank, as a click on it does, for those who have no pointer. Returns false if nothing
