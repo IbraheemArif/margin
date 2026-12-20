@@ -166,14 +166,17 @@ public final class DeskController: NSObject, DeskShowing {
     let pages = model.packet.pages
     var page = model.currentPage.flatMap { model.page($0) } ?? pages.first
     var viewport = room ?? viewport
-    if model.isPaged, rule == .page {
+    if model.isPaged && rule == .page || rule == .opening {
       // The size is that of a usual page, and stays the same from page to page.
       page = pages.first { abs($0.size.width - model.usualWidth) < 1 } ?? pages.first
+    }
+    if model.isPaged, rule == .page {
       viewport.height -= DeskLayout.pagedHead + DeskLayout.pagedFoot - 48
     }
     return rule.zoom(
       widest: model.usualWidth * CGFloat(model.columns) + DeskLayout.gap * CGFloat(model.columns - 1),
-      page: page?.size ?? .zero, viewport: viewport, margin: marginRoom)
+      page: page?.size ?? .zero, viewport: viewport, margin: marginRoom,
+      largeMargin: place.marginWidth > Measure.margin ? place.marginWidth : nil)
   }
 
   /// The right edge of the paper, from the left of what is seen. It may be out of sight.

@@ -31,7 +31,7 @@ public enum ToolbarTool: String, CaseIterable, Identifiable, Sendable {
     self = tool
   }
 
-  public var name: String { Words.current.tray.names(self) }
+  public var name: String { Words.current.tools.names(self) }
 
   /// Whether it does something at once with words that were selected before.
   public var takesSelectedWords: Bool {

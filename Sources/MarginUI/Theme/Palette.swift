@@ -4,7 +4,7 @@ public enum Palette {
   public static let desk = Tint(0x182F25)
   public static let deskLit = Tint(0x234636)
   public static let bar = Tint(0x1A3328)
-  public static let tray = Tint(0x315B4A)
+  public static let raised = Tint(0x315B4A)
 
   /// What the tool in hand lies on, from its top to its foot.
   public static let plate = Tint(0x41735C)
@@ -13,8 +13,9 @@ public enum Palette {
   // Words on green.
   public static let text = Tint(0xF3F5EA)
   public static let soft = Tint(0xB9CBBD)
-  /// `soft` is too pale for the tray, which is the brightest green. This is the nearest tone that keeps the 4.5 rule.
-  public static let softOnMargin = Tint(0xC0D1C4)
+  /// `soft` is too pale for what lies over the window, which is the brightest green. This is the nearest tone that keeps
+  /// the 4.5 rule.
+  public static let softOnRaised = Tint(0xC0D1C4)
   public static let faint = Tint(0x93AF9E)
   public static let toolText = Tint(0xDCE8DE)
 

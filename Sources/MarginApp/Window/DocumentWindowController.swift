@@ -18,7 +18,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private(set) var sheets: OverlayHost<SheetPart>?
   private var cards: OverlayHost<CardPart>?
   private var empty: OverlayHost<EmptyPart>?
-  /// Takes the empty layer of the cards away, once the last one has been seen going.
+  /// Takes the empty layer of the card away, once it has been seen going.
   private var hidingCards: Task<Void, Never>?
   private var isFinding = false
   /// Where the keyboard was before a sheet or a field in the bar borrowed it.
@@ -133,7 +133,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let toolbar = OverlayHost(ToolbarPart(state: state), onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(
       SheetPart(
-        state: state, person: person,
+        state: state, person: person, place: { [weak self] in self?.desk?.place },
         onPassword: { [weak self] url, password in self?.unlock(url, with: password) },
         onCancelPassword: { [weak self] in self?.cancelOpening() },
         onShare: { [weak self] in self?.shareCopy(at: $0) },
@@ -695,6 +695,7 @@ final class WindowRoot: NSView {
     toolbarHandle.frame = CGRect(x: 0, y: top, width: width, height: tools)
     toolbar?.isHidden = tools == 0
     toolbarHandle.isHidden = tools == 0
+    if state.deskTop != top + tools { state.deskTop = top + tools }
     content?.frame = under(top + tools)
     cards?.frame = under(top)
     sheets?.frame = bounds

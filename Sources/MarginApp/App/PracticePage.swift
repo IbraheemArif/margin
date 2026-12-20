@@ -32,6 +32,9 @@ struct PracticePage {
     return data as Data
   }
 
+  /// What it looks like, for the window that offers it.
+  @MainActor static let picture = (try? pdf(Words.current.practice)).flatMap(NSImage.init(data:))
+
   private func draw() {
     let (left, right, second, firstEnd) = (Self.left, Self.right, Self.second, Self.firstEnd)
     // The foot of a large letter begins a little to the right of its place.

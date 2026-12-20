@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A document that was open before, as its own first page.
+/// A document that was open before.
 public struct RecentDocument: Identifiable, Equatable {
   public let id: String
   public var name: String
@@ -20,10 +20,12 @@ public struct RecentDocument: Identifiable, Equatable {
   }
 }
 
-/// The window before anything is open. A file can be dropped anywhere on it.
+/// The window before anything is open: a folder that lies open. At the left is what to do, and at the right what there is
+/// to go on with. A file can be dropped anywhere on the window.
 public struct EmptyWindow: View {
   private let recents: [RecentDocument]
   private let offersPractice: Bool
+  private let practicePicture: Image?
   private let accepts: [UTType]
   private let onOpen: () -> Void
   private let onPractice: () -> Void
@@ -34,31 +36,31 @@ public struct EmptyWindow: View {
   @State private var isTarget: Bool
 
   /// - Parameters:
-  ///   - recents: The last one opened first. Three are shown.
+  ///   - recents: The last one opened first.
   ///   - accepts: The kinds of file that can be dropped.
   ///   - offersPractice: The made-up form is offered as long as there are no recent documents, and only if that is known.
+  ///   - practicePicture: What it looks like.
   ///   - onPractice: Opens it.
   ///   - onDrop: Return false to refuse.
   public init(
-    recents: [RecentDocument], offersPractice: Bool = true, accepts: [UTType], onOpen: @escaping () -> Void,
-    onPractice: @escaping () -> Void,
+    recents: [RecentDocument], offersPractice: Bool = true, practicePicture: Image? = nil, accepts: [UTType],
+    onOpen: @escaping () -> Void, onPractice: @escaping () -> Void,
     onOpenRecent: @escaping (RecentDocument.ID) -> Void, onDrop: @escaping ([NSItemProvider]) -> Bool
   ) {
     self.init(
-      recents: recents, offersPractice: offersPractice, accepts: accepts, isTarget: false, onOpen: onOpen,
-      onPractice: onPractice,
-      onOpenRecent: onOpenRecent, onDrop: onDrop)
+      recents: recents, offersPractice: offersPractice, practicePicture: practicePicture, accepts: accepts,
+      isTarget: false, onOpen: onOpen, onPractice: onPractice, onOpenRecent: onOpenRecent, onDrop: onDrop)
   }
 
   /// Can start as if a file were held over it, for the gallery.
   package init(
-    recents: [RecentDocument], offersPractice: Bool = true, accepts: [UTType], isTarget: Bool,
-    onOpen: @escaping () -> Void,
-    onPractice: @escaping () -> Void, onOpenRecent: @escaping (RecentDocument.ID) -> Void,
-    onDrop: @escaping ([NSItemProvider]) -> Bool
+    recents: [RecentDocument], offersPractice: Bool = true, practicePicture: Image? = nil, accepts: [UTType],
+    isTarget: Bool, onOpen: @escaping () -> Void, onPractice: @escaping () -> Void,
+    onOpenRecent: @escaping (RecentDocument.ID) -> Void, onDrop: @escaping ([NSItemProvider]) -> Bool
   ) {
-    self.recents = Array(recents.prefix(3))
+    self.recents = recents
     self.offersPractice = offersPractice && recents.isEmpty
+    self.practicePicture = practicePicture
     self.accepts = accepts
     self.onOpen = onOpen
     self.onPractice = onPractice
@@ -68,53 +70,65 @@ public struct EmptyWindow: View {
   }
 
   public var body: some View {
-    let words = Words.current.empty
     GeometryReader { proxy in
-      let layout = EmptyLayout(
-        size: proxy.size, aspects: recents.isEmpty ? [792.0 / 612] : recents.map(\.aspect))
-      ZStack(alignment: .topLeading) {
-        Color.clear
-        opening(layout)
-          .offset(x: layout.headline.x, y: layout.headline.y)
-        if recents.isEmpty {
-          PaperPlace(isTarget: isTarget)
-            .frame(width: layout.papers[0].width, height: layout.papers[0].height)
-            .offset(x: layout.papers[0].minX, y: layout.papers[0].minY)
-        } else {
-          // All shadows first: one paper's shadow must not fall on the next.
-          ForEach(Array(layout.papers.enumerated()), id: \.offset) { _, frame in
-            Color.white
-              .frame(width: frame.width, height: frame.height)
-              .casting(CastShadow.recent)
-              .offset(x: frame.minX, y: frame.minY)
-              .accessibilityHidden(true)
-          }
-          ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(recents, layout.papers)), id: \.0.id) { recent, frame in
-              RecentPaper(recent: recent, width: frame.width, height: frame.height) { onOpenRecent(recent.id) }
-                .offset(x: frame.minX, y: frame.minY)
-            }
-          }
-          .accessibilityElement(children: .contain)
-          .accessibilityLabel(words.recents)
-        }
+      let layout = FolderLayout(in: proxy.size)
+      HStack(spacing: 0) {
+        OpeningLeaf(layout: layout, isTarget: isTarget, onOpen: onOpen)
+          .frame(width: (layout.frame.width / 2).rounded(.down))
+        recentLeaf(layout)
       }
+      .frame(width: layout.frame.width, height: layout.frame.height)
+      .overlay {
+        // A calm line round all of it while a file is held over the window.
+        ParallelRectangle(corner: Corner.margin, insetAmount: -8)
+          .strokeBorder(Palette.sage.color, lineWidth: 2)
+          .opacity(isTarget ? 1 : 0)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+      .casting(CastShadow.margin, from: RoundedRectangle.rounded(Corner.margin))
+      .environment(\.marginWidth, Measure.margin(isLarge: layout.isLarge))
+      .offset(x: layout.frame.minX, y: layout.frame.minY)
     }
-    .background { DropFrame(isFilled: true).opacity(isTarget ? 1 : 0) }
-    .overlay { DropFrame(isFilled: false).opacity(isTarget ? 1 : 0) }
     .contentShape(Rectangle())
     .onDrop(of: accepts, isTargeted: $isTarget) { onDrop($0) }
     .animation(theme.animation(.hover), value: isTarget)
     .environment(\.colorScheme, .dark)
   }
 
-  private func opening(_ layout: EmptyLayout) -> some View {
-    let words = Words.current.empty
-    return VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(words.headline, id: \.self) { line in
-          DisplayLine(line, type: .empty, scale: layout.scale)
+  /// The warm leaf, which has the ground of the margin.
+  private func recentLeaf(_ layout: FolderLayout) -> some View {
+    ZStack(alignment: .topLeading) {
+      // The other leaf is as high as this one, and its shadow has no beginning.
+      MarginGround(paperTop: -MarginGround.softness, casts: false).equatable()
+      Group {
+        if !recents.isEmpty {
+          RecentList(recents: recents, padding: layout.padding, onOpen: onOpenRecent).transition(.opacity)
+        } else if offersPractice {
+          PracticeOffer(picture: practicePicture, padding: layout.padding, onOpen: onPractice).transition(.opacity)
         }
+      }
+      .opacity(isTarget ? 0.4 : 1)
+    }
+    .clipShape(.roundedAtRight(Corner.margin))
+    .environment(\.colorScheme, .light)
+    .animation(theme.animation(.hover), value: recents.isEmpty)
+    .animation(theme.animation(.hover), value: offersPractice)
+  }
+}
+
+/// The green leaf: the question, and the one large cream button. Everything else in the window is quieter.
+private struct OpeningLeaf: View {
+  let layout: FolderLayout
+  let isTarget: Bool
+  let onOpen: () -> Void
+  @Themed private var theme
+
+  var body: some View {
+    let words = Words.current.empty
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(words.headline, id: \.self) { DisplayLine($0, type: .empty, scale: layout.headline) }
       }
       .foregroundStyle(theme.text.color)
       .fixedSize()
@@ -126,31 +140,27 @@ public struct EmptyWindow: View {
         paragraph(words.explanation).opacity(isTarget ? 0 : 1)
         paragraph(words.drop).opacity(isTarget ? 1 : 0).accessibilityHidden(!isTarget)
       }
-      .frame(width: layout.textWidth, alignment: .leading)
-      .padding(.top, max(21, (26 * layout.scale).rounded()))
-      .padding(.leading, 4 * layout.scale)
+      .frame(maxWidth: 400, alignment: .leading)
+      .padding(.top, (26 * layout.headline).rounded())
       HStack(spacing: 0) {
-        OpenButton(title: words.open, action: onOpen)
+        MarginButton(
+          words.open, kind: .cream, size: .opening, key: .main, casts: [CastShadow(y: 6, blur: 18, strength: 0.45)],
+          action: onOpen)
         Text(words.openKey)
           .font(.system(size: 13 * theme.textScale))
-          .foregroundStyle(theme.faint.color)
-          .padding(.leading, 27)
+          .foregroundStyle(theme.soft.color)
+          .padding(.leading, 18)
           .accessibilityHidden(true)
       }
-      .padding(.top, max(20, (30 * layout.scale).rounded()))
-      .padding(.leading, 4 * layout.scale)
+      .padding(.top, 28)
       .opacity(isTarget ? 0.4 : 1)
-      if offersPractice {
-        Button(words.practice, action: onPractice)
-          .buttonStyle(QuietLineStyle())
-          .focusEffectDisabled()
-          .padding(.top, 22 - theme.roomAroundLine)
-          .padding(.leading, 4 * layout.scale)
-          .opacity(isTarget ? 0.4 : 1)
-          .transition(.opacity)
-      }
     }
-    .animation(theme.animation(.hover), value: offersPractice)
+    .padding(.horizontal, layout.padding)
+    // A little over the middle, where it looks as if it were in it.
+    .padding(.bottom, layout.frame.height * 0.06)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    .background { LeafGround() }
+    .accessibilityElement(children: .contain)
   }
 
   private func paragraph(_ text: String) -> some View {
@@ -162,90 +172,120 @@ public struct EmptyWindow: View {
   }
 }
 
-/// The one large cream button. Everything else in the window is quieter.
-private struct OpenButton: View {
-  let title: String
-  let action: () -> Void
-
-  var body: some View {
-    MarginButton(
-      title, kind: .cream, size: .opening, key: .main, casts: [CastShadow(y: 6, blur: 18, strength: 0.45)],
-      action: action)
-  }
-}
-
-extension Theme {
-  /// What a line of words needs over and under it, so that it is high enough to hit.
-  fileprivate var roomAroundLine: CGFloat { max(0, (Measure.hit - line(16)) / 2) }
-}
-
-/// A line of words that can be pressed, and has no ground of its own.
-private struct QuietLineStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    QuietLineFace(label: configuration.label, isPressed: configuration.isPressed)
-  }
-}
-
-private struct QuietLineFace<Label: View>: View {
-  let label: Label
-  let isPressed: Bool
-
-  @Themed private var theme
-  @Environment(\.isFocused) private var isFocused
-  @Environment(\.controlPose) private var pose
-  @State private var isHovered = false
-
-  var body: some View {
-    let pressed = isPressed || pose.contains(.pressed)
-    let hovered = isHovered || pose.contains(.hovered)
-    label
-      .font(.system(size: 13 * theme.textScale))
-      .foregroundStyle((pressed ? theme.faint : hovered ? theme.text : theme.soft).color)
-      .lineLimit(1)
-      .fixedSize()
-      .frame(height: theme.line(16))
-      .focusRing(isFocused || pose.contains(.focused), corner: Corner.small, on: .green)
-      // Room of its own, because a button doesn't answer beyond its frame.
-      .padding(.vertical, theme.roomAroundLine)
-      .contentShape(Rectangle())
-      .onHover { isHovered = $0 }
-      .animation(theme.animation(.hover), value: hovered)
-      .animation(pressed ? nil : theme.animation(.press), value: pressed)
-  }
-}
-
-private struct RecentPaper: View {
-  let recent: RecentDocument
-  let width: CGFloat
-  let height: CGFloat
-  let action: () -> Void
-
+/// Green, lit from the top, and darker towards the fold like the warm one beside it.
+private struct LeafGround: View {
   @Themed private var theme
 
   var body: some View {
-    Button(action: action) {
-      VStack(alignment: .leading, spacing: 1) {
-        PagePicture(
-          image: recent.image,
-          whole: PageShape.whole(recent.aspect, filling: CGSize(width: width, height: height))
-        )
-        .frame(width: width, height: height)
-        .padding(.bottom, 12)
-        Text(recent.name)
-          .font(theme.font(.tool))
-          .foregroundStyle(theme.text.color)
-          .lineLimit(1)
-          .truncationMode(.middle)
-        Text(recent.status)
-          .font(theme.font(.second))
-          .foregroundStyle(theme.faint.color)
-          .lineLimit(1)
+    let shape: UnevenRoundedRectangle = .roundedAtLeft(Corner.margin)
+    LinearGradient(
+      colors: [Palette.deep.mixed(with: Palette.plateFoot, by: 0.5).color, Palette.deep.color], startPoint: .top,
+      endPoint: .bottom
+    )
+    .overlay(alignment: .trailing) {
+      LinearGradient(gradient: .falloff(Palette.shade, strength: 0.3), startPoint: .trailing, endPoint: .leading)
+        .frame(width: 44)
+    }
+    .clipShape(shape)
+    .overlay {
+      shape.strokeBorder(Palette.line.opacity(theme.increasesContrast ? 0.5 : 0.1).color, lineWidth: 1)
+    }
+    .accessibilityHidden(true)
+  }
+}
+
+/// What was open last, as rows. If there are more than the leaf has room for, they scroll in it.
+private struct RecentList: View {
+  let recents: [RecentDocument]
+  let padding: CGFloat
+  let onOpen: (RecentDocument.ID) -> Void
+
+  var body: some View {
+    let words = Words.current.empty
+    VStack(alignment: .leading, spacing: 0) {
+      MarginTitle(title: words.recents, detail: "")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .padding(EdgeInsets(top: padding - MarginTitle.top, leading: padding, bottom: 10, trailing: padding))
+      ScrollViewReader { proxy in
+        ScrollView(.vertical) {
+          VStack(spacing: 0) {
+            ForEach(recents) { recent in
+              RecentRow(recent: recent, side: padding - RecentRow.room) {
+                onOpen(recent.id)
+              } onFocus: {
+                proxy.scrollTo(recent.id)
+              }
+              .id(recent.id)
+            }
+          }
+          .padding(.top, 8)
+        }
+        .contentMargins(.bottom, 18, for: .scrollContent)
+        .scrollBounceBehavior(.basedOnSize)
+        // A bar would push the rows aside on a Mac with a mouse.
+        .scrollIndicators(.never)
+        .mask {
+          // That they go on is seen at the soft edges.
+          VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18)
+          }
+        }
       }
-      .frame(width: width, alignment: .leading)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(words.recents)
+    }
+  }
+}
+
+/// A document with its first page, its name and how it stands.
+private struct RecentRow: View {
+  let recent: RecentDocument
+  let side: CGFloat
+  let action: () -> Void
+  let onFocus: () -> Void
+
+  /// The light under the pointer reaches a little further than what is in the row.
+  static let room: CGFloat = 12
+  private static let picture = CGSize(width: 44, height: 57)
+
+  @Themed private var theme
+  @Environment(\.marginWidth) private var marginWidth
+
+  var body: some View {
+    let scale = Theme.marginScale(marginWidth ?? 0) > 1 ? 1.36 : 1
+    let room = CGSize(width: (Self.picture.width * scale).rounded(), height: (Self.picture.height * scale).rounded())
+    // All of it is shown, whatever its shape, and it keeps enough width to be seen.
+    let width = min(room.width, max((room.height / max(recent.aspect, 0.01)).rounded(), 12))
+    let page = CGSize(width: width, height: min(room.height, max((width * recent.aspect).rounded(), 12)))
+    Button(action: action) {
+      HStack(spacing: 16) {
+        PagePicture(image: recent.image, whole: PageShape.whole(recent.aspect, filling: page))
+          .frame(width: page.width, height: page.height)
+          .casting(CastShadow.small)
+          .frame(width: room.width, height: room.height)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(recent.name)
+            .font(theme.font(.name))
+            .foregroundStyle(theme.margin.text.color)
+            .lineLimit(1)
+            .truncationMode(.middle)
+          Text(recent.status)
+            .font(theme.font(.second))
+            .foregroundStyle(theme.margin.soft.color)
+            .lineLimit(1)
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, Self.room)
+      .padding(.vertical, 11)
       .contentShape(Rectangle())
     }
-    .buttonStyle(RecentStyle(width: width, height: height))
+    .buttonStyle(RecentRowStyle(onFocus: onFocus))
     .focusEffectDisabled()
+    .padding(.horizontal, side)
     .help(recent.name)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(recent.name)
@@ -255,20 +295,18 @@ private struct RecentPaper: View {
   }
 }
 
-private struct RecentStyle: ButtonStyle {
-  let width: CGFloat
-  let height: CGFloat
+private struct RecentRowStyle: ButtonStyle {
+  let onFocus: () -> Void
 
   func makeBody(configuration: Configuration) -> some View {
-    RecentFace(label: configuration.label, isPressed: configuration.isPressed, width: width, height: height)
+    RecentRowFace(label: configuration.label, isPressed: configuration.isPressed, onFocus: onFocus)
   }
 }
 
-private struct RecentFace<Label: View>: View {
+private struct RecentRowFace<Label: View>: View {
   let label: Label
   let isPressed: Bool
-  let width: CGFloat
-  let height: CGFloat
+  let onFocus: () -> Void
 
   @Themed private var theme
   @Environment(\.isFocused) private var isFocused
@@ -279,66 +317,57 @@ private struct RecentFace<Label: View>: View {
     let hovered = isHovered || pose.contains(.hovered)
     let focused = isFocused || pose.contains(.focused)
     label
-      .overlay(alignment: .top) {
-        Palette.shade.opacity(isPressed ? 0.12 : 0).color
-          .frame(width: width, height: height)
-          .overlay {
-            Rectangle()
-              .inset(by: -(Measure.focusDistance + Measure.focusWidth))
-              .strokeBorder(Palette.sage.color, lineWidth: Measure.focusWidth)
-              .opacity(focused ? 1 : hovered ? 0.45 : 0)
-          }
+      .background {
+        ZStack(alignment: .bottom) {
+          theme.wash(isPressed ? theme.margin.pressed : theme.margin.hovered, on: Palette.margin)
+            .opacity(hovered || isPressed ? 1 : 0)
+          theme.margin.hairline.color.frame(height: 1)
+        }
+      }
+      .overlay {
+        // Inside, because the rows lie against one another.
+        RoundedRectangle.rounded(Corner.small)
+          .inset(by: 2)
+          .strokeBorder(Ground.warm.focus.color, lineWidth: Measure.focusWidth)
+          .opacity(focused ? 1 : 0)
           .allowsHitTesting(false)
       }
       .onHover { isHovered = $0 }
+      .onChange(of: isFocused) { if $1 { onFocus() } }
       .animation(theme.animation(.hover), value: hovered)
       .animation(isPressed ? nil : theme.animation(.press), value: isPressed)
   }
 }
 
-/// Where the first paper will lie: its shape let into the desk, so the window is composed before anything is in it.
-private struct PaperPlace: View {
-  let isTarget: Bool
+/// For somebody new: the made-up form, as the sheet of paper that it is.
+private struct PracticeOffer: View {
+  let picture: Image?
+  let padding: CGFloat
+  let onOpen: () -> Void
   @Themed private var theme
 
   var body: some View {
-    Rectangle()
-      .fill(Palette.shade.opacity(isTarget ? 0.1 : 0.17).color)
-      .overlay(alignment: .top) {
-        // Light falls from above, so the upper edge of a hollow is dark and the lower one is lit.
-        LinearGradient(gradient: .falloff(Palette.shade, strength: 0.34), startPoint: .top, endPoint: .bottom)
-          .frame(height: 16)
+    let words = Words.current.empty
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 5) {
+        MarginTitle(title: words.newHere, detail: "").accessibilityAddTraits(.isHeader)
+        Text(words.practiceLine)
+          .font(theme.font(.body))
+          .foregroundStyle(theme.margin.soft.color)
+          .lineSpacing(3)
+          .fixedSize(horizontal: false, vertical: true)
       }
-      .overlay(alignment: .leading) {
-        LinearGradient(gradient: .falloff(Palette.shade, strength: 0.16), startPoint: .leading, endPoint: .trailing)
-          .frame(width: 10)
-      }
-      .overlay(alignment: .bottom) { Palette.line.opacity(0.16).color.frame(height: 1).offset(y: 1) }
-      .overlay {
-        Rectangle()
-          .strokeBorder(
-            (isTarget ? Palette.sage.opacity(0.9) : Palette.line.opacity(theme.increasesContrast ? 0.4 : 0.07)).color)
-      }
-      .accessibilityHidden(true)
-  }
-}
-
-/// A calm line round the whole window while a file is held over it.
-private struct DropFrame: View {
-  /// The light goes behind the papers, so they stay as bright as they are, and the line in front.
-  let isFilled: Bool
-
-  var body: some View {
-    let shape = RoundedRectangle.rounded(Corner.tool)
-    Group {
-      if isFilled {
-        shape.fill(Palette.sage.opacity(0.07).color)
-      } else {
-        shape.strokeBorder(Palette.sage.color, lineWidth: 2)
-      }
+      .layoutPriority(1)
+      PagePicture(image: picture)
+        .aspectRatio(612 / 792, contentMode: .fit)
+        .casting(CastShadow.small)
+        .onTapGesture(perform: onOpen)
+        // The button under it says the same.
+        .accessibilityHidden(true)
+        .padding(.vertical, 20)
+      MarginButton(words.practice, kind: .outlineOnMargin, action: onOpen).layoutPriority(1)
     }
-    .padding(10)
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
+    .padding(EdgeInsets(top: padding - MarginTitle.top, leading: padding, bottom: padding, trailing: padding))
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }

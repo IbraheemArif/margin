@@ -136,7 +136,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The line lies inside the window, is high enough to hit, and moves nothing", arguments: [1, 1.45])
+  @Test("The offer lies inside the window, is high enough to hit, and moves nothing", arguments: [1, 1.45])
   func practiceLineInSmallWindow(textScale: CGFloat) async throws {
     let recent = RecentDocument(id: "1", name: "Statement", status: "Sent", image: nil)
     try await Desk.onRunLoop {
@@ -165,7 +165,7 @@ extension WindowTests {
         let open = Words.current.empty.open
         let button = try #require(Hand.frame(of: open, in: bare))
         #expect(CGRect(origin: .zero, size: size).insetBy(dx: 20, dy: 20).contains(line), "\(line)")
-        #expect(line.height >= 28 && line.minY > button.maxY)
+        #expect(line.height >= 28 && line.minX > size.width / 2 && button.maxX < size.width / 2)
         #expect(Hand.frame(of: open, in: used) == button)
         #expect(Hand.frame(of: self.line, in: used) == nil)
       }

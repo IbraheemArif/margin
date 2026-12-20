@@ -28,7 +28,7 @@ extension Words {
       sideHelp: { ($1 ? "Hide the " : "Show the ") + $0.lowercased() },
       view: "View", viewHelp: "How the pages are shown", print: "Print", save: "Save…",
       saveHelp: "Save a copy. Your PDF stays as it is"),
-    tray: Tray(
+    tools: Tools(
       tools: "Tools",
       names: {
         switch $0 {
@@ -316,7 +316,7 @@ extension Words {
       usual: "Good",
       forPrint: "For printing",
       inFolder: { "\($0) pictures, in a folder with this name." }),
-    cards: Cards(
+    card: Card(
       look: "Look", goTo: "Find your way",
       scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",
       titles: {
@@ -468,14 +468,15 @@ extension Words {
       open: "Open"),
     empty: Empty(
       headline: ["What needs", "doing?"],
-      explanation: "Open a PDF, or drop one anywhere in this window. A photo of a page works too.",
+      explanation: "Drop a PDF here. A photo of a page works too.",
       open: "Open a PDF",
       openKey: "⌘O",
+      newHere: "New here?",
+      practiceLine: "This library card is made up. Fill it in, sign it and black something out.",
       practice: "Try it on a made-up form",
       drop: "Let go to open it.",
       opening: { "Opening \($0)" },
-      recents: "Recent documents",
-      emptyPlace: "Drop a PDF here"),
+      recents: "Go on with"),
     practice: .english,
     details: Details(
       title: "Your details.",

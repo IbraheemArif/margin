@@ -48,7 +48,7 @@ public struct LabelsBar: View {
         choice(words.position, labels.position, PageLabels.Position.allCases, words.positions) { labels.position = $0 }
         choice(words.style, labels.style, PageLabels.Style.allCases, { words.styles($0, pages) }) { labels.style = $0 }
       case .watermark:
-        TextField(words.word, text: $labels.word, prompt: Text(words.word).foregroundStyle(theme.softOnMargin.color))
+        TextField(words.word, text: $labels.word, prompt: Text(words.word).foregroundStyle(theme.softOnRaised.color))
           .textFieldStyle(.plain)
           .font(theme.font(.body))
           .foregroundStyle(theme.text.color)

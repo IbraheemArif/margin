@@ -31,7 +31,7 @@ extension WindowTests {
       let frame = desk.hand.window.frame
       desk.doubleClick(CGPoint(x: send.midX, y: send.midY))
       #expect(desk.model.sheet != nil && desk.hand.window.frame == frame)
-      // A click beside the slip that is meant as one closes it.
+      // A click beside the last look that is meant as one closes it.
       let beside = CGPoint(x: 300, y: 700)
       desk.hand.settle(NSEvent.doubleClickInterval)
       desk.hand.click(beside)
@@ -460,6 +460,34 @@ extension WindowTests {
       window.performClose(nil)
       settle()
       #expect(!window.isVisible && !settings.state.isSigning && !settings.state.hasInk)
+    }
+  }
+
+  @Test("What was open before lies in the folder as rows, opens with one press, and scrolls if there is much of it")
+  func recentRows() async throws {
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .samples(), size: Measure.smallestWindow)
+      defer { hand.close() }
+      var opened: [String] = []
+      hand.controller.onOpenRecent = { id, _ in opened.append(id) }
+      hand.controller.state.recents = (1...10).map {
+        RecentDocument(id: "\($0)", name: "Letter \($0)", status: "Opened today", image: nil)
+      }
+      hand.settle(0.4)
+      let first = try #require(hand.frame(of: "Letter 1"))
+      let second = try #require(hand.frame(of: "Letter 2"))
+      let open = try #require(hand.frame(of: Words.current.empty.open))
+      #expect(first.minX > open.maxX && second.minY == first.maxY && first.height >= 44)
+      hand.click(CGPoint(x: second.maxX - 20, y: second.midY))
+      #expect(hand.wait { opened == ["2"] })
+      // The last one is there as well, and comes into view.
+      let before = first.minY
+      hand.wheel(40, at: CGPoint(x: first.midX, y: first.midY))
+      hand.settle(0.5)
+      let last = try #require(hand.frame(of: "Letter 10"))
+      #expect(last.maxY < Measure.smallestWindow.height - 28 && last.minY > before, "\(last)")
+      hand.click(CGPoint(x: last.midX, y: last.midY))
+      #expect(hand.wait { opened == ["2", "10"] })
     }
   }
 }

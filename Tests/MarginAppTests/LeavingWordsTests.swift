@@ -9,11 +9,11 @@ import Testing
 
 /// A name that is blacked out in one place and left in another, and what the margin calls it.
 extension WindowTests {
-  /// The rows of the slip once it has something to say.
-  private func slip(_ desk: Desk) throws -> (rows: [LookRow], message: String, canSend: Bool) {
+  /// The rows of the last look once it has something to say.
+  private func lastLook(_ desk: Desk) throws -> (rows: [LookRow], message: String, canSend: Bool) {
     #expect(desk.hand.wait(40) { desk.model.sheet != .lastLook(.working) })
     guard case .lastLook(let state) = desk.model.sheet else {
-      Issue.record("there is no slip")
+      Issue.record("there is no last look")
       return ([], "", false)
     }
     switch state {
@@ -34,11 +34,11 @@ extension WindowTests {
       desk.model.message = nil
       desk.model.sign(.blank(BlankPlace(page: desk.pages[1].id, blank: "tenant")))
       desk.hand.command("s", .shift)
-      let slip = try slip(desk)
+      let look = try lastLook(desk)
       #expect(
-        slip.canSend && slip.rows.contains(LookRow("Also written", "Page 2", needsLook: true)))
+        look.canSend && look.rows.contains(LookRow("Also written", "Page 2", needsLook: true)))
       #expect(
-        slip.message == "“Nora Ellis” is blacked out, but page 2 still says it. "
+        look.message == "“Nora Ellis” is blacked out, but page 2 still says it. "
           + "Go back to cover it there too, or leave it.")
       let copy = try #require(desk.model.copyToSend)
       #expect(copy.report.alsoWritten.map(\.page) == [2])
@@ -56,7 +56,7 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.model.message != nil })
       desk.model.answerMessage()
       desk.hand.command("s", .shift)
-      let second = try self.slip(desk)
+      let second = try self.lastLook(desk)
       #expect(!second.rows.contains { $0.label == "Also written" } && second.canSend)
     }
   }
@@ -71,10 +71,10 @@ extension WindowTests {
       desk.hand.drag(from: desk.hand.onPage(0, 75, 290), to: desk.hand.onPage(0, 190, 290))
       #expect(desk.marks().last?.blackout?.text == "4471 0092 8835")
       desk.hand.command("s")
-      let slip = try slip(desk)
+      let look = try lastLook(desk)
       #expect(
-        slip.canSend && slip.rows.contains(LookRow("Also written", "Page 1", needsLook: true)))
-      #expect(slip.message.hasPrefix("“4471 0092 8835” is blacked out, but page 1 still says it."))
+        look.canSend && look.rows.contains(LookRow("Also written", "Page 1", needsLook: true)))
+      #expect(look.message.hasPrefix("“4471 0092 8835” is blacked out, but page 1 still says it."))
     }
   }
 
@@ -85,9 +85,9 @@ extension WindowTests {
       #expect(desk.hand.choose("Save 2 Pages as PDF…"))
       #expect(
         desk.model.aim == .save && desk.model.outgoingName == "Rental agreement, pages 2 and 3")
-      let slip = try slip(desk)
-      #expect(slip.rows.first == LookRow("Pages", "2 of 3") && slip.canSend)
-      #expect(slip.message == "One thing left. You can still save it.")
+      let look = try lastLook(desk)
+      #expect(look.rows.first == LookRow("Pages", "2 of 3") && look.canSend)
+      #expect(look.message == "One thing left. You can still save it.")
       let place = desk.files.folder.appending(path: "Part.pdf")
       desk.model.save(to: place)
       let copy = try #require(PDFDocument(url: place))
@@ -95,7 +95,7 @@ extension WindowTests {
       #expect(desk.model.sentAt == nil && desk.pages.count == 3)
       // Afterwards everything is sent again.
       desk.hand.command("s")
-      #expect(try self.slip(desk).rows.first == LookRow("Pages", "3"))
+      #expect(try self.lastLook(desk).rows.first == LookRow("Pages", "3"))
       desk.model.save(to: desk.files.folder.appending(path: "All.pdf"))
       #expect(desk.model.sentAt == nil && desk.model.sheet == nil, "nor is saving all of it")
     }

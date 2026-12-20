@@ -9,7 +9,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Ink, black, text and signatures appear only while a button is pressed, or where one was clicked. Moving the pointer or resting a finger does nothing.
 - The pointer is never hidden, held or moved. The one exception is writing a signature with a finger, which has to be chosen, and it lasts only while the finger is down.
 - The page moves by itself only to show something that can't be seen, after the person went there. Undo, the arrow keys, notes and typing leave it alone as long as the place is in view, and a click on the paper never moves it. While the paper still glides, what counts is where it will be. Another tool never moves it either, because the toolbar is as high with each of them.
-- The size of the pages changes only when someone zooms, or with the window if they chose to fit. Turning or adding a page doesn't change it.
+- A large window opens a document so large that a whole page is seen. From then on the size of the pages changes only when someone zooms, or with the window if they chose to fit. Turning or adding a page doesn't change it.
 - Whether there is a scroll bar all the time is up to the settings of the Mac. If there is, it has a place of its own and doesn't come and go.
 - What is put on the page is exactly what was typed or drawn. Guesses by macOS are never written in. What there is no room for is refused and said, and never cut off.
 
@@ -24,7 +24,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
 - A file that takes a moment to open, because its disk sleeps or it is very large, can be left with *Cancel* or Escape. What is open otherwise stays as it is.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
-- As long as there are no recent documents, the empty window also offers a made-up form to try things on, and the Help menu always does. It is drawn on this Mac when it is first asked for, and from then on it is a document like any other, with the work that was done on it. *Forget everything* deletes it too, unless a window still shows it afterwards.
+- As long as there are no recent documents, the empty window offers a made-up form to try things on in their place, and the Help menu always does. It is drawn on this Mac when it is first asked for, and from then on it is a document like any other, with the work that was done on it. *Forget everything* deletes it too, unless a window still shows it afterwards.
 
 ## The hand
 
@@ -75,7 +75,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Whatever is in the title bar, in the toolbar and on the card is in the menus too, with the same key, and works only when it does there. The menus have more: what is only for the keyboard, or only for something that is selected.
 - Undo and Redo in the bar are those of the menu. They name the step in their tooltips, are dimmed when there is none, and are about the letters of a field while somebody types in one.
 - Between the controls of both bars the window can be taken hold of and moved.
-- Without a document there is only the title bar.
+- Without a document there is only the title bar, and the folder under it. A press on one of the documents in it opens that with the work on it, and a file can be let go of anywhere in the window. If its file is gone, a message says so, and one can show where it is or forget the work.
 - The sign *View* opens a card with every way to look at the pages, with a few words on what each of them means. A press beside it closes it and does nothing else, and then the pointer is the paper's again.
 - While the card is open the keys are for it, and the keyboard stays where it was. The arrows go up and down a column and over to the next one, and Tab goes through everything. What can't be chosen now is passed over. Return and Space choose, as a click does. Escape closes it. Keys that mean nothing on the card close it and do nothing else, and a key of the menu bar closes it and does what it says.
 - The pointer and the keys share one light on the card, and whichever moved last has it. If it was opened with the keys it begins with its first item lit. With the pointer nothing is lit until it is on something, or until an arrow is pressed.
@@ -119,13 +119,13 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - The same word always means the same thing. *Kept* is what stays on this Mac. *Copy* is the file that goes out. *Held back* is what isn't in it.
 - A message says what happened, can be closed, and goes when its reason is gone. Once it is closed, going to another window and back doesn't bring it back. Its button never does something to a page that looks different by now. One that asks for something is seen again after a newer one. One that offers Undo is about a single step, and goes as soon as that step isn't the next one to be taken back.
 - There is one offer to cover the same elsewhere, for everything that is blacked out. Once it is closed only new places are offered, and all of them again to someone who goes back from the last look because of them.
-- What goes wrong with a copy is said on the slip it is on, with the copy still there.
+- What goes wrong with a copy is said in its last look, with the copy still there.
 - *Sent* is a document that was handed over to be sent, and only until something on it changes. Saving isn't sending.
 - What someone did on a PDF is there when they open it again, or the app says why not. If it isn't sure whose work it is, it asks, shows nothing of it, and asks again the next time if nobody answered.
 - Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
 - What can't be done is said when it is asked for, and not at the end of the work. Find also finds what was written on the pages here. Scans are read while it looks, and what is found comes as it is read. If nothing is found, it says which pages are scans, because a word that is hard to read can be missed. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
-- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password. In a low window its rows scroll, and its buttons are always there.
+- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password. In a low window its rows scroll, and its buttons are always there. It lies beside the pages that go out, in the place of the margin, and a press beside it is the way back, like *Close* and Escape.
 
 ## Blanks and links
 
@@ -142,6 +142,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - What was written stands there in a handwriting, so that nobody takes it for something on the page.
 - A press on the bare margin begins a note at that height. One that says nothing is gone again.
 - Notes are for the person alone. They are kept with the rest of the work, and are never drawn, printed or in a copy. That is said once in each document.
+- While one is being written the window can get another size. The lines go with the margin, and the caret stays where it was.
 
 ## Finding one's way
 
@@ -202,7 +203,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - The window for saving offers a smaller file, a password, and pictures in place of a PDF. All of them are made from the copy that the last look has passed.
 - A smaller file has smaller pictures, and its words and lines stay as they are. How large it will be is said before anyone decides, and if it can't get smaller, that is said as well.
-- Saving can take a moment then. The slip says so, can be left meanwhile, and goes by itself only if it is still there. That a file couldn't be saved is always said: on the slip, or once that is gone as a question that stays until somebody answers it. *Try again* makes another last look if the pages have changed since. A window that is closed, and the app when it quits, wait for a file that is being written, and stay if it couldn't be.
+- Saving can take a moment then. The last look says so, can be left meanwhile, and goes by itself only if it is still there. That a file couldn't be saved is always said: in the last look, or once that is gone as a question that stays until somebody answers it. *Try again* makes another last look if the pages have changed since. A window that is closed, and the app when it quits, wait for a file that is being written, and stay if it couldn't be.
 - A password is typed twice, because nobody sees what they type, and nothing is saved while the two differ. It is kept nowhere. The file is opened with it once before it is saved, to be sure that it works.
 - Several pictures go into a folder. A folder that is there already is never replaced, and nothing in it is written over. All of them get there, or none.
 

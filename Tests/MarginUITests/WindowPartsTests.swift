@@ -134,13 +134,13 @@ struct WindowPartsTests {
     }
   }
 
-  @Test("The large button of the slip is what the person came for")
+  @Test("The large button of the last look is what the person came for")
   func aim() {
     func sizes(_ aim: LastLook.Aim) -> CGSize {
       let look = LastLook(
         state: .ready([]), aim: aim, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
       return NSHostingView(rootView: look).fittingSize
     }
-    #expect(sizes(.send) == sizes(.save), "the slip itself stays as it is")
+    #expect(sizes(.send) == sizes(.save), "the list itself stays as it is")
   }
 }

@@ -6,19 +6,20 @@ extension Words {
     help: "Help",
     tools: Help.Page(
       name: "Tools", title: "The tools.",
-      explanation: "Press a letter to pick one up, and Escape to put it down."),
+      explanation: "All of them stand over the page. Press one, or its letter, and Escape to put it down."),
     about: { tool in
       switch tool {
-      case .select: "Nothing in hand. Click anything to move it, and drag over words to select them."
       case .fill:
-        "Tab goes to what waits next, and Return to the next blank. Where none was found, click to make one. The small "
-          + "cross beside a note says that a blank isn’t needed."
+        "Click a blank and type. Tab goes to what waits next, and Return to the next blank. Where none was found, click to "
+          + "make one."
       case .text:
         "Click anywhere and type on the page itself. It looks like the print beside it until you choose otherwise."
       case .sign: "Draw your name once. After that, a click on a line puts it there, and a drag moves it."
       case .date:
         "Click a blank, and today’s date is in it the way the form asks for it. It can go anywhere else as well."
-      case .highlight: "Drag over words. It takes whole words, also if you begin a little beside them."
+      case .highlight:
+        "Drag over words. It takes whole words, also if you begin a little beside them. Words you selected first are "
+          + "highlighted at once."
       case .note:
         "Drag over words, or click beside them, and write. What you write is for you alone, and never in a copy."
       case .draw:
@@ -26,49 +27,85 @@ extension Words {
       case .shapes: "Arrows, boxes, circles and more, as clean as if they were printed. They can be dashed or filled."
       case .stamp: "Paid, approved, draft and others. Click where it should go."
       case .editText:
-        "Click a printed line and type. It keeps its font and its size, and the old words are gone from the copy. A scan "
-          + "has no letters that could be changed."
+        "Click a printed line and type. It keeps its font and its size, and the old words are gone from the copy. On a "
+          + "scan the new words are in a plain font."
       case .whiteOut:
         "Covers anything in the colour of the paper, to write something else there. What was there isn’t in the copy."
       case .blackOut:
         "Click a word, or drag over words or any part of a page. What is under the black isn’t in the copy."
       case .findPrivate:
-        "Looks for names and numbers on all pages, and shows you each one first. Then black out all of them."
+        "Looks for names and numbers on all pages, and lists each one beside the page. Look through them, and then black "
+          + "them out together."
+      case .select: "Nothing in hand. Click anything to move it, and drag over words to select them."
       }
     },
-    margin: Help.Page(
-      name: "The margin", title: "The margin.",
-      explanation: "Each note stands level with the place on the page that it is about.",
+    aboutYours:
+      "Opens what you saved: your details, signatures, today’s date and stamps. Drag one onto the page, or click "
+      + "it and then the place.",
+    pages: Help.Page(
+      name: "Pages", title: "The pages.",
+      explanation: "They stand at the left. Click one to go there, and drag one to move it.",
       parts: [
         Help.Part(
+          name: "Turn, hold back, delete",
+          text: "Point at a page, and its three signs are there. ⌘ and a click chooses several. Undo brings everything "
+            + "back."),
+        Help.Part(
+          name: "Add pages",
+          text: "Press Add under the last page, or drag a PDF or a photo between two pages."),
+        Help.Part(
+          name: "Stays here",
+          text: "Drag a page to this place, and it isn’t in the copy. Drag it back whenever you like."),
+        Help.Part(
+          name: "Crop and more",
+          text: "At the foot are Turn, Delete and Crop. Under More you can straighten a scan, add page numbers or a "
+            + "watermark, and split the file."),
+        Help.Part(
+          name: "More room for the page",
+          text: "The first sign in the title bar hides the pages, and the one beside Print hides the margin."),
+      ]),
+    margin: Help.Page(
+      name: "The margin", title: "The margin.",
+      explanation: "The sheet beside the page. It says how things stand, and is yours alone.",
+      parts: [
+        Help.Part(
+          name: "What to do next",
+          text:
+            "It stands at the top. Fill in all puts your saved details into the blanks they fit, and Sign puts your "
+            + "name on the lines."),
+        Help.Part(
           name: "What still needs you",
-          text: "Blanks and lines to sign. Click a note to go there, or press Tab to take one after the other."),
+          text: "Each blank has a note level with it. Click one to go there. The small cross says that a blank isn’t "
+            + "needed."),
         Help.Part(
           name: "Your details",
           text:
-            "When a blank asks for your name or address, the margin offers it. Press Use, or Fill in all. While you "
-            + "type something new, Save keeps it for the next form."),
+            "When a blank asks for your name or address, its note offers it. Press Use. While you type something new, Save "
+            + "keeps it for the next form."),
         Help.Part(
           name: "Your notes",
-          text: "Select words and press N, or click the bare margin, and write. What you write there is for you alone, "
-            + "and never in a copy."),
-        Help.Part(
-          name: "What is held back",
           text:
-            "Everything you black out waits here. Press Put back, and it is as it was. Pages that aren’t in the copy lie "
-            + "under the others, in the place called Stays here."),
+            "Select words and press N, or click the bare margin, and write. What you write there is never in a copy."),
+        Help.Part(
+          name: "What is blacked out",
+          text: "Every black area has a note with its words. Press Put back, and it is as it was."),
       ]),
     sending: Help.Page(
-      name: "Sending", title: "Sending.",
+      name: "Sending", title: "Saving and sending.",
       explanation: "Your PDF is never changed. What goes out is always a new copy.",
       parts: [
         Help.Part(
-          name: "One last look",
-          text: "Before a copy can leave, it is opened again and read back to you. If it isn’t what you asked for, it "
-            + "isn’t sent, saved or printed."),
+          name: "Your work is kept",
+          text: "You don’t have to save it. Quit whenever you like, and the next time everything is where it was."),
         Help.Part(
-          name: "Send, save or print",
-          text: "All three use the same kind of copy. Pages you held back aren’t in it, and black areas are black."),
+          name: "One last look",
+          text:
+            "Press Send a copy, Save… or Print. The copy is opened again and read back to you beside the page. If it "
+            + "isn’t what you asked for, it isn’t sent, saved or printed."),
+        Help.Part(
+          name: "Under another name, or smaller",
+          text: "With Save… you choose the name. The copy can also be made smaller, locked with a password or saved as "
+            + "pictures."),
         Help.Part(
           name: "Blacked out means gone",
           text:
@@ -109,7 +146,7 @@ extension Words {
       HelpKeyGroup(
         "Pages at the left",
         [
-          HelpKey("Choose a row of pages", "⇧ click"), HelpKey("Add a page, or take it away", "⌘ click"),
+          HelpKey("Choose a row of pages", "⇧ click"), HelpKey("Choose one more, or let go of it", "⌘ click"),
           HelpKey("Go from page to page", "↑ ↓"), HelpKey("Choose them on the way", "⇧ ↑ ↓"),
           HelpKey("Move pages", "⌥ ↑ ↓"), HelpKey("Hold back", "⌫"),
         ]),

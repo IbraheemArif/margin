@@ -12,7 +12,8 @@ public enum Measure {
 
   /// The margin in a usual window. How wide it is in this one says `DeskLayout`, and the views are told.
   public static let margin: CGFloat = 296
-  public static func margin(in window: CGSize) -> CGFloat { isLarge(window) ? 400 : margin }
+  public static func margin(in window: CGSize) -> CGFloat { margin(isLarge: isLarge(window)) }
+  static func margin(isLarge: Bool) -> CGFloat { isLarge ? 400 : margin }
   /// From the foot of the margin to that of the window.
   public static let marginFoot: CGFloat = 24
   /// The small arrows cross the edge of the paper by this much. `MarginColumn` is this much wider than the margin.
@@ -97,5 +98,10 @@ extension Shape where Self == UnevenRoundedRectangle {
   /// The same for a sheet that lies against something at its left.
   static func roundedAtRight(_ corner: CGFloat) -> UnevenRoundedRectangle {
     UnevenRoundedRectangle(bottomTrailingRadius: corner, topTrailingRadius: corner, style: .continuous)
+  }
+
+  /// And for one with something at its right.
+  static func roundedAtLeft(_ corner: CGFloat) -> UnevenRoundedRectangle {
+    UnevenRoundedRectangle(topLeadingRadius: corner, bottomLeadingRadius: corner, style: .continuous)
   }
 }

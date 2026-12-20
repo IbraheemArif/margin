@@ -200,7 +200,7 @@ extension WindowTests {
         })
       desk.hand.settle(0.5)
       #expect(desk.hand.press("Close"))
-      // But whoever goes back from the slip for it finds all of it.
+      // But whoever goes back from the last look for it finds all of it.
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(40) { desk.model.copyToSend != nil })
       #expect(desk.hand.press("Go back"))

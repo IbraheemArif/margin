@@ -6,9 +6,20 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 The first version for other people.
 
+### The window
+
+- **Every tool is in sight, with its name**, in a toolbar over the page. Its colours and sizes stand beside it or right under it, never over the paper.
+- **Put today's date** on a line, or anywhere else, with two clicks. *Yours* opens your saved details, signatures and stamps, to drag onto the page.
+- **Correct a printed line** with a click on it, also on a scan.
+- **Turn, hold back or delete a page** with the signs on its preview, and drag pages to *Stays here* to keep them out of the copy.
+- **The margin says what to do next** and has the button for it. It is there when it has something to say, and gives its room to the page when it hasn't. You can open and close it yourself.
+- **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
+- **Look at the pages and at what is in the copy side by side** before you send it.
+- **Go on where you left off:** what you opened last is listed with its first page and how it stands.
+- **A large screen is used:** larger previews and signs, a wider margin, and a page opens so large that you see all of it.
+
 ### What it does
 
-- **Every tool in sight, with its name**, in a toolbar over the page. What the one in hand can be told stands beside it or right under it, never over the paper.
 - **Reading.** One long sheet, one page at a time, a grid of all pages, dark paper, contents, bookmarks, links and a magnifier. Words or whole pages can be read aloud.
 - **Notes in the margin** beside the words they are about, with your highlights and other people's comments in one list.
 - **Scans** can be searched, selected and copied from. They are read on your Mac, and crooked ones can be straightened.
@@ -17,7 +28,7 @@ The first version for other people.
 - **Drawing, typing, stamps, page numbers and a watermark**, and changing words that are printed on the page: click a line with *Edit text* and type.
 - **Blacking out** that takes away what is underneath, one word at a time or everything of one kind. If the same thing is written elsewhere, it offers to cover that too.
 - **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, split one, and compare two versions.
-- **The margin** beside the paper lists what still needs you and what you are not sending.
+- **The margin** beside the paper lists what still needs you and what you blacked out.
 - **One last look.** Every copy is opened again and read back to you before it can go anywhere. It can be made smaller, locked with a password or saved as pictures.
 - **A made-up form to try it on**, for whoever has nothing harmless at hand.
 - Your work is kept encrypted on your Mac, apart from your PDFs, which are never changed.

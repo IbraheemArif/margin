@@ -88,6 +88,7 @@ final class DocumentStage: NSView {
     left = stripWidth + (open.yours ? SavedColumn.width : 0)
     let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
+    if desk.place.left != left { desk.place.left = left }
     if left != before { desk.roomChanged(by: before - left) }
     desk.giveMargin(open.margin, width: Measure.margin(in: window?.contentView?.bounds.size ?? bounds.size))
     strip.frame = CGRect(x: 0, y: 0, width: size.strip, height: bounds.height)

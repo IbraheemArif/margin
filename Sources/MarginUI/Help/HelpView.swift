@@ -27,7 +27,7 @@ public struct HelpKeyGroup: Identifiable, Equatable, Sendable {
 }
 
 public enum HelpSection: String, CaseIterable, Identifiable, Sendable {
-  case tools, margin, sending, keys
+  case tools, pages, margin, sending, keys
 
   public var id: Self { self }
 
@@ -35,6 +35,7 @@ public enum HelpSection: String, CaseIterable, Identifiable, Sendable {
     let words = Words.current.help
     return switch self {
     case .tools: words.tools
+    case .pages: words.pages
     case .margin: words.margin
     case .sending: words.sending
     case .keys: words.keys
@@ -42,7 +43,7 @@ public enum HelpSection: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
-/// What the app can do, on four short pages.
+/// What the app can do, on a few short pages.
 public struct HelpView: View {
   public static let size = CGSize(width: 760, height: 560)
 
@@ -105,8 +106,8 @@ public struct HelpView: View {
         VStack(alignment: .leading, spacing: 0) {
           switch section {
           case .tools:
-            ForEach(ToolbarTool.allCases) { HelpToolRow(tool: $0) }
-          case .margin, .sending:
+            ForEach(Self.places, id: \.self) { HelpToolRow(place: $0) }
+          case .pages, .margin, .sending:
             ForEach(section.words.parts, id: \.name) { PartRow(part: $0) }
           case .keys:
             ForEach(allKeys) { KeyList(group: $0) }
@@ -120,6 +121,9 @@ public struct HelpView: View {
       .scrollIndicators(section == .keys ? .automatic : .never)
     }
   }
+
+  /// Select comes last: it is what is in hand when nothing else is.
+  private static let places = ToolbarPlace.all.dropFirst() + ToolbarPlace.all.prefix(1)
 
   private var allKeys: [HelpKeyGroup] {
     let words = Words.current.help
@@ -176,18 +180,23 @@ private struct HelpRow<Leading: View, Trailing: View>: View {
 }
 
 private struct HelpToolRow: View {
-  let tool: ToolbarTool
+  let place: ToolbarPlace
 
   var body: some View {
     let words = Words.current
-    let key = tool.key.map { String($0).uppercased() }
-    HelpRow(name: tool.name, text: words.help.about(tool)) {
-      Icon(tool.icon, size: 20).foregroundStyle(Palette.ink.color)
+    let (about, letter) =
+      switch place {
+      case .tool(let tool): (words.help.about(tool), tool.key)
+      case .yours: (words.help.aboutYours, nil)
+      }
+    let key = letter.map { String($0).uppercased() }
+    HelpRow(name: place.name, text: about) {
+      Icon(place.icon, size: 20).foregroundStyle(Palette.ink.color)
     } trailing: {
       if let key { KeyCap(key: key) }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(tool.name). \(words.help.about(tool))")
+    .accessibilityLabel("\(place.name). \(about)")
     .accessibilityValue(key.map(words.help.spoken) ?? "")
     .accessibilityAddTraits(.isStaticText)
   }

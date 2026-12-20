@@ -66,10 +66,7 @@ extension Pictures {
     let hand = openAgreement()
     hand.scroll(342)
     hand.waitUntilSharp()
-    hand.type("d")
-    var options = hand.model.options
-    options.draw.shape = .highlighter
-    hand.model.setOptions(options)
+    hand.type("h")
     hand.drag(from: hand.onPage(0, 192, 526), to: hand.onPage(0, 134, 539))
     hand.drag(from: hand.onPage(0, 190, 392), to: hand.onPage(0, 300, 392))
     hand.click(hand.onPage(0, 200, 526))

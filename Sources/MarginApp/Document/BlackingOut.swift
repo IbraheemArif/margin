@@ -268,7 +268,7 @@ extension DocumentModel {
     }
   }
 
-  /// Someone went back from a slip that says what is still written somewhere. All of that is offered
+  /// Someone went back from a last look that says what is still written somewhere. All of that is offered
   /// again, whatever became of it before, also if it was never offered in this window.
   func offerAgain(after copy: CheckedCopy) {
     let left = Set(copy.report.alsoWritten.map(\.text).filter(tells))

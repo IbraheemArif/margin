@@ -10,7 +10,9 @@ struct Board<Content: View>: View {
     VStack(alignment: .leading, spacing: 28) { content }
       .padding(36)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(ground == .green ? Palette.tray.color : ground == .warm ? Palette.margin.color : Palette.paper.color)
+      .background(
+        ground == .green ? Palette.raised.color : ground == .warm ? Palette.margin.color : Palette.paper.color
+      )
       .environment(\.colorScheme, ground == .green ? .dark : .light)
   }
 }
@@ -30,7 +32,7 @@ struct Sample<Content: View>: View {
     VStack(alignment: .leading, spacing: 12) {
       Text(name)
         .font(.system(size: 11))
-        .foregroundStyle((ground == .green ? Palette.softOnMargin : Palette.paperSoft).color)
+        .foregroundStyle((ground == .green ? Palette.softOnRaised : Palette.paperSoft).color)
       content
     }
   }

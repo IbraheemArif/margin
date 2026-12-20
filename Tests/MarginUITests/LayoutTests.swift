@@ -133,30 +133,19 @@ struct LayoutTests {
     #expect(ZoomScale.percent(1.127) == "113%")
   }
 
-  @Test("The empty window is the drawing at its size")
-  func emptyDrawn() {
-    let page: CGFloat = 792 / 612
-    let layout = EmptyLayout(size: CGSize(width: 1440, height: 848), aspects: [page, page, page])
-    #expect(layout.scale == 1)
-    #expect(layout.headline == CGPoint(x: 96, y: 216))
-    #expect(layout.papers.map(\.minX) == [886, 636, 1212])
-    #expect(layout.papers.map(\.width) == [300, 224, 188])
-    #expect(layout.papers.allSatisfy { $0.maxY == 604 })
-  }
-
-  @Test(
-    "The empty window keeps everything inside and apart",
-    arguments: [(900, 548), (1100, 700), (1440, 848), (1920, 1028), (900, 1200), (2560, 1388)])
-  func emptySizes(width: Int, height: Int) {
-    let size = CGSize(width: width, height: height)
-    let layout = EmptyLayout(size: size, aspects: [1.3, 2.5, 0.7])
-    for paper in layout.papers {
-      #expect(CGRect(origin: .zero, size: size).contains(paper))
-      #expect(paper.minX >= layout.headline.x + layout.textWidth)
+  @Test("The folder keeps some of the desk round it, and is larger in a large window")
+  func folder() {
+    func folder(_ width: CGFloat, _ height: CGFloat) -> FolderLayout {
+      FolderLayout(in: CGSize(width: width, height: height - Measure.bar))
     }
-    let across = layout.papers.sorted { $0.minX < $1.minX }
-    for (a, b) in zip(across, across.dropFirst()) { #expect(b.minX > a.maxX + 10) }
-    #expect(layout.textWidth > 200)
+    #expect(folder(1440, 900).frame.size == CGSize(width: 1040, height: 640) && !folder(1440, 900).isLarge)
+    #expect(folder(2505, 1303).frame.size == CGSize(width: 1560, height: 920) && folder(2505, 1303).isLarge)
+    for (width, height) in [(900.0, 600.0), (900, 1200), (1440, 900), (1749, 979), (1750, 980), (2505, 1303)] {
+      let layout = folder(width, height)
+      let room = CGRect(x: 0, y: 0, width: width, height: height - Measure.bar)
+      #expect(room.insetBy(dx: 28, dy: 28).contains(layout.frame), "\(layout.frame) in \(width)")
+      #expect(abs(layout.frame.midX - width / 2) <= 1 && layout.headline > 0.6 && layout.padding >= 36)
+    }
   }
 
   @Test("Pages that stay lie one under the other, each in its own shape, with room for the tilt")
@@ -218,10 +207,10 @@ struct LayoutTests {
     let words = Words.english
     let items = ["lens", "dark", "width", "contents", "notes", "goTo"]
     let inWindow =
-      items.compactMap(words.cards.titles) + ToolbarTool.allCases.map(words.tray.names) + [
+      items.compactMap(words.card.titles) + ToolbarTool.allCases.map(words.tools.names) + [
         words.look.save, words.hiding.hide(2), words.splitting.splitAnyway, words.labels.numbers,
         words.index.addBookmark, words.index.removeBookmark, words.pages.blank, words.pages.fromFile,
-        words.margin.editDetails, words.tray.moreFonts,
+        words.margin.editDetails, words.tools.moreFonts,
       ]
     #expect(inWindow.count == items.count + 14 + 10)
     for title in inWindow { #expect(title.dropFirst().allSatisfy { !$0.isUppercase }, "\(title)") }

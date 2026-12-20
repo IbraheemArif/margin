@@ -188,8 +188,13 @@ struct MarginPart: View {
     }
     .padding(.top, place.paperTop)
     .padding(.bottom, Measure.marginFoot)
+    // The last look lies in its place. It goes once that has come, and is there again before that goes.
+    .opacity(isCovered ? 0 : 1)
+    .animation(isCovered ? .linear(duration: 0.01).delay(Motion.slip.seconds) : nil, value: isCovered)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
+
+  private var isCovered: Bool { model.sheet?.isLook == true }
 
   private func notes(_ scroll: CGFloat) -> some View {
     MarginColumn(

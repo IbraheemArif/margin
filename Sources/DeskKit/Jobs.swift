@@ -130,7 +130,7 @@ public final class Job {
     hand.command("s")
     // A short document can be ready by the time anyone looks.
     let isOpen = if case .lastLook = hand.model.sheet { true } else { false }
-    check("the slip opens at once", isOpen)
+    check("the last look opens at once", isOpen)
     check("the copy is made and read back", hand.wait(40) { hand.model.copyToSend != nil })
     if case .lastLook(.ready(let rows)) = hand.model.sheet {
       for row in rows { say("          \(row.label): \(row.value)") }

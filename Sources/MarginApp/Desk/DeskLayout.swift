@@ -234,8 +234,8 @@ public struct DeskLayout: Equatable, Sendable {
 
 /// How large the pages are shown.
 public enum ZoomRule: Equatable, Sendable {
-  /// Comfortable to read, and never wider than the window. A document is opened like this, and then
-  /// keeps its size.
+  /// Comfortable to read, and never wider than the window. A large window shows all of a page if that is larger still. A
+  /// document is opened like this, and then keeps its size.
   case opening
   case width
   /// One page at a time.
@@ -244,18 +244,32 @@ public enum ZoomRule: Equatable, Sendable {
 
   /// The width of a letter-size page in the drawings.
   static let comfortable: CGFloat = 690
+  /// Larger than this a page isn't opened, however large the window is.
+  static let largestOpening: CGFloat = 1.5
 
   /// - Parameters:
   ///   - widest: Of all pages that lie side by side, together.
   ///   - margin: The room that the margin takes.
-  public func zoom(widest: CGFloat, page: CGSize, viewport: CGSize, margin: CGFloat = Measure.margin) -> CGFloat {
-    let room = max(viewport.width - margin - DeskLayout.leastDesk, 80)
-    let fit = room / max(widest, 1)
+  ///   - largeMargin: How wide it is in a large window, open or not. Nil in a usual one.
+  public func zoom(
+    widest: CGFloat, page: CGSize, viewport: CGSize, margin: CGFloat = Measure.margin, largeMargin: CGFloat? = nil
+  ) -> CGFloat {
+    func fitting(beside margin: CGFloat) -> CGFloat {
+      max(viewport.width - margin - DeskLayout.leastDesk, 80) / max(widest, 1)
+    }
+    let fit = fitting(beside: margin)
+    let whole = max(viewport.height - 48, 80) / max(page.height, 1)
     let zoom =
       switch self {
-      case .opening: min(fit, Self.comfortable / max(min(widest, 792), 1))
+      case .opening:
+        min(
+          fit,
+          max(
+            Self.comfortable / max(min(widest, 792), 1),
+            // It leaves the margin its room also while that is closed, so that the page keeps its size when it opens.
+            largeMargin.map { min(whole, fitting(beside: $0), Self.largestOpening) } ?? 0))
       case .width: fit
-      case .page: min(fit, max(viewport.height - 48, 80) / max(page.height, 1))
+      case .page: min(fit, whole)
       case .fixed(let zoom): zoom
       }
     return min(

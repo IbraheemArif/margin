@@ -68,10 +68,10 @@ extension WindowTests {
   func pressingTools() async throws {
     try await Desk.work(.agreement, hasSignature: true) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      // Its head offers Sign as well.
+      #expect(model.litTool == .select)
+      // It has a button of its own that is called Sign.
       model.switchMargin()
-      #expect(model.litTool == .select && hand.wait { hand.desk.scrollView.frame.width > 0 && !model.marginIsOpen })
-      hand.settle(0.5)
+      hand.settle(0.3)
       for tool in ToolbarTool.allCases where tool != .select && tool != .findPrivate {
         #expect(hand.press(tool.name), "\(tool)")
         #expect(model.litTool == tool, "\(tool)")
@@ -410,10 +410,10 @@ extension WindowTests {
 }
 
 extension ToolbarPlace {
-  /// The switch at the foot of the pages has the same name as Yours, which lies between these two.
   @MainActor fileprivate func frame(in hand: Hand) -> CGRect? {
-    guard self == .yours else { return hand.frame(of: name) }
-    guard let date = hand.frame(of: "Date"), let next = hand.frame(of: "Highlight") else { return nil }
-    return CGRect(x: date.maxX, y: date.minY, width: next.minX - date.maxX - 8, height: date.height)
+    switch self {
+    case .tool(let tool): hand.frame(of: tool.name)
+    case .yours: hand.frame(of: Words.current.shelf.title)
+    }
   }
 }

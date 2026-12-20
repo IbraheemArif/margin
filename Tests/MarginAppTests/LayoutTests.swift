@@ -169,6 +169,44 @@ struct LayoutTests {
     #expect(zoom(.fixed(0.01), 1308) == 0.25)
   }
 
+  @Test(
+    "In a large window a page opens so large that all of it is seen, if that is larger and leaves the margin its room")
+  func openingInALargeWindow() {
+    func width(_ page: CGSize, _ viewport: CGSize, margin: CGFloat = 0, large: CGFloat? = 400) -> CGFloat {
+      ZoomRule.opening.zoom(
+        widest: page.width, page: page, viewport: viewport, margin: margin, largeMargin: large) * page.width
+    }
+    let large = CGSize(width: 2293, height: 1175)
+    // As high as the window, with the desk over and under it, and the same whether or not the margin is open.
+    #expect(abs(width(letter, large) / 612 * 792 - 1127) < 0.01)
+    #expect(width(letter, large, margin: 400) == width(letter, large))
+    // Never over one and a half times its size.
+    #expect(abs(width(letter, CGSize(width: 3000, height: 2000)) - 612 * 1.5) < 0.01)
+    // Where not all of it would be seen at 690, that is still the size.
+    #expect(abs(width(letter, CGSize(width: 1538, height: 850)) - 690) < 0.01)
+    // A wide page is as wide as there is room beside the margin.
+    #expect(abs(width(CGSize(width: 1224, height: 792), CGSize(width: 1538, height: 1500)) - 1114) < 0.01)
+    // In a usual window nothing is different.
+    #expect(abs(width(letter, large, large: nil) - 690) < 0.01)
+  }
+
+  @Test("The last look lies where the margin does, and inside the window if there is no room")
+  func placeOfTheLook() {
+    func place(_ right: CGFloat, _ margin: CGFloat, scroll: CGFloat = -24, _ width: CGFloat, _ height: CGFloat)
+      -> LookPlace
+    {
+      LookPlace(
+        paperRight: right, margin: margin, paperTop: 24, scroll: scroll, under: 154,
+        in: CGSize(width: width, height: height))
+    }
+    let usual = place(983, 296, 1440, 900)
+    #expect(usual.frame == CGRect(x: 983, y: 178, width: 340, height: 698) && usual.paperTop == 0)
+    #expect(place(1700, 400, 2505, 1303).frame.width == 400)
+    #expect(place(1300, 296, 1440, 900).frame.maxX == 1428)
+    #expect(place(592, 296, 900, 600).frame.maxX == 888)
+    #expect(place(983, 296, scroll: 300, 1440, 900).paperTop == -324)
+  }
+
   @Test("The gap a page left is between its neighbours")
   func gaps() {
     let layout = layout([letter, letter], zoom: 1)

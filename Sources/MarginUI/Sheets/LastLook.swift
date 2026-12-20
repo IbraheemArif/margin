@@ -42,16 +42,19 @@ public struct LookProgress: Equatable, Sendable {
   }
 }
 
-/// The last look before sending. It comes down from the button that opened it.
+/// The last look before sending. It lies where the margin lies and looks like it, so that one sees the pages that go out
+/// and what is said about them beside each other.
 public struct LastLook: View {
-  public static let width: CGFloat = 372
-  private static let side: CGFloat = 28
+  /// As wide as the margin, but with room for two buttons beside each other.
+  public nonisolated static func width(besideMargin margin: CGFloat) -> CGFloat { max(margin, 340) }
 
   /// What the person came for. It gets the large button and the Return key.
   public enum Aim: Sendable {
     case send, save, print
   }
 
+  private let margin: CGFloat
+  private let paperTop: CGFloat
   private let state: LookState
   private let aim: Aim
   private let progress: LookProgress?
@@ -67,19 +70,24 @@ public struct LastLook: View {
   @Themed private var theme
 
   /// - Parameters:
+  ///   - margin: How wide the margin is in this window. Everything is as large as there.
+  ///   - paperTop: Where the paper beside it starts, from its own top.
   ///   - progress: Nil until it has taken long enough to say so.
-  ///   - lines: How many rows the finished slip will have, so that it doesn't grow under the pointer.
+  ///   - lines: How many rows the finished list will have, so that nothing moves under the pointer.
   ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
   ///   - isSaving: The copy is being written into a file, and can't go another way until that is done.
   ///   - onSend: The ways to send it are shown as a list at the button, which is this view.
   ///   - onRetry: Make the copy again, after it failed.
   ///   - onClose: Back to the page, also with Escape.
   public init(
-    state: LookState, aim: Aim = .send, progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil,
-    isSaving: Bool = false, onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
+    margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, state: LookState, aim: Aim = .send,
+    progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil, isSaving: Bool = false,
+    onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
     onPrint: @escaping () -> Void = {},
     onRetry: @escaping () -> Void, onClose: @escaping () -> Void
   ) {
+    self.margin = margin
+    self.paperTop = paperTop
     self.state = state
     self.aim = aim
     self.progress = progress
@@ -94,39 +102,21 @@ public struct LastLook: View {
   }
 
   public var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      SheetHeading(title: title, detail: detail, type: .slip, spacing: 7)
-        .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
-      if case .failed = state {
-        EmptyView()
-      } else {
-        // In a low window they scroll, so that the buttons are always there and nothing is left out.
-        ViewThatFits(in: .vertical) {
-          rows
-          // The scroller lies in the edge of the slip, and not on the numbers.
-          ScrollView(.vertical) {
-            rows.frame(width: Self.width - 2 * Self.side).frame(maxWidth: .infinity, alignment: .leading)
-          }
-          .padding(.trailing, 6 - Self.side)
-        }
-      }
-      buttons.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+    ZStack(alignment: .topLeading) {
+      MarginGround(paperTop: max(paperTop, -MarginGround.softness)).equatable()
+      content
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipShape(.roundedAtRight(Corner.margin))
     }
-    .padding(EdgeInsets(top: 28, leading: Self.side, bottom: 20, trailing: Self.side))
-    .overlay(alignment: .topTrailing) {
-      // The way back, whatever the slip says and while it still works.
-      QuietButton(
-        name: Words.current.general.close, size: CGSize(width: 28, height: 28), ground: .paper, action: onClose
-      ) {
-        Icon(.close, size: 14).foregroundStyle(theme.paperSoft.color)
-      }
-      .padding(12)
-    }
-    .sheetCard(width: Self.width)
+    .frame(width: Self.width(besideMargin: margin))
     .closes(onClose)
     .animation(theme.animation(.hover), value: state)
     .animation(theme.animation(.hover), value: problem)
     .animation(theme.animation(.hover), value: isSaving)
+    .environment(\.marginWidth, margin)
+    .environment(\.colorScheme, .light)
+    .accessibilityElement(children: .contain)
+    .accessibilityAddTraits(.isModal)
     .accessibilityLabel(title)
     .onChange(of: problem) {
       guard let problem else { return }
@@ -136,11 +126,15 @@ public struct LastLook: View {
     .onChange(of: isSaving) { if $1 { AccessibilityNotification.Announcement(title).post() } }
   }
 
-  /// Grows out of the button that opened it, or only fades.
-  public static func transition(_ theme: Theme) -> AnyTransition {
-    theme.reducesMotion
-      ? .opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: UnitPoint(x: 0.82, y: 0)))
+  private var content: some View {
+    LookContent(title: title, detail: detail, hasRows: hasRows, onClose: onClose) {
+      rows
+    } buttons: {
+      buttons
+    }
   }
+
+  private var hasRows: Bool { if case .failed = state { false } else { true } }
 
   private var title: String {
     let words = Words.current.look
@@ -167,7 +161,7 @@ public struct LastLook: View {
 
   @ViewBuilder private var rows: some View {
     VStack(spacing: 0) {
-      theme.paperLine.color.frame(height: 1)
+      theme.margin.hairline.color.frame(height: 1)
       switch state {
       case .ready(let rows), .attention(let rows, _, _):
         ForEach(rows) { LookLine(row: $0) }
@@ -222,8 +216,8 @@ extension LastLook {
 
   private func goBack(isMain: Bool) -> some View {
     MarginButton(
-      Words.current.look.goBack, kind: isMain ? .deep : .outlineOnPaper, size: .large, key: isMain ? .main : nil,
-      fillsWidth: isMain, action: onClose)
+      Words.current.look.goBack, kind: isMain ? .deep : .outlineOnMargin, size: .large, key: isMain ? .main : nil,
+      fillsWidth: isMain, casts: isMain ? CastShadow.next : [], action: onClose)
   }
 
   @ViewBuilder private func button(
@@ -246,6 +240,69 @@ extension LastLook {
   }
 }
 
+/// The head, the rows and the buttons, in the places that everything on the margin has.
+private struct LookContent<Rows: View, Buttons: View>: View {
+  let title: String
+  let detail: String
+  let hasRows: Bool
+  let onClose: () -> Void
+  @ViewBuilder let rows: Rows
+  @ViewBuilder let buttons: Buttons
+  @Themed private var theme
+
+  private static var trailing: CGFloat { Measure.noteTrailing + 2 }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      VStack(alignment: .leading, spacing: 5) {
+        MarginTitle(title: title, detail: "")
+          .padding(.trailing, Measure.press - 4)
+          .accessibilityAddTraits(.isHeader)
+        Text(detail)
+          .font(.system(size: 12.5 * theme.textScale).monospacedDigit())
+          .foregroundStyle(theme.margin.soft.color)
+          .lineSpacing(3)
+          .fixedSize(horizontal: false, vertical: true)
+          .contentTransition(.opacity)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.leading, Measure.noteLeading)
+      .padding(.trailing, Self.trailing)
+      .fixedSize(horizontal: false, vertical: true)
+      .layoutPriority(1)
+      if hasRows {
+        // In a low window they scroll, so that the buttons are always there and nothing is left out.
+        ViewThatFits(in: .vertical) {
+          inside(rows)
+          ScrollView(.vertical) { inside(rows) }
+        }
+        .padding(.top, 18)
+      }
+      Spacer(minLength: 0)
+      inside(buttons)
+        .padding(.top, 14)
+        .padding(.bottom, 20)
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(1)
+    }
+    .overlay(alignment: .topTrailing) {
+      // The way back, whatever it says and while it still works. The sign in the head of the margin has the same place.
+      QuietButton(
+        name: Words.current.general.close, size: CGSize(width: Measure.press, height: Measure.press), ground: .warm,
+        action: onClose
+      ) {
+        Icon(.close, size: 14).foregroundStyle(theme.margin.soft.color)
+      }
+      .padding(.top, MarginTitle.top)
+      .padding(.trailing, Measure.noteCross - Measure.press / 2)
+    }
+  }
+
+  private func inside(_ part: some View) -> some View {
+    part.padding(.leading, Measure.noteLeading).padding(.trailing, Self.trailing)
+  }
+}
+
 /// A button that knows where it is, for a list that opens at it. Each has a place of its own, also while one takes the
 /// place of another.
 private struct LookButton: View {
@@ -257,7 +314,8 @@ private struct LookButton: View {
 
   var body: some View {
     MarginButton(
-      name, kind: isMain ? .deep : .outlineOnPaper, size: .large, key: isMain ? .main : nil, fillsWidth: fillsWidth
+      name, kind: isMain ? .deep : .outlineOnMargin, size: .large, key: isMain ? .main : nil, fillsWidth: fillsWidth,
+      casts: isMain ? CastShadow.next : []
     ) {
       action(anchor.view)
     }
@@ -273,18 +331,18 @@ private struct LookLine: View {
     HStack(alignment: .firstTextBaseline, spacing: 18) {
       Text(row.label)
         .font(theme.font(.body))
-        .foregroundStyle(theme.paperSoft.color)
+        .foregroundStyle(theme.margin.soft.color)
         .layoutPriority(1)
       Spacer(minLength: 0)
       Text(row.value)
         .font(theme.font(row.needsLook ? .flaggedValue : .value).monospacedDigit())
-        .foregroundStyle((row.needsLook ? Palette.pencil : Palette.ink).color)
+        .foregroundStyle((row.needsLook ? theme.margin.rust : theme.margin.text).color)
         .multilineTextAlignment(.trailing)
         .fixedSize(horizontal: false, vertical: true)
     }
     .padding(.vertical, 10)
     .frame(minHeight: theme.line(38))
-    .overlay(alignment: .bottom) { theme.paperLine.color.frame(height: 1).offset(y: 1) }
+    .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
     .padding(.bottom, 1)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
@@ -309,9 +367,9 @@ private struct PendingLine: View {
       Spacer()
       Capsule().frame(width: width.value, height: 7)
     }
-    .foregroundStyle(theme.paperLine.color)
+    .foregroundStyle(theme.margin.hairline.color)
     .frame(height: theme.line(38))
-    .overlay(alignment: .bottom) { theme.paperLine.color.frame(height: 1).offset(y: 1) }
+    .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
     .padding(.bottom, 1)
     .accessibilityHidden(true)
   }

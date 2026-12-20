@@ -163,7 +163,7 @@ private struct ToolRow: View {
     }
     .onChange(of: hasKeys) { reached = nil }
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(Words.current.tray.tools)
+    .accessibilityLabel(Words.current.tools.tools)
   }
 
   private func isOn(_ place: ToolbarPlace) -> Bool {

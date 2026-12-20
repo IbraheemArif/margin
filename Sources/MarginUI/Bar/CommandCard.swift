@@ -84,7 +84,7 @@ public struct CommandCard: View {
           VStack(alignment: .leading, spacing: 1) {
             Text(group.title)
               .font(theme.font(.count))
-              .foregroundStyle(theme.softOnMargin.color)
+              .foregroundStyle(theme.softOnRaised.color)
               .padding(.horizontal, CardMeasure.side)
               .padding(.top, 3)
               .padding(.bottom, 5)
@@ -98,7 +98,7 @@ public struct CommandCard: View {
       }
     }
     .padding(Measure.cardPadding)
-    .background { TrayPlate(corner: Corner.card) }
+    .background { RaisedPlate(corner: Corner.card) }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
   }
@@ -162,7 +162,7 @@ private struct CardRow: View {
 
   var body: some View {
     let isLit = (lit == item.id || pose.contains(.hovered)) && item.isEnabled
-    let quiet = (isLit ? theme.toolText : theme.softOnMargin).color
+    let quiet = (isLit ? theme.toolText : theme.softOnRaised).color
     Button(action: action) {
       HStack(spacing: CardMeasure.side) {
         picture
@@ -242,9 +242,9 @@ private struct CardPartFace<Label: View>: View {
   }
 
   private func ground(pressed: Bool) -> Color {
-    if pressed { return theme.wash(Palette.shade, 0.22, on: Palette.tray) }
-    if isOn { return theme.wash(Palette.sage, isHovered ? 0.25 : 0.2, on: Palette.tray) }
-    return isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color
+    if pressed { return theme.wash(Palette.shade, 0.22, on: Palette.raised) }
+    if isOn { return theme.wash(Palette.sage, isHovered ? 0.25 : 0.2, on: Palette.raised) }
+    return isHovered ? theme.wash(Palette.line, 0.1, on: Palette.raised) : Palette.line.opacity(0).color
   }
 }
 
@@ -262,7 +262,7 @@ private struct LayoutTile: View {
       VStack(spacing: 8) {
         drawing.frame(width: 44, height: 34)
         Text(item.title).font(theme.font(.second))
-          .foregroundStyle((item.isOn ? theme.text : isLit ? theme.toolText : theme.softOnMargin).color)
+          .foregroundStyle((item.isOn ? theme.text : isLit ? theme.toolText : theme.softOnRaised).color)
           .multilineTextAlignment(.center)
           .lineLimit(1)
           .minimumScaleFactor(0.85)

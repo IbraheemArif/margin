@@ -328,7 +328,7 @@ extension WindowTests {
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
       desk.hand.settle(0.3)
-      #expect(desk.desk.typedCaret == nil, "the keys are for the slip")
+      #expect(desk.desk.typedCaret == nil, "the keys are for the last look")
       desk.hand.press(.escape)
       desk.hand.settle(0.3)
       desk.hand.type("s")

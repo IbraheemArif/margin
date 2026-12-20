@@ -11,7 +11,7 @@ extension DocumentModel {
   /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
   public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
-    // What is being typed is on the page already, and goes on after the slip.
+    // What is being typed is on the page already, and goes on after the last look.
     typingPace.rest()
     sending?.cancel()
     (checked, lookProblem, lookProgress) = (nil, nil, nil)
@@ -71,7 +71,7 @@ extension DocumentModel {
     if sheet == .lastLook(.working) { lookProgress = progress }
   }
 
-  /// Whether the same pages may work the next time. What is wrong with them stays wrong, and the slip
+  /// Whether the same pages may work the next time. What is wrong with them stays wrong, and the last look
   /// says what can be changed.
   private static func mayPass(_ error: any Error) -> Bool {
     switch error as? Problem {
@@ -115,7 +115,7 @@ extension DocumentModel {
     }
   }
 
-  /// The person went back from a sheet. What a slip had them look at is offered to them once more.
+  /// The person went back from a sheet. What a last look had them look at is offered to them once more.
   public func leaveSheet() {
     var copy: CheckedCopy?
     if case .lastLook = sheet { copy = checked }
@@ -135,14 +135,14 @@ extension DocumentModel {
     if isWithout { choose(nil) }
   }
 
-  /// Returns once nothing lies over the document, which stays as it is until then: what is on a slip
+  /// Returns once nothing lies over the document, which stays as it is until then: what is in a last look
   /// is what goes out. Returns false if the document was closed.
   func sheetIsClosed() async -> Bool {
     while sheet != nil, !isClosed { await withCheckedContinuation { afterSheet.append($0) } }
     return !isClosed
   }
 
-  /// The copy on the slip, if it may go out.
+  /// The copy in the last look, if it may go out.
   public var copyToSend: CheckedCopy? {
     guard case .lastLook(let state) = sheet else { return nil }
     switch state {
@@ -153,7 +153,7 @@ extension DocumentModel {
     }
   }
 
-  /// A copy was handed over, which can take a while after the slip has gone. The original and the work
+  /// A copy was handed over, which can take a while after the last look has gone. The original and the work
   /// on it stay as they are.
   func wasSent(_ copy: CheckedCopy.ID, of pages: [Page]) {
     // Some pages of it aren't the document, nor is it what it was before something else was done.
@@ -164,7 +164,7 @@ extension DocumentModel {
     if checked?.id == copy { closeSheet() }
   }
 
-  /// It is still on the slip, and can go another way.
+  /// It is still in the last look, and can go another way.
   func couldNotSend(_ copy: CheckedCopy.ID, _ error: any Error) {
     let words = Words.current.look
     if checked?.id == copy {
@@ -174,21 +174,21 @@ extension DocumentModel {
     }
   }
 
-  /// A page that was dragged out has no slip to say it on.
+  /// A page that was dragged out has no last look to say it on.
   func saysNoCopy(_ error: any Error) {
     guard !(error is CancellationError) else { return }
     let title = Words.current.look.failedTitle
     say(title, error.localizedDescription, kind: .problem, id: Self.noCopy)
   }
 
-  /// Prints the copy from the slip, although something about it needed a look.
+  /// Prints the copy from the last look, although something about it needed a look.
   func printAnyway() {
     guard let copy = copyToSend else { return }
     closeSheet()
     onPrint(copy)
   }
 
-  /// Saves the copy from the slip under a name the person chose. That isn't sending it.
+  /// Saves the copy from the last look under a name the person chose. That isn't sending it.
   public func save(to file: URL) { save(to: file, as: SaveChoice()) }
 
   func save(to file: URL, as choice: SaveChoice) {
@@ -225,21 +225,21 @@ extension DocumentModel {
     }
   }
 
-  /// Something in the window for saving wasn't right. The copy is still on the slip.
+  /// Something in the window for saving wasn't right. The copy is still in the last look.
   func couldNotSave(_ error: any Error) {
     lookProblem = Words.Saying(Words.current.look.notSaved, error.localizedDescription)
   }
 
-  /// Whether the copy on the slip is on its way into a file.
+  /// Whether the copy in the last look is on its way into a file.
   var isSaving: Bool { checked.map { saves[$0.id] != nil } ?? false }
 
-  /// The slip goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
+  /// The last look goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
   private func wasSaved(_ job: CopyToSave) {
     if checked?.id == job.copy.id { closeSheet() }
     sayOnThePaper { $0.say(Words.current.look.saved(job.name)) }
   }
 
-  /// While the slip is there it says why, and the copy can go another way. Later on it is a question, because somebody
+  /// While the last look is there it says why, and the copy can go another way. Later on it is a question, because somebody
   /// counts on a file that isn't there.
   private func couldNotSave(_ job: CopyToSave, _ error: any Error) {
     let words = Words.current.look
@@ -283,7 +283,7 @@ extension DocumentModel {
     return failedWrites == before
   }
 
-  // MARK: The slip
+  // MARK: The last look
 
   /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about what stays
   /// behind if nothing does.

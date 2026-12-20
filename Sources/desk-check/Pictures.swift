@@ -108,10 +108,14 @@ struct Pictures {
     hand.type("Keys at 9?")
     hand.press(.escape)
     hand.type("b")
+    // The foot of the page has to be in view for that.
+    hand.scroll(200)
+    hand.wait { !hand.desk.wordsAreMissing }
     hand.settle(0.3)
     hand.drag(from: hand.onPage(0, 75, 675), to: hand.onPage(0, 200, 675))
     hand.drag(from: hand.onPage(0, 238, 675), to: hand.onPage(0, 330, 675))
     hand.model.holdBack([hand.model.packet.pages[2].id])
+    hand.scroll(-200)
     hand.settle(1)
     hand.type("d")
     return hand
