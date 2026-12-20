@@ -104,4 +104,49 @@ extension WindowTests {
       #expect(desk.model.selectedMarks == [mark.id])
     }
   }
+
+  @Test("A command in the middle of a drag finishes the drag first, so that a copy has what was being covered")
+  func commandDuringADrag() async throws {
+    try await Desk.work(.agreement) { desk in
+      let hand = desk.hand
+      desk.take("b")
+      hand.mouse(.leftMouseDown, hand.onPage(0, 183, 526))
+      hand.mouse(.leftMouseDragged, hand.onPage(0, 212, 526))
+      hand.command("s")
+      #expect(desk.model.sheet != nil && desk.marks().compactMap { $0.blackout?.text } == ["Nora Ellis,"])
+      hand.mouse(.leftMouseDragged, hand.onPage(0, 250, 526))
+      hand.mouse(.leftMouseUp, hand.onPage(0, 250, 526))
+      #expect(desk.marks().count == 1, "nothing changes under the sheet")
+      #expect(hand.wait(40) { desk.model.checked != nil })
+      #expect(desk.model.checked?.pages[0].hasBlackout == true)
+    }
+  }
+
+  @Test("A watermark without a word puts nothing on the pages, and the bar waits for one")
+  func emptyWatermark() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.model.beginLabels(PageLabels(.watermark))
+      desk.model.labels?.word = "  "
+      desk.model.putLabels(isEverywhere: true)
+      #expect(desk.model.labels != nil && desk.marks().isEmpty && desk.model.message == nil)
+      desk.model.labels?.word = "DRAFT"
+      desk.model.putLabels(isEverywhere: true)
+      #expect(desk.model.labels == nil && desk.pages.allSatisfy { $0.marks.count == 1 })
+    }
+  }
+
+  @Test("Copy as Table takes the words of every page that is selected")
+  func tableOverTwoPages() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      desk.readWords()
+      model.select(
+        words: WordSelection(page: desk.pages[0].id, anchor: 0..<0, head: WordPlace(page: desk.pages[1].id, index: 60)))
+      let clipboard = hand.controller.clipboard
+      hand.controller.copyAsTable(nil)
+      #expect(hand.wait { clipboard.string(forType: .string)?.contains("What we agreed") == true })
+      let text = clipboard.string(forType: .string) ?? ""
+      #expect(text.contains("The home\tApartment 3, 14 Alder Lane"))
+    }
+  }
 }

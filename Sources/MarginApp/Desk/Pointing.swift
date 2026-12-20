@@ -105,15 +105,22 @@ extension DeskController {
   }
 
   func pointerUp(_ event: NSEvent) {
-    guard let gesture else { return }
+    guard isHeld else { return }
     held?.event = event
     followPointer()
+    finishGesture()
+    pointerMoved(event)
+  }
+
+  /// Lets go as if the button were up, for a command that comes in the middle of it and is about what is there then.
+  /// The rest of the drag does nothing.
+  func finishGesture() {
+    guard let gesture else { return }
     self.gesture = nil
     held = nil
     edge.stop()
     gesture.end()
     overlay.update(self)
-    pointerMoved(event)
   }
 
   /// Escape is for a drag before it is for anything else, wherever the keyboard is. Returns false if

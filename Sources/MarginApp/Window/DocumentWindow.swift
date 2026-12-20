@@ -105,6 +105,12 @@ public final class DocumentWindow: NSWindow {
       state.card = nil
       return super.performKeyEquivalent(with: event)
     }
+    // A copy that is made now has what is being drawn or covered. Only Command-Z takes it back instead.
+    if event.type == .keyDown, event.modifierFlags.contains(.command),
+      event.modifierFlags.contains(.shift) || event.charactersIgnoringModifiers?.lowercased() != "z"
+    {
+      controller?.desk?.finishGesture()
+    }
     let keys: [NSEvent.SpecialKey] = [
       .delete, .backspace, .deleteForward, .upArrow, .downArrow, .leftArrow, .rightArrow,
     ]
