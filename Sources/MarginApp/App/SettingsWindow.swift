@@ -165,15 +165,17 @@ package final class SettingsState {
   /// Something is there that can't be opened any more.
   package internal(set) var hasSetAside = false
   var isSigning = false
-  /// There is ink on the signature pad that nobody has kept yet.
-  var hasInk = false
+  /// What was written on the signature pad and neither kept nor cleared. It is there again the next time, until the
+  /// window closes.
+  var padInk: [InkStroke] = []
+  var hasInk: Bool { !padInk.isEmpty }
   var notice: Notice?
   /// How often the window was opened. What its views remember is of this one time.
   private(set) var sitting = 0
 
   func close() {
     isSigning = false
-    hasInk = false
+    padInk = []
     sitting += 1
   }
 }
@@ -204,16 +206,15 @@ private struct SettingsPart: View {
       if state.isSigning {
         Veil { if !state.hasInk { state.isSigning = false } }.transition(.opacity)
         SignaturePad(
+          ink: state.padInk,
           most: person.isFull ? Person.mostSignatures : nil,
-          onKeep: { if person.add($0) { state.isSigning = false } }
+          onInk: { state.padInk = $0 },
+          onKeep: { if person.add($0) { (state.isSigning, state.padInk) = (false, []) } }
         ) {
           state.isSigning = false
         }
         .transition(theme.arrival(y: 8))
       }
-    }
-    .onPreferenceChange(HoldsWork.self) { [state] hasInk in
-      MainActor.assumeIsolated { state.hasInk = hasInk }
     }
     .animation(theme.animation(.slip), value: state.isSigning)
     .marginMessage(state.notice?.message) { _, answer in

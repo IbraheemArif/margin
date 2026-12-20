@@ -92,8 +92,10 @@ public final class DocumentModel {
   @ObservationIgnored var recognising: Task<Void, Never>?
   /// How much other work goes with this one if it is forgotten.
   var otherWork = 0
-  /// There is ink on the signature pad that nobody has kept yet.
-  var hasInk = false
+  /// What was written on the signature pad and neither kept nor cleared. It is there again the next time, until the
+  /// window closes, and is never written to the disk.
+  var padInk: [InkStroke] = []
+  var hasInk: Bool { !padInk.isEmpty }
   /// Whether a file is open in any window, or was added to what is open there.
   @ObservationIgnored var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Another window may have the document that was asked for. Returns false if none has.

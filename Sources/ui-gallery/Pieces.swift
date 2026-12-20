@@ -249,7 +249,7 @@ extension Gallery {
       HStack(spacing: 40) {
         SignaturePad(onKeep: { _ in }, onClose: {})
         SignaturePad(
-          strokes: Handwriting.strokes(tremble: 0.5), kept: kept, onKeep: { _ in }, onClose: {})
+          ink: Handwriting.strokes(tremble: 0.5), kept: kept, onKeep: { _ in }, onClose: {})
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.desk.color)

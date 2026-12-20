@@ -102,7 +102,7 @@ struct Stage: View {
     }
     if let signature {
       Veil()
-      SignaturePad(strokes: signature, kept: kept, onKeep: { _ in }, onClose: {})
+      SignaturePad(ink: signature, kept: kept, onKeep: { _ in }, onClose: {})
         .frame(width: size.width, height: size.height)
     }
   }

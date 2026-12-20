@@ -117,9 +117,6 @@ struct SheetPart: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .onPreferenceChange(HoldsWork.self) { [state] hasInk in
-      MainActor.assumeIsolated { state.model?.hasInk = hasInk }
-    }
     .animation(theme.animation(.slip), value: state.model?.sheet?.kind)
     .animation(theme.animation(.slip), value: state.phase)
     .animation(theme.animation(.slip), value: state.forgetting)
@@ -139,8 +136,10 @@ struct SheetPart: View {
       .transition(LastLook.transition(theme))
     case .signature:
       SignaturePad(
+        ink: model.padInk,
         kept: person.signatures.map { KeptSignature(id: $0.id.uuidString, strokes: $0.strokes) },
         most: person.isFull ? Person.mostSignatures : nil,
+        onInk: { model.padInk = $0 },
         onKeep: { model.keepSignature($0) },
         onUse: { if let id = UUID(uuidString: $0) { model.useSignature(id) } },
         onDelete: { if let id = UUID(uuidString: $0) { person.delete(id) } },

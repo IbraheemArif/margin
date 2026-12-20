@@ -305,7 +305,7 @@ struct AccessibilityTests {
   @Test("The signature pad says whether something is drawn, and kept ones can be deleted")
   func signature() {
     let kept = [KeptSignature(id: "1", strokes: strokes)]
-    let found = elements(of: SignaturePad(strokes: strokes, kept: kept, onKeep: { _ in }, onClose: {}))
+    let found = elements(of: SignaturePad(ink: strokes, kept: kept, onKeep: { _ in }, onClose: {}))
     expectNames(found, atLeast: 3)
     #expect(found.contains { $0.label == "Signature, 1 stroke" && $0.role == "AXImage" })
     #expect(found.contains { $0.label == "Signature 1" && $0.actions.contains("Delete") })
