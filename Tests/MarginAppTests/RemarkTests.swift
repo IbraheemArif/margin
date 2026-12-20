@@ -1,3 +1,4 @@
+import AppKit
 import DeskKit
 import Foundation
 import MarginCore
@@ -67,6 +68,36 @@ extension WindowTests {
       model.typeRemark("")
       model.endRemark()
       #expect(model.packet.pages[0].marks.isEmpty)
+    }
+  }
+
+  @Test("When the margin gets another width while somebody writes in it, the lines go with it and nothing is lost")
+  func writingInAnotherWidth() async throws {
+    try await Desk.report(2, size: CGSize(width: 1440, height: 900)) { desk in
+      let hand = desk.hand
+      let (page, height) = try #require(desk.desk.place(besideMargin: 300))
+      desk.model.beginRemark(beside: height, on: page)
+      hand.settle(0.4)
+      var text = "Ask Olive about this, and then call the owner about the window on the second floor again"
+      hand.type(text)
+      hand.settle(0.2)
+      var widths: [CGFloat] = []
+      for size in [CGSize(width: 2505, height: 1303), CGSize(width: 1440, height: 900)] {
+        hand.window.setContentSize(size)
+        hand.settle(0.5)
+        let editor = try #require(hand.window.firstResponder as? NSTextView)
+        let (container, letters) = (try #require(editor.textContainer), try #require(editor.layoutManager))
+        #expect(abs(container.size.width - editor.frame.width) < 1, "\(container.size) in \(editor.frame)")
+        #expect(letters.usedRect(for: container).height <= editor.frame.height + 0.5, "a line is cut off")
+        #expect(editor.string == text && editor.selectedRange() == NSRange(location: text.utf16.count, length: 0))
+        widths.append(editor.frame.width)
+        hand.type(" now")
+        text += " now"
+        hand.settle(0.2)
+      }
+      #expect(widths[0] > widths[1] + 80)
+      desk.model.endRemark()
+      #expect(desk.model.packet.pages[0].marks.first?.remark == text)
     }
   }
 }

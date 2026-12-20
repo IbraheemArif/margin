@@ -243,7 +243,7 @@ private struct RemarkField: View {
         // The margin is a view of its own, and focus only comes there once the field is in the window.
         DispatchQueue.main.async { isFocused = true }
       }
-      .background { TakesKeyboard() }
+      .background { FieldHelp() }
       .onChange(of: text) { onType(text) }
       .onSubmit(onDone)
       .onExitCommand(perform: onDone)
@@ -260,28 +260,44 @@ private struct RemarkField: View {
   }
 }
 
-/// Gives the keyboard to the field it lies behind. A press in the margin leaves the keyboard where it is, and SwiftUI
-/// goes by that, also when it is the field that asks.
-private struct TakesKeyboard: NSViewRepresentable {
-  func makeNSView(context: Context) -> NSView { Finder() }
+/// Does two things for the field it lies behind that SwiftUI doesn't. It gives it the keyboard: a press in the margin
+/// leaves the keyboard where it is, and SwiftUI goes by that, also when it is the field that asks. And it lets the lines
+/// become as long as the field when the margin gets another width while somebody writes.
+private struct FieldHelp: NSViewRepresentable {
+  func makeNSView(context: Context) -> NSView { Helper() }
   func updateNSView(_ view: NSView, context: Context) {}
 
-  private final class Finder: NSView {
+  private final class Helper: NSView {
     override func viewDidMoveToWindow() {
       super.viewDidMoveToWindow()
       DispatchQueue.main.async { [weak self] in
-        guard let self, let window else { return }
-        // The field is beside this view, under the same parents.
-        var parent = superview
-        while let here = parent {
-          if let field = Self.field(in: here, at: convert(bounds, to: nil)) {
-            if window.firstResponder !== field.currentEditor() { window.makeFirstResponder(field) }
-            field.currentEditor()?.selectedRange = NSRange(location: field.stringValue.utf16.count, length: 0)
-            return
-          }
-          parent = here.superview
-        }
+        guard let self, let window, let field else { return }
+        if window.firstResponder !== field.currentEditor() { window.makeFirstResponder(field) }
+        field.currentEditor()?.selectedRange = NSRange(location: field.stringValue.utf16.count, length: 0)
       }
+    }
+
+    override func setFrameSize(_ size: NSSize) {
+      let isOther = size.width != frame.width
+      super.setFrameSize(size)
+      guard isOther, window != nil else { return }
+      // The letters are in a text view that is lent to the field, and it keeps the length its lines began with.
+      DispatchQueue.main.async { [weak self] in
+        guard let editor = self?.field?.currentEditor() as? NSTextView, let container = editor.textContainer else {
+          return
+        }
+        container.size.width = editor.frame.width
+      }
+    }
+
+    /// It is beside this view, under the same parents.
+    private var field: NSTextField? {
+      var parent = superview
+      while let here = parent {
+        if let field = Self.field(in: here, at: convert(bounds, to: nil)) { return field }
+        parent = here.superview
+      }
+      return nil
     }
 
     private static func field(in view: NSView, at place: CGRect) -> NSTextField? {
