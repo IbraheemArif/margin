@@ -30,7 +30,12 @@ struct BarPart: View {
         desk()?.dragSize(to: $0)
       },
       fitted: { desk()?.fitted },
-      card: state.card?.card, onCard: onCard, onWord: { state.words[$0] = $1 },
+      card: state.card?.card, onCard: onCard,
+      onWord: {
+        state.words[$0] = $1
+        // It stays under its word when the window gets another size.
+        if state.card?.card == $0 { state.card?.middle = $1 }
+      },
       hasLens: desk()?.place.hasLens ?? false, onLens: onLens, onZoom: { desk()?.show($0) },
       onZoomDragged: { desk()?.endSizeDrag() }, onTyped: onTyped,
       onFindStep: { model?.findStep($0) }, onSend: { model?.send(aim: .send) }
