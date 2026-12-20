@@ -75,8 +75,11 @@ public final class Saver {
   /// So many files may stay that only Undo could need. It attaches them again if they are gone.
   static let spareFiles = 100
 
-  init(_ file: OpenedFile, in keeper: Keeper) {
-    (self.file, self.keeper) = (file, keeper)
+  /// What it was in memory, until it is in the store.
+  @ObservationIgnored private var before: DocumentID?
+
+  init(_ file: OpenedFile, in keeper: Keeper, wasInMemory document: DocumentID? = nil) {
+    (self.file, self.keeper, before) = (file, keeper, document)
   }
 
   /// Goes on with work that was kept. What was kept here before has to be closed first.
@@ -185,7 +188,10 @@ public final class Saver {
       // The store has opened since, and what is there already stays beside it. From here on nobody but this one has the
       // work that was in memory.
       if !isInPlace {
-        if let work { keeper.takeFromMemory(work.document) }
+        if let work {
+          keeper.takeFromMemory(work.document)
+          before = work.document
+        }
         (work, attached) = (nil, [:])
       }
       while work == nil {
@@ -193,6 +199,10 @@ public final class Saver {
         guard stay == self.stay else { return await new.abandon() }
         // It may have opened just now.
         if new.lastsAfterQuitting == keeper.lasts { work = new } else { await new.abandon() }
+      }
+      if let old = before, let work, work.lastsAfterQuitting {
+        keeper.moved(old, to: work.document)
+        before = nil
       }
       // Files first. A state that names one that isn't there couldn't be opened again. The store may
       // have been deleted since, and those files with it.
@@ -213,6 +223,8 @@ public final class Saver {
         attached[item.digest].map { .init(id: $0, digest: item.digest, name: item.name) }
       }
       content.state.glance.file = content.own.flatMap { attached[$0] }
+      content.state.glance.continues = content.state.glance.continues.map(keeper.number)
+      content.state.unanswered = content.state.unanswered.map(keeper.number)
       let now = changes
       work.update(content.state)
       try await work.flush()

@@ -50,10 +50,13 @@ final class Recents {
     // Nothing is said when it can't be read. Whoever opens a document hears about it.
     guard let all = try? await keeper.work.documents() else { return }
     var shown: [(document: Document, glance: WorkGlance?)] = []
+    var read: [EarlierWork] = []
     for document in all where shown.count < Self.most {
       // What a newer one in the same place was begun with isn't shown twice.
-      let isOlder = shown.contains { EarlierWork(document: $0.document, glance: $0.glance).hasEverything(of: document) }
-      if !isOlder { shown.append((document, await glance(at: document))) }
+      let work = EarlierWork(document: document, glance: await glance(at: document))
+      // Nor is what that one was begun with, and so on.
+      if !read.contains(where: { $0.hasEverything(of: work) }) { shown.append((document, work.glance)) }
+      read.append(work)
     }
     let left = Set(all.map(\.id))
     known = known.filter { left.contains($0.key) }

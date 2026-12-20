@@ -9,6 +9,7 @@ extension DocumentModel {
   /// Something was done. It is kept within about a second.
   func keepSoon() {
     changedAt = .now
+    mayBeOlder = false
     saver.changed()
   }
 
@@ -42,16 +43,16 @@ extension DocumentModel {
     // Nobody should see a page of a locked PDF without its password.
     glance.cover = file.isLocked ? nil : cover?()
     glance.aspect = first.height / first.width
-    glance.continues = continued
+    (glance.continues, glance.continuedAt) = (continued, continuedAt)
     glance.changedAt = changedAt
     glance.pages = likenesses
     keptPlace = readingPlace.map { $0() } ?? keptPlace
-    return Saver.Content(
-      state: WorkState(
-        document: origin, work: work,
-        originals: packet.originals.filter { $0.url.path != file.url.path },
-        blanks: blankChanges, unanswered: unanswered, glance: glance, place: keptPlace),
-      added: added, own: file.contents?.digest)
+    var state = WorkState(
+      document: origin, work: work,
+      originals: packet.originals.filter { $0.url.path != file.url.path },
+      blanks: blankChanges, unanswered: unanswered, glance: glance, place: keptPlace)
+    state.mayBeOlder = mayBeOlder
+    return Saver.Content(state: state, added: added, own: file.contents?.digest)
   }
 
   /// Where the person is reading is kept with whatever else has changed, and before the document goes. It
@@ -117,7 +118,8 @@ extension DocumentModel {
     blankChanges = state.blanks
     sentAt = state.glance.sentAt
     hadWork = state.glance.hasWork
-    continued = state.glance.continues
+    (continued, continuedAt) = (state.glance.continues, state.glance.continuedAt)
+    mayBeOlder = state.mayBeOlder
     keptPlace = state.place
     changedAt = state.glance.changedAt
     unanswered = state.unanswered
@@ -167,8 +169,10 @@ extension DocumentModel {
     guard let asked = question else { return }
     question = nil
     guard let answer else { return }
-    unanswered.removeAll(where: asked.works.map(\.id).contains)
-    if let work = asked.work(for: answer) {
+    let work = asked.work(for: answer)
+    // Until that work is here there is still something to ask: the app may end before.
+    unanswered.removeAll { id in id != work?.id && asked.works.contains { $0.id == id } }
+    if let work {
       carryOn(with: work.id, asked)
     } else {
       // The earlier work is left alone, and this is kept beside it.
@@ -194,7 +198,9 @@ extension DocumentModel {
           ask(asked)
           if !onOpenElsewhere(open.document) { couldNotRestore(StoreProblem.openElsewhere) }
         } else {
-          ask(Notice.mayPass(error) ? asked : asked.without(document))
+          let mayPass = Notice.mayPass(error)
+          if !mayPass { unanswered.removeAll { $0 == document } }
+          ask(mayPass ? asked : asked.without(document))
           couldNotRestore(error)
         }
         if saver.document != nil { saver.changed() }

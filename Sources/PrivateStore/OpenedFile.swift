@@ -51,6 +51,30 @@ struct Place: Codable, Equatable, Sendable {
     return path == other.path
   }
 
+  /// Whether the file is there, but somewhere else. What is in the Trash counts as gone.
+  var wasLeft: Bool {
+    // What `locate` finds is whatever has the old name by now, if there is anything.
+    guard let now = pathNow ?? locate()?.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+    else { return false }
+    return now != path && !now.split(separator: "/").contains { $0 == ".Trash" || $0 == ".Trashes" }
+  }
+
+  /// Where the file with this number is, whatever has its name by now. Nil if that can't be told, or if it is gone.
+  /// It finds out only where the file is, and opens nothing.
+  private var pathNow: String? {
+    let folder = URL(filePath: path).deletingLastPathComponent()
+    var disk = statfs()
+    guard let file, let volume,
+      volume == (try? folder.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString),
+      statfs(folder.path(percentEncoded: false), &disk) == 0
+    else { return nil }
+    var found = [CChar](repeating: 0, count: Int(MAXPATHLEN) + 1)
+    let length = fsgetpath(&found, Int(MAXPATHLEN), &disk.f_fsid, file)
+    guard length > 0 else { return nil }
+    let there = String(decoding: found.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    return URL(filePath: there).standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
+  }
+
   /// Finds the file now, also if it was moved. Never asks the person or connects to a server for it.
   func locate() -> URL? {
     guard let bookmark else { return nil }

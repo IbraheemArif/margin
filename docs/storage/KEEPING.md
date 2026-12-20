@@ -37,7 +37,7 @@ What is left out of every question:
 - A document that was only looked at. Someone who read a PDF is never asked about their work on it. What can't be read counts as work, because it would otherwise vanish in silence.
 - Work that a newer one in the same place was begun with, because that has everything from it.
 
-A question that someone closes, or works past, isn't answered. Its works are noted in the state (`unanswered`), and the next time it is asked again beside what was done since. *Carry on*, *Start fresh* and forgetting are answers.
+A question that someone closes, or works past, isn't answered. Its works are noted in the state (`unanswered`), and the next time it is asked again beside what was done since. *Start fresh* and forgetting are answers, and so is *Carry on* once the work is there: if the app ends before that, it is asked again.
 
 Choosing a document from the list names the work and not the file. If another file lies in its old place by now, the app asks about it like about any other. Only when someone has shown it the file as well is there nothing to ask.
 
@@ -45,7 +45,7 @@ While a window is open, its file can be replaced too. The app remembers the numb
 
 ### Pages
 
-A page is known again in another version by its **likeness**: 16 bytes made from its size and its letters, or if it has none from how it looks in squares of eight greys, sixteen along its longer side. Pages with the same likeness go together, first those that are still in order and then those that were moved. Whatever is left is paired by its place between them, and that is a guess. So the app names every page that is held back or has black on it and was only guessed.
+A page is known again in another version by its **likeness**: 16 bytes made from its size and its letters, and if it has fewer than a hundred of those also from how it looks in squares of eight greys, sixteen along its longer side. A page without words on which there is next to nothing, such as an empty one, has no likeness, because it looks like any other. Pages with the same likeness go together, first those that are still in order and then those that were moved. Whatever is left is paired by its place between them, and that is a guess. So the app names every page that is held back or has black on it and was only guessed, or that looks like another one of its document. If such a page has no place any more, it says that too, because what was on it may be on a new page.
 
 As long as there is an old page that wasn't found, no new one counts as new. Otherwise a page that was held back and changed a little could come back as one nobody has seen, and be sent.
 
@@ -64,11 +64,11 @@ Nothing of a copy counts before it is whole:
 
 If the app is stopped before the last step, it is as if nobody had pressed the button, and the question is asked again. What is left of the files is deleted when the store is next opened. So there is never work that looks finished and whose black areas nobody was told to check.
 
-The copy notes what it was begun with (`continues`). While both lie in the same place, the older one isn't listed or offered, and it goes when the newer one is forgotten. That is how a file that a service writes again every night, or one on a memory stick without file numbers, doesn't fill the list with copies of itself. Each of them does stay in the store until it is forgotten.
+The copy notes what it was begun with (`continues`). While both lie in the same place, the older one isn't listed or offered, and it goes when the newer one is forgotten. A file that was moved away only made room for the next one of the same name, such as a blank form for somebody else, so its work is listed, offered and forgotten by itself. Where it is now is found by its number on the disk, because a bookmark finds whatever has the old name. If something was done to the older work after it was copied, in a window that was still open, it counts by itself as well. That is how a file that a service writes again every night, or one on a memory stick without file numbers, doesn't fill the list with copies of itself. Each of them does stay in the store until it is forgotten.
 
 `continues` is only set if the two are the same document: they hold the same, or have a page in common. Marks that were brought to a wrong document by mistake never hide the right one.
 
-**Work that may be older** than the last there was looks like any other, so the store says which it is (`Document.mayBeOlder`, see [PROTECTION.md](PROTECTION.md)). The message when it is opened says so, before anything else there is to say. It is said for a PDF that was only read as well: the state in which something was blacked out may be the one that is missing.
+**Work that may be older** than the last there was looks like any other, so the store says which it is (`Document.mayBeOlder`, see [PROTECTION.md](PROTECTION.md)). The message when it is opened says so, before anything else there is to say. It is said for a PDF that was only read as well: the state in which something was blacked out may be the one that is missing. The state keeps that mark until something is changed in it, also when only the place where someone was reading is saved.
 
 **An added file that is lost** takes only its own pages with it. Nothing of them can be sent, so nothing goes out that was held back on them. Everything else that is wrong with a state still stops all of it, because a black area could be missing.
 
@@ -90,6 +90,8 @@ A copy that was handed to Mail or Messages stays for two minutes, also after its
 | `unanswered` | Work that was asked about without an answer |
 | `glance.changedAt` | When something was last done. The date in the record is that of the last save, and opening is one |
 | `glance.pages` | The likeness of each page |
+| `glance.continuedAt` | When something was last done to the work that this one was begun with, by the time it was copied |
+| `mayBeOlder` | Nothing proves that it is the last state there was, and nothing was changed since |
 | `glance.file` | The document itself among its added files, if it was dropped on the window without a file. It is opened from there, because its copy on disk goes when the app quits |
 
 Files that only Undo could bring back are deleted once there are more than 100 of them, and only after a state was saved that doesn't name them. Undo adds them again.

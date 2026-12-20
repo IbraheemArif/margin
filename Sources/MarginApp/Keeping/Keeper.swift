@@ -31,6 +31,8 @@ public final class Keeper {
   @ObservationIgnored private let memory: WorkInMemory?
   /// Work of closed windows on its way from there into the store.
   @ObservationIgnored private var leftBehind: [Saver] = []
+  /// What was in memory until the store opened, and what it is there.
+  private var newNumbers: [DocumentID: DocumentID] = [:]
   /// Why it isn't open.
   @ObservationIgnored private(set) var problem: (any Error)?
   @ObservationIgnored private var reports: [Report] = []
@@ -153,8 +155,12 @@ public final class Keeper {
   /// Somebody holds this and takes it to the store.
   func takeFromMemory(_ document: DocumentID) { memory?.drop(document) }
 
+  /// It has another number in the store than it had in memory, and other work may name it by the old one.
+  func moved(_ document: DocumentID, to new: DocumentID) { newNumbers[document] = new }
+  func number(of document: DocumentID) -> DocumentID { newNumbers[document] ?? document }
+
   private func saver(for kept: WorkInMemory.Left) -> Saver {
-    let saver = Saver(kept.file, in: self)
+    let saver = Saver(kept.file, in: self, wasInMemory: kept.document)
     let added = kept.state.added.compactMap { item in
       kept.added[item.id].map { (digest: item.digest, name: item.name, contents: $0) }
     }

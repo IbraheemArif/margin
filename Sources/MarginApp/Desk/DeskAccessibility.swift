@@ -2,7 +2,7 @@ import AppKit
 import MarginCore
 import MarginUI
 
-/// What VoiceOver finds on the desk: the pages, and on each its blanks and marks. Each can be gone
+/// What VoiceOver finds on the desk: the pages, and on each its links, blanks and marks. Each can be gone
 /// to and used without a pointer.
 @MainActor
 final class DeskAccessibility {
@@ -10,7 +10,10 @@ final class DeskAccessibility {
   private var pages: [Page.ID: SpokenElement] = [:]
   private var children: [Page.ID: [NSAccessibilityElement]] = [:]
 
-  init(_ desk: DeskController) { self.desk = desk }
+  init(_ desk: DeskController) {
+    self.desk = desk
+    desk.model.links.onFound = { [weak self] in self?.children[$0] = nil }
+  }
 
   private var model: DocumentModel { desk.model }
 
@@ -76,7 +79,10 @@ final class DeskAccessibility {
         // What is printed on the page, so that it can be read as well as worked on.
         value: { [unowned self] in
           guard let (file, index) = self.model.page(id)?.source else { return nil }
-          return file.withPage(index) { $0.string ?? "" } ?? ""
+          let words = file.withPage(index) { $0.string ?? "" } ?? ""
+          guard words.isEmpty, let page = self.model.page(id) else { return words }
+          // A scan, once it has been read.
+          return self.model.texts.words(on: page).map(\.text).joined(separator: " ")
         },
         children: { [unowned self] in self.parts(of: id) },
         press: { [unowned self] in
@@ -93,8 +99,36 @@ final class DeskAccessibility {
       element(for: BlankPlace(page: id, blank: blank.id), in: parent)
     }
     let marks = page.layers.filter { $0.answer == nil }.map { element(for: $0, on: id, in: parent) }
-    children[id] = blanks + marks
-    return blanks + marks
+    let links = model.links.all(on: page).filter { model.leadsSomewhere($0, on: page) }
+      .map { element(for: $0, on: id, in: parent) }
+    children[id] = links + blanks + marks
+    return links + blanks + marks
+  }
+
+  // MARK: Links
+
+  private func element(for link: PageLink, on id: Page.ID, in parent: SpokenElement?) -> SpokenElement {
+    let middle = CGPoint(x: link.area.midX, y: link.area.midY)
+    return SpokenElement(
+      Speech(
+        role: { .link },
+        label: { [unowned self] in
+          guard let page = self.model.page(id) else { return nil }
+          let words = self.model.texts.words(on: page)
+            .filter { link.area.contains(CGPoint(x: $0.area.midX, y: $0.area.midY)) }
+          if !words.isEmpty { return words.map(\.text).joined(separator: " ") }
+          return switch link.target {
+          case .page(let index): "Page \(index + 1)"
+          case .web(let address): address.host() ?? address.absoluteString
+          }
+        },
+        frame: { [unowned self] in self.frame(link.area, on: id) },
+        press: { [unowned self] in
+          // Not if something black lies over it by now.
+          guard let page = self.model.page(id), self.model.links.link(at: middle, on: page) != nil else { return false }
+          self.model.follow(link, on: page)
+          return true
+        }), in: parent)
   }
 
   // MARK: Blanks

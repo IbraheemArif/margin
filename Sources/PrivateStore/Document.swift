@@ -132,9 +132,11 @@ extension Document {
       && card.byteCount == other.card.byteCount
   }
 
-  /// Whether the files lay in the same place when the work on them was last saved, or were the same one.
+  /// Whether the files lay in the same place when the work on them was last saved, or were the same one. If the other
+  /// one is somewhere else by now, it only made room for this one, and belongs to somebody of its own.
   public func isInSamePlace(as other: Document) -> Bool {
-    card.place.isSameFile(as: other.card.place) || card.place.isSamePath(as: other.card.place)
+    if card.place.isSameFile(as: other.card.place) { return true }
+    return card.place.isSamePath(as: other.card.place) && !other.card.place.wasLeft
   }
 }
 

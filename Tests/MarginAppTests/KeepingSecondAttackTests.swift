@@ -275,7 +275,7 @@ extension WindowTests {
   enum InCommon: CaseIterable, Sendable { case emptyPage, scans, shortScans }
 
   @Test(
-    "second: An empty page or a scan doesn't make two documents the same", .disabled("Still open"),
+    "second: An empty page or a scan doesn't make two documents the same",
     arguments: InCommon.allCases)
   func secondAnotherDocument(_ what: InCommon) async throws {
     try await Shelf.work { shelf in
@@ -323,7 +323,7 @@ extension WindowTests {
   // MARK: What belongs together
 
   @Test(
-    "second: A file that is written again each night is listed once, also after the third time", .disabled("Still open")
+    "second: A file that is written again each night is listed once, also after the third time"
   )
   func secondListedOnce() async throws {
     try await Shelf.work { shelf in
@@ -347,7 +347,7 @@ extension WindowTests {
 
   /// Nora's form is done and filed away. Olive has the same address, so her form is begun with Nora's answers.
   @Test(
-    "second: Forgetting one person's form leaves another one's, which lies elsewhere by now", .disabled("Still open"))
+    "second: Forgetting one person's form leaves another one's, which lies elsewhere by now")
   func secondForgetsAnothersForm() async throws {
     try await Shelf.work { shelf in
       let file = shelf.files.form
@@ -378,7 +378,7 @@ extension WindowTests {
 
   /// The same while Nora's form is still open in its own window.
   @Test(
-    "second: Forgetting one person's form doesn't close and delete another one's that is open", .disabled("Still open"))
+    "second: Forgetting one person's form doesn't close and delete another one's that is open")
   func secondForgetsAnOpenForm() async throws {
     try await Shelf.work { shelf in
       let file = shelf.files.form
@@ -407,7 +407,7 @@ extension WindowTests {
 
   /// A file is replaced while it is open, opens beside the old window, and someone goes on in that one.
   @Test(
-    "second: What is done after its work was copied isn't hidden by the copy", .disabled("Still open"),
+    "second: What is done after its work was copied isn't hidden by the copy",
     arguments: Replacement.allCases)
   func secondGoesOnInTheOldWindow(_ what: Replacement) async throws {
     try await Shelf.work { shelf in
@@ -463,7 +463,7 @@ extension WindowTests {
     #expect(!isThere)
   }
 
-  @Test("second: What was brought while the store was closed still goes with its document", .disabled("Still open"))
+  @Test("second: What was brought while the store was closed still goes with its document")
   func secondBroughtInMemory() async throws {
     try await Shelf.work { shelf in
       let zero = shelf.sit()
@@ -503,7 +503,7 @@ extension WindowTests {
 
   /// Someone has made a mark, presses *Bring my marks*, and is gone before the marks are there.
   @Test(
-    "second: Pressing the button and leaving at once isn't an answer", .disabled("Still open"),
+    "second: Pressing the button and leaving at once isn't an answer",
     arguments: Leaving.allCases)
   func secondLeavesAtOnce(_ leaving: Leaving) async throws {
     try await Shelf.work { shelf in
@@ -536,7 +536,7 @@ extension WindowTests {
   }
 
   @Test(
-    "second: Stopped at any moment of bringing marks, the earlier work is offered or there", .disabled("Still open"),
+    "second: Stopped at any moment of bringing marks, the earlier work is offered or there",
     arguments: [false, true])
   func secondStoppedAnywhere(hasOwn: Bool) async throws {
     try await Shelf.work { shelf in
@@ -577,7 +577,7 @@ extension WindowTests {
     }
   }
 
-  @Test("second: Stopped at any moment of forgetting, all of a document is there or none", .disabled("Still open"))
+  @Test("second: Stopped at any moment of forgetting, all of a document is there or none")
   func secondForgettingStopped() async throws {
     try await Shelf.work { shelf in
       let file = try shelf.files.add(Papers.report(3), named: "Report.pdf")
@@ -607,7 +607,7 @@ extension WindowTests {
 
   // MARK: The message about older work
 
-  @Test("second: That work may be older is said again as long as nothing was changed in it", .disabled("Still open"))
+  @Test("second: That work may be older is said again as long as nothing was changed in it")
   func secondMayBeOlderAgain() async throws {
     try await Shelf.work { shelf in
       let first = shelf.sit()

@@ -38,6 +38,14 @@ extension WindowTests {
       #expect(hand.wait { hand.model.links.link(at: CGPoint(x: 150, y: 610), on: first) != nil })
       #expect(hand.model.links.link(at: CGPoint(x: 150, y: 410), on: first) == nil, "a link to an app")
 
+      // VoiceOver finds them too, and goes there in the same way.
+      let spoken = (hand.desk.accessibility.elements[0].accessibilityChildren() ?? [])
+        .compactMap { $0 as? NSAccessibilityElement }.filter { $0.accessibilityRole() == .link }
+      #expect(spoken.map { $0.accessibilityLabel() } == ["Page 3", "example.com"])
+      #expect(spoken.first?.accessibilityPerformPress() == true)
+      #expect(hand.wait { hand.model.currentPage == third.id })
+      hand.model.endMessage(nil)
+
       hand.model.go(to: first.id)
       hand.settle(0.5)
       hand.click(hand.onPage(0, 150, 792 - 610))

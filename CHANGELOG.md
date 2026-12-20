@@ -8,12 +8,15 @@ The first version for other people.
 
 ### What it does
 
-- **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line. One letter goes in each small square, and Tab goes to what waits next.
+- **Reading.** One long sheet, one page at a time, a grid of all pages, dark paper, contents, bookmarks, links and a magnifier.
+- **Notes in the margin** beside the words they are about, with your highlights and other people's comments in one list.
+- **Scans** can be searched, selected and copied from. They are read on your Mac, and crooked ones can be straightened.
+- **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line in the font of the form. It can fill in everything it knows about you in one go, if you chose to save it.
 - **Signing.** Draw your name once. After that, a click on a line puts it there.
-- **Drawing and typing** on the page itself. A rough circle or arrow becomes a clean one when you hold still at the end.
-- **Blacking out** that takes away what is underneath. If the same thing is written elsewhere, it offers to cover that too.
-- **Pages.** Reorder, turn, hold back and add them, from other PDFs and from photos.
+- **Drawing, typing, stamps, page numbers and a watermark**, and changing words that are printed on the page.
+- **Blacking out** that takes away what is underneath, one word at a time or everything of one kind. If the same thing is written elsewhere, it offers to cover that too.
+- **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, split one, and compare two versions.
 - **The margin** beside the paper lists what still needs you and what you are not sending.
-- **One last look.** Every copy is opened again and read back to you before it can go anywhere.
+- **One last look.** Every copy is opened again and read back to you before it can go anywhere. It can be made smaller, locked with a password or saved as pictures.
 - Your work is kept encrypted on your Mac, apart from your PDFs, which are never changed.
 - No account, no tracking, and no permission to use the internet.

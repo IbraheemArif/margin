@@ -86,7 +86,7 @@ So deleting the key in Keychain Access is not a way to forget everything while t
 
 With the key the Keychain has its number: 16 bytes that are made from it and say nothing about it, in an attribute that isn't encrypted (`kSecAttrGeneric`). The same number is in the clear in every record. The store compares the two before anything counts as saved. If they differ, nothing is saved, and the app says so and asks before quitting, because whatever was saved now couldn't be opened the next time. Deleting still works.
 
-The store doesn't put its own key back by itself. The other one may open something else, such as a store that someone has just put back from a backup. The message has a button for it, and says that the other key is deleted then.
+The store doesn't put its own key back by itself. The other one may open something else, such as a store that someone has just put back from a backup. The message has a button for it, and says that the other key is deleted then. The Keychain exchanges the two in one step, so that there is never none.
 
 This is meant for accidents, such as a Keychain that was put back. It isn't a defence: whoever puts a key there on purpose can give it the right number. And a key from before there were numbers has none. The store goes on using it, and compares it only when it is opened, so an exchange is noticed then and not before.
 

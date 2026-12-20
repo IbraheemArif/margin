@@ -1,6 +1,6 @@
 # margin.
 
-A native PDF editor for Mac, for the everyday jobs: fill in a form, sign it, draw on a page, black something out, choose which pages to send.
+A native PDF editor for Mac. Read and mark up anything, fill in and sign a form, black something out for good, and choose which pages to send.
 
 I needed this tool myself, and I hope it helps other people too. It is free, it runs on your Mac, and it never uploads your files: macOS doesn't let it use the network. All it may do is read and write the files you choose, and print.
 
@@ -8,29 +8,37 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 
 ![The margin. window with a rental agreement open](docs/window.png)
 
-## What works today
+## What it does
 
-- **Open** a PDF, also a locked one, or a photo of a page. Each has a window of its own, or a tab.
-- **Scroll and zoom** one long sheet of pages. They are drawn sharp at every size, also in a document with 500 pages.
-- **Select** the words of a page to copy them, look them up or mark them.
-- **Draw** with a pen, a highlighter, arrows, boxes and circles. A rough circle, box, line or arrow becomes a clean one when you hold still at the end, and Undo gives back yours. The highlighter takes whole words.
-- **Type** on the page itself.
-- **Fill** in a form: Tab goes to what waits next, and one letter goes in each square where there are squares.
-- **Find** words, also the ones you wrote yourself. It says which pages it can't read.
-- **Sign.** Draw your name once. After that, a click on a line puts it there.
-- **Black out** whole words, or any part of a page. If the same is written elsewhere, it offers to cover that too, and says so once more before the copy is sent.
-- **Choose pages.** Reorder them, turn them, hold them back, drop PDFs and photos between them, save some as a PDF of their own, or drag a page out to Finder.
-- **The margin** beside the paper lists what still needs you and what you hold back, level with the place it is about. Where it knows no blanks, it says which page you are on.
-- **One last look.** Before a copy can be sent or saved, it is opened again and read back to you.
-- **Print** what would be sent, with the Mac's own print panel.
-- **It keeps your work** by itself, encrypted on this Mac and apart from your PDFs. Quit whenever you like: the next time, everything is where it was and you go on reading where you stopped, also if the file was renamed or moved. **Forget** really deletes it.
-- Undo without a limit, and everything can be done with the keyboard and with VoiceOver.
+**For every PDF**
+
+- **Read** it as one long sheet, one page at a time, as a grid of all pages, or on dark paper at night. Contents, bookmarks and links work, and a magnifier is there for small print.
+- **Write in the margin.** Select words and write a note beside them. Your highlights and notes are listed there with the words themselves, and so are comments that other people left in the file.
+- **Find** words, and see every place in a list. Scans are read too, on your Mac, so you can search, select and copy from them. A crooked one is straightened with one click.
+- **Draw and type** on the page: pens, a highlighter that takes whole words, lines, arrows, shapes, stamps, page numbers and a watermark. What you type takes the font, size and ink of the print around it.
+- **Change printed words.** Select them, choose Edit Words, and type. The old ones are gone from the copy.
+- **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, or split one by chapter, by size or every few pages.
+- **Compare** two versions, with what changed listed in the margin. **Copy a table** as a table.
+
+**For forms**
+
+- It finds the blanks that are printed on the page, also where the PDF has no fields, and names them from the words beside them. Tab goes to what waits next, and one letter goes in each square where there are squares.
+- **Fill in all** puts your saved details where they belong, flying from one to the next so that you can watch. Nothing is saved unless you choose to.
+- **Sign** by drawing your name once. After that, a click on a line puts it there, with the date if one is asked for.
+
+**Before anything leaves**
+
+- **Black out** words or areas, or every phone number, e-mail address, account number or name in one go. What was underneath is gone from the copy.
+- **One last look.** Before a copy can be sent, saved or printed, it is opened again and read back to you.
+- The copy can be made smaller, locked with a password, or saved as pictures. Your original is never changed.
+
+**It keeps your work** by itself, encrypted on this Mac and apart from your PDFs. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
 
 ## What isn't there yet
 
-- **Finding blanks.** So far it only knows the blanks of its own sample form. On any other document, pick up Fill and click where you want to write.
-- **Scans.** Find, selecting, the highlighter and the black bars know only words that are text in the PDF. Crooked pages can't be straightened yet.
-- Blacking out that keeps the rest of the text as it was. Today such a copy is made of pictures.
+- A page with something blacked out on it can't keep the rest of its text as it was. Such a copy is made of pictures, with the words that can still be seen added again.
+- Photos that were taken at an angle are turned straight, but not flattened.
+- Translating, and signing by holding paper up to the camera.
 
 ## Build it
 

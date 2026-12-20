@@ -32,6 +32,8 @@ public struct WorkState: Codable, Equatable, Sendable {
   /// Earlier work that may belong to this PDF. It was asked about, and nobody answered yet.
   public var unanswered: [DocumentID]
   public var glance: WorkGlance
+  /// Nothing proved that this is the last state there was, and nothing was changed in it since.
+  public var mayBeOlder = false
   /// Where the person was reading. Nil at the beginning of the document.
   public var place: Place?
 
@@ -61,7 +63,7 @@ public struct WorkState: Codable, Equatable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, document, work, added, blanks, unanswered, glance, place
+    case version, document, work, added, blanks, unanswered, glance, place, mayBeOlder
     case originals = "files"
     /// Where they were, and nothing else about them. Only read.
     case places = "originals"
@@ -87,6 +89,7 @@ public struct WorkState: Codable, Equatable, Sendable {
     blanks = try values.decode(Blanks.self, forKey: .blanks)
     unanswered = Array((try values.decodeIfPresent([DocumentID].self, forKey: .unanswered) ?? []).prefix(1_000))
     glance = try values.decode(WorkGlance.self, forKey: .glance)
+    mayBeOlder = try values.decodeIfPresent(Bool.self, forKey: .mayBeOlder) ?? false
     // One that can't be found is no reason to refuse the work either.
     let place = try? values.decodeIfPresent(Place.self, forKey: .place)
     self.place = place?.isUsable == true ? place : nil
@@ -104,6 +107,7 @@ public struct WorkState: Codable, Equatable, Sendable {
     try values.encode(blanks, forKey: .blanks)
     if !unanswered.isEmpty { try values.encode(unanswered, forKey: .unanswered) }
     try values.encode(glance, forKey: .glance)
+    if mayBeOlder { try values.encode(true, forKey: .mayBeOlder) }
     try values.encodeIfPresent(place, forKey: .place)
   }
 
@@ -140,6 +144,8 @@ public struct WorkGlance: Codable, Equatable, Sendable {
   /// The work that this one took everything from: on an older version of the same PDF, or on one with the same
   /// contents. As long as both lie in the same place, nobody needs to be shown both.
   public var continues: DocumentID?
+  /// When something was last done to that one by then. What was done to it later isn't in this.
+  public var continuedAt: Date?
   /// When something was last done to it. Looking at it makes it the last one that was opened, and changes nothing here.
   public var changedAt: Date?
   /// The likeness of each page of the document itself, for knowing them again in another version of it.
@@ -159,12 +165,13 @@ public struct WorkGlance: Codable, Equatable, Sendable {
     cover = try values.decodeIfPresent(Data.self, forKey: .cover)
     aspect = try values.decode(Double.self, forKey: .aspect)
     continues = try values.decodeIfPresent(DocumentID.self, forKey: .continues)
+    continuedAt = try values.decodeIfPresent(Date.self, forKey: .continuedAt)
     changedAt = try values.decodeIfPresent(Date.self, forKey: .changedAt)
     pages = try values.decodeIfPresent([PageLikeness?].self, forKey: .pages) ?? []
     file = try values.decodeIfPresent(AttachmentID.self, forKey: .file)
     guard [waiting, heldDetails, heldPages].allSatisfy({ (0...10_000_000).contains($0) }),
       (1 / Limits.pageSide...Limits.pageSide).contains(aspect),
-      [sentAt, changedAt].allSatisfy({ abs($0?.timeIntervalSinceReferenceDate ?? 0) < 1e11 }),
+      [sentAt, changedAt, continuedAt].allSatisfy({ abs($0?.timeIntervalSinceReferenceDate ?? 0) < 1e11 }),
       pages.count <= Limits.pages
     else { throw Problem.savedWorkDamaged }
   }

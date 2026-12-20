@@ -14,6 +14,8 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **What you black out is gone.** If anything is blacked out, every page of the copy becomes a picture, and the marked pixels are overwritten with black before the picture is compressed or looked at in any other way. What was there has no effect on the copy, not even on its size. Nothing else is copied from the original, and of a cropped page only the part that others see. If one page can't be handled, nothing is saved.
 
+**What you crop or white out is gone too.** Other programs only hide it. Here that page becomes a picture in the copy, and words that can still be seen are added to it again. The other pages stay as they are.
+
 **What you put in is made anew.** A photo opened or added as a page is kept as pixels. What the camera wrote into it, such as where it was taken, is not.
 
 **Nothing goes out unseen.** Every copy is opened again and read before it can be sent, saved, printed or dragged out of the window, and one that isn't what you asked for can't be. In the code only a copy that has passed can be handed to the parts that write files and print, so this can't be forgotten in a new place.
@@ -24,7 +26,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 In an ordinary copy, with nothing blacked out:
 
-- Whatever is hidden on a page you keep stays in the file: text under a drawn shape, invisible text, and parts that were cropped off. The last look tells you about words nobody can see. Only **Black out** removes things.
+- Whatever is hidden on a page you keep stays in the file: text under a drawn shape, invisible text, and parts that another program had cropped off. The last look tells you about words nobody can see. Only **Black out**, white out and cropping remove things.
 - Photos that are already in a PDF keep their own details. That can include where and when they were taken.
 - If a kept page and a removed page share a font, the copy may hold the shapes of letters that only the removed page used. Someone could learn which letters those were, and sometimes the order they first appeared in, but not the text.
 
@@ -33,7 +35,7 @@ A copy with something blacked out has none of these problems. If they matter to 
 In every copy:
 
 - The size of a black box can hint at what was under it.
-- The same thing may be written somewhere else in the document. If it is text, the app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. Whether it may stay there is for you to decide. In a picture or a scan it can't notice that for you.
+- The same thing may be written somewhere else in the document. The app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. Whether it may stay there is for you to decide. In a picture or a scan your Mac has to read the words first, and it may miss some.
 - The file says when it was exported and with which version of macOS.
 - The original still has everything. Send the copy.
 
@@ -45,7 +47,7 @@ Words you blacked out in one place may still stand in another, because you want 
 
 It is a second pair of eyes and not a proof. These things it can't notice:
 
-- Something you meant to black out and didn't. It knows what was under a black area only if whoever made the area said so, and it finds the same words elsewhere only in text, not in pictures.
+- Something you meant to black out and didn't. It knows what was under a black area only if whoever made the area said so, and in pictures and scans it finds the same words elsewhere only as far as your Mac could read them.
 - Hidden text with something else to see in the same place, such as words under a photo. Words under a flat shape it does report.
 - A page that was exchanged for one that looks nearly the same from a distance.
 
@@ -79,9 +81,9 @@ Your marks, answers and signature, the words you blacked out, and the files and 
 
 Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer but when you worked on it and, if there is more than one, the names of the files.
 
-If you bring your marks to a new version of a PDF, the app finds the pages again by their words. It can't know whether a black area is still over the right ones, so it tells you to check, and names each page that is held back or has black on it and that it isn't sure about.
+If you bring your marks to a new version of a PDF, the app finds the pages again by their words. It can't know whether a black area is still over the right ones, so it tells you to check, names each page that is held back or has black on it and that it isn't sure about, and says so if one of them isn't there any more. What was on it may be on another page then.
 
-**Forget This Document** deletes the work on one document, with any other work on the same file and on the version it was brought from, and **Forget everything** in the settings deletes all of it, the key, and what macOS noted about the app's windows and open panels. Neither touches your PDFs, and neither reaches a backup. If something can't be deleted, the app says so. What was damaged or exchanged, or lost its key, is set aside and not deleted. It is listed in the settings, where you can delete it too.
+**Forget This Document** deletes the work on one document, with any other work on the same file and on the version it was brought from, unless that one lies somewhere else by now, and **Forget everything** in the settings deletes all of it, the key, and what macOS noted about the app's windows and open panels. Neither touches your PDFs, and neither reaches a backup. If something can't be deleted, the app says so. What was damaged or exchanged, or lost its key, is set aside and not deleted. It is listed in the settings, where you can delete it too.
 
 If something else deleted or damaged the list of your work, the app can't tell an older state from the last one. It says so when you open a document, so that you check it before you send anything, above all what should be black.
 

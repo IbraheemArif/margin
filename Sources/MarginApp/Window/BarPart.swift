@@ -13,7 +13,10 @@ struct BarPart: View {
   var body: some View {
     let model = state.model
     TitleBar(
-      document: model.map { BarDocument(name: $0.name, status: $0.saver.status) },
+      // What was only opened and read isn't anybody's work, also if the place is remembered.
+      document: model.map {
+        BarDocument(name: $0.name, status: $0.saver.standing == .kept && !$0.hasWork ? "" : $0.saver.status)
+      },
       leading: state.isFullScreen ? 20 : Measure.barLeading,
       find: Binding {
         model?.find ?? FindState()

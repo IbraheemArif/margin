@@ -82,6 +82,9 @@ public final class DocumentModel {
   @ObservationIgnored var hadWork = false
   /// The work that all of this was brought from.
   @ObservationIgnored var continued: DocumentID?
+  @ObservationIgnored var continuedAt: Date?
+  /// Nothing proves that this is the last state there was. It is said each time until something is done.
+  @ObservationIgnored var mayBeOlder = false
   /// When something was last done.
   @ObservationIgnored var changedAt: Date?
   /// What each page of the PDF says, as soon as it was read.

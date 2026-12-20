@@ -20,6 +20,9 @@ struct PageLink: Equatable, Sendable {
 final class PageLinks {
   private var found: [Page.ID: (look: Page.Look, links: [PageLink])] = [:]
 
+  /// For whoever lists them: there are some on this page that weren't known before.
+  var onFound: (Page.ID) -> Void = { _ in }
+
   func read(_ page: Page) {
     guard found[page.id]?.look != page.look else { return }
     found[page.id] = (page.look, [])
@@ -30,14 +33,19 @@ final class PageLinks {
       guard let self, let links, found[id]?.look == look else { return }
       let there = links.map { PageLink(area: $0.area.applying(fromFile), target: $0.target) }
       found[id] = (look, there.filter { page.shows($0.area) })
+      if !there.isEmpty { onFound(id) }
     }
   }
 
   /// Nothing under a black area can be pressed, nor seen by the pointer.
   func link(at point: CGPoint, on page: Page) -> PageLink? {
-    guard let known = found[page.id], known.look == page.look, !page.blackAreas.contains(where: { $0.contains(point) })
-    else { return nil }
-    return known.links.last { $0.area.insetBy(dx: -1, dy: -1).contains(point) }
+    guard !page.blackAreas.contains(where: { $0.contains(point) }) else { return nil }
+    return all(on: page).last { $0.area.insetBy(dx: -1, dy: -1).contains(point) }
+  }
+
+  func all(on page: Page) -> [PageLink] {
+    guard let known = found[page.id], known.look == page.look else { return [] }
+    return known.links
   }
 }
 

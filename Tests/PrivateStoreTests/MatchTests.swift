@@ -158,6 +158,27 @@ struct MatchTests {
     #expect(filed.isSameFile(as: after) && !filed.isInSamePlace(as: before))
   }
 
+  /// Nora's form is filed away, and the next one is downloaded under the same name. It made room, and is not an older
+  /// state of that one. One that was deleted or thrown away is.
+  @Test(arguments: ["filed.pdf", ".Trash/form.pdf", nil]) func aFileThatLiesElsewhereByNowOnlyMadeRoom(
+    _ place: String?
+  ) async throws {
+    let store = try await PrivateStore.manual(folder, keys)
+    let file = try folder.pdf("form")
+    let noras = try await store.keep("Nora", on: file)
+    if let place {
+      try files.createDirectory(at: url(".Trash"), withIntermediateDirectories: true)
+      try files.moveItem(at: file, to: url(place))
+    } else {
+      try files.removeItem(at: file)
+    }
+    try Data("the next form".utf8).write(to: file)
+    let olives = try await store.keep("Olive", on: file)
+    let all = try await store.documents()
+    let (old, new) = (try #require(all.first { $0.id == noras }), try #require(all.first { $0.id == olives }))
+    #expect(new.isInSamePlace(as: old) == (place != "filed.pdf"))
+  }
+
   /// A bookmark goes by the place first. So whether the first file can still be found doesn't tell whether the one that is
   /// open now is a copy of it.
   @Test func aFileThatWasFiledAwayIsFoundUnlessAnotherLiesInItsPlace() async throws {

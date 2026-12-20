@@ -66,7 +66,7 @@ struct RestoredWork: Sendable {
   /// The added files that can't be read any more, and whose pages are missing.
   var lost: [String] = []
   /// Nothing proves that this is the last state of it: see `Document.mayBeOlder`.
-  var mayBeOlder = false
+  var mayBeOlder: Bool { state.mayBeOlder }
 
   struct Fitted: Equatable, Sendable {
     var left = 0
@@ -145,7 +145,10 @@ extension WorkKeeping {
     var found = FoundWork(work: restored)
     let unanswered = Set(restored.state.unanswered)
     guard !unanswered.isEmpty else { return found }
-    let works = try await worksToOffer(try await documents().filter { unanswered.contains($0.id) })
+    let all = try await documents()
+    // The answer may have been given, and the work brought, in the moment before the app ended.
+    let newer = all.filter { $0.id != own.id && $0.isInSamePlace(as: own) }
+    let works = try await worksToOffer(all.filter { unanswered.contains($0.id) }, besides: newer)
     let alike = works.filter { $0.document.holdsTheSame(as: file.opened) }
     if !alike.isEmpty {
       found.question = .sameContents(alike)
@@ -170,9 +173,10 @@ extension WorkKeeping {
   }
 
   /// Those where something was done, without the ones that a newer one has everything from.
-  private func worksToOffer(_ documents: [Document]) async throws -> [EarlierWork] {
+  private func worksToOffer(_ documents: [Document], besides others: [Document] = []) async throws -> [EarlierWork] {
     let works = try await works(documents).filter(\.hasWork)
-    return works.filter { old in !works.contains { $0.hasEverything(of: old.document) } }
+    let newer = works + (others.isEmpty ? [] : try await self.works(others).filter(\.hasWork))
+    return works.filter { old in !newer.contains { $0.hasEverything(of: old) } }
   }
 
   /// What goes when a document is forgotten: its work, any other work on the very same file, and whatever those were
@@ -185,8 +189,10 @@ extension WorkKeeping {
     while next < family.count {
       let work = try await works([family[next]]).first
       next += 1
-      let known = Set(family.map(\.id))
-      family += all.filter { !known.contains($0.id) && work?.hasEverything(of: $0) == true }
+      let older = all.filter { older in
+        older.id == work?.glance?.continues && !family.contains { $0.id == older.id }
+      }
+      for older in try await works(older) where work?.hasEverything(of: older) == true { family.append(older.document) }
     }
     return family
   }
@@ -194,8 +200,11 @@ extension WorkKeeping {
 
 extension EarlierWork {
   /// Whether it was begun with everything that is in another one, and lies in the same place.
-  func hasEverything(of older: Document) -> Bool {
-    glance?.continues == older.id && document.isInSamePlace(as: older)
+  func hasEverything(of older: EarlierWork) -> Bool {
+    guard let glance, glance.continues == older.id else { return false }
+    // Someone may have gone on in the old window.
+    if let then = glance.continuedAt, let last = older.glance?.changedAt, last > then { return false }
+    return document.isInSamePlace(as: older.document)
   }
 }
 
@@ -223,8 +232,9 @@ extension WorkKeeping {
       var fitted: RestoredWork.Fitted?
       // The first version wrote down work for a new version of a PDF before it was fitted to that.
       if state.needsFitting(to: file, holdsTheSame: true, added) { fitted = try await state.fit(to: file) }
+      state.mayBeOlder = state.mayBeOlder || known?.mayBeOlder == true
       var restored = try await Self.restored(state, added, from: work, on: file)
-      (restored.fitted, restored.mayBeOlder) = (fitted, known?.mayBeOlder == true)
+      restored.fitted = fitted
       return restored
     } catch {
       // It was only opened. What was kept is as it was.
@@ -254,9 +264,11 @@ extension WorkKeeping {
       // Nobody has sent this one.
       state.glance.sentAt = nil
       state.glance.continues = isSameDocument && fitted?.left ?? 0 == 0 ? document : nil
+      state.glance.continuedAt = state.glance.continues == nil ? nil : older.glance?.changedAt
+      state.mayBeOlder = state.mayBeOlder || older.document.mayBeOlder
       var restored = try await Self.restored(state, added, from: work, on: file)
       (restored.isCopy, restored.fitted) = (true, fitted)
-      (restored.lost, restored.mayBeOlder) = (added.lost.map(\.name), older.document.mayBeOlder)
+      restored.lost = added.lost.map(\.name)
       return restored
     } catch {
       try? await forget([work.document])

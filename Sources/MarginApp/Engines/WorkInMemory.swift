@@ -59,6 +59,7 @@ public actor WorkInMemory: WorkKeeping {
   }
 
   struct Left: Sendable {
+    let document: DocumentID
     let file: OpenedFile
     let state: WorkState
     let added: [AttachmentID: Data]
@@ -71,7 +72,7 @@ public actor WorkInMemory: WorkKeeping {
         .sorted { $0.value.revision < $1.value.revision }
       return closed.map { id, kept in
         defer { (shelf.works[id], shelf.added[id]) = (nil, nil) }
-        return Left(file: kept.file, state: kept.state, added: shelf.added[id] ?? [:])
+        return Left(document: id, file: kept.file, state: kept.state, added: shelf.added[id] ?? [:])
       }
     }
   }

@@ -21,22 +21,29 @@ public struct PageLikeness: Hashable, Sendable {
     let words = page.source.flatMap { file, index in file.withPage(index) { $0.string ?? "" } }
     // Where words and lines end is not the same in every version of macOS.
     let letters = (words ?? "").unicodeScalars.filter(CharacterSet.alphanumerics.contains)
-    if letters.isEmpty {
-      guard let picture = Self.picture(of: sheet, size) else { return nil }
+    hasher.update(data: Data(String(String.UnicodeScalarView(letters)).utf8))
+    // A scanner may write its own name on every page, and that says nothing about this one.
+    if letters.count < Self.fewLetters {
+      guard let picture = Self.picture(of: sheet, size, saysEnough: !letters.isEmpty) else { return nil }
       hasher.update(data: picture)
-    } else {
-      hasher.update(data: Data(String(String.UnicodeScalarView(letters)).utf8))
     }
     digest = Data(hasher.finalize().prefix(Self.byteCount))
   }
 
   private static let byteCount = 16
+  private static let fewLetters = 100
 
-  /// A scan or a drawing from across the room: sixteen squares along its longer side, in eight greys.
-  private static func picture(of sheet: Sheet, _ size: CGSize) -> Data? {
+  /// A scan or a drawing from across the room: sixteen squares along its longer side, in eight greys. Most of what is on
+  /// paper is light, so the greys are too.
+  ///
+  /// An empty page looks like every other one, and so does a letter of one line. Nil for those, unless their words say
+  /// enough.
+  private static func picture(of sheet: Sheet, _ size: CGSize, saysEnough: Bool) -> Data? {
     let side = max(size.width, size.height)
-    let drawn = Rendering(size: size, scale: 320 / side) { sheet.draw(in: $0) }
-    return drawn.map { Data($0.darkness(side: side / 16).map { UInt8(min($0 / 32, 7)) }) }
+    guard let drawn = Rendering(size: size, scale: 320 / side, drawing: { sheet.draw(in: $0) }) else { return nil }
+    let squares = drawn.darkness(side: side / 16)
+    guard saysEnough || squares.count(where: { $0 > 4 }) >= squares.count / 8 else { return nil }
+    return Data(squares.map { UInt8(min($0 / 16, 7)) })
   }
 }
 
