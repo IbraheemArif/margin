@@ -12,6 +12,7 @@ extension DocumentModel {
 
   private func openFind(_ then: @escaping () -> Void) {
     guard !find.isOpen else { return }
+    leaveGrid()
     let text = lastFind?.text ?? ""
     find = FindState(isOpen: true, text: text)
     if !text.isEmpty { look(for: text, then) }

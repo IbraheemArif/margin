@@ -375,6 +375,7 @@ public final class DocumentModel {
   }
 
   private func take(_ tool: TrayTool?) {
+    if tool != nil { leaveGrid() }
     endTyping()
     self.tool = tool
     if tool == .fill || tool == .sign { askForBlanks() }

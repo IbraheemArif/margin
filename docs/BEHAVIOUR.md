@@ -114,7 +114,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A page that is clearly a form shows its blanks as soon as it is read, and Fill is in hand. On every other page they are shown once someone picks up Fill or Sign. Nothing is ever asked of a letter, a report or a newspaper.
 - A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
 - A click with Fill where nothing was found makes a blank there.
-- A link on the page leads to its page, and a message offers the way back. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
+- A link on the page leads to its page, and a message offers the way back to the line it stands in. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
 
 ## Notes in the margin
 
@@ -130,11 +130,11 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
 - What Find found is listed in the margin with the words around each place. The cross leaves only the arrows in the bar.
 - Comments that others left in the PDF stand beside their place, with their names. They can't be changed here, they don't go out with a copy, and one under a black area isn't shown.
-- *View* in the bar has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them.
+- *View* in the bar has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them. Back to one after another, the pages are as large as they were, and whoever went to no other page finds the same line in the same place.
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
-- All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order, and Escape goes back.
+- All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order, and Escape goes back. What is asked of the document itself puts them away: Find, a tool, another size, the magnifier, the contents. Messages lie over them.
 - They have the keyboard as long as they are open, and nothing that lies under them hears a key or is found by VoiceOver. The arrows go from page to page, and a ring shows where they are once one was pressed. Return goes to that page, Space chooses it or lets go of it, the arrows with Shift choose a row, and with Option they move pages. Command-A chooses all. Delete holds back what is chosen, or else the page with that ring, and commands of the menu bar are about the same pages. Afterwards the keyboard is back where it was.
-- The magnifier is taken from the bar. It follows the pointer and shows what is under it larger. The same button or Escape puts it away.
+- The magnifier is taken from the bar. It follows the pointer and shows what is under it larger, also while the paper is scrolled or gets another size. The same button or Escape puts it away.
 - *Start Speaking* reads the words that are selected aloud, or else the page in view, with the voice of the Mac. What is blacked out isn't read. *Stop Speaking* or closing the window ends it.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
 - *Join Files* makes one document of several, in the order of their names.

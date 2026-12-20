@@ -107,6 +107,7 @@ extension DeskController {
       place.hasLens = false
       return
     }
+    model.leaveGrid()
     let lens = Lens()
     lens.hide()
     self.lens = lens

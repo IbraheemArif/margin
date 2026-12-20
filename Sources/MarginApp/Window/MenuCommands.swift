@@ -277,6 +277,7 @@ extension DocumentModel {
     guard packet.pages.indices.contains(number - 1) else { return }
     // Letters that go on somewhere out of sight would bring the paper back.
     endTyping()
+    leaveGrid()
     go(to: packet.pages[number - 1].id)
   }
 

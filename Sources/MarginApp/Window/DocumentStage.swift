@@ -53,7 +53,8 @@ final class DocumentStage: NSView {
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
-    for part in [flights, strip, yoursSwitch, yours, tray, messages, grid] as [NSView] { addSubview(part) }
+    // What is done to pages at a glance is said over them, with the way to take it back.
+    for part in [flights, strip, yoursSwitch, yours, tray, grid, messages] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
     desk.onCloseUp = { [weak self] isClose in
@@ -188,7 +189,7 @@ final class DocumentStage: NSView {
   private var parts: [(view: NSView, isStop: Bool)] {
     let bar = bar.map { [($0 as NSView, $0.isStop)] } ?? []
     // Nothing that lies under all pages has a use for the keys then.
-    if model.gridIsOpen { return [(grid, true)] + bar }
+    if model.gridIsOpen { return [(grid, true), (messages, messages.isStop)] + bar }
     return [
       (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && model.yoursIsOpen),
       (margin, margin.isStop), (tray, tray.isStop),
@@ -232,7 +233,7 @@ final class DocumentStage: NSView {
 
   /// All pages at a glance lie over everything else, so nothing else is found then.
   override func accessibilityChildren() -> [Any]? {
-    model.gridIsOpen ? [grid] : super.accessibilityChildren()
+    model.gridIsOpen ? [grid, messages] : super.accessibilityChildren()
   }
 
   // MARK: Carrying pages out of the window

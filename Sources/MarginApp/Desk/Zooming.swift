@@ -45,6 +45,7 @@ extension DeskController {
 
   /// Takes a size that someone chose. The pages glide to it, wherever it was chosen.
   public func show(_ choice: ZoomChoice) {
+    model.leaveGrid()
     switch choice {
     case .width: follow(.width)
     case .page: follow(.page)
@@ -150,6 +151,7 @@ extension DeskController {
   /// Follows the hand that drags the number.
   func dragSize(to zoom: Double) {
     if sizeDrag == nil {
+      model.leaveGrid()
       breakOff()
       sizeDrag = SizeDrag(
         rule: rule, zoom: layout.zoom, origin: origin, anchor: anchor(at: middle))
