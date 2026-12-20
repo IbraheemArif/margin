@@ -3,12 +3,12 @@ import Foundation
 import MarginCore
 import MarginUI
 
-// What lies at the foot of the margin, and putting it on a page.
+// What lies in the column of saved things, and putting it on a page.
 
 extension DocumentModel {
   private static let today = "today"
 
-  /// Today's date, the signatures, and everything the person has saved. What the blank in hand asks for comes first.
+  /// Today's date, the signatures, and everything the person has saved.
   public var savedThings: [SavedThing] {
     let blank = activeBlank.flatMap(blank(at:))
     let words = Words.current
@@ -30,12 +30,15 @@ extension DocumentModel {
         )
       }
     }
-    return things.filter(\.isWanted) + things.filter { !$0.isWanted }
+    return things
   }
 
-  /// Open where something is to be filled in, unless someone has said otherwise.
-  public var shelfIsOpen: Bool {
-    shelfChoice ?? (tool == .fill || tool == .sign || tool == .text || carried != nil)
+  /// Beside a form it is open from the beginning if there is room for it, unless someone has said otherwise.
+  public var yoursIsOpen: Bool { yoursChoice ?? (!clearForms.isEmpty && yoursHasRoom && Settled.opensYours) }
+
+  func switchYours() {
+    let isOpen = !yoursIsOpen
+    (yoursChoice, Settled.opensYours) = (isOpen, isOpen)
   }
 
   /// It was pressed. It goes where the person is typing, or else waits for a click on the page.

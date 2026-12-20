@@ -85,8 +85,14 @@ public protocol PageReading: Sendable {
   func name(for text: String) -> String
 
   var canStraighten: Bool { get }
+  /// How far a page leans, in radians, if that is known by now.
+  func lean(of page: Page) -> Double?
   /// Nil if the page lies straight already.
   func straightened(_ page: Page) async throws -> StraightPage?
+}
+
+extension PageReading {
+  public func lean(of page: Page) -> Double? { nil }
 }
 
 /// Everything the app gets from elsewhere, in one place. Putting in other engines changes only this.

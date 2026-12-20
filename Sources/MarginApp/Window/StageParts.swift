@@ -62,6 +62,7 @@ struct StripMenu: View {
     let words = Words.current.menus
     Button(words.turnRight(pages.count)) { model.turnPages(pages) }
     Button(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
+    if model.engines.pages.canStraighten { Button(Words.current.pages.straighten) { model.straighten(pages) } }
     Divider()
     Button(words.addBlankPage) { model.insertBlankPage(after: pages.last) }
     Divider()
@@ -74,15 +75,39 @@ struct StripMenu: View {
   }
 }
 
+/// The column of saved things, or nothing.
+struct YoursPart: View {
+  let model: DocumentModel
+
+  var body: some View {
+    SavedColumn(
+      things: model.savedThings, carried: model.carried, onTake: { model.takeSaved($0) },
+      onDrag: { id in
+        model.dragged = id
+        let value = model.savedThings.first { $0.id == id }?.value ?? ""
+        return NSItemProvider(object: (value.isEmpty ? " " : value) as NSString)
+      },
+      onSign: { model.askForSignature() },
+      onEdit: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
+      onClose: { model.switchYours() })
+  }
+}
+
+/// At the foot of the pages, where the column opens beside it.
+struct YoursSwitchPart: View {
+  let model: DocumentModel
+
+  var body: some View { SavedSwitch(isOpen: model.yoursIsOpen) { model.switchYours() } }
+}
+
 struct MarginPart: View {
   let model: DocumentModel
   let state: MarginState
   let place: DeskPlace
-  @State private var shelf: CGFloat = 0
 
   var body: some View {
     MarginColumn(
-      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll, foot: shelf,
+      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll, chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }
@@ -97,6 +122,7 @@ struct MarginPart: View {
       onChoose: { if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place, $1) } },
       onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onIgnore: { if case .blank(let place) = state.targets[$0] { model.ignore(place) } },
+      onChooseNote: { if case .blank(let place) = state.targets[$0] { model.chooseNote(place, isRange: $1) } },
       onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) },
       remarks: RemarkActions(
         onGround: { y in
@@ -108,13 +134,20 @@ struct MarginPart: View {
           switch state.targets[$0] {
           case .mark(let id): model.write(beside: id)
           case .chosenWords: model.remarkOnSelectedWords()
+          case .crooked(let page): model.straighten([page])
           default: break
           }
         },
         onType: { model.typeRemark($0) }, onDone: { model.endRemark() },
-        onDelete: { if case .mark(let id) = state.targets[$0] { model.deleteRemark(id) } },
+        onDelete: {
+          switch state.targets[$0] {
+          case .mark(let id): model.deleteRemark(id)
+          case .crooked(let page): model.leaveCrooked(page)
+          default: break
+          }
+        },
         onHighlight: { model.highlightSelectedWords() }),
-      onHead: { model.openIndex(.contents) }
+      onHead: { model.openIndex(.contents) }, onOffer: { model.take($0) }
     )
     .overlay(alignment: .topLeading) {
       if let tab = model.shownIndex {
@@ -140,31 +173,11 @@ struct MarginPart: View {
           },
           onClose: { model.openIndex(nil) }
         )
-        .padding(.bottom, shelf)
         .padding(.leading, Measure.arrowReach)
         .transition(.opacity)
       }
     }
     .animation(.easeOut(duration: 0.16), value: model.shownIndex)
-    .overlay(alignment: .bottomLeading) {
-      SavedShelf(
-        things: model.savedThings, offers: model.headOffers, carried: model.carried, isOpen: model.shelfIsOpen,
-        onOpen: { model.shelfChoice = $0 }, onTake: { model.takeSaved($0) },
-        onDrag: { id in
-          model.dragged = id
-          let value = model.savedThings.first { $0.id == id }?.value ?? ""
-          return NSItemProvider(object: (value.isEmpty ? " " : value) as NSString)
-        },
-        onOffer: { model.take($0) },
-        onEdit: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) }
-      )
-      .onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: {
-        shelf = $0
-      }
-      .padding(.leading, Measure.arrowReach)
-    }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 }

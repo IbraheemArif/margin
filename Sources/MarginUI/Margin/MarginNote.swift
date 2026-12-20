@@ -9,7 +9,7 @@ public struct MarginHead: Equatable, Sendable {
   public var offers: [Offer]
 
   public struct Offer: Identifiable, Equatable, Sendable {
-    public enum ID: Sendable { case fillIn, sign }
+    public enum ID: Sendable { case fillIn, sign, notNeeded, chooseMore, chooseNone }
     public var id: ID
     public var title: String
 
@@ -43,6 +43,8 @@ public struct MarginNote: Identifiable, Equatable {
     case writing(quote: String?)
     /// Words that are selected, and what can be done with them.
     case chosen
+    /// Something that could be done with the page, and the word for it. It can be waved away.
+    case offer(String)
     /// The same for a place that asks for a date, with today's in words.
     case today(String)
     /// Something blacked out. Nothing waits, so it has no arrow.
@@ -81,14 +83,14 @@ public struct MarginNote: Identifiable, Equatable {
   var isHeld: Bool {
     switch kind {
     case .heldDetail, .heldPage: true
-    case .waiting, .suggestion, .savable, .today, .marked, .writing, .chosen, .comment: false
+    case .waiting, .suggestion, .savable, .today, .marked, .writing, .chosen, .comment, .offer: false
     }
   }
 
   /// Whether it is the person's own, and waits for nothing.
   var isOwn: Bool {
     switch kind {
-    case .marked, .writing, .chosen, .comment: true
+    case .marked, .writing, .chosen, .comment, .offer: true
     default: false
     }
   }
@@ -96,11 +98,19 @@ public struct MarginNote: Identifiable, Equatable {
   /// The word on its button, if it has one.
   var buttonTitle: String? {
     switch kind {
-    case .waiting, .marked, .writing, .chosen, .comment: nil
+    case .waiting, .marked, .writing, .chosen, .comment, .offer: nil
     case .suggestion: Words.current.margin.use
     case .today: Words.current.margin.today
     case .savable: Words.current.margin.save
     case .heldDetail, .heldPage: Words.current.margin.putBack
+    }
+  }
+
+  /// Whether it is about a blank, and can be chosen together with others.
+  var waits: Bool {
+    switch kind {
+    case .waiting, .suggestion, .savable, .today: true
+    default: false
     }
   }
 
@@ -125,6 +135,8 @@ final class NoteMeasure {
   static let titleLine: CGFloat = 19
   static let secondLine: CGFloat = 17
   static let smallest: CGFloat = 34
+  /// One of many that wait, in a single line.
+  static let row: CGFloat = 26
 
   private struct Key: Hashable {
     var text: String
@@ -136,7 +148,7 @@ final class NoteMeasure {
 
   func height(of note: MarginNote, isActive: Bool, scale: CGFloat) -> CGFloat {
     switch note.kind {
-    case .chosen: return (30 * scale).rounded()
+    case .chosen, .offer: return (30 * scale).rounded()
     case .comment(let text):
       return RemarkRow.height(quote: nil, remark: text, scale: scale, most: 6) + (18 * scale).rounded()
     case .marked(let quote, let remark): return RemarkRow.height(quote: quote, remark: remark, scale: scale)
@@ -144,11 +156,11 @@ final class NoteMeasure {
       return RemarkRow.height(quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale) + 8
     default: break
     }
-    let lines = titleLines(of: note, scale: scale)
+    let lines = isActive || !note.waits ? titleLines(of: note, scale: scale) : 1
     var height = CGFloat(lines) * (Self.titleLine * scale).rounded()
     if note.secondLine(isActive: isActive) != nil { height += (Self.secondLine * scale).rounded() }
     if case .heldPage = note.kind { height = max(height, Self.pageHeight) }
-    return max(height, (Self.smallest * scale).rounded())
+    return max(height, ((note.waits && !isActive ? Self.row : Self.smallest) * scale).rounded())
   }
 
   /// Names come from the page and can be long. Two lines are enough to know one by, and the tooltip has the rest.

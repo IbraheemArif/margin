@@ -11,6 +11,8 @@ final class DocumentStage: NSView {
   let desk: DeskController
   private let strip: OverlayHost<StripPart>
   private let margin: OverlayHost<MarginPart>
+  private let yours: OverlayHost<YoursPart>
+  private let yoursSwitch: OverlayHost<YoursSwitchPart>
   private let tray: OverlayHost<TrayPart>
   private let messages: OverlayHost<MessagePart>
   private let grid: OverlayHost<GridPart>
@@ -30,6 +32,8 @@ final class DocumentStage: NSView {
       StripPart(model: model, pictures: desk.pictures, carrier: carrier), onEscape: escape)
     margin = OverlayHost(
       MarginPart(model: model, state: desk.margin, place: desk.place), onEscape: escape)
+    yours = OverlayHost(YoursPart(model: model), onEscape: escape)
+    yoursSwitch = OverlayHost(YoursSwitchPart(model: model), onEscape: escape)
     tray = OverlayHost(TrayPart(model: model), onEscape: escape)
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
     flights = OverlayHost(
@@ -42,11 +46,13 @@ final class DocumentStage: NSView {
     desk.scrollView.addSubview(
       margin, positioned: .below, relativeTo: desk.scrollView.verticalScroller)
     strip.takesAll = true
+    yours.takesAll = true
+    yoursSwitch.takesAll = true
     strip.takesKeyboard = true
     // The tray lies where the pointer often rests, and must not be a hole in the page.
     tray.scrollsThrough = desk.scrollView
     messages.scrollsThrough = desk.scrollView
-    for part in [flights, strip, tray, messages, grid] as [NSView] { addSubview(part) }
+    for part in [flights, strip, yoursSwitch, yours, tray, messages, grid] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
     desk.covers = { [weak self] in self?.tray.covered ?? [] }
@@ -55,6 +61,7 @@ final class DocumentStage: NSView {
     }
     desk.onLastEscape = { [weak state] in state?.endShown(nil) }
     takeFiles()
+    followYours()
   }
 
   @available(*, unavailable)
@@ -64,13 +71,41 @@ final class DocumentStage: NSView {
 
   override func layout() {
     super.layout()
-    let beside = CGRect(
-      x: Measure.strip, y: 0, width: max(bounds.width - Measure.strip, 1), height: bounds.height)
+    let hasRoom = bounds.width >= Self.roomForYours
+    if model.yoursHasRoom != hasRoom { model.yoursHasRoom = hasRoom }
+    let isOpen = model.yoursIsOpen
+    // In a small window the column takes the place of the pages, so that the paper keeps its size.
+    let stripWidth = isOpen && !hasRoom ? 0 : Measure.strip
+    let before = left
+    left = stripWidth + (isOpen ? SavedColumn.width : 0)
+    let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
-    strip.frame = CGRect(x: 0, y: 0, width: Measure.strip, height: bounds.height)
+    if left != before { desk.roomChanged(by: before - left) }
+    let foot: CGFloat = 52
+    (strip.isHidden, yoursSwitch.isHidden, yours.isHidden) = (stripWidth == 0, stripWidth == 0, !isOpen)
+    strip.frame = CGRect(x: 0, y: 0, width: Measure.strip, height: max(bounds.height - foot, 1))
+    yoursSwitch.frame = CGRect(x: 0, y: bounds.height - foot, width: Measure.strip, height: foot)
+    yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height)
     flights.frame = beside
     grid.frame = bounds
     placeParts()
+  }
+
+  /// Where the desk begins, right of the pages and of what was saved.
+  private(set) var left = Measure.strip
+  /// From here on there is room for the column, the pages, a comfortable page and the margin beside each other.
+  private static let roomForYours: CGFloat = Measure.strip + SavedColumn.width + 560 + Measure.margin + 24
+
+  /// Lays everything out again when the column opens or closes.
+  private func followYours() {
+    withObservationTracking {
+      _ = model.yoursIsOpen
+    } onChange: { [weak self] in
+      Task { @MainActor in
+        self?.needsLayout = true
+        self?.followYours()
+      }
+    }
   }
 
   /// Puts the margin, the tray and messages where the paper is now.
@@ -84,7 +119,7 @@ final class DocumentStage: NSView {
         x: place.marginLeft - Measure.arrowReach, y: 0,
         // Its other edge casts a shadow on the desk.
         width: Measure.arrowReach + Measure.margin + 34, height: height))
-    let middle = Measure.strip + place.paperMiddle
+    let middle = left + place.paperMiddle
     let room = Self.trayRoom
     put(
       tray,
@@ -105,7 +140,8 @@ final class DocumentStage: NSView {
   /// The parts of the window in the order Tab goes through them.
   private var parts: [(view: NSView, isStop: Bool)] {
     [
-      (desk.view, true), (strip, strip.isStop), (margin, margin.isStop), (tray, tray.isStop),
+      (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && !yours.isHidden),
+      (margin, margin.isStop), (tray, tray.isStop),
       (messages, messages.isStop),
     ] + (bar.map { [($0, $0.isStop)] } ?? [])
   }

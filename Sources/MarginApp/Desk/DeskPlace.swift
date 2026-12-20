@@ -23,5 +23,6 @@ public final class MarginState {
   public internal(set) var head = MarginHead(title: "", detail: "")
   public internal(set) var notes: [MarginNote] = []
   public internal(set) var active: MarginNote.ID?
+  public internal(set) var chosen: Set<MarginNote.ID> = []
   @ObservationIgnored var targets: [MarginNote.ID: NoteTarget] = [:]
 }

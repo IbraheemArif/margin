@@ -58,7 +58,7 @@ extension DocumentStage {
   /// Lights the blank it would go into.
   private func overPage(_ sender: any NSDraggingInfo) -> NSDragOperation {
     desk.scrollNearEdge(
-      at: convert(sender.draggingLocation, from: nil).applying(.init(translationX: -Measure.strip, y: 0)))
+      at: convert(sender.draggingLocation, from: nil).applying(.init(translationX: -left, y: 0)))
     guard let (point, page) = desk.paper(at: sender.draggingLocation), let id = model.dragged,
       let thing = model.savedThings.first(where: { $0.id == id })
     else {

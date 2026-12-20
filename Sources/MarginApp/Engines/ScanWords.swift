@@ -15,6 +15,8 @@ final class ScanWords: Sendable {
     let file: WeakFile?
     /// Nil if the page can be read without this.
     let words: [PageWord]?
+    /// How far its lines rise to the right, in radians.
+    var lean = 0.0
 
     func isFor(_ page: Page) -> Bool {
       look == page.look && (file == nil || file?.file != nil && file?.file === page.source?.file)
@@ -60,6 +62,9 @@ final class ScanWords: Sendable {
   /// Nil if the page isn't a scan, or wasn't read yet.
   func known(_ page: Page) -> [PageWord]? { entry(page)?.words }
 
+  /// Nil if it wasn't read yet.
+  func lean(of page: Page) -> Double? { entry(page).flatMap { $0.words == nil ? nil : $0.lean } }
+
   /// The page that was asked for last comes first. It is the one that somebody looks at.
   func words(on page: Page) async throws -> [PageWord] {
     if let words = known(page) { return words }
@@ -99,8 +104,13 @@ final class ScanWords: Sendable {
       return state.jobs[index].page
     }
     guard let page else { return }
-    let result = known(page).map { .success($0) } ?? Result { try autoreleasepool { try Self.read(page) } }
-    if case .success(let words) = result { keep(words, of: page) }
+    let result =
+      known(page).map { .success($0) }
+      ?? Result {
+        let (words, lean) = try autoreleasepool { try Self.read(page) }
+        keep(words, leaning: lean, of: page)
+        return words
+      }
     let waiting = state.withLock { state in
       state.jobs.firstIndex { $0.isRunning && $0.isFor(page) }.map { state.jobs.remove(at: $0).waiting } ?? [:]
     }
@@ -111,8 +121,8 @@ final class ScanWords: Sendable {
     state.withLock { $0.known.first { $0.isFor(page) } }
   }
 
-  private func keep(_ words: [PageWord]?, of page: Page) {
-    let entry = Entry(look: page.look, file: page.source.map { WeakFile(file: $0.file) }, words: words)
+  private func keep(_ words: [PageWord]?, leaning lean: Double = 0, of page: Page) {
+    let entry = Entry(look: page.look, file: page.source.map { WeakFile(file: $0.file) }, words: words, lean: lean)
     state.withLock { state in
       // Nothing stays of a document that was closed.
       state.known.removeAll { $0.file != nil && $0.file?.file == nil || $0.isFor(page) }
@@ -134,7 +144,7 @@ final class ScanWords: Sendable {
     } ?? false
   }
 
-  private static func read(_ page: Page) throws -> [PageWord] {
+  private static func read(_ page: Page) throws -> (words: [PageWord], lean: Double) {
     let size = page.size
     // As sharp as a good scan, and no larger than recognition has a use for.
     let scale = min(3, 4_000 / max(size.width, size.height, 1))
@@ -143,11 +153,11 @@ final class ScanWords: Sendable {
       let context = CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-    else { return [] }
+    else { return ([], 0) }
     context.setFillColor(gray: 1, alpha: 1)
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     context.scaleBy(x: scale, y: scale)
-    guard page.drawSheet(in: context), let picture = context.makeImage() else { return [] }
+    guard page.drawSheet(in: context), let picture = context.makeImage() else { return ([], 0) }
 
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
@@ -163,13 +173,21 @@ final class ScanWords: Sendable {
       guard let best = line.topCandidates(1).first, best.confidence >= 0.3 else { return nil }
       return (onPage(line.boundingBox), best)
     }
-    return ReadingOrder.of(lines.map(\.area)).enumerated().flatMap { number, index in
+    let words = ReadingOrder.of(lines.map(\.area)).enumerated().flatMap { number, index in
       let text = lines[index].text
       return text.string.split(whereSeparator: \.isWhitespace).compactMap { word -> PageWord? in
         guard let box = try? text.boundingBox(for: word.startIndex..<word.endIndex)?.boundingBox else { return nil }
         return PageWord(String(word), in: onPage(box), line: number)
       }
     }
+    // Short lines say little about how the page lies.
+    let leans = Dictionary(grouping: words, by: \.line).values.compactMap { line -> Double? in
+      guard line.count >= 3, let first = line.first?.area, let last = line.last?.area,
+        last.maxX - first.minX > size.width * 0.25
+      else { return nil }
+      return atan2(last.midY - first.midY, last.midX - first.midX)
+    }
+    return (words, Straightening.lean(of: picture, lines: leans))
   }
 }
 

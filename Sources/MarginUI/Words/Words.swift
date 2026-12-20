@@ -169,6 +169,13 @@ public struct Words: Sendable {
     public var today: String
     public var help: @Sendable (_ name: String) -> String
     public var whereToPut: String
+    /// Under the title, in one or two lines.
+    public var hint: String
+    public var close: String
+    public var signature: String
+    public var addSignature: String
+    /// On the button that opens all of it.
+    public var switchHelp: String
   }
 
   public struct Links: Sendable {
@@ -303,6 +310,14 @@ public struct Words: Sendable {
     public var fromFile: String
     public var deleted: @Sendable (_ count: Int) -> String
     public var undo: String
+    public var straighten: String
+    /// Beside a scan that leans.
+    public var liesCrooked: String
+    public var straightening: @Sendable (_ number: Int, _ count: Int) -> String
+    public var straightened: @Sendable (_ count: Int) -> String
+    public var isStraight: @Sendable (_ count: Int) -> String
+    public var moreCrooked: @Sendable (_ count: Int) -> String
+    public var straightenThem: String
   }
 
   public struct Margin: Sendable {
@@ -346,6 +361,13 @@ public struct Words: Sendable {
     public var goHint: String
     /// Says that nothing belongs in a blank.
     public var ignore: String
+    public var chosen: @Sendable (_ count: Int) -> String
+    /// Of blanks that are meant for somebody else.
+    public var notNeeded: String
+    public var choose: String
+    public var chooseAll: String
+    public var cancel: String
+    public var areNotCounted: @Sendable (_ count: Int) -> String
   }
 
   public struct Look: Sendable {

@@ -23,7 +23,7 @@ extension DeskController {
       }
       let kind: MarginNote.Kind =
         switch fact.target {
-        case .mark, .chosenWords, .comment: fact.own ?? .waiting
+        case .mark, .chosenWords, .comment, .crooked: fact.own ?? .waiting
         case .blank:
           fact.suggestion.map { fact.isToday ? .today(TodaysDate.spoken()) : .suggestion($0) }
             ?? (fact.isSavable ? .savable : .waiting)
@@ -39,6 +39,8 @@ extension DeskController {
     if margin.notes != notes { margin.notes = notes }
     let active = model.activeBlank.map { NoteTarget.blank($0).id }
     if margin.active != active { margin.active = active }
+    let chosen = Set(model.chosenNotes.map { NoteTarget.blank($0).id }).intersection(targets.keys)
+    if margin.chosen != chosen { margin.chosen = chosen }
     updateHead()
   }
 

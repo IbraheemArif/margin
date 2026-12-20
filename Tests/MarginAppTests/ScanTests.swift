@@ -9,10 +9,13 @@ import UniformTypeIdentifiers
 @testable import MarginApp
 
 /// Pages that are only pictures, as a scanner makes them.
+///
+/// They are drawn one after another: macOS never answers when a dozen threads ask for their first font at once.
+@MainActor
 enum Scans {
   private static let size = CGSize(width: 612, height: 792)
 
-  private static func draw(_ lines: [String], columns: Int = 1) throws -> CGImage {
+  private static func draw(_ lines: [String], columns: Int = 1, leaning degrees: CGFloat = 0) throws -> CGImage {
     let scale: CGFloat = 2.5
     let context = try #require(
       CGContext(
@@ -22,6 +25,9 @@ enum Scans {
     context.setFillColor(gray: 0.97, alpha: 1)
     context.fill(CGRect(x: 0, y: 0, width: 4_000, height: 4_000))
     context.scaleBy(x: scale, y: scale)
+    context.translateBy(x: size.width / 2, y: size.height / 2)
+    context.rotate(by: degrees * .pi / 180)
+    context.translateBy(x: -size.width / 2, y: -size.height / 2)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
     let perColumn = (lines.count + columns - 1) / columns
@@ -42,14 +48,17 @@ enum Scans {
   }
 
   /// - Parameter stamp: What the program that scanned it wrote under the picture, as real letters.
-  static func file(_ pages: [[String]], columns: Int = 1, stamp: String? = nil) throws -> Data {
+  static func file(
+    _ pages: [[String]], columns: Int = 1, stamp: String? = nil, leaning degrees: [CGFloat] = []
+  ) throws -> Data {
     let data = NSMutableData()
     var box = CGRect(origin: .zero, size: size)
     let consumer = try #require(CGDataConsumer(data: data))
     let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
-    for page in pages {
+    for (index, page) in pages.enumerated() {
       context.beginPDFPage(nil)
-      context.draw(try draw(page, columns: columns), in: box)
+      let lean = degrees.indices.contains(index) ? degrees[index] : 0
+      context.draw(try draw(page, columns: columns, leaning: lean), in: box)
       if let stamp {
         let line = CTLineCreateWithAttributedString(
           NSAttributedString(string: stamp, attributes: [.font: NSFont.systemFont(ofSize: 8)]))
@@ -73,7 +82,7 @@ struct ScanTests {
   func words() async throws {
     for stamp in [nil, "Scanned with a program"] {
       let page = try #require(
-        try pages(Scans.file([["The rent is 1,250 dollars a month", "Paid by Nora Ellis"]], stamp: stamp)).first)
+        try pages(await Scans.file([["The rent is 1,250 dollars a month", "Paid by Nora Ellis"]], stamp: stamp)).first)
       let words = try await PDFKitReader().words(on: page)
       #expect(words.prefix(7).map(\.text) == ["The", "rent", "is", "1,250", "dollars", "a", "month"], "\(words)")
       let nora = try #require(words.first { $0.text == "Nora" })
@@ -92,7 +101,7 @@ struct ScanTests {
 
   @Test("A page that several ask for is read once, and whoever stops waiting doesn't stop the others")
   func asking() async throws {
-    let page = try #require(try pages(Scans.file([["Read me once \(UUID().uuidString.prefix(6))"]])).first)
+    let page = try #require(try await pages(Scans.file([["Read me once \(UUID().uuidString.prefix(6))"]])).first)
     let tasks = (0..<6).map { _ in Task { try await ScanWords.shared.words(on: page) } }
     tasks[1].cancel()
     tasks[4].cancel()
@@ -108,14 +117,53 @@ struct ScanTests {
   func columns() async throws {
     let left = ["The left column begins", "with these three lines", "and it ends right here"]
     let right = ["The right one follows it", "with three more of them", "which come after the left"]
-    let page = try #require(try pages(Scans.file([left + right], columns: 2)).first)
+    let page = try #require(try await pages(Scans.file([left + right], columns: 2)).first)
     let words = try await PDFKitReader().words(on: page).map(\.text).joined(separator: " ")
     #expect(words == (left + right).joined(separator: " "))
   }
 
+  private static let letter = [
+    "The rent is paid on the first day of each month", "and the heating is paid by whoever lives there", "",
+    "Whoever moves out says so three months before", "and leaves the rooms the way they were found",
+  ]
+
+  @Test("How far a page leans is known to a tenth of a degree", arguments: [0, 0.3, -0.7, 1.2, -3, 8])
+  func leaning(degrees: Double) async throws {
+    let page = try #require(try await pages(Scans.file([Self.letter], leaning: [degrees])).first)
+    _ = try await PDFKitReader().words(on: page)
+    let lean = try #require(PDFKitReader().lean(of: page)) * 180 / .pi
+    #expect(abs(lean - degrees) < 0.1, "\(lean)")
+    let straight = try await PDFKitReader().straightened(page)
+    #expect((straight == nil) == (degrees == 0))
+    guard let straight else { return }
+    #expect(straight.size == page.size)
+    var packet = Packet(
+      try SourceFile(contents: await Scans.file([Self.letter]), from: URL(filePath: "/nowhere/A.pdf")))
+    try packet.replace(packet.pages[0].id, with: straight.picture, size: straight.size, movingMarksBy: straight.move)
+    let words = try await PDFKitReader().words(on: packet.pages[0])
+    #expect(words.map(\.text).joined(separator: " ") == Self.letter.filter { !$0.isEmpty }.joined(separator: " "))
+    #expect(abs(try #require(PDFKitReader().lean(of: packet.pages[0]))) < 0.1 * .pi / 180)
+    // A word is where its old place is said to have gone.
+    let before = try #require(try await PDFKitReader().words(on: page).first { $0.text == "heating" })
+    let after = try #require(words.first { $0.text == "heating" })
+    let moved = straight.move(CGPoint(x: before.area.midX, y: before.area.midY))
+    #expect(abs(moved.x - after.area.midX) < 3 && abs(moved.y - after.area.midY) < 3)
+  }
+
+  @Test("Nothing is cut off at the corners, and a page that has letters itself is left alone")
+  func corners() async throws {
+    let wide = (0..<31).map { "\($0 + 100) " + String(repeating: "wide lines ", count: 10) + "end" }
+    let page = try #require(try await pages(Scans.file([wide], leaning: [4])).first)
+    let straight = try #require(try await PDFKitReader().straightened(page))
+    let corner = straight.move(CGPoint(x: 612, y: 0))
+    #expect(corner.x <= 612.5 && corner.y >= -0.5, "\(corner)")
+    let print = try #require(try pages(Papers.statement()).first)
+    #expect(try await PDFKitReader().straightened(print) == nil)
+  }
+
   @Test("A number is found in scans under another spelling, and over the end of a line")
   func finding() async throws {
-    let all = try pages(Scans.file([["Call 555 0104 before noon", "or write to us"], ["Phone: 555-0104"]]))
+    let all = try await pages(Scans.file([["Call 555 0104 before noon", "or write to us"], ["Phone: 555-0104"]]))
     let reader = PDFKitReader()
     #expect(try await reader.search(for: "noon or", in: all).unread.count == 2)
     #expect(try await reader.places(sameAs: "555-0104", in: all).map(\.page) == all.map(\.id))
@@ -167,5 +215,42 @@ extension WindowTests {
     let read = try await PDFKitReader().words(on: page).map(\.text)
     #expect(!read.contains { $0.contains("4471") || $0.contains("2258") }, "\(read)")
     #expect(read.contains("Nora"), "\(read)")
+  }
+
+  @Test("A scan that lies crooked says so once, and all of them can be laid straight in one step")
+  func straightening() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "crooked-\(UUID().uuidString).pdf")
+      let lines = (1...5).map { "Line \($0) of a letter that somebody laid down in a hurry" }
+      try Scans.file([lines, lines + ["two"], lines + ["three"]], leaning: [1.5, 0, -2]).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let model = hand.model
+      for page in model.packet.pages { model.texts.read(page) }
+      #expect(hand.wait(20) { model.crookedFacts.count == 2 })
+      let pages = model.packet.pages
+      let word = try #require(model.texts.words(on: pages[0]).first { $0.text == "letter" })
+      model.blackOut([Cover(area: word.area, text: "letter")], on: pages[0].id)
+      #expect(hand.press("Straighten"))
+      #expect(hand.wait(20) { model.packet.pages[0].hasOriginal && model.isSaid("straightened") })
+      #expect(model.message?.detail == "One more page lies crooked." && model.packet.pages[0].hasBlackout)
+      model.answerMessage()
+      #expect(hand.wait(20) { model.packet.pages[2].hasOriginal })
+      #expect(!model.packet.pages[1].hasOriginal)
+      hand.settle(0.3)
+      hand.command("z")
+      hand.command("z")
+      #expect(model.packet.pages.allSatisfy { !$0.hasOriginal })
+      model.straighten(pages.map(\.id))
+      #expect(hand.wait(20) { model.packet.pages.map(\.hasOriginal) == [true, false, true] })
+      hand.settle(0.5)
+      hand.command("z")
+      #expect(model.packet.pages.allSatisfy { !$0.hasOriginal }, "one step for all of them")
+      #expect(hand.wait(20) { model.crookedFacts.count == 2 })
+      model.leaveCrooked(pages[0].id)
+      #expect(model.crookedFacts.count == 1)
+    }
   }
 }

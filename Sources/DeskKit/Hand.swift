@@ -28,6 +28,9 @@ public final class Hand {
   /// Takes over a window that the app has made by itself and not shown yet.
   public init(_ controller: DocumentWindowController, size: CGSize = Measure.openingWindow) {
     self.controller = controller
+    // What a test opens or closes isn't remembered by anything else.
+    Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
+    Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
     unsafeWindow = controller.window ?? NSWindow()
     Self.putOutOfSight(window, size: size)
     window.orderBack(nil)

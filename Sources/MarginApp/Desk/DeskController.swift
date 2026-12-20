@@ -42,6 +42,8 @@ public final class DeskController: NSObject, DeskShowing {
   private var placeBefore: (faces: [PageFace], came: CGPoint, left: CGPoint)?
   var pinch: Pinch?
   var pageTurn = PageTurn()
+  /// Of the pages before something took room away beside them, and since then.
+  var sizeBefore: (zoom: CGFloat, now: CGFloat)?
   /// The same for Command and scrolling.
   var wheel: Pinch?
   /// And for the number in the bar, while someone drags it.
@@ -155,10 +157,10 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   /// The size the pages have by a rule, in the window as it is now.
-  func zoom(by rule: ZoomRule) -> CGFloat {
+  func zoom(by rule: ZoomRule, in room: CGSize? = nil) -> CGFloat {
     let pages = model.packet.pages
     var page = model.currentPage.flatMap { model.page($0) } ?? pages.first
-    var viewport = viewport
+    var viewport = room ?? viewport
     if model.isPaged, rule == .page {
       // The size is that of a usual page, and stays the same from page to page.
       page = pages.first { abs($0.size.width - model.usualWidth) < 1 } ?? pages.first

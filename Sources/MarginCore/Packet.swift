@@ -161,13 +161,13 @@ extension Packet {
   /// that has marks is refused.
   public mutating func replace(
     _ id: Page.ID, with picture: PagePicture, size: CGSize,
-    movingMarksBy move: ((CGPoint) -> CGPoint)? = nil
+    movingMarksBy move: ((CGPoint) -> CGPoint)? = nil, during gesture: Gesture? = nil
   ) throws {
     guard let index = index(of: id) else { return }
     guard Sheet.isUsable(size) else { throw Problem.pictureTooLarge }
     try show(
       Sheet(picture, size: size), on: pages[index],
-      original: pages[index].original ?? pages[index].sheet, named: "Straighten Page", move)
+      original: pages[index].original ?? pages[index].sheet, named: "Straighten Page", move, during: gesture)
   }
 
   /// Shows again what was on the page before a picture took its place, also long after that.
@@ -180,12 +180,12 @@ extension Packet {
 
   private mutating func show(
     _ sheet: Sheet, on page: Page, original: Sheet?, named name: String,
-    _ move: ((CGPoint) -> CGPoint)?
+    _ move: ((CGPoint) -> CGPoint)?, during gesture: Gesture? = nil
   ) throws {
     guard page.marks.isEmpty || move != nil else { throw Problem.marksWouldShift }
     let marks = move.map { move in page.marks.map { $0.followed(move) } } ?? []
     guard marks.allSatisfy({ $0.isUsable(on: sheet.size) }) else { throw Problem.marksWouldShift }
-    perform(name, on: page.id, [.sheet(page.id, sheet, original: original, marks: marks)])
+    perform(name, on: page.id, [.sheet(page.id, sheet, original: original, marks: marks)], during: gesture)
   }
 
   /// Where a page has to go in `everyPage` to become number `index` of the ones that are sent.

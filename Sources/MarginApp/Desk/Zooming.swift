@@ -102,6 +102,23 @@ extension DeskController {
     }
   }
 
+  /// A column beside the desk opened or closed. A page that had room before is made as small as it has to be now, and
+  /// gets its size back afterwards, unless someone chose another one meanwhile.
+  func roomChanged(by width: CGFloat) {
+    guard !layout.sheets.isEmpty, case .fixed(let zoom) = rule else { return }
+    if width < 0 {
+      var before = viewport
+      before.width -= width
+      let now = self.zoom(by: .width)
+      guard zoom > now, zoom <= self.zoom(by: .width, in: before) + 0.001 else { return }
+      sizeBefore = (zoom, now)
+      setZoom(Double(now))
+    } else if let sizeBefore, abs(sizeBefore.now - zoom) < 0.001 {
+      self.sizeBefore = nil
+      setZoom(Double(min(sizeBefore.zoom, self.zoom(by: .width))))
+    }
+  }
+
   // MARK: With the number in the bar
 
   /// Follows the hand that drags the number.

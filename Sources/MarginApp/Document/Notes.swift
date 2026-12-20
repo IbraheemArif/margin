@@ -13,6 +13,8 @@ public enum NoteTarget: Hashable, Sendable {
   case chosenWords
   /// One by somebody else: its page, its number there, and where it is.
   case comment(Page.ID, Int, CGRect)
+  /// A page that lies crooked.
+  case crooked(Page.ID)
 
   var id: String {
     switch self {
@@ -21,6 +23,7 @@ public enum NoteTarget: Hashable, Sendable {
     case .mark(let id): "mark " + id.uuidString
     case .chosenWords: "chosen"
     case .comment(let page, let number, _): "comment \(page) \(number)"
+    case .crooked(let page): "crooked \(page)"
     }
   }
 }
@@ -52,7 +55,7 @@ struct NoteFact: Equatable {
 extension DocumentModel {
   /// Everything that waits for the person, and everything held back.
   var noteFacts: [NoteFact] {
-    waitingFacts + heldFacts + ownFacts + commentFacts
+    waitingFacts + heldFacts + ownFacts + commentFacts + crookedFacts
   }
 
   /// How many things still need the person.
@@ -137,6 +140,7 @@ extension DocumentModel {
 
   /// The line of serif over the margin, and the soft one under it.
   public var head: MarginHead {
+    if let headOfChoosing { return headOfChoosing }
     let words = Words.current.margin
     let count = waitingCount
     let held = words.held(heldDetailCount, heldPageCount)
@@ -148,7 +152,7 @@ extension DocumentModel {
     }
     return MarginHead(
       title: words.leftToFill(count),
-      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint))
+      detail: held ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: headOffers)
   }
 
   // MARK: What the notes do
@@ -163,7 +167,7 @@ extension DocumentModel {
       guard let page = packet.page(with: id), let mark = page[id] else { return }
       if !mark.isPlace { select(id) }
       desk?.reveal(page.id, mark.frame, isGentle: true)
-    case .chosenWords: break
+    case .chosenWords, .crooked: break
     case .comment(let page, _, let area): desk?.reveal(page, area, isGentle: true)
     case .held(let id):
       desk?.takeKeyboard()

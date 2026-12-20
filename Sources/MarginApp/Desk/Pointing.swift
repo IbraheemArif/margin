@@ -217,6 +217,7 @@ extension DeskController {
     if callOffDrag() { return }
     if model.carried != nil { return model.putAwayCarried() }
     if model.gridIsOpen { return model.gridIsOpen = false }
+    if !model.chosenNotes.isEmpty { return model.chooseNoNotes() }
     if model.indexTab != nil { return model.openIndex(nil) }
     if model.typing != nil || model.activeBlank != nil {
       model.endTyping()
@@ -289,7 +290,9 @@ extension DeskController {
 
   /// Takes away what is selected, or the tick in a box. A blank stays.
   private func delete() -> Bool {
-    if !model.selectedMarks.isEmpty {
+    if !model.chosenNotes.isEmpty {
+      model.ignoreChosen()
+    } else if !model.selectedMarks.isEmpty {
       model.deleteSelected()
     } else if let place = model.activeBlank {
       if model.blank(at: place)?.kind == .tick, model.answer(in: place) != nil {

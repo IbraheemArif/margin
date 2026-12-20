@@ -71,6 +71,13 @@ struct RemarkRow: View, Equatable {
         MarginButton(words.highlight, kind: .outlineOnGreen, size: .small, action: onHighlight)
         MarginButton(words.note, kind: .outlineOnGreen, size: .small, action: onWrite)
       }
+    case .offer(let name):
+      HStack(spacing: 8) {
+        Text(note.title).font(theme.font(.second)).foregroundStyle(theme.softOnMargin.color).lineLimit(1)
+        Spacer(minLength: 4)
+        MarginButton(name, kind: .outlineOnGreen, size: .small, action: onWrite)
+        small("xmark", Words.current.margin.ignore, onDelete)
+      }
     case .marked(let quote, let remark):
       VStack(alignment: .leading, spacing: 3) {
         if let quote { quoted(quote) }

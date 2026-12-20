@@ -5,6 +5,11 @@ struct NoteRow: View, Equatable {
   let note: MarginNote
   let isActive: Bool
   let height: CGFloat
+  /// It points at its place on the page. Only one at a time does, or a long form would be full of arrows.
+  var hasArrow = false
+  var isChosen = false
+  /// Some are chosen, so that a press chooses or lets go of this one as well.
+  var isChoosing = false
   /// Replaces the second line when the note is shown from out of view.
   var detail: String?
   let onGo: () -> Void
@@ -16,6 +21,7 @@ struct NoteRow: View, Equatable {
   var onEditDetails: () -> Void = {}
   /// Nothing belongs there.
   var onIgnore: () -> Void = {}
+  var onChooseNote: (_ isRange: Bool) -> Void = { _ in }
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
@@ -26,12 +32,13 @@ struct NoteRow: View, Equatable {
   nonisolated static func == (a: NoteRow, b: NoteRow) -> Bool {
     MainActor.assumeIsolated {
       a.note == b.note && a.isActive == b.isActive && a.height == b.height && a.detail == b.detail
+        && a.hasArrow == b.hasArrow && a.isChosen == b.isChosen && a.isChoosing == b.isChoosing
     }
   }
 
   var body: some View {
     HStack(spacing: NoteMeasure.gap) {
-      Button(action: onGo) {
+      Button(action: press) {
         HStack(spacing: NoteMeasure.gap) {
           if case .heldPage(let image) = note.kind {
             TiltedSheet(image: image)
@@ -51,11 +58,16 @@ struct NoteRow: View, Equatable {
       .accessibilityHint(Words.current.margin.goHint)
       .accessibilityAddTraits(isActive ? .isSelected : [])
 
-      if let title = note.buttonTitle {
+      if let title = note.buttonTitle, !isChoosing || !note.waits {
         VStack(spacing: 4) {
           HStack(spacing: 2) {
-            MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
-              .accessibilityLabel(buttonLabel)
+            if note.waits, !isActive, !isPointedAt, detail == nil {
+              // With a frame around each of them a long form would be a wall of buttons.
+              Button(title, action: onButton).buttonStyle(CalmStyle()).accessibilityLabel(buttonLabel)
+            } else {
+              MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
+                .accessibilityLabel(buttonLabel)
+            }
             if !note.others.isEmpty, detail == nil {
               OtherDetails(others: note.others, onChoose: onChoose, onEdit: onEditDetails)
             }
@@ -80,16 +92,20 @@ struct NoteRow: View, Equatable {
         ], startPoint: .leading, endPoint: .trailing
       )
       .padding(.vertical, -3)
-      .opacity(isActive ? (theme.increasesContrast ? 0.2 : 0.13) : isPointedAt ? 0.06 : 0)
+      .opacity(isActive || isChosen ? (theme.increasesContrast ? 0.2 : 0.13) : isPointedAt ? 0.06 : 0)
       .accessibilityHidden(true)
     }
     .overlay(alignment: .leading) {
-      if !note.isHeld {
-        NoteArrow().offset(x: -13, y: -1)
+      if note.waits, detail == nil, isPointedAt || isChoosing {
+        ChoiceMark(isChosen: isChosen) { onChooseNote(NSEvent.modifierFlags.contains(.shift)) }
+          .accessibilityLabel(Words.current.margin.choose + ", " + note.title)
+          .transition(.opacity)
+      } else if note.isHeld ? false : hasArrow || isActive {
+        NoteArrow().offset(x: -13, y: -1).transition(.opacity)
       }
     }
     .overlay(alignment: .trailing) {
-      if !note.isHeld, detail == nil, isActive || isPointedAt {
+      if !note.isHeld, detail == nil, !isChoosing, isActive || isPointedAt {
         Button(action: onIgnore) {
           Icon(.close, size: 12, weight: 1.2)
             .foregroundStyle(theme.softOnMargin.color)
@@ -111,6 +127,15 @@ struct NoteRow: View, Equatable {
     .accessibilityElement(children: .contain)
   }
 
+  /// With Shift or Command it is chosen, like a file in Finder.
+  private func press() {
+    let flags = NSEvent.modifierFlags
+    guard note.waits, detail == nil, isChoosing || flags.contains(.shift) || flags.contains(.command) else {
+      return onGo()
+    }
+    onChooseNote(flags.contains(.shift))
+  }
+
   private var isPage: Bool {
     if case .heldPage = note.kind { detail == nil } else { false }
   }
@@ -122,7 +147,7 @@ struct NoteRow: View, Equatable {
       Text(note.title)
         .font(theme.font(.name))
         .foregroundStyle(theme.text.color)
-        .lineLimit(2)
+        .lineLimit(isActive || !note.waits ? 2 : 1)
         .lineSpacing(0)
         .truncationMode(.tail)
         .multilineTextAlignment(.leading)
@@ -192,6 +217,42 @@ private struct OtherDetails: View {
     .onHover { isHovered = $0 }
     .help(words.others)
     .accessibilityLabel(words.others)
+  }
+}
+
+/// The round place in front of a note that chooses it.
+private struct ChoiceMark: View {
+  let isChosen: Bool
+  let action: () -> Void
+  @Themed private var theme
+
+  var body: some View {
+    Button(action: action) {
+      ZStack {
+        Circle().fill((isChosen ? Palette.cream : Palette.shade.opacity(0.12)).color)
+        Circle().strokeBorder(Palette.sage.opacity(isChosen ? 0 : 0.75).color, lineWidth: 1.3)
+        if isChosen { Icon(.done, size: 11, weight: 2.2).foregroundStyle(Palette.ink.color) }
+      }
+      .frame(width: 16, height: 16)
+      .frame(width: Measure.noteLeading, height: 26)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
+  }
+}
+
+/// A word that can be pressed, without a frame.
+private struct CalmStyle: ButtonStyle {
+  @Themed private var theme
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(theme.font(.button))
+      .foregroundStyle((configuration.isPressed ? theme.text : theme.softOnMargin).color)
+      .padding(.horizontal, MarginButton.Size.small.padding)
+      .frame(height: MarginButton.Size.small.height)
+      .contentShape(Rectangle())
   }
 }
 

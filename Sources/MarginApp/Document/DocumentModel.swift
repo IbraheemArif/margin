@@ -128,16 +128,24 @@ public final class DocumentModel {
   var foundListIsClosed = false
   var chapters: [ObjectIdentifier: [Chapter]] = [:]
   var comments: [ObjectIdentifier: [Int: [PageComment]]] = [:]
+  /// Pages that lean, as they looked when that was seen.
+  var crooked: [Page.ID: Page.Look] = [:]
+  @ObservationIgnored var straightening: Task<Void, Never>?
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
   @ObservationIgnored var quotes: [Mark.ID: (areas: [CGRect], text: String)] = [:]
-  /// Whether someone opened or closed what lies at the foot of the margin.
-  var shelfChoice: Bool?
+  /// Whether someone opened or closed the column of saved things here.
+  var yoursChoice: Bool?
+  /// The window is wide enough for it beside a page of a comfortable size.
+  var yoursHasRoom = false
+  /// Blanks whose notes are chosen, to say something of all of them at once.
+  var chosenNotes: Set<BlankPlace> = []
+  @ObservationIgnored var lastChosen: BlankPlace?
   /// One that is being dragged.
   @ObservationIgnored var dragged: SavedThing.ID?
   /// Pages that are so clearly forms that nobody has to ask first.
-  @ObservationIgnored var clearForms: Set<Page.ID> = []
+  var clearForms: Set<Page.ID> = []
   /// Pages whose blanks nobody looked for yet, because that takes a moment.
   @ObservationIgnored var unreadForms: Set<Page.ID> = []
   @ObservationIgnored var finding: Task<Void, Never>?
@@ -460,6 +468,7 @@ public final class DocumentModel {
     reading?.cancel()
     finding?.cancel()
     texts.stop()
+    straightening?.cancel()
     sending?.cancel()
     recognising?.cancel()
     endTyping()

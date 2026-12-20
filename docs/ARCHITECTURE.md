@@ -95,7 +95,7 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 | Protocol | What for | The stand-in |
 | --- | --- | --- |
 | `FormReading` | The blanks on a page, where the letters of an answer go, and how long a blank may become | `FormFinder`, with the rules in `Sources/FormReading`. It shows the blanks of a page unasked only if the page is clearly a form, and otherwise once someone picks up Fill or Sign. Scans are read only then. In the tests `SampleForms` knows the made-up papers |
-| `PageReading` | Words, finding, the same text elsewhere, what may be private, straightening | `PDFKitReader` reads the text of PDFs, and `ScanWords` that of pages that are only pictures, with Vision. It suggests nothing and straightens nothing |
+| `PageReading` | Words, finding, the same text elsewhere, what may be private, straightening | `PDFKitReader` reads the text of PDFs, and `ScanWords` that of pages that are only pictures, with Vision. `Straightening` lays those level. It suggests nothing |
 
 A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
 

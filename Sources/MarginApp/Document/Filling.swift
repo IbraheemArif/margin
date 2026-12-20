@@ -385,6 +385,9 @@ extension DocumentModel {
     switch offer {
     case .fillIn: fillInAll()
     case .sign: signAll()
+    case .notNeeded: ignoreChosen()
+    case .chooseMore: chooseMoreNotes()
+    case .chooseNone: chooseNoNotes()
     }
   }
 
@@ -417,20 +420,46 @@ extension DocumentModel {
   // MARK: Blanks that aren't, and others that are
 
   /// Says that an empty blank isn't one.
-  public func ignore(_ place: BlankPlace) {
-    guard let blank = blank(at: place) else { return }
+  public func ignore(_ place: BlankPlace) { ignore([place]) }
+
+  /// Says of several at once that nothing belongs there. All boxes of a question go together.
+  func ignore(_ places: [BlankPlace]) {
     endTyping()
-    // With something in it, it is done already, and only has to be let go of.
-    guard isEmpty(blank, at: place) else { return }
-    if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
-      blankChanges.added[place.page]?.remove(at: index)
-    } else {
-      blankChanges.ignored[place.page, default: []].insert(place.blank)
-      let words = Words.current.typing
-      say(
-        words.notCounted(blank.name), id: Self.notCounted(place),
-        button: Words.current.margin.putBack
-      ) { [weak self] in self?.countAgain(place) }
+    var gone: [BlankPlace] = []
+    var name = ""
+    for place in places {
+      guard let blank = blank(at: place) else { continue }
+      let same = blank.choice.map { choice in
+        blanks(on: place.page).filter { $0.choice?.id == choice.id }.map { BlankPlace(page: place.page, blank: $0.id) }
+      }
+      for place in same ?? [place] {
+        // With something in it, it is done already, and only has to be let go of.
+        guard let blank = self.blank(at: place), isEmpty(blank, at: place) else { continue }
+        if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
+          blankChanges.added[place.page]?.remove(at: index)
+        } else {
+          gone.append(place)
+        }
+      }
+      name = blank.choice?.name ?? blank.name
+    }
+    for place in gone { blankChanges.ignored[place.page, default: []].insert(place.blank) }
+    if !gone.isEmpty {
+      let title =
+        places.count == 1 ? Words.current.typing.notCounted(name) : Words.current.margin.areNotCounted(places.count)
+      let id = places.count == 1 ? Self.notCounted(places[0]) : "notCounted"
+      say(title, id: id, button: Words.current.margin.putBack) { [weak self] in
+        self?.unsay(id)
+        self?.countAgain(gone)
+      }
+    }
+    blanksChanged()
+  }
+
+  private func countAgain(_ places: [BlankPlace]) {
+    for place in places {
+      blankChanges.ignored[place.page]?.remove(place.blank)
+      if blankChanges.ignored[place.page]?.isEmpty == true { blankChanges.ignored[place.page] = nil }
     }
     blanksChanged()
   }

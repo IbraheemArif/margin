@@ -77,21 +77,6 @@ extension DocumentModel {
     heldInOrder = heldInOrder.filter(now.contains) + held.filter { !before.contains($0) }
   }
 
-  public func straighten(_ id: Page.ID) {
-    guard let page = page(id) else { return }
-    Task { [engines, weak self] in
-      do {
-        let straight = try await engines.pages.straightened(page)
-        guard let self, await self.sheetIsClosed() else { return }
-        guard let straight else { return self.say("This page is straight already.") }
-        self.change(moves: true) {
-          try $0.replace(
-            id, with: straight.picture, size: straight.size, movingMarksBy: straight.move)
-        }
-      } catch { self?.show(error) }
-    }
-  }
-
   /// Adds PDFs and photos so that the first page of them becomes number `index`. All of them are one
   /// step for undo. What can't be added is said once, with the name of every file it is about.
   ///

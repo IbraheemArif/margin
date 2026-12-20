@@ -118,12 +118,15 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
 - What Find found is listed in the margin with the words around each place. The cross leaves only the arrows in the bar.
 - Comments that others left in the PDF stand beside their place, with their names. They can't be changed here, they don't go out with a copy, and one under a black area isn't shown.
-- The button beside the size has every way to look at the pages: one after another, two side by side, all at a glance, and dark paper. Everything works on all of them.
+- The button beside the size has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them.
+- One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
 - All pages at a glance lie over the window. A press goes to a page, with Command it is chosen, a drag puts pages in another order, and Escape goes back.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
 
 ## Scans
 
+- A scan that lies crooked has *Straighten* beside its top, once. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later. Marks and black areas go with what they are on.
+- Straightening cuts nothing off. If something would stick out at a corner, the page is made a little smaller.
 - The words of a scanned page can be selected, copied, highlighted and blacked out like any others. macOS reads them on this Mac, the page in view first, and they are forgotten when the document is closed.
 - A page with a line by the program that scanned it is a scan all the same. One that was already read by such a program isn't read again.
 

@@ -7,8 +7,8 @@ enum DarkPaper {
   private static let key = "DarkPaper"
 
   @MainActor static var isOn: Bool {
-    get { UserDefaults.standard.bool(forKey: key) }
-    set { UserDefaults.standard.set(newValue, forKey: key) }
+    get { Settled.store.bool(forKey: key) }
+    set { Settled.store.set(newValue, forKey: key) }
   }
 
   /// Core Image counts light and not what a screen calls it, so the dark green of the paper is a very small number.

@@ -1,0 +1,94 @@
+import AppKit
+import DeskKit
+import MarginCore
+import MarginUI
+import Testing
+
+@testable import MarginApp
+
+/// The column of saved things, and saying of many blanks at once that nothing belongs there.
+extension WindowTests {
+  /// A form that is read by the real engine, and somebody whose details are saved.
+  private func withForm(_ size: CGSize = Measure.openingWindow, _ work: @escaping @MainActor (Hand) throws -> Void)
+    async throws
+  {
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
+      defer { hand.close() }
+      hand.window.setContentSize(size)
+      let file = FileManager.default.temporaryDirectory.appending(path: "form-\(UUID().uuidString).pdf")
+      try Papers.form().write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file))
+      #expect(hand.wait(20) { hand.model.waitingCount > 3 && hand.desk.margin.notes.count > 3 })
+      hand.settle(0.3)
+      try work(hand)
+    }
+  }
+
+  @Test("Beside a form the column is open by itself, lies over nothing, and whoever closes it is left alone")
+  func yoursBesideAForm() async throws {
+    try await withForm { hand in
+      let model = hand.model
+      #expect(model.yoursIsOpen)
+      let stage = try #require(hand.desk.scrollView.superview as? DocumentStage)
+      #expect(stage.left == Measure.strip + SavedColumn.width && hand.desk.scrollView.frame.minX == stage.left)
+      // The paper has room between the column and the margin.
+      let sheet = hand.desk.currentLayout.sheets[0].frame
+      #expect(sheet.minX >= 0 && sheet.maxX + Measure.margin <= hand.desk.scrollView.frame.width + 1)
+      #expect(hand.press("Close"))
+      #expect(hand.wait { stage.left == Measure.strip } && !model.yoursIsOpen && !Settled.opensYours)
+      #expect(hand.press("Yours"))
+      #expect(hand.wait { stage.left > Measure.strip } && Settled.opensYours)
+    }
+  }
+
+  @Test("In a small window it takes the place of the pages, and the paper fits and gets its size back")
+  func yoursInASmallWindow() async throws {
+    try await withForm(CGSize(width: 1000, height: 700)) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      let stage = try #require(desk.scrollView.superview as? DocumentStage)
+      #expect(!model.yoursIsOpen && stage.left == Measure.strip)
+      let before = desk.currentLayout.zoom
+      model.switchYours()
+      #expect(hand.wait { stage.left == SavedColumn.width })
+      let sheet = desk.currentLayout.sheets[0].frame
+      #expect(desk.currentLayout.zoom < before && sheet.maxX + Measure.margin <= desk.scrollView.frame.width + 1)
+      model.switchYours()
+      #expect(hand.wait { stage.left == Measure.strip && abs(desk.currentLayout.zoom - before) < 0.001 })
+    }
+  }
+
+  @Test("Many notes are chosen at once and go together, and come back together")
+  func choosingNotes() async throws {
+    try await withForm { hand in
+      let (model, margin) = (hand.model, hand.desk.margin)
+      let places = model.noteFacts.compactMap { if case .blank(let place) = $0.target { place } else { nil } }
+      let count = model.waitingCount
+      model.chooseNote(places[0], isRange: false)
+      #expect(margin.head.title == "1 chosen" && margin.chosen.count == 1)
+      model.chooseNote(places[2], isRange: true)
+      #expect(margin.chosen.count == 3 && margin.head.offers.map(\.title) == ["Not needed", "All", "Cancel"])
+      // One of them is let go of again.
+      model.chooseNote(places[1], isRange: false)
+      #expect(model.chosenBlanks == [places[0], places[2]])
+      hand.press(.escape)
+      #expect(margin.chosen.isEmpty && model.waitingCount == count)
+
+      model.chooseNote(places[1], isRange: false)
+      model.chooseNote(places[0], isRange: true)
+      #expect(hand.press("Not needed"))
+      #expect(model.waitingCount == count - 2 && margin.chosen.isEmpty)
+      #expect(model.message?.title == "2 blanks aren’t counted any more.")
+      model.answerMessage()
+      #expect(model.waitingCount == count && model.message == nil)
+
+      model.chooseNote(places[0], isRange: false)
+      #expect(hand.press("All"))
+      #expect(model.chosenBlanks.count == places.count)
+      model.desk?.takeKeyboard()
+      hand.press(.delete)
+      #expect(model.waitingCount == 0 && model.chosenNotes.isEmpty)
+    }
+  }
+}

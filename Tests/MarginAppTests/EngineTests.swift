@@ -110,7 +110,7 @@ struct EngineTests {
     #expect(found.places.count == 1 && found.places[0].areas.count == 2 && found.unread.isEmpty)
     #expect(found.places[0].areas.allSatisfy { $0.width > 5 && $0.minX > 50 && $0.maxX < 300 })
     // One that no other test has read before.
-    let photo = try PagePicture(reading: try Scans.picture(of: ["No. \(UUID().uuidString)"]))
+    let photo = try PagePicture(reading: try await Scans.picture(of: ["No. \(UUID().uuidString)"]))
     var mixed = Packet(
       try SourceFile(
         contents: Papers.statement(), from: URL(filePath: "/nowhere/Sample.pdf")))

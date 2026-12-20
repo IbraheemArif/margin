@@ -41,9 +41,11 @@ public struct MarginColumn: View {
   private let onEditDetails: () -> Void
   private let onIgnore: (MarginNote.ID) -> Void
   private let onPoint: (MarginNote.ID?) -> Void
-  private let foot: CGFloat
+  private let chosen: Set<MarginNote.ID>
+  private let onChooseNote: (MarginNote.ID, _ isRange: Bool) -> Void
   private let remarks: RemarkActions
   private let onHead: () -> Void
+  private let onOffer: (MarginHead.Offer.ID) -> Void
 
   @Themed private var theme
   @State private var measure = NoteMeasure()
@@ -54,18 +56,24 @@ public struct MarginColumn: View {
   ///   - active: The note for the blank being filled.
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view. Negative while
   ///     the paper starts further down. It is followed exactly and never animated.
-  ///   - foot: How much of it is covered at its lower end.
+  ///   - chosen: The notes that are chosen to do something with all of them.
+  ///   - onChooseNote: One was chosen or let go of. With a range, everything from the last one to it is meant.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
-    head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0, foot: CGFloat = 0,
+    head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
+    chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
     onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
     onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
+    onChooseNote: @escaping (MarginNote.ID, _ isRange: Bool) -> Void = { _, _ in },
     onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }, remarks: RemarkActions = RemarkActions(),
-    onHead: @escaping () -> Void = {}
+    onHead: @escaping () -> Void = {}, onOffer: @escaping (MarginHead.Offer.ID) -> Void = { _ in }
   ) {
+    self.chosen = chosen
+    self.onChooseNote = onChooseNote
+    self.onOffer = onOffer
     self.onHead = onHead
     self.remarks = remarks
     self.head = head
@@ -80,7 +88,6 @@ public struct MarginColumn: View {
     self.onEditDetails = onEditDetails
     self.onIgnore = onIgnore
     self.onPoint = onPoint
-    self.foot = foot
   }
 
   /// Where the small sheet of a page held back lies, from the top left of this view, for `PageFlight`.
@@ -110,7 +117,7 @@ public struct MarginColumn: View {
       }
       // The first page's top edge is the highest place, unless the document starts below the head.
       let places = NoteLayout.places(for: items, active: active)
-      let free = max(size.height - foot, 1)
+      let free = max(size.height, 1)
       let hidden = hidden(places, height: free)
 
       ZStack(alignment: .topLeading) {
@@ -133,7 +140,7 @@ public struct MarginColumn: View {
             .frame(width: Measure.margin + Measure.arrowReach, height: free)
             .offset(x: -Measure.arrowReach)
           }
-        HeadView(head: head, onOpen: onHead)
+        HeadView(head: head, onOpen: onHead, onOffer: onOffer)
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
@@ -172,6 +179,8 @@ public struct MarginColumn: View {
     let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     // A long form has hundreds of notes. Only those near the window are made.
     let near = (scroll - 400)...(scroll + height + 400)
+    // The arrow leads to what is being filled in, or to what comes next.
+    let next = active ?? notes.first { $0.waits }?.id
     return ZStack(alignment: .topLeading) {
       ForEach(places.filter { near.contains($0.middle) || $0.id == active }, id: \.id) { place in
         if let note = byID[place.id], note.isOwn {
@@ -186,12 +195,13 @@ public struct MarginColumn: View {
           .transition(.opacity)
         } else if let note = byID[place.id] {
           NoteRow(
-            note: note, isActive: note.id == active, height: place.height,
+            note: note, isActive: note.id == active, height: place.height, hasArrow: note.id == next,
+            isChosen: chosen.contains(note.id), isChoosing: !chosen.isEmpty,
             onGo: { act(onGo, note.id) },
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },
             onDelete: { act(onDelete, note.id) },
             onChoose: { onChoose(note.id, $0) }, onEditDetails: onEditDetails,
-            onIgnore: { act(onIgnore, note.id) },
+            onIgnore: { act(onIgnore, note.id) }, onChooseNote: { onChooseNote(note.id, $0) },
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()
@@ -223,7 +233,7 @@ public struct MarginColumn: View {
   }
 
   private var headHeight: CGFloat {
-    14 + (29 * theme.displayScale).rounded() + 5 + theme.line(18) + 16
+    14 + (29 * theme.displayScale).rounded() + 5 + (head.offers.isEmpty ? theme.line(18) : Measure.press + 8) + 16
   }
 
   private var footHeight: CGFloat { 48 + theme.line(34) }
@@ -260,11 +270,12 @@ private struct NotesWindow: View {
 private struct HeadView: View {
   let head: MarginHead
   let onOpen: () -> Void
+  let onOffer: (MarginHead.Offer.ID) -> Void
   @State private var isHovered = false
   @Themed private var theme
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    VStack(alignment: .leading, spacing: 8) {
       Button(action: onOpen) {
         HStack(alignment: .top, spacing: 4) {
           lines
@@ -282,6 +293,16 @@ private struct HeadView: View {
       .accessibilityElement(children: .combine)
       .accessibilityHint(Words.current.index.open)
       .accessibilityAddTraits([.isHeader, .updatesFrequently])
+      if !head.offers.isEmpty {
+        HStack(spacing: 6) {
+          ForEach(head.offers) { offer in
+            MarginButton(offer.title, kind: offer.id == .notNeeded ? .cream : .outlineOnGreen, size: .small) {
+              onOffer(offer.id)
+            }
+          }
+        }
+        .transition(.opacity)
+      }
     }
     .padding(.top, 14)
     .padding(.leading, Measure.noteLeading)
@@ -303,14 +324,16 @@ private struct HeadView: View {
         .foregroundStyle(theme.text.color)
         .id(head.title)
         .transition(.opacity)
-      Text(head.detail)
-        .font(.system(size: 12.5 * theme.textScale))
-        .foregroundStyle(theme.softOnMargin.color)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
-        .frame(height: theme.line(18))
-        .id(head.detail)
-        .transition(.opacity)
+      if head.offers.isEmpty {
+        Text(head.detail)
+          .font(.system(size: 12.5 * theme.textScale))
+          .foregroundStyle(theme.softOnMargin.color)
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
+          .frame(height: theme.line(18))
+          .id(head.detail)
+          .transition(.opacity)
+      }
     }
   }
 }

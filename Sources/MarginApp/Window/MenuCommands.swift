@@ -75,7 +75,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.title = Words.current.menus.savePages(model.chosenPages.count)
       return !model.chosenPages.isEmpty
     case #selector(straighten(_:)):
-      return model.engines.pages.canStraighten && model.chosenPages.count == 1
+      return model.engines.pages.canStraighten && !model.chosenPages.isEmpty
     case #selector(useOriginal(_:)):
       return model.chosenPages.contains { model.page($0)?.hasOriginal == true }
     case #selector(nextPage(_:)): return model.currentPage != model.packet.pages.last?.id
@@ -166,7 +166,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func turnLeft(_ sender: Any?) {
     model.map { $0.turnPages($0.chosenPages, by: QuarterTurn(3)) }
   }
-  @objc func straighten(_ sender: Any?) { model?.chosenPages.first.map { model?.straighten($0) } }
+  @objc func straighten(_ sender: Any?) { model.map { $0.straighten($0.chosenPages) } }
   @objc func useOriginal(_ sender: Any?) { model.map { $0.useOriginals($0.chosenPages) } }
   @objc func movePagesUp(_ sender: Any?) { model?.moveChosenPages(by: -1) }
   @objc func movePagesDown(_ sender: Any?) { model?.moveChosenPages(by: 1) }

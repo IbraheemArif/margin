@@ -7,12 +7,20 @@ import PDFKit
 ///
 /// It stands in for the reader that can also read scans. Pages that are pictures have no words here.
 public struct PDFKitReader: PageReading {
-  public let canStraighten = false
+  public let canStraighten = true
   private static let mostFound = 2_000
 
   public init() {}
 
-  public func straightened(_ page: Page) async throws -> StraightPage? { nil }
+  public func lean(of page: Page) -> Double? { ScanWords.shared.lean(of: page) }
+
+  public func straightened(_ page: Page) async throws -> StraightPage? {
+    // Letters that a file has itself lie as they are meant to.
+    guard ScanWords.shared.isScan(page) else { return nil }
+    _ = try await ScanWords.shared.words(on: page)
+    guard let lean = ScanWords.shared.lean(of: page), abs(lean) > 0.05 * .pi / 180 else { return nil }
+    return try await Task.detached(priority: .userInitiated) { try Straightening.straight(page, leaning: lean) }.value
+  }
   public func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
 
   public func words(on page: Page) async throws -> [PageWord] {

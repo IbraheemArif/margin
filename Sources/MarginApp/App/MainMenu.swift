@@ -161,7 +161,7 @@ public enum MainMenu {
     let menu = NSMenu(title: "Pages")
     menu.item(words.turnRight(1), #selector(DocumentWindowController.turnRight(_:)), "r")
     menu.item(words.turnLeft(1), #selector(DocumentWindowController.turnLeft(_:)), "l")
-    menu.item("Straighten", #selector(DocumentWindowController.straighten(_:)))
+    menu.item(Words.current.pages.straighten, #selector(DocumentWindowController.straighten(_:)))
     menu.item("Use Original", #selector(DocumentWindowController.useOriginal(_:)))
     menu.addItem(.separator())
     menu.item(
