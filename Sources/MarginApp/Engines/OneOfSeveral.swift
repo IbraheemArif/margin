@@ -40,7 +40,7 @@ extension [FormBlank] {
       abs($0.area.midY - first.midY) <= 6 && $0.area.minX >= start && $0.area.maxX <= first.minX + 2
     }.sorted { $0.area.minX < $1.area.minX }
     // Where a wide gap is, another column ends.
-    let nearest = line.indices.last { $0 == 0 || line[$0].area.minX - line[$0 - 1].area.maxX > 16 }
+    let nearest = line.indices.last { $0 == 0 || line[$0].area.minX - line[$0 - 1].area.maxX > 28 }
     let text = nearest.map { line[$0...].map(\.text).joined(separator: " ") } ?? ""
     return text.contains(where: \.isLetter) ? text : boxes.map { self[$0].name }.joined(separator: " / ")
   }
