@@ -196,7 +196,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Two versions
 
-- *Compare With* reads another version and lights every word that is different. Beside it stands what it said before. Nothing is put on the pages, nothing is in a copy, and Escape ends it. Only words are compared, and that is said if there is no difference. No copy can be saved over the other version.
+- *Compare With* reads another version and lights every word that is different. Beside it stands what it said before. Nothing is put on the pages, nothing is in a copy, and Escape ends it. So does turning, cropping or straightening a page, because the places would no longer be right. Only words are compared, and that is said if there is no difference. No copy can be saved over the other version.
 
 ## Pages with something on each
 

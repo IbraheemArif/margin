@@ -134,6 +134,8 @@ public final class DocumentModel {
   /// From another version, while the two are compared.
   var differences: [Difference] = []
   @ObservationIgnored var comparing: Task<Void, Never>?
+  /// How the pages looked when they were compared.
+  @ObservationIgnored var comparedLooks: [Page.ID: Page.Look] = [:]
   /// Page numbers or a watermark, while someone decides how they look.
   var labels: PageLabels?
   /// Printed words that were made editable, until typing ends.
@@ -297,6 +299,7 @@ public final class DocumentModel {
     followLimits()
     followFound(isOtherPages: isOtherPages)
     followSplitting()
+    followComparing()
     desk?.documentChanged(moves: moves)
     if hidingIsOutdated { endHiding() }
     if isOtherPages {

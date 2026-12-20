@@ -438,6 +438,8 @@ public struct Words: Sendable {
     public var from: @Sendable (_ name: String) -> String
     public var none: String
     public var noneDetail: @Sendable (_ name: String) -> String
+    /// The other version can't be read.
+    public var failed: @Sendable (_ name: String) -> String
     public var done: String
     public var added: String
     public var removed: String

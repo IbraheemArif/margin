@@ -397,7 +397,8 @@ extension Words {
       found: { $0 == 1 ? "One thing is different." : "\($0) things are different." },
       from: { "Compared with “\($0)”. Beside each place stands what it said before." },
       none: "Both say the same.",
-      noneDetail: { "Every word is the same as in “\($0)”. Pictures and drawings were not compared." }, done: "Done",
+      noneDetail: { "Every word is the same as in “\($0)”. Pictures and drawings were not compared." },
+      failed: { "It can’t be compared with “\($0)”." }, done: "Done",
       added: "New", removed: "Taken out", changed: "Changed", before: { "Before: “\($0)”" }),
     signature: Signature(
       title: "Sign once.",
