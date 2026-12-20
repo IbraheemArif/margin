@@ -417,6 +417,9 @@ public struct Words: Sendable {
     /// A page that is held back and has no words to call it by.
     public var heldPage: String
     public var ready: String
+    /// With Fill in hand, while pages are still looked through, and when nothing was found on any.
+    public var looksForBlanks: String
+    public var noBlanks: String
     /// The page that is in view, on a document where nothing is to be filled in.
     public var position: @Sendable (_ page: Int, _ count: Int) -> String
     public var above: @Sendable (_ count: Int) -> String

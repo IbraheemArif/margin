@@ -48,6 +48,8 @@ struct NoteFact: Equatable {
   var beside: Beside
   var isCounted = true
   var isPage = false
+  /// The height of the page divided by its width, if it is one.
+  var shape: CGFloat?
   /// How it looks if it is the person's own.
   var own: MarginNote.Kind?
 }
@@ -119,7 +121,7 @@ extension DocumentModel {
         let line = pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 }
         return NoteFact(
           target: .held(item.id), title: line ?? Words.current.margin.heldPage, beside: .gap(gap),
-          isPage: true)
+          isPage: true, shape: page.size.height / max(page.size.width, 1))
       }
     }
   }
@@ -153,7 +155,7 @@ extension DocumentModel {
     guard count > 0 || knowsBlanks(on: Set(packet.pages.map(\.id))) else {
       let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
       return MarginHead(
-        title: words.position(page + 1, packet.pages.count), detail: held ?? chapterInView ?? "")
+        title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")
     }
     return MarginHead(
       title: words.leftToFill(count),

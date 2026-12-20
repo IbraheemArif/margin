@@ -65,10 +65,12 @@ public struct MarginNote: Identifiable, Equatable {
   public var isAway: Bool
   /// Other things that were saved and would fit as well.
   public var others: [String]
+  /// Of a page that was taken out: its height divided by its width.
+  public var shape: CGFloat
 
   public init(
     id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
-    isAway: Bool = false, others: [String] = []
+    isAway: Bool = false, others: [String] = [], shape: CGFloat = 1.3
   ) {
     self.id = id
     self.kind = kind
@@ -78,6 +80,7 @@ public struct MarginNote: Identifiable, Equatable {
     self.place = place
     self.isAway = isAway
     self.others = others
+    self.shape = shape
   }
 
   var isHeld: Bool {
@@ -131,6 +134,14 @@ public struct MarginNote: Identifiable, Equatable {
 final class NoteMeasure {
   static let pageWidth: CGFloat = 50
   static let pageHeight: CGFloat = 65
+
+  /// How large the sheet of a page is in the room for it. One that lies on its side is as wide as the others, and lower.
+  static func sheet(_ shape: CGFloat) -> CGSize {
+    let shape = PageShape.shown(shape)
+    let width = min(pageWidth, pageHeight / shape)
+    return CGSize(width: width.rounded(), height: (width * shape).rounded())
+  }
+
   static let gap: CGFloat = 12
   static let titleLine: CGFloat = 19
   static let secondLine: CGFloat = 17

@@ -34,7 +34,7 @@ extension DeskController {
       return MarginNote(
         id: id, kind: kind, title: fact.title, detail: fact.detail,
         anchor: anchor - layout.paperTop, place: place,
-        isAway: fact.isPage && isFlying(fact.target), others: fact.others)
+        isAway: fact.isPage && isFlying(fact.target), others: fact.others, shape: fact.shape ?? 1.3)
     }
     margin.targets = targets
     if let pointed = model.pointedNote, targets[pointed.id] == nil { model.pointedNote = nil }

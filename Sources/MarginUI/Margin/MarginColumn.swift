@@ -113,9 +113,10 @@ public struct MarginColumn: View {
     guard let place = NoteLayout.places(for: items, active: active, top: highest).first(where: { $0.id == id }) else {
       return nil
     }
+    let size = NoteMeasure.sheet(notes.first { $0.id == id }?.shape ?? 1.3)
     return CGRect(
-      x: Measure.arrowReach + Measure.noteLeading, y: place.middle - NoteMeasure.pageHeight / 2 - scroll,
-      width: NoteMeasure.pageWidth, height: NoteMeasure.pageHeight)
+      x: Measure.arrowReach + Measure.noteLeading + (NoteMeasure.pageWidth - size.width) / 2,
+      y: place.middle - size.height / 2 - scroll, width: size.width, height: size.height)
   }
 
   public var body: some View {

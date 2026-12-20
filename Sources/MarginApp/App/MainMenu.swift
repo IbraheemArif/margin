@@ -23,6 +23,8 @@ public enum MainMenu {
   }
 
   private static var words: Words.Menus { Words.current.menus }
+  /// In a menu every word begins with a capital, also the names that the tray writes like any other words.
+  private static func title(_ name: String) -> String { name.capitalized(with: .current) }
 
   private static var name: String {
     Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "margin."
@@ -148,14 +150,14 @@ public enum MainMenu {
     let menu = NSMenu(title: "Tools")
     for (index, tool) in TrayTool.allCases.enumerated() {
       let item = menu.item(
-        tool.name, #selector(DocumentWindowController.chooseTool(_:)), "\(index + 1)")
+        Self.title(tool.name), #selector(DocumentWindowController.chooseTool(_:)), "\(index + 1)")
       item.tag = index
     }
     menu.item("No Tool", #selector(DocumentWindowController.putDownTool(_:)))
     menu.addItem(.separator())
     let shapes = NSMenu(title: "Draw With")
     for (index, shape) in DrawShape.allCases.enumerated() {
-      shapes.item(shape.name, #selector(DocumentWindowController.chooseShape(_:))).tag = index
+      shapes.item(Self.title(shape.name), #selector(DocumentWindowController.chooseShape(_:))).tag = index
     }
     menu.item("Draw With", nil).submenu = shapes
     menu.item(words.signature, #selector(DocumentWindowController.chooseSignature(_:)))

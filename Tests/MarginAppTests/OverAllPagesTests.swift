@@ -54,7 +54,7 @@ extension WindowTests {
       #expect(!model.gridIsOpen && model.cropping?.page == desk.pages[2].id)
       hand.press(.escape)
       for (name, isThere) in [
-        ("Page Numbers…", { model.labels != nil }), ("Black out", { model.tool == .blackOut }),
+        ("Page Numbers…", { model.labels != nil }), ("Black Out", { model.tool == .blackOut }),
         ("Contents", { model.indexTab == .contents }), ("Magnifier", { desk.desk.lensIsOpen }),
       ] as [(String, () -> Bool)] {
         self.openAll(desk)

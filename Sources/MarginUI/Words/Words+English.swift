@@ -179,6 +179,8 @@ extension Words {
       },
       heldPage: "A page",
       ready: "Nothing is waiting for you.",
+      looksForBlanks: "Looking for blanks…",
+      noBlanks: "No blanks found. Click to add one.",
       position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
       above: { "\($0) more above" },
       below: { "\($0) more below" },

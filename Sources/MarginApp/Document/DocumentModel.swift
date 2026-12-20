@@ -115,6 +115,8 @@ public final class DocumentModel {
   @ObservationIgnored var reading: Task<Void, Never>?
   /// Someone picked up Fill or Sign, or something was filled in before.
   @ObservationIgnored var blanksAreAsked = false
+  /// Somebody wants to fill something in, and looking for the places takes longer than anyone would notice.
+  var looksForBlanks = false
   /// The pad is open because every line is to be signed.
   @ObservationIgnored var signsAll = false
   /// What is being put on the pages one after another, see `walk`.
@@ -190,6 +192,8 @@ public final class DocumentModel {
   var clearForms: Set<Page.ID> = []
   /// Pages whose blanks nobody looked for yet, because that takes a moment.
   @ObservationIgnored var unreadForms: Set<Page.ID> = []
+  /// Pages that are being looked through for blanks, or will be.
+  @ObservationIgnored var lookedThrough: Set<Page.ID> = []
   @ObservationIgnored var finding: Task<Void, Never>?
   /// What was found in print. `foundPlaces` also has what was written on the pages.
   @ObservationIgnored var foundPrinted = FoundWords()

@@ -14,10 +14,12 @@ extension DocumentModel {
     guard !new.isEmpty else { return }
     if let here = new.firstIndex(where: { $0.id == currentPage }) { new = Array(new[here...] + new[..<here]) }
     for page in new { readLooks[page.id] = page.look }
+    lookedThrough.formUnion(new.map(\.id))
     // What was filled in before is gone on with.
     if packet.pages.contains(where: { $0.marks.contains { $0.answer != nil } }) { blanksAreAsked = true }
     let isAsked = blanksAreAsked
     let before = reading
+    if isAsked { sayIfLookingTakesLong() }
     // Reading hundreds of pages must not slow down drawing the one that is looked at.
     reading = Task(priority: .utility) { [engines, weak self] in
       await before?.value
@@ -27,9 +29,30 @@ extension DocumentModel {
           let found = try await engines.forms.read(page, isAsked: isAsked)
           self?.take(found, on: page.id)
         } catch { self?.readLooks[page.id] = nil }
+        self?.lookedThrough.remove(page.id)
       }
       self?.finishReading()
     }
+  }
+
+  /// On a scan it can take a second for a page, and nobody may take that for a page without blanks.
+  private func sayIfLookingTakesLong() {
+    Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(400))
+      guard let self, !lookedThrough.isEmpty else { return }
+      looksForBlanks = true
+      desk?.handChanged()
+    }
+  }
+
+  /// What there is to say to somebody with Fill in hand while no blank is known.
+  var aboutNoBlanks: String? {
+    guard tool == .fill else { return nil }
+    if looksForBlanks { return Words.current.margin.looksForBlanks }
+    let isSure =
+      blanksAreAsked && lookedThrough.isEmpty && unreadForms.isEmpty
+      && packet.pages.allSatisfy { blanks[$0.id]?.isEmpty == true && blankChanges.added[$0.id] == nil }
+    return isSure ? Words.current.margin.noBlanks : nil
   }
 
   /// Someone wants to fill something in, so every blank is shown, and looked for where that was put off. What is in
@@ -65,6 +88,7 @@ extension DocumentModel {
 
   /// Filling is what a form is for, so its tool is picked up without being asked.
   private func finishReading() {
+    looksForBlanks = false
     // Only now is it known what is left to do, also if the last pages have no blanks.
     defer { desk?.handChanged() }
     // Someone may have asked while pages were being read that nobody had asked for.

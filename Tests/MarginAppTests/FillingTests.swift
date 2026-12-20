@@ -9,6 +9,28 @@ import Testing
 
 /// Going through a form with the keyboard, and what is written in its blanks.
 extension WindowTests {
+  @Test("With Fill in hand, the margin says that it is looking for blanks, and that there are none")
+  func noBlanks() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let words = Words.current.margin
+      hand.settle(0.3)
+      #expect(model.head.detail == "", "nobody has asked")
+      #expect(hand.press("Fill"))
+      #expect(hand.wait { model.head.detail == words.noBlanks })
+      // As on a scan, where it takes a second for a page.
+      model.lookedThrough = [desk.pages[0].id]
+      #expect(model.head.detail == "", "it is too soon to say anything")
+      model.looksForBlanks = true
+      #expect(model.head.detail == words.looksForBlanks)
+      (model.lookedThrough, model.looksForBlanks) = ([], false)
+      hand.click(hand.onPage(0, 300, 60))
+      #expect(hand.wait { model.activeBlank != nil } && model.head.detail != words.noBlanks, "now there is one")
+      hand.press(.escape)
+      #expect(hand.press("Draw") && model.head.detail == "")
+    }
+  }
+
   private func place(_ blank: String, _ desk: Desk) -> BlankPlace {
     BlankPlace(page: desk.pages[0].id, blank: blank)
   }

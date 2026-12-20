@@ -41,7 +41,7 @@ struct NoteRow: View, Equatable {
       Button(action: press) {
         HStack(spacing: NoteMeasure.gap) {
           if case .heldPage(let image) = note.kind {
-            TiltedSheet(image: image)
+            TiltedSheet(image: image, shape: note.shape)
               .opacity(note.isAway ? 0 : 1)
           }
           lines
@@ -326,16 +326,18 @@ struct NoteArrow: View {
 public struct TiltedSheet: View {
   public static let tilt = Angle.degrees(-1.6)
   private let image: Image?
+  private let shape: CGFloat
 
-  public init(image: Image?) {
-    self.image = image
-  }
+  /// - Parameter shape: The height of the page divided by its width.
+  public init(image: Image?, shape: CGFloat) { (self.image, self.shape) = (image, shape) }
 
   public var body: some View {
-    PagePicture(image: image)
-      .frame(width: NoteMeasure.pageWidth, height: NoteMeasure.pageHeight)
+    let size = NoteMeasure.sheet(shape)
+    PagePicture(image: image, whole: PageShape.whole(shape, filling: size))
+      .frame(width: size.width, height: size.height)
       .casting(CastShadow.heldPage)
       .rotationEffect(Self.tilt, anchor: .center)
+      .frame(width: NoteMeasure.pageWidth, height: NoteMeasure.pageHeight)
       .accessibilityHidden(true)
   }
 }

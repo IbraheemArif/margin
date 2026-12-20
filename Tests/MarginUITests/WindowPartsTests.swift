@@ -74,6 +74,20 @@ struct WindowPartsTests {
     #expect(found == [CGRect(x: Measure.arrowReach, y: 0, width: Measure.margin, height: 500)])
   }
 
+  @Test("A page that lies on its side does so beside the gap it left, and flies there as it is")
+  func shapeOfHeldPage() throws {
+    #expect(NoteMeasure.sheet(1.3) == CGSize(width: 50, height: 65))
+    #expect(NoteMeasure.sheet(1 / 1.414) == CGSize(width: 50, height: 35))
+    #expect(NoteMeasure.sheet(1.414) == CGSize(width: 46, height: 65))
+    #expect(NoteMeasure.sheet(30).height == 65 && NoteMeasure.sheet(0.01).width == 50)
+    func frame(_ shape: CGFloat) throws -> CGRect {
+      let note = MarginNote(id: "a", kind: .heldPage(nil), title: "Plan", anchor: 200, shape: shape)
+      return try #require(MarginColumn.sheetFrame(of: "a", in: [note], active: nil, scroll: 0))
+    }
+    let (upright, wide) = (try frame(1.3), try frame(0.7))
+    #expect(wide.height == 35 && wide.midY == upright.midY && wide.midX == upright.midX)
+  }
+
   @Test("In a low window the first page begins beside the head, and no note lies under it")
   func highestNote() throws {
     let quiet = MarginHead(title: "Page 1 of 3", detail: "")
