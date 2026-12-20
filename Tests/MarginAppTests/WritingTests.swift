@@ -206,9 +206,9 @@ extension WindowTests {
       desk.hand.click(desk.hand.onPage(0, 320, 180))
       desk.hand.type("Big")
       desk.hand.settle(0.4)
-      // The plus has no name of its own. It stands beside the first colour.
-      let rust = try #require(desk.hand.frame(of: "Rust"))
-      for _ in 0..<6 { desk.hand.click(CGPoint(x: rust.minX - 36, y: rust.midY)) }
+      // The plus has no name of its own. It stands before the bold B.
+      let bold = try #require(desk.hand.frame(of: "Bold"))
+      for _ in 0..<6 { desk.hand.click(CGPoint(x: bold.minX - 34, y: bold.midY)) }
       #expect(try self.note(0, desk).size == 19)
       desk.hand.command("z")
       #expect(try self.note(0, desk).size == 13)

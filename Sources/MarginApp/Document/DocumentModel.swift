@@ -139,9 +139,8 @@ public final class DocumentModel {
   var yoursChoice: Bool?
   /// The window is wide enough for it beside a page of a comfortable size.
   var yoursHasRoom = false
-  /// Someone chose how large new texts are, or their colour. Without that they look like the print beside them.
-  @ObservationIgnored var textSizeIsOwn = false
-  @ObservationIgnored var textColourIsOwn = false
+  /// What someone chose for new texts. In everything else they look like the print beside them.
+  @ObservationIgnored var textIsOwn: Set<TextChoice> = []
   /// Blanks whose notes are chosen, to say something of all of them at once.
   var chosenNotes: Set<BlankPlace> = []
   @ObservationIgnored var lastChosen: BlankPlace?

@@ -54,8 +54,12 @@ extension Mark {
       let box = note.turn.size(note.frame.size)
       context.concatenate(note.turn.placing(box, in: note.frame))
       context.textMatrix = .identity
+      if let ground = note.ground {
+        context.setFillColor(ground.colour)
+        context.fill(CGRect(origin: .zero, size: box).insetBy(dx: -2, dy: 0))
+      }
       let setter = Lettering.framesetter(
-        note.text, size: note.size, note.look, colour: note.look?.colour?.colour ?? ink.colour)
+        note.text, size: note.size, note.look, note.alignment, colour: note.look?.colour?.colour ?? ink.colour)
       let path = CGPath(rect: CGRect(origin: .zero, size: box), transform: nil)
       CTFrameDraw(CTFramesetterCreateFrame(setter, CFRange(), path, nil), context)
     case .answer(let answer): draw(answer, in: context)

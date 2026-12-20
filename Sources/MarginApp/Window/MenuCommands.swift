@@ -61,6 +61,12 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(toggleGrid(_:)):
       item.state = model.gridIsOpen ? .on : .off
       return true
+    case #selector(toggleBold(_:)):
+      item.state = model.styledTool == .text && model.options.text.isBold ? .on : .off
+      return model.styledTool == .text
+    case #selector(toggleItalic(_:)):
+      item.state = model.styledTool == .text && model.options.text.isItalic ? .on : .off
+      return model.styledTool == .text
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 && !model.isPaged ? .on : .off
       return true
@@ -177,6 +183,14 @@ extension DocumentWindowController: NSMenuItemValidation {
     if model.hasSelectedWords { return model.remarkOnSelectedWords() }
     let y = desk.place.scroll + desk.viewport.height / 3
     if let (page, height) = desk.place(besideMargin: y) { model.beginRemark(beside: height, on: page) }
+  }
+  @objc func toggleBold(_ sender: Any?) { changeText { $0.isBold.toggle() } }
+  @objc func toggleItalic(_ sender: Any?) { changeText { $0.isItalic.toggle() } }
+  private func changeText(_ change: (inout TextOptions) -> Void) {
+    guard let model, model.styledTool == .text else { return }
+    var options = model.options
+    change(&options.text)
+    model.setOptions(options)
   }
   @objc func toggleGrid(_ sender: Any?) {
     model?.endTyping()

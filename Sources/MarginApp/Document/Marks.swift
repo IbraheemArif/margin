@@ -40,8 +40,7 @@ extension DocumentModel {
     guard let first = marks.first else { return shown }
     let colour = Self.common(marks.map { Swatch($0.ink) }) ?? nil
     if case .text(let note) = first.kind {
-      shown.text = TextOptions(
-        size: Int(note.size.rounded()), colour: note.look?.colour == nil ? colour : nil, matches: note.look != nil)
+      shown.text = note.options(ink: colour, matches: matchesPrint(first))
     } else {
       shown.draw.colour = colour
       shown.draw.width = Self.common(marks.compactMap(\.lineWidth))
@@ -82,9 +81,10 @@ extension DocumentModel {
       return
     }
     // What was chosen is meant that way from then on, and the rest goes on matching the page.
-    if new.text.matches != old.text.matches { (textSizeIsOwn, textColourIsOwn) = (false, false) }
-    if new.text.size != old.text.size { textSizeIsOwn = true }
-    if new.text.colour != old.text.colour { textColourIsOwn = true }
+    if marks.isEmpty || typing?.isNew == true {
+      if new.text.matches != old.text.matches { textIsOwn = [] }
+      textIsOwn.formUnion(new.text.choices(since: old.text))
+    }
     // What is chosen for a new text is meant for the next one too.
     if marks.isEmpty || typing?.isNew == true { takeInHand(new, from: old) }
     if !marks.isEmpty { restyle(marks, from: old, to: new) }
@@ -119,64 +119,37 @@ extension DocumentModel {
   }
 
   private func restyle(_ marks: [Mark], from old: ToolOptions, to new: ToolOptions) {
-    let colour =
-      new.draw.colour != old.draw.colour
-      ? new.draw.colour : new.text.colour != old.text.colour ? new.text.colour : nil
+    let colour = new.draw.colour != old.draw.colour ? new.draw.colour : nil
     let width = new.draw.width != old.draw.width ? new.draw.width : nil
-    let size = new.text.size != old.text.size ? CGFloat(new.text.size) : nil
-    if new.text.matches != old.text.matches { return match(marks, new.text.matches) }
+    let isSize = new.text.size != old.text.size
     typingPace.rest()
-    if typing?.target == .text, typedMark == nil, var mark = draft, let note = mark.note,
-      let page = typing.flatMap({ page($0.page) })
-    {
+    if typing?.target == .text, typedMark == nil, let mark = draft, let page = typing.flatMap({ page($0.page) }) {
       // It isn't on the page before it has a letter.
-      if let ink = colour?.ink { mark.ink = ink }
-      mark.kind = .text(note.with(size: size, on: page.size))
-      draft = mark
+      draft = styled(mark, from: old.text, to: new.text, on: page)
       return
     }
     // Pressing a button again and again is one thing to undo, as typing a word is.
     let restyling = Restyling(
-      marks: Set(marks.map(\.id)), isSize: size != nil, isWidth: width != nil)
+      marks: Set(marks.map(\.id)), isSize: isSize, isWidth: width != nil, text: new.text.choices(since: old.text))
     let goesOn = stylePace.gesture.map(packet.goesOn) ?? false
     if self.restyling != restyling || !goesOn { stylePace.rest() }
     self.restyling = restyling
     let gesture = stylePace.next()
     change { packet in
       for mark in marks {
-        try packet.restyle(
-          mark: mark.id, ink: colour?.ink,
-          width: mark.lineWidth == nil ? nil : width?.points(forHighlighter: mark.isHighlighter),
-          textSize: size, during: gesture)
+        if mark.isText, let page = packet.page(with: mark.id) {
+          let isColour = new.text.colour != old.text.colour && !isSize
+          try packet.replace(
+            styled(mark, from: old.text, to: new.text, on: page), named: isColour ? "Change Colour" : "Change Style",
+            during: gesture)
+        } else {
+          try packet.restyle(
+            mark: mark.id, ink: colour?.ink,
+            width: mark.lineWidth == nil ? nil : width?.points(forHighlighter: mark.isHighlighter), during: gesture)
+        }
       }
     }
   }
-
-  /// Gives texts the look of the print beside them, or the app's own again.
-  private func match(_ marks: [Mark], _ matches: Bool) {
-    func matched(_ mark: Mark, on page: Page) -> Mark {
-      guard let note = mark.note else { return mark }
-      var mark = mark
-      let place = CGPoint(x: note.frame.minX, y: note.frame.maxY - note.size * 0.7)
-      let style = matches ? printedStyle(at: place, on: page) : nil
-      let size = style.map { Self.size(like: $0.style) } ?? CGFloat(TextOptions().size)
-      mark.kind = .text(note.with(size: size, look: .some(style?.look), on: page.size))
-      return mark
-    }
-    if typing?.target == .text, typedMark == nil, let mark = draft, let page = typing.flatMap({ page($0.page) }) {
-      draft = matched(mark, on: page)
-      return
-    }
-    let gesture = stylePace.next()
-    change { packet in
-      for mark in marks {
-        guard let page = packet.page(with: mark.id), let note = matched(mark, on: page).note else { continue }
-        try packet.restyle(mark: mark.id, textSize: note.size, look: .some(note.look), during: gesture)
-      }
-    }
-  }
-
-  static func size(like style: PrintedStyle) -> CGFloat { min(max((style.size * 2).rounded() / 2, 6), 72) }
 
   /// Whether a text would still lie on its page. Smaller letters always may.
   private func hasRoom(for mark: Mark, ofSize size: Int) -> Bool {
@@ -258,6 +231,8 @@ extension DocumentModel {
 struct Restyling: Equatable {
   let marks: Set<Mark.ID>
   let isSize, isWidth: Bool
+  /// Bold and then a ground are two things to undo, and a size that is pressed several times is one.
+  let text: Set<TextChoice>
 }
 
 extension DrawOptions {

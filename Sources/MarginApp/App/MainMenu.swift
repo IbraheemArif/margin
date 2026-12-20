@@ -83,6 +83,8 @@ public enum MainMenu {
     menu.item(
       words.highlight, #selector(DocumentWindowController.highlightWords(_:)), "h",
       [.command, .shift])
+    menu.item(Words.current.tray.bold, #selector(DocumentWindowController.toggleBold(_:)), "b")
+    menu.item(Words.current.tray.italic, #selector(DocumentWindowController.toggleItalic(_:)), "i")
     menu.item(
       Words.current.remarks.menu, #selector(DocumentWindowController.addRemark(_:)), "m", [.command, .shift])
     menu.item("Copy All Notes", #selector(DocumentWindowController.copyAllMarks(_:)))

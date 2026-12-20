@@ -9,10 +9,15 @@ public struct PrintLook: Equatable, Hashable, Sendable, Codable {
   public var font: String?
   /// Instead of one of the inks.
   public var colour: PaperColour?
+  /// Nil leaves the font as it is, also if its name says that it is bold.
+  public var isBold: Bool?
+  public var isItalic: Bool?
 
-  public init(font: String? = nil, colour: PaperColour? = nil) {
+  public init(font: String? = nil, colour: PaperColour? = nil, isBold: Bool? = nil, isItalic: Bool? = nil) {
     self.font = font
     self.colour = colour
+    self.isBold = isBold
+    self.isItalic = isItalic
   }
 
   /// Work that was kept can say anything.
@@ -36,7 +41,31 @@ extension Lettering {
   }
 
   public static func font(ofSize size: CGFloat, _ look: PrintLook?) -> CTFont {
-    guard let name = look?.font, isInstalled(name) else { return font(ofSize: size) }
-    return CTFontCreateWithName(name as CFString, size, nil)
+    let base =
+      look?.font.flatMap { isInstalled($0) ? CTFontCreateWithName($0 as CFString, size, nil) : nil }
+      ?? font(ofSize: size)
+    var asked: CTFontSymbolicTraits = []
+    var meant: CTFontSymbolicTraits = []
+    for (isOn, trait) in [(look?.isBold, CTFontSymbolicTraits.traitBold), (look?.isItalic, .traitItalic)] {
+      guard let isOn else { continue }
+      meant.insert(trait)
+      if isOn { asked.insert(trait) }
+    }
+    guard !meant.isEmpty else { return base }
+    // Some fonts have no bold or no italic, and stay as they are.
+    return CTFontCreateCopyWithSymbolicTraits(base, size, nil, asked, meant) ?? base
+  }
+}
+
+/// Where the lines of a text begin or end.
+public enum TextAlignment: String, Sendable, Codable, CaseIterable {
+  case left, centre, right
+
+  var coreText: CTTextAlignment {
+    switch self {
+    case .left: .natural
+    case .centre: .center
+    case .right: .right
+    }
   }
 }

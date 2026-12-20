@@ -40,7 +40,7 @@ public struct LetterPlaces: Sendable {
     }
 
     let frame = CTFramesetterCreateFrame(
-      Lettering.framesetter(note.text, size: note.size, note.look, colour: nil), CFRange(),
+      Lettering.framesetter(note.text, size: note.size, note.look, note.alignment, colour: nil), CFRange(),
       CGPath(rect: CGRect(origin: .zero, size: box), transform: nil), nil)
     let set = CTFrameGetLines(frame) as? [CTLine] ?? []
     var origins = [CGPoint](repeating: .zero, count: set.count)

@@ -155,4 +155,51 @@ extension WindowTests {
     }
     #expect(PDFDocument(data: copy)?.page(at: 0)?.string?.contains("Nora Ellis") == true)
   }
+
+  @Test("A text can be bold, slanted, centred and on a ground, in any font, and all of it is in the copy and kept")
+  func styles() async throws {
+    var copy = Data()
+    try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in
+      let model = hand.model
+      @MainActor func change(_ work: (inout TextOptions) -> Void) {
+        var options = model.options
+        work(&options.text)
+        model.setOptions(options)
+      }
+      _ = self.type("Wide words here\nshort", at: CGPoint(x: 380, y: 300), hand)
+      let id = try #require(model.packet.pages[0].marks.last?.id)
+      model.select(id)
+      #expect(model.options.text.font == "Georgia" && model.options.text.matches && !model.options.text.isBold)
+      hand.command("b")
+      #expect(model.options.text.isBold && model.packet.pages[0][id]?.note?.look?.isBold == true)
+      let wide = try #require(model.packet.pages[0][id]?.frame.width)
+      change { $0.font = "Courier New" }
+      #expect(model.options.text.font == "Courier New" && model.options.text.isBold && !model.options.text.matches)
+      #expect(try #require(model.packet.pages[0][id]?.frame.width) > wide)
+      change { $0.isItalic = true }
+      change { $0.alignment = .right }
+      change { $0.ground = .yellow }
+      let note = try #require(model.packet.pages[0][id]?.note)
+      #expect(note.alignment == .right && note.ground != nil)
+      // The short line begins further right than the long one, and the caret knows it.
+      let lines = note.letterPlaces.areas(of: 0..<note.text.utf16.count)
+      #expect(lines.count == 2 && lines[1].minX > lines[0].minX + 20, "\(lines)")
+      let kept = try JSONDecoder().decode(TextNote.self, from: JSONEncoder().encode(note))
+      #expect(kept == note)
+      copy = try Export.data(for: model.packet.pages)
+      for _ in 0..<5 { hand.command("z") }
+      #expect(model.packet.pages[0][id]?.note?.text == "Wide words here\nshort")
+      #expect(
+        model.packet.pages[0][id]?.note?.look?.isBold == nil && model.packet.pages[0][id]?.note?.alignment == .left)
+
+      // What was chosen for a new text is meant for the next one too.
+      model.select(nil)
+      model.choose(.text)
+      change { $0.isBold = true }
+      let next = try #require(self.type("Next", at: CGPoint(x: 380, y: 400), hand))
+      #expect(next.look?.font == "Georgia" && next.look?.isBold == true)
+    }
+    let text = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
+    #expect(text.contains("Wide words here") && text.contains("short"))
+  }
 }

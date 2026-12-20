@@ -25,6 +25,9 @@ public struct TextNote: Equatable, Sendable, Codable {
   public internal(set) var followsWords = false
   /// If it matches the page, or was given a font.
   public var look: PrintLook? { didSet { fit() } }
+  public var alignment = TextAlignment.left
+  /// What lies behind the words, so that they can be read over a picture.
+  public var ground: PaperColour?
 
   public init(_ text: String, topLeft: CGPoint, width: CGFloat, size: CGFloat = usualSize, look: PrintLook? = nil) {
     self.text = text
@@ -43,6 +46,8 @@ public struct TextNote: Equatable, Sendable, Codable {
     turn = try values.decode(QuarterTurn.self, forKey: .turn)
     followsWords = try values.decodeIfPresent(Bool.self, forKey: .followsWords) ?? false
     look = try values.decodeIfPresent(PrintLook.self, forKey: .look)
+    alignment = try values.decodeIfPresent(TextAlignment.self, forKey: .alignment) ?? .left
+    ground = try values.decodeIfPresent(PaperColour.self, forKey: .ground)
   }
 
   var isUsable: Bool {
@@ -132,15 +137,25 @@ public enum Lettering {
     return ceil(longest ?? 0) + 1
   }
 
-  static func framesetter(_ text: String, size: CGFloat, _ look: PrintLook? = nil, colour: CGColor?) -> CTFramesetter {
-    CTFramesetterCreateWithAttributedString(attributed(text, size: size, look, colour: colour))
+  static func framesetter(
+    _ text: String, size: CGFloat, _ look: PrintLook? = nil, _ alignment: TextAlignment = .left, colour: CGColor?
+  ) -> CTFramesetter {
+    CTFramesetterCreateWithAttributedString(attributed(text, size: size, look, alignment, colour: colour))
   }
 
-  static func attributed(_ text: String, size: CGFloat, _ look: PrintLook? = nil, colour: CGColor?)
-    -> CFAttributedString
-  {
+  static func attributed(
+    _ text: String, size: CGFloat, _ look: PrintLook? = nil, _ alignment: TextAlignment = .left, colour: CGColor?
+  ) -> CFAttributedString {
     var attributes: [CFString: Any] = [kCTFontAttributeName: font(ofSize: size, look)]
     attributes[kCTForegroundColorAttributeName] = colour
+    if alignment != .left {
+      var value = alignment.coreText
+      attributes[kCTParagraphStyleAttributeName] = withUnsafePointer(to: &value) { pointer in
+        var setting = CTParagraphStyleSetting(
+          spec: .alignment, valueSize: MemoryLayout<CTTextAlignment>.size, value: pointer)
+        return CTParagraphStyleCreate(&setting, 1)
+      }
+    }
     return CFAttributedStringCreate(nil, text as CFString, attributes as CFDictionary)
   }
 }

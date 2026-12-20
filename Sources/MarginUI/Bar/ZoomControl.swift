@@ -181,6 +181,7 @@ public struct ZoomControl: View {
 final class MenuAnchor {
   enum Item {
     case choice(String, isOn: Bool, () -> Void)
+    case list(String, [Item])
     case divider
   }
 
@@ -191,18 +192,27 @@ final class MenuAnchor {
   func show(_ items: [Item]) {
     guard let view else { return }
     if let onShow = Self.onShow { return onShow(items) }
+    let menu = Self.menu(items)
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 6 : -6), in: view)
+  }
+
+  private static func menu(_ items: [Item]) -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false
     for item in items {
       switch item {
       case .divider: menu.addItem(.separator())
+      case .list(let title, let items):
+        let entry = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        entry.submenu = Self.menu(items)
+        menu.addItem(entry)
       case .choice(let title, let isOn, let action):
         let entry = ActionItem(title: title, action: action)
         entry.state = isOn ? .on : .off
         menu.addItem(entry)
       }
     }
-    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 6 : -6), in: view)
+    return menu
   }
 
   private final class ActionItem: NSMenuItem {

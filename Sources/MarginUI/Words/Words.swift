@@ -293,6 +293,17 @@ public struct Words: Sendable {
     /// Typed words look like the print beside them.
     public var match: String
     public var matchHelp: String
+    public var font: String
+    /// The one the Mac itself writes with.
+    public var ownFont: String
+    public var moreFonts: String
+    public var style: String
+    public var bold: String
+    public var italic: String
+    public var alignment: String
+    public var alignments: @Sendable (TextOptions.Alignment) -> String
+    public var ground: String
+    public var grounds: @Sendable (TextOptions.Ground) -> String
   }
 
   public struct Pages: Sendable {

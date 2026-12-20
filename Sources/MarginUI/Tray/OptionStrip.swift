@@ -83,7 +83,34 @@ struct OptionStrip: View {
     }
     .fixedSize()
     OptionDivider()
+    FontChoice(font: $options.text.font)
     SizeStepper(size: $options.text.size)
+    OptionDivider()
+    let words = Words.current.tray
+    OptionGroup(name: words.style) {
+      OptionButton(name: words.bold, isOn: options.text.isBold) {
+        options.text.isBold.toggle()
+      } label: {
+        Image(systemName: "bold").font(.system(size: 14))
+      }
+      OptionButton(name: words.italic, isOn: options.text.isItalic) {
+        options.text.isItalic.toggle()
+      } label: {
+        Image(systemName: "italic").font(.system(size: 14))
+      }
+      MenuButton(name: words.alignment, symbol: options.text.alignment.symbol) {
+        TextOptions.Alignment.allCases.map { alignment in
+          .choice(words.alignments(alignment), isOn: options.text.alignment == alignment) {
+            options.text.alignment = alignment
+          }
+        }
+      }
+      MenuButton(name: words.ground, symbol: options.text.ground == .none ? "a.square" : "a.square.fill") {
+        TextOptions.Ground.allCases.map { ground in
+          .choice(words.grounds(ground), isOn: options.text.ground == ground) { options.text.ground = ground }
+        }
+      }
+    }
     OptionDivider()
     SwatchRow(swatches: swatches, chosen: $options.text.colour)
   }
@@ -171,6 +198,67 @@ private struct OptionButton<Label: View>: View {
       name: name, help: help, size: CGSize(width: 34, height: 34), corner: Corner.large, isOn: isOn, action: action
     ) {
       label.foregroundStyle((isOn ? theme.text : theme.toolText).color)
+    }
+  }
+}
+
+/// Opens a short list of choices.
+private struct MenuButton: View {
+  let name: String
+  let symbol: String
+  let items: () -> [MenuAnchor.Item]
+  @State private var menu = MenuAnchor()
+
+  var body: some View {
+    OptionButton(name: name, isOn: false) {
+      menu.show(items())
+    } label: {
+      Image(systemName: symbol).font(.system(size: 14))
+    }
+    .background { MenuAnchorView(anchor: menu) }
+  }
+}
+
+/// The name of the font, and a list of those people look for, with all others in a list of their own.
+private struct FontChoice: View {
+  @Binding var font: String?
+  @State private var menu = MenuAnchor()
+  @Themed private var theme
+
+  var body: some View {
+    let words = Words.current.tray
+    OptionButton(name: words.font, isOn: false, action: show) {
+      HStack(spacing: 5) {
+        Text(font ?? words.ownFont).font(theme.font(.tool)).lineLimit(1).truncationMode(.tail)
+        Image(systemName: "chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
+      }
+      .padding(.horizontal, 10)
+      .frame(maxWidth: 138)
+      .fixedSize(horizontal: true, vertical: false)
+    }
+    .fixedSize()
+    .accessibilityValue(font ?? words.ownFont)
+    .background { MenuAnchorView(anchor: menu) }
+  }
+
+  private func show() {
+    let words = Words.current.tray
+    func choice(_ name: String) -> MenuAnchor.Item { .choice(name, isOn: font == name) { font = name } }
+    let all = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }
+    let known = TextOptions.fonts.filter(all.contains)
+    menu.show(
+      [.choice(words.ownFont, isOn: font == nil) { font = nil }, .divider] + known.map(choice)
+        + (font.map { known.contains($0) ? [] : [choice($0)] } ?? [])
+        + [.divider, .list(words.moreFonts, all.map(choice))])
+  }
+}
+
+extension TextOptions.Alignment {
+  fileprivate var symbol: String {
+    switch self {
+    case .left: "text.alignleft"
+    case .centre: "text.aligncenter"
+    case .right: "text.alignright"
     }
   }
 }

@@ -67,7 +67,15 @@ extension Words {
       whiteOut: "White out",
       whiteHelp: "Like the paper around it, to write something else there",
       options: { "Options for \($0)" },
-      match: "Match", matchHelp: "Look like the print beside it: font, size and colour"),
+      match: "Match", matchHelp: "Look like the print beside it: font, size and colour",
+      font: "Font", ownFont: "System", moreFonts: "All Fonts", style: "Style", bold: "Bold", italic: "Italic",
+      alignment: "Alignment",
+      alignments: { ["left": "Left", "centre": "Centre", "right": "Right"][$0.rawValue] ?? "" },
+      ground: "Background",
+      grounds: {
+        ["none": "No background", "white": "White", "yellow": "Yellow", "green": "Green", "blue": "Blue"][$0.rawValue]
+          ?? ""
+      }),
     pages: Pages(
       pages: "Pages",
       page: { "Page \($0)" },

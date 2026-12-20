@@ -145,11 +145,28 @@ public struct TextOptions: Equatable, Sendable {
   public var colour: Swatch?
   /// New text looks like the print it stands beside.
   public var matches: Bool
+  /// The family, such as *Georgia*. Nil for the Mac's own.
+  public var font: String?
+  public var isBold = false
+  public var isItalic = false
+  public var alignment = Alignment.left
+  public var ground = Ground.none
 
-  public init(size: Int = 13, colour: Swatch? = .black, matches: Bool = true) {
+  public enum Alignment: String, CaseIterable, Sendable { case left, centre, right }
+  /// What lies behind the words.
+  public enum Ground: String, CaseIterable, Sendable { case none, white, yellow, green, blue }
+
+  /// What people look for, from plain to handwritten. All others are in a list of their own.
+  public static let fonts = [
+    "Helvetica", "Arial", "Avenir Next", "Verdana", "Times New Roman", "Georgia", "Baskerville", "Palatino",
+    "Courier New", "Noteworthy", "Bradley Hand",
+  ]
+
+  public init(size: Int = 13, colour: Swatch? = .black, matches: Bool = true, font: String? = nil) {
     self.size = size
     self.colour = colour
     self.matches = matches
+    self.font = font
   }
 }
 
