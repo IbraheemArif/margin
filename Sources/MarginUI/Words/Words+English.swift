@@ -427,7 +427,8 @@ extension Words {
       choosePages: "Choose Pages",
       helpMenu: "Help",
       help: { "\($0) Help" },
-      report: "Report a Problem"),
+      report: "Report a Problem",
+      lens: "Magnifier", join: "Join Files…", joinButton: "Join"),
     help: englishHelp,
     about: About(
       title: { "About \($0)" },

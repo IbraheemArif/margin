@@ -18,6 +18,37 @@ extension DocumentWindowController {
     }
   }
 
+  /// Several files become one document: the one that is open, or a new one.
+  func chooseFilesToJoin() {
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.pdf, .image]
+    panel.allowsMultipleSelection = true
+    panel.prompt = Words.current.menus.joinButton
+    ask(panel) { [weak self] in self?.join(panel.urls) }
+  }
+
+  /// In the order of their names, with 2 before 10. The pages can be put in another order afterwards.
+  func join(_ files: [URL]) {
+    let files = files.sorted {
+      $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+    }
+    if let model {
+      model.insert(files, at: model.packet.pages.count, goesThere: true)
+      return
+    }
+    guard let first = files.first else { return }
+    onOpen([first], self)
+    let others = Array(files.dropFirst())
+    guard !others.isEmpty else { return }
+    Task { [weak self] in
+      // A file with a password waits for somebody, and a large one takes a moment.
+      for _ in 0..<600 {
+        if let model = self?.model { return _ = model.insert(others, at: model.packet.pages.count) }
+        try? await Task.sleep(for: .milliseconds(200))
+      }
+    }
+  }
+
   /// Whether a panel of the Mac hangs on the window. While one does, nothing asks for another: macOS
   /// would keep it, and show it once the first one is answered.
   var hasPanel: Bool { panel != nil || printing != nil || window?.attachedSheet != nil }

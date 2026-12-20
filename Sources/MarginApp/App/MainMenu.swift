@@ -57,6 +57,7 @@ public enum MainMenu {
     menu.item("Open Recent", nil).submenu = recent
     menu.item(
       "Insert Pages…", #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
+    menu.item(Words.current.menus.join, #selector(DocumentWindowController.joinFiles(_:)), "j", [.command, .shift])
     menu.addItem(.separator())
     menu.item("Close", #selector(NSWindow.performClose(_:)), "w")
     // There is nothing to save: work is kept by itself. What people want from this key is a file.
@@ -110,6 +111,7 @@ public enum MainMenu {
     menu.item("Two Pages Side by Side", #selector(DocumentWindowController.showTwoPages(_:)), "2", [.command, .option])
     menu.item("All Pages", #selector(DocumentWindowController.toggleGrid(_:)), "3", [.command, .option])
     menu.addItem(.separator())
+    menu.item(Words.current.menus.lens, #selector(DocumentWindowController.toggleLens(_:)), "`", [])
     menu.item("Dark Paper", #selector(DocumentWindowController.toggleDarkPaper(_:)), "d", [.command, .option])
     menu.addItem(.separator())
     menu.item("Contents", #selector(DocumentWindowController.showContents(_:)), "k", [.command, .option])

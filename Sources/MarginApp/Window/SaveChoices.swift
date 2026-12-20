@@ -99,7 +99,7 @@ struct SaveOptionsView: View {
     }
     .labelsHidden()
     .padding(EdgeInsets(top: 14, leading: 20, bottom: 14, trailing: 20))
-    .frame(width: 400, height: 136, alignment: .top)
+    .frame(width: 400, height: 164, alignment: .top)
   }
 
   private func name(of size: SaveChoice.Size) -> String {

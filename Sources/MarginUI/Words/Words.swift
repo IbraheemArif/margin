@@ -70,6 +70,11 @@ public struct Words: Sendable {
     public var helpMenu: String
     public var help: @Sendable (_ app: String) -> String
     public var report: String
+    /// Enlarges what is under the pointer.
+    public var lens: String
+    /// Several files become one document.
+    public var join: String
+    public var joinButton: String
   }
 
   public struct GoToPage: Sendable {

@@ -121,6 +121,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - The button beside the size has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them.
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
 - All pages at a glance lie over the window. A press goes to a page, with Command it is chosen, a drag puts pages in another order, and Escape goes back.
+- The magnifier follows the pointer and shows what is under it larger. Escape puts it away.
+- *Join Files* makes one document of several, in the order of their names.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
 
 ## Scans
@@ -142,8 +144,26 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there.
 - The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin.
 - What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
-- What is done at once is written out place by place, and the paper goes to each of them. A press or a key does the rest at once.
+- What is done at once is written out place by place. The view flies from one to the next and goes close to each, and back at the end. A press or a key does the rest at once.
 - The pages of the document itself decide how wide the paper is. A wider one among them is shown smaller, so that the margin never lies on a page.
+
+## Text and shapes
+
+- A text box can have any font of this Mac, be bold or slanted, stand left, centred or right, and have a ground behind it. Each of these is a step of its own for undo. What was chosen for a new text is meant for the next one too, and everything that wasn't chosen goes on matching the page.
+- A line, an arrow, a box, a circle, a star, a hexagon and a speech bubble can be dashed, and closed ones can be filled. The tip of an arrow is always whole. A shape that is filled is taken anywhere inside, and one that isn't only by its line.
+
+## Cropping
+
+- *Crop* puts a frame round what is printed. It can be pulled, moved or drawn anew, for one page or for all of them. Nothing changes before *Crop* is pressed, and Escape puts the frame away.
+- What was cut off is not in the copy. Other programs only hide it. So a cropped page is a sharp picture there, with words that can be searched. *Show Whole Page* brings everything back, also in another sitting.
+- Marks move with the page, and those on what was cut off go with it.
+
+## Other files of a copy
+
+- The window for saving offers a smaller file, a password, and pictures in place of a PDF. All of them are made from the copy that the last look has passed.
+- A smaller file has smaller pictures, and its words and lines stay as they are. How large it will be is said before anyone decides, and if it can't get smaller, that is said as well.
+- A password is kept nowhere. The file is opened with it once before it is saved, to be sure that it works.
+- Several pictures go into a folder. A folder that is there already is never replaced, and nothing in it is written over.
 
 ## Covering and whiting out
 

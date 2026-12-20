@@ -183,12 +183,14 @@ extension DeskController {
     guard model.sheet == nil, isMeant(event) else { return pointerLeft() }
     pointed = event
     showPointer()
+    showLens()
   }
 
   func pointerLeft() {
     guard pointed != nil, gesture == nil else { return }
     pointed = nil
     show(.arrow)
+    lens?.hide()
   }
 
   /// Another tool or another selection changes what a press would do where the pointer rests.
@@ -217,6 +219,7 @@ extension DeskController {
   func escape() {
     if callOffDrag() { return }
     if model.carried != nil { return model.putAwayCarried() }
+    if lensIsOpen { return toggleLens() }
     if model.cropping != nil { return model.endCropping() }
     if model.gridIsOpen { return model.gridIsOpen = false }
     if !model.chosenNotes.isEmpty { return model.chooseNoNotes() }
@@ -240,6 +243,10 @@ extension DeskController {
   /// Returns false for keys that mean nothing here.
   func keyDown(_ event: NSEvent) -> Bool {
     guard model.sheet == nil else { return false }
+    if event.charactersIgnoringModifiers == "`", event.modifierFlags.isDisjoint(with: [.command, .control, .option]) {
+      toggleLens()
+      return true
+    }
     let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
     guard flags.isDisjoint(with: [.command, .control]), let key = event.specialKey else {
       return flags.isEmpty && event.charactersIgnoringModifiers == " " && press(event)

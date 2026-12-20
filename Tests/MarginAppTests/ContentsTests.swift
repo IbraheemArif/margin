@@ -268,6 +268,48 @@ extension WindowTests {
     }
   }
 
+  @Test("The magnifier shows what is under the pointer, and Escape puts it away first")
+  func lens() async throws {
+    try await withChapters { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      hand.mouse(.mouseMoved, hand.onPage(0, 200, 120))
+      hand.type("`")
+      let lens = try #require(desk.lens)
+      let height = model.packet.pages[0].size.height
+      #expect(abs(lens.area.midX - 200) < 1 && abs(lens.area.midY - (height - 120)) < 1 && !lens.layer.isHidden)
+      hand.mouse(.mouseMoved, hand.onPage(0, 300, 320))
+      #expect(abs(lens.area.midX - 300) < 1)
+      model.openIndex(.contents)
+      hand.press(.escape)
+      #expect(desk.lens == nil && model.indexTab == .contents)
+    }
+  }
+
+  @Test("Several files are joined in the order of their names, in a new window or at the end of a document")
+  func joining() async throws {
+    try await Desk.onRunLoop {
+      let folder = FileManager.default.temporaryDirectory.appending(path: "join-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let files = try [("Part 10", 1), ("Part 2", 3), ("Part 1", 2)].map { name, pages in
+        let file = folder.appending(path: name + ".pdf")
+        try Papers.report(pages).write(to: file)
+        return file
+      }
+      let engines = Engines.samples()
+      let windows = Windows(engines: engines, person: Person(engines.keeper))
+      let hand = Hand(windows)
+      defer { hand.close() }
+      hand.controller.join(files)
+      #expect(hand.wait(15) { hand.controller.state.model?.packet.pages.count == 6 })
+      let model = hand.model
+      #expect(model.name == "Part 1" && Set(model.packet.sources.map(\.url.lastPathComponent)).count == 3)
+      #expect(model.packet.pages.compactMap { $0.source?.file.url.lastPathComponent }.last == "Part 10.pdf")
+      hand.controller.join([files[1]])
+      #expect(hand.wait(15) { model.packet.pages.count == 9 })
+    }
+  }
+
   @Test("Two pages lie side by side, and each of them can be worked on")
   func twoPages() async throws {
     try await withChapters { hand in
