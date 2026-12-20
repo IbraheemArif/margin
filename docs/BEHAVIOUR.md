@@ -179,8 +179,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - The window for saving offers a smaller file, a password, and pictures in place of a PDF. All of them are made from the copy that the last look has passed.
 - A smaller file has smaller pictures, and its words and lines stay as they are. How large it will be is said before anyone decides, and if it can't get smaller, that is said as well.
-- A password is kept nowhere. The file is opened with it once before it is saved, to be sure that it works.
-- Several pictures go into a folder. A folder that is there already is never replaced, and nothing in it is written over.
+- Saving can take a moment then. The slip says so, can be left meanwhile, and goes by itself only if it is still there. That a file couldn't be saved is always said: on the slip, or once that is gone as a question that stays until somebody answers it. *Try again* makes another last look if the pages have changed since. A window that is closed, and the app when it quits, wait for a file that is being written, and stay if it couldn't be.
+- A password is typed twice, because nobody sees what they type, and nothing is saved while the two differ. It is kept nowhere. The file is opened with it once before it is saved, to be sure that it works.
+- Several pictures go into a folder. A folder that is there already is never replaced, and nothing in it is written over. All of them get there, or none.
 
 ## Covering and whiting out
 
@@ -199,7 +200,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## Pages with something on each
 
 - Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark is only taken near its middle, so that what is under it can still be reached.
-- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split anyway* writes them. The message goes as soon as a page is changed.
+- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written, and if one of them can't be written, none stays. Should some be there all the same, the message names them. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split anyway* writes them. The message goes as soon as a page is changed.
 
 ## Pages that go and pages that come
 

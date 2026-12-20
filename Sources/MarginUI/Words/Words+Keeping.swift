@@ -69,6 +69,9 @@ extension Words {
     /// A signature was written and not kept yet.
     public var quitWithInk: Saying
     public var closeWithInk: Saying
+    /// A copy is still being written into a file.
+    public var quitWhileWriting: Saying
+    public var closeWhileWriting: Saying
     public var quit: String
 
     /// *today*, *on Tuesday*, and after a week the date. It goes on a sentence.
@@ -249,6 +252,10 @@ extension Words.Keeping {
     closeUnsaved: "Close it without your last changes?",
     quitWithInk: Words.Saying("Quit without keeping your signature?", "What you just wrote is gone then."),
     closeWithInk: Words.Saying("Close it without keeping your signature?", "What you just wrote is gone then."),
+    quitWhileWriting: Words.Saying(
+      "Quit while a copy is still being saved?", "There may be no file then. Go back and wait a moment."),
+    closeWhileWriting: Words.Saying(
+      "Close it while a copy is still being saved?", "There may be no file then. Go back and wait a moment."),
     quit: "Quit",
     day: day,
     moment: { moment($0, $1, isExact: $2) },

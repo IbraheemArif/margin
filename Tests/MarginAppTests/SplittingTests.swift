@@ -67,6 +67,22 @@ extension WindowTests {
     }
   }
 
+  @Test("Where nothing can be written, splitting says so with the names that were chosen, and leaves nothing")
+  func splittingWithoutRights() async throws {
+    try await Desk.report(4) { desk in
+      let folder = desk.files.folder.appending(path: "Closed")
+      let files = FileManager.default
+      try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+      defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+      desk.model.split(.every(2), to: folder)
+      #expect(!desk.hand.choose("Split…"), "one after another")
+      #expect(desk.hand.wait(30) { desk.model.message?.title == "It wasn’t split." })
+      let why = desk.model.message?.detail ?? ""
+      #expect(why.contains("Closed") && !why.contains(".margin"), "\(why)")
+      #expect(inFolder(folder).isEmpty && desk.model.splitting == nil)
+    }
+  }
+
   @Test("A page that says somewhere else what is black on it can't be dragged out")
   func draggingOutStopsForWordsElsewhere() async throws {
     let files = try SampleFiles()

@@ -73,7 +73,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       return true
     case #selector(editWords(_:)): return model.canRewrite
     case #selector(copyAsTable(_:)): return model.hasSelectedWords
-    case #selector(splitFile(_:)): return model.packet.pages.count > 1
+    case #selector(splitFile(_:)): return model.packet.pages.count > 1 && model.splitting == nil
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 && !model.isPaged ? .on : .off
       return true

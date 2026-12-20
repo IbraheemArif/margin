@@ -58,6 +58,8 @@ extension DocumentModel {
   /// Makes a file of each part in a folder. All of them are made and looked at before the first one is written. What is
   /// blacked out anywhere in the document is looked for in every part, because the parts may go to different people.
   func split(_ way: SplitWay, to folder: URL) {
+    // One after another, because there is one message for what becomes of it.
+    guard splitting == nil else { return }
     endTyping()
     let pages = packet.pages
     let parts = parts(by: way).map { part in
@@ -70,6 +72,7 @@ extension DocumentModel {
     splitInQuestion = nil
     say(words.working, kind: .problem, id: Self.splitMessage)
     splitting = Task { [weak self, engines] in
+      defer { self?.splitting = nil }
       do {
         let held = pages.flatMap(\.coveredWords)
         let places = await engines.pages.placesOfHeldWords(on: pages) + told
@@ -106,7 +109,10 @@ extension DocumentModel {
       button: isOld ? nil : words.splitAnyway
     ) { [weak self] in
       self?.splitInQuestion = nil
-      self?.splitting = Task { await self?.write(parts, to: folder) }
+      self?.splitting = Task {
+        await self?.write(parts, to: folder)
+        self?.splitting = nil
+      }
     }
   }
 
@@ -127,24 +133,21 @@ extension DocumentModel {
   }
 
   private func couldNotSplit(_ error: any Error) {
+    failedWrites += 1
     unsay(Self.splitMessage)
     say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: "splitDone")
   }
 
-  /// Nothing that is there already is written over.
+  /// All of them or none, and nothing that is there already is written over.
   nonisolated private static func write(_ parts: [PartToWrite], to folder: URL) throws {
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var new = try NewFiles(in: folder)
+    defer { new.giveUp() }
     for part in parts {
       let data = try part.data ?? autoreleasepool { try part.copy().data }
-      let plain = Outbox.fileName(for: part.name)
-      var place = folder.appending(path: plain)
-      var number = 2
-      while FileManager.default.fileExists(atPath: place.path), number < 1_000 {
-        place = folder.appending(path: Outbox.fileName(for: part.name, ending: " \(number)"))
-        number += 1
-      }
-      try data.write(to: place, options: .withoutOverwriting)
+      try Task.checkCancellation()
+      try new.add(data, named: Outbox.fileName(for: part.name))
     }
+    try new.finish(ifTaken: .counts)
   }
 }
 

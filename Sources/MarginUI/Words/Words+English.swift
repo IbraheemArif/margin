@@ -109,6 +109,12 @@ extension Words {
       straightening: { "Straightening page \($0) of \($1)" },
       straightened: { $0 == 1 ? "The page is straight now." : "\($0) pages are straight now." },
       isStraight: { $0 == 1 ? "This page is straight already." : "These pages are straight already." },
+      notStraightened: { pages in
+        let some = list(pages)
+        return some.prefix(1).uppercased() + some.dropFirst() + " couldn’t be straightened."
+      },
+      hasNoLines: "There aren’t enough lines of text on it to tell which way is straight.",
+      notDrawn: "macOS couldn’t draw it.",
       moreCrooked: { $0 == 1 ? "One more page lies crooked." : "\($0) more pages lie crooked." },
       straightenThem: "Straighten them",
       crop: "Crop…",
@@ -207,7 +213,10 @@ extension Words {
         return "\(left). You can still \(can) it."
       },
       notSaved: "It wasn’t saved.",
+      nameNotSaved: { "“\($0)” wasn’t saved." },
       notSent: "It wasn’t sent.",
+      savingTitle: "Saving the copy.",
+      saving: "This can take a moment. If you go back meanwhile, it goes on.",
       saved: { "Saved as “\($0)”." },
       send: "Send",
       sendAnyway: "Send anyway",
@@ -241,7 +250,9 @@ extension Words {
       notSmaller: { "\($0): can’t get any smaller" },
       password: "Password:",
       noPassword: "None",
+      passwordAgain: "Once more:",
       passwordHint: "The file can only be opened with it. Nobody can bring it back, so write it down.",
+      passwordsDiffer: "The two passwords aren’t the same. Type both again.",
       sharpness: "Sharpness:",
       forScreen: "For the screen",
       usual: "Good",
@@ -376,6 +387,7 @@ extension Words {
       working: "Splitting", workingOn: { "Making file \($0) of \($1)" },
       done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
       failed: "It wasn’t split.",
+      someAreThere: { "\(names($0)) \($0.count == 1 ? "is" : "are") in the folder “\($1)” all the same." },
       stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
       nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split anyway",
       copyTable: "Copy as Table",

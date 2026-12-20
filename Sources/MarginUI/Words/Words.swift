@@ -362,6 +362,11 @@ public struct Words: Sendable {
     public var straightening: @Sendable (_ number: Int, _ count: Int) -> String
     public var straightened: @Sendable (_ count: Int) -> String
     public var isStraight: @Sendable (_ count: Int) -> String
+    public var notStraightened: @Sendable (_ pages: [Int]) -> String
+    /// Nothing on it says which way is straight.
+    public var hasNoLines: String
+    /// The Mac couldn't draw it.
+    public var notDrawn: String
     public var moreCrooked: @Sendable (_ count: Int) -> String
     public var straightenThem: String
     public var crop: String
@@ -451,6 +456,8 @@ public struct Words: Sendable {
     public var done: @Sendable (_ files: Int) -> String
     public var inFolder: @Sendable (_ name: String) -> String
     public var failed: String
+    /// Some of the files are there all the same, because they couldn't be taken away again.
+    public var someAreThere: @Sendable (_ files: [String], _ folder: String) -> String
     /// Something that is blacked out stands there uncovered. The numbers are those of the files, from 1.
     public var stillSays: @Sendable (_ files: [Int]) -> String
     public var nothingYet: String
@@ -534,7 +541,11 @@ public struct Words: Sendable {
     public var notSmaller: @Sendable (_ name: String) -> String
     public var password: String
     public var noPassword: String
+    /// The same once more, because nobody sees what they type.
+    public var passwordAgain: String
     public var passwordHint: String
+    /// Both were typed, and one of them has a slip in it.
+    public var passwordsDiffer: String
     public var sharpness: String
     public var forScreen: String
     public var usual: String
@@ -557,7 +568,12 @@ public struct Words: Sendable {
     public var canStill: @Sendable (_ aim: LastLook.Aim, _ left: String) -> String
     /// The copy is there, and couldn't leave.
     public var notSaved: String
+    /// The same once the slip is gone, and nobody knows any more which one is meant.
+    public var nameNotSaved: @Sendable (_ name: String) -> String
     public var notSent: String
+    /// The copy is being written into a file.
+    public var savingTitle: String
+    public var saving: String
     public var saved: @Sendable (_ name: String) -> String
     public var send: String
     public var sendAnyway: String

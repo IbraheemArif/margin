@@ -152,6 +152,12 @@ public final class DocumentModel {
   var crooked: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
+  /// Copies that are being written into a file, also after their slip was closed.
+  var saves: [CheckedCopy.ID: Task<Void, Never>] = [:]
+  /// Tools for developers make a slow disk here. It is called aside, before a copy is written.
+  @ObservationIgnored var waitForDisk: @Sendable () -> Void = {}
+  /// How many files couldn't be written since the document was opened.
+  @ObservationIgnored var failedWrites = 0
   @ObservationIgnored var splitting: Task<Void, Never>?
   /// The pages that were to be split, while somebody decides about words that can still be read in a part.
   @ObservationIgnored var splitInQuestion: [Page]?

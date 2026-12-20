@@ -29,6 +29,9 @@ struct SaveChoice: Equatable, Sendable {
   var password = ""
   /// Pixels for an inch of the page, for pictures.
   var sharpness: CGFloat = 200
+
+  /// Several pictures go into a folder.
+  func isFolder(for pages: Int) -> Bool { format != .pdf && pages > 1 }
 }
 
 extension CheckedCopy {
@@ -82,7 +85,8 @@ extension CheckedCopy {
       throw Problem.copyFailed
     }
     let count = document.numberOfPages
-    let name = place.deletingPathExtension().lastPathComponent
+    // A folder has no ending, so a full stop in its name is part of it.
+    let name = choice.isFolder(for: count) ? place.lastPathComponent : place.deletingPathExtension().lastPathComponent
     let ending = choice.format.type.preferredFilenameExtension ?? choice.format.rawValue
     if count == 1 {
       guard let page = document.page(at: 1) else { throw Problem.pageFailed(1) }
@@ -93,32 +97,34 @@ extension CheckedCopy {
     let files = FileManager.default
     let folder = try Outbox.newFolder(in: outbox)
     defer { try? files.removeItem(at: folder) }
-    let inside = folder.appending(path: name, directoryHint: .isDirectory)
-    try files.createDirectory(at: inside, withIntermediateDirectories: true)
+    var made: [URL] = []
     let digits = String(count).count
     for number in 1...count {
       try autoreleasepool {
         guard let page = document.page(at: number) else { throw Problem.pageFailed(number) }
         let padded = String(repeating: "0", count: digits - String(number).count) + String(number)
-        try Self.picture(of: page, choice, number: number).write(
-          to: inside.appending(path: "\(name) \(padded).\(ending)"))
+        made.append(folder.appending(path: "\(name) \(padded).\(ending)"))
+        try Self.picture(of: page, choice, number: number).write(to: made[number - 1])
       }
     }
     var isFolder: ObjCBool = false
-    guard files.fileExists(atPath: place.path, isDirectory: &isFolder) else {
-      return try files.moveItem(at: inside, to: place)
+    // The Mac has asked whether a file of that name may go, but only for these.
+    let old = folder.appending(path: "Old")
+    let isReplacing = files.fileExists(atPath: place.path, isDirectory: &isFolder) && !isFolder.boolValue
+    if isReplacing { try files.moveItem(at: place, to: old) }
+    do { try Self.put(made, in: place) } catch {
+      if isReplacing { try? files.moveItem(at: old, to: place) }
+      throw error
     }
-    guard isFolder.boolValue else {
-      // The Mac has asked whether the file of that name may go.
-      try files.removeItem(at: place)
-      return try files.moveItem(at: inside, to: place)
-    }
-    // A folder is never replaced, because nobody knows what else is in it. The pictures join it, and nothing that is
-    // there is written over.
-    let made = try files.contentsOfDirectory(at: inside, includingPropertiesForKeys: nil)
-    let isFree = made.allSatisfy { !files.fileExists(atPath: place.appending(path: $0.lastPathComponent).path) }
-    guard isFree else { throw CocoaError(.fileWriteFileExists) }
-    for file in made { try files.moveItem(at: file, to: place.appending(path: file.lastPathComponent)) }
+  }
+
+  /// A folder is never replaced, because nobody knows what else is in it. The pictures join it, and nothing that is
+  /// there is written over.
+  private static func put(_ made: [URL], in place: URL) throws {
+    var new = try NewFiles(in: place)
+    defer { new.giveUp() }
+    for file in made { try new.add(file, named: file.lastPathComponent) }
+    try new.finish(ifTaken: .stops)
   }
 
   private static func picture(of page: CGPDFPage, _ choice: SaveChoice, number: Int) throws -> Data {
