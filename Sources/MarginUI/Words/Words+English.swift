@@ -348,7 +348,7 @@ extension Words {
       done: {
         $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
       },
-      readAgain: "Now read the pages once more. Not everything private is recognised.",
+      readAgain: "Read the pages once more. Not everything is recognised.",
       unread: { pages in
         guard !pages.isEmpty else { return nil }
         let list = list(pages)
