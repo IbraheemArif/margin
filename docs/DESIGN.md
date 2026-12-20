@@ -57,7 +57,7 @@ A note sits level with the thing it is about, like a note in the margin of a boo
 
 ## Controls
 
-- Corners: 6 for small buttons, 8 for large ones, 10 inside the tray, 14 for the tray and sheets. Paper has square corners.
+- Corners: 6 for small buttons, 8 for large ones, 10 inside the tray, 14 for the tray and sheets. Paper has square corners. Corners are continuous curves and not parts of a circle, and what follows them, borders, the light along the top, shadows and focus rings, follows the same curve.
 - Nothing to press is smaller than 28 high, with at least 32 of space to hit.
 - Hover lightens the ground a little. Press darkens it at once. Keyboard focus is a 2 pt sage ring, 3 away.
 - Buttons say what happens: *Put back*, *Use*, *Save…*. No icon without a name in its tooltip and for VoiceOver.

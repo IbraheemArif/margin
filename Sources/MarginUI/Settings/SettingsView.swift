@@ -273,7 +273,7 @@ struct SectionButton: View {
         .frame(width: 160, height: 34, alignment: .leading)
         .background {
           if isOn {
-            RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+            RoundedRectangle.rounded(Corner.large)
               .fill(Palette.cream.color)
               .matchedGeometryEffect(id: "section", in: space)
           }

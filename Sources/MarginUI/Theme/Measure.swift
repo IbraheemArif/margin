@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 
 /// Sizes in points, from the design.
 public enum Measure {
@@ -39,4 +39,11 @@ public enum Corner {
   public static let tool: CGFloat = 10
   public static let tray: CGFloat = 14
   public static let sheet: CGFloat = 14
+}
+
+extension Shape where Self == RoundedRectangle {
+  /// The only way a corner is drawn here. It bends continuously, and what follows it has to bend the same way.
+  public static func rounded(_ corner: CGFloat) -> RoundedRectangle {
+    RoundedRectangle(cornerRadius: corner, style: .continuous)
+  }
 }

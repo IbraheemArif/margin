@@ -138,7 +138,7 @@ struct TrayPlate: View {
   @Themed private var theme
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: corner, style: .circular)
+    let shape = RoundedRectangle.rounded(corner)
     shape.fill(Palette.tray.color)
       .overlay { TopLight(corner: corner).fill(Tint.white.opacity(0.1).color) }
       .overlay {
@@ -188,7 +188,7 @@ private struct ToolFace<Label: View>: View {
   @State private var isHovered = false
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Corner.tool, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.tool)
     let pressed = isPressed || pose.contains(.pressed)
     let hovered = isHovered || pose.contains(.hovered)
     HStack(spacing: 8) {

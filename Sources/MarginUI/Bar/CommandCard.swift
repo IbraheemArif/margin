@@ -163,7 +163,7 @@ private struct CardRowStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .background {
-        RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+        RoundedRectangle.rounded(Corner.large)
           .fill(
             configuration.isPressed
               ? theme.wash(Palette.shade, 0.22, on: Palette.tray)
@@ -193,7 +193,7 @@ private struct LayoutTile: View {
       .padding(.horizontal, 6)
       .frame(maxWidth: .infinity, minHeight: 78)
       .background {
-        let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+        let shape = RoundedRectangle.rounded(Corner.large)
         shape.fill(
           item.isOn
             ? theme.wash(Palette.sage, 0.2, on: Palette.tray)
@@ -235,7 +235,7 @@ private struct LayoutTile: View {
   }
 
   private func sheet(_ width: CGFloat, _ height: CGFloat) -> some View {
-    RoundedRectangle(cornerRadius: 1.5)
+    RoundedRectangle.rounded(1.5)
       .fill(Palette.cream.opacity(item.isOn ? 0.95 : 0.6).color)
       .frame(width: width, height: height)
   }

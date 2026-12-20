@@ -396,7 +396,7 @@ private struct SwatchFace: View {
           .strokeBorder(Palette.cream.color, lineWidth: 1.5)
           .opacity(isOn ? 1 : isHovered ? 0.35 : 0)
       }
-      .focusRing(isFocused || pose.contains(.focused), corner: 12, on: .green)
+      .focusRing(isFocused || pose.contains(.focused), round: Circle(), on: .green)
       .frame(width: 31, height: 34)
       .contentShape(Rectangle())
       .onHover { isHovered = $0 }

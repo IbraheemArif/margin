@@ -53,7 +53,7 @@ public struct LabelsBar: View {
           .focused($isFocused)
           .padding(.horizontal, 12)
           .frame(width: 190, height: 32)
-          .background(Palette.shade.opacity(0.3).color, in: RoundedRectangle(cornerRadius: Corner.large))
+          .background(Palette.shade.opacity(0.3).color, in: .rounded(Corner.large))
           .onSubmit { onPut(true) }
           .onExitCommand(perform: onCancel)
           .onAppear { isFocused = true }

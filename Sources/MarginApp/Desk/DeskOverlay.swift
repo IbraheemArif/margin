@@ -1,6 +1,7 @@
 import AppKit
 import MarginCore
 import MarginUI
+import SwiftUI
 
 /// What lies over the paper and isn't on it: the frame round a selected mark with its handles, the
 /// words that are selected or were found, and the selection and caret of text being typed. It is
@@ -124,6 +125,7 @@ final class DeskOverlay {
         let layer = StillLayer()
         layer.frame = sheet.onDesk(area).insetBy(dx: -2, dy: -1)
         layer.cornerRadius = 2
+        layer.cornerCurve = .continuous
         // Where something was only taken out there is nothing new to be lit.
         layer.backgroundColor = Palette.pencilOnGreen.opacity(change.after.isEmpty ? 0.12 : 0.34).cgColor
         layer.compositingFilter = Self.ink
@@ -142,6 +144,7 @@ final class DeskOverlay {
         let layer = StillLayer()
         layer.frame = sheet.onDesk(area).insetBy(dx: -2, dy: -1)
         layer.cornerRadius = 2
+        layer.cornerCurve = .continuous
         layer.backgroundColor =
           place == current
           ? Palette.found.opacity(0.34).cgColor : Palette.found.opacity(0.22).cgColor
@@ -163,8 +166,7 @@ final class DeskOverlay {
         let layer = CAShapeLayer()
         let frame = sheet.onDesk(area).insetBy(dx: -2.5, dy: -1.5)
         layer.frame = frame
-        layer.path = CGPath(
-          roundedRect: CGRect(origin: .zero, size: frame.size), cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)
+        layer.path = RoundedRectangle.rounded(2.5).path(in: CGRect(origin: .zero, size: frame.size)).cgPath
         let isCovered = hiding.isCovered(index)
         layer.fillColor = isCovered ? Palette.shade.opacity(0.36).cgColor : nil
         layer.strokeColor = Palette.shade.opacity(isCovered ? 0.95 : 0.55).cgColor

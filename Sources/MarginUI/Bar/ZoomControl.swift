@@ -46,7 +46,7 @@ public struct ZoomControl: View {
 
   public var body: some View {
     let words = Words.current.bar
-    let shape = RoundedRectangle(cornerRadius: Corner.small, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.small)
     let isBusy = dragStart != nil || typed != nil
     ZStack {
       if typed != nil {

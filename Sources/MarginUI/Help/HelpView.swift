@@ -244,7 +244,7 @@ private struct KeyCap: View {
   @Themed private var theme
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Corner.small, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.small)
     Text(key)
       .font(theme.font(.button))
       .foregroundStyle(Palette.ink.color)

@@ -23,7 +23,7 @@ private struct SheetCard: ViewModifier {
   @Themed private var theme
 
   func body(content: Content) -> some View {
-    let shape = RoundedRectangle(cornerRadius: Corner.sheet, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.sheet)
     content
       .frame(width: width)
       .background(Palette.paper.color)

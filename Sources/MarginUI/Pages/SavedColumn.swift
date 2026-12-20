@@ -187,7 +187,7 @@ private struct SavedRow: View {
   @State private var isHovered = false
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.large)
     let isLit = isCarried || thing.isWanted
     Button(action: onTake) {
       Group {
@@ -204,7 +204,7 @@ private struct SavedRow: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 3)
             .overlay {
-              RoundedRectangle(cornerRadius: 4).strokeBorder(
+              RoundedRectangle.rounded(4).strokeBorder(
                 (isLit ? Palette.pencil : Palette.pencilOnGreen).color, lineWidth: 1.2)
             }
         } else {
@@ -244,7 +244,7 @@ private struct SavedRow: View {
       SignatureShape(strokes: strokes).fill(Palette.pen.color).frame(width: 150, height: 44).padding(4)
     } else {
       Text(thing.value).font(.system(size: 14)).foregroundStyle(Palette.pen.color).padding(6)
-        .background(Palette.paper.color.opacity(0.92), in: RoundedRectangle(cornerRadius: 5))
+        .background(Palette.paper.color.opacity(0.92), in: .rounded(5))
     }
   }
 }

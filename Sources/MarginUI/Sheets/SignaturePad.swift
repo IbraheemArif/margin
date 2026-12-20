@@ -232,7 +232,7 @@ private struct SignatureCard: View {
 
   var body: some View {
     let words = Words.current.signature
-    let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.large)
     let showsDelete = isHovered || deleteHasFocus || isFocused || pose.contains(.hovered)
     Button {
       onUse?()
@@ -266,7 +266,7 @@ private struct SignatureCard: View {
       .padding(-Self.reach)
       .focused($deleteHasFocus)
       .focusEffectDisabled()
-      .focusRing(deleteHasFocus, corner: 10, on: .paper)
+      .focusRing(deleteHasFocus, round: Circle(), on: .paper)
       .help(words.delete)
       .accessibilityLabel("\(words.delete), \(name)")
       .offset(x: Self.reach, y: -Self.reach)

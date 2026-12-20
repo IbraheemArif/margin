@@ -49,7 +49,7 @@ public struct FindField: View {
 
   public var body: some View {
     let words = Words.current.bar
-    let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.large)
     HStack(spacing: 0) {
       Icon(.find, size: 16)
         .foregroundStyle(theme.faint.color)

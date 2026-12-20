@@ -204,7 +204,7 @@ private struct RemarkField: View {
       .onChange(of: isFocused) { before, now in if before, !now { onDone() } }
       .padding(.horizontal, 6)
       .padding(.vertical, 4)
-      .background(Palette.shade.opacity(0.22).color, in: RoundedRectangle(cornerRadius: Corner.small))
+      .background(Palette.shade.opacity(0.22).color, in: .rounded(Corner.small))
       .padding(.horizontal, -6)
       .accessibilityLabel(hint)
   }

@@ -53,7 +53,7 @@ private struct QuietButtonFace<Label: View>: View {
   var body: some View {
     let pressed = isPressed || pose.contains(.pressed)
     let hovered = (isHovered || pose.contains(.hovered)) && isEnabled
-    let shape = RoundedRectangle(cornerRadius: corner, style: .circular)
+    let shape = RoundedRectangle.rounded(corner)
     label
       .frame(minWidth: size.width, minHeight: size.height)
       .background {
