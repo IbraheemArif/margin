@@ -11,6 +11,7 @@ public struct Words: Sendable {
   public var margin: Margin
   public var elsewhere: Elsewhere
   public var look: Look
+  public var saving: Saving
   public var signature: Signature
   public var password: Password
   public var empty: Empty
@@ -399,6 +400,25 @@ public struct Words: Sendable {
     public var chooseAll: String
     public var cancel: String
     public var areNotCounted: @Sendable (_ count: Int) -> String
+  }
+
+  /// Under the name of the file, when a copy is saved.
+  public struct Saving: Sendable {
+    public var format: String
+    /// By *pdf*, *png*, *jpeg* and *heic*.
+    public var formats: @Sendable (_ format: String) -> String
+    public var size: String
+    /// By *whole*, *smaller* and *smallest*.
+    public var sizes: @Sendable (_ size: String) -> String
+    public var notSmaller: @Sendable (_ name: String) -> String
+    public var password: String
+    public var noPassword: String
+    public var passwordHint: String
+    public var sharpness: String
+    public var forScreen: String
+    public var usual: String
+    public var forPrint: String
+    public var inFolder: @Sendable (_ pages: Int) -> String
   }
 
   public struct Look: Sendable {

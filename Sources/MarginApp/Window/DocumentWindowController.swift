@@ -33,6 +33,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   package var onShare: ((SharePicker, NSView) -> Void)?
   /// Tools for developers have one of their own, so that they never touch what someone copied.
   package var clipboard = NSPasteboard.general
+  /// Those in the window for saving that was opened last.
+  var saveChoices: SaveChoices?
   private var opening: Task<Void, Never>?
 
   /// The window has closed.

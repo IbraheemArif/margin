@@ -82,12 +82,14 @@ extension DocumentWindowController {
   }
 
   func chooseWhereToSave() {
-    guard let model, model.copyToSend != nil else { return }
+    guard let model, let copy = model.copyToSend else { return }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
     let name = model.sendingOnly == nil ? model.name + " copy" : model.outgoingName
     panel.nameFieldStringValue = Outbox.fileName(for: name)
-    ask(panel) { if let url = panel.url { model.save(to: url) } }
+    let choices = SaveChoices(copy, in: panel)
+    saveChoices = choices
+    ask(panel) { if let url = panel.url { model.save(to: url, as: choices.choice) } }
   }
 
   // MARK: Forgetting

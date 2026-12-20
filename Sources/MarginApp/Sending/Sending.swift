@@ -180,16 +180,36 @@ extension DocumentModel {
   }
 
   /// Saves the copy from the slip under a name the person chose. That isn't sending it.
-  public func save(to file: URL) {
+  public func save(to file: URL) { save(to: file, as: SaveChoice()) }
+
+  /// The copy as it is goes to the file at once. Anything else is made first, which can take a while.
+  func save(to file: URL, as choice: SaveChoice) {
     guard let copy = copyToSend else { return }
-    let words = Words.current.look
-    do {
-      guard !isOpenSomewhere(file) else { throw Problem.wouldReplaceSource }
-      try packet.save(copy.data, to: file)
+    func saved() {
       closeSheet()
-      say(words.saved(file.deletingPathExtension().lastPathComponent))
-    } catch {
-      lookProblem = Words.Saying(words.notSaved, error.localizedDescription)
+      say(Words.current.look.saved(file.deletingPathExtension().lastPathComponent))
+    }
+    func failed(_ error: any Error) {
+      lookProblem = Words.Saying(Words.current.look.notSaved, error.localizedDescription)
+    }
+    do {
+      guard !isOpenSomewhere(file), !packet.isOriginal(file) else { throw Problem.wouldReplaceSource }
+      if choice == SaveChoice() {
+        try packet.save(copy.data, to: file)
+        return saved()
+      }
+    } catch { return failed(error) }
+    Task { [packet] in
+      do {
+        try await aside(at: .userInitiated) {
+          if choice.format == .pdf {
+            try packet.save(copy.pdf(choice), to: file)
+          } else {
+            try copy.writePictures(choice, to: file)
+          }
+        }
+        saved()
+      } catch { failed(error) }
     }
   }
 
