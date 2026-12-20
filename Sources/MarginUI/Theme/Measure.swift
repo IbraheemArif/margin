@@ -4,6 +4,8 @@ import SwiftUI
 public enum Measure {
   public static let smallestWindow = CGSize(width: 900, height: 600)
   public static let openingWindow = CGSize(width: 1440, height: 900)
+  /// From here on there is room for larger previews, a wider margin and larger signs.
+  public static func isLarge(_ window: CGSize) -> Bool { window.width >= 1750 && window.height >= 980 }
   public static let bar: CGFloat = 52
   /// Where the name starts, past the window's own three buttons.
   public static let barLeading: CGFloat = 94
