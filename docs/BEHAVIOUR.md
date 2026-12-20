@@ -151,7 +151,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and all of them can be changed and deleted in the settings, also a first or last name that was saved by itself.
 - A blank that something is known for offers it with *Use*. If more than one was saved, the arrow beside it has the others. The one used last is offered first the next time.
 - A blank for a date offers *Today*, written the way the page asks for it. If the page doesn't say, the month has its name. A date that is about something else, such as *Date of accident*, offers it only once someone is in it.
-- *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo. Lines for a signature may be somebody else's, so it says to look at them.
+- *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo as long as nothing else was done. Lines for a signature may be somebody else's, so it says to look at them.
 
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
 

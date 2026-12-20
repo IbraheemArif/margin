@@ -105,6 +105,11 @@ public final class DocumentWindow: NSWindow {
       state.card = nil
       return super.performKeyEquivalent(with: event)
     }
+    if event.type == .keyDown, event.modifierFlags.contains(.command), let model = controller?.model, model.isWalking {
+      // Like any other key then, see `sendEvent`.
+      model.hurry()
+      return true
+    }
     let keys: [NSEvent.SpecialKey] = [
       .delete, .backspace, .deleteForward, .upArrow, .downArrow, .leftArrow, .rightArrow,
     ]

@@ -117,6 +117,8 @@ public final class DocumentModel {
   @ObservationIgnored var blanksAreAsked = false
   /// The pad is open because every line is to be signed.
   @ObservationIgnored var signsAll = false
+  /// What was last done at once, as long as the message about it offers to take it back.
+  @ObservationIgnored var doneAtOnce: Packet.Gesture?
   /// What is being put on the pages one after another, see `walk`.
   @ObservationIgnored var stepsLeft: [WalkStep] = []
   @ObservationIgnored var walking: Task<Void, Never>?
@@ -296,6 +298,7 @@ public final class DocumentModel {
     followFound(isOtherPages: isOtherPages)
     followSplitting()
     desk?.documentChanged(moves: moves)
+    followDone()
     if hidingIsOutdated { endHiding() }
     if isOtherPages {
       readNewPages()
@@ -330,6 +333,8 @@ public final class DocumentModel {
   /// Takes a step back or forward, and shows where that was.
   private func goThere(isBack: Bool, _ step: (inout Packet) -> Packet.Change?) {
     let before = Set(faces.map(\.id))
+    // Half of what is done at once is no step.
+    if isWalking { hurry() }
     let change = stepping(step)
     if let aside = change?.aside { blankStep(aside, isBack: isBack) }
     desk?.typedTextChanged()

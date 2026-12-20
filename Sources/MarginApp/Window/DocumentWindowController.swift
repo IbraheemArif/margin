@@ -485,6 +485,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     guard let model else { return true }
     guard closing == nil else { return false }
     if model.hasInk, !Asking.mayLoseInk(isQuitting: false) { return false }
+    // What was asked for is done, also if nobody watches it being written.
+    if model.isWalking { model.hurry() }
     guard !model.saver.isSettled else { return true }
     closing = Task {
       let problem = await unsaved(within: Self.patience) { try await model.settle() }
