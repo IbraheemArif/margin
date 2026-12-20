@@ -293,7 +293,7 @@ extension WindowTests {
 
   // MARK: The settings
 
-  @Test("The settings show the folder, change it and go back to choosing each time")
+  @Test("Finished PDFs have a part of the settings: the folder, another one, and saving into it or asking each time")
   func folderInSettings() async throws {
     try await Desk.work(.statement) { desk in
       let (hand, mac) = (desk.hand, try Mac(desk))
@@ -315,7 +315,7 @@ extension WindowTests {
       var (panels, shown): ([NSOpenPanel], [URL]) = ([], [])
       settings.onPanel = { panels.append($0) }
       settings.onReveal = { shown.append($0) }
-      settings.state.section = .kept
+      settings.state.section = .finished
       hand.settle(0.4)
       @MainActor func press(_ name: String) throws {
         let place = try #require(Hand.frame(of: name, in: window), "\(name)")
@@ -329,29 +329,69 @@ extension WindowTests {
         hand.settle(0.3)
       }
       #expect(Hand.frame(of: "Show in Finder", in: window) == nil, "there is none yet")
-      try press("Choose…")
+      try press("Ask me each time")
+      #expect(Settled.finished.place == .eachTime && panels.isEmpty)
+      try press("Choose a folder…")
       #expect(panels.count == 1 && panels[0].canCreateDirectories)
       try FileManager.default.createDirectory(at: mac.folder, withIntermediateDirectories: true)
       settings.chosenPlace = mac.folder
       settings.onAnswer?(.OK)
       hand.settle(0.3)
-      #expect(Settled.finished.folder?.name == "margin")
+      #expect(Settled.finished.known?.name == "margin" && Settled.finished.folder == nil, "it goes on asking")
       try press("Show in Finder")
       #expect(hand.wait { shown.map(\.lastPathComponent) == ["margin"] })
-      try press("Change…")
+      try press("Save into this folder")
+      #expect(Settled.finished.folder?.name == "margin" && panels.count == 1, "the one it knows, without a window")
+      try press("Choose another folder…")
       let other = mac.documents.appending(path: "Done")
       try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
       settings.chosenPlace = other
       settings.onAnswer?(.OK)
       #expect(Settled.finished.folder?.name == "Done" && panels.count == 2)
 
-      // One that has gone can't be shown, and the line says so.
+      // Asking each time keeps the folder, so that it can be used again. One that has gone can't be shown.
+      try press("Ask me each time")
+      #expect(Settled.finished.asksEachTime && Settled.finished.known?.name == "Done")
       try FileManager.default.removeItem(at: other)
       Task { await settings.update() }
       #expect(hand.wait { !settings.state.folderIsThere })
-      try press("Choose each time")
-      #expect(Settled.finished.place == .eachTime && Hand.frame(of: "Show in Finder", in: window) == nil)
+      #expect(Hand.frame(of: "Show in Finder", in: window) != nil, "dimmed, beside the folder that can't be found")
+      try press("Save into this folder")
+      #expect(Settled.finished.folder?.name == "Done" && panels.count == 2)
       #expect(FileManager.default.fileExists(atPath: mac.folder.path), "nothing is deleted")
+    }
+  }
+
+  @Test(
+    "While each copy asks where it goes, a quiet line in the last look asks about one folder again, and saves nothing")
+  func folderLineInLastLook() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model, mac) = (desk.hand, desk.model, try Mac(desk))
+      self.lastLook(desk)
+      let line = Words.current.finished.keepInOne
+      #expect(hand.frame(of: line) == nil, "nobody has chosen yet")
+      hand.press(.escape)
+      Settled.finished.chooseEachTime()
+      self.lastLook(desk)
+      #expect(hand.press(line) && model.asksForFolder && mac.panels.isEmpty)
+      #expect(hand.press("Choose each time") && !model.asksForFolder && mac.panels.isEmpty, "nothing to save yet")
+      #expect(hand.press(line) && hand.press(self.question) && mac.panels.count == 1)
+      mac.choose(mac.folder)
+      #expect(hand.wait { Settled.finished.folder?.name == "margin" })
+      #expect(try mac.names.isEmpty && model.copyToSend != nil, "the copy waits for the person")
+      hand.settle(0.3)
+      #expect(hand.frame(of: line) == nil && hand.frame(of: "Save in margin") != nil)
+      hand.press(.escape)
+    }
+  }
+
+  @Test("The menu under Saved opens the part of the settings about the folder")
+  func folderSettingsFromMenu() async throws {
+    try await Desk.work(.statement) { desk in
+      var asked: [SettingsSection] = []
+      desk.hand.controller.onSettings = { asked.append($0) }
+      for case .command("Finished PDFs Folder…", let action) in desk.hand.controller.standingLines() { action() }
+      #expect(asked == [.finished])
     }
   }
 

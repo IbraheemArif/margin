@@ -323,6 +323,7 @@ extension Words {
     finished: .english,
     standing: .english,
     again: .english,
+    reverting: .english,
     card: Card(
       look: "Look", goTo: "Find your way",
       scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",

@@ -76,6 +76,8 @@ public enum WorkQuestion: Equatable, Sendable {
 struct RestoredWork: Sendable {
   let work: any OpenWork
   let packet: Packet
+  /// What *Revert to Original* goes back to, if not the pages of the file itself.
+  var beginning: Packet?
   let state: WorkState
   /// It was copied from other work, and nothing of it is kept yet.
   var isCopy = false
@@ -354,15 +356,17 @@ extension WorkKeeping {
   ) async throws -> RestoredWork {
     // Another version of a photo has a picture of its own.
     let files = added.files.filter { state.needs($0.item) }
-    let packet = try await aside { [state] in
-      try file.packet(
-        with: state.work, added: files.map { ($0.item.name, $0.contents) }, originals: state.originals)
+    let (packet, beginning) = try await aside { [state] in
+      try file.packets(
+        with: state.work, beginning: state.beginning, added: files.map { ($0.item.name, $0.contents) },
+        originals: state.originals)
     }
     var state = state
     state.added = state.added.filter { $0.id == state.glance.file } + files.map(\.item)
+    if beginning == nil { state.beginning = nil }
     // Nothing can be undone yet, so nothing can need the others any more.
     try? await work.keepOnly(Set(state.added.map(\.id)))
-    return RestoredWork(work: work, packet: packet, state: state)
+    return RestoredWork(work: work, packet: packet, beginning: beginning, state: state)
   }
 }
 
@@ -375,7 +379,9 @@ private struct AddedFiles: Sendable {
 extension WorkState {
   /// Whether any page comes from it.
   fileprivate func needs(_ item: Added) -> Bool {
-    work.pictures.contains(item.digest) || work.sources.contains { $0.digest == item.digest }
+    [work, beginning].compactMap { $0 }.contains { work in
+      work.pictures.contains(item.digest) || work.sources.contains { $0.digest == item.digest }
+    }
   }
 
   /// Another version of macOS may make another picture of the same photo. The one that was kept is as good.
@@ -391,6 +397,8 @@ extension WorkState {
       return (try work.fitted(to: file.packet, insteadOf: old, known: (known, pages)), pages)
     }
     (document, self.work, glance.pages, glance.sentAt) = (file.digest, fitted.work, pages, nil)
+    // It was joined to another version of the file. This one is the original now.
+    beginning = nil
     return RestoredWork.Fitted(
       left: fitted.left, doubtfulHeld: fitted.doubtfulHeld, doubtfulBlack: fitted.doubtfulBlack,
       lostHeld: fitted.lostHeld,

@@ -19,8 +19,12 @@ extension DocumentWindowController {
     if let folder = Settled.finished.folder {
       lines.append(.command(words.showFolder(folder.name)) { [weak self] in self?.showFolder() })
     }
+    lines.append(.command(Words.current.finished.menu) { [weak self] in self?.onSettings(.finished) })
+    // Dimmed, and not gone, while there is nothing to go back from: it is always in the same place.
+    let revert = Words.current.reverting.command
+    lines += [.divider, model.canRevert ? .command(revert) { [weak model] in model?.askToRevert() } : .note(revert)]
     let earlier = model.earlier
-    if !earlier.isEmpty { lines += [.divider, .list(words.earlier, Self.lines(for: earlier, in: model))] }
+    if !earlier.isEmpty { lines.append(.list(words.earlier, Self.lines(for: earlier, in: model))) }
     if model.saver.document != nil {
       lines += [
         .divider, .command(words.forget) { [weak self] in self?.forgetDocument(nil) },

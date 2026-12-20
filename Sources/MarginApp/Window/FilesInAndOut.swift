@@ -151,29 +151,40 @@ extension DocumentWindowController {
     if Settled.finished.place == .notAsked { model.asksForFolder = true } else { chooseWhereToSave() }
   }
 
-  /// The answer to that: the person chooses each time, and isn't asked again.
+  /// The answer to that: the person chooses each time, and isn't asked again. Whoever was only asked about the folder
+  /// hasn't asked to save yet.
   func saveEachTime() {
-    Settled.finished.place = .eachTime
+    let saves = model?.asksOnlyForFolder == false
+    Settled.finished.chooseEachTime()
     model?.asksForFolder = false
-    chooseWhereToSave()
+    if saves { chooseWhereToSave() }
   }
 
   /// The other answer. The folder is made by the person in the Mac's own window, which is what gives the app permission
   /// for it, and the copy goes into it at once.
   func saveInNewFolder() {
     guard let model, !hasPanel else { return }
+    let saves = !model.asksOnlyForFolder
     model.asksForFolder = false
     let panel = FolderPanel.make()
     ask(panel) { [weak self] in
       guard let self, let folder = place(in: panel) else { return }
       do {
         try Settled.finished.use(folder)
-        model.saveInFolder()
+        if saves { model.saveInFolder() }
       } catch {
         model.couldNotSave(error, Words.current.finished.notMade)
-        chooseWhereToSaveSoon()
+        if saves { chooseWhereToSaveSoon() }
       }
     }
+  }
+
+  /// The quiet line under the buttons of the last look, while the person is asked where each copy goes: the question
+  /// about one folder once more. Nothing is saved before somebody presses a button for it.
+  func askForFolderAgain() {
+    guard let model, model.copyToSend != nil, !model.isSaving, !hasPanel else { return }
+    model.asksForFolder = true
+    model.asksOnlyForFolder = true
   }
 
   /// The last of the Mac's windows may still be on its way out, and no other can open before it has gone.

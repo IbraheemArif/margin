@@ -32,6 +32,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       return true
     // While it is being asked which work this is, nothing is kept that could be forgotten.
     case #selector(forgetDocument(_:)): return model.saver.document != nil
+    case #selector(revertToOriginal(_:)): return model.canRevert && !model.isReverting && model.picking == nil
     case #selector(chooseShape(_:)):
       item.state = model.litTool == .shapes && model.inHand.draw.shape == Self.shape(item) ? .on : .off
       return true
@@ -283,6 +284,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func nextPage(_ sender: Any?) { model?.goToPage(after: 1) }
   @objc func previousPage(_ sender: Any?) { model?.goToPage(after: -1) }
   @objc func askForPage(_ sender: Any?) { model?.askForPage() }
+  @objc func revertToOriginal(_ sender: Any?) { model?.askToRevert() }
   /// Moves the keyboard to the pages at the left, from wherever it is.
   @objc func choosePages(_ sender: Any?) {
     model?.endTyping()

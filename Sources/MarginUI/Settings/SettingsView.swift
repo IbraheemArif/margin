@@ -23,7 +23,7 @@ public struct KeptDocument: Identifiable, Equatable, Sendable {
 }
 
 public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
-  case details, signatures, kept
+  case details, signatures, kept, finished
 
   public var id: Self { self }
 
@@ -33,19 +33,37 @@ public enum SettingsSection: String, CaseIterable, Identifiable, Sendable {
     case .details: words.details
     case .signatures: words.signatures
     case .kept: words.kept
+    case .finished: Words.current.finished.title
     }
   }
 }
 
 /// Where finished PDFs go, as the settings show it.
-public enum FinishedPlace: Equatable, Sendable {
-  case notAsked, eachTime
-  /// - Parameters:
-  ///   - parent: The folder it is in.
-  ///   - isThere: False if it can't be found now.
-  case folder(name: String, parent: String, isThere: Bool = true)
+public struct FinishedPlace: Equatable, Sendable {
+  public struct Folder: Equatable, Sendable {
+    public var name: String
+    /// The folder it is in.
+    public var parent: String
+    /// False if it can't be found now.
+    public var isThere = true
+  }
 
-  var name: String? { if case .folder(let name, _, _) = self { name } else { nil } }
+  /// The one that was chosen, also while the person is asked each time.
+  public var folder: Folder?
+  /// Copies go into the folder at once.
+  public var isUsed = false
+  /// The person said that they choose each time.
+  public var asksEachTime = false
+
+  /// Nobody chose yet. It is asked the first time a copy is saved.
+  public static let notAsked = FinishedPlace()
+  public static let eachTime = FinishedPlace(asksEachTime: true)
+
+  public static func folder(name: String, parent: String, isThere: Bool = true, isUsed: Bool = true) -> FinishedPlace {
+    FinishedPlace(folder: Folder(name: name, parent: parent, isThere: isThere), isUsed: isUsed, asksEachTime: !isUsed)
+  }
+
+  var name: String? { folder?.name }
 }
 
 /// The settings: the person's details, their signatures, what is saved on this Mac, and where finished PDFs go.
@@ -185,6 +203,18 @@ public struct SettingsView: View {
     case .details: detailsPage
     case .signatures: signaturesPage
     case .kept: keptPage
+    case .finished: finishedPage
+    }
+  }
+
+  private var finishedPage: some View {
+    let words = Words.current.finished
+    return VStack(alignment: .leading, spacing: 24) {
+      SheetHeading(title: words.title, detail: words.aboutFolder)
+      VStack(spacing: 14) {
+        FolderRow(place: finished, actions: finishedActions)
+        UsingRow(place: finished, actions: finishedActions)
+      }
     }
   }
 
@@ -253,10 +283,7 @@ public struct SettingsView: View {
         .animation(theme.animation(.note), value: hasSetAside)
       }
       .scrollIndicators(.automatic)
-      VStack(spacing: 14) {
-        AgainRow(asks: $asksAboutWork)
-        FinishedRow(place: finished, actions: finishedActions)
-      }
+      AgainRow(asks: $asksAboutWork)
       HStack {
         Text(canList || isEmpty ? words.everythingSummary(documents.count, signatures.count, details) : "")
           .font(theme.font(.second).monospacedDigit())
@@ -283,7 +310,10 @@ public struct SettingsView: View {
 /// What can be done about where finished PDFs go.
 public struct FinishedActions {
   public var show: () -> Void = {}
+  /// Choose a folder in the Mac's own window.
   public var change: () -> Void = {}
+  /// Copies go into the folder that was chosen, or into one that is chosen now.
+  public var useFolder: () -> Void = {}
   public var chooseEachTime: () -> Void = {}
 
   public init() {}
@@ -341,35 +371,53 @@ private struct SettingRow<Controls: View>: View {
   }
 }
 
-/// Where finished PDFs go, in one line above the foot.
-private struct FinishedRow: View {
+/// The folder that finished PDFs go to, with its place, and what can be done with it.
+private struct FolderRow: View {
   let place: FinishedPlace
   let actions: FinishedActions
 
   var body: some View {
     let words = Words.current.finished
-    SettingRow(title: words.title, detail: detail, isLost: isLost) {
-      if case .folder(_, _, let isThere) = place {
-        MarginButton(words.show, kind: .outlineOnPaper, size: .small, action: actions.show).disabled(!isThere)
+    SettingRow(title: place.folder?.name ?? words.noFolder, detail: detail, isLost: isLost) {
+      if let folder = place.folder {
+        MarginButton(words.show, kind: .outlineOnPaper, size: .small, action: actions.show).disabled(!folder.isThere)
       }
       MarginButton(
-        place.name == nil ? words.choose : words.change, kind: .outlineOnPaper, size: .small, action: actions.change)
-      if place != .eachTime {
-        MarginButton(words.eachTime, kind: .outlineOnPaper, size: .small, action: actions.chooseEachTime)
-      }
+        place.folder == nil ? words.choose : words.chooseAnother, kind: .outlineOnPaper, size: .small,
+        action: actions.change)
     }
   }
 
-  private var isLost: Bool { if case .folder(_, _, isThere: false) = place { true } else { false } }
+  private var isLost: Bool { place.folder?.isThere == false }
 
   private var detail: String {
     let words = Words.current.finished
-    return switch place {
-    case .notAsked: words.notAsked
-    case .eachTime: words.chosenEachTime
-    case .folder(let name, _, isThere: false): words.gone(name).title
-    case .folder(let name, let parent, _): words.place(name, parent)
+    guard let folder = place.folder else { return place.asksEachTime ? words.chosenEachTime : words.notAsked }
+    return folder.isThere ? words.place(folder.parent) : words.gone(folder.name).title
+  }
+}
+
+/// Whether a copy goes into the folder at once, or the person is asked each time.
+private struct UsingRow: View {
+  let place: FinishedPlace
+  let actions: FinishedActions
+
+  var body: some View {
+    let words = Words.current.finished
+    let detail =
+      place.isUsed
+      ? words.intoFolderMeans(place.folder?.name ?? "") : place.asksEachTime ? words.askMeans : words.notAskedShort
+    SettingRow(title: words.whenSaving, detail: detail) {
+      choice(words.intoFolder, isOn: place.isUsed, actions.useFolder)
+      choice(words.askEachTime, isOn: place.asksEachTime, actions.chooseEachTime)
     }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(words.whenSaving)
+  }
+
+  private func choice(_ name: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
+    MarginButton(name, kind: isOn ? .deep : .outlineOnPaper, size: .small, action: action)
+      .accessibilityAddTraits(isOn ? .isSelected : [])
   }
 }
 

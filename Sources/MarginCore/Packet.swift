@@ -333,6 +333,121 @@ extension Packet {
   }
 }
 
+// MARK: - The original
+
+/// What going back to the original would take away, for saying it before.
+public struct Departures: Equatable, Sendable {
+  /// What is on the pages, also on those that are left out.
+  public var made = WorkTally()
+  /// Pages that came from elsewhere, by the name of their file. A blank page has none, and neither has a photo whose
+  /// file isn't known.
+  public var added: [(name: String?, count: Int)] = []
+  /// Pages of the original were moved, turned, cropped, straightened or deleted.
+  public var isRearranged = false
+
+  public var isEmpty: Bool { made == WorkTally() && added.isEmpty && !isRearranged }
+
+  public static func == (a: Departures, b: Departures) -> Bool {
+    a.made == b.made && a.isRearranged == b.isRearranged
+      && a.added.map(\.name) == b.added.map(\.name) && a.added.map(\.count) == b.added.map(\.count)
+  }
+}
+
+extension Packet {
+  /// A packet of the pages of this one followed by `pages`, as they come from their files and with nothing done to
+  /// them: the beginning of a document that was joined from several files. Nothing in it can be undone.
+  public func joined(with pages: [Page]) -> Packet {
+    var all = pagesInOrder.map { Page($0.bare) }
+    var files = sources
+    for page in pages {
+      let sheet = page.bare
+      all.append(Page(sheet))
+      if case .file(let file, _) = sheet.content, !files.contains(where: { $0 === file }) { files.append(file) }
+    }
+    var joined = Packet(everyPage: all, sources: files)
+    joined.protected = protected
+    return joined
+  }
+
+  /// Whether a page shows one of the pages of `original`, however it was turned, cropped or straightened since.
+  private func isFrom(_ original: Packet, _ page: Page) -> Bool {
+    original.everyPage.contains { $0.shows(sameAs: page) }
+  }
+
+  /// What would go with `revert(to:)`.
+  public func departures(from original: Packet) -> Departures {
+    var departures = Departures()
+    departures.made = WorkTally(savedWork)
+    let now = pagesInOrder
+    let names = Dictionary(
+      originals.compactMap { file in file.picture.map { ($0, file.url.lastPathComponent) } },
+      uniquingKeysWith: { first, _ in first })
+    for page in now where !isFrom(original, page) {
+      let name: String? =
+        switch (page.original ?? page.sheet).content {
+        case .file(let file, _): file.isBlank ? nil : file.url.lastPathComponent
+        case .picture(let picture): names[picture.digest]
+        }
+      if let index = departures.added.firstIndex(where: { $0.name == name }) {
+        departures.added[index].count += 1
+      } else {
+        departures.added.append((name, 1))
+      }
+    }
+    let own = now.filter { isFrom(original, $0) }
+    departures.isRearranged = own.map(\.look) != original.pagesInOrder.map(\.look)
+    return departures
+  }
+
+  /// Whether the pages are those of `original`, in its order and as they come from their files, with nothing on them
+  /// and none left out.
+  public func isLike(_ original: Packet) -> Bool {
+    let now = everyPage.filter { !$0.isGone }
+    return now.map(\.look) == original.pagesInOrder.map(\.look)
+      && now.allSatisfy { $0.isSent && $0.everyMark.isEmpty && $0.original == nil }
+  }
+
+  /// Puts the pages of `original` in the place of all there are, in its order and with nothing on them. It is one step
+  /// for undo, which brings back every page as it was, with everything on it: also those that were added, left out or
+  /// deleted. The files they come from stay among the sources.
+  ///
+  /// - Parameter aside: Says that this step is also about something that only the caller knows: `undo` and `redo`
+  ///   return it as `Change.aside`, as for `note(aside:)`.
+  public mutating func revert(to original: Packet, aside: UUID? = nil) {
+    let fresh = original.pagesInOrder.map { Page($0.bare) }
+    guard !fresh.isEmpty, fresh.count <= Limits.pages else { return }
+    for file in original.sources where !sources.contains(where: { $0 === file }) { sources.append(file) }
+    for file in original.protected where !isOriginal(file.url) { protected.append(file) }
+    let edits: [History.Edit] = [
+      .remove(everyPage.map(\.id)),
+      .insert(fresh.enumerated().map { History.Placed(page: $0.element, index: $0.offset) }),
+    ]
+    let reverse = edits.map { apply($0) }
+    history.record(
+      Change(name: "Revert to Original", page: nil, area: nil, aside: aside), reverse, during: nil,
+      startingFrom: nil
+    ) { _, _ in nil }
+  }
+}
+
+extension Page {
+  /// What it showed before anything was done to it here.
+  fileprivate var bare: Sheet {
+    var sheet = original ?? sheet
+    (sheet.turn, sheet.trim) = (.none, nil)
+    return sheet
+  }
+
+  /// Whether both show the same page of the same file, or the same picture, before anything was done to them.
+  fileprivate func shows(sameAs other: Page) -> Bool {
+    switch ((original ?? sheet).content, (other.original ?? other.sheet).content) {
+    case (.file(let file, let page), .file(let otherFile, let otherPage)): file === otherFile && page == otherPage
+    case (.picture(let picture), .picture(let otherPicture)): picture.digest == otherPicture.digest
+    default: false
+    }
+  }
+}
+
 // MARK: - Marks
 
 extension Packet {

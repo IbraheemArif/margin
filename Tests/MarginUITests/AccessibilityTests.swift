@@ -154,26 +154,27 @@ struct AccessibilityTests {
     }
   }
 
-  @Test("Where finished PDFs go is one line of the settings, with what can be done about it")
+  @Test("Where finished PDFs go is a part of the settings, with what can be done about it")
   func finishedPlace() {
     func found(_ place: FinishedPlace) -> [Element] {
       elements(
         of: SettingsView(
-          section: .constant(.kept), fields: .constant([]), signatures: [], documents: [], finished: place,
+          section: .constant(.finished), fields: .constant([]), signatures: [], documents: [], finished: place,
           onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in }, onForgetEverything: {}))
     }
     func isOn(_ name: String, _ elements: [Element]) -> Bool { elements.contains { $0.label == name && $0.isEnabled } }
     let folder = found(.folder(name: "margin", parent: "Documents"))
-    #expect(folder.contains { $0.words.contains("margin, in Documents") })
-    for name in ["Show in Finder", "Change…", "Choose each time", "Forget everything…"] {
+    #expect(folder.contains { $0.words.contains("In Documents") })
+    for name in ["Show in Finder", "Choose another folder…", "Save into this folder", "Ask me each time"] {
       #expect(isOn(name, folder), "\(name)")
     }
-    let gone = found(.folder(name: "margin", parent: "Documents", isThere: false))
+    #expect(folder.contains { $0.label == "Save into this folder" && $0.isSelected })
+    let gone = found(.folder(name: "margin", parent: "Documents", isThere: false, isUsed: false))
     #expect(gone.contains { $0.words.contains("“margin” can’t be found.") } && !isOn("Show in Finder", gone))
-    #expect(isOn("Change…", gone))
+    #expect(isOn("Choose another folder…", gone) && gone.contains { $0.label == "Ask me each time" && $0.isSelected })
     let none = found(.eachTime)
-    #expect(
-      isOn("Choose…", none) && !none.contains { $0.label == "Choose each time" } && !isOn("Forget everything…", none))
+    #expect(isOn("Choose a folder…", none) && !none.contains { $0.label == "Show in Finder" })
+    #expect(isOn("Save into this folder", none), "it asks for a folder first")
   }
 
   @Test("The open find field has names for the field and both arrows")

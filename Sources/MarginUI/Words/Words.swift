@@ -15,6 +15,7 @@ public struct Words: Sendable {
   public var finished: Finished
   public var standing: Standing
   public var again: Again
+  public var reverting: Reverting
   public var card: Card
   public var hiding: Hiding
   public var labels: Labels

@@ -51,13 +51,21 @@ public struct ReadFile: Sendable {
   func packet(
     with work: SavedWork, added: [(name: String, contents: Data)], originals: [Original]
   ) throws -> Packet {
+    try packets(with: work, beginning: nil, added: added, originals: originals).packet
+  }
+
+  /// The same, with what the document was right after it was joined from several files. That one is nil if it can't be
+  /// brought back, and the document goes back to its own file then.
+  func packets(
+    with work: SavedWork, beginning: SavedWork?, added: [(name: String, contents: Data)], originals: [Original]
+  ) throws -> (packet: Packet, beginning: Packet?) {
     var files = [file].compactMap { $0 }
     var pictures = Dictionary(
       packet.pictures.map { ($0.digest, $0.data) }, uniquingKeysWith: { first, _ in first })
     for item in added {
       try Task.checkCancellation()
       let digest = ContentDigest(of: item.contents)
-      if work.pictures.contains(digest) {
+      if work.pictures.contains(digest) || beginning?.pictures.contains(digest) == true {
         pictures[digest] = item.contents
       } else {
         // It has no place on disk of its own any more. The name is only for messages.
@@ -68,7 +76,7 @@ public struct ReadFile: Sendable {
     }
     var packet = try Packet(restoring: work, files: files, pictures: pictures)
     for file in originals + (isPhoto ? self.packet.originals : []) { packet.protect(file) }
-    return packet
+    return (packet, beginning.flatMap { try? Packet(restoring: $0, files: files, pictures: pictures) })
   }
 
   /// What each of its pages says, for knowing them again in another version.

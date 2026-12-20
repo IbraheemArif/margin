@@ -38,6 +38,9 @@ public struct WorkState: Codable, Equatable, Sendable {
   public var mayBeOlder = false
   /// Where the person was reading. Nil at the beginning of the document.
   public var place: Place?
+  /// What it was right after it was joined from several files, which is what *Revert to Original* goes back to. Nil
+  /// for a document that begins as its own file.
+  public var beginning: SavedWork?
 
   /// A line on a page.
   public struct Place: Codable, Equatable, Sendable {
@@ -65,7 +68,7 @@ public struct WorkState: Codable, Equatable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, document, work, added, blanks, unanswered, glance, place, mayBeOlder, formLook
+    case version, document, work, added, blanks, unanswered, glance, place, mayBeOlder, formLook, beginning
     case originals = "files"
     /// Where they were, and nothing else about them. Only read.
     case places = "originals"
@@ -97,6 +100,8 @@ public struct WorkState: Codable, Equatable, Sendable {
     // One that can't be found is no reason to refuse the work either.
     let place = try? values.decodeIfPresent(Place.self, forKey: .place)
     self.place = place?.isUsable == true ? place : nil
+    // Without it the document goes back to its own file, and nothing else is lost.
+    beginning = try? values.decodeIfPresent(SavedWork.self, forKey: .beginning)
     guard added.count <= Limits.pages * 2 else { throw Problem.savedWorkDamaged }
     try work.checkSize()
   }
@@ -114,6 +119,7 @@ public struct WorkState: Codable, Equatable, Sendable {
     if formLook != FormLook() { try values.encode(formLook, forKey: .formLook) }
     if mayBeOlder { try values.encode(true, forKey: .mayBeOlder) }
     try values.encodeIfPresent(place, forKey: .place)
+    try values.encodeIfPresent(beginning, forKey: .beginning)
   }
 
   /// The same, when only the list of documents wants to know.

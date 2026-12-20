@@ -211,6 +211,8 @@ struct SheetPart: View {
   /// Somebody wants one folder for finished PDFs.
   let onFolder: () -> Void
   let onEachTime: () -> Void
+  /// The quiet line in the last look: the question about one folder once more.
+  let onAskFolder: () -> Void
   let onPrint: () -> Void
   let onForget: () -> Void
 
@@ -268,7 +270,8 @@ struct SheetPart: View {
         margin: place.margin, paperTop: place.paperTop, above: place.above, state: look, aim: model.aim,
         progress: model.lookProgress,
         lines: model.lookLines, problem: model.lookProblem, isSaving: model.isSaving,
-        folder: Settled.finished.folder?.name, onSend: onShare, onSave: onSave, onSaveInFolder: onSaveInFolder,
+        folder: Settled.finished.folder?.name, asksEachTime: Settled.finished.asksEachTime, onAskFolder: onAskFolder,
+        onSend: onShare, onSave: onSave, onSaveInFolder: onSaveInFolder,
         onPrint: onPrint, onRetry: { model.send() }, onClose: { model.leaveSheet() }
       )
       .frame(height: place.frame.height)
@@ -292,6 +295,12 @@ struct SheetPart: View {
       ForgetSheet(
         request: .document(name: model.name, isOpen: true, otherWork: model.otherWork), onForget: onForget
       ) {
+        model.closeSheet()
+      }
+      .transition(theme.arrival(y: 8))
+    case .revert:
+      let words = model.revertWords
+      RevertSheet(question: words.title, goes: words.detail ?? "", onRevert: { model.revert() }) {
         model.closeSheet()
       }
       .transition(theme.arrival(y: 8))
@@ -362,6 +371,7 @@ extension DocumentSheet {
     case .signature: 1
     case .forget: 2
     case .goToPage: 3
+    case .revert: 4
     }
   }
 }

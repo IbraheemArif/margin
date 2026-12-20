@@ -26,7 +26,9 @@ The first version for other people.
 ### Saving
 
 - **You can see that your work is saved.** *Saved* stands beside the name, and a press on it says when, shows your original in Finder and can forget the document. If something can't be saved, it says that, and why.
-- **One folder for finished PDFs.** The first time you save a copy, the app asks where they should go. From then on *Save in margin* is one press. A name that is taken gets a number, and nothing is ever replaced. The settings can change the folder, or go back to choosing each time.
+- **One folder for finished PDFs.** The first time you save a copy, the app asks where they should go. From then on *Save in margin* is one press. A name that is taken gets a number, and nothing is ever replaced. The settings can change the folder, or switch between it and choosing each time.
+- **Revert to Original.** Under *Saved* and in the File menu. It says first what goes, and Undo brings all of it back. Your work before it stays as earlier work, also after you close the window. A document made by joining files goes back to what was joined.
+- **Finished PDFs have their own part of the settings.** Choose another folder there, or switch between saving into it and choosing each time, without losing it. *Finished PDFs Folder…* under *Saved* opens it, and the last look offers one folder again if you chose each time.
 - **Continue, or start fresh.** When you open a PDF you have worked on before, you see what there is and choose. Starting fresh keeps the earlier work, and a press on *Saved* goes back to it. If you always want to continue, tick the box, or say so in the settings.
 
 ### What it does
