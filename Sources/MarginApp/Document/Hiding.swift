@@ -40,6 +40,11 @@ struct Hiding: Equatable {
   }
 }
 
+extension [PrivatePlace] {
+  /// How many black areas they make. What goes on in the next line makes two, and the margin counts them like that.
+  var areaCount: Int { reduce(0) { $0 + $1.place.areas.count } }
+}
+
 extension DocumentModel {
   func beginHiding() {
     guard sheet == nil, hiding == nil else { return }
@@ -163,9 +168,11 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     let isDone = change { packet in
       for (kind, place) in places.map({ ($0.kind, $0.place) }) {
-        for area in place.areas {
+        for (index, area) in place.areas.enumerated() {
+          // Each has its own note, and is looked for by itself wherever else it may be written.
+          let text = place.text(inArea: index)
           // What was typed has a frame of its own, and print needs some room for the tails of its letters.
-          let cover = place.mark == nil ? Cover.over(area, text: place.text) : Cover(area: area, text: place.text)
+          let cover = place.mark == nil ? Cover.over(area, text: text) : Cover(area: area, text: text)
           try packet.add(
             .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
         }
@@ -174,7 +181,7 @@ extension DocumentModel {
     guard isDone else { return }
     desk?.handChanged()
     let words = Words.current.hiding
-    sayDone(words.done(places.count), words.unread(unread) ?? words.readAgain, id: "hiding", in: gesture)
+    sayDone(words.done(places.areaCount), words.unread(unread) ?? words.readAgain, id: "hiding", in: gesture)
   }
 
   /// The pages that couldn't be looked through, by the numbers they have now.

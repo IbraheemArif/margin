@@ -25,6 +25,8 @@ public struct FoundPlace: Equatable, Sendable {
   /// More than one if it goes on in the next line.
   public var areas: [CGRect]
   public var text: String
+  /// What each of the areas says by itself. Empty if there is only one.
+  public var lines: [String] = []
   /// The mark that says it, if it isn't printed on the page.
   public var mark: Mark.ID?
   /// A few words before and after it, for telling one place from another.
@@ -37,6 +39,8 @@ public struct FoundPlace: Equatable, Sendable {
     self.text = text
     self.mark = mark
   }
+
+  func text(inArea index: Int) -> String { lines.indices.contains(index) ? lines[index] : text }
 }
 
 /// What came of looking for words.

@@ -229,11 +229,11 @@ struct TrayPart: View {
   }
 
   private func hidingBar(_ hiding: Hiding) -> some View {
-    let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.count)
+    let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.areaCount)
     return HidingBar(
       kinds: PrivateKind.allCases.compactMap { kind in
         counts[kind].map { HidingBar.Kind(kind, count: $0, isOn: hiding.kinds.contains(kind)) }
-      }, covered: hiding.covered.count, progress: hiding.progress, onKind: { model.toggleHiding($0) },
+      }, covered: hiding.covered.areaCount, progress: hiding.progress, onKind: { model.toggleHiding($0) },
       onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() }
     )
     .fixedSize()

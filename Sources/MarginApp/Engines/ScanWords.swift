@@ -209,9 +209,24 @@ extension [PageWord] {
       else { return nil }
       var place = FoundPlace(
         page: page, areas: Array(self[first...last]).areasByLine, text: (text as NSString).substring(with: found))
+      if place.areas.count > 1 { place.lines = lines(first...last, starts, of: found, in: text as NSString) }
       place.before = self[Swift.max(first - 5, 0)..<first].map(\.text).joined(separator: " ")
       place.after = self[(last + 1)..<Swift.min(last + 9, self.count)].map(\.text).joined(separator: " ")
       return place
     }
+  }
+
+  /// The part of what was found that stands in each of its lines.
+  private func lines(_ words: ClosedRange<Int>, _ starts: [Int], of found: NSRange, in text: NSString) -> [String] {
+    var lines: [(line: Int, range: NSRange)] = []
+    for index in words {
+      let word = NSRange(location: starts[index], length: self[index].text.utf16.count)
+      if let last = lines.last, last.line == self[index].line {
+        lines[lines.count - 1].range = NSUnionRange(last.range, word)
+      } else {
+        lines.append((self[index].line, word))
+      }
+    }
+    return lines.map { text.substring(with: NSIntersectionRange($0.range, found)) }
   }
 }

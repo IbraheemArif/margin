@@ -35,6 +35,18 @@ struct PrivateKindsTests {
     #expect(found(.name).count == 1 && found(.name)[0].contains("Nora Ellis"), "\(found(.name))")
   }
 
+  @Test("Of a number that says what it is, only the number is found, and not the little words before it")
+  func namedNumbers() {
+    for (text, number) in [
+      ("My account number is 8835 2210 4471 and my phone is 555-0104.", "8835 2210 4471"),
+      ("The policy was 90211843.", "90211843"), ("Passport no. AB 1234567", "AB 1234567"),
+      ("Case: X-20418", "X-20418"), ("licence ab901234", "ab901234"), ("MEMBERSHIP ID 4471093", "4471093"),
+    ] {
+      let found = PrivateKinds.ranges(of: .number, in: text).map { (text as NSString).substring(with: $0) }
+      #expect(found == [number], "\(text)")
+    }
+  }
+
   /// Pages of made-up lines, so that nothing has to be drawn to be read.
   private struct Reader: PageReading {
     var lines: [[String]]
@@ -85,7 +97,7 @@ struct PrivateKindsTests {
     ])
     #expect(
       try await reader.found(known: known) == [
-        "name qvarn12 zelbrod12", "name QVARN150 ZELBROD150", "name zelbrod1", "name zelbrod15",
+        "name qvarn12 zelbrod12", "name QVARN150 ZELBROD150", "name zelbrod15",
         "name qvarn7 zelbrod7", "address zelbrod7 yard", "name STRAUSS", "name ΣΩΚΡΆΤΗΣ", "name (+)", "name jose",
         "name qvarn1 zelbrod1",
       ])
@@ -101,6 +113,40 @@ struct PrivateKindsTests {
       try await pages.found() == [
         "name Ines Corvane", "address 22 Quill Street, Floor 2", "address 14 Alder Lane, Floor 2",
       ])
+  }
+
+  @Test("An address of two lines is one, each line has words of its own, and the first isn't found twice")
+  func addressOfTwoLines() async throws {
+    let reader = try Reader([["Nora Ellis", "22 Quill Street", "Port Ellery", "3 March 2027"]])
+    let places = try await PrivateKinds.places(in: reader.pages, with: reader).filter { $0.kind == .address }
+    let address = try #require(places.first?.place)
+    #expect(places.count == 1 && address.areas.count == 2 && places.areaCount == 2)
+    #expect(address.lines == ["22 Quill Street", "Port Ellery"])
+    #expect(address.text(inArea: 1) == "Port Ellery" && address.text == "22 Quill Street Port Ellery")
+  }
+
+  @Test("The button, the message and the margin count the same, which is what is black on the page")
+  func countsAgree() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "letter-\(UUID().uuidString).pdf")
+      try Scans.file([["Nora Ellis", "22 Quill Street", "Port Ellery", "", "My account number is 8835 2210 4471"]])
+        .write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let model = hand.model
+      model.beginHiding()
+      #expect(hand.wait(20) { model.hiding?.progress == nil })
+      let count = try #require(model.hiding?.covered.areaCount)
+      #expect(hand.frame(of: Words.current.hiding.hide(count)) != nil)
+      model.hideWhatWasFound()
+      let black = model.packet.pages[0].marks.compactMap(\.blackout)
+      #expect(black.count == count && model.heldDetailCount == count)
+      #expect(model.message?.title == Words.current.hiding.done(count))
+      let said = black.compactMap { $0.text?.withoutLoosePunctuation }
+      #expect(Set(said).count == count && said.contains("8835 2210 4471"), "\(said)")
+    }
   }
 
   @Test("With four times as many names it doesn't take three times as long")
