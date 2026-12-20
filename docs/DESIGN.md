@@ -37,7 +37,7 @@ Text on its ground is at least 4.5 to 1. With Increase Contrast on, hairlines do
 
 Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows.
 
-- **Bar**, 52. Document name, *Kept on this Mac*, the words *Pages*, *View* and *Document*, find, magnifier, zoom, **Send a copy**. Each word opens a card like the tray, 8 under the bar, with two columns of 280.
+- **Bar**, 52. Document name, *Kept on this Mac*, the words *Pages*, *View* and *Document*, find, magnifier, zoom, **Send a copy**. The words stand in the middle of the window and never move, whatever is said beside the name. Each opens a card like the tray, 8 under the bar, with two columns of 280.
 - **Pages**, 132 on the left. Each 78 wide, 18 apart. No panel behind them: they lie on the desk. A ring is round the one in view. Chosen ones lie on a plate of sage.
 - **The paper**, with the margin attached to its right edge. Together they are centred in what is left.
 - **The margin**, 296. It scrolls with the paper. When the paper is wider than the window, the margin stays at the right and the paper slides under it.

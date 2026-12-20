@@ -32,9 +32,11 @@ struct FormFinder: FormReading {
       var blanks = found.map { blank(from: $0, on: page, atDates: known.atDates) }
       let words = found.isEmpty ? [] : (try? await PDFKitReader().words(on: page)) ?? []
       if found.count >= 3, !words.isEmpty, let room = LabelledRoom(page) {
-        blanks += room.blanks(among: words, besides: blanks.map(\.area))
-        blanks.sort { a, b in
-          abs(a.area.midY - b.area.midY) > 7 ? a.area.midY > b.area.midY : a.area.minX < b.area.minX
+        let more = room.blanks(among: words, besides: blanks.map(\.area))
+        // The reader knows columns and crooked scans. Only what it didn't see has to find a place among the rest.
+        if !more.isEmpty {
+          let lean = found.map(\.angle).sorted()[found.count / 2]
+          blanks = (blanks + more).inRows(leaning: lean)
         }
       }
       let style = words.usualStyle
@@ -180,5 +182,25 @@ struct FormFinder: FormReading {
     case .familyName: .familyName
     case .date, .signature, nil: nil
     }
+  }
+}
+
+extension [FormBlank] {
+  /// From the top down, and from left to right where several stand on one line.
+  ///
+  /// - Parameter lean: How far the lines of the page rise, in radians. On a crooked scan the right end of a line is higher
+  ///   than its left one, and would come first.
+  func inRows(leaning lean: CGFloat) -> [FormBlank] {
+    let level = map { blank in (blank: blank, height: blank.area.midY - blank.area.midX * tan(lean)) }
+      .sorted { $0.height > $1.height }
+    var rows: [[(blank: FormBlank, height: CGFloat)]] = []
+    for item in level {
+      if let first = rows.last?.first, first.height - item.height <= 7 {
+        rows[rows.count - 1].append(item)
+      } else {
+        rows.append([item])
+      }
+    }
+    return rows.flatMap { $0.map(\.blank).sorted { $0.area.minX < $1.area.minX } }
   }
 }

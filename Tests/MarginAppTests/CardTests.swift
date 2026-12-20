@@ -162,3 +162,27 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test("The words in the bar stay where they are, whatever is said beside the name")
+  func barStaysPut() async throws {
+    try await Desk.report(1) { desk in
+      let hand = desk.hand
+      @MainActor func place() -> CGFloat? {
+        guard hand.press("View") else { return nil }
+        defer {
+          hand.press(.escape)
+          hand.settle(0.4)
+        }
+        return hand.controller.state.card?.middle
+      }
+      let before = try #require(place())
+      desk.model.add(.box(CGRect(x: 80, y: 500, width: 60, height: 40)), to: desk.model.packet.pages[0].id)
+      hand.settle(0.3)
+      #expect(desk.model.hasWork, "there is a word on how it is kept now")
+      #expect(try #require(place()) == before)
+      // The words aren't equally long, so the one in the middle isn't quite there.
+      #expect(abs(before - hand.window.frame.width / 2) < 20)
+    }
+  }
+}

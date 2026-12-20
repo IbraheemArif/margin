@@ -34,7 +34,12 @@ public struct TitleBar: View {
   @Themed private var theme
   /// The cross that closes Find lies where the button was that opened it.
   @State private var press = DoublePress()
-  @State private var hasRoom = true
+  /// The words for the cards stand in the middle of the window, whatever is said beside the name. So they never move under
+  /// the pointer, and the name gets what is left of them.
+  @State private var width: CGFloat = 0
+  @State private var wordsWidth: CGFloat = 0
+  /// What lies at the end of the bar.
+  @State private var endWidth: CGFloat = 0
 
   /// - Parameters:
   ///   - document: Nil while the window is empty.
@@ -72,36 +77,40 @@ public struct TitleBar: View {
     self.onSend = onSend
   }
 
+  /// In a small window the find field needs the room.
+  private var showsWords: Bool { !find.isOpen || (width + wordsWidth) / 2 + 16 <= width - endWidth - 12 }
+
+  private func name(_ document: BarDocument) -> some View {
+    Text(document.name)
+      .font(theme.font(.name))
+      .foregroundStyle(theme.text.color)
+      .lineLimit(1)
+      .truncationMode(.middle)
+      .help(document.name)
+      .accessibilityHint("")
+      .accessibilityAddTraits(.isHeader)
+  }
+
   public var body: some View {
     let words = Words.current.bar
     HStack(spacing: 0) {
       if let document {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-          Text(document.name)
-            .font(theme.font(.name))
-            .foregroundStyle(theme.text.color)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .help(document.name)
-            .accessibilityHint("")
-            .accessibilityAddTraits(.isHeader)
-          Text(document.status)
-            .font(theme.font(.second))
-            .foregroundStyle(theme.faint.color)
-            .lineLimit(1)
-            .layoutPriority(1)
-            .contentTransition(.opacity)
-            .animation(theme.animation(.hover), value: document.status)
+        // Where there isn't room for both, the name counts more.
+        ViewThatFits(in: .horizontal) {
+          HStack(alignment: .firstTextBaseline, spacing: 10) {
+            name(document).fixedSize()
+            Text(document.status)
+              .font(theme.font(.second))
+              .foregroundStyle(theme.faint.color)
+              .lineLimit(1)
+              .fixedSize()
+              .contentTransition(.opacity)
+              .animation(theme.animation(.hover), value: document.status)
+          }
+          name(document)
         }
+        .frame(maxWidth: showsWords ? max((width - wordsWidth) / 2 - leading - 16, 40) : nil, alignment: .leading)
         Spacer(minLength: 16)
-        // In a small window the find field needs the room.
-        if !find.isOpen || hasRoom {
-          CardWords(open: card, onOpen: onCard)
-            .answersToPointer()
-            .layoutPriority(2)
-            .transition(.opacity)
-          Spacer(minLength: 16)
-        }
         HStack(spacing: 0) {
           if find.isOpen {
             FindField(find: $find, press: press, onStep: onFindStep)
@@ -128,6 +137,7 @@ public struct TitleBar: View {
             .padding(.leading, 14)
         }
         .answersToPointer()
+        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { endWidth = $0 })
         .layoutPriority(2)
       } else {
         Spacer()
@@ -137,7 +147,16 @@ public struct TitleBar: View {
     .padding(.leading, leading)
     .padding(.trailing, 12)
     .frame(height: Measure.bar)
-    .onGeometryChange(for: Bool.self, of: { $0.size.width >= 1_120 }, action: { hasRoom = $0 })
+    .overlay {
+      if document != nil, showsWords {
+        CardWords(open: card, onOpen: onCard)
+          .answersToPointer()
+          .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { wordsWidth = $0 })
+          .transition(.opacity)
+      }
+    }
+    .animation(theme.animation(.hover), value: showsWords)
+    .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
     .background { BarGround() }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)

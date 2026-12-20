@@ -46,3 +46,20 @@ import Testing
     }
   }
 }
+
+extension FormFinderTests {
+  /// On a page that leans by a degree and a half, the right end of a line is 10 points higher than its left one.
+  @Test func rowsOfACrookedPageGoFromLeftToRight() {
+    let lean = 1.5 * CGFloat.pi / 180
+    func blank(_ name: String, _ x: CGFloat, _ y: CGFloat) -> FormBlank {
+      let area = CGRect(x: x, y: y + (x + 80) * tan(lean) - 8, width: 160, height: 16)
+      return FormBlank(id: name, kind: .line, area: area, name: name)
+    }
+    let blanks = [
+      blank("Date of birth", 330, 600), blank("Full name", 50, 600), blank("Email", 330, 560), blank("Mobile", 50, 560),
+    ]
+    #expect(blanks.inRows(leaning: lean).map(\.name) == ["Full name", "Date of birth", "Mobile", "Email"])
+    #expect(
+      Array(blanks.reversed()).inRows(leaning: lean).map(\.name) == ["Full name", "Date of birth", "Mobile", "Email"])
+  }
+}

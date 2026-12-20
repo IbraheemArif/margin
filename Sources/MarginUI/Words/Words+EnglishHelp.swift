@@ -10,15 +10,17 @@ extension Words {
     about: { tool in
       switch tool {
       case .draw:
-        "Pen, highlighter, arrow, box and circle. Draw one roughly and hold still at the end, and it becomes a clean "
+        "Pen, highlighter, lines, arrows and shapes. Draw one roughly and hold still at the end, and it becomes a clean "
           + "one. The highlighter takes whole words."
-      case .text: "Click anywhere and type on the page itself."
+      case .text:
+        "Click anywhere and type on the page itself. It looks like the print beside it until you choose otherwise."
       case .fill:
-        "Tab goes to what waits next, and Return to the next blank. Where none was found, click to make one. If one "
-          + "isn’t a blank, its menu says so."
+        "Tab goes to what waits next, and Return to the next blank. Where none was found, click to make one. The small "
+          + "cross beside a note says that a blank isn’t needed."
       case .sign: "Draw your name once. After that, a click on a line puts it there, and a drag moves it."
       case .blackOut:
-        "Click a word, or drag over words or any part of a page. What is under the black isn’t in the copy."
+        "Click a word, or drag over words or any part of a page. Find Private Details looks for names and numbers on "
+          + "all pages, and shows you each one first. What is under the black isn’t in the copy."
       }
     },
     margin: Help.Page(
@@ -30,8 +32,13 @@ extension Words {
           text: "Blanks and lines to sign. Click a note to go there, or press Tab to take one after the other."),
         Help.Part(
           name: "Your details",
-          text: "When a blank asks for your name or address, the margin offers it. Press Use. You write your details "
-            + "down once, in the settings."),
+          text:
+            "When a blank asks for your name or address, the margin offers it. Press Use, or Fill in all. While you "
+            + "type something new, Save keeps it for the next form."),
+        Help.Part(
+          name: "Your notes",
+          text: "Select words and press N, or click the bare margin, and write. What you write there is for you alone, "
+            + "and never in a copy."),
         Help.Part(
           name: "What is held back",
           text: "Everything you black out and every page you take out waits here. Press Put back, and it is as it was."),
