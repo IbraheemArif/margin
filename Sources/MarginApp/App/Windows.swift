@@ -69,7 +69,7 @@ public final class Windows {
       if corner == .zero { window.center() }
       corner = window.cascadeTopLeft(from: corner)
     }
-    for notice in unsaid { controller.state.say(notice) }
+    for notice in unsaid { controller.state.messages.say(notice) }
     unsaid = []
     onMake?(controller)
     return controller
@@ -82,7 +82,7 @@ public final class Windows {
       handedOver.append((document, model.outbox))
     }
     // Nobody may have read what was still to be said in it.
-    for notice in closed.state.notices where notice.isAboutEverything { say(notice) }
+    for notice in closed.state.messages.all where notice.isAboutEverything { say(notice) }
   }
 
   // MARK: Opening
@@ -107,7 +107,7 @@ public final class Windows {
     } catch {
       let window = preferred ?? front ?? showEmpty()
       window.state.unsayOpening()
-      window.state.say(.notOpened(form.file, error))
+      window.state.messages.say(.notOpened(form.file, error))
     }
   }
 
@@ -142,7 +142,7 @@ public final class Windows {
       }
       guard refused.count > 1, let front else { return }
       front.state.unsayOpening()
-      front.state.say(DocumentModel.notAdded(refused))
+      front.state.messages.say(DocumentModel.notAdded(refused))
     }
   }
 
@@ -168,8 +168,8 @@ public final class Windows {
   ) -> Bool {
     guard let other = (inOrder + all).first(where: { $0 !== empty }) else { return false }
     // It may have been told something about another file that was opened together with this one.
-    for said in empty.state.notices where !said.isAboutEverything { other.state.say(said) }
-    if let notice = notice(other) { other.state.say(notice) }
+    for said in empty.state.messages.all where !said.isAboutEverything { other.state.messages.say(said) }
+    if let notice = notice(other) { other.state.messages.say(notice) }
     empty.window?.close()
     return true
   }
@@ -187,12 +187,12 @@ public final class Windows {
   // MARK: Saying something
 
   private func say(_ notice: Notice) {
-    if let front { front.state.say(notice) } else { unsaid.append(notice) }
+    if let front { front.state.messages.say(notice) } else { unsaid.append(notice) }
   }
 
   private func unsay(_ id: String) {
     unsaid.removeAll { $0.message.id == id }
-    for controller in all { controller.state.unsay(id) }
+    for controller in all { controller.state.messages.unsay(id) }
   }
 
   private func showRecents() {

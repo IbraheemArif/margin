@@ -57,10 +57,10 @@ extension WindowTests {
       let file = try desk.files.add(Data("Hello".utf8), named: "Letter.pdf")
       let state = desk.hand.controller.state
       desk.hand.controller.open(file)
-      #expect(desk.hand.wait { state.message != nil })
-      #expect(state.message?.title == "“Letter.pdf” can’t be opened." && state.phase == .empty)
+      #expect(desk.hand.wait { state.shown != nil })
+      #expect(state.shown?.title == "“Letter.pdf” can’t be opened." && state.phase == .empty)
       #expect(desk.hand.open(desk.files.form))
-      #expect(state.message == nil, "that was about the other file")
+      #expect(state.shown == nil, "that was about the other file")
     }
   }
 

@@ -442,7 +442,7 @@ extension WindowTests {
       let other = sitting.window()
       other.controller.open(moved)
       #expect(other.wait { other.controller.state.phase == .empty })
-      #expect(other.controller.model == nil && other.controller.state.message == nil)
+      #expect(other.controller.model == nil && other.controller.state.shown == nil)
       #expect(sitting.hand.boxes().count == 1)
     }
   }
@@ -569,8 +569,8 @@ extension WindowTests {
       let hand = second.hand
       let id = try #require(second.state.recents.first?.id)
       hand.controller.onOpenRecent(id, hand.controller)
-      #expect(hand.wait { second.state.message != nil })
-      #expect(second.state.message?.title == "“Rental agreement” can’t be found.")
+      #expect(hand.wait { second.state.shown != nil })
+      #expect(second.state.shown?.title == "“Rental agreement” can’t be found.")
       #expect(second.state.phase == .empty)
       // A copy that was put somewhere else, as someone shows it in the panel.
       hand.controller.open(document, at: kept)
@@ -581,8 +581,8 @@ extension WindowTests {
       try FileManager.default.removeItem(at: kept)
       let third = shelf.sit()
       third.hand.controller.onOpenRecent(id, third.hand.controller)
-      #expect(third.hand.wait { third.state.message != nil })
-      third.state.endMessage(.otherAction)
+      #expect(third.hand.wait { third.state.shown != nil })
+      third.state.messages.endShown(.otherAction)
       #expect(third.state.forgetting?.name == "Kept", "asked first")
       third.hand.settle(0.4)
       third.hand.controller.forget()
@@ -612,9 +612,9 @@ extension WindowTests {
       #expect(second.hand.open(shelf.files.form))
       let id = try #require(second.state.recents.first { $0.name == "Rental agreement" }?.id)
       second.hand.controller.onOpenRecent(id, second.hand.controller)
-      #expect(second.hand.wait { second.state.message != nil || made.last?.controller.state.message != nil })
+      #expect(second.hand.wait { second.state.shown != nil || made.last?.controller.state.shown != nil })
       #expect(second.windows.all.count == 1)
-      #expect(second.state.message?.title == "“Rental agreement” can’t be found.")
+      #expect(second.state.shown?.title == "“Rental agreement” can’t be found.")
       #expect(second.hand.press("Forget the work…"))
       #expect(second.state.forgetting?.name == "Rental agreement")
       second.hand.settle(0.5)

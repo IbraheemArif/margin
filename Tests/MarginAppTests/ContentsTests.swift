@@ -255,8 +255,8 @@ extension WindowTests {
       hand.drag(from: hand.onPage(0, 20, 20), to: hand.onPage(0, 320, 320))
       #expect(hand.press("Crop this page"))
       #expect(model.packet.pages[0].isTrimmed && abs(model.packet.pages[0].size.width - 300) < 2)
-      #expect(!model.packet.pages[1].isTrimmed && model.message?.title == "The page is cropped.")
-      model.answerMessage()
+      #expect(!model.packet.pages[1].isTrimmed && model.message == nil, "one sees it")
+      model.undo()
       #expect(!model.packet.pages[0].isTrimmed)
       hand.command("k")
       hand.settle(0.3)
@@ -358,8 +358,10 @@ extension WindowTests {
       #expect(
         third.wait {
           sitting.windows.all.contains {
-            $0.state.message?.title == "“A bad one.pdf” and “Worse.pdf” can’t be added."
-              || $0.state.notices.contains { $0.message.title == "“A bad one.pdf” and “Worse.pdf” can’t be added." }
+            $0.state.shown?.title == "“A bad one.pdf” and “Worse.pdf” can’t be added."
+              || $0.state.messages.all.contains {
+                $0.message.title == "“A bad one.pdf” and “Worse.pdf” can’t be added."
+              }
           }
         })
 

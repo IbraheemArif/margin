@@ -99,7 +99,7 @@ public final class DocumentWindow: NSWindow {
   /// open.
   public override func keyDown(with event: NSEvent) {
     if event.keyCode == 53, let controller, controller.state.model == nil,
-      controller.state.isOpening || controller.state.message != nil
+      controller.state.isOpening || controller.state.shown != nil
     {
       return controller.escapeEmpty()
     }

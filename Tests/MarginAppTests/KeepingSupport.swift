@@ -173,11 +173,7 @@ extension Sitting {
   var state: WindowState { hand.controller.state }
   var bar: String { model.saver.status }
   /// Everything that is said in any window at this moment.
-  var said: [MarginMessage] {
-    windows.all.flatMap { window in
-      window.state.notices.map(\.message) + [window.model?.message].compactMap { $0 }
-    }
-  }
+  var said: [MarginMessage] { windows.all.flatMap { $0.state.messages.all.map(\.message) } }
 
   /// Does something slow and goes on when it is over. Returns what it threw.
   @discardableResult

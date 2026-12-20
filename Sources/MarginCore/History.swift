@@ -156,9 +156,6 @@ extension Packet {
   public var undoName: String? { history.last?.name }
   public var redoName: String? { history.next?.name }
 
-  /// The last step, if it was one of those.
-  public var undoAside: UUID? { history.last?.aside }
-
   /// Makes one step of undo of something that isn't on the pages, such as that a blank isn't one. Nothing here changes.
   /// Whoever did it takes it back when `undo` returns this id, and does it again when `redo` does.
   public mutating func note(aside name: String, on page: Page.ID?, at area: CGRect? = nil) -> UUID {

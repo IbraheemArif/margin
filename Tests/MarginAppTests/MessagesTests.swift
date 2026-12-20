@@ -104,18 +104,16 @@ extension WindowTests {
     }
   }
 
-  @Test("A short notice doesn't push away an offer, which is seen again after it")
-  func offerUnderANotice() async throws {
+  @Test("What only tells something isn't said while an offer is open, and not afterwards either")
+  func offerAndANotice() async throws {
     try await Desk.work(.agreement) { desk in
       self.coverTheName(desk)
       desk.model.say("Saved as “Copy”.")
-      #expect(desk.model.message?.title == "Saved as “Copy”.")
-      desk.model.say("Saved as “Another”.")
-      #expect(desk.hand.press("Close"))
       #expect(desk.model.message?.title == "The same is written on page 2.")
+      #expect(desk.hand.press("Close") && desk.hand.controller.state.shown == nil)
+      desk.model.say("Saved as “Another”.")
       desk.hand.settle(0.4)
-      desk.hand.press("Cover it too")
-      #expect(desk.marks(1).count == 1 && desk.model.message == nil)
+      #expect(desk.model.message?.title == "Saved as “Another”.")
     }
   }
 
@@ -123,14 +121,53 @@ extension WindowTests {
   func closingOneMessage() async throws {
     try await Desk.work(.agreement) { desk in
       let state = desk.hand.controller.state
-      for name in ["One", "Two", "Three"] { state.say(Notice(Words.Saying(name), id: name)) }
+      for name in ["One", "Two"] { state.messages.say(Notice(Words.Saying(name), id: name)) }
       desk.hand.settle(0.6)
-      for left in [["Two", "Three"], ["Three"]] {
+      for left in [["One"], []] {
         let cross = try #require(desk.hand.frame(of: "Close"))
         desk.doubleClick(CGPoint(x: cross.midX, y: cross.midY))
-        #expect(state.notices.map(\.message.title) == left)
+        #expect(state.messages.all.map(\.id) == left)
         desk.hand.settle(NSEvent.doubleClickInterval)
       }
+    }
+  }
+
+  @Test("What only tells something goes after five seconds, with a button after eight, and not under the pointer")
+  func goesByItself() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model, state) = (desk.hand, desk.model, desk.hand.controller.state)
+      @MainActor func seconds(_ button: String?) -> Double {
+        model.say("Saved as “Copy”.", button: button)
+        let start = Date()
+        hand.wait(12) { state.shown == nil }
+        return Date().timeIntervalSince(start)
+      }
+      #expect((4.8...6).contains(seconds(nil)))
+      #expect((7.8...9).contains(seconds("Show")))
+      // With the next thing that is done it goes at once.
+      model.say("Saved as “Copy”.")
+      hand.command("r")
+      #expect(state.shown == nil)
+      model.say("Saved as “Copy”.")
+      hand.settle(0.5)
+      let cross = try #require(hand.frame(of: "Close"))
+      hand.point(at: CGPoint(x: cross.midX - 60, y: cross.midY))
+      hand.settle(6)
+      #expect(state.shown != nil, "somebody is reading it")
+      hand.point(at: CGPoint(x: 400, y: 700))
+      #expect(hand.wait(6) { state.shown == nil })
+    }
+  }
+
+  @Test("A question about earlier work waits behind what puts a copy in danger, and goes with its document")
+  func questionAndDanger() async throws {
+    try await Desk.work(.agreement) { desk in
+      let state = desk.hand.controller.state
+      self.coverTheName(desk)
+      state.messages.say(Notice(Words.Saying("Something else"), id: "else"))
+      #expect(state.messages.all.map(\.id) == [SameElsewhere.id, "else"])
+      state.model = nil
+      #expect(state.messages.all.map(\.id) == ["else"], "it isn't about the document")
     }
   }
 
@@ -143,15 +180,15 @@ extension WindowTests {
       desk.hand.press(.escape)
       #expect(desk.model.message == nil)
       // Also what isn't about the document, and from the small pages.
-      desk.hand.controller.state.say(Notice(Words.Saying("Something else"), id: "else"))
+      desk.hand.controller.state.messages.say(Notice(Words.Saying("Something else"), id: "else"))
       desk.hand.click(Desk.small(0))
       desk.hand.press(.escape)
-      #expect(desk.hand.controller.state.message == nil)
+      #expect(desk.hand.controller.state.shown == nil)
     }
     try await Desk.work(.nothing) { desk in
-      desk.hand.controller.state.say(Notice(Words.Saying("Something"), id: "opening"))
+      desk.hand.controller.state.messages.say(Notice(Words.Saying("Something"), id: "opening"))
       desk.hand.press(.escape)
-      #expect(desk.hand.controller.state.message == nil)
+      #expect(desk.hand.controller.state.shown == nil)
     }
   }
 
@@ -165,5 +202,153 @@ extension WindowTests {
       desk.hand.command("r")
       #expect(desk.pages.allSatisfy { $0.turn.count == 1 } && desk.model.message == nil)
     }
+  }
+
+  @Test("Thirty things done quickly say at most one thing at a time, and six seconds later nothing is said")
+  func thirtyThings() async throws {
+    try await Desk.work(.form, hasSignature: true) { desk in
+      let (model, hand, state) = (desk.model, desk.hand, desk.hand.controller.state)
+      let first = desk.pages[0].id
+      @MainActor func last() -> Page.ID { desk.pages.last?.id ?? first }
+      @MainActor func waiting() -> BlankPlace? {
+        model.noteFacts.lazy.compactMap { if case .blank(let place) = $0.target { place } else { nil } }.first
+      }
+      let things: [(String, @MainActor () -> Void)] = [
+        ("add", { model.insertBlankPage(after: first) }), ("turn", { hand.command("r") }),
+        ("add", { model.insertBlankPage(after: first) }), ("add", { model.insertBlankPage(after: first) }),
+        ("leave out", { model.holdBack([last()]) }),
+        ("put back", { if let id = model.lastHeldBack { model.putBack(id) } }),
+        ("delete", { model.delete(pages: [last()]) }), ("undo", { hand.command("z") }),
+        ("delete", { model.delete(pages: [last()]) }),
+        (
+          "black out",
+          { model.blackOut([Cover(area: CGRect(x: 60, y: 60, width: 80, height: 20), text: nil)], on: last()) }
+        ), ("not needed", { waiting().map { model.ignore($0) } }),
+        ("not needed", { waiting().map { model.ignore($0) } }),
+        ("not needed", { waiting().map { model.ignore($0) } }), ("not needed", { waiting().map { model.ignore($0) } }),
+        (
+          "stamp",
+          {
+            if let stamp = model.savedThings.first(where: { $0.kind == .stamp }), let page = desk.pages.last {
+              model.putDown(stamp.id, at: CGPoint(x: 300, y: 500), on: page)
+            }
+          }
+        ), ("turn", { model.turnPages([last()]) }), ("fill in all", { model.fillInAll() }),
+        ("hurry", { model.hurry() }),
+        ("sign", { model.take(.sign) }), ("hurry", { model.hurry() }), ("undo", { hand.command("z") }),
+        (
+          "watermark",
+          {
+            model.beginLabels(PageLabels(.watermark, word: "DRAFT"))
+            model.putLabels(isEverywhere: true)
+          }
+        ),
+        (
+          "numbers",
+          {
+            model.beginLabels(PageLabels(.numbers))
+            model.putLabels(isEverywhere: true)
+          }
+        ),
+        (
+          "crop",
+          {
+            model.go(to: last())
+            model.beginCropping()
+            model.cropping?.box = .box(CGRect(x: 60, y: 300, width: 400, height: 400))
+            model.crop(isEverywhere: false)
+          }
+        ), ("not needed", { waiting().map { model.ignore($0) } }),
+        ("not needed", { waiting().map { model.ignore($0) } }),
+        ("highlight", { model.add(.box(CGRect(x: 80, y: 80, width: 40, height: 40)), to: last()) }),
+        ("move", { model.movePages([last()], to: 0) }), ("turn", { model.turnPages([first]) }),
+        ("delete", { model.delete(pages: [last()]) }),
+      ]
+      #expect(things.count == 30)
+      var seen: [String] = []
+      @MainActor func look() {
+        if let title = state.shown?.title, seen.last != title { seen.append(title) }
+      }
+      for (_, work) in things {
+        work()
+        look()
+        hand.settle(0.05)
+        look()
+      }
+      let end = Date()
+      #expect(
+        hand.wait(40) {
+          look()
+          return state.shown == nil
+        })
+      let seconds = Date().timeIntervalSince(end)
+      #expect(seconds < 6, "the last one was gone after \(seconds) seconds, and these were seen: \(seen)")
+      #expect(seen.isEmpty, "all of it can be seen on the pages: \(seen)")
+    }
+  }
+}
+
+@MainActor
+@Suite("What is said, and what is left out")
+struct SayingTests {
+  private func notice(_ id: String, _ kind: MarginMessage.Kind = .problem, isDanger: Bool = false) -> Notice {
+    Notice(Words.Saying(id), kind, id: id, isDanger: isDanger)
+  }
+
+  private func said(_ notices: [Notice]) -> [String] {
+    let messages = Messages()
+    for notice in notices { messages.say(notice) }
+    return messages.all.map(\.id)
+  }
+
+  @Test("Of what only tells something there is only the last one, and none beside what is open")
+  func telling() {
+    #expect(said([notice("a", .notice), notice("b", .notice)]) == ["b"])
+    #expect(said([notice("a", .notice), notice("b")]) == ["b"])
+    #expect(said([notice("a"), notice("b", .notice)]) == ["a"])
+    #expect(said([notice("a", .question), notice("b", .notice)]) == ["a"])
+  }
+
+  @Test("Two things are open at most, the more important one first, and no danger is ever left out")
+  func open() {
+    #expect(said([notice("a"), notice("b"), notice("c")]) == ["c", "b"])
+    #expect(said([notice("danger", isDanger: true), notice("a"), notice("b")]) == ["danger", "b"])
+    #expect(said([notice("a"), notice("b", .question), notice("danger", isDanger: true)]) == ["danger", "b"])
+    let dangers = ["1", "2", "3"].map { notice($0, isDanger: true) }
+    #expect(said([notice("a")] + dangers) == ["3", "2", "1"])
+    #expect(said(dangers + [notice("a")]) == ["3", "2", "1"])
+    var own = notice("own", isDanger: true)
+    own.isOfDocument = true
+    #expect(
+      said([own, notice("danger", isDanger: true), notice("a")]) == ["own", "danger"], "the document comes first")
+    own.isDanger = false
+    #expect(said([notice("a"), own, notice("b")]) == ["own", "b"], "what is new is seen at least once")
+  }
+
+  @Test("What is still going on is seen when there is nothing else, and stays until it is over")
+  func lasting() {
+    let messages = Messages()
+    messages.say(notice("adding", .lasting))
+    messages.say(notice("told", .notice))
+    #expect(messages.shown?.id == "told")
+    messages.goOn()
+    #expect(messages.shown?.id == "adding")
+    messages.say(notice("a"))
+    messages.say(notice("b"))
+    #expect(messages.all.map(\.id) == ["b", "a", "adding"])
+    for _ in 1...2 { messages.endShown(nil) }
+    #expect(messages.shown?.id == "adding" && messages.resay("adding", "Page 2 of 3", nil, button: nil))
+    messages.unsay("adding")
+    #expect(messages.shown == nil)
+  }
+
+  @Test("The same said again stays in its place, and for as long as before")
+  func again() {
+    let messages = Messages()
+    for id in ["a", "b", "a"] { messages.say(notice(id)) }
+    #expect(messages.all.map(\.id) == ["b", "a"] && messages.all[1].message.times == 1)
+    let told = Messages()
+    for _ in 1...3 { told.say(notice("a", .notice)) }
+    #expect(told.all.map(\.message.times) == [2])
   }
 }

@@ -170,7 +170,7 @@ extension DocumentModel {
     if checked?.id == copy {
       lookProblem = Words.Saying(words.notSent, error.localizedDescription)
     } else {
-      say(words.notSent, error.localizedDescription, kind: .problem, id: Self.noCopy)
+      say(words.notSent, error.localizedDescription, kind: .problem, id: Self.noCopy, isDanger: true)
     }
   }
 
@@ -178,7 +178,7 @@ extension DocumentModel {
   func saysNoCopy(_ error: any Error) {
     guard !(error is CancellationError) else { return }
     let title = Words.current.look.failedTitle
-    say(title, error.localizedDescription, kind: .problem, id: Self.noCopy)
+    say(title, error.localizedDescription, kind: .problem, id: Self.noCopy, isDanger: true)
   }
 
   /// Prints the copy from the last look, although something about it needed a look.
@@ -236,7 +236,7 @@ extension DocumentModel {
   /// The last look goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
   private func wasSaved(_ job: CopyToSave) {
     if checked?.id == job.copy.id { closeSheet() }
-    sayOnThePaper { $0.say(Words.current.look.saved(job.name)) }
+    sayOnThePaper { $0.say(Words.current.look.saved(job.name), id: "saved \(job.name)") }
   }
 
   /// While the last look is there it says why, and the copy can go another way. Later on it is a question, because somebody
@@ -253,7 +253,7 @@ extension DocumentModel {
     sayOnThePaper { model in
       model.say(
         words.nameNotSaved(job.name), error.localizedDescription, kind: canRetry ? .question : .problem,
-        id: "save \(job.copy.id)", button: canRetry ? words.tryAgain : nil
+        id: "save \(job.copy.id)", button: canRetry ? words.tryAgain : nil, isDanger: true
       ) { [weak model] in model?.saveAgain(job) }
     }
   }

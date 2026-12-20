@@ -133,8 +133,6 @@ extension Words {
       addHelp: "Add pages",
       blank: "Blank page",
       fromFile: "From a file…",
-      deleted: { $0 == 1 ? "The page is deleted." : "\($0) pages are deleted." },
-      undo: "Undo",
       straighten: "Straighten",
       liesCrooked: "Lies crooked",
       straightening: { "Straightening page \($0) of \($1)" },
@@ -151,8 +149,6 @@ extension Words {
       crop: "Crop…",
       cropThis: "Crop this page",
       cropAll: { "Crop all \($0) pages" },
-      cropped: { $0 == 1 ? "The page is cropped." : "\($0) pages are cropped." },
-      croppedDetail: "What was cut off won’t be in the copy. Show Whole Page in the Pages menu brings it back.",
       showWhole: "Show Whole Page",
       glance: "All pages at a glance",
       turn: "Turn",
@@ -182,9 +178,6 @@ extension Words {
       others: "Others you saved",
       editDetails: "Edit your details…",
       fillInAll: { "Fill in all \($0)" },
-      filledIn: {
-        $0 == 1 ? "Filled in from your details." : "\(spelled($0, capital: true)) filled in from your details."
-      },
       detailsFit: { known, left in
         known < left ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
       },
@@ -193,10 +186,6 @@ extension Words {
         count == 1
           ? (hasDates ? "Sign and date" : "Sign") : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
       },
-      signed: { count, hasDates in
-        (count == 1 ? "Signed" : "Signed in \(count) places") + (hasDates ? ", with today’s date." : ".")
-      },
-      lookAtThem: "Check that every line is yours to sign.",
       leftToFill: { count in
         switch count {
         case ...0: "Ready to send"
@@ -239,8 +228,7 @@ extension Words {
       notNeeded: "Not needed",
       choose: "Choose",
       chooseAll: "All",
-      cancel: "Cancel",
-      areNotCounted: { $0 == 1 ? "One blank isn’t counted any more." : "\($0) blanks aren’t counted any more." }),
+      cancel: "Cancel"),
     elsewhere: Elsewhere(
       onPage: { "The same is written on page \($0)." },
       inPlaces: { "The same is written in \($0) more places." },
@@ -410,9 +398,7 @@ extension Words {
         case .ofAll: "\(number) of \(count)"
         }
       },
-      all: { $0 == 1 ? "Add" : "Add to all \($0) pages" }, one: "Only this page",
-      numbered: { $0 == 1 ? "The page has a number now." : "\($0) pages have numbers now." },
-      marked: { $0 == 1 ? "The page has a watermark now." : "\($0) pages have a watermark now." }),
+      all: { $0 == 1 ? "Add" : "Add to all \($0) pages" }, one: "Only this page"),
     splitting: Splitting(
       split: "Split…", button: "Split", byChapter: { "By chapter (\($0) files)" },
       every: { $0 == 1 ? "Every page (\($1) files)" : "Every \($0) pages (\($1) files)" },
@@ -568,8 +554,7 @@ extension Words {
       areScansDetail: "Words that are hard to read there may have been missed."),
     typing: Typing(
       noRoomInBlank: "There is no more room here.",
-      noRoomOnPage: "There is no more room on this page.",
-      notCounted: { "“\($0)” isn’t counted any more." }),
+      noRoomOnPage: "There is no more room on this page."),
     links: Links(
       openQuestion: { "Open \($0) in your browser?" }, mailQuestion: { "Write an email to \($0)?" },
       open: "Open", nowOn: { "This is page \($0)." },

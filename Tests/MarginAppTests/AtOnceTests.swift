@@ -130,9 +130,9 @@ extension WindowTests {
       #expect(model.heldPageCount == 1)
       model.delete(pages: [ids[1]])
       #expect(model.heldPageCount == 0 && model.packet.pages.count == 3)
-      #expect(model.message?.title == "The page is deleted.")
-      model.endMessage(.action)
-      #expect(model.heldPageCount == 1, "undo is in the message")
+      #expect(model.message == nil, "one sees that it is gone")
+      model.undo()
+      #expect(model.heldPageCount == 1)
       model.insertBlankPage(after: ids[0])
       #expect(model.packet.pages.count == 4 && model.currentPage == model.packet.pages[1].id)
       #expect(model.packet.pages[1].size == model.packet.pages[0].size)
@@ -141,7 +141,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Every line is signed and dated at once, and it says to look at them")
+  @Test("Every line is signed and dated at once")
   func signAll() async throws {
     try await Desk.onRunLoop {
       let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora, signatures: [Writing.signature]))))
@@ -165,8 +165,7 @@ extension WindowTests {
         if case .signature = $0.kind { true } else { false }
       }
       #expect(names == 2 && marks.count == 4)
-      #expect(model.message?.title == "Signed in 2 places, with today’s date.")
-      #expect(model.linesToSign.isEmpty)
+      #expect(model.message == nil && model.linesToSign.isEmpty)
       model.undo()
       #expect(model.packet.pages[0].marks.isEmpty)
     }

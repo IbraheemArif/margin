@@ -96,15 +96,13 @@ extension WindowTests {
       model.delete(pages: model.packet.pages.map(\.id))
       model.say("Something else.")
       hand.settle(0.2)
-      model.endMessage(nil)
-      hand.settle(0.2)
-      while model.message?.kind == .problem { model.endMessage(nil) }
       #expect(model.message?.title == "“Mine” wasn’t saved.")
       try self.open(folder)
       hand.settle(0.5)
       #expect(hand.press("Try again"))
-      #expect(hand.wait(20) { model.message?.title == "Saved as “Mine”." })
-      #expect(PDFDocument(url: place)?.isLocked == true)
+      #expect(hand.wait(20) { PDFDocument(url: place)?.isLocked == true })
+      // What only tells something waits for nobody, and isn't said while the other problem is open.
+      #expect(model.message?.title == "One page has to stay, or there would be nothing to send.")
     }
   }
 
@@ -121,7 +119,7 @@ extension WindowTests {
       #expect(hand.wait(20) { model.message?.kind == .question })
       model.add(.blackout(CGRect(x: 60, y: 60, width: 200, height: 300)), to: desk.pages[0].id)
       try self.open(folder)
-      model.answerMessage()
+      model.messages.endShown(.action)
       #expect(hand.wait(20) { model.copyToSend != nil }, "there is another last look")
       #expect(model.copyToSend?.pages[0].hasBlackout == true)
       #expect(!FileManager.default.fileExists(atPath: place.path))
@@ -146,7 +144,7 @@ extension WindowTests {
       #expect(hand.window.isVisible)
       try self.open(folder)
       model.waitForDisk = {}
-      model.answerMessage()
+      model.messages.endShown(.action)
       #expect(!hand.controller.windowShouldClose(hand.window))
       #expect(hand.wait(20) { !hand.window.isVisible })
       #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Mine.pdf").path))

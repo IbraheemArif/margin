@@ -66,7 +66,7 @@ extension WindowTests {
       let count = desk.marks().count
       hand.click(box.place, clicks: 2)
       #expect(!model.isWalking && desk.desk.closeUp == nil && desk.marks().count == count)
-      #expect(model.message != nil, "what is said at the end is said")
+      #expect(model.message == nil, "what was done can be seen")
 
       model.undo()
       model.take(.fillIn)
@@ -92,10 +92,9 @@ extension WindowTests {
       // Like every other key it only says that nobody wants to watch.
       hand.command("z")
       let filled = desk.marks().count
-      #expect(!model.isWalking && filled > 2 && model.message?.action == "Undo")
+      #expect(!model.isWalking && filled > 2 && model.message == nil)
       hand.command("z")
       #expect(desk.marks().isEmpty && model.headOffers.count == all)
-      #expect(model.message == nil, "there is nothing to take back any more")
       // From the menu bar, with the pointer.
       model.fillInAll()
       hand.settle(0.3)
@@ -104,13 +103,11 @@ extension WindowTests {
       hand.settle(1)
       #expect(desk.marks().isEmpty)
 
-      // The message is about the last thing that was done, and goes with the next one.
+      // All of it stays one step, also after something else was done.
       model.fillInAll()
       model.hurry()
-      #expect(model.message?.action == "Undo")
       hand.click(hand.onPage(0, 150, 265))
       hand.type("Olive")
-      #expect(model.message == nil)
       hand.press(.escape)
       for _ in 0..<2 { model.undo() }
       #expect(desk.marks().isEmpty)

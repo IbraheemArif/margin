@@ -59,11 +59,10 @@ public final class DocumentModel {
 
   // MARK: Said to the person
 
-  /// What is said about the document, the newest last. Whatever waits for an answer or went wrong is
-  /// seen again once the newer one is gone.
-  private var said: [Said] = []
+  /// What is said in the window that shows it. Until it is in one, what there is to say is kept here.
+  @ObservationIgnored private(set) var messages = Messages()
   /// Whether earlier work belongs to this document, which only the person can say.
-  public internal(set) var question: WorkQuestion?
+  public internal(set) var question: WorkQuestion? { didSet { sayQuestion() } }
   /// The works it is about, until someone has answered. Closing the question isn't an answer.
   @ObservationIgnored var unanswered: [DocumentID] = []
   public internal(set) var sheet: DocumentSheet? {
@@ -288,6 +287,7 @@ public final class DocumentModel {
   func change(moves: Bool = false, _ work: (inout Packet) throws -> Void) -> Bool {
     let sent = sentAt == nil ? nil : packet.pages
     var problem: (any Error)?
+    messages.goOn()
     do { try work(&packet) } catch { problem = error }
     // What was sent is no longer what is here.
     if let sent, !packet.pages.showTheSame(as: sent) { sentAt = nil }
@@ -318,7 +318,6 @@ public final class DocumentModel {
     dropWhatIsGone(from: before.map(\.id))
     if let typedMark { draft = typedMark }
     followHeldBack()
-    followUndo()
     updateOffer()
     followLimits()
     followFound(isOtherPages: isOtherPages)
@@ -467,29 +466,20 @@ public final class DocumentModel {
 
   // MARK: Saying something
 
-  private struct Said {
-    var message: MarginMessage
-    var onAnswer: (MarginMessage.Answer) -> Void
-    /// The step that its button takes back.
-    var step: Packet.Gesture?
-  }
-
   /// The id of whatever says that a change couldn't be made.
   private static let changing = "changing"
   /// And of whatever says that there is no copy, or that it didn't arrive.
   static let noCopy = "copy"
 
-  /// What is seen now.
-  public internal(set) var message: MarginMessage? {
-    get { said.last?.message }
-    set {
-      guard let newValue else { return _ = said.popLast() }
-      if said.last?.message.id == newValue.id {
-        said[said.count - 1].message = newValue
-      } else {
-        show(Notice(newValue))
-      }
-    }
+  /// The document is shown in a window, or in none any more.
+  func speak(in messages: Messages) {
+    for notice in self.messages.all.reversed() where notice.isOfDocument { messages.say(notice) }
+    self.messages = messages
+  }
+
+  /// What is seen now, if it is about the document.
+  var message: MarginMessage? {
+    messages.shown.flatMap { $0.isOfDocument && $0.id != Self.earlierWork ? $0.message : nil }
   }
 
   func show(_ error: any Error) {
@@ -497,59 +487,44 @@ public final class DocumentModel {
     say(error.localizedDescription, kind: .problem, id: Self.changing)
   }
 
-  /// - Parameter id: What it is about. There is only one about the same thing, and `unsay` takes it
-  ///   away when its reason is gone.
+  /// - Parameters:
+  ///   - id: What it is about. There is only one about the same thing, and `unsay` takes it away when its reason is gone.
+  ///   - isDanger: A copy or saved work isn't what somebody takes it for.
   func say(
     _ title: String, _ detail: String? = nil, kind: MarginMessage.Kind = .notice,
-    id: String = UUID().uuidString, button: String? = nil, action: @escaping () -> Void = {}
+    id: String = UUID().uuidString, button: String? = nil, isDanger: Bool = false, action: @escaping () -> Void = {}
   ) {
-    show(Notice(Words.Saying(title, detail), kind, id: id, button: button) { _ in action() })
+    show(Notice(Words.Saying(title, detail), kind, id: id, button: button, isDanger: isDanger) { _ in action() })
   }
 
-  /// Says what was just done in one step, and offers to take it back. All of it goes as soon as that step isn't the
-  /// next one to be taken back: something else was done, or it was taken back already. If nothing came of the step,
-  /// there is nothing to say.
-  func sayDone(_ title: String, _ detail: String? = nil, id: String, in step: Packet.Gesture) {
-    guard packet.goesOn(step) else { return }
-    let notice = Notice(
-      Words.Saying(title, detail), .notice, id: id, button: Words.current.pages.undo
-    ) { [weak self] _ in self?.undo() }
-    show(notice, about: step)
+  func show(_ notice: Notice) {
+    var notice = notice
+    notice.isOfDocument = true
+    messages.say(notice)
   }
 
-  /// Nobody may be offered to take back one thing and lose another.
-  private func followUndo() {
-    said.removeAll { said in said.step.map { !packet.goesOn($0) } ?? false }
-  }
-
-  func show(_ notice: Notice, about step: Packet.Gesture? = nil) {
-    // What only said that something happened isn't said again later.
-    said.removeAll { $0.message.id == notice.message.id || $0.message.isPassing }
-    said.append(Said(message: notice.message, onAnswer: notice.onAnswer, step: step))
-  }
-
-  func unsay(_ id: String) { said.removeAll { $0.message.id == id } }
-  func isSaid(_ id: String) -> Bool { said.contains { $0.message.id == id } }
+  func unsay(_ id: String) { messages.unsay(id) }
+  func isSaid(_ id: String) -> Bool { messages.isSaid(id) }
 
   /// Says the same in other words. Returns false if it isn't said any more.
   func resay(_ id: String, _ title: String, _ detail: String?, button: String?) -> Bool {
-    guard let index = said.firstIndex(where: { $0.message.id == id }) else { return false }
-    var message = said[index].message
-    (message.title, message.detail, message.action) = (title, detail, button)
-    said[index].message = message
-    return true
+    messages.resay(id, title, detail, button: button)
   }
 
-  func answerMessage() { endMessage(.action) }
+  private static let earlierWork = "question"
 
-  /// The message was closed, or one of its buttons was pressed.
-  func endMessage(_ answer: MarginMessage.Answer?) {
-    guard let ended = said.popLast(), let answer else { return }
-    ended.onAnswer(answer)
+  private func sayQuestion() {
+    guard let question else { return unsay(Self.earlierWork) }
+    var notice = Notice(question.message()) { [weak self] in self?.endQuestion($0) }
+    notice.onClose = { [weak self] in self?.endQuestion(nil) }
+    notice.isDanger = true
+    show(notice)
   }
 
   /// Stops everything in the background. The document is about to close.
   public func close() async {
+  // MARK: Closing
+
     engines.keeper.remove(self)
     reading?.cancel()
     finding?.cancel()
@@ -569,11 +544,6 @@ public final class DocumentModel {
     // Whoever is just taking a copy may still be reading it.
     outbox.empty(after: Outbox.patience)
   }
-}
-
-extension MarginMessage {
-  /// It only says that something happened. Nobody has to do anything about it.
-  var isPassing: Bool { kind == .notice && action == nil }
 }
 
 /// What shows the document. The model only knows this much about it.

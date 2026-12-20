@@ -19,7 +19,15 @@ final class WindowState {
   var phase = Phase.empty
   /// A file is being read, and no sheet asks for anything.
   var isOpening: Bool { if case .opening = phase { true } else { false } }
-  var model: DocumentModel?
+  var model: DocumentModel? {
+    didSet {
+      guard model !== oldValue else { return }
+      // What is said about a document goes with it.
+      messages.unsay(where: \.isOfDocument)
+      oldValue?.speak(in: Messages())
+      model?.speak(in: messages)
+    }
+  }
   var recents: [RecentDocument] = []
   /// False for the moment in which they are looked for. Nobody who has some is taken for somebody new then.
   var knowsRecents = true
@@ -50,43 +58,9 @@ final class WindowState {
   /// Work that the person wants to forget without opening it, because its file is gone.
   var forgetting: KeptDocument?
 
-  // MARK: Saying something
+  @ObservationIgnored let messages = Messages()
+  var shown: MarginMessage? { messages.shown?.message }
 
-  /// What isn't about the open document, one after another.
-  private(set) var notices: [Notice] = []
-  var message: MarginMessage? { notices.first?.message }
-
-  func say(_ notice: Notice) {
-    if let index = notices.firstIndex(where: { $0.message.id == notice.message.id }) {
-      notices[index] = notice
-    } else {
-      notices.append(notice)
-    }
-  }
-
-  func unsay(_ id: String) { notices.removeAll { $0.message.id == id } }
   /// Another file is opened here, so nothing about the last one is of interest any more.
-  func unsayOpening() { notices.removeAll { !$0.isAboutEverything } }
-
-  /// One message at a time: what just happened to the document, then a question about it, and then
-  /// anything else.
-  var shown: MarginMessage? { model?.message ?? model?.question?.message() ?? message }
-
-  /// The same for the one that is shown.
-  func endShown(_ answer: MarginMessage.Answer?) {
-    if let model, model.message != nil {
-      model.endMessage(answer)
-    } else if let model, model.question != nil {
-      model.endQuestion(answer)
-    } else {
-      endMessage(answer)
-    }
-  }
-
-  /// The message was closed, or one of its buttons was pressed.
-  func endMessage(_ answer: MarginMessage.Answer?) {
-    guard !notices.isEmpty else { return }
-    let notice = notices.removeFirst()
-    if let answer { notice.onAnswer(answer) }
-  }
+  func unsayOpening() { messages.unsay { !$0.isAboutEverything } }
 }

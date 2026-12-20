@@ -59,7 +59,7 @@ extension WindowTests {
       #expect(copy.report.alsoWritten.map(\.page) == [2] && copy.report.blackAreas == 0)
       desk.model.leaveSheet()
       #expect(desk.model.message?.title == offer)
-      desk.model.answerMessage()
+      desk.model.messages.endShown(.action)
       #expect(desk.marks(1).first?.blackout?.text == "Nora Ellis")
     }
   }

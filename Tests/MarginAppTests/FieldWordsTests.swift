@@ -18,11 +18,18 @@ extension WindowTests {
       desk.hand.wait(20) { model.hiding?.progress == nil }
       let count = try #require(model.hiding?.covered.count)
       model.hideWhatWasFound()
-      #expect(model.message?.detail == Words.current.hiding.readAgain)
-      desk.hand.press(.escape)
-      #expect(model.message == nil)
+      #expect(model.marginIsOpen && model.message == nil)
       #expect(model.head.detail == "\(count) details held back. Read it again.")
       model.undo()
+      // Where the margin is closed a message says it.
+      model.beginHiding()
+      desk.hand.wait(20) { model.hiding?.progress == nil }
+      model.switchMargin()
+      model.hideWhatWasFound()
+      #expect(!model.marginIsOpen && model.message?.detail == Words.current.hiding.readAgain)
+      model.switchMargin()
+      model.undo()
+      #expect(model.message == nil)
       // What somebody covered by hand was looked at, and the head says what is left to do again.
       model.blackOut([Cover(area: CGRect(x: 60, y: 700, width: 80, height: 20))], on: desk.pages[0].id)
       #expect(model.heldDetailCount == 1 && model.head.detail == "Your signature is missing.")

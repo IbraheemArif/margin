@@ -5,6 +5,8 @@ public struct MarginMessage: Identifiable, Equatable, Sendable {
   public enum Kind: Sendable {
     /// Something happened, and nothing needs doing. It goes away by itself.
     case notice
+    /// Something is still going on. It stays for as long as that does.
+    case lasting
     /// Something didn't work. It stays until it is closed or dealt with.
     case problem
     /// Something only the person can decide. It stays until they have, or until they close it.
@@ -31,6 +33,8 @@ public struct MarginMessage: Identifiable, Equatable, Sendable {
   public var choices: [String]
   /// The word on a second, quieter button.
   public var otherAction: String?
+  /// How often the same was said again. It stays for as long as before then, in its place.
+  public var times = 0
 
   public init(
     id: String = UUID().uuidString, kind: Kind, title: String, detail: String? = nil, action: String? = nil,
@@ -111,7 +115,7 @@ public struct MessageStrip: View {
   private var kind: String {
     let words = Words.current.general
     return switch message.kind {
-    case .notice: ""
+    case .notice, .lasting: ""
     case .problem: words.problem
     case .question: words.question
     }
@@ -171,7 +175,8 @@ private struct MessageHost: ViewModifier {
   let onEnd: (MarginMessage, MarginMessage.Answer?) -> Void
 
   @Themed private var theme
-  @State private var isPointedAt = false
+  /// The message that the pointer is on. Another one that comes into its place isn't pointed at because of that.
+  @State private var pointedAt: MarginMessage.ID?
   /// Once a message is closed the next one may lie in its place, with its buttons under the pointer.
   @State private var press = DoublePress()
   @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
@@ -186,8 +191,8 @@ private struct MessageHost: ViewModifier {
             if !press.isSecond(on: Self.press) { onEnd(message, nil) }
           }
           .answersToPointer()
-          .onHover { isPointedAt = $0 }
-          .task(id: Wait(id: message.id, isPointedAt: isPointedAt)) { await leave(message) }
+          .onHover { if $0 { pointedAt = message.id } else if pointedAt == message.id { pointedAt = nil } }
+          .task(id: Wait(message: message, isPointedAt: pointedAt == message.id)) { await leave(message) }
           .id(message.id)
           .transition(theme.arrival(y: -12))
         }
@@ -204,15 +209,15 @@ private struct MessageHost: ViewModifier {
   private static let press = "message"
 
   private struct Wait: Equatable {
-    var id: String
+    var message: MarginMessage
     var isPointedAt: Bool
   }
 
-  /// A notice stays long enough to be read twice, and for as long as the pointer is on it.
+  /// A notice stays long enough to be read, a little longer if there is something to press, and for as long as the
+  /// pointer is on it.
   private func leave(_ message: MarginMessage) async {
-    guard message.kind == .notice, !isPointedAt, !hasVoiceOver else { return }
-    let length = message.title.count + (message.detail?.count ?? 0)
-    try? await Task.sleep(for: .seconds(min(4 + Double(length) * 0.05, 10)))
+    guard message.kind == .notice, pointedAt != message.id, !hasVoiceOver else { return }
+    try? await Task.sleep(for: .seconds(message.action == nil ? 5 : 8))
     guard !Task.isCancelled else { return }
     onEnd(message, nil)
   }

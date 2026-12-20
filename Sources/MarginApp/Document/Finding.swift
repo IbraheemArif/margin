@@ -270,7 +270,7 @@ extension DocumentModel {
     // every word, because the next one may be the number that matters.
     if isBlind, saidUnread { return }
     if isBlind { saidUnread = true }
-    say(title, detail, id: Self.unreadPages)
+    say(title, detail, kind: .problem, id: Self.unreadPages)
   }
 }
 

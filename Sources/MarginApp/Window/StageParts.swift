@@ -293,6 +293,6 @@ struct MessagePart: View {
   var body: some View {
     Color.clear
       .allowsHitTesting(false)
-      .marginMessage(state.shown) { state.endShown($1) }
+      .marginMessage(state.shown) { state.messages.end($0.id, $1) }
   }
 }

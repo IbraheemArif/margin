@@ -38,13 +38,10 @@ extension DocumentModel {
     return change(moves: true) { try $0.takeOut(ids) }
   }
 
-  /// Deletes pages for good. There is no question, because undo is offered at once, and the file itself never changes.
+  /// Deletes pages for good. There is no question, because undo is always in sight, and the file itself never changes.
   public func delete(pages ids: [Page.ID]) {
     endTyping()
-    let count = ids.count
-    let gesture = Packet.Gesture()
-    change(moves: true) { try $0.delete(pages: ids, during: gesture) }
-    sayDone(Words.current.pages.deleted(count), id: "deleted", in: gesture)
+    change(moves: true) { try $0.delete(pages: ids) }
   }
 
   /// Adds an empty page after a page, or after the one in view, as large as that one is.
@@ -97,7 +94,7 @@ extension DocumentModel {
       let saying = Task { [weak self] in
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
-        self?.say(Words.current.pages.adding(files.map(\.lastPathComponent)), kind: .problem, id: "adding")
+        self?.say(Words.current.pages.adding(files.map(\.lastPathComponent)), kind: .lasting, id: "adding")
       }
       defer { saying.cancel() }
       for file in files {

@@ -179,7 +179,7 @@ extension DocumentWindowController {
     Task {
       do { try await onForget(document) } catch {
         let notice = Notice.notForgotten(error) { [weak self] in self?.forget(document) }
-        if let model { model.show(notice) } else { state.say(notice) }
+        if let model { model.show(notice) } else { state.messages.say(notice) }
       }
     }
   }

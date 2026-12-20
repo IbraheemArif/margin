@@ -56,8 +56,8 @@ extension WindowTests {
       let keys = LateKeys(shelf.place.keys)
       shelf.place.keys = keys
       let second = shelf.sit()
-      #expect(second.state.message?.title == "Your saved work can’t be opened.")
-      #expect(second.state.message?.action == "Try again")
+      #expect(second.state.shown?.title == "Your saved work can’t be opened.")
+      #expect(second.state.shown?.action == "Try again")
       second.hand.open(shelf.files.agreement)
       #expect(second.bar == "Kept until you quit")
       #expect(second.hand.boxes().isEmpty)
@@ -392,9 +392,9 @@ extension WindowTests {
       try FileManager.default.removeItem(at: shelf.place.folder.appending(path: "index"))
 
       let second = shelf.sit()
-      #expect(second.hand.wait { second.state.message != nil })
-      #expect(second.state.message?.title == "The list of your saved work was deleted by something else.")
-      #expect(second.state.message?.detail?.contains("older or forgotten work may be back") == true)
+      #expect(second.hand.wait { second.state.shown != nil })
+      #expect(second.state.shown?.title == "The list of your saved work was deleted by something else.")
+      #expect(second.state.shown?.detail?.contains("older or forgotten work may be back") == true)
       second.hand.open(shelf.files.agreement)
       #expect(second.hand.boxes() == [box])
       let said = try #require(second.model.message)
@@ -446,7 +446,7 @@ extension WindowTests {
       shelf.place.keys = KeyInMemory()
 
       let second = shelf.sit()
-      let message = try #require(second.state.message)
+      let message = try #require(second.state.shown)
       #expect(message.title == "Your saved work can’t be opened." && message.action == "Start again")
       #expect(message.detail?.contains("can’t be opened here any more") == true, "nothing brings it back")
       second.hand.open(shelf.files.agreement)
@@ -480,8 +480,8 @@ extension WindowTests {
       let before = try Data(contentsOf: index)
       shelf.place.options.format = .released
       let second = shelf.sit()
-      #expect(second.state.message?.detail?.contains("newer version") == true)
-      #expect(second.state.message?.action == nil)
+      #expect(second.state.shown?.detail?.contains("newer version") == true)
+      #expect(second.state.shown?.action == nil)
       second.hand.open(shelf.files.agreement)
       second.drawBox()
       second.hand.settle(1)
@@ -553,8 +553,8 @@ extension WindowTests {
       try bytes.write(to: record)
 
       let second = shelf.sit()
-      #expect(second.hand.wait { second.state.message != nil })
-      let message = try #require(second.state.message)
+      #expect(second.hand.wait { second.state.shown != nil })
+      let message = try #require(second.state.shown)
       #expect(message.title == "The work on one document was damaged and can’t be opened.")
       #expect(message.detail?.contains("set aside, not deleted") == true)
       #expect(second.hand.wait { second.state.recents.map(\.name) == ["Statement"] })
@@ -583,7 +583,7 @@ extension WindowTests {
       #expect(sitting.model.message?.title == "Your last changes aren’t kept yet.")
       #expect(sitting.model.message?.detail?.hasPrefix(Notice.reason(for: problem)) == true)
       // Everything goes on, and nothing more is said about it.
-      sitting.model.message = nil
+      sitting.model.messages.endShown(nil)
       let second = sitting.drawBox(300)
       sitting.hand.settle(1.5)
       #expect(sitting.model.message == nil && sitting.bar == "Not kept yet")
@@ -706,8 +706,8 @@ extension WindowTests {
 
       try FileManager.default.removeItem(at: shelf.place.folder)
       let box = sitting.drawBox()
-      #expect(sitting.hand.wait { other.controller.state.message != nil || sitting.state.message != nil })
-      let message = sitting.state.message ?? other.controller.state.message
+      #expect(sitting.hand.wait { other.controller.state.shown != nil || sitting.state.shown != nil })
+      let message = sitting.state.shown ?? other.controller.state.shown
       #expect(message?.title == "Something else deleted or replaced your saved work.")
       sitting.hand.settle(2.5)
       #expect(sitting.waitUntilKept() && other.model.saver.standing == .kept)

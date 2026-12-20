@@ -46,7 +46,7 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 - **Toolbar**, on the same ground under it, over the whole window. Every tool has a sign of 21 with its name under it, 11.5 medium, on a place 54 high. In a large window that is 24, 12.5 and 66. All of them are seen with their names at every size: if room is short, they give up the space beside the names first, and only for larger text in a small window do the names get smaller. *Yours* is a switch among them and not a tool.
 - **The options** of the tool in hand stand beside the tools if the widest there are fit there. Otherwise they have a row of their own, 40 high, on a slightly darker ground. It is there with every tool, so that the paper never jumps. A short hint stands at its end, or alone in it.
 - *Large* is a window of at least 1750 by 980.
-- A message lies 8 under the toolbar.
+- A message lies 8 under the toolbar, over the middle of the paper that is seen. There is never more than one.
 - **Pages**, 132 on the left with previews of 92, 14 apart. In a large window 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A ring is round the one in view. Chosen ones lie on a plate of sage.
   - At the top, 44 high, *Pages* and the sign for all of them at a glance.
   - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, hold back, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.

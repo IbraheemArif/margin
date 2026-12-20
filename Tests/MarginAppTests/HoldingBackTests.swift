@@ -98,7 +98,7 @@ extension WindowTests {
       #expect(desk.marks().compactMap { $0.blackout?.text } == ["Nora Ellis,"])
       #expect(desk.hand.wait { desk.model.message != nil })
       #expect(desk.model.message?.title == "The same is written on page 2.")
-      desk.model.answerMessage()
+      desk.model.messages.endShown(.action)
       #expect(desk.marks(1).compactMap { $0.blackout?.text } == ["Nora Ellis"])
       desk.hand.command("z")
       #expect(desk.marks(1).isEmpty && desk.marks().count == 1)

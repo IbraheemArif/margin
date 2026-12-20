@@ -608,7 +608,7 @@ extension WindowTests {
       other.model.endQuestion(.choice(0))
       other.settle(0.4)
       #expect(other.boxes().isEmpty && other.model.question != nil, "the other window came forward")
-      #expect(third.hand.boxes() == [box] && third.said.allSatisfy { $0.kind == .notice })
+      #expect(third.hand.boxes() == [box] && !third.said.contains { $0.kind == .problem })
     }
   }
 

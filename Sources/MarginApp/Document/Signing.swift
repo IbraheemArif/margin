@@ -93,8 +93,7 @@ extension DocumentModel {
       return a.area.minX < b.area.minX
     }
     walk(order.map(\.step)) { [weak self] in
-      let words = Words.current.margin
-      self?.sayDone(words.signed(lines.count, !dates.isEmpty), words.lookAtThem, in: gesture)
+      self?.desk?.handChanged()
     }
   }
 

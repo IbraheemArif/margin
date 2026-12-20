@@ -57,7 +57,7 @@ final class DocumentStage: NSView {
     desk.onLeave = { [weak self] backwards in
       if let self { self.goOn(from: self.desk.view, backwards: backwards) }
     }
-    desk.onLastEscape = { [weak state] in state?.endShown(nil) }
+    desk.onLastEscape = { [weak state] in state?.messages.endShown(nil) }
     takeFiles()
     followSides()
   }

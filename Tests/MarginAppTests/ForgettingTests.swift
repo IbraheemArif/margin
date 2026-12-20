@@ -40,7 +40,7 @@ extension WindowTests {
       other.settle(0.4)
       #expect(other.press("Forget"))
       #expect(other.wait { other.controller.model == nil })
-      #expect(other.controller.state.message == nil)
+      #expect(other.controller.state.shown == nil)
       // Nor does anything that was still on its way bring it back.
       other.settle(1.5)
       #expect(self.records(shelf) == left)
@@ -194,7 +194,7 @@ extension WindowTests {
       #expect(sitting.quit())
       let second = shelf.sit()
       #expect(second.state.recents.isEmpty && second.app.person.details.isEmpty)
-      #expect(second.state.message == nil)
+      #expect(second.state.shown == nil)
     }
   }
 
@@ -411,7 +411,7 @@ extension WindowTests {
         let sitting = Sitting(at: place)
         defer { sitting.quit() }
         #expect(sitting.hand.open(files.agreement))
-        #expect(sitting.model.question == nil && sitting.state.message == nil)
+        #expect(sitting.model.question == nil && sitting.state.shown == nil)
         last = sitting.hand.boxes().count
         #expect(last >= promised, "round \(round)")
       }

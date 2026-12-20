@@ -299,7 +299,7 @@ extension WindowTests {
         #expect(desk.pointer(at: place) == .arrow && desk.desk.overlay.editableLine == nil)
         hand.click(place)
         #expect(model.message?.title == "Something on this line is covered." && model.typing == nil)
-        model.endMessage(nil)
+        model.messages.endShown(nil)
       }
       #expect(desk.marks().count == 1)
     }

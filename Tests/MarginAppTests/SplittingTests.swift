@@ -34,7 +34,8 @@ extension WindowTests {
       #expect(desk.hand.wait(60) { model.message?.title == question })
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Split anyway"))
-      #expect(desk.hand.wait(30) { model.message?.title == "Split into 3 files." })
+      #expect(desk.hand.wait(30) { self.inFolder(folder).count == 3 })
+      #expect(desk.hand.wait { model.message?.title == "The same is written on page 2." }, "that is still open")
       let texts = inFolder(folder).map { PDFDocument(url: folder.appending(path: $0))?.string ?? "" }
       #expect(texts.map { $0.contains("Nora Ellis") } == [false, true, false])
 
@@ -138,7 +139,7 @@ extension WindowTests {
       #expect(hand.wait { model.message?.title == offer })
       model.holdBack([desk.pages[0].id])
       #expect(model.message?.title == "The same is written on page 1.", "it has another number now")
-      model.endMessage(nil)
+      model.messages.endShown(nil)
       model.send(aim: .save)
       #expect(hand.wait(60) { model.sheet != .lastLook(.working) })
       guard case .lastLook(.attention(_, let message, true)) = model.sheet else {
@@ -148,7 +149,7 @@ extension WindowTests {
       // Going back offers to cover it there.
       model.leaveSheet()
       #expect(model.message?.title == "The same is written on page 1.")
-      model.answerMessage()
+      model.messages.endShown(.action)
       #expect(desk.pages[0].hasBlackout)
       model.send(aim: .save)
       #expect(hand.wait(60) { model.copyToSend != nil })

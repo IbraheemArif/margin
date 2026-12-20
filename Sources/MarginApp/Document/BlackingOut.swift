@@ -246,7 +246,7 @@ extension DocumentModel {
   private func sayOffer() {
     guard let words = sayingOfTheOffer else { return }
     say(
-      words.title, words.detail, kind: .problem, id: SameElsewhere.id, button: words.button
+      words.title, words.detail, kind: .problem, id: SameElsewhere.id, button: words.button, isDanger: true
     ) { [weak self] in self?.coverWhatIsOffered() }
   }
 
@@ -309,7 +309,7 @@ extension DocumentModel {
     let words = Words.current.look
     guard let now else { return unsay(Self.noBlackCopy) }
     if before == nil {
-      say(words.cannotBeMade, now.localizedDescription, kind: .problem, id: Self.noBlackCopy)
+      say(words.cannotBeMade, now.localizedDescription, kind: .problem, id: Self.noBlackCopy, isDanger: true)
     } else {
       // The page may only have another number. Once it was closed it stays closed.
       _ = resay(Self.noBlackCopy, words.cannotBeMade, now.localizedDescription, button: nil)

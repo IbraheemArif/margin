@@ -37,7 +37,7 @@ extension WindowTests {
         [Cover(area: CGRect(x: 48, y: 506, width: 140, height: 20), text: "Nora Ellis, applicant")], on: first)
       #expect(hand.wait { model.message != nil })
       #expect(model.message?.title == "The same is written on page 2.")
-      model.endMessage(.action)
+      model.messages.endShown(.action)
       #expect(model.page(second)?.blackoutCount == 1)
     }
   }

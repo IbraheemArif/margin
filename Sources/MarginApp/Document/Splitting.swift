@@ -70,7 +70,7 @@ extension DocumentModel {
     let words = Words.current.splitting
     let (told, held) = (toldPlaces(on: pages), wordsToHide)
     splitInQuestion = nil
-    say(words.working, kind: .problem, id: Self.splitMessage)
+    say(words.working, kind: .lasting, id: Self.splitMessage)
     splitting = Task { [weak self, engines] in
       defer { self?.splitting = nil }
       do {
@@ -105,7 +105,7 @@ extension DocumentModel {
     let isOld = !packet.pages.showTheSame(as: pages)
     say(
       words.stillSays(open), words.nothingYet, kind: .problem, id: Self.splitMessage,
-      button: isOld ? nil : words.splitAnyway
+      button: isOld ? nil : words.splitAnyway, isDanger: true
     ) { [weak self] in
       self?.splitInQuestion = nil
       self?.splitting = Task {
@@ -134,7 +134,7 @@ extension DocumentModel {
   private func couldNotSplit(_ error: any Error) {
     failedWrites += 1
     unsay(Self.splitMessage)
-    say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: "splitDone")
+    say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: "splitDone", isDanger: true)
   }
 
   /// All of them or none, and nothing that is there already is written over.

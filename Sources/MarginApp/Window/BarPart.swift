@@ -160,7 +160,7 @@ struct EmptyPart: View {
       case .locked: Color.clear
       }
     }
-    .marginMessage(state.message) { _, answer in state.endMessage(answer) }
+    .marginMessage(state.shown) { state.messages.end($0.id, $1) }
   }
 }
 

@@ -102,7 +102,7 @@ extension WindowTests {
       model.follow(PageLink(area: CGRect(x: 100, y: 60, width: 200, height: 16), target: .page(2)), on: page)
       hand.settle(0.6)
       #expect(model.currentPage == model.packet.pages[2].id)
-      model.endMessage(.action)
+      model.messages.endShown(.action)
       hand.settle(0.6)
       #expect(model.currentPage == page.id && abs(hand.desk.origin.y - before.y) < 400 && hand.desk.origin.y > 300)
     }
@@ -184,15 +184,15 @@ extension WindowTests {
     }
   }
 
-  @Test("A page that is taken out among all pages can be brought back there, with the message over them")
-  func messageOverAllPages() async throws {
+  @Test("A page that is deleted among all pages can be brought back there")
+  func undoOverAllPages() async throws {
     try await Desk.report(5) { desk in
       let (hand, model) = (desk.hand, desk.model)
       hand.command("3", .option)
       hand.settle(0.3)
       model.delete(pages: [desk.pages[1].id])
       hand.settle(0.5)
-      #expect(desk.pages.count == 4 && model.message?.action == "Undo", "\(String(describing: model.message))")
+      #expect(desk.pages.count == 4 && model.message == nil)
       #expect(hand.press("Undo") && desk.pages.count == 5 && model.gridIsOpen)
     }
   }

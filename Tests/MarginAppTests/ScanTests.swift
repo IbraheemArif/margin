@@ -208,7 +208,7 @@ extension WindowTests {
       model.blackOut([Cover(area: number, text: "4471 0093 2258")], on: page.id)
       // The same number on the fourth page is offered by itself.
       #expect(hand.wait(20) { model.isSaid(SameElsewhere.id) })
-      model.answerMessage()
+      model.messages.endShown(.action)
       #expect(hand.wait { model.packet.pages[3].hasBlackout })
       copy = try Export.data(for: model.packet.pages)
     }
@@ -237,7 +237,7 @@ extension WindowTests {
       #expect(hand.press("Straighten"))
       #expect(hand.wait(20) { model.packet.pages[0].hasOriginal && model.isSaid("straightened") })
       #expect(model.message?.detail == "One more page lies crooked." && model.packet.pages[0].hasBlackout)
-      model.answerMessage()
+      model.messages.endShown(.action)
       #expect(hand.wait(20) { model.packet.pages[2].hasOriginal })
       #expect(!model.packet.pages[1].hasOriginal)
       hand.settle(0.3)

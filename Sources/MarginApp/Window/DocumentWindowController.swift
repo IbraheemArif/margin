@@ -421,7 +421,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// - Parameter notice: Made for the window that says it, because its buttons work there.
   private func giveUp(saying notice: (DocumentWindowController) -> Notice? = { _ in nil }) {
     if let onGiveUp, onGiveUp(self, notice) { return }
-    if let notice = notice(self) { state.say(notice) }
+    if let notice = notice(self) { state.messages.say(notice) }
   }
 
   private func isOpenElsewhere(_ open: WorkIsOpen) {
@@ -470,7 +470,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   /// Escape while there is no document: first what is being opened, and then what is said.
   func escapeEmpty() {
-    if state.isOpening { cancelOpening() } else { state.endMessage(nil) }
+    if state.isOpening { cancelOpening() } else { state.messages.endShown(nil) }
   }
 
   private func cancelOpening() {

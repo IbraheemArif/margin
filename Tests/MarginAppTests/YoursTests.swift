@@ -181,17 +181,15 @@ extension WindowTests {
       model.chooseNote(places[0], isRange: true)
       #expect(hand.press("Not needed"))
       #expect(model.waitingCount == count - 2 && margin.chosen.isEmpty)
-      #expect(model.message?.title == "2 blanks aren’t counted any more.")
-      model.answerMessage()
-      #expect(model.waitingCount == count && model.message == nil)
+      #expect(model.message == nil, "one sees that their notes are gone")
+      hand.command("z")
+      #expect(model.waitingCount == count)
 
-      // Put back by the message it was as if nothing had been done, and it can be done again.
+      // It was as if nothing had been done, and it can be done again.
       let words = { (hand.model.packet.undoName, hand.model.packet.redoName) }
       #expect(words() == (nil, "Not Needed"))
       hand.command("Z", .shift)
       #expect(model.waitingCount == count - 2 && words() == ("Not Needed", nil))
-      // Long after the message has gone Undo still brings them back.
-      #expect(model.message == nil)
       hand.command("z")
       #expect(model.waitingCount == count && words() == (nil, "Not Needed"))
 

@@ -31,7 +31,7 @@ extension WindowTests {
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
       #expect(desk.hand.wait { desk.model.message?.title == "The same is written on page 2." })
       // She signs there, so the name stays.
-      desk.model.message = nil
+      desk.model.messages.endShown(nil)
       desk.model.sign(.blank(BlankPlace(page: desk.pages[1].id, blank: "tenant")))
       desk.hand.command("s", .shift)
       let look = try lastLook(desk)
@@ -54,7 +54,7 @@ extension WindowTests {
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
       #expect(desk.hand.wait { desk.model.message != nil })
-      desk.model.answerMessage()
+      desk.model.messages.endShown(.action)
       desk.hand.command("s", .shift)
       let second = try self.lastLook(desk)
       #expect(!second.rows.contains { $0.label == "Also written" } && second.canSend)

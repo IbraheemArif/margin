@@ -136,7 +136,10 @@ extension DocumentModel {
       }
     case .web(let address):
       let question = address.scheme?.lowercased() == "mailto" ? words.mailQuestion : words.openQuestion
-      say(question(address.goal), URL.cut(address.absoluteString, to: 300), id: "link", button: words.open) {
+      say(
+        question(address.goal), URL.cut(address.absoluteString, to: 300), kind: .question, id: "link",
+        button: words.open
+      ) {
         NSWorkspace.shared.open(address)
       }
     }

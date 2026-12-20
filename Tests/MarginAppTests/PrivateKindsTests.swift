@@ -125,7 +125,7 @@ struct PrivateKindsTests {
     #expect(address.text(inArea: 1) == "Port Ellery" && address.text == "22 Quill Street Port Ellery")
   }
 
-  @Test("The button, the message and the margin count the same, which is what is black on the page")
+  @Test("The button and the margin count the same, which is what is black on the page")
   func countsAgree() async throws {
     try await Desk.onRunLoop {
       let file = FileManager.default.temporaryDirectory.appending(path: "letter-\(UUID().uuidString).pdf")
@@ -143,7 +143,6 @@ struct PrivateKindsTests {
       model.hideWhatWasFound()
       let black = model.packet.pages[0].marks.compactMap(\.blackout)
       #expect(black.count == count && model.heldDetailCount == count)
-      #expect(model.message?.title == Words.current.hiding.done(count))
       let said = black.compactMap { $0.text?.withoutLoosePunctuation }
       #expect(Set(said).count == count && said.contains("8835 2210 4471"), "\(said)")
     }
@@ -214,12 +213,11 @@ extension WindowTests {
       #expect(model.hiding?.found.map(\.kind) == [.email, .email, .email])
       #expect(model.packet.pages.allSatisfy { $0.blackoutCount == 0 }, "somebody looks at it first")
       model.hideWhatWasFound()
-      #expect(hand.wait(20) { model.message?.title == "Three details are blacked out." })
-      #expect(model.packet.pages.map(\.blackoutCount) == [2, 0, 1])
+      #expect(model.message == nil && model.packet.pages.map(\.blackoutCount) == [2, 0, 1])
       #expect(hand.desk.margin.notes.count { $0.kind == .heldDetail } == 3)
       let copy = try Export.data(for: model.packet.pages)
       #expect(copy.range(of: Data("example".utf8)) == nil)
-      model.answerMessage()
+      model.undo()
       #expect(model.packet.pages.allSatisfy { $0.blackoutCount == 0 })
       // One that is spared stays, and a kind that isn't wanted goes all at once.
       model.beginHiding()

@@ -87,7 +87,10 @@ extension DocumentModel {
       let unread = unreadPages
       endHiding()
       let words = Words.current.hiding
-      return say(words.none, words.unread(unread) ?? words.noneMeans, id: "hiding")
+      let left = words.unread(unread)
+      return say(
+        words.none, left ?? words.noneMeans, kind: left == nil ? .notice : .problem, id: "hiding", isDanger: left != nil
+      )
     }
     hiding?.found = open
     hiding?.progress = nil
@@ -184,7 +187,12 @@ extension DocumentModel {
     guard isDone else { return }
     desk?.handChanged()
     let words = Words.current.hiding
-    sayDone(words.done(places.areaCount), words.unread(unread) ?? words.readAgain, id: "hiding", in: gesture)
+    // The black can be seen, and the margin says to read the pages once more.
+    if let left = words.unread(unread) {
+      say(words.done(places.areaCount), left, kind: .problem, id: "hiding", isDanger: true)
+    } else if !marginIsOpen {
+      say(words.done(places.areaCount), words.readAgain, id: "hiding")
+    }
   }
 
   /// The pages that couldn't be looked through, by the numbers they have now.

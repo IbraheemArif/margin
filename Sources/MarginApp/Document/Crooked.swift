@@ -50,7 +50,7 @@ extension DocumentModel {
         if ids.count > 2 {
           let title = words.straightening(number + 1, ids.count)
           if self?.resay(Self.straightened, title, nil, button: nil) == false {
-            self?.say(title, kind: .problem, id: Self.straightened)
+            self?.say(title, kind: .lasting, id: Self.straightened)
           }
         }
         do {
@@ -75,21 +75,19 @@ extension DocumentModel {
       guard let self else { return }
       unsay(Self.straightened)
       if !failed.isEmpty {
-        sayNotStraightened(failed, beside: done, in: gesture)
+        sayNotStraightened(failed, beside: done)
       } else if !done.isEmpty || !isOther {
-        sayStraightened(done, of: ids, in: gesture)
+        sayStraightened(done, of: ids)
       }
     }
   }
 
   /// Never that a page is straight when it only couldn't be done.
-  private func sayNotStraightened(
-    _ failed: [(page: Page.ID, why: any Error)], beside done: [Page.ID], in step: Packet.Gesture
-  ) {
+  private func sayNotStraightened(_ failed: [(page: Page.ID, why: any Error)], beside done: [Page.ID]) {
     let words = Words.current.pages
     let numbers = failed.compactMap { packet.index(of: $0.page) }.map { $0 + 1 }
     // One that was taken out meanwhile is of no interest any more.
-    guard !numbers.isEmpty else { return done.isEmpty ? () : sayStraightened(done, of: done, in: step) }
+    guard !numbers.isEmpty else { return done.isEmpty ? () : sayStraightened(done, of: done) }
     // For several it is nearly always the same, and one is enough to know what to do.
     let why = failed[0].why.localizedDescription
     say(
@@ -97,20 +95,15 @@ extension DocumentModel {
       id: Self.straightened)
   }
 
-  private func sayStraightened(_ done: [Page.ID], of ids: [Page.ID], in step: Packet.Gesture) {
+  /// That a page is straight can be seen. That it was straight before, or that others aren't, can't.
+  private func sayStraightened(_ done: [Page.ID], of ids: [Page.ID]) {
     let words = Words.current.pages
     guard !done.isEmpty else { return say(words.isStraight(ids.count), id: Self.straightened) }
     let left = packet.pages.filter(isCrooked).map(\.id)
-    if left.isEmpty {
-      sayDone(words.straightened(done.count), id: Self.straightened, in: step)
-    } else {
-      say(
-        words.straightened(done.count), words.moreCrooked(left.count), id: Self.straightened,
-        button: words.straightenThem
-      ) {
-        [weak self] in self?.straighten(left)
-      }
-    }
+    guard !left.isEmpty else { return }
+    say(
+      words.straightened(done.count), words.moreCrooked(left.count), id: Self.straightened, button: words.straightenThem
+    ) { [weak self] in self?.straighten(left) }
   }
 
   private static let straightened = "straightened"

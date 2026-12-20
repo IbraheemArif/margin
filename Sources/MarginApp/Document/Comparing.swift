@@ -12,7 +12,7 @@ extension DocumentModel {
     let words = Words.current.comparing
     let (pages, id) = (packet.pages, Self.comparison)
     comparedLooks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
-    say(words.working, kind: .problem, id: id)
+    say(words.working, kind: .lasting, id: id)
     comparing = Task { [weak self, engines] in
       do {
         let old = try await Task.detached(priority: .userInitiated) {
@@ -32,7 +32,7 @@ extension DocumentModel {
         self.desk?.handChanged()
         let name = file.deletingPathExtension().lastPathComponent
         guard let first = found.first else { return self.say(words.none, words.noneDetail(name), id: id) }
-        self.say(words.found(found.count), words.from(name), kind: .problem, id: id, button: words.done) {
+        self.say(words.found(found.count), words.from(name), kind: .lasting, id: id, button: words.done) {
           [weak self] in
           self?.endComparing()
         }

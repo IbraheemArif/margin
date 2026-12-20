@@ -23,7 +23,7 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     let word = labels.word.trimmingCharacters(in: .whitespacesAndNewlines)
     let style = pages.lazy.compactMap { self.texts.words(on: $0).usualStyle }.first
-    let isDone = change { packet in
+    change { packet in
       for page in pages {
         let number = (packet.index(of: page.id) ?? 0) + 1
         let mark =
@@ -34,10 +34,6 @@ extension DocumentModel {
         try packet.add(mark, to: page.id, during: gesture)
       }
     }
-    guard isDone else { return }
-    let words = Words.current.labels
-    sayDone(
-      labels.kind == .numbers ? words.numbered(pages.count) : words.marked(pages.count), id: "labels", in: gesture)
   }
 
   private static func number(

@@ -203,9 +203,8 @@ extension WindowTests {
       try choose(450, 115)
       try choose(100, 207)
       #expect(desk.model.waitingCount == 5)
-      // The button is about the last one only.
-      desk.hand.settle(0.5)
-      #expect(desk.hand.press("Put back"))
+      #expect(desk.model.message == nil, "one sees that they are gone")
+      desk.hand.command("z")
       #expect(desk.model.waitingCount == 6)
       #expect(desk.model.blank(at: self.place("city", desk)) != nil)
       #expect(desk.model.blank(at: self.place("phone", desk)) == nil)
@@ -230,10 +229,10 @@ extension WindowTests {
       model.ignore(self.place("phone", desk))
       #expect(hand.menuItems.contains { hand.isEnabled($0) && $0.title == "Undo Not Needed" })
       #expect(model.blank(at: self.place("phone", desk)) == nil)
-      // Something else was done since, so the message does it as a step of its own.
+      // Something else was done since, so a click with Fill in does it as a step of its own.
       model.goToBlank(self.place("city", desk))
       hand.type("Port")
-      model.answerMessage()
+      hand.click(hand.onPage(0, 450, 115))
       #expect(model.blank(at: self.place("phone", desk)) != nil && model.packet.undoName == "Put Back Blank")
       for _ in 0..<2 { hand.command("z") }
       #expect(self.value("city", desk) == nil && model.blank(at: self.place("phone", desk)) == nil)
@@ -315,15 +314,13 @@ extension WindowTests {
       hand.type("2")
       #expect(hand.model.typedText == "94107-1")
       #expect(hand.model.message?.title == "There is no more room here.")
-      // It is said once for each, and a problem is seen again after it.
-      hand.model.say("Something went wrong.", kind: .problem)
+      // It is said for each of them.
       hand.press(.escape)
+      hand.model.messages.endShown(nil)
       hand.click(hand.onPage(0, 300, 267))
       hand.type("140520199")
       #expect(hand.model.typedText == "14052019")
       #expect(hand.model.message?.title == "There is no more room here.")
-      hand.model.endMessage(nil)
-      #expect(hand.model.message?.title == "Something went wrong.")
       // The same for a value that VoiceOver puts in, and for letters of an input method.
       let parts = hand.desk.accessibility.elements[0].accessibilityChildren()
       let element = try #require(
@@ -435,7 +432,7 @@ extension WindowTests {
     }
   }
 
-  @Test("A blank that counts again takes back what was said about it")
+  @Test("Nothing is said of a blank that isn't one, and a click with Fill in makes it one again")
   func countsAgain() async throws {
     try await Desk.work(.form) { desk in
       #expect(desk.model.tool == .fill)
@@ -444,7 +441,7 @@ extension WindowTests {
       let index = menu.indexOfItem(withTitle: "Not a Blank")
       try #require(index >= 0)
       menu.performActionForItem(at: index)
-      #expect(desk.model.message?.title == "“Phone” isn’t counted any more.")
+      #expect(desk.model.message == nil && desk.model.blank(at: self.place("phone", desk)) == nil)
       desk.hand.click(phone)
       #expect(desk.model.activeBlank?.blank == "phone" && desk.model.message == nil)
     }

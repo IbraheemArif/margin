@@ -9,27 +9,30 @@ import Testing
 // Undo where it is offered, and in the middle of something.
 
 extension WindowTests {
-  @Test("A message that offers Undo is about one step, and goes as soon as that isn't the next one to be taken back")
-  func undoInAMessage() async throws {
+  @Test("What can be seen on the pages is done without a word, as one step for undo, and says nothing when it goes")
+  func undoWithoutAMessage() async throws {
     try await Desk.work(.agreement) { desk in
       let (model, hand) = (desk.model, desk.hand)
       let half = Mark.box(CGRect(x: 60, y: 300, width: 480, height: 400))
       let steps: [(String, @MainActor () -> Void)] = [
-        ("deleted", { model.delete(pages: [desk.pages[2].id]) }),
+        ("delete", { model.delete(pages: [desk.pages[2].id]) }),
         (
-          "labels",
+          "numbers",
           {
-            model.beginLabels(PageLabels(.numbers)); model.putLabels(isEverywhere: true)
+            model.beginLabels(PageLabels(.numbers))
+            model.putLabels(isEverywhere: true)
           }
         ),
         (
-          "cropped",
+          "crop",
           {
-            model.beginCropping(); model.cropping?.box = half; model.crop(isEverywhere: true)
+            model.beginCropping()
+            model.cropping?.box = half
+            model.crop(isEverywhere: true)
           }
         ),
         (
-          "hiding",
+          "hide",
           {
             model.beginHiding()
             hand.wait(20) { model.hiding?.progress == nil }
@@ -37,24 +40,12 @@ extension WindowTests {
           }
         ),
       ]
-      for (id, step) in steps {
+      for (name, step) in steps {
         let before = model.packet.pages
         step()
-        #expect(model.message?.id == id)
-        hand.settle(0.4)
-        #expect(hand.press("Undo"))
-        #expect(model.packet.pages.showTheSame(as: before) && model.message == nil, "\(id): the button takes it back")
-
-        step()
+        #expect(!model.packet.pages.showTheSame(as: before) && hand.controller.state.shown == nil, "\(name)")
         hand.command("z")
-        #expect(model.packet.pages.showTheSame(as: before) && !model.isSaid(id), "\(id): taken back already")
-
-        step()
-        model.add(.box(CGRect(x: 80, y: 80, width: 40, height: 40)), to: desk.pages[0].id)
-        #expect(!model.isSaid(id), "\(id): something else was done")
-        model.undo()
-        #expect(!model.isSaid(id))
-        model.undo()
+        #expect(model.packet.pages.showTheSame(as: before) && hand.controller.state.shown == nil, "\(name)")
       }
     }
   }

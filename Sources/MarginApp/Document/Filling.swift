@@ -372,7 +372,7 @@ extension DocumentModel {
     if person.save(value, as: kind) {
       say(words.savedForLater, id: "saved")
     } else {
-      say(words.savedIsFull(Person.mostOfAKind), id: "saved", button: words.editDetails) {
+      say(words.savedIsFull(Person.mostOfAKind), kind: .problem, id: "saved", button: words.editDetails) {
         NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil)
       }
     }
@@ -397,7 +397,7 @@ extension DocumentModel {
     tool = .fill
     let gesture = Packet.Gesture()
     walk(all.compactMap { step(filling: $0.place, with: $0.value, during: gesture) }) { [weak self] in
-      self?.sayDone(Words.current.margin.filledIn(all.count), in: gesture)
+      self?.desk?.handChanged()
     }
   }
 
@@ -409,12 +409,6 @@ extension DocumentModel {
     return WalkStep(page: place.page, mark: Mark(.answer(answer))) { [weak self] in
       self?.fill(place, with: value, during: gesture)
     }
-  }
-
-  /// Undo is offered with it, because nobody looked at each of them first.
-  func sayDone(_ title: String, _ detail: String? = nil, in step: Packet.Gesture) {
-    desk?.handChanged()
-    sayDone(title, detail, id: "done", in: step)
   }
 
   /// What the head of the margin offers to do at once.
@@ -485,8 +479,6 @@ extension DocumentModel {
   /// Says of several at once that nothing belongs there. All boxes of a question go together.
   func ignore(_ places: [BlankPlace]) {
     endTyping()
-    var gone: [BlankPlace] = []
-    var name = ""
     var step = BlankStep(isCounted: false)
     for place in places {
       guard let blank = blank(at: place) else { continue }
@@ -499,32 +491,17 @@ extension DocumentModel {
         if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
           if let own = blankChanges.added[place.page]?[index] { step.own.append((place.page, own)) }
         } else {
-          gone.append(place)
+          step.found.append(place)
         }
       }
-      name = blank.choice?.name ?? blank.name
     }
-    step.found = gone
-    let done = take(step)
-    if !gone.isEmpty {
-      let title =
-        places.count == 1 ? Words.current.typing.notCounted(name) : Words.current.margin.areNotCounted(places.count)
-      let id = places.count == 1 ? Self.notCounted(places[0]) : Self.severalNotCounted
-      say(title, id: id, button: Words.current.margin.putBack) { [weak self] in
-        guard let self else { return }
-        unsay(id)
-        if let done, packet.undoAside == done { return undo() }
-        step.isCounted = true
-        take(step)
-      }
-    }
+    take(step)
   }
 
   /// Does it, as one step for undo.
-  @discardableResult
-  private func take(_ step: BlankStep) -> UUID? {
+  private func take(_ step: BlankStep) {
     let places = step.places
-    guard let first = places.first else { return nil }
+    guard let first = places.first else { return }
     let page = places.allSatisfy { $0.page == first.page } ? first.page : nil
     let before = blank(at: first)
     count(step, isCounted: step.isCounted)
@@ -532,7 +509,6 @@ extension DocumentModel {
     var id: UUID?
     change { id = $0.note(aside: step.isCounted ? "Put Back Blank" : "Not Needed", on: page, at: area) }
     if let id { blankSteps[id] = step }
-    return id
   }
 
   /// Undo or Redo has come to a step about blanks.
@@ -550,22 +526,14 @@ extension DocumentModel {
       } else {
         blankChanges.ignored[place.page, default: []].insert(place.blank)
       }
-      unsay(Self.notCounted(place))
     }
     for (page, blank) in step.own {
       blankChanges.added[page]?.removeAll { $0.id == blank.id }
       if isCounted { blankChanges.added[page, default: []].append(blank) }
       if blankChanges.added[page]?.isEmpty == true { blankChanges.added[page] = nil }
     }
-    unsay(Self.severalNotCounted)
     blanksChanged()
   }
-
-  /// The name of the message about one blank.
-  private static func notCounted(_ place: BlankPlace) -> String {
-    "not counted \(place.page) \(place.blank)"
-  }
-  private static let severalNotCounted = "notCounted"
 
   private func blanksChanged() {
     // Something else is left to do than when it was sent.

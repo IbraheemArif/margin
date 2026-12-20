@@ -237,8 +237,6 @@ public struct Words: Sendable {
   public struct Typing: Sendable {
     public var noRoomInBlank: String
     public var noRoomOnPage: String
-    /// Someone said that a blank isn't one.
-    public var notCounted: @Sendable (_ name: String) -> String
   }
 
   /// The same as what was just blacked out stands somewhere else too.
@@ -385,8 +383,6 @@ public struct Words: Sendable {
     public var addHelp: String
     public var blank: String
     public var fromFile: String
-    public var deleted: @Sendable (_ count: Int) -> String
-    public var undo: String
     public var straighten: String
     /// Beside a scan that leans.
     public var liesCrooked: String
@@ -403,8 +399,6 @@ public struct Words: Sendable {
     public var crop: String
     public var cropThis: String
     public var cropAll: @Sendable (_ count: Int) -> String
-    public var cropped: @Sendable (_ count: Int) -> String
-    public var croppedDetail: String
     /// Takes cropping back, also long after.
     public var showWhole: String
     /// Opens all of them.
@@ -445,14 +439,11 @@ public struct Words: Sendable {
     public var others: String
     public var editDetails: String
     public var fillInAll: @Sendable (_ count: Int) -> String
-    public var filledIn: @Sendable (_ count: Int) -> String
     /// Why *Fill in all* is there: how many of what is left the saved details would fit.
     public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
     /// Why *Sign* is there, when nothing else is left.
     public var signatureIsMissing: @Sendable (_ count: Int) -> String
     public var signAll: @Sendable (_ count: Int, _ hasDates: Bool) -> String
-    public var signed: @Sendable (_ count: Int, _ hasDates: Bool) -> String
-    public var lookAtThem: String
     public var leftToFill: @Sendable (_ count: Int) -> String
     public var nextHint: String
     /// The same, when there is only one.
@@ -483,7 +474,6 @@ public struct Words: Sendable {
     public var choose: String
     public var chooseAll: String
     public var cancel: String
-    public var areNotCounted: @Sendable (_ count: Int) -> String
   }
 
   /// What is different from an earlier version.
@@ -584,8 +574,6 @@ public struct Words: Sendable {
     public var number: @Sendable (PageLabels.Style, _ number: Int, _ count: Int) -> String
     public var all: @Sendable (_ count: Int) -> String
     public var one: String
-    public var numbered: @Sendable (_ count: Int) -> String
-    public var marked: @Sendable (_ count: Int) -> String
   }
 
   /// Under the name of the file, when a copy is saved.

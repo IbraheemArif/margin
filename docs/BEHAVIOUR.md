@@ -117,7 +117,11 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - "Ready to send" is said only if there were blanks and none is left. Otherwise the margin says where the person is.
 - The same word always means the same thing. *Kept* is what stays on this Mac. *Copy* is the file that goes out. *Held back* is what isn't in it.
-- A message says what happened, can be closed, and goes when its reason is gone. Once it is closed, going to another window and back doesn't bring it back. Its button never does something to a page that looks different by now. One that asks for something is seen again after a newer one. One that offers Undo is about a single step, and goes as soon as that step isn't the next one to be taken back.
+- A message says only what can't be seen, what went wrong, or what needs a decision. A page that was turned, deleted or cropped, a word that was blacked out and a form that was filled in can be seen, and *Undo* is always in the title bar.
+- There is never more than one. What only tells something goes by itself after 5 seconds, after 8 if it has a button, and at once with the next thing that is done on the document. It stays while the pointer is on it. The next message takes its place, and nothing is kept for later.
+- What went wrong and what needs a decision stays until it is closed or answered, or until its reason is gone. While it is there nothing else is told, and not afterwards either. Of two, the one that puts a copy or saved work in danger comes first and the other one after it. A third takes the place of the one that matters less, but a danger is never left out.
+- The same said again stays in its place. Adding files, splitting and comparing are said for as long as they go on, behind everything else.
+- Once a message is closed, going to another window and back doesn't bring it back. Its button never does something to a page that looks different by now. What is about a document goes with it.
 - There is one offer to cover the same elsewhere, for everything that is blacked out. Once it is closed only new places are offered, and all of them again to someone who goes back from the last look because of them.
 - What goes wrong with a copy is said in its last look, with the copy still there.
 - *Sent* is a document that was handed over to be sent, and only until something on it changes. Saving isn't sending.
@@ -174,7 +178,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A blank that something is known for offers it with *Use*. If more than one was saved, the arrow beside it has the others. The one used last is offered first the next time.
 - A blank for a date offers *Today*, written the way the page asks for it. If the page doesn't say, the month has its name. A date that is about something else, such as *Date of accident*, offers it only once someone is in it.
 - What to do next stands as a wide button at the top of the margin, under the line that says why: *Fill in all* if the saved details fit more than one blank, and then *Sign*.
-- *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo as long as nothing else was done. Lines for a signature may be somebody else's, so it says to look at them.
+- *Fill in all* and *Sign and date all* do everything at once, as one step for undo.
 
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
 
@@ -215,7 +219,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - *Find private* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there, here or in another program, and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. All of them are listed in the margin as well, kind by kind with their words. A press on one shows it on its page, and its box leaves it as it is. *Black out* stands at the foot of that list. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right. Then a message says that nothing was blacked out.
 - With the keys, Tab and Shift-Tab go from place to place, the paper goes along, and a green frame shows which one it is. Space leaves it as it is or takes it again, and Return blacks out the rest. After the last one Tab goes on to the next part of the window. VoiceOver says how many places there are once all pages were looked through, and finds each of them as a check box with its kind and its words, on the page and in the list. The list is one stop for Tab: there the arrows go from line to line and show the place, Space switches a kind or a place, and Return blacks out.
-- Then everything goes as one step. An address or a name that goes on in the next line is one to switch on and off, and makes two black areas, which is how the button, the message and the margin count it. Each place has its note, which says what it was found as, and can be put back by itself, and the message says to read the pages once more, because not everything is recognised. The head of the margin goes on saying so for as long as something is covered that was found this way. If nothing was found, that is said as what it is: nothing was recognised. A page that couldn't be looked through is named.
+- Then everything goes as one step. An address or a name that goes on in the next line is one to switch on and off, and makes two black areas, which is how the button and the margin count it. Each place has its note, which says what it was found as, and can be put back by itself. The head of the margin says to read the pages once more, because not everything is recognised, for as long as something is covered that was found this way. If the margin is closed, a message says it. If nothing was found, that is said as what it is: nothing was recognised. A page that couldn't be looked through is named.
 
 ## Two versions
 
@@ -228,7 +232,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Pages that go and pages that come
 
-- *Hold back* puts a page under the others, in *Stays here*, and it can be put back at any time. *Delete* takes it away for good, also from there. There is no question, because the message offers undo and the file itself never changes.
+- *Hold back* puts a page under the others, in *Stays here*, and it can be put back at any time. *Delete* takes it away for good, also from there. There is no question, because *Undo* brings it back and the file itself never changes.
 - A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it lies in *Stays here* and the app says to look.
 - *Join Files* puts several files into the open document, or makes a new one of them if none is open. One that can't be opened is left out and named, and the others don't go with it.
 - A blank page is as large as the one before it. *Add* under the last page adds one, or pages from a file.
@@ -242,7 +246,7 @@ It says one of four things, level with what it is about:
 3. **What you marked:** highlights with their first words, and what you wrote.
 4. **Where you are:** the page, the chapters, and the way back after a jump.
 
-A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. One message brings them back together, and so does Undo, for one as for many.
+A form can ask for more than concerns one person. A press on the circle before a note chooses it, Shift takes everything up to the next one, and *Not needed* lets go of all that are chosen. Undo brings them back together, for one as for many.
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 

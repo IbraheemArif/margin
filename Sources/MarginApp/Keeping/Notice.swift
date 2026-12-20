@@ -7,8 +7,13 @@ import PrivateStore
 struct Notice {
   var message: MarginMessage
   var onAnswer: @MainActor (MarginMessage.Answer) -> Void = { _ in }
-  /// And not only about the file that was to be opened in this window.
-  var isAboutEverything: Bool { !message.id.hasPrefix(Self.opening) }
+  var onClose: @MainActor () -> Void = {}
+  /// A copy or saved work isn't what somebody takes it for. That comes before anything else, and is never left out.
+  var isDanger = false
+  /// It is about the document in the window, and goes with it.
+  var isOfDocument = false
+  /// And not only about the file that was to be opened in this window, or is open there.
+  var isAboutEverything: Bool { !isOfDocument && !message.id.hasPrefix(Self.opening) }
   /// How the names of all messages begin that are about opening a file.
   static let opening = "opening"
   /// The name of the one that says that the store doesn't open.
@@ -18,21 +23,26 @@ struct Notice {
 
   init(
     _ saying: Words.Saying, _ kind: MarginMessage.Kind = .problem, id: String = UUID().uuidString,
-    button: String? = nil, other: String? = nil,
+    button: String? = nil, other: String? = nil, isDanger: Bool = false,
     onAnswer: @escaping @MainActor (MarginMessage.Answer) -> Void = { _ in }
   ) {
     message = MarginMessage(
       id: id, kind: kind, title: saying.title, detail: saying.detail, action: button,
       otherAction: other)
+    self.isDanger = isDanger
     self.onAnswer = onAnswer
+  }
+}
+
+extension Notice {
+  init(_ message: MarginMessage, onAnswer: @escaping @MainActor (MarginMessage.Answer) -> Void = { _ in }) {
+    (self.message, self.onAnswer) = (message, onAnswer)
   }
 }
 
 private var words: Words.Keeping { Words.current.keeping }
 
 extension Notice {
-  init(_ message: MarginMessage) { self.message = message }
-
   /// A file can't be shown, so there is nothing of it in any window.
   static func notOpened(_ file: URL, _ error: any Error) -> Notice {
     Notice(
@@ -49,7 +59,9 @@ extension Notice {
     let button =
       isLost ? words.startAgain : problem == .madeByNewerVersion ? nil : words.tryAgain
     let reason = problem == .keyDoesNotFit ? words.reasons.keyDoesNotFit : reason(for: error)
-    return Notice(Words.Saying(words.closed, "\(reason) \(words.closedMeans)"), id: store, button: button) { _ in
+    return Notice(
+      Words.Saying(words.closed, "\(reason) \(words.closedMeans)"), id: store, button: button, isDanger: true
+    ) { _ in
       open(isLost ? .startAgain : .explain)
     }
   }
@@ -60,14 +72,17 @@ extension Notice {
     _ error: any Error, id: String = "saving", onAnswer: @escaping @MainActor () -> Void = {}
   ) -> Notice {
     switch error as? StoreProblem {
-    case .forgotten: Notice(words.forgotten, id: id, button: words.keepAgain) { _ in onAnswer() }
+    case .forgotten: Notice(words.forgotten, id: id, button: words.keepAgain, isDanger: true) { _ in onAnswer() }
     case .keyRefused:
-      Notice(Words.Saying(words.unsaved, reason(for: error)), id: id, button: words.tryAgain) { _ in onAnswer() }
+      Notice(Words.Saying(words.unsaved, reason(for: error)), id: id, button: words.tryAgain, isDanger: true) { _ in
+        onAnswer()
+      }
     case .keyDoesNotFit:
       Notice(
-        Words.Saying(words.unsaved, "\(reason(for: error)) \(words.putKeyBackMeans)"), id: id, button: words.putKeyBack
+        Words.Saying(words.unsaved, "\(reason(for: error)) \(words.putKeyBackMeans)"), id: id, button: words.putKeyBack,
+        isDanger: true
       ) { _ in onAnswer() }
-    default: Notice(Words.Saying(words.unsaved, "\(reason(for: error)) \(words.unsavedMeans)"), id: id)
+    default: Notice(Words.Saying(words.unsaved, "\(reason(for: error)) \(words.unsavedMeans)"), id: id, isDanger: true)
     }
   }
 
@@ -102,7 +117,7 @@ extension Notice {
     // Only one message can be seen, so the others follow the first one.
     let others = sayings.dropFirst().flatMap { [$0.title, $0.detail] } + (isApart ? [questions.keptApart.detail] : [])
     first.detail = ([first.detail] + others).compactMap { $0 }.joined(separator: " ")
-    return Notice(first)
+    return Notice(first, isDanger: true)
   }
 
   /// The document is open, without the work that was done on it before.
@@ -110,11 +125,11 @@ extension Notice {
     _ error: any Error, tryAgain: @escaping @MainActor () -> Void = {}
   ) -> Notice {
     if error as? StoreProblem == .openElsewhere {
-      return Notice(words.openInAnotherCopy, button: words.tryAgain) { _ in tryAgain() }
+      return Notice(words.openInAnotherCopy, button: words.tryAgain, isDanger: true) { _ in tryAgain() }
     }
     return Notice(
       Words.Saying(words.notRestored, "\(reason(for: error)) \(words.notRestoredMeans)"),
-      button: mayPass(error) ? words.tryAgain : nil
+      button: mayPass(error) ? words.tryAgain : nil, isDanger: true
     ) { _ in tryAgain() }
   }
 
@@ -127,14 +142,14 @@ extension Notice {
   }
 
   static func personNotRead(_ error: any Error) -> Notice {
-    Notice(Words.Saying(words.personUnread, reason(for: error)), id: "person")
+    Notice(Words.Saying(words.personUnread, reason(for: error)), id: "person", isDanger: true)
   }
 
   static func personNotKept(_ error: any Error, askAgain: @escaping @MainActor () -> Void = {}) -> Notice {
     // Nobody can undo anything here, and what is too much was refused before. Another copy of the app may have added to
     // it meanwhile.
     if error as? StoreProblem == .tooLarge {
-      return Notice(Words.Saying(words.unsaved, words.reasons.personTooLarge), id: "person")
+      return Notice(Words.Saying(words.unsaved, words.reasons.personTooLarge), id: "person", isDanger: true)
     }
     return notKept(error, id: "person", onAnswer: askAgain)
   }
@@ -142,20 +157,21 @@ extension Notice {
   /// - Parameter tryAgain: Forgets the same once more.
   static func notForgotten(_ error: any Error, tryAgain: @escaping @MainActor () -> Void) -> Notice {
     guard case .partlyForgotten(_, let goesOn) = error as? StoreProblem else {
-      return Notice(Words.Saying(words.notForgotten, reason(for: error)))
+      return Notice(Words.Saying(words.notForgotten, reason(for: error)), isDanger: true)
     }
     let detail = goesOn ? "\(reason(for: error)) \(words.forgettingGoesOn)" : reason(for: error)
-    return Notice(Words.Saying(words.partlyForgotten, detail), button: words.tryAgain) { _ in tryAgain() }
+    return Notice(Words.Saying(words.partlyForgotten, detail), button: words.tryAgain, isDanger: true) { _ in tryAgain()
+    }
   }
 
-  static var storeWasReplaced: Notice { Notice(words.replaced, id: "replaced") }
+  static var storeWasReplaced: Notice { Notice(words.replaced, id: "replaced", isDanger: true) }
 
   static func report(_ report: Report, count: Int) -> Notice {
     // A key that was put back needs nothing from anyone, nor does what was to be forgotten and is gone.
     let isDone = report.what == .key && report.why == .missing || report.why == .asked
     let kind: MarginMessage.Kind = isDone ? .notice : .problem
     return Notice(
-      words.report(.init(report.what), .init(report.why), count, report.isSetAside), kind)
+      words.report(.init(report.what), .init(report.why), count, report.isSetAside), kind, isDanger: !isDone)
   }
 
   /// What went wrong and what to do about it, as one or two sentences that follow another.
