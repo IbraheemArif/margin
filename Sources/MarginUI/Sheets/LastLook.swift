@@ -95,12 +95,17 @@ public struct LastLook: View {
   public var body: some View {
     VStack(alignment: .leading, spacing: 18) {
       SheetHeading(title: title, detail: detail, type: .slip, spacing: 7)
+        .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
       if case .failed = state {
         EmptyView()
       } else {
-        rows
+        // In a low window they scroll, so that the buttons are always there and nothing is left out.
+        ViewThatFits(in: .vertical) {
+          rows
+          ScrollView(.vertical) { rows }
+        }
       }
-      buttons
+      buttons.fixedSize(horizontal: false, vertical: true).layoutPriority(1)
     }
     .padding(EdgeInsets(top: 28, leading: 28, bottom: 20, trailing: 28))
     .overlay(alignment: .topTrailing) {
@@ -270,6 +275,7 @@ private struct LookLine: View {
         .font(theme.font(row.needsLook ? .flaggedValue : .value).monospacedDigit())
         .foregroundStyle((row.needsLook ? Palette.pencil : Palette.ink).color)
         .multilineTextAlignment(.trailing)
+        .fixedSize(horizontal: false, vertical: true)
     }
     .padding(.vertical, 10)
     .frame(minHeight: theme.line(38))

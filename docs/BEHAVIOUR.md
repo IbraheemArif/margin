@@ -108,7 +108,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Someone who only read a PDF is never asked or told anything about keeping it.
 - *Try again* is offered only if trying again can help. Otherwise the app says what would.
 - What can't be done is said when it is asked for, and not at the end of the work. Find also finds what was written on the pages here. Scans are read while it looks, and what is found comes as it is read. If nothing is found, it says which pages are scans, because a word that is hard to read can be missed. It doesn't find what is blacked out. That no copy can have something blacked out, because there are too many pages or one is too large, is said with the first black area.
-- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password.
+- The copy never loses something in silence. The last look names what stays behind: links, contents, comments, fields, attachments, a digital signature, a password. In a low window its rows scroll, and its buttons are always there.
 
 ## Blanks and links
 

@@ -40,6 +40,26 @@ extension WindowTests {
     }
   }
 
+  @Test("However much the slip has to say, its buttons can be reached in the smallest window")
+  func longSlip() async throws {
+    try await Desk.work(.statement, size: Measure.smallestWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      hand.command("s", .shift)
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      let rows = (1...9).map {
+        LookRow("Row \($0)", $0 == 8 ? "Links, contents, comments, fields, attachments" : "Yes")
+      }
+      let message = "“Nora Ellis” is blacked out, but pages 1, 2, 3 and 4 still say it. Go back to cover it there too."
+      model.sheet = .lastLook(.attention(rows, message: message, canSend: true))
+      hand.settle(0.5)
+      let window = CGRect(origin: .zero, size: hand.window.frame.size)
+      for name in ["Close", "Go back", "Send anyway", "Save…"] {
+        let button = try #require(hand.frame(of: name), "\(name)")
+        #expect(window.contains(button), "\(name) \(button)")
+      }
+    }
+  }
+
   @Test("The slip can be left with the pointer at any time, and says how far it is")
   func leavingTheSlip() async throws {
     try await Desk.report(14) { desk in

@@ -134,7 +134,7 @@ struct SheetPart: View {
         onRetry: { model.send() }, onClose: { model.leaveSheet() }
       )
       .padding(.top, Measure.bar + 6)
-      .padding(.trailing, 12)
+      .padding([.trailing, .bottom], 12)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
       .transition(LastLook.transition(theme))
     case .signature:
