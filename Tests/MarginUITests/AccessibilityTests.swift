@@ -225,6 +225,27 @@ struct AccessibilityTests {
     for shape in DrawShape.allCases { #expect(places(shape) == pen, "\(shape)") }
   }
 
+  @Test("Every button of a note says what it does, and for which blank")
+  func noteButtons() {
+    let notes = [
+      MarginNote(id: "a", kind: .savable, title: "City", anchor: 120),
+      MarginNote(
+        id: "b", kind: .suggestion("Nora Ellis"), title: "Full name", anchor: 180, others: ["Nora May Ellis"]),
+      MarginNote(id: "c", kind: .today("14 March 2026"), title: "Date", anchor: 240),
+      MarginNote(id: "d", kind: .heldDetail, title: "Account number", anchor: 300),
+    ]
+    let labels = elements(
+      of: MarginColumn(
+        head: MarginHead(title: "Three left", detail: ""), notes: notes, active: "a", onGo: { _ in },
+        onUse: { _ in }, onPutBack: { _ in }
+      ).frame(width: 296, height: 500)
+    ).map(\.label)
+    for name in [
+      "Save City for other forms", "Not needed, City", "Use Nora Ellis for Full name", "Others you saved for Full name",
+      "Use 14 March 2026 for Date", "Put back Account number",
+    ] { #expect(labels.contains(name), "\(name) in \(labels)") }
+  }
+
   @Test("Every cross in the margin has one size and one place, and never lies on words")
   func crosses() throws {
     let notes = [
@@ -252,7 +273,7 @@ struct AccessibilityTests {
       #expect(abs(cross.frame.midX - close.frame.midX) < 0.01, "\(cross)")
     }
     // The words of the widest ones end before it.
-    for button in margin where button.label == "Straighten" || button.label == "Use Nora Ellis" {
+    for button in margin where button.label == "Straighten" || button.label.hasPrefix("Use Nora Ellis") {
       // A small button answers two points around itself.
       #expect(button.frame.maxX <= close.frame.minX + 2, "\(button)")
     }
@@ -285,7 +306,7 @@ struct AccessibilityTests {
     let head = try #require(found.firstIndex { $0.label.hasPrefix("One thing left") })
     let note = try #require(found.firstIndex { $0.label.hasPrefix("Postcode") })
     #expect(head < note)
-    #expect(found.contains { $0.label == "Use PE4 7LN" })
+    #expect(found.contains { $0.label == "Use PE4 7LN for Postcode" })
     #expect(found.contains { $0.label == "Put back Passport" })
     #expect(found.contains { $0.label == "Your signature, Further down, page 2" })
   }

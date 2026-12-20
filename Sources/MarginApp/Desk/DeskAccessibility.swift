@@ -244,10 +244,10 @@ final class DeskAccessibility {
           var actions: [(name: String, perform: () -> Void)] = []
           if let blank = blank(), let value = model.suggestion(for: blank, at: place) {
             actions.append(
-              (Words.current.margin.useNamed(value), { model.useSuggestion(at: place) }))
+              (Words.current.margin.useNamed(value, blank.name), { model.useSuggestion(at: place) }))
           }
           if let blank = blank(), model.savable(for: blank, at: place) != nil {
-            actions.append((Words.current.margin.saveForLater, { model.save(at: place) }))
+            actions.append((Words.current.margin.saveNamed(blank.name), { model.save(at: place) }))
           }
           if let blank = blank(), model.isEmpty(blank, at: place) {
             actions.append((Words.current.menus.notABlank, { model.ignore(place) }))
