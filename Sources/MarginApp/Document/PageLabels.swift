@@ -10,6 +10,7 @@ extension DocumentModel {
     guard sheet == nil else { return }
     choose(nil)
     select(nil)
+    gridIsOpen = false
     self.labels = labels
   }
 

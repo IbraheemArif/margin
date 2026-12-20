@@ -215,6 +215,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     }
     guard isOpen != hasGrid else { return }
     hasGrid = isOpen
+    stage?.gridIsOver(isOpen)
     if isOpen, let stage, !hasSheet {
       lendKeyboard(to: stage.gridKeys)
       (gridLender, lender) = (lender, nil)

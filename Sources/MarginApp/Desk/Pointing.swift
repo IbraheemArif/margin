@@ -224,7 +224,7 @@ extension DeskController {
     if model.cropping != nil { return model.endCropping() }
     if model.hiding != nil { return model.endHiding() }
     if model.labels != nil { return model.labels = nil }
-    if model.gridIsOpen { return model.gridIsOpen = false }
+    if model.gridIsOpen { return model.leaveGrid() }
     if !model.chosenNotes.isEmpty { return model.chooseNoNotes() }
     if model.indexTab != nil { return model.openIndex(nil) }
     if model.typing != nil || model.activeBlank != nil {

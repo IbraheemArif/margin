@@ -363,6 +363,8 @@ public final class DocumentModel {
   public func choose(_ tool: TrayTool?) {
     endCropping()
     labels = nil
+    // Nobody could see what is done with it under all the pages.
+    if tool != nil { gridIsOpen = false }
     take(tool)
     guard tool == .sign else { return }
     // A signature has to exist before it can be put anywhere.

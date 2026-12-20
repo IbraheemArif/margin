@@ -136,6 +136,7 @@ extension DocumentModel {
       return
     }
     endTyping()
+    if tab != nil { gridIsOpen = false }
     indexTab = tab
     if tab == .marks { readMarkedPages() }
   }
