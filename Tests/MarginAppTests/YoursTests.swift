@@ -92,7 +92,7 @@ extension WindowTests {
       // Let go of outside of the window, which nothing here hears of.
       model.dragged = city.id
       #expect(!hand.hold(words: "Something else", isFromHere: false, over: place, drops: true))
-      #expect(!hand.hold(words: city.value, isFromHere: true, over: CGPoint(x: 600, y: 80), drops: true))
+      #expect(!hand.hold(words: city.value, isFromHere: true, over: CGPoint(x: 600, y: 64), drops: true))
       #expect(model.page(page)?.marks.isEmpty == true && model.pointedNote == nil)
       #expect(hand.hold(words: city.value, isFromHere: true, over: place))
       #expect(model.pointedNote == .blank(blank.place), "the blank it would go into is lit")

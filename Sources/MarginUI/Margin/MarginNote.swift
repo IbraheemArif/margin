@@ -144,7 +144,9 @@ final class NoteMeasure {
 
   static let gap: CGFloat = 12
   static let titleLine: CGFloat = 19
-  static let secondLine: CGFloat = 17
+  /// The name of something with a value under it, and that value.
+  static let label: CGFloat = 16
+  static let value: CGFloat = 19
   static let smallest: CGFloat = 34
   /// One of many that wait, in a single line.
   static let row: CGFloat = 26
@@ -157,19 +159,25 @@ final class NoteMeasure {
 
   private var widths: [Key: CGFloat] = [:]
 
-  func height(of note: MarginNote, isActive: Bool, scale: CGFloat) -> CGFloat {
+  /// - Parameters:
+  ///   - scale: How much larger than usual the words are.
+  ///   - width: Of the margin.
+  func height(of note: MarginNote, isActive: Bool, scale: CGFloat, width: CGFloat) -> CGFloat {
     switch note.kind {
     case .chosen, .offer: return (30 * scale).rounded()
     case .comment(let text):
-      return RemarkRow.height(quote: nil, remark: text, scale: scale, most: 6) + (18 * scale).rounded()
-    case .marked(let quote, let remark): return RemarkRow.height(quote: quote, remark: remark, scale: scale)
+      return RemarkRow.height(quote: nil, comment: text, scale: scale, width: width) + (18 * scale).rounded()
+    case .marked(let quote, let remark):
+      return RemarkRow.height(quote: quote, remark: remark, scale: scale, width: width)
     case .writing(let quote):
-      return RemarkRow.height(quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale) + 8
+      return RemarkRow.height(
+        quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale, width: width) + 10
     default: break
     }
-    let lines = isActive || !note.waits ? titleLines(of: note, scale: scale) : 1
-    var height = CGFloat(lines) * (Self.titleLine * scale).rounded()
-    if note.secondLine(isActive: isActive) != nil { height += (Self.secondLine * scale).rounded() }
+    let lines = isActive || !note.waits ? titleLines(of: note, scale: scale, width: width) : 1
+    let hasSecond = note.secondLine(isActive: isActive) != nil
+    var height = CGFloat(lines) * ((hasSecond ? Self.label : Self.titleLine) * scale).rounded()
+    if hasSecond { height += (Self.value * scale).rounded() }
     if case .heldPage = note.kind { height = max(height, Self.pageHeight) }
     return max(height, ((note.waits && !isActive ? Self.row : Self.smallest) * scale).rounded())
   }
@@ -180,14 +188,15 @@ final class NoteMeasure {
   }
 
   /// Names come from the page and can be long. Two lines are enough to know one by, and the tooltip has the rest.
-  func titleLines(of note: MarginNote, scale: CGFloat) -> Int {
-    var room = Measure.margin - Measure.noteLeading - Self.trailing(of: note)
+  func titleLines(of note: MarginNote, scale: CGFloat, width margin: CGFloat) -> Int {
+    var room = margin - Measure.noteLeading - Self.trailing(of: note)
     if let button = note.buttonTitle {
       room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
       if !note.others.isEmpty { room -= 26 }
     }
     if case .heldPage = note.kind { room -= Self.pageWidth + Self.gap }
-    return width(of: note.title, type: .name, scale: scale) > room ? 2 : 1
+    let isSmall = note.waits || note.secondLine(isActive: false) != nil
+    return width(of: note.title, type: isSmall ? .second : .name, scale: scale) > room ? 2 : 1
   }
 
   private func width(of text: String, type: ControlType, scale: CGFloat) -> CGFloat {

@@ -19,7 +19,11 @@ struct ThemeTests {
 
   /// Every pair of words and ground the views draw, at the place where the ground is least kind to it.
   static func pairs(_ theme: Theme) -> [(name: String, words: Tint, ground: Tint)] {
-    let here = Palette.sage.opacity(0.13).over(Palette.marginLit)
+    let margin = theme.margin
+    // Words on the margin begin here, where the ground still goes darker towards the fold.
+    let fold = Palette.marginNear.mixed(with: Palette.margin, by: (Measure.noteLeading - 12) / (44 - 12))
+    let here = margin.chosen.over(fold)
+    let lit = margin.hovered.over(fold)
     return [
       ("name in the bar", theme.text, Palette.bar),
       ("status in the bar", theme.faint, Palette.bar),
@@ -27,9 +31,21 @@ struct ThemeTests {
       ("page number", theme.faint, Palette.desk),
       ("recent document's status", theme.faint, Palette.desk),
       ("paragraph on the lit desk", theme.soft, Palette.deskLit),
-      ("note", theme.text, Palette.marginLit),
-      ("second line of a note", theme.softOnMargin, Palette.marginLit),
-      ("active note", theme.text, here),
+      ("note", margin.text, fold),
+      ("name of a blank, suggestion, quote and page number", margin.soft, fold),
+      ("the same under the pointer", margin.soft, lit),
+      ("active note, and the line that is read", margin.text, here),
+      ("Use and other words that do something", margin.link, Palette.margin),
+      ("the same, in the head", margin.link, fold),
+      ("the same beside an active note", margin.link, margin.chosen.over(Palette.margin)),
+      ("remark", margin.pen, fold),
+      ("remark that is written", margin.pen, lit),
+      ("hint in the field for it", margin.hint, lit),
+      ("arrow to a blank", margin.rust, fold),
+      ("button on the margin", margin.text, Palette.margin),
+      ("button on the margin, pressed", margin.text, margin.pressed.over(Palette.margin)),
+      ("tick in a box", Palette.cream, Palette.ink),
+      ("tick of a chosen note", Palette.cream, Palette.deep),
       ("tool", theme.toolText, Palette.tray),
       ("chosen tool", Palette.ink, Palette.cream),
       ("heading, second line and key on a card", theme.softOnMargin, Palette.tray),
@@ -59,12 +75,18 @@ struct ThemeTests {
 
   @Test("The focus ring can be seen on its ground")
   func focusContrast() {
-    for ground in [Palette.bar, Palette.desk, Palette.marginLit, Palette.tray] {
+    for ground in [Palette.bar, Palette.desk, Palette.tray] {
       #expect(Ground.green.focus.contrast(on: ground) >= 3)
     }
     for ground in [Palette.paper, Palette.paperFoot] {
       #expect(Ground.paper.focus.contrast(on: ground) >= 3)
     }
+    for ground in [Palette.margin, Palette.marginNear, Palette.marginEdge] {
+      #expect(Ground.warm.focus.contrast(on: ground) >= 3)
+      #expect(Self.plain.margin.rust.contrast(on: ground) >= 3)
+    }
+    // A box that isn't ticked is seen by its edge alone.
+    #expect(Self.plain.margin.box.contrast(on: Palette.margin) >= 3)
   }
 
   @Test("Increase Contrast doubles the hairlines and makes soft text plain")
@@ -72,6 +94,8 @@ struct ThemeTests {
     #expect(Self.contrast.hairline.alpha == Self.plain.hairline.alpha * 2)
     #expect(Self.contrast.soft == Palette.text)
     #expect(Self.contrast.paperSoft == Palette.ink)
+    #expect(Self.contrast.margin.soft == Palette.ink && Self.contrast.margin.hint == Palette.ink)
+    #expect(Self.contrast.margin.hairline.contrast(on: Palette.margin) >= 3)
     for pair in [
       (Self.plain.paperLine, Self.contrast.paperLine), (Self.plain.paperOutline, Self.contrast.paperOutline),
     ] {
@@ -90,7 +114,7 @@ struct ThemeTests {
 
   @Test("Movements last as long as the design says")
   func durations() {
-    #expect(Motion.allCases.map(\.seconds) == [0.09, 0.14, 0.32, 0.42, 0.38, 0.24])
+    #expect(Motion.allCases.map(\.seconds) == [0.09, 0.14, 0.32, 0.42, 0.38, 0.24, 0.18])
     #expect(Motion.fade == 0.12)
   }
 
@@ -133,6 +157,10 @@ struct ThemeTests {
   @Test("Sizes follow the design")
   func sizes() {
     #expect(Measure.bar == 52 && Measure.strip == 132 && Measure.thumb == 78 && Measure.margin == 296)
+    #expect(
+      Measure.margin(in: Measure.openingWindow) == 296 && Measure.margin(in: CGSize(width: 2505, height: 1303)) == 400)
+    #expect(Measure.margin(in: CGSize(width: 2505, height: 900)) == 296)
+    #expect(Corner.margin == 16)
     #expect(Corner.small == 6 && Corner.large == 8 && Corner.tool == 10 && Corner.sheet == 18)
     #expect(Corner.tray == 15 && Corner.strip == 13 && Corner.card == 16 && Corner.panel == 17)
     #expect(MarginButton.Size.small.height >= 28)

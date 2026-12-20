@@ -47,6 +47,7 @@ extension Gallery {
     let size = CGSize(width: 720, height: 560)
     try picture("buttons-green", size: size) { buttons([.cream, .outlineOnGreen], on: .green) }
     try picture("buttons-paper", size: size) { buttons([.deep, .outlineOnPaper], on: .paper) }
+    try picture("buttons-margin", size: size) { buttons([.deep, .outlineOnMargin], on: .warm) }
 
     let icons = Board(ground: .green) {
       ForEach([18, 20, 24, 48] as [CGFloat], id: \.self) { side in
@@ -155,18 +156,19 @@ extension Gallery {
     func column(
       _ head: MarginHead, _ notes: [MarginNote], active: String? = nil, scroll: CGFloat = 0
     ) -> some View {
-      MarginColumn(
-        head: head, notes: notes, active: active, scroll: scroll, onGo: { _ in }, onUse: { _ in },
-        onPutBack: { _ in }
-      )
+      MarginSheet(paperTop: -scroll) {
+        MarginColumn(
+          head: head, notes: notes, active: active, scroll: scroll, onGo: { _ in }, onUse: { _ in },
+          onPutBack: { _ in })
+      }
       .padding(.leading, 40)
       .background(Palette.paper.color)
       .clipped()
     }
     let words = Words.current.margin
     let kinds = [
-      stages.note("waiting", .waiting, "Date of birth", y: 130),
-      stages.note("suggestion", .suggestion("PE4 7LN"), "Postcode", y: 190),
+      stages.note("waiting", .waiting, "Date of birth", y: 150),
+      stages.note("suggestion", .suggestion("PE4 7LN"), "Postcode", y: 200),
       stages.note("active", .suggestion("Port Ellery"), "City", y: 250),
       stages.note("detail", .heldDetail, "Passport, birth date", "5550104728, 9 June 1994", y: 310),
       stages.note("page", .heldPage(stages.notesPage), "Page 3", "My notes", y: 380),

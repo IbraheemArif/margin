@@ -67,11 +67,15 @@ struct WindowPartsTests {
 
   @Test("The margin lets clicks through where only its arrows are")
   func marginAreas() {
-    let margin = MarginColumn(
-      head: MarginHead(title: "Ready to send", detail: ""), notes: [], onGo: { _ in }, onUse: { _ in },
-      onPutBack: { _ in })
-    let found = areas(of: margin, in: CGSize(width: 312, height: 500))
-    #expect(found == [CGRect(x: Measure.arrowReach, y: 0, width: Measure.margin, height: 500)])
+    for width in [296.0, 400] {
+      let margin = MarginSheet(width: width) {
+        MarginColumn(
+          head: MarginHead(title: "Ready to send", detail: ""), notes: [], onGo: { _ in }, onUse: { _ in },
+          onPutBack: { _ in })
+      }
+      let found = areas(of: margin, in: CGSize(width: width + Measure.arrowReach, height: 500))
+      #expect(found == [CGRect(x: Measure.arrowReach, y: 0, width: width, height: 500)])
+    }
   }
 
   @Test("A page that lies on its side does so beside the gap it left, and flies there as it is")
@@ -88,15 +92,18 @@ struct WindowPartsTests {
     #expect(wide.height == 35 && wide.midY == upright.midY && wide.midX == upright.midX)
   }
 
-  @Test("In a low window the first page begins beside the head, and no note lies under it")
+  @Test("The first page begins beside the head, and no note lies under it, whatever the head offers")
   func highestNote() throws {
     let quiet = MarginHead(title: "Page 1 of 3", detail: "")
-    var busy = MarginHead(title: "Eight left to fill", detail: "")
+    var busy = MarginHead(title: "Eight left to fill", detail: "Your details fit four of them.")
+    let plain = MarginColumn.highest(under: busy)
     busy.offers = [MarginHead.Offer(id: .fillIn, title: "Fill in all 4")]
-    #expect(MarginColumn.highest(under: quiet, paperTop: nil) == 0)
-    #expect(MarginColumn.highest(under: busy, paperTop: 300) == 0, "there is room between the two")
-    let low = MarginColumn.highest(under: busy, paperTop: 24)
-    #expect(low > MarginColumn.highest(under: quiet, paperTop: 24) && low > 60)
+    let low = MarginColumn.highest(under: busy)
+    #expect(MarginColumn.highest(under: quiet) < plain && plain < low - Measure.press)
+    busy.offers.append(MarginHead.Offer(id: .sign, title: "Sign"))
+    #expect(MarginColumn.highest(under: busy) > low, "the second one has a line of its own")
+    #expect(MarginColumn.highest(under: busy, width: 400) > MarginColumn.highest(under: busy))
+    #expect(MarginColumn.highest(under: busy, textScale: 1.45) > MarginColumn.highest(under: busy))
     let notes = [
       MarginNote(id: "a", kind: .heldPage(nil), title: "Page 1", anchor: 4),
       MarginNote(id: "b", kind: .heldPage(nil), title: "Page 2", anchor: 5),

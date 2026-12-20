@@ -35,7 +35,7 @@ extension Hand {
     return true
   }
 
-  /// Where a button is in the window, from its top left.
+  /// Where a button, or a box to tick, is in the window, from its top left.
   public func frame(of name: String) -> CGRect? {
     Self.frame(of: name, in: window)
   }
@@ -66,7 +66,8 @@ extension Hand {
       return object.responds(to: question) ? object.perform(question)?.takeUnretainedValue() : nil
     }
     if (object as? NSView)?.isHidden == true { return nil }
-    if ask("accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+    let roles: [NSAccessibility.Role] = [.button, .checkBox]
+    if let role = ask("accessibilityRole") as? String, roles.contains(where: { $0.rawValue == role }),
       ask("accessibilityLabel") as? String == name
     {
       return object

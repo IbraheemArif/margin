@@ -15,6 +15,8 @@ public final class DeskPlace {
   public internal(set) var left: CGFloat = 0
   /// From the left edge of the desk.
   public internal(set) var marginLeft: CGFloat = 0
+  /// In a window of this size, whether or not it is open.
+  public internal(set) var marginWidth: CGFloat = Measure.margin
   public internal(set) var paperMiddle: CGFloat = 0
   /// Whether the magnifier is in hand.
   public internal(set) var hasLens = false

@@ -407,6 +407,10 @@ public struct Words: Sendable {
     public var editDetails: String
     public var fillInAll: @Sendable (_ count: Int) -> String
     public var filledIn: @Sendable (_ count: Int) -> String
+    /// Why *Fill in all* is there: how many of what is left the saved details would fit.
+    public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
+    /// Why *Sign* is there, when nothing else is left.
+    public var signatureIsMissing: @Sendable (_ count: Int) -> String
     public var signAll: @Sendable (_ count: Int, _ hasDates: Bool) -> String
     public var signed: @Sendable (_ count: Int, _ hasDates: Bool) -> String
     public var lookAtThem: String

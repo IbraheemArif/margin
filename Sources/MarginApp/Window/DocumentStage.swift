@@ -63,13 +63,15 @@ final class DocumentStage: NSView {
         self?.margin.animator().alphaValue = isClose ? 0 : 1
       }
     }
+    // What opens the margin may come while a button is held on the paper, which must not go aside then.
+    desk.onLetGo = { [weak self] in self?.needsLayout = true }
     desk.covers = { [weak self] in self?.tray.covered ?? [] }
     desk.onLeave = { [weak self] backwards in
       if let self { self.goOn(from: self.desk.view, backwards: backwards) }
     }
     desk.onLastEscape = { [weak state] in state?.endShown(nil) }
     takeFiles()
-    followYours()
+    followSides()
   }
 
   @available(*, unavailable)
@@ -82,14 +84,19 @@ final class DocumentStage: NSView {
     let hasRoom = bounds.width >= Self.roomForYours
     if model.yoursHasRoom != hasRoom { model.yoursHasRoom = hasRoom }
     let isOpen = model.yoursIsOpen
+    let isBeside = desk.isHeld ? laidOut?.hasMargin ?? model.marginIsOpen : model.marginIsOpen
     // In a small window the column takes the place of the pages, so that the paper keeps its size.
     let stripWidth = isOpen && !hasRoom ? 0 : Measure.strip
     let before = left
-    let seen = (middle: before + desk.place.paperMiddle, zoom: desk.currentLayout.zoom)
+    let seen = (
+      paper: before + desk.paperEdge, margin: before + desk.place.marginLeft, middle: before + desk.place.paperMiddle,
+      zoom: desk.currentLayout.zoom
+    )
     left = stripWidth + (isOpen ? SavedColumn.width : 0)
     let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
     if left != before { desk.roomChanged(by: before - left) }
+    desk.giveMargin(isBeside, width: Measure.margin(in: window?.contentView?.bounds.size ?? bounds.size))
     let foot: CGFloat = 52
     (strip.isHidden, yoursSwitch.isHidden) = (stripWidth == 0, stripWidth == 0)
     strip.frame = CGRect(x: 0, y: 0, width: Measure.strip, height: max(bounds.height - foot, 1))
@@ -100,18 +107,44 @@ final class DocumentStage: NSView {
     grid.frame = bounds
     placeParts()
     showYours(isOpen)
+    let seconds = (laidOut?.hasMargin == true && !isBeside ? Motion.away : .slip).seconds
+    showMargin(isBeside, seconds)
     // Everything has its place already. Only what one sees of the paper still comes from where it was, unless the pages
     // have another size now, or the window has.
-    if laidOut?.isOpen == !isOpen, laidOut?.size == bounds.size, seen.zoom == desk.currentLayout.zoom {
-      for part in [desk.scrollView, flights, tray, messages] as [NSView] {
-        part.layer.map { Glide.slide($0, from: seen.middle - left - desk.place.paperMiddle) }
+    if let laidOut, laidOut.isOpen != isOpen || laidOut.hasMargin != isBeside, laidOut.size == bounds.size,
+      seen.zoom == desk.currentLayout.zoom
+    {
+      let paper = seen.paper - left - desk.paperEdge
+      for part in [desk.scrollView, flights] as [NSView] {
+        part.layer.map { Glide.slide($0, from: paper, seconds: seconds) }
+      }
+      // Wide paper stays where it is, and only what lies at its side comes or goes.
+      margin.layer.map { Glide.slide($0, from: seen.margin - left - desk.place.marginLeft - paper, seconds: seconds) }
+      for part in [tray, messages] as [NSView] {
+        part.layer.map { Glide.slide($0, from: seen.middle - left - desk.place.paperMiddle, seconds: seconds) }
       }
     }
-    laidOut = (isOpen, bounds.size)
+    laidOut = (isOpen, isBeside, bounds.size)
   }
 
   /// How it was when everything was laid out last.
-  private var laidOut: (isOpen: Bool, size: CGSize)?
+  private var laidOut: (isOpen: Bool, hasMargin: Bool, size: CGSize)?
+
+  /// The margin comes and goes while the paper slides to its place. What it takes or gives back is there at once.
+  private func showMargin(_ isOpen: Bool, _ seconds: Double) {
+    guard laidOut?.hasMargin != isOpen else { return }
+    guard laidOut != nil, let layer = margin.layer else {
+      margin.isHidden = !isOpen
+      return
+    }
+    // The keys don't stay in something that nobody sees.
+    if !isOpen, let first = window?.firstResponder as? NSView, first.isDescendant(of: margin) { desk.takeKeyboard() }
+    let start: Float? = margin.isHidden ? 0 : nil
+    margin.isHidden = false
+    Glide.fade(layer, of: margin, from: start, to: isOpen ? 1 : 0, seconds: seconds) { [weak self] in
+      if !isOpen { self?.margin.isHidden = true }
+    }
+  }
 
   /// The column comes and goes softly. What it takes or gives back is there at once.
   private func showYours(_ isOpen: Bool) {
@@ -136,14 +169,21 @@ final class DocumentStage: NSView {
   /// From here on there is room for the column, the pages, a comfortable page and the margin beside each other.
   private static let roomForYours: CGFloat = Measure.strip + SavedColumn.width + 560 + Measure.margin + 24
 
-  /// Lays everything out again when the column opens or closes.
-  private func followYours() {
+  /// Whether what is open is laid out, and nothing else.
+  private var isAsItShouldBe: Bool {
+    laidOut.map { $0.isOpen == model.yoursIsOpen && $0.hasMargin == model.marginIsOpen } ?? false
+  }
+
+  /// Lays everything out again when the column or the margin opens or closes.
+  private func followSides() {
     withObservationTracking {
-      _ = model.yoursIsOpen
+      _ = (model.yoursIsOpen, model.marginIsOpen)
     } onChange: { [weak self] in
       Task { @MainActor in
-        self?.needsLayout = true
-        self?.followYours()
+        guard let self else { return }
+        // Much of what is done on the pages is asked for it, and hardly any of it opens or closes something.
+        if !self.isAsItShouldBe { self.needsLayout = true }
+        self.followSides()
       }
     }
   }
@@ -156,9 +196,8 @@ final class DocumentStage: NSView {
     put(
       margin,
       CGRect(
-        x: place.marginLeft - Measure.arrowReach, y: 0,
-        // Its other edge casts a shadow on the desk.
-        width: Measure.arrowReach + Measure.margin + 34, height: height))
+        x: place.marginLeft - Measure.arrowReach, y: 0, width: Measure.arrowReach + place.marginWidth, height: height)
+    )
     let middle = left + place.paperMiddle
     let room = Self.trayRoom
     put(
@@ -194,7 +233,7 @@ final class DocumentStage: NSView {
     if model.gridIsOpen { return [(grid, true), (messages, messages.isStop)] + bar }
     return [
       (desk.view, true), (strip, strip.isStop && !strip.isHidden), (yours, yours.isStop && model.yoursIsOpen),
-      (margin, margin.isStop), (tray, tray.isStop),
+      (margin, margin.isStop && model.marginIsOpen), (tray, tray.isStop),
       (messages, messages.isStop),
     ] + bar
   }
@@ -285,7 +324,7 @@ final class DocumentStage: NSView {
 
 extension NSView {
   /// Everything in this view that the keyboard can go to, in order.
-  fileprivate var keyPlaces: [NSView] {
+  var keyPlaces: [NSView] {
     subviews.flatMap { view in
       view.canBecomeKeyView && view.acceptsFirstResponder ? [view] : view.keyPlaces
     }

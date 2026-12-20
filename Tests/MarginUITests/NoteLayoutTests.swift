@@ -28,6 +28,12 @@ struct NoteLayoutTests {
     #expect(gaps(places) == [8, 8])
   }
 
+  @Test("An arrow leads to a blank only from a note that lies level with it")
+  func arrows() {
+    let places = NoteLayout.places(for: items([100, 110]), active: nil, top: 90)
+    #expect(places[0].isLevel(with: 100) && !places[1].isLevel(with: 110), "\(places)")
+  }
+
   @Test("The active note keeps its place, and those before it move up")
   func activeStays() {
     let places = NoteLayout.places(for: items([200, 200, 200, 200]), active: "2")

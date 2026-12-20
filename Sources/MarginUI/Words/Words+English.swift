@@ -145,8 +145,13 @@ extension Words {
       filledIn: {
         $0 == 1 ? "Filled in from your details." : "\(spelled($0, capital: true)) filled in from your details."
       },
+      detailsFit: { known, left in
+        known < left ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
+      },
+      signatureIsMissing: { $0 == 1 ? "Your signature is missing." : "Your signatures are missing." },
       signAll: { count, hasDates in
-        count == 1 ? "Sign and date" : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
+        count == 1
+          ? (hasDates ? "Sign and date" : "Sign") : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
       },
       signed: { count, hasDates in
         (count == 1 ? "Signed" : "Signed in \(count) places") + (hasDates ? ", with today’s date." : ".")

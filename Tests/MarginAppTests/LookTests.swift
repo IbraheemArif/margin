@@ -211,6 +211,7 @@ extension WindowTests {
       let page = model.packet.pages[0]
       hand.drag(from: hand.onPage(0, 90, 792 - 604), to: hand.onPage(0, 180, 792 - 604))
       #expect(model.canRewrite)
+      model.switchMargin()
       hand.settle(0.3)
       #expect(hand.press("Edit"))
       #expect(model.typedText == "The tenant pays the rent on the first day of month 2")

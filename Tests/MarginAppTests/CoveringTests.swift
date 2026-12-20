@@ -128,6 +128,7 @@ extension WindowTests {
       let word = try #require(
         desk.model.texts.words(on: desk.pages[0]).first { $0.text == "5550104728" }
       ).area
+      desk.scroll(0, 675, to: 500)
       desk.set { $0.blackOut = .area }
       // As high as the digits, and not as high as the PDF says the word is.
       let foot = word.minY + word.height * 0.22
@@ -300,11 +301,11 @@ extension WindowTests {
   func doubleClickOnANote() async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("b")
+      desk.scroll(0, 675, to: 500)
       cover(desk, 75...200, 675)
       cover(desk, 238...300, 675)
       #expect(desk.marks().count == 2)
       desk.hand.press(.escape)
-      desk.hand.scroll(300)
       desk.hand.settle(0.8)
       let button = CGPoint(x: 1222, y: desk.hand.onPage(0, 0, 675).y)
       desk.doubleClick(button, pause: 0.3)

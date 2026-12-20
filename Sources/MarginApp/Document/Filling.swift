@@ -99,6 +99,16 @@ extension DocumentModel {
     tool = .fill
   }
 
+  /// Whether there is anything to fill in, or was before it was filled in. It is asked with every change, and stops at
+  /// the first one.
+  var hasBlanks: Bool {
+    packet.pages.contains { page in
+      if blankChanges.added[page.id]?.isEmpty == false { return true }
+      let ignored = blankChanges.ignored[page.id] ?? []
+      return showsBlanks && (blanks[page.id] ?? []).contains { !$0.isOptional && !ignored.contains($0.id) }
+    }
+  }
+
   /// The blanks on a page with what the person said about them.
   public func blanks(on page: Page.ID) -> [FormBlank] {
     let ignored = blankChanges.ignored[page] ?? []
@@ -419,10 +429,19 @@ extension DocumentModel {
     let known = fillable.count
     if known > 1 { offers.append(MarginHead.Offer(id: .fillIn, title: words.fillInAll(known))) }
     let (lines, dates) = (linesToSign.count, datesToSign.count)
-    if lines > 1 || lines == 1 && dates > 0 {
-      offers.append(MarginHead.Offer(id: .sign, title: words.signAll(lines, dates > 0)))
-    }
+    if lines > 0 { offers.append(MarginHead.Offer(id: .sign, title: words.signAll(lines, dates > 0))) }
     return offers
+  }
+
+  /// The reason for what is offered first, which stands right over it. Nil if it says nothing that isn't known already.
+  func whyNext(_ offer: MarginHead.Offer.ID?, _ left: Int) -> String? {
+    let words = Words.current.margin
+    let lines = linesToSign.count
+    return switch offer {
+    case .fillIn: words.detailsFit(fillable.count, left)
+    case .sign where lines == left: words.signatureIsMissing(lines)
+    default: nil
+    }
   }
 
   func take(_ offer: MarginHead.Offer.ID) {

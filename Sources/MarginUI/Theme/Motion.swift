@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The movements in the design. There are no others.
 public enum Motion: CaseIterable, Sendable {
-  case press, hover, note, page, travel, slip
+  case press, hover, note, page, travel, slip, away
 
   public var seconds: Double {
     switch self {
@@ -12,6 +12,7 @@ public enum Motion: CaseIterable, Sendable {
     case .page: 0.42
     case .travel: 0.38
     case .slip: 0.24
+    case .away: 0.18
     }
   }
 
@@ -22,7 +23,7 @@ public enum Motion: CaseIterable, Sendable {
   var animation: Animation {
     switch self {
     case .press, .hover: .easeOut(duration: seconds)
-    case .note, .page, .travel, .slip: .spring(duration: seconds, bounce: 0)
+    case .note, .page, .travel, .slip, .away: .spring(duration: seconds, bounce: 0)
     }
   }
 }

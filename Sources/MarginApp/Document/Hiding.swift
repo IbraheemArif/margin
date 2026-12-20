@@ -53,6 +53,7 @@ extension DocumentModel {
     leaveGrid()
     endCropping()
     labels = nil
+    marginRule.ask()
     hiding = Hiding()
     desk?.handChanged()
     // Tab goes from place to place now, wherever the keyboard was.

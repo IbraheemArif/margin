@@ -129,20 +129,23 @@ extension DeskController {
     }
   }
 
-  /// A column beside the desk opened or closed. A page that had room before is made as small as it has to be now, and
-  /// gets its size back afterwards, unless someone chose another one meanwhile.
+  /// The margin or a column beside the desk opened or closed. A page that had room before is made as small as it has to
+  /// be now, and gets its size back when there is room again, unless someone chose another one meanwhile.
   func roomChanged(by width: CGFloat) {
     guard !layout.sheets.isEmpty, case .fixed(let zoom) = rule else { return }
+    let first = sizeBefore.flatMap { abs($0.now - zoom) < 0.001 ? $0.zoom : nil }
     if width < 0 {
       var before = viewport
       before.width -= width
       let now = self.zoom(by: .width)
       guard zoom > now, zoom <= self.zoom(by: .width, in: before) + 0.001 else { return }
-      sizeBefore = (zoom, now)
+      sizeBefore = (first ?? zoom, now)
       setZoom(Double(now))
-    } else if let sizeBefore, abs(sizeBefore.now - zoom) < 0.001 {
-      self.sizeBefore = nil
-      setZoom(Double(min(sizeBefore.zoom, self.zoom(by: .width))))
+    } else if let first {
+      let now = min(first, self.zoom(by: .width))
+      // The other one may still take some of the room.
+      sizeBefore = now < first ? (first, now) : nil
+      setZoom(Double(now))
     }
   }
 

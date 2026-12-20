@@ -10,7 +10,7 @@ struct Board<Content: View>: View {
     VStack(alignment: .leading, spacing: 28) { content }
       .padding(36)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(ground == .green ? Palette.margin.color : Palette.paper.color)
+      .background(ground == .green ? Palette.tray.color : ground == .warm ? Palette.margin.color : Palette.paper.color)
       .environment(\.colorScheme, ground == .green ? .dark : .light)
   }
 }

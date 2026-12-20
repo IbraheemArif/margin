@@ -14,6 +14,7 @@ extension WindowTests {
   func wholeWords() async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("b")
+      desk.scroll(0, 675, to: 500)
       let place = desk.hand.onPage(0, 160, 675)
       desk.hand.mouse(.leftMouseDown, place)
       // Into the middle of the date, so that its first words are covered and *1994* isn't.
@@ -79,6 +80,8 @@ extension WindowTests {
       #expect(desk.marks().count == 1)
       #expect(desk.marks()[0].frame.isNear(CGRect(x: 70, y: 592, width: 70, height: 80)))
       #expect(desk.marks()[0].blackout?.text == nil)
+      // Away from the foot of the window, where the paper would scroll under what is drawn.
+      desk.scroll(0, 660, to: 500)
       desk.hand.drag(
         from: desk.hand.onPage(0, 60, 660), to: desk.hand.onPage(0, 300, 690), flags: .option)
       #expect(desk.marks()[1].frame.isNear(CGRect(x: 60, y: 102, width: 240, height: 30)))

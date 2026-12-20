@@ -567,6 +567,9 @@ extension WindowTests {
   func flyingOff(_ number: Int) async throws {
     try await Desk.report(5) { desk in
       let ids = desk.pages.map(\.id)
+      // Beside a report it is closed, and there is nothing to fly to.
+      desk.model.switchMargin()
+      desk.hand.settle(0.4)
       desk.hand.click(Desk.small(number))
       desk.hand.wait { !desk.desk.isMoving }
       let before = desk.desk.currentLayout.sheets[number].frame

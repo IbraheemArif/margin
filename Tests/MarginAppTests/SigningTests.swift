@@ -165,7 +165,8 @@ extension WindowTests {
 
   @Test("A double click on Sign opens the box and leaves it open")
   func doubleClickOnSign() async throws {
-    try await Desk.work(.agreement) { desk in
+    // With a line to sign the margin has a button of that name as well.
+    try await Desk.work(.statement) { desk in
       desk.hand.settle(0.4)
       let sign = try #require(desk.hand.frame(of: "Sign"))
       let place = CGPoint(x: sign.midX, y: sign.midY)

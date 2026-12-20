@@ -70,6 +70,10 @@ private struct QuietButtonFace<Label: View>: View {
   }
 
   private func plate(hovered: Bool, pressed: Bool) -> Color {
+    if ground == .warm {
+      let wash = pressed ? theme.margin.pressed : theme.margin.hovered
+      return pressed || hovered ? theme.wash(wash, on: Palette.margin) : Palette.paper.opacity(0).color
+    }
     let under = ground == .green ? Palette.tray : Palette.paper
     let light = ground == .green ? Palette.line : Palette.deep
     if pressed { return theme.wash(Palette.shade, ground == .green ? 0.22 : 0.1, on: under) }

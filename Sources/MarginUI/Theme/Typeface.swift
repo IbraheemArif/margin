@@ -79,13 +79,26 @@ enum SystemFont {
   }
 }
 
+/// What the person writes in the margin looks as if they had written it there. Letters that the font doesn't have come
+/// from another one by themselves.
+enum HandFont {
+  /// Its letters are small for their size, so it is larger than the words beside it.
+  static let size: CGFloat = 17.5
+
+  static func nsFont(size: CGFloat) -> NSFont {
+    NSFont(name: "BradleyHandITCTT-Bold", size: size) ?? .systemFont(ofSize: size * 0.8)
+  }
+
+  static func font(size: CGFloat) -> Font { Font(nsFont(size: size)) }
+}
+
 /// Margin Display at the sizes the design allows.
 public enum DisplayType: Sendable {
   case margin, slip, sheet, empty
 
   var size: CGFloat {
     switch self {
-    case .margin: 27
+    case .margin: 28
     case .slip: 35
     case .sheet: 33
     case .empty: 78

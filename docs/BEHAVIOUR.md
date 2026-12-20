@@ -123,8 +123,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Notes in the margin
 
-- Words that are selected have *Highlight* and *Note* beside them in the margin. N writes a note as well, and so does the menu under the pointer.
+- Words that are selected have *Highlight* and *Note* beside them in the margin, if it is open. N writes a note as well, and so does the menu under the pointer.
 - A highlight stands in the margin with its first words, and what someone wrote about it under them. A press on it goes there.
+- What was written stands there in a handwriting, so that nobody takes it for something on the page.
 - A press on the bare margin begins a note at that height. One that says nothing is gone again.
 - Notes are for the person alone. They are kept with the rest of the work, and are never drawn, printed or in a copy. That is said once in each document.
 
@@ -157,6 +158,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Nothing that is typed is saved by itself. While someone types in a blank for a name, an address or another detail, its note offers *Save*. There can be several of each, and all of them can be changed and deleted in the settings, also a first or last name that was saved by itself. Twelve of a kind are as many as there can be. Another one is refused then and said, and none is lost for it.
 - A blank that something is known for offers it with *Use*. If more than one was saved, the arrow beside it has the others. The one used last is offered first the next time.
 - A blank for a date offers *Today*, written the way the page asks for it. If the page doesn't say, the month has its name. A date that is about something else, such as *Date of accident*, offers it only once someone is in it.
+- What to do next stands as a wide button at the top of the margin, under the line that says why: *Fill in all* if the saved details fit more than one blank, and then *Sign*.
 - *Fill in all* and *Sign and date all* do everything at once, as one step for undo, and the message offers that undo as long as nothing else was done. Lines for a signature may be somebody else's, so it says to look at them.
 
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
@@ -229,6 +231,14 @@ A form can ask for more than concerns one person. A press on the circle before a
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 
-No note begins under the title of the margin. In a low window, where the first page lies beside it, the notes begin below it and stay there, however the document is scrolled.
+No note begins under the head of the margin, which lies beside the top of the first page. The notes begin below it and stay there, however the document is scrolled.
 
-It never asks for attention with the last two. They are soft, without an arrow or a button. It always keeps its place: with nothing else to say it says where the person is, and so the paper never moves sideways because of a note.
+It never asks for attention with the last two. They are soft, without an arrow or a button.
+
+## When the margin is there
+
+- It is open when it has something to say: beside a form, when somebody wrote a note, while one is being written, while a word is looked for, while the contents are open, while private details are looked for and as long as something is covered that was found like that, while two versions are compared, and for a scan that lies crooked. Beside a letter that is only read it is closed, and the paper has its room.
+- A highlight alone doesn't open it, or the paper would go aside under the hand that marks one line after another.
+- Whoever opens or closes it has decided. Closed, it comes back only when they ask for something that lies in it. What was open in it is closed with it.
+- The paper slides to its new place and can be turned round halfway, but everything can be used there at once. The pages keep their size, unless they fit the window or would have no room beside the margin. Then they get their size back when it goes.
+- Nothing moves while a button is held down on the paper. The margin comes when that is let go of.

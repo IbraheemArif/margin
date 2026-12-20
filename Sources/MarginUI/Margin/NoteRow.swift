@@ -25,6 +25,7 @@ struct NoteRow: View, Equatable {
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
+  @Environment(\.marginWidth) private var marginWidth
   @Environment(\.controlPose) private var pose
   @State private var isHovered = false
 
@@ -49,7 +50,7 @@ struct NoteRow: View, Equatable {
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
         .contentShape(Rectangle())
       }
-      .buttonStyle(NoteButtonStyle())
+      .buttonStyle(MarginPlainStyle(corner: 3))
       .focusEffectDisabled()
       // Only names that may be cut short need to be shown again.
       .help(note.title.count > 24 ? note.title : "")
@@ -61,11 +62,14 @@ struct NoteRow: View, Equatable {
       if let title = note.buttonTitle, !isChoosing || !note.waits {
         VStack(spacing: 4) {
           HStack(spacing: 2) {
-            if note.waits, !isActive, !isPointedAt, detail == nil {
+            if isLink {
               // With a frame around each of them a long form would be a wall of buttons.
-              Button(title, action: onButton).buttonStyle(CalmStyle()).accessibilityLabel(buttonLabel)
+              Button(title, action: onButton)
+                .buttonStyle(MarginLinkStyle(padding: 7))
+                .focusEffectDisabled()
+                .accessibilityLabel(buttonLabel)
             } else {
-              MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
+              MarginButton(title, kind: isActive ? .deep : .outlineOnMargin, size: .small, action: onButton)
                 .accessibilityLabel(buttonLabel)
             }
             if !note.others.isEmpty, detail == nil {
@@ -79,28 +83,27 @@ struct NoteRow: View, Equatable {
           }
         }
         .layoutPriority(1)
+        // On one line with what it would put there, and not with the name over that.
+        .offset(y: isLink ? 7 : 0)
       }
     }
     .padding(.leading, Measure.noteLeading)
     .padding(.trailing, NoteMeasure.trailing(of: note))
-    .frame(width: Measure.margin, height: height)
+    .frame(width: marginWidth, height: height)
     .background {
-      LinearGradient(
-        stops: [
-          .init(color: Palette.sage.opacity(0).color, location: 0),
-          .init(color: Palette.sage.color, location: Measure.noteLeading / Measure.margin),
-        ], startPoint: .leading, endPoint: .trailing
-      )
-      .padding(.vertical, -3)
-      .opacity(isActive || isChosen ? (theme.increasesContrast ? 0.2 : 0.13) : isPointedAt ? 0.06 : 0)
-      .accessibilityHidden(true)
+      if detail == nil {
+        MarginLine(isHovered: isPointedAt, isActive: isActive || isChosen)
+          .padding(.vertical, -Measure.noteSpacing / 2)
+      }
     }
     .overlay(alignment: .leading) {
       if note.waits, detail == nil, isPointedAt || isChoosing {
         ChoiceMark(isChosen: isChosen) { onChooseNote(NSEvent.modifierFlags.contains(.shift)) }
           .accessibilityLabel(Words.current.margin.choose + ", " + note.title)
+          // Clear of the ground of the note it chooses.
+          .offset(x: -2)
           .transition(.opacity)
-      } else if note.isHeld ? false : hasArrow || isActive {
+      } else if hasArrow {
         NoteArrow().offset(x: -13, y: -1).transition(.opacity)
       }
     }
@@ -134,30 +137,39 @@ struct NoteRow: View, Equatable {
 
   private var isPointedAt: Bool { isHovered || pose.contains(.hovered) }
 
+  /// What was written there, or could be, is what one reads, and the name over it is small. At the foot of the margin it
+  /// is the other way round, because the second line only says where it is.
+  private var hasValue: Bool { detail == nil && second != nil && !isPage }
+  private var isLink: Bool { hasValue && note.waits && !isActive }
+  private var isSmall: Bool { hasValue || detail == nil && note.waits }
+
   private var lines: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text(note.title)
-        .font(theme.font(.name))
-        .foregroundStyle(theme.text.color)
+        .font(theme.font(isSmall ? .second : .name))
+        .foregroundStyle((isSmall ? soft : theme.margin.text).color)
         .lineLimit(isActive || !note.waits ? 2 : 1)
         .lineSpacing(0)
         .truncationMode(.tail)
         .multilineTextAlignment(.leading)
-        .frame(minHeight: theme.line(NoteMeasure.titleLine))
+        .frame(minHeight: theme.line(hasValue ? NoteMeasure.label : NoteMeasure.titleLine))
       if let second {
         ViewThatFits(in: .horizontal) {
           Text(second)
           // When there is no room for both, the words themselves matter more than where they come from.
           Text(suggestion ?? second)
         }
-        .font(theme.font(.second).monospacedDigit())
-        // The lit ground of the active note is too bright for soft text.
-        .foregroundStyle((isActive ? theme.text : theme.softOnMargin).color)
+        .font(theme.font(hasValue ? .body : .second).monospacedDigit())
+        .foregroundStyle((note.isHeld ? theme.margin.text : soft).color)
         .lineLimit(1)
-        .frame(height: theme.line(NoteMeasure.secondLine))
+        .minimumScaleFactor(0.85)
+        .frame(height: theme.line(NoteMeasure.value))
       }
     }
   }
+
+  /// The ground of the active note is too dark for soft text.
+  private var soft: Tint { isActive || isChosen ? theme.margin.text : theme.margin.soft }
 
   private var second: String? { detail ?? note.secondLine(isActive: isActive) }
 
@@ -195,7 +207,7 @@ struct NoteCross: View {
   var body: some View {
     Button(action: action) {
       Icon(.close, size: 14)
-        .foregroundStyle(theme.softOnMargin.color)
+        .foregroundStyle(theme.margin.soft.color)
         .frame(width: Measure.press, height: Measure.press)
         .contentShape(Rectangle())
     }
@@ -225,7 +237,7 @@ private struct OtherDetails: View {
     } label: {
       Image(systemName: "chevron.down")
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
+        .foregroundStyle((isHovered ? theme.margin.text : theme.margin.link).color)
         .frame(width: 24, height: 28)
         .contentShape(Rectangle())
     }
@@ -248,9 +260,9 @@ private struct ChoiceMark: View {
   var body: some View {
     Button(action: action) {
       ZStack {
-        Circle().fill((isChosen ? Palette.cream : Palette.shade.opacity(0.12)).color)
-        Circle().strokeBorder(Palette.sage.opacity(isChosen ? 0 : 0.75).color, lineWidth: 1.3)
-        if isChosen { Icon(.done, size: 11, weight: 2.2).foregroundStyle(Palette.ink.color) }
+        Circle().fill((isChosen ? Palette.deep : Palette.paper.opacity(0.5)).color)
+        Circle().strokeBorder(theme.margin.box.opacity(isChosen ? 0 : 1).color, lineWidth: 1.3)
+        if isChosen { Icon(.done, size: 11, weight: 2.2).foregroundStyle(Palette.cream.color) }
       }
       .frame(width: 16, height: 16)
       .frame(width: Measure.noteLeading, height: 26)
@@ -258,20 +270,6 @@ private struct ChoiceMark: View {
     }
     .buttonStyle(.plain)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
-  }
-}
-
-/// A word that can be pressed, without a frame.
-private struct CalmStyle: ButtonStyle {
-  @Themed private var theme
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(theme.font(.button))
-      .foregroundStyle((configuration.isPressed ? theme.text : theme.softOnMargin).color)
-      .padding(.horizontal, MarginButton.Size.small.padding)
-      .frame(height: MarginButton.Size.small.height)
-      .contentShape(Rectangle())
   }
 }
 
@@ -283,31 +281,11 @@ private struct DeleteStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .font(theme.font(.second))
-      .foregroundStyle((isHovered || configuration.isPressed ? theme.text : theme.softOnMargin).color)
+      .foregroundStyle((isHovered || configuration.isPressed ? theme.margin.text : theme.margin.soft).color)
       .padding(.horizontal, 10)
       .frame(minHeight: 24)
       .contentShape(Rectangle())
       .onHover { isHovered = $0 }
-  }
-}
-
-private struct NoteButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    NoteButtonFace(label: configuration.label, isPressed: configuration.isPressed)
-  }
-}
-
-private struct NoteButtonFace<Label: View>: View {
-  let label: Label
-  let isPressed: Bool
-  @Environment(\.isFocused) private var isFocused
-  @Themed private var theme
-
-  var body: some View {
-    label
-      .opacity(isPressed ? 0.7 : 1)
-      .animation(isPressed ? nil : theme.animation(.press), value: isPressed)
-      .focusRing(isFocused, corner: 3, on: .green)
   }
 }
 
@@ -317,7 +295,7 @@ struct NoteArrow: View {
 
   var body: some View {
     Icon(.intoPage, size: 31, weight: theme.increasesContrast ? 1.35 : 1.05)
-      .foregroundStyle(Palette.pencilOnGreen.color)
+      .foregroundStyle(theme.margin.rust.color)
       .allowsHitTesting(false)
   }
 }

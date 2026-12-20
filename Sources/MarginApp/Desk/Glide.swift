@@ -32,7 +32,7 @@ enum Glide {
 
   /// Lets something that has its new place already come from where it was, whatever else moves it. Several of them add
   /// up, so that it can be turned round halfway.
-  static func slide(_ layer: CALayer, from distance: CGFloat, seconds: Double = Motion.slip.seconds) {
+  static func slide(_ layer: CALayer, from distance: CGFloat, seconds: Double) {
     guard abs(distance) > 0.5, !reducesMotion else { return }
     let spring = spring("position.x", seconds)
     spring.isAdditive = true
@@ -74,15 +74,20 @@ enum Glide {
     CATransaction.commit()
   }
 
-  /// Fades a view from how it is seen just now, so that it can be turned round halfway.
+  /// Fades a view from how it is seen just now, so that it can be turned round halfway. Then `done` is only called at
+  /// the end of the last one.
   static func fade(
     _ layer: CALayer, of view: NSView, from start: Float? = nil, to end: Float, seconds: Double,
     then done: @escaping @MainActor () -> Void
   ) {
     let start = start ?? layer.presentation()?.opacity ?? layer.opacity
     view.alphaValue = CGFloat(end)
+    let turn = UUID().uuidString
+    layer.setValue(turn, forKey: "fading")
     CATransaction.begin()
-    CATransaction.setCompletionBlock { MainActor.assumeIsolated { done() } }
+    CATransaction.setCompletionBlock {
+      MainActor.assumeIsolated { if layer.value(forKey: "fading") as? String == turn { done() } }
+    }
     fade(layer, from: start, to: end, seconds: seconds)
     CATransaction.commit()
   }

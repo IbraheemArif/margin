@@ -180,8 +180,8 @@ public final class DocumentModel {
   var yoursHasRoom = false
   /// Whether the pages at the left are shown.
   public internal(set) var pagesAreOpen = true
-  /// Whether someone opened or closed the margin here.
-  var marginChoice: Bool?
+  /// What someone chose about the margin here.
+  var marginRule = MarginRule()
   /// What someone chose for new texts. In everything else they look like the print beside them.
   @ObservationIgnored var textIsOwn: Set<TextChoice> = []
   /// How answers look, if somebody chose that.

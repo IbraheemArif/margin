@@ -118,6 +118,7 @@ extension WindowTests {
   func birthday() async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("b")
+      desk.scroll(0, 675, to: 500)
       desk.hand.drag(from: desk.hand.onPage(0, 270, 675), to: desk.hand.onPage(0, 330, 675))
       #expect(desk.marks().first?.blackout?.text == "9 June 1994")
       @MainActor func title() -> String? {

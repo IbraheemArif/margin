@@ -31,47 +31,6 @@ public struct BarGround: View {
   }
 }
 
-/// The strip beside the page. It is darkest where the page lies on it.
-public struct MarginGround: View {
-  private let paperTop: CGFloat?
-
-  /// - Parameter paperTop: Where the paper beside it starts, from the top of the strip. Its shadow starts there too.
-  ///   Nil leaves the paper's shadow out.
-  public init(paperTop: CGFloat? = 0) {
-    self.paperTop = paperTop
-  }
-
-  public var body: some View {
-    GeometryReader { proxy in
-      let width = max(proxy.size.width, 1)
-      LinearGradient(
-        stops: [
-          .init(color: Palette.marginEdge.color, location: 0),
-          .init(color: Palette.marginNear.color, location: 14 / width),
-          .init(color: Palette.margin.color, location: 46 / width),
-          .init(color: Palette.marginLit.color, location: 1),
-        ], startPoint: .leading, endPoint: .trailing)
-      if let paperTop {
-        let top = max(paperTop, -Self.softness)
-        LinearGradient(gradient: .falloff(Palette.shade, strength: 0.42), startPoint: .leading, endPoint: .trailing)
-          .frame(width: 52, height: max(proxy.size.height - top, 0))
-          .mask(alignment: .top) {
-            VStack(spacing: 0) {
-              LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                .frame(height: Self.softness)
-              Color.black
-            }
-          }
-          .offset(y: top)
-      }
-    }
-    .clipped()
-    .accessibilityHidden(true)
-  }
-
-  private static let softness: CGFloat = 30
-}
-
 /// Dims the window behind a sheet, and closes the sheet when it is clicked.
 public struct Veil: View {
   private let onClose: (() -> Void)?

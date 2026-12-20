@@ -14,6 +14,8 @@ extension DeskController {
 
   /// The pages that are about to go to the margin, as long as they can still be seen.
   func leavingPages(_ left: [Page]) -> [Leaving] {
+    // A closed margin is nothing to fly to, nor from.
+    guard hasMargin else { return [] }
     let held = Set(heldPages.map(\.id))
     return layout.sheets.filter { sheet in
       held.contains(sheet.id) && sheet.frame.intersects(visible)
@@ -21,14 +23,15 @@ extension DeskController {
     }.map { Leaving(id: $0.id, frame: $0.frame, image: picture(of: $0.id)) }
   }
 
-  private var highestNote: CGFloat { MarginColumn.highest(under: margin.head, paperTop: layout.paperTop) }
+  private var highestNote: CGFloat { MarginColumn.highest(under: margin.head, width: place.marginWidth) }
 
   /// - Parameter shift: How far the desk was scrolled since they were seen.
   func letLeave(_ pages: [Leaving], _ shift: CGSize) {
     for page in pages {
       guard
         let note = MarginColumn.sheetFrame(
-          of: page.id.uuidString, in: margin.notes, active: margin.active, scroll: 0, highest: highestNote)
+          of: page.id.uuidString, in: margin.notes, active: margin.active, scroll: 0, highest: highestNote,
+          width: place.marginWidth)
       else { continue }
       flights.start(
         .init(
@@ -40,10 +43,12 @@ extension DeskController {
   }
 
   func letComeBack(_ pages: [Page], from notes: [MarginNote], _ shift: CGSize) {
+    guard hasMargin else { return }
     for page in pages where !shownBefore.contains(page.id) {
       guard let sheet = sheet(of: page.id),
         let note = MarginColumn.sheetFrame(
-          of: page.id.uuidString, in: notes, active: margin.active, scroll: 0, highest: highestNote)
+          of: page.id.uuidString, in: notes, active: margin.active, scroll: 0, highest: highestNote,
+          width: place.marginWidth)
       else { continue }
       flights.start(
         .init(
