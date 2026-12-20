@@ -29,8 +29,9 @@ extension DocumentModel {
       MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
     }
     let told = toldPlaces(on: pages)
-    // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves.
-    let covered = sendingOnly == nil ? [] : packet.pages.flatMap(\.coveredWords)
+    // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
+    // the page itself is held back.
+    let covered = wordsToHide
     sending = Task { [weak self, engines] in
       if isSilent { self?.showSlipIfItTakesLonger() }
       let places = await engines.pages.placesOfHeldWords(on: pages, covered: covered) + told

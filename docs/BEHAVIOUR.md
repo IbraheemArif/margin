@@ -175,7 +175,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - *Crop* puts a frame round what is printed. It can be pulled, moved or drawn anew, for one page or for all of them. Nothing changes before *Crop* is pressed, and Escape puts the frame away.
 - What was cut off is not in the copy. Other programs only hide it. So a cropped page is a sharp picture there, with words that can be searched. *Show Whole Page* brings everything back, also in another sitting.
 - Marks move with the page. Those on what was cut off are out of sight with it: they aren't drawn, listed, counted or in a copy. *Show Whole Page* brings them back in their place, also after the page was turned, straightened or cropped once more, so what was black there is black again.
-- Words that were blacked out and then cut off are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
+- Words that were blacked out and then cut off, or on a page that is held back since, are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
 
 ## Other files of a copy
 

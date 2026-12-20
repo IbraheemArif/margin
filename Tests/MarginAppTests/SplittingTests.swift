@@ -127,4 +127,39 @@ extension WindowTests {
       #expect(rows(of: 2).isEmpty)
     }
   }
+
+  @Test("What is black on a page that is held back is looked for on the pages that go, and can be covered there")
+  func blackOnAHeldPage() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let offer = "The same is written on page 2."
+      desk.take("b")
+      hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+      #expect(hand.wait { model.message?.title == offer })
+      model.holdBack([desk.pages[0].id])
+      #expect(model.message?.title == "The same is written on page 1.", "it has another number now")
+      model.endMessage(nil)
+      model.send(aim: .save)
+      #expect(hand.wait(60) { model.sheet != .lastLook(.working) })
+      guard case .lastLook(.attention(_, let message, true)) = model.sheet else {
+        return #expect(Bool(false), "\(model.sheet as Any)")
+      }
+      #expect(message.contains("is blacked out, but page 1 still says it"), "\(message)")
+      // Going back offers to cover it there.
+      model.leaveSheet()
+      #expect(model.message?.title == "The same is written on page 1.")
+      model.answerMessage()
+      #expect(desk.pages[0].hasBlackout)
+      model.send(aim: .save)
+      #expect(hand.wait(60) { model.copyToSend != nil })
+      #expect(model.copyToSend?.report.alsoWritten.isEmpty == true)
+      model.leaveSheet()
+      // A page that is deleted for good has no say any more.
+      model.undo()
+      model.delete(pages: [try #require(model.heldPages.first).id])
+      model.send(aim: .save)
+      #expect(hand.wait(60) { model.copyToSend != nil })
+      #expect(model.copyToSend?.report.alsoWritten.isEmpty == true)
+    }
+  }
 }
