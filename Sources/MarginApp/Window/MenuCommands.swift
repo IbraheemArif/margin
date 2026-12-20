@@ -71,6 +71,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(toggleLens(_:)):
       item.state = desk.lensIsOpen ? .on : .off
       return true
+    case #selector(editWords(_:)): return model.canRewrite
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 && !model.isPaged ? .on : .off
       return true
@@ -200,6 +201,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func cropPage(_ sender: Any?) { model?.beginCropping() }
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
+  @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
   @objc func toggleGrid(_ sender: Any?) {
     model?.endTyping()
     model?.gridIsOpen.toggle()

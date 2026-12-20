@@ -81,7 +81,18 @@ extension Words {
       whiteOut: "White out",
       whiteHelp: "Like the paper around it, to write something else there",
       options: { "Options for \($0)" },
-      match: "Match", matchHelp: "Look like the print beside it: font, size and colour",
+      match: "Match",
+      findKind: "Find and black out everywhere",
+      kinds: { kindNames[$0]?.all ?? "" },
+      hidKind: { kind, count in
+        let names = kindNames[kind]
+        return count == 1
+          ? "One \(names?.one ?? "") is blacked out." : "\(count) \(names?.many ?? "") are blacked out."
+      },
+      noneOfKind: { "There are no \(kindNames[$0]?.many ?? "") in this document." },
+      lookYourself: "Look through it yourself as well. Not everything is recognised.",
+      lookingForKind: "Looking through all pages",
+      matchHelp: "Look like the print beside it: font, size and colour",
       font: "Font", ownFont: "System", moreFonts: "All Fonts", style: "Style", bold: "Bold", italic: "Italic",
       alignment: "Alignment",
       alignments: { ["left": "Left", "centre": "Centre", "right": "Right"][$0.rawValue] ?? "" },
@@ -393,7 +404,8 @@ extension Words {
       hint: "Drag onto the page, or click one, then the place.", close: "Hide Yours", signature: "Signature",
       addSignature: "Add your signature", switchHelp: "Your name, address, signature and more"),
     remarks: Remarks(
-      highlight: "Highlight", note: "Note", hint: "Write a note", write: "Write a note", delete: "Delete",
+      edit: "Edit", editWords: "Edit Words", highlight: "Highlight", note: "Note", hint: "Write a note",
+      write: "Write a note", delete: "Delete",
       menu: "Add Note", comment: "Comment", staysHere: "Notes stay on this Mac. They are never in a copy."),
     index: Index(
       contents: "Contents", marks: "Your notes", found: "Found", close: "Close",
@@ -486,3 +498,12 @@ extension Words {
     return capital ? word.prefix(1).uppercased() + word.dropFirst() : word
   }
 }
+
+private let kindNames: [PrivateKind: (all: String, one: String, many: String)] = [
+  .phone: ("Phone numbers", "phone number", "phone numbers"),
+  .email: ("Email addresses", "email address", "email addresses"),
+  .number: ("Account and ID numbers", "long number", "long numbers"),
+  .name: ("Names of people", "name", "names of people"),
+  .date: ("Dates", "date", "dates"),
+  .amount: ("Amounts of money", "amount", "amounts of money"),
+]

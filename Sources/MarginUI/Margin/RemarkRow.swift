@@ -13,6 +13,7 @@ struct RemarkRow: View, Equatable {
   let onDone: () -> Void
   let onDelete: () -> Void
   let onHighlight: () -> Void
+  let onEdit: () -> Void
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
@@ -70,6 +71,7 @@ struct RemarkRow: View, Equatable {
       HStack(spacing: 8) {
         MarginButton(words.highlight, kind: .outlineOnGreen, size: .small, action: onHighlight)
         MarginButton(words.note, kind: .outlineOnGreen, size: .small, action: onWrite)
+        MarginButton(words.edit, kind: .outlineOnGreen, size: .small, action: onEdit)
       }
     case .offer(let name):
       HStack(spacing: 8) {

@@ -9,6 +9,7 @@ public struct Tray: View {
   private let signature: [InkStroke]?
   @Binding private var options: ToolOptions
   private let onSignature: () -> Void
+  private let onKind: (PrivateKind) -> Void
   private let onChoose: (TrayTool) -> Void
 
   @Themed private var theme
@@ -24,7 +25,8 @@ public struct Tray: View {
   public init(
     chosen: TrayTool?, styled: TrayTool?, options: Binding<ToolOptions>, swatches: [Swatch] = Swatch.standard,
     shown: Set<DrawOption> = Set(DrawOption.allCases), signature: [InkStroke]? = nil,
-    onSignature: @escaping () -> Void = {}, onChoose: @escaping (TrayTool) -> Void
+    onSignature: @escaping () -> Void = {}, onKind: @escaping (PrivateKind) -> Void = { _ in },
+    onChoose: @escaping (TrayTool) -> Void
   ) {
     self.chosen = chosen
     self.styled = styled
@@ -33,6 +35,7 @@ public struct Tray: View {
     self.shown = shown
     self.signature = signature
     self.onSignature = onSignature
+    self.onKind = onKind
     self.onChoose = onChoose
   }
 
@@ -68,7 +71,7 @@ public struct Tray: View {
             if let styled, styled.hasOptions {
               OptionStrip(
                 tool: styled, options: $options, swatches: swatches, shown: shown, signature: signature,
-                onSignature: onSignature
+                onSignature: onSignature, onKind: onKind
               )
               .answersToPointer()
               .transition(theme.arrival(y: 10))

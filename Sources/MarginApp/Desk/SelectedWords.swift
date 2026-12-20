@@ -135,6 +135,9 @@ extension DeskController {
     }
     items.add(words.highlight) { [weak self] in self?.model.highlightSelectedWords() }
     items.add(Words.current.remarks.menu) { [weak self] in self?.model.remarkOnSelectedWords() }
+    if model.canRewrite {
+      items.add(Words.current.remarks.editWords) { [weak self] in self?.model.rewriteSelectedWords() }
+    }
     items.addItem(.separator())
     menu.insert(items)
   }

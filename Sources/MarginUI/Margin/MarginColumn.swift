@@ -9,12 +9,16 @@ public struct RemarkActions {
   var onDone: () -> Void
   var onDelete: (MarginNote.ID) -> Void
   var onHighlight: () -> Void
+  /// Changes the words themselves.
+  var onEdit: () -> Void
 
   public init(
     onGround: @escaping (CGFloat) -> Void = { _ in }, onWrite: @escaping (MarginNote.ID) -> Void = { _ in },
     onType: @escaping (String) -> Void = { _ in }, onDone: @escaping () -> Void = {},
-    onDelete: @escaping (MarginNote.ID) -> Void = { _ in }, onHighlight: @escaping () -> Void = {}
+    onDelete: @escaping (MarginNote.ID) -> Void = { _ in }, onHighlight: @escaping () -> Void = {},
+    onEdit: @escaping () -> Void = {}
   ) {
+    self.onEdit = onEdit
     self.onGround = onGround
     self.onWrite = onWrite
     self.onType = onType
@@ -187,7 +191,7 @@ public struct MarginColumn: View {
           RemarkRow(
             note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
             onWrite: { remarks.onWrite(note.id) }, onType: { remarks.onType($0) }, onDone: remarks.onDone,
-            onDelete: { act(remarks.onDelete, note.id) }, onHighlight: remarks.onHighlight,
+            onDelete: { act(remarks.onDelete, note.id) }, onHighlight: remarks.onHighlight, onEdit: remarks.onEdit,
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()

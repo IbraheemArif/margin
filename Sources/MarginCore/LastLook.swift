@@ -91,7 +91,7 @@ public enum LastLook {
         autoreleasepool {
           lookers[place].look(
             at: start + place, for: request, held: held, left: left, missed: missed,
-            isPictures: base.isPictures || request.pages[start + place].isTrimmed)
+            isPictures: base.isPictures || request.pages[start + place].isPictureInCopy)
         }
       }
       for looker in lookers.prefix(group.count) {

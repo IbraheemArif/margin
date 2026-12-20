@@ -119,6 +119,7 @@ extension DocumentModel {
     if let seen, seen.note?.text.contains(where: { !$0.isWhitespace }) == false {
       change { $0.delete(marks: [seen.id], during: gesture) }
     }
+    endRewriting()
     desk?.handChanged()
   }
 }

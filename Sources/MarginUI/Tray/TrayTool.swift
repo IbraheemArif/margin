@@ -196,6 +196,11 @@ public enum BlackOutMode: String, CaseIterable, Identifiable, Sendable {
   public var id: Self { self }
 }
 
+/// What people often have to hold back, all over a document.
+public enum PrivateKind: String, CaseIterable, Sendable {
+  case phone, email, number, name, date, amount
+}
+
 /// What is seen in the place of something that was covered.
 public enum CoverColour: String, CaseIterable, Identifiable, Sendable {
   case black

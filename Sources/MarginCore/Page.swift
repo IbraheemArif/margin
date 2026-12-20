@@ -93,7 +93,10 @@ public struct Page: Identifiable, Sendable {
   /// the ones used here.
   public var fromFile: CGAffineTransform { sheet.fromFile }
 
-  public var hasBlackout: Bool { marks.contains { $0.cover != nil } }
+  public var hasBlackout: Bool { marks.contains(where: \.isBlackout) }
+  /// Whether it goes into a copy as a picture even if the others don't, because something is gone from it that a file
+  /// would only hide: what was cropped, or what was there before it was whited out.
+  public var isPictureInCopy: Bool { isTrimmed || marks.contains { $0.cover != nil } }
   public var blackoutCount: Int { marks.count(where: \.isBlackout) }
 
   // MARK: Finding marks

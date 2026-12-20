@@ -153,6 +153,9 @@ public struct Words: Sendable {
 
   /// What someone writes in the margin.
   public struct Remarks: Sendable {
+    /// Changes the printed words themselves.
+    public var edit: String
+    public var editWords: String
     public var highlight: String
     public var note: String
     public var hint: String
@@ -308,6 +311,13 @@ public struct Words: Sendable {
     public var options: @Sendable (_ tool: String) -> String
     /// Typed words look like the print beside them.
     public var match: String
+    /// Opens the list of what can be blacked out everywhere at once.
+    public var findKind: String
+    public var kinds: @Sendable (PrivateKind) -> String
+    public var hidKind: @Sendable (PrivateKind, _ count: Int) -> String
+    public var noneOfKind: @Sendable (PrivateKind) -> String
+    public var lookYourself: String
+    public var lookingForKind: String
     public var matchHelp: String
     public var font: String
     /// The one the Mac itself writes with.

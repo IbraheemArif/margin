@@ -120,6 +120,8 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false
   /// While someone decides what is kept of a page.
   var cropping: CropFrame?
+  /// Printed words that were made editable, until typing ends.
+  @ObservationIgnored var rewriting: Rewriting?
   /// How many pages lie side by side.
   public internal(set) var columns = 1
   /// One page has the window for itself, and the next one takes its place.
@@ -133,6 +135,7 @@ public final class DocumentModel {
   /// Pages that lean, as they looked when that was seen.
   var crooked: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var straightening: Task<Void, Never>?
+  @ObservationIgnored var hidingKind: Task<Void, Never>?
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
@@ -474,6 +477,7 @@ public final class DocumentModel {
     finding?.cancel()
     texts.stop()
     straightening?.cancel()
+    hidingKind?.cancel()
     sending?.cancel()
     recognising?.cancel()
     endTyping()

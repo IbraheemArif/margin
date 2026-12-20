@@ -152,6 +152,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A text box can have any font of this Mac, be bold or slanted, stand left, centred or right, and have a ground behind it. Each of these is a step of its own for undo. What was chosen for a new text is meant for the next one too, and everything that wasn't chosen goes on matching the page.
 - A line, an arrow, a box, a circle, a star, a hexagon and a speech bubble can be dashed, and closed ones can be filled. The tip of an arrow is always whole. A shape that is filled is taken anywhere inside, and one that isn't only by its line.
 
+- Printed words can be changed: *Edit* beside words that are selected takes the whole lines they stand on, and the same words can be typed on in their place, font and size. Whoever changes nothing has done nothing. The old words are gone from the copy.
+
 ## Cropping
 
 - *Crop* puts a frame round what is printed. It can be pulled, moved or drawn anew, for one page or for all of them. Nothing changes before *Crop* is pressed, and Escape puts the frame away.

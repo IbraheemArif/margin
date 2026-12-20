@@ -9,6 +9,7 @@ struct OptionStrip: View {
   /// The one that is used next, if any is kept.
   var signature: [InkStroke]?
   var onSignature: () -> Void = {}
+  var onKind: (PrivateKind) -> Void = { _ in }
   @Themed private var theme
 
   var body: some View {
@@ -150,6 +151,10 @@ struct OptionStrip: View {
         OptionLabel(text: words.area)
       }
       .fixedSize()
+    }
+    OptionDivider()
+    MenuButton(name: words.findKind, symbol: "text.magnifyingglass") {
+      PrivateKind.allCases.map { kind in .choice(words.kinds(kind), isOn: false) { onKind(kind) } }
     }
     OptionDivider()
     OptionGroup(name: words.coverColour) {

@@ -178,6 +178,25 @@ public struct PrintedText: Sendable {
     return letters.lowerBound..<letters.upperBound - 1
   }
 
+  /// The whole lines that some letters stand on, from the top down.
+  public func lines(touching letters: Range<Int>) -> [Range<Int>] {
+    var lines: [Range<Int>] = []
+    var index = letters.lowerBound
+    while index < max(letters.upperBound, letters.lowerBound + 1), lines.count < 200 {
+      let line = line(around: index)
+      guard !line.isEmpty else { break }
+      lines.append(line)
+      index = line.upperBound + 1
+    }
+    return lines
+  }
+
+  /// Whether two lines that follow each other belong to different paragraphs.
+  public func isBroken(between line: Range<Int>, and next: Range<Int>) -> Bool {
+    let part = (text as NSString).substring(with: NSRange(line.upperBound..<max(next.lowerBound, line.upperBound)))
+    return part.contains(where: \.isNewline)
+  }
+
   /// The place a line further up or down that is nearest to where a letter stands.
   public func index(from index: Int, up: Bool) -> Int {
     let line = line(around: index)

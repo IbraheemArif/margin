@@ -202,4 +202,47 @@ extension WindowTests {
     let text = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
     #expect(text.contains("Wide words here") && text.contains("short"))
   }
+
+  @Test("Printed words can be changed in their place, and come back as they were if nobody changes them")
+  func rewriting() async throws {
+    var copy = Data()
+    try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      hand.drag(from: hand.onPage(0, 90, 792 - 604), to: hand.onPage(0, 180, 792 - 604))
+      #expect(model.canRewrite)
+      hand.settle(0.3)
+      #expect(hand.press("Edit"))
+      #expect(model.typedText == "The tenant pays the rent on the first day of month 2")
+      let note = try #require(model.typedNote)
+      #expect(note.look?.font == "Georgia" && abs(note.size - 11) < 0.1)
+      // It stands where the print stood, to a fraction of a point.
+      let words = model.texts.words(on: page).filter { abs($0.area.midY - 603) < 8 }
+      let old = words.map(\.area).reduce(CGRect.null) { $0.union($1) }
+      let new = note.letterPlaces.areas(of: 0..<note.text.utf16.count).reduce(CGRect.null) { $0.union($1) }
+      #expect(
+        abs(old.minX - new.minX) < 0.6 && abs(old.maxX - new.maxX) < 1.5 && abs(old.minY - new.minY) < 1,
+        "\(old) \(new)")
+      hand.press(.escape)
+      #expect(model.packet.pages[0].marks.isEmpty, "nothing was changed, so nothing was done")
+
+      hand.drag(from: hand.onPage(0, 90, 792 - 604), to: hand.onPage(0, 180, 792 - 604))
+      hand.command("e", .shift)
+      hand.command("a")
+      hand.type("The owner pays the rent for month 2")
+      hand.press(.escape)
+      #expect(model.packet.pages[0].marks.count == 2 && model.packet.pages[0].marks[0].cover?.paper != nil)
+      copy = try Export.data(for: model.packet.pages, searchableWith: VisionReader())
+      _ = try CheckedCopy.make(of: model.packet.pages)
+
+      // Two lines stay two lines, as far from each other as before.
+      hand.drag(from: hand.onPage(0, 90, 792 - 544), to: hand.onPage(0, 180, 792 - 524))
+      model.rewriteSelectedWords()
+      #expect(model.typedText.split(separator: "\n").count == 2 || model.typedText.contains("month 5 The"))
+      #expect(abs((model.typedNote?.pitch ?? 0) - 20) < 0.5)
+      hand.press(.escape)
+    }
+    let text = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
+    #expect(text.contains("owner pays") && !text.contains("first day of month 2"), "\(text)")
+  }
 }

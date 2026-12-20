@@ -33,14 +33,16 @@ import Testing
     let paper = packet.pages[0].paperColour(around: Self.area)
     #expect(abs(Int(paper.red) - 230) <= 3 && abs(Int(paper.blue) - 224) <= 3, "\(paper)")
     try packet.add(.whiteOut(Self.area, paper: paper), to: packet.pages[0].id)
-    #expect(Export.isPicturesOnly(packet.pages), "under a drawing the words would still be in the file")
+    #expect(
+      packet.pages[0].isPictureInCopy && !Export.isPicturesOnly(packet.pages),
+      "under a drawing the words would still be in the file")
     #expect(packet.heldBack.isEmpty && packet.pages[0].blackoutCount == 0)
 
     let copy = try Export.data(for: packet.pages)
     let page = try #require(PDFDocument(data: copy)?.page(at: 0))
     #expect(page.string?.contains("555") != true && copy.range(of: Data("5550104728".utf8)) == nil)
     let report = try LastLook.report(on: copy, for: .init(pages: packet.pages))
-    #expect(report.blackAreas == 0 && report.isPictures)
+    #expect(report.blackAreas == 0 && !report.isPictures)
     // Nothing darker than the paper is left where the number was.
     let picture = page.thumbnail(of: CGSize(width: 800, height: 1200), for: .mediaBox)
     let bitmap = try #require(picture.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))

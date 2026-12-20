@@ -155,7 +155,8 @@ struct MarginPart: View {
           default: break
           }
         },
-        onHighlight: { model.highlightSelectedWords() }),
+        onHighlight: { model.highlightSelectedWords() },
+        onEdit: { model.rewriteSelectedWords() }),
       onHead: { model.openIndex(.contents) }, onOffer: { model.take($0) }
     )
     .overlay(alignment: .topLeading) {
@@ -218,7 +219,7 @@ struct TrayPart: View {
       } set: {
         model.setOptions($0)
       }, swatches: model.swatches, shown: model.shownOptions, signature: model.nextSignature,
-      onSignature: { model.askForSignature() }
+      onSignature: { model.askForSignature() }, onKind: { model.blackOutAll($0) }
     ) { tool in
       // A second press puts it down again, but not the second one of a double click.
       if !press.isSecond(on: tool) { model.choose(tool == model.tool ? nil : tool) }
