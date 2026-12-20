@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import MarginCore
 import PDFKit
+import os
 
 /// Words that were put on a page in another program: in its fields, or typed over the print. They can be seen and are
 /// in a copy like everything else, but a PDF doesn't count them to the text of the page.
@@ -14,7 +15,27 @@ enum FieldWords {
     let text: String
   }
 
+  /// What was read last. Find asks for every page with every letter that is typed.
+  private struct Known: Sendable {
+    let look: Page.Look
+    weak let file: SourceFile?
+    let words: [PageWord]
+  }
+  private static let known = OSAllocatedUnfairLock(initialState: [Page.ID: Known]())
+  private static let mostKnown = 800
+
   static func on(_ page: Page) -> [PageWord] {
+    guard let file = page.source?.file else { return [] }
+    if let known = known.withLock({ $0[page.id] }), known.look == page.look, known.file === file { return known.words }
+    let words = read(page)
+    known.withLock { known in
+      if known.count >= mostKnown { known = [:] }
+      known[page.id] = Known(look: page.look, file: file, words: words)
+    }
+    return words
+  }
+
+  private static func read(_ page: Page) -> [PageWord] {
     let fields = fields(on: page)
     guard !fields.isEmpty else { return [] }
     let (words, printed) = (drawnWords(on: page), printedWords(on: page))
