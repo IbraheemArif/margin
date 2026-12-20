@@ -391,6 +391,8 @@ public struct Words: Sendable {
     public var save: String
     public var saveForLater: String
     public var savedForLater: String
+    /// As many as can be saved of one kind.
+    public var savedIsFull: @Sendable (_ most: Int) -> String
     public var others: String
     public var editDetails: String
     public var fillInAll: @Sendable (_ count: Int) -> String

@@ -42,7 +42,13 @@ public final class Person {
   static let mostOfAKind = 12
 
   func isSaved(_ value: String, as kind: DetailKind) -> Bool {
-    values(for: kind).contains { $0.caseInsensitiveCompare(value) == .orderedSame }
+    values(for: kind).contains { Self.same($0, value) }
+  }
+
+  /// Whether it is the same, however it is broken into lines.
+  private static func same(_ a: String, _ b: String) -> Bool {
+    func words(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    return words(a).caseInsensitiveCompare(words(b)) == .orderedSame
   }
 
   /// What can be offered for a kind, the likeliest first. The parts of a name come from the names.
@@ -63,16 +69,23 @@ public final class Person {
     return values
   }
 
-  /// Saves one more, which is then the first to be offered.
-  func save(_ value: String, as kind: DetailKind) {
-    guard !value.isEmpty, !isSaved(value, as: kind) else { return }
-    every[kind] = Array(([value] + (every[kind] ?? []).filter { !$0.isEmpty }).prefix(Self.mostOfAKind))
+  /// Saves one more, which is then the first to be offered. Returns false if there are as many as can be saved. Letting
+  /// go of one is up to the person.
+  @discardableResult
+  func save(_ value: String, as kind: DetailKind) -> Bool {
+    guard !value.isEmpty, !isSaved(value, as: kind) else { return true }
+    let others = (every[kind] ?? []).filter { !$0.isEmpty }
+    guard others.count < Self.mostOfAKind else { return false }
+    every[kind] = [value] + others
     keepSoon()
+    return true
   }
 
   /// The one used last is offered first the next time.
   func prefer(_ value: String, as kind: DetailKind) {
-    guard var values = every[kind], let index = values.firstIndex(of: value), index > 0 else { return }
+    guard var values = every[kind], let index = values.firstIndex(where: { Self.same($0, value) }), index > 0 else {
+      return
+    }
     values.insert(values.remove(at: index), at: 0)
     every[kind] = values
     keepSoon()

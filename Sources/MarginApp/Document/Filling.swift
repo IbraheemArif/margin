@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 import Foundation
 import MarginCore
 import MarginUI
@@ -317,7 +317,7 @@ extension DocumentModel {
   func suggestions(for blank: FormBlank, at place: BlankPlace) -> [String] {
     guard blank.date == nil, let kind = blank.detail else { return [] }
     let typed = answer(in: place)?.answer?.value ?? ""
-    return person.values(for: kind).filter {
+    return person.values(for: kind).map(blank.inItsLines).filter {
       $0 != typed && $0.lowercased().hasPrefix(typed.lowercased()) && hasRoom(for: $0, in: place)
     }
   }
@@ -325,7 +325,7 @@ extension DocumentModel {
   /// What is typed in the blank in hand, if it could be saved for other forms and isn't yet.
   func savable(for blank: FormBlank, at place: BlankPlace) -> String? {
     guard activeBlank == place, let kind = blank.detail, kind != .cityAndPostcode,
-      let typed = answer(in: place)?.answer?.value.trimmingCharacters(in: .whitespaces), typed.count > 1,
+      let typed = answer(in: place)?.answer?.value.trimmingCharacters(in: .whitespacesAndNewlines), typed.count > 1,
       !person.isSaved(typed, as: kind)
     else { return nil }
     return typed
@@ -334,8 +334,14 @@ extension DocumentModel {
   func save(at place: BlankPlace) {
     guard let blank = blank(at: place), let kind = blank.detail, let value = savable(for: blank, at: place)
     else { return }
-    person.save(value, as: kind)
-    say(Words.current.margin.savedForLater, id: "saved")
+    let words = Words.current.margin
+    if person.save(value, as: kind) {
+      say(words.savedForLater, id: "saved")
+    } else {
+      say(words.savedIsFull(Person.mostOfAKind), id: "saved", button: words.editDetails) {
+        NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil)
+      }
+    }
     desk?.handChanged()
   }
 

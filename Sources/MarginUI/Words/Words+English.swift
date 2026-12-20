@@ -131,6 +131,7 @@ extension Words {
       save: "Save",
       saveForLater: "Save it for other forms?",
       savedForLater: "Saved. You’ll be offered it on other forms.",
+      savedIsFull: { "You have saved \($0) of these. Delete one to save another." },
       others: "Others you saved",
       editDetails: "Edit your details…",
       fillInAll: { "Fill in all \($0)" },
