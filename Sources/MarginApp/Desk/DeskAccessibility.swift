@@ -101,11 +101,7 @@ final class DeskAccessibility {
         },
         // What is printed on the page, so that it can be read as well as worked on.
         value: { [unowned self] in
-          guard let (file, index) = self.model.page(id)?.source else { return nil }
-          let words = file.withPage(index) { $0.string ?? "" } ?? ""
-          guard words.isEmpty, let page = self.model.page(id) else { return words }
-          // A scan, once it has been read.
-          return self.model.texts.words(on: page).map(\.text).joined(separator: " ")
+          self.model.page(id).flatMap(self.words(on:))
         },
         children: { [unowned self] in self.parts(of: id) },
         press: { [unowned self] in
@@ -113,6 +109,15 @@ final class DeskAccessibility {
           self.model.go(to: id)
           return true
         }), in: desk.view)
+  }
+
+  /// What can be read on a page, without what is covered or cut off: nobody else sees that either.
+  private func words(on page: Page) -> String? {
+    if let text = model.texts.text(on: page) { return text.text(of: 0..<text.count, except: page.blackAreas) }
+    // A scan is heard once it has been read, and so is a page with something covered.
+    model.texts.read(page)
+    guard page.blackAreas.isEmpty, !page.isTrimmed, let (file, index) = page.source else { return nil }
+    return file.withPage(index) { $0.string ?? "" }
   }
 
   /// Something that was saved goes onto the page that was pressed, where one can see it.

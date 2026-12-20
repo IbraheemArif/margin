@@ -39,11 +39,15 @@ struct PrivateKinds {
     onPage: @Sendable (Int) -> Void = { _ in }
   ) async throws -> [PrivatePlace] {
     var read: [(page: Page.ID, pieces: [Piece])] = []
+    var turns: [Page.ID: CGAffineTransform] = [:]
     for (number, page) in pages.enumerated() {
       try Task.checkCancellation()
       onPage(number)
       let words = (try? await reader.words(on: page)) ?? []
-      read.append((page.id, Piece.pieces(of: words)))
+      // On a page that lies on its side lines run up or down. They are looked through as if it stood upright.
+      let upright = words.upright
+      if !upright.isIdentity { turns[page.id] = upright.inverted() }
+      read.append((page.id, Piece.pieces(of: upright.isIdentity ? words : words.applying(upright))))
     }
     try Task.checkCancellation()
     let typedKnown = typed.compactMap { item in item.kind.map { Known(kind: $0, text: item.text) } }
@@ -67,6 +71,10 @@ struct PrivateKinds {
         found += piece.words.privatePlaces(ranges, on: page)
       }
       found += try finder.acrossLines(pieces, on: page)
+    }
+    for index in found.indices {
+      guard let back = turns[found[index].place.page] else { continue }
+      found[index].place.areas = found[index].place.areas.map { $0.applying(back) }
     }
     for item in typed {
       try Task.checkCancellation()
@@ -542,5 +550,30 @@ private final class KnownWords {
     let letters = text as NSString
     // Both, because ß and SS are the same, and so are the two small sigmas.
     return Set(PrivateKinds.matches(word, in: text).map { letters.substring(with: $0).lowercased().uppercased() })
+  }
+}
+
+extension [PageWord] {
+  /// Turns them so that most lines run from left to right.
+  fileprivate var upright: CGAffineTransform {
+    var ways = [0, 0, 0, 0]
+    for (a, b) in zip(self, dropFirst()) where a.line == b.line {
+      let (across, up) = (b.area.midX - a.area.midX, b.area.midY - a.area.midY)
+      ways[abs(across) >= abs(up) ? across >= 0 ? 0 : 2 : up >= 0 ? 1 : 3] += 1
+    }
+    return switch ways.indices.max(by: { (ways[$0], $1) < (ways[$1], $0) }) ?? 0 {
+    case 1: CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 0)
+    case 2: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: 0, ty: 0)
+    case 3: CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)
+    default: .identity
+    }
+  }
+
+  fileprivate func applying(_ turn: CGAffineTransform) -> [PageWord] {
+    map { word in
+      var word = word
+      word.area = word.area.applying(turn)
+      return word
+    }
   }
 }

@@ -1,0 +1,94 @@
+import AppKit
+import DeskKit
+import MarginCore
+import MarginUI
+import PDFKit
+import Testing
+
+@testable import MarginApp
+
+// What is private, wherever on a page it stands.
+
+extension WindowTests {
+  @Test("After private details were covered the margin goes on saying that the pages want to be read once more")
+  func readItOnceMore() async throws {
+    try await Desk.work(.agreement) { desk in
+      let model = desk.model
+      model.beginHiding()
+      desk.hand.wait(20) { model.hiding?.progress == nil }
+      let count = try #require(model.hiding?.covered.count)
+      model.hideWhatWasFound()
+      #expect(model.message?.detail == Words.current.hiding.readAgain)
+      desk.hand.press(.escape)
+      #expect(model.message == nil)
+      #expect(model.head.detail == "\(count) details held back. Read it again.")
+      model.undo()
+      // What somebody covered by hand was looked at.
+      model.blackOut([Cover(area: CGRect(x: 60, y: 700, width: 80, height: 20))], on: desk.pages[0].id)
+      #expect(model.head.detail == "One detail is held back.")
+    }
+  }
+
+  @Test("What was typed into a PDF elsewhere is found, offered and covered like print, and not read aloud under black")
+  func wordsInFields() async throws {
+    try await Desk.work(.nothing) { desk in
+      let paper = try #require(PDFDocument(data: Papers.agreement()))
+      for (index, turn) in [(0, 0), (1, 90)] {
+        let page = try #require(paper.page(at: index))
+        page.rotation = turn
+        let field = PDFAnnotation(
+          bounds: CGRect(x: 60, y: 400, width: 200, height: 22), forType: .widget, withProperties: nil)
+        (field.widgetFieldType, field.fieldName, field.widgetStringValue) = (
+          .text, "who \(index)", "Passport 5550104728"
+        )
+        page.addAnnotation(field)
+        let note = PDFAnnotation(
+          bounds: CGRect(x: 300, y: 400, width: 200, height: 22), forType: .freeText, withProperties: nil)
+        (note.contents, note.font) = ("olive.penn@example.com", .systemFont(ofSize: 12))
+        page.addAnnotation(note)
+      }
+      let file = try desk.files.add(try #require(paper.dataRepresentation()), named: "Fields.pdf")
+      #expect(desk.hand.open(file))
+      let model = desk.model
+      model.beginHiding()
+      desk.hand.wait(20) { model.hiding?.progress == nil }
+      let found = try #require(model.hiding).covered
+      for page in desk.pages.prefix(2) {
+        for (text, x) in [("5550104728", 60.0), ("olive.penn@example.com", 300)] {
+          let field = CGRect(x: x, y: 400, width: 200, height: 22).applying(page.fromFile).insetBy(dx: -4, dy: -4)
+          let isFound = found.contains { item in
+            item.place.page == page.id && item.place.text.contains(text) && item.place.areas.allSatisfy(field.contains)
+          }
+          #expect(isFound, "\(text)")
+        }
+        // Names are found as well where the lines run from top to bottom.
+        #expect(found.contains { $0.place.page == page.id && $0.place.text == "Nora Ellis" })
+        #expect(!found.contains { $0.place.text.contains("Whitlock Nora") })
+      }
+      model.hideWhatWasFound()
+      desk.hand.wait { !desk.desk.wordsAreMissing }
+      let heard = desk.desk.accessibility.elements[0].accessibilityValue() as? String ?? ""
+      #expect(heard.contains("Rental agreement") && !heard.contains("5550104728") && !heard.contains("penn@"))
+      model.undo()
+
+      // The number is printed on page 1, and stands in a field of both.
+      model.blackOut(
+        [Cover(area: CGRect(x: 60, y: 100, width: 160, height: 26), text: "5550104728")], on: desk.pages[0].id)
+      #expect(desk.hand.wait { model.isSaid(SameElsewhere.id) })
+      let places = model.offers.flatMap(\.places).map(\.place)
+      #expect(
+        places.count(where: { $0.page == desk.pages[0].id }) >= 2 && places.contains { $0.page == desk.pages[1].id })
+    }
+  }
+
+  @Test("Black that is pasted on a page before its words were read learns what it covers")
+  func pastedBeforeReading() async throws {
+    try await Desk.report(60) { desk in
+      let page = desk.pages[55]
+      #expect(desk.model.texts.text(on: page) == nil)
+      desk.model.currentPage = page.id
+      desk.model.paste([.blackout(CGRect(x: 40, y: 400, width: 500, height: 300))])
+      #expect(desk.hand.wait { desk.marks(55).first?.blackout?.text?.isEmpty == false })
+    }
+  }
+}
