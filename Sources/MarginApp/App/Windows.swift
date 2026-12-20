@@ -60,9 +60,8 @@ public final class Windows {
     }
     controller.onOpenElsewhere = { [weak self] id in self?.comeForward(id) ?? false }
     controller.onForget = { [weak self] in try await self?.forget($0) }
-    controller.isOpenSomewhere = { [weak self] file in
-      self?.all.contains { $0.shows(file) || $0.model?.packet.isOriginal(file) == true } ?? false
-    }
+    controller.onPractice = { [weak self] window in self?.openPractice(in: window) }
+    controller.isOpenSomewhere = { [weak self] in self?.isOpen($0) ?? false }
     controller.onNewTab = { [weak self] in self?.make() }
     controller.state.recents = recents.papers
     all.append(controller)
@@ -97,6 +96,24 @@ public final class Windows {
       }
       free(preferred).open(url)
     }
+  }
+
+  /// Opens the made-up form, which is written first if nobody has asked for it before.
+  func openPractice(in preferred: DocumentWindowController? = nil) {
+    let form = engines.practice
+    do {
+      try form.writeIfMissing()
+      open([form.file], in: preferred)
+    } catch {
+      let window = preferred ?? front ?? showEmpty()
+      window.state.unsayOpening()
+      window.state.say(.notOpened(form.file, error))
+    }
+  }
+
+  /// Whether a file is open in any window, or was added to what is open there.
+  private func isOpen(_ file: URL) -> Bool {
+    all.contains { $0.shows(file) || $0.model?.packet.isOriginal(file) == true }
   }
 
   /// Opens the first file, and adds the others at its end. One that can't be opened is left out and named, so that the
@@ -258,6 +275,10 @@ public final class Windows {
     person.wereForgotten()
     recents.wereForgotten()
     await recents.update()
+    // Where nothing was kept of it, the window that shows it has stayed, and so does the file under it.
+    if !isOpen(engines.practice.file) {
+      do { try engines.practice.delete() } catch { throw left ?? .partlyForgotten(error, goesOn: false) }
+    }
     if let left { throw left }
   }
 }

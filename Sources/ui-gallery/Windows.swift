@@ -140,8 +140,8 @@ struct Stages {
 
   func emptyWindow(_ recents: [RecentDocument], isTarget: Bool = false) -> EmptyWindow {
     EmptyWindow(
-      recents: recents, accepts: [.pdf, .image], isTarget: isTarget, onOpen: {}, onOpenRecent: { _ in },
-      onDrop: { _ in true })
+      recents: recents, accepts: [.pdf, .image], isTarget: isTarget, onOpen: {}, onPractice: {},
+      onOpenRecent: { _ in }, onDrop: { _ in true })
   }
 
   var recents: [RecentDocument] {

@@ -25,6 +25,7 @@ public struct EmptyWindow: View {
   private let recents: [RecentDocument]
   private let accepts: [UTType]
   private let onOpen: () -> Void
+  private let onPractice: () -> Void
   private let onOpenRecent: (RecentDocument.ID) -> Void
   private let onDrop: ([NSItemProvider]) -> Bool
 
@@ -34,23 +35,27 @@ public struct EmptyWindow: View {
   /// - Parameters:
   ///   - recents: The last one opened first. Three are shown.
   ///   - accepts: The kinds of file that can be dropped.
+  ///   - onPractice: Opens the made-up form. It is offered only as long as there are no recent documents.
   ///   - onDrop: Return false to refuse.
   public init(
-    recents: [RecentDocument], accepts: [UTType], onOpen: @escaping () -> Void,
+    recents: [RecentDocument], accepts: [UTType], onOpen: @escaping () -> Void, onPractice: @escaping () -> Void,
     onOpenRecent: @escaping (RecentDocument.ID) -> Void, onDrop: @escaping ([NSItemProvider]) -> Bool
   ) {
     self.init(
-      recents: recents, accepts: accepts, isTarget: false, onOpen: onOpen, onOpenRecent: onOpenRecent, onDrop: onDrop)
+      recents: recents, accepts: accepts, isTarget: false, onOpen: onOpen, onPractice: onPractice,
+      onOpenRecent: onOpenRecent, onDrop: onDrop)
   }
 
   /// Can start as if a file were held over it, for the gallery.
   package init(
     recents: [RecentDocument], accepts: [UTType], isTarget: Bool, onOpen: @escaping () -> Void,
-    onOpenRecent: @escaping (RecentDocument.ID) -> Void, onDrop: @escaping ([NSItemProvider]) -> Bool
+    onPractice: @escaping () -> Void, onOpenRecent: @escaping (RecentDocument.ID) -> Void,
+    onDrop: @escaping ([NSItemProvider]) -> Bool
   ) {
     self.recents = Array(recents.prefix(3))
     self.accepts = accepts
     self.onOpen = onOpen
+    self.onPractice = onPractice
     self.onOpenRecent = onOpenRecent
     self.onDrop = onDrop
     _isTarget = State(initialValue: isTarget)
@@ -129,6 +134,14 @@ public struct EmptyWindow: View {
       .padding(.top, max(20, (30 * layout.scale).rounded()))
       .padding(.leading, 4 * layout.scale)
       .opacity(isTarget ? 0.4 : 1)
+      if recents.isEmpty {
+        Button(words.practice, action: onPractice)
+          .buttonStyle(QuietLineStyle())
+          .focusEffectDisabled()
+          .padding(.top, 22 - theme.roomAroundLine)
+          .padding(.leading, 4 * layout.scale)
+          .opacity(isTarget ? 0.4 : 1)
+      }
     }
   }
 
@@ -150,6 +163,46 @@ private struct OpenButton: View {
     MarginButton(
       title, kind: .cream, size: .opening, key: .main, casts: [CastShadow(y: 6, blur: 18, strength: 0.45)],
       action: action)
+  }
+}
+
+extension Theme {
+  /// What a line of words needs over and under it, so that it is high enough to hit.
+  fileprivate var roomAroundLine: CGFloat { max(0, (Measure.hit - line(16)) / 2) }
+}
+
+/// A line of words that can be pressed, and has no ground of its own.
+private struct QuietLineStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    QuietLineFace(label: configuration.label, isPressed: configuration.isPressed)
+  }
+}
+
+private struct QuietLineFace<Label: View>: View {
+  let label: Label
+  let isPressed: Bool
+
+  @Themed private var theme
+  @Environment(\.isFocused) private var isFocused
+  @Environment(\.controlPose) private var pose
+  @State private var isHovered = false
+
+  var body: some View {
+    let pressed = isPressed || pose.contains(.pressed)
+    let hovered = isHovered || pose.contains(.hovered)
+    label
+      .font(.system(size: 13 * theme.textScale))
+      .foregroundStyle((pressed ? theme.faint : hovered ? theme.text : theme.soft).color)
+      .lineLimit(1)
+      .fixedSize()
+      .frame(height: theme.line(16))
+      .focusRing(isFocused || pose.contains(.focused), corner: Corner.small, on: .green)
+      // Room of its own, because a button doesn't answer beyond its frame.
+      .padding(.vertical, theme.roomAroundLine)
+      .contentShape(Rectangle())
+      .onHover { isHovered = $0 }
+      .animation(theme.animation(.hover), value: hovered)
+      .animation(pressed ? nil : theme.animation(.press), value: pressed)
   }
 }
 

@@ -33,6 +33,13 @@ private var words: Words.Keeping { Words.current.keeping }
 extension Notice {
   init(_ message: MarginMessage) { self.message = message }
 
+  /// A file can't be shown, so there is nothing of it in any window.
+  static func notOpened(_ file: URL, _ error: any Error) -> Notice {
+    Notice(
+      Words.Saying("“\(file.lastPathComponent)” can’t be opened.", error.localizedDescription),
+      id: opening + file.path)
+  }
+
   /// The store doesn't open, and everything is kept in memory until it does.
   static func storeIsClosed(
     _ error: any Error, open: @escaping @MainActor (PrivateStore.LostKey) -> Void

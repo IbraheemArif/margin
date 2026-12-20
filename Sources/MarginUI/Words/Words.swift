@@ -20,6 +20,7 @@ public struct Words: Sendable {
   public var signature: Signature
   public var password: Password
   public var empty: Empty
+  public var practice: Practice
   public var details: Details
   public var settings: Settings
   public var selecting: Selecting
@@ -75,6 +76,8 @@ public struct Words: Sendable {
     public var choosePages: String
     public var helpMenu: String
     public var help: @Sendable (_ app: String) -> String
+    /// Opens the form that the app draws itself.
+    public var practice: String
     public var report: String
     /// Enlarges what is under the pointer.
     public var lens: String
@@ -674,6 +677,8 @@ public struct Words: Sendable {
     public var explanation: String
     public var open: String
     public var openKey: String
+    /// Opens the form that the app draws itself, while there is nothing else to open.
+    public var practice: String
     public var drop: String
     /// While a file takes a moment, with its name.
     public var opening: @Sendable (String) -> String

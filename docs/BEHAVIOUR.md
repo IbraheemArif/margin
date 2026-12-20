@@ -24,6 +24,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - While a sheet is open, the document under it stays as it is. Files that are still being read are added once it is closed. Earlier work is the exception: it may have black in it, so it comes at once, and a copy that was about to go out is made again.
 - A file that takes a moment to open, because its disk sleeps or it is very large, can be left with *Cancel* or Escape. What is open otherwise stays as it is.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
+- As long as there are no recent documents, the empty window also offers a made-up form to try things on, and the Help menu always does. It is drawn on this Mac when it is first asked for, and from then on it is a document like any other, with the work that was done on it. *Forget everything* deletes it too, unless a window still shows it afterwards.
 
 ## The hand
 

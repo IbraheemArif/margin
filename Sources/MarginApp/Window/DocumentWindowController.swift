@@ -57,6 +57,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var onJoin: ([URL], DocumentWindowController) -> Void = { _, _ in }
   /// Someone showed where a document has gone.
   var onFound: (Document, URL, DocumentWindowController) -> Void = { _, _, _ in }
+  /// The same for the made-up form.
+  var onPractice: (DocumentWindowController) -> Void = { _ in }
   /// The same for one of the recent documents.
   var onOpenRecent: (String, DocumentWindowController) -> Void = { _, _ in }
   /// Work that was asked for here is open already. Brings its window to the front if it is one of
@@ -104,6 +106,9 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     let empty = OverlayHost(
       EmptyPart(
         state: state, onOpen: { [weak self] in self?.chooseFile() },
+        onPractice: { [weak self] in
+          if let self { self.onPractice(self) }
+        },
         onOpenRecent: { [weak self] id in
           if let self { self.onOpenRecent(id, self) }
         },
@@ -362,12 +367,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         return isMissing(document)
       }
       wanted = nil
-      giveUp { _ in
-        Notice(
-          Words.Saying(
-            "“\(url.lastPathComponent)” can’t be opened.", error.localizedDescription),
-          id: Notice.opening + url.path)
-      }
+      giveUp { _ in .notOpened(url, error) }
     }
   }
 

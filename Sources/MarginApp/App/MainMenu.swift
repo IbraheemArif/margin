@@ -16,7 +16,7 @@ public enum MainMenu {
     let window = windowMenu()
     menu.add(window)
     NSApplication.shared.windowsMenu = window
-    let help = helpMenu()
+    let help = helpMenu(delegate)
     menu.add(help)
     NSApplication.shared.helpMenu = help
     return menu
@@ -225,10 +225,11 @@ public enum MainMenu {
 
 extension MainMenu {
   /// The Mac puts its own field for searching the menus over these.
-  private static func helpMenu() -> NSMenu {
+  private static func helpMenu(_ delegate: AppDelegate) -> NSMenu {
     let menu = NSMenu(title: words.helpMenu)
     menu.item(words.help(name), #selector(Guide.showHelp(_:)), "?").target = Guide.shared
     menu.addItem(.separator())
+    menu.item(words.practice, #selector(AppDelegate.openPractice(_:))).target = delegate
     menu.item(words.report, #selector(Guide.reportProblem(_:))).target = Guide.shared
     return menu
   }

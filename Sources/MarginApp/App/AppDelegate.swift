@@ -85,6 +85,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   @objc func joinFiles(_ sender: Any?) { windows.showEmpty().chooseFilesToJoin() }
   @objc func newWindow(_ sender: Any?) { windows.showEmpty() }
   @objc func openFile(_ sender: Any?) { (windows.front ?? windows.showEmpty()).chooseFile() }
+  @objc func openPractice(_ sender: Any?) { windows.openPractice() }
   @objc func showSettings(_ sender: Any?) { settings.show() }
 }
 

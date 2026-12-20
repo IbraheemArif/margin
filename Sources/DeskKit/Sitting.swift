@@ -38,8 +38,10 @@ public final class Sitting {
   public var keeper: Keeper { app.engines.keeper }
 
   public init(at place: StorePlace, size: CGSize = Measure.openingWindow) {
-    app = AppDelegate(
-      engines: .standIns(Keeper(at: place.folder, keys: place.keys, options: place.options)))
+    var engines = Engines.standIns(Keeper(at: place.folder, keys: place.keys, options: place.options))
+    // Beside the store, as in the app.
+    engines.practice = PracticeForm(in: place.folder.deletingLastPathComponent().appending(path: "Practice"))
+    app = AppDelegate(engines: engines)
     let windows = app.windows
     windows.onMake = { if let window = $0.window { Hand.putOutOfSight(window, size: size) } }
     app.engines.keeper.start()

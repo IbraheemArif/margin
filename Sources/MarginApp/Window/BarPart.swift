@@ -48,6 +48,7 @@ struct BarPart: View {
 struct EmptyPart: View {
   let state: WindowState
   let onOpen: () -> Void
+  let onPractice: () -> Void
   let onOpenRecent: (String) -> Void
   let onDrop: ([NSItemProvider]) -> Bool
   let onCancel: () -> Void
@@ -58,7 +59,7 @@ struct EmptyPart: View {
       switch state.phase {
       case .empty, .document:
         EmptyWindow(
-          recents: state.recents, accepts: DroppedFiles.kinds, onOpen: onOpen,
+          recents: state.recents, accepts: DroppedFiles.kinds, onOpen: onOpen, onPractice: onPractice,
           onOpenRecent: onOpenRecent, onDrop: onDrop)
       case .opening(let name): OpeningNotice(name: name, onCancel: onCancel)
       case .locked: Color.clear

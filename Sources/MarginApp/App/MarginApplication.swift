@@ -9,7 +9,7 @@ public enum MarginApplication {
     // Before anything else asks for the application, which would make a plain one.
     let application = Application.shared
     Theme.prepare()
-    let delegate = AppDelegate(engines: .real(keeper()))
+    let delegate = AppDelegate(engines: .real(keeper(), practice: practice()))
     application.delegate = delegate
     application.mainMenu = MainMenu.make(for: delegate)
     application.run()
@@ -27,5 +27,11 @@ public enum MarginApplication {
     return Keeper(
       at: .applicationSupportDirectory.appending(path: "\(identifier)/Private"),
       keys: LoginKeychain(service: identifier, label: name ?? identifier))
+  }
+
+  /// Beside the store and not in it, because the store reports every file that it doesn't know.
+  private static func practice() -> PracticeForm {
+    guard let identifier = Bundle.main.bundleIdentifier else { return PracticeForm() }
+    return PracticeForm(in: .applicationSupportDirectory.appending(path: "\(identifier)/Practice"))
   }
 }

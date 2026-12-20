@@ -336,7 +336,8 @@ struct AccessibilityTests {
   func empty() {
     let recents = [RecentDocument(id: "1", name: "Statement", status: "Two details held back", image: nil)]
     let found = elements(
-      of: EmptyWindow(recents: recents, accepts: [], onOpen: {}, onOpenRecent: { _ in }, onDrop: { _ in false }))
+      of: EmptyWindow(
+        recents: recents, accepts: [], onOpen: {}, onPractice: {}, onOpenRecent: { _ in }, onDrop: { _ in false }))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.label == "What needs doing?" })
     #expect(found.contains { $0.label == "Statement" && $0.value == "Two details held back" })

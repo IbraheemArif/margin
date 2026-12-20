@@ -103,16 +103,20 @@ public struct Engines: Sendable {
   public var forms: any FormReading
   public var pages: any PageReading
   public var keeper: Keeper
+  public var practice: PracticeForm
 
-  public init(forms: any FormReading, pages: any PageReading, keeper: Keeper) {
+  public init(
+    forms: any FormReading, pages: any PageReading, keeper: Keeper, practice: PracticeForm = PracticeForm()
+  ) {
     self.forms = forms
     self.pages = pages
     self.keeper = keeper
+    self.practice = practice
   }
 
   /// Those of the app. Work is kept until it quits, unless there is a `keeper`.
   @MainActor
-  public static func real(_ keeper: Keeper? = nil) -> Engines {
-    Engines(forms: FormFinder(), pages: PDFKitReader(), keeper: keeper ?? Keeper())
+  public static func real(_ keeper: Keeper? = nil, practice: PracticeForm = PracticeForm()) -> Engines {
+    Engines(forms: FormFinder(), pages: PDFKitReader(), keeper: keeper ?? Keeper(), practice: practice)
   }
 }
