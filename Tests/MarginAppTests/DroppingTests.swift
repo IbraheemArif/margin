@@ -125,7 +125,10 @@ extension WindowTests {
       let groups = Guide.keys(in: menu)
       #expect(groups.map(\.name).contains("Pages") && groups.map(\.name).contains("Edit"))
       let keys = groups.flatMap(\.keys)
-      let items = desk.hand.menuItems.filter { !$0.keyEquivalent.isEmpty && !$0.isHidden }
+      let items = desk.hand.menuItems.filter { $0.writtenKey != nil && !$0.isHidden }
+      // A menu would take this one away from whoever types, so only the help and the card say it.
+      #expect(keys.contains(HelpKey("Magnifier", "`")))
+      #expect(desk.hand.menuItems.allSatisfy { $0.keyEquivalent.isEmpty || !$0.keyEquivalentModifierMask.isEmpty })
       #expect(keys.count == items.count && Set(keys.map(\.key)).count == keys.count)
       #expect(keys.contains(HelpKey("Send a Copy", "⇧⌘S")) && keys.contains(HelpKey("Print", "⌘P")))
       #expect(
