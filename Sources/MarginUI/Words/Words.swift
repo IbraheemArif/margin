@@ -13,6 +13,7 @@ public struct Words: Sendable {
   public var look: Look
   public var saving: Saving
   public var labels: Labels
+  public var splitting: Splitting
   public var signature: Signature
   public var password: Password
   public var empty: Empty
@@ -418,6 +419,21 @@ public struct Words: Sendable {
     public var chooseAll: String
     public var cancel: String
     public var areNotCounted: @Sendable (_ count: Int) -> String
+  }
+
+  /// One document as several files, and words as a table.
+  public struct Splitting: Sendable {
+    public var split: String
+    public var button: String
+    public var byChapter: @Sendable (_ files: Int) -> String
+    public var every: @Sendable (_ pages: Int, _ files: Int) -> String
+    public var working: String
+    public var workingOn: @Sendable (_ number: Int, _ count: Int) -> String
+    public var done: @Sendable (_ files: Int) -> String
+    public var inFolder: @Sendable (_ name: String) -> String
+    public var failed: String
+    public var copyTable: String
+    public var tableCopied: String
   }
 
   /// Page numbers, and a word that lies across every page.

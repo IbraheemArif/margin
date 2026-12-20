@@ -33,6 +33,22 @@ extension DocumentWindowController {
     }
   }
 
+  /// The words under the selection, in rows and columns. Numbers and Excel make a table of it.
+  @objc func copyAsTable(_ sender: Any?) {
+    guard let model, let area = model.selectedLetters.first else { return }
+    let text = model.texts.text(on: area.page)
+    let areas = text?.areas(of: area.letters, except: area.page.blackAreas) ?? []
+    let words = model.texts.words(on: area.page).filter { word in
+      areas.contains { $0.insetBy(dx: -1, dy: -1).contains(CGPoint(x: word.area.midX, y: word.area.midY)) }
+    }
+    let table = TableText.text(of: words)
+    guard !table.isEmpty else { return }
+    clipboard.emptyForThisMac()
+    clipboard.setString(table, forType: .string)
+    clipboard.setString(table, forType: .tabularText)
+    model.say(Words.current.splitting.tableCopied, id: "copied")
+  }
+
   @objc func cut(_ sender: Any?) {
     guard let model, !model.hasSelectedWords, !model.marksToCopy.isEmpty else { return }
     copy(sender)

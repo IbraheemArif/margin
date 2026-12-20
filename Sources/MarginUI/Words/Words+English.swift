@@ -280,6 +280,13 @@ extension Words {
       all: { $0 == 1 ? "Add" : "Add to all \($0) pages" }, one: "Only this page",
       numbered: { $0 == 1 ? "The page has a number now." : "\($0) pages have numbers now." },
       marked: { $0 == 1 ? "The page has a watermark now." : "\($0) pages have a watermark now." }),
+    splitting: Splitting(
+      split: "Split…", button: "Split", byChapter: { "By chapter (\($0) files)" },
+      every: { $0 == 1 ? "Every page (\($1) files)" : "Every \($0) pages (\($1) files)" },
+      working: "Splitting", workingOn: { "Making file \($0) of \($1)" },
+      done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
+      failed: "It wasn’t split.", copyTable: "Copy as Table",
+      tableCopied: "Copied as a table. Paste it into Numbers or Excel."),
     signature: Signature(
       title: "Sign once.",
       explanation: "Hold the button down and write your name on the line.",

@@ -58,6 +58,7 @@ public enum MainMenu {
     menu.item(
       "Insert Pages…", #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
     menu.item(Words.current.menus.join, #selector(DocumentWindowController.joinFiles(_:)), "j", [.command, .shift])
+    menu.item(Words.current.splitting.split, #selector(DocumentWindowController.splitFile(_:)))
     menu.addItem(.separator())
     menu.item("Close", #selector(NSWindow.performClose(_:)), "w")
     // There is nothing to save: work is kept by itself. What people want from this key is a file.
@@ -77,6 +78,8 @@ public enum MainMenu {
     menu.addItem(.separator())
     menu.item("Cut", #selector(NSText.cut(_:)), "x")
     menu.item("Copy", #selector(NSText.copy(_:)), "c")
+    menu.item(
+      Words.current.splitting.copyTable, #selector(DocumentWindowController.copyAsTable(_:)), "c", [.command, .option])
     menu.item("Paste", #selector(NSText.paste(_:)), "v")
     menu.item("Duplicate", #selector(DocumentWindowController.duplicateMark(_:)), "d")
     menu.item("Delete", #selector(NSText.delete(_:)))

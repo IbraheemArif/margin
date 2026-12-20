@@ -111,3 +111,43 @@ struct VariantsTests {
     #expect(try FileManager.default.contentsOfDirectory(atPath: place.path).count == 3)
   }
 }
+
+@Suite("Tables")
+struct TableTests {
+  private func word(_ text: String, _ x: CGFloat, _ y: CGFloat) -> PageWord {
+    PageWord(text, in: CGRect(x: x, y: y, width: CGFloat(text.count) * 5.5, height: 12), line: 0)
+  }
+
+  @Test("Words in rows and columns become cells, also where one is empty or has two words")
+  func cells() {
+    let words = [
+      word("Date", 50, 700), word("What", 130, 700), word("Amount", 300, 700), word("3 March", 50, 680),
+      word("Bread", 130, 680), word("and", 161, 680), word("milk", 181, 680), word("12.40", 310, 680),
+      word("9 March", 50, 660), word("88.00", 310, 660), word("Rent", 130, 641), word("1,250.00", 296, 640),
+    ]
+    #expect(
+      TableText.rows(of: words.shuffled()) == [
+        ["Date", "What", "Amount"], ["3 March", "Bread and milk", "12.40"], ["9 March", "", "88.00"],
+        ["", "Rent", "1,250.00"],
+      ])
+  }
+}
+
+extension WindowTests {
+  @Test("A document is split into files that can be opened, and nothing in the folder is written over")
+  func splitting() async throws {
+    try await Desk.report(7) { desk in
+      let model = desk.model
+      let folder = FileManager.default.temporaryDirectory.appending(path: "split-\(UUID().uuidString)")
+      defer { try? FileManager.default.removeItem(at: folder) }
+      #expect(model.splitWays.contains(.every(5)) && !model.splitWays.contains(.every(10)))
+      #expect(model.parts(by: .every(5)).map(\.pages.count) == [5, 2])
+      model.split(.every(5), to: folder)
+      #expect(desk.hand.wait(30) { model.message?.title == "Split into 2 files." })
+      let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+      #expect(files.compactMap { PDFDocument(url: $0)?.pageCount }.sorted() == [2, 5])
+      model.split(.every(5), to: folder)
+      #expect(desk.hand.wait(30) { (try? FileManager.default.contentsOfDirectory(atPath: folder.path).count) == 4 })
+    }
+  }
+}

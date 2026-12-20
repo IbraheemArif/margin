@@ -138,6 +138,7 @@ public final class DocumentModel {
   var crooked: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
+  @ObservationIgnored var splitting: Task<Void, Never>?
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
@@ -481,6 +482,7 @@ public final class DocumentModel {
     texts.stop()
     straightening?.cancel()
     hidingKind?.cancel()
+    splitting?.cancel()
     sending?.cancel()
     recognising?.cancel()
     endTyping()

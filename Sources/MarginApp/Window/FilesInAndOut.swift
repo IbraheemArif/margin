@@ -18,6 +18,33 @@ extension DocumentWindowController {
     }
   }
 
+  /// One document becomes several files, in a folder.
+  func chooseHowToSplit() {
+    guard let model, model.packet.pages.count > 1 else { return }
+    let words = Words.current.splitting
+    let ways = model.splitWays
+    let list = NSPopUpButton(frame: CGRect(x: 0, y: 0, width: 300, height: 26), pullsDown: false)
+    for way in ways {
+      let count = model.parts(by: way).count
+      switch way {
+      case .chapters: list.addItem(withTitle: words.byChapter(count))
+      case .every(let size): list.addItem(withTitle: words.every(size, count))
+      }
+    }
+    let panel = NSSavePanel()
+    panel.allowedContentTypes = []
+    panel.nameFieldStringValue = model.name + " parts"
+    panel.prompt = words.button
+    let box = NSView(frame: CGRect(x: 0, y: 0, width: 340, height: 54))
+    list.setFrameOrigin(CGPoint(x: 20, y: 14))
+    box.addSubview(list)
+    panel.accessoryView = box
+    ask(panel) {
+      guard let folder = panel.url, ways.indices.contains(list.indexOfSelectedItem) else { return }
+      model.split(ways[list.indexOfSelectedItem], to: folder)
+    }
+  }
+
   /// Several files become one document: the one that is open, or a new one.
   func chooseFilesToJoin() {
     let panel = NSOpenPanel()

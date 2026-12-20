@@ -72,6 +72,8 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.state = desk.lensIsOpen ? .on : .off
       return true
     case #selector(editWords(_:)): return model.canRewrite
+    case #selector(copyAsTable(_:)): return model.hasSelectedWords
+    case #selector(splitFile(_:)): return model.packet.pages.count > 1
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 && !model.isPaged ? .on : .off
       return true
@@ -116,6 +118,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   // MARK: File
 
   @objc func insertPages(_ sender: Any?) { chooseFilesToInsert() }
+  @objc func splitFile(_ sender: Any?) { chooseHowToSplit() }
   @objc func joinFiles(_ sender: Any?) { chooseFilesToJoin() }
   @objc public func sendCopy(_ sender: Any?) { model?.send(aim: .send) }
   @objc public func saveCopy(_ sender: Any?) { model?.send(aim: .save) }
