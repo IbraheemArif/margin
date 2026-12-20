@@ -9,18 +9,19 @@ final class HeldFiles: NSObject, @preconcurrency NSDraggingInfo {
   var draggingLocation = NSPoint.zero
   private weak var window: NSWindow?
 
-  init(_ files: [URL], over window: NSWindow) {
-    self.window = window
+  /// - Parameter source: What the drag began on, if that was in this app.
+  init(_ files: [any NSPasteboardWriting], from source: Any? = nil, over window: NSWindow) {
+    (self.window, draggingSource) = (window, source)
     draggingPasteboard = NSPasteboard.withUniqueName()
     draggingPasteboard.clearContents()
-    draggingPasteboard.writeObjects(files as [NSURL])
+    draggingPasteboard.writeObjects(files)
   }
 
   var draggingDestinationWindow: NSWindow? { window }
   var draggingSourceOperationMask: NSDragOperation { [.copy, .generic] }
   var draggedImageLocation: NSPoint { draggingLocation }
   var draggedImage: NSImage? { nil }
-  var draggingSource: Any? { nil }
+  let draggingSource: Any?
   var draggingSequenceNumber: Int { 1 }
   var draggingFormation = NSDraggingFormation.default
   var animatesToDestination = false
@@ -41,7 +42,16 @@ extension Hand {
   /// whether whatever is there would take them.
   @discardableResult
   public func hold(_ files: [URL], over place: CGPoint, drops: Bool = false) -> Bool {
-    let held = HeldFiles(files, over: window)
+    hold(HeldFiles(files as [NSURL], over: window), over: place, drops: drops)
+  }
+
+  /// The same for words, from this app or from another one.
+  @discardableResult
+  package func hold(words: String, isFromHere: Bool, over place: CGPoint, drops: Bool = false) -> Bool {
+    hold(HeldFiles([words as NSString], from: isFromHere ? window : nil, over: window), over: place, drops: drops)
+  }
+
+  private func hold(_ held: HeldFiles, over place: CGPoint, drops: Bool) -> Bool {
     held.draggingLocation = NSPoint(x: place.x, y: window.frame.height - place.y)
     defer { held.draggingPasteboard.releaseGlobally() }
     // As macOS does, the innermost view that takes files is asked.

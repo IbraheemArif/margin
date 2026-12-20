@@ -264,13 +264,18 @@ extension DocumentModel {
   }
 
   /// Writes a whole value in a blank that nobody types in. Nothing of it may be cut off, so one that
-  /// is too long is refused.
-  func write(_ value: String, in place: BlankPlace) {
+  /// is too long is refused. Returns false then.
+  @discardableResult
+  func write(_ value: String, in place: BlankPlace) -> Bool {
     let value = blank(at: place)?.inItsLines(value) ?? value
-    guard hasRoom(for: value, in: place) else { return sayThereIsNoRoom(in: .blank(place)) }
+    guard hasRoom(for: value, in: place) else {
+      sayThereIsNoRoom(in: .blank(place))
+      return false
+    }
     typingPace.rest()
     fill(place, with: value, during: nil)
     desk?.typedTextChanged()
+    return true
   }
 
   /// Says why letters were refused.
@@ -438,8 +443,7 @@ extension DocumentModel {
     }
     if let kind = blank.detail, blank.date == nil { person.prefer(value, as: kind) }
     let wasActive = activeBlank == place
-    write(value, in: place)
-    if wasActive, !goToNextWaiting() { endTyping() }
+    if write(value, in: place), wasActive, !goToNextWaiting() { endTyping() }
   }
 
   // MARK: Blanks that aren't, and others that are

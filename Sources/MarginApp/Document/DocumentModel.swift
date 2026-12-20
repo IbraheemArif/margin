@@ -125,6 +125,7 @@ public final class DocumentModel {
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
+  @ObservationIgnored var toolBeforeCarrying: TrayTool?
   /// All pages are shown at a glance, over everything else.
   public internal(set) var gridIsOpen = false {
     didSet { if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) } }
@@ -297,8 +298,8 @@ public final class DocumentModel {
     followLimits()
     followFound(isOtherPages: isOtherPages)
     followSplitting()
-    desk?.documentChanged(moves: moves)
     followDone()
+    desk?.documentChanged(moves: moves)
     if hidingIsOutdated { endHiding() }
     if isOtherPages {
       readNewPages()
@@ -332,9 +333,9 @@ public final class DocumentModel {
 
   /// Takes a step back or forward, and shows where that was.
   private func goThere(isBack: Bool, _ step: (inout Packet) -> Packet.Change?) {
-    let before = Set(faces.map(\.id))
     // Half of what is done at once is no step.
     if isWalking { hurry() }
+    let before = Set(faces.map(\.id))
     let change = stepping(step)
     if let aside = change?.aside { blankStep(aside, isBack: isBack) }
     desk?.typedTextChanged()

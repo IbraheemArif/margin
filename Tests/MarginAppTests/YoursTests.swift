@@ -82,6 +82,64 @@ extension WindowTests {
     }
   }
 
+  @Test("What is dragged goes where it is let go of, and words from another app are never taken for it")
+  func dragging() async throws {
+    try await withForm { hand in
+      let (model, page) = (hand.model, hand.model.packet.pages[0].id)
+      let city = try #require(model.savedThings.first { $0.name == "City" })
+      let blank = try #require(model.allBlanks.first { $0.blank.name == "City" })
+      let place = hand.onPage(0, blank.blank.area.midX, 792 - blank.blank.area.midY)
+      // Let go of outside of the window, which nothing here hears of.
+      model.dragged = city.id
+      #expect(!hand.hold(words: "Something else", isFromHere: false, over: place, drops: true))
+      #expect(!hand.hold(words: city.value, isFromHere: true, over: CGPoint(x: 600, y: 80), drops: true))
+      #expect(model.page(page)?.marks.isEmpty == true && model.pointedNote == nil)
+      #expect(hand.hold(words: city.value, isFromHere: true, over: place))
+      #expect(model.pointedNote == .blank(blank.place), "the blank it would go into is lit")
+      #expect(hand.hold(words: city.value, isFromHere: true, over: place, drops: true))
+      #expect(model.answer(in: blank.place)?.answer?.value == "Port Ellery" && model.dragged == nil)
+    }
+  }
+
+  @Test("What is carried lights the blanks it could go into, and Escape gives back what was in hand")
+  func carrying() async throws {
+    try await withForm { hand in
+      let (model, page) = (hand.model, hand.model.packet.pages[0].id)
+      let city = try #require(model.savedThings.first { $0.name == "City" }).id
+      let lit = hand.desk.litBlanks(on: page).count
+      #expect(model.tool == .fill && lit > 5)
+      model.takeSaved(city)
+      #expect(model.tool == nil && hand.desk.litBlanks(on: page).count == lit)
+      model.takeSaved("stamp PAID")
+      #expect(hand.desk.litBlanks(on: page).isEmpty, "a stamp goes anywhere")
+      hand.press(.escape)
+      #expect(model.carried == nil && model.tool == .fill && hand.desk.litBlanks(on: page).count == lit)
+      model.takeSaved(city)
+      model.takeSaved(city)
+      #expect(model.carried == nil && model.tool == .fill)
+    }
+  }
+
+  @Test("A saved thing that has no room in the blank stays where it is, and so does the person")
+  func refusedThing() async throws {
+    try await withForm { hand in
+      let model = hand.model
+      let long = String(repeating: "Port Ellery by the Sea ", count: 9)
+      model.person.save(long, as: .city)
+      let thing = try #require(model.savedThings.first { $0.value == long })
+      let place = try #require(model.allBlanks.first { $0.blank.name == "City" }).place
+      model.goToBlank(place)
+      model.takeSaved(thing.id)
+      #expect(model.activeBlank == place && model.answer(in: place) == nil)
+      #expect(model.message?.title == "There is no more room here.")
+      hand.press(.escape)
+      model.takeSaved(thing.id)
+      model.goToBlank(place)
+      hand.press(.enter)
+      #expect(model.activeBlank == place && model.answer(in: place) == nil && model.carried == nil)
+    }
+  }
+
   @Test("Many notes are chosen at once and go together, and come back together")
   func choosingNotes() async throws {
     try await withForm { hand in
