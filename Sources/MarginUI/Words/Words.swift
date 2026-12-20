@@ -506,6 +506,9 @@ public struct Words: Sendable {
     public var done: @Sendable (_ count: Int) -> String
     public var readAgain: String
     public var none: String
+    /// Something was done on the pages while somebody looked at what was found.
+    public var outdated: String
+    public var outdatedMeans: String
     public var noneMeans: String
   }
 

@@ -55,6 +55,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Pressing the tool in hand again puts it down. The second press of a double click doesn't.
 - The options above the tray are about the mark that is selected, or else the tool in hand. An option that does nothing just now stays in its place, dimmed. With Sign they show the signature that will be used, and lead to another one.
 - What is held stays under the pointer, also when the paper is scrolled or made larger under it. At the edge of the window the paper goes on by itself, but not under the pen, which would draw a line of its own there.
+- A command from the keyboard in the middle of a drag finishes the drag first, so that a copy has what was just being drawn or covered.
 - The other button does nothing during a drag. The menu it opens is about what lies under the pointer.
 - The pointer has a tool's shape only over the paper. Over buttons, sheets and messages it is an arrow.
 
@@ -188,7 +189,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Words of the language, such as *Address*, are not looked for elsewhere, and never stop a copy. Names and numbers are, as whole words and however they are spaced.
 - If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for. A page that is dragged out of the window has nobody to ask, so there it is stopped by any words that are blacked out on it and can still be read on it, also by one like *Address*.
 
-- *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there, here or in another program, and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right.
+- *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there, here or in another program, and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right. Then a message says that nothing was blacked out.
 - With the keys, Tab and Shift-Tab go from place to place, the paper goes along, and a green frame shows which one it is. Space leaves it as it is or takes it again, and Return blacks out the rest. After the last one Tab goes on to the next part of the window. VoiceOver says how many places there are once all pages were looked through, and finds each of them as a check box with its kind and its words.
 - Then everything goes as one step. Each place has its note, which says what it was found as, and can be put back by itself, and the message says to read the pages once more, because not everything is recognised. The head of the margin goes on saying so for as long as something is covered that was found this way. If nothing was found, that is said as what it is: nothing was recognised.
 
@@ -198,7 +199,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Pages with something on each
 
-- Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark is only taken near its middle, so that what is under it can still be reached.
+- Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark needs a word before it can be put anywhere. It is only taken near its middle, so that what is under it can still be reached.
 - *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split anyway* writes them. The message goes as soon as a page is changed.
 
 ## Pages that go and pages that come

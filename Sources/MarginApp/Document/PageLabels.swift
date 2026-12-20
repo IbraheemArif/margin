@@ -15,13 +15,12 @@ extension DocumentModel {
 
   /// - Parameter isEverywhere: On all pages, or only on the one in view.
   func putLabels(isEverywhere: Bool) {
-    guard let labels else { return }
+    guard let labels, labels.saysSomething else { return }
     self.labels = nil
     let pages = isEverywhere ? packet.pages : packet.pages.filter { $0.id == currentPage }
     let count = packet.pages.count
     let gesture = Packet.Gesture()
     let word = labels.word.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard labels.kind == .numbers || !word.isEmpty else { return }
     let style = pages.lazy.compactMap { self.texts.words(on: $0).usualStyle }.first
     let isDone = change { packet in
       for page in pages {

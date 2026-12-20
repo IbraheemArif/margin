@@ -65,11 +65,31 @@ extension WindowTests {
         #expect(found.contains { $0.place.page == page.id && $0.place.text == "Nora Ellis" })
         #expect(!found.contains { $0.place.text.contains("Whitlock Nora") })
       }
+      // Nothing is covered before somebody has looked, and what was found belongs to the pages as they were.
+      model.turnPages([desk.pages[2].id])
+      #expect(model.hiding == nil && model.message?.title == Words.current.hiding.outdated)
+      model.undo()
+      model.beginHiding()
+      desk.hand.wait(20) { model.hiding?.progress == nil }
       model.hideWhatWasFound()
       desk.hand.wait { !desk.desk.wordsAreMissing }
       let heard = desk.desk.accessibility.elements[0].accessibilityValue() as? String ?? ""
       #expect(heard.contains("Rental agreement") && !heard.contains("5550104728") && !heard.contains("penn@"))
-      model.undo()
+
+      // Nor is any of it in a copy, also after the pages were turned, cropped and moved.
+      model.turnPages([desk.pages[1].id])
+      model.change { [page = desk.pages[0].id] in try $0.crop([page: CGRect(x: 40, y: 60, width: 540, height: 500)]) }
+      model.movePages([desk.pages[2].id], to: 0)
+      desk.hand.command("s")
+      #expect(desk.hand.wait(60) { model.checked != nil })
+      let copy = try #require(model.checked?.data)
+      let text = try #require(PDFDocument(data: copy)?.string)
+      #expect(text.contains("Rental agreement"))
+      for secret in ["Nora", "5550104728", "penn@example"] {
+        #expect(!text.contains(secret) && copy.range(of: Data(secret.utf8)) == nil, "\(secret)")
+      }
+      desk.hand.press(.escape)
+      for _ in 0..<4 { model.undo() }
 
       // The number is printed on page 1, and stands in a field of both.
       model.blackOut(

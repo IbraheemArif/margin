@@ -293,7 +293,11 @@ public final class DocumentModel {
     followFound(isOtherPages: isOtherPages)
     followSplitting()
     desk?.documentChanged(moves: moves)
-    if hidingIsOutdated { endHiding() }
+    if hidingIsOutdated {
+      endHiding()
+      let words = Words.current.hiding
+      say(words.outdated, words.outdatedMeans, id: "hiding")
+    }
     if isOtherPages {
       readNewPages()
       readTitles()

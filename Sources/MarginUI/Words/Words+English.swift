@@ -73,7 +73,7 @@ extension Words {
       blackCover: "Black",
       blackHelp: "Anyone can see that something was covered",
       whiteOut: "White out",
-      whiteHelp: "Like the paper around it, to write something else there",
+      whiteHelp: "Covers it in the colour of the paper. What was there is not in the copy",
       options: { "Options for \($0)" },
       match: "Match",
       matchHelp: "Look like the print beside it: font, size and colour",
@@ -350,6 +350,8 @@ extension Words {
       },
       readAgain: "Now read the pages once more. Not everything private is recognised.",
       none: "Nothing was recognised as private.",
+      outdated: "The pages have changed.",
+      outdatedMeans: "Look for private details again. Nothing was blacked out.",
       noneMeans: "That doesn’t mean that nothing is there. Read the pages yourself."),
     labels: Labels(
       numbers: "Page numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
