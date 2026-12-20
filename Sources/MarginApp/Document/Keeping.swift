@@ -16,7 +16,7 @@ extension DocumentModel {
   /// Whether something would be lost with the work.
   public var hasWork: Bool {
     hadWork || packet.canUndo || !packet.heldBack.isEmpty || sentAt != nil
-      || blankChanges != WorkState.Blanks() || packet.pages.contains { !$0.marks.isEmpty }
+      || blankChanges != WorkState.Blanks() || packet.pages.contains { !$0.marks.isEmpty || !$0.cutOff.isEmpty }
   }
 
   package var contentToKeep: Saver.Content {

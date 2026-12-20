@@ -350,7 +350,10 @@ extension Words {
       every: { $0 == 1 ? "Every page (\($1) files)" : "Every \($0) pages (\($1) files)" },
       working: "Splitting", workingOn: { "Making file \($0) of \($1)" },
       done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
-      failed: "It wasn’t split.", copyTable: "Copy as Table",
+      failed: "It wasn’t split.",
+      stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
+      nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split Anyway",
+      copyTable: "Copy as Table",
       tableCopied: "Copied as a table. Paste it into Numbers or Excel."),
     comparing: Comparing(
       compare: "Compare With…", choose: "Choose the version from before.", button: "Compare", working: "Comparing",
@@ -565,12 +568,12 @@ extension Words {
       question: "Question"))
 
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
-  private static func list(_ pages: [Int]) -> String {
+  private static func list(_ pages: [Int], of name: String = "page") -> String {
     guard let first = pages.first, let last = pages.last else { return "" }
-    if pages.count == 1 { return "page \(first)" }
-    if pages.count > 2, last - first == pages.count - 1 { return "pages \(first) to \(last)" }
-    if pages.count > 6 { return "\(pages.count) pages" }
-    return "pages " + pages.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
+    if pages.count == 1 { return "\(name) \(first)" }
+    if pages.count > 2, last - first == pages.count - 1 { return "\(name)s \(first) to \(last)" }
+    if pages.count > 6 { return "\(pages.count) \(name)s" }
+    return "\(name)s " + pages.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
   }
 
   /// *“A.pdf”, “B.pdf” and “C.pdf”*. More names than a few would make a message nobody reads.

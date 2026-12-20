@@ -47,6 +47,8 @@ When a page is turned its marks turn with it, words and signatures included.
 
 A page that was taken out stays in its place in the list, but isn't sent. So it goes back beside its neighbours, however they were moved meanwhile. `Packet.heldBack` lists those pages and all black areas, and `putBack` returns either. Nothing can be removed for good, because the original always has it.
 
+A page that was cropped keeps the marks on what was cut off. `Page.everyMark` has all marks in their order, and is what is turned, moved, undone and kept. `Page.marks` are those that touch what is left of the page, and everything that draws, lists, counts or exports uses only them. `Page.cutOff` are the others. The words under black ones are still among `LastLook.heldWords`.
+
 ### Undo
 
 Each step keeps only what it changed and how to take that back, about 600 bytes for moving a box, so there is no limit. Carrying out a step backwards gives the step forwards. Changes made with the same `Packet.Gesture` are one step: a drag, also to another page, a line of typing, or the same number covered in five places. A step that comes to nothing, because it was called off or went back to where it began, leaves what could be done again as it was.

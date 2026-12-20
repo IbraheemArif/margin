@@ -23,10 +23,14 @@ public enum LastLook {
     /// Everywhere on the pages themselves where `heldWords` are written. They are found again there even if whoever
     /// reads the picture of a page can't read them.
     public var places: [Place]
+    /// Words that are blacked out on other pages of the document, if these are only some of them.
+    public var heldElsewhere: [String]
 
     public init(
-      pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false, places: [Place] = []
+      pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false, places: [Place] = [],
+      heldElsewhere: [String] = []
     ) {
+      self.heldElsewhere = heldElsewhere
       self.pages = pages
       self.blanks = blanks
       self.isSearchable = isSearchable
@@ -64,9 +68,16 @@ public enum LastLook {
 
     var report = CopyReport(pages: document.pageCount, bytes: copy.count)
     report.isPictures = Export.isPicturesOnly(request.pages)
-    let held = request.pages.flatMap { $0.marks.compactMap { $0.blackout?.text } }
-      .map(HeldText.init).filter { !$0.isEmpty }
-    let all = held.map { (held: $0, places: LeftPlaces($0, in: request)) }
+    let here = request.pages.flatMap { $0.marks.compactMap { $0.blackout?.text } }
+    var seen = Set(here)
+    // Black that is cut off, or on a page that isn't in this copy, was meant to hide its words here as well.
+    let elsewhere = (request.pages.flatMap { $0.cutOff.compactMap { $0.blackout?.text } } + request.heldElsewhere)
+      .filter { seen.insert($0).inserted }
+    let all = [(here, false), (elsewhere, true)].flatMap { texts, isElsewhere in
+      texts.map(HeldText.init).filter { !$0.isEmpty }
+        .map { (held: $0, places: LeftPlaces($0, in: request, isElsewhere: isElsewhere)) }
+    }
+    let held = all.map(\.held)
     let left = all.filter { !$0.places.isEmpty }
     let missed = Set(all.filter(\.places.isMissed).map(\.held.original))
     let file = CopyFile(copy)
@@ -255,6 +266,14 @@ public struct CopyReport: Equatable, Sendable {
   public struct Words: Equatable, Sendable {
     public let page: Int
     public let text: String
+  }
+}
+
+extension CopyReport {
+  /// What stops the copy where nobody can be asked whether words that are blacked out may stay in another place. Nil if
+  /// there are none.
+  public var mismatch: CopyMismatch? {
+    alsoWritten.isEmpty ? nil : CopyMismatch(alsoWritten.map { .heldText($0.text, page: $0.page) })
   }
 }
 

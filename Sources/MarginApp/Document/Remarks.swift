@@ -117,7 +117,9 @@ extension DocumentModel {
       let area = texts.text(on: page)?.areas(of: letters, except: page.blackAreas).first
     {
       facts.append(
-        NoteFact(target: .chosenWords, title: "", beside: .area(area, page: page.id), isCounted: false, own: .chosen))
+        NoteFact(
+          target: .chosenWords, title: "", beside: .area(area, page: page.id), isCounted: false,
+          own: .chosen(canEdit: canRewrite)))
     }
     return facts
   }

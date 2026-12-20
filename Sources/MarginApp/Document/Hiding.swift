@@ -40,6 +40,7 @@ extension DocumentModel {
     hiding = Hiding()
     desk?.handChanged()
     let pages = packet.pages
+    hidingPages = pages
     let (typed, known) = (typedPrivately, savedPrivately)
     hidingKind = Task { [engines, weak self] in
       let found = try? await PrivateKinds.places(in: pages, typed: typed, known: known, with: engines.pages) { number in
@@ -78,7 +79,17 @@ extension DocumentModel {
     guard hiding != nil else { return }
     hidingKind?.cancel()
     hiding = nil
+    hidingPages = []
     desk?.handChanged()
+  }
+
+  /// The places that were found belong to the pages as they were. On one that was turned or cropped since they would
+  /// cover something else, so whoever wants to go on looks for them again. Only their order may change.
+  var hidingIsOutdated: Bool {
+    guard hiding != nil else { return false }
+    let now = Dictionary(uniqueKeysWithValues: packet.pages.map { ($0.id, $0) })
+    return now.count != hidingPages.count
+      || !hidingPages.allSatisfy { page in now[page.id].map { [$0].showTheSame(as: [page]) } ?? false }
   }
 
   func toggleHiding(_ kind: PrivateKind) {
@@ -105,7 +116,11 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     let isDone = change { packet in
       for place in places {
-        for area in place.areas { try packet.add(.blackout(area, text: place.text), to: place.page, during: gesture) }
+        for area in place.areas {
+          // What was typed has a frame of its own, and print needs some room for the tails of its letters.
+          let cover = place.mark == nil ? Cover.over(area, text: place.text) : Cover(area: area, text: place.text)
+          try packet.add(.blackout(cover.area, text: cover.text), to: place.page, during: gesture)
+        }
       }
     }
     guard isDone else { return }

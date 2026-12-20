@@ -67,11 +67,11 @@ struct RemarkRow: View, Equatable {
 
   @ViewBuilder private func content(_ words: Words.Remarks) -> some View {
     switch note.kind {
-    case .chosen:
+    case .chosen(let canEdit):
       HStack(spacing: 8) {
         MarginButton(words.highlight, kind: .outlineOnGreen, size: .small, action: onHighlight)
         MarginButton(words.note, kind: .outlineOnGreen, size: .small, action: onWrite)
-        MarginButton(words.edit, kind: .outlineOnGreen, size: .small, action: onEdit)
+        if canEdit { MarginButton(words.edit, kind: .outlineOnGreen, size: .small, action: onEdit) }
       }
     case .offer(let name):
       HStack(spacing: 8) {

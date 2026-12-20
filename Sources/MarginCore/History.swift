@@ -27,8 +27,9 @@ extension Packet {
 struct History: Sendable {
   /// One change to the list of pages. Carrying it out gives the one that takes it back.
   enum Edit: Sendable {
-    /// What a mark becomes. Nil means it is gone, and `index` is where it goes if it was.
+    /// What a mark becomes. Nil means it is gone, and `index` is where it goes if it was, among every mark of the page.
     case mark(Mark.ID, on: Page.ID, Mark?, index: Int)
+    /// `marks` are all of them, with the ones that are cut off.
     case sheet(Page.ID, Sheet, original: Sheet?, marks: [Mark])
     case order([Page.ID])
     case held([Page.ID], Bool)

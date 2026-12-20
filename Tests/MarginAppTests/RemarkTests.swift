@@ -16,7 +16,7 @@ extension WindowTests {
       let id = desk.pages[0].id
       desk.hand.drag(from: desk.hand.onPage(0, 80, 144), to: desk.hand.onPage(0, 200, 144))
       #expect(model.hasSelectedWords)
-      #expect(desk.hand.wait { desk.desk.margin.notes.contains { $0.kind == .chosen } })
+      #expect(desk.hand.wait { desk.desk.margin.notes.contains { $0.kind == .chosen(canEdit: true) } })
       model.remarkOnSelectedWords()
       let made = try #require(model.remark)
       #expect(!made.isNew && made.mark.highlight != nil)

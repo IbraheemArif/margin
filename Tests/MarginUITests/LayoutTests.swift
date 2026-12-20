@@ -57,6 +57,8 @@ struct LayoutTests {
     #expect(words.part("Lease", pages) == "Lease, \(name)")
     #expect(words.alsoWrittenMessage("X", pages).hasPrefix("“X” is blacked out, but \(name) still say"))
     #expect(words.part("Lease", []) == "Lease")
+    let parts = name.replacingOccurrences(of: "page", with: "part")
+    #expect(Words.english.splitting.stillSays(pages) == "A word you blacked out can still be read in \(parts).")
   }
 
   @Test("Keys are read in words")

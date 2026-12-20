@@ -28,15 +28,16 @@ extension DocumentModel {
     }.map {
       MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
     }
-    // On a page that was turned since, they are somewhere else.
-    let told = toldPlaces.filter { told in
-      pages.contains { $0.id == told.place.page && $0.look == told.look }
-    }.map(\.place)
+    let told = toldPlaces(on: pages)
+    // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves.
+    let covered = sendingOnly == nil ? [] : packet.pages.flatMap(\.coveredWords)
     sending = Task { [weak self, engines] in
       if isSilent { self?.showSlipIfItTakesLonger() }
-      let places = await engines.pages.placesOfHeldWords(on: pages) + told
+      let places = await engines.pages.placesOfHeldWords(on: pages, covered: covered) + told
       let work = Task.detached(priority: .userInitiated) { [weak self] in
-        try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, places: places) { progress in
+        try CheckedCopy.make(
+          of: pages, numbered: numbers, blanks: blanks, places: places, heldElsewhere: covered
+        ) { progress in
           Task { @MainActor in self?.show(progress) }
         }
       }
@@ -56,6 +57,13 @@ extension DocumentModel {
           .failed(message: error.localizedDescription, canRetry: Self.mayPass(error)))
       }
     }
+  }
+
+  /// What was said about words elsewhere. On a page that was turned since, they are somewhere else.
+  func toldPlaces(on pages: [Page]) -> [MarginCore.LastLook.Place] {
+    toldPlaces.filter { told in
+      pages.contains { $0.id == told.place.page && $0.look == told.look }
+    }.map(\.place)
   }
 
   private func show(_ progress: LookProgress) {

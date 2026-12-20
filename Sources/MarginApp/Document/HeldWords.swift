@@ -77,8 +77,10 @@ extension String {
 extension PageReading {
   /// What the last look has to know about words that are blacked out: wherever the pages that are
   /// sent say them.
-  func placesOfHeldWords(on pages: [Page]) async -> [MarginCore.LastLook.Place] {
-    let held = MarginCore.LastLook.heldWords(on: pages)
+  ///
+  /// - Parameter covered: What else is meant to be hidden, such as on pages of the document that aren't among these.
+  func placesOfHeldWords(on pages: [Page], covered: [String] = []) async -> [MarginCore.LastLook.Place] {
+    let held = MarginCore.LastLook.heldWords(in: pages.flatMap(\.coveredWords) + covered)
     guard !held.isEmpty else { return [] }
     var places: [MarginCore.LastLook.Place] = []
     for page in pages {

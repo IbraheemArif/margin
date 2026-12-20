@@ -75,12 +75,14 @@ extension Notice {
     var sayings: [Words.Saying] = []
     if restored.mayBeOlder { sayings.append(questions.mayBeOlder) }
     if let fitted = restored.fitted {
-      let black = packet.pages.enumerated().filter { $0.element.hasBlackout }
+      let black = packet.pages.enumerated().filter { _, page in
+        page.hasBlackout || page.cutOff.contains(where: \.isBlackout)
+      }
       let check = Words.Check(
         hasBlack: !black.isEmpty,
         black: black.filter { fitted.doubtfulBlack.contains($0.element.id) }.map { $0.offset + 1 },
         held: fitted.doubtfulHeld.map { $0 + 1 }, lostBlack: fitted.lostBlack, lostHeld: fitted.lostHeld)
-      let hasAny = packet.pages.contains { !$0.marks.isEmpty } || !packet.heldBack.isEmpty
+      let hasAny = packet.pages.contains { !$0.marks.isEmpty || !$0.cutOff.isEmpty } || !packet.heldBack.isEmpty
       sayings.append(
         fitted.left > 0
           ? questions.broughtWithout(fitted.left, hasAny, check)

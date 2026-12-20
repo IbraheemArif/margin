@@ -29,7 +29,7 @@ extension WindowTests {
       model.blackOut([Cover(area: CGRect(x: 52, y: 660, width: 46, height: 14), text: "Address")], on: first)
       hand.settle(0.6)
       #expect(model.message == nil, "nobody wants to cover every Address")
-      let copy = try CheckedCopy.make(of: model.packet.pages)
+      let copy = try CheckedCopy.make(of: model.packet.pages, places: [])
       #expect(copy.report.alsoWritten.contains { $0.page == 2 && $0.text == "Address" })
       if case .attention = model.state(of: copy) { #expect(model.waitingCount > 0, "that is no reason to look") }
 

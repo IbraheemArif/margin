@@ -442,6 +442,10 @@ public struct Words: Sendable {
     public var done: @Sendable (_ files: Int) -> String
     public var inFolder: @Sendable (_ name: String) -> String
     public var failed: String
+    /// Something that is blacked out stands there uncovered. The numbers are those of the files, from 1.
+    public var stillSays: @Sendable (_ files: [Int]) -> String
+    public var nothingYet: String
+    public var splitAnyway: String
     public var copyTable: String
     public var tableCopied: String
   }

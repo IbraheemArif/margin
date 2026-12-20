@@ -175,11 +175,20 @@ extension Mark {
 
   /// False for a mark that would show nothing, or whose place on the page can't be known. Saved
   /// work is checked with this too, so it can't rely on how a mark was made.
-  func isUsable(on size: CGSize) -> Bool {
+  func isUsable(on size: CGSize) -> Bool { isSound(on: size, within: Limits.pageSide) && touches(size) }
+
+  /// The same for a mark on a page that was cropped, which may lie beside what is left of it. A large page that was cut
+  /// and turned can have them a good deal further away.
+  func isUsable(besides size: CGSize) -> Bool { isSound(on: size, within: Limits.pageSide * 4) }
+
+  /// Whether any of it is on a page of this size.
+  func touches(_ size: CGSize) -> Bool { frame.intersects(CGRect(origin: .zero, size: size)) }
+
+  private func isSound(on size: CGSize, within reach: CGFloat) -> Bool {
     guard Limits.lineWidth.contains(width), (remark?.utf8.count ?? 0) <= Limits.textLength else { return false }
     // Far more room than a page needs, and little enough that no sum below can overflow.
     let room = CGRect(origin: .zero, size: size)
-      .insetBy(dx: -Limits.pageSide, dy: -Limits.pageSide)
+      .insetBy(dx: -reach, dy: -reach)
     func isKnown(_ point: CGPoint) -> Bool {
       point.x.isFinite && point.y.isFinite && room.contains(point)
     }
@@ -188,26 +197,24 @@ extension Mark {
       return rect.size.width.isFinite && rect.size.height.isFinite && isKnown(low)
         && isKnown(high) && !rect.isEmpty
     }
-    let isSound =
-      switch kind {
-      case .pen(let stroke), .highlighter(let stroke):
-        (2...Limits.pointsPerMark).contains(stroke.points.count)
-          && stroke.points.allSatisfy(isKnown)
-      case .highlight(let words):
-        (1...Limits.linesPerHighlight).contains(words.areas.count) && words.areas.allSatisfy(isArea)
-      case .line(let a, let b), .arrow(let a, let b): a != b && isKnown(a) && isKnown(b)
-      case .box(let rect), .circle(let rect): isArea(rect)
-      case .figure(let figure): isArea(figure.rect)
-      case .stamp(let stamp): isArea(stamp.rect) && stamp.isUsable
-      case .text(let note): isArea(note.frame) && note.isUsable
-      case .answer(let answer):
-        isArea(answer.area) && answer.isUsable && answer.places.allSatisfy(isKnown)
-      case .signature(let placed): isArea(placed.frame) && placed.signature.isUsable
-      case .blackout(let blackout):
-        isArea(blackout.area) && (blackout.text?.utf8.count ?? 0) <= Limits.coveredTextLength
-          && (blackout.reason?.utf8.count ?? 0) <= Limits.nameLength
-      case .place(let area): isArea(area)
-      }
-    return isSound && frame.intersects(CGRect(origin: .zero, size: size))
+    return switch kind {
+    case .pen(let stroke), .highlighter(let stroke):
+      (2...Limits.pointsPerMark).contains(stroke.points.count)
+        && stroke.points.allSatisfy(isKnown)
+    case .highlight(let words):
+      (1...Limits.linesPerHighlight).contains(words.areas.count) && words.areas.allSatisfy(isArea)
+    case .line(let a, let b), .arrow(let a, let b): a != b && isKnown(a) && isKnown(b)
+    case .box(let rect), .circle(let rect): isArea(rect)
+    case .figure(let figure): isArea(figure.rect)
+    case .stamp(let stamp): isArea(stamp.rect) && stamp.isUsable
+    case .text(let note): isArea(note.frame) && note.isUsable
+    case .answer(let answer):
+      isArea(answer.area) && answer.isUsable && answer.places.allSatisfy(isKnown)
+    case .signature(let placed): isArea(placed.frame) && placed.signature.isUsable
+    case .blackout(let blackout):
+      isArea(blackout.area) && (blackout.text?.utf8.count ?? 0) <= Limits.coveredTextLength
+        && (blackout.reason?.utf8.count ?? 0) <= Limits.nameLength
+    case .place(let area): isArea(area)
+    }
   }
 }

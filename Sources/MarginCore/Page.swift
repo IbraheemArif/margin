@@ -15,7 +15,13 @@ public struct Page: Identifiable, Sendable {
   var original: Sheet?
   /// In the order they were made, which is the order they are drawn in, except that black areas
   /// always come last.
-  public internal(set) var marks: [Mark] = []
+  public private(set) var marks: [Mark] = []
+  /// Marks on what was cut off when the page was cropped. Nobody sees them and no copy has them, but they are kept:
+  /// whoever shows the whole page again gets them back, and above all the black ones.
+  public private(set) var cutOff: [Mark] = []
+  /// Both kinds in the order they were made. All are measured on the page as it is seen, so those that are cut off lie
+  /// beside it. They are moved and turned together, and where a mark lies says which kind it is.
+  var everyMark: [Mark] = [] { didSet { partMarks() } }
   /// Taken out of the packet, but still in its place in `Packet.everyPage`.
   var isHeld = false
   /// Deleted. It is only remembered, so that undo can bring it back, and so that it doesn't come back by itself when
@@ -92,6 +98,27 @@ public struct Page: Identifiable, Sendable {
   /// From the coordinates PDFKit uses for this page, such as those of its text and its fields, to
   /// the ones used here.
   public var fromFile: CGAffineTransform { sheet.fromFile }
+
+  /// What the words under its black areas are, also under those that are cut off. Somebody meant to hide them, wherever
+  /// else they are written.
+  public var coveredWords: [String] { everyMark.compactMap { $0.blackout?.text } }
+
+  /// Whether some marks may lie on a part that can't be seen.
+  var mayHaveCutOff: Bool { isTrimmed || original?.trim != nil || !cutOff.isEmpty }
+
+  private mutating func partMarks() {
+    // Nearly always. Looking at each mark would only cost time with every stroke.
+    guard mayHaveCutOff else { return marks = everyMark }
+    let size = size
+    (marks, cutOff) = (everyMark.filter { $0.touches(size) }, everyMark.filter { !$0.touches(size) })
+  }
+
+  /// Puts marks back as they were kept. A straightened page may have lost the one it was made from, and then only this
+  /// says that some are cut off.
+  mutating func restore(_ all: [Mark], areCutOff: Bool) {
+    if areCutOff { cutOff = all }
+    everyMark = all
+  }
 
   public var hasBlackout: Bool { marks.contains(where: \.isBlackout) }
   /// Whether it goes into a copy as a picture even if the others don't, because something is gone from it that a file

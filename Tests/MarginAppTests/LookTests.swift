@@ -245,4 +245,43 @@ extension WindowTests {
     let text = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
     #expect(text.contains("owner pays") && !text.contains("first day of month 2"), "\(text)")
   }
+
+  @Test("A line with a word under black or under paper isn't offered for editing, whichever of its words are selected")
+  func rewritingBesideBlack() async throws {
+    try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      @MainActor func selectLine() {
+        model.choose(nil)
+        hand.drag(from: hand.onPage(0, 90, 792 - 604), to: hand.onPage(0, 130, 792 - 604))
+        #expect(model.hasSelectedWords)
+      }
+      let word = try #require(
+        model.texts.words(on: page).last { abs($0.area.midY - 603) < 8 && $0.text == "month" })
+      for cover in [Mark.blackout(word.area, text: "month"), .whiteOut(word.area, paper: .white)] {
+        selectLine()
+        #expect(model.canRewrite)
+        #expect(hand.wait { hand.desk.margin.notes.contains { $0.kind == .chosen(canEdit: true) } })
+        let (read, letters) = (
+          try #require(model.texts.text(on: page)), try #require(model.selectedLetters.first).letters
+        )
+        model.add(cover, to: page.id)
+        selectLine()
+        #expect(!model.canRewrite)
+        #expect(hand.wait { hand.desk.margin.notes.contains { $0.kind == .chosen(canEdit: false) } })
+        #expect(!hand.desk.margin.notes.contains { $0.kind == .chosen(canEdit: true) })
+        hand.command("e", .shift)
+        model.rewriteSelectedWords()
+        // Also asked for with the page as it was before.
+        model.rewrite(letters, of: read, on: page)
+        #expect(model.typing == nil && model.packet.pages[0].marks == [cover])
+        hand.command("z")
+        #expect(model.packet.pages[0].marks.isEmpty)
+      }
+      // Black on another line is no reason.
+      model.add(.blackout(word.area.offsetBy(dx: 0, dy: -60), text: "x"), to: page.id)
+      selectLine()
+      #expect(model.canRewrite)
+    }
+  }
 }

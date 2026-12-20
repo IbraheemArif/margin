@@ -162,13 +162,14 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A text box can have any font of this Mac, be bold or slanted, stand left, centred or right, and have a ground behind it. Each of these is a step of its own for undo. What was chosen for a new text is meant for the next one too, and everything that wasn't chosen goes on matching the page.
 - A line, an arrow, a box, a circle, a star, a hexagon and a speech bubble can be dashed, and closed ones can be filled. The tip of an arrow is always whole. A shape that is filled is taken anywhere inside, and one that isn't only by its line.
 
-- Printed words can be changed: *Edit* beside words that are selected takes the whole lines they stand on, and the same words can be typed on in their place, font and size. Whoever changes nothing has done nothing. The old words are gone from the copy.
+- Printed words can be changed: *Edit* beside words that are selected takes the whole lines they stand on, and the same words can be typed on in their place, font and size. Whoever changes nothing has done nothing. The old words are gone from the copy. *Edit* isn't offered if a word on one of the lines is covered, because it would be typed on the page again.
 
 ## Cropping
 
 - *Crop* puts a frame round what is printed. It can be pulled, moved or drawn anew, for one page or for all of them. Nothing changes before *Crop* is pressed, and Escape puts the frame away.
 - What was cut off is not in the copy. Other programs only hide it. So a cropped page is a sharp picture there, with words that can be searched. *Show Whole Page* brings everything back, also in another sitting.
-- Marks move with the page, and those on what was cut off go with it.
+- Marks move with the page. Those on what was cut off are out of sight with it: they aren't drawn, listed, counted or in a copy. *Show Whole Page* brings them back in their place, also after the page was turned, straightened or cropped once more, so what was black there is black again.
+- Words that were blacked out and then cut off are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
 
 ## Other files of a copy
 
@@ -181,9 +182,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - *White out* covers with the colour of the paper around it, and what is written there later lies on it. What was there is gone from the copy, just like under black.
 - Words of the language, such as *Address*, are not looked for elsewhere, and never stop a copy. Names and numbers are, as whole words and however they are spaced.
-- If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for.
+- If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for. A page that is dragged out of the window has nobody to ask, so there it is stopped by any words that are blacked out on it and can still be read on it, also by one like *Address*.
 
-- *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it.
+- *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right.
 - Then everything goes as one step. Each place has its note and can be put back by itself, and the message says that not everything is recognised.
 
 ## Two versions
@@ -193,7 +194,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## Pages with something on each
 
 - Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark is only taken near its middle, so that what is under it can still be reached.
-- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over.
+- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split Anyway* writes them. The message goes as soon as a page is changed.
 
 ## Pages that go and pages that come
 

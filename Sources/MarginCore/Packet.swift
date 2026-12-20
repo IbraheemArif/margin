@@ -62,8 +62,13 @@ public struct Packet: Sendable {
 
   public func index(of id: Page.ID) -> Int? { pages.firstIndex { $0.id == id } }
 
-  /// The page a mark is on, if that page will be sent.
+  /// The page a mark is on, if that page will be sent. Nil for one that is cut off.
   public func page(with mark: Mark.ID) -> Page? { pages.first { $0[mark] != nil } }
+
+  /// Whether a mark is on a page that will be sent, also where that was cut off.
+  public func keeps(_ mark: Mark.ID) -> Bool {
+    pages.contains { page in page[mark] != nil || page.cutOff.contains { $0.id == mark } }
+  }
 }
 
 // MARK: - Pages
@@ -146,7 +151,7 @@ extension Packet {
       var original = page.original
       if let before = original?.turn { original?.turn = before + turn }
       return History.Edit.sheet(
-        page.id, sheet, original: original, marks: page.marks.map { $0.turned(turn, on: page.size) }
+        page.id, sheet, original: original, marks: page.everyMark.map { $0.turned(turn, on: page.size) }
       )
     }
     guard turn != .none, !edits.isEmpty else { return }
@@ -170,7 +175,8 @@ extension Packet {
       original: pages[index].original ?? pages[index].sheet, named: "Straighten Page", move, during: gesture)
   }
 
-  /// Keeps a part of each page and cuts off the rest. Marks move with the page, and those on what is cut off go.
+  /// Keeps a part of each page and cuts off the rest. Marks move with the page. Those on what is cut off go out of
+  /// sight with it, and are kept for when it comes back: what was blacked out must not be uncovered then.
   ///
   /// - Parameter areas: What is kept, measured on the page as it is seen.
   public mutating func crop(_ areas: [Page.ID: CGRect], during gesture: Gesture? = nil) throws {
@@ -181,7 +187,7 @@ extension Packet {
       else { continue }
       let sheet = page.sheet.trimmed(to: area)
       guard Sheet.isUsable(sheet.size), area.width >= 18, area.height >= 18 else { throw Problem.pictureTooLarge }
-      let marks = page.marks.map { $0.moved(by: -area.minX, -area.minY) }.filter { $0.isUsable(on: sheet.size) }
+      let marks = page.everyMark.map { $0.moved(by: -area.minX, -area.minY) }
       edits.append(.sheet(page.id, sheet, original: page.original, marks: marks))
     }
     guard !edits.isEmpty else { return }
@@ -196,7 +202,7 @@ extension Packet {
       var sheet = page.sheet
       sheet.trim = nil
       let corner = CGPoint.zero.applying(page.sheet.fromFile.inverted()).applying(sheet.fromFile)
-      let marks = page.marks.map { $0.moved(by: corner.x, corner.y) }
+      let marks = page.everyMark.map { $0.moved(by: corner.x, corner.y) }
       return .sheet(page.id, sheet, original: page.original, marks: marks)
     }
     if !edits.isEmpty { perform("Uncrop", on: ids.count == 1 ? ids.first : nil, edits) }
@@ -214,9 +220,14 @@ extension Packet {
     _ sheet: Sheet, on page: Page, original: Sheet?, named name: String,
     _ move: ((CGPoint) -> CGPoint)?, during gesture: Gesture? = nil
   ) throws {
-    guard page.marks.isEmpty || move != nil else { throw Problem.marksWouldShift }
-    let marks = move.map { move in page.marks.map { $0.followed(move) } } ?? []
-    guard marks.allSatisfy({ $0.isUsable(on: sheet.size) }) else { throw Problem.marksWouldShift }
+    guard page.everyMark.isEmpty || move != nil else { throw Problem.marksWouldShift }
+    let marks = move.map { move in page.everyMark.map { $0.followed(move) } } ?? []
+    let cutOff = Set(page.cutOff.map(\.id))
+    guard
+      marks.allSatisfy({
+        cutOff.contains($0.id) ? $0.isUsable(besides: sheet.size) : $0.isUsable(on: sheet.size)
+      })
+    else { throw Problem.marksWouldShift }
     perform(name, on: page.id, [.sheet(page.id, sheet, original: original, marks: marks)], during: gesture)
   }
 
@@ -515,14 +526,16 @@ extension Packet {
     }
     guard mark.isUsable(on: page.size) else { throw Problem.unusableMark }
     let existing = page[mark.id]
-    guard existing != nil || page.marks.count < Limits.marksPerPage else {
+    // One that is cut off comes back some day, and must not have lost its place to another one.
+    guard !page.cutOff.contains(where: { $0.id == mark.id }) else { throw Problem.unusableMark }
+    guard existing != nil || page.everyMark.count < Limits.marksPerPage else {
       throw Problem.tooManyMarks
     }
     guard existing != mark else { return }
     var edits: [History.Edit] = []
     if let before, before != id { edits.append(.mark(mark.id, on: before, nil, index: 0)) }
     // Carried to another page and back, it lies between the same marks again.
-    let index = history.index(of: mark.id, on: id, during: gesture) ?? page.marks.count
+    let index = history.index(of: mark.id, on: id, during: gesture) ?? page.everyMark.count
     edits.append(.mark(mark.id, on: id, mark, index: index))
     perform(name, on: id, at: mark.frame, edits, during: gesture, startingFrom: start)
   }
@@ -572,7 +585,7 @@ extension Packet {
     history.record(
       Change(name: name, page: page, area: area), reverse, during: gesture, startingFrom: start
     ) { id, page in
-      everyPage.first { $0.id == page }?[id]
+      everyPage.first { $0.id == page }?.everyMark.first { $0.id == id }
     }
   }
 
@@ -581,12 +594,12 @@ extension Packet {
     switch edit {
     case .mark(let id, let page, let mark, let index):
       guard let place = everyPage.firstIndex(where: { $0.id == page }) else { return edit }
-      let marks = everyPage[place].marks
+      let marks = everyPage[place].everyMark
       let existing = marks.firstIndex { $0.id == id }
       switch (existing, mark) {
-      case (let existing?, let mark?): everyPage[place].marks[existing] = mark
-      case (let existing?, nil): everyPage[place].marks.remove(at: existing)
-      case (nil, let mark?): everyPage[place].marks.insert(mark, at: min(index, marks.count))
+      case (let existing?, let mark?): everyPage[place].everyMark[existing] = mark
+      case (let existing?, nil): everyPage[place].everyMark.remove(at: existing)
+      case (nil, let mark?): everyPage[place].everyMark.insert(mark, at: min(index, marks.count))
       case (nil, nil): break
       }
       return .mark(id, on: page, existing.map { marks[$0] }, index: existing ?? index)
@@ -595,9 +608,10 @@ extension Packet {
       guard let place = everyPage.firstIndex(where: { $0.id == id }) else { return edit }
       let before = everyPage[place]
       var page = before
-      (page.sheet, page.original, page.marks) = (sheet, original, marks)
+      (page.sheet, page.original) = (sheet, original)
+      page.everyMark = marks
       everyPage[place] = page
-      return .sheet(id, before.sheet, original: before.original, marks: before.marks)
+      return .sheet(id, before.sheet, original: before.original, marks: before.everyMark)
 
     case .order(let ids):
       let before = everyPage.map(\.id)

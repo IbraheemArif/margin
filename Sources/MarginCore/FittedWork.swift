@@ -73,9 +73,10 @@ extension SavedWork {
     /// Where the pages of the document are in `all`, by their new numbers.
     var places: [Int: Int] = [:]
     for page in pages {
+      guard let every = page.everyMark else { throw Problem.savedWorkDamaged }
       guard let sheet = moved(page.sheet) else {
         left += 1
-        if page.isHeld { lostHeld += 1 } else if page.marks.contains(where: \.isBlackout) { lostBlack += 1 }
+        if page.isHeld { lostHeld += 1 } else if every.contains(where: \.isBlackout) { lostBlack += 1 }
         continue
       }
       let shown = number(of: page.sheet).flatMap { pairs.places[$0] }
@@ -87,9 +88,21 @@ extension SavedWork {
       {
         trim?.sheet = nil
       }
-      let size = whole.map { sheet.turn.size(trim?.sheet?.size ?? $0) }
-      let marks = page.marks.filter { mark in size.map { mark.isUsable(on: $0) } ?? true }
-      left += page.marks.count - marks.count
+      // Where the part that was kept lies on all of the page. Marks beside it have to be on the page as well.
+      let corner =
+        whole.flatMap { whole in
+          page.trim?.sheet.map { sheet.turn.corner(of: $0, on: whole) }
+        } ?? .zero
+      let isWhole = trim?.sheet == nil && page.trim?.sheet != nil
+      var cutOff = Set((page.cutOff ?? []).map(\.mark.id))
+      let marks = every.compactMap { mark -> Mark? in
+        guard let whole else { return mark }
+        let there = mark.moved(by: corner.x, corner.y)
+        guard there.isUsable(on: sheet.turn.size(whole)) else { return nil }
+        return isWhole ? there : mark
+      }
+      if isWhole { cutOff = [] }
+      left += every.count - marks.count
       // A straightened page shows a picture, and is still that page.
       var isGone = page.isGone
       if let number = number(of: page.sheet) ?? page.original.flatMap(number), let place = pairs.places[number] {
@@ -99,7 +112,7 @@ extension SavedWork {
             held.append(place)
             // It may not be the one that was deleted, so it is in the margin, where someone sees it.
             isGone = nil
-          } else if shown != nil, marks.contains(where: { $0.cover != nil }) {
+          } else if marks.contains(where: { $0.cover != nil && (shown != nil || cutOff.contains($0.id)) }) {
             black.append(page.id)
           }
         }
@@ -107,7 +120,7 @@ extension SavedWork {
       all.append(
         SavedPage(
           id: page.id, sheet: sheet, original: page.original.flatMap(moved), isHeld: page.isHeld,
-          isGone: isGone, trim: trim, marks: marks))
+          isGone: isGone, trim: trim, all: marks, cutOff: cutOff))
     }
     // What the person never saw can't have been held back, and a page that is missing from a copy without a word
     // would be worse than one too many.
@@ -140,11 +153,19 @@ extension SavedWork {
       try found(page.sheet).map { sheet in
         SavedPage(
           id: page.id, sheet: sheet, original: try page.original.flatMap(found), isHeld: page.isHeld,
-          isGone: page.isGone, trim: page.trim, marks: page.marks)
+          isGone: page.isGone, trim: page.trim, marks: page.marks, cutOff: page.cutOff)
       }
     }
     guard left.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
     return (SavedWork(sources: kept, pages: left), pages.count - left.count)
+  }
+}
+
+extension QuarterTurn {
+  /// How far the lower left corner of a part of a page lies from that of all of it, once the page is turned.
+  fileprivate func corner(of part: CGRect, on whole: CGSize) -> CGPoint {
+    CGPoint.zero.applying(transform(on: part.size).inverted())
+      .applying(CGAffineTransform(translationX: part.minX, y: part.minY)).applying(transform(on: whole))
   }
 }
 

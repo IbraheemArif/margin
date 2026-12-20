@@ -14,7 +14,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **What you black out is gone.** If anything is blacked out, every page of the copy becomes a picture, and the marked pixels are overwritten with black before the picture is compressed or looked at in any other way. What was there has no effect on the copy, not even on its size. Nothing else is copied from the original, and of a cropped page only the part that others see. If one page can't be handled, nothing is saved.
 
-**What you crop or white out is gone too.** Other programs only hide it. Here that page becomes a picture in the copy, and words that can still be seen are added to it again. The other pages stay as they are.
+**What you crop or white out is gone too.** Other programs only hide it. Here that page becomes a picture in the copy, and words that can still be seen are added to it again. The other pages stay as they are. If you show the whole page again later, what you had blacked out or whited out on the part that was cut off is covered as before.
 
 **What you put in is made anew.** A photo opened or added as a page is kept as pixels. What the camera wrote into it, such as where it was taken, is not.
 
@@ -43,7 +43,9 @@ In every copy:
 
 Before a copy goes out, the app reads it back and compares what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong you see what it was, and nothing is sent, saved or printed.
 
-Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they were found on the page before the copy was made, or where your own signature says them, and only if they can be seen there and no black touches them. Anywhere else they still stop the copy: under a black area, hidden, in the details of the file, or in a place nobody knew about. A page that is dragged out of the window has nobody to ask, so there they always stop it.
+Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they can plainly be seen in the copy, also if nobody had found them there before, or where your own signature says them, and only if no black touches them. It names every page where they are. Anywhere else they still stop the copy: under a black area, where nothing can be seen, or in the details of the file. They also stop it if the black missed the words it was meant for. Words of three letters or fewer are found everywhere, so it doesn't say where else those can be read.
+
+This is also so for words whose black area was cut off with a part of the page. A page that is dragged out of the window has nobody to ask, so there such words always stop it. If you split a document into files, what is blacked out anywhere in it is looked for in every one of them. If one still says it, no file is written before you have decided.
 
 It is a second pair of eyes and not a proof. These things it can't notice:
 

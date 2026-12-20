@@ -25,12 +25,14 @@ public struct CheckedCopy: Identifiable, Sendable {
   /// - Parameters:
   ///   - numbers: What is written under the pages in the window, if these are only some of them.
   ///     Everything that is said about the copy calls them by these, also what went wrong.
-  ///   - places: Where words that are blacked out are written as well. They are said in the report.
-  ///     Without them, such a copy isn't made at all.
+  ///   - places: Where words that are blacked out are written, as someone found them beforehand. Wherever they can
+  ///     still be read is said in the report, and whoever asks for the copy has to look there. Nil if nobody looked:
+  ///     then a copy that still says them isn't made at all.
+  ///   - heldElsewhere: Words that are blacked out on other pages of the document, if these are only some of them.
   ///   - progress: Called now and then on the same thread, if it takes a while.
   public static func make(
     of pages: [Page], numbered numbers: [Int]? = nil, blanks: [MarginCore.LastLook.Blank] = [],
-    places: [MarginCore.LastLook.Place] = [], reader: any WordReader = VisionReader(),
+    places: [MarginCore.LastLook.Place]? = nil, heldElsewhere: [String] = [], reader: any WordReader = VisionReader(),
     progress: @escaping (LookProgress) -> Void = { _ in }
   ) throws -> CheckedCopy {
     let numbers = numbers ?? Array(1...max(pages.count, 1))
@@ -45,8 +47,10 @@ public struct CheckedCopy: Identifiable, Sendable {
     do {
       let data = try Export.data(for: pages, searchableWith: reader) { say($0, isReading: false) }
       let request = MarginCore.LastLook.Request(
-        pages: pages, blanks: blanks, isSearchable: Export.hasPictures(pages), places: places)
+        pages: pages, blanks: blanks, isSearchable: Export.hasPictures(pages), places: places ?? [],
+        heldElsewhere: heldElsewhere)
       let report = try MarginCore.LastLook.report(on: data, for: request) { say($0, isReading: true) }
+      if places == nil, let mismatch = report.mismatch { throw mismatch }
       return CheckedCopy(data: data, report: report.counted(as: numbers), pages: pages)
     } catch let mismatch as CopyMismatch {
       throw mismatch.counted(as: numbers)

@@ -316,7 +316,7 @@ struct PagesTests {
     packet.turn([page.id])
     #expect(packet.pages[0].size == CGSize(width: 100, height: 200))
     let work = try SavedWork(reading: SavedWork(packet).data())
-    #expect(work.version == 3)
+    #expect(work.version == 4, "a mark is cut off")
     let back = try Packet(restoring: work, files: packet.sources)
     #expect(back.pages[0].size == CGSize(width: 100, height: 200) && back.pages[0].look == packet.pages[0].look)
     #expect(back.pages[0].marks == packet.pages[0].marks)

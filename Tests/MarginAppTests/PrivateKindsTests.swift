@@ -70,4 +70,68 @@ extension WindowTests {
       #expect(model.hiding == nil && model.packet.pages.allSatisfy { $0.blackoutCount == 0 })
     }
   }
+
+  @Test("What was found is put away as soon as a page or something on it changes, however that happens")
+  func hidingEndsWhenThePagesChange() async throws {
+    try await Desk.work(.agreement) { desk in
+      let model = desk.model
+      let (first, second) = (desk.pages[0].id, desk.pages[1].id)
+      @MainActor func look() {
+        model.beginHiding()
+        #expect(desk.hand.wait(20) { model.hiding?.progress == nil })
+        #expect(model.hiding?.covered.isEmpty == false)
+      }
+      let half = CGRect(x: 0, y: 300, width: 612, height: 492)
+      let changes: [(String, @MainActor () -> Void)] = [
+        ("turned", { model.turnPages([second]) }), ("undone", { model.undo() }), ("done again", { model.redo() }),
+        ("cropped", { model.change { try $0.crop([first: half]) } }), ("shown whole", { model.showWhole([first]) }),
+        ("marked", { model.add(.box(CGRect(x: 50, y: 50, width: 50, height: 50)), to: first) }),
+        (
+          "straightened",
+          {
+            let picture = Result { try PagePicture(reading: Scans.picture(of: ["Straight"])) }
+            model.change {
+              try $0.replace(second, with: picture.get(), size: CGSize(width: 792, height: 612), movingMarksBy: { $0 })
+            }
+          }
+        ), ("held back", { model.holdBack([second]) }),
+      ]
+      for (name, change) in changes {
+        look()
+        change()
+        #expect(model.hiding == nil, "\(name)")
+        #expect(model.packet.pages.allSatisfy { $0.blackoutCount == 0 })
+      }
+      // Where a page stands among the others says nothing about the places on it.
+      look()
+      model.movePages([first], to: 1)
+      #expect(model.hiding != nil)
+      // While it still looks for them as well.
+      model.endHiding()
+      model.beginHiding()
+      model.turnPages([first])
+      #expect(model.hiding == nil)
+    }
+  }
+
+  @Test("What is found is covered with the same room as everywhere else, and what was typed as it is")
+  func hidingCoversTheTails() async throws {
+    try await Desk.work(.agreement) { desk in
+      let model = desk.model
+      let typed = Mark.text("olive@example.com", at: CGPoint(x: 80, y: 120), on: desk.pages[0])
+      model.add(typed, to: desk.pages[0].id)
+      model.beginHiding()
+      #expect(desk.hand.wait(20) { model.hiding?.progress == nil })
+      let places = try #require(model.hiding).covered
+      #expect(places.contains { $0.mark == typed.id } && places.contains { $0.mark == nil })
+      model.hideWhatWasFound()
+      for place in places {
+        let marks = try #require(model.page(place.page)).marks.filter(\.isBlackout).map(\.frame)
+        for area in place.areas {
+          let wanted = place.mark == nil ? Cover.over(area, text: nil).area : area
+          #expect(marks.contains { $0.isNear(wanted, within: 0.001) }, "\(place.text)")
+        }
+      }
+    }
+  }
 }

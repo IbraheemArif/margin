@@ -43,7 +43,7 @@ extension Engines {
     return await Task.detached(priority: .userInitiated) {
       var names: [String: String] = [:]
       for page in packet.pages {
-        for text in page.marks.compactMap({ $0.blackout?.text }) where names[text] == nil {
+        for text in page.coveredWords where names[text] == nil {
           names[text] = pages.name(for: text)
         }
       }

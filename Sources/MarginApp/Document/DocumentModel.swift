@@ -125,6 +125,8 @@ public final class DocumentModel {
   var cropping: CropFrame?
   /// What was found to be private, while somebody looks at it.
   var hiding: Hiding?
+  /// The pages it was found on, as they were then.
+  @ObservationIgnored var hidingPages: [Page] = []
   /// From another version, while the two are compared.
   var differences: [Difference] = []
   @ObservationIgnored var comparing: Task<Void, Never>?
@@ -147,6 +149,8 @@ public final class DocumentModel {
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
   @ObservationIgnored var splitting: Task<Void, Never>?
+  /// The pages that were to be split, while somebody decides about words that can still be read in a part.
+  @ObservationIgnored var splitInQuestion: [Page]?
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
@@ -282,7 +286,9 @@ public final class DocumentModel {
     updateOffer()
     followLimits()
     followFound(isOtherPages: isOtherPages)
+    followSplitting()
     desk?.documentChanged(moves: moves)
+    if hidingIsOutdated { endHiding() }
     if isOtherPages {
       readNewPages()
       readTitles()

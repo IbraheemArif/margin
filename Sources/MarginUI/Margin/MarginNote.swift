@@ -42,7 +42,7 @@ public struct MarginNote: Identifiable, Equatable {
     /// A remark that is being written. `title` is what it says so far.
     case writing(quote: String?)
     /// Words that are selected, and what can be done with them.
-    case chosen
+    case chosen(canEdit: Bool)
     /// Something that could be done with the page, and the word for it. It can be waved away.
     case offer(String)
     /// The same for a place that asks for a date, with today's in words.

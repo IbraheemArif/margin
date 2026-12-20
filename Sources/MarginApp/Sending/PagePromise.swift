@@ -56,6 +56,8 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
       let copy = try await Task.detached(priority: .userInitiated) {
         try CheckedCopy.make(of: [page], numbered: [number], places: places)
       }.value
+      // There is nobody to ask whether something that is blacked out may stay where else it is written.
+      if let mismatch = copy.report.mismatch { throw mismatch }
       // Not over anything: Finder has already found a name that is free.
       try copy.data.write(to: url, options: .withoutOverwriting)
     } catch {

@@ -24,12 +24,12 @@ extension LastLook {
     }
   }
 
-  /// What has to be looked for on every page before the last look: the words under each black area,
-  /// and every part of them that gives something away by itself, such as a long number.
+  /// What has to be looked for on every page before the last look: the words under each black area, also
+  /// where that was cut off, and every part of them that gives something away by itself, such as a long number.
   ///
   /// Words of three letters or fewer are found everywhere and mean nothing.
   public static func heldWords(on pages: [Page]) -> [String] {
-    heldWords(in: pages.flatMap { $0.marks.compactMap { $0.blackout?.text } })
+    heldWords(in: pages.flatMap(\.coveredWords))
   }
 
   public static func heldWords(in texts: [String]) -> [String] {
@@ -78,7 +78,10 @@ struct LeftPlaces {
 
   /// Only if the words really are under black somewhere. An area that says what it covers and lies
   /// beside it was a mistake, and no reason to let the words pass.
-  init(_ held: HeldText, in request: LastLook.Request) {
+  ///
+  /// - Parameter isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in
+  ///   this copy. Nobody can look there whether it lies on the words.
+  init(_ held: HeldText, in request: LastLook.Request, isElsewhere: Bool = false) {
     let wanted = ([held.original] + held.tellingParts).map(Self.letters)
     let black = Dictionary(
       request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) },
@@ -86,9 +89,11 @@ struct LeftPlaces {
     var (isKnown, isHit) = (false, false)
     for text in Set(wanted) {
       let all = request.places.filter { Self.letters($0.text) == text && !$0.areas.isEmpty }
-      let isCovered = all.contains { place in
-        place.areas.allSatisfy { Self.isUnder(black[place.page] ?? [], $0) }
-      }
+      let isCovered =
+        isElsewhere
+        || all.contains { place in
+          place.areas.allSatisfy { Self.isUnder(black[place.page] ?? [], $0) }
+        }
       isKnown = isKnown || !all.isEmpty
       isHit = isHit || isCovered
       guard isCovered else { continue }

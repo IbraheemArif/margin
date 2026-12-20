@@ -15,11 +15,23 @@ struct Rewriting {
 }
 
 extension DocumentModel {
-  /// Whether the words that are selected can be changed: some on one page, which lie upright.
+  /// Whether the words that are selected can be changed: some on one page, which lie upright, with nothing covered on
+  /// their lines.
   var canRewrite: Bool {
     let parts = selectedLetters
-    guard parts.count == 1, let (page, letters) = parts.first, let text = texts.text(on: page) else { return false }
+    guard parts.count == 1, let (page, letters) = parts.first, let text = texts.text(on: page),
+      Self.openLines(touching: letters, of: text, on: page) != nil
+    else { return false }
     return text.areas(of: letters, except: page.blackAreas).allSatisfy { $0.width >= $0.height * 0.5 }
+  }
+
+  /// The whole lines that some letters stand on, or nil if a word on any of them is covered. What was to be gone would be
+  /// typed on the page again.
+  private static func openLines(
+    touching letters: Range<Int>, of text: PrintedText, on page: Page
+  ) -> [Range<Int>]? {
+    let (lines, covered) = (text.lines(touching: letters), page.blackAreas)
+    return lines.allSatisfy { text.visible($0, except: covered) == [$0] } ? lines : nil
   }
 
   /// Takes whole lines, because the rest of a line could never make room for longer words.
@@ -31,8 +43,11 @@ extension DocumentModel {
   }
 
   func rewrite(_ letters: Range<Int>, of text: PrintedText, on page: Page) {
-    let lines = text.lines(touching: letters)
-    let areas = lines.compactMap { text.areas(of: $0, except: page.blackAreas).first }
+    // Something may have been covered while the words were read.
+    guard let page = self.page(page.id), let lines = Self.openLines(touching: letters, of: text, on: page) else {
+      return
+    }
+    let areas = lines.compactMap { text.areas(of: $0).first }
     guard let first = areas.first, areas.count == lines.count else { return }
     let whole = areas.reduce(CGRect.null) { $0.union($1) }
     let style = texts.words(on: page).style(in: whole.insetBy(dx: -1, dy: -1))

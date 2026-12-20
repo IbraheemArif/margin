@@ -195,9 +195,10 @@ extension DocumentModel {
     }.map(\.place)
   }
 
-  /// Whether something is still blacked out that an offer is about.
+  /// Whether something is still blacked out that an offer is about. What was cut off with its black is still meant to
+  /// be hidden.
   private func isBlack(_ offer: SameElsewhere) -> Bool {
-    offer.marks.contains { packet.page(with: $0) != nil }
+    offer.marks.contains(where: packet.keeps)
   }
 
   /// Everything there is an offer for, each place once.
@@ -267,7 +268,8 @@ extension DocumentModel {
     let left = Set(copy.report.alsoWritten.map(\.text).filter(tells))
     guard !left.isEmpty else { return }
     for index in offers.indices { offers[index].isDeclined = false }
-    let black = copy.pages.flatMap(\.marks).compactMap { mark in
+    // Also what is black on a page that isn't in this copy.
+    let black = packet.pages.flatMap { $0.marks + $0.cutOff }.compactMap { mark in
       mark.blackout?.text.map { (mark: mark.id, text: $0) }
     }
     let new = Dictionary(grouping: black, by: \.text).filter { left.contains($0.key) }

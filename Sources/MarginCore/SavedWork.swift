@@ -10,9 +10,10 @@ import Foundation
 /// Marks say what was under a black area, so this is as private as the document itself.
 public struct SavedWork: Codable, Equatable, Sendable {
   /// The second one knows remarks in the margin, and the third one cropped pages, stars, hexagons and speech
-  /// bubbles. Work without
-  /// any is still written the way it was before.
-  public static let currentVersion = 3
+  /// bubbles. The fourth one knows marks on what was cut off: an app that doesn't would leave them out without a word,
+  /// and what was black would be uncovered as soon as the whole page is shown. Work without any is still written the
+  /// way it was before.
+  public static let currentVersion = 4
 
   public struct Source: Codable, Equatable, Sendable {
     public let digest: ContentDigest
@@ -29,6 +30,15 @@ public struct SavedWork: Codable, Equatable, Sendable {
     var isGone: Bool?
     var trim: SavedTrim?
     let marks: [Mark]
+    /// Nil if there are none.
+    var cutOff: [SavedCutOff]?
+  }
+
+  /// A mark on what was cut off a page, measured like the others on what is left of it.
+  struct SavedCutOff: Codable, Equatable, Sendable {
+    let mark: Mark
+    /// Its number among all marks of the page, from 0. The order says what lies on what.
+    let place: Int
   }
 
   enum SavedSheet: Codable, Equatable, Sendable {
@@ -87,7 +97,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
   /// is about to be kept as well, so that nothing is kept that can't be opened again.
   public func checkSize() throws {
     var (marks, points, text) = (0, 0, 0)
-    for mark in pages.lazy.flatMap(\.marks) {
+    for mark in pages.lazy.flatMap({ $0.marks + ($0.cutOff ?? []).map(\.mark) }) {
       marks += 1
       text += mark.remark?.utf8.count ?? 0
       switch mark.kind {
@@ -108,6 +118,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
   }
 
   private static func version(for pages: [SavedPage]) -> Int {
+    if pages.contains(where: { $0.cutOff != nil }) { return 4 }
     let marks = pages.lazy.flatMap(\.marks)
     let isNew =
       pages.contains { $0.trim != nil } || marks.contains(where: \.isOfVersion3)
@@ -142,10 +153,37 @@ public struct SavedWork: Codable, Equatable, Sendable {
       return SavedPage(
         id: page.id, sheet: saved(page.sheet), original: page.original.map(saved),
         isHeld: !page.isSent, isGone: page.isGone ? true : nil, trim: trim == SavedTrim() ? nil : trim,
-        marks: page.marks)
+        all: page.everyMark, cutOff: Set(page.cutOff.map(\.id)))
     }
     self.sources = sources
     version = Self.version(for: pages)
+  }
+}
+
+extension SavedWork.SavedPage {
+  /// - Parameters:
+  ///   - all: Every mark of the page in its order, also those that are cut off.
+  ///   - cutOff: Which ones those are.
+  init(
+    id: UUID, sheet: SavedWork.SavedSheet, original: SavedWork.SavedSheet?, isHeld: Bool, isGone: Bool?,
+    trim: SavedWork.SavedTrim?, all: [Mark], cutOff: Set<Mark.ID>
+  ) {
+    let cut = all.enumerated().filter { cutOff.contains($0.element.id) }
+      .map { SavedWork.SavedCutOff(mark: $0.element, place: $0.offset) }
+    self.init(
+      id: id, sheet: sheet, original: original, isHeld: isHeld, isGone: isGone, trim: trim,
+      marks: all.filter { !cutOff.contains($0.id) }, cutOff: cut.isEmpty ? nil : cut)
+  }
+
+  /// All marks in their order, or nil if the places of those that are cut off can't be right.
+  var everyMark: [Mark]? {
+    guard let cutOff else { return marks }
+    var all = marks
+    for (mark, place) in cutOff.map({ ($0.mark, $0.place) }) {
+      guard (0...all.count).contains(place) else { return nil }
+      all.insert(mark, at: place)
+    }
+    return all
   }
 }
 
@@ -222,21 +260,27 @@ extension Packet {
       page.original = try saved.original.map { try trimmed(sheet($0), to: saved.trim?.original) }
       page.isHeld = saved.isHeld
       page.isGone = saved.isGone == true && saved.isHeld
-      guard saved.marks.count <= Limits.marksPerPage else { throw Problem.savedWorkDamaged }
+      let cutOff = saved.cutOff ?? []
+      guard saved.marks.count + cutOff.count <= Limits.marksPerPage else { throw Problem.savedWorkDamaged }
+      let wasCut = !cutOff.isEmpty || page.mayHaveCutOff
       for mark in saved.marks {
         // Nothing that could be put on a page is refused here, and nothing else gets in.
-        guard mark.isUsable(on: page.size), seen.insert(mark.id).inserted else {
-          throw Problem.savedWorkDamaged
-        }
+        let isUsable =
+          mark.isUsable(on: page.size) || wasCut && mark.isUsable(besides: page.size) && mark.touches(page.size)
+        guard isUsable, seen.insert(mark.id).inserted else { throw Problem.savedWorkDamaged }
       }
-      page.marks = saved.marks
+      for mark in cutOff.map(\.mark) {
+        guard mark.isUsable(besides: page.size), seen.insert(mark.id).inserted else { throw Problem.savedWorkDamaged }
+      }
+      guard let all = saved.everyMark else { throw Problem.savedWorkDamaged }
+      page.restore(all, areCutOff: !cutOff.isEmpty)
       return page
     }
     // Setting words is most of the work, and pages don't depend on each other.
     everyPage.withUnsafeMutableBufferPointer { pages in
       nonisolated(unsafe) let pages = pages
       DispatchQueue.concurrentPerform(iterations: pages.count) { index in
-        pages[index].marks = pages[index].marks.map(\.refitted)
+        pages[index].everyMark = pages[index].everyMark.map(\.refitted)
       }
     }
     self.init(everyPage: everyPage, sources: found)

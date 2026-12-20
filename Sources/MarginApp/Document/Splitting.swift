@@ -51,43 +51,118 @@ extension DocumentModel {
     }
   }
 
-  /// Makes a file of each part, every one of them looked at like any other copy, in a folder.
+  private static let splitMessage = "split"
+  /// Copies of the parts that are held in memory, in bytes. What goes beyond is made once more when it is written.
+  private nonisolated static let mostHeld = 200_000_000
+
+  /// Makes a file of each part in a folder. All of them are made and looked at before the first one is written. What is
+  /// blacked out anywhere in the document is looked for in every part, because the parts may go to different people.
   func split(_ way: SplitWay, to folder: URL) {
     endTyping()
-    let parts = parts(by: way).map { part in (part.name, part.pages.compactMap { page($0) }) }
+    let pages = packet.pages
+    let parts = parts(by: way).map { part in
+      PartToWrite(
+        name: part.name, pages: part.pages.compactMap { page($0) },
+        numbers: part.pages.compactMap { packet.index(of: $0) }.map { $0 + 1 })
+    }
     let words = Words.current.splitting
-    let id = "split"
-    say(words.working, kind: .problem, id: id)
+    let told = toldPlaces(on: pages)
+    splitInQuestion = nil
+    say(words.working, kind: .problem, id: Self.splitMessage)
     splitting = Task { [weak self, engines] in
       do {
-        var made: [(name: String, data: Data)] = []
-        for (number, (name, pages)) in parts.enumerated() {
-          _ = self?.resay(id, words.workingOn(number + 1, parts.count), nil, button: nil)
-          let places = await engines.pages.placesOfHeldWords(on: pages)
-          made.append((name, try await aside { try CheckedCopy.make(of: pages, places: places).data }))
+        let held = pages.flatMap(\.coveredWords)
+        let places = await engines.pages.placesOfHeldWords(on: pages) + told
+        var (made, open): ([PartToWrite], [Int]) = ([], [])
+        var bytes = 0
+        for (number, part) in parts.enumerated() {
+          _ = self?.resay(Self.splitMessage, words.workingOn(number + 1, parts.count), nil, button: nil)
+          var part = part
+          (part.places, part.held) = (places, held)
+          let copy = try await aside { [part] in try part.copy() }
+          guard !Task.isCancelled, let self else { return }
+          // As on the slip of a copy: a word that everybody uses is no reason to stop.
+          if copy.report.alsoWritten.contains(where: { self.tells($0.text) }) { open.append(number + 1) }
+          bytes += copy.data.count
+          if bytes <= Self.mostHeld { part.data = copy.data }
+          made.append(part)
         }
-        try await aside { [made] in try Self.write(made, to: folder) }
-        self?.unsay(id)
-        self?.say(words.done(parts.count), words.inFolder(folder.lastPathComponent), id: "splitDone")
-      } catch is CancellationError {} catch {
-        self?.unsay(id)
-        self?.say(words.failed, error.localizedDescription, kind: .problem, id: "splitDone")
-      }
+        if open.isEmpty {
+          await self?.write(made, to: folder)
+        } else {
+          self?.ask(about: open, in: made, of: pages, to: folder)
+        }
+      } catch is CancellationError {} catch { self?.couldNotSplit(error) }
     }
   }
 
+  private func ask(about open: [Int], in parts: [PartToWrite], of pages: [Page], to folder: URL) {
+    let words = Words.current.splitting
+    splitInQuestion = pages
+    // Something was changed while they were made, and nobody would expect files of how it was before.
+    let isOld = !packet.pages.showTheSame(as: pages)
+    say(
+      words.stillSays(open), words.nothingYet, kind: .problem, id: Self.splitMessage,
+      button: isOld ? nil : words.splitAnyway
+    ) { [weak self] in
+      self?.splitInQuestion = nil
+      self?.splitting = Task { await self?.write(parts, to: folder) }
+    }
+  }
+
+  /// The question is about pages that aren't there any more like that.
+  func followSplitting() {
+    guard let asked = splitInQuestion, !packet.pages.showTheSame(as: asked) else { return }
+    splitInQuestion = nil
+    unsay(Self.splitMessage)
+  }
+
+  private func write(_ parts: [PartToWrite], to folder: URL) async {
+    let words = Words.current.splitting
+    do {
+      try await aside { try Self.write(parts, to: folder) }
+      unsay(Self.splitMessage)
+      say(words.done(parts.count), words.inFolder(folder.lastPathComponent), id: "splitDone")
+    } catch is CancellationError {} catch { couldNotSplit(error) }
+  }
+
+  private func couldNotSplit(_ error: any Error) {
+    unsay(Self.splitMessage)
+    say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: "splitDone")
+  }
+
   /// Nothing that is there already is written over.
-  nonisolated private static func write(_ files: [(name: String, data: Data)], to folder: URL) throws {
+  nonisolated private static func write(_ parts: [PartToWrite], to folder: URL) throws {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    for (name, data) in files {
-      let plain = Outbox.fileName(for: name)
+    for part in parts {
+      let data = try part.data ?? autoreleasepool { try part.copy().data }
+      let plain = Outbox.fileName(for: part.name)
       var place = folder.appending(path: plain)
       var number = 2
       while FileManager.default.fileExists(atPath: place.path), number < 1_000 {
-        place = folder.appending(path: Outbox.fileName(for: "\(name) \(number)"))
+        place = folder.appending(path: Outbox.fileName(for: "\(part.name) \(number)"))
         number += 1
       }
       try data.write(to: place, options: .withoutOverwriting)
     }
+  }
+}
+
+/// A part that becomes a file, with what has to be known to look at its copy.
+private struct PartToWrite: Sendable {
+  let name: String
+  let pages: [Page]
+  /// What is written under them in the window.
+  let numbers: [Int]
+  /// What is blacked out in the whole document, and where its pages say that.
+  var held: [String] = []
+  var places: [MarginCore.LastLook.Place] = []
+  /// The copy, which has passed the last look. Nil if there were too many to hold all of them.
+  var data: Data?
+
+  func copy() throws -> CheckedCopy {
+    let ids = Set(pages.map(\.id))
+    return try CheckedCopy.make(
+      of: pages, numbered: numbers, places: places.filter { ids.contains($0.page) }, heldElsewhere: held)
   }
 }
