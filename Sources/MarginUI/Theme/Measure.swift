@@ -58,7 +58,7 @@ public struct PagesSize: Equatable, Sendable {
   let sign: CGFloat
   let signIcon: CGFloat
   let add: CGFloat
-  /// Of the names under the signs at the foot, and of what is said where pages stay.
+  /// Of the names under the signs at the foot, and of what is said where pages lie that are left out.
   let words: CGFloat
   let footIcon: CGFloat
   let footButton: CGFloat
@@ -81,7 +81,7 @@ public enum Corner {
   static let card = large + Measure.cardPadding
   /// The small plate of signs over a page.
   static let signs = small + Measure.signPadding
-  /// Where the pages lie that stay here.
+  /// Where the pages lie that are left out.
   static let staying: CGFloat = 12
   public static let sheet: CGFloat = 18
   public static let margin: CGFloat = 16

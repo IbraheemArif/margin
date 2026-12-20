@@ -82,26 +82,24 @@ private struct StripFoot: View {
   var body: some View {
     let pages = model.chosenPages
     PagesFoot(
-      size: model.pagesSize, count: pages.count, canCrop: pages.count == 1,
-      canDelete: !pages.isEmpty && pages.count < model.faces.count,
+      size: model.pagesSize, count: pages.count, canGo: !pages.isEmpty && pages.count < model.faces.count,
       onTurn: { if model.sheet == nil { model.turnPages(pages) } },
       onDelete: { if model.sheet == nil { model.delete(pages: pages) } },
-      onCrop: { if let page = pages.first { model.crop(page) } }, more: { more(pages) })
+      onLeaveOut: { if model.sheet == nil { model.holdBack(pages) } }, more: { more(pages) })
   }
 
   /// What can't be done now isn't there.
   private func more(_ pages: [Page.ID]) -> [[PagesFoot.Entry]] {
     guard model.sheet == nil, !pages.isEmpty else { return [] }
     let words = Words.current
-    let canHoldBack = pages.count < model.faces.count
     let canSplit = model.faces.count > 1 && model.splitting == nil
     func split() {
       NSApplication.shared.sendAction(#selector(DocumentWindowController.splitFile(_:)), to: nil, from: nil)
     }
     return [
-      [.init(words.menus.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }]
-        + (model.engines.pages.canStraighten ? [.init(words.pages.straighten) { model.straighten(pages) }] : [])
-        + (canHoldBack ? [.init(words.menus.holdBack(pages.count)) { model.holdBack(pages) }] : []),
+      (pages.count == 1 ? [.init(words.pages.crop) { model.crop(pages[0]) }] : [])
+        + [.init(words.menus.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }]
+        + (model.engines.pages.canStraighten ? [.init(words.pages.straighten) { model.straighten(pages) }] : []),
       [
         .init(words.menus.addBlankPage) { model.insertBlankPage(after: pages.last) },
         .init(words.menus.insertPages, onAddFiles),
@@ -138,7 +136,7 @@ struct StripMenu: View {
     Divider()
     Button(words.addBlankPage) { model.insertBlankPage(after: pages.last) }
     Divider()
-    Button(words.holdBack(pages.count)) { model.holdBack(pages) }
+    Button(words.leaveOut(pages.count)) { model.holdBack(pages) }
       .disabled(pages.count >= model.packet.pages.count)
     Button(words.deletePages(pages.count)) { model.delete(pages: pages) }
       .disabled(pages.count >= model.packet.pages.count)

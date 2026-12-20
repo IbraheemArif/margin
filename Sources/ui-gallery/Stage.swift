@@ -98,8 +98,8 @@ struct Stage: View {
     PagesPlace(
       size: .usual,
       foot: PagesFoot(
-        size: .usual, count: 1, canCrop: true, canDelete: pages.count > 1, onTurn: {}, onDelete: {}, onCrop: {},
-        more: { [] }), onGlance: {}
+        size: .usual, count: 1, canGo: pages.count > 1, onTurn: {}, onDelete: {}, onLeaveOut: {}, more: { [] }),
+      onGlance: {}
     ) {
       Self.strip(pages, staying: staying, current: pages.first?.id, selection: selection, notes: notesPage)
     }

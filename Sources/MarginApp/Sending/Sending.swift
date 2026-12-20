@@ -30,7 +30,7 @@ extension DocumentModel {
     }
     let told = toldPlaces(on: pages)
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
-    // the page itself is held back.
+    // the page itself is left out.
     let covered = wordsToHide
     sending = Task { [weak self, engines] in
       if isSilent { self?.showSlipIfItTakesLonger() }
@@ -285,12 +285,20 @@ extension DocumentModel {
 
   // MARK: The last look
 
-  /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about what stays
-  /// behind if nothing does.
+  /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about pages left out or what stays
+  /// behind if there is nothing of the kind.
   var lookLines: Int {
     let pages = outgoingPages
     return 5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
-      + (Self.staysBehind(pages) == nil ? 0 : 1)
+      + (numbersLeftOut.isEmpty ? 0 : 1) + (Self.staysBehind(pages) == nil ? 0 : 1)
+  }
+
+  /// The pages that are left out of the copy, by their numbers in the whole document: among the pages that go they have
+  /// none. Where only some pages were chosen, most of the others aren't in the copy either, and nobody left them out.
+  private var numbersLeftOut: [Int] {
+    guard sendingOnly == nil else { return [] }
+    let held = Set(heldPages.map(\.id))
+    return packet.pagesInOrder.enumerated().filter { held.contains($0.element.id) }.map { $0.offset + 1 }
   }
 
   /// What the files of some pages have that a copy of them can't take along: *Links, password*.
@@ -336,8 +344,9 @@ extension DocumentModel {
     }
     rows += [
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
-      LookRow("Held back", Self.held(report.blackAreas, heldPageCount)),
+      LookRow(words.blackedOut, words.details(report.blackAreas)),
     ]
+    if let left = Self.pages(numbersLeftOut) { rows.append(LookRow(words.leftOut, left)) }
     let white = copy.pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }
     if white > 0 { rows.append(LookRow("Whited out", white == 1 ? "1 place" : "\(white) places")) }
     if let pages = Self.pages(Set(report.alsoWritten.map(\.page)).sorted()) {
@@ -378,14 +387,6 @@ extension DocumentModel {
     guard numbers.count > 1 else { return "Page \(last)" }
     guard numbers.count < 5 else { return "\(numbers.count) pages" }
     return "Pages " + numbers.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
-  }
-
-  static func held(_ details: Int, _ pages: Int) -> String {
-    let parts = [
-      details > 0 ? "\(details) detail\(details == 1 ? "" : "s")" : nil,
-      pages > 0 ? "\(pages) page\(pages == 1 ? "" : "s")" : nil,
-    ].compactMap { $0 }
-    return parts.isEmpty ? "Nothing" : parts.joined(separator: ", ")
   }
 
   static func size(_ bytes: Int) -> String {

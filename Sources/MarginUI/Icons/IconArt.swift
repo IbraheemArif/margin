@@ -7,7 +7,7 @@ public enum IconArt: String, CaseIterable, Sendable {
   case find, magnifier, previous, next, close, plus, minus, done
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
-  case pages, glance, turn, crop, delete, holdBack, putBack
+  case pages, glance, turn, crop, delete, leaveOut, putBack
   case line, star, hexagon, bubble, more
 
   /// One line of an icon, and how it is drawn.
@@ -103,7 +103,8 @@ public enum IconArt: String, CaseIterable, Sendable {
       ]
     case .crop: [Line(data: ["M7 3v14h14M3 7h14v14"])]
     case .delete: [Line(data: ["M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"])]
-    case .holdBack: [Line(data: ["M4 13v6h16v-6M12 4v10M8 10.5l4 4 4-4"])]
+    // A page with a line through its corner.
+    case .leaveOut: [Line(data: ["M8.5 22.5 22 9"], rect: CGRect(x: 4.5, y: 3.5, width: 13, height: 17))]
     case .putBack: [Line(data: ["M10 5 3.5 11.5 10 18M4 11.5h16"])]
     case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]
     // The same glass as Find, with a plus in the middle of it.

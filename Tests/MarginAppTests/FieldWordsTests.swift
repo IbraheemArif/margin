@@ -21,7 +21,7 @@ extension WindowTests {
       #expect(model.message?.detail == Words.current.hiding.readAgain)
       desk.hand.press(.escape)
       #expect(model.message == nil)
-      #expect(model.head.detail == "\(count) details held back. Read it again.")
+      #expect(model.head.detail == "\(count) details blacked out. Read it again.")
       model.undo()
       // What somebody covered by hand was looked at, and the head says what is left to do again.
       model.blackOut([Cover(area: CGRect(x: 60, y: 700, width: 80, height: 20))], on: desk.pages[0].id)

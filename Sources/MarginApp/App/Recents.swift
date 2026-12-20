@@ -113,11 +113,7 @@ final class Recents {
     let words = Words.current
     if let sent = glance?.sentAt { return words.keeping.sent(words.keeping.day(sent, now)) }
     if let waiting = glance?.waiting, waiting > 0 { return words.margin.leftToFill(waiting) }
-    if let glance, let held = words.margin.held(glance.heldDetails, glance.heldPages) {
-      // *Two details are held back.* is a sentence, and this is a label.
-      return held.replacingOccurrences(of: " are held", with: " held")
-        .replacingOccurrences(of: " is held", with: " held").trimmingCharacters(in: ["."])
-    }
+    if let glance, let held = words.margin.heldInShort(glance.heldDetails, glance.heldPages) { return held }
     return words.keeping.opened(words.keeping.day(changedAt, now))
   }
 

@@ -15,7 +15,7 @@ extension WindowTests {
     return CGPoint(x: frame.midX, y: frame.midY)
   }
 
-  /// In the upper part of *Stays here*.
+  /// In the upper part of *Left out of the copy*.
   @MainActor
   private func stays(_ desk: Desk) -> CGPoint { Desk.small(desk.pages.count) + CGPoint(x: 0, y: 37) }
 
@@ -50,7 +50,7 @@ extension WindowTests {
       #expect(model.currentPage == ids[0] && desk.isOnPaper, "the keys are for what they were for")
       hand.point(at: Desk.small(2))
       #expect(hand.frame(of: "Turn, page 2") == nil)
-      try self.press("Hold back, page 3", desk)
+      try self.press("Leave out, page 3", desk)
       #expect(model.heldPages.map(\.id) == [ids[2]])
       hand.settle(0.6)
       hand.point(at: Desk.small(2))
@@ -128,12 +128,13 @@ extension WindowTests {
       model.select(pages: Set([ids[0], ids[3]]))
       hand.settle()
       #expect(hand.press("Delete") && desk.pages.count == 2, "one has to stay")
-      #expect(hand.press("Crop") && model.cropping == nil, "that is for one page")
+      #expect(hand.press("Leave out") && desk.pages.count == 2, "the same here")
       model.select(pages: [ids[3]])
-      hand.settle()
-      #expect(hand.press("Crop"))
-      #expect(model.cropping?.page == ids[3] && model.currentPage == ids[3])
-      model.endCropping()
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Leave out"))
+      #expect(desk.pages.map(\.id) == [ids[0]] && model.heldPages.map(\.id) == [ids[3]])
+      hand.command("z")
+      #expect(desk.pages.map(\.id) == [ids[0], ids[3]] && model.heldPages.isEmpty)
       model.select(pages: [])
       #expect(hand.press("All pages at a glance") && model.gridIsOpen)
     }
@@ -156,27 +157,34 @@ extension WindowTests {
       let items = self.more(desk)
       #expect(
         items.map(\.title) == [
-          "Turn Page Left", "Straighten", "Hold Back Page", "", "Add Blank Page", "Insert Pages…", "", "Page Numbers…",
+          "Crop…", "Turn Page Left", "Straighten", "", "Add Blank Page", "Insert Pages…", "", "Page Numbers…",
           "Watermark…", "", "Split…", "Save Page as PDF…",
         ])
       let bar = Set(desk.hand.menuItems.map(\.title))
       #expect(items.allSatisfy { $0.title.isEmpty || bar.contains($0.title) })
-      items[2].action()
-      #expect(desk.pages.map(\.id) == Array(ids[1...]))
+      items[0].action()
+      #expect(desk.model.cropping?.page == ids[0])
+      desk.model.endCropping()
+      items[1].action()
+      #expect(desk.pages[0].turn.count == 3)
       items[4].action()
-      #expect(desk.pages.count == 3)
+      #expect(desk.pages.count == 4)
       items[7].action()
       #expect(desk.model.labels != nil)
+      // Cropping is for one page.
+      desk.model.select(pages: Set(ids))
+      desk.hand.settle(NSEvent.doubleClickInterval)
+      #expect(self.more(desk).first?.title == "Turn 3 Pages Left")
     }
     try await Desk.work(.statement) { desk in
       let titles = self.more(desk).map(\.title)
-      #expect(!titles.contains("Hold Back Page") && !titles.contains("Split…") && titles.contains("Save Page as PDF…"))
+      #expect(!titles.contains("Split…") && titles.contains("Save Page as PDF…"))
     }
   }
 
-  // MARK: Stays here
+  // MARK: Left out
 
-  @Test("A page that is dragged to Stays here leaves the copy, and is dragged out again to any gap")
+  @Test("A page that is dragged to where pages are left out leaves the copy, and is dragged out again to any gap")
   func draggingToStay() async throws {
     try await Desk.report(3) { desk in
       let (hand, model) = (desk.hand, desk.model)
@@ -184,7 +192,7 @@ extension WindowTests {
       let names = ["Part 1"]
       self.carry(desk, from: Desk.small(0), to: self.stays(desk))
       #expect(desk.pages.map(\.id) == Array(ids[1...]) && model.heldPages.map(\.id) == [ids[0]])
-      #expect(model.packet.undoName == "Hold Back Page")
+      #expect(model.packet.undoName == "Leave Out Page")
       #expect(hand.wait { hand.frame(of: names[0]) != nil })
 
       // To the end, which isn't where it was.
@@ -233,7 +241,7 @@ extension WindowTests {
 
   @Test("A press on a page that stays here shows its signs: it is put back, or deleted")
   func signsWhereTheyStay() async throws {
-    try await Desk.report(4) { desk in
+    try await Desk.report(3) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let ids = desk.pages.map(\.id)
       model.holdBack([ids[1]])
@@ -251,8 +259,8 @@ extension WindowTests {
       hand.click(place)
       hand.settle(0.3)
       try self.press("Delete Part 2", desk)
-      #expect(desk.pages.count == 3 && model.heldPages.isEmpty)
-      #expect(hand.perform("Hold back", on: "Page 2") && model.heldPages.map(\.id) == [ids[2]])
+      #expect(desk.pages.count == 2 && model.heldPages.isEmpty)
+      #expect(hand.perform("Leave out", on: "Page 2") && model.heldPages.map(\.id) == [ids[2]])
       #expect(hand.wait { hand.frame(of: "Part 3") != nil })
       #expect(hand.perform("Put back", on: "Part 3") && model.heldPages.isEmpty)
     }

@@ -27,7 +27,7 @@ The first version for other people.
 - **Signing.** Draw your name once. After that, a click on a line puts it there.
 - **Drawing, typing, stamps, page numbers and a watermark**, and changing words that are printed on the page: click a line with *Edit text* and type.
 - **Blacking out** that takes away what is underneath, one word at a time or everything of one kind. If the same thing is written elsewhere, it offers to cover that too.
-- **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, split one, and compare two versions.
+- **Pages.** Reorder, turn, crop, leave out, delete and add them, from other PDFs and from photos. Join files, split one, and compare two versions.
 - **The margin** beside the paper lists what still needs you and what you blacked out.
 - **One last look.** Every copy is opened again and read back to you before it can go anywhere. It can be made smaller, locked with a password or saved as pictures.
 - **A made-up form to try it on**, for whoever has nothing harmless at hand.

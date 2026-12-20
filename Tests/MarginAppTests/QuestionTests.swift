@@ -386,7 +386,7 @@ extension WindowTests {
       #expect(second.hand.wait { second.model.message != nil })
       let said = try #require(second.model.message?.detail)
       #expect(said.contains("above all what is black on page 2."), "\(said)")
-      #expect(said.hasSuffix("Page 2 is held back, and may not be the one you meant."), "\(said)")
+      #expect(said.hasSuffix("Page 2 is left out, and may not be the one you meant."), "\(said)")
     }
   }
 

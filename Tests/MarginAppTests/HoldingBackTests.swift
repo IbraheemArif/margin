@@ -152,7 +152,7 @@ extension WindowTests {
       // The reason for what is to be done next comes first.
       #expect(desk.model.head.detail == "Your signature is missing.")
       desk.model.ignore(BlankPlace(page: desk.pages[1].id, blank: "tenant"))
-      #expect(desk.model.head.detail == "A page is held back.")
+      #expect(desk.model.head.detail == "A page is left out.")
       desk.model.putBack(third)
       #expect(desk.pages.count == 3)
     }
@@ -164,7 +164,7 @@ extension WindowTests {
       desk.model.holdBack([desk.pages[0].id])
       #expect(desk.pages.count == 1)
       #expect(desk.model.message?.kind == .problem)
-      #expect(desk.hand.choose("Hold Back Page") == false, "the menu doesn't offer it")
+      #expect(desk.hand.choose("Leave Out Page") == false, "the menu doesn't offer it")
     }
   }
 

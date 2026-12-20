@@ -212,7 +212,7 @@ extension Gallery {
           look(
             .failed(
               message:
-                "Page 4 is too large for a copy with something blacked out. Hold it back, and the others can go.",
+                "Page 4 is too large for a copy with something blacked out. Leave it out, and the others can go.",
               canRetry: false))
         }
         GridRow(alignment: .top) {
@@ -353,8 +353,8 @@ extension Gallery {
     ])
     let documents = [
       KeptDocument(
-        id: "1", name: "Rental agreement", detail: "Open now. Two details and a page held back"),
-      KeptDocument(id: "2", name: "Statement", detail: "Yesterday. Two details held back"),
+        id: "1", name: "Rental agreement", detail: "Open now. Two details blacked out, a page left out"),
+      KeptDocument(id: "2", name: "Statement", detail: "Yesterday. Two details blacked out"),
       KeptDocument(id: "3", name: "Invoice", detail: "Sent on Tuesday"),
       KeptDocument(id: "4", name: "New patient", detail: "12 December. Five left to fill"),
     ]

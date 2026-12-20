@@ -157,14 +157,16 @@ extension Words {
       glance: "All pages at a glance",
       turn: "Turn",
       delete: "Delete",
-      cropShort: "Crop",
       more: "More",
       turnThese: { $0 > 1 ? "Turn \($0) pages" : "Turn" },
-      holdThese: { $0 > 1 ? "Hold back \($0) pages" : "Hold back" },
+      leaveOutThese: { $0 > 1 ? "Leave out \($0) pages" : "Leave out" },
+      leaveOutHelp: { $0 > 1 ? "Leave these \($0) pages out of the copy" : "Leave this page out of the copy" },
       deleteThese: { $0 > 1 ? "Delete \($0) pages" : "Delete" },
       onPage: { "\($0), page \($1)" },
-      staysHere: "Stays here",
-      staysHereHint: "Drag a page here to keep it out of the copy."),
+      leftOut: "Left out of the copy",
+      leftOutHint:
+        "Drag a page here, or press Leave out. It stays in your document, but not in the copy you send.",
+      leftOutNote: "Still in your document, not in the copy."),
     margin: Margin(
       margin: "Margin",
       use: "Use",
@@ -207,20 +209,14 @@ extension Words {
       nextHint: "Press Tab to go to the next one.",
       oneHint: "Press Tab to go to it.",
       held: { details, pages in
-        let parts = [
-          details > 0 ? "\(spelled(details, capital: false)) \(details == 1 ? "detail" : "details")" : nil,
-          pages > 0 ? "\(pages == 1 ? "a" : spelled(pages, capital: false)) \(pages == 1 ? "page" : "pages")" : nil,
-        ].compactMap { $0 }
-        guard !parts.isEmpty else { return nil }
-        let sentence = "\(parts.joined(separator: " and ")) \(details + pages == 1 ? "is" : "are") held back."
-        return sentence.prefix(1).uppercased() + sentence.dropFirst()
+        // Both together have one line, with no room for verbs.
+        held(details, pages, saysAre: details == 0 || pages == 0).map { $0 + "." }
       },
+      heldInShort: { details, pages in held(details, pages, saysAre: false) },
       heldAndFound: { details, pages in
-        let parts = [
-          "\(details) \(details == 1 ? "detail" : "details")",
-          pages > 0 ? "\(pages) \(pages == 1 ? "page" : "pages")" : nil,
-        ].compactMap { $0 }
-        return "\(parts.joined(separator: ", ")) held back. Read it again."
+        let what = pages > 0 ? "" : details == 1 ? " detail" : " details"
+        let left = pages > 0 ? ", \(pages) \(pages == 1 ? "page" : "pages") left out" : ""
+        return "\(details)\(what) blacked out\(left). Read it again."
       },
       heldPage: "A page",
       ready: "Nothing is waiting for you.",
@@ -232,7 +228,8 @@ extension Words {
       further: { place in place.map { "Further down, \($0)" } ?? "Further down" },
       waiting: "waiting",
       beingFilled: "being filled",
-      heldBack: "held back",
+      blackedOut: "blacked out",
+      leftOut: "left out",
       goHint: "Goes to it on the page.",
       ignore: "Not needed",
       chosen: { "\($0) chosen" },
@@ -284,6 +281,9 @@ extension Words {
       tryAgain: "Try again",
       goBack: "Go back",
       needsLook: "needs a look",
+      blackedOut: "Blacked out",
+      details: { $0 == 0 ? "Nothing" : $0 == 1 ? "1 detail" : "\($0) details" },
+      leftOut: "Left out",
       alsoWritten: "Also written",
       alsoWrittenMessage: { text, pages in
         let what = text.map { "“\($0)” is blacked out" } ?? "Some things are blacked out"
@@ -513,7 +513,7 @@ extension Words {
       forgetQuestion: { "Forget \($0)?" },
       forgetDocumentGoes: [
         "What you filled in, drew and signed on it",
-        "What you held back from it",
+        "What you blacked out, and which pages you left out",
         "Its place in your recent documents",
       ],
       forgetOtherWork: { $0 == 1 ? "Your other work on this PDF" : "\($0) other pieces of work on this PDF" },
@@ -613,7 +613,7 @@ extension Words {
       turnLeft: { $0 > 1 ? "Turn \($0) Pages Left" : "Turn Page Left" },
       moveUp: { $0 > 1 ? "Move \($0) Pages Up" : "Move Page Up" },
       moveDown: { $0 > 1 ? "Move \($0) Pages Down" : "Move Page Down" },
-      holdBack: { $0 > 1 ? "Hold Back \($0) Pages" : "Hold Back Page" },
+      leaveOut: { $0 > 1 ? "Leave Out \($0) Pages" : "Leave Out Page" },
       deletePages: { $0 > 1 ? "Delete \($0) Pages" : "Delete Page" },
       addBlankPage: "Add Blank Page",
       insertPages: "Insert Pages…",
@@ -677,6 +677,19 @@ extension Words {
       signatures > 0 ? "\(signatures) \(signatures == 1 ? "signature" : "signatures")" : nil,
       details > 0 ? "your details" : nil,
     ].compactMap { $0 }
+  }
+
+  /// What is blacked out, and how many pages are left out. Nil if nothing is.
+  private static func held(_ details: Int, _ pages: Int, saysAre: Bool) -> String? {
+    func part(_ count: Int, _ one: String, _ name: String, _ what: String) -> String? {
+      guard count > 0 else { return nil }
+      let verb = saysAre ? (count == 1 ? " is" : " are") : ""
+      return (count == 1 ? one : spelled(count, capital: false)) + " \(name)\(count == 1 ? "" : "s")\(verb) \(what)"
+    }
+    let parts = [part(details, "one", "detail", "blacked out"), part(pages, "a", "page", "left out")].compactMap { $0 }
+    guard !parts.isEmpty else { return nil }
+    let all = parts.joined(separator: ", ")
+    return all.prefix(1).uppercased() + all.dropFirst()
   }
 
   /// Small numbers are words, as they would be in a letter.

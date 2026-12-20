@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 
 /// Where the pages lie in the strip, and where they make room. Positions are from the top of the list.
 public struct PageStripLayout: Equatable, Sendable {
@@ -81,14 +81,14 @@ public struct PageStripLayout: Equatable, Sendable {
   }
 }
 
-/// Where the pages lie that stay here, one under the other, from the top of their place.
+/// Where the pages lie that are left out, one under the other, from the top of their place.
 struct StayingLayout: Equatable {
   static let edge: CGFloat = 12
   static let spacing: CGFloat = 14
   static let foot: CGFloat = 16
 
   let heights: [CGFloat]
-  /// The height of the line over them.
+  /// The height of the words over them.
   let title: CGFloat
 
   var tops: [CGFloat] {
@@ -100,6 +100,45 @@ struct StayingLayout: Equatable {
   }
 
   var height: CGFloat { (tops.last ?? 0) + (heights.last ?? 0) + Self.foot }
+}
+
+/// The name of that place and the words under it. Where the first page lies depends on how many lines they take, so they
+/// are measured before they are drawn.
+struct StayingWords: Equatable {
+  static let spacing: CGFloat = 4
+  static let lineSpacing: CGFloat = 2
+
+  let titleFont: NSFont
+  let noteFont: NSFont
+  let titleHeight: CGFloat
+  let noteHeight: CGFloat
+  /// From both sides of the place.
+  static let side: CGFloat = 6
+
+  /// - Parameter width: Of the place.
+  @MainActor
+  init(size: PagesSize, width: CGFloat, textScale: CGFloat) {
+    titleFont = SystemFont.nsFont(size: 12 * textScale, weight: 590)
+    noteFont = .systemFont(ofSize: size.words * textScale)
+    let words = Words.current.pages
+    let room = width - 2 * Self.side
+    titleHeight = Self.height(of: words.leftOut, titleFont, room)
+    noteHeight = Self.height(of: words.leftOutNote, noteFont, room)
+  }
+
+  /// Of both, as they stand over the pages.
+  var height: CGFloat { titleHeight + Self.spacing + noteHeight }
+
+  private static func height(of text: String, _ font: NSFont, _ width: CGFloat) -> CGFloat {
+    let style = NSMutableParagraphStyle()
+    style.lineSpacing = lineSpacing
+    let room = CGSize(width: width, height: .greatestFiniteMagnitude)
+    return ceil(
+      (text as NSString).boundingRect(
+        with: room, options: [.usesLineFragmentOrigin, .usesFontLeading],
+        attributes: [.font: font, .paragraphStyle: style]
+      ).height)
+  }
 }
 
 /// Which pages are chosen. Most of the time none is, and what is done to a page is done to the one that is open.

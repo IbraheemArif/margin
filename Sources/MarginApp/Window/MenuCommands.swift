@@ -58,7 +58,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.title = Words.current.menus.moveDown(model.chosenPages.count)
       return true
     case #selector(holdBackPages(_:)):
-      item.title = Words.current.menus.holdBack(model.chosenPages.count)
+      item.title = Words.current.menus.leaveOut(model.chosenPages.count)
       return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
     case #selector(deletePages(_:)):
       item.title = Words.current.menus.deletePages(model.chosenPages.count)

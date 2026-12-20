@@ -163,7 +163,7 @@ struct NoteRow: View, Equatable {
 
   private var state: String {
     let words = Words.current.margin
-    return note.isHeld ? words.heldBack : isActive ? words.beingFilled : words.waiting
+    return note.isHeld ? words.blackedOut : isActive ? words.beingFilled : words.waiting
   }
 
   private var buttonLabel: String {

@@ -52,9 +52,9 @@ public struct PageStrip<Menu: View>: View {
   @State private var viewport: CGFloat = 0
   /// On their way to where pages stay, or back.
   @State private var flights: [PageFlight] = []
-  /// The page that stays here and was pressed.
+  /// The page that is left out and was pressed.
   @State private var opened: PageItem.ID?
-  /// Where the pages lie that stay here, from the top of the first page.
+  /// Where the pages lie that are left out, from the top of the first page.
   @State private var stayingTop: CGFloat = .infinity
   /// A page that goes makes room for the next one, with its sign under the pointer.
   @State private var signPress = DoublePress()
@@ -83,7 +83,7 @@ public struct PageStrip<Menu: View>: View {
     var place: Place
     /// Where they were taken from.
     var start: Place
-    /// From here on down they would stay here. It is as it was when they were taken up: the gap that opens for a page
+    /// From here on down they would be left out. It is as it was when they were taken up: the gap that opens for a page
     /// moves the place itself down, and back under the pointer again.
     var stayingTop: CGFloat
     var isLanding = false
@@ -268,7 +268,7 @@ public struct PageStrip<Menu: View>: View {
     let pages = targets(page.id)
     return moves + [
       StripThumb.Action(name: words.turnThese(pages.count)) { actions.onTurn(pages) },
-      StripThumb.Action(name: words.holdThese(pages.count)) { _ = actions.onHoldBack(pages) },
+      StripThumb.Action(name: words.leaveOutThese(pages.count)) { _ = actions.onHoldBack(pages) },
       StripThumb.Action(name: words.deleteThese(pages.count)) { actions.onDelete(pages) },
     ]
   }
@@ -279,18 +279,21 @@ public struct PageStrip<Menu: View>: View {
     let words = Words.current.pages
     let ids = targets(page.id)
     let isSome = ids.count < self.pages.count
-    func sign(_ icon: IconArt, _ name: String, isEnabled: Bool = true, _ action: @escaping () -> Void)
-      -> PageSigns.Sign
-    {
+    func sign(
+      _ icon: IconArt, _ name: String, help: String? = nil, isEnabled: Bool = true, _ action: @escaping () -> Void
+    ) -> PageSigns.Sign {
       PageSigns.Sign(
-        icon: icon, name: name, spoken: ids.count > 1 ? name : words.onPage(name, page.number), isEnabled: isEnabled
+        icon: icon, name: help ?? name, spoken: ids.count > 1 ? name : words.onPage(name, page.number),
+        isEnabled: isEnabled
       ) {
         if !signPress.isLeftOver(on: page.id) { action() }
       }
     }
     return [
       sign(.turn, words.turnThese(ids.count)) { actions.onTurn(ids) },
-      sign(.holdBack, words.holdThese(ids.count), isEnabled: isSome) { _ = actions.onHoldBack(ids) },
+      sign(.leaveOut, words.leaveOutThese(ids.count), help: words.leaveOutHelp(ids.count), isEnabled: isSome) {
+        _ = actions.onHoldBack(ids)
+      },
       sign(.delete, words.deleteThese(ids.count), isEnabled: isSome) { actions.onDelete(ids) },
     ]
   }
@@ -342,12 +345,13 @@ public struct PageStrip<Menu: View>: View {
     selection.contains(id) ? selection : [id]
   }
 
-  // MARK: Pages that stay here
+  // MARK: Pages that are left out
 
   private func stayingPlace(_ actions: PageActions, _ flying: Set<PageItem.ID>) -> some View {
     let isOver = carry.map { $0.place == .staying && mayStay($0) } ?? false
     return StayingPlace(
-      pages: staying, size: size, width: size.strip - 24, layout: stayingLayout(of: staying), picture: picture,
+      pages: staying, size: size, width: size.strip - 24, layout: stayingLayout(of: staying), words: stayingWords,
+      picture: picture,
       isOver: isOver, away: flying.union(carry?.start == .staying ? carry?.ids ?? [] : []), opened: $opened,
       press: signPress, onPutBack: { actions.onPutBack($0, nil) }, onDelete: { actions.onDelete([$0]) }
     )
@@ -357,7 +361,11 @@ public struct PageStrip<Menu: View>: View {
 
   private func stayingLayout(of staying: [StayingPage]) -> StayingLayout {
     StayingLayout(
-      heights: staying.map { PageShape.height($0.aspect, at: size.thumb) }, title: theme.line(15))
+      heights: staying.map { PageShape.height($0.aspect, at: size.thumb) }, title: stayingWords.height)
+  }
+
+  private var stayingWords: StayingWords {
+    StayingWords(size: size, width: size.strip - 24, textScale: theme.textScale)
   }
 
   /// One page has to be left in the copy.

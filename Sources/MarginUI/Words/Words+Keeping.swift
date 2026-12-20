@@ -18,7 +18,7 @@ extension Words {
     public var hasBlack: Bool
     /// Pages with something blacked out that may be others than they were, by their numbers in the window.
     public var black: [Int]
-    /// The same for pages that are held back, by their numbers in the PDF.
+    /// The same for pages that are left out, by their numbers in the PDF.
     public var held: [Int]
     /// How many pages of both kinds aren't there any more.
     public var lostBlack: Int
@@ -309,7 +309,7 @@ extension Words.Keeping {
     let held = pages(check.held)
     return sentence + " " + held.prefix(1).uppercased() + held.dropFirst()
       + (isOne
-        ? " is held back, and may not be the one you meant." : " are held back, and may not be the ones you meant.")
+        ? " is left out, and may not be the one you meant." : " are left out, and may not be the ones you meant.")
   }
 
   /// What was to be hidden may be on another page now, for everybody to see.
@@ -318,8 +318,8 @@ extension Words.Keeping {
     if check.lostHeld > 0 {
       sentence +=
         check.lostHeld == 1
-        ? " A page that was held back isn’t in this PDF any more."
-        : " \(check.lostHeld) pages that were held back aren’t in this PDF any more."
+        ? " A page that was left out isn’t in this PDF any more."
+        : " \(check.lostHeld) pages that were left out aren’t in this PDF any more."
     }
     if check.lostBlack > 0 {
       sentence +=

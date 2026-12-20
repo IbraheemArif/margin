@@ -22,6 +22,10 @@ public struct Packet: Sendable {
   private(set) var protected: [Original] = []
   var history = History()
 
+  /// The pages of the document in their order, also the ones that were taken out of what is sent. Those that were deleted
+  /// aren't among them.
+  public var pagesInOrder: [Page] { everyPage.filter { !$0.isGone } }
+
   public init(_ source: SourceFile) {
     everyPage = source.pages
     pages = everyPage
@@ -284,7 +288,7 @@ extension Packet {
     guard !chosen.isEmpty else { return }
     guard chosen.count < pages.count else { throw Problem.lastPage }
     perform(
-      chosen.count == 1 ? "Hold Back Page" : "Hold Back Pages",
+      chosen.count == 1 ? "Leave Out Page" : "Leave Out Pages",
       on: chosen.count == 1 ? chosen[0] : nil, [.held(chosen, true)])
   }
 

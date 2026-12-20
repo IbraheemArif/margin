@@ -49,9 +49,9 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 - A message lies 8 under the toolbar.
 - **Pages**, 132 on the left with previews of 92, 14 apart. In a large window 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A ring is round the one in view. Chosen ones lie on a plate of sage.
   - At the top, 44 high, *Pages* and the sign for all of them at a glance.
-  - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, hold back, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.
-  - Under the last page a dashed place, *Add*. Under that *Stays here*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees.
-  - At the foot *Turn*, *Delete*, *Crop* and *More*, with their names. They stay while the pages scroll. What can't be done is dimmed.
+  - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, leave out, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.
+  - Under the last page a dashed place, *Add*. Under that *Left out of the copy*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees. A line under its name says that they are still in the document, or while it is empty how a page gets there.
+  - At the foot *Turn*, *Delete*, *Leave out* and *More*, with their names. They stay while the pages scroll. What can't be done is dimmed.
 - **The size it opens at** is 690 for a letter page. In a large window all of the page is seen if it is larger like that: it leaves the margin its room, open or not, and is never over 150%.
 - **The paper**, 24 under what lies over the desk, with the margin attached to its right edge. Together they are centred in what is left. While the margin is closed the paper is centred alone.
 - **The margin**, 296, and 400 in a large window. Its top is level with that of the first page at rest, and it ends 24 above the foot of the window. Its right corners are 16. It stays where it is while the paper scrolls, and the notes on it go along. When the paper is wider than the window, the margin stays at the right and the paper slides under it.
@@ -74,7 +74,7 @@ A folder lies open on the desk: 1040 by 640 at most, 1560 by 920 in a large wind
 A note sits level with the thing it is about, like a note in the margin of a book. Scrolling keeps them level.
 
 - Notes are at least 8 apart. When two want the same place, the later one moves down, and the one being worked on keeps its place.
-- A small arrow crosses the edge of the paper towards a blank, as long as its note lies level with it. Things held back have no arrow, because nothing is waiting.
+- A small arrow crosses the edge of the paper towards a blank, as long as its note lies level with it. What is blacked out has no arrow, because nothing is waiting.
 - A thin line closes each note, as on ruled paper. The note being worked on has a light green ground and a green line.
 - The head stays at the top: one line of serif that says how things stand. *Five left to fill*, *One thing left*, *Ready to send*. One soft line under it says why. Directly under that stands what to do next, as one wide deep button: *Fill in all 5*, *Sign*. If there is something else, it is a quiet word below. Signing is the button only once nothing else is left, because nobody signs a form that is still empty. With nothing left to do there is no button. The notes begin under all of it.
 - While private details are looked for, the list of them takes the place of the notes: each kind with a switch, under it its places with a box, and at the foot *Black out 13* and *Cancel*, because they come after the reading.
@@ -98,7 +98,7 @@ Motion shows where something went, and nothing else moves.
 | Hover | 140 ms, and 120 ms on a tool |
 | Another tool | nothing moves or fades, because it happens a hundred times a day |
 | A note arriving or leaving | spring, 320 ms, no bounce |
-| A page going to *Stays here* or coming back | spring, 320 ms, tilting on the way |
+| A page that is left out or put back | spring, 320 ms, tilting on the way |
 | The pages or the saved things opening and closing | the paper slides, 240 ms opening and 180 ms closing |
 | Going to a blank | 380 ms, only if it is out of view |
 | Another size, from the bar, the menus, the keys or a wheel | 240 ms. Pinching and dragging the number follow the hand |
@@ -113,4 +113,4 @@ Plain and short, in sentence case. Only the menu bar and the menus under the poi
 
 - *This PDF is locked. Type its password to open it.*
 - *This copy would replace the PDF you opened. Choose another name.*
-- *Page 4 is too large for a copy with something blacked out. Hold it back, and the others can go.*
+- *Page 4 is too large for a copy with something blacked out. Leave it out, and the others can go.*

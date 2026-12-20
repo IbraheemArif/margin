@@ -129,7 +129,7 @@ extension WindowTests {
     (glance.waiting, glance.heldDetails) = (1, 2)
     #expect(status(glance) == "One thing left")
     glance.waiting = 0
-    #expect(status(glance) == "Two details held back")
+    #expect(status(glance) == "Two details blacked out")
     glance.heldDetails = 0
     #expect(status(glance) == "Opened today" && status(nil) == "Opened today")
     glance.sentAt = now.addingTimeInterval(-3 * 86_400)
@@ -256,7 +256,7 @@ extension WindowTests {
         "\($0.keyEquivalentModifierMask.rawValue) \($0.keyEquivalent)"
       }
       #expect(Set(keys).count == keys.count)
-      for name in ["Send a Copy…", "Find…", "Zoom In", "Next Page", "Hold Back Page", "Turn Page Right"] {
+      for name in ["Send a Copy…", "Find…", "Zoom In", "Next Page", "Leave Out Page", "Turn Page Right"] {
         let item = try #require(items.first { $0.title == name })
         #expect(desk.hand.isEnabled(item), "\(name) can't be chosen")
       }

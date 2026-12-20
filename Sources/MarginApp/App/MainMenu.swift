@@ -206,7 +206,7 @@ public enum MainMenu {
     menu.item(
       words.addBlankPage, #selector(DocumentWindowController.addBlankPage(_:)), "n", [.command, .option])
     menu.addItem(.separator())
-    menu.item(words.holdBack(1), #selector(DocumentWindowController.holdBackPages(_:)), "\u{8}")
+    menu.item(words.leaveOut(1), #selector(DocumentWindowController.holdBackPages(_:)), "\u{8}")
     menu.item(
       "Put Back Last", #selector(DocumentWindowController.putBackLast(_:)), "\u{8}",
       [.command, .shift])

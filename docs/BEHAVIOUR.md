@@ -97,8 +97,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Pages
 
-- The page with the ring is the one that is in view. Turn, Hold Back, Move and Save Page are about that one. A page that was gone to or clicked on keeps the ring until someone scrolls, and at the very end of a document the last page has it, however short it is. A page that is out of view never has it. If the page in view is moved, the paper goes along.
-- When a page is taken out, the one that takes its place has the ring and is seen from its beginning. Its preview flies to *Stays here*, and comes back into its gap.
+- The page with the ring is the one that is in view. Turn, Leave Out, Move and Save Page are about that one. A page that was gone to or clicked on keeps the ring until someone scrolls, and at the very end of a document the last page has it, however short it is. A page that is out of view never has it. If the page in view is moved, the paper goes along.
+- When a page is taken out, the one that takes its place has the ring and is seen from its beginning. Its preview flies to *Left out of the copy*, and comes back into its gap.
 - If several pages are chosen, a command says how many it is about.
 - Files that were chosen, or dropped between the small pages, are shown where they went. Files that were dropped on the paper lie where the person is looking, and nothing moves.
 - A click on a small page goes there and chooses nothing. Only Command or Shift and a click choose pages, they look different from the ring, and Escape or a click anywhere else in the window lets go of them. Scrolling and moving the window don't.
@@ -106,17 +106,17 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Pages that are carried have their place as soon as they are let go of.
 - Among all pages at a glance they are carried in the same way, and so are files that come from outside. A line shows where they will be, also after the last page. Where there is none, letting go changes nothing.
 - What is said about pages lies over all of them as well. A command that is for the paper, such as a tool, *Crop*, *Find* or *Go to Page*, puts them away first. Escape lets go of the chosen ones, and then goes back.
-- Three signs on a preview turn its page, hold it back or delete it, without going there. If it is one of several that are chosen, they are about all of them. The names at the foot are about the chosen pages too, or else about the one in view. After a press on any of these the keyboard is where it was.
-- Pages are dragged to *Stays here* and from there to any gap. The place lights up if they can stay. One page has to be left for the copy: if it is the last one it goes back, and a message says why. A press on a page that stays here shows its signs, *Put back* and *Delete*.
+- Three signs on a preview turn its page, leave it out or delete it, without going there. If it is one of several that are chosen, they are about all of them. The names at the foot are about the chosen pages too, or else about the one in view. After a press on any of these the keyboard is where it was.
+- Pages are dragged to *Left out of the copy* and from there to any gap. The place lights up if they can go there. One page has to be left for the copy: if it is the last one it goes back, and a message says why. A press on a page that lies there shows its signs, *Put back* and *Delete*.
 - The pages can be closed, and the next window begins the way the last one was left. The paper slides to its new place and can be turned round halfway, and everything can be used there at once. The keyboard goes to the paper if it was among them. *Choose Pages* opens them again.
-- Put Back Last is about what was held back since the document was opened. It shows what it puts back.
-- Notes, messages and the last look call pages by the number that is written under them now. A page that is held back has none. It is called by its first line, also by VoiceOver.
+- Put Back Last is about what was left out or blacked out since the document was opened. It shows what it puts back.
+- Notes, messages and the last look call pages by the number that is written under them now. A page that is left out has none. It is called by its first line, also by VoiceOver. Only the last look says which ones are left out by their places in the whole document, and so does a PDF of some pages that has one of them.
 - A document that is opened again begins where the person was reading.
 
 ## What is said
 
 - "Ready to send" is said only if there were blanks and none is left. Otherwise the margin says where the person is.
-- The same word always means the same thing. *Kept* is what stays on this Mac. *Copy* is the file that goes out. *Held back* is what isn't in it.
+- The same word always means the same thing. *Kept* is what stays on this Mac. *Copy* is the file that goes out. *Left out* are the pages that aren't in it, and *blacked out* is what nobody can read there.
 - A message says what happened, can be closed, and goes when its reason is gone. Once it is closed, going to another window and back doesn't bring it back. Its button never does something to a page that looks different by now. One that asks for something is seen again after a newer one. One that offers Undo is about a single step, and goes as soon as that step isn't the next one to be taken back.
 - There is one offer to cover the same elsewhere, for everything that is blacked out. Once it is closed only new places are offered, and all of them again to someone who goes back from the last look because of them.
 - What goes wrong with a copy is said in its last look, with the copy still there.
@@ -147,14 +147,14 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## Finding one's way
 
 - A press on the head of the margin opens what the document holds: the chapters the PDF brings along, with the person's bookmarks among them, and a list of everything they highlighted and wrote. A press on a line goes there, and Escape closes it.
-- Under the number of the page stands the chapter that is being read, unless something is held back.
+- Under the number of the page stands the chapter that is being read, unless something is blacked out or left out.
 - A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
 - What Find found is listed in the margin with the words around each place. The cross leaves only the arrows in the bar.
 - Comments that others left in the PDF stand beside their place, with their names. They can't be changed here, they don't go out with a copy, and one under a black area isn't shown.
 - *View* in the bar has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them. Back to one after another, the pages are as large as they were, and whoever went to no other page finds the same line in the same place.
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
 - All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order and they settle from where the hand lets go, and Escape goes back. What is asked of the document itself puts them away: Find, a tool, another size, the magnifier, the contents. Messages lie over them.
-- They have the keyboard as long as they are open, and nothing that lies under them hears a key or is found by VoiceOver. The arrows go from page to page, and a ring shows where they are once one was pressed. Return goes to that page, Space chooses it or lets go of it, the arrows with Shift choose a row, and with Option they move pages. Command-A chooses all. Delete holds back what is chosen, or else the page with that ring, and commands of the menu bar are about the same pages. Afterwards the keyboard is back where it was.
+- They have the keyboard as long as they are open, and nothing that lies under them hears a key or is found by VoiceOver. The arrows go from page to page, and a ring shows where they are once one was pressed. Return goes to that page, Space chooses it or lets go of it, the arrows with Shift choose a row, and with Option they move pages. Command-A chooses all. Delete leaves out what is chosen, or else the page with that ring, and commands of the menu bar are about the same pages. Afterwards the keyboard is back where it was.
 - The magnifier is taken from the card *View*. It follows the pointer and shows what is under it larger, also while the paper is scrolled or gets another size. The same button or Escape puts it away.
 - *Start Speaking* reads the words that are selected aloud, or else the page in view, with the voice of the Mac. What is blacked out isn't read. *Stop Speaking* or closing the window ends it.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
@@ -197,7 +197,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - *Crop* puts a frame round what is printed. It can be pulled, moved or drawn anew, for one page or for all of them. Nothing changes before *Crop* is pressed, and Escape puts the frame away.
 - What was cut off is not in the copy. Other programs only hide it. So a cropped page is a sharp picture there, with words that can be searched. *Show Whole Page* brings everything back, also in another sitting.
 - Marks move with the page. Those on what was cut off are out of sight with it: they aren't drawn, listed, counted or in a copy. *Show Whole Page* brings them back in their place, also after the page was turned, straightened or cropped once more, so what was black there is black again.
-- Words that were blacked out and then cut off, or on a page that is held back since, are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
+- Words that were blacked out and then cut off, or on a page that is left out since, are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
 
 ## Other files of a copy
 
@@ -228,8 +228,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Pages that go and pages that come
 
-- *Hold back* puts a page under the others, in *Stays here*, and it can be put back at any time. *Delete* takes it away for good, also from there. There is no question, because the message offers undo and the file itself never changes.
-- A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it lies in *Stays here* and the app says to look.
+- *Leave out* puts a page under the others, in *Left out of the copy*: it stays in the document and isn't in the copy, and it can be put back at any time. *Delete* takes it away for good, also from there. There is no question, because the message offers undo and the file itself never changes.
+- A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it lies in *Left out of the copy* and the app says to look.
 - *Join Files* puts several files into the open document, or makes a new one of them if none is open. One that can't be opened is left out and named, and the others don't go with it.
 - A blank page is as large as the one before it. *Add* under the last page adds one, or pages from a file.
 

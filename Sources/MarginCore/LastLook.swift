@@ -320,7 +320,7 @@ public struct CopyMismatch: LocalizedError, Equatable {
 
   private static func help(_ finding: Finding) -> String {
     switch finding {
-    case .heldText(_, page: .some): "Cover it there too, or hold that page back."
+    case .heldText(_, page: .some): "Cover it there too, or leave that page out."
     case .wrongSize, .wrongPage, .notPictures, .notBlack, .onlyCovered, .textAtBlack,
       .unexpectedText, .signatureMissing, .answerMissing:
       "Hold that page back, and the others can go."

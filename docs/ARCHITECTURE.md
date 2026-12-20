@@ -2,7 +2,7 @@
 
 | Part | What it does |
 | --- | --- |
-| `Sources/MarginCore` | Opening files, pages, marks, holding back, undo, saved work, exporting and reading copies back. It knows nothing about windows, and it is what the tests test. |
+| `Sources/MarginCore` | Opening files, pages, marks, leaving out, undo, saved work, exporting and reading copies back. It knows nothing about windows, and it is what the tests test. |
 | `Sources/ExceptionGuard` | One function in Objective-C that catches an exception, because Swift can't. |
 | `Sources/MarginUI` | The views, in SwiftUI. They take plain values and closures and know nothing about PDFs. |
 | `Sources/PrivateStore` | Keeps work, details and signatures, encrypted on this Mac. It knows nothing about PDFs or windows. [docs/storage](storage/README.md) has all about it. |
@@ -43,9 +43,9 @@ When a page is turned its marks turn with it, words and signatures included.
 
 `PrintedText` is made from the words and lines that someone read on a page. It adds where each letter is, from the file if it has letters and from their usual widths if it is a scan, and which lines belong to a paragraph. `LetterPlaces` holds those places, for printed words as for typed ones. Selecting, copying, the highlighter and its handles all ask `PrintedText`, and it leaves out words under a black area whenever it is asked, so nobody has to remember that.
 
-### Holding back
+### Leaving out
 
-A page that was taken out stays in its place in the list, but isn't sent. So it goes back beside its neighbours, however they were moved meanwhile. `Packet.heldBack` lists those pages and all black areas, and `putBack` returns either. Nothing can be removed for good, because the original always has it.
+A page that was taken out stays in its place in the list, but isn't sent. So it goes back beside its neighbours, however they were moved meanwhile. `Packet.pages` are the ones that go, and `Packet.pagesInOrder` are all of them. `Packet.heldBack` lists those that don't go and all black areas, and `putBack` returns either. Nothing can be removed for good, because the original always has it.
 
 A page that was cropped keeps the marks on what was cut off. `Page.everyMark` has all marks in their order, and is what is turned, moved, undone and kept. `Page.marks` are those that touch what is left of the page, and everything that draws, lists, counts or exports uses only them. `Page.cutOff` are the others. The words under black ones are still among `LastLook.heldWords`.
 
@@ -108,7 +108,7 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 
 A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
 
-`PrivateKinds` finds what people often have to hold back. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
+`PrivateKinds` finds what people often have to black out. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
 
 ### The bars
 
