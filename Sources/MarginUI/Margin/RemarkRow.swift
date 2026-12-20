@@ -17,45 +17,76 @@ struct RemarkRow: View, Equatable {
   let onPoint: (Bool) -> Void
 
   @Themed private var theme
-  @State private var isHovered = false
+  @Environment(\.controlPose) private var pose
+  @State private var isPointedAt = false
 
   nonisolated static func == (a: RemarkRow, b: RemarkRow) -> Bool {
     MainActor.assumeIsolated { a.note == b.note && a.isActive == b.isActive && a.height == b.height }
   }
 
-  private static let room = Measure.margin - Measure.noteLeading - Measure.noteTrailing
   private static let quoteSize: CGFloat = 12.5
   private static let remarkSize: CGFloat = 13.5
   private static let mostLines = 14
 
   var body: some View {
     let words = Words.current.remarks
-    HStack(alignment: .top, spacing: 6) {
-      content(words)
-      if isHovered, case .marked(let quote, let remark) = note.kind {
-        HStack(spacing: 0) {
-          if quote != nil, remark == nil { small("square.and.pencil", words.write, onWrite) }
-          small("xmark", words.delete, onDelete)
+    content(words)
+      .padding(.leading, Measure.noteLeading)
+      .padding(.trailing, Self.trailing(isPlainQuote: isPlainQuote))
+      .frame(width: Measure.margin, height: height, alignment: .topLeading)
+      .overlay(alignment: .leading) {
+        if hasQuote {
+          Capsule().fill(Swatch.yellow.tint.opacity(0.85).color).frame(width: 3).padding(.vertical, 2)
+            .padding(.leading, Measure.noteLeading - 11).accessibilityHidden(true)
         }
-        .transition(.opacity)
       }
-    }
-    .padding(.leading, Measure.noteLeading)
-    .padding(.trailing, Measure.noteTrailing - 8)
-    .frame(width: Measure.margin, height: height, alignment: .topLeading)
-    .overlay(alignment: .leading) {
-      if hasQuote {
-        Capsule().fill(Swatch.yellow.tint.opacity(0.85).color).frame(width: 3).padding(.vertical, 2)
-          .padding(.leading, Measure.noteLeading - 11).accessibilityHidden(true)
+      .contentShape(Rectangle())
+      .overlay(alignment: .topTrailing) { buttons(words) }
+      .onHover {
+        isPointedAt = $0
+        onPoint($0)
       }
+      .animation(theme.animation(.hover), value: isHovered)
+      .accessibilityElement(children: .contain)
+  }
+
+  private var isHovered: Bool { isPointedAt || pose.contains(.hovered) }
+
+  /// Highlighted words that nothing is written about yet.
+  private var isPlainQuote: Bool {
+    if case .marked(.some, nil) = note.kind { true } else { false }
+  }
+
+  /// The room for the cross is always kept, and before it that for the pencil, so that nothing lies on the words or
+  /// moves them when the pointer comes.
+  private static func trailing(isPlainQuote: Bool) -> CGFloat {
+    Measure.noteCrossRoom + (isPlainQuote ? Measure.press : 0)
+  }
+
+  /// Level with the first line.
+  @ViewBuilder private func buttons(_ words: Words.Remarks) -> some View {
+    switch note.kind {
+    case .offer: NoteCross(name: Words.current.margin.ignore, what: note.title, action: onDelete)
+    case .marked where isHovered:
+      HStack(spacing: 0) {
+        if isPlainQuote {
+          Button(action: onWrite) {
+            Image(systemName: "square.and.pencil")
+              .font(.system(size: 11, weight: .medium))
+              .foregroundStyle(theme.softOnMargin.color)
+              .frame(width: Measure.press, height: Measure.press)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .help(words.write)
+          .accessibilityLabel(words.write)
+        }
+        NoteCross(name: words.delete, action: onDelete)
+      }
+      .offset(y: (theme.line(17) - Measure.press) / 2)
+      .transition(.opacity)
+    default: EmptyView()
     }
-    .contentShape(Rectangle())
-    .onHover {
-      isHovered = $0
-      onPoint($0)
-    }
-    .animation(theme.animation(.hover), value: isHovered)
-    .accessibilityElement(children: .contain)
   }
 
   private var hasQuote: Bool {
@@ -78,7 +109,6 @@ struct RemarkRow: View, Equatable {
         Text(note.title).font(theme.font(.second)).foregroundStyle(theme.softOnMargin.color).lineLimit(1)
         Spacer(minLength: 4)
         MarginButton(name, kind: .outlineOnGreen, size: .small, action: onWrite)
-        small("xmark", Words.current.margin.ignore, onDelete)
       }
     case .marked(let quote, let remark):
       VStack(alignment: .leading, spacing: 3) {
@@ -132,25 +162,15 @@ struct RemarkRow: View, Equatable {
       .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
       .lineLimit(2)
       .truncationMode(.tail)
+      // A hair more than was worked out for it, and the second line would be gone.
+      .fixedSize(horizontal: false, vertical: true)
       .frame(maxWidth: .infinity, alignment: .leading)
-  }
-
-  private func small(_ symbol: String, _ name: String, _ action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: symbol)
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(theme.softOnMargin.color)
-        .frame(width: 24, height: 22)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .help(name)
-    .accessibilityLabel(name)
   }
 
   /// Worked out before it is on the screen, like that of every note.
   @MainActor
   static func height(quote: String?, remark: String?, scale: CGFloat, most: Int = mostLines) -> CGFloat {
+    let room = Measure.margin - Measure.noteLeading - trailing(isPlainQuote: quote != nil && remark == nil)
     func high(_ text: String, _ font: NSFont, _ most: CGFloat) -> CGFloat {
       let area = (text as NSString).boundingRect(
         with: CGSize(width: room - 8, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],

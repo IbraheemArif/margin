@@ -156,7 +156,7 @@ extension WindowTests {
       #expect(model.hiding?.found.map(\.kind) == [.email, .email, .email])
       #expect(model.packet.pages.allSatisfy { $0.blackoutCount == 0 }, "somebody looks at it first")
       model.hideWhatWasFound()
-      #expect(hand.wait(20) { model.message?.title == "3 places are blacked out." })
+      #expect(hand.wait(20) { model.message?.title == "Three details are blacked out." })
       #expect(model.packet.pages.map(\.blackoutCount) == [2, 0, 1])
       #expect(hand.desk.margin.notes.count { $0.kind == .heldDetail } == 3)
       let copy = try Export.data(for: model.packet.pages)
@@ -179,6 +179,49 @@ extension WindowTests {
       #expect(model.hiding?.covered.count == 2, "a click on the page spares one")
       hand.press(.escape)
       #expect(model.hiding == nil && model.packet.pages.allSatisfy { $0.blackoutCount == 0 })
+    }
+  }
+
+  @Test("A note says what the words under the black were found as, also the next time, and not over other words")
+  func notesSayTheKind() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      first.hand.open(shelf.files.agreement)
+      first.model.beginHiding()
+      #expect(first.hand.wait(20) { first.model.hiding?.progress == nil })
+      let found = try #require(first.model.hiding).covered
+      #expect(Set(found.map(\.kind)).count > 1)
+      first.model.hideWhatWasFound()
+      @MainActor func titles(_ model: DocumentModel) -> [String: String] {
+        Dictionary(
+          model.noteFacts.compactMap { fact in fact.detail.map { ($0, fact.title) } },
+          uniquingKeysWith: { first, _ in first })
+      }
+      let names = titles(first.model)
+      let words = Words.current.hiding
+      for (kind, place) in found.map({ ($0.kind, $0.place) }) {
+        let text = place.text.withoutLoosePunctuation
+        guard let name = names[text] else { continue }
+        // What is printed before a number says more.
+        #expect(name == words.kind(kind) || kind == .number && text.hasPrefix(name), "\(text) is \(name)")
+      }
+      #expect(names["Nora Ellis"] == "Name")
+      #expect(first.quit())
+
+      let second = shelf.sit()
+      second.hand.open(shelf.files.agreement)
+      #expect(second.hand.wait(20) { !titles(second.model).isEmpty })
+      #expect(titles(second.model) == names)
+      #expect(second.hand.wait(10) { !second.hand.desk.wordsAreMissing })
+      // Somewhere else it isn't a name any more.
+      let model = second.model
+      let mark = try #require(
+        model.packet.pages[0].marks.first { $0.blackout?.text?.withoutLoosePunctuation == "Nora Ellis" })
+      model.move([mark.id], by: CGSize(width: 0, height: 40), during: Packet.Gesture())
+      let moved = try #require(model.packet.pages[0][mark.id]?.blackout)
+      #expect(moved.kind == nil && model.name(of: moved, on: model.packet.pages[0].id) != "Name")
+      model.undo()
+      #expect(model.packet.pages[0][mark.id]?.blackout?.kind == .name)
     }
   }
 
@@ -233,7 +276,7 @@ extension WindowTests {
       model.add(typed, to: desk.pages[0].id)
       model.beginHiding()
       #expect(desk.hand.wait(20) { model.hiding?.progress == nil })
-      let places = try #require(model.hiding).covered
+      let places = try #require(model.hiding).covered.map(\.place)
       #expect(places.contains { $0.mark == typed.id } && places.contains { $0.mark == nil })
       model.hideWhatWasFound()
       for place in places {

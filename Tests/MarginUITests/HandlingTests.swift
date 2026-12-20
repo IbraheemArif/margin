@@ -117,7 +117,7 @@ struct HandlingTests {
     stage.click(CGPoint(x: 110, y: 150))
     #expect(desk.tool == .draw)
     // The strip above it starts with the pen and the highlighter.
-    stage.click(CGPoint(x: 130, y: 95))
+    stage.click(CGPoint(x: 105, y: 95))
     #expect(desk.options.draw.shape == .highlighter)
     stage.click(CGPoint(x: 490, y: 150))
     #expect(desk.tool == .blackOut)

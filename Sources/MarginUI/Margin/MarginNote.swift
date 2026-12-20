@@ -163,9 +163,14 @@ final class NoteMeasure {
     return max(height, ((note.waits && !isActive ? Self.row : Self.smallest) * scale).rounded())
   }
 
+  /// What is held back has no cross, and its words need the room.
+  static func trailing(of note: MarginNote) -> CGFloat {
+    note.isHeld ? Measure.noteTrailing : Measure.noteCrossRoom
+  }
+
   /// Names come from the page and can be long. Two lines are enough to know one by, and the tooltip has the rest.
   func titleLines(of note: MarginNote, scale: CGFloat) -> Int {
-    var room = Measure.margin - Measure.noteLeading - Measure.noteTrailing
+    var room = Measure.margin - Measure.noteLeading - Self.trailing(of: note)
     if let button = note.buttonTitle {
       room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
       if !note.others.isEmpty { room -= 26 }

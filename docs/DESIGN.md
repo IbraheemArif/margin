@@ -25,7 +25,7 @@ There is one look, in light and dark mode alike.
 
 Rust means someone made a mark, or something is waiting for one. It never decorates.
 
-Text on its ground is at least 4.5 to 1. With Increase Contrast on, hairlines double in strength and soft text becomes text.
+Text on its ground is at least 4.5 to 1, also under the pointer and on what is chosen. On the tray and on cards soft text is `#C0D1C4`, and `#DCE8DE` under the pointer. Faint text is too pale for them. With Increase Contrast on, hairlines double in strength and soft text becomes text.
 
 ## Type
 
@@ -37,7 +37,7 @@ Text on its ground is at least 4.5 to 1. With Increase Contrast on, hairlines do
 
 Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows.
 
-- **Bar**, 52. Document name, *Kept on this Mac*, the words *Pages*, *View* and *Document*, find, magnifier, zoom, **Send a copy**. The words stand in the middle of the window and never move, whatever is said beside the name. Each opens a card like the tray, 8 under the bar, with two columns of 280.
+- **Bar**, 52. Document name, *Kept on this Mac*, the words *Pages*, *View* and *Document*, find, magnifier, zoom, **Send a copy**. The words stand in the middle of the window and never move, whatever is said beside the name. Each opens a card like the tray, 8 under the bar, with two columns of 280. Its rows are 45 high and 1 apart, with a few words on one line under each name. With larger text they take two lines, and then every row is as high as the highest. A message lies 8 under the bar as well.
 - **Pages**, 132 on the left. Each 78 wide, 18 apart. No panel behind them: they lie on the desk. A ring is round the one in view. Chosen ones lie on a plate of sage.
 - **The paper**, with the margin attached to its right edge. Together they are centred in what is left.
 - **The margin**, 296. It scrolls with the paper. When the paper is wider than the window, the margin stays at the right and the paper slides under it.
@@ -54,10 +54,11 @@ A note sits level with the thing it is about, like a note in the margin of a boo
 - A page held back waits beside the gap it left, as a small tilted sheet.
 - The head stays at the top: one line of serif that says how things stand. *Five left to fill*, *One thing left*, *Ready to send*. One soft line under it.
 - Notes that are out of view are counted at the foot: *3 more below*.
+- The small cross is the same everywhere: 14 in a target of 28, its middle 16 from the edge of the margin. A note that can have one keeps 30 free for it, so that it never lies on words and nothing moves when it comes.
 
 ## Controls
 
-- Corners: 6 for small buttons, 8 for large ones, 10 inside the tray, 14 for the tray and sheets. Paper has square corners. Corners are continuous curves and not parts of a circle, and what follows them, borders, the light along the top, shadows and focus rings, follows the same curve.
+- Corners: 6 for small buttons, 8 for large ones, 10 for the tools, 18 for sheets. What lies around something else bends around it, so its corner is the one inside and the distance between them: the tray 10 + 5 = 15, the options over it 8 + 5 = 13, a card from the bar 8 + 8 = 16, and what takes the place of the tray for a while 8 + 9 = 17. Paper has square corners. Corners are continuous curves and not parts of a circle, and what follows them, borders, the light along the top, shadows and focus rings, follows the same curve.
 - Nothing to press is smaller than 28 high, with at least 32 of space to hit.
 - Hover lightens the ground a little. Press darkens it at once. Keyboard focus is a 2 pt sage ring, 3 away.
 - Buttons say what happens: *Put back*, *Use*, *Save…*. No icon without a name in its tooltip and for VoiceOver.
@@ -80,7 +81,7 @@ Every movement can be interrupted and reversed from where it is. With Reduce Mot
 
 ## Words
 
-Plain and short, in sentence case. Say what happened and what to do next. No exclamation marks, no jargon, no *oops*.
+Plain and short, in sentence case. Only the menu bar and the menus under the pointer are in title case, as everywhere on a Mac, so what stands in both is written in both ways. Say what happened and what to do next. No exclamation marks, no jargon, no *oops*.
 
 - *This PDF is locked. Type its password to open it.*
 - *This copy would replace the PDF you opened. Choose another name.*

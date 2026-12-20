@@ -52,7 +52,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(addRemark(_:)): return true
     case #selector(copyAllMarks(_:)): return !model.markedItems.isEmpty
     case #selector(toggleBookmark(_:)):
-      item.title = model.isBookmarked ? Words.current.index.removeBookmark : Words.current.index.addBookmark
+      item.title = model.isBookmarked ? Words.current.menus.removeBookmark : Words.current.menus.addBookmark
       return true
     case #selector(showContents(_:)), #selector(showMarks(_:)): return true
     case #selector(toggleDarkPaper(_:)):

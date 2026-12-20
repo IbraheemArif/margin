@@ -28,7 +28,7 @@ extension WindowTests {
         #expect(Set(items.map(\.id)).count == items.count && items.allSatisfy { !$0.title.isEmpty })
         #expect(
           content.groups.flatMap(\.items).allSatisfy {
-            NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
+            $0.art != nil || NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
           })
         for item in items { #expect(controller.action(of: item).map(known.contains) == true, "\(item.id)") }
       }
@@ -40,7 +40,7 @@ extension WindowTests {
       hand.press("Pages")
       hand.settle(0.3)
       for times in 1...2 {
-        #expect(hand.press("Turn Right"))
+        #expect(hand.press("Turn right"))
         #expect(desk.model.page(page)?.turn.count == times && controller.state.card != nil)
       }
       // A press beside it only closes it.
@@ -93,6 +93,50 @@ extension WindowTests {
       options.text.matches = true
       second.model.setOptions(options)
       #expect(second.model.answer(in: places[0])?.answer?.look == matched[0] && second.model.options.text.matches)
+    }
+  }
+
+  @Test("The swatch of the pen is marked as long as nothing else is known, and none while answers take the form's ink")
+  func answerInk() async throws {
+    try await Desk.work(.form) { desk in
+      let model = desk.model
+      #expect(desk.hand.wait(20) { !model.allBlanks.isEmpty })
+      let place = try #require(model.allBlanks.first { $0.blank.kind == .line }?.place)
+      model.write("Nora", in: place)
+      model.goToBlank(place)
+      #expect(model.styledTool == .fill && model.swatches == Swatch.forAnswers && model.swatches.first == .pen)
+      #expect(model.options.text.matches && model.answer(in: place)?.answer?.look?.colour != nil)
+      #expect(model.options.text.colour == nil, "the ink of the print isn't one to choose from")
+
+      desk.set { $0.text.matches = false }
+      #expect(model.answer(in: place)?.answer?.look?.colour == nil && model.options.text.colour == .pen)
+      desk.set { $0.text.colour = .black }
+      #expect(model.options.text.colour == .black)
+      #expect(model.answer(in: place)?.answer?.look?.colour == PaperColour(red: 0, green: 0, blue: 0))
+
+      desk.set { $0.text.matches = true }
+      #expect(model.options.text.colour == nil)
+      desk.set { $0.text.colour = .pen }
+      #expect(model.answer(in: place)?.answer?.look?.colour == PaperColour(red: 35, green: 50, blue: 74))
+      #expect(model.options.text.colour == .pen && !model.options.text.matches)
+      model.endTyping()
+      model.choose(.draw)
+      #expect(model.swatches == Swatch.standard)
+    }
+  }
+
+  @Test("The few words about each thing on a card fit on one line, also beside its key")
+  func cardsFit() async throws {
+    try await Desk.report(3) { desk in
+      let before = NSApplication.shared.mainMenu
+      NSApplication.shared.mainMenu = MainMenu.make(for: AppDelegate(engines: .standIns()))
+      defer { NSApplication.shared.mainMenu = before }
+      for card in BarCard.allCases {
+        let items = desk.hand.controller.content(of: card).groups.flatMap(\.items)
+        #expect(items.contains { $0.key != nil } && items.allSatisfy { $0.detail != nil })
+        for item in items { #expect(CardMeasure.fits(item, scale: 1), "\(item.title)") }
+        #expect(CardMeasure.rowHeight(for: items, scale: 1) == 45)
+      }
     }
   }
 

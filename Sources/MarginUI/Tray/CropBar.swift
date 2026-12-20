@@ -19,8 +19,8 @@ public struct CropBar: View {
       if pages > 1 { MarginButton(words.cropAll(pages), kind: .outlineOnGreen) { onCrop(true) } }
       MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
     }
-    .padding(9)
-    .background { TrayPlate() }
+    .padding(Measure.panelPadding)
+    .background { TrayPlate(corner: Corner.panel) }
     .answersToPointer()
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.crop)

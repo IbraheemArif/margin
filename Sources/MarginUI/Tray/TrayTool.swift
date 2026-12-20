@@ -130,10 +130,13 @@ public struct Swatch: Identifiable, Hashable, Sendable {
   public static let rust = Swatch(id: "rust", name: Words.current.tray.rust, tint: Palette.swatchRust)
   public static let blue = Swatch(id: "blue", name: Words.current.tray.blue, tint: Palette.swatchBlue)
   public static let black = Swatch(id: "black", name: Words.current.tray.black, tint: Palette.swatchBlack)
+  /// What answers are written in if nobody chose anything else and the form doesn't say.
+  public static let pen = Swatch(id: "pen", name: Words.current.tray.pen, tint: Palette.pen)
   /// For the highlighter only. A dark colour would hide the words it is drawn over.
   public static let yellow = Swatch(id: "yellow", name: Words.current.tray.yellow, tint: Tint(0xFFCC00))
   public static let standard = [rust, blue, black]
   public static let forHighlighter = [yellow, rust, blue]
+  public static let forAnswers = [pen, rust, blue, black]
 }
 
 /// The parts of the strip for drawing. For marks that are there already, only those are shown that change them.

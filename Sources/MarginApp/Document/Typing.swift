@@ -133,6 +133,7 @@ extension Swatch {
     switch id {
     case Swatch.blue.id: .blue
     case Swatch.black.id: .black
+    case Swatch.pen.id: .pen
     case Swatch.yellow.id: .yellow
     default: .pencil
     }

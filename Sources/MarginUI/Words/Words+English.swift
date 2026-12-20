@@ -78,7 +78,7 @@ extension Words {
       match: "Match",
       matchHelp: "Look like the print beside it: font, size and colour",
       matchFormHelp: "Answers look like the form: font, size and colour",
-      font: "Font", ownFont: "System", moreFonts: "All Fonts", style: "Style", bold: "Bold", italic: "Italic",
+      font: "Font", ownFont: "System", moreFonts: "All fonts", style: "Style", bold: "Bold", italic: "Italic",
       alignment: "Alignment",
       alignments: { ["left": "Left", "centre": "Centre", "right": "Right"][$0.rawValue] ?? "" },
       ground: "Background",
@@ -98,8 +98,8 @@ extension Words {
       notAddedBecause: { "\(names($0)): \($1)" },
       lockedDetail: "Open it by itself, and send yourself a copy without a password.",
       add: "Add pages",
-      blank: "Blank Page",
-      fromFile: "From a File…",
+      blank: "Blank page",
+      fromFile: "From a file…",
       deleted: { $0 == 1 ? "The page is deleted." : "\($0) pages are deleted." },
       undo: "Undo",
       straighten: "Straighten",
@@ -128,7 +128,7 @@ extension Words {
       saveForLater: "Save it for other forms?",
       savedForLater: "Saved. You’ll be offered it on other forms.",
       others: "Others you saved",
-      editDetails: "Edit Your Details…",
+      editDetails: "Edit your details…",
       fillInAll: { "Fill in all \($0)" },
       filledIn: {
         $0 == 1 ? "Filled in from your details." : "\(spelled($0, capital: true)) filled in from your details."
@@ -249,39 +249,40 @@ extension Words {
       all: "What can be done", pages: "Pages", view: "View", document: "Document",
       these: { $0 > 1 ? "These \($0) pages" : "This page" }, add: "Add and arrange", look: "Look",
       goTo: "Find your way",
-      copies: "Files", check: "Check and keep", sort: "Sort All Pages", sortDetail: "Drag them into another order",
+      copies: "Files", check: "Check and keep", sort: "Sort all pages", sortDetail: "Drag them into another order",
       scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All",
       titles: {
         switch $0 {
-        case "left": "Turn Left"
-        case "right": "Turn Right"
+        case "left": "Turn left"
+        case "right": "Turn right"
         case "crop": "Crop…"
         case "straighten": "Straighten"
-        case "hold": "Hold Back"
+        case "hold": "Hold back"
         case "delete": "Delete"
-        case "insert": "Pages or Photos…"
-        case "blank": "Blank Page"
-        case "numbers": "Page Numbers…"
+        case "insert": "Pages or photos…"
+        case "blank": "Blank page"
+        case "numbers": "Page numbers…"
         case "watermark": "Watermark…"
         case "lens": "Magnifier"
-        case "dark": "Dark Paper"
-        case "width": "Fit the Width"
+        case "dark": "Dark paper"
+        case "width": "Fit the width"
         case "contents": "Contents"
-        case "notes": "Your Notes"
-        case "save": "Save a Copy…"
+        case "notes": "Your notes"
+        case "save": "Save a copy…"
         case "print": "Print…"
         case "split": "Split…"
-        case "join": "Join Files…"
-        case "private": "Find Private Details"
+        case "join": "Join files…"
+        case "private": "Find private details"
         case "compare": "Compare…"
-        case "note": "Write in the Margin"
-        case "forget": "Forget This Document…"
+        case "note": "Write in the margin"
+        case "forget": "Forget this document…"
         default: nil
         }
       },
       details: {
         switch $0 {
-        case "crop": "Cut off the edges, also in the copy"
+        case "left", "right": "A quarter turn"
+        case "crop": "Cut the edges off"
         case "straighten": "For scans that lie crooked"
         case "hold": "It stays here and isn’t sent"
         case "delete": "Undo brings it back"
@@ -292,7 +293,7 @@ extension Words {
         case "lens": "A glass over small print"
         case "dark": "Easier on the eyes at night"
         case "width": "Pages as wide as the window"
-        case "contents": "Chapters, and your bookmarks"
+        case "contents": "Chapters and bookmarks"
         case "notes": "Highlights and comments"
         case "bookmark": "To come back here later"
         case "save": "Smaller, locked or as pictures"
@@ -307,7 +308,7 @@ extension Words {
         }
       }),
     hiding: Hiding(
-      find: "Find Private Details", findHelp: "Names, numbers and addresses on all pages. You look at them first",
+      find: "Find private details", findHelp: "Names, numbers and addresses on all pages. You look at them first",
       title: "Private details",
       kinds: {
         switch $0 {
@@ -320,13 +321,26 @@ extension Words {
         case .amount: "Amounts"
         }
       },
+      kind: {
+        switch $0 {
+        case .name: "Name"
+        case .phone: "Phone"
+        case .email: "Email"
+        case .address: "Address"
+        case .number: "Account or ID"
+        case .date: "Date"
+        case .amount: "Amount"
+        }
+      },
       looking: "Looking through all pages", hint: "Click one on the page to leave it as it is.",
-      hide: { $0 == 0 ? "Black Out" : "Black Out \($0)" },
-      done: { $0 == 1 ? "One place is blacked out." : "\($0) places are blacked out." },
+      hide: { $0 == 0 ? "Black out" : "Black out \($0)" },
+      done: {
+        $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
+      },
       none: "Nothing private was found.",
       lookYourself: "Look through it yourself as well. Not everything is recognised."),
     labels: Labels(
-      numbers: "Page Numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
+      numbers: "Page numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
       positions: {
         switch $0 {
         case .bottomMiddle: "Bottom, middle"
@@ -335,6 +349,13 @@ extension Words {
         case .topRight: "Top, right"
         }
       }, style: "Style",
+      styles: { style, count in
+        switch style {
+        case .plain: "1, 2, 3"
+        case .page: "Page 1"
+        case .ofAll: "1 of \(count)"
+        }
+      },
       number: { style, number, count in
         switch style {
         case .plain: "\(number)"
@@ -352,7 +373,7 @@ extension Words {
       done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
       failed: "It wasn’t split.",
       stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
-      nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split Anyway",
+      nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split anyway",
       copyTable: "Copy as Table",
       tableCopied: "Copied as a table. Paste it into Numbers or Excel."),
     comparing: Comparing(
@@ -544,7 +565,9 @@ extension Words {
       helpMenu: "Help",
       help: { "\($0) Help" },
       report: "Report a Problem",
-      lens: "Magnifier", join: "Join Files…", joinButton: "Join"),
+      lens: "Magnifier", join: "Join Files…", joinButton: "Join",
+      findPrivate: "Find Private Details", pageNumbers: "Page Numbers…", watermark: "Watermark…",
+      addBookmark: "Bookmark This Page", removeBookmark: "Remove Bookmark"),
     help: englishHelp,
     about: About(
       title: { "About \($0)" },

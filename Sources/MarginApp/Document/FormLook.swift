@@ -85,9 +85,11 @@ extension DocumentModel {
     if case .letters(_, let letters, _)? = there?.place { size = letters }
     let font = Lettering.font(ofSize: 12, look)
     let traits = CTFontGetSymbolicTraits(font)
+    let matches = formLook == FormLook() && look == dressed(blank, on: page).look
+    // Without a colour of its own it is written with the pen. The ink of the form is none of those to choose from.
+    let colour = look?.colour == nil ? Swatch.pen : matches ? nil : Swatch.forAnswers.first { $0.paper == look?.colour }
     var options = TextOptions(
-      size: Int(size.rounded()), colour: Swatch.standard.first { $0.paper == look?.colour },
-      matches: formLook == FormLook() && look == dressed(blank, on: page).look,
+      size: Int(size.rounded()), colour: colour, matches: matches,
       font: look?.font == nil ? nil : CTFontCopyFamilyName(font) as String)
     (options.isBold, options.isItalic) = (traits.contains(.traitBold), traits.contains(.traitItalic))
     return options

@@ -120,7 +120,12 @@ extension DocumentModel {
         texts.read(page)
         continue
       }
-      blackout.text = WordRange.text(under: blackout.area, in: texts.words(on: page))
+      let text = WordRange.text(under: blackout.area, in: texts.words(on: page))
+      // Over other words it is no longer what it was found as.
+      if blackout.kind != nil, blackout.text?.withoutLoosePunctuation != text?.withoutLoosePunctuation {
+        blackout.reason = nil
+      }
+      blackout.text = text
       mark.kind = .blackout(blackout)
       try packet.replace(mark, during: gesture)
     }

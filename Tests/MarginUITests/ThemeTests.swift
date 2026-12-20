@@ -32,6 +32,10 @@ struct ThemeTests {
       ("active note", theme.text, here),
       ("tool", theme.toolText, Palette.tray),
       ("chosen tool", Palette.ink, Palette.cream),
+      ("heading, second line and key on a card", theme.softOnMargin, Palette.tray),
+      ("the same under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.tray)),
+      ("a kind that stays, under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.tray)),
+      ("a kind that goes, under the pointer", theme.text, Palette.sage.opacity(0.25).over(Palette.tray)),
       ("chosen option", theme.text, Palette.sage.opacity(0.2).over(Palette.tray)),
       ("message's second line", theme.toolText, Palette.tray),
       ("cream button, pressed", Palette.ink, Palette.cream.mixed(with: Palette.ink, by: 0.14)),
@@ -129,7 +133,8 @@ struct ThemeTests {
   @Test("Sizes follow the design")
   func sizes() {
     #expect(Measure.bar == 52 && Measure.strip == 132 && Measure.thumb == 78 && Measure.margin == 296)
-    #expect(Corner.small == 6 && Corner.large == 8 && Corner.tool == 10 && Corner.tray == 14 && Corner.sheet == 14)
+    #expect(Corner.small == 6 && Corner.large == 8 && Corner.tool == 10 && Corner.sheet == 18)
+    #expect(Corner.tray == 15 && Corner.strip == 13 && Corner.card == 16 && Corner.panel == 17)
     #expect(MarginButton.Size.small.height >= 28)
   }
 

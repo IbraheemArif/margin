@@ -18,7 +18,7 @@ public struct Tray: View {
   /// - Parameters:
   ///   - chosen: The tool in hand, or nil.
   ///   - styled: The tool whose options are shown. It is another one while a mark it made is selected.
-  ///   - shown: Which of the options for drawing do something now.
+  ///   - shown: Which of the options for drawing are about what is in hand or selected.
   ///   - signature: The one that Sign puts on a line, if any is kept.
   ///   - onSignature: Someone wants to draw one, or to choose another.
   ///   - onChoose: Called for every press, also on the tool already chosen.
@@ -54,7 +54,7 @@ public struct Tray: View {
           .anchorPreference(key: ToolBounds.self, value: .bounds) { [tool: $0] }
       }
     }
-    .padding(5)
+    .padding(Measure.trayPadding)
     .background { TrayPlate() }
     .answersToPointer()
     .accessibilityElement(children: .contain)

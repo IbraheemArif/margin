@@ -43,9 +43,9 @@ public struct LabelsBar: View {
       switch labels.kind {
       case .numbers:
         choice(words.position, labels.position, PageLabels.Position.allCases, words.positions) { labels.position = $0 }
-        choice(words.style, labels.style, PageLabels.Style.allCases, { words.number($0, 3, 12) }) { labels.style = $0 }
+        choice(words.style, labels.style, PageLabels.Style.allCases, { words.styles($0, pages) }) { labels.style = $0 }
       case .watermark:
-        TextField(words.word, text: $labels.word, prompt: Text(words.word).foregroundStyle(theme.faint.color))
+        TextField(words.word, text: $labels.word, prompt: Text(words.word).foregroundStyle(theme.softOnMargin.color))
           .textFieldStyle(.plain)
           .font(theme.font(.body))
           .foregroundStyle(theme.text.color)
@@ -62,8 +62,8 @@ public struct LabelsBar: View {
       if labels.kind == .watermark, pages > 1 { MarginButton(words.one, kind: .outlineOnGreen) { onPut(false) } }
       MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
     }
-    .padding(9)
-    .background { TrayPlate() }
+    .padding(Measure.panelPadding)
+    .background { TrayPlate(corner: Corner.panel) }
     .answersToPointer()
     .accessibilityElement(children: .contain)
     .accessibilityLabel(labels.kind == .numbers ? words.numbers : words.watermark)

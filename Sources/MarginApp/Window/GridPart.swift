@@ -80,10 +80,10 @@ private struct GridPage: View {
         if let picture { Image(decorative: picture, scale: 2).resizable().interpolation(.high) }
       }
       .aspectRatio(page.size.width / max(page.size.height, 1), contentMode: .fit)
+      .casting(CastShadow.thumb)
       .overlay {
         Rectangle().strokeBorder(Palette.sage.color, lineWidth: isCurrent || isChosen ? 3 : isHovered ? 1.5 : 0)
       }
-      .shadow(color: .black.opacity(0.35), radius: 7, y: 3)
       Text("\(number)")
         .font(.system(size: 12, weight: isCurrent ? .semibold : .regular).monospacedDigit())
         .foregroundStyle((isCurrent ? Palette.text : Palette.sage).color)

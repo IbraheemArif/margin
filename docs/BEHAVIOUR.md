@@ -53,7 +53,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A shape is tidied only if the hand rests at the very end, and Undo gives back the drawing as it was.
 - Picking a mark doesn't change the tool in hand. The pen, with its arrows, boxes and circles, and the highlighter each remember their own colour and width.
 - Pressing the tool in hand again puts it down. The second press of a double click doesn't.
-- The options above the tray are about the mark that is selected, or else the tool in hand. Only options that do something are shown. With Sign they show the signature that will be used, and lead to another one.
+- The options above the tray are about the mark that is selected, or else the tool in hand. An option that does nothing just now stays in its place, dimmed. With Sign they show the signature that will be used, and lead to another one.
 - What is held stays under the pointer, also when the paper is scrolled or made larger under it. At the edge of the window the paper goes on by itself, but not under the pen, which would draw a line of its own there.
 - The other button does nothing during a drag. The menu it opens is about what lies under the pointer.
 - The pointer has a tool's shape only over the paper. Over buttons, sheets and messages it is an arrow.
@@ -153,7 +153,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there.
 - The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin.
 - What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
-- The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match*, font, size and colour over the tray, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
+- The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match*, font, size and colour over the tray, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The ring is round the colour they are written in, and the first one is the pen, which is used where the form doesn't say. In the ink of the form none has a ring. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
 - What is done at once is written out place by place. The view flies from one to the next and goes close to each, and back at the end. The margin makes room for that time, because it isn't level with anything then. A press or a key does the rest at once.
 - The pages of the document itself decide how wide the paper is. A wider one among them is shown smaller, so that the margin never lies on a page.
 
@@ -185,7 +185,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for. A page that is dragged out of the window has nobody to ask, so there it is stopped by any words that are blacked out on it and can still be read on it, also by one like *Address*.
 
 - *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it, and so does anything that changes a page or what is on it, because the places would no longer be right.
-- Then everything goes as one step. Each place has its note and can be put back by itself, and the message says that not everything is recognised.
+- Then everything goes as one step. Each place has its note, which says what it was found as, and can be put back by itself, and the message says that not everything is recognised.
 
 ## Two versions
 
@@ -194,7 +194,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## Pages with something on each
 
 - Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark is only taken near its middle, so that what is under it can still be reached.
-- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split Anyway* writes them. The message goes as soon as a page is changed.
+- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over. All of them are made and looked at before the first one is written. If a word that is blacked out anywhere in the document can still be read in one of them, none is written, and the message says in which part. *Split anyway* writes them. The message goes as soon as a page is changed.
 
 ## Pages that go and pages that come
 

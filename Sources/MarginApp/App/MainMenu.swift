@@ -123,7 +123,7 @@ public enum MainMenu {
     menu.item("Contents", #selector(DocumentWindowController.showContents(_:)), "k", [.command, .option])
     menu.item("Your Notes", #selector(DocumentWindowController.showMarks(_:)), "j", [.command, .option])
     menu.item(
-      Words.current.index.addBookmark, #selector(DocumentWindowController.toggleBookmark(_:)), "b", [.command, .option])
+      words.addBookmark, #selector(DocumentWindowController.toggleBookmark(_:)), "b", [.command, .option])
     menu.addItem(.separator())
     menu.item("Actual Size", #selector(DocumentWindowController.actualSize(_:)), "0")
     menu.item("Zoom In", #selector(DocumentWindowController.zoomIn(_:)), "+")
@@ -158,7 +158,7 @@ public enum MainMenu {
     menu.item("Draw With", nil).submenu = shapes
     menu.item(words.signature, #selector(DocumentWindowController.chooseSignature(_:)))
     menu.item(
-      Words.current.hiding.find, #selector(DocumentWindowController.findPrivate(_:)), "h", [.command, .option, .shift])
+      words.findPrivate, #selector(DocumentWindowController.findPrivate(_:)), "h", [.command, .option, .shift])
     menu.addItem(.separator())
     menu.item(
       "Next Blank", #selector(DocumentWindowController.nextBlank(_:)), "]", [.command, .option])
@@ -174,8 +174,8 @@ public enum MainMenu {
     menu.item(words.turnRight(1), #selector(DocumentWindowController.turnRight(_:)), "r")
     menu.item(words.turnLeft(1), #selector(DocumentWindowController.turnLeft(_:)), "l")
     menu.item(Words.current.pages.straighten, #selector(DocumentWindowController.straighten(_:)))
-    menu.item(Words.current.labels.numbers + "…", #selector(DocumentWindowController.addPageNumbers(_:)))
-    menu.item(Words.current.labels.watermark + "…", #selector(DocumentWindowController.addWatermark(_:)))
+    menu.item(words.pageNumbers, #selector(DocumentWindowController.addPageNumbers(_:)))
+    menu.item(words.watermark, #selector(DocumentWindowController.addWatermark(_:)))
     menu.addItem(.separator())
     menu.item(Words.current.pages.crop, #selector(DocumentWindowController.cropPage(_:)), "k")
     menu.item(Words.current.pages.showWhole, #selector(DocumentWindowController.showWholePage(_:)))

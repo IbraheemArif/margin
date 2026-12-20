@@ -216,7 +216,7 @@ extension WindowTests {
       desk.hand.click(CGPoint(x: 465, y: 853))
       #expect(desk.model.tool == .draw)
       desk.hand.settle(0.4)
-      desk.hand.click(CGPoint(x: 545, y: 798))
+      desk.hand.click(CGPoint(x: 526, y: 798))
       #expect(desk.model.options.draw.shape == .box)
       desk.hand.settle(NSEvent.doubleClickInterval)
       desk.hand.click(CGPoint(x: 465, y: 853))

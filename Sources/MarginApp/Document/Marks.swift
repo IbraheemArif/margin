@@ -76,6 +76,7 @@ extension DocumentModel {
 
   /// The colours that go with what is being drawn.
   public var swatches: [Swatch] {
+    if styledTool == .fill { return Swatch.forAnswers }
     let marks = styledMarks
     let isLight = marks.map(\.isHighlighter)
     guard !marks.isEmpty else {

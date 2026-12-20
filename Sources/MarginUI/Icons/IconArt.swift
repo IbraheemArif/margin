@@ -3,7 +3,7 @@ import CoreGraphics
 /// The pictures on the controls, drawn on a 24 by 24 square.
 public enum IconArt: String, CaseIterable, Sendable {
   case draw, text, fill, sign, blackOut
-  case find, previous, next, close, plus, minus, done
+  case find, magnifier, previous, next, close, plus, minus, done
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
   case pages
@@ -57,6 +57,13 @@ public enum IconArt: String, CaseIterable, Sendable {
     case .pages:
       [Line(rect: CGRect(x: 3.6, y: 5, width: 7, height: 14)), Line(rect: CGRect(x: 13.4, y: 5, width: 7, height: 14))]
     case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]
+    // The same glass as Find, with a plus in the middle of it.
+    case .magnifier:
+      [
+        Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12)),
+        // A hair lighter, or it would fill the glass.
+        Line(data: ["M7.8 10.5h5.4M10.5 7.8v5.4"], width: 1.5),
+      ]
     case .previous: [Line(data: ["m6 14.6 6-6 6 6"])]
     case .next: [Line(data: ["m6 9.4 6 6 6-6"])]
     case .close: [Line(data: ["m6.6 6.6 10.8 10.8M17.4 6.6 6.6 17.4"])]
