@@ -44,6 +44,7 @@ struct FormFinder: FormReading {
       }
       blanks = blanks.withQuestions(Dictionary(groups, uniquingKeysWith: { first, _ in first }), among: words)
       let style = words.usualStyle
+      blanks = blanks.withOwnDetails(among: words, usual: style)
       for index in blanks.indices { blanks[index].take(style) }
       return FormPage(blanks, isClearlyForm: known.reading.canBeFilledIn)
     } catch FormReadingError.isScan {

@@ -64,6 +64,76 @@ public enum Papers {
     }
   }
 
+  /// An application to rent a flat, where many blanks ask for an address, a name or a phone number, and few of them are
+  /// the applicant's own: a table of former addresses, the employer, somebody to call in an emergency, and a second
+  /// applicant who signs as well.
+  public static func traps() -> Data {
+    pdf(2) { paper, number in
+      func line(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, _ name: String) {
+        paper.line(x, y, width)
+        paper.write(name, .plain(9.5), at: (x, y + 12))
+      }
+      func person(at top: CGFloat, _ heading: String) {
+        paper.write(heading, .bold(12), at: (54, top))
+        line(54, top + 40, 300, "Name")
+        line(380, top + 40, 180, "Phone")
+        line(54, top + 86, 506, "Address")
+      }
+      guard number == 1 else {
+        paper.write("Signatures", .display(26), at: (54, 70))
+        for (top, heading) in [(120.0, "First applicant"), (260.0, "Second applicant")] {
+          paper.write(heading, .bold(12), at: (54, top))
+          line(54, top + 40, 300, "Name")
+          line(54, top + 90, 300, "Signature")
+          line(390, top + 90, 170, "Date")
+        }
+        return
+      }
+      paper.write("Tenancy application", .display(26), at: (54, 62))
+      paper.write("About you", .bold(12), at: (54, 100))
+      line(54, 136, 300, "Your name")
+      line(380, 136, 180, "Phone")
+      line(54, 178, 506, "Address")
+      line(54, 220, 300, "City")
+      line(380, 220, 180, "Postcode")
+      paper.write("Former addresses in the last three years", .bold(12), at: (54, 266))
+      for (x, name) in [(58.0, "Address"), (318.0, "City"), (448.0, "Postcode")] {
+        paper.write(name, .plain(9.5), at: (x, 286))
+      }
+      for row in 0..<3 {
+        let y = 292 + CGFloat(row) * 26
+        for (x, width) in [(54.0, 260.0), (314.0, 130.0), (444.0, 116.0)] {
+          paper.box(CGRect(x: x, y: y, width: width, height: 26), columns: 1)
+        }
+      }
+      person(at: 400, "Your employer")
+      person(at: 540, "Emergency contact")
+    }
+  }
+
+  /// The names of the lines on each page of `longForm`, from the top.
+  public static let longFormNames = [
+    "Your name", "First name", "Last name", "Phone", "Email", "Address", "City", "Postcode", "City and postcode",
+    "Date",
+  ]
+
+  /// Where a line of `longForm` is, measured down from the top of the page: the line itself is the foot of it.
+  public static func longFormLine(_ row: Int) -> CGRect {
+    CGRect(x: 72, y: 104 + CGFloat(row) * 62, width: 468, height: 22)
+  }
+
+  /// A long form that asks for the same ten things on each page, as forms of an office do for each person.
+  public static func longForm(_ count: Int) -> Data {
+    pdf(count) { paper, number in
+      paper.write("Part \(number)", .display(26), at: (72, 70))
+      for (row, name) in longFormNames.enumerated() {
+        let area = longFormLine(row)
+        paper.line(area.minX, area.maxY, area.width)
+        paper.write(name, .plain(9.5), at: (area.minX, area.maxY + 12))
+      }
+    }
+  }
+
   /// Like many forms of an office: the same words in two languages on each page, and a box to sign in.
   public static func office() -> Data {
     pdf(2) { paper, number in

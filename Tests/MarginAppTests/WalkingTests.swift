@@ -22,7 +22,7 @@ extension WindowTests {
       let box = try box(desk)
       let word = try #require(hand.frame(of: "Pages"))
       let tool = try #require(hand.frame(of: "Draw"))
-      model.take(.fillIn)
+      model.useTheRest()
       #expect(hand.wait(20) { !model.isWalking && desk.desk.closeUp == nil })
       let count = desk.marks().count
       let before = (model.tool, model.activeBlank)
@@ -36,7 +36,7 @@ extension WindowTests {
       ] {
         model.undo()
         #expect(desk.marks().isEmpty)
-        model.take(.fillIn)
+        model.useTheRest()
         #expect(hand.wait(5) { desk.desk.closeUp?.view.scale ?? 1 > 1.2 } && model.isWalking)
         hand.mouse(button, place)
         #expect(!model.isWalking && desk.desk.closeUp == nil && desk.marks().count == count)
@@ -60,7 +60,7 @@ extension WindowTests {
     try await Desk.work(.form) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let box = try box(desk)
-      model.take(.fillIn)
+      model.useTheRest()
       let isLast = hand.wait(20) { model.isWalking && model.stepsLeft.isEmpty }
       #expect(isLast, "it isn't over with the last of them")
       let count = desk.marks().count
@@ -69,7 +69,7 @@ extension WindowTests {
       #expect(model.message == nil, "what was done can be seen")
 
       model.undo()
-      model.take(.fillIn)
+      model.useTheRest()
       let fliesBack = hand.wait(20) { desk.desk.closeUp?.isReturning == true }
       #expect(fliesBack || Glide.reducesMotion)
       #expect(!model.isWalking)
@@ -87,7 +87,7 @@ extension WindowTests {
     try await Desk.work(.form) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let all = model.headOffers.count
-      model.fillInAll()
+      model.useTheRest()
       hand.settle(0.3)
       // Like every other key it only says that nobody wants to watch.
       hand.command("z")
@@ -96,7 +96,7 @@ extension WindowTests {
       hand.command("z")
       #expect(desk.marks().isEmpty && model.headOffers.count == all)
       // From the menu bar, with the pointer.
-      model.fillInAll()
+      model.useTheRest()
       hand.settle(0.3)
       model.undo()
       #expect(!model.isWalking && desk.marks().isEmpty && model.packet.redoName != nil)
@@ -104,14 +104,14 @@ extension WindowTests {
       #expect(desk.marks().isEmpty)
 
       // All of it stays one step, also after something else was done.
-      model.fillInAll()
+      model.useTheRest()
       model.hurry()
       hand.click(hand.onPage(0, 150, 265))
       hand.type("Olive")
       hand.press(.escape)
       for _ in 0..<2 { model.undo() }
       #expect(desk.marks().isEmpty)
-      model.fillInAll()
+      model.useTheRest()
       #expect(hand.controller.windowShouldClose(hand.window) == false || desk.marks().count == filled)
       #expect(!model.isWalking && desk.marks().count == filled)
     }

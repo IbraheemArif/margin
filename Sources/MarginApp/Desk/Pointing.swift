@@ -337,6 +337,9 @@ extension DeskController {
       if !model.putDownInHand() { model.goOn() }
     } else if let mark = model.selected?.mark, mark.isText {
       model.editText(mark.id)
+    } else if model.head.next?.id == .fillIn {
+      // What the wide button in the margin does, as Return does in a window.
+      model.goThrough()
     } else {
       return false
     }

@@ -108,6 +108,8 @@ extension DocumentModel {
 
   public func endTyping() {
     endRemark()
+    // Whoever leaves the blanks has stopped going through them. What was done stays done.
+    goingThrough = nil
     guard typing != nil || activeBlank != nil else { return }
     let seen = typedMark
     let blank = activeBlank

@@ -78,8 +78,8 @@ extension Words {
         Help.Part(
           name: "What to do next",
           text:
-            "It stands at the top. Fill in all puts your saved details into the blanks they fit, and Sign puts your "
-            + "name on the lines."),
+            "It stands at the top. Go through takes you to each blank your saved details fit and shows them there. "
+            + "Return uses them, Delete leaves the blank empty. Sign puts your name on the lines."),
         Help.Part(
           name: "What still needs you",
           text: "Each blank has a note level with it. Click one to go there. The small cross says that a blank isn’t "

@@ -152,6 +152,28 @@ extension Blank.Purpose {
     self.init(label: spaced)
   }
 
+  /// Whether the words over some blanks, or a blank's own name, say that it is about somebody else or another time:
+  /// *Your employer*, *Emergency contact*, *Former addresses*, *Second applicant*, *Applicant 2*. The person's own
+  /// details don't belong there, however plainly the blank itself asks for a name or an address.
+  package static func isAboutOthers(_ text: String) -> Bool {
+    let words = words(in: text)
+    guard !words.isEmpty, words.count <= 12 else { return false }
+    if words.contains(where: Vocabulary.othersInHeadings.contains) { return true }
+    let joined = " " + words.joined(separator: " ") + " "
+    if Vocabulary.othersInWords.contains(where: { joined.contains(" \($0) ") }) { return true }
+    // `Applicant 2`, `Tenant two` and `Buyer B` are the next one.
+    return zip(words, words.dropFirst()).contains { word, next in
+      Vocabulary.people.contains(word)
+        && (Int(next).map { $0 > 1 } ?? ["two", "three", "four", "b", "c"].contains(next))
+    }
+  }
+
+  /// The words of a label that say what it asks for, without those that change nothing: *Your full name* and
+  /// *Print name* both say *name*.
+  package static func telling(_ label: String) -> [String] {
+    words(in: label).filter { !Vocabulary.neutral.contains($0) }
+  }
+
   /// Small letters without accents, so one spelling is enough.
   private static func words(in text: String) -> [String] {
     text.prefix(200).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en"))
@@ -246,6 +268,27 @@ enum Vocabulary {
     "payee", "branch", "department", "nominee", "executor", "solicitor", "lawyer", "carer", "relative", "friend",
   ]
   static let othersInWords = ["contact person", "contact name", "middle name", "next of kin", "firma name"]
+  /// Words over a part of a form that is about somebody else than the person who fills it in, or about another time.
+  /// Things such as an account or a policy are left out: *Your account* is still the person's own.
+  static let othersInHeadings: Set<String> = [
+    "employer", "employers", "company", "business", "firm", "landlord", "landlady", "agent", "emergency", "doctor",
+    "physician", "gp", "dentist", "spouse", "partner", "parent", "parents", "guardian", "mother", "father", "witness",
+    "witnesses", "supervisor", "manager", "referee", "referees", "reference", "references", "child", "children", "son",
+    "daughter", "husband", "wife", "brother", "sister", "dependant", "dependants", "dependent", "dependents",
+    "beneficiary", "beneficiaries", "deceased", "hospital", "school", "bank", "solicitor", "lawyer", "executor",
+    "nominee", "carer", "relative", "relatives", "friend", "kin", "property", "premises", "vehicle",
+    "previous", "former", "prior", "past", "earlier", "old", "second", "third", "fourth", "other", "another",
+    "additional", "joint", "co",
+    "arbeitgeber", "vermieter", "ehepartner", "kind", "kinder", "mutter", "vater", "notfall", "notfallkontakt",
+    "fruhere", "fruherer", "vorherige", "vorheriger", "employeur", "conjoint", "enfant", "enfants", "urgence",
+    "precedente", "precedent", "ancienne", "ancien", "empresa", "conyuge", "hijo", "hijos", "emergencia", "anterior",
+  ]
+  /// Who may be one of several on a form, and is counted: *Applicant 2*.
+  static let people: Set<String> = [
+    "applicant", "tenant", "borrower", "buyer", "seller", "owner", "member", "person", "participant", "driver",
+    "signatory", "party", "adult", "occupant", "resident", "director", "purchaser", "debtor", "client", "customer",
+    "antragsteller", "mieter", "demandeur", "locataire", "solicitante", "inquilino",
+  ]
   static let of: Set<String> = [
     "of", "for", "der", "des", "vom", "von", "du", "de", "del", "della", "dello", "di", "do", "da", "van", "av",
   ]

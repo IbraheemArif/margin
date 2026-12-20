@@ -146,7 +146,7 @@ extension WindowTests {
       #expect(hand.wait(20) { model.headOffers.contains { $0.id == .fillIn } })
       let usual = try #require(model.allBlanks.first?.blank.look)
       #expect(usual.font != nil)
-      model.fillInAll()
+      model.useTheRest()
       model.hurry()
       #expect(hand.wait(10) { model.packet.pages[0].marks.count > 1 })
       let answers = model.packet.pages[0].marks.compactMap(\.answer)

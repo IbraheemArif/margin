@@ -25,7 +25,7 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 **For forms**
 
 - It finds the blanks that are printed on the page, also where the PDF has no fields, and names them from the words beside them. Tab goes to what waits next, and one letter goes in each square where there are squares.
-- **Fill in all**, at the top of the margin, puts your saved details where they belong, flying from one to the next so that you can watch. Nothing is saved unless you choose to.
+- **Go through**, at the top of the margin, takes you from one blank your saved details fit to the next and shows them there. Return uses them, Delete leaves the blank empty. Nothing is saved unless you choose to.
 - **Sign** by drawing your name once. After that, a click on a line puts it there. **Date** does the same with today's date, written the way the form asks for it.
 
 **Before anything leaves**

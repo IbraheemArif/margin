@@ -146,7 +146,7 @@ extension WindowTests {
       let (model, controller) = (desk.model, desk.desk)
       let (zoom, origin) = (controller.layout.zoom, controller.origin)
       let paper = controller.view.paper
-      model.take(.fillIn)
+      model.useTheRest()
       #expect(desk.hand.wait(5) { controller.closeUp?.view.scale ?? 1 > 1.2 })
       #expect(controller.layout.zoom == zoom && controller.origin == origin, "nothing is laid out again")
       #expect(paper.allSatisfy { $0.transform.m11 > 1.2 && $0.animation(forKey: "flight") != nil })

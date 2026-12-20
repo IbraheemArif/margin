@@ -16,6 +16,8 @@ extension DeskController {
       if model.goToPrivatePlace(backwards: backwards) { return accessibility.sayPlaceInHand() }
       return onLeave(backwards)
     }
+    // While going through it leaves the blank as it is, and goes on to the next proposal.
+    if !backwards, model.goingThrough != nil, model.activeBlank != nil { return model.goOnThrough(using: false) }
     if backwards ? model.goBack() : model.goToNextWaiting() { return }
     model.endTyping()
     onLeave(backwards)

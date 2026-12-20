@@ -452,8 +452,26 @@ public struct Words: Sendable {
     public var savedIsFull: @Sendable (_ most: Int) -> String
     public var others: String
     public var editDetails: String
-    public var fillInAll: @Sendable (_ count: Int) -> String
-    /// Why *Fill in all* is there: how many of what is left the saved details would fit.
+    /// Goes from one blank that the saved details fit to the next, and proposes them there.
+    public var goThrough: @Sendable (_ count: Int) -> String
+    /// While going through: writes what is proposed in all the others, and stops.
+    public var useTheRest: String
+    public var stop: String
+    /// What the head says while going through.
+    public var goingThroughHint: String
+    /// Goes on from a blank and leaves nothing in it.
+    public var leaveEmpty: String
+    public var leaveEmptyNamed: @Sendable (_ blank: String) -> String
+    /// The keys, in the tooltips of *Use* and *Leave empty*.
+    public var useKey: String
+    public var leaveEmptyKey: String
+    /// How far going through has come: *4 of 30*.
+    public var progress: @Sendable (_ place: Int, _ count: Int) -> String
+    /// The same for VoiceOver, with what is proposed and what can be done.
+    public var proposal: @Sendable (_ place: Int, _ count: Int, _ blank: String, _ value: String) -> String
+    /// For VoiceOver, after the last one.
+    public var wentThrough: String
+    /// Why *Go through* is there: how many of what is left the saved details would fit.
     public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
     /// Why *Sign* is there, when nothing else is left.
     public var signatureIsMissing: @Sendable (_ count: Int) -> String

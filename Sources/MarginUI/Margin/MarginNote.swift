@@ -9,21 +9,22 @@ public struct MarginHead: Equatable, Sendable {
   public var offers: [Offer]
 
   public struct Offer: Identifiable, Equatable, Sendable {
-    public enum ID: Sendable { case fillIn, sign, notNeeded, chooseMore, chooseNone }
+    public enum ID: Sendable { case fillIn, useTheRest, stop, sign, notNeeded, chooseMore, chooseNone }
     public var id: ID
     public var title: String
-    /// It can be done, but there is something to do before it. Nobody signs a form that is still empty.
-    public var isForLater: Bool
+    /// It stands as a quiet line, and not as the wide button: there is something to do before it, as nobody signs a
+    /// form that is still empty, or something is being done already, such as going through the blanks.
+    public var isQuiet: Bool
 
-    public init(id: ID, title: String, isForLater: Bool = false) {
+    public init(id: ID, title: String, isQuiet: Bool = false) {
       self.id = id
       self.title = title
-      self.isForLater = isForLater
+      self.isQuiet = isQuiet
     }
   }
 
   /// What to do next, if any of it is.
-  public var next: Offer? { offers.first.flatMap { $0.isForLater ? nil : $0 } }
+  public var next: Offer? { offers.first.flatMap { $0.isQuiet ? nil : $0 } }
   public var others: [Offer] { next == nil ? offers : Array(offers.dropFirst()) }
 
   public init(title: String, detail: String, offers: [Offer] = []) {
@@ -40,6 +41,8 @@ public struct MarginNote: Identifiable, Equatable {
     case waiting
     /// The same, and one of the person's details would fit.
     case suggestion(String)
+    /// The blank in hand while going through, where that detail stands pale until it is used or left out.
+    case proposal(String, Progress)
     /// What is typed there could be saved, and offered on other forms.
     case savable
     /// Highlighted words, with what the person wrote beside them, or a remark beside a place on the page.
@@ -56,6 +59,18 @@ public struct MarginNote: Identifiable, Equatable {
     case today(String)
     /// Something blacked out. Nothing waits, so it has no arrow.
     case heldDetail
+  }
+
+  /// How far going through has come.
+  public struct Progress: Equatable, Sendable {
+    /// Of the one in hand, from 1.
+    public var place: Int
+    public var count: Int
+
+    public init(place: Int, count: Int) {
+      self.place = place
+      self.count = count
+    }
   }
 
   public let id: String
@@ -83,6 +98,7 @@ public struct MarginNote: Identifiable, Equatable {
   }
 
   var isHeld: Bool { kind == .heldDetail }
+  var isProposal: Bool { if case .proposal = kind { true } else { false } }
 
   /// Whether it is the person's own, and waits for nothing.
   var isOwn: Bool {
@@ -96,7 +112,7 @@ public struct MarginNote: Identifiable, Equatable {
   var buttonTitle: String? {
     switch kind {
     case .waiting, .marked, .writing, .chosen, .comment, .offer: nil
-    case .suggestion: Words.current.margin.use
+    case .suggestion, .proposal: Words.current.margin.use
     case .today: Words.current.margin.today
     case .savable: Words.current.margin.save
     case .heldDetail: Words.current.margin.putBack
@@ -106,7 +122,7 @@ public struct MarginNote: Identifiable, Equatable {
   /// Whether it is about a blank, and can be chosen together with others.
   var waits: Bool {
     switch kind {
-    case .waiting, .suggestion, .savable, .today: true
+    case .waiting, .suggestion, .proposal, .savable, .today: true
     default: false
     }
   }
@@ -116,6 +132,7 @@ public struct MarginNote: Identifiable, Equatable {
     if case .suggestion(let value) = kind {
       return isActive ? Words.current.margin.fromDetails(value) : value
     }
+    if case .proposal(let value, _) = kind { return value }
     if case .today(let date) = kind { return date }
     if kind == .savable { return Words.current.margin.saveForLater }
     return detail
@@ -134,6 +151,8 @@ final class NoteMeasure {
   static let smallest: CGFloat = 34
   /// One of many that wait, in a single line.
   static let row: CGFloat = 26
+  /// How far going through has come, under its buttons.
+  static let progress: CGFloat = 24
 
   private struct Key: Hashable {
     var text: String
@@ -156,6 +175,11 @@ final class NoteMeasure {
     case .writing(let quote):
       return RemarkRow.height(
         quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale, width: width) + 10
+    case .proposal where isActive:
+      // The name and what is proposed, the buttons, and how far it is.
+      let lines = CGFloat(titleLines(of: note, scale: scale, width: width))
+      return lines * (Self.label * scale).rounded() + (Self.value * scale).rounded() + 10
+        + (MarginButton.Size.regular.height * scale).rounded() + (Self.progress * scale).rounded()
     default: break
     }
     let lines = isActive || !note.waits ? titleLines(of: note, scale: scale, width: width) : 1
@@ -173,7 +197,8 @@ final class NoteMeasure {
   /// Names come from the page and can be long. Two lines are enough to know one by, and the tooltip has the rest.
   func titleLines(of note: MarginNote, scale: CGFloat, width margin: CGFloat) -> Int {
     var room = margin - Measure.noteLeading - Self.trailing(of: note)
-    if let button = note.buttonTitle {
+    // While going through, the buttons have a line of their own.
+    if let button = note.buttonTitle, !note.isProposal {
       room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
       if !note.others.isEmpty { room -= 26 }
     }

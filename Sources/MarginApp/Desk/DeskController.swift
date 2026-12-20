@@ -308,6 +308,22 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   public func insert(_ text: String) { typing.insert(text) }
+  public func announce(_ words: String) { accessibility.say(words) }
+
+  /// It goes only as far as it has to, and glides there.
+  public func revealWithNote(_ page: Page.ID, _ area: CGRect) {
+    if isZooming { glider.finish() }
+    guard let sheet = sheet(of: page) else { return }
+    chosenPage = page
+    defer { updatePlace() }
+    // The head of the margin is over the note and the count of what is further down under it.
+    let blank = sheet.onDesk(area)
+    let target = CGRect(x: blank.minX, y: blank.minY - 110, width: blank.width, height: blank.height + 290)
+    guard !free.insetBy(dx: 0, dy: 16).contains(target) || !free.contains(blank) else { return }
+    var point = place(toSee: target, isGentle: false)
+    if let index = layout.index(of: page) { point.y = layout.held(point.y, on: index) }
+    if point != resting { go(to: point, isGentle: true) }
+  }
 
   public func typedTextChanged() { typing.takeFromModel() }
 

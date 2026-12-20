@@ -139,7 +139,7 @@ extension WindowTests {
       // Closed by hand it stays closed, also while everything is filled in at once.
       model.switchMargin()
       #expect(hand.wait { (try? marginView(hand))?.isHidden == true })
-      model.take(.fillIn)
+      model.useTheRest()
       #expect(hand.wait(5) { desk.desk.closeUp != nil || Glide.reducesMotion })
       #expect(hand.wait(20) { !model.isWalking && desk.desk.closeUp == nil })
       #expect(desk.marks().count > 2 && !model.marginIsOpen && isCentred(desk.desk, with: 0))

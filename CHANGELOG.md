@@ -14,6 +14,7 @@ The first version for other people.
 - **Turn, leave out or delete a page** with the signs on its preview. A page that is left out stays in your document, but isn't in the copy you send. It lies under the others, and you can put it back whenever you like.
 - **Pick pages for a new PDF:** *Pick pages* shows all of them. Click the ones you want, or type *1-3, 7-9*, and save or send them. Then pick others for somebody else.
 - **Page numbers and a watermark** are in the toolbar as well. In a narrow window they are in the list behind » at its end.
+- **Go through a form blank by blank.** *Go through* takes you to each blank your saved details fit and shows them there, pale. Return uses them, Delete leaves the blank empty, or type something else. It proposes your address only where it is yours, not under *Your employer*, *Emergency contact* or *Former addresses*, and never twice for different questions. *Use all the rest* fills in what is left in one go.
 - **The margin says what to do next** and has the button for it. It is there when it has something to say, and gives its room to the page when it hasn't. You can open and close it yourself.
 - **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
 - **Look at the pages and at what is in the copy side by side** before you send it.
@@ -33,7 +34,7 @@ The first version for other people.
 - **Reading.** One long sheet, one page at a time, a grid of all pages, dark paper, contents, bookmarks, links and a magnifier. Words or whole pages can be read aloud.
 - **Notes in the margin** beside the words they are about, with your highlights and other people's comments in one list.
 - **Scans** can be searched, selected and copied from. They are read on your Mac, and crooked ones can be straightened.
-- **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line in the font of the form. It can fill in everything it knows about you in one go, if you chose to save it.
+- **Forms.** It finds the blanks that are printed on a page, names them from the words beside them, and sets your answers on the line in the font of the form. It goes through every blank it knows something about for you, and you say yes or no to each, if you chose to save your details.
 - **Signing.** Draw your name once. After that, a click on a line puts it there.
 - **Drawing, typing, stamps, page numbers and a watermark**, and changing words that are printed on the page: click a line with *Edit text* and type.
 - **Blacking out** that takes away what is underneath, one word at a time or everything of one kind. If the same thing is written elsewhere, it offers to cover that too.

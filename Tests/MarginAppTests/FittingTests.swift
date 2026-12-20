@@ -248,7 +248,7 @@ extension WindowTests {
       let (hand, model, controller) = (desk.hand, desk.model, desk.desk)
       controller.setZoom(1.25)
       hand.settle(0.3)
-      model.take(.fillIn)
+      model.useTheRest()
       #expect(hand.wait(5) { controller.closeUp != nil || Glide.reducesMotion })
       #expect(
         !controller.margin.isLevel || Glide.reducesMotion, "no arrow points at a place that is somewhere else now")

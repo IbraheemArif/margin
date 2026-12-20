@@ -43,6 +43,8 @@ public final class DocumentModel {
   public internal(set) var activeBlank: BlankPlace?
   /// The text being typed on a page.
   public internal(set) var typing: Typing?
+  /// Fill in all goes from one blank to the next that something is proposed for. See `goThrough()`.
+  public internal(set) var goingThrough: GoingThrough?
   /// The note the pointer is on.
   public internal(set) var pointedNote: NoteTarget?
 
@@ -585,6 +587,8 @@ public protocol DeskShowing: AnyObject {
   func sees(_ page: Page.ID) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
+  /// The same for a blank, with room for its note in the margin beside it, which is taller than the blank.
+  func revealWithNote(_ page: Page.ID, _ area: CGRect)
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.
@@ -600,6 +604,8 @@ public protocol DeskShowing: AnyObject {
   func place(besideMargin y: CGFloat) -> (page: Page.ID, height: CGFloat)?
   /// Puts words into the text that is being typed, where the caret is.
   func insert(_ text: String)
+  /// Says something to VoiceOver that nothing on the screen says by itself.
+  func announce(_ words: String)
 }
 
 /// Which page it is, and what it shows before anything is marked on it.

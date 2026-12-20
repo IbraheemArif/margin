@@ -41,6 +41,8 @@ struct NoteFact: Equatable {
   var isSavable = false
   /// What is suggested is today's date.
   var isToday = false
+  /// While going through, the one in hand says how far it has come.
+  var progress: MarginNote.Progress?
   /// What it stands beside.
   enum Beside: Equatable {
     case area(CGRect, page: Page.ID)
@@ -75,18 +77,28 @@ extension DocumentModel {
   public var heldPageCount: Int { packet.heldBack.count - heldDetailCount }
 
   private var waitingFacts: [NoteFact] {
-    packet.pages.flatMap { page -> [NoteFact] in
+    // A value is proposed once, so what an empty blank is offered depends on all the others.
+    let proposed = Dictionary(
+      proposals(skipping: goingThrough?.decided ?? []).map { ($0.place, $0.value) }, uniquingKeysWith: { a, _ in a })
+    let inHand = proposalInHand
+    return packet.pages.flatMap { page -> [NoteFact] in
       let all = blanks(on: page.id)
       var asked: Set<String> = []
       return all.compactMap { blank in
         let place = BlankPlace(page: page.id, blank: blank.id)
         guard let choice = blank.choice else {
           let isActive = activeBlank == place
-          guard isActive || (isEmpty(blank, at: place) && !blank.isOptional) else { return nil }
+          let isEmpty = isEmpty(blank, at: place)
+          guard isActive || (isEmpty && !blank.isOptional) else { return nil }
+          // While something is typed, what goes on with it is offered.
+          let suggestion =
+            inHand?.place == place ? inHand?.value : isEmpty ? proposed[place] : suggestion(for: blank, at: place)
+          let others = suggestion == nil ? [] : suggestions(for: blank, at: place).filter { $0 != suggestion }
           return NoteFact(
-            target: .blank(place), title: blank.name, suggestion: suggestion(for: blank, at: place),
-            others: Array(suggestions(for: blank, at: place).dropFirst()),
+            target: .blank(place), title: blank.name, suggestion: suggestion, others: others,
             isSavable: savable(for: blank, at: place) != nil, isToday: blank.date != nil,
+            progress: inHand?.place == place
+              ? goingThrough.map { MarginNote.Progress(place: $0.position, count: $0.count) } : nil,
             beside: .area(blank.area, page: page.id), isCounted: !blank.isOptional)
         }
         // One question, however many boxes it has.

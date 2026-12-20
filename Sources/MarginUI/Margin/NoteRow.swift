@@ -19,6 +19,8 @@ struct NoteRow: View, Equatable {
   var onEditDetails: () -> Void = {}
   /// Nothing belongs there.
   var onIgnore: () -> Void = {}
+  /// While going through: nothing goes there now, and the next one comes.
+  var onLeave: () -> Void = {}
   var onChooseNote: (_ isRange: Bool) -> Void = { _ in }
   let onPoint: (Bool) -> Void
 
@@ -36,6 +38,95 @@ struct NoteRow: View, Equatable {
   }
 
   var body: some View {
+    content
+      .padding(.leading, Measure.noteLeading)
+      .padding(.trailing, NoteMeasure.trailing(of: note))
+      .frame(width: marginWidth, height: height)
+      .background {
+        if detail == nil {
+          MarginLine(isHovered: isPointedAt, isActive: isActive || isChosen)
+            .padding(.vertical, -Measure.noteSpacing / 2)
+        }
+      }
+      .overlay(alignment: .leading) {
+        if note.waits, detail == nil, isPointedAt || isChoosing {
+          ChoiceMark(isChosen: isChosen) { onChooseNote(NSEvent.modifierFlags.contains(.shift)) }
+            .accessibilityLabel(Words.current.margin.choose + ", " + note.title)
+            // Clear of the ground of the note it chooses.
+            .offset(x: -2)
+            .transition(.opacity)
+        } else if hasArrow {
+          NoteArrow().offset(x: -13, y: -1).transition(.opacity)
+        }
+      }
+      .overlay(alignment: proposed == nil ? .trailing : .topTrailing) {
+        if !note.isHeld, detail == nil, !isChoosing, isActive || isPointedAt {
+          NoteCross(name: Words.current.margin.ignore, what: note.title, action: onIgnore)
+            .transition(.opacity)
+        }
+      }
+      .onHover {
+        isHovered = $0
+        onPoint($0)
+      }
+      .animation(theme.animation(.hover), value: isHovered)
+      .animation(theme.animation(.hover), value: isActive)
+      .accessibilityElement(children: .contain)
+  }
+
+  @ViewBuilder private var content: some View {
+    if let (value, progress) = proposed {
+      proposal(value, progress)
+    } else {
+      row
+    }
+  }
+
+  /// What is proposed while going through, and how far it is, for the blank in hand.
+  private var proposed: (String, MarginNote.Progress)? {
+    guard case .proposal(let value, let progress) = note.kind, isActive, detail == nil else { return nil }
+    return (value, progress)
+  }
+
+  private func proposal(_ value: String, _ progress: MarginNote.Progress) -> some View {
+    let words = Words.current.margin
+    return VStack(alignment: .leading, spacing: 0) {
+      Button(action: press) {
+        lines.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+      }
+      .buttonStyle(MarginPlainStyle(corner: 3))
+      .focusEffectDisabled()
+      .help(note.title.count > 24 ? note.title : "")
+      .accessibilityLabel(label)
+      .accessibilityValue(words.progress(progress.place, progress.count))
+      .accessibilityHint(Words.current.margin.goHint)
+      .accessibilityAddTraits(.isSelected)
+      HStack(spacing: 10) {
+        HStack(spacing: 2) {
+          MarginButton(words.use, kind: .deep, size: .regular, action: onButton)
+            .help(words.useKey)
+            .accessibilityLabel(words.useNamed(value, note.title))
+          if !note.others.isEmpty {
+            OtherDetails(name: note.title, others: note.others, onChoose: onChoose, onEdit: onEditDetails)
+          }
+        }
+        Button(words.leaveEmpty, action: onLeave)
+          .buttonStyle(MarginLinkStyle(padding: 7))
+          .focusEffectDisabled()
+          .help(words.leaveEmptyKey)
+          .accessibilityLabel(words.leaveEmptyNamed(note.title))
+      }
+      .padding(.top, 10)
+      Text(words.progress(progress.place, progress.count))
+        .font(theme.font(.second).monospacedDigit())
+        .foregroundStyle(soft.color)
+        .frame(height: theme.line(NoteMeasure.progress))
+        .accessibilityHidden(true)
+    }
+    .frame(maxWidth: .infinity, alignment: .topLeading)
+  }
+
+  private var row: some View {
     HStack(spacing: NoteMeasure.gap) {
       Button(action: press) {
         lines
@@ -72,39 +163,6 @@ struct NoteRow: View, Equatable {
         .offset(y: isLink ? 7 : 0)
       }
     }
-    .padding(.leading, Measure.noteLeading)
-    .padding(.trailing, NoteMeasure.trailing(of: note))
-    .frame(width: marginWidth, height: height)
-    .background {
-      if detail == nil {
-        MarginLine(isHovered: isPointedAt, isActive: isActive || isChosen)
-          .padding(.vertical, -Measure.noteSpacing / 2)
-      }
-    }
-    .overlay(alignment: .leading) {
-      if note.waits, detail == nil, isPointedAt || isChoosing {
-        ChoiceMark(isChosen: isChosen) { onChooseNote(NSEvent.modifierFlags.contains(.shift)) }
-          .accessibilityLabel(Words.current.margin.choose + ", " + note.title)
-          // Clear of the ground of the note it chooses.
-          .offset(x: -2)
-          .transition(.opacity)
-      } else if hasArrow {
-        NoteArrow().offset(x: -13, y: -1).transition(.opacity)
-      }
-    }
-    .overlay(alignment: .trailing) {
-      if !note.isHeld, detail == nil, !isChoosing, isActive || isPointedAt {
-        NoteCross(name: Words.current.margin.ignore, what: note.title, action: onIgnore)
-          .transition(.opacity)
-      }
-    }
-    .onHover {
-      isHovered = $0
-      onPoint($0)
-    }
-    .animation(theme.animation(.hover), value: isHovered)
-    .animation(theme.animation(.hover), value: isActive)
-    .accessibilityElement(children: .contain)
   }
 
   /// With Shift or Command it is chosen, like a file in Finder.
@@ -156,6 +214,7 @@ struct NoteRow: View, Equatable {
 
   private var suggestion: String? {
     if case .suggestion(let value) = note.kind, detail == nil { return value }
+    if case .proposal(let value, _) = note.kind, detail == nil { return value }
     return nil
   }
 
@@ -169,7 +228,7 @@ struct NoteRow: View, Equatable {
   private var buttonLabel: String {
     let words = Words.current.margin
     return switch note.kind {
-    case .suggestion(let value), .today(let value): words.useNamed(value, note.title)
+    case .suggestion(let value), .today(let value), .proposal(let value, _): words.useNamed(value, note.title)
     case .savable: words.saveNamed(note.title)
     default: words.putBackNamed(note.title)
     }

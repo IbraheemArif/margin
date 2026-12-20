@@ -4,23 +4,10 @@ import MarginCore
 extension DeskController {
   /// A picture of the mark over the paper, uncovered from its left to its right the way a hand writes.
   public func write(_ mark: Mark, on id: Page.ID, for duration: Double) async {
-    guard let page = model.page(id), let paper = pageLayers[id]?.live, let sheet = sheet(of: id) else { return }
-    let frame = mark.frame.insetBy(dx: -3, dy: -3)
-    let scale = pixels * sheet.scale.width * magnified
-    let (width, height) = (Int((frame.width * scale).rounded(.up)), Int((frame.height * scale).rounded(.up)))
-    guard width > 0, height > 0, width * height < 40_000_000, let space = CGColorSpace(name: CGColorSpace.sRGB),
-      let context = CGContext(
-        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    guard let page = model.page(id), let paper = pageLayers[id]?.live, let sheet = sheet(of: id),
+      let layer = mark.picture(on: page, scale: pixels * sheet.scale.width * magnified)
     else { return }
-    context.scaleBy(x: scale, y: scale)
-    context.translateBy(x: -frame.minX, y: -frame.minY)
-    mark.draw(in: context)
-
-    let layer = StillLayer()
-    layer.contents = context.makeImage()
-    layer.zPosition = 9_000
-    layer.frame = CGRect(x: frame.minX, y: page.size.height - frame.maxY, width: frame.width, height: frame.height)
+    let frame = layer.frame
     paper.addSublayer(layer)
     if Glide.reducesMotion {
       Glide.fadeIn(layer)
@@ -46,5 +33,28 @@ extension DeskController {
       try? await Task.sleep(for: .milliseconds(220))
       layer.removeFromSuperlayer()
     }
+  }
+}
+
+extension Mark {
+  /// A picture of it that lies on the paper where it will be, drawn as finely as the page is shown.
+  ///
+  /// - Parameter scale: How many pixels a point of the page has.
+  @MainActor func picture(on page: Page, scale: CGFloat) -> StillLayer? {
+    let frame = frame.insetBy(dx: -3, dy: -3)
+    let (width, height) = (Int((frame.width * scale).rounded(.up)), Int((frame.height * scale).rounded(.up)))
+    guard width > 0, height > 0, width * height < 40_000_000, let space = CGColorSpace(name: CGColorSpace.sRGB),
+      let context = CGContext(
+        data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    else { return nil }
+    context.scaleBy(x: scale, y: scale)
+    context.translateBy(x: -frame.minX, y: -frame.minY)
+    draw(in: context)
+    let layer = StillLayer()
+    layer.contents = context.makeImage()
+    layer.zPosition = 9_000
+    layer.frame = CGRect(x: frame.minX, y: page.size.height - frame.maxY, width: frame.width, height: frame.height)
+    return layer
   }
 }

@@ -23,6 +23,14 @@ final class DeskOverlay {
   /// Dims what will be cut off.
   private let cut = CAShapeLayer()
   private(set) var caretFrame: CGRect?
+  /// What going through proposes, pale in its blank. It lies on the page, so that it turns and moves with it.
+  private var proposal: (shown: Proposal, layer: CALayer)?
+  private struct Proposal: Equatable {
+    let place: BlankPlace
+    let value: String
+    let blank: FormBlank
+    let scale: CGFloat
+  }
   /// Colours the paper and leaves the letters as dark as they are.
   private static let ink = "multiplyBlendMode"
 
@@ -63,6 +71,36 @@ final class DeskOverlay {
     showSelectedWords(desk)
     showFound(desk)
     showCrop(desk)
+    showProposal(desk)
+  }
+
+  // MARK: What is proposed
+
+  private func showProposal(_ desk: DeskController) {
+    let model = desk.model
+    guard let (place, value) = model.proposalInHand, let page = model.page(place.page),
+      let blank = model.blank(at: place), let paper = desk.pageLayers[place.page]?.live,
+      let sheet = desk.sheet(of: place.page)
+    else {
+      proposal?.layer.removeFromSuperlayer()
+      proposal = nil
+      return
+    }
+    let shown = Proposal(place: place, value: value, blank: blank, scale: desk.pixels * sheet.scale.width)
+    if let proposal, proposal.shown == shown, proposal.layer.superlayer === paper { return }
+    proposal?.layer.removeFromSuperlayer()
+    proposal = nil
+    let set = model.engines.forms.placement(of: value, in: blank, on: page)
+    guard let letters = set.place,
+      let layer = Mark(
+        .answer(Answer(value, place: letters, area: set.area ?? blank.area, blank: blank.id, look: blank.look))
+      )
+      .picture(on: page, scale: shown.scale)
+    else { return }
+    // Pale enough that nobody takes it for written, and dark enough to be read.
+    layer.opacity = 0.4
+    paper.addSublayer(layer)
+    proposal = (shown, layer)
   }
 
   private func showCrop(_ desk: DeskController) {

@@ -28,8 +28,10 @@ extension DeskController {
         switch fact.target {
         case .mark, .chosenWords, .comment, .crooked: fact.own ?? .waiting
         case .blank:
-          fact.suggestion.map { fact.isToday ? .today(TodaysDate.spoken()) : .suggestion($0) }
-            ?? (fact.isSavable ? .savable : .waiting)
+          fact.suggestion.map { value in
+            fact.progress.map { .proposal(value, $0) }
+              ?? (fact.isToday ? .today(TodaysDate.spoken()) : .suggestion(value))
+          } ?? (fact.isSavable ? .savable : .waiting)
         case .held: .heldDetail
         }
       return MarginNote(

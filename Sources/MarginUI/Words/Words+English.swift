@@ -180,7 +180,17 @@ extension Words {
       savedIsFull: { "You have saved \($0) of these. Delete one to save another." },
       others: "Others you saved",
       editDetails: "Edit your details…",
-      fillInAll: { "Fill in all \($0)" },
+      goThrough: { "Go through \($0)" },
+      useTheRest: "Use all the rest",
+      stop: "Stop",
+      goingThroughHint: "Return uses it, Delete leaves it empty.",
+      leaveEmpty: "Leave empty",
+      leaveEmptyNamed: { "Leave \($0) empty" },
+      useKey: "Return",
+      leaveEmptyKey: "Delete or Tab",
+      progress: { "\($0) of \($1)" },
+      proposal: { "\($0) of \($1), \($2): \($3). Return uses it, Delete leaves it empty." },
+      wentThrough: "That was the last one.",
       detailsFit: { known, left in
         known < left ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
       },

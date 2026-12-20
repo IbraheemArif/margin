@@ -233,7 +233,7 @@ extension WindowTests {
               model.putDown(stamp.id, at: CGPoint(x: 300, y: 500), on: page)
             }
           }
-        ), ("turn", { model.turnPages([last()]) }), ("fill in all", { model.fillInAll() }),
+        ), ("turn", { model.turnPages([last()]) }), ("fill in all", { model.useTheRest() }),
         ("hurry", { model.hurry() }),
         ("sign", { model.take(.sign) }), ("hurry", { model.hurry() }), ("undo", { hand.command("z") }),
         (

@@ -210,6 +210,9 @@ struct MarginPart: View {
       onChoose: { if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place, $1) } },
       onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onIgnore: { if case .blank(let place) = state.targets[$0] { model.ignore(place) } },
+      onLeaveEmpty: {
+        if case .blank(let place) = state.targets[$0], place == model.activeBlank { model.goOnThrough(using: false) }
+      },
       onChooseNote: { if case .blank(let place) = state.targets[$0] { model.chooseNote(place, isRange: $1) } },
       onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) },
       remarks: RemarkActions(

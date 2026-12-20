@@ -67,7 +67,7 @@ extension WindowTests {
       let model = hand.model
       let place = BlankPlace(page: model.packet.pages[0].id, blank: "address")
       #expect(hand.desk.margin.notes.contains { $0.kind == .suggestion("14 Alder Lane Apartment 3") })
-      model.fillInAll()
+      model.useTheRest()
       model.hurry()
       let answer = model.answer(in: place)?.answer
       #expect(answer?.value == "14 Alder Lane Apartment 3")
@@ -105,13 +105,16 @@ extension WindowTests {
     #expect(person.values(for: .givenName).isEmpty && person.values(for: .familyName) == ["Ellis-Pen", "Ellis"])
   }
 
-  @Test("Everything that is known goes in at once, and comes out with one undo")
+  @Test("All the rest goes in at once while going through, and comes out with one undo")
   func fillInAll() async throws {
     try await Desk.work(.form) { desk in
       let model = desk.model
-      #expect(model.headOffers.contains { $0.id == .fillIn })
+      #expect(model.headOffers.first?.title == "Go through 5")
       model.take(.fillIn)
-      #expect(model.isWalking, "one sees each of them being written")
+      #expect(model.goingThrough != nil && desk.marks().isEmpty, "nothing is written before it is used")
+      #expect(model.headOffers.map(\.id) == [.useTheRest, .stop] && model.head.next == nil)
+      model.take(.useTheRest)
+      #expect(model.isWalking && model.goingThrough == nil, "one sees each of them being written")
       #expect(desk.hand.wait(20) { !model.isWalking })
       let answers = model.packet.pages[0].marks.compactMap(\.answer?.value)
       #expect(answers.count > 2 && answers.contains("Nora Ellis"), "\(answers)")
