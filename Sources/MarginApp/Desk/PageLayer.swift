@@ -279,7 +279,7 @@ final class PageLayer {
   /// - Parameter moves: Shows how marks get from where they were to where they are.
   func showMarks(of page: Page, pixels: CGFloat, visible: CGRect, moves: Bool) {
     self.page = page
-    let shown = page.layers
+    let shown = page.drawn
     let ids = Set(shown.map(\.id))
     for (id, old) in markLayers where !ids.contains(id) {
       markLayers[id] = nil

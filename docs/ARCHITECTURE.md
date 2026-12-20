@@ -28,7 +28,7 @@ These are plain values. Pages are measured the way they are seen: upright, in po
 
 ### Marks
 
-A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that. `Mark.way` says how far several can go together, for moving, duplicating and pasting them.
+A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, star, hexagon, speech bubble, stamp, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that. `Mark.way` says how far several can go together, for moving, duplicating and pasting them.
 
 - `Stroke` smooths what the pointer reported, and no part of the line ends up more than a point from the hand. `CleanShape` says whether a rough stroke clearly was a line, arrow, box or circle, and says nothing when it is in doubt.
 - A `Highlight` is an area for each line of words it covers. The highlighter makes one where it begins on a word, and a free stroke everywhere else.
@@ -38,6 +38,14 @@ A `Mark` has an identity that never changes and a kind: pen, highlighter, highli
 - A `Blackout` says what was under it and why, if someone told it. The core never guesses either. The app looks again whenever one was moved or resized.
 
 When a page is turned its marks turn with it, words and signatures included.
+
+### Page numbers and a watermark
+
+They aren't marks. `Packet.labels` holds one `PageNumbers` and one `Watermark`, each a small value: the words (with `{n}` and `{total}` for numbers), how numbers are written, where they stand (`LabelPlace`), which pages have them (`LabelPages`) and how they look (`LabelLook`). Each time the list of pages changes, `Packet` gives every page that is sent its `Page.number` and `Page.watermark`, a text and a stamp worked out from that value, the page's size and its place among the pages that count. So they follow pages that are moved, added, turned or left out, and a change to them is one edit of undo, `History.Edit.labels`. What was worked out is kept for each page, and only made again when its size, number or the value changes, so a stroke doesn't set the words of five hundred pages again.
+
+`Page.drawn` is the watermark, the number and then the marks, and everything that draws a page draws that, the copies too. So the number is real text in an ordinary copy, in its font, and in a copy of pictures it lies under every black area and nothing of it, its white ground neither, shows through. `Page.marks` doesn't have them: nothing selects, moves, lists or keeps them like a mark. `Page.label(at:)` says whether a click was on one.
+
+While somebody chooses, `Packet.trial` is shown in the place of `labels`. It is no step and is never kept, and whoever makes a copy takes it away first. In the app `DocumentModel.labels` is what the panel in the margin shows, a `LabelChoices`, and `PageLabels.swift` turns it into the value of the core and back. What was chosen last is kept among the settings.
 
 ### Words on a page
 
@@ -55,7 +63,7 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 
 ### Saved work
 
-`Packet.savedWork` is everything except undo, as a versioned value that can be written as JSON. It names files and pictures by the SHA-256 of their bytes and never holds them. `Packet(restoring:files:pictures:)` checks all of it as if a stranger had written it, and brings back everything or nothing: a black area that went missing would be sent uncovered. There is a ceiling for a document as a whole, so that bringing it back takes a few seconds at the very most. `SavedWork.fitted` takes work to another version of the same PDF, finds its pages again by their `PageLikeness`, and says what has no place there any more and which pages it had to guess. `SavedWork.without` leaves out the pages of files that are lost. The core doesn't store any of it.
+`Packet.savedWork` is everything except undo, as a versioned value that can be written as JSON. Version 5 has the page numbers and the watermark. Work without them is still written as before, so that version 6.1 can open it, and what 6.1 put on pages as marks stays marks. It names files and pictures by the SHA-256 of their bytes and never holds them. `Packet(restoring:files:pictures:)` checks all of it as if a stranger had written it, and brings back everything or nothing: a black area that went missing would be sent uncovered. There is a ceiling for a document as a whole, so that bringing it back takes a few seconds at the very most. `SavedWork.fitted` takes work to another version of the same PDF, finds its pages again by their `PageLikeness`, and says what has no place there any more and which pages it had to guess. `SavedWork.without` leaves out the pages of files that are lost. The core doesn't store any of it.
 
 ## The app
 

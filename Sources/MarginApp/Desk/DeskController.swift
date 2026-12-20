@@ -239,7 +239,7 @@ public final class DeskController: NSObject, DeskShowing {
       guard let layer = pageLayers[page.id], let old = shown.first(where: { $0.id == page.id })
       else { continue }
       if old.look != page.look { turn(layer, from: old, to: page, moves: moves) }
-      if old.marks != page.marks { showMarks(of: page, moves: moves) }
+      if old.drawn != page.drawn { showMarks(of: page, moves: moves) }
     }
     shown = pages
     drawPictures()
@@ -263,7 +263,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// The pages are the same, and only something on them is different. While someone drags a mark
   /// this happens with every report of the pointer.
   private func marksChanged(_ pages: [Page], moves: Bool) {
-    for (old, page) in zip(shown, pages) where old.marks != page.marks {
+    for (old, page) in zip(shown, pages) where old.drawn != page.drawn {
       showMarks(of: page, moves: moves)
       pictures.markSoon(page)
     }

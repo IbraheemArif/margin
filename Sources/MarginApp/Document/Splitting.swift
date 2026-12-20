@@ -61,6 +61,7 @@ extension DocumentModel {
     // One after another, because there is one message for what becomes of it.
     guard splitting == nil else { return }
     endTyping()
+    labels = nil
     let pages = packet.pages
     let parts = parts(by: way).map { part in
       PartToWrite(

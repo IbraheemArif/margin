@@ -13,6 +13,8 @@ public struct Stamp: Equatable, Sendable, Codable {
   /// From 0 to 1. A word across the page must not hide what is under it.
   public var strength: CGFloat
   public internal(set) var turn = QuarterTurn.none
+  /// Its font, if not the one of stamps.
+  public var look: PrintLook?
 
   public init(_ text: String, in rect: CGRect, angle: CGFloat = 0, hasFrame: Bool = true, strength: CGFloat = 0.85) {
     self.text = text
@@ -41,21 +43,37 @@ public struct Stamp: Equatable, Sendable, Codable {
     return Stamp(text, in: area, angle: atan2(area.height, area.width), hasFrame: false, strength: 0.08)
   }
 
-  private static func font(_ size: CGFloat) -> CTFont {
-    CTFontCreateWithName("HelveticaNeue-Bold" as CFString, size, nil)
+  private static func font(_ size: CGFloat, _ look: PrintLook?) -> CTFont {
+    look.map { Lettering.font(ofSize: size, $0) } ?? CTFontCreateWithName("HelveticaNeue-Bold" as CFString, size, nil)
   }
 
-  private static func line(_ text: String, _ size: CGFloat, _ colour: CGColor?) -> CTLine {
-    var attributes: [CFString: Any] = [kCTFontAttributeName: font(size), kCTKernAttributeName: size * 0.06]
+  private static func line(_ text: String, _ size: CGFloat, _ look: PrintLook?, _ colour: CGColor?) -> CTLine {
+    var attributes: [CFString: Any] = [kCTFontAttributeName: font(size, look), kCTKernAttributeName: size * 0.06]
     attributes[kCTForegroundColorAttributeName] = colour
     return CTLineCreateWithAttributedString(
       CFAttributedStringCreate(nil, text as CFString, attributes as CFDictionary))
   }
 
   /// Of the word itself, with capitals of this height.
-  private static func size(of text: String, height: CGFloat) -> CGSize {
-    let size = height / (CTFontGetCapHeight(font(100)) / 100)
-    return CGSize(width: CGFloat(CTLineGetTypographicBounds(line(text, size, nil), nil, nil, nil)), height: height)
+  private static func size(of text: String, height: CGFloat, _ look: PrintLook? = nil) -> CGSize {
+    let size = height / capitals(look)
+    return CGSize(
+      width: CGFloat(CTLineGetTypographicBounds(line(text, size, look, nil), nil, nil, nil)), height: height)
+  }
+
+  /// How high capitals are, for each point of the size of the letters.
+  private static func capitals(_ look: PrintLook?) -> CGFloat { max(CTFontGetCapHeight(font(100, look)) / 100, 0.1) }
+
+  /// What `rect` has to be for letters of `size` points, or for letters as large as fit in it now.
+  func box(ofSize size: CGFloat?) -> CGSize {
+    let word = Self.size(of: text, height: 100, look)
+    let edge = hasFrame ? CGSize(width: 100, height: 55) : .zero
+    let whole = CGSize(width: word.width + edge.width, height: word.height + edge.height)
+    let (sine, cosine) = (abs(sin(angle)), abs(cos(angle)))
+    let wide = max(whole.width * cosine + whole.height * sine, 1)
+    let high = max(whole.width * sine + whole.height * cosine, 1)
+    let scale = size.map { $0 * Self.capitals(look) / 100 } ?? min(rect.width / wide, rect.height / high)
+    return CGSize(width: wide * scale, height: high * scale)
   }
 
   func draw(in context: CGContext, colour: CGColor) {
@@ -68,7 +86,7 @@ public struct Stamp: Equatable, Sendable, Codable {
     context.translateBy(x: box.width / 2, y: box.height / 2)
     context.rotate(by: angle)
     let (sine, cosine) = (abs(sin(angle)), abs(cos(angle)))
-    let word = Self.size(of: text, height: 100)
+    let word = Self.size(of: text, height: 100, look)
     let edge = hasFrame ? CGSize(width: 100, height: 55) : .zero
     let whole = CGSize(width: word.width + edge.width, height: word.height + edge.height)
     // As large as it can be with all of it in the box.
@@ -76,10 +94,10 @@ public struct Stamp: Equatable, Sendable, Codable {
       box.width / (whole.width * cosine + whole.height * sine),
       box.height / (whole.width * sine + whole.height * cosine))
     context.scaleBy(x: scale, y: scale)
-    let size = 100 / (CTFontGetCapHeight(Self.font(100)) / 100)
+    let size = 100 / Self.capitals(look)
     context.textMatrix = .identity
     context.textPosition = CGPoint(x: -word.width / 2, y: -word.height / 2)
-    CTLineDraw(Self.line(text, size, colour), context)
+    CTLineDraw(Self.line(text, size, look, colour), context)
     guard hasFrame else { return }
     context.setLineWidth(9)
     context.setStrokeColor(colour)
@@ -90,5 +108,6 @@ public struct Stamp: Equatable, Sendable, Codable {
 
   var isUsable: Bool {
     !text.isEmpty && text.utf8.count <= Limits.nameLength && angle.isFinite && (0...1).contains(strength)
+      && look?.isUsable != false
   }
 }

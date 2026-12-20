@@ -209,7 +209,10 @@ struct LayoutTests {
     #expect(
       PrivateKind.allCases.map(words.hiding.kind)
         == ["Name", "Phone", "Email", "Address", "Account or ID", "Date", "Amount"])
-    #expect(PageLabels.Style.allCases.map { words.labels.styles($0, 24) } == ["1, 2, 3", "Page 1", "1 of 24"])
+    #expect(
+      LabelChoices.Format.allCases.map { words.labels.formats($0, 24) } == [
+        "1, 2, 3", "Page 1", "1 of 24", "Page 1 of 24", "1/24", "– 1 –", "i, ii, iii", "I, II, III", "a, b, c",
+      ])
   }
 
   @Test("The menus are in title case, and everything in the window is in sentence case")

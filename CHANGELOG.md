@@ -14,6 +14,7 @@ The first version for other people.
 - **Turn, leave out or delete a page** with the signs on its preview. A page that is left out stays in your document, but isn't in the copy you send. It lies under the others, and you can put it back whenever you like.
 - **Pick pages for a new PDF:** *Pick pages* shows all of them. Click the ones you want, or type *1-3, 7-9*, and save or send them. Then pick others for somebody else.
 - **Page numbers and a watermark** are in the toolbar as well. In a narrow window they are in the list behind » at its end.
+- **Page numbers as in Word and Google Docs.** Put them at the top or bottom, left, centre, right or alternating on facing pages, as *Page 1 of 9*, *i ii iii* or in your own words, on all pages or only some, starting at any number, in the font of the page or your own. The pages show them while you choose. Afterwards a click on any of them changes all, and they follow when you add, move or leave out pages. The watermark has the same choices, and lies across the page or straight.
 - **The margin says what to do next** and has the button for it. It is there when it has something to say, and gives its room to the page when it hasn't. You can open and close it yourself.
 - **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
 - **Look at the pages and at what is in the copy side by side** before you send it.

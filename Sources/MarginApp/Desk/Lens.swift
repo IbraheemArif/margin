@@ -51,7 +51,7 @@ final class Lens {
     layer.position = point.desk
     let page = point.page
     let isShown = shown.map {
-      $0.look == page.look && $0.marks == page.marks && $0.scale == scale && $0.area.contains(area)
+      $0.look == page.look && $0.marks == page.drawn && $0.scale == scale && $0.area.contains(area)
     }
     place(scale)
     guard isShown != true else { return }
@@ -60,7 +60,7 @@ final class Lens {
     drawing = Task { [weak self] in
       let image = try? await aside(at: .userInitiated) { Self.draw(page, wide, scale: scale * pixels) }
       guard !Task.isCancelled, let self, let image else { return }
-      shown = (page.look, page.marks, wide, scale)
+      shown = (page.look, page.drawn, wide, scale)
       picture.contents = image
       place(scale)
     }

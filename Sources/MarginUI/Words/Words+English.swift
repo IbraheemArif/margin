@@ -386,30 +386,70 @@ extension Words {
     labels: Labels(
       numbers: "Page numbers", numbersTool: "Numbers", numbersHelp: "Put a number on every page",
       watermarkHelp: "Put a pale word across every page", watermark: "Watermark", usualWord: "DRAFT",
-      word: "Word or name", position: "Place",
-      positions: {
-        switch $0 {
-        case .bottomMiddle: "Bottom, middle"
-        case .bottomRight: "Bottom, right"
-        case .bottomLeft: "Bottom, left"
-        case .topRight: "Top, right"
-        }
-      }, style: "Style",
-      styles: { style, count in
-        switch style {
+      detail: "The pages show how it will look.", format: "Number",
+      formats: { format, count in
+        switch format {
         case .plain: "1, 2, 3"
         case .page: "Page 1"
         case .ofAll: "1 of \(count)"
+        case .pageOfAll: "Page 1 of \(count)"
+        case .slash: "1/\(count)"
+        case .dashes: "– 1 –"
+        case .romanLower: "i, ii, iii"
+        case .romanUpper: "I, II, III"
+        case .letters: "a, b, c"
         }
       },
-      number: { style, number, count in
-        switch style {
-        case .plain: "\(number)"
-        case .page: "Page \(number)"
-        case .ofAll: "\(number) of \(count)"
+      pattern: { format in
+        switch format {
+        case .plain, .romanLower, .romanUpper, .letters: "{n}"
+        case .page: "Page {n}"
+        case .ofAll: "{n} of {total}"
+        case .pageOfAll: "Page {n} of {total}"
+        case .slash: "{n}/{total}"
+        case .dashes: "– {n} –"
+        }
+      }, own: "Your own words", wordsName: "Words",
+      wordsHint: "{n} is the number of the page, {total} the last one.", angle: "Angle", across: "Across",
+      straight: "Straight", strength: "Strength",
+      strengths: {
+        switch $0 {
+        case .faint: "Faint"
+        case .pale: "Pale"
+        case .strong: "Clear"
+        }
+      }, place: "Where", side: "Side",
+      edges: {
+        switch $0 {
+        case .top: "Top"
+        case .middle: "Middle"
+        case .bottom: "Bottom"
         }
       },
-      all: { $0 == 1 ? "Add" : "Add to all \($0) pages" }, one: "Only this page"),
+      sides: {
+        switch $0 {
+        case .left: "Left"
+        case .centre: "Centre"
+        case .right: "Right"
+        case .outside: "Outside"
+        case .inside: "Inside"
+        }
+      }, distance: "From edge", millimetres: "mm", inches: "in", pages: "Pages",
+      pageKinds: {
+        switch $0 {
+        case .all: "All"
+        case .allButFirst: "All but the first"
+        case .range: "From … to …"
+        case .odd: "Odd pages"
+        case .even: "Even pages"
+        }
+      }, from: "From page", to: "to", toName: "To page", end: "End", start: "Start at", automatic: "Auto",
+      countLeftOut: "Count pages that are left out", font: "Font", matchPage: "Match the page", macFont: "System",
+      size: "Size", points: { "\(Double($0).formatted(.number.precision(.fractionLength(0...1)))) pt" },
+      fits: "As large as fits", colour: "Colour", bold: "Bold", ground: "White behind it, for scans",
+      add: { $0 == 1 ? "Add to 1 page" : "Add to \($0) pages" },
+      change: { $0 == 1 ? "Change 1 page" : "Change \($0) pages" }, removeNumbers: "Remove page numbers",
+      removeWatermark: "Remove watermark"),
     splitting: Splitting(
       split: "Split…", button: "Split", byChapter: { "By chapter (\($0) files)" },
       every: { $0 == 1 ? "Every page (\($1) files)" : "Every \($0) pages (\($1) files)" },

@@ -71,8 +71,6 @@ struct WindowPartsTests {
       try check(
         "private", HidingBar(kinds: kinds, covered: 168, progress: nil, onKind: { _ in }, onHide: {}, onCancel: {}))
       try check("crop", CropBar(pages: 240, onCrop: { _ in }, onCancel: {}))
-      let mark = PageLabels(.watermark, word: "DRAFT")
-      try check("watermark", LabelsBar(labels: .constant(mark), pages: 240, onPut: { _ in }, onCancel: {}))
     }
   }
 

@@ -3,59 +3,195 @@ import Foundation
 import MarginCore
 import MarginUI
 
-// Words that stand on every page: its number, or one that lies pale across all of it.
+// Page numbers and a watermark: chosen in the margin while the pages show them, and then one thing that follows the
+// pages. See `MarginCore.PageLabels`.
 
 extension DocumentModel {
-  func beginLabels(_ kind: PageLabels.Kind) {
-    beginLabels(PageLabels(kind, word: kind == .watermark ? Words.current.labels.usualWord : ""))
-  }
-
-  func beginLabels(_ labels: PageLabels) {
+  /// Opens the panel in the margin: with the numbers or the watermark that are there, or else with what was chosen
+  /// last time.
+  func beginLabels(_ kind: LabelChoices.Kind) {
     guard sheet == nil else { return }
     leaveGrid()
     choose(nil)
     select(nil)
-    self.labels = labels
+    marginRule.ask()
+    let existing =
+      switch kind {
+      case .numbers: packet.labels.numbers.map(LabelChoices.init)
+      case .watermark: packet.labels.watermark.map(LabelChoices.init)
+      }
+    labels = matched(existing ?? Settled.labels(kind) ?? LabelChoices(kind))
+    // Escape is Cancel, wherever the keyboard was.
+    desk?.takeKeyboard()
   }
 
-  /// - Parameter isEverywhere: On all pages, or only on the one in view.
-  func putLabels(isEverywhere: Bool) {
-    guard let labels, labels.saysSomething else { return }
-    self.labels = nil
-    let pages = isEverywhere ? packet.pages : packet.pages.filter { $0.id == currentPage }
-    let count = packet.pages.count
-    let gesture = Packet.Gesture()
-    let word = labels.word.trimmingCharacters(in: .whitespacesAndNewlines)
-    let style = pages.lazy.compactMap { self.texts.words(on: $0).usualStyle }.first
-    change { packet in
-      for page in pages {
-        let number = (packet.index(of: page.id) ?? 0) + 1
-        let mark =
-          switch labels.kind {
-          case .watermark: Mark(.stamp(.across(page.size, word)), ink: .black)
-          case .numbers: Self.number(labels, number, of: count, on: page, like: style)
-          }
-        try packet.add(mark, to: page.id, during: gesture)
-      }
+  /// Shows what is chosen on the pages. Called whenever it changes.
+  func showLabels() {
+    if let labels, labels.matchesPage, matched(labels) != labels { return self.labels = matched(labels) }
+    packet.trial = labels.map(tried)
+    showChange(moves: false)
+  }
+
+  /// They are on the pages already, and are being changed.
+  var labelsAreThere: Bool {
+    switch labels?.kind {
+    case .numbers: packet.labels.numbers != nil
+    case .watermark: packet.labels.watermark != nil
+    case nil: false
     }
   }
 
-  private static func number(
-    _ labels: PageLabels, _ number: Int, of count: Int, on page: Page, like style: PrintedStyle?
-  ) -> Mark {
-    let text = Words.current.labels.number(labels.style, number, count)
-    let size = min(max(style?.size ?? 10, 8), 11)
-    let look = PrintLook(font: style?.regular, colour: PaperColour(red: 60, green: 60, blue: 62))
-    var mark = Mark(Mark.text(text, at: CGPoint(x: 100, y: 100), on: page, size: size, look: look).kind, ink: .black)
-    let (edge, area) = (CGFloat(34), mark.frame)
-    let x: CGFloat =
-      switch labels.position {
-      case .bottomLeft: edge
-      case .bottomMiddle: (page.size.width - area.width) / 2
-      case .bottomRight, .topRight: page.size.width - edge - area.width
+  /// How many pages have what is chosen.
+  var labelledPages: Int {
+    packet.pages.count { page in labels?.kind == .numbers ? page.number != nil : page.watermark != nil }
+  }
+
+  /// Puts them on the pages as they are chosen, in one step of undo.
+  func putLabels() {
+    guard let labels, labels.saysSomething else { return }
+    let new = tried(labels)
+    let isThere = labelsAreThere
+    Settled.setLabels(labels)
+    self.labels = nil
+    let name =
+      switch labels.kind {
+      case .numbers: isThere ? "Change Page Numbers" : "Add Page Numbers"
+      case .watermark: isThere ? "Change Watermark" : "Add Watermark"
       }
-    let y = labels.position == .topRight ? page.size.height - edge + 6 - area.height : edge - 12
-    mark = mark.moved(by: x - area.minX, y - area.minY)
-    return mark
+    change { $0.setLabels(new, named: name) }
+    desk?.takeKeyboard()
+  }
+
+  /// Leaves the pages as they were. The button that was pressed goes with the panel, and the keyboard goes back to them.
+  func cancelLabels() {
+    labels = nil
+    desk?.takeKeyboard()
+  }
+
+  /// Takes the numbers or the watermark off all pages.
+  func removeLabels() {
+    guard let kind = labels?.kind else { return }
+    var new = packet.labels
+    switch kind {
+    case .numbers: new.numbers = nil
+    case .watermark: new.watermark = nil
+    }
+    labels = nil
+    change { $0.setLabels(new, named: kind == .numbers ? "Remove Page Numbers" : "Remove Watermark") }
+    desk?.takeKeyboard()
+  }
+
+  /// The labels of the pages with what is chosen in the place of the one kind.
+  private func tried(_ choices: LabelChoices) -> PageLabels {
+    var labels = packet.labels
+    switch choices.kind {
+    case .numbers: labels.numbers = choices.saysSomething ? PageNumbers(choices) : nil
+    case .watermark: labels.watermark = choices.saysSomething ? Watermark(choices) : nil
+    }
+    return labels
+  }
+
+  /// With the font and size of the small print of the document, if that is chosen. A scan has none, and gets the Mac's.
+  private func matched(_ choices: LabelChoices) -> LabelChoices {
+    guard choices.matchesPage else { return choices }
+    var matched = choices
+    let style = packet.pages.prefix(8).lazy.compactMap { self.texts.words(on: $0).usualStyle }.first
+    matched.font = style?.regular
+    matched.size = style.map { (min(max($0.size, 8), 11) * 2).rounded() / 2 } ?? 10
+    return matched
+  }
+}
+
+extension LabelPlace {
+  init(_ choices: LabelChoices) {
+    self.init(
+      edge: Edge(rawValue: choices.edge.rawValue) ?? .bottom, side: Side(rawValue: choices.side.rawValue) ?? .centre,
+      distance: choices.distance)
+  }
+}
+
+extension LabelPages {
+  init(_ choices: LabelChoices) {
+    self.init(
+      Kind(rawValue: choices.pages.rawValue) ?? .all, from: choices.from, to: choices.to,
+      countsLeftOut: choices.countsLeftOut)
+  }
+}
+
+extension LabelLook {
+  init(_ choices: LabelChoices) {
+    let ink: Mark.Ink =
+      switch choices.colour {
+      case .black: .black
+      case .blue: .blue
+      case .rust: .pencil
+      }
+    self.init(
+      font: choices.font, size: choices.size, ink: ink, isBold: choices.isBold,
+      hasGround: choices.kind == .numbers && choices.hasGround, matchesPage: choices.matchesPage)
+  }
+}
+
+extension PageNumbers {
+  init(_ choices: LabelChoices) {
+    self.init(
+      words: choices.words, numerals: Numerals(rawValue: choices.numerals.rawValue) ?? .arabic, start: choices.start,
+      place: LabelPlace(choices), pages: LabelPages(choices), look: LabelLook(choices))
+  }
+}
+
+extension Watermark {
+  init(_ choices: LabelChoices) {
+    self.init(
+      words: choices.words, isAcross: choices.isAcross, strength: choices.strength.share,
+      place: LabelPlace(choices), pages: LabelPages(choices), look: LabelLook(choices))
+  }
+}
+
+extension LabelChoices {
+  init(_ numbers: PageNumbers) {
+    self.init(.numbers)
+    words = numbers.words
+    numerals = Numerals(rawValue: numbers.numerals.rawValue) ?? .arabic
+    start = numbers.start
+    take(numbers.place, numbers.pages, numbers.look)
+  }
+
+  init(_ watermark: Watermark) {
+    self.init(.watermark)
+    words = watermark.words
+    isAcross = watermark.isAcross
+    strength = Strength(watermark.strength)
+    take(watermark.place, watermark.pages, watermark.look)
+  }
+
+  private mutating func take(_ place: LabelPlace, _ pages: LabelPages, _ look: LabelLook) {
+    edge = Edge(rawValue: place.edge.rawValue) ?? edge
+    side = Side(rawValue: place.side.rawValue) ?? side
+    distance = place.distance
+    self.pages = Pages(rawValue: pages.kind.rawValue) ?? .all
+    (from, to, countsLeftOut) = (pages.from, pages.to, pages.countsLeftOut)
+    (font, size, isBold, hasGround, matchesPage) = (look.font, look.size, look.isBold, look.hasGround, look.matchesPage)
+    colour =
+      switch look.ink {
+      case .blue: .blue
+      case .pencil: .rust
+      default: .black
+      }
+  }
+}
+
+extension Settled {
+  /// What was chosen last time, for the next document.
+  static func labels(_ kind: LabelChoices.Kind) -> LabelChoices? {
+    store.data(forKey: key(kind)).flatMap { try? JSONDecoder().decode(LabelChoices.self, from: $0) }
+  }
+
+  static func setLabels(_ choices: LabelChoices) {
+    store.set(try? JSONEncoder().encode(choices), forKey: key(choices.kind))
+  }
+
+  private static func key(_ kind: LabelChoices.Kind) -> String {
+    kind == .numbers ? "LastPageNumbers" : "LastWatermark"
   }
 }

@@ -32,6 +32,8 @@ struct Press: Equatable {
     case putDown
     /// Something private that was found is covered, or left as it is.
     case spare(Int)
+    /// Opens the page numbers or the watermark to change them.
+    case labels(PageLabels.Kind)
     /// It is the shortest drag: a dot, or the word under the pointer. So it can be seen as soon as
     /// the button is down.
     case asDrag
@@ -41,7 +43,8 @@ struct Press: Equatable {
     fileprivate var putsSomethingDown: Bool {
       switch self {
       case .write, .tick, .makeBlank, .sign, .note, .rewrite: true
-      case .nothing, .remark, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .putDown, .spare, .asDrag: false
+      case .nothing, .remark, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .putDown, .spare, .labels, .asDrag:
+        false
       }
     }
   }
@@ -108,6 +111,9 @@ extension DeskController {
       if let mark = hand.mark { return .pick(mark.id) }
       if let blank = hand.blank { return click(on: blank, hand) }
       if let mark = hand.nearMark { return .pick(mark.id) }
+      if model.tool == nil, let kind = hand.page.label(at: hand.point.point, within: hand.point.near(4)) {
+        return .labels(kind)
+      }
       if hand.clicks == 1, !model.hasSelection, let link = model.links.link(at: hand.point.point, on: hand.page),
         model.leadsSomewhere(link, on: hand.page)
       {
@@ -360,7 +366,7 @@ extension DeskController {
     case .edit where model.tool == .text || model.tool == .editText: return .iBeam
     // Where a click only says why nothing can be changed, nothing is promised.
     case .rewrite: return lineToEdit(at: point) == nil ? .arrow : .iBeam
-    case .tick, .sign(.blank), .follow, .spare, .remark: return .pointingHand
+    case .tick, .sign(.blank), .follow, .spare, .remark, .labels: return .pointingHand
     case .sign(.point), .makeBlank, .putDown, .note: return .crosshair
     default: break
     }

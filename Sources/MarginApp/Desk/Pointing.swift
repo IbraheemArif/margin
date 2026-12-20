@@ -191,6 +191,7 @@ extension DeskController {
     case .remark(let mark): model.write(beside: mark)
     case .rewrite: if model.rewrite(at: point.point, on: point.page.id) { typing.placeCaret(at: point.point) }
     case .follow(let link): model.follow(link, on: point.page)
+    case .labels(let kind): model.beginLabels(kind == .numbers ? .numbers : .watermark)
     }
   }
 

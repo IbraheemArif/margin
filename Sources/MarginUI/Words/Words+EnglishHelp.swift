@@ -45,8 +45,11 @@ extension Words {
     aboutPicking:
       "Shows all pages. Click the ones you want, and save or send them as a PDF of their own. Afterwards you can pick "
       + "others for the next one. Your document stays as it is.",
-    aboutNumbers: "Puts a number on every page, in the place and the style you choose.",
-    aboutWatermark: "Puts a word such as DRAFT, or a name, pale across every page or only one.",
+    aboutNumbers:
+      "Puts a number on the pages, where and how you choose, and the pages show it while you choose. Click one later "
+      + "to change all of them.",
+    aboutWatermark:
+      "Puts a word such as DRAFT, or a name, pale across the pages or straight. Click it later to change it.",
     pages: Help.Page(
       name: "Pages", title: "The pages.",
       explanation: "They stand at the left. Click one to go there, and drag one to move it.",

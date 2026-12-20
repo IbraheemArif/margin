@@ -606,6 +606,7 @@ public struct Words: Sendable {
   }
 
   public struct Labels: Sendable {
+    /// The title of the panel, and its name for VoiceOver.
     public var numbers: String
     /// In the toolbar, where there is room for one word.
     public var numbersTool: String
@@ -613,15 +614,56 @@ public struct Words: Sendable {
     public var watermarkHelp: String
     public var watermark: String
     public var usualWord: String
-    public var word: String
-    public var position: String
-    public var positions: @Sendable (PageLabels.Position) -> String
-    public var style: String
-    /// Each style, as it begins on a document of so many pages.
-    public var styles: @Sendable (PageLabels.Style, _ count: Int) -> String
-    public var number: @Sendable (PageLabels.Style, _ number: Int, _ count: Int) -> String
-    public var all: @Sendable (_ count: Int) -> String
-    public var one: String
+    /// Under the title: the pages show it while it is chosen.
+    public var detail: String
+    public var format: String
+    /// Each ready-made way, as it begins on a document of so many pages.
+    public var formats: @Sendable (LabelChoices.Format, _ count: Int) -> String
+    /// The words of each, with `{n}` for the number and `{total}` for the last one.
+    public var pattern: @Sendable (LabelChoices.Format) -> String
+    /// When the words are one's own.
+    public var own: String
+    public var wordsName: String
+    public var wordsHint: String
+    public var angle: String
+    public var across: String
+    public var straight: String
+    public var strength: String
+    public var strengths: @Sendable (LabelChoices.Strength) -> String
+    public var place: String
+    public var side: String
+    public var edges: @Sendable (LabelChoices.Edge) -> String
+    public var sides: @Sendable (LabelChoices.Side) -> String
+    public var distance: String
+    public var millimetres: String
+    public var inches: String
+    public var pages: String
+    public var pageKinds: @Sendable (LabelChoices.Pages) -> String
+    public var from: String
+    /// Between the two numbers of a range.
+    public var to: String
+    /// The same for VoiceOver.
+    public var toName: String
+    /// Stands in the field for the last page until a number is typed.
+    public var end: String
+    public var start: String
+    /// Stands in the field for the first number until one is typed.
+    public var automatic: String
+    public var countLeftOut: String
+    public var font: String
+    public var matchPage: String
+    public var macFont: String
+    public var size: String
+    public var points: @Sendable (CGFloat) -> String
+    /// A watermark as large as the page allows.
+    public var fits: String
+    public var colour: String
+    public var bold: String
+    public var ground: String
+    public var add: @Sendable (_ count: Int) -> String
+    public var change: @Sendable (_ count: Int) -> String
+    public var removeNumbers: String
+    public var removeWatermark: String
   }
 
   /// Under the name of the file, when a copy is saved.

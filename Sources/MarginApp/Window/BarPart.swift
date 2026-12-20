@@ -93,7 +93,7 @@ struct ToolbarPart: View {
 
   /// Whether the app asks something in the place of the options.
   private func isAsked(_ model: DocumentModel) -> Bool {
-    model.cropping != nil || model.labels != nil || model.hiding != nil && !model.marginIsOpen
+    model.cropping != nil || model.hiding != nil && !model.marginIsOpen
   }
 
   private func hint(for model: DocumentModel) -> String? {
@@ -116,18 +116,6 @@ struct ToolbarPart: View {
           counts[kind].map { HidingBar.Kind(kind, count: $0, isOn: hiding.kinds.contains(kind)) }
         }, covered: hiding.covered.areaCount, progress: hiding.progress, onKind: { model.toggleHiding($0) },
         onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
-    } else if let labels = model.labels {
-      LabelsBar(
-        labels: Binding {
-          labels
-        } set: {
-          model.labels = $0
-        }, pages: model.packet.pages.count
-      ) {
-        model.putLabels(isEverywhere: $0)
-      } onCancel: {
-        model.labels = nil
-      }
     } else {
       ToolOptionsRow(
         tool: tool,
