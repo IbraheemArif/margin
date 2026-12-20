@@ -19,7 +19,7 @@ extension Words {
       nothingFound: "Not found",
       looking: "Looking",
       zoom: "Zoom",
-      zoomHelp: "Click for sizes, drag, or type a number",
+      zoomHelp: "Click for sizes, drag, or type a number. Double-click to fit the window.",
       fitWidth: "Fit the width",
       fitPage: "Fit the page",
       actualSize: "Actual size",

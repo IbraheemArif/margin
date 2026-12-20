@@ -25,15 +25,20 @@ struct LayoutTests {
     #expect(layout.size.width == viewport.width)
   }
 
-  @Test("When the paper is wider than the window the margin stays, and the paper goes under it")
+  @Test("Where paper and margin don't fit beside each other, the paper has the room left of the margin for itself")
   func wide() {
     let layout = layout([letter], zoom: 3)
-    #expect(layout.paperWidth == 1836)
-    let most = layout.size.width - viewport.width
-    #expect(layout.marginLeft(scrolled: 0) == viewport.width - Measure.margin)
-    // Scrolled all the way, the right edge of the paper meets the margin.
-    #expect(layout.marginLeft(scrolled: most) == layout.paperRight - most)
-    #expect(layout.paperRight - most == viewport.width - Measure.margin)
+    #expect(layout.paperWidth == 1836 && layout.marginStands && layout.margin == 0)
+    #expect(layout.viewport == CGSize(width: viewport.width - Measure.margin, height: viewport.height))
+    // All of it can be scrolled into that room, and it ends where the margin begins.
+    let most = layout.size.width - layout.viewport.width
+    #expect(layout.size.width == 1836 && layout.sheets[0].frame.minX == 0)
+    #expect(layout.marginLeft(scrolled: 0) == layout.viewport.width)
+    #expect(layout.paperRight - most == layout.viewport.width)
+    #expect(layout.paperMiddle(scrolled: 0) == (layout.viewport.width / 2).rounded())
+    // Without the margin there is nothing that could stand there.
+    let alone = DeskLayout(pages: [(UUID(), letter)], zoom: 3, viewport: viewport, margin: 0)
+    #expect(!alone.marginStands && alone.viewport == viewport)
   }
 
   @Test("One page at a time has the window for itself, whatever its size")
@@ -79,11 +84,12 @@ struct LayoutTests {
     #expect(layout.paperWidth == 400 - DeskLayout.leastDesk && layout.size.width == wide.width)
   }
 
-  @Test("Nothing jumps at the size where the paper begins to go under the margin")
+  @Test("Nothing jumps at the size from which on the margin stands alone")
   func noJump() {
     let room = viewport.width - Measure.margin
     let before = layout([letter], zoom: (room - 0.5) / 612)
     let after = layout([letter], zoom: (room + 0.5) / 612)
+    #expect(!before.marginStands && after.marginStands)
     #expect(abs(before.marginLeft(scrolled: 0) - after.marginLeft(scrolled: 0)) <= 1)
     #expect(abs(before.sheets[0].frame.minX - after.sheets[0].frame.minX) <= 1)
   }
@@ -160,10 +166,13 @@ struct LayoutTests {
     func zoom(_ rule: ZoomRule, _ width: CGFloat) -> CGFloat {
       rule.zoom(widest: 612, page: letter, viewport: CGSize(width: width, height: 848))
     }
-    #expect(abs(zoom(.opening, 1308) * 612 - 690) < 0.01)
+    #expect(abs(zoom(.comfortable, 1308) * 612 - 690) < 0.01)
     // In the smallest window the paper is as wide as there is room beside the margin.
-    #expect(abs(zoom(.opening, 768) * 612 - 448) < 0.01)
-    #expect(zoom(.width, 1308) > zoom(.opening, 1308))
+    #expect(abs(zoom(.comfortable, 768) * 612 - 448) < 0.01)
+    // What stands beside it makes it no smaller than half its size. Only a narrow window does.
+    #expect(zoom(.comfortable, 500) == 0.5 && zoom(.width, 500) < 0.31)
+    #expect(abs(zoom(.comfortable, 250) * 612 - 226) < 0.01)
+    #expect(zoom(.width, 1308) > zoom(.comfortable, 1308))
     #expect(abs(zoom(.page, 1308) * 792 - 800) < 0.01)
     #expect(zoom(.fixed(50), 1308) == 8)
     #expect(zoom(.fixed(0.01), 1308) == 0.25)
@@ -173,7 +182,7 @@ struct LayoutTests {
     "In a large window a page opens so large that all of it is seen, if that is larger and leaves the margin its room")
   func openingInALargeWindow() {
     func width(_ page: CGSize, _ viewport: CGSize, margin: CGFloat = 0, large: CGFloat? = 400) -> CGFloat {
-      ZoomRule.opening.zoom(
+      ZoomRule.comfortable.zoom(
         widest: page.width, page: page, viewport: viewport, margin: margin, largeMargin: large) * page.width
     }
     let large = CGSize(width: 2293, height: 1175)

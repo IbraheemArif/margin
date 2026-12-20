@@ -123,6 +123,18 @@ public final class DeskScrollView: NSScrollView {
 
   @objc private func isScrolledByHand() { controller?.userScrolls() }
 
+  // MARK: The margin
+
+  /// What the margin takes of it at the right when it stands alone. The paper, the scrollers and what is seen end where it
+  /// begins, so there is no paper under it.
+  var aside: CGFloat = 0 {
+    didSet {
+      guard aside != oldValue else { return }
+      (contentView as? DeskClipView)?.leave(aside)
+      tile()
+    }
+  }
+
   // MARK: The scrollers
 
   /// With a mouse, or if the settings of the Mac say so, there is a bar to take hold of all the time.
@@ -151,6 +163,10 @@ public final class DeskScrollView: NSScrollView {
 
   public override func tile() {
     super.tile()
+    if aside > 0 {
+      verticalScroller?.frame.origin.x -= aside
+      horizontalScroller?.frame.size.width -= aside
+    }
     controller?.viewportChanged()
   }
 
@@ -175,5 +191,19 @@ public final class DeskScrollView: NSScrollView {
 }
 
 private final class DeskClipView: NSClipView {
+  private var aside: CGFloat = 0
+
   override class var isCompatibleWithResponsiveScrolling: Bool { false }
+
+  func leave(_ aside: CGFloat) {
+    let whole = NSSize(width: frame.width + self.aside, height: frame.height)
+    self.aside = aside
+    setFrameSize(whole)
+  }
+
+  /// The scroll view gives it everything. It is never that wide, not even for a moment: paper that is scrolled to its right
+  /// edge would jump.
+  override func setFrameSize(_ size: NSSize) {
+    super.setFrameSize(NSSize(width: max(size.width - aside, 1), height: size.height))
+  }
 }

@@ -65,7 +65,7 @@ extension DeskController {
       let (before, after) = (Self.reach - place, place - (room - Self.reach))
       return before > 0 ? -min(before / Self.reach, 1) : min(max(after / Self.reach, 0), 1)
     }
-    // The margin covers the paper that goes on under it.
+    // Where the paper ends that is seen, and not where the window does.
     return CGPoint(
       x: isWide ? depth(place.x, layout.marginLeft(scrolled: origin.x)) : 0,
       y: depth(place.y, viewport.height))

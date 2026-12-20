@@ -35,6 +35,7 @@ public struct MarginColumn: View {
   private let notes: [MarginNote]
   private let active: MarginNote.ID?
   private let scroll: CGFloat
+  private let isLevel: Bool
   private let onGo: (MarginNote.ID) -> Void
   private let onUse: (MarginNote.ID) -> Void
   private let onPutBack: (MarginNote.ID) -> Void
@@ -58,12 +59,13 @@ public struct MarginColumn: View {
   ///   - active: The note for the blank being filled.
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view, which is where the
   ///     first page begins before anybody scrolls. It is followed exactly and never animated.
+  ///   - isLevel: False while the paper is seen from close by. No arrow would point at its place then.
   ///   - chosen: The notes that are chosen to do something with all of them.
   ///   - onChooseNote: One was chosen or let go of. With a range, everything from the last one to it is meant.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
     head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
-    chosen: Set<MarginNote.ID> = [],
+    isLevel: Bool = true, chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
@@ -81,6 +83,7 @@ public struct MarginColumn: View {
     self.notes = notes
     self.active = active
     self.scroll = scroll
+    self.isLevel = isLevel
     self.onGo = onGo
     self.onUse = onUse
     self.onPutBack = onPutBack
@@ -176,7 +179,7 @@ public struct MarginColumn: View {
         } else if let note = byID[place.id] {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
-            hasArrow: note.id == next && place.isLevel(with: note.anchor),
+            hasArrow: isLevel && note.id == next && place.isLevel(with: note.anchor),
             isChosen: chosen.contains(note.id), isChoosing: !chosen.isEmpty,
             onGo: { act(onGo, note.id) },
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },

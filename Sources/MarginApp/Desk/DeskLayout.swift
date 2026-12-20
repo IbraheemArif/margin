@@ -37,15 +37,19 @@ public struct DeskLayout: Equatable, Sendable {
   }
 
   public let zoom: CGFloat
-  /// What can be seen at once: everything right of the small pages and under the bar.
+  /// What can be seen of the desk at once: everything right of the small pages and under the bar. Where the margin stands
+  /// alone, it begins where this ends.
   public let viewport: CGSize
+  /// There is no room for the margin beside the paper. It stands at the right edge of the window, from top to bottom, and
+  /// the paper has what is left of it for itself.
+  public let marginStands: Bool
   public let sheets: [Sheet]
   /// Where the first page begins.
   public let paperTop: CGFloat
   /// The right edge of every page, which the margin is attached to.
   public let paperRight: CGFloat
   public let paperWidth: CGFloat
-  /// The room that the margin has beside the paper. Nothing while it is closed.
+  /// The room that the margin has beside the paper. Nothing while it is closed or stands alone.
   public let margin: CGFloat
   /// How many pages lie side by side.
   public let columns: Int
@@ -69,7 +73,8 @@ public struct DeskLayout: Equatable, Sendable {
 
   /// - Parameters:
   ///   - usual: How wide the pages of this document are. One that is wider, such as a plan among letters, is shown
-  ///     smaller, or it would push all the others under the margin. Without it, the widest page decides.
+  ///     smaller, or it would push all the others aside. Without it, the widest page decides.
+  ///   - viewport: Everything there is for the paper and the margin together.
   ///   - margin: How wide the margin is, or 0 if it is closed. Then the paper has its room.
   ///   - isPaged: One page is shown at a time, and has at least the whole window for itself.
   ///   - isFitted: Each of those pages is made small enough for the window.
@@ -80,8 +85,6 @@ public struct DeskLayout: Equatable, Sendable {
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
-    self.viewport = viewport
-    self.margin = margin
     paperTop = Self.head
     let widest = usual ?? pages.map(\.size.width).max() ?? 612
     self.columns = max(columns, 1)
@@ -89,8 +92,12 @@ public struct DeskLayout: Equatable, Sendable {
     let between = whole(Self.gap * zoom)
     paperWidth = cell * CGFloat(self.columns) + between * CGFloat(self.columns - 1)
 
-    // The paper and the margin are centred together in what the small pages leave. When they don't
-    // fit, the paper goes under the margin and is scrolled.
+    // The paper and the margin are centred together in what the small pages leave. When they don't fit, the margin stands
+    // at the right, and the paper is scrolled in what is left.
+    marginStands = margin > 0 && paperWidth + margin > viewport.width
+    let viewport = marginStands ? CGSize(width: max(viewport.width - margin, 1), height: viewport.height) : viewport
+    let margin = marginStands ? 0 : margin
+    (self.viewport, self.margin) = (viewport, margin)
     let both = paperWidth + margin
     let left = max(0, ((viewport.width - both) / 2).rounded(.down))
     let right = left + paperWidth
@@ -132,8 +139,8 @@ public struct DeskLayout: Equatable, Sendable {
 
   // MARK: Beside the paper
 
-  /// Where the margin begins, from the left of what is seen. It follows the paper, but not out of
-  /// the window. While it is closed the paper ends here.
+  /// Where the paper ends, from the left of what is seen, and the margin begins that lies beside it. Paper that goes on
+  /// out of sight ends with what is seen.
   public func marginLeft(scrolled x: CGFloat) -> CGFloat {
     min(paperRight - x, viewport.width - margin)
   }
@@ -234,21 +241,24 @@ public struct DeskLayout: Equatable, Sendable {
 
 /// How large the pages are shown.
 public enum ZoomRule: Equatable, Sendable {
-  /// Comfortable to read, and never wider than the window. A large window shows all of a page if that is larger still. A
-  /// document is opened like this, and then keeps its size.
-  case opening
+  /// Comfortable to read, and never wider than its room. A large window shows all of a page if that is larger still. A
+  /// document has this size until somebody chooses another.
+  case comfortable
   case width
   /// One page at a time.
   case page
   case fixed(CGFloat)
 
   /// The width of a letter-size page in the drawings.
-  static let comfortable: CGFloat = 690
-  /// Larger than this a page isn't opened, however large the window is.
-  static let largestOpening: CGFloat = 1.5
+  static let reading: CGFloat = 690
+  /// Larger than this a page isn't by itself, however large the window is.
+  static let largestByItself: CGFloat = 1.5
+  /// What stands beside the paper never makes it smaller than this. Only a window that is too narrow for it does.
+  static let leastBesideOthers: CGFloat = 0.5
 
   /// - Parameters:
   ///   - widest: Of all pages that lie side by side, together.
+  ///   - page: The one that should be seen, or that is comfortable to read.
   ///   - margin: The room that the margin takes.
   ///   - largeMargin: How wide it is in a large window, open or not. Nil in a usual one.
   public func zoom(
@@ -261,13 +271,13 @@ public enum ZoomRule: Equatable, Sendable {
     let whole = max(viewport.height - 48, 80) / max(page.height, 1)
     let zoom =
       switch self {
-      case .opening:
+      case .comfortable:
         min(
-          fit,
+          max(fit, min(Self.leastBesideOthers, fitting(beside: 0))),
           max(
-            Self.comfortable / max(min(widest, 792), 1),
+            Self.reading / max(min(page.width, 792), 1),
             // It leaves the margin its room also while that is closed, so that the page keeps its size when it opens.
-            largeMargin.map { min(whole, fitting(beside: $0), Self.largestOpening) } ?? 0))
+            largeMargin.map { min(whole, fitting(beside: $0), Self.largestByItself) } ?? 0))
       case .width: fit
       case .page: min(fit, whole)
       case .fixed(let zoom): zoom
@@ -280,4 +290,7 @@ public enum ZoomRule: Equatable, Sendable {
   var follows: Bool {
     if case .fixed = self { false } else { true }
   }
+
+  /// Whether it depends on how wide the pages are, and not on which of them is read.
+  var goesWithWidth: Bool { self == .comfortable || self == .width }
 }

@@ -185,6 +185,8 @@ public final class DocumentModel {
   public internal(set) var yoursIsOpen = false
   /// Whether the pages at the left are shown. A new window begins as the last one was left.
   public internal(set) var pagesAreOpen = Settled.pagesAreOpen
+  /// There is room for the pages and the saved things beside each other, and for paper that can be read.
+  var leftHasRoom = true
   /// How large they are shown, which depends on the window.
   var pagesSize = PagesSize.usual
   /// What someone chose about the margin here.
@@ -285,9 +287,9 @@ public final class DocumentModel {
   /// `moves` is true if the person should see things go from where they were to where they are now.
   @discardableResult
   func change(moves: Bool = false, _ work: (inout Packet) throws -> Void) -> Bool {
+    messages.goOn()
     let sent = sentAt == nil ? nil : packet.pages
     var problem: (any Error)?
-    messages.goOn()
     do { try work(&packet) } catch { problem = error }
     // What was sent is no longer what is here.
     if let sent, !packet.pages.showTheSame(as: sent) { sentAt = nil }
@@ -521,10 +523,10 @@ public final class DocumentModel {
     show(notice)
   }
 
-  /// Stops everything in the background. The document is about to close.
-  public func close() async {
   // MARK: Closing
 
+  /// Stops everything in the background. The document is about to close.
+  public func close() async {
     engines.keeper.remove(self)
     reading?.cancel()
     finding?.cancel()

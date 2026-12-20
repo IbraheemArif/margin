@@ -16,6 +16,7 @@ The first version for other people.
 - **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
 - **Look at the pages and at what is in the copy side by side** before you send it.
 - **Go on where you left off:** what you opened last is listed with its first page and how it stands.
+- **The page goes with the window.** Make the window smaller or larger, and the page stays as large as it can be, with nothing over it. If you choose a size yourself it stays, and a double click on the number gives it back to the window.
 - **Fewer messages, and never two at once.** What you can see on the page isn't said any more. *Undo* is always in the title bar.
 - **A large screen is used:** larger previews and signs, a wider margin, and a page opens so large that you see all of it.
 

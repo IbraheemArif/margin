@@ -3,8 +3,8 @@ import SwiftUI
 
 /// What someone can ask for, apart from dragging the size to where it looks right.
 public enum ZoomChoice: Equatable, Sendable {
-  /// These two go with the window from then on.
-  case width, page
+  /// These go with the window from then on. `window` is the size that a document has by itself.
+  case window, width, page
   case size(Double)
   case larger, smaller
 }
@@ -173,8 +173,16 @@ public struct ZoomControl: View {
       .choice(ZoomScale.percent(step), isOn: fitted() == nil && abs(step - zoom) < 0.005) { onChoose(.size(step)) }
     }
     items += [.divider, .choice(words.typeNumber, isOn: false) { startTyping(nil) }]
+    let start = ProcessInfo.processInfo.systemUptime
     menu.show(items)
+    // The menu opens with the first click, and the second one of a double click only closes it.
+    let seconds = ProcessInfo.processInfo.systemUptime - start
+    if menu.isClicked(), Self.isDouble(after: seconds) { onChoose(.window) }
   }
+}
+
+extension ZoomControl {
+  static func isDouble(after seconds: TimeInterval) -> Bool { seconds < NSEvent.doubleClickInterval }
 }
 
 /// Opens a real menu under a SwiftUI view. SwiftUI's own menu can't share its view with a drag.
@@ -189,6 +197,19 @@ final class MenuAnchor {
   weak var view: NSView?
   /// Takes the list instead of a person, for tests.
   static var onShow: (([Item]) -> Void)?
+
+  /// Says for tests what `isClicked` finds out about the real pointer.
+  static var onClicked: (() -> Bool)?
+
+  /// Whether a press on the view itself has just closed the menu, and not a key or a choice in it.
+  func isClicked() -> Bool {
+    if let onClicked = Self.onClicked { return onClicked() }
+    guard let view, let window = view.window, Self.onShow == nil,
+      let event = NSApp.currentEvent, [.leftMouseDown, .leftMouseUp].contains(event.type)
+    else { return false }
+    let place = view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+    return view.bounds.contains(place)
+  }
 
   func show(_ items: [Item]) {
     guard let view else { return }

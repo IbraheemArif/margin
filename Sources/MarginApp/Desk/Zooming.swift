@@ -49,6 +49,7 @@ extension DeskController {
     switch choice {
     case .width: follow(.width)
     case .page: follow(.page)
+    case .window: follow(.comfortable)
     case .size(let zoom): setZoom(zoom, isGentle: true)
     case .larger: setZoom(ZoomScale.stepped(Double(zoomGoal), up: true), isGentle: true)
     case .smaller: setZoom(ZoomScale.stepped(Double(zoomGoal), up: false), isGentle: true)
@@ -60,7 +61,7 @@ extension DeskController {
     switch rule {
     case .width: .width
     case .page: .page
-    case .opening, .fixed: nil
+    case .comfortable, .fixed: nil
     }
   }
 
@@ -103,7 +104,7 @@ extension DeskController {
   func showAsBefore() {
     let before = usualView
     let page = model.currentPage
-    let size = before?.rule ?? .fixed(zoom(by: .opening))
+    let size = before?.rule ?? .comfortable
     layPages(columns: 1, isPaged: false, as: size)
     guard let before, before.page == page else { return }
     if let anchor = before.anchor {
@@ -126,26 +127,6 @@ extension DeskController {
     } else {
       let point = point ?? CGPoint(x: place.paperMiddle, y: viewport.height / 3)
       zoom(to: rule, keeping: anchor(at: point), isGentle: true)
-    }
-  }
-
-  /// The margin or a column beside the desk opened or closed. A page that had room before is made as small as it has to
-  /// be now, and gets its size back when there is room again, unless someone chose another one meanwhile.
-  func roomChanged(by width: CGFloat) {
-    guard !layout.sheets.isEmpty, case .fixed(let zoom) = rule else { return }
-    let first = sizeBefore.flatMap { abs($0.now - zoom) < 0.001 ? $0.zoom : nil }
-    if width < 0 {
-      var before = viewport
-      before.width -= width
-      let now = self.zoom(by: .width)
-      guard zoom > now, zoom <= self.zoom(by: .width, in: before) + 0.001 else { return }
-      sizeBefore = (first ?? zoom, now)
-      setZoom(Double(now))
-    } else if let first {
-      let now = min(first, self.zoom(by: .width))
-      // The other one may still take some of the room.
-      sizeBefore = now < first ? (first, now) : nil
-      setZoom(Double(now))
     }
   }
 
@@ -267,6 +248,7 @@ extension DeskController {
     // The glider carries a point. Here it carries two numbers: the size, on a scale where doubling
     // always takes as long, and the height of the anchor.
     let end = CGPoint(x: log2(zoom) * 1000, y: height)
+    roomAtGlide = room
     glider.go(
       .size, from: CGPoint(x: log2(layout.zoom) * 1000, y: anchor.seen.y), to: end,
       seconds: Motion.slip.seconds, on: view.window?.screen

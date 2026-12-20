@@ -71,7 +71,7 @@ extension WindowTests {
 
   @Test("In a small window it takes the place of the pages, and the paper fits and gets its size back")
   func yoursInASmallWindow() async throws {
-    try await withForm(CGSize(width: 1000, height: 700), isOpen: false) { hand in
+    try await withForm(CGSize(width: 900, height: 700), isOpen: false) { hand in
       let (model, desk) = (hand.model, hand.desk)
       let stage = try #require(desk.scrollView.superview as? DocumentStage)
       #expect(!model.yoursIsOpen && stage.left == PagesSize.usual.strip)

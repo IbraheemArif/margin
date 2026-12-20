@@ -7,8 +7,10 @@ import MarginUI
 extension DeskController {
   /// Works out the notes again, level with what they are about.
   func updateMargin() {
+    // It doesn't go while the view still flies back from the last place.
+    model.followMargin(hasRoom: !layout.marginStands || closeUp != nil)
     // Nobody sees it then, and it is made again at the end.
-    guard closeUp?.isReturning != false else { return }
+    guard closeUp?.isReturning != false || layout.marginStands else { return }
     var targets: [MarginNote.ID: NoteTarget] = [:]
     let notes = model.noteFacts.map { fact -> MarginNote in
       let id = fact.target.id

@@ -8,8 +8,10 @@ import MarginUI
 struct MarginRule: Equatable {
   /// What lies in it now. Any of these opens it by itself.
   enum Reason: CaseIterable {
-    /// There are blanks, or Fill in is in hand to make some.
+    /// Something is left to fill in, or is being filled in.
     case form
+    /// Fill in is in hand, and the margin says that nothing was found for it, or is still looked for.
+    case noBlanks
     /// The person or somebody else wrote a note about a place on the pages. Highlights alone are no reason, or the
     /// paper would go aside under the hand that marks one after another.
     case notes
@@ -31,8 +33,15 @@ struct MarginRule: Equatable {
 
   /// Whether someone opened or closed it. That counts for more than any reason.
   private(set) var choice: Bool?
+  /// It opened for a form, and stays when that is filled in, so that nothing jumps with the last blank.
+  private(set) var stays = false
 
-  func isOpen(for reasons: Set<Reason>) -> Bool { choice ?? !reasons.isEmpty }
+  func isOpen(for reasons: Set<Reason>) -> Bool { choice ?? (stays || !reasons.isEmpty) }
+
+  /// - Parameter hasRoom: It lies beside the paper. Where it takes room from the paper it isn't there for nothing.
+  mutating func follow(_ reasons: Set<Reason>, hasRoom: Bool) {
+    if reasons.contains(.form) { stays = true } else if !hasRoom { stays = false }
+  }
 
   mutating func choose(_ isOpen: Bool) { choice = isOpen }
 
@@ -46,7 +55,8 @@ extension DocumentModel {
 
   private var marginReasons: Set<MarginRule.Reason> {
     var reasons: Set<MarginRule.Reason> = []
-    if tool == .fill || hasBlanks { reasons.insert(.form) }
+    if hasSomethingToFill { reasons.insert(.form) }
+    if tool == .fill, !hasBlanks { reasons.insert(.noBlanks) }
     if packet.pages.contains(where: { $0.marks.contains { $0.remark != nil } }) || !commentFacts.isEmpty {
       reasons.insert(.notes)
     }
@@ -61,8 +71,28 @@ extension DocumentModel {
     return reasons
   }
 
+  /// Something waits in a blank, or the blank in hand does. Until everything that is done at once has been seen, nothing
+  /// is over either.
+  private var hasSomethingToFill: Bool {
+    activeBlank != nil || isWalking
+      || packet.pages.contains { page in
+        blanks(on: page.id).contains { waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
+      }
+  }
+
+  /// - Parameter hasRoom: The margin lies beside the paper, and takes nothing from it that is wanted now.
+  func followMargin(hasRoom: Bool) {
+    var rule = marginRule
+    rule.follow(marginReasons, hasRoom: hasRoom)
+    if rule != marginRule { marginRule = rule }
+  }
+
+  /// Whether the pages are seen at the left. Where there is no room for both, the saved things take their place.
+  var pagesAreSeen: Bool { pagesAreOpen && (leftHasRoom || !yoursIsOpen) }
+
   func switchPages() {
-    pagesAreOpen.toggle()
+    pagesAreOpen = !pagesAreSeen
+    if pagesAreOpen, !leftHasRoom { yoursIsOpen = false }
     Settled.pagesAreOpen = pagesAreOpen
   }
 

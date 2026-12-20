@@ -38,6 +38,7 @@ extension DeskController {
     let fits = viewport.width * 0.7 / max(widest + 60, 1)
     let near = max(min(zoom * 2.4, fits, 4.5), zoom * 1.35) / zoom
     closeUp = CloseUp(view: CloseUp.View(middle: middleOfView, scale: 1), near: near, places: places)
+    margin.isLevel = false
     onCloseUp(true)
     prepareCloseUp()
   }
@@ -94,6 +95,7 @@ extension DeskController {
       }
       for layer in pageLayers.values { layer.endCloseUp() }
     }
+    margin.isLevel = true
     onCloseUp(false)
     showVisible()
     updateMargin()

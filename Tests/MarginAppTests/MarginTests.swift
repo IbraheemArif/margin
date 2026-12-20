@@ -15,6 +15,21 @@ struct MarginRuleTests {
     for reason in MarginRule.Reason.allCases { #expect(rule.isOpen(for: [reason]), "\(reason)") }
   }
 
+  @Test("It stays after the last blank where it has its room, and goes where it hasn't")
+  func afterTheLastBlank() {
+    var rule = MarginRule()
+    rule.follow([.noBlanks], hasRoom: true)
+    #expect(!rule.isOpen(for: []), "nothing was ever to be filled in")
+    rule.follow([.form], hasRoom: false)
+    #expect(rule.isOpen(for: []), "until it is followed")
+    rule.follow([], hasRoom: true)
+    #expect(rule.isOpen(for: []))
+    rule.follow([], hasRoom: false)
+    #expect(!rule.isOpen(for: []))
+    rule.follow([], hasRoom: true)
+    #expect(!rule.isOpen(for: []), "it doesn't come back for nothing")
+  }
+
   @Test(
     "What the person chose counts until they ask for something in it",
     arguments: [
@@ -240,8 +255,8 @@ extension WindowTests {
     }
   }
 
-  @Test("Paper that is wider than the window stays where it is, and only the margin comes and goes")
-  func marginOverWidePaper() async throws {
+  @Test("Paper that is wider than the window stays where it is, and what is seen of it ends where the margin begins")
+  func marginBesideWidePaper() async throws {
     try await Desk.work(.statement) { desk in
       let (hand, model, desk) = (desk.hand, desk.model, desk.desk)
       desk.setZoom(3)
@@ -251,7 +266,8 @@ extension WindowTests {
       let view = try marginView(hand)
       #expect(hand.wait { !view.isHidden })
       #expect(abs(desk.layout.sheets[0].frame.minX - desk.origin.x - left) <= 1)
-      #expect(abs(view.frame.maxX - desk.viewport.width) <= 1)
+      #expect(view.frame.maxX == desk.scrollView.bounds.width)
+      #expect(view.frame.minX + Measure.arrowReach == desk.viewport.width)
     }
   }
 

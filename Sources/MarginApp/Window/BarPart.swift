@@ -31,7 +31,7 @@ struct BarPart: View {
         desk()?.dragSize(to: $0)
       },
       fitted: { desk()?.fitted }, undo: state.undo, redo: state.redo,
-      pagesAreOpen: model?.pagesAreOpen ?? true, marginIsOpen: model?.marginIsOpen ?? true,
+      pagesAreOpen: model?.pagesAreSeen ?? true, marginIsOpen: model?.marginIsOpen ?? true,
       cardIsOpen: state.card != nil, actions: actions
     )
     .frame(maxHeight: .infinity, alignment: .top)

@@ -15,6 +15,8 @@ public final class DeskPlace {
   public internal(set) var left: CGFloat = 0
   /// From the left edge of the desk.
   public internal(set) var marginLeft: CGFloat = 0
+  /// It stands alone, from the top of the desk to the foot of the window.
+  public internal(set) var marginStands = false
   /// In a window of this size, whether or not it is open.
   public internal(set) var marginWidth: CGFloat = Measure.margin
   public internal(set) var paperMiddle: CGFloat = 0
@@ -30,5 +32,7 @@ public final class MarginState {
   public internal(set) var notes: [MarginNote] = []
   public internal(set) var active: MarginNote.ID?
   public internal(set) var chosen: Set<MarginNote.ID> = []
+  /// Whether the notes are level with what they are about, and not only would be if nobody looked from close by.
+  public internal(set) var isLevel = true
   @ObservationIgnored var targets: [MarginNote.ID: NoteTarget] = [:]
 }

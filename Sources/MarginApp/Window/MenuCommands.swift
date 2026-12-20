@@ -18,7 +18,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.state = model.litTool == Self.tool(item) ? .on : .off
       return true
     case #selector(switchPages(_:)):
-      item.title = model.pagesAreOpen ? Words.current.menus.hidePages : Words.current.menus.showPages
+      item.title = model.pagesAreSeen ? Words.current.menus.hidePages : Words.current.menus.showPages
       return true
     case #selector(switchMargin(_:)):
       item.title = model.marginIsOpen ? Words.current.menus.hideMargin : Words.current.menus.showMargin
@@ -272,7 +272,6 @@ extension DocumentWindowController: NSMenuItemValidation {
   /// Moves the keyboard to the pages at the left, from wherever it is.
   @objc func choosePages(_ sender: Any?) {
     model?.endTyping()
-    if model?.pagesAreOpen == false { model?.switchPages() }
     stage?.goToStrip()
   }
 }

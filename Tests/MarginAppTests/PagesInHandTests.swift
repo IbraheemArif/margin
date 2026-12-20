@@ -433,8 +433,10 @@ extension WindowTests {
         desk.desk.setZoom(zoom)
         desk.hand.settle()
         #expect(desk.desk.place.zoom == zoom && view.hasHorizontalScroller == (zoom > 2))
-        let edge = desk.desk.place.marginLeft + Measure.margin
-        #expect(desk.desk.viewport.width == width && edge <= width + 1)
+        // Where the margin stands alone the bar stands beside the paper, and the margin at the edge of the window.
+        let (edge, stands) = (desk.desk.place.marginLeft + Measure.margin, desk.desk.place.marginStands)
+        #expect(desk.desk.viewport.width == (stands ? width - Measure.margin : width))
+        #expect(stands == (zoom > 2) && (stands ? edge == view.bounds.width : edge <= width + 1))
       }
       for size in [CGSize(width: 900, height: 1200), CGSize(width: 1000, height: 600)] {
         desk.hand.window.setContentSize(size)
@@ -477,15 +479,27 @@ extension WindowTests {
 
   // MARK: The size
 
-  @Test("Turning or adding a page leaves the size of all of them, and so does another window")
+  @Test("Turning a page leaves the size of all of them, and only a window without room for it makes them smaller")
   func sizeStays() async throws {
     try await Desk.work(.agreement) { desk in
       let zoom = desk.desk.place.zoom
       desk.hand.command("r")
       #expect(desk.pages[0].size.width == 792 && desk.desk.place.zoom == zoom)
-      desk.hand.window.setContentSize(CGSize(width: 1000, height: 700))
+      desk.hand.window.setContentSize(CGSize(width: 1300, height: 700))
       desk.hand.settle()
       #expect(desk.desk.place.zoom == zoom)
+      desk.hand.window.setContentSize(CGSize(width: 1000, height: 700))
+      desk.hand.settle()
+      let narrow = desk.desk.place.zoom
+      #expect(narrow < zoom)
+      desk.hand.command("r")
+      #expect(desk.desk.place.zoom == narrow)
+      desk.hand.command("l")
+      desk.hand.window.setContentSize(CGSize(width: 1300, height: 700))
+      desk.hand.settle()
+      #expect(desk.desk.place.zoom == zoom)
+      desk.hand.window.setContentSize(CGSize(width: 1000, height: 700))
+      desk.hand.settle()
       // Someone who asked for it has the pages in the size of the window, and a turn changes nothing.
       desk.hand.choose("Fit the Width")
       desk.hand.wait { !desk.desk.isMoving }

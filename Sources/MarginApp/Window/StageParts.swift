@@ -173,7 +173,8 @@ struct MarginPart: View {
   var body: some View {
     // From the top of the sheet, which is where the first page begins before anybody scrolls.
     let scroll = place.scroll + place.paperTop
-    MarginSheet(width: place.marginWidth, paperTop: -scroll) {
+    let stands = place.marginStands
+    MarginSheet(width: place.marginWidth, paperTop: -scroll, above: stands ? place.paperTop : nil) {
       ZStack(alignment: .topLeading) {
         if let hiding = model.hiding {
           list(hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
@@ -187,7 +188,7 @@ struct MarginPart: View {
       .animation(.easeOut(duration: 0.16), value: model.hiding == nil)
     }
     .padding(.top, place.paperTop)
-    .padding(.bottom, Measure.marginFoot)
+    .padding(.bottom, stands ? 0 : Measure.marginFoot)
     // The last look lies in its place. It goes once that has come, and is there again before that goes.
     .opacity(isCovered ? 0 : 1)
     .animation(isCovered ? .linear(duration: 0.01).delay(Motion.slip.seconds) : nil, value: isCovered)
@@ -198,7 +199,8 @@ struct MarginPart: View {
 
   private func notes(_ scroll: CGFloat) -> some View {
     MarginColumn(
-      head: state.head, notes: state.notes, active: state.active, scroll: scroll, chosen: state.chosen,
+      head: state.head, notes: state.notes, active: state.active, scroll: scroll,
+      isLevel: state.isLevel, chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }

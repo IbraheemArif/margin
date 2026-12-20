@@ -49,7 +49,9 @@ final class DocumentStage: NSView {
     desk.onCloseUp = { [weak self] isClose in
       NSAnimationContext.runAnimationGroup { context in
         context.duration = 0.25
-        self?.margin.animator().alphaValue = isClose ? 0 : 1
+        guard let self else { return }
+        // One that stands alone is beside all of it, and can stay.
+        self.margin.animator().alphaValue = isClose && !self.desk.place.marginStands ? 0 : 1
       }
     }
     // What opens the margin may come while a button is held on the paper, which must not go aside then.
@@ -67,8 +69,12 @@ final class DocumentStage: NSView {
 
   override var isFlipped: Bool { true }
 
-  /// The window is wide enough for the saved things beside the pages and a page of a comfortable size.
-  private var hasRoomForYours: Bool { bounds.width >= model.pagesSize.strip + Self.roomBesidePages }
+  /// Whether the pages, the saved things and the margin, if it is open, leave enough for a page of half its size. A very
+  /// wide one is scrolled in any case.
+  private func leftHasRoom(margin: CGFloat) -> Bool {
+    let paper = min(model.usualWidth, 792) * ZoomRule.leastBesideOthers + DeskLayout.leastDesk
+    return bounds.width >= model.pagesSize.strip + SavedColumn.width + paper + (model.marginIsOpen ? margin : 0)
+  }
 
   override func layout() {
     super.layout()
@@ -77,6 +83,9 @@ final class DocumentStage: NSView {
       model.pagesSize = size
       desk.pagesSizeChanged()
     }
+    let marginWidth = Measure.margin(in: window?.contentView?.bounds.size ?? bounds.size)
+    let hasRoom = leftHasRoom(margin: marginWidth)
+    if model.leftHasRoom != hasRoom { model.leftHasRoom = hasRoom }
     var open = wanted
     if desk.isHeld, let was = laidOut?.open { open.margin = was.margin }
     let before = left
@@ -89,8 +98,7 @@ final class DocumentStage: NSView {
     let beside = CGRect(x: left, y: 0, width: max(bounds.width - left, 1), height: bounds.height)
     if desk.scrollView.frame != beside { desk.scrollView.frame = beside }
     if desk.place.left != left { desk.place.left = left }
-    if left != before { desk.roomChanged(by: before - left) }
-    desk.giveMargin(open.margin, width: Measure.margin(in: window?.contentView?.bounds.size ?? bounds.size))
+    desk.giveMargin(open.margin, width: marginWidth)
     strip.frame = CGRect(x: 0, y: 0, width: size.strip, height: bounds.height)
     // While it is still seen going it stays where it was.
     if open.yours { yours.frame = CGRect(x: stripWidth, y: 0, width: SavedColumn.width, height: bounds.height) }
@@ -125,12 +133,8 @@ final class DocumentStage: NSView {
     }
   }
 
-  /// What should be seen there. In a small window the column takes the place of the pages, so that the paper keeps its
-  /// size.
   private var wanted: Sides {
-    Sides(
-      pages: model.pagesAreOpen && (hasRoomForYours || !model.yoursIsOpen), yours: model.yoursIsOpen,
-      margin: model.marginIsOpen)
+    Sides(pages: model.pagesAreSeen, yours: model.yoursIsOpen, margin: model.marginIsOpen)
   }
 
   /// How it was when everything was laid out last.
@@ -178,8 +182,6 @@ final class DocumentStage: NSView {
 
   /// Where the desk begins, right of the pages and of what was saved.
   private(set) var left = PagesSize.usual.strip
-  /// From here on there is room for the column, a comfortable page and the margin beside the pages.
-  private static let roomBesidePages: CGFloat = SavedColumn.width + 560 + Measure.margin + 24
 
   /// Lays everything out again when something at the sides opens or closes.
   private func followSides() {
@@ -230,8 +232,7 @@ final class DocumentStage: NSView {
   var isAmongPages: Bool { isInStrip || isInGrid }
   /// Opens them if they are closed, or if the column of saved things lies in their place.
   func goToStrip() {
-    if !model.pagesAreOpen { model.switchPages() }
-    if model.yoursIsOpen, !hasRoomForYours { model.switchYours() }
+    if !model.pagesAreSeen { model.switchPages() }
     needsLayout = true
     layoutSubtreeIfNeeded()
     window?.makeFirstResponder(strip.keyPlaces.first ?? strip)
