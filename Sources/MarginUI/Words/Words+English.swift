@@ -287,6 +287,13 @@ extension Words {
       done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
       failed: "It wasn’t split.", copyTable: "Copy as Table",
       tableCopied: "Copied as a table. Paste it into Numbers or Excel."),
+    comparing: Comparing(
+      compare: "Compare With…", choose: "Choose the version from before.", button: "Compare", working: "Comparing",
+      found: { $0 == 1 ? "One thing is different." : "\($0) things are different." },
+      from: { "Compared with “\($0)”. Beside each place stands what it said before." },
+      none: "Both say the same.",
+      noneDetail: { "Every word is the same as in “\($0)”. Pictures and drawings were not compared." }, done: "Done",
+      added: "New", removed: "Taken out", changed: "Changed", before: { "Before: “\($0)”" }),
     signature: Signature(
       title: "Sign once.",
       explanation: "Hold the button down and write your name on the line.",

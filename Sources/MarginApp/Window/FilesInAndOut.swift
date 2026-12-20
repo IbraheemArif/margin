@@ -18,6 +18,16 @@ extension DocumentWindowController {
     }
   }
 
+  /// The version from before, which is only read.
+  func chooseFileToCompare() {
+    guard let model else { return }
+    let panel = NSOpenPanel()
+    panel.allowedContentTypes = [.pdf]
+    panel.message = Words.current.comparing.choose
+    panel.prompt = Words.current.comparing.button
+    ask(panel) { if let file = panel.url { model.compare(with: file) } }
+  }
+
   /// One document becomes several files, in a folder.
   func chooseHowToSplit() {
     guard let model, model.packet.pages.count > 1 else { return }

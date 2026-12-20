@@ -122,6 +122,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
 - All pages at a glance lie over the window. A press goes to a page, with Command it is chosen, a drag puts pages in another order, and Escape goes back.
 - The magnifier follows the pointer and shows what is under it larger. Escape puts it away.
+- *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
 - *Join Files* makes one document of several, in the order of their names.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
 
@@ -172,6 +173,17 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - *White out* covers with the colour of the paper around it, and what is written there later lies on it. What was there is gone from the copy, just like under black.
 - Words of the language, such as *Address*, are not looked for elsewhere, and never stop a copy. Names and numbers are, as whole words and however they are spaced.
 - If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for.
+
+- Everything of one kind can go at once: phone numbers, email addresses, long numbers, names, dates or amounts. Each has its note and can be put back by itself, and the message says that not everything is recognised.
+
+## Two versions
+
+- *Compare With* reads another version and lights every word that is different. Beside it stands what it said before. Nothing is put on the pages, nothing is in a copy, and Escape ends it. Only words are compared, and that is said if there is no difference.
+
+## Pages with something on each
+
+- Page numbers and a watermark are put on all pages in one step. A stamp lies among the saved things and is dragged onto the page like them. A watermark is only taken near its middle, so that what is under it can still be reached.
+- *Split* makes a file of every few pages or of every chapter, in a folder. Each file is looked at like any other copy, and nothing that is there is written over.
 
 ## Pages that go and pages that come
 

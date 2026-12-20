@@ -55,7 +55,7 @@ struct NoteFact: Equatable {
 extension DocumentModel {
   /// Everything that waits for the person, and everything held back.
   var noteFacts: [NoteFact] {
-    waitingFacts + heldFacts + ownFacts + commentFacts + crookedFacts
+    waitingFacts + heldFacts + ownFacts + commentFacts + crookedFacts + differenceFacts
   }
 
   /// How many things still need the person.

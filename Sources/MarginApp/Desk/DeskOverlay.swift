@@ -118,6 +118,18 @@ final class DeskOverlay {
 
   private func showFound(_ desk: DeskController) {
     found.sublayers?.forEach { $0.removeFromSuperlayer() }
+    for change in desk.model.differences {
+      guard desk.pageLayers[change.page] != nil, let sheet = desk.sheet(of: change.page) else { continue }
+      for area in change.areas {
+        let layer = StillLayer()
+        layer.frame = sheet.onDesk(area).insetBy(dx: -2, dy: -1)
+        layer.cornerRadius = 2
+        // Where something was only taken out there is nothing new to be lit.
+        layer.backgroundColor = Palette.pencilOnGreen.opacity(change.after.isEmpty ? 0.12 : 0.34).cgColor
+        layer.compositingFilter = Self.ink
+        found.addSublayer(layer)
+      }
+    }
     guard desk.model.find.isOpen else { return }
     let current = desk.model.currentFound
     // There can be thousands. Only those on pages near the window are drawn.

@@ -236,6 +236,8 @@ extension DeskController {
       model.choose(nil)
     } else if model.find.isOpen {
       model.closeFind()
+    } else if !model.differences.isEmpty {
+      model.endComparing()
     } else {
       onLastEscape()
     }

@@ -58,6 +58,7 @@ public enum MainMenu {
     menu.item(
       "Insert Pages…", #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
     menu.item(Words.current.menus.join, #selector(DocumentWindowController.joinFiles(_:)), "j", [.command, .shift])
+    menu.item(Words.current.comparing.compare, #selector(DocumentWindowController.compareFile(_:)))
     menu.item(Words.current.splitting.split, #selector(DocumentWindowController.splitFile(_:)))
     menu.addItem(.separator())
     menu.item("Close", #selector(NSWindow.performClose(_:)), "w")

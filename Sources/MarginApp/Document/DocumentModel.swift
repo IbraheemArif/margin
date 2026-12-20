@@ -120,6 +120,9 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false
   /// While someone decides what is kept of a page.
   var cropping: CropFrame?
+  /// From another version, while the two are compared.
+  var differences: [Difference] = []
+  @ObservationIgnored var comparing: Task<Void, Never>?
   /// Page numbers or a watermark, while someone decides how they look.
   var labels: PageLabels?
   /// Printed words that were made editable, until typing ends.
@@ -483,6 +486,7 @@ public final class DocumentModel {
     straightening?.cancel()
     hidingKind?.cancel()
     splitting?.cancel()
+    comparing?.cancel()
     sending?.cancel()
     recognising?.cancel()
     endTyping()

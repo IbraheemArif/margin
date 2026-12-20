@@ -1,0 +1,68 @@
+import Foundation
+import MarginCore
+import MarginUI
+
+// What is different from another version of the same document, beside each place.
+
+extension DocumentModel {
+  /// - Parameter file: The version from before. It is only read.
+  func compare(with file: URL) {
+    endTyping()
+    comparing?.cancel()
+    let words = Words.current.comparing
+    let (pages, id) = (packet.pages, Self.comparison)
+    say(words.working, kind: .problem, id: id)
+    comparing = Task { [weak self, engines] in
+      do {
+        let old = try await Task.detached(priority: .userInitiated) {
+          let isOpen = file.startAccessingSecurityScopedResource()
+          defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
+          return Packet(try SourceFile(opening: file)).pages
+        }.value
+        let found = try await Differences.between(old, and: pages, with: engines.pages)
+        guard let self, !Task.isCancelled else { return }
+        self.differences = found
+        self.desk?.handChanged()
+        let name = file.deletingPathExtension().lastPathComponent
+        guard let first = found.first else { return self.say(words.none, words.noneDetail(name), id: id) }
+        self.say(words.found(found.count), words.from(name), kind: .problem, id: id, button: words.done) {
+          [weak self] in
+          self?.endComparing()
+        }
+        self.desk?.reveal(first.page, first.areas.first, isGentle: true)
+      } catch is CancellationError {} catch {
+        self?.unsay(id)
+        self?.show(error)
+      }
+    }
+  }
+
+  func endComparing() {
+    comparing?.cancel()
+    unsay(Self.comparison)
+    guard !differences.isEmpty else { return }
+    differences = []
+    desk?.handChanged()
+  }
+
+  private static let comparison = "comparison"
+
+  var differenceFacts: [NoteFact] {
+    let words = Words.current.comparing
+    var last: (page: Page.ID, area: CGRect)?
+    return differences.enumerated().compactMap { number, change in
+      guard var area = change.areas.first, page(change.page) != nil else { return nil }
+      // Words of one line aren't all as high, and their notes stay in the order in which one reads.
+      if let last, last.page == change.page, abs(last.area.midY - area.midY) < area.height * 0.5 {
+        area.origin.y = last.area.midY - area.height / 2
+      }
+      last = (change.page, area)
+      let title = change.before.isEmpty ? words.added : change.after.isEmpty ? words.removed : words.changed
+      let text = change.before.isEmpty ? change.after : change.before
+      return NoteFact(
+        target: .comment(change.page, 100_000 + number, area), title: title,
+        beside: .area(area, page: change.page), isCounted: false,
+        own: .comment(change.before.isEmpty ? "“" + text + "”" : words.before(text)))
+    }
+  }
+}

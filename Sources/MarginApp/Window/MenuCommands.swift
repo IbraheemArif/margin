@@ -119,6 +119,7 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   @objc func insertPages(_ sender: Any?) { chooseFilesToInsert() }
   @objc func splitFile(_ sender: Any?) { chooseHowToSplit() }
+  @objc func compareFile(_ sender: Any?) { chooseFileToCompare() }
   @objc func joinFiles(_ sender: Any?) { chooseFilesToJoin() }
   @objc public func sendCopy(_ sender: Any?) { model?.send(aim: .send) }
   @objc public func saveCopy(_ sender: Any?) { model?.send(aim: .save) }

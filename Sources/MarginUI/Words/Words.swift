@@ -14,6 +14,7 @@ public struct Words: Sendable {
   public var saving: Saving
   public var labels: Labels
   public var splitting: Splitting
+  public var comparing: Comparing
   public var signature: Signature
   public var password: Password
   public var empty: Empty
@@ -419,6 +420,23 @@ public struct Words: Sendable {
     public var chooseAll: String
     public var cancel: String
     public var areNotCounted: @Sendable (_ count: Int) -> String
+  }
+
+  /// What is different from an earlier version.
+  public struct Comparing: Sendable {
+    public var compare: String
+    public var choose: String
+    public var button: String
+    public var working: String
+    public var found: @Sendable (_ count: Int) -> String
+    public var from: @Sendable (_ name: String) -> String
+    public var none: String
+    public var noneDetail: @Sendable (_ name: String) -> String
+    public var done: String
+    public var added: String
+    public var removed: String
+    public var changed: String
+    public var before: @Sendable (_ words: String) -> String
   }
 
   /// One document as several files, and words as a table.

@@ -253,4 +253,34 @@ extension WindowTests {
       #expect(model.crookedFacts.count == 1)
     }
   }
+
+  @Test("Two versions are compared word by word, and the margin says what stood there before")
+  func comparing() async throws {
+    try await Desk.onRunLoop {
+      let folder = FileManager.default.temporaryDirectory.appending(path: "compare-\(UUID().uuidString)")
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      defer { try? FileManager.default.removeItem(at: folder) }
+      let same = ["The tenant pays the rent every month", "and looks after the garden"]
+      let (old, new) = (folder.appending(path: "Draft 1.pdf"), folder.appending(path: "Draft 2.pdf"))
+      try Scans.file([same + ["The rent is 900 dollars", "Pets are not allowed here"], ["It ends in June"]]).write(
+        to: old)
+      try Scans.file([same + ["The rent is 950 dollars"], ["It ends in June", "and may be longer"]]).write(to: new)
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      #expect(hand.open(new))
+      let model = hand.model
+      model.compare(with: old)
+      #expect(hand.wait(20) { model.message?.title == "3 things are different." }, "\(model.differences)")
+      #expect(model.differences.map(\.before) == ["900", "Pets are not allowed here", ""])
+      #expect(model.differences.map(\.after) == ["950", "", "and may be longer"])
+      let notes = hand.desk.margin.notes.filter { if case .comment = $0.kind { true } else { false } }
+      #expect(notes.map(\.title) == ["Changed", "Taken out", "New"])
+      #expect(
+        model.packet.pages.allSatisfy { $0.marks.isEmpty } && !model.packet.canUndo, "nothing is put on the pages")
+      hand.press(.escape)
+      #expect(model.differences.isEmpty && model.message == nil)
+      model.compare(with: new)
+      #expect(hand.wait(20) { model.message?.title == "Both say the same." })
+    }
+  }
 }
