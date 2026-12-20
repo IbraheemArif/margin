@@ -1,0 +1,413 @@
+import AppKit
+import DeskKit
+import MarginCore
+import PDFKit
+import Testing
+
+@testable import MarginApp
+@testable import MarginUI
+
+/// Some of the pages become a PDF of their own, and others the next one.
+extension WindowTests {
+  /// The middle of a page, by its number.
+  @MainActor
+  private func page(_ number: Int, _ desk: Desk) throws -> CGPoint {
+    let frame = try #require(desk.hand.frame(of: "Page \(number)"), "page \(number)")
+    return CGPoint(x: frame.midX, y: frame.midY)
+  }
+
+  @MainActor
+  private func picked(_ desk: Desk) -> [Int] {
+    desk.model.numbers(of: desk.model.picking?.pages.map { $0 } ?? []).sorted()
+  }
+
+  /// Presses *Pick pages* in the toolbar, and waits until all of them are there.
+  @MainActor
+  private func begin(_ desk: Desk) throws {
+    #expect(desk.hand.press("Pick pages"))
+    desk.hand.settle(0.4)
+    #expect(desk.model.gridIsOpen && desk.model.picking != nil)
+  }
+
+  /// The last look, and then the window of the Mac that asks for the place. Returns the file.
+  @MainActor
+  private func save(_ desk: Desk, click: (String) -> Void) throws -> URL {
+    let (hand, model) = (desk.hand, desk.model)
+    var panel: NSSavePanel?
+    hand.controller.onPanel = { panel = $0 }
+    click("Save as PDF…")
+    #expect(hand.wait(40) { model.copyToSend != nil })
+    click("Save…")
+    let name = try #require(panel?.nameFieldStringValue)
+    let file = desk.files.folder.appending(path: name)
+    // As the Mac's own button there does, which is one click more.
+    model.save(to: file)
+    hand.controller.onAnswer?(.cancel)
+    hand.settle(0.5)
+    return file
+  }
+
+  @Test("Two PDFs for two people, with the mouse alone")
+  func twoPeople() async throws {
+    try await Desk.report(9, size: Measure.openingWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let before = desk.pages
+      var clicks = 0
+      @MainActor func click(_ name: String) {
+        clicks += 1
+        #expect(hand.press(name), "\(name)")
+      }
+      @MainActor func pick(_ numbers: [Int]) throws {
+        for number in numbers {
+          clicks += 1
+          hand.click(try self.page(number, desk))
+        }
+      }
+
+      click("Pick pages")
+      hand.settle(0.4)
+      #expect(hand.frame(of: "Save as PDF…") != nil && model.pagesPicked == nil)
+      try pick([1, 2, 3])
+      #expect(self.picked(desk) == [1, 2, 3] && model.pickedNumbers == "1-3")
+      let first = try self.save(desk, click: click)
+      clicks += 1
+      #expect(first.lastPathComponent == "Report, pages 1–3.pdf")
+
+      // Back among all pages, with nothing picked and ready for the next one.
+      #expect(model.sheet == nil && model.gridIsOpen && model.picking == Picking(said: "Saved: Report, pages 1–3"))
+      #expect(model.message == nil, "it is said once")
+      #expect(hand.controller.stage?.isInGrid == true)
+      try pick([1, 3, 7, 8, 9])
+      let second = try self.save(desk, click: click)
+      clicks += 1
+      #expect(second.lastPathComponent == "Report, pages 1, 3, 7–9.pdf")
+      #expect(clicks == 15)
+
+      let texts = [first, second].map { file in
+        let copy = PDFDocument(url: file)
+        return (0..<(copy?.pageCount ?? 0)).map { copy?.page(at: $0)?.string?.prefix(6) ?? "" }
+      }
+      #expect(texts == [["Part 1", "Part 2", "Part 3"], ["Part 1", "Part 3", "Part 7", "Part 8", "Part 9"]])
+      #expect(hand.press("Done") && !model.gridIsOpen && model.picking == nil)
+      #expect(desk.pages.showTheSame(as: before) && !model.packet.canUndo && model.sentAt == nil)
+    }
+  }
+
+  @Test("Shift picks a row, a drag everything it goes over, and a press beside the pages lets go of nothing")
+  func pickingSeveral() async throws {
+    try await Desk.report(9, size: CGSize(width: 900, height: 600)) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      try self.begin(desk)
+      hand.click(try self.page(1, desk))
+      // What is held down is asked of the keyboard itself, which nobody touches here.
+      model.chooseInGrid(desk.pages[2].id, .extend)
+      #expect(self.picked(desk) == [1, 2, 3])
+      hand.settle(NSEvent.doubleClickInterval)
+      hand.click(try self.page(2, desk))
+      #expect(self.picked(desk) == [1, 3])
+      // The second half of a double click doesn't take back what the first one did.
+      hand.settle(NSEvent.doubleClickInterval)
+      hand.click(try self.page(2, desk), clicks: 2)
+      #expect(self.picked(desk) == [1, 2, 3])
+      let place = try self.page(1, desk)
+      let ground = CGPoint(x: 20, y: place.y)
+      hand.click(ground)
+      #expect(self.picked(desk) == [1, 2, 3])
+
+      // From the ground over two pages and back from one of them, and what was picked before stays.
+      #expect(hand.press("None") && self.picked(desk).isEmpty)
+      hand.click(try self.page(4, desk))
+      let second = try self.page(2, desk)
+      hand.mouse(.leftMouseDown, ground)
+      for x in stride(from: ground.x, through: second.x, by: 20) {
+        hand.mouse(.leftMouseDragged, CGPoint(x: x, y: second.y))
+        hand.settle(0.01)
+      }
+      #expect(self.picked(desk) == [1, 2, 4])
+      for x in stride(from: second.x, through: place.x, by: -20) {
+        hand.mouse(.leftMouseDragged, CGPoint(x: x, y: second.y))
+        hand.settle(0.01)
+      }
+      hand.mouse(.leftMouseUp, CGPoint(x: place.x, y: place.y))
+      hand.settle()
+      #expect(self.picked(desk) == [1, 4])
+
+      // At the edge the pages go on by themselves, and those that have scrolled away are picked as well.
+      hand.mouse(.leftMouseDown, CGPoint(x: 20, y: place.y))
+      for x in stride(from: CGFloat(20), through: 860, by: 30) {
+        hand.mouse(.leftMouseDragged, CGPoint(x: x, y: 535))
+        hand.settle(0.01)
+      }
+      hand.settle(2)
+      #expect(self.picked(desk) == Array(1...9))
+      // Escape puts back what was picked before the drag, and what is left of the drag does nothing.
+      hand.press(.escape)
+      #expect(self.picked(desk) == [1, 4] && model.picking != nil)
+      hand.mouse(.leftMouseDragged, CGPoint(x: 400, y: 500))
+      hand.mouse(.leftMouseUp, CGPoint(x: 400, y: 500))
+      hand.settle()
+      #expect(self.picked(desk) == [1, 4])
+      #expect(hand.press("All") && self.picked(desk) == Array(1...9))
+      #expect(!model.packet.canUndo, "nothing was moved")
+    }
+  }
+
+  /// Goes into the first or the second field. A click there would wait in the Mac's own text view for a button that is let
+  /// go of.
+  @MainActor
+  private func goInto(_ index: Int, _ desk: Desk) throws {
+    let stage = try #require(desk.hand.controller.stage)
+    let fields = stage.grid.keyPlaces.compactMap { $0 as? NSTextField }
+      .sorted { $0.convert($0.bounds, to: nil).minY > $1.convert($1.bounds, to: nil).minY }
+    try #require(fields.count == 2)
+    desk.hand.window.makeFirstResponder(fields[index])
+    desk.hand.settle(0.2)
+    #expect(desk.isInField)
+  }
+
+  @Test("The numbers go along with the clicks and can be typed in, and what can't be understood is said")
+  func typingNumbers() async throws {
+    try await Desk.report(9, size: Measure.openingWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      try self.begin(desk)
+      hand.click(try self.page(2, desk))
+      #expect(model.pickedNumbers == "2")
+      try self.goInto(0, desk)
+      hand.command("a")
+      #expect(self.picked(desk) == [2], "in the field that is about the letters")
+      hand.type("1-3, 7–")
+      #expect(self.picked(desk) == [1, 2, 3, 7, 8, 9] && model.pickedNumbers == "1-3, 7–")
+      hand.type("8, x")
+      #expect(self.picked(desk) == [1, 2, 3, 7, 8] && model.pickProblem == .unreadable("x"))
+      hand.press(.delete)
+      hand.type("12")
+      #expect(self.picked(desk) == [1, 2, 3, 7, 8] && model.pickProblem == .missing)
+      // Held down it deletes letters, and no pages.
+      hand.press(.delete)
+      hand.press(.delete, isHeld: true)
+      #expect(model.pickProblem == nil && desk.pages.count == 9)
+      hand.press(.enter)
+      hand.settle(0.2)
+      #expect(model.pickedNumbers == "1-3, 7-8" && !desk.isInField && hand.controller.stage?.isInGrid == true)
+      // A click counts for more than what was typed.
+      try self.goInto(0, desk)
+      hand.command("a")
+      hand.type("nothing")
+      #expect(self.picked(desk).isEmpty && model.pickProblem != nil)
+      hand.click(try self.page(5, desk))
+      hand.settle(0.2)
+      #expect(model.pickedNumbers == "5" && model.pickProblem == nil && !desk.isInField)
+
+      // The name follows the pages until somebody gives one.
+      #expect(model.nameOfPicked == "Report, page 5")
+      try self.goInto(1, desk)
+      hand.command("a")
+      hand.type("For Nora")
+      #expect(model.nameOfPicked == "For Nora")
+      hand.press(.escape)
+      hand.settle(0.2)
+      #expect(!desk.isInField && model.picking != nil, "first only out of the field")
+      hand.click(try self.page(6, desk))
+      #expect(model.nameOfPicked == "For Nora" && model.usualNameOfPicked == "Report, pages 5–6")
+      let file = try self.save(desk) { _ = hand.press($0) }
+      #expect(file.lastPathComponent == "For Nora.pdf" && model.picking?.said == "Saved: For Nora")
+      #expect(model.picking?.name == nil, "the next one is another one")
+      hand.press(.escape)
+      hand.settle(0.3)
+      #expect(!model.gridIsOpen && model.picking == nil && desk.isOnPaper)
+    }
+  }
+
+  @Test("With the keys pages are picked as they are chosen otherwise, and nothing changes the document")
+  func pickingByKeyboard() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let before = desk.pages
+      #expect(hand.choose("Pick Pages for a New PDF…"))
+      hand.settle(0.4)
+      #expect(hand.controller.stage?.isInGrid == true && !desk.isInField)
+      hand.key(" ", code: 49)
+      hand.press(.right)
+      hand.press(.right)
+      hand.press(.right, flags: .shift)
+      #expect(self.picked(desk) == [1, 2, 3, 4], "Shift begins where a page was picked last")
+      hand.key(" ", code: 49, isHeld: true)
+      hand.key(" ", code: 49)
+      #expect(self.picked(desk) == [1, 2, 3])
+      hand.command("a")
+      #expect(self.picked(desk) == [1, 2, 3, 4, 5] && model.selectedPages.isEmpty)
+
+      hand.press(.delete)
+      hand.command("\u{7F}")
+      hand.press(.right, flags: .option)
+      for name in [
+        "Turn Page Right", "Turn Page Left", "Move Page Up", "Move Page Down", "Leave Out Page", "Delete Page",
+        "Add Blank Page", "Save Page as PDF…", "Straighten",
+      ] {
+        #expect(!hand.choose(name), "\(name)")
+      }
+      let place = try self.page(2, desk)
+      #expect(hand.menu(at: place)?.items.isEmpty != false, "there is no menu that would change it")
+      #expect(desk.pages.showTheSame(as: before) && !model.packet.canUndo)
+
+      hand.press(.enter)
+      #expect(model.sheet == .lastLook(.working) && model.aim == .save && model.sendingOnly?.count == 5)
+      hand.press(.escape)
+      hand.settle(0.4)
+      #expect(model.sheet == nil && self.picked(desk).count == 5, "whoever goes back still has them")
+      hand.press(.escape)
+      #expect(!model.gridIsOpen)
+    }
+  }
+
+  @Test("While pages are picked, saving and sending are about them, from wherever they are asked for")
+  func everyWayOutIsAboutThePickedPages() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      try self.begin(desk)
+      // With none picked it is the document, as always.
+      hand.command("s")
+      #expect(hand.wait(20) { model.copyToSend?.pages.count == 5 })
+      hand.press(.escape)
+      hand.settle(0.4)
+      hand.click(try self.page(2, desk))
+      hand.click(try self.page(4, desk))
+      let ids = [desk.pages[1].id, desk.pages[3].id]
+      for way in ["Send a copy", "Save…", "Save as PDF…", "Send…"] {
+        hand.settle(NSEvent.doubleClickInterval)
+        #expect(hand.press(way))
+        #expect(hand.wait(20) { model.copyToSend?.pages.map(\.id) == ids }, "\(way)")
+        hand.press(.escape)
+        hand.settle(0.4)
+      }
+      hand.command("p")
+      #expect(hand.wait(20) { hand.printed.last?.pages.map(\.id) == ids })
+
+      // What was handed over is said where it began, and the document itself wasn't sent.
+      #expect(hand.press("Send…") && hand.wait(20) { model.copyToSend != nil })
+      #expect(hand.press("Send"))
+      let picker = try #require(hand.shared.last?.picker)
+      #expect(picker.file.lastPathComponent == "Report, pages 2, 4.pdf")
+      picker.sharingService(
+        NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}, didShareItems: [])
+      #expect(model.picking == Picking(said: "Sent: Report, pages 2, 4") && model.sentAt == nil)
+    }
+  }
+
+  @Test("A page that was left out can be picked, says so, and has its number in the whole document")
+  func pickingAPageLeftOut() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      model.holdBack([ids[2]])
+      try self.begin(desk)
+      #expect(model.gridPages.map(\.id) == ids)
+      hand.click(try self.page(3, desk))
+      hand.click(try self.page(4, desk))
+      #expect(model.pickedNumbers == "3-4" && model.nameOfPicked == "Report, pages 3–4")
+      let file = try self.save(desk) { _ = hand.press($0) }
+      let copy = try #require(PDFDocument(url: file))
+      #expect(copy.pageCount == 2 && copy.string?.contains("Part 3") == true)
+      #expect(model.heldPages.map(\.id) == [ids[2]], "it is still left out")
+      // What is undone under them isn't picked any more.
+      model.insertBlankPage(after: ids[4])
+      let new = desk.pages[4].id
+      model.gridIsOpen = true
+      model.beginPicking()
+      model.pickPages([ids[0], new])
+      model.undo()
+      #expect(model.picking?.pages == [ids[0]])
+    }
+  }
+
+  @Test("What is blacked out is gone from the new PDF, also on a page that was left out, and is looked for in it")
+  func pickingBlackPages() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      desk.take("b")
+      hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+      #expect(desk.marks().compactMap { $0.blackout?.text } == ["Nora Ellis,"])
+      model.holdBack([desk.pages[0].id])
+      try self.begin(desk)
+      hand.click(try self.page(1, desk))
+      let file = try self.save(desk) { _ = hand.press($0) }
+      let data = try Data(contentsOf: file)
+      let copy = try #require(PDFDocument(data: data))
+      #expect(copy.pageCount == 1 && copy.string?.contains("Nora") == false && copy.string?.contains("Ellis") == false)
+      #expect(copy.string?.isEmpty == false, "what isn't covered can still be found")
+      #expect(data.range(of: Data("Nora Ellis".utf8)) == nil)
+
+      // The name stands on page 2 as well, where nobody covered it. That is said before the PDF goes anywhere.
+      hand.click(try self.page(2, desk))
+      #expect(hand.press("Save as PDF…"))
+      #expect(hand.wait(40) { model.sheet != .lastLook(.working) })
+      guard case .lastLook(.attention(let rows, let message, true)) = model.sheet else {
+        return #expect(Bool(false), "\(model.sheet as Any)")
+      }
+      #expect(message.contains("page 2 still says it") && rows.contains { $0.label == "Also written" })
+      #expect(rows.first == LookRow("Pages", "1 of 3") && !rows.contains { $0.label == "Left out" })
+    }
+  }
+
+  @Test("The last look of the whole document names what is blacked out and which pages are left out")
+  func lastLookNamesPagesLeftOut() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      @MainActor func rows() -> [LookRow] {
+        model.send(aim: .save)
+        let lines = model.lookLines
+        #expect(hand.wait(40) { model.sheet != .lastLook(.working) })
+        defer { model.closeSheet() }
+        guard case .lastLook(.ready(let rows)) = model.sheet else { return [] }
+        #expect(rows.count == lines, "nothing moves when they come")
+        return rows
+      }
+      #expect(rows().contains(LookRow("Blacked out", "Nothing")) && !rows().contains { $0.label == "Left out" })
+      model.holdBack([desk.pages[3].id])
+      #expect(rows().contains(LookRow("Left out", "Page 4")))
+      model.holdBack([desk.pages[0].id])
+      #expect(rows().contains(LookRow("Left out", "Pages 1 and 4")))
+    }
+  }
+
+  @Test("A tool leaves the pages that are picked, the one that was in hand goes on, and so does a second press")
+  func leavingThePicking() async throws {
+    try await Desk.report(3) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      desk.take("d")
+      try self.begin(desk)
+      #expect(model.litPlace == .pickPages && model.litTool == .draw)
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Draw") && model.picking == nil && !model.gridIsOpen && model.litPlace == .tool(.draw))
+      hand.settle(NSEvent.doubleClickInterval)
+      try self.begin(desk)
+      hand.settle(NSEvent.doubleClickInterval)
+      #expect(hand.press("Pick pages") && !model.gridIsOpen && model.litTool == .draw)
+      hand.settle(NSEvent.doubleClickInterval)
+      try self.begin(desk)
+      #expect(hand.press("Select") && !model.gridIsOpen && model.litTool == .select)
+      hand.settle(NSEvent.doubleClickInterval)
+      try self.begin(desk)
+      #expect(hand.press("Numbers") && !model.gridIsOpen && model.labels != nil)
+      // Find and everything else that is about the paper does the same.
+      hand.settle(NSEvent.doubleClickInterval)
+      try self.begin(desk)
+      #expect(model.labels == nil)
+      hand.command("f")
+      #expect(model.picking == nil && !model.gridIsOpen)
+    }
+  }
+
+  @Test("Pages that are picked are found by name, and say that they are")
+  func pickingByName() async throws {
+    try await Desk.report(3) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      model.holdBack([desk.pages[1].id])
+      try self.begin(desk)
+      for name in ["All", "None", "Done", "Save as PDF…", "Send…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
+      #expect(hand.frame(of: "Turn") == nil && !hand.perform("Move down", on: "Page 1"))
+      #expect(hand.press("Page 2"))
+      #expect(self.picked(desk) == [2])
+    }
+  }
+}

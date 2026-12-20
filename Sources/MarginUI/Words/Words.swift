@@ -16,6 +16,7 @@ public struct Words: Sendable {
   public var hiding: Hiding
   public var labels: Labels
   public var splitting: Splitting
+  public var picking: Picking
   public var comparing: Comparing
   public var signature: Signature
   public var password: Password
@@ -65,8 +66,8 @@ public struct Words: Sendable {
     public var turnLeft: @Sendable (_ count: Int) -> String
     public var moveUp: @Sendable (_ count: Int) -> String
     public var moveDown: @Sendable (_ count: Int) -> String
-    public var holdBack: @Sendable (_ count: Int) -> String
-    /// For good, and not to where pages stay.
+    public var leaveOut: @Sendable (_ count: Int) -> String
+    /// For good, and not to where the pages lie that are left out.
     public var deletePages: @Sendable (_ count: Int) -> String
     public var addBlankPage: String
     public var insertPages: String
@@ -87,6 +88,7 @@ public struct Words: Sendable {
     public var join: String
     public var joinButton: String
     public var findPrivate: String
+    public var pickPages: String
     public var pageNumbers: String
     public var watermark: String
     public var addBookmark: String
@@ -129,6 +131,10 @@ public struct Words: Sendable {
     public var about: @Sendable (_ tool: ToolbarTool) -> String
     /// The button among the tools that is none.
     public var aboutYours: String
+    /// And of those at the end.
+    public var aboutPicking: String
+    public var aboutNumbers: String
+    public var aboutWatermark: String
     public var pages: Page
     public var margin: Page
     public var sending: Page
@@ -306,6 +312,8 @@ public struct Words: Sendable {
 
   public struct Tools: Sendable {
     public var tools: String
+    /// Opens the list of those that there is no room for.
+    public var further: String
     /// Under their signs, so they are short.
     public var names: @Sendable (_ tool: ToolbarTool) -> String
     /// What to do with the one in hand.
@@ -406,16 +414,19 @@ public struct Words: Sendable {
     // The signs on a page and the buttons under all of them. The short ones are written under the buttons.
     public var turn: String
     public var delete: String
-    public var cropShort: String
     public var more: String
     public var turnThese: @Sendable (_ count: Int) -> String
-    public var holdThese: @Sendable (_ count: Int) -> String
+    public var leaveOutThese: @Sendable (_ count: Int) -> String
+    /// What that means, for the tooltip.
+    public var leaveOutHelp: @Sendable (_ count: Int) -> String
     public var deleteThese: @Sendable (_ count: Int) -> String
     /// The same for VoiceOver, with the number of the only page it is about.
     public var onPage: @Sendable (_ what: String, _ number: Int) -> String
     /// Where the pages lie that aren't in the copy.
-    public var staysHere: String
-    public var staysHereHint: String
+    public var leftOut: String
+    /// Under that while none is there, and while some are.
+    public var leftOutHint: String
+    public var leftOutNote: String
   }
 
   public struct Margin: Sendable {
@@ -448,10 +459,13 @@ public struct Words: Sendable {
     public var nextHint: String
     /// The same, when there is only one.
     public var oneHint: String
+    /// What is blacked out and how many pages are left out, as a sentence. Nil if nothing is.
     public var held: @Sendable (_ details: Int, _ pages: Int) -> String?
+    /// The same as a label, in a list of documents.
+    public var heldInShort: @Sendable (_ details: Int, _ pages: Int) -> String?
     /// The same while some of the details were found by the app. It stays for as long as they are covered.
     public var heldAndFound: @Sendable (_ details: Int, _ pages: Int) -> String
-    /// A page that is held back and has no words to call it by.
+    /// A page that is left out and has no words to call it by.
     public var heldPage: String
     public var ready: String
     /// With Fill in in hand, while pages are still looked through, and when nothing was found on any.
@@ -464,7 +478,8 @@ public struct Words: Sendable {
     public var further: @Sendable (_ place: String?) -> String
     public var waiting: String
     public var beingFilled: String
-    public var heldBack: String
+    public var blackedOut: String
+    public var leftOut: String
     public var goHint: String
     /// Says that nothing belongs in a blank.
     public var ignore: String
@@ -561,8 +576,38 @@ public struct Words: Sendable {
     public var noneMeans: String
   }
 
+  /// Some pages become a PDF of their own.
+  public struct Picking: Sendable {
+    /// In the toolbar, with what it is for, and what to do then.
+    public var tool: String
+    public var toolHelp: String
+    public var hint: String
+    public var question: String
+    /// Of the field with their numbers.
+    public var numbers: String
+    public var numbersHint: String
+    public var problem: @Sendable (PickedNumbers.Problem, _ count: Int) -> String
+    public var all: String
+    public var none: String
+    /// How many are picked, also when there are none.
+    public var count: @Sendable (_ count: Int) -> String
+    public var name: String
+    public var save: String
+    public var send: String
+    public var saved: @Sendable (_ name: String) -> String
+    public var sent: @Sendable (_ name: String) -> String
+    /// Under a page that isn't in the copy otherwise.
+    public var leftOut: @Sendable (_ number: Int) -> String
+    /// Of a page, for VoiceOver.
+    public var picked: String
+  }
+
   public struct Labels: Sendable {
     public var numbers: String
+    /// In the toolbar, where there is room for one word.
+    public var numbersTool: String
+    public var numbersHelp: String
+    public var watermarkHelp: String
     public var watermark: String
     public var usualWord: String
     public var word: String
@@ -629,6 +674,10 @@ public struct Words: Sendable {
     public var tryAgain: String
     public var goBack: String
     public var needsLook: String
+    /// The rows about what isn't in the copy.
+    public var blackedOut: String
+    public var details: @Sendable (_ count: Int) -> String
+    public var leftOut: String
     /// The name of the row for words that are blacked out in one place and stand in another.
     public var alsoWritten: String
     /// - Parameter text: Nil if it is about several.

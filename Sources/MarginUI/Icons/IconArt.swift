@@ -3,11 +3,12 @@ import CoreGraphics
 /// The pictures on the controls, drawn on a 24 by 24 square.
 public enum IconArt: String, CaseIterable, Sendable {
   case select, fill, text, sign, date, yours, note, shapes, stamp, editText, whiteOut, blackOut, findPrivate
+  case pickPages, numbers, watermark, further
   case undo, redo, print, pagesSide, marginSide
   case find, magnifier, previous, next, close, plus, minus, done
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
-  case pages, glance, turn, crop, delete, holdBack, putBack
+  case pages, glance, turn, crop, delete, leaveOut, putBack
   case line, star, hexagon, bubble, more
 
   /// One line of an icon, and how it is drawn.
@@ -61,6 +62,22 @@ public enum IconArt: String, CaseIterable, Sendable {
           data: ["M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 16.5c.7-2 2.2-3 4-3s3.3 1 4 3"],
           ellipse: CGRect(x: 9.7, y: 8.2, width: 4.6, height: 4.6))
       ]
+    // A page with a tick at its corner.
+    case .pickPages:
+      [
+        Line(
+          data: ["M17 8.6V3.5H4.5v16h4.6", "m13.4 16.2 1.9 1.9 3.3-3.8"],
+          ellipse: CGRect(x: 10.4, y: 10.4, width: 11.2, height: 11.2))
+      ]
+    case .numbers:
+      [Line(data: ["M10.4 10.2 12.2 9v6.4M10.2 15.4h3.8"], rect: CGRect(x: 5.5, y: 3.5, width: 13, height: 17))]
+    case .watermark:
+      [
+        Line(
+          data: ["M12 7.8c1.9 2.2 2.9 3.7 2.9 5.2 0 1.7-1.3 2.9-2.9 2.9S9.1 14.7 9.1 13c0-1.5 1-3 2.9-5.2z"],
+          rect: CGRect(x: 5.5, y: 3.5, width: 13, height: 17))
+      ]
+    case .further: [Line(data: ["m6 6.5 5.5 5.5L6 17.5M12.5 6.5 18 12l-5.5 5.5"])]
     case .undo: [Line(data: ["M8 5 3.5 9.5 8 14M4 9.5h10c3 0 5.5 2.5 5.5 5.5s-2.5 5.5-5.5 5.5h-3"])]
     case .redo: [Line(data: ["m16 5 4.5 4.5L16 14M20 9.5H10C7 9.5 4.5 12 4.5 15S7 20.5 10 20.5h3"])]
     case .print: [Line(data: ["M7 8.5V4h10v4.5M7 16.5H4v-8h16v8h-3M7 13.5h10V20H7z"])]
@@ -103,7 +120,8 @@ public enum IconArt: String, CaseIterable, Sendable {
       ]
     case .crop: [Line(data: ["M7 3v14h14M3 7h14v14"])]
     case .delete: [Line(data: ["M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"])]
-    case .holdBack: [Line(data: ["M4 13v6h16v-6M12 4v10M8 10.5l4 4 4-4"])]
+    // A page with a line through its corner.
+    case .leaveOut: [Line(data: ["M8.5 22.5 22 9"], rect: CGRect(x: 4.5, y: 3.5, width: 13, height: 17))]
     case .putBack: [Line(data: ["M10 5 3.5 11.5 10 18M4 11.5h16"])]
     case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]
     // The same glass as Find, with a plus in the middle of it.

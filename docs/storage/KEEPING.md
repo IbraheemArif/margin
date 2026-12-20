@@ -45,9 +45,9 @@ While a window is open, its file can be replaced too. The app remembers the numb
 
 ### Pages
 
-A page is known again in another version by its **likeness**: 16 bytes made from its size and its letters, and if it has fewer than a hundred of those also from how it looks in squares of eight greys, sixteen along its longer side. A page without words on which there is next to nothing, such as an empty one, has no likeness, because it looks like any other. Pages with the same likeness go together, first those that are still in order and then those that were moved. Whatever is left is paired by its place between them, and that is a guess. So the app names every page that is held back or has black on it and was only guessed, or that looks like another one of its document. If such a page has no place any more, it says that too, because what was on it may be on a new page.
+A page is known again in another version by its **likeness**: 16 bytes made from its size and its letters, and if it has fewer than a hundred of those also from how it looks in squares of eight greys, sixteen along its longer side. A page without words on which there is next to nothing, such as an empty one, has no likeness, because it looks like any other. Pages with the same likeness go together, first those that are still in order and then those that were moved. Whatever is left is paired by its place between them, and that is a guess. So the app names every page that is left out or has black on it and was only guessed, or that looks like another one of its document. If such a page has no place any more, it says that too, because what was on it may be on a new page.
 
-As long as there is an old page that wasn't found, no new one counts as new. Otherwise a page that was held back and changed a little could come back as one nobody has seen, and be sent.
+As long as there is an old page that wasn't found, no new one counts as new. Otherwise a page that was left out and changed a little could come back as one nobody has seen, and be sent.
 
 The likenesses are read in the background after a document is opened, and are kept with its state. If the app quits before that, the pages of that version are only known by their numbers.
 
@@ -70,7 +70,7 @@ The copy notes what it was begun with (`continues`). While both lie in the same 
 
 **Work that may be older** than the last there was looks like any other, so the store says which it is (`Document.mayBeOlder`, see [PROTECTION.md](PROTECTION.md)). The message when it is opened says so, before anything else there is to say. It is said for a PDF that was only read as well: the state in which something was blacked out may be the one that is missing. The state keeps that mark until something is changed in it, also when only the place where someone was reading is saved.
 
-**An added file that is lost** takes only its own pages with it. Nothing of them can be sent, so nothing goes out that was held back on them. Everything else that is wrong with a state still stops all of it, because a black area could be missing.
+**An added file that is lost** takes only its own pages with it. Nothing of them can be sent, so nothing goes out that was blacked out on them. Everything else that is wrong with a state still stops all of it, because a black area could be missing.
 
 ## Forgetting
 

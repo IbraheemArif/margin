@@ -148,7 +148,7 @@ struct Stages {
   var recents: [RecentDocument] {
     [
       RecentDocument(id: "lease", name: "Rental agreement", status: "One thing left", image: leaseRecent),
-      RecentDocument(id: "statement", name: "Statement", status: "Two details held back", image: statement),
+      RecentDocument(id: "statement", name: "Statement", status: "Two details blacked out", image: statement),
       RecentDocument(id: "invoice", name: "Invoice", status: "Sent on Tuesday", image: invoice),
     ]
   }
@@ -162,7 +162,7 @@ struct Stages {
 
   static let rows = [
     LookRow("Pages", "2 of 3"), LookRow("Signed", "Page 2"), LookRow("Blanks left", "None"),
-    LookRow("Hidden text", "None"), LookRow("Held back", "2 details, 1 page"),
+    LookRow("Hidden text", "None"), LookRow("Blacked out", "2 details"), LookRow("Left out", "Page 3"),
     LookRow("Size", "247 KB, fits in an email"),
   ]
 
@@ -197,7 +197,7 @@ struct Stages {
       name: "Application for a residential tenancy at 14 Alder Lane, Apartment 3, with both references and the annex "
         + "on heating, second signed version.pdf")
     stage.head = MarginHead(
-      title: Words.current.margin.leftToFill(27), detail: "Two details and fourteen pages are held back.")
+      title: Words.current.margin.leftToFill(27), detail: "Two details blacked out, fourteen pages left out.")
     stage.notes = [
       note(
         "city", .suggestion("Newcastle upon Tyne and Wear, Northumberland"),
@@ -234,7 +234,7 @@ struct Stages {
     var recents = self.recents
     recents[0].name = "Application for a residential tenancy, second signed version"
     recents[1].name = "Statement of account, January to December"
-    recents[1].status = "Twelve details and two pages held back"
+    recents[1].status = "Twelve details blacked out, two pages left out"
     recents[2].name = "Invoice for strings and the recital on 30 December"
     recents[2].aspect = 612.0 / 792
     return recents

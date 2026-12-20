@@ -249,7 +249,7 @@ extension WindowTests {
       #expect(desk.model.find.text.isEmpty && desk.model.find.isOpen)
       #expect(desk.pages.map(\.id) == pages)
       // The menu still offers them to someone who opens it with the pointer.
-      let item = try #require(desk.hand.menuItems.first { $0.title == "Hold Back Page" })
+      let item = try #require(desk.hand.menuItems.first { $0.title == "Leave Out Page" })
       #expect(desk.hand.isEnabled(item))
       desk.hand.press(.escape)
       desk.hand.settle(0.3)

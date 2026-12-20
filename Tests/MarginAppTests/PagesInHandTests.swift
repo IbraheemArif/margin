@@ -84,7 +84,7 @@ extension WindowTests {
       #expect(desk.model.currentPage == ids[5])
       // The last one has none after it.
       desk.model.go(to: ids[7])
-      desk.hand.choose("Hold Back Page")
+      desk.hand.choose("Leave Out Page")
       #expect(desk.model.currentPage == ids[6])
     }
   }
@@ -128,26 +128,26 @@ extension WindowTests {
         return item?.title
       }
       typealias Window = DocumentWindowController
-      #expect(title(#selector(Window.holdBackPages(_:))) == "Hold Back Page")
+      #expect(title(#selector(Window.holdBackPages(_:))) == "Leave Out Page")
       desk.model.select(pages: Set(desk.pages.prefix(3).map(\.id)))
-      #expect(title(#selector(Window.holdBackPages(_:))) == "Hold Back 3 Pages")
+      #expect(title(#selector(Window.holdBackPages(_:))) == "Leave Out 3 Pages")
       #expect(title(#selector(Window.turnRight(_:))) == "Turn 3 Pages Right")
       #expect(title(#selector(Window.savePages(_:))) == "Save 3 Pages as PDF…")
       // The menus under the pointer say the same.
       let chosen = self.menu(of: 3, desk)
       for name in [
-        "Turn 3 Pages Right", "Turn 3 Pages Left", "Hold Back 3 Pages", "Save 3 Pages as PDF…",
+        "Turn 3 Pages Right", "Turn 3 Pages Left", "Leave Out 3 Pages", "Save 3 Pages as PDF…",
       ] { #expect(Hand.frame(of: name, in: chosen) != nil, "\(name)") }
       let one = self.menu(of: 1, desk)
-      for name in ["Turn Page Right", "Turn Page Left", "Hold Back Page", "Save Page as PDF…"] {
+      for name in ["Turn Page Right", "Turn Page Left", "Leave Out Page", "Save Page as PDF…"] {
         #expect(Hand.frame(of: name, in: one) != nil, "\(name)")
       }
       #expect(
         desk.hand.menu(at: desk.hand.onPage(0, 300, 500))?.items.map(\.title).suffix(5)
-          == ["Turn Page Right", "Turn Page Left", "Hold Back Page", "Delete Page", "Add Blank Page"])
+          == ["Turn Page Right", "Turn Page Left", "Leave Out Page", "Delete Page", "Add Blank Page"])
       #expect(desk.model.packet.undoName == nil)
       desk.hand.press(.delete, flags: .command)
-      #expect(desk.pages.count == 3 && desk.model.packet.undoName == "Hold Back Pages")
+      #expect(desk.pages.count == 3 && desk.model.packet.undoName == "Leave Out Pages")
       #expect(title(#selector(Window.turnLeft(_:))) == "Turn Page Left")
     }
   }

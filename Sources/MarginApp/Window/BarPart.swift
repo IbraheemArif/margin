@@ -72,13 +72,11 @@ struct ToolbarPart: View {
       if let model = state.model, let measure = state.toolbar {
         let told = model.toldTool
         Toolbar(
-          measure, lit: model.litTool, yoursIsOpen: model.yoursIsOpen, hint: hint(for: model),
-          hasOptions: isAsked(model) || ToolOptionsRow.isFor(told)
-        ) { tool in
+          measure, lit: model.litPlace, yoursIsOpen: model.yoursIsOpen, hint: hint(for: model),
+          hasOptions: model.picking == nil && (isAsked(model) || ToolOptionsRow.isFor(told))
+        ) { place in
           // A second press puts it down again, but not the second one of a double click.
-          if !press.isSecond(on: tool) { model.press(tool) }
-        } onYours: {
-          if !press.isSecond(on: ToolbarPlace.yours) { model.switchYours() }
+          if !press.isSecond(on: place) { model.press(place) }
         } options: {
           options(told, model)
         }
@@ -94,6 +92,7 @@ struct ToolbarPart: View {
   }
 
   private func hint(for model: DocumentModel) -> String? {
+    if model.picking != nil { return Words.current.picking.hint }
     if model.cropping != nil || model.labels != nil || model.hiding?.progress != nil { return nil }
     return Words.current.tools.hints(model.litTool)
   }

@@ -216,7 +216,7 @@ extension WindowTests {
       let sent = second.model.packet.pages.compactMap { $0.source?.index }
       let said = self.wholeMessage(second)
       print("SECOND \(scan): sent \(sent), said \(said)")
-      #expect(!sent.contains(2) || said.contains("held back"), "The secret one is sent: \(sent). \(said)")
+      #expect(!sent.contains(2) || said.contains("left out"), "The secret one is sent: \(sent). \(said)")
     }
   }
 
@@ -247,7 +247,7 @@ extension WindowTests {
       let said = self.wholeMessage(second)
       print("SECOND held \(isHeld): sent \(sent), black \(second.model.heldDetailCount), said \(said)")
       #expect(
-        !sent.contains(0) || said.contains("held back") || said.contains("black"),
+        !sent.contains(0) || said.contains("left out") || said.contains("black"),
         "It is sent: \(sent), and all that is said is: \(said)")
     }
   }
@@ -724,7 +724,7 @@ extension WindowTests {
       #expect(third.hand.wait { third.model.message != nil })
       let said = self.wholeMessage(third)
       print("SECOND from before: \(said)")
-      #expect(said.contains("page 1") && said.contains("age 2 is held back"), "\(said)")
+      #expect(said.contains("page 1") && said.contains("age 2 is left out"), "\(said)")
       #expect(third.model.heldDetailCount == 1 && third.model.heldPageCount == 1)
     }
   }

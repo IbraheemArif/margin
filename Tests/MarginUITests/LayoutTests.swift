@@ -54,12 +54,19 @@ struct LayoutTests {
     ])
   func pageNames(pages: [Int], name: String) {
     let words = Words.english.look
-    #expect(words.part("Lease", pages) == "Lease, \(name)")
     #expect(words.alsoWrittenMessage("X", pages).hasPrefix("“X” is blacked out, but \(name) still say"))
-    #expect(words.part("Lease", []) == "Lease")
     let parts = name.replacingOccurrences(of: "page", with: "part")
     #expect(Words.english.splitting.stillSays(pages) == "A word you blacked out can still be read in \(parts).")
   }
+
+  @Test(
+    "A PDF of some pages has their numbers in its name, as short as they go",
+    arguments: [
+      ([], "Lease"), ([2], "Lease, page 2"), ([1, 2, 3], "Lease, pages 1–3"),
+      ([7, 1, 9, 3, 8], "Lease, pages 1, 3, 7–9"),
+      ([1, 3, 5, 7, 9, 11, 13], "Lease, 7 pages"),
+    ])
+  func namesOfParts(pages: [Int], name: String) { #expect(Words.english.look.part("Lease", pages) == name) }
 
   @Test("Keys are read in words")
   func keys() {
@@ -181,11 +188,14 @@ struct LayoutTests {
     #expect(words.leftToFill(1) == "One thing left")
     #expect(words.leftToFill(0) == "Ready to send")
     #expect(words.leftToFill(40) == "40 left to fill")
-    #expect(words.held(2, 1) == "Two details and a page are held back.")
-    #expect(words.held(0, 1) == "A page is held back.")
-    #expect(words.held(1, 0) == "One detail is held back.")
-    #expect(words.held(0, 3) == "Three pages are held back.")
-    #expect(words.held(0, 0) == nil)
+    #expect(words.held(2, 1) == "Two details blacked out, a page left out.")
+    #expect(words.held(0, 1) == "A page is left out.")
+    #expect(words.held(1, 0) == "One detail is blacked out.")
+    #expect(words.held(0, 3) == "Three pages are left out.")
+    #expect(words.held(0, 0) == nil && words.heldInShort(0, 0) == nil)
+    #expect(words.heldInShort(1, 0) == "One detail blacked out" && words.heldInShort(0, 1) == "A page left out")
+    #expect(words.heldAndFound(1, 0) == "1 detail blacked out. Read it again.")
+    #expect(words.heldAndFound(3, 2) == "3 blacked out, 2 pages left out. Read it again.")
     #expect(words.below(3) == "3 more below")
     #expect(words.further("page 2") == "Further down, page 2")
   }
@@ -240,12 +250,37 @@ struct LayoutTests {
 
   @Test("The toolbar has all tools in the order of the work, with the saved things beside what needs them")
   func places() {
-    #expect(ToolbarPlace.all.count == 15 && Set(ToolbarPlace.all).count == 15)
-    #expect(ToolbarPlace.all.filter { $0 != .yours } == ToolbarTool.allCases.map(ToolbarPlace.tool))
+    #expect(ToolbarPlace.all.count == 18 && Set(ToolbarPlace.all).count == 18)
+    #expect(ToolbarPlace.all.dropLast(3).filter { $0 != .yours } == ToolbarTool.allCases.map(ToolbarPlace.tool))
+    #expect(ToolbarPlace.groups.last == [.pickPages, .numbers, .watermark])
     #expect(ToolbarPlace.groups[1].last == .yours)
     #expect(ToolbarPlace.tool(.date).next(1) == .yours && ToolbarPlace.yours.next(1) == .tool(.highlight))
     #expect(ToolbarPlace.tool(.select).next(-1) == .tool(.select), "it ends there")
-    #expect(ToolbarPlace.tool(.fill).next(99) == .tool(.findPrivate))
+    #expect(ToolbarPlace.tool(.fill).next(99) == .watermark)
+  }
+
+  @MainActor
+  @Test("What there is no room for goes into a list, the last one first, and never one of the other fifteen")
+  func listOfTools() {
+    var known = 3
+    for width in stride(from: CGFloat(1600), through: 900, by: -10) {
+      for scale in [1, 1.45] {
+        let measure = ToolbarMeasure(window: CGSize(width: width, height: 700), textScale: scale)
+        let shown = measure.groups.flatMap { $0 }
+        #expect(Array(shown.prefix(15)) == Array(ToolbarPlace.all.prefix(15)), "\(width)")
+        #expect(shown.filter { $0 != .further } + measure.further == ToolbarPlace.all, "\(width)")
+        #expect(shown.contains(.further) == !measure.further.isEmpty)
+        if scale == 1 {
+          #expect(3 - measure.further.count <= known, "\(width): less room, and more of them")
+          known = 3 - measure.further.count
+          #expect(measure.fontSize == 11.5, "\(width): the names stay as they are")
+        }
+      }
+    }
+    #expect(ToolbarMeasure(window: Measure.openingWindow).further.isEmpty)
+    #expect(!ToolbarMeasure(window: Measure.smallestWindow).further.isEmpty)
+    let shown = ToolbarMeasure(window: Measure.smallestWindow).groups.flatMap { $0 }
+    #expect(ToolbarPlace.tool(.select).next(99, among: shown) == .further)
   }
 
   @MainActor

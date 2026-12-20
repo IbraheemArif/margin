@@ -134,7 +134,7 @@ extension WindowTests {
       #expect(
         keys.contains(HelpKey("Move Page Up", "⌥⌘↑")) && keys.contains(HelpKey("Highlight", "⇧⌘H")))
       #expect(
-        keys.contains(HelpKey("Hold Back Page", "⌘⌫")) && keys.contains(HelpKey("Use Suggestion", "⌘↩")))
+        keys.contains(HelpKey("Leave Out Page", "⌘⌫")) && keys.contains(HelpKey("Use Suggestion", "⌘↩")))
       #expect(keys.allSatisfy { key in !key.key.unicodeScalars.contains { $0.value >= 0xF700 } })
       let window = Guide.shared.makeHelp(for: menu)
       #expect(window.contentView?.fittingSize != .zero && !window.isVisible)

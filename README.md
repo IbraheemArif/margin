@@ -18,7 +18,8 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 - **Find** words, and see every place in a list. Scans are read too, on your Mac, so you can search, select and copy from them. A crooked one is straightened with one click.
 - **Draw and type** on the page: pens, a highlighter that takes whole words, lines, arrows, shapes, stamps, page numbers and a watermark. What you type takes the font, size and ink of the print around it.
 - **Change printed words.** Press *Edit text*, click the line, and type. The old words are gone from the copy.
-- **Pages.** Turn, hold back or delete one with the signs on its preview, drag it to another place, crop it, or add pages from other PDFs and from photos. What you drag to *Stays here* isn't in the copy. Join files, or split one by chapter, by size or every few pages.
+- **Pages.** Turn, leave out or delete one with the signs on its preview, drag it to another place, crop it, or add pages from other PDFs and from photos. A page that is left out stays in your document, but isn't in the copy you send. Join files, or split one by chapter, by size or every few pages.
+- **Pick pages** for a PDF of their own: click the ones you want, or type *1-3, 7-9*, and save or send them. Then pick others for somebody else.
 - **Compare** two versions, with what changed listed in the margin. **Copy a table** as a table.
 
 **For forms**

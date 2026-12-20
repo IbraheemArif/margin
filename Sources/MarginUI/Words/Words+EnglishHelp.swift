@@ -42,24 +42,31 @@ extension Words {
     aboutYours:
       "Opens what you saved: your details, signatures, today’s date and stamps. Drag one onto the page, or click "
       + "it and then the place.",
+    aboutPicking:
+      "Shows all pages. Click the ones you want, and save or send them as a PDF of their own. Afterwards you can pick "
+      + "others for the next one. Your document stays as it is.",
+    aboutNumbers: "Puts a number on every page, in the place and the style you choose.",
+    aboutWatermark: "Puts a word such as DRAFT, or a name, pale across every page or only one.",
     pages: Help.Page(
       name: "Pages", title: "The pages.",
       explanation: "They stand at the left. Click one to go there, and drag one to move it.",
       parts: [
         Help.Part(
-          name: "Turn, hold back, delete",
+          name: "Turn, leave out, delete",
           text: "Point at a page, and its three signs are there. ⌘ and a click chooses several. Undo brings everything "
             + "back."),
         Help.Part(
           name: "Add pages",
           text: "Press Add under the last page, or drag a PDF or a photo between two pages."),
         Help.Part(
-          name: "Stays here",
-          text: "Drag a page to this place, and it isn’t in the copy. Drag it back whenever you like."),
+          name: "Leaving a page out",
+          text:
+            "Press Leave out, or drag a page to the place under the others: it stays in your document, but isn’t in "
+            + "the copy you send. Put back, or a drag, brings it back whenever you like."),
         Help.Part(
           name: "Crop and more",
-          text: "At the foot are Turn, Delete and Crop. Under More you can straighten a scan, add page numbers or a "
-            + "watermark, and split the file."),
+          text: "At the foot are Turn, Delete and Leave out. Under More you can crop a page, straighten a scan, add an "
+            + "empty page and split the file."),
         Help.Part(
           name: "More room for the page",
           text: "The first sign in the title bar hides the pages, and the one beside Print hides the margin."),
@@ -148,7 +155,7 @@ extension Words {
         [
           HelpKey("Choose a row of pages", "⇧ click"), HelpKey("Choose one more, or let go of it", "⌘ click"),
           HelpKey("Go from page to page", "↑ ↓"), HelpKey("Choose them on the way", "⇧ ↑ ↓"),
-          HelpKey("Move pages", "⌥ ↑ ↓"), HelpKey("Hold back", "⌫"),
+          HelpKey("Move pages", "⌥ ↑ ↓"), HelpKey("Leave out", "⌫"),
         ]),
       HelpKeyGroup(
         "Moving about",

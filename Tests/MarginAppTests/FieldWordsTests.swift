@@ -19,7 +19,7 @@ extension WindowTests {
       let count = try #require(model.hiding?.covered.count)
       model.hideWhatWasFound()
       #expect(model.marginIsOpen && model.message == nil)
-      #expect(model.head.detail == "\(count) details held back. Read it again.")
+      #expect(model.head.detail == "\(count) details blacked out. Read it again.")
       model.undo()
       // Where the margin is closed a message says it.
       model.beginHiding()

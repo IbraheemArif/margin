@@ -24,7 +24,7 @@ extension DocumentModel {
     if let page { go(to: page) }
   }
 
-  /// Escape there: first it lets go of the pages that are chosen.
+  /// Escape there: first it lets go of the pages that are chosen. Pages that are picked for a new PDF have *None* for that.
   func escapeGrid() {
     if selectedPages.isEmpty { gridIsOpen = false } else { select(pages: []) }
   }
@@ -34,6 +34,10 @@ extension DocumentModel {
 
   /// Chooses a page, or a row of them. The keys go on from there.
   func chooseInGrid(_ id: Page.ID, _ click: PageSelection.Click) {
+    if picking != nil {
+      gridHand.page = id
+      return pickPage(id, isRow: click == .extend)
+    }
     let start = (selectedPages.isEmpty ? nil : gridHand.anchor) ?? gridHand.page ?? currentPage
     select(
       pages: PageSelection.clicked(
@@ -45,10 +49,11 @@ extension DocumentModel {
   /// - Parameter columns: How many pages lie side by side.
   func pressInGrid(_ key: PageKey, columns: Int) {
     gridHand.isSeen = true
-    let pages = packet.pages.map(\.id)
+    let pages = gridPages.map(\.id)
     switch key {
-    case .all: select(pages: Set(pages))
-    case .move(let step): moveChosenPages(by: step)
+    case .all: if picking == nil { select(pages: Set(pages)) } else { pickAll() }
+    // The document stays as it is while pages are picked.
+    case .move(let step): if picking == nil { moveChosenPages(by: step) }
     case .go(let step), .extend(let step):
       guard let here = gridHand.page.flatMap({ pages.firstIndex(of: $0) }) else { return }
       var next = here + step

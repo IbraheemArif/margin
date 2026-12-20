@@ -567,7 +567,7 @@ struct LastLookTests {
     let mismatch = CopyMismatch([.heldText("555-0104", page: 2), .links(1), .bookmarks])
     #expect(
       mismatch.localizedDescription
-        == "“555-0104” is blacked out, but it is still in the text of page 2. 2 more things were wrong. Cover it there too, or hold that page back."
+        == "“555-0104” is blacked out, but it is still in the text of page 2. 2 more things were wrong. Cover it there too, or leave that page out."
     )
     #expect(
       CopyMismatch([.notBlack(page: 1)]).localizedDescription

@@ -58,11 +58,10 @@ public struct PagesFoot: View {
 
   private let size: PagesSize
   private let count: Int
-  private let canCrop: Bool
-  private let canDelete: Bool
+  private let canGo: Bool
   private let onTurn: () -> Void
   private let onDelete: () -> Void
-  private let onCrop: () -> Void
+  private let onLeaveOut: () -> Void
   private let more: () -> [[Entry]]
 
   @State private var menu = MenuAnchor()
@@ -71,18 +70,18 @@ public struct PagesFoot: View {
 
   /// - Parameters:
   ///   - count: How many pages it is about.
+  ///   - canGo: Whether any would be left for the copy without them.
   ///   - more: What else can be done now, in groups. It is asked when the menu opens.
   public init(
-    size: PagesSize, count: Int, canCrop: Bool, canDelete: Bool, onTurn: @escaping () -> Void,
-    onDelete: @escaping () -> Void, onCrop: @escaping () -> Void, more: @escaping () -> [[Entry]]
+    size: PagesSize, count: Int, canGo: Bool, onTurn: @escaping () -> Void, onDelete: @escaping () -> Void,
+    onLeaveOut: @escaping () -> Void, more: @escaping () -> [[Entry]]
   ) {
     self.size = size
     self.count = count
-    self.canCrop = canCrop
-    self.canDelete = canDelete
+    self.canGo = canGo
     self.onTurn = onTurn
     self.onDelete = onDelete
-    self.onCrop = onCrop
+    self.onLeaveOut = onLeaveOut
     self.more = more
   }
 
@@ -91,12 +90,17 @@ public struct PagesFoot: View {
     Grid(horizontalSpacing: 2, verticalSpacing: 2) {
       GridRow {
         button(.turn, words.turn, help: words.turnThese(count), onTurn)
-        // The second half of a double click would delete the page that comes next.
-        button(.delete, words.delete, help: words.deleteThese(count)) { if !press.isSecond() { onDelete() } }
-          .disabled(!canDelete)
+        // The second half of a double click would be about the page that comes next.
+        button(.delete, words.delete, help: words.deleteThese(count)) {
+          if !press.isSecond(on: "delete") { onDelete() }
+        }
+        .disabled(!canGo)
       }
       GridRow {
-        button(.crop, words.cropShort, help: words.cropShort, onCrop).disabled(!canCrop)
+        button(.leaveOut, words.leaveOutThese(1), help: words.leaveOutHelp(count)) {
+          if !press.isSecond(on: "leave out") { onLeaveOut() }
+        }
+        .disabled(!canGo)
         button(.more, words.more, help: words.more) { menu.show(items) }
           .background { MenuAnchorView(anchor: menu) }
       }

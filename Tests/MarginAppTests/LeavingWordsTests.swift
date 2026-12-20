@@ -84,7 +84,7 @@ extension WindowTests {
       desk.model.select(pages: [desk.pages[1].id, desk.pages[2].id])
       #expect(desk.hand.choose("Save 2 Pages as PDF…"))
       #expect(
-        desk.model.aim == .save && desk.model.outgoingName == "Rental agreement, pages 2 and 3")
+        desk.model.aim == .save && desk.model.outgoingName == "Rental agreement, pages 2–3")
       let look = try lastLook(desk)
       #expect(look.rows.first == LookRow("Pages", "2 of 3") && look.canSend)
       #expect(look.message == "One thing left. You can still save it.")

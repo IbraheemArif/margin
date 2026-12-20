@@ -1,0 +1,135 @@
+import MarginCore
+import MarginUI
+
+// Some of the pages become a PDF of their own. They are picked among all pages at a glance, and nothing here ever changes
+// the document.
+
+struct Picking: Equatable {
+  /// Those that go into the new PDF, which has them in the order of the document.
+  var pages: Set<Page.ID> = []
+  /// The page that was clicked last. With Shift everything from there on is picked.
+  var last: Page.ID?
+  /// The numbers as somebody typed them, until a click says something else.
+  var typed: String?
+  /// A name that somebody gave. Otherwise it says which pages they are.
+  var name: String?
+  /// What became of the one before, until the next page is picked.
+  var said: String?
+}
+
+extension DocumentModel {
+  func beginPicking() {
+    guard sheet == nil else { return }
+    endTyping()
+    endCropping()
+    endHiding()
+    labels = nil
+    select(pages: [])
+    gridIsOpen = true
+    picking = Picking()
+  }
+
+  /// What is shown among all pages at a glance. Pages that were left out can be picked as well.
+  var gridPages: [Page] { picking == nil ? packet.pages : packet.pagesInOrder }
+
+  // MARK: Which pages
+
+  /// - Parameter isRow: Everything from the last one to here, and not only this one.
+  func pickPage(_ id: Page.ID, isRow: Bool = false) {
+    guard let picking else { return }
+    var pages = picking.pages
+    let order = packet.pagesInOrder.map(\.id)
+    if isRow, let start = picking.last.flatMap(order.firstIndex(of:)), let end = order.firstIndex(of: id) {
+      pages.formUnion(order[min(start, end)...max(start, end)])
+    } else {
+      pages.formSymmetricDifference([id])
+    }
+    pickPages(pages)
+    self.picking?.last = id
+  }
+
+  /// These and no others.
+  func pickPages(_ pages: Set<Page.ID>) {
+    guard let picking, picking.pages != pages || picking.typed != nil else { return }
+    self.picking?.pages = pages
+    self.picking?.typed = nil
+    self.picking?.said = nil
+  }
+
+  func pickAll() { pickPages(Set(packet.pagesInOrder.map(\.id))) }
+
+  /// The numbers in the field go along with the clicks, and the other way round.
+  var pickedNumbers: String {
+    get { picking?.typed ?? PickedNumbers.text(of: numbers(of: pickedPages)) }
+    set {
+      guard newValue != pickedNumbers else { return }
+      let order = packet.pagesInOrder.map(\.id)
+      let pages = read(newValue).numbers.map { order[$0 - 1] }
+      pickPages(Set(pages))
+      picking?.typed = newValue
+      picking?.said = nil
+    }
+  }
+
+  var pickProblem: PickedNumbers.Problem? { picking?.typed.flatMap { read($0).problem } }
+
+  /// Nothing more is typed for now. What was understood is written the way the app writes it.
+  func endTypingNumbers() { if pickProblem == nil { picking?.typed = nil } }
+
+  private func read(_ text: String) -> PickedNumbers {
+    PickedNumbers(text, of: packet.pagesInOrder.count, all: Words.current.picking.all)
+  }
+
+  /// In the order of the document.
+  private var pickedPages: [Page.ID] {
+    guard let picking else { return [] }
+    return packet.pagesInOrder.map(\.id).filter(picking.pages.contains)
+  }
+
+  /// The picked pages, for everything that makes a copy while they are on the screen. Nil if it is about the document.
+  var pagesPicked: [Page.ID]? {
+    let pages = pickedPages
+    return pages.isEmpty ? nil : pages
+  }
+
+  /// Pages may go while they are picked, such as with Undo.
+  func followPicking() {
+    guard let picking else { return }
+    let left = picking.pages.intersection(packet.pagesInOrder.map(\.id))
+    if left != picking.pages { pickPages(left) }
+  }
+
+  // MARK: The new PDF
+
+  var usualNameOfPicked: String {
+    pickedPages.isEmpty ? "" : Words.current.look.part(name, numbers(of: pickedPages))
+  }
+
+  var nameOfPicked: String {
+    let given = picking?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return given.isEmpty ? usualNameOfPicked : given
+  }
+
+  func sendPicked(_ aim: MarginUI.LastLook.Aim) {
+    if let pagesPicked { send(aim: aim, only: pagesPicked) }
+  }
+
+  /// A PDF of these pages has gone, and the next one begins with none picked. Returns false if other pages are picked by
+  /// now, or none ever were.
+  func wentFromPicking(_ pages: [Page.ID], _ saying: String) -> Bool {
+    guard let picking, !pages.isEmpty, picking.pages == Set(pages) else { return false }
+    self.picking = Picking(said: saying)
+    return true
+  }
+
+  // MARK: Numbers
+
+  /// What pages are called by in a copy of some of them: the numbers under them in the window. Those that were left out
+  /// have one only where all pages are seen together.
+  func numbers(of pages: [Page.ID]) -> [Int] {
+    let all = packet.pagesInOrder.map(\.id)
+    let isTogether = picking != nil || pages.contains { packet.index(of: $0) == nil }
+    let order = isTogether ? all : packet.pages.map(\.id)
+    return pages.compactMap { order.firstIndex(of: $0) }.map { $0 + 1 }
+  }
+}

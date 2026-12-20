@@ -104,7 +104,7 @@ extension WindowTests {
     }
     #expect(
       said?.localizedDescription == "“4471 0092 8835” is blacked out, but it is still in the text of page 4. "
-        + "Cover it there too, or hold that page back.")
+        + "Cover it there too, or leave that page out.")
     #expect(!FileManager.default.fileExists(atPath: place.path))
     // Nor does anybody get such a copy who didn't look for the words beforehand, and so can't be asking.
     #expect(throws: CopyMismatch.self) { try CheckedCopy.make(of: packet.pages) }

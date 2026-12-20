@@ -9,9 +9,13 @@ public struct ToolbarMeasure: Equatable {
   /// Whether the options have a row of their own under the tools, because both don't fit beside each other.
   public let hasOwnRow: Bool
   public let height: CGFloat
+  /// Those that are in sight, group by group. If there isn't room for all, the last one of them opens the list.
+  let groups: [[ToolbarPlace]]
+  /// Those in the list.
+  let further: [ToolbarPlace]
 
-  /// Names stay whole in every window. If room is short they give up the space beside them first, and only then are they
-  /// written smaller.
+  /// Names stay whole in every window. If room is short they give up the space beside them first. Then the ones at the end
+  /// go into the list, one by one, and only if not even that is enough are all of them written smaller.
   let textScale: CGFloat
   let optionScale: CGFloat
   let fontSize: CGFloat
@@ -36,19 +40,30 @@ public struct ToolbarMeasure: Equatable {
     let room = window.width - 2 * side
 
     // From the comfortable sizes to the smallest, the first that fits.
-    var (scale, tightness) = (wanted, CGFloat(0))
+    var (scale, tightness, inSight) = (wanted, CGFloat(0), ToolbarPlace.lastGroup.count)
     func tile(_ tightness: CGFloat) -> (least: CGFloat, padding: CGFloat, group: CGFloat) {
       ((isLarge ? 76 : 56) - 18 * tightness, 7 - 5 * tightness, 9 - 5 * tightness)
     }
     func width(_ scale: CGFloat, _ tightness: CGFloat) -> CGFloat {
       let (least, padding, group) = tile(tightness)
-      let tiles = ToolbarPlace.all.map { max(Self.width(of: $0.name, size: size * scale) + 2 * padding, least) }
-      return tiles.reduce(0, +) + CGFloat(tiles.count - ToolbarPlace.groups.count)
-        + CGFloat(ToolbarPlace.groups.count - 1) * (2 * group + 1)
+      let groups = Self.groups(inSight)
+      let tiles = groups.joined().map { place in
+        place == .further
+          ? Self.further : max(Self.width(of: place.name, size: size * scale) + 2 * padding, least)
+      }
+      return tiles.reduce(0, +) + CGFloat(tiles.count - groups.count) + CGFloat(groups.count - 1) * (2 * group + 1)
     }
-    while width(scale, tightness) > room, tightness < 1 || scale > 0.7 {
-      if tightness < 1 { tightness = min(tightness + 0.1, 1) } else { scale -= 0.02 }
+    while width(scale, tightness) > room, tightness < 1 || inSight > 0 || scale > 0.7 {
+      if tightness < 1 {
+        tightness = min(tightness + 0.1, 1)
+      } else if inSight > 0 {
+        (inSight, tightness) = (inSight - 1, 0)
+      } else {
+        scale -= 0.02
+      }
     }
+    groups = Self.groups(inSight)
+    further = Array(ToolbarPlace.lastGroup.dropFirst(inSight))
     (leastTile, padding, groupSpace) = tile(tightness)
     textScale = scale
     fontSize = size * scale
@@ -65,6 +80,16 @@ public struct ToolbarMeasure: Equatable {
     optionScale = options
     optionHeight = hasOwnRow ? (40 + 14 * (options - 1)).rounded() : 0
     height = Self.top + tileHeight + (hasOwnRow ? Self.footOverOptions + optionHeight : Self.foot)
+  }
+
+  /// How wide the sign is that opens the list.
+  static let further: CGFloat = 30
+
+  /// - Parameter inSight: How many of the last group there is room for.
+  private static func groups(_ inSight: Int) -> [[ToolbarPlace]] {
+    let all = ToolbarPlace.groups
+    guard inSight < ToolbarPlace.lastGroup.count else { return all }
+    return all.dropLast() + [ToolbarPlace.lastGroup.prefix(inSight) + [.further]]
   }
 
   /// Of the row with the tools.

@@ -135,8 +135,13 @@ public final class DocumentModel {
   @ObservationIgnored var toolBeforeCarrying: HandTool?
   /// All pages are shown at a glance, over everything else.
   public internal(set) var gridIsOpen = false {
-    didSet { if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) } }
+    didSet {
+      if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) }
+      if !gridIsOpen, picking != nil { picking = nil }
+    }
   }
+  /// Some of them are picked there for a PDF of their own.
+  var picking: Picking?
   /// The page there that the keys are at.
   var gridHand = GridHand()
   /// While someone decides what is kept of a page.
@@ -320,6 +325,7 @@ public final class DocumentModel {
     dropWhatIsGone(from: before.map(\.id))
     if let typedMark { draft = typedMark }
     followHeldBack()
+    followPicking()
     updateOffer()
     followLimits()
     followFound(isOtherPages: isOtherPages)
@@ -355,7 +361,7 @@ public final class DocumentModel {
         ?? packet.pages.first?.id
     }
     if let page = currentPage, !pages.contains(page) { currentPage = next(to: page) }
-    if let page = gridHand.page, !pages.contains(page) { gridHand.page = next(to: page) }
+    if let page = gridHand.page, !gridPages.contains(where: { $0.id == page }) { gridHand.page = next(to: page) }
   }
 
   public func undo() { goThere(isBack: true) { $0.undo() } }

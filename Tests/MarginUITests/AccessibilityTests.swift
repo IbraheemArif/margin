@@ -110,7 +110,7 @@ struct AccessibilityTests {
   ) -> [Element] {
     let window = Measure.openingWindow
     let view = Toolbar(
-      ToolbarMeasure(window: window), lit: tool, yoursIsOpen: yoursIsOpen, hasOptions: true, onChoose: { _ in }
+      ToolbarMeasure(window: window), lit: .tool(tool), yoursIsOpen: yoursIsOpen, hasOptions: true, onChoose: { _ in }
     ) {
       ToolOptionsRow(tool: tool, options: .constant(options), signature: signature, stamp: "PAID")
     }
@@ -326,10 +326,10 @@ struct AccessibilityTests {
     let found = elements(of: strip)
     let page = try #require(found.first { $0.label == "Page 2" })
     #expect(page.value.contains("the page you are on"))
-    #expect(Set(page.actions) == ["Move up", "Move down", "Turn", "Hold back", "Delete"])
+    #expect(Set(page.actions) == ["Move up", "Move down", "Turn", "Leave out", "Delete"])
     // It has no number, and says where it is.
     let staying = try #require(found.first { $0.label == "My notes" })
-    #expect(staying.value == "held back" && staying.role == "AXButton")
+    #expect(staying.value == "left out" && staying.role == "AXButton")
     #expect(Set(staying.actions) == ["Put back", "Delete"])
   }
 
@@ -342,7 +342,7 @@ struct AccessibilityTests {
     ]
     let found = elements(
       of: MarginColumn(
-        head: MarginHead(title: "One thing left", detail: "A detail is held back."), notes: notes, active: "a",
+        head: MarginHead(title: "One thing left", detail: "A detail is blacked out."), notes: notes, active: "a",
         onGo: { _ in }, onUse: { _ in }, onPutBack: { _ in }))
     expectNames(found, atLeast: 5)
     let head = try #require(found.firstIndex { $0.label.hasPrefix("One thing left") })
@@ -376,13 +376,13 @@ struct AccessibilityTests {
 
   @Test("The empty window names its documents and how they stand")
   func empty() {
-    let recents = [RecentDocument(id: "1", name: "Statement", status: "Two details held back", image: nil)]
+    let recents = [RecentDocument(id: "1", name: "Statement", status: "Two details blacked out", image: nil)]
     let found = elements(
       of: EmptyWindow(
         recents: recents, accepts: [], onOpen: {}, onPractice: {}, onOpenRecent: { _ in }, onDrop: { _ in false }))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.label == "What needs doing?" })
-    #expect(found.contains { $0.label == "Statement" && $0.value == "Two details held back" })
+    #expect(found.contains { $0.label == "Statement" && $0.value == "Two details blacked out" })
   }
 
   @Test("Settings and the question before forgetting are all named", arguments: SettingsSection.allCases)

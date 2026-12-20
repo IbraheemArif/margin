@@ -20,7 +20,7 @@ extension DocumentModel {
     if !isSilent { sheet = .lastLook(.working) }
     let pages = outgoingPages
     let ids = Set(pages.map(\.id))
-    let numbers = pages.compactMap { packet.index(of: $0.id) }.map { $0 + 1 }
+    let numbers = numbers(of: pages.map(\.id))
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
@@ -30,7 +30,7 @@ extension DocumentModel {
     }
     let told = toldPlaces(on: pages)
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
-    // the page itself is held back.
+    // the page itself is left out.
     let covered = wordsToHide
     sending = Task { [weak self, engines] in
       if isSilent { self?.showSlipIfItTakesLonger() }
@@ -81,16 +81,18 @@ extension DocumentModel {
     }
   }
 
-  private var outgoingPages: [Page] {
-    guard let sendingOnly else { return packet.pages }
-    return packet.pages.filter { sendingOnly.contains($0.id) }
+  private var outgoingPages: [Page] { pages(only: sendingOnly) }
+
+  /// - Parameter chosen: They may be pages that were left out. Nil for all that are sent.
+  private func pages(only chosen: [Page.ID]?) -> [Page] {
+    guard let chosen else { return packet.pages }
+    return packet.pagesInOrder.filter { chosen.contains($0.id) }
   }
 
   /// What the copy is called until someone gives it another name.
   var outgoingName: String {
     guard let sendingOnly else { return name }
-    let numbers = sendingOnly.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted()
-    return Words.current.look.part(name, numbers)
+    return picking == nil ? Words.current.look.part(name, numbers(of: sendingOnly)) : nameOfPicked
   }
 
   private func finish(_ copy: CheckedCopy) {
@@ -162,6 +164,7 @@ extension DocumentModel {
       keepSoon()
     }
     if checked?.id == copy { closeSheet() }
+    _ = wentFromPicking(pages.map(\.id), Words.current.picking.sent(nameOfPicked))
   }
 
   /// It is still in the last look, and can go another way.
@@ -236,6 +239,7 @@ extension DocumentModel {
   /// The last look goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
   private func wasSaved(_ job: CopyToSave) {
     if checked?.id == job.copy.id { closeSheet() }
+    if let pages = job.only, wentFromPicking(pages, Words.current.picking.saved(job.name)) { return }
     sayOnThePaper { $0.say(Words.current.look.saved(job.name), id: "saved \(job.name)") }
   }
 
@@ -259,8 +263,7 @@ extension DocumentModel {
   }
 
   private func saveAgain(_ job: CopyToSave) {
-    let now = packet.pages.filter { job.only?.contains($0.id) ?? true }
-    if now.showTheSame(as: job.copy.pages) {
+    if pages(only: job.only).showTheSame(as: job.copy.pages) {
       save(job)
     } else {
       // Something may have been blacked out since, and nobody would expect a file without it.
@@ -285,12 +288,20 @@ extension DocumentModel {
 
   // MARK: The last look
 
-  /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about what stays
-  /// behind if nothing does.
+  /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about pages left out or what stays
+  /// behind if there is nothing of the kind.
   var lookLines: Int {
     let pages = outgoingPages
     return 5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
-      + (Self.staysBehind(pages) == nil ? 0 : 1)
+      + (numbersLeftOut.isEmpty ? 0 : 1) + (Self.staysBehind(pages) == nil ? 0 : 1)
+  }
+
+  /// The pages that are left out of the copy, by their numbers in the whole document: among the pages that go they have
+  /// none. Where only some pages were chosen, most of the others aren't in the copy either, and nobody left them out.
+  private var numbersLeftOut: [Int] {
+    guard sendingOnly == nil else { return [] }
+    let held = Set(heldPages.map(\.id))
+    return packet.pagesInOrder.enumerated().filter { held.contains($0.element.id) }.map { $0.offset + 1 }
   }
 
   /// What the files of some pages have that a copy of them can't take along: *Links, password*.
@@ -336,8 +347,9 @@ extension DocumentModel {
     }
     rows += [
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
-      LookRow("Held back", Self.held(report.blackAreas, heldPageCount)),
+      LookRow(words.blackedOut, words.details(report.blackAreas)),
     ]
+    if let left = Self.pages(numbersLeftOut) { rows.append(LookRow(words.leftOut, left)) }
     let white = copy.pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }
     if white > 0 { rows.append(LookRow("Whited out", white == 1 ? "1 place" : "\(white) places")) }
     if let pages = Self.pages(Set(report.alsoWritten.map(\.page)).sorted()) {
@@ -378,14 +390,6 @@ extension DocumentModel {
     guard numbers.count > 1 else { return "Page \(last)" }
     guard numbers.count < 5 else { return "\(numbers.count) pages" }
     return "Pages " + numbers.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
-  }
-
-  static func held(_ details: Int, _ pages: Int) -> String {
-    let parts = [
-      details > 0 ? "\(details) detail\(details == 1 ? "" : "s")" : nil,
-      pages > 0 ? "\(pages) page\(pages == 1 ? "" : "s")" : nil,
-    ].compactMap { $0 }
-    return parts.isEmpty ? "Nothing" : parts.joined(separator: ", ")
   }
 
   static func size(_ bytes: Int) -> String {

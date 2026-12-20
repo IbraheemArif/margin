@@ -57,7 +57,7 @@ struct Stage: View {
           .offset(y: bar)
       } else {
         desk
-        Toolbar(toolbar, lit: tool, hasOptions: ToolOptionsRow.isFor(tool), onChoose: { _ in }) {
+        Toolbar(toolbar, lit: .tool(tool), hasOptions: ToolOptionsRow.isFor(tool), onChoose: { _ in }) {
           ToolOptionsRow(tool: tool, options: .constant(options))
         }
         .offset(y: bar)
@@ -98,8 +98,8 @@ struct Stage: View {
     PagesPlace(
       size: .usual,
       foot: PagesFoot(
-        size: .usual, count: 1, canCrop: true, canDelete: pages.count > 1, onTurn: {}, onDelete: {}, onCrop: {},
-        more: { [] }), onGlance: {}
+        size: .usual, count: 1, canGo: pages.count > 1, onTurn: {}, onDelete: {}, onLeaveOut: {}, more: { [] }),
+      onGlance: {}
     ) {
       Self.strip(pages, staying: staying, current: pages.first?.id, selection: selection, notes: notesPage)
     }

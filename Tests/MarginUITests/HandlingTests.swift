@@ -112,8 +112,8 @@ struct HandlingTests {
 
     var body: some View {
       Toolbar(
-        Self.measure, lit: desk.tool, yoursIsOpen: desk.yoursIsOpen, hasOptions: ToolOptionsRow.isFor(desk.tool),
-        onChoose: { desk.tool = $0 }, onYours: { desk.yoursIsOpen.toggle() }
+        Self.measure, lit: .tool(desk.tool), yoursIsOpen: desk.yoursIsOpen, hasOptions: ToolOptionsRow.isFor(desk.tool),
+        onChoose: { if case .tool(let tool) = $0 { desk.tool = tool } }
       ) {
         ToolOptionsRow(tool: desk.tool, options: $desk.options)
       }

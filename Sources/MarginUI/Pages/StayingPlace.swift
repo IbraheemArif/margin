@@ -6,8 +6,9 @@ struct StayingPlace: View {
   let size: PagesSize
   let width: CGFloat
   let layout: StayingLayout
+  let words: StayingWords
   let picture: @MainActor (PageItem.ID) -> Image?
-  /// Pages in hand would stay here if they were let go of.
+  /// Pages in hand would be left out if they were let go of.
   let isOver: Bool
   /// Those that are in the hand or on their way. Their place is kept free.
   let away: Set<PageItem.ID>
@@ -21,26 +22,25 @@ struct StayingPlace: View {
   @Themed private var theme
 
   var body: some View {
-    let words = Words.current.pages
+    let names = Words.current.pages
     let shape = RoundedRectangle.rounded(Corner.staying)
     ZStack(alignment: .top) {
-      VStack(spacing: 8) {
-        Text(words.staysHere)
-          .font(SystemFont.font(size: 12 * theme.textScale, weight: 590))
+      VStack(spacing: StayingWords.spacing) {
+        Text(names.leftOut)
+          .font(Font(words.titleFont))
           .foregroundStyle(theme.soft.color)
-          .frame(height: layout.title)
+          .frame(height: words.titleHeight)
           .accessibilityAddTraits(.isHeader)
-        if pages.isEmpty {
-          Text(words.staysHereHint)
-            .font(.system(size: size.words * theme.textScale))
-            .lineSpacing(2)
-            .foregroundStyle(theme.faint.color)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 8)
-            .padding(.bottom, StayingLayout.foot)
-        }
+        Text(pages.isEmpty ? names.leftOutHint : names.leftOutNote)
+          .font(Font(words.noteFont))
+          .foregroundStyle(theme.faint.color)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(height: pages.isEmpty ? nil : words.noteHeight)
+          .padding(.bottom, pages.isEmpty ? StayingLayout.foot : 0)
       }
+      .lineSpacing(StayingWords.lineSpacing)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, StayingWords.side)
       .padding(.top, StayingLayout.edge)
       ForEach(Array(zip(pages, layout.tops)), id: \.0.id) { page, top in
         StayingSheet(
@@ -63,7 +63,7 @@ struct StayingPlace: View {
     }
     .animation(theme.animation(.hover), value: isOver)
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(words.staysHere)
+    .accessibilityLabel(names.leftOut)
   }
 }
 
@@ -99,7 +99,7 @@ private struct StayingSheet: View {
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(page.name)
-      .accessibilityValue(words.margin.heldBack)
+      .accessibilityValue(words.margin.leftOut)
       .accessibilityAddTraits(.isButton)
       .accessibilityAction(.default, onPress)
       .accessibilityAction(named: words.margin.putBack, onPutBack)
