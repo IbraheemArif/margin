@@ -20,7 +20,7 @@ extension DocumentModel {
   }
 
   /// Escape there: first it lets go of the pages that are chosen.
-  func leaveGrid() {
+  func escapeGrid() {
     if selectedPages.isEmpty { gridIsOpen = false } else { select(pages: []) }
   }
 

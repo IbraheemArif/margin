@@ -38,7 +38,7 @@ final class DocumentStage: NSView {
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
     flights = OverlayHost(
       FlightsView(flights: desk.flights, place: desk.place) { [unowned desk] in desk.paperTop })
-    grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.leaveGrid() })
+    grid = OverlayHost(GridPart(model: model), onEscape: { [weak model] in model?.escapeGrid() })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
     // Between the paper and the scrollers, so that scrolling over the margin scrolls the paper and
