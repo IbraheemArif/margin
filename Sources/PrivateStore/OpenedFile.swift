@@ -56,7 +56,11 @@ struct Place: Codable, Equatable, Sendable {
     // What `locate` finds is whatever has the old name by now, if there is anything.
     guard let now = pathNow ?? locate()?.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
     else { return false }
-    return now != path && !now.split(separator: "/").contains { $0 == ".Trash" || $0 == ".Trashes" }
+    return now != path && !Self.isInTrash(now)
+  }
+
+  static func isInTrash(_ path: String) -> Bool {
+    path.split(separator: "/").contains { $0 == ".Trash" || $0 == ".Trashes" }
   }
 
   /// Where the file with this number is, whatever has its name by now. Nil if that can't be told, or if it is gone.
