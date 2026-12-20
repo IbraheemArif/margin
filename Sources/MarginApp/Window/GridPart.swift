@@ -37,9 +37,14 @@ struct GridPart: View {
                 )
                 .id(page.id)
                 // What is in hand stays where it was until it is let go of, so that the others lie still under it.
-                .opacity(carry.pages.contains(page.id) ? 0.35 : 1)
+                .opacity(carry.pages.contains(page.id) ? carry.isLanding ? 0 : 0.35 : 1)
+                // It comes from the hand then, and not from where it was.
+                .transaction { if carry.isLanding, carry.pages.contains(page.id) { $0.animation = nil } }
                 .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
                   carry.cells[page.id] = $0
+                  if page.id == carry.held {
+                    carry.land(on: GridPage.paper(of: page, in: $0), by: theme.movement(.note))
+                  }
                 }
                 .onDisappear { carry.lostSight(of: page.id) }
                 .contextMenu { StripMenu(model: model, pages: chosen(with: page.id)) }
@@ -138,7 +143,7 @@ struct GridPart: View {
     DragGesture(minimumDistance: 4, coordinateSpace: .named(Space.viewport))
       .onChanged { value in
         guard !carry.isLetGo, model.sheet == nil else { return }
-        if carry.held == nil {
+        if carry.held == nil || carry.isLanding {
           guard isMeant(value) else { return }
           guard let id = page(at: value.startLocation) else {
             carry.isLetGo = true
@@ -152,21 +157,28 @@ struct GridPart: View {
         scroller.follow(value.location.y, height: viewport.height) { follow(value.location) }
       }
       .onEnded { value in
-        let (gap, held, isLetGo) = (carry.gap, carry.held, carry.isLetGo)
-        letGo()
+        let (gap, held, isLetGo) = (carry.gap, carry.isLanding ? nil : carry.held, carry.isLetGo)
+        scroller.stop()
         carry.isLetGo = false
+        let goes = !isLetGo && held != nil && gap != nil && model.sheet == nil
+        if goes { carry.letGo() } else if !carry.isLanding { carry.end() }
         guard !isLetGo else { return }
         guard let id = held else {
           // The hand shook a little during a click.
           if let id = page(at: value.startLocation) { pressed(id) }
           return
         }
-        if let gap, model.sheet == nil {
+        if goes, let gap {
           let moving = chosen(with: id)
           let index = model.packet.pages[..<gap.index].count { !moving.contains($0.id) }
           // The keys go on from what was moved, and not from where the last click was.
           model.gridHand.page = id
           withAnimation(theme.movement(.note)) { model.movePages(moving, to: index) }
+          Task {
+            // Should it ever not be told where it belongs, it is there all the same.
+            try? await Task.sleep(for: .seconds(1))
+            if carry.isLanding, carry.held == id { carry.end() }
+          }
         }
       }
   }
@@ -263,6 +275,11 @@ private struct GridPage: View {
   private struct Face: Equatable {
     let look: Page.Look
     let marks: [Mark]
+  }
+
+  /// Without its number.
+  static func paper(of page: Page, in cell: CGRect) -> CGRect {
+    CGRect(x: cell.minX, y: cell.minY, width: cell.width, height: cell.width * shape(of: page))
   }
 
   nonisolated private static func aspect(of page: Page) -> CGFloat { page.size.height / max(page.size.width, 1) }

@@ -21,6 +21,10 @@ final class GridCarry {
   private(set) var pointer = CGPoint.zero
   /// Nil where letting go changes nothing.
   private(set) var gap: Gap?
+  /// They were let go of, and settle in their new place from where the hand was.
+  private(set) var isLanding = false
+  /// How much larger they are there than in the hand.
+  private(set) var growth: CGFloat = 1
   /// Escape was pressed, and the rest of this drag does nothing.
   @ObservationIgnored var isLetGo = false
   /// Where each page lies that can be seen, and its picture.
@@ -33,9 +37,25 @@ final class GridCarry {
     if page != held { pictures[page] = nil }
   }
 
-  func take(_ pages: Set<Page.ID>, holding held: Page.ID) { (self.pages, self.held) = (pages, held) }
+  func take(_ pages: Set<Page.ID>, holding held: Page.ID) {
+    end()
+    (self.pages, self.held) = (pages, held)
+  }
 
-  func end() { (pages, held, gap) = ([], nil, nil) }
+  func end() { (pages, held, gap, isLanding, growth) = ([], nil, nil, false, 1) }
+
+  /// The one in hand goes to the middle of its new place.
+  func land(on place: CGRect, by movement: Animation?) {
+    guard isLanding, let held else { return }
+    withAnimation(movement) {
+      (pointer, growth) = (CGPoint(x: place.midX, y: place.midY), place.width / Measure.thumb)
+    } completion: { [weak self] in
+      // Another one may have been taken up meanwhile.
+      if self?.isLanding == true, self?.held == held { self?.end() }
+    }
+  }
+
+  func letGo() { (gap, isLanding) = (nil, true) }
 
   /// - Parameter isOver: False where the pointer is beside all of them. Nothing goes anywhere then.
   func move(to place: CGPoint, isOver: Bool, among order: [Page.ID]) {
@@ -81,8 +101,9 @@ struct GridCarryView: View {
         let height = PageItem(id: "", number: 0, image: nil, aspect: page.size.height / page.size.width).height
         CarriedPages(
           image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, aspect: height / Measure.thumb,
-          height: height, count: carry.pages.count, isLanding: false
+          height: height, count: carry.pages.count, isLanding: carry.isLanding
         )
+        .scaleEffect(carry.growth)
         .offset(x: carry.pointer.x - Measure.thumb / 2, y: carry.pointer.y - height / 2)
       }
     }
