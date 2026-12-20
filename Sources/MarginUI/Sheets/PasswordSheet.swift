@@ -12,6 +12,8 @@ public struct PasswordSheet: View {
 
   @Themed private var theme
   @State private var password = ""
+  /// It takes longer than anyone would notice, so that it should be said.
+  @State private var isLate = false
   @FocusState private var hasFocus: Bool
 
   /// - Parameters:
@@ -47,7 +49,7 @@ public struct PasswordSheet: View {
           .overlay(alignment: .bottom) {
             (hasFocus ? Palette.find : theme.signatureLine).color.frame(height: hasFocus ? 2 : 1)
           }
-        Text(name)
+        Text(isLate ? Words.current.empty.opening(name) : name)
           .font(theme.font(.second))
           .foregroundStyle(theme.paperSoft.color)
           .lineLimit(1)
@@ -67,6 +69,10 @@ public struct PasswordSheet: View {
     .accessibilityAction(.escape, onCancel)
     .accessibilityLabel(words.title)
     .onAppear { hasFocus = true }
+    .task(id: isOpening) {
+      if isOpening { try? await Task.sleep(for: .milliseconds(400)) }
+      if !Task.isCancelled { isLate = isOpening }
+    }
     .onChange(of: isWrong) { if isWrong { password = "" } }
   }
 

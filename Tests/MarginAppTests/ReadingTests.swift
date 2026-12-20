@@ -1,11 +1,11 @@
 import AppKit
 import DeskKit
 import MarginCore
-import MarginUI
 import PDFKit
 import Testing
 
 @testable import MarginApp
+@testable import MarginUI
 
 // Reading and nothing else: what moves, what stays, and where one is afterwards.
 
@@ -194,6 +194,44 @@ extension WindowTests {
       hand.settle(0.5)
       #expect(desk.pages.count == 4 && model.message?.action == "Undo", "\(String(describing: model.message))")
       #expect(hand.press("Undo") && desk.pages.count == 5 && model.gridIsOpen)
+    }
+  }
+
+  @Test("The size stands in the bar again after someone has begun to type another one, however they leave that")
+  func sizeIsBack() async throws {
+    try await Desk.work(.agreement) { desk in
+      let hand = desk.hand
+      let before = desk.desk.place.zoom
+      // Nobody is there to answer a real menu.
+      MenuAnchor.onShow = { items in if case .choice(_, _, let type) = items.last { type() } }
+      defer { MenuAnchor.onShow = nil }
+      for leaves in [{ hand.press(.escape) }, { hand.press(.enter) }, { hand.click(CGPoint(x: 160, y: 500)) }] {
+        hand.settle(NSEvent.doubleClickInterval)
+        let number = try #require(hand.frame(of: "Zoom"))
+        hand.click(CGPoint(x: number.midX, y: number.midY))
+        hand.settle(0.3)
+        #expect(desk.isInField)
+        hand.type("77")
+        leaves()
+        hand.settle(0.5)
+        #expect(hand.window.contentView?.firstField == nil && desk.isOnPaper)
+      }
+      #expect(before != 0.77 && desk.desk.place.zoom == 0.77)
+    }
+  }
+
+  @Test("The document makes room for the tabs of the Mac when they come, and takes it back when they go")
+  func roomForTabs() async throws {
+    try await Desk.work(.agreement) { desk in
+      let hand = desk.hand
+      let height = desk.desk.scrollView.frame.height
+      let other = Hand(engines: desk.engines)
+      hand.window.addTabbedWindow(other.window, ordered: .above)
+      hand.window.tabGroup?.selectedWindow = hand.window
+      #expect(hand.window.tabGroup?.isTabBarVisible == true)
+      #expect(hand.wait(2) { desk.desk.scrollView.frame.height < height - 20 })
+      other.close()
+      #expect(hand.wait(2) { desk.desk.scrollView.frame.height == height })
     }
   }
 }
