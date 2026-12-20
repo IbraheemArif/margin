@@ -14,7 +14,13 @@ public struct Packet: Sendable {
   public private(set) var pages: [Page]
   /// Those and the ones that were taken out. A page that was taken out keeps its place among its
   /// neighbours, so it goes back where it was however the others were moved meanwhile.
-  private(set) var everyPage: [Page] { didSet { pages = everyPage.filter(\.isSent) } }
+  private(set) var everyPage: [Page] { didSet { relabel() } }
+  /// The page numbers and the watermark. Each page that is sent has its own from these, whatever is done to the pages.
+  public internal(set) var labels = PageLabels() { didSet { if labels != oldValue { relabel() } } }
+  /// Shown in the place of `labels` while somebody chooses how they look. It is no step of undo and isn't kept, and
+  /// whoever makes a copy takes it away first.
+  public var trial: PageLabels? { didSet { if trial != oldValue { relabel() } } }
+  private var madeLabels: [Page.ID: PageLabels.Made] = [:]
   /// Every file that has been opened or added, including ones whose pages were taken out since.
   public private(set) var sources: [SourceFile]
   /// Other files that are never written to: the photos among the pages, and what was added before the
@@ -24,7 +30,13 @@ public struct Packet: Sendable {
 
   /// The pages of the document in their order, also the ones that were taken out of what is sent. Those that were deleted
   /// aren't among them.
-  public var pagesInOrder: [Page] { everyPage.filter { !$0.isGone } }
+  public var pagesInOrder: [Page] {
+    let all = everyPage.filter { !$0.isGone }
+    guard !shownLabels.isEmpty else { return all }
+    // Those that are sent with their numbers and watermark.
+    let sent = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
+    return all.map { sent[$0.id] ?? $0 }
+  }
 
   public init(_ source: SourceFile) {
     everyPage = source.pages
@@ -64,6 +76,31 @@ public struct Packet: Sendable {
     self.sources = sources
   }
 
+  /// The labels that are seen: those that are tried, or else those that are there.
+  public var shownLabels: PageLabels { trial ?? labels }
+
+  /// Gives each page that is sent its number and watermark. Called by itself, except in an initialiser.
+  mutating func relabel() {
+    var sent = everyPage.filter(\.isSent)
+    let shown = shownLabels
+    guard !shown.isEmpty else {
+      madeLabels = [:]
+      return pages = sent
+    }
+    let all = everyPage.filter { !$0.isGone }
+    let labelled = shown.onPages(sent, among: all, made: &madeLabels)
+    for index in sent.indices {
+      let here = labelled[sent[index].id]
+      (sent[index].number, sent[index].watermark) = (here?.number, here?.watermark)
+    }
+    pages = sent
+  }
+
+  /// Puts page numbers or a watermark on the pages, changes them, or takes them away, in one step of undo.
+  public mutating func setLabels(_ new: PageLabels, named name: String, during gesture: Gesture? = nil) {
+    guard new != labels, new.isUsable else { return }
+    perform(name, on: nil, [.labels(new)], during: gesture)
+  }
   public func index(of id: Page.ID) -> Int? { pages.firstIndex { $0.id == id } }
 
   /// The page a mark is on, if that page will be sent. Nil for one that is cut off.
@@ -780,6 +817,11 @@ extension Packet {
         .map { History.Placed(page: $0.element, index: $0.offset) }
       everyPage = everyPage.filter { !ids.contains($0.id) }
       return .insert(gone)
+
+    case .labels(let new):
+      let before = labels
+      labels = new
+      return .labels(before)
 
     case .aside: return .aside
     }

@@ -69,7 +69,7 @@ public final class PagePictures {
     drawnWidth = pages.count > 250 ? min(width, Int(PagesSize.usual.thumb * 2)) : width
     let missing = pages.enumerated().filter { (sheet(of: $0.element)?.width ?? 0) < drawnWidth }
     queue = missing.sorted { abs($0.offset - near) < abs($1.offset - near) }.map(\.element)
-    for page in pages where sheet(of: page) != nil && marked[page.id] != page.marks { mark(page) }
+    for page in pages where sheet(of: page) != nil && marked[page.id] != page.drawn { mark(page) }
     if !queue.isEmpty, reader == nil { reader = Task { [weak self] in await self?.drawMissing() } }
   }
 
@@ -116,7 +116,7 @@ public final class PagePictures {
   }
 
   private func show(_ picture: CGImage, of page: Page) {
-    marked[page.id] = page.marks
+    marked[page.id] = page.drawn
     fresh[page.id] = Image(
       nsImage: NSImage(
         cgImage: picture, size: CGSize(width: picture.width, height: picture.height)))
@@ -125,7 +125,7 @@ public final class PagePictures {
 
   /// Draws the marks over the small picture of their page.
   private nonisolated static func marked(_ sheet: CGImage, with page: Page) -> CGImage {
-    guard !page.marks.isEmpty,
+    guard !page.drawn.isEmpty,
       let context = CGContext(
         data: nil, width: sheet.width, height: sheet.height, bitsPerComponent: 8, bytesPerRow: 0,
         space: PagePainter.colours, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
@@ -156,11 +156,11 @@ public final class PagePictures {
   /// when that is done.
   func updateCover(_ page: Page?) async {
     guard let page else { return }
-    if let coverOf, coverOf.look == page.look, coverOf.marks == page.marks {
+    if let coverOf, coverOf.look == page.look, coverOf.marks == page.drawn {
       await covering?.value
       return
     }
-    coverOf = (page.look, page.marks)
+    coverOf = (page.look, page.drawn)
     let before = covering
     let drawing = Task {
       await before?.value

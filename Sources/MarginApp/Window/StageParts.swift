@@ -174,6 +174,8 @@ struct MarginPart: View {
       ZStack(alignment: .topLeading) {
         if let hiding = model.hiding {
           list(hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
+        } else if model.labels != nil {
+          labels.padding(.leading, Measure.arrowReach).transition(.opacity)
         } else if let tab = model.shownIndex {
           index(tab).padding(.leading, Measure.arrowReach).transition(.opacity)
         } else {
@@ -182,6 +184,7 @@ struct MarginPart: View {
       }
       .animation(.easeOut(duration: 0.16), value: model.shownIndex)
       .animation(.easeOut(duration: 0.16), value: model.hiding == nil)
+      .animation(.easeOut(duration: 0.16), value: model.labels?.kind)
     }
     .padding(.top, place.paperTop)
     .padding(.bottom, stands ? 0 : Measure.marginFoot)
@@ -266,6 +269,19 @@ struct MarginPart: View {
       },
       onClose: { model.openIndex(nil) }
     )
+  }
+
+  /// Page numbers or the watermark, while they are chosen.
+  private var labels: some View {
+    LabelsPanel(
+      choices: Binding {
+        model.labels ?? LabelChoices(.numbers)
+      } set: {
+        if model.labels != nil { model.labels = $0 }
+      }, count: model.labelledPages, hasLeftOut: !model.heldPages.isEmpty, isChange: model.labelsAreThere,
+      onAdd: { model.putLabels() }, onRemove: { model.removeLabels() }, onCancel: { model.cancelLabels() }
+    )
+    .id(model.labels?.kind)
   }
 
   /// What was found, kind by kind, in the order of the pages.

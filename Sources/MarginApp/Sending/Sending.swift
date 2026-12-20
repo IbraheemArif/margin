@@ -12,6 +12,8 @@ extension DocumentModel {
   /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
   public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
+    // Numbers that are only tried never leave.
+    labels = nil
     // What is being typed is on the page already, and goes on after the last look.
     typingPace.rest()
     sending?.cancel()
@@ -513,7 +515,8 @@ extension [Page] {
   func showTheSame(as other: [Page]) -> Bool {
     count == other.count
       && zip(self, other).allSatisfy {
-        $0.id == $1.id && $0.look == $1.look && $0.marks == $1.marks
+        $0.id == $1.id && $0.look == $1.look && $0.marks == $1.marks && $0.number == $1.number
+          && $0.watermark == $1.watermark
       }
   }
 }

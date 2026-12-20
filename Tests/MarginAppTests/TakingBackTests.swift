@@ -19,8 +19,8 @@ extension WindowTests {
         (
           "numbers",
           {
-            model.beginLabels(PageLabels(.numbers))
-            model.putLabels(isEverywhere: true)
+            model.beginLabels(.numbers)
+            model.putLabels()
           }
         ),
         (
@@ -116,13 +116,13 @@ extension WindowTests {
   @Test("A watermark without a word puts nothing on the pages, and the bar waits for one")
   func emptyWatermark() async throws {
     try await Desk.work(.agreement) { desk in
-      desk.model.beginLabels(PageLabels(.watermark))
-      desk.model.labels?.word = "  "
-      desk.model.putLabels(isEverywhere: true)
-      #expect(desk.model.labels != nil && desk.marks().isEmpty && desk.model.message == nil)
-      desk.model.labels?.word = "DRAFT"
-      desk.model.putLabels(isEverywhere: true)
-      #expect(desk.model.labels == nil && desk.pages.allSatisfy { $0.marks.count == 1 })
+      desk.model.beginLabels(.watermark)
+      desk.model.labels?.words = "  "
+      desk.model.putLabels()
+      #expect(desk.model.labels != nil && desk.pages.allSatisfy { $0.watermark == nil } && desk.model.message == nil)
+      desk.model.labels?.words = "DRAFT"
+      desk.model.putLabels()
+      #expect(desk.model.labels == nil && desk.pages.allSatisfy { $0.watermark != nil && $0.marks.isEmpty })
     }
   }
 

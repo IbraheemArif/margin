@@ -22,6 +22,10 @@ public struct Page: Identifiable, Sendable {
   /// Both kinds in the order they were made. All are measured on the page as it is seen, so those that are cut off lie
   /// beside it. They are moved and turned together, and where a mark lies says which kind it is.
   var everyMark: [Mark] = [] { didSet { partMarks() } }
+  /// Its page number and the watermark, if it has them. They come from `Packet.labels`, are no marks of the page, and
+  /// lie under all of them. See `PageLabels`.
+  public internal(set) var number: Mark?
+  public internal(set) var watermark: Mark?
   /// Taken out of the packet, but still in its place in `Packet.everyPage`.
   var isHeld = false
   /// Deleted. It is only remembered, so that undo can bring it back, and so that it doesn't come back by itself when
@@ -133,6 +137,20 @@ public struct Page: Identifiable, Sendable {
   /// Marks as they lie on each other, with the topmost last.
   public var layers: [Mark] { marks.filter { !$0.isBlackout } + marks.filter(\.isBlackout) }
 
+  /// Everything that is drawn on the page: the watermark and the number first, so that nothing on the page is under
+  /// them, and black areas cover them as well.
+  public var drawn: [Mark] { [watermark, number].compactMap(\.self) + layers }
+
+  /// Which of the two is at `point`: the number anywhere on it, the watermark only near its middle, so that what is
+  /// under it can still be reached.
+  public func label(at point: CGPoint, within tolerance: CGFloat = 5) -> PageLabels.Kind? {
+    if let number, number.frame.insetBy(dx: -tolerance, dy: -tolerance).contains(point) { return .numbers }
+    guard let watermark else { return nil }
+    let frame = watermark.frame
+    let middle = CGRect(x: frame.midX - 40, y: frame.midY - 30, width: 80, height: 60)
+    return middle.insetBy(dx: -tolerance, dy: -tolerance).contains(point) ? .watermark : nil
+  }
+
   /// The mark that a click at `point` means: the topmost one right under it, or else the nearest
   /// one within `tolerance` points. Divide the tolerance by the zoom, so that it is as easy on a
   /// page that is shown small. Those that aren't wanted are looked through.
@@ -174,7 +192,7 @@ public struct Page: Identifiable, Sendable {
     context.saveGState()
     context.clip(to: CGRect(origin: .zero, size: size))
     // Black goes on last so that nothing drawn later can show through it.
-    for mark in layers where !changing.contains(mark.id) { mark.draw(in: context) }
+    for mark in drawn where !changing.contains(mark.id) { mark.draw(in: context) }
     context.restoreGState()
   }
 }

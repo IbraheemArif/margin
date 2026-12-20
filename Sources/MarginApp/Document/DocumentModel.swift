@@ -177,8 +177,8 @@ public final class DocumentModel {
   @ObservationIgnored var comparing: Task<Void, Never>?
   /// How the pages looked when they were compared.
   @ObservationIgnored var comparedLooks: [Page.ID: Page.Look] = [:]
-  /// Page numbers or a watermark, while someone decides how they look.
-  var labels: PageLabels?
+  /// Page numbers or a watermark, while someone decides how they look. The pages show it all the while.
+  var labels: LabelChoices? { didSet { if labels != oldValue { showLabels() } } }
   /// Printed words that were made editable, until typing ends.
   @ObservationIgnored var rewriting: Rewriting?
   /// How many pages lie side by side.

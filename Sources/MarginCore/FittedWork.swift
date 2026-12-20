@@ -133,7 +133,8 @@ extension SavedWork {
     guard all.count <= Limits.pages else { throw Problem.tooManyPages }
     guard all.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
     return FittedWork(
-      work: SavedWork(sources: sources, pages: all), left: left, doubtfulHeld: held.sorted(), doubtfulBlack: black,
+      work: SavedWork(sources: sources, pages: all, labels: labels), left: left, doubtfulHeld: held.sorted(),
+      doubtfulBlack: black,
       lostHeld: lostHeld, lostBlack: lostBlack)
   }
 
@@ -157,7 +158,7 @@ extension SavedWork {
       }
     }
     guard left.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
-    return (SavedWork(sources: kept, pages: left), pages.count - left.count)
+    return (SavedWork(sources: kept, pages: left, labels: labels), pages.count - left.count)
   }
 }
 

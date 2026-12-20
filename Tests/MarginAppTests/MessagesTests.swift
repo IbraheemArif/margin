@@ -239,15 +239,16 @@ extension WindowTests {
         (
           "watermark",
           {
-            model.beginLabels(PageLabels(.watermark, word: "DRAFT"))
-            model.putLabels(isEverywhere: true)
+            model.beginLabels(.watermark)
+            model.labels?.words = "DRAFT"
+            model.putLabels()
           }
         ),
         (
           "numbers",
           {
-            model.beginLabels(PageLabels(.numbers))
-            model.putLabels(isEverywhere: true)
+            model.beginLabels(.numbers)
+            model.putLabels()
           }
         ),
         (

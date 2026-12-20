@@ -23,6 +23,8 @@ struct MarginRule: Equatable {
     case finding
     /// Private details are looked for, or looked at.
     case hiding
+    /// Page numbers or a watermark are chosen.
+    case labels
     /// Something was blacked out because the app found it, and the margin says to read the pages again.
     case hidden
     /// What another version says, beside each place.
@@ -65,6 +67,7 @@ extension DocumentModel {
     // Whoever closed the list only wants the arrows in the bar.
     if find.isOpen, !find.text.isEmpty, !foundListIsClosed { reasons.insert(.finding) }
     if hiding != nil { reasons.insert(.hiding) }
+    if labels != nil { reasons.insert(.labels) }
     if hasFoundDetails { reasons.insert(.hidden) }
     if !differences.isEmpty { reasons.insert(.comparing) }
     if !crookedFacts.isEmpty { reasons.insert(.crooked) }
@@ -104,6 +107,7 @@ extension DocumentModel {
     if !isOpen {
       endRemark()
       if shownIndex != nil { openIndex(nil) }
+      labels = nil
     }
     marginRule.choose(isOpen)
   }

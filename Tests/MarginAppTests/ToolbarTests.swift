@@ -192,18 +192,22 @@ extension WindowTests {
     }
   }
 
-  @Test("Page numbers and the watermark are in the toolbar, with their options in the place of the options")
+  @Test("Page numbers and the watermark are in the toolbar, with their options in the margin")
   func labelsFromTheToolbar() async throws {
     try await Desk.report(3, size: Measure.openingWindow) { desk in
       let (hand, model) = (desk.hand, desk.model)
       desk.take("d")
       #expect(hand.press("Numbers") && model.labels?.kind == .numbers && model.litPlace == .numbers)
-      #expect(hand.press("Add to all 3 pages"))
-      #expect(desk.pages.allSatisfy { $0.marks.count == 1 } && model.labels == nil)
+      #expect(model.marginIsOpen && hand.frame(of: "Number") != nil)
+      #expect(hand.press("Add to 3 pages"))
+      #expect(desk.pages.allSatisfy { $0.number != nil && $0.marks.isEmpty } && model.labels == nil)
       #expect(model.litPlace == .tool(.select))
       hand.settle(NSEvent.doubleClickInterval)
-      #expect(hand.press("Watermark") && model.labels?.word == "DRAFT" && model.litPlace == .watermark)
-      #expect(hand.press("Only this page") && desk.pages.map(\.marks.count) == [2, 1, 1])
+      #expect(hand.press("Watermark") && model.labels?.words == "DRAFT" && model.litPlace == .watermark)
+      model.labels?.pages = .range
+      model.labels?.to = 1
+      hand.settle(0.2)
+      #expect(hand.press("Add to 1 page") && desk.pages.map { $0.watermark != nil } == [true, false, false])
       // A second press takes it back, and so does any tool.
       hand.settle(NSEvent.doubleClickInterval)
       #expect(hand.press("Numbers") && model.labels != nil)

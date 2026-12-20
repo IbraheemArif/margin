@@ -38,6 +38,8 @@ struct History: Sendable {
     case gone([Page.ID], Bool)
     case insert([Placed])
     case remove([Page.ID])
+    /// The page numbers and the watermark.
+    case labels(PageLabels)
     /// Something that only the one who did it knows about.
     case aside
 
@@ -48,6 +50,7 @@ struct History: Sendable {
       case .mark(let id, let page, _, _): .mark(id, on: page)
       case .sheet(let id, _, _, _): .sheet(id)
       case .order: .order
+      case .labels: .labels
       case .held, .gone, .insert, .remove, .aside: nil
       }
     }
@@ -58,6 +61,7 @@ struct History: Sendable {
     case mark(Mark.ID, on: Page.ID)
     case sheet(Page.ID)
     case order
+    case labels
   }
 
   struct Placed: Sendable {

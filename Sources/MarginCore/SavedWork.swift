@@ -11,9 +11,9 @@ import Foundation
 public struct SavedWork: Codable, Equatable, Sendable {
   /// The second one knows remarks in the margin, and the third one cropped pages, stars, hexagons and speech
   /// bubbles. The fourth one knows marks on what was cut off: an app that doesn't would leave them out without a word,
-  /// and what was black would be uncovered as soon as the whole page is shown. Work without any is still written the
-  /// way it was before.
-  public static let currentVersion = 4
+  /// and what was black would be uncovered as soon as the whole page is shown. The fifth one knows page numbers and a
+  /// watermark that follow the pages. Work without any is still written the way it was before.
+  public static let currentVersion = 5
 
   public struct Source: Codable, Equatable, Sendable {
     public let digest: ContentDigest
@@ -57,6 +57,8 @@ public struct SavedWork: Codable, Equatable, Sendable {
   /// The files that are needed to restore it.
   public let sources: [Source]
   let pages: [SavedPage]
+  /// Nil if there are none.
+  var labels: PageLabels?
 
   /// The pictures that are needed to restore it.
   public var pictures: Set<ContentDigest> {
@@ -117,7 +119,8 @@ public struct SavedWork: Codable, Equatable, Sendable {
     }
   }
 
-  private static func version(for pages: [SavedPage]) -> Int {
+  private static func version(for pages: [SavedPage], labels: PageLabels? = nil) -> Int {
+    if labels != nil { return 5 }
     if pages.contains(where: { $0.cutOff != nil }) { return 4 }
     let marks = pages.lazy.flatMap(\.marks)
     let isNew =
@@ -126,8 +129,9 @@ public struct SavedWork: Codable, Equatable, Sendable {
     return marks.contains { $0.remark != nil || $0.isPlace } ? 2 : 1
   }
 
-  init(sources: [Source], pages: [SavedPage]) {
-    (version, self.sources, self.pages) = (Self.version(for: pages), sources, pages)
+  init(sources: [Source], pages: [SavedPage], labels: PageLabels? = nil) {
+    (version, self.sources, self.pages) = (Self.version(for: pages, labels: labels), sources, pages)
+    self.labels = labels
   }
 
   init(_ packet: Packet) {
@@ -156,7 +160,8 @@ public struct SavedWork: Codable, Equatable, Sendable {
         all: page.everyMark, cutOff: Set(page.cutOff.map(\.id)))
     }
     self.sources = sources
-    version = Self.version(for: pages)
+    labels = packet.labels.isEmpty ? nil : packet.labels
+    version = Self.version(for: pages, labels: labels)
   }
 }
 
@@ -206,6 +211,7 @@ extension Packet {
     restoring work: SavedWork, files: [SourceFile], pictures: [ContentDigest: Data] = [:]
   ) throws {
     guard (1...SavedWork.currentVersion).contains(work.version) else { throw Problem.savedByNewerVersion }
+    guard work.labels?.isUsable != false else { throw Problem.savedWorkDamaged }
     guard !work.pages.isEmpty, work.pages.count <= Limits.pages,
       work.sources.count <= Limits.pages * 2, work.pages.contains(where: { !$0.isHeld }),
       Set(work.pages.map(\.id)).count == work.pages.count
@@ -284,6 +290,8 @@ extension Packet {
       }
     }
     self.init(everyPage: everyPage, sources: found)
+    labels = work.labels ?? PageLabels()
+    relabel()
   }
 }
 
