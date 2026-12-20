@@ -55,6 +55,12 @@ final class DocumentStage: NSView {
     for part in [flights, strip, yoursSwitch, yours, tray, messages, grid] as [NSView] { addSubview(part) }
     carrier.stage = self
     desk.onPlaceChange = { [weak self] in self?.placeParts() }
+    desk.onCloseUp = { [weak self] isClose in
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.25
+        self?.margin.animator().alphaValue = isClose ? 0 : 1
+      }
+    }
     desk.covers = { [weak self] in self?.tray.covered ?? [] }
     desk.onLeave = { [weak self] backwards in
       if let self { self.goOn(from: self.desk.view, backwards: backwards) }

@@ -6,7 +6,7 @@ extension DeskController {
   public func write(_ mark: Mark, on id: Page.ID, for duration: Double) async {
     guard let page = model.page(id), let paper = pageLayers[id]?.live, let sheet = sheet(of: id) else { return }
     let frame = mark.frame.insetBy(dx: -3, dy: -3)
-    let scale = pixels * sheet.scale.width
+    let scale = pixels * sheet.scale.width * magnified
     let (width, height) = (Int((frame.width * scale).rounded(.up)), Int((frame.height * scale).rounded(.up)))
     guard width > 0, height > 0, width * height < 40_000_000, let space = CGColorSpace(name: CGColorSpace.sRGB),
       let context = CGContext(

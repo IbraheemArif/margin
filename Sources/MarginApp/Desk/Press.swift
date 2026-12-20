@@ -25,6 +25,8 @@ struct Press: Equatable {
     case follow(PageLink)
     /// One of the saved things goes here.
     case putDown
+    /// Something private that was found is covered, or left as it is.
+    case spare(Int)
     /// It is the shortest drag: a dot, or the word under the pointer. So it can be seen as soon as
     /// the button is down.
     case asDrag
@@ -34,7 +36,7 @@ struct Press: Equatable {
     fileprivate var putsSomethingDown: Bool {
       switch self {
       case .write, .tick, .makeBlank, .sign: true
-      case .nothing, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .putDown, .asDrag: false
+      case .nothing, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .putDown, .spare, .asDrag: false
       }
     }
   }
@@ -61,6 +63,10 @@ extension DeskController {
   func press(at point: DeskPoint, clicks: Int = 1) -> Press {
     if model.carried != nil { return Press(click: point.isOnPage ? .putDown : .letGo, drag: .asClick) }
     if model.cropping != nil { return Press(click: .nothing, drag: .crop) }
+    if let hiding = model.hiding {
+      let index = hiding.index(at: point.point, on: point.page.id)
+      return Press(click: index.map(Press.Click.spare) ?? .nothing, drag: .nothing)
+    }
     if let (handle, mark) = grip(at: point) {
       return Press(click: .nothing, drag: .resize(mark.id, handle))
     }
@@ -332,7 +338,7 @@ extension DeskController {
     switch press.click {
     case .fill, .write: return .iBeam
     case .edit where model.tool == .text: return .iBeam
-    case .tick, .sign(.blank), .follow: return .pointingHand
+    case .tick, .sign(.blank), .follow, .spare: return .pointingHand
     case .sign(.point), .makeBlank, .putDown: return .crosshair
     default: break
     }

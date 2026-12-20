@@ -8,7 +8,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - Ink, black, text and signatures appear only while a button is pressed, or where one was clicked. Moving the pointer or resting a finger does nothing.
 - The pointer is never hidden, held or moved. The one exception is writing a signature with a finger, which has to be chosen, and it lasts only while the finger is down.
-- The page moves by itself only to show something that can't be seen, after the person went there. Undo, the arrow keys, notes and typing leave it alone as long as the place is in view, and a click on the paper never moves it. What lies under the tray isn't in view, and while the paper still glides, what counts is where it will be.
+- The page moves by itself only to show something that can't be seen, after the person went there. Undo, the arrow keys, notes and typing leave it alone as long as the place is in view, and a click on the paper never moves it, unless the options that rise from the tray would lie over the blank that was clicked. What lies under the tray isn't in view, and while the paper still glides, what counts is where it will be.
 - The size of the pages changes only when someone zooms, or with the window if they chose to fit. Turning or adding a page doesn't change it.
 - Whether there is a scroll bar all the time is up to the settings of the Mac. If there is, it has a place of its own and doesn't come and go.
 - What is put on the page is exactly what was typed or drawn. Guesses by macOS are never written in. What there is no room for is refused and said, and never cut off.
@@ -57,6 +57,14 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - What is held stays under the pointer, also when the paper is scrolled or made larger under it. At the edge of the window the paper goes on by itself, but not under the pen, which would draw a line of its own there.
 - The other button does nothing during a drag. The menu it opens is about what lies under the pointer.
 - The pointer has a tool's shape only over the paper. Over buttons, sheets and messages it is an arrow.
+
+## The bar and its cards
+
+- *Pages*, *View* and *Document* in the bar each open a card with everything there is to do of that kind, with a few words on what each of them means. There are no lists within lists on it.
+- Whatever is on a card is in the menus too, with the same key, and works only when it does there. The menus have more: what is only for the keyboard, or only for something that is selected.
+- While a card is open, the others open when the pointer comes to their word. A press beside it, Escape, or any other key closes it, and a press beside it does nothing else.
+- A card closes when something on it was chosen. Turning a page is the exception, because it is often done twice.
+- In a small window the words make room for the find field.
 
 ## The keyboard
 
@@ -118,10 +126,10 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A bookmark belongs to its page and goes wherever that goes. It is kept like a note, and is never in a copy.
 - What Find found is listed in the margin with the words around each place. The cross leaves only the arrows in the bar.
 - Comments that others left in the PDF stand beside their place, with their names. They can't be changed here, they don't go out with a copy, and one under a black area isn't shown.
-- The button beside the size has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them.
+- *View* in the bar has every way to look at the pages: one after another, one at a time, two side by side, all at a glance, and dark paper. Everything works on all of them.
 - One page at a time has the window for itself. One movement of the fingers, one step of the wheel or one key turns one page. A page that is larger than the window is scrolled to its end first.
 - All pages at a glance lie over the window. A press goes to a page, with Command it is chosen, a drag puts pages in another order, and Escape goes back.
-- The magnifier follows the pointer and shows what is under it larger. Escape puts it away.
+- The magnifier is taken from the bar. It follows the pointer and shows what is under it larger. The same button or Escape puts it away.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
 - *Join Files* makes one document of several, in the order of their names.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
@@ -145,7 +153,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there.
 - The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin.
 - What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
-- What is done at once is written out place by place. The view flies from one to the next and goes close to each, and back at the end. A press or a key does the rest at once.
+- The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match*, font, size and colour over the tray, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
+- What is done at once is written out place by place. The view flies from one to the next and goes close to each, and back at the end. The margin makes room for that time, because it isn't level with anything then. A press or a key does the rest at once.
 - The pages of the document itself decide how wide the paper is. A wider one among them is shown smaller, so that the margin never lies on a page.
 
 ## Text and shapes
@@ -174,7 +183,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Words of the language, such as *Address*, are not looked for elsewhere, and never stop a copy. Names and numbers are, as whole words and however they are spaced.
 - If something that is blacked out can still be read elsewhere, the last look says where, and the person decides. A copy is stopped only if it holds it where nobody can see it, or if the black missed the words it was meant for.
 
-- Everything of one kind can go at once: phone numbers, email addresses, long numbers, names, dates or amounts. Each has its note and can be put back by itself, and the message says that not everything is recognised.
+- *Find Private Details* looks for names, phone numbers, email addresses, addresses, account and identity numbers, dates and amounts on all pages, also in what was typed there and in what was saved about the person. Nothing is covered before somebody has looked: each place is marked on the page, a press on it leaves it as it is, and each kind can be switched on and off. Dates and amounts begin switched off. Escape ends it.
+- Then everything goes as one step. Each place has its note and can be put back by itself, and the message says that not everything is recognised.
 
 ## Two versions
 

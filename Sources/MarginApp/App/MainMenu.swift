@@ -157,6 +157,8 @@ public enum MainMenu {
     }
     menu.item("Draw With", nil).submenu = shapes
     menu.item(words.signature, #selector(DocumentWindowController.chooseSignature(_:)))
+    menu.item(
+      Words.current.hiding.find, #selector(DocumentWindowController.findPrivate(_:)), "h", [.command, .option, .shift])
     menu.addItem(.separator())
     menu.item(
       "Next Blank", #selector(DocumentWindowController.nextBlank(_:)), "]", [.command, .option])

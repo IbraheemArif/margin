@@ -14,6 +14,8 @@ public final class DeskPlace {
   /// From the left edge of the desk.
   public internal(set) var marginLeft: CGFloat = 0
   public internal(set) var paperMiddle: CGFloat = 0
+  /// Whether the magnifier is in hand.
+  public internal(set) var hasLens = false
 }
 
 /// What the margin shows. It is worked out when something changes, and not while scrolling.

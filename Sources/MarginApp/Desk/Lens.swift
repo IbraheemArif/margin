@@ -104,11 +104,13 @@ extension DeskController {
     if let lens {
       lens.layer.removeFromSuperlayer()
       self.lens = nil
+      place.hasLens = false
       return
     }
     let lens = Lens()
     lens.hide()
     self.lens = lens
+    place.hasLens = true
     view.layer?.addSublayer(lens.layer)
     showLens()
   }

@@ -147,6 +147,7 @@ extension DeskController {
   func click(_ click: Press.Click, at point: DeskPoint) {
     switch click {
     case .nothing, .asDrag: break
+    case .spare(let index): model.toggleHiding(at: index)
     case .putDown: if let id = model.carried { model.putDown(id, at: point.point, on: point.page) }
     case .letGo:
       model.putAwayCarried()
@@ -221,6 +222,7 @@ extension DeskController {
     if model.carried != nil { return model.putAwayCarried() }
     if lensIsOpen { return toggleLens() }
     if model.cropping != nil { return model.endCropping() }
+    if model.hiding != nil { return model.endHiding() }
     if model.labels != nil { return model.labels = nil }
     if model.gridIsOpen { return model.gridIsOpen = false }
     if !model.chosenNotes.isEmpty { return model.chooseNoNotes() }
@@ -292,6 +294,8 @@ extension DeskController {
   private func goOn() -> Bool {
     if model.cropping != nil {
       model.crop(isEverywhere: false)
+    } else if model.hiding != nil {
+      model.hideWhatWasFound()
     } else if model.activeBlank != nil {
       model.goOn()
     } else if let mark = model.selected?.mark, mark.isText {

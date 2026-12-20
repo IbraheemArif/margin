@@ -9,7 +9,7 @@ struct OptionStrip: View {
   /// The one that is used next, if any is kept.
   var signature: [InkStroke]?
   var onSignature: () -> Void = {}
-  var onKind: (PrivateKind) -> Void = { _ in }
+  var onFindPrivate: () -> Void = {}
   @Themed private var theme
 
   var body: some View {
@@ -19,7 +19,7 @@ struct OptionStrip: View {
       case .text: text
       case .sign: sign
       case .blackOut: blackOut
-      case .fill: EmptyView()
+      case .fill: answers
       }
     }
     .padding(5)
@@ -97,13 +97,41 @@ struct OptionStrip: View {
   }
 
   @ViewBuilder private var text: some View {
-    OptionButton(name: Words.current.tray.match, help: Words.current.tray.matchHelp, isOn: options.text.matches) {
+    match(Words.current.tray.matchHelp)
+    letters {
+      let words = Words.current.tray
+      MenuButton(name: words.alignment, symbol: options.text.alignment.symbol) {
+        TextOptions.Alignment.allCases.map { alignment in
+          .choice(words.alignments(alignment), isOn: options.text.alignment == alignment) {
+            options.text.alignment = alignment
+          }
+        }
+      }
+      MenuButton(name: words.ground, symbol: options.text.ground == .none ? "a.square" : "a.square.fill") {
+        TextOptions.Ground.allCases.map { ground in
+          .choice(words.grounds(ground), isOn: options.text.ground == ground) { options.text.ground = ground }
+        }
+      }
+    }
+  }
+
+  /// All answers on a form look alike, so where they stand and what is behind them isn't a choice.
+  @ViewBuilder private var answers: some View {
+    match(Words.current.tray.matchFormHelp)
+    letters { EmptyView() }
+  }
+
+  @ViewBuilder private func match(_ help: String) -> some View {
+    OptionButton(name: Words.current.tray.match, help: help, isOn: options.text.matches) {
       options.text.matches.toggle()
     } label: {
       OptionLabel(text: Words.current.tray.match)
     }
     .fixedSize()
     OptionDivider()
+  }
+
+  @ViewBuilder private func letters(@ViewBuilder _ more: () -> some View) -> some View {
     FontChoice(font: $options.text.font)
     SizeStepper(size: $options.text.size)
     OptionDivider()
@@ -119,18 +147,7 @@ struct OptionStrip: View {
       } label: {
         Image(systemName: "italic").font(.system(size: 14))
       }
-      MenuButton(name: words.alignment, symbol: options.text.alignment.symbol) {
-        TextOptions.Alignment.allCases.map { alignment in
-          .choice(words.alignments(alignment), isOn: options.text.alignment == alignment) {
-            options.text.alignment = alignment
-          }
-        }
-      }
-      MenuButton(name: words.ground, symbol: options.text.ground == .none ? "a.square" : "a.square.fill") {
-        TextOptions.Ground.allCases.map { ground in
-          .choice(words.grounds(ground), isOn: options.text.ground == ground) { options.text.ground = ground }
-        }
-      }
+      more()
     }
     OptionDivider()
     SwatchRow(swatches: swatches, chosen: $options.text.colour)
@@ -153,10 +170,6 @@ struct OptionStrip: View {
       .fixedSize()
     }
     OptionDivider()
-    MenuButton(name: words.findKind, symbol: "text.magnifyingglass") {
-      PrivateKind.allCases.map { kind in .choice(words.kinds(kind), isOn: false) { onKind(kind) } }
-    }
-    OptionDivider()
     OptionGroup(name: words.coverColour) {
       OptionButton(name: words.blackCover, help: words.blackHelp, isOn: options.cover == .black) {
         options.cover = .black
@@ -171,6 +184,17 @@ struct OptionStrip: View {
       }
       .fixedSize()
     }
+    OptionDivider()
+    let hiding = Words.current.hiding
+    OptionButton(name: hiding.find, help: hiding.findHelp, isOn: false, action: onFindPrivate) {
+      HStack(spacing: 7) {
+        Image(systemName: "text.magnifyingglass").font(.system(size: 13))
+        Text(hiding.find).font(theme.font(.tool))
+      }
+      .fixedSize()
+      .padding(.horizontal, 12)
+    }
+    .fixedSize()
   }
 }
 

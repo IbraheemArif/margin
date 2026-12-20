@@ -59,10 +59,22 @@ public final class DocumentWindow: NSWindow {
 
   public override func sendEvent(_ event: NSEvent) {
     if isLeftOver(event) { return }
-    if event.type == .leftMouseDown || event.type == .keyDown, let model = controller?.model, model.isWalking {
-      model.hurry()
-      // The key only said that nobody wants to watch.
-      if event.type == .keyDown { return }
+    if event.type == .keyDown, let state = controller?.state, state.card != nil {
+      state.card = nil
+      if event.keyCode == 53 { return }
+    }
+    if let model = controller?.model, model.isWalking {
+      switch event.type {
+      case .leftMouseDown, .rightMouseDown: model.hurry()
+      case .keyDown:
+        // The key only said that nobody wants to watch.
+        return model.hurry()
+      case .scrollWheel, .magnify, .smartMagnify:
+        // What is left of a movement before isn't meant, nor is a finger that only rests there.
+        guard event.momentumPhase.isEmpty, event.type != .scrollWheel || abs(event.scrollingDeltaY) > 3 else { return }
+        model.hurry()
+      default: break
+      }
     }
     if event.type == .leftMouseDown { controller?.pressed(pressedPart) }
     if event.type == .keyDown, event.keyCode == 53, controller?.desk?.callOffDrag() == true { return }

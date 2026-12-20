@@ -6,6 +6,8 @@ public final class DeskView: NSView, WindowPart {
   let shadows = StillLayer()
   let pages = StillLayer()
   let overlay = StillLayer()
+  /// Everything on the desk. What lies over it, such as a field for typing, is a view.
+  var paper: [CALayer] { [shadows, pages, overlay] }
 
   init() {
     super.init(frame: .zero)

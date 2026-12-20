@@ -15,6 +15,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private(set) var stage: DocumentStage?
   private var bar: OverlayHost<BarPart>?
   private(set) var sheets: OverlayHost<SheetPart>?
+  private var cards: OverlayHost<CardPart>?
   private var empty: OverlayHost<EmptyPart>?
   private var isFinding = false
   /// Where the keyboard was before a sheet or a field in the bar borrowed it.
@@ -102,7 +103,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
-        state: state, desk: { [weak self] in self?.desk }, onView: { [weak self] in self?.show($0) },
+        state: state, desk: { [weak self] in self?.desk }, onLens: { [weak self] in self?.toggleLens(nil) },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(
@@ -116,10 +117,36 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         onForget: { [weak self] in self?.forget() }))
     sheets.takesAll = true
     sheets.grip = root.grip
-    (self.empty, self.bar, self.sheets) = (empty, bar, sheets)
-    root.set(content: empty, bar: bar, sheets: sheets)
+    let cards = OverlayHost(
+      CardPart(
+        state: state, content: { [weak self] in self?.content(of: $0) ?? CardContent(groups: []) },
+        onChoose: { [weak self] in self?.choose($0) }), onEscape: { [state] in state.card = nil })
+    cards.isHidden = true
+    (self.empty, self.bar, self.sheets, self.cards) = (empty, bar, sheets, cards)
+    root.set(content: empty, bar: bar, sheets: sheets, cards: cards)
+    followCards()
     followSheets()
     followFind()
+  }
+
+  /// While none is open, nothing lies over the document.
+  private func followCards() {
+    let isOpen = withObservationTracking {
+      state.card != nil
+    } onChange: { [weak self] in
+      DispatchQueue.main.async { MainActor.assumeIsolated { self?.followCards() } }
+    }
+    cards?.takesAll = isOpen
+    if isOpen {
+      cards?.isHidden = false
+      desk?.pointerLeft()
+    } else {
+      Task { [weak self] in
+        // It is still seen going.
+        try? await Task.sleep(for: .milliseconds(350))
+        if self?.state.card == nil { self?.cards?.isHidden = true }
+      }
+    }
   }
 
   // MARK: The keyboard
@@ -161,6 +188,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     }
     guard isOpen != isFinding else { return }
     isFinding = isOpen
+    if isOpen { state.card = nil }
     if isOpen { goToFindField() } else { giveKeyboardBack() }
   }
 
@@ -387,6 +415,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     stage?.desk.end()
     stage = nil
     state.model = nil
+    state.card = nil
     file = nil
     if let empty { root.set(content: empty) }
     state.phase = .empty
@@ -484,16 +513,17 @@ final class WindowRoot: NSView {
   private var content: NSView?
   private var bar: NSView?
   private var sheets: NSView?
+  private var cards: NSView?
   private let handle = BarHandle()
   private let ground = NSHostingView(rootView: DeskGround())
 
   override var isFlipped: Bool { true }
 
-  func set(content: NSView, bar: NSView, sheets: NSView) {
+  func set(content: NSView, bar: NSView, sheets: NSView, cards: NSView) {
     ground.safeAreaRegions = []
     ground.sizingOptions = []
-    for part in [ground, content, handle, bar, sheets] { addSubview(part) }
-    (self.content, self.bar, self.sheets) = (content, bar, sheets)
+    for part in [ground, content, cards, handle, bar, sheets] { addSubview(part) }
+    (self.content, self.bar, self.sheets, self.cards) = (content, bar, sheets, cards)
   }
 
   /// The window can be moved by its bar, also while a sheet lies over it.
@@ -522,6 +552,7 @@ final class WindowRoot: NSView {
     content?.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 1))
     // Its shadow falls on what is under it.
     bar?.frame = CGRect(x: 0, y: 0, width: bounds.width, height: top + 24)
+    cards?.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 1))
     sheets?.frame = bounds
   }
 }

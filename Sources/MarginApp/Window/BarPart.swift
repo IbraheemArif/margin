@@ -6,7 +6,7 @@ import SwiftUI
 struct BarPart: View {
   let state: WindowState
   let desk: () -> DeskController?
-  let onView: (PagesView) -> Void
+  let onLens: () -> Void
   /// The keyboard was in the bar for a moment, and can go back.
   let onTyped: () -> Void
 
@@ -29,12 +29,11 @@ struct BarPart: View {
         desk()?.dragSize(to: $0)
       },
       fitted: { desk()?.fitted },
-      views: {
-        guard let model else { return [] }
-        let pages: PagesView = model.gridIsOpen ? .all : model.isPaged ? .one : model.columns == 2 ? .double : .single
-        return DarkPaper.isOn ? [pages, .dark] : [pages]
+      card: state.card?.card,
+      onCard: { card, middle in
+        state.card = state.card?.card == card ? nil : OpenCard(card: card, middle: middle)
       },
-      onView: onView, onZoom: { desk()?.show($0) },
+      hasLens: desk()?.place.hasLens ?? false, onLens: onLens, onZoom: { desk()?.show($0) },
       onZoomDragged: { desk()?.endSizeDrag() }, onTyped: onTyped,
       onFindStep: { model?.findStep($0) }, onSend: { model?.send(aim: .send) }
     )

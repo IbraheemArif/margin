@@ -148,32 +148,31 @@ extension WindowTests {
     }
   }
 
-  @Test("The button in the bar offers every way to look at the pages")
+  @Test("The card in the bar offers every way to look at the pages")
   func ways() async throws {
     let wasDark = DarkPaper.isOn
     defer { DarkPaper.isOn = wasDark }
     DarkPaper.isOn = false
     try await withChapters { hand in
       let model = hand.model
-      @MainActor func choose(_ number: Int) -> [Bool] {
-        var items: [MenuAnchor.Item] = []
-        MenuAnchor.onShow = { items = $0 }
-        defer { MenuAnchor.onShow = nil }
-        #expect(hand.press("Pages"))
-        let choices = items.compactMap { item in
-          if case .choice(_, let isOn, let act) = item { (isOn, act) } else { nil }
-        }
-        choices[number].1()
-        hand.settle(0.4)
-        return choices.map(\.0)
+      /// Returns which of them were on before.
+      @MainActor func choose(_ name: String) -> Set<String> {
+        let content = hand.controller.content(of: .view)
+        let items = content.layouts + content.groups.flatMap(\.items)
+        #expect(hand.press("View"))
+        hand.settle(0.3)
+        #expect(hand.press(name))
+        hand.settle(0.5)
+        #expect(hand.controller.state.card == nil)
+        return Set(items.filter { $0.isOn && $0.id != "width" }.map(\.title))
       }
-      let (under, one, beside, all, dark) = (0, 1, 2, 3, 4)
-      #expect(choose(beside) == [true, false, false, false, false] && model.columns == 2)
-      #expect(choose(one) == [false, false, true, false, false] && model.isPaged && model.columns == 1)
-      #expect(choose(all) == [false, true, false, false, false] && model.gridIsOpen)
-      #expect(choose(under) == [false, false, false, true, false] && !model.isPaged && !model.gridIsOpen)
-      #expect(choose(dark) == [true, false, false, false, false] && DarkPaper.isOn)
-      #expect(choose(dark) == [true, false, false, false, true] && !DarkPaper.isOn)
+      #expect(choose("Side by side") == ["Scroll"] && model.columns == 2)
+      #expect(choose("One at a time") == ["Side by side"] && model.isPaged && model.columns == 1)
+      #expect(choose("All") == ["One at a time"] && model.gridIsOpen)
+      model.gridIsOpen = false
+      #expect(choose("Scroll") == ["One at a time"] && !model.isPaged && !model.gridIsOpen)
+      #expect(choose("Dark Paper") == ["Scroll"] && DarkPaper.isOn)
+      #expect(choose("Dark Paper") == ["Scroll", "Dark Paper"] && !DarkPaper.isOn)
     }
   }
 

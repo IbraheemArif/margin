@@ -137,7 +137,7 @@ extension Guide {
 
 extension NSMenuItem {
   /// The way menus write it: *⇧⌘S*.
-  fileprivate var writtenKey: String? {
+  var writtenKey: String? {
     guard let letter = keyEquivalent.first else { return nil }
     let signs: [(NSEvent.ModifierFlags, String)] = [
       (.control, "⌃"), (.option, "⌥"), (.shift, "⇧"), (.command, "⌘"),

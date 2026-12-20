@@ -357,7 +357,7 @@ extension WindowTests {
       desk.hand.click(desk.hand.onPage(0, 150, 115))
       desk.hand.settle(0.1)
       #expect(desk.model.typing != nil)
-      desk.hand.click(desk.hand.onPage(0, 300, 600))
+      desk.hand.click(desk.hand.onPage(0, 300, 470))
       desk.hand.settle(0.2)
       #expect(desk.model.typing == nil)
       #expect(desk.model.activeBlank == nil)

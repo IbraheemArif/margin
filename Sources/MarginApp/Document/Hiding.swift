@@ -1,0 +1,154 @@
+import CoreGraphics
+import Foundation
+import MarginCore
+import MarginUI
+
+// Finding what is private, looking at it, and only then blacking it out.
+
+/// What was found, and what of it will be covered.
+struct Hiding: Equatable {
+  /// Page by page, in the order it is read.
+  var found: [PrivatePlace] = []
+  var kinds = Set(PrivateKind.allCases.filter(\.isUsuallyPrivate))
+  /// Places that stay as they are although their kind goes.
+  var spared: Set<Int> = []
+  /// How much was looked through, or nil when all of it was.
+  var progress: Double? = 0
+
+  func isCovered(_ index: Int) -> Bool { kinds.contains(found[index].kind) && !spared.contains(index) }
+
+  var covered: [FoundPlace] { found.indices.filter(isCovered).map { found[$0].place } }
+
+  /// One of the places on a page that can be covered or spared.
+  func index(at point: CGPoint, on page: Page.ID) -> Int? {
+    found.indices.last { index in
+      let place = found[index].place
+      return place.page == page && kinds.contains(found[index].kind)
+        && place.areas.contains { $0.insetBy(dx: -3, dy: -2).contains(point) }
+    }
+  }
+}
+
+extension DocumentModel {
+  func beginHiding() {
+    guard sheet == nil, hiding == nil else { return }
+    endTyping()
+    select(nil)
+    gridIsOpen = false
+    endCropping()
+    labels = nil
+    hiding = Hiding()
+    desk?.handChanged()
+    let pages = packet.pages
+    let (typed, known) = (typedPrivately, savedPrivately)
+    hidingKind = Task { [engines, weak self] in
+      let found = try? await PrivateKinds.places(in: pages, typed: typed, known: known, with: engines.pages) { number in
+        Task { @MainActor in
+          self?.hiding?.progress.map { _ in self?.hiding?.progress = Double(number) / Double(pages.count) }
+        }
+      }
+      guard !Task.isCancelled, let self, self.hiding != nil else { return }
+      self.show(found ?? [], of: pages)
+    }
+  }
+
+  private func show(_ found: [PrivatePlace], of pages: [Page]) {
+    let open = found.filter { item in
+      guard let page = page(item.place.page), pages.contains(where: { $0.id == page.id && $0.look == page.look }) else {
+        return false
+      }
+      return !item.place.isHidden(under: page.blackAreas)
+    }
+    guard !open.isEmpty else {
+      endHiding()
+      let words = Words.current.hiding
+      return say(words.none, words.lookYourself, id: "hiding")
+    }
+    hiding?.found = open
+    hiding?.progress = nil
+    // If nothing is found but dates, they are what somebody came for.
+    if hiding?.covered.isEmpty == true { hiding?.kinds = Set(PrivateKind.allCases) }
+    desk?.handChanged()
+    if let first = hiding?.covered.first, desk?.sees(first.page) != true {
+      desk?.reveal(first.page, first.areas.first, isGentle: true)
+    }
+  }
+
+  func endHiding() {
+    guard hiding != nil else { return }
+    hidingKind?.cancel()
+    hiding = nil
+    desk?.handChanged()
+  }
+
+  func toggleHiding(_ kind: PrivateKind) {
+    guard var now = hiding else { return }
+    if now.kinds.remove(kind) == nil {
+      now.kinds.insert(kind)
+      // Whoever asks for a kind again means all of it.
+      now.spared = now.spared.filter { now.found[$0].kind != kind }
+    }
+    hiding = now
+    desk?.handChanged()
+  }
+
+  func toggleHiding(at index: Int) {
+    guard hiding?.found.indices.contains(index) == true else { return }
+    if hiding?.spared.remove(index) == nil { hiding?.spared.insert(index) }
+    desk?.handChanged()
+  }
+
+  /// Covers everything that was chosen, in one step. Each has its note in the margin then, where it can be put back.
+  func hideWhatWasFound() {
+    guard let places = hiding?.covered, !places.isEmpty else { return }
+    endHiding()
+    let gesture = Packet.Gesture()
+    let isDone = change { packet in
+      for place in places {
+        for area in place.areas { try packet.add(.blackout(area, text: place.text), to: place.page, during: gesture) }
+      }
+    }
+    guard isDone else { return }
+    desk?.handChanged()
+    let words = Words.current.hiding
+    say(words.done(places.count), words.lookYourself, id: "hiding", button: Words.current.pages.undo) { [weak self] in
+      self?.undo()
+    }
+  }
+
+  /// What was written on the pages, also in blanks. A blank says what it asked for.
+  private var typedPrivately: [PrivateKinds.Typed] {
+    packet.pages.flatMap { page -> [PrivateKinds.Typed] in
+      let blanks = blanks(on: page.id)
+      return page.marks.compactMap { mark in
+        switch mark.kind {
+        case .text(let note):
+          return PrivateKinds.Typed(page: page.id, mark: mark.id, text: note.text, area: mark.frame)
+        case .answer(let answer):
+          guard case .letters = answer.place else { return nil }
+          let blank = blanks.first { $0.id == answer.blank }
+          let kind = blank?.date != nil ? .date : blank?.detail.map(Self.kind)
+          return PrivateKinds.Typed(page: page.id, mark: mark.id, text: answer.value, area: mark.frame, kind: kind)
+        default: return nil
+        }
+      }
+    }
+  }
+
+  /// What somebody saved about themselves is private wherever it stands.
+  private var savedPrivately: [PrivateKinds.Known] {
+    DetailKind.allCases.filter { $0 != .cityAndPostcode }.flatMap { kind in
+      person.values(for: kind).map { PrivateKinds.Known(kind: Self.kind(of: kind), text: $0) }
+    }
+  }
+
+  private static func kind(of detail: DetailKind) -> PrivateKind {
+    switch detail {
+    case .name, .givenName, .familyName: .name
+    case .phone: .phone
+    case .email: .email
+    case .address, .city, .postcode, .cityAndPostcode: .address
+    case .birthDate: .date
+    }
+  }
+}

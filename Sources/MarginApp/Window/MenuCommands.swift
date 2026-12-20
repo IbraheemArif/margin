@@ -62,11 +62,11 @@ extension DocumentWindowController: NSMenuItemValidation {
       item.state = model.gridIsOpen ? .on : .off
       return true
     case #selector(toggleBold(_:)):
-      item.state = model.styledTool == .text && model.options.text.isBold ? .on : .off
-      return model.styledTool == .text
+      item.state = model.writesLetters && model.options.text.isBold ? .on : .off
+      return model.writesLetters
     case #selector(toggleItalic(_:)):
-      item.state = model.styledTool == .text && model.options.text.isItalic ? .on : .off
-      return model.styledTool == .text
+      item.state = model.writesLetters && model.options.text.isItalic ? .on : .off
+      return model.writesLetters
     case #selector(showWholePage(_:)): return model.chosenPages.contains { model.page($0)?.isTrimmed == true }
     case #selector(toggleLens(_:)):
       item.state = desk.lensIsOpen ? .on : .off
@@ -197,7 +197,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func toggleBold(_ sender: Any?) { changeText { $0.isBold.toggle() } }
   @objc func toggleItalic(_ sender: Any?) { changeText { $0.isItalic.toggle() } }
   private func changeText(_ change: (inout TextOptions) -> Void) {
-    guard let model, model.styledTool == .text else { return }
+    guard let model, model.writesLetters else { return }
     var options = model.options
     change(&options.text)
     model.setOptions(options)
@@ -205,6 +205,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func cropPage(_ sender: Any?) { model?.beginCropping() }
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
+  @objc func findPrivate(_ sender: Any?) { model?.beginHiding() }
   @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
   @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(PageLabels(.numbers)) }
   @objc func addWatermark(_ sender: Any?) {

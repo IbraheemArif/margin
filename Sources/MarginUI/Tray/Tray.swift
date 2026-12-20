@@ -9,7 +9,7 @@ public struct Tray: View {
   private let signature: [InkStroke]?
   @Binding private var options: ToolOptions
   private let onSignature: () -> Void
-  private let onKind: (PrivateKind) -> Void
+  private let onFindPrivate: () -> Void
   private let onChoose: (TrayTool) -> Void
 
   @Themed private var theme
@@ -25,7 +25,7 @@ public struct Tray: View {
   public init(
     chosen: TrayTool?, styled: TrayTool?, options: Binding<ToolOptions>, swatches: [Swatch] = Swatch.standard,
     shown: Set<DrawOption> = Set(DrawOption.allCases), signature: [InkStroke]? = nil,
-    onSignature: @escaping () -> Void = {}, onKind: @escaping (PrivateKind) -> Void = { _ in },
+    onSignature: @escaping () -> Void = {}, onFindPrivate: @escaping () -> Void = {},
     onChoose: @escaping (TrayTool) -> Void
   ) {
     self.chosen = chosen
@@ -35,7 +35,7 @@ public struct Tray: View {
     self.shown = shown
     self.signature = signature
     self.onSignature = onSignature
-    self.onKind = onKind
+    self.onFindPrivate = onFindPrivate
     self.onChoose = onChoose
   }
 
@@ -68,10 +68,10 @@ public struct Tray: View {
           gap: Measure.trayStripSpacing
         ) {
           ZStack {
-            if let styled, styled.hasOptions {
+            if let styled {
               OptionStrip(
                 tool: styled, options: $options, swatches: swatches, shown: shown, signature: signature,
-                onSignature: onSignature, onKind: onKind
+                onSignature: onSignature, onFindPrivate: onFindPrivate
               )
               .answersToPointer()
               .transition(theme.arrival(y: 10))

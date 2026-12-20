@@ -91,6 +91,7 @@ A copy that was handed to Mail or Messages stays for two minutes, also after its
 | `glance.changedAt` | When something was last done. The date in the record is that of the last save, and opening is one |
 | `glance.pages` | The likeness of each page |
 | `glance.continuedAt` | When something was last done to the work that this one was begun with, by the time it was copied |
+| `formLook` | The font, size and colour somebody chose for the answers, if not like the form |
 | `mayBeOlder` | Nothing proves that it is the last state there was, and nothing was changed since |
 | `glance.file` | The document itself among its added files, if it was dropped on the window without a file. It is opened from there, because its copy on disk goes when the app quits |
 

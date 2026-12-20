@@ -52,6 +52,7 @@ extension DocumentModel {
       originals: packet.originals.filter { $0.url.path != file.url.path },
       blanks: blankChanges, unanswered: unanswered, glance: glance, place: keptPlace)
     state.mayBeOlder = mayBeOlder
+    state.formLook = formLook
     return Saver.Content(state: state, added: added, own: file.contents?.digest)
   }
 
@@ -116,6 +117,7 @@ extension DocumentModel {
     (clearForms, unreadForms) = ([], [])
     origin = state.document
     blankChanges = state.blanks
+    formLook = state.formLook
     sentAt = state.glance.sentAt
     hadWork = state.glance.hasWork
     (continued, continuedAt) = (state.glance.continues, state.glance.continuedAt)

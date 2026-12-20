@@ -11,7 +11,7 @@ struct AnswerSetting {
   private let size: CGFloat
 
   static func placement(of text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
-    AnswerSetting(look: blank.look, size: min(blank.size ?? usualSize, usualSize)).place(text, in: blank, on: page)
+    AnswerSetting(look: blank.look, size: blank.size ?? usualSize).place(text, in: blank, on: page)
   }
 
   private func place(_ text: String, in blank: FormBlank, on page: Page) -> PlacedAnswer {
@@ -36,7 +36,7 @@ struct AnswerSetting {
     }
   }
 
-  private static let usualSize: CGFloat = 13
+  static let usualSize: CGFloat = 13
   private static let leastSize: CGFloat = 7
   /// What a blank that someone made is long before its words need more.
   static let usualLength: CGFloat = 200

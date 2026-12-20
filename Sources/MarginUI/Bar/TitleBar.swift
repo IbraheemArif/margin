@@ -21,8 +21,10 @@ public struct TitleBar: View {
   @Binding private var find: FindState
   @Binding private var zoom: Double
   private let fitted: @MainActor () -> ZoomChoice?
-  private let views: @MainActor () -> Set<PagesView>
-  private let onView: (PagesView) -> Void
+  private let card: BarCard?
+  private let onCard: (BarCard, _ middle: CGFloat) -> Void
+  private let hasLens: Bool
+  private let onLens: () -> Void
   private let onZoom: (ZoomChoice) -> Void
   private let onZoomDragged: () -> Void
   private let onTyped: () -> Void
@@ -32,20 +34,24 @@ public struct TitleBar: View {
   @Themed private var theme
   /// The cross that closes Find lies where the button was that opened it.
   @State private var press = DoublePress()
+  @State private var hasRoom = true
 
   /// - Parameters:
   ///   - document: Nil while the window is empty.
   ///   - leading: Where the name starts. Make it smaller in full screen, where the window's buttons are gone.
   ///   - zoom: The size of the pages. It is set while someone drags the number, and follows the hand.
   ///   - fitted: Whether the pages fit the window, for the menu of sizes.
-  ///   - views: How the pages are shown now.
+  ///   - card: The one that hangs from the bar just now.
+  ///   - onCard: One of the words was pressed, also the one whose card is open.
+  ///   - hasLens: Whether the magnifier is in hand.
   ///   - onZoom: A size was chosen.
   ///   - onZoomDragged: The number was let go.
   ///   - onTyped: A number was typed for the size, or wasn't after all. The keyboard can go back.
   public init(
     document: BarDocument?, leading: CGFloat = Measure.barLeading, find: Binding<FindState>, zoom: Binding<Double>,
     fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
-    views: @escaping @MainActor () -> Set<PagesView> = { [] }, onView: @escaping (PagesView) -> Void = { _ in },
+    card: BarCard? = nil, onCard: @escaping (BarCard, _ middle: CGFloat) -> Void = { _, _ in },
+    hasLens: Bool = false, onLens: @escaping () -> Void = {},
     onZoom: @escaping (ZoomChoice) -> Void,
     onZoomDragged: @escaping () -> Void = {}, onTyped: @escaping () -> Void = {},
     onFindStep: @escaping (FindStep) -> Void, onSend: @escaping () -> Void
@@ -55,8 +61,10 @@ public struct TitleBar: View {
     _find = find
     _zoom = zoom
     self.fitted = fitted
-    self.views = views
-    self.onView = onView
+    self.card = card
+    self.onCard = onCard
+    self.hasLens = hasLens
+    self.onLens = onLens
     self.onZoom = onZoom
     self.onZoomDragged = onZoomDragged
     self.onTyped = onTyped
@@ -85,7 +93,15 @@ public struct TitleBar: View {
             .contentTransition(.opacity)
             .animation(theme.animation(.hover), value: document.status)
         }
-        Spacer(minLength: 24)
+        Spacer(minLength: 16)
+        // In a small window the find field needs the room.
+        if !find.isOpen || hasRoom {
+          CardWords(open: card, onOpen: onCard)
+            .answersToPointer()
+            .layoutPriority(2)
+            .transition(.opacity)
+          Spacer(minLength: 16)
+        }
         HStack(spacing: 0) {
           if find.isOpen {
             FindField(find: $find, press: press, onStep: onFindStep)
@@ -98,8 +114,11 @@ public struct TitleBar: View {
             }
             .transition(.opacity)
           }
-          ViewsButton(views: views, onChoose: onView)
-            .padding(.leading, 2)
+          QuietButton(name: words.lens, help: words.lensHelp, isOn: hasLens, action: onLens) {
+            Image(systemName: "plus.magnifyingglass").font(.system(size: 14 * theme.textScale))
+              .foregroundStyle((hasLens ? theme.text : theme.soft).color)
+          }
+          .padding(.leading, 2)
           ZoomControl(
             zoom: $zoom, fitted: fitted, onChoose: onZoom, onDragged: onZoomDragged, onTyped: onTyped
           )
@@ -118,6 +137,7 @@ public struct TitleBar: View {
     .padding(.leading, leading)
     .padding(.trailing, 12)
     .frame(height: Measure.bar)
+    .onGeometryChange(for: Bool.self, of: { $0.size.width >= 1_120 }, action: { hasRoom = $0 })
     .background { BarGround() }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)

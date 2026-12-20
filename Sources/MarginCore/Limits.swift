@@ -33,7 +33,7 @@ public enum Limits {
   public static let textLength = 20_000
   /// What was under a black area can be a whole page of small print.
   public static let coveredTextLength = 100_000
-  static let nameLength = 1_000
+  public static let nameLength = 1_000
   public static let lineWidth: ClosedRange<CGFloat> = 0.25...100
   public static let textSize: ClosedRange<CGFloat> = 2...500
 

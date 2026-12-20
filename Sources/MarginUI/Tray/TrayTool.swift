@@ -43,8 +43,6 @@ public enum TrayTool: String, CaseIterable, Identifiable, Sendable {
     }
   }
 
-  /// Filling has nothing to choose.
-  public var hasOptions: Bool { self != .fill }
 }
 
 public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
@@ -198,7 +196,10 @@ public enum BlackOutMode: String, CaseIterable, Identifiable, Sendable {
 
 /// What people often have to hold back, all over a document.
 public enum PrivateKind: String, CaseIterable, Sendable {
-  case phone, email, number, name, date, amount
+  case name, phone, email, address, number, date, amount
+
+  /// What nearly always has to be held back. A date or an amount rarely says who somebody is.
+  public var isUsuallyPrivate: Bool { self != .date && self != .amount }
 }
 
 /// What is seen in the place of something that was covered.

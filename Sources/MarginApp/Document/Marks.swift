@@ -29,13 +29,24 @@ extension DocumentModel {
   /// one in hand.
   public var styledTool: TrayTool? {
     if typing?.target == .text { return .text }
-    return styledMarks.first.map { $0.isText ? .text : .draw } ?? tool
+    if let mark = styledMarks.first { return mark.isText ? .text : .draw }
+    guard tool == .fill else { return tool }
+    // The look of an answer is about somebody who is writing one. On a form that is only read it would be in the way.
+    if case .blank? = typing?.target { return .fill }
+    return nil
   }
+
+  /// Whether the options are about letters, which can be bold or slanted.
+  var writesLetters: Bool { styledTool == .text || styledTool == .fill }
 
   /// How the marks look that the options are about, and without any what the tools draw and write
   /// with. So they can never show something else than what is there.
   public var options: ToolOptions {
     var shown = inHand
+    if styledTool == .fill {
+      shown.text = answerOptions
+      return shown
+    }
     let marks = styledMarks
     guard let first = marks.first else { return shown }
     let colour = Self.common(marks.map { Swatch($0.ink) }) ?? nil
@@ -78,6 +89,7 @@ extension DocumentModel {
   public func setOptions(_ new: ToolOptions) {
     let old = options
     guard new != old else { return }
+    if styledTool == .fill { return setAnswerOptions(new.text, from: old.text) }
     let marks = styledMarks
     if marks.contains(where: { !hasRoom(for: $0, ofSize: new.text.size) }) {
       sayThereIsNoRoom(in: .text)

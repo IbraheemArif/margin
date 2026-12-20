@@ -66,6 +66,8 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 - **Drawing.** Each page near the window has a `PageLayer`. Everything in it is measured in points of the page, and one transform makes it as large as the zoom says. So a pinch changes one number for each page, and the old pictures follow until new ones are there. `PagePainter` draws those on three threads, into memory the screen reads without another copy. A page is one picture until it is magnified, and then only the parts near the window are drawn. Until its first sharp picture is ready, a page shows its small one from the strip, never white.
 - **Input.** `DeskController.press(at:)` decides what a press means, for every tool: a `Press` is what a click there would do and what a drag would do. It is the table in [BEHAVIOUR.md](BEHAVIOUR.md), and the only place where it is written down in code. `Pointing` asks it when the button is pressed, and also for what the pointer looks like, so the pointer can't promise anything else. A `PressGesture` waits until it is clear which of the two it is, and then a `PointerGesture` sees the drag and its end and can be called off. Gestures keep no place on the desk, only on the page, because the paper may be scrolled or made larger while something is held. Every press goes through `DocumentWindow.sendEvent` first. It leaves out the second press of a double click if something else lies there by now, and gives Escape to whatever is being dragged before anything else hears of it.
 
+**Seen from close by.** When several things are written one after another, nothing is laid out again on the way, because that takes longer than a frame. `CloseUp` is a view of the desk: what lies in the middle and how much larger it is. A flight from one to the next is one animation of the layers that everything lies in, which the Mac's window server runs by itself, so it stays smooth whatever the app does meanwhile. `PageLayer.prepareCloseUp` draws the next few places sharp before anybody is there.
+
 Each mark has a layer of its own, drawn by `Mark.draw`. A drag only moves it, undo can show it going back, and the page under it never has to be drawn again. The dots round a selected mark are worked out in one place, `Mark.dots(on:)`, for drawing them and for pressing them. The line being drawn is a shape layer that is changed with each report of the pointer. It reaches 12 ms ahead of the last report, where the pointer will be when the line is seen.
 
 Words are selected with no tool or with Fill. A `WordSelection` is where it began and where it ends, each a page and a number of letters, so it can reach over several pages. The words of a page are read by `PageTexts` in the background, once they may be needed, and the ones used last are remembered.
@@ -98,6 +100,12 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 | `PageReading` | Words, finding, the same text elsewhere, what may be private, straightening | `PDFKitReader` reads the text of PDFs, and `ScanWords` that of pages that are only pictures, with Vision. `Straightening` lays those level. It suggests nothing |
 
 A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
+
+`PrivateKinds` finds what people often have to hold back. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
+
+### The bar
+
+`CommandCard` shows what `DocumentWindowController.content(of:)` says. Each item on a card names a command of the menus, and `validateMenuItem` decides for both whether it can be used now. So a card can't offer something that the menus wouldn't.
 
 ### Keeping work
 

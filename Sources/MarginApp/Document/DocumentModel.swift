@@ -123,6 +123,8 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false
   /// While someone decides what is kept of a page.
   var cropping: CropFrame?
+  /// What was found to be private, while somebody looks at it.
+  var hiding: Hiding?
   /// From another version, while the two are compared.
   var differences: [Difference] = []
   @ObservationIgnored var comparing: Task<Void, Never>?
@@ -155,6 +157,9 @@ public final class DocumentModel {
   var yoursHasRoom = false
   /// What someone chose for new texts. In everything else they look like the print beside them.
   @ObservationIgnored var textIsOwn: Set<TextChoice> = []
+  /// How answers look, if somebody chose that.
+  var formLook = FormLook()
+  @ObservationIgnored var formStyles: [Page.ID: (look: Page.Look, style: PrintedStyle?)] = [:]
   /// Blanks whose notes are chosen, to say something of all of them at once.
   var chosenNotes: Set<BlankPlace> = []
   @ObservationIgnored var lastChosen: BlankPlace?
@@ -523,12 +528,15 @@ public protocol DeskShowing: AnyObject {
   func sees(_ page: Page.ID) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
+  /// Keeps a place that was pressed from lying under what rises from the tray then.
+  func keepClear(_ page: Page.ID, _ area: CGRect)
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.
   /// Goes close, from one place to the next, and back again at the end.
-  func beginCloseUp(of areas: [CGRect])
-  func fly(to page: Page.ID, _ area: CGRect, seconds: Double)
+  func beginCloseUp(of places: [(page: Page.ID, area: CGRect)])
+  func fly(to page: Page.ID, _ area: CGRect, pace: Double) -> Double
+  func closeUpWrote()
   func endCloseUp(isGentle: Bool)
   func write(_ mark: Mark, on page: Page.ID, for duration: Double) async
   /// The keys go to the paper from now on, or to the text that is being typed there.

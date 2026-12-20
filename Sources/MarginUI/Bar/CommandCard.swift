@@ -1,0 +1,289 @@
+import SwiftUI
+
+/// The ways to look at the pages.
+public enum PagesView: CaseIterable, Sendable {
+  case single, one, double, all, dark
+}
+
+/// The words in the bar that open a card with everything there is to do of one kind.
+public enum BarCard: String, CaseIterable, Identifiable, Sendable {
+  case pages, view, document
+
+  public var id: Self { self }
+
+  public var name: String {
+    let words = Words.current.cards
+    return switch self {
+    case .pages: words.pages
+    case .view: words.view
+    case .document: words.document
+    }
+  }
+}
+
+/// Something that can be done, with a few words on what that means.
+public struct CardItem: Identifiable, Equatable, Sendable {
+  public var id: String
+  /// One of the Mac's own symbols.
+  public var symbol: String
+  public var title: String
+  public var detail: String?
+  /// As menus write it: *⌘R*.
+  public var key: String?
+  public var isOn: Bool
+  public var isEnabled: Bool
+  /// The card stays open, because it is often done again at once.
+  public var isRepeated: Bool
+
+  public init(
+    id: String, symbol: String, title: String, detail: String? = nil, key: String? = nil, isOn: Bool = false,
+    isEnabled: Bool = true, isRepeated: Bool = false
+  ) {
+    (self.id, self.symbol, self.title, self.detail, self.key) = (id, symbol, title, detail, key)
+    (self.isOn, self.isEnabled, self.isRepeated) = (isOn, isEnabled, isRepeated)
+  }
+}
+
+public struct CardGroup: Identifiable, Equatable, Sendable {
+  public var title: String
+  public var items: [CardItem]
+
+  public var id: String { title }
+
+  public init(_ title: String, _ items: [CardItem]) {
+    self.title = title
+    self.items = items
+  }
+}
+
+public struct CardContent: Equatable, Sendable {
+  /// Ways to look at the pages, as small drawings of them.
+  public var layouts: [CardItem]
+  /// Side by side.
+  public var groups: [CardGroup]
+
+  public init(layouts: [CardItem] = [], groups: [CardGroup]) {
+    self.layouts = layouts
+    self.groups = groups
+  }
+}
+
+/// A card that hangs from the bar. Nothing in it is hidden behind another list.
+public struct CommandCard: View {
+  public static let column: CGFloat = 280
+
+  private let content: CardContent
+  private let onChoose: (CardItem) -> Void
+  @Themed private var theme
+
+  public init(_ content: CardContent, onChoose: @escaping (CardItem) -> Void) {
+    self.content = content
+    self.onChoose = onChoose
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      if !content.layouts.isEmpty {
+        HStack(spacing: 6) {
+          ForEach(content.layouts) { item in LayoutTile(item: item) { onChoose(item) } }
+        }
+        .accessibilityElement(children: .contain)
+        theme.hairline.color.frame(height: 1).padding(.horizontal, 8).accessibilityHidden(true)
+      }
+      HStack(alignment: .top, spacing: 8) {
+        ForEach(content.groups) { group in
+          VStack(alignment: .leading, spacing: 1) {
+            Text(group.title)
+              .font(theme.font(.count))
+              .foregroundStyle(theme.faint.color)
+              .padding(.horizontal, 11)
+              .padding(.top, 3)
+              .padding(.bottom, 5)
+              .accessibilityAddTraits(.isHeader)
+            ForEach(group.items) { item in CardRow(item: item) { onChoose(item) } }
+          }
+          .frame(width: Self.column)
+        }
+      }
+    }
+    .padding(8)
+    .background { TrayPlate() }
+    .environment(\.colorScheme, .dark)
+    .accessibilityElement(children: .contain)
+  }
+}
+
+private struct CardRow: View {
+  let item: CardItem
+  let action: () -> Void
+  @Themed private var theme
+  @State private var isHovered = false
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 11) {
+        Image(systemName: item.symbol)
+          .font(.system(size: 14, weight: .regular))
+          .foregroundStyle((item.isOn ? Palette.sage : theme.soft).color)
+          .frame(width: 22)
+        VStack(alignment: .leading, spacing: 1.5) {
+          Text(item.title).font(theme.font(.tool)).foregroundStyle(theme.text.color)
+          if let detail = item.detail {
+            Text(detail).font(theme.font(.second)).foregroundStyle(theme.faint.color)
+          }
+        }
+        .lineLimit(1)
+        Spacer(minLength: 6)
+        if item.isOn {
+          Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sage.color)
+        } else if let key = item.key {
+          Text(key).font(theme.font(.second)).foregroundStyle(theme.faint.color).opacity(isHovered ? 1 : 0.7)
+        }
+      }
+      .padding(.horizontal, 11)
+      .frame(maxWidth: .infinity, minHeight: item.detail == nil ? 34 : 45, alignment: .leading)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(CardRowStyle(isHovered: isHovered && item.isEnabled))
+    .disabled(!item.isEnabled)
+    .opacity(item.isEnabled ? 1 : 0.38)
+    .onHover { isHovered = $0 }
+    .focusEffectDisabled()
+    .accessibilityLabel(item.title)
+    .accessibilityHint(item.detail ?? "")
+    .accessibilityAddTraits(item.isOn ? .isSelected : [])
+  }
+}
+
+private struct CardRowStyle: ButtonStyle {
+  let isHovered: Bool
+  @Themed private var theme
+  @Environment(\.isFocused) private var isFocused
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .background {
+        RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+          .fill(
+            configuration.isPressed
+              ? theme.wash(Palette.shade, 0.22, on: Palette.tray)
+              : isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color)
+      }
+      .focusRing(isFocused, corner: Corner.large, on: .green)
+      .animation(theme.animation(.hover), value: isHovered)
+  }
+}
+
+/// A way to look at the pages, drawn small.
+private struct LayoutTile: View {
+  let item: CardItem
+  let action: () -> Void
+  @Themed private var theme
+  @State private var isHovered = false
+
+  var body: some View {
+    Button(action: action) {
+      VStack(spacing: 8) {
+        drawing.frame(width: 44, height: 34)
+        Text(item.title).font(theme.font(.second)).foregroundStyle((item.isOn ? theme.text : theme.soft).color)
+          .multilineTextAlignment(.center)
+          .lineLimit(1)
+          .minimumScaleFactor(0.85)
+      }
+      .padding(.horizontal, 6)
+      .frame(maxWidth: .infinity, minHeight: 78)
+      .background {
+        let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+        shape.fill(
+          item.isOn
+            ? theme.wash(Palette.sage, 0.2, on: Palette.tray)
+            : isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color)
+        if item.isOn { shape.strokeBorder(Palette.sage.opacity(0.35).color) }
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .disabled(!item.isEnabled)
+    .opacity(item.isEnabled ? 1 : 0.38)
+    .onHover { isHovered = $0 }
+    .animation(theme.animation(.hover), value: isHovered)
+    .focusEffectDisabled()
+    .accessibilityLabel(item.title)
+    .accessibilityAddTraits(item.isOn ? .isSelected : [])
+  }
+
+  @ViewBuilder private var drawing: some View {
+    switch item.symbol {
+    case "one": sheet(22, 29)
+    case "double":
+      HStack(spacing: 3) {
+        sheet(19, 26)
+        sheet(19, 26)
+      }
+    case "all":
+      VStack(spacing: 3) {
+        ForEach(0..<2, id: \.self) { _ in
+          HStack(spacing: 3) { ForEach(0..<3, id: \.self) { _ in sheet(11, 15) } }
+        }
+      }
+    default:
+      VStack(spacing: 3) {
+        sheet(23, 19)
+        sheet(23, 12)
+      }
+    }
+  }
+
+  private func sheet(_ width: CGFloat, _ height: CGFloat) -> some View {
+    RoundedRectangle(cornerRadius: 1.5)
+      .fill(Palette.cream.opacity(item.isOn ? 0.95 : 0.6).color)
+      .frame(width: width, height: height)
+  }
+}
+
+/// The words in the bar.
+struct CardWords: View {
+  let open: BarCard?
+  /// - Parameter middle: Of the word, from the left of the window.
+  let onOpen: (BarCard, _ middle: CGFloat) -> Void
+  @Themed private var theme
+
+  var body: some View {
+    HStack(spacing: 2) {
+      ForEach(BarCard.allCases) { card in CardWord(card: card, open: open, onOpen: onOpen) }
+    }
+    .fixedSize()
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(Words.current.cards.all)
+  }
+}
+
+private struct CardWord: View {
+  let card: BarCard
+  let open: BarCard?
+  let onOpen: (BarCard, CGFloat) -> Void
+  @Themed private var theme
+  @State private var middle: CGFloat = 0
+
+  var body: some View {
+    QuietButton(name: card.name, help: card.name, size: CGSize(width: 40, height: 30), isOn: open == card) {
+      onOpen(card, middle)
+    } label: {
+      Text(card.name)
+        .font(theme.font(.tool))
+        .foregroundStyle((open == card ? theme.text : theme.soft).color)
+        .fixedSize()
+        .padding(.horizontal, 12)
+    }
+    .fixedSize()
+    // While one is open, the others open when the pointer comes to them, as in a menu bar.
+    .onHover { if $0, let open, open != card { onOpen(card, middle) } }
+    .background {
+      GeometryReader { room in
+        Color.clear
+          .onAppear { middle = room.frame(in: .global).midX }
+          .onChange(of: room.frame(in: .global).midX) { middle = $1 }
+      }
+    }
+  }
+}

@@ -45,6 +45,9 @@ public final class DeskController: NSObject, DeskShowing {
   var lens: Lens?
   /// While one place after another is written in.
   var closeUp: CloseUp?
+  var ending: Task<Void, Never>?
+  /// The margin isn't level with anything while the paper is seen from close by.
+  var onCloseUp: (Bool) -> Void = { _ in }
   /// Of the pages before something took room away beside them, and since then.
   var sizeBefore: (zoom: CGFloat, now: CGFloat)?
   /// The same for Command and scrolling.
@@ -251,7 +254,8 @@ public final class DeskController: NSObject, DeskShowing {
   private func showMarks(of page: Page, moves: Bool) {
     guard let layer = pageLayers[page.id], let sheet = sheet(of: page.id) else { return }
     layer.showMarks(
-      of: page, pixels: pixels * sheet.scale.width, visible: seen(of: sheet), moves: moves)
+      of: page, pixels: pixels * sheet.scale.width * magnified,
+      visible: closeUp == nil ? seen(of: sheet) : CGRect(origin: .zero, size: page.size), moves: moves)
   }
 
   public func handChanged() {
@@ -431,6 +435,7 @@ public final class DeskController: NSObject, DeskShowing {
     if follows { fittedRoom = room }
     let next = makeLayout(zoom: follows ? zoom(by: rule) : layout.zoom)
     guard next != layout else { return }
+    if closeUp != nil { model.hurry() }
     let anchor = layout.sheets.isEmpty ? nil : anchorForChange(from: origin)
     lay(out: next, keeping: anchor, moves: false)
     showVisible(isResting: false)
@@ -584,9 +589,11 @@ public final class DeskController: NSObject, DeskShowing {
     let visible = visible
     // One more window in each direction has its paper ready, and where it is going a little more.
     let reach = visible.height
-    let near = layout.pages(
-      from: visible.minY - reach * (isGoingDown ? 0.6 : 1.2),
-      to: visible.maxY + reach * (isGoingDown ? 1.2 : 0.6))
+    let pinned = closeUp?.pages.compactMap { layout.index(of: $0) } ?? []
+    let near = Set(pinned).union(
+      layout.pages(
+        from: visible.minY - reach * (isGoingDown ? 0.6 : 1.2),
+        to: visible.maxY + reach * (isGoingDown ? 1.2 : 0.6)))
     let nearIDs = Set(near.map { layout.sheets[$0].id })
     Glide.still {
       for (id, layer) in pageLayers where !nearIDs.contains(id) {
@@ -601,12 +608,15 @@ public final class DeskController: NSObject, DeskShowing {
         guard isResting else { continue }
         model.texts.read(page)
         let seen = seen(of: sheet)
+        let isPinned = pinned.contains(index)
+        let whole = CGRect(origin: .zero, size: sheet.size)
         layer.sharpen(
-          for: sheet, pixels: pixels, visible: seen,
-          ahead: part(of: sheet, in: visible.insetBy(dx: -reach * 0.3, dy: -reach * 0.7)),
+          for: sheet, pixels: pixels, visible: isPinned ? whole : seen,
+          ahead: isPinned ? whole : part(of: sheet, in: visible.insetBy(dx: -reach * 0.3, dy: -reach * 0.7)),
           isUrgent: sheet.frame.intersects(visible))
         layer.showMarks(
-          of: page, pixels: pixels * sheet.scale.width, visible: seen, moves: false)
+          of: page, pixels: pixels * sheet.scale.width * magnified,
+          visible: closeUp == nil ? seen : CGRect(origin: .zero, size: page.size), moves: false)
       }
     }
   }
@@ -643,7 +653,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// What can be seen of a page, in its own points from its top left.
   func seen(of sheet: DeskLayout.Sheet) -> CGRect { part(of: sheet, in: visible) }
 
-  private func part(of sheet: DeskLayout.Sheet, in area: CGRect) -> CGRect {
+  func part(of sheet: DeskLayout.Sheet, in area: CGRect) -> CGRect {
     let part = sheet.frame.intersection(area)
     guard !part.isNull else { return .zero }
     return CGRect(
@@ -701,6 +711,19 @@ public final class DeskController: NSObject, DeskShowing {
     guard !isZooming, !isSeen(target) else { return }
     let isNear = restingView.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
     go(to: place(toSee: target, isGentle: !isNear), isGentle: false)
+  }
+
+  /// The options of a tool rise over the tray a moment after a press. If they would lie over what was pressed, the paper
+  /// makes room for them.
+  public func keepClear(_ id: Page.ID, _ area: CGRect) {
+    let here = origin
+    Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(160))
+      // Whoever has scrolled since wants to see something else.
+      guard let self, origin == here, gesture == nil, model.activeBlank?.page == id, let sheet = sheet(of: id)
+      else { return }
+      keepInView(sheet.onDesk(area))
+    }
   }
 
   /// What can be seen of the paper beside the margin, once it has come to rest.

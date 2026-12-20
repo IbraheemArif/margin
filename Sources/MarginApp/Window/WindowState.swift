@@ -20,6 +20,8 @@ final class WindowState {
   var model: DocumentModel?
   var recents: [RecentDocument] = []
   var isFullScreen = false
+  /// What hangs from the bar just now.
+  var card: OpenCard?
   /// Work that the person wants to forget without opening it, because its file is gone.
   var forgetting: KeptDocument?
 

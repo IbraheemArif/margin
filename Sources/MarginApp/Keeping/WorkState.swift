@@ -32,6 +32,8 @@ public struct WorkState: Codable, Equatable, Sendable {
   /// Earlier work that may belong to this PDF. It was asked about, and nobody answered yet.
   public var unanswered: [DocumentID]
   public var glance: WorkGlance
+  /// How the answers look, if not like the form.
+  public var formLook = FormLook()
   /// Nothing proved that this is the last state there was, and nothing was changed in it since.
   public var mayBeOlder = false
   /// Where the person was reading. Nil at the beginning of the document.
@@ -63,7 +65,7 @@ public struct WorkState: Codable, Equatable, Sendable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case version, document, work, added, blanks, unanswered, glance, place, mayBeOlder
+    case version, document, work, added, blanks, unanswered, glance, place, mayBeOlder, formLook
     case originals = "files"
     /// Where they were, and nothing else about them. Only read.
     case places = "originals"
@@ -89,6 +91,8 @@ public struct WorkState: Codable, Equatable, Sendable {
     blanks = try values.decode(Blanks.self, forKey: .blanks)
     unanswered = Array((try values.decodeIfPresent([DocumentID].self, forKey: .unanswered) ?? []).prefix(1_000))
     glance = try values.decode(WorkGlance.self, forKey: .glance)
+    // What can't be read of it is no reason to refuse the work.
+    if let look = try? values.decodeIfPresent(FormLook.self, forKey: .formLook), look.isUsable { formLook = look }
     mayBeOlder = try values.decodeIfPresent(Bool.self, forKey: .mayBeOlder) ?? false
     // One that can't be found is no reason to refuse the work either.
     let place = try? values.decodeIfPresent(Place.self, forKey: .place)
@@ -107,6 +111,7 @@ public struct WorkState: Codable, Equatable, Sendable {
     try values.encode(blanks, forKey: .blanks)
     if !unanswered.isEmpty { try values.encode(unanswered, forKey: .unanswered) }
     try values.encode(glance, forKey: .glance)
+    if formLook != FormLook() { try values.encode(formLook, forKey: .formLook) }
     if mayBeOlder { try values.encode(true, forKey: .mayBeOlder) }
     try values.encodeIfPresent(place, forKey: .place)
   }

@@ -33,7 +33,7 @@ struct WindowPartsTests {
   @Test("The tray answers on itself and on the strip above it, and nowhere else")
   func trayAreas() {
     let size = CGSize(width: 700, height: 240)
-    let alone = areas(of: tray(.fill, styled: .fill), in: size)
+    let alone = areas(of: tray(.fill, styled: nil), in: size)
     #expect(alone.count == 1)
     #expect(alone.first?.height == Measure.tray && alone.first?.midX == 350)
     let withStrip = areas(of: tray(.draw, styled: .draw), in: size)
@@ -79,8 +79,10 @@ struct WindowPartsTests {
     let bar = TitleBar(
       document: BarDocument(name: "Form"), find: .constant(FindState()), zoom: .constant(1), onZoom: { _ in },
       onFindStep: { _ in }, onSend: {})
-    let found = try #require(areas(of: bar, in: CGSize(width: 1000, height: 52)).first)
-    #expect(found.maxX == 988 && found.minX > 700)
+    let found = areas(of: bar, in: CGSize(width: 1000, height: 52)).sorted { $0.minX < $1.minX }
+    #expect(found.count == 2, "the words that open cards, and the controls at the end")
+    #expect(found.last?.maxX == 988 && (found.last?.minX ?? 0) > 700)
+    #expect((found.first?.minX ?? 0) > 200 && (found.first?.maxX ?? 999) < 680)
   }
 
   @Test("A page flies to where the sheet in its note lies")

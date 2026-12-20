@@ -12,6 +12,8 @@ public struct Words: Sendable {
   public var elsewhere: Elsewhere
   public var look: Look
   public var saving: Saving
+  public var cards: Cards
+  public var hiding: Hiding
   public var labels: Labels
   public var splitting: Splitting
   public var comparing: Comparing
@@ -259,13 +261,8 @@ public struct Words: Sendable {
     public var fitPage: String
     public var actualSize: String
     public var typeNumber: String
-    public var views: String
-    public var viewsHelp: String
-    public var singlePages: String
-    public var onePage: String
-    public var twoPages: String
-    public var allPages: String
-    public var darkPaper: String
+    public var lens: String
+    public var lensHelp: String
   }
 
   public struct Tray: Sendable {
@@ -317,13 +314,8 @@ public struct Words: Sendable {
     /// Typed words look like the print beside them.
     public var match: String
     /// Opens the list of what can be blacked out everywhere at once.
-    public var findKind: String
-    public var kinds: @Sendable (PrivateKind) -> String
-    public var hidKind: @Sendable (PrivateKind, _ count: Int) -> String
-    public var noneOfKind: @Sendable (PrivateKind) -> String
-    public var lookYourself: String
-    public var lookingForKind: String
     public var matchHelp: String
+    public var matchFormHelp: String
     public var font: String
     /// The one the Mac itself writes with.
     public var ownFont: String
@@ -455,6 +447,42 @@ public struct Words: Sendable {
   }
 
   /// Page numbers, and a word that lies across every page.
+  /// On the cards that hang from the bar.
+  public struct Cards: Sendable {
+    public var all: String
+    public var pages: String
+    public var view: String
+    public var document: String
+    public var these: @Sendable (_ count: Int) -> String
+    public var add: String
+    public var look: String
+    public var goTo: String
+    public var copies: String
+    public var check: String
+    public var sort: String
+    public var sortDetail: String
+    public var scroll: String
+    public var onePage: String
+    public var twoPages: String
+    public var allPages: String
+    /// Where the menu says it in another way. Nil for what it calls it.
+    public var titles: @Sendable (_ item: String) -> String?
+    public var details: @Sendable (_ item: String) -> String?
+  }
+
+  public struct Hiding: Sendable {
+    public var find: String
+    public var findHelp: String
+    public var title: String
+    public var kinds: @Sendable (PrivateKind) -> String
+    public var looking: String
+    public var hint: String
+    public var hide: @Sendable (_ count: Int) -> String
+    public var done: @Sendable (_ count: Int) -> String
+    public var none: String
+    public var lookYourself: String
+  }
+
   public struct Labels: Sendable {
     public var numbers: String
     public var watermark: String

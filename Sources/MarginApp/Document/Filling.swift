@@ -58,6 +58,7 @@ extension DocumentModel {
     let before = blanks[page]
     guard before != found else { return }
     blanks[page] = found
+    formStyles[page] = nil
     // Most pages have none, and saying so for each of five hundred would take a while.
     if before?.isEmpty == false || !found.isEmpty { desk?.handChanged() }
   }
@@ -77,11 +78,13 @@ extension DocumentModel {
   /// The blanks on a page with what the person said about them.
   public func blanks(on page: Page.ID) -> [FormBlank] {
     let ignored = blankChanges.ignored[page] ?? []
-    let found = showsBlanks ? (blanks[page] ?? []).filter { !ignored.contains($0.id) } : []
-    guard let added = blankChanges.added[page], let shown = self.page(page) else { return found }
+    guard let shown = self.page(page) else { return [] }
+    let found =
+      showsBlanks ? (blanks[page] ?? []).filter { !ignored.contains($0.id) }.map { dressed($0, on: shown) } : []
+    guard let added = blankChanges.added[page] else { return found }
     return found
       + added.map { blank in
-        var blank = blank
+        var blank = dressed(blank, on: shown)
         // It may have grown with what is written in it.
         blank.area =
           shown.marks.first { $0.answer?.blank == blank.id }?.frame
@@ -161,7 +164,11 @@ extension DocumentModel {
     desk?.handChanged()
     // Space ticks or signs now, wherever the keyboard was.
     desk?.takeKeyboard()
-    if !isInView { desk?.reveal(place.page, blank.area, isGentle: true) }
+    if isInView {
+      desk?.keepClear(place.page, blank.area)
+    } else {
+      desk?.reveal(place.page, blank.area, isGentle: true)
+    }
   }
 
   /// Where the blanks after the one in hand begin, or else those from the page in view on.

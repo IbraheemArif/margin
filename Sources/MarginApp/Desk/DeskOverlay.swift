@@ -130,6 +130,7 @@ final class DeskOverlay {
         found.addSublayer(layer)
       }
     }
+    if let hiding = desk.model.hiding { return showPrivate(hiding, desk) }
     guard desk.model.find.isOpen else { return }
     let current = desk.model.currentFound
     // There can be thousands. Only those on pages near the window are drawn.
@@ -149,6 +150,26 @@ final class DeskOverlay {
           layer.borderColor = Palette.find.cgColor
         }
         layer.compositingFilter = Self.ink
+        found.addSublayer(layer)
+      }
+    }
+  }
+
+  /// What will be black is dark already, and can still be read. What was spared has only a line round it.
+  private func showPrivate(_ hiding: Hiding, _ desk: DeskController) {
+    for (index, item) in hiding.found.enumerated() where hiding.kinds.contains(item.kind) {
+      guard desk.pageLayers[item.place.page] != nil, let sheet = desk.sheet(of: item.place.page) else { continue }
+      for area in item.place.areas {
+        let layer = CAShapeLayer()
+        let frame = sheet.onDesk(area).insetBy(dx: -2.5, dy: -1.5)
+        layer.frame = frame
+        layer.path = CGPath(
+          roundedRect: CGRect(origin: .zero, size: frame.size), cornerWidth: 2.5, cornerHeight: 2.5, transform: nil)
+        let isCovered = hiding.isCovered(index)
+        layer.fillColor = isCovered ? Palette.shade.opacity(0.36).cgColor : nil
+        layer.strokeColor = Palette.shade.opacity(isCovered ? 0.95 : 0.55).cgColor
+        layer.lineWidth = isCovered ? 1.5 : 1
+        if !isCovered { layer.lineDashPattern = [4, 3] }
         found.addSublayer(layer)
       }
     }

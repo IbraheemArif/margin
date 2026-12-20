@@ -24,13 +24,7 @@ extension Words {
       fitPage: "Fit the page",
       actualSize: "Actual size",
       typeNumber: "Type a number…",
-      views: "Pages",
-      viewsHelp: "One page, two pages, all pages, or dark paper",
-      singlePages: "One page after another",
-      onePage: "One page at a time",
-      twoPages: "Two pages side by side",
-      allPages: "All pages at a glance",
-      darkPaper: "Dark paper"),
+      lens: "Magnifier", lensHelp: "Hold a glass over small print (`)"),
     tray: Tray(
       tools: "Tools",
       draw: "Draw",
@@ -82,17 +76,8 @@ extension Words {
       whiteHelp: "Like the paper around it, to write something else there",
       options: { "Options for \($0)" },
       match: "Match",
-      findKind: "Find and black out everywhere",
-      kinds: { kindNames[$0]?.all ?? "" },
-      hidKind: { kind, count in
-        let names = kindNames[kind]
-        return count == 1
-          ? "One \(names?.one ?? "") is blacked out." : "\(count) \(names?.many ?? "") are blacked out."
-      },
-      noneOfKind: { "There are no \(kindNames[$0]?.many ?? "") in this document." },
-      lookYourself: "Look through it yourself as well. Not everything is recognised.",
-      lookingForKind: "Looking through all pages",
       matchHelp: "Look like the print beside it: font, size and colour",
+      matchFormHelp: "Answers look like the form: font, size and colour",
       font: "Font", ownFont: "System", moreFonts: "All Fonts", style: "Style", bold: "Bold", italic: "Italic",
       alignment: "Alignment",
       alignments: { ["left": "Left", "centre": "Centre", "right": "Right"][$0.rawValue] ?? "" },
@@ -260,6 +245,86 @@ extension Words {
       usual: "Good",
       forPrint: "For printing",
       inFolder: { "\($0) pictures, in a folder with this name." }),
+    cards: Cards(
+      all: "What can be done", pages: "Pages", view: "View", document: "Document",
+      these: { $0 > 1 ? "These \($0) pages" : "This page" }, add: "Add and arrange", look: "Look",
+      goTo: "Find your way",
+      copies: "Files", check: "Check and keep", sort: "Sort All Pages", sortDetail: "Drag them into another order",
+      scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All",
+      titles: {
+        switch $0 {
+        case "left": "Turn Left"
+        case "right": "Turn Right"
+        case "crop": "Crop…"
+        case "straighten": "Straighten"
+        case "hold": "Hold Back"
+        case "delete": "Delete"
+        case "insert": "Pages or Photos…"
+        case "blank": "Blank Page"
+        case "numbers": "Page Numbers…"
+        case "watermark": "Watermark…"
+        case "lens": "Magnifier"
+        case "dark": "Dark Paper"
+        case "width": "Fit the Width"
+        case "contents": "Contents"
+        case "notes": "Your Notes"
+        case "save": "Save a Copy…"
+        case "print": "Print…"
+        case "split": "Split…"
+        case "join": "Join Files…"
+        case "private": "Find Private Details"
+        case "compare": "Compare…"
+        case "note": "Write in the Margin"
+        case "forget": "Forget This Document…"
+        default: nil
+        }
+      },
+      details: {
+        switch $0 {
+        case "crop": "Cut off the edges, also in the copy"
+        case "straighten": "For scans that lie crooked"
+        case "hold": "It stays here and isn’t sent"
+        case "delete": "Undo brings it back"
+        case "blank": "After this one"
+        case "insert": "From other files on this Mac"
+        case "numbers": "At the foot of every page"
+        case "watermark": "A pale word across the pages"
+        case "lens": "A glass over small print"
+        case "dark": "Easier on the eyes at night"
+        case "width": "Pages as wide as the window"
+        case "contents": "Chapters, and your bookmarks"
+        case "notes": "Highlights and comments"
+        case "bookmark": "To come back here later"
+        case "save": "Smaller, locked or as pictures"
+        case "print": "Exactly what you would send"
+        case "split": "By chapter, size or length"
+        case "join": "Several files in one"
+        case "private": "To black them out together"
+        case "compare": "See what changed in a new version"
+        case "note": "Beside the words it is about"
+        case "forget": "Only your work, never the file"
+        default: nil
+        }
+      }),
+    hiding: Hiding(
+      find: "Find Private Details", findHelp: "Names, numbers and addresses on all pages. You look at them first",
+      title: "Private details",
+      kinds: {
+        switch $0 {
+        case .name: "Names"
+        case .phone: "Phone"
+        case .email: "Email"
+        case .address: "Addresses"
+        case .number: "Account and ID"
+        case .date: "Dates"
+        case .amount: "Amounts"
+        }
+      },
+      looking: "Looking through all pages", hint: "Click one on the page to leave it as it is.",
+      hide: { $0 == 0 ? "Black Out" : "Black Out \($0)" },
+      done: { $0 == 1 ? "One place is blacked out." : "\($0) places are blacked out." },
+      none: "Nothing private was found.",
+      lookYourself: "Look through it yourself as well. Not everything is recognised."),
     labels: Labels(
       numbers: "Page Numbers", watermark: "Watermark", usualWord: "DRAFT", word: "Word or name", position: "Place",
       positions: {
@@ -533,12 +598,3 @@ extension Words {
     return capital ? word.prefix(1).uppercased() + word.dropFirst() : word
   }
 }
-
-private let kindNames: [PrivateKind: (all: String, one: String, many: String)] = [
-  .phone: ("Phone numbers", "phone number", "phone numbers"),
-  .email: ("Email addresses", "email address", "email addresses"),
-  .number: ("Account and ID numbers", "long number", "long numbers"),
-  .name: ("Names of people", "name", "names of people"),
-  .date: ("Dates", "date", "dates"),
-  .amount: ("Amounts of money", "amount", "amounts of money"),
-]

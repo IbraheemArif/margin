@@ -197,7 +197,15 @@ struct TrayPart: View {
   @State private var press = DoublePress()
 
   var body: some View {
-    if model.cropping != nil { cropBar } else if let labels = model.labels { labelsBar(labels) } else { tray }
+    if model.cropping != nil {
+      cropBar
+    } else if let hiding = model.hiding {
+      hidingBar(hiding)
+    } else if let labels = model.labels {
+      labelsBar(labels)
+    } else {
+      tray
+    }
   }
 
   private func labelsBar(_ labels: PageLabels) -> some View {
@@ -212,6 +220,19 @@ struct TrayPart: View {
     } onCancel: {
       model.labels = nil
     }
+    .fixedSize()
+    .padding(.bottom, Measure.trayBottom)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+  }
+
+  private func hidingBar(_ hiding: Hiding) -> some View {
+    let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.count)
+    return HidingBar(
+      kinds: PrivateKind.allCases.compactMap { kind in
+        counts[kind].map { HidingBar.Kind(kind, count: $0, isOn: hiding.kinds.contains(kind)) }
+      }, covered: hiding.covered.count, progress: hiding.progress, onKind: { model.toggleHiding($0) },
+      onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() }
+    )
     .fixedSize()
     .padding(.bottom, Measure.trayBottom)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
@@ -236,7 +257,7 @@ struct TrayPart: View {
       } set: {
         model.setOptions($0)
       }, swatches: model.swatches, shown: model.shownOptions, signature: model.nextSignature,
-      onSignature: { model.askForSignature() }, onKind: { model.blackOutAll($0) }
+      onSignature: { model.askForSignature() }, onFindPrivate: { model.beginHiding() }
     ) { tool in
       // A second press puts it down again, but not the second one of a double click.
       if !press.isSecond(on: tool) { model.choose(tool == model.tool ? nil : tool) }

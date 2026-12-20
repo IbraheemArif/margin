@@ -28,7 +28,7 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 
 **Before anything leaves**
 
-- **Black out** words or areas, or every phone number, e-mail address, account number or name in one go. What was underneath is gone from the copy.
+- **Black out** words or areas. **Find Private Details** looks for names, numbers and addresses on all pages and shows you each one before it covers them together. What was underneath is gone from the copy.
 - **One last look.** Before a copy can be sent, saved or printed, it is opened again and read back to you.
 - The copy can be made smaller, locked with a password, or saved as pictures. Your original is never changed.
 

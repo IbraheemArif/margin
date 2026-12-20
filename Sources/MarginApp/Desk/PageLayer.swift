@@ -16,6 +16,8 @@ final class PageLayer {
   private let content = StillLayer()
   private let rough = StillLayer()
   private let sharp = StillLayer()
+  /// Larger pictures of the places that somebody goes close to.
+  private let close = StillLayer()
   private let blanks = StillLayer()
   private let marks = StillLayer()
   /// For ink that isn't a mark yet. It is measured like everything else here.
@@ -31,6 +33,9 @@ final class PageLayer {
   private var waiting: [TileGrid.Cell: Operation] = [:]
   /// Pictures at the size before, which stay until the new ones cover what can be seen.
   private var older: [CALayer] = []
+  private var closeGrid: TileGrid?
+  private var closeTiles: [TileGrid.Cell: CALayer] = [:]
+  private var closeWaiting: [TileGrid.Cell: Operation] = [:]
 
   init(_ page: Page, painter: PagePainter) {
     id = page.id
@@ -39,7 +44,7 @@ final class PageLayer {
     paper.backgroundColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
     paper.masksToBounds = true
     content.anchorPoint = .zero
-    for layer in [rough, sharp, blanks, marks, live] { content.addSublayer(layer) }
+    for layer in [rough, sharp, close, blanks, marks, live] { content.addSublayer(layer) }
     rough.contentsGravity = .resize
     paper.addSublayer(content)
   }
@@ -50,6 +55,7 @@ final class PageLayer {
   func discard() {
     for operation in waiting.values { operation.cancel() }
     waiting = [:]
+    endCloseUp()
     paper.removeFromSuperlayer()
   }
 
@@ -186,6 +192,70 @@ final class PageLayer {
     page.drawMarks(in: context)
     return context.makeImage()
   }
+
+  // MARK: Close up
+
+  /// Asks for pictures of some parts of the page as they are seen from close by, and drops the others.
+  ///
+  /// - Parameters:
+  ///   - parts: In points of the page from its top left, the next one first.
+  ///   - pixels: How many pixels one point gets there.
+  func prepareCloseUp(of parts: [CGRect], pixels: CGFloat) {
+    let grid = TileGrid(
+      width: Int((page.size.width * pixels).rounded()), height: Int((page.size.height * pixels).rounded()))
+    if grid != closeGrid { endCloseUp() }
+    closeGrid = grid
+    let scale = CGSize(
+      width: CGFloat(grid.pixels.width) / page.size.width, height: CGFloat(grid.pixels.height) / page.size.height)
+    var wanted: [TileGrid.Cell] = []
+    for part in parts {
+      let area = CGRect(
+        x: part.minX * scale.width, y: part.minY * scale.height, width: part.width * scale.width,
+        height: part.height * scale.height)
+      wanted += grid.cells(in: area).filter { !wanted.contains($0) }
+    }
+    // What was seen last is still on the screen when the next flight begins, so a few more stay.
+    for (cell, operation) in closeWaiting where !wanted.contains(cell) {
+      operation.cancel()
+      closeWaiting[cell] = nil
+    }
+    if closeTiles.count > 24 {
+      for (cell, layer) in closeTiles where !wanted.contains(cell) && !isNear(cell, wanted) {
+        layer.removeFromSuperlayer()
+        closeTiles[cell] = nil
+      }
+    }
+    for (number, cell) in wanted.enumerated() where closeTiles[cell] == nil && closeWaiting[cell] == nil {
+      let area = grid.area(of: cell)
+      let job = PagePainter.Job(page: page, pixels: grid.pixels, area: area, isUrgent: number < 6)
+      closeWaiting[cell] = painter.paint(job) { [weak self] tile in
+        guard let self, closeGrid == grid else { return }
+        closeWaiting[cell] = nil
+        Glide.still {
+          let layer = StillLayer()
+          layer.frame = CGRect(
+            x: area.minX / scale.width, y: area.minY / scale.height, width: area.width / scale.width,
+            height: area.height / scale.height)
+          layer.contents = tile.surface
+          self.close.addSublayer(layer)
+          self.closeTiles[cell] = layer
+        }
+      }
+    }
+  }
+
+  private func isNear(_ cell: TileGrid.Cell, _ others: [TileGrid.Cell]) -> Bool {
+    others.contains { abs($0.row - cell.row) <= 2 && abs($0.column - cell.column) <= 2 }
+  }
+
+  func endCloseUp() {
+    for operation in closeWaiting.values { operation.cancel() }
+    closeTiles.values.forEach { $0.removeFromSuperlayer() }
+    (closeGrid, closeTiles, closeWaiting) = (nil, [:], [:])
+  }
+
+  /// Whether everything that was asked for from close by is there.
+  var isSharpCloseUp: Bool { closeGrid != nil && closeWaiting.isEmpty }
 
   private func dropOlder(ifCovered seen: Set<TileGrid.Cell>) {
     guard !older.isEmpty, seen.allSatisfy({ tiles[$0] != nil }) else { return }

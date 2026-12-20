@@ -36,23 +36,19 @@ extension DocumentModel {
     guard let desk else { return hurry() }
     // With many of them each is quicker, so that nobody waits long.
     let pace = min(max(10 / Double(steps.count), 0.4), 1)
-    desk.beginCloseUp(of: steps.map(\.focus))
+    desk.beginCloseUp(of: steps.map { ($0.page, $0.focus) })
     walking = Task { [weak self] in
       for step in steps {
         guard let self, !Task.isCancelled else { return }
-        desk.fly(to: step.page, step.focus, seconds: 0.85 * pace)
-        let begin = ContinuousClock.now
-        while desk.isMoving, begin.duration(to: .now) < .seconds(1.6) {
-          try? await Task.sleep(for: .milliseconds(15))
-          guard !Task.isCancelled else { return }
-        }
-        // The letters round it become sharp first, and the eye arrives.
-        try? await Task.sleep(for: .seconds(0.18 * pace))
+        // The eye arrives a little later than the paper.
+        let way = desk.fly(to: step.page, step.focus, pace: pace)
+        try? await Task.sleep(for: .seconds(way + 0.1 * pace))
         guard !Task.isCancelled else { return }
         await desk.write(step.mark, on: step.page, for: (step.mark.isSignature ? 1.1 : 0.65) * pace)
         guard !Task.isCancelled else { return }
         self.stepsLeft.removeFirst()
         step.put()
+        desk.closeUpWrote()
         try? await Task.sleep(for: .seconds(0.32 * pace))
       }
       guard !Task.isCancelled else { return }

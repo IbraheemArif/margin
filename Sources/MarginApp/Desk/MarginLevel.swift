@@ -7,6 +7,8 @@ import MarginUI
 extension DeskController {
   /// Works out the notes again, level with what they are about.
   func updateMargin() {
+    // Nobody sees it then, and it is made again at the end.
+    guard closeUp?.isReturning != false else { return }
     var targets: [MarginNote.ID: NoteTarget] = [:]
     let notes = model.noteFacts.map { fact -> MarginNote in
       let id = fact.target.id

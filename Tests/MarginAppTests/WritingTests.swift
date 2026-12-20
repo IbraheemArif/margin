@@ -306,8 +306,9 @@ extension WindowTests {
   func endsOfALine() async throws {
     try await Desk.work(.form) { desk in
       desk.hand.click(desk.hand.onPage(0, 100, 320))
-      let words = "He is afraid of the vacuum cleaner and of the neighbour’s dog, but only in the "
-      desk.hand.type(words + "evening when it is dark")
+      let words =
+        "He is afraid of the vacuum cleaner and of the neighbour’s dog, but only in the evening when it is dark, "
+      desk.hand.type(words + "and never of the cat that lives two doors down the lane")
       let view = try self.textView(desk)
       let low = try #require(desk.desk.typedCaret)
       desk.hand.press(.left, flags: .command)
