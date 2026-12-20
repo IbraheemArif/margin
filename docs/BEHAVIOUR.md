@@ -135,6 +135,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - All pages at a glance lie over the window. A press goes to a page, with Command or Shift it is chosen, a drag puts pages in another order, and Escape goes back.
 - They have the keyboard as long as they are open, and nothing that lies under them hears a key or is found by VoiceOver. The arrows go from page to page, and a ring shows where they are once one was pressed. Return goes to that page, Space chooses it or lets go of it, the arrows with Shift choose a row, and with Option they move pages. Command-A chooses all. Delete holds back what is chosen, or else the page with that ring, and commands of the menu bar are about the same pages. Afterwards the keyboard is back where it was.
 - The magnifier is taken from the bar. It follows the pointer and shows what is under it larger. The same button or Escape puts it away.
+- *Start Speaking* reads the words that are selected aloud, or else the page in view, with the voice of the Mac. What is blacked out isn't read. *Stop Speaking* or closing the window ends it.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
 - *Join Files* makes one document of several, in the order of their names.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.

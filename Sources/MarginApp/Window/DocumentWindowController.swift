@@ -41,6 +41,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   package var onShare: ((SharePicker, NSView) -> Void)?
   /// Tools for developers have one of their own, so that they never touch what someone copied.
   package var clipboard = NSPasteboard.general
+  /// And a voice that makes no sound.
+  package var voice: any Voice = SystemVoice.shared
   /// Those in the window for saving, while it is open. A password may be among them.
   var saveChoices: SaveChoices?
   private var opening: Task<Void, Never>?
@@ -464,6 +466,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   /// Goes back to the empty window.
   func putAway() {
+    fallSilent()
     stage?.desk.end()
     stage = nil
     state.model = nil
@@ -504,6 +507,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   static let patience = Duration.seconds(8)
 
   public func windowWillClose(_ notification: Notification) {
+    fallSilent()
     opening?.cancel()
     let model = model
     model?.rememberPlace()

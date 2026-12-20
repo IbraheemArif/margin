@@ -103,6 +103,17 @@ package final class Application: NSApplication {
       || super.sendAction(action, to: target, from: sender)
   }
 
+  /// A document that is read aloud goes on while the keyboard is in a field, which only knows about its own words.
+  package override func target(forAction action: Selector, to target: Any?, from sender: Any?) -> Any? {
+    if target == nil, action == #selector(NSTextView.stopSpeaking(_:)),
+      let window = windows.lazy.compactMap({ $0.windowController as? DocumentWindowController }).first,
+      window.voice.isSpeaking
+    {
+      return window
+    }
+    return super.target(forAction: action, to: target, from: sender)
+  }
+
   /// Returns false for everything that isn't Copy or Cut in a text, and for passwords, which can't be copied at all.
   package static func copies(_ action: Selector, in target: @autoclosure () -> Any?) -> Bool {
     let isCut = action == #selector(NSText.cut(_:))

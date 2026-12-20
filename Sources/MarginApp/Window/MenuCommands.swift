@@ -7,6 +7,8 @@ import MarginUI
 extension DocumentWindowController: NSMenuItemValidation {
   public func validateMenuItem(_ item: NSMenuItem) -> Bool {
     guard let action = item.action else { return true }
+    // Also while something else has the window, or there would be no end to it.
+    if action == #selector(stopSpeaking(_:)) { return voice.isSpeaking }
     // Nothing under one of our sheets changes while it is open.
     guard let model, let desk, model.sheet == nil else { return false }
     switch action {
@@ -27,6 +29,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(cut(_:)): return canCut
     case #selector(paste(_:)): return canPaste
     case #selector(highlightWords(_:)): return model.hasSelectedWords
+    case #selector(startSpeaking(_:)): return model.hasWordsToSpeak
     case #selector(findNext(_:)), #selector(findPrevious(_:)): return model.canFindMore
     case #selector(nextBlank(_:)), #selector(previousBlank(_:)): return !model.allBlanks.isEmpty
     case #selector(useSuggestion(_:)): return activeSuggestion != nil
