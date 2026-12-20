@@ -46,10 +46,13 @@ public struct Blank: Sendable, Equatable, Identifiable {
 
     public var name: String?
     public var kind: Kind
+    /// Several of the same name answer one question, and only one of them can be chosen.
+    public var isOneOfSeveral: Bool
 
-    public init(name: String?, kind: Kind) {
+    public init(name: String?, kind: Kind, isOneOfSeveral: Bool = false) {
       self.name = name
       self.kind = kind
+      self.isOneOfSeveral = isOneOfSeveral
     }
   }
 

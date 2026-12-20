@@ -1,6 +1,7 @@
 import DeskKit
 import Foundation
 import MarginCore
+import PDFKit
 import Testing
 
 @testable import MarginApp
@@ -61,5 +62,65 @@ extension FormFinderTests {
     #expect(blanks.inRows(leaning: lean).map(\.name) == ["Full name", "Date of birth", "Mobile", "Email"])
     #expect(
       Array(blanks.reversed()).inRows(leaning: lean).map(\.name) == ["Full name", "Date of birth", "Mobile", "Email"])
+  }
+}
+
+extension FormFinderTests {
+  /// Boxes in rows, with what is printed beside them, and as fields of a form if they have a name.
+  private func questions(_ rows: [(asked: String, boxes: [String], field: String?)]) throws -> Data {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    func write(_ text: String, _ x: CGFloat, _ y: CGFloat) {
+      context.textPosition = CGPoint(x: x, y: y)
+      let font = CTFontCreateWithName("Helvetica" as CFString, 10, nil)
+      let words = NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font])
+      CTLineDraw(CTLineCreateWithAttributedString(words), context)
+    }
+    func place(_ row: Int, _ index: Int) -> CGRect {
+      CGRect(x: 400 + CGFloat(index) * 55, y: 650 - CGFloat(row) * 30, width: 9, height: 9)
+    }
+    for (row, question) in rows.enumerated() {
+      write(question.asked, 45, 651 - CGFloat(row) * 30)
+      for (index, name) in question.boxes.enumerated() {
+        context.stroke(place(row, index))
+        write(name, place(row, index).maxX + 4, 651 - CGFloat(row) * 30)
+      }
+    }
+    context.endPDFPage()
+    context.closePDF()
+    let document = try #require(PDFDocument(data: data as Data))
+    for (row, question) in rows.enumerated() {
+      for index in question.boxes.indices {
+        guard let field = question.field else { continue }
+        let widget = PDFAnnotation(bounds: place(row, index), forType: .widget, withProperties: nil)
+        widget.widgetFieldType = .button
+        widget.widgetControlType = .radioButtonControl
+        widget.fieldName = field
+        widget.buttonWidgetStateString = "\(index)"
+        document.page(at: 0)?.addAnnotation(widget)
+      }
+    }
+    return try #require(document.dataRepresentation())
+  }
+
+  @Test("Yes and No answer one question, and so do the buttons of one field, but not boxes that only stand together")
+  func oneOfSeveral() async throws {
+    let paper = try questions([
+      ("Are you taking any medicines?", ["Yes", "No"], nil), ("Do you have a heart condition?", ["Yes", "No"], nil),
+      ("How do we reach you?", ["Letter", "Phone", "Email"], "reach"), ("Allergic to", ["Latex", "Nuts"], nil),
+    ])
+    let ticks = try await FormFinder().read(page(paper), isAsked: true).blanks.filter { $0.kind == .tick }
+    let asked = ticks.map { [$0.name, $0.choice?.name ?? "-"] }
+    #expect(
+      asked == [
+        ["Yes", "Are you taking any medicines?"], ["No", "Are you taking any medicines?"],
+        ["Yes", "Do you have a heart condition?"], ["No", "Do you have a heart condition?"],
+        ["Letter", "How do we reach you?"], ["Phone", "How do we reach you?"], ["Email", "How do we reach you?"],
+        ["Latex", "-"], ["Nuts", "-"],
+      ])
+    #expect(Set(ticks.compactMap(\.choice?.id)).count == 3)
   }
 }

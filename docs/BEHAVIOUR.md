@@ -113,6 +113,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A page that is clearly a form shows its blanks as soon as it is read, and Fill is in hand. On every other page they are shown once someone picks up Fill or Sign. Nothing is ever asked of a letter, a report or a newspaper.
 - A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
 - A click with Fill where nothing was found makes a blank there.
+- A *Yes* and the *No* beside it answer one question, and so do the buttons that the form itself calls one field. Ticking one takes the tick away from the other. Every other box is ticked by itself, because nobody can tell from a page that only one is meant.
 - A link on the page leads to its page, and a message offers the way back. For the web the app asks first. The question names the host, as it is looked up if it has letters from other alphabets, and shows the whole address. One that is cut because it is very long ends with “…”. Links to files and to other apps do nothing, and neither does a link with a user name or password in it, which can look like another address, nor one under a black area.
 
 ## Notes in the margin

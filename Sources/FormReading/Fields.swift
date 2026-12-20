@@ -96,7 +96,9 @@ struct PageField {
     }
     guard rect.width >= 4, rect.height >= 4 else { return nil }
     self.rect = rect
-    field = Blank.Field(name: annotation.fieldName.map { String($0.prefix(Limits.labelLength)) }, kind: kind)
+    field = Blank.Field(
+      name: annotation.fieldName.map { String($0.prefix(Limits.labelLength)) }, kind: kind,
+      isOneOfSeveral: kind == .tick && annotation.widgetControlType == .radioButtonControl)
     self.isFilled = isFilled
     isReadOnly = annotation.isReadOnly
     isMultiline = kind == .text && annotation.isMultiline
