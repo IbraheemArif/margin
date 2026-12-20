@@ -56,6 +56,7 @@ public struct LastLook: View {
   private let progress: LookProgress?
   private let lines: Int
   private let problem: Words.Saying?
+  private let isSaving: Bool
   private let onSend: (NSView?) -> Void
   private let onSave: () -> Void
   private let onPrint: () -> Void
@@ -68,12 +69,14 @@ public struct LastLook: View {
   ///   - progress: Nil until it has taken long enough to say so.
   ///   - lines: How many rows the finished slip will have, so that it doesn't grow under the pointer.
   ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
+  ///   - isSaving: The copy is being written into a file, and can't go another way until that is done.
   ///   - onSend: The ways to send it are shown as a list at the button, which is this view.
   ///   - onRetry: Make the copy again, after it failed.
   ///   - onClose: Back to the page, also with Escape.
   public init(
     state: LookState, aim: Aim = .send, progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil,
-    onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void, onPrint: @escaping () -> Void = {},
+    isSaving: Bool = false, onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
+    onPrint: @escaping () -> Void = {},
     onRetry: @escaping () -> Void, onClose: @escaping () -> Void
   ) {
     self.state = state
@@ -81,6 +84,7 @@ public struct LastLook: View {
     self.progress = progress
     self.lines = lines
     self.problem = problem
+    self.isSaving = isSaving
     self.onSend = onSend
     self.onSave = onSave
     self.onPrint = onPrint
@@ -112,12 +116,14 @@ public struct LastLook: View {
     .closes(onClose)
     .animation(theme.animation(.hover), value: state)
     .animation(theme.animation(.hover), value: problem)
+    .animation(theme.animation(.hover), value: isSaving)
     .accessibilityLabel(title)
     .onChange(of: problem) {
       guard let problem else { return }
       AccessibilityNotification.Announcement([problem.title, problem.detail].compactMap { $0 }.joined(separator: " "))
         .post()
     }
+    .onChange(of: isSaving) { if $1 { AccessibilityNotification.Announcement(title).post() } }
   }
 
   /// Grows out of the button that opened it, or only fades.
@@ -127,8 +133,9 @@ public struct LastLook: View {
   }
 
   private var title: String {
-    if let problem { return problem.title }
     let words = Words.current.look
+    if isSaving { return words.savingTitle }
+    if let problem { return problem.title }
     return switch state {
     case .working: words.workingTitle
     case .ready: words.title
@@ -138,8 +145,9 @@ public struct LastLook: View {
   }
 
   private var detail: String {
-    if let problem { return problem.detail ?? "" }
     let words = Words.current.look
+    if isSaving { return words.saving }
+    if let problem { return problem.detail ?? "" }
     return switch state {
     case .working: progress.map(words.progress) ?? words.working
     case .ready: words.ready
@@ -170,7 +178,7 @@ public struct LastLook: View {
           button(for: aim, isMain: true)
           if let otherAim { button(for: otherAim) }
         }
-        .disabled(state == .working)
+        .disabled(state == .working || isSaving)
       case .attention(_, _, let canSend):
         goBack(isMain: true)
         if canSend {
@@ -178,6 +186,7 @@ public struct LastLook: View {
             button(for: aim, isAnyway: true, fillsWidth: true)
             if let otherAim { button(for: otherAim, isAnyway: true, fillsWidth: true) }
           }
+          .disabled(isSaving)
         }
       case .failed(_, let canRetry):
         HStack(spacing: 8) {

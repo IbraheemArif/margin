@@ -64,6 +64,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   package func prepareToQuit(within limit: Duration = DocumentWindowController.patience) async -> Bool {
     let hasInk = settings.state.hasInk || windows.all.contains { $0.model?.hasInk == true }
     if hasInk, !Asking.mayLoseInk(isQuitting: true) { return false }
+    if windows.areWriting {
+      let areWritten = await finished(within: limit) { [windows] in await windows.haveWritten() }
+      // Why a file couldn't be written is said in its window, so that has to stay.
+      if areWritten == false || areWritten == nil && !Asking.mayLoseFiles(isQuitting: true) { return false }
+    }
     let problem = await unsaved(within: limit) { [windows] in try await windows.saveAll() }
     if !engines.keeper.lasts {
       if await engines.keeper.wouldLoseWork, !Asking.mayQuitAndLoseAll() { return false }
@@ -76,13 +81,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
   // MARK: The menu
 
+  /// Without a window there is nobody else to ask, and the new document gets one.
+  @objc func joinFiles(_ sender: Any?) { windows.showEmpty().chooseFilesToJoin() }
   @objc func newWindow(_ sender: Any?) { windows.showEmpty() }
   @objc func openFile(_ sender: Any?) { (windows.front ?? windows.showEmpty()).chooseFile() }
   @objc func showSettings(_ sender: Any?) { settings.show() }
 }
 
-  /// Without a window there is nobody else to ask, and the new document gets one.
-  @objc func joinFiles(_ sender: Any?) { windows.showEmpty().chooseFilesToJoin() }
 extension AppDelegate: NSMenuDelegate {
   /// *Open Recent*. The Mac keeps a list like this too, but out in the open, where forgetting a
   /// document wouldn't reach it.

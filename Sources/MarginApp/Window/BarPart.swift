@@ -130,7 +130,7 @@ struct SheetPart: View {
     case .lastLook(let look):
       LastLook(
         state: look, aim: model.aim, progress: model.lookProgress, lines: model.lookLines,
-        problem: model.lookProblem, onSend: onShare, onSave: onSave, onPrint: onPrint,
+        problem: model.lookProblem, isSaving: model.isSaving, onSend: onShare, onSave: onSave, onPrint: onPrint,
         onRetry: { model.send() }, onClose: { model.leaveSheet() }
       )
       .padding(.top, Measure.bar + 6)

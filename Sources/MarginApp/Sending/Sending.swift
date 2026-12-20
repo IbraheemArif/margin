@@ -190,35 +190,96 @@ extension DocumentModel {
   /// Saves the copy from the slip under a name the person chose. That isn't sending it.
   public func save(to file: URL) { save(to: file, as: SaveChoice()) }
 
-  /// The copy as it is goes to the file at once. Anything else is made first, which can take a while.
   func save(to file: URL, as choice: SaveChoice) {
-    guard let copy = copyToSend else { return }
-    func saved() {
-      closeSheet()
-      say(Words.current.look.saved(file.deletingPathExtension().lastPathComponent))
-    }
-    func failed(_ error: any Error) {
-      lookProblem = Words.Saying(Words.current.look.notSaved, error.localizedDescription)
-    }
+    // Nobody can press it twice, but another try may be on its way to the same file.
+    guard let copy = copyToSend, saves[copy.id] == nil else { return }
+    save(CopyToSave(copy: copy, only: sendingOnly, file: file, choice: choice))
+  }
+
+  /// The copy as it is goes to the file at once. Anything else is made first, which can take a while.
+  private func save(_ job: CopyToSave) {
+    let (copy, file, choice) = (job.copy, job.file, job.choice)
     do {
       guard !isOpenSomewhere(file), !packet.isOriginal(file) else { throw Problem.wouldReplaceSource }
       if choice == SaveChoice() {
         try packet.save(copy.data, to: file)
-        return saved()
+        return wasSaved(job)
       }
-    } catch { return failed(error) }
-    Task { [packet] in
-      do {
-        try await aside(at: .userInitiated) {
-          if choice.format == .pdf {
-            try packet.save(copy.pdf(choice), to: file)
-          } else {
-            try copy.writePictures(choice, to: file)
-          }
+    } catch { return couldNotSave(job, error) }
+    if checked?.id == copy.id { lookProblem = nil }
+    saves[copy.id] = Task { [packet, waitForDisk] in
+      let result = await Task.detached(priority: .userInitiated) {
+        waitForDisk()
+        if choice.format == .pdf {
+          try packet.save(copy.pdf(choice), to: file)
+        } else {
+          try copy.writePictures(choice, to: file)
         }
-        saved()
-      } catch { failed(error) }
+      }.result
+      saves[copy.id] = nil
+      switch result {
+      case .success: wasSaved(job)
+      case .failure(let error): couldNotSave(job, error)
+      }
     }
+  }
+
+  /// Something in the window for saving wasn't right. The copy is still on the slip.
+  func couldNotSave(_ error: any Error) {
+    lookProblem = Words.Saying(Words.current.look.notSaved, error.localizedDescription)
+  }
+
+  /// Whether the copy on the slip is on its way into a file.
+  var isSaving: Bool { checked.map { saves[$0.id] != nil } ?? false }
+
+  /// The slip goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
+  private func wasSaved(_ job: CopyToSave) {
+    if checked?.id == job.copy.id { closeSheet() }
+    sayOnThePaper { $0.say(Words.current.look.saved(job.name)) }
+  }
+
+  /// While the slip is there it says why, and the copy can go another way. Later on it is a question, because somebody
+  /// counts on a file that isn't there.
+  private func couldNotSave(_ job: CopyToSave, _ error: any Error) {
+    let words = Words.current.look
+    failedWrites += 1
+    if checked?.id == job.copy.id {
+      lookProblem = Words.Saying(words.notSaved, error.localizedDescription)
+      return
+    }
+    // The same name would only be refused again.
+    let canRetry = error as? Problem != .wouldReplaceSource
+    sayOnThePaper { model in
+      model.say(
+        words.nameNotSaved(job.name), error.localizedDescription, kind: canRetry ? .question : .problem,
+        id: "save \(job.copy.id)", button: canRetry ? words.tryAgain : nil
+      ) { [weak model] in model?.saveAgain(job) }
+    }
+  }
+
+  private func saveAgain(_ job: CopyToSave) {
+    let now = packet.pages.filter { job.only?.contains($0.id) ?? true }
+    if now.showTheSame(as: job.copy.pages) {
+      save(job)
+    } else {
+      // Something may have been blacked out since, and nobody would expect a file without it.
+      send(aim: .save, only: job.only)
+    }
+  }
+
+  /// Under a sheet it could be gone before anybody has read it.
+  private func sayOnThePaper(_ say: @escaping (DocumentModel) -> Void) {
+    guard sheet != nil else { return say(self) }
+    Task { [weak self] in if let self, await self.sheetIsClosed() { say(self) } }
+  }
+
+  var isWriting: Bool { !saves.isEmpty || splitting != nil }
+
+  /// Returns when no file is being written any more. False if one couldn't be, which has been said by then.
+  func hasWritten() async -> Bool {
+    let before = failedWrites
+    while let next = saves.values.first ?? splitting { await next.value }
+    return failedWrites == before
   }
 
   // MARK: The slip
@@ -334,6 +395,20 @@ extension DocumentModel {
         .number.precision(.fractionLength(bytes < 10_000_000 ? 1 : 0))
           .locale(Locale(identifier: "en_CA"))) + " MB"
     return text + (bytes <= fitsInAnEmail ? ", fits in an email" : ", large for an email")
+  }
+}
+
+/// A copy on its way into a file, with all that is needed for another try.
+private struct CopyToSave {
+  let copy: CheckedCopy
+  /// The pages that were chosen. Nil for all of them.
+  let only: [Page.ID]?
+  let file: URL
+  let choice: SaveChoice
+
+  /// As the person knows it. A folder has no ending, and a full stop in its name is part of it.
+  var name: String {
+    choice.isFolder(for: copy.report.pages) ? file.lastPathComponent : file.deletingPathExtension().lastPathComponent
   }
 }
 

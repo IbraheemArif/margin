@@ -144,7 +144,7 @@ extension DocumentWindowController {
   }
 
   func chooseWhereToSave() {
-    guard let model, let copy = model.copyToSend, !hasPanel else { return }
+    guard let model, let copy = model.copyToSend, !model.isSaving, !hasPanel else { return }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
     let name = model.sendingOnly == nil ? model.name + " copy" : model.outgoingName
@@ -152,7 +152,10 @@ extension DocumentWindowController {
     let choices = SaveChoices(copy, in: panel)
     saveChoices = choices
     ask(panel) {
-      if let url = panel.url { model.save(to: url, as: choices.choice) }
+      guard let url = panel.url else { return }
+      // The window has asked for the same before. Should it ever let it through, no file is made.
+      if choices.passwordsDiffer { return model.couldNotSave(PasswordsDiffer()) }
+      model.save(to: url, as: choices.choice)
     } done: { [weak self] in
       // The Mac may hold on to its panel, and with it to the password.
       choices.end()

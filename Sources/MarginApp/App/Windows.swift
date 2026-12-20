@@ -191,6 +191,15 @@ public final class Windows {
 
   // MARK: The end
 
+  var areWriting: Bool { all.contains { $0.model?.isWriting == true } }
+
+  /// Returns when no file is being written in any window any more. False if one couldn't be.
+  func haveWritten() async -> Bool {
+    var isAll = true
+    for controller in all { if await controller.model?.hasWritten() == false { isAll = false } }
+    return isAll
+  }
+
   /// Returns when everything that was done in any window is safe, or throws what stopped it. One
   /// that fails doesn't stop the others.
   func saveAll() async throws {

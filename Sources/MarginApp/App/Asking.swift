@@ -31,6 +31,14 @@ enum Asking {
       : agrees(words.keeping.closeWithInk, to: words.general.close)
   }
 
+  /// A copy is still on its way into a file, or a document into several.
+  static func mayLoseFiles(isQuitting: Bool) -> Bool {
+    let words = Words.current
+    return isQuitting
+      ? agrees(words.keeping.quitWhileWriting, to: words.keeping.quit)
+      : agrees(words.keeping.closeWhileWriting, to: words.general.close)
+  }
+
   /// Answers instead of a person, for tests.
   static var answer: ((Words.Saying) -> Bool)?
 

@@ -1,0 +1,210 @@
+import AppKit
+import DeskKit
+import Foundation
+import MarginCore
+import MarginUI
+import PDFKit
+import Testing
+
+@testable import MarginApp
+
+extension WindowTests {
+  /// The slip with a finished copy on it.
+  @MainActor private func slip(_ desk: Desk) {
+    desk.hand.command("s")
+    #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
+  }
+
+  @MainActor private func refuses(_ choices: SaveChoices, _ panel: NSSavePanel, _ place: URL) -> Bool {
+    do { try choices.panel(panel, validate: place) } catch { return true }
+    return false
+  }
+
+  /// A folder that nothing can be written into.
+  private func closedFolder(_ desk: Desk) throws -> URL {
+    let folder = desk.files.folder.appending(path: "Closed")
+    try FileManager.default.createDirectory(
+      at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o500])
+    return folder
+  }
+
+  private func open(_ folder: URL) throws {
+    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+  }
+
+  @Test("A copy that takes a moment is saved once, says so on the slip, and leaves another sheet alone")
+  func slowSaving() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      self.slip(desk)
+      let place = desk.files.folder.appending(path: "Closed.pdf")
+      let disk = DispatchSemaphore(value: 0)
+      model.waitForDisk = { disk.wait() }
+      model.save(to: place, as: SaveChoice(password: "seven quiet harbours"))
+      #expect(model.isSaving && model.saves.count == 1)
+      hand.settle(0.4)
+      var panels = 0
+      hand.controller.onPanel = { _ in panels += 1 }
+      hand.press("Save…")
+      hand.press(.enter)
+      hand.controller.chooseWhereToSave()
+      #expect(panels == 0 && model.isSaving, "it is busy")
+      model.save(to: place, as: SaveChoice(password: "another"))
+      #expect(model.saves.count == 1, "not twice")
+      // Somebody goes on working, and has a signature in hand when the file is there.
+      hand.press(.escape)
+      model.choose(.sign)
+      #expect(model.sheet == .signature(nil))
+      disk.signal()
+      #expect(hand.wait(20) { !model.isWriting })
+      hand.settle(0.1)
+      #expect(model.sheet == .signature(nil) && model.message?.title != "Saved as “Closed”.")
+      #expect(PDFDocument(url: place)?.unlock(withPassword: "seven quiet harbours") == true)
+      model.closeSheet()
+      #expect(hand.wait { model.message?.title == "Saved as “Closed”." })
+
+      // If the slip is still there, it goes.
+      model.waitForDisk = {}
+      self.slip(desk)
+      model.save(to: desk.files.folder.appending(path: "Again.pdf"), as: SaveChoice(password: "x"))
+      #expect(hand.wait(20) { model.message?.title == "Saved as “Again”." } && model.sheet == nil)
+    }
+  }
+
+  @Test("A file that couldn't be saved is said on its slip, or asked about once that has gone")
+  func savingFails() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let folder = try self.closedFolder(desk)
+      defer { try? self.open(folder) }
+      let place = folder.appending(path: "Mine.pdf")
+      let choice = SaveChoice(password: "seven quiet harbours")
+      self.slip(desk)
+      model.save(to: place, as: choice)
+      #expect(hand.wait(20) { model.lookProblem?.title == "It wasn’t saved." })
+      #expect(model.copyToSend != nil && !model.isSaving && model.message == nil)
+      hand.settle(0.3)
+      #expect(hand.frame(of: "Save…") != nil)
+
+      model.save(to: place, as: choice)
+      #expect(model.lookProblem == nil, "it is being tried again")
+      hand.press(.escape)
+      #expect(hand.wait(20) { model.message?.title == "“Mine” wasn’t saved." }, "\(model.message as Any)")
+      #expect(model.message?.kind == .question && model.message?.action == "Try again")
+      #expect(model.message?.detail?.contains("Mine") == true, "\(model.message?.detail as Any)")
+      // It stays until somebody answers, also when something else is said.
+      model.delete(pages: model.packet.pages.map(\.id))
+      model.say("Something else.")
+      hand.settle(0.2)
+      model.endMessage(nil)
+      hand.settle(0.2)
+      while model.message?.kind == .problem { model.endMessage(nil) }
+      #expect(model.message?.title == "“Mine” wasn’t saved.")
+      try self.open(folder)
+      hand.settle(0.5)
+      #expect(hand.press("Try again"))
+      #expect(hand.wait(20) { model.message?.title == "Saved as “Mine”." })
+      #expect(PDFDocument(url: place)?.isLocked == true)
+    }
+  }
+
+  @Test("Trying again never saves a copy of how the pages were before")
+  func savingAgainAfterAChange() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let folder = try self.closedFolder(desk)
+      defer { try? self.open(folder) }
+      let place = folder.appending(path: "Mine.pdf")
+      self.slip(desk)
+      model.save(to: place, as: SaveChoice(password: "x"))
+      hand.press(.escape)
+      #expect(hand.wait(20) { model.message?.kind == .question })
+      model.add(.blackout(CGRect(x: 60, y: 60, width: 200, height: 300)), to: desk.pages[0].id)
+      try self.open(folder)
+      model.answerMessage()
+      #expect(hand.wait(20) { model.copyToSend != nil }, "there is another last look")
+      #expect(model.copyToSend?.pages[0].hasBlackout == true)
+      #expect(!FileManager.default.fileExists(atPath: place.path))
+    }
+  }
+
+  @Test("The window waits for a file that is being written, and stays if it couldn't be")
+  func closingWhileSaving() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let folder = try self.closedFolder(desk)
+      defer { try? self.open(folder) }
+      self.slip(desk)
+      let disk = DispatchSemaphore(value: 0)
+      model.waitForDisk = { disk.wait() }
+      model.save(to: folder.appending(path: "Mine.pdf"), as: SaveChoice(password: "x"))
+      hand.press(.escape)
+      #expect(!hand.controller.windowShouldClose(hand.window))
+      disk.signal()
+      #expect(hand.wait(20) { model.message?.kind == .question })
+      hand.settle(0.5)
+      #expect(hand.window.isVisible)
+      try self.open(folder)
+      model.waitForDisk = {}
+      model.answerMessage()
+      #expect(!hand.controller.windowShouldClose(hand.window))
+      #expect(hand.wait(20) { !hand.window.isVisible })
+      #expect(FileManager.default.fileExists(atPath: folder.appending(path: "Mine.pdf").path))
+    }
+  }
+
+  @Test("The password of a copy is typed twice, and nothing is saved while the two differ")
+  func passwordTwice() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model, controller) = (desk.hand, desk.model, desk.hand.controller)
+      var panel: NSSavePanel?
+      controller.onPanel = { panel = $0 }
+      self.slip(desk)
+      controller.chooseWhereToSave()
+      let choices = try #require(controller.saveChoices)
+      let window = try #require(panel)
+      let place = desk.files.folder.appending(path: "Closed.pdf")
+      #expect(!self.refuses(choices, window, place))
+      choices.choice.password = "seven quiet harbours"
+      choices.again = "seven quite harbours"
+      #expect(window.delegate === choices && self.refuses(choices, window, place))
+      #expect(choices.choice.password == "seven quiet harbours" && choices.again == "seven quite harbours")
+      choices.choice.format = .png
+      #expect(!self.refuses(choices, window, place), "pictures have none")
+      choices.choice.format = .pdf
+      choices.again = "seven quiet harbours"
+      #expect(!self.refuses(choices, window, place))
+      choices.choice.password = ""
+      #expect(choices.again.isEmpty && !self.refuses(choices, window, place))
+      controller.onAnswer?(.cancel)
+      #expect(model.copyToSend != nil)
+      hand.press(.escape)
+    }
+  }
+
+  @Test("A full stop in a name is kept, whatever the copy is saved as")
+  func fullStopsInNames() async throws {
+    try await Desk.work(.agreement) { desk in
+      let controller = desk.hand.controller
+      var panel: NSSavePanel?
+      controller.onPanel = { panel = $0 }
+      self.slip(desk)
+      controller.chooseWhereToSave()
+      let (choices, window) = (try #require(controller.saveChoices), try #require(panel))
+      window.nameFieldStringValue = "Lease v1.2.pdf"
+      choices.choice.format = .png
+      #expect(window.nameFieldStringValue == "Lease v1.2")
+      choices.choice.format = .jpeg
+      #expect(window.nameFieldStringValue == "Lease v1.2")
+      choices.choice.format = .pdf
+      #expect(window.nameFieldStringValue == "Lease v1.2.pdf")
+      controller.onAnswer?(.cancel)
+      let copy = try #require(desk.model.copyToSend)
+      let place = desk.files.folder.appending(path: "Lease v1.2")
+      desk.model.save(to: place, as: SaveChoice(format: .png))
+      #expect(desk.hand.wait(20) { desk.model.message?.title == "Saved as “Lease v1.2”." })
+      let files = try FileManager.default.contentsOfDirectory(atPath: place.path).sorted()
+      #expect(files == (1...copy.pages.count).map { "Lease v1.2 \($0).png" })
+    }
+  }
+}

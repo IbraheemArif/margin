@@ -489,8 +489,16 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     guard let model else { return true }
     guard closing == nil else { return false }
     if model.hasInk, !Asking.mayLoseInk(isQuitting: false) { return false }
-    guard !model.saver.isSettled else { return true }
+    guard !model.saver.isSettled || model.isWriting else { return true }
     closing = Task {
+      if model.isWriting {
+        let isWritten = await finished(within: Self.patience) { await model.hasWritten() }
+        // Why a file couldn't be written is said in the window, so that has to stay.
+        if isWritten == false || isWritten == nil && !Asking.mayLoseFiles(isQuitting: false) {
+          closing = nil
+          return
+        }
+      }
       let problem = await unsaved(within: Self.patience) { try await model.settle() }
       closing = nil
       if let problem, !Asking.mayCloseUnsaved(problem) { return }
