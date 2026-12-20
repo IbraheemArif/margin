@@ -505,6 +505,8 @@ public struct Words: Sendable {
     public var hide: @Sendable (_ count: Int) -> String
     public var done: @Sendable (_ count: Int) -> String
     public var readAgain: String
+    /// Nil if all of them could be looked through.
+    public var unread: @Sendable (_ pages: [Int]) -> String?
     public var none: String
     /// Something was done on the pages while somebody looked at what was found.
     public var outdated: String

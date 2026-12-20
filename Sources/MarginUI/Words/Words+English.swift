@@ -349,6 +349,12 @@ extension Words {
         $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
       },
       readAgain: "Now read the pages once more. Not everything private is recognised.",
+      unread: { pages in
+        guard !pages.isEmpty else { return nil }
+        let list = list(pages)
+        return
+          "\(list.prefix(1).uppercased() + list.dropFirst()) couldn’t be looked through. Read \(pages.count == 1 ? "it" : "them") yourself, and the others once more."
+      },
       none: "Nothing was recognised as private.",
       outdated: "The pages have changed.",
       outdatedMeans: "Look for private details again. Nothing was blacked out.",

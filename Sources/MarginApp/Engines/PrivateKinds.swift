@@ -36,14 +36,18 @@ struct PrivateKinds {
 
   static func places(
     in pages: [Page], typed: [Typed] = [], known: [Known] = [], with reader: any PageReading,
-    onPage: @Sendable (Int) -> Void = { _ in }
+    onPage: @Sendable (Int) -> Void = { _ in }, onUnread: @Sendable (Page.ID) -> Void = { _ in }
   ) async throws -> [PrivatePlace] {
     var read: [(page: Page.ID, pieces: [Piece])] = []
     var turns: [Page.ID: CGAffineTransform] = [:]
     for (number, page) in pages.enumerated() {
       try Task.checkCancellation()
       onPage(number)
-      let words = (try? await reader.words(on: page)) ?? []
+      var words: [PageWord] = []
+      do { words = try await reader.words(on: page) } catch {
+        try Task.checkCancellation()
+        onUnread(page.id)
+      }
       // On a page that lies on its side lines run up or down. They are looked through as if it stood upright.
       let upright = words.upright
       if !upright.isIdentity { turns[page.id] = upright.inverted() }

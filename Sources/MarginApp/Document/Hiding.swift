@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import MarginCore
 import MarginUI
+import os
 
 // Finding what is private, looking at it, and only then blacking it out.
 
@@ -14,6 +15,8 @@ struct Hiding: Equatable {
   var spared: Set<Int> = []
   /// How much was looked through, or nil when all of it was.
   var progress: Double? = 0
+  /// Pages that couldn't be looked through, although they may have words on them.
+  var unread: [Page.ID] = []
   /// Where the keys are, also if its kind is switched off meanwhile.
   var reached: Int?
 
@@ -53,12 +56,16 @@ extension DocumentModel {
     hidingPages = pages
     let (typed, known) = (typedPrivately, savedPrivately)
     hidingKind = Task { [engines, weak self] in
-      let found = try? await PrivateKinds.places(in: pages, typed: typed, known: known, with: engines.pages) { number in
-        Task { @MainActor in
-          self?.hiding?.progress.map { _ in self?.hiding?.progress = Double(number) / Double(pages.count) }
-        }
-      }
+      let unread = OSAllocatedUnfairLock(initialState: [Page.ID]())
+      let found = try? await PrivateKinds.places(
+        in: pages, typed: typed, known: known, with: engines.pages,
+        onPage: { number in
+          Task { @MainActor in
+            self?.hiding?.progress.map { _ in self?.hiding?.progress = Double(number) / Double(pages.count) }
+          }
+        }, onUnread: { id in unread.withLock { $0.append(id) } })
       guard !Task.isCancelled, let self, self.hiding != nil else { return }
+      self.hiding?.unread = unread.withLock { $0 }
       self.show(found ?? [], of: pages)
     }
   }
@@ -71,9 +78,10 @@ extension DocumentModel {
       return !item.place.isHidden(under: page.blackAreas)
     }
     guard !open.isEmpty else {
+      let unread = unreadPages
       endHiding()
       let words = Words.current.hiding
-      return say(words.none, words.noneMeans, id: "hiding")
+      return say(words.none, words.unread(unread) ?? words.noneMeans, id: "hiding")
     }
     hiding?.found = open
     hiding?.progress = nil
@@ -150,6 +158,7 @@ extension DocumentModel {
   /// Covers everything that was chosen, in one step. Each has its note in the margin then, where it can be put back.
   func hideWhatWasFound() {
     guard let places = hiding?.covered, !places.isEmpty else { return }
+    let unread = unreadPages
     endHiding()
     let gesture = Packet.Gesture()
     let isDone = change { packet in
@@ -165,8 +174,11 @@ extension DocumentModel {
     guard isDone else { return }
     desk?.handChanged()
     let words = Words.current.hiding
-    sayDone(words.done(places.count), words.readAgain, id: "hiding", in: gesture)
+    sayDone(words.done(places.count), words.unread(unread) ?? words.readAgain, id: "hiding", in: gesture)
   }
+
+  /// The pages that couldn't be looked through, by the numbers they have now.
+  private var unreadPages: [Int] { (hiding?.unread ?? []).compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted() }
 
   /// What was written on the pages, also in blanks. A blank says what it asked for.
   private var typedPrivately: [PrivateKinds.Typed] {

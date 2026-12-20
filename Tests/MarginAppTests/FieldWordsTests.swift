@@ -111,4 +111,39 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.marks(55).first?.blackout?.text?.isEmpty == false })
     }
   }
+
+  /// Reads all pages but one.
+  private struct HalfBlind: PageReading {
+    let reader: any PageReading
+    let blindOn: CGFloat
+    var canStraighten: Bool { false }
+    func words(on page: Page) async throws -> [PageWord] {
+      if page.size.width == blindOn { throw Problem.unreadablePicture }
+      return try await reader.words(on: page)
+    }
+    func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
+    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] { [] }
+    func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
+    func name(for text: String) -> String { reader.name(for: text) }
+    func straightened(_ page: Page) async throws -> StraightPage? { nil }
+  }
+
+  @Test("A page that couldn't be looked through for private details is named")
+  func pageThatWasNotRead() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      var engines = Engines.samples()
+      engines.pages = HalfBlind(reader: engines.pages, blindOn: 500)
+      let paper = try #require(PDFDocument(data: Papers.agreement()))
+      paper.page(at: 1)?.setBounds(CGRect(x: 0, y: 0, width: 500, height: 700), for: .mediaBox)
+      let hand = Hand(engines: engines, size: Measure.openingWindow)
+      defer { hand.close() }
+      #expect(hand.open(try files.add(try #require(paper.dataRepresentation()), named: "Half.pdf")))
+      hand.model.beginHiding()
+      hand.wait(20) { hand.model.hiding?.progress == nil }
+      hand.model.hideWhatWasFound()
+      #expect(hand.model.message?.detail?.hasPrefix("Page 2 couldn’t be looked through.") == true)
+    }
+  }
 }
