@@ -42,6 +42,8 @@ public final class DeskController: NSObject, DeskShowing {
   private var placeBefore: (faces: [PageFace], came: CGPoint, left: CGPoint)?
   var pinch: Pinch?
   var pageTurn = PageTurn()
+  /// While one place after another is written in.
+  var closeUp: CloseUp?
   /// Of the pages before something took room away beside them, and since then.
   var sizeBefore: (zoom: CGFloat, now: CGFloat)?
   /// The same for Command and scrolling.

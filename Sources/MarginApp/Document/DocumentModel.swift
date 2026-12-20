@@ -510,6 +510,10 @@ public protocol DeskShowing: AnyObject {
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.
+  /// Goes close, from one place to the next, and back again at the end.
+  func beginCloseUp(of areas: [CGRect])
+  func fly(to page: Page.ID, _ area: CGRect, seconds: Double)
+  func endCloseUp(isGentle: Bool)
   func write(_ mark: Mark, on page: Page.ID, for duration: Double) async
   /// The keys go to the paper from now on, or to the text that is being typed there.
   func takeKeyboard()

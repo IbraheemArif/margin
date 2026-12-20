@@ -245,7 +245,7 @@ extension DeskController {
     }
   }
 
-  private func show(_ zoom: CGFloat, keeping anchor: Anchor) {
+  func show(_ zoom: CGFloat, keeping anchor: Anchor) {
     lay(out: makeLayout(zoom: zoom), keeping: anchor, moves: false)
     showVisible(isResting: false)
     settleSoon()
