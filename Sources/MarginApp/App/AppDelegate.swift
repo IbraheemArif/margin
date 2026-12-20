@@ -81,6 +81,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   @objc func showSettings(_ sender: Any?) { settings.show() }
 }
 
+  /// Without a window there is nobody else to ask, and the new document gets one.
+  @objc func joinFiles(_ sender: Any?) { windows.showEmpty().chooseFilesToJoin() }
 extension AppDelegate: NSMenuDelegate {
   /// *Open Recent*. The Mac keeps a list like this too, but out in the open, where forgetting a
   /// document wouldn't reach it.

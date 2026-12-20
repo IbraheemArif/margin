@@ -7,6 +7,8 @@ import MarginUI
 extension DocumentWindowController: NSMenuItemValidation {
   public func validateMenuItem(_ item: NSMenuItem) -> Bool {
     guard let action = item.action else { return true }
+    // Several files can also be a new document.
+    if action == #selector(joinFiles(_:)), model == nil { return isFree && !hasPanel && state.forgetting == nil }
     // Nothing under one of our sheets changes while it is open.
     guard let model, let desk, model.sheet == nil else { return false }
     switch action {

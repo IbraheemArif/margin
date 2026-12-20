@@ -84,9 +84,14 @@ extension DocumentModel {
   /// - Parameter goesThere: False if they were dropped where the person is looking.
   @discardableResult
   public func insert(_ files: [URL], at index: Int, goesThere: Bool = false) -> Task<Void, Never> {
+    insert(files, at: index, goesThere: goesThere, besides: [])
+  }
+
+  /// - Parameter others: What couldn't be added before these, to be said together.
+  func insert(_ files: [URL], at index: Int, goesThere: Bool, besides others: [NotAdded]) -> Task<Void, Never> {
     Task { [weak self] in
       var read: [(name: String, file: AddedFile)] = []
-      var refused: [(name: String, why: any Error)] = []
+      var refused = others
       for file in files {
         let name = file.lastPathComponent
         do { read.append((name, try await AddedFile(reading: file))) } catch {
@@ -101,7 +106,7 @@ extension DocumentModel {
 
   private func put(
     _ files: [(name: String, file: AddedFile)], at index: Int, goesThere: Bool,
-    _ refused: inout [(name: String, why: any Error)]
+    _ refused: inout [NotAdded]
   ) {
     let before = Set(packet.pages.map(\.id))
     let gesture = Packet.Gesture()
@@ -120,8 +125,11 @@ extension DocumentModel {
     }
   }
 
-  private func sayNotAdded(_ refused: [(name: String, why: any Error)]) {
-    guard !refused.isEmpty else { return unsay("adding") }
+  private func sayNotAdded(_ refused: [NotAdded]) {
+    if refused.isEmpty { unsay("adding") } else { show(Self.notAdded(refused)) }
+  }
+
+  static func notAdded(_ refused: [NotAdded]) -> Notice {
     let words = Words.current.pages
     var reasons: [(why: String, names: [String])] = []
     for (name, why) in refused {
@@ -136,9 +144,12 @@ extension DocumentModel {
       reasons.count == 1
       ? reasons[0].why
       : reasons.prefix(3).map { words.notAddedBecause($0.names, $0.why) }.joined(separator: "\n")
-    say(words.notAdded(refused.map(\.name)), detail, kind: .problem, id: "adding")
+    return Notice(Words.Saying(words.notAdded(refused.map(\.name)), detail), id: "adding")
   }
 }
+
+/// A file that can't be put among the pages, and why.
+typealias NotAdded = (name: String, why: any Error)
 
 extension DocumentModel {
   /// Goes to a page that was chosen at the left.

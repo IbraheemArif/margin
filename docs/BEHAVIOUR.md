@@ -206,6 +206,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 - *Hold back* puts a page in the margin, and it can be put back at any time. *Delete* takes it away for good, also from the margin. There is no question, because the message offers undo and the file itself never changes.
 - A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it is in the margin and the app says to look.
+- *Join Files* puts several files into the open document, or makes a new one of them if none is open. One that can't be opened is left out and named, and the others don't go with it.
 - A blank page is as large as the one before it. The plus under the last page adds one, or pages from a file.
 
 ## The margin, on every document

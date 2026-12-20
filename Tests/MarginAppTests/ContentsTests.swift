@@ -309,6 +309,74 @@ extension WindowTests {
     }
   }
 
+  @Test("Files are joined from the menu of an empty window and without any, and a bad one is left out and named")
+  func joiningFromNothing() async throws {
+    try await Shelf.work { shelf in
+      let folder = shelf.files.folder
+      let sitting = shelf.sit()
+      let hand = sitting.hand
+      var panels: [NSSavePanel] = []
+      hand.controller.onPanel = { panels.append($0) }
+      #expect(hand.choose("Join Files…") && panels.count == 1)
+      #expect(!hand.choose("Join Files…"), "one panel at a time")
+      hand.controller.onAnswer?(.cancel)
+
+      let bad = folder.appending(path: "A bad one.pdf")
+      try Data("no PDF at all".utf8).write(to: bad)
+      let files = try [("B", 2), ("C", 3)].map { name, pages in
+        let file = folder.appending(path: name + ".pdf")
+        try Papers.report(pages).write(to: file)
+        return file
+      }
+      hand.controller.join([files[1], bad, files[0]])
+      #expect(hand.wait(20) { hand.controller.model?.packet.pages.count == 5 })
+      #expect(hand.model.name == "B")
+      #expect(
+        hand.wait { hand.model.message?.title == "“A bad one.pdf” can’t be added." }, "\(hand.model.message as Any)")
+
+      // A first file that nobody gives the password of takes nothing with it into what is opened next.
+      let second = sitting.window()
+      let locked = folder.appending(path: "A locked one.pdf")
+      let document = try #require(PDFDocument(data: Papers.report(1)))
+      let data = document.dataRepresentation(options: [
+        PDFDocumentWriteOption.userPasswordOption: "x", PDFDocumentWriteOption.ownerPasswordOption: "y",
+      ])
+      try data?.write(to: locked)
+      second.controller.join([locked, files[1]])
+      #expect(second.wait { if case .locked = second.controller.state.phase { true } else { false } })
+      second.press(.escape)
+      #expect(second.wait { second.controller.isFree })
+      second.open(shelf.files.statement)
+      second.settle(0.5)
+      #expect(second.model.packet.pages.count == 1)
+
+      // And if none of them can be opened, all of them are named.
+      let third = sitting.window()
+      let worse = folder.appending(path: "Worse.pdf")
+      try Data("neither".utf8).write(to: worse)
+      third.controller.join([bad, worse])
+      #expect(
+        third.wait {
+          sitting.windows.all.contains {
+            $0.state.message?.title == "“A bad one.pdf” and “Worse.pdf” can’t be added."
+              || $0.state.notices.contains { $0.message.title == "“A bad one.pdf” and “Worse.pdf” can’t be added." }
+          }
+        })
+
+      for controller in sitting.windows.all { controller.window?.close() }
+      hand.settle(0.3)
+      #expect(sitting.windows.all.isEmpty)
+      sitting.windows.onMake = { controller in
+        if let window = controller.window { Hand.putOutOfSight(window, size: CGSize(width: 900, height: 600)) }
+        controller.onPanel = { panels.append($0) }
+      }
+      sitting.app.joinFiles(nil)
+      #expect(sitting.windows.all.count == 1 && panels.count == 2)
+      sitting.windows.all.first?.onAnswer?(.cancel)
+      sitting.windows.all.first?.window?.close()
+    }
+  }
+
   @Test("Page numbers, a watermark and stamps: each is one step, stays on the paper, and is in the copy")
   func labels() async throws {
     var copy = Data()

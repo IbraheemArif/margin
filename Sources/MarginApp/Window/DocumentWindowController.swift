@@ -51,6 +51,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var onKept: () -> Void = {}
   /// Someone asked for another file, which may be open elsewhere.
   var onOpen: ([URL], DocumentWindowController) -> Void = { _, _ in }
+  /// Several files are to be a new document.
+  var onJoin: ([URL], DocumentWindowController) -> Void = { _, _ in }
   /// Someone showed where a document has gone.
   var onFound: (Document, URL, DocumentWindowController) -> Void = { _, _, _ in }
   /// The same for one of the recent documents.
@@ -68,6 +70,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var onNewTab: () -> DocumentWindowController? = { nil }
   /// What the window shows or is about to show.
   private(set) var file: URL?
+  /// The last file that couldn't be opened here, and why.
+  private(set) var failure: (file: URL, why: any Error)?
   /// The work someone asked for, until it is open.
   private var wanted: WantedWork?
   /// It was made for one file, and has no use without it. Says what there is to say in another
@@ -322,7 +326,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 
   private func read(_ url: URL, password: String? = nil) {
-    file = url
+    (file, failure) = (url, nil)
     state.unsayOpening()
     if password == nil { state.phase = .opening(url.lastPathComponent) }
     opening = Task { [weak self, engines, wanted] in
@@ -348,7 +352,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     case .wrongPassword: state.phase = .locked(url, isWrong: true, isOpening: false)
     default:
       let document = wanted?.document
-      file = nil
+      (file, failure) = (nil, (url, error))
       state.phase = .empty
       // It was found a moment ago, so what was found may have been a name without a file.
       if let document, !FileManager.default.isReadableFile(atPath: url.path) {

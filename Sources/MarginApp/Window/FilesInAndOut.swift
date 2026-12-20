@@ -73,17 +73,7 @@ extension DocumentWindowController {
       model.insert(files, at: model.packet.pages.count, goesThere: true)
       return
     }
-    guard let first = files.first else { return }
-    onOpen([first], self)
-    let others = Array(files.dropFirst())
-    guard !others.isEmpty else { return }
-    Task { [weak self] in
-      // A file with a password waits for somebody, and a large one takes a moment.
-      for _ in 0..<600 {
-        if let model = self?.model { return _ = model.insert(others, at: model.packet.pages.count) }
-        try? await Task.sleep(for: .milliseconds(200))
-      }
-    }
+    onJoin(files, self)
   }
 
   /// Whether a panel of the Mac hangs on the window. While one does, nothing asks for another: macOS
