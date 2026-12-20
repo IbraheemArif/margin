@@ -30,14 +30,32 @@ struct PrintedStyles {
   private let others: String
   private var known: [NSFont: (font: String, regular: String)] = [:]
 
-  init(_ page: PDFPage) {
-    text = page.attributedString
-    others = Self.standIn(for: Self.names(in: page))
+  /// A file that PDFKit fails on this often will make it fail for ever.
+  private static let mostFailures = 8
+
+  /// The last thing to ask a page for, because nothing may be asked of it once PDFKit has failed. Then every word has the
+  /// font that the file names for most of its text, and a size that goes by how tall the word is.
+  ///
+  /// It fails every time for letters in a colour from a list (`/Indexed`), and now and then when the Mac's table of
+  /// fonts is changed by another thread at that moment. A lock of our own wouldn't help with that, because AppKit and
+  /// SwiftUI make fonts all the time and wouldn't wait for it.
+  ///
+  /// - Parameter read: Something else only in the tests.
+  init(_ lent: LentPage, read: (PDFPage) -> NSAttributedString?) {
+    others = Self.standIn(for: Self.names(in: lent.page))
+    text = lent.earlierFailures < Self.mostFailures ? lent.attempt(read) ?? nil : nil
   }
 
-  /// - Parameter place: In the text of the page, in UTF-16 units.
-  mutating func style(at place: Int) -> PrintedStyle? {
-    guard let text, text.length > place else { return nil }
+  /// - Parameters:
+  ///   - place: In the text of the page, in UTF-16 units.
+  ///   - height: Of the word there.
+  mutating func style(at place: Int, height: CGFloat) -> PrintedStyle? {
+    guard let text else {
+      var guess = PrintedStyle.guessed(height: height)
+      (guess.font, guess.regular) = (others, others)
+      return guess
+    }
+    guard text.length > place else { return nil }
     let attributes = text.attributes(at: place, effectiveRange: nil)
     guard let font = attributes[.font] as? NSFont, (4...200).contains(font.pointSize) else { return nil }
     let names = known[font] ?? resolve(font)

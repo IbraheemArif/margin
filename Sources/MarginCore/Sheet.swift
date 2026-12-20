@@ -70,13 +70,22 @@ struct Sheet: Equatable, Sendable {
   /// one.
   @discardableResult
   func draw(in context: CGContext) -> Bool {
+    let (place, clip) = (context.ctm, context.boundingBoxOfClipPath)
     context.saveGState()
     defer { context.restoreGState() }
     if trim != nil { context.clip(to: CGRect(origin: .zero, size: size)) }
     context.concatenate(toSeen)
     switch content {
     case .file(let source, let index):
-      return source.withPage(index) { $0.draw(with: .mediaBox, to: context) } != nil
+      // It throws for a remark that asks for something to be removed and has too few corners for its areas.
+      let isDrawn = source.withLentPage(index) { $0.attempt { $0.draw(with: .mediaBox, to: context) } != nil } ?? false
+      if !isDrawn {
+        // PDFKit didn't get to put back what it had changed. The window still draws marks over this, and they belong
+        // where they always are. How often PDFKit saved can't be asked, only whether the place is right again.
+        for _ in 0..<8 where context.ctm != place || context.boundingBoxOfClipPath != clip { context.restoreGState() }
+        context.saveGState()
+      }
+      return isDrawn
     case .picture(let picture):
       context.interpolationQuality = .high
       context.draw(picture.image, in: CGRect(origin: .zero, size: face.size))

@@ -3,6 +3,7 @@
 | Part | What it does |
 | --- | --- |
 | `Sources/MarginCore` | Opening files, pages, marks, holding back, undo, saved work, exporting and reading copies back. It knows nothing about windows, and it is what the tests test. |
+| `Sources/ExceptionGuard` | One function in Objective-C that catches an exception, because Swift can't. |
 | `Sources/MarginUI` | The views, in SwiftUI. They take plain values and closures and know nothing about PDFs. |
 | `Sources/PrivateStore` | Keeps work, details and signatures, encrypted on this Mac. It knows nothing about PDFs or windows. [docs/storage](storage/README.md) has all about it. |
 | `Sources/MarginApp` | The app: the model of a document, the desk its pages lie on, the tools, the windows and the menus. |
@@ -162,7 +163,7 @@ It shares no code with `PrintedPage`, so that a mistake in one doesn't hide in t
 
 Everything in the core can be used from any thread. PDFKit's own objects can't, so each `SourceFile` lends them out to one user at a time, and opens its bytes once more for whoever would have to wait.
 
-`SourceFile` opens its bytes anew after a while, because PDFKit remembers every page it was asked about, up to half a megabyte for one.
+`SourceFile` opens its bytes anew after a while, because PDFKit remembers every page it was asked about, up to half a megabyte for one. PDFKit throws exceptions for some files that are only odd: `LentPage.attempt` catches those where they are known to happen, when a page is drawn and when the fonts of its words are looked up, and the document they happened in is never used again.
 
 Keep the `Packet` you change on the main thread and hand a copy of it to the background. Exports and the last look take as long as drawing every page does: run them in a task, pass `progress`, and cancel the task to stop them.
 

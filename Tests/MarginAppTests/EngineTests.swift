@@ -1,7 +1,9 @@
 import DeskKit
 import Foundation
 import MarginCore
+import PDFKit
 import Testing
+import os
 
 @testable import MarginApp
 
@@ -31,6 +33,49 @@ struct EngineTests {
     #expect(turned.map(\.text) == upright.map(\.text) && turned.map(\.line) == upright.map(\.line))
     let (before, after) = (upright[0].area, turned[0].area)
     #expect(abs(after.minX - before.minY) < 0.01 && abs(after.maxY - (612 - before.minX)) < 0.01)
+  }
+
+  @Test("Words are read also if PDFKit fails on how they look, and it isn't asked for ever")
+  func wordsWithoutStyles() async throws {
+    let page = try packet(Papers.agreement()).pages[0]
+    let usual = try await PDFKitReader().words(on: page)
+    #expect(usual.contains { $0.style != nil })
+    let asked = OSAllocatedUnfairLock(initialState: 0)
+    var reader = PDFKitReader()
+    reader.styled = { _ in
+      asked.withLock { $0 += 1 }
+      NSException(name: .invalidArgumentException, reason: "Made up.").raise()
+      return nil
+    }
+    for _ in 0..<12 {
+      let words = try await reader.words(on: page)
+      #expect(words.map(\.text) == usual.map(\.text) && words.map(\.line) == usual.map(\.line))
+      #expect(words.allSatisfy { (8...14).contains($0.style?.size ?? 0) }, "a guess is better than the Mac's own font")
+    }
+    #expect(asked.withLock { $0 } == 8)
+  }
+
+  /// PDFKit throws each time it is asked how such letters look.
+  @Test("Words in a colour from a list are read")
+  func wordsInListedColours() async throws {
+    let content = "/S cs 1 sc BT /F 12 Tf 72 700 Td (Paid in full) Tj ET"
+    let objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      """
+      << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources <<
+      /Font << /F << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >>
+      /ColorSpace << /S [/Indexed /DeviceRGB 1 <000000C00000>] >> >> >>
+      """,
+      "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream",
+    ]
+    var pdf = "%PDF-1.7\n"
+    for (index, object) in objects.enumerated() { pdf += "\(index + 1) 0 obj\n\(object)\nendobj\n" }
+    // Without a list of its objects, which macOS then makes by itself.
+    pdf += "trailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n"
+    let page = try packet(Data(pdf.utf8)).pages[0]
+    for _ in 0..<3 {
+      #expect(try await PDFKitReader().words(on: page).map(\.text) == ["Paid", "in", "full"])
+    }
   }
 
   @Test("The same number is found however it is written")

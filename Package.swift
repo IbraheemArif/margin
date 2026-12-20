@@ -5,7 +5,9 @@ let package = Package(
   name: "Margin",
   platforms: [.macOS(.v14)],
   targets: [
-    .target(name: "MarginCore"),
+    // Catches what PDFKit throws, which Swift can't.
+    .target(name: "ExceptionGuard"),
+    .target(name: "MarginCore", dependencies: ["ExceptionGuard"]),
     .target(name: "MarginUI", resources: [.copy("Fonts")]),
     // Keeps a person's work, details and signatures, encrypted on this Mac.
     .target(name: "PrivateStore"),
@@ -27,7 +29,7 @@ let package = Package(
     // The process that the tests of the store kill half way through a save, and its measurements.
     .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
-    .testTarget(name: "MarginCoreTests", dependencies: ["MarginCore"]),
+    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "MarginCore"]),
     .testTarget(name: "MarginUITests", dependencies: ["MarginUI"]),
     .testTarget(name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp", "PrivateStore", "desk-check"]),
     .testTarget(

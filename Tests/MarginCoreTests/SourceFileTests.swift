@@ -1,4 +1,5 @@
 import CoreGraphics
+import ExceptionGuard
 import Foundation
 import PDFKit
 import Testing
@@ -191,6 +192,82 @@ struct SourceFileTests {
 
   @Test func opensAnEncryptedFileThatForbidsNothing() throws {
     #expect(try folder.open(protected([kCGPDFContextOwnerPassword: "owner"])).pages.count == 1)
+  }
+
+  // MARK: Exceptions
+
+  private static func fail() { NSException(name: .genericException, reason: "Made up.").raise() }
+
+  @Test func catchesAnExceptionAndSaysWhichItWas() {
+    #expect(exceptionThrown { Self.fail() }?.reason == "Made up.")
+    var isDone = false
+    #expect(exceptionThrown { isDone = true } == nil)
+    #expect(isDone)
+  }
+
+  @Test func neverLendsOutADocumentAgainThatFailed() throws {
+    let source = try folder.open(RawPDF.pages(["ONE"]).data)
+    // Kept here, so that a new one can't be at the same address.
+    let first = try #require(source.withPage(0) { $0.document } ?? nil)
+    #expect(source.withPage(0) { $0.document === first } == true)
+    source.withLentPage(0) { lent in
+      #expect(lent.attempt { $0.document === first } == true)
+      #expect(lent.attempt { _ in Self.fail() } == nil)
+      var isAsked = false
+      #expect(lent.attempt { _ in isAsked = true } == nil)
+      #expect(!isAsked && lent.earlierFailures == 0)
+    }
+    let second = try #require(source.withPage(0) { $0.document } ?? nil)
+    #expect(second !== first && second.page(at: 0)?.string?.contains("ONE") == true)
+    #expect(source.withLentPage(0) { $0.earlierFailures } == 1)
+    #expect(source.withPage(0) { $0.document === second } == true)
+  }
+
+  @Test func givesUpADocumentThatFailedAlsoIfTheWorkThrowsAfterwards() throws {
+    let source = try folder.open(RawPDF.pages(["ONE"]).data)
+    let first = try #require(source.withPage(0) { $0.document } ?? nil)
+    #expect(throws: Problem.unreadable) {
+      try source.withLentPage(0) { lent in
+        _ = lent.attempt { _ in Self.fail() }
+        throw Problem.unreadable
+      }
+    }
+    #expect(source.withPage(0) { $0.document !== first } == true)
+  }
+
+  @Test func readsOnFromManyThreadsWhileDocumentsFail() throws {
+    let source = try folder.open(RawPDF.pages(["ONE", "TWO"]).data)
+    DispatchQueue.concurrentPerform(iterations: 400) { index in
+      let isRight = source.withLentPage(index % 2) { lent in
+        let isRight = lent.page.string?.contains(index % 2 == 0 ? "ONE" : "TWO") == true
+        if index % 5 == 0 { _ = lent.attempt { _ in Self.fail() } }
+        return isRight
+      }
+      #expect(isRight == true)
+    }
+    #expect(source.withLentPage(0) { $0.earlierFailures } == 80)
+  }
+
+  /// PDFKit throws while it draws a place to be removed that has two corners and not four.
+  @Test(arguments: [0, 1, 2, 3])
+  func survivesARemarkThatPDFKitCannotDraw(_ turns: Int) throws {
+    var pdf = RawPDF.page(
+      "/MediaBox [0 0 300 400] /Annots [6 0 R]",
+      extra: ["<< /Type /Annot /Subtype /Redact /Rect [50 50 250 90] /QuadPoints [50 50 250 90] >>"])
+    pdf.objects[3] = RawPDF.stream("0 0 0 rg 0 0 40 40 re f")
+    var packet = Packet(try folder.open(pdf.data))
+    for _ in 0..<turns { packet.turn([packet.pages[0].id]) }
+    let page = packet.pages[0]
+    let context = try #require(
+      CGContext(
+        data: nil, width: 400, height: 400, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+    context.scaleBy(x: 0.9, y: 0.9)
+    let (place, clip) = (context.ctm, context.boundingBoxOfClipPath)
+    let isDrawn = page.draw(in: context)
+    #expect(context.ctm == place && context.boundingBoxOfClipPath == clip)
+    // A copy without the page would be worse than none.
+    if !isDrawn { #expect(throws: Problem.pageFailed(1)) { try Export.data(for: [page]) } }
   }
 
   // MARK: Damage

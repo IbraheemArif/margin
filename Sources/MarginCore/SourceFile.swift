@@ -1,3 +1,4 @@
+import ExceptionGuard
 import Foundation
 import PDFKit
 
@@ -79,8 +80,43 @@ public final class SourceFile: Sendable {
   ///
   /// Its measurements are the file's own. `Page.fromFile` turns them into the ones used here.
   public func withPage<Result>(_ index: Int, _ work: (PDFPage) throws -> Result) rethrows -> Result? {
+    try withLentPage(index) { try work($0.page) }
+  }
+
+  /// The same for work that PDFKit may break off: see `LentPage.attempt`.
+  public func withLentPage<Result>(_ index: Int, _ work: (LentPage) throws -> Result) rethrows -> Result? {
     guard faces.indices.contains(index) else { return nil }
-    return try readers.use { document in try document.page(at: index).map(work) } ?? nil
+    return try readers.use { document, isSpent in
+      guard let page = document.page(at: index) else { return nil }
+      let lent = LentPage(page, earlierFailures: readers.failures)
+      defer { isSpent = lent.hasFailed }
+      return try work(lent)
+    } ?? nil
+  }
+}
+
+/// A page that is lent out, for calls that PDFKit answers with an exception if the file is odd enough.
+public final class LentPage {
+  public let page: PDFPage
+  /// How often that has happened with this file before. PDFKit never lets go of a document it failed on, and one with
+  /// its text takes a megabyte, so what isn't really needed shouldn't be tried for ever.
+  public let earlierFailures: Int
+  private(set) var hasFailed = false
+
+  fileprivate init(_ page: PDFPage, earlierFailures: Int) {
+    self.page = page
+    self.earlierFailures = earlierFailures
+  }
+
+  /// Returns nil if PDFKit threw an exception. `work` should be the one call that may, and nothing else.
+  ///
+  /// The document is in an unknown state after that, and may hold a lock that nobody opens any more. So it is never
+  /// lent out again, and nothing more may be asked of this page: whatever else is needed from it comes first.
+  public func attempt<Result>(_ work: (PDFPage) -> Result) -> Result? {
+    guard !hasFailed else { return nil }
+    var result: Result?
+    hasFailed = exceptionThrown { result = work(page) } != nil
+    return hasFailed ? nil : result
   }
 }
 
@@ -100,6 +136,7 @@ private final class PDFReaders: @unchecked Sendable {
   private let password: String?
   private let lock = NSLock()
   private var idle: [Reader]
+  private var spent = 0
   private static let mostIdle = 3
   /// A document remembers every page it was asked about, and the text of one page alone can take
   /// half a megabyte. Opening the bytes again takes about a millisecond, so after this many uses it
@@ -112,17 +149,26 @@ private final class PDFReaders: @unchecked Sendable {
     idle = [Reader(document: document)]
   }
 
+  /// How many documents had to be thrown away because PDFKit failed on them.
+  var failures: Int { lock.withLock { spent } }
+
   /// Returns nil if the bytes can't be opened once more, which only a lack of memory can cause.
-  func use<Result>(_ work: (PDFDocument) throws -> Result) rethrows -> Result? {
+  ///
+  /// `work` sets `isSpent` if the document mustn't be used again. It is let go on this thread then, and the next one
+  /// who comes gets a new one.
+  func use<Result>(_ work: (PDFDocument, _ isSpent: inout Bool) throws -> Result) rethrows -> Result? {
     let free = lock.withLock { idle.popLast() }
     guard var reader = free ?? another().map({ Reader(document: $0) }) else { return nil }
+    var isSpent = false
     defer {
       reader.uses += 1
-      if reader.uses < Self.mostUses {
+      if isSpent {
+        lock.withLock { spent += 1 }
+      } else if reader.uses < Self.mostUses {
         lock.withLock { if idle.count < Self.mostIdle { idle.append(reader) } }
       }
     }
-    return try autoreleasepool { try work(reader.document) }
+    return try autoreleasepool { try work(reader.document, &isSpent) }
   }
 
   private func another() -> PDFDocument? {

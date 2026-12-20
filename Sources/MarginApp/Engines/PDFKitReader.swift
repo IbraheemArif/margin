@@ -9,6 +9,8 @@ import PDFKit
 public struct PDFKitReader: PageReading {
   public let canStraighten = true
   private static let mostFound = 2_000
+  /// The tests put something here that fails.
+  var styled: @Sendable (PDFPage) -> NSAttributedString? = { $0.attributedString }
 
   public init() {}
 
@@ -27,10 +29,11 @@ public struct PDFKitReader: PageReading {
     if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
-    return file.withPage(index) { content in
+    return file.withLentPage(index) { lent in
+      let content = lent.page
       let text = (content.string ?? "") as NSString
       var words: [PageWord] = []
-      var styles = PrintedStyles(content)
+      var starts: [Int] = []
       var last: CGRect?
       var line = 0
       for range in Self.words(in: text) {
@@ -43,9 +46,12 @@ public struct PDFKitReader: PageReading {
           line += 1
         }
         last = box
-        words.append(
-          PageWord(
-            text.substring(with: range), in: box.applying(place), line: line, style: styles.style(at: range.location)))
+        words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
+        starts.append(range.location)
+      }
+      var styles = PrintedStyles(lent, read: styled)
+      for (index, start) in starts.enumerated() {
+        words[index].style = styles.style(at: start, height: words[index].area.height)
       }
       return words
     } ?? []
