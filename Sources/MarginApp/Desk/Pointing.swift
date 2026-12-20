@@ -118,7 +118,11 @@ extension DeskController {
 
   /// Escape is for a drag before it is for anything else, wherever the keyboard is. Returns false if
   /// there is none.
+  @discardableResult
   func callOffDrag() -> Bool { callOffSizeDrag() || callOffGesture() }
+
+  /// Whether something is being dragged or drawn.
+  var isHeld: Bool { gesture != nil }
 
   /// Everything goes back to how it was before the button was pressed, also what was let go of then.
   /// The rest of the drag does nothing.
