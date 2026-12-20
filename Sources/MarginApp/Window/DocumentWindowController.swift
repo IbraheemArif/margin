@@ -73,6 +73,8 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   public var model: DocumentModel? { state.model }
   public var desk: DeskController? { stage?.desk }
   var onForget: (DocumentID) async throws -> Void = { _ in }
+  /// Opens the settings at a part of them.
+  var onSettings: (SettingsSection) -> Void = { _ in }
   /// Whether a file is open in any window, or was added to what is open there.
   var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Makes an empty window that can become a tab of this one.
@@ -155,6 +157,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         },
         onFolder: { [weak self] in self?.saveInNewFolder() },
         onEachTime: { [weak self] in self?.saveEachTime() },
+        onAskFolder: { [weak self] in self?.askForFolderAgain() },
         onPrint: { [weak self] in self?.model?.printAnyway() },
         onForget: { [weak self] in self?.forget() }))
     sheets.takesAll = true

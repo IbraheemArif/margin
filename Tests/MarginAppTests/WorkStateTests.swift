@@ -112,6 +112,17 @@ struct WorkStateTests {
     #expect(throws: (any Error).self) { try read(text) }
   }
 
+  @Test("What a joined document began as is kept beside the work, and without it the work is read all the same")
+  func beginning() throws {
+    var state = try read(Self.first)
+    #expect(state.beginning == nil)
+    state.beginning = state.work
+    let data = try JSONEncoder().encode(state)
+    #expect(try JSONDecoder().decode(WorkState.self, from: data) == state)
+    let read = try self.read(Self.first.replacing(#""added":[{"id":"0"#, with: #""beginning":7,"added":[{"id":"0"#))
+    #expect(read.beginning == nil && read.work == state.work)
+  }
+
   @Test("Names and blanks have an end")
   func tooMuch() throws {
     let long = String(repeating: "x", count: 1_001)

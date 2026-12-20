@@ -13,6 +13,13 @@ extension SourceFile {
     context.endPDFPage()
     context.closePDF()
     // It lies nowhere on this Mac, so no copy can ever be in its way.
-    return try SourceFile(contents: data as Data, from: URL(filePath: "/dev/null/Blank page.pdf"))
+    return try SourceFile(contents: data as Data, from: URL(filePath: "/dev/null/" + blankName))
+  }
+
+  private static let blankName = "Blank page.pdf"
+
+  /// Whether it is one of those, also when it was kept with the work and read back from there.
+  var isBlank: Bool {
+    url.lastPathComponent == Self.blankName && ["/dev/null", "/added"].contains(url.deletingLastPathComponent().path)
   }
 }

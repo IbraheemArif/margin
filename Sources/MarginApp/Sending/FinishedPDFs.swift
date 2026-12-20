@@ -12,6 +12,8 @@ package final class FinishedPDFs {
     case notAsked
     case eachTime
     case folder(KeptFolder)
+    /// It is asked each time, and the folder that was used before is kept for whoever wants it again.
+    case eachTimeBeside(KeptFolder)
   }
 
   /// macOS gives no permission for the folder that lasts.
@@ -37,7 +39,35 @@ package final class FinishedPDFs {
     }
   }
 
+  /// The folder that copies go into at once. Nil if the person is asked where each one goes.
   var folder: KeptFolder? { if case .folder(let folder) = place { folder } else { nil } }
+
+  /// The folder that was chosen, also while it isn't used.
+  var known: KeptFolder? {
+    switch place {
+    case .folder(let folder), .eachTimeBeside(let folder): folder
+    case .notAsked, .eachTime: nil
+    }
+  }
+
+  /// Whether the person chose to say where each copy goes.
+  var asksEachTime: Bool {
+    switch place {
+    case .eachTime, .eachTimeBeside: true
+    case .notAsked, .folder: false
+    }
+  }
+
+  /// From now on the person chooses where each copy goes. The folder stays known, and nothing in it changes.
+  func chooseEachTime() { place = known.map(Place.eachTimeBeside) ?? .eachTime }
+
+  /// Copies go into the folder that was chosen before. Returns false if there is none.
+  @discardableResult
+  func useKnown() -> Bool {
+    guard let known else { return false }
+    place = .folder(known)
+    return true
+  }
 
   /// The person's own Documents. What a sandboxed app is told that Documents are lies in its sandbox. Tests put a folder of
   /// theirs in its place.
@@ -53,7 +83,9 @@ package final class FinishedPDFs {
 
   /// Uses a folder from now on that the person has just shown to the Mac, which is what gives the app permission for it.
   /// It is made if it isn't there, and nothing in it is touched.
-  func use(_ folder: URL) throws {
+  ///
+  /// - Parameter isUsed: False if the person goes on choosing where each copy goes, and the folder is only kept.
+  func use(_ folder: URL, isUsed: Bool = true) throws {
     var isFolder: ObjCBool = false
     let files = FileManager.default
     let isNew = !files.fileExists(atPath: folder.path, isDirectory: &isFolder)
@@ -67,18 +99,21 @@ package final class FinishedPDFs {
       if isNew { rmdir(folder.path) }
       throw NoLastingPermission()
     }
-    place = .folder(kept)
+    place = isUsed ? .folder(kept) : .eachTimeBeside(kept)
   }
 
   /// Takes over what the folder is called now. Nothing happens if another was chosen meanwhile.
   func wasSeen(_ folder: KeptFolder, as now: KeptFolder) {
-    if folder != now, place == .folder(folder) { place = .folder(now) }
+    guard folder != now else { return }
+    if place == .folder(folder) { place = .folder(now) }
+    if place == .eachTimeBeside(folder) { place = .eachTimeBeside(now) }
   }
 
-  /// Looks whether the folder is still there, and what it is called now. Returns nil if it is gone, or if there is none.
+  /// Looks whether the folder that was chosen is still there, and what it is called now. Returns nil if it is gone, or if
+  /// there is none.
   @discardableResult
   func look() async -> URL? {
-    guard let folder else { return nil }
+    guard let folder = known else { return nil }
     let found = await Task.detached(priority: .userInitiated) { try? folder.use { $0 } }.value
     guard let found else { return nil }
     wasSeen(folder, as: found.folder)

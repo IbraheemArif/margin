@@ -63,6 +63,8 @@ public struct LastLook: View {
   private let problem: Words.Saying?
   private let isSaving: Bool
   private let folder: String?
+  private let asksEachTime: Bool
+  private let onAskFolder: () -> Void
   private let onSend: (NSView?) -> Void
   private let onSave: () -> Void
   private let onSaveInFolder: () -> Void
@@ -82,6 +84,8 @@ public struct LastLook: View {
   ///   - above: If it stands alone, as the margin does where it has no room beside the paper, how much further up it
   ///     begins than what lies on it. It has no corners then: it goes from the top to the foot of the window.
   ///   - folder: What the folder is called that finished PDFs go to. Nil if there is none.
+  ///   - asksEachTime: The person chose to say where each copy goes. A quiet line under the buttons asks once more
+  ///     whether they should go into one folder, with `onAskFolder`.
   ///   - onSend: The ways to send it are shown as a list at the button, which is this view.
   ///   - onSave: Ask for a name and a place.
   ///   - onSaveInFolder: Save it in the folder at once.
@@ -90,7 +94,8 @@ public struct LastLook: View {
   public init(
     margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, above: CGFloat? = nil, state: LookState, aim: Aim = .send,
     progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil, isSaving: Bool = false,
-    folder: String? = nil, onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
+    folder: String? = nil, asksEachTime: Bool = false, onAskFolder: @escaping () -> Void = {},
+    onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
     onSaveInFolder: @escaping () -> Void = {}, onPrint: @escaping () -> Void = {},
     onRetry: @escaping () -> Void, onClose: @escaping () -> Void
   ) {
@@ -105,6 +110,8 @@ public struct LastLook: View {
     self.isSaving = isSaving
     self.onSend = onSend
     self.folder = folder
+    self.asksEachTime = asksEachTime
+    self.onAskFolder = onAskFolder
     self.onSave = onSave
     self.onSaveInFolder = onSaveInFolder
     self.onPrint = onPrint
@@ -191,6 +198,7 @@ public struct LastLook: View {
       switch state {
       case .working, .ready:
         ways(hasMain: true).disabled(state == .working || isSaving)
+        if asksEachTime, folder == nil, aim != .print { folderLine.disabled(isSaving) }
       case .attention(_, _, let canSend):
         goBack(isMain: true)
         if canSend { ways(hasMain: false).disabled(isSaving) }
@@ -239,6 +247,20 @@ extension LastLook {
       // However long that is, this one is always whole.
       LookButton(name: words.saveAs, isMain: false, fillsWidth: false) { _ in onSave() }.fixedSize()
     }
+  }
+
+  /// Quiet, because it isn't what the person came for.
+  private var folderLine: some View {
+    let words = Words.current.finished
+    return QuietButton(name: words.keepInOne, help: "", size: CGSize(width: 28, height: 28), ground: .warm) {
+      onAskFolder()
+    } label: {
+      Text(words.keepInOne)
+        .font(theme.font(.second))
+        .foregroundStyle(theme.margin.soft.color)
+        .padding(.horizontal, 8)
+    }
+    .padding(.top, 2)
   }
 
   private func goBack(isMain: Bool) -> some View {

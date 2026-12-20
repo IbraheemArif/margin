@@ -71,7 +71,7 @@ Only copies that passed the last look are written there, and your work never is.
 
 **What lies in that folder isn't encrypted.** It is like any other folder of yours: other people who use your account can read what is in it, and so can apps that may read your Documents, your backups, and iCloud if your Documents are kept there. Lock a copy with a password in *Save as…* if that matters.
 
-Which folder it is stands in the app's settings on this Mac, which aren't encrypted either. *Forget everything* deletes that note and nothing in the folder.
+Which folder it is stands in the app's settings on this Mac, which aren't encrypted either. It stays there while you choose a place for each copy, so that you can go back to it. *Forget everything* deletes that note and nothing in the folder.
 
 ## On paper
 
@@ -96,6 +96,8 @@ Two people's copies of one blank form hold the same bytes. So when you open a PD
 A PDF you have worked on shows nothing of that work when you open it from Finder or with *Open…*, until you have chosen to go on with it. Before that you only see when it was, how much there is, how many details are blacked out in it, and a small picture of its first page. A PDF with a password has no such picture, and nothing is said about it before you have typed the password. If you tick *Always continue*, the work is shown at once, as it is when you choose the document from the list in the app.
 
 **If you start fresh, what you blacked out before is in the open again**, because that belongs to the earlier work. A copy of the fresh one holds it, and the last look only speaks of what is in front of you. So the question names the details that are blacked out before you choose.
+
+**Revert to Original** takes everything you did off the document, also what you blacked out, which is then in the open again. Before that, the work as it was is kept as earlier work, encrypted like the rest, so that Undo and *Go Back to Earlier Work* can bring it back. It goes when you forget the document. Your PDFs, the files you added, saved details, signatures and the folder for finished PDFs aren't touched.
 
 If you bring your marks to a new version of a PDF, the app finds the pages again by their words. It can't know whether a black area is still over the right ones, so it tells you to check, names each page that is held back or has black on it and that it isn't sure about, and says so if one of them isn't there any more. What was on it may be on another page then.
 

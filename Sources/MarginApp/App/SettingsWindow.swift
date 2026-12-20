@@ -30,7 +30,9 @@ package final class SettingsWindow: NSObject {
     super.init()
   }
 
-  func show() {
+  /// - Parameter section: The part that someone asked for. Otherwise it is where it was left.
+  func show(_ section: SettingsSection? = nil) {
+    if let section { state.section = section }
     let window = window ?? make()
     self.window = window
     updateSoon()
@@ -82,8 +84,9 @@ package final class SettingsWindow: NSObject {
         if let folder = await self?.lookForFolder() { self?.onReveal(folder) }
       }
     }
-    actions.change = { [weak self] in self?.chooseFolder() }
-    actions.chooseEachTime = { Settled.finished.place = .eachTime }
+    actions.change = { [weak self] in self?.chooseFolder(isUsed: !Settled.finished.asksEachTime) }
+    actions.useFolder = { [weak self] in if !Settled.finished.useKnown() { self?.chooseFolder(isUsed: true) } }
+    actions.chooseEachTime = { Settled.finished.chooseEachTime() }
     return actions
   }
 
@@ -94,12 +97,13 @@ package final class SettingsWindow: NSObject {
     return folder
   }
 
-  private func chooseFolder() {
+  /// - Parameter isUsed: Whether copies go into it at once, or the person goes on choosing each time.
+  private func chooseFolder(isUsed: Bool) {
     let panel = FolderPanel.choose(from: FinishedPDFs.documents)
     let use = { [weak self] (answer: NSApplication.ModalResponse) in
       guard answer == .OK, let self, let folder = onPanel == nil ? panel.url : chosenPlace else { return }
       do {
-        try Settled.finished.use(folder)
+        try Settled.finished.use(folder, isUsed: isUsed)
         (state.folderIsThere, state.notice) = (true, nil)
       } catch {
         state.notice = Notice(Words.Saying(Words.current.finished.notMade, error.localizedDescription))
@@ -288,6 +292,8 @@ struct SettingsPart: View {
     case .notAsked: .notAsked
     case .eachTime: .eachTime
     case .folder(let folder): .folder(name: folder.name, parent: folder.parent, isThere: state.folderIsThere)
+    case .eachTimeBeside(let folder):
+      .folder(name: folder.name, parent: folder.parent, isThere: state.folderIsThere, isUsed: false)
     }
   }
 

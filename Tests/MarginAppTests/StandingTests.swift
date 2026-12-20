@@ -64,7 +64,8 @@ extension WindowTests {
       #expect(time.hasPrefix("Saved at "))
       #expect(
         self.titles(items) == [
-          "(\(time))", "(Your original PDF is unchanged)", "Show Original in Finder", "Forget This Document…",
+          "(\(time))", "(Your original PDF is unchanged)", "Show Original in Finder", "Finished PDFs Folder…",
+          "Revert to Original…", "Forget This Document…",
         ])
       var shown: [URL] = []
       hand.controller.onReveal = { shown.append($0) }
@@ -179,7 +180,9 @@ extension WindowTests {
       try FileManager.default.removeItem(at: file)
       sitting.hand.settle(NSEvent.doubleClickInterval)
       let gone = self.titles(self.standingMenu(sitting.hand))
-      #expect(!gone.contains { $0.contains("riginal") } && gone.contains("Forget This Document…"))
+      // Revert to Original is about the document, and not about its file.
+      #expect(
+        !gone.contains { $0.contains("riginal") && !$0.hasPrefix("Revert") } && gone.contains("Forget This Document…"))
     }
   }
 

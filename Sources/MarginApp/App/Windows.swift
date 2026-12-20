@@ -27,6 +27,8 @@ public final class Windows {
 
   /// Tools for developers are told of each window before it is shown.
   package var onMake: ((DocumentWindowController) -> Void)?
+  /// Opens the settings at a part of them.
+  package var onSettings: (SettingsSection) -> Void = { _ in }
 
   /// Those that can be seen, from the front to the back. Settings, help and other apps may lie over
   /// all of them.
@@ -63,6 +65,7 @@ public final class Windows {
     controller.onPractice = { [weak self] window in self?.openPractice(in: window) }
     controller.isOpenSomewhere = { [weak self] in self?.isOpen($0) ?? false }
     controller.onNewTab = { [weak self] in self?.make() }
+    controller.onSettings = { [weak self] in self?.onSettings($0) }
     (controller.state.recents, controller.state.knowsRecents) = (recents.papers, recents.isKnown)
     all.append(controller)
     if let window = controller.window {
@@ -136,7 +139,7 @@ public final class Windows {
         // It may have another document by now.
         if let model = window.model, window.shows(first) {
           if !left.isEmpty || !refused.isEmpty {
-            _ = model.insert(left, at: model.packet.pages.count, goesThere: false, besides: refused)
+            _ = model.insert(left, at: model.packet.pages.count, goesThere: false, besides: refused, joins: true)
           }
           return
         }

@@ -34,13 +34,27 @@ extension Words {
     public var notMade: String
     public var noPermission: String
 
-    // In the settings.
+    /// Under the buttons of the last look, while the person chooses where each copy goes.
+    public var keepInOne: String
+
+    // In the settings, and in the menu under *Saved*.
     public var title: String
-    public var place: @Sendable (_ folder: String, _ parent: String) -> String
+    public var menu: String
+    public var aboutFolder: String
+    /// Under the name of the folder: where it is.
+    public var place: @Sendable (_ parent: String) -> String
+    public var noFolder: String
     public var notAsked: String
     public var chosenEachTime: String
-    public var change: String
+    public var chooseAnother: String
     public var choose: String
+    public var whenSaving: String
+    public var intoFolder: String
+    public var askEachTime: String
+    /// Short, beside the two choices.
+    public var intoFolderMeans: @Sendable (_ folder: String) -> String
+    public var askMeans: String
+    public var notAskedShort: String
     /// What *Forget everything* does with it.
     public var goes: String
     public var stays: @Sendable (_ folder: String) -> String
@@ -92,12 +106,23 @@ extension Words.Finished {
     chooseNow: "Choose where this copy goes.",
     notMade: "That folder can’t be used.",
     noPermission: "macOS gave no lasting permission for it.",
+    keepInOne: "Keep finished PDFs in one folder…",
     title: "Finished PDFs",
-    place: { "\($0), in \($1)" },
+    menu: "Finished PDFs Folder…",
+    aboutFolder:
+      "Copies you finish can go into one folder, where they are easy to find. Nothing else is written there.",
+    place: { "In \($0)" },
+    noFolder: "No folder yet",
     notAsked: "You’re asked the first time you save a copy.",
     chosenEachTime: "You choose where each one goes.",
-    change: "Change…",
-    choose: "Choose…",
+    chooseAnother: "Choose another folder…",
+    choose: "Choose a folder…",
+    whenSaving: "When I save a copy",
+    intoFolder: "Save into this folder",
+    askEachTime: "Ask me each time",
+    intoFolderMeans: { "Straight into \($0)" },
+    askMeans: "You choose each time",
+    notAskedShort: "Asked the first time",
     goes: "Which folder your finished PDFs go to",
     stays: { "The folder “\($0)” stays too, with everything in it." })
 }

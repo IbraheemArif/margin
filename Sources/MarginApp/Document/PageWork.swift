@@ -85,8 +85,12 @@ extension DocumentModel {
     insert(files, at: index, goesThere: goesThere, besides: [])
   }
 
-  /// - Parameter others: What couldn't be added before these, to be said together.
-  func insert(_ files: [URL], at index: Int, goesThere: Bool, besides others: [NotAdded]) -> Task<Void, Never> {
+  /// - Parameters:
+  ///   - others: What couldn't be added before these, to be said together.
+  ///   - joins: They are joined with the file into one document, which begins as all of them together then.
+  func insert(
+    _ files: [URL], at index: Int, goesThere: Bool, besides others: [NotAdded], joins: Bool = false
+  ) -> Task<Void, Never> {
     Task { [weak self] in
       var read: [(name: String, file: AddedFile)] = []
       var refused = others
@@ -105,13 +109,13 @@ extension DocumentModel {
       }
       saying.cancel()
       guard let self, await self.sheetIsClosed() else { return }
-      self.put(read, at: index, goesThere: goesThere, &refused)
+      self.put(read, at: index, goesThere: goesThere, joins: joins, &refused)
       self.sayNotAdded(refused)
     }
   }
 
   private func put(
-    _ files: [(name: String, file: AddedFile)], at index: Int, goesThere: Bool,
+    _ files: [(name: String, file: AddedFile)], at index: Int, goesThere: Bool, joins: Bool,
     _ refused: inout [NotAdded]
   ) {
     let before = Set(packet.pages.map(\.id))
@@ -126,6 +130,8 @@ extension DocumentModel {
         place += packet.pages.count - count
       }
     }
+    let new = packet.pages.filter { !before.contains($0.id) }
+    if joins, !new.isEmpty { beginning = original.joined(with: new) }
     if goesThere, let first = packet.pages.first(where: { !before.contains($0.id) }) {
       go(to: first.id)
     }

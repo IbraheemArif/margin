@@ -21,8 +21,9 @@ extension DocumentModel {
 
   package var contentToKeep: Saver.Content {
     let work = packet.savedWork
+    let begun = beginning?.savedWork
     var seen: Set<ContentDigest> = [origin]
-    let needed = Set(work.sources.map(\.digest))
+    let needed = Set((work.sources + (begun?.sources ?? [])).map(\.digest))
     var added = packet.sources.filter { needed.contains($0.digest) && seen.insert($0.digest).inserted }
       .map { (digest: $0.digest, name: $0.url.lastPathComponent, contents: $0.contents) }
     // The picture of a photo that was opened is kept as well. Another version of macOS may make
@@ -30,7 +31,11 @@ extension DocumentModel {
     let names = Dictionary(
       packet.originals.compactMap { file in file.picture.map { ($0, file.url.lastPathComponent) } },
       uniquingKeysWith: { first, _ in first })
-    added += packet.pictures.map { (digest: $0.digest, name: names[$0.digest] ?? "", contents: $0.data) }
+    var pictures = packet.pictures
+    for picture in beginning?.pictures ?? [] where !pictures.contains(where: { $0.digest == picture.digest }) {
+      pictures.append(picture)
+    }
+    added += pictures.map { (digest: $0.digest, name: names[$0.digest] ?? "", contents: $0.data) }
     if let own = file.contents { added.append((own.digest, file.url.lastPathComponent, own.data)) }
 
     let first = packet.pages.first?.size ?? CGSize(width: 612, height: 792)
@@ -53,6 +58,7 @@ extension DocumentModel {
       blanks: blankChanges, unanswered: unanswered, glance: glance, place: keptPlace)
     state.mayBeOlder = mayBeOlder
     state.formLook = formLook
+    state.beginning = begun
     return Saver.Content(state: state, added: added, own: file.contents?.digest)
   }
 
@@ -128,6 +134,7 @@ extension DocumentModel {
     if likenesses.isEmpty { likenesses = state.glance.pages }
     typingPace.rest()
     packet = restored.packet
+    (beginning, reverts) = (restored.beginning, [:])
     currentPage = packet.pages.first?.id
     saver.take(restored)
     showChange(moves: false)

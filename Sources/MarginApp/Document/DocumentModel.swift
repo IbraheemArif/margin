@@ -79,7 +79,9 @@ public final class DocumentModel {
   /// How far it is, if it takes a while.
   public internal(set) var lookProgress: LookProgress?
   /// Over the last look it is asked where finished PDFs go.
-  var asksForFolder = false
+  var asksForFolder = false { didSet { if !asksForFolder { asksOnlyForFolder = false } } }
+  /// It was asked from the quiet line under the buttons, and the answer doesn't save the copy.
+  @ObservationIgnored var asksOnlyForFolder = false
   /// Why the copy in the last look couldn't leave.
   public internal(set) var lookProblem: Words.Saying?
   public internal(set) var sentAt: Date?
@@ -88,6 +90,12 @@ public final class DocumentModel {
   public let saver: Saver
   /// The document as it was opened, with nothing done to it.
   @ObservationIgnored let file: ReadFile
+  /// What it was right after it was joined from several files. Nil if it begins as its own file.
+  @ObservationIgnored var beginning: Packet?
+  /// What only this window knows about each step of *Revert to Original*, for Undo and Redo.
+  @ObservationIgnored var reverts: [UUID: Reverted] = [:]
+  /// The work before a revert is being kept apart, and nothing else is reverted meanwhile.
+  @ObservationIgnored var isReverting = false
   /// What its own pages come from, as the work that is kept calls it.
   @ObservationIgnored var origin: ContentDigest
   /// Something was done before it was opened this time.
@@ -386,7 +394,10 @@ public final class DocumentModel {
     if isWalking { hurry() }
     let before = Set(faces.map(\.id))
     let change = stepping(step)
-    if let aside = change?.aside { blankStep(aside, isBack: isBack) }
+    if let aside = change?.aside {
+      blankStep(aside, isBack: isBack)
+      revertStep(aside, isBack: isBack)
+    }
     desk?.typedTextChanged()
     guard let change, let page = change.page else { return }
     // Something about all of a page, which was there and can be seen: that is where they are looking.
@@ -644,6 +655,8 @@ public enum DocumentSheet: Equatable {
   case signature(SignPlace?)
   case forget
   case goToPage
+  /// Asks before the document goes back to its original.
+  case revert
 }
 
 public enum SignPlace: Equatable, Sendable {
