@@ -35,18 +35,26 @@ extension DocumentWindowController {
 
   /// The words under the selection, in rows and columns. Numbers and Excel make a table of it.
   @objc func copyAsTable(_ sender: Any?) {
-    guard let model, let area = model.selectedLetters.first else { return }
-    let text = model.texts.text(on: area.page)
-    let areas = text?.areas(of: area.letters, except: area.page.blackAreas) ?? []
-    let words = model.texts.words(on: area.page).filter { word in
-      areas.contains { $0.insetBy(dx: -1, dy: -1).contains(CGPoint(x: word.area.midX, y: word.area.midY)) }
+    guard let model else { return }
+    let parts = model.selectedLetters
+    guard !parts.isEmpty else { return }
+    Task { [clipboard] in
+      var tables: [String] = []
+      // Also on pages between that nobody has looked at yet.
+      for (page, letters) in parts {
+        let areas = await model.texts.text(of: page).areas(of: letters, except: page.blackAreas)
+        let words = model.texts.words(on: page).filter { word in
+          areas.contains { $0.insetBy(dx: -1, dy: -1).contains(CGPoint(x: word.area.midX, y: word.area.midY)) }
+        }
+        tables.append(TableText.text(of: words))
+      }
+      let table = tables.filter { !$0.isEmpty }.joined(separator: "\n")
+      guard !table.isEmpty else { return }
+      clipboard.emptyForThisMac()
+      clipboard.setString(table, forType: .string)
+      clipboard.setString(table, forType: .tabularText)
+      model.say(Words.current.splitting.tableCopied, id: "copied")
     }
-    let table = TableText.text(of: words)
-    guard !table.isEmpty else { return }
-    clipboard.emptyForThisMac()
-    clipboard.setString(table, forType: .string)
-    clipboard.setString(table, forType: .tabularText)
-    model.say(Words.current.splitting.tableCopied, id: "copied")
   }
 
   @objc func cut(_ sender: Any?) {
