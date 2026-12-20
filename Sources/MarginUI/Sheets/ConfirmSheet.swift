@@ -12,8 +12,10 @@ public enum ForgetRequest: Equatable, Sendable {
   ///   - open: How many of the documents are.
   ///   - hasSetAside: Something else is there that can't be opened any more.
   ///   - isClosed: What was saved can't be opened right now, so nobody knows how much it is.
+  ///   - folder: The one that finished PDFs go to, if there is one. Only which it is goes.
   case everything(
-    documents: Int, signatures: Int, details: Int, open: Int = 0, hasSetAside: Bool = false, isClosed: Bool = false)
+    documents: Int, signatures: Int, details: Int, open: Int = 0, hasSetAside: Bool = false, isClosed: Bool = false,
+    folder: String? = nil)
   /// One that is kept for signing.
   case signature
 
@@ -33,9 +35,9 @@ public enum ForgetRequest: Equatable, Sendable {
     case .document(_, _, let others):
       words.forgetDocumentGoes + (others > 0 ? [words.forgetOtherWork(others)] : [])
     case .setAside: words.forgetSetAsideGoes
-    case .everything(let documents, let signatures, let details, _, let hasSetAside, let isClosed):
+    case .everything(let documents, let signatures, let details, _, let hasSetAside, let isClosed, let folder):
       (isClosed ? [words.everythingClosed] : []) + words.everythingGoes(documents, signatures, details)
-        + (hasSetAside ? [words.setAside] : [])
+        + (hasSetAside ? [words.setAside] : []) + (folder == nil ? [] : [Words.current.finished.goes])
     case .signature: [words.signatureGoes]
     }
   }
@@ -45,7 +47,9 @@ public enum ForgetRequest: Equatable, Sendable {
     return switch self {
     case .document(_, let isOpen, _): words.forgetDocumentStays(isOpen)
     case .setAside: words.forgetSetAsideStays
-    case .everything(_, _, _, let open, _, _): words.everythingStays(open)
+    case .everything(_, _, _, let open, _, _, let folder):
+      ([folder.map(Words.current.finished.stays)] + [words.everythingStays(open)]).compactMap { $0 }
+        .joined(separator: " ")
     case .signature: words.signatureStays
     }
   }

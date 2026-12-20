@@ -122,8 +122,8 @@ The buttons of the title bar send the commands of the menus. `CommandCard` shows
 
 `Keeper` is where everything is kept: in `WorkInStore`, which is the encrypted store, or in `WorkInMemory` as long as that can't be opened. Both do what `WorkKeeping` says and find work by the same rules. [storage/KEEPING.md](storage/KEEPING.md) explains the rules and why they are so.
 
-- **Opening a file.** `ReadFile` reads it, and `WorkKeeping.look` decides what there is for it. Work on this very file is put back before the window shows anything. Anything else is a `WorkQuestion`, and nothing of it is shown before it is answered. If there is nothing but a question, nothing is kept before something is done.
-- **While someone works**, each document has a `Saver`, the one holder of whatever isn't safe on disk. A change starts a wait of 0.7 seconds, and then everything that has changed until then is saved at once. Only collecting it happens on the main thread. Files that were added are written before the first state that names them, and once. The bar says *Kept on this Mac* only when nothing has changed since the last save that is safe on disk, and only once things have come to rest, so that it doesn't flicker.
+- **Opening a file.** `ReadFile` reads it, and `WorkKeeping.look` decides what there is for it. If there is work on this very file, `FoundWork.offer` says how much, and the window asks before anything is shown (`WindowState.Phase.offering`). Without that question, because somebody chose the work from a list or never wants to be asked (`Settled.asksAboutWork`), it is put back before the window shows anything. Anything else is a `WorkQuestion`, and nothing of it is shown before it is answered. If there is nothing but a question, nothing is kept before something is done.
+- **While someone works**, each document has a `Saver`, the one holder of whatever isn't safe on disk. A change starts a wait of 0.7 seconds, and then everything that has changed until then is saved at once. Only collecting it happens on the main thread. Files that were added are written before the first state that names them, and once. The bar says *Saved* only when nothing has changed since the last save that is safe on disk, and only once things have come to rest, so that it doesn't flicker.
 - **What is kept** of a document is a `WorkState`: the saved work of the core, what was said about blanks, which files were added, so that no copy is ever saved over them, and a glance at it for the list of recent documents and for recognising it. It has a version of its own. One that is too new isn't opened, and isn't touched.
 - **Earlier work comes back** through `DocumentModel.take`, whenever that is. A copy that was being made or looked at belongs to what was there before, so it is put away and made again.
 - **Closing and quitting** wait for the savers, for eight seconds at most. Nobody sees an alert unless something can't be saved, or there is ink on the signature pad.
@@ -133,6 +133,8 @@ What can go wrong is a `Notice` with words from `MarginUI`. One about the docume
 ### Sending
 
 `CheckedCopy` can only be made by making a copy and passing `LastLook`. `Outbox`, saving, `Printing` and dragging a page out take nothing else. `VisionReader` is the `WordReader` that macOS brings along.
+
+`FinishedPDFs` says where finished PDFs go. It is in `Settled`, for all windows and the settings. The folder itself is a `KeptFolder`, a security-scoped bookmark that has access only while its `use` runs. `NewFile` writes into it: under a hidden name, and then with `renamex_np` and `RENAME_EXCL`, which fails if the name is taken. `FolderPanel` makes the Mac's windows that the permission comes from. Tests put folders of their own in the place of Documents, and say themselves what was chosen in a panel: one that wasn't shown names a real folder.
 
 Before that, the app looks on all pages for the words that are blacked out, and tells `LastLook` where they stand.
 

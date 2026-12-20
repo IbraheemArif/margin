@@ -182,7 +182,8 @@ extension DocumentModel {
     }
   }
 
-  private func carryOn(with document: DocumentID, _ asked: WorkQuestion) {
+  /// - Parameter asked: Nil if nobody was asked, and somebody wants it by themselves.
+  private func carryOn(with document: DocumentID, _ asked: WorkQuestion?) {
     // What was done here before is kept beside it, and there is nothing left to ask about that.
     if saver.document != nil { saver.changed() }
     let work = engines.keeper.work
@@ -191,24 +192,37 @@ extension DocumentModel {
         // Only work on this very file is gone on with. Any other file gets a copy of it, so that what was done on the first
         // one stays as it is.
         let restored =
-          if case .several = asked {
-            try await work.restore(document, on: file)
-          } else { try await work.bring(document, to: file) }
+          switch asked {
+          case nil, .several: try await work.restore(document, on: file)
+          case .sameContents, .changed, .inItsPlace: try await work.bring(document, to: file)
+          }
         try await exchange(for: restored)
       } catch {
         if let open = error as? WorkIsOpen {
-          ask(asked)
+          if let asked { ask(asked) }
           if !onOpenElsewhere(open.document) { couldNotRestore(StoreProblem.openElsewhere) }
         } else {
           let mayPass = Notice.mayPass(error)
           if !mayPass { unanswered.removeAll { $0 == document } }
-          ask(mayPass ? asked : asked.without(document))
+          if let asked { ask(mayPass ? asked : asked.without(document)) }
           couldNotRestore(error)
         }
         if saver.document != nil { saver.changed() }
       }
     }
   }
+
+  /// Finds out what other work there is on this very file.
+  func lookForEarlier() {
+    Task {
+      let works = try? await engines.keeper.work.earlier(on: file, besides: saver.document)
+      // It may have been saved for the first time, or exchanged, while that was read.
+      if let works { earlier = works.filter { $0.id != saver.document } }
+    }
+  }
+
+  /// Goes back to other work on this file. What is here now is kept beside it, if anything was done.
+  func goBack(to work: EarlierWork) { carryOn(with: work.id, nil) }
 
   /// Puts away the work that is open here, and goes on with another. What was done here before is kept apart.
   private func exchange(for restored: RestoredWork) async throws {
@@ -223,6 +237,7 @@ extension DocumentModel {
     let own = saver.release()
     let isApart = own != nil && hasWork
     take(restored, isApart: isApart)
+    defer { lookForEarlier() }
     guard let own else { return }
     do { try await own.close() } catch { await own.abandon() }
     if !isApart { try? await keeper.work.forget([own.document]) }
@@ -247,6 +262,7 @@ extension DocumentModel {
   func forgot(_ documents: Set<DocumentID>) {
     unanswered.removeAll(where: documents.contains)
     for document in documents { question = question?.without(document) }
+    earlier.removeAll { documents.contains($0.id) }
   }
 
   /// Looks for earlier work once more. The store may be open now, or what stopped it before may have passed.
@@ -255,7 +271,7 @@ extension DocumentModel {
     let keeper = engines.keeper
     do {
       guard hasWork || saver.document != nil else {
-        let found = try await keeper.look(for: file)
+        let found = try await keeper.look(for: file, asks: asks)
         // Something may have been done while it was read.
         guard !hasWork else {
           await found.work?.work.abandon()
@@ -263,6 +279,9 @@ extension DocumentModel {
         }
         if let restored = found.work {
           try await exchange(for: restored)
+        } else if !found.offer.isEmpty {
+          // The pages are here already, so it is asked over them.
+          return ask(.several(found.offer.map(\.work)))
         } else if found.question == nil {
           saver.touch()
         }

@@ -12,6 +12,9 @@ public struct Words: Sendable {
   public var elsewhere: Elsewhere
   public var look: Look
   public var saving: Saving
+  public var finished: Finished
+  public var standing: Standing
+  public var again: Again
   public var card: Card
   public var hiding: Hiding
   public var labels: Labels
@@ -270,13 +273,13 @@ public struct Words: Sendable {
   }
 
   public struct Bar: Sendable {
-    public var kept: String
-    /// The last changes aren't safe yet, and will be in a moment.
-    public var keeping: String
+    public var saved: String
+    /// The last changes aren't safe yet, and that takes a while.
+    public var saving: String
     /// They couldn't be saved, and are tried again.
-    public var notKept: String
-    /// While nothing can be kept for longer.
-    public var keptForNow: String
+    public var notSaved: String
+    /// Everything is gone when the app quits.
+    public var notOnThisMac: String
     public var send: String
     public var find: String
     public var findInDocument: String

@@ -4,10 +4,10 @@ extension Words {
   /// Canadian English.
   public static let english = Words(
     bar: Bar(
-      kept: "Kept on this Mac",
-      keeping: "Keeping…",
-      notKept: "Not kept yet",
-      keptForNow: "Kept until you quit",
+      saved: "Saved",
+      saving: "Saving…",
+      notSaved: "Not saved",
+      notOnThisMac: "Not saved on this Mac",
       send: "Send a copy",
       find: "Find",
       findInDocument: "Find in this document",
@@ -310,6 +310,9 @@ extension Words {
       usual: "Good",
       forPrint: "For printing",
       inFolder: { "\($0) pictures, in a folder with this name." }),
+    finished: .english,
+    standing: .english,
+    again: .english,
     card: Card(
       look: "Look", goTo: "Find your way",
       scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",
@@ -503,19 +506,19 @@ extension Words {
       details: "Your details",
       signatures: "Signatures",
       signaturesExplanation: "Click a line on a page and one of these sits on it.",
-      kept: "Kept on this Mac",
+      kept: "Saved on this Mac",
       keptExplanation:
-        "Your work is kept apart from your PDFs, never inside them, and locked with a key on this Mac.",
+        "Your work is saved by itself, apart from your PDFs and never inside them, and locked with a key on this Mac.",
       keptForNowExplanation:
         "What was saved can’t be opened right now. What you do is kept only until you quit, and nothing is written down.",
-      nothingKept: "Nothing is kept",
+      nothingKept: "Nothing is saved",
       nothingKeptDetail: "When you work on a PDF, it is listed here.",
       forget: "Forget",
       forgetNamed: { "Forget \($0)" },
       forgetEverything: "Forget everything…",
       everythingSummary: { documents, signatures, details in
         let parts = keptParts(documents: documents, signatures: signatures, details: details)
-        return parts.isEmpty ? "Nothing is kept." : parts.joined(separator: ", ")
+        return parts.isEmpty ? "Nothing is saved." : parts.joined(separator: ", ")
       },
       forgetQuestion: { "Forget \($0)?" },
       forgetDocumentGoes: [

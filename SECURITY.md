@@ -6,7 +6,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 ## What is protected
 
-**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
+**Your files stay on your Mac.** The app runs in Apple's App Sandbox without permission to use the network, so macOS itself stops it from uploading anything. It can only read and write files and folders you choose. Besides the sandbox it asks for exactly two permissions: to read and write the files that you pick, drop or open, and to print.
 
 **Your original is never changed.** Copies are new files. The app refuses to save over any file you opened, added or compared with in any of its windows, photos too, also by way of a link, and also after the document was closed and opened again or the file was renamed.
 
@@ -63,6 +63,16 @@ Mail, Messages and AirDrop can only take a file. While you send, the copy lies i
 
 A PDF or a picture that you drop on the window without its file, from a web page for example, lies in the same folder until it was read. If you open it that way instead of adding it to a document, it stays there until the app quits. The app also keeps it with your work on it, encrypted like the rest and also if you only read it, because there is no other file to open from your recent documents. It goes when you forget that document.
 
+## The folder for finished PDFs
+
+If you want one, finished copies go into a folder of yours, *margin* in Documents unless you choose another. You make or choose it in the Mac's own window, and that is the only way the app gets permission for it: for this one folder and what is in it, and for nothing beside it. macOS gives the app a note of that permission, which it keeps, and uses only while it writes a copy or looks whether the folder is still there. If macOS gives no such permission, there is no folder, and you choose a place each time.
+
+Only copies that passed the last look are written there, and your work never is. Each is written under a hidden name first and gets its own once it is whole. macOS gives it that name only if nothing has it, so no file is replaced, also not one that another program puts there in the same moment. If the app is stopped in the middle, what is left under the hidden name is deleted the next time a copy is saved there.
+
+**What lies in that folder isn't encrypted.** It is like any other folder of yours: other people who use your account can read what is in it, and so can apps that may read your Documents, your backups, and iCloud if your Documents are kept there. Lock a copy with a password in *Save as…* if that matters.
+
+Which folder it is stands in the app's settings on this Mac, which aren't encrypted either. *Forget everything* deletes that note and nothing in the folder.
+
 ## On paper
 
 What is printed is a copy that passed the last look. The app makes it in memory and hands it to macOS, which keeps the pages and the name of the document until they are printed, and the name for longer, in the list of print jobs. Other people can see that list on a shared printer.
@@ -82,6 +92,10 @@ What you copy lies on the clipboard, where every app on your Mac can read it. It
 Your marks, answers and signature, the words you blacked out, and the files and photos you added are as private as the document itself. The app keeps them so that they are still there the next time, with the place where you were reading, and a small picture of the first page for the list of recent documents. All of it is encrypted, with a key in your Mac's Keychain, in the app's own part of your Mac. The names of your files are encrypted too. [docs/storage/PROTECTION.md](docs/storage/PROTECTION.md) says exactly what is protected, what someone can still see from outside, and what deleting can promise.
 
 Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer but when you worked on it and, if there is more than one, the names of the files.
+
+A PDF you have worked on shows nothing of that work when you open it from Finder or with *Open…*, until you have chosen to go on with it. Before that you only see when it was, how much there is, how many details are blacked out in it, and a small picture of its first page. A PDF with a password has no such picture, and nothing is said about it before you have typed the password. If you tick *Always continue*, the work is shown at once, as it is when you choose the document from the list in the app.
+
+**If you start fresh, what you blacked out before is in the open again**, because that belongs to the earlier work. A copy of the fresh one holds it, and the last look only speaks of what is in front of you. So the question names the details that are blacked out before you choose.
 
 If you bring your marks to a new version of a PDF, the app finds the pages again by their words. It can't know whether a black area is still over the right ones, so it tells you to check, names each page that is held back or has black on it and that it isn't sure about, and says so if one of them isn't there any more. What was on it may be on another page then.
 

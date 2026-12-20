@@ -22,6 +22,12 @@ The first version for other people.
 - **Fewer messages, and never two at once.** What you can see on the page isn't said any more. *Undo* is always in the title bar.
 - **A large screen is used:** larger previews and signs, a wider margin, and a page opens so large that you see all of it.
 
+### Saving
+
+- **You can see that your work is saved.** *Saved* stands beside the name, and a press on it says when, shows your original in Finder and can forget the document. If something can't be saved, it says that, and why.
+- **One folder for finished PDFs.** The first time you save a copy, the app asks where they should go. From then on *Save in margin* is one press. A name that is taken gets a number, and nothing is ever replaced. The settings can change the folder, or go back to choosing each time.
+- **Continue, or start fresh.** When you open a PDF you have worked on before, you see what there is and choose. Starting fresh keeps the earlier work, and a press on *Saved* goes back to it. If you always want to continue, tick the box, or say so in the settings.
+
 ### What it does
 
 - **Reading.** One long sheet, one page at a time, a grid of all pages, dark paper, contents, bookmarks, links and a magnifier. Words or whole pages can be read aloud.
@@ -35,5 +41,5 @@ The first version for other people.
 - **The margin** beside the paper lists what still needs you and what you blacked out.
 - **One last look.** Every copy is opened again and read back to you before it can go anywhere. It can be made smaller, locked with a password or saved as pictures.
 - **A made-up form to try it on**, for whoever has nothing harmless at hand.
-- Your work is kept encrypted on your Mac, apart from your PDFs, which are never changed.
+- Your work is saved by itself, encrypted on your Mac, apart from your PDFs, which are never changed.
 - No account, no tracking, and no permission to use the internet.

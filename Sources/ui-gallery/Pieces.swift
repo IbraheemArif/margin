@@ -78,7 +78,7 @@ extension Gallery {
     try picture("title-bar", size: CGSize(width: 972, height: 720)) {
       Board(ground: .green) {
         bar(BarDocument(name: "Rental agreement"))
-        bar(BarDocument(name: "Rental agreement", status: "Keeping…", canSend: false))
+        bar(BarDocument(name: "Rental agreement", status: "Saving…", canSend: false))
         bar(
           BarDocument(
             name:

@@ -25,7 +25,15 @@ public final class Saver {
     case failed
   }
 
-  public private(set) var standing = Standing.nothingYet
+  public private(set) var standing = Standing.nothingYet {
+    didSet { if isSlow, standing != .keeping { isSlow = false } }
+  }
+  /// Saving takes longer than anyone would want to wait without a word.
+  private var isSlow = false
+  /// When everything that was done was last safe.
+  @ObservationIgnored private(set) var savedAt: Date?
+  /// What stopped the last attempt. Nil once one has arrived.
+  @ObservationIgnored private(set) var problem: (any Error)?
   /// The document in the store. Nil until there is something to keep.
   public var document: DocumentID? { work?.document }
   /// False if what is kept of it is gone when the app quits.
@@ -69,9 +77,11 @@ public final class Saver {
   /// How long a change may wait for others.
   private static let delay = Duration.milliseconds(700)
   private static let longestPause = Duration.seconds(20)
-  /// The bar says that all is kept only after a moment without a change. Saves happen in between while
-  /// someone types slowly, and the words would come and go with every letter.
+  /// The bar says that all is saved only after a moment without a change. Saves happen in between while
+  /// someone types slowly, and the word would come and go with every letter.
   private static let rest = Duration.seconds(1.4)
+  /// And that something is being saved only if it takes this long.
+  private static let patience = Duration.seconds(1)
   /// So many files may stay that only Undo could need. It attaches them again if they are gone.
   static let spareFiles = 100
 
@@ -89,20 +99,21 @@ public final class Saver {
       restored.state.added.map { ($0.digest, $0.id) }, uniquingKeysWith: { first, _ in first })
     saved = changes
     isTouched = false
+    (savedAt, problem) = (restored.state.glance.changedAt, nil)
     standing = .kept
     if restored.isCopy { changed() }
     follow()
   }
 
-  /// What the bar says: no more than is so.
+  /// What the bar says: no more than is so. After a change it says nothing until that is safe, or takes long.
   package var status: String {
     let words = Words.current.bar
     return switch standing {
-    case _ where !lasts: words.keptForNow
+    case _ where !lasts: words.notOnThisMac
     case .nothingYet: ""
-    case .keeping: words.keeping
-    case .kept: words.kept
-    case .failed: words.notKept
+    case .keeping: isSlow ? words.saving : ""
+    case .kept: words.saved
+    case .failed: words.notSaved
     }
   }
 
@@ -184,6 +195,11 @@ public final class Saver {
     let stay = stay
     let isOnlyTouched = isSettled
     isTouched = false
+    let late = Task { [weak self] in
+      try? await Task.sleep(for: Self.patience)
+      if let self, !Task.isCancelled, standing == .keeping { isSlow = true }
+    }
+    defer { late.cancel() }
     do {
       // The store has opened since, and what is there already stays beside it. From here on nobody but this one has the
       // work that was in memory.
@@ -232,6 +248,7 @@ public final class Saver {
       saved = max(saved, now)
       await letGoOfFiles(except: Set(content.state.added.map(\.id)), in: work)
       guard stay == self.stay else { return }
+      if !isOnlyTouched { savedAt = .now }
       succeeded()
     } catch {
       if stay == self.stay { failed(error, isOnlyTouched: isOnlyTouched) }
@@ -249,6 +266,7 @@ public final class Saver {
 
   private func succeeded() {
     failures = 0
+    problem = nil
     if !wasKept { onKept() }
     wasKept = true
     if told != nil {
@@ -273,6 +291,7 @@ public final class Saver {
     guard problem != .storeReplaced else { return saveSoon(after: Self.delay) }
     // That it was forgotten elsewhere has to be known, whatever was to be saved.
     if !isOnlyTouched || problem == .forgotten {
+      self.problem = error
       standing = .failed
       if told != "\(error)" {
         told = "\(error)"
@@ -288,6 +307,7 @@ public final class Saver {
   private func letGo() {
     leave()
     saved = changes
+    (savedAt, problem) = (nil, nil)
     standing = .nothingYet
   }
 

@@ -34,6 +34,8 @@ public protocol WorkKeeping: Sendable {
   func documents() async throws -> [Document]
   /// How a document stands, without opening it.
   func glance(at document: DocumentID) async throws -> WorkGlance
+  /// All that is kept of it, also without opening it, so that nothing about it changes.
+  func state(of document: DocumentID) async throws -> WorkState
 
   /// Starts new work on a file. Nothing is kept until its first `update`.
   func begin(_ file: OpenedFile) async throws -> any OpenWork

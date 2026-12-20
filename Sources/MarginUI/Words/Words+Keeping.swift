@@ -30,7 +30,7 @@ extension Words {
     }
   }
 
-  /// Everything said about work, details and signatures being kept on this Mac.
+  /// Everything said about work, details and signatures being saved on this Mac.
   public struct Keeping: Sendable {
     public var questions: Questions
     public var missing: @Sendable (_ name: String) -> Saying
@@ -188,7 +188,7 @@ extension Words.Keeping {
       },
       keptApart: Words.Saying(
         "This is your earlier work.",
-        "What you did just now is kept too, and offered the next time you open this PDF."),
+        "What you did just now is saved too. You can go back to it from the word beside the name."),
       mayBeOlder: Words.Saying(
         "This may be an older state of your work.",
         "The list that says which one was the last is gone. "
@@ -202,7 +202,7 @@ extension Words.Keeping {
     forgetWork: "Forget the work…",
     closed: "Your saved work can’t be opened.",
     closedMeans: "Until then, work is kept only until you quit.",
-    unsaved: "Your last changes aren’t kept yet.",
+    unsaved: "Your last changes aren’t saved yet.",
     unsavedMeans: "The app keeps trying.",
     notRestored: "Your earlier work on this PDF can’t be shown.",
     notRestoredMeans: "It was left as it is, and what you do now is kept apart from it.",
@@ -234,11 +234,11 @@ extension Words.Keeping {
       "This PDF is open in another copy of the app.",
       "Close it there to go on with that work. What you do here is kept apart from it."),
     forgotten: Words.Saying(
-      "This document was forgotten.", "What you do in this window isn’t kept any more."),
-    keepAgain: "Keep it again",
+      "This document was forgotten.", "What you do in this window isn’t saved any more."),
+    keepAgain: "Save it again",
     replaced: Words.Saying(
       "Something else deleted or replaced your saved work.",
-      "What is open here is still kept, and so are your details and signatures. The rest can’t be brought back."),
+      "What is open here is still saved, and so are your details and signatures. The rest can’t be brought back."),
     tryAgain: "Try again",
     startAgain: "Start again",
     putKeyBack: "Put it back",

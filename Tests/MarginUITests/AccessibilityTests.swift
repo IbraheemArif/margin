@@ -95,6 +95,87 @@ struct AccessibilityTests {
     #expect(found.contains { $0.label == "Zoom" && $0.value == "113%" && !$0.actions.isEmpty })
   }
 
+  @Test("How the work stands is the value of a button that always has the same name")
+  func standing() {
+    for status in ["Saved", "Saving…", "Not saved", ""] {
+      let bar = TitleBar(
+        document: BarDocument(name: "Statement", status: status), find: .constant(FindState()), zoom: .constant(1))
+      let found = elements(of: bar, size: CGSize(width: 1440, height: 700)).filter { $0.label == "Your work" }
+      #expect(found.map(\.value) == (status.isEmpty ? [] : [status]))
+    }
+  }
+
+  @Test("The question about the folder names both answers, and the last look has both ways to save")
+  func folder() {
+    let question = elements(of: FolderSheet(onUse: {}, onEachTime: {}, onClose: {}))
+    expectNames(question, atLeast: 2)
+    for name in ["Use Documents/margin", "Choose each time"] { #expect(question.contains { $0.label == name }) }
+    for aim in [LastLook.Aim.save, .send] {
+      let look = elements(
+        of: LastLook(
+          state: .ready([]), aim: aim, folder: "margin", onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {}))
+      for name in ["Save in margin", "Save as…", "Send"] { #expect(look.contains { $0.label == name }, "\(name)") }
+    }
+    let print = elements(
+      of: LastLook(
+        state: .ready([]), aim: .print, folder: "margin", onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {}))
+    #expect(!print.contains { $0.label == "Save in margin" })
+  }
+
+  @Test("The sheet about earlier work reads what there is, its picture, every way out and whether the box is ticked")
+  func again() {
+    let picture = Image(nsImage: NSImage(size: CGSize(width: 10, height: 10)))
+    let offers = ["Today at 14:32", "Yesterday at 9:10"].map {
+      WorkOffer(id: $0, moment: $0, made: "12 answers", image: picture)
+    }
+    let found = elements(of: AgainSheet(offers: offers, onContinue: { _, _ in }, onFresh: { _ in }, onClose: {}))
+    // The box is none of the buttons that are counted here.
+    expectNames(found, atLeast: 4)
+    #expect(found.contains { $0.words.contains("Today at 14:32. 12 answers.") })
+    #expect(found.contains { $0.words.contains("If you start fresh, your earlier work is kept.") })
+    #expect(found.contains { $0.label == "The first page with that work" && $0.role == "AXImage" })
+    for name in ["Continue", "Start fresh", "Other work…", "Close"] { #expect(found.contains { $0.label == name }) }
+    #expect(found.contains { $0.label == "Always continue, and don’t ask" && $0.value == Words.current.general.off })
+    let one = elements(
+      of: AgainSheet(offers: [offers[0]], onContinue: { _, _ in }, onFresh: { _ in }, onClose: {}))
+    #expect(!one.contains { $0.label == "Other work…" })
+  }
+
+  @Test("Whether to ask about earlier work is in the settings, with the choice that holds")
+  func asksAboutWork() {
+    for asks in [true, false] {
+      let found = elements(
+        of: SettingsView(
+          section: .constant(.kept), fields: .constant([]), signatures: [], documents: [],
+          asksAboutWork: .constant(asks), onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in },
+          onForgetEverything: {}))
+      #expect(found.first { $0.label == "Ask" }?.isSelected == asks)
+      #expect(found.first { $0.label == "Continue" }?.isSelected == !asks)
+    }
+  }
+
+  @Test("Where finished PDFs go is one line of the settings, with what can be done about it")
+  func finishedPlace() {
+    func found(_ place: FinishedPlace) -> [Element] {
+      elements(
+        of: SettingsView(
+          section: .constant(.kept), fields: .constant([]), signatures: [], documents: [], finished: place,
+          onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in }, onForgetEverything: {}))
+    }
+    func isOn(_ name: String, _ elements: [Element]) -> Bool { elements.contains { $0.label == name && $0.isEnabled } }
+    let folder = found(.folder(name: "margin", parent: "Documents"))
+    #expect(folder.contains { $0.words.contains("margin, in Documents") })
+    for name in ["Show in Finder", "Change…", "Choose each time", "Forget everything…"] {
+      #expect(isOn(name, folder), "\(name)")
+    }
+    let gone = found(.folder(name: "margin", parent: "Documents", isThere: false))
+    #expect(gone.contains { $0.words.contains("“margin” can’t be found.") } && !isOn("Show in Finder", gone))
+    #expect(isOn("Change…", gone))
+    let none = found(.eachTime)
+    #expect(
+      isOn("Choose…", none) && !none.contains { $0.label == "Choose each time" } && !isOn("Forget everything…", none))
+  }
+
   @Test("The open find field has names for the field and both arrows")
   func find() {
     let state = FindState(isOpen: true, text: "deposit", result: .found(current: 3, total: 12))
@@ -427,9 +508,9 @@ struct AccessibilityTests {
       elements.contains { $0.label == "Forget everything…" && $0.isEnabled }
     }
     let nothing = found(hasSetAside: false, lasts: true)
-    #expect(!canForget(nothing) && nothing.contains { $0.words.contains("Nothing is kept") })
+    #expect(!canForget(nothing) && nothing.contains { $0.words.contains("Nothing is saved") })
     let all = found(hasSetAside: !isClosed, lasts: !isClosed)
-    #expect(canForget(all) && !all.contains { $0.words.contains("Nothing is kept") })
+    #expect(canForget(all) && !all.contains { $0.words.contains("Nothing is saved") })
     #expect(all.contains { $0.label == "Forget what was set aside" && $0.isEnabled } == !isClosed)
   }
 

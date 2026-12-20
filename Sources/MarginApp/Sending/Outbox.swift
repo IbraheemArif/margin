@@ -66,7 +66,11 @@ public final class Outbox {
   public nonisolated static func fileName(for name: String, ending: String = "") -> String {
     let allowed = name.map { "/:\\\0".contains($0) || $0.isNewline ? " " : $0 }
     let plain = String(allowed).trimmingCharacters(in: .whitespaces.union(.init(charactersIn: ".")))
-    return (plain.isEmpty ? "Copy" : String(plain.prefix(max(120 - ending.count, 0)))) + ending + ".pdf"
+    var name = String(plain.prefix(max(120 - ending.count, 0)))
+    // The Mac counts no letters but their parts, and an emoji can have a dozen of them.
+    while name.utf16.count + ending.utf16.count > 240 { name.removeLast() }
+    name = name.trimmingCharacters(in: .whitespaces)
+    return (name.isEmpty ? "Copy" : name) + ending + ".pdf"
   }
 
   /// Whether anything is there that is going to be deleted.

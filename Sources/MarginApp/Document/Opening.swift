@@ -13,24 +13,34 @@ extension OpenedDocument {
     try await open(url, password: password, wanted: nil, engines: engines)
   }
 
-  /// - Parameter wanted: The work someone chose from the list of recent documents.
+  /// - Parameters:
+  ///   - wanted: The work someone chose from the list of recent documents.
+  ///   - asks: Whether somebody is asked before work on this very file is shown. What there is stands in `found.offer`
+  ///     then, and there is nothing to show yet.
   static func open(
-    _ url: URL, password: String? = nil, wanted: WantedWork?, engines: Engines
+    _ url: URL, password: String? = nil, wanted: WantedWork?, asks: Bool = false, engines: Engines
   ) async throws -> OpenedDocument {
     let file = try await aside { try ReadFile(url, password: password) }
     await engines.keeper.isReady()
+    return try await open(file, wanted: wanted, asks: asks, engines: engines)
+  }
+
+  /// The same for a file that was read already.
+  static func open(
+    _ file: ReadFile, wanted: WantedWork?, asks: Bool = false, engines: Engines
+  ) async throws -> OpenedDocument {
     do {
-      let found = try await engines.keeper.look(for: file, wanted: wanted)
-      guard let restored = found.work else { return OpenedDocument(file: file, found: found) }
+      let found = try await engines.keeper.look(for: file, wanted: wanted, asks: asks)
+      guard let restored = found.work else { return OpenedDocument(file: file, found: found, asks: asks) }
       return OpenedDocument(
-        file: file, found: found, heldNames: await engines.names(in: restored.packet))
+        file: file, found: found, heldNames: await engines.names(in: restored.packet), asks: asks)
     } catch is CancellationError {
       throw CancellationError()
     } catch let open as WorkIsOpen {
       throw open
     } catch {
       // The document itself is fine, so it opens, and says what happened to the work.
-      return OpenedDocument(file: file, found: FoundWork(), problem: error)
+      return OpenedDocument(file: file, found: FoundWork(), problem: error, asks: asks)
     }
   }
 }
@@ -59,14 +69,15 @@ struct WorkIsOpen: Error {
 }
 
 extension Keeper {
-  func look(for file: ReadFile, wanted: WantedWork? = nil) async throws -> FoundWork {
-    do { return try await work.look(for: file, wanted: wanted) } catch is WorkIsOpen {
-      // A window that was just closed may still be saving it.
+  func look(for file: ReadFile, wanted: WantedWork? = nil, asks: Bool = false) async throws -> FoundWork {
+    // A window that was just closed may still be saving it, and what is offered should be all of it.
+    if asks { await finished(within: .seconds(2)) { await self.everyWindowHasClosed() } }
+    do { return try await work.look(for: file, wanted: wanted, asks: asks) } catch is WorkIsOpen {
       await everyWindowHasClosed()
-      return try await work.look(for: file, wanted: wanted)
+      return try await work.look(for: file, wanted: wanted, asks: asks)
     } catch StoreProblem.storeReplaced {
       // Said once. From now on it is about the store that is there now.
-      return try await work.look(for: file, wanted: wanted)
+      return try await work.look(for: file, wanted: wanted, asks: asks)
     }
   }
 

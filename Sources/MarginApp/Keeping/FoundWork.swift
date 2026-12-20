@@ -1,5 +1,6 @@
 import Foundation
 import MarginCore
+import MarginUI
 import PrivateStore
 
 /// What there is for a file that was opened.
@@ -8,6 +9,14 @@ struct FoundWork: Sendable {
   var work: RestoredWork?
   /// Other work that may belong to it. Only the person can say whether it does.
   var question: WorkQuestion?
+  /// Work on this very file, the last one first. Somebody is asked whether to go on with it before anything is shown.
+  var offer: [OfferedWork] = []
+}
+
+/// Work on the file that was opened, which somebody can go on with or leave alone.
+struct OfferedWork: Equatable, Sendable {
+  let work: EarlierWork
+  let tally: WorkTally
 }
 
 /// Work that was kept, as far as one can tell without opening it.
@@ -22,6 +31,15 @@ public struct EarlierWork: Equatable, Identifiable, Sendable {
   var hasWork: Bool { glance?.hasWork ?? true }
   /// When something was last done to it, and not when it was last looked at.
   var changedAt: Date { glance?.changedAt ?? document.savedAt }
+}
+
+extension [EarlierWork] {
+  /// When each was last worked on, with the seconds if that is what tells them apart.
+  func moments(now: Date = .now) -> [String] {
+    func all(_ isExact: Bool) -> [String] { map { Words.current.again.moment($0.changedAt, now, isExact) } }
+    let short = all(false)
+    return Set(short).count == short.count ? short : all(true)
+  }
 }
 
 /// Asked before any earlier work is shown.
@@ -89,7 +107,9 @@ struct WantedWork: Sendable {
 
 extension WorkKeeping {
   /// What there is for a file. Whatever needs a decision is asked about, and nothing of it is shown before that.
-  func look(for file: ReadFile, wanted: WantedWork? = nil) async throws -> FoundWork {
+  ///
+  /// - Parameter asks: Whether work on this very file needs one too. Otherwise the last of it is gone on with.
+  func look(for file: ReadFile, wanted: WantedWork? = nil, asks: Bool = false) async throws -> FoundWork {
     let match = try await find(file.opened)
     if let wanted {
       let isThisFile = match.same.contains { $0.id == wanted.document.id }
@@ -98,7 +118,10 @@ extension WorkKeeping {
         return try await opened(wanted.document, on: file)
       }
     }
-    let same = match.same.count > 1 ? try await worksToOffer(match.same) : []
+    let same = asks || match.same.count > 1 ? try await worksToOffer(match.same) : []
+    if wanted == nil, asks || same.count > 1, let offer = try await offer(same, on: file), let last = offer.first {
+      return asks ? FoundWork(offer: offer) : try await opened(last.work.document, on: file)
+    }
     // One that was only looked at is gone on with as well.
     let own = same.count > 1 ? nil : same.first?.document ?? match.same.first
     var found = if let own { try await opened(own, on: file) } else { FoundWork() }
@@ -108,6 +131,27 @@ extension WorkKeeping {
       found.question = try await question(for: file, match, same: same)
     }
     return found
+  }
+
+  /// What can be gone on with, the last one first. Nil if there is nothing, and also if something else has to be said or
+  /// asked about any of it: then that comes instead, and never after this.
+  private func offer(_ works: [EarlierWork], on file: ReadFile) async throws -> [OfferedWork]? {
+    var offer: [OfferedWork] = []
+    for work in works.sorted(by: { $0.changedAt > $1.changedAt }) {
+      let state: WorkState
+      do { state = try await self.state(of: work.id) } catch StoreProblem.storeReplaced {
+        throw StoreProblem.storeReplaced
+      } catch { return nil }
+      guard try await unanswered(in: state, of: work.document, on: file) == nil else { return nil }
+      offer.append(OfferedWork(work: work, tally: WorkTally(state.work)))
+    }
+    return offer.isEmpty ? nil : offer
+  }
+
+  /// Other work on this very file than the one that is open, the last one first. What can't be read can't be gone back to.
+  func earlier(on file: ReadFile, besides open: DocumentID?) async throws -> [EarlierWork] {
+    try await worksToOffer(try await find(file.opened).same)
+      .filter { $0.id != open && $0.glance != nil }.sorted { $0.changedAt > $1.changedAt }
   }
 
   /// What to ask about a file that has work of its own already, which was begun before anyone could look.
@@ -142,20 +186,26 @@ extension WorkKeeping {
   /// Goes on with the work on this very file, and asks again about what was never answered.
   private func opened(_ own: Document, on file: ReadFile) async throws -> FoundWork {
     let restored = try await restore(own.id, on: file)
-    var found = FoundWork(work: restored)
-    let unanswered = Set(restored.state.unanswered)
-    guard !unanswered.isEmpty else { return found }
+    return FoundWork(work: restored, question: try await unanswered(in: restored.state, of: own, on: file))
+  }
+
+  /// What was asked while somebody did this work, and never answered.
+  private func unanswered(
+    in state: WorkState, of own: Document, on file: ReadFile
+  ) async throws -> WorkQuestion? {
+    let unanswered = Set(state.unanswered)
+    guard !unanswered.isEmpty else { return nil }
     let all = try await documents()
     // The answer may have been given, and the work brought, in the moment before the app ended.
     let newer = all.filter { $0.id != own.id && $0.isInSamePlace(as: own) }
+    // Also if it was work on another file. It lies beside this one then, and can be chosen there.
+    let brought = try await self.works(newer).filter(\.hasWork)
     let works = try await worksToOffer(all.filter { unanswered.contains($0.id) }, besides: newer)
+      .filter { old in !brought.contains { $0.wasBegunWithAll(of: old) } }
     let alike = works.filter { $0.document.holdsTheSame(as: file.opened) }
-    if !alike.isEmpty {
-      found.question = .sameContents(alike)
-    } else if let changed = works.first {
-      found.question = try await question(about: changed, for: file)
-    }
-    return found
+    if !alike.isEmpty { return .sameContents(alike) }
+    guard let changed = works.first else { return nil }
+    return try await question(about: changed, for: file)
   }
 
   private func works(_ documents: [Document]) async throws -> [EarlierWork] {
@@ -201,10 +251,15 @@ extension WorkKeeping {
 extension EarlierWork {
   /// Whether it was begun with everything that is in another one, and lies in the same place.
   func hasEverything(of older: EarlierWork) -> Bool {
+    wasBegunWithAll(of: older) && document.isInSamePlace(as: older.document)
+  }
+
+  /// The same, wherever they lie.
+  fileprivate func wasBegunWithAll(of older: EarlierWork) -> Bool {
     guard let glance, glance.continues == older.id else { return false }
     // Someone may have gone on in the old window.
     if let then = glance.continuedAt, let last = older.glance?.changedAt, last > then { return false }
-    return document.isInSamePlace(as: older.document)
+    return true
   }
 }
 
@@ -263,6 +318,9 @@ extension WorkKeeping {
       if state.needsFitting(to: file, holdsTheSame: holdsTheSame, added) { fitted = try await state.fit(to: file) }
       // Nobody has sent this one.
       state.glance.sentAt = nil
+      // And bringing it was the last thing that was done to it. Otherwise what was done in between would be taken for the
+      // last work on this file, and nobody would hear of what is black in this one.
+      state.glance.changedAt = .now
       state.glance.continues = isSameDocument && fitted?.left ?? 0 == 0 ? document : nil
       state.glance.continuedAt = state.glance.continues == nil ? nil : older.glance?.changedAt
       state.mayBeOlder = state.mayBeOlder || older.document.mayBeOlder
@@ -349,5 +407,13 @@ func aside<Result: Sendable>(
     try await task.value
   } onCancel: {
     task.cancel()
+  }
+}
+
+extension Words.Made {
+  init(_ tally: WorkTally) {
+    self.init(
+      answers: tally.answers, signatures: tally.signatures, blackouts: tally.blackouts, others: tally.others,
+      heldPages: tally.heldPages)
   }
 }

@@ -130,7 +130,9 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## What is said
 
 - "Ready to send" is said only if there were blanks and none is left. Otherwise the margin says where the person is.
-- The same word always means the same thing. *Kept* is what stays on this Mac. *Copy* is the file that goes out. *Left out* are the pages that aren't in it, and *blacked out* is what nobody can read there.
+- The same word always means the same thing. *Saved* beside the name is the work, which stays on this Mac. *Copy* is the file that goes out, and a message says where that was saved. *Kept* is said of details and signatures. *Left out* are the pages that aren't in the copy, and *blacked out* is what nobody can read there.
+- Beside the name stands how the work is doing. Nothing as long as nothing was done. *Saved* only once everything is on the disk and nobody has done anything for a moment. After a change the word is gone until then, and *Saving…* comes only if a save takes longer than a second, so that nothing flickers while somebody types. *Not saved* if it can't be, and *Not saved on this Mac* if it is there only until the app quits.
+- A press on it opens a menu: when it was saved or why it wasn't, that the original is unchanged, the original and the folder for finished PDFs in Finder, and *Forget This Document*. That the original is unchanged is left out if another app has changed it since. VoiceOver reads a button with a value, and isn't told when that changes. What went wrong is said in a message.
 - A message says only what can't be seen, what went wrong, or what needs a decision. A page that was turned, deleted or cropped, a word that was blacked out and a form that was filled in can be seen, and *Undo* is always in the title bar.
 - There is never more than one. What only tells something goes by itself after 5 seconds, after 8 if it has a button, and at once with the next thing that is done on the document. It stays while the pointer is on it. The next message takes its place, and nothing is kept for later.
 - What went wrong and what needs a decision stays until it is closed or answered, or until its reason is gone. While it is there nothing else is told, and not afterwards either. Of two, the one that puts a copy or saved work in danger comes first and the other one after it. A third takes the place of the one that matters less, but a danger is never left out.
@@ -216,6 +218,26 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - What was cut off is not in the copy. Other programs only hide it. So a cropped page is a sharp picture there, with words that can be searched. *Show Whole Page* brings everything back, also in another sitting.
 - Marks move with the page. Those on what was cut off are out of sight with it: they aren't drawn, listed, counted or in a copy. *Show Whole Page* brings them back in their place, also after the page was turned, straightened or cropped once more, so what was black there is black again.
 - Words that were blacked out and then cut off, or on a page that is left out since, are still secret. They are looked for elsewhere like all others, and the offer to cover them there stays.
+
+## Opening a PDF again
+
+- Whoever opens a PDF that they have worked on is asked whether to go on with that, before anything of it is shown. This holds for Finder, *Open…*, *Open With*, the Dock and dropping a file. Whoever presses it under *Go on with* or in *Open Recent* has chosen already. The practice form always goes on. One that is open already comes to the front.
+- The question says when it was worked on, how much there is, and always how many details are blacked out, because they are in the open again after a fresh start. Of several works it offers the one that was worked on last. *Other work…* has the rest, and what is chosen there is offered first and not opened yet.
+- *Continue* is Return. Escape and the cross put the file away without opening it, and nothing has changed then.
+- *Start fresh* opens the PDF as it is on the disk. The earlier work isn't touched. What is begun fresh is kept beside it from the first change on, and if nothing is done nothing is left of it.
+- *Go Back to Earlier Work* has the other works on the same PDF, with their dates: in the menu under *Saved*, and in the File menu, because a narrow window has no room for *Saved*. Going there keeps what is here now, and the way back is the same.
+- *Always continue, and don't ask* counts from the moment when one of the two is pressed. From then on the last work comes at once. The settings change that: *Ask* or *Continue*. *Forget everything* brings the question back.
+- There is never a second question after this one. If the PDF has changed, if it isn't certain whose work it is, or if any of it can't be read, then the message about that comes instead. If the work is found only later, because macOS asked about the key first, the question is a message over the pages.
+- A PDF that was only read is never asked about.
+
+## The folder for finished PDFs
+
+- The first time somebody saves a copy it is asked once where finished PDFs go. *Use Documents/margin* opens the Mac's window that makes the folder, or the one for opening if there is such a folder, and then the copy goes into it at once. *Choose each time* opens the Mac's window for saving, now and from then on. Escape and a press beside the question are *not now*: the last look is there as before, and it is asked again the next time.
+- With a folder the last look has *Save in* with its name, and *Save as…*. The first saves at once, the second opens the Mac's window with everything it offers. Every copy goes through the last look and its checks, whichever it is.
+- The file has the name of the document. If that is taken it gets a number, and the message says what it is called. Nothing is ever replaced, also not if another program takes the name in the same moment, and no part of a file is left if something goes wrong.
+- *Saved in margin.* is said once the file is written and closed, with *Show in Finder*.
+- A folder that was renamed or moved is found, and is called by its new name from then on. If it is gone, in the Trash or can't be written to, the last look says so and the Mac's window opens. If the last look was left by then, it is a question with *Try again*, like for any other file.
+- The settings show the folder and whether it is there. *Change…* chooses another, and *Choose each time* ends it. Nothing in a folder is ever moved or deleted for that. *Forget everything* forgets which one it was, and says that everything in it stays.
 
 ## Other files of a copy
 

@@ -61,8 +61,10 @@ public struct LastLook: View {
   private let lines: Int
   private let problem: Words.Saying?
   private let isSaving: Bool
+  private let folder: String?
   private let onSend: (NSView?) -> Void
   private let onSave: () -> Void
+  private let onSaveInFolder: () -> Void
   private let onPrint: () -> Void
   private let onRetry: () -> Void
   private let onClose: () -> Void
@@ -76,14 +78,17 @@ public struct LastLook: View {
   ///   - lines: How many rows the finished list will have, so that nothing moves under the pointer.
   ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
   ///   - isSaving: The copy is being written into a file, and can't go another way until that is done.
+  ///   - folder: What the folder is called that finished PDFs go to. Nil if there is none.
   ///   - onSend: The ways to send it are shown as a list at the button, which is this view.
+  ///   - onSave: Ask for a name and a place.
+  ///   - onSaveInFolder: Save it in the folder at once.
   ///   - onRetry: Make the copy again, after it failed.
   ///   - onClose: Back to the page, also with Escape.
   public init(
     margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, state: LookState, aim: Aim = .send,
     progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil, isSaving: Bool = false,
-    onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
-    onPrint: @escaping () -> Void = {},
+    folder: String? = nil, onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
+    onSaveInFolder: @escaping () -> Void = {}, onPrint: @escaping () -> Void = {},
     onRetry: @escaping () -> Void, onClose: @escaping () -> Void
   ) {
     self.margin = margin
@@ -95,7 +100,9 @@ public struct LastLook: View {
     self.problem = problem
     self.isSaving = isSaving
     self.onSend = onSend
+    self.folder = folder
     self.onSave = onSave
+    self.onSaveInFolder = onSaveInFolder
     self.onPrint = onPrint
     self.onRetry = onRetry
     self.onClose = onClose
@@ -178,20 +185,10 @@ public struct LastLook: View {
     return VStack(spacing: 8) {
       switch state {
       case .working, .ready:
-        HStack(spacing: 8) {
-          button(for: aim, isMain: true)
-          if let otherAim { button(for: otherAim) }
-        }
-        .disabled(state == .working || isSaving)
+        ways(hasMain: true).disabled(state == .working || isSaving)
       case .attention(_, _, let canSend):
         goBack(isMain: true)
-        if canSend {
-          HStack(spacing: 8) {
-            button(for: aim, isAnyway: true, fillsWidth: true)
-            if let otherAim { button(for: otherAim, isAnyway: true, fillsWidth: true) }
-          }
-          .disabled(isSaving)
-        }
+        if canSend { ways(hasMain: false).disabled(isSaving) }
       case .failed(_, let canRetry):
         HStack(spacing: 8) {
           if canRetry {
@@ -211,6 +208,31 @@ extension LastLook {
     case .send: .save
     case .save: .send
     case .print: nil
+    }
+  }
+
+  /// The ways out, first the one that the person came for. With a folder there are two for saving, beside each other.
+  @ViewBuilder private func ways(hasMain: Bool) -> some View {
+    if let folder, aim != .print {
+      if aim == .save { savingWays(folder, hasMain: hasMain) }
+      button(for: .send, isMain: hasMain && aim == .send, isAnyway: !hasMain, fillsWidth: true)
+      if aim == .send { savingWays(folder, hasMain: false) }
+    } else {
+      HStack(spacing: 8) {
+        button(for: aim, isMain: hasMain, isAnyway: !hasMain, fillsWidth: true)
+        if let otherAim { button(for: otherAim, isAnyway: !hasMain, fillsWidth: !hasMain) }
+      }
+    }
+  }
+
+  private func savingWays(_ folder: String, hasMain: Bool) -> some View {
+    let words = Words.current.finished
+    return HStack(spacing: 8) {
+      LookButton(name: words.saveIn(folder), isMain: hasMain, fillsWidth: true) { _ in onSaveInFolder() }
+        // A long name is cut off.
+        .help(words.saveIn(folder))
+      // However long that is, this one is always whole.
+      LookButton(name: words.saveAs, isMain: false, fillsWidth: false) { _ in onSave() }.fixedSize()
     }
   }
 

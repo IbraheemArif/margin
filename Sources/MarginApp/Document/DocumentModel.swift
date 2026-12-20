@@ -67,6 +67,7 @@ public final class DocumentModel {
   @ObservationIgnored var unanswered: [DocumentID] = []
   public internal(set) var sheet: DocumentSheet? {
     didSet {
+      if asksForFolder, sheet != oldValue { asksForFolder = false }
       guard sheet == nil else { return }
       let waiting = afterSheet
       afterSheet = []
@@ -77,6 +78,8 @@ public final class DocumentModel {
   public internal(set) var aim = LastLook.Aim.send
   /// How far it is, if it takes a while.
   public internal(set) var lookProgress: LookProgress?
+  /// Over the last look it is asked where finished PDFs go.
+  var asksForFolder = false
   /// Why the copy in the last look couldn't leave.
   public internal(set) var lookProblem: Words.Saying?
   public internal(set) var sentAt: Date?
@@ -99,6 +102,11 @@ public final class DocumentModel {
   /// What each page of the PDF says, as soon as it was read.
   @ObservationIgnored var likenesses: [PageLikeness?] = []
   @ObservationIgnored var recognising: Task<Void, Never>?
+  /// See `OpenedDocument`.
+  @ObservationIgnored private(set) var asks = false
+  @ObservationIgnored private var isFresh = false
+  /// Other work on this very file, the last one first.
+  var earlier: [EarlierWork] = []
   /// How much other work goes with this one if it is forgotten.
   var otherWork = 0
   /// What was written on the signature pad and neither kept nor cleared. It is there again the next time, until the
@@ -109,6 +117,10 @@ public final class DocumentModel {
   @ObservationIgnored var isOpenSomewhere: (URL) -> Bool = { _ in false }
   /// Another window may have the document that was asked for. Returns false if none has.
   @ObservationIgnored var onOpenElsewhere: (DocumentID) -> Bool = { _ in false }
+  /// Opens the Mac's window for choosing a name and a place, after the folder for finished PDFs couldn't be used.
+  @ObservationIgnored var onChoosePlace: () -> Void = {}
+  /// Shows a file in Finder.
+  @ObservationIgnored var onReveal: (URL) -> Void = { _ in }
   @ObservationIgnored let engines: Engines
   @ObservationIgnored let person: Person
   @ObservationIgnored let texts: PageTexts
@@ -277,6 +289,7 @@ public final class DocumentModel {
     saver.content = { [weak self] in self?.contentToKeep }
     saver.onProblem = { [weak self] in self?.savingFailed($0) }
     heldNames = document.heldNames
+    (asks, isFresh) = (document.asks, document.isFresh)
     use(document.found)
     faces = packet.pages.map(PageFace.init)
     stayingFaces = heldPages.map(PageFace.init)
@@ -547,8 +560,11 @@ public final class DocumentModel {
     isClosed = true
     sheet = nil
     await finishCover?()
+    // Beginning anew and then doing nothing leaves nothing behind.
+    let empty = isFresh && !hasWork ? saver.document : nil
     // Whoever closes it although something isn't safe was asked before.
     do { try await saver.close() } catch { await saver.giveUp() }
+    if let empty { try? await engines.keeper.work.forget([empty]) }
     // Whoever is just taking a copy may still be reading it.
     outbox.empty(after: Outbox.patience)
   }
@@ -643,4 +659,8 @@ public struct OpenedDocument: Sendable {
   var problem: (any Error)?
   /// What the words under black areas are, worked out ahead.
   var heldNames: [String: String] = [:]
+  /// Whether somebody is asked before earlier work is shown, also if it is only found later.
+  var asks = false
+  /// Somebody chose to begin anew, beside the work that there is.
+  var isFresh = false
 }

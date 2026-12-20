@@ -243,7 +243,7 @@ extension WindowTests {
       keys.agree()
       second.hand.open(shelf.files.agreement)
       let box = second.drawBox()
-      #expect(second.waitUntilKept() && second.bar == "Kept on this Mac")
+      #expect(second.waitUntilKept() && second.bar == "Saved")
       #expect(second.quit())
       let isKept = try shelf.isKept(box)
       #expect(isKept)

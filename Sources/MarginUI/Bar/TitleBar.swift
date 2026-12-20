@@ -3,15 +3,30 @@ import SwiftUI
 /// What the title bar says about the open document.
 public struct BarDocument: Equatable, Sendable {
   public var name: String
-  /// One quiet word on how it stands: *Kept on this Mac*.
+  /// One quiet word on how the work on it stands: *Saved*. Empty while there is nothing to say.
   public var status: String
+  /// The work isn't safe, and the person should know.
+  public var isAtRisk: Bool
   public var canSend: Bool
 
-  public init(name: String, status: String = Words.current.bar.kept, canSend: Bool = true) {
+  public init(
+    name: String, status: String = Words.current.bar.saved, isAtRisk: Bool = false, canSend: Bool = true
+  ) {
     self.name = name
     self.status = status
+    self.isAtRisk = isAtRisk
     self.canSend = canSend
   }
+}
+
+/// One line of the menu under that word.
+public enum StandingLine {
+  /// Says something, and can't be chosen.
+  case note(String)
+  case command(String, () -> Void)
+  /// Opens beside it.
+  case list(String, [StandingLine])
+  case divider
 }
 
 /// What Undo or Redo would do now, in the words of the menu.
@@ -29,6 +44,8 @@ public struct BarStep: Equatable, Sendable {
 public struct BarActions {
   public var undo: () -> Void = {}
   public var redo: () -> Void = {}
+  /// What the menu under *Saved* has now. It is asked when that opens.
+  public var standing: () -> [StandingLine] = { [] }
   public var pages: () -> Void = {}
   public var margin: () -> Void = {}
   /// Opens the card with the ways to look at the pages, or closes it.
@@ -69,7 +86,7 @@ public struct TitleBar: View {
 
   /// - Parameters:
   ///   - document: Nil while the window is empty.
-  ///   - window: Its size. Where there is little room some things are smaller, and *Kept on this Mac* goes first.
+  ///   - window: Its size. Where there is little room some things are smaller, and *Saved* goes first.
   ///   - leading: Where the content starts. Make it smaller in full screen, where the window's buttons are gone.
   ///   - zoom: The size of the pages. It is set while someone drags the number, and follows the hand.
   ///   - fitted: Whether the pages fit the window, for the menu of sizes.
@@ -121,19 +138,26 @@ public struct TitleBar: View {
   }
 
   private func title(_ document: BarDocument) -> some View {
-    // Where there isn't room for both, the name counts more.
+    // Where there isn't room for both, the name counts more, unless the work isn't safe.
     ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
         name(document).fixedSize()
-        Text(document.status)
-          .font(theme.font(.second))
-          .foregroundStyle(theme.faint.color)
-          .lineLimit(1)
-          .fixedSize()
-          .contentTransition(.opacity)
-          .animation(theme.animation(.hover), value: document.status)
+        standing(document)
       }
-      name(document)
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        name(document)
+        if document.isAtRisk { standing(document) }
+      }
+    }
+    .animation(theme.animation(.hover), value: document.status)
+  }
+
+  @ViewBuilder private func standing(_ document: BarDocument) -> some View {
+    if !document.status.isEmpty {
+      StandingButton(status: document.status, isAtRisk: document.isAtRisk, lines: actions.standing)
+        .fixedSize()
+        .answersToPointer()
+        .transition(.opacity)
     }
   }
 
@@ -219,6 +243,50 @@ public struct TitleBar: View {
       Icon(art, size: theme.icon(19)).foregroundStyle((isOpen ? theme.soft : theme.faint).color)
     }
     .accessibilityAddTraits(isOpen ? .isSelected : [])
+  }
+}
+
+/// Says how the work stands, and opens a short menu about it. Quiet words, until the pointer is on them.
+private struct StandingButton: View {
+  let status: String
+  let isAtRisk: Bool
+  let lines: () -> [StandingLine]
+  @Themed private var theme
+  @State private var menu = MenuAnchor()
+  @State private var isPointedAt = false
+
+  var body: some View {
+    let words = Words.current
+    QuietButton(name: words.standing.name, help: words.standing.help, size: CGSize(width: 28, height: 28)) {
+      menu.show(lines().map(\.item))
+    } label: {
+      HStack(spacing: 4) {
+        if status == words.bar.saved { Icon(.done, size: theme.icon(13)) }
+        Text(status).font(theme.font(.second)).lineLimit(1).contentTransition(.opacity)
+        // It has its place all the time, so that nothing moves when the pointer comes.
+        Icon(.next, size: theme.icon(11)).opacity(isPointedAt ? 1 : 0)
+      }
+      .foregroundStyle(colour.color)
+      .padding(.leading, 7)
+      .padding(.trailing, 5)
+    }
+    .accessibilityValue(status)
+    .onHover { isPointedAt = $0 }
+    .animation(theme.animation(.hover), value: isPointedAt)
+    .background { MenuAnchorView(anchor: menu) }
+  }
+
+  private var colour: Tint { isPointedAt ? theme.toolText : isAtRisk ? Palette.pencilOnGreen : theme.faint }
+}
+
+extension StandingLine {
+  fileprivate var item: MenuAnchor.Item {
+    switch self {
+    case .note(let words): .note(words)
+    case .command(let title, let action): .choice(title, isOn: false, action)
+    case .list(let title, let lines): .list(title, lines.map(\.item))
+    case .divider: .divider
+    }
   }
 }
 

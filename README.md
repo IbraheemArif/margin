@@ -32,9 +32,10 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 
 - **Black out** words or areas. **Find private** looks for names, numbers and addresses on all pages and lists each one beside the page before it covers them together. What was underneath is gone from the copy.
 - **One last look.** Before a copy can be sent, saved or printed, it is opened again and read back to you, beside the pages that go out.
+- **One folder for finished PDFs**, if you like. The first time you save a copy you are asked, and from then on **Save in margin** puts it there with one press, and never in the place of another file. *Save as…* asks for the name and the place.
 - The copy can be made smaller, locked with a password, or saved as pictures. Your original is never changed.
 
-**It keeps your work** by itself, encrypted on this Mac and apart from your PDFs. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
+**Your work is saved** by itself, encrypted on this Mac and apart from your PDFs. *Saved* beside the name says so, and when. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. Open a PDF you have worked on, and you choose between going on with that and **starting fresh**. Either way nothing is lost: *Saved* leads back to the other one. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
 
 ## What isn't there yet
 
@@ -55,7 +56,7 @@ The build is signed only for your own Mac. Your work is locked with a key in you
 
 ## How a copy is made
 
-Your original is never changed. There is nothing to save: Command-S makes a copy, and so does **Send a copy**. A copy is a new PDF, drawn from scratch with only the pages you kept.
+Your original is never changed. Your work on it is saved by itself, so Command-S makes a copy, and so does **Send a copy**. A copy is a new PDF, drawn from scratch with only the pages you kept.
 
 Text in it can still be searched and selected. Links, bookmarks, comments, attachments and the document's title and author are not copied across, and filled-in forms become part of the page. A digital signature and a password don't go along either. If your PDF has any of this, the last look names it, except for the title and author.
 
@@ -93,7 +94,7 @@ Scripts/check-export.sh
 | `Scripts/check-export.sh` | Checks exported copies for anything left behind |
 | `Scripts/make_sample.py` | Makes the sample document |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [docs/storage](docs/storage/README.md) how your work is kept, [docs/DESIGN.md](docs/DESIGN.md) how it should look, and [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [docs/storage](docs/storage/README.md) how your work is saved, [docs/DESIGN.md](docs/DESIGN.md) how it should look, and [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
 
 ## Licence
 

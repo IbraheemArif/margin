@@ -94,7 +94,7 @@ final class Recents {
   }
 
   /// Never larger than it was made, whatever the file says.
-  private nonisolated static func picture(_ data: Data) -> CGImage? {
+  nonisolated static func picture(_ data: Data) -> CGImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
       let facts = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
       let width = facts[kCGImagePropertyPixelWidth] as? Int,
