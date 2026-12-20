@@ -153,6 +153,42 @@ extension WindowTests {
     }
   }
 
+  @Test("The app waits for a file that is being written before it quits, and asks if that takes too long")
+  func quittingWhileSaving() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let (hand, files) = (sitting.hand, shelf.files)
+      #expect(hand.open(files.statement))
+      let place = files.folder.appending(path: "Last.pdf")
+      @MainActor func save(by disk: DispatchSemaphore) {
+        hand.command("s")
+        #expect(hand.wait(20) { hand.model.copyToSend != nil })
+        hand.model.waitForDisk = { disk.wait() }
+        hand.model.save(to: place, as: SaveChoice(password: "x"))
+        hand.press(.escape)
+      }
+      @MainActor func quit(within limit: Duration) -> Bool? {
+        var answer: Bool?
+        Task { answer = await sitting.app.prepareToQuit(within: limit) }
+        hand.wait(20) { answer != nil }
+        return answer
+      }
+      var asked: [String] = []
+      Asking.answer = {
+        asked.append($0.title)
+        return false
+      }
+      defer { Asking.answer = nil }
+      let slow = DispatchSemaphore(value: 0)
+      save(by: slow)
+      #expect(quit(within: .milliseconds(200)) == false)
+      #expect(asked == ["Quit while a copy is still being saved?"])
+      slow.signal()
+      #expect(quit(within: .seconds(10)) == true && asked.count == 1)
+      #expect(FileManager.default.fileExists(atPath: place.path))
+    }
+  }
+
   @Test("The password of a copy is typed twice, and nothing is saved while the two differ")
   func passwordTwice() async throws {
     try await Desk.work(.statement) { desk in
