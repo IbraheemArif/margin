@@ -74,6 +74,25 @@ struct WindowPartsTests {
     #expect(found == [CGRect(x: Measure.arrowReach, y: 0, width: Measure.margin, height: 500)])
   }
 
+  @Test("In a low window the first page begins beside the head, and no note lies under it")
+  func highestNote() throws {
+    let quiet = MarginHead(title: "Page 1 of 3", detail: "")
+    var busy = MarginHead(title: "Eight left to fill", detail: "")
+    busy.offers = [MarginHead.Offer(id: .fillIn, title: "Fill in all 4")]
+    #expect(MarginColumn.highest(under: quiet, paperTop: nil) == 0)
+    #expect(MarginColumn.highest(under: busy, paperTop: 300) == 0, "there is room between the two")
+    let low = MarginColumn.highest(under: busy, paperTop: 24)
+    #expect(low > MarginColumn.highest(under: quiet, paperTop: 24) && low > 60)
+    let notes = [
+      MarginNote(id: "a", kind: .heldPage(nil), title: "Page 1", anchor: 4),
+      MarginNote(id: "b", kind: .heldPage(nil), title: "Page 2", anchor: 5),
+    ]
+    let frames = try notes.map {
+      try #require(MarginColumn.sheetFrame(of: $0.id, in: notes, active: "a", scroll: 0, highest: low))
+    }
+    #expect(frames[0].minY >= low && frames[1].minY > frames[0].maxY)
+  }
+
   @Test("The bar answers where its controls are, and leaves the rest for moving the window")
   func barAreas() throws {
     let bar = TitleBar(

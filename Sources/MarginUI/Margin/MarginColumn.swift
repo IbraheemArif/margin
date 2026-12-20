@@ -37,6 +37,7 @@ public struct MarginColumn: View {
   private let notes: [MarginNote]
   private let active: MarginNote.ID?
   private let scroll: CGFloat
+  private let paperTop: CGFloat?
   private let onGo: (MarginNote.ID) -> Void
   private let onUse: (MarginNote.ID) -> Void
   private let onPutBack: (MarginNote.ID) -> Void
@@ -60,12 +61,14 @@ public struct MarginColumn: View {
   ///   - active: The note for the blank being filled.
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view. Negative while
   ///     the paper starts further down. It is followed exactly and never animated.
+  ///   - paperTop: How far the first page is from the top of this view before anybody scrolls. Nil if it begins below the
+  ///     head.
   ///   - chosen: The notes that are chosen to do something with all of them.
   ///   - onChooseNote: One was chosen or let go of. With a range, everything from the last one to it is meant.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
     head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
-    chosen: Set<MarginNote.ID> = [],
+    paperTop: CGFloat? = nil, chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
     onDelete: @escaping (MarginNote.ID) -> Void = { _ in },
@@ -84,6 +87,7 @@ public struct MarginColumn: View {
     self.notes = notes
     self.active = active
     self.scroll = scroll
+    self.paperTop = paperTop
     self.onGo = onGo
     self.onUse = onUse
     self.onPutBack = onPutBack
@@ -98,14 +102,17 @@ public struct MarginColumn: View {
   ///
   /// - Parameter textScale: How much larger than usual the person reads.
   public static func sheetFrame(
-    of id: MarginNote.ID, in notes: [MarginNote], active: MarginNote.ID?, scroll: CGFloat, textScale: CGFloat = 1
+    of id: MarginNote.ID, in notes: [MarginNote], active: MarginNote.ID?, scroll: CGFloat, highest: CGFloat = 0,
+    textScale: CGFloat = 1
   ) -> CGRect? {
     let measure = NoteMeasure()
     let items = notes.map {
       NoteLayout.Item(
         id: $0.id, anchor: $0.anchor, height: measure.height(of: $0, isActive: $0.id == active, scale: textScale))
     }
-    guard let place = NoteLayout.places(for: items, active: active).first(where: { $0.id == id }) else { return nil }
+    guard let place = NoteLayout.places(for: items, active: active, top: highest).first(where: { $0.id == id }) else {
+      return nil
+    }
     return CGRect(
       x: Measure.arrowReach + Measure.noteLeading, y: place.middle - NoteMeasure.pageHeight / 2 - scroll,
       width: NoteMeasure.pageWidth, height: NoteMeasure.pageHeight)
@@ -119,8 +126,8 @@ public struct MarginColumn: View {
           id: $0.id, anchor: $0.anchor,
           height: measure.height(of: $0, isActive: $0.id == active, scale: theme.textScale))
       }
-      // The first page's top edge is the highest place, unless the document starts below the head.
-      let places = NoteLayout.places(for: items, active: active)
+      let highest = Self.highest(under: head, paperTop: paperTop, textScale: theme.textScale)
+      let places = NoteLayout.places(for: items, active: active, top: highest)
       let free = max(size.height, 1)
       let hidden = hidden(places, height: free)
 
@@ -236,8 +243,18 @@ public struct MarginColumn: View {
     return notes.first { $0.id == hidden.below.first }
   }
 
-  private var headHeight: CGFloat {
+  private var headHeight: CGFloat { Self.height(of: head, theme) }
+
+  private static func height(of head: MarginHead, _ theme: Theme) -> CGFloat {
     14 + (29 * theme.displayScale).rounded() + 5 + (head.offers.isEmpty ? theme.line(18) : Measure.press + 8) + 16
+  }
+
+  /// The highest place a note may have, from the top of the first page. In a low window that page begins beside the head,
+  /// and a note there would lie under it without anybody being able to scroll to it. It is the same wherever the
+  /// document is scrolled to, so that no note moves because of that.
+  public static func highest(under head: MarginHead, paperTop: CGFloat?, textScale: CGFloat = 1) -> CGFloat {
+    guard let paperTop else { return 0 }
+    return max(height(of: head, Theme(textScale: textScale)) + NotesWindow.softness - paperTop, 0).rounded()
   }
 
   private var footHeight: CGFloat { 48 + theme.line(34) }
@@ -245,6 +262,9 @@ public struct MarginColumn: View {
 
 /// Where the notes can be seen: they fade out under the head, and above the foot when it says something.
 private struct NotesWindow: View {
+  /// From the foot of the head to where the notes are whole.
+  static let softness: CGFloat = 16
+
   let head: CGFloat
   let foot: CGFloat
   let isSoft: Bool

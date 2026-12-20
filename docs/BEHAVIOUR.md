@@ -220,4 +220,6 @@ A form can ask for more than concerns one person. A press on the circle before a
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 
+No note begins under the title of the margin. In a low window, where the first page lies beside it, the notes begin below it and stay there, however the document is scrolled.
+
 It never asks for attention with the last two. They are soft, without an arrow or a button. If it has nothing to say, it folds to a narrow edge and leaves the room to the page.

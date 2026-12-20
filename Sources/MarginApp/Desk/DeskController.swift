@@ -468,6 +468,7 @@ public final class DeskController: NSObject, DeskShowing {
     let scroll = origin.y - layout.paperTop
     if place.scroll != scroll { place.scroll = scroll }
     if place.left != origin.x { place.left = origin.x }
+    if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
     let left = layout.marginLeft(scrolled: origin.x)
     let middle = layout.paperMiddle(scrolled: origin.x)
     if place.marginLeft != left || place.paperMiddle != middle {

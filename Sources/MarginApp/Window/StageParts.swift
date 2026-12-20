@@ -116,7 +116,8 @@ struct MarginPart: View {
 
   var body: some View {
     MarginColumn(
-      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll, chosen: state.chosen,
+      head: state.head, notes: state.notes, active: state.active, scroll: place.scroll,
+      paperTop: place.paperTop, chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }

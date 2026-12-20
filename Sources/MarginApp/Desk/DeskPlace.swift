@@ -9,6 +9,8 @@ public final class DeskPlace {
   public internal(set) var zoom: Double = 1
   /// The point of the document at the top of the window, from the top of the first page.
   public internal(set) var scroll: CGFloat = 0
+  /// How far the first page is from the top of the desk before anybody scrolls.
+  public internal(set) var paperTop: CGFloat = 0
   /// How far wide paper is scrolled to the right.
   public internal(set) var left: CGFloat = 0
   /// From the left edge of the desk.
