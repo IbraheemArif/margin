@@ -81,8 +81,16 @@ struct AccessibilityTests {
     let found = elements(
       of: TitleBar(
         document: BarDocument(name: "Rental agreement"), find: .constant(FindState()), zoom: .constant(1.13),
-        onZoom: { _ in }, onFindStep: { _ in }, onSend: {}))
-    expectNames(found, atLeast: 3)
+        undo: BarStep("Undo Draw", isEnabled: true), marginIsOpen: false), size: CGSize(width: 1440, height: 700))
+    expectNames(found, atLeast: 12)
+    func button(_ name: String) -> Element? { found.first { $0.role == "AXButton" && $0.label == name } }
+    #expect(button("Undo")?.help == "Undo Draw (⌘Z)" && button("Undo")?.isEnabled == true)
+    #expect(button("Redo")?.isEnabled == false)
+    #expect(button("Pages")?.isSelected == true && button("Margin")?.isSelected == false)
+    #expect(button("Margin")?.help == "Show the margin (⌥⌘M)")
+    for name in ["Smaller", "Larger", "View", "Find", "Print", "Save…", "Send a copy"] {
+      #expect(button(name) != nil, "\(name)")
+    }
     #expect(found.contains { $0.label == "Rental agreement" && $0.role == "AXHeading" })
     #expect(found.contains { $0.label == "Zoom" && $0.value == "113%" && !$0.actions.isEmpty })
   }
@@ -95,26 +103,51 @@ struct AccessibilityTests {
     #expect(found.contains { $0.value == "3 of 12" })
   }
 
-  @Test("Every tool and option has a name, and the tools come first")
-  func tray() throws {
-    let found = elements(of: Tray(chosen: .draw, options: .constant(ToolOptions())) { _ in }.fixedSize())
-    expectNames(found, atLeast: 5 + 5 + 3 + 3)
+  /// The toolbar with the options of one tool, in a window of the usual size.
+  private func toolbar(
+    _ tool: ToolbarTool, _ options: ToolOptions = ToolOptions(), signature: [InkStroke]? = nil,
+    yoursIsOpen: Bool = false
+  ) -> [Element] {
+    let window = Measure.openingWindow
+    let view = Toolbar(
+      ToolbarMeasure(window: window), lit: tool, yoursIsOpen: yoursIsOpen, hasOptions: true, onChoose: { _ in }
+    ) {
+      ToolOptionsRow(tool: tool, options: .constant(options), signature: signature, stamp: "PAID")
+    }
+    return elements(of: view, size: window)
+  }
+
+  @Test("Every tool and option has a name, the tools come first, and the one in hand is selected")
+  func tools() throws {
+    let found = toolbar(.draw)
+    expectNames(found, atLeast: 14 + 3 + 3)
     let tools = try #require(found.firstIndex { $0.label == "Tools" })
     let options = try #require(found.firstIndex { $0.label == "Options for Draw" })
     #expect(tools < options)
     #expect(found.contains { $0.label == "Draw" && $0.help == "Draw (D)" })
+    for tool in ToolbarTool.allCases {
+      let button = try #require(found.first { $0.role == "AXButton" && $0.label == tool.name }, "\(tool)")
+      #expect(button.isSelected == (tool == .draw), "\(tool)")
+    }
   }
 
-  @Test("The strip for signing says what is in it")
+  @Test("Yours is a switch that is on or off, and no tool that is chosen")
+  func yours() throws {
+    for isOpen in [false, true] {
+      let found = toolbar(.draw, yoursIsOpen: isOpen)
+      let yours = try #require(found.first { $0.label == "Yours" })
+      #expect(yours.role == "AXCheckBox" && yours.value == (isOpen ? "on" : "off"), "\(yours)")
+      #expect(found.filter(\.isSelected).map(\.label).contains("Draw"))
+    }
+  }
+
+  @Test("The options for signing say what is in them")
   func signing() throws {
     let stroke = InkStroke(points: [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 60, y: 20, width: 2)])
-    func tray(_ signature: [InkStroke]?) -> some View {
-      Tray(chosen: .sign, styled: .sign, options: .constant(ToolOptions()), signature: signature) { _ in }.fixedSize()
-    }
-    let kept = elements(of: tray([stroke]))
-    expectNames(kept, atLeast: 5 + 1)
+    let kept = toolbar(.sign, signature: [stroke])
+    expectNames(kept, atLeast: 14 + 1)
     #expect(kept.contains { $0.label == "Your signature" } && kept.contains { $0.label == "Another…" })
-    #expect(elements(of: tray(nil)).contains { $0.label == "Draw your name…" })
+    #expect(toolbar(.sign).contains { $0.label == "Draw your name…" })
   }
 
   @Test("A card names everything on it, says what it means, what is on and what can't be done now")
@@ -196,33 +229,36 @@ struct AccessibilityTests {
     var options = ToolOptions()
     (options.text.alignment, options.text.ground) = (.centre, .yellow)
     (options.draw.shape, options.draw.isDashed, options.draw.fill) = (.star, true, .white)
-    func strip(_ tool: TrayTool) -> [Element] {
-      elements(of: Tray(chosen: tool, options: .constant(options)) { _ in }.fixedSize())
-    }
-    let text = strip(.text)
+    let text = toolbar(.text, options)
     #expect(text.contains { $0.label == "Alignment" && $0.value == "Centre" })
     #expect(text.contains { $0.label == "Background" && $0.value == "Yellow" })
     #expect(text.contains { $0.label == "Font" && $0.value == "System" })
-    let draw = strip(.draw)
-    #expect(draw.contains { $0.label == "More shapes" && $0.value == "Star" })
-    #expect(draw.contains { $0.label == "Dashes and fill" && $0.value == "Dashed line, Filled white" && $0.isEnabled })
-    options.draw.shape = .pen
-    let pen = strip(.draw)
-    #expect(pen.contains { $0.label == "Dashes and fill" && $0.value.isEmpty && !$0.isEnabled })
+    let shapes = toolbar(.shapes, options)
+    #expect(shapes.contains { $0.label == "Star" && $0.isSelected })
+    #expect(shapes.contains { $0.label == "Dashes and fill" && $0.value == "Dashed line, Filled white" })
+    #expect(!toolbar(.draw, options).contains { $0.label == "Dashes and fill" }, "the pen has no use for it")
   }
 
-  @Test("Nothing in the strip moves when another shape is chosen")
-  func shapesStay() {
-    func places(_ shape: DrawShape) -> [String: CGFloat] {
+  @Test("No tool moves when another one is chosen, and nothing in the options when another shape is")
+  func toolsStay() {
+    func places(_ found: [Element], _ names: [String]) -> [String: CGFloat] {
+      let buttons = found.filter { $0.role == "AXButton" && names.contains($0.label) }
+      return Dictionary(buttons.map { ($0.label, $0.frame.midX) }, uniquingKeysWith: { first, _ in first })
+    }
+    let names = ToolbarTool.allCases.map(\.name)
+    let before = places(toolbar(.select), names)
+    #expect(before.count == 14)
+    for tool in [ToolbarTool.fill, .highlight, .findPrivate] {
+      #expect(places(toolbar(tool), names) == before, "\(tool)")
+    }
+    let inside = DrawShape.shapes.map(\.name) + LineWidth.allCases.map(\.name) + Swatch.standard.map(\.name)
+    func shape(_ shape: DrawShape) -> [String: CGFloat] {
       var options = ToolOptions()
       options.draw.shape = shape
-      let found = elements(of: Tray(chosen: .draw, options: .constant(options)) { _ in }.fixedSize())
-      let buttons = found.filter { $0.role == "AXButton" }
-      return Dictionary(buttons.map { ($0.label, $0.frame.minX) }, uniquingKeysWith: { first, _ in first })
+      return places(toolbar(.shapes, options), inside)
     }
-    let pen = places(.pen)
-    #expect(pen.count >= 5 + 6 + 3 + 1 + 3 && pen.values.contains { $0 != 0 })
-    for shape in DrawShape.allCases { #expect(places(shape) == pen, "\(shape)") }
+    #expect(shape(.arrow).count == 7 + 3 + 3)
+    for other in DrawShape.shapes { #expect(shape(other) == shape(.arrow), "\(other)") }
   }
 
   @Test("Every button of a note says what it does, and for which blank")

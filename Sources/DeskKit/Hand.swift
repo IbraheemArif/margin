@@ -10,6 +10,8 @@ import MarginUI
 /// person couldn't reach.
 @MainActor
 public final class Hand {
+  /// A window in which the paper has 848 points of height, whatever stands over it.
+  public static let usualSize = CGSize(width: 1440, height: 1002)
   public let controller: DocumentWindowController
   public var window: NSWindow { unsafeWindow }
   /// What was copied, apart from what the person at this Mac has copied.
@@ -23,12 +25,12 @@ public final class Hand {
   private let unsafeWindow: NSWindow
   private var time = ProcessInfo.processInfo.systemUptime
 
-  public convenience init(_ windows: Windows, size: CGSize = Measure.openingWindow) {
+  public convenience init(_ windows: Windows, size: CGSize = Hand.usualSize) {
     self.init(windows.make(), size: size)
   }
 
   /// Takes over a window that the app has made by itself and not shown yet.
-  public init(_ controller: DocumentWindowController, size: CGSize = Measure.openingWindow) {
+  public init(_ controller: DocumentWindowController, size: CGSize = Hand.usualSize) {
     self.controller = controller
     // What a test opens or closes isn't remembered by anything else.
     Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
@@ -69,7 +71,7 @@ public final class Hand {
   }
 
   public convenience init(
-    engines: Engines = .standIns(), size: CGSize = Measure.openingWindow
+    engines: Engines = .standIns(), size: CGSize = Hand.usualSize
   ) {
     let person = Person(engines.keeper)
     self.init(Windows(engines: engines, person: person), size: size)
@@ -91,6 +93,12 @@ public final class Hand {
   public var desk: DeskController {
     guard let desk = controller.desk else { fatalError("No document is open.") }
     return desk
+  }
+
+  /// Where the paper begins, under the title bar and the toolbar.
+  public var underBar: CGFloat {
+    guard let frame = desk.scrollView.superview.map({ $0.convert($0.bounds, to: nil) }) else { return 0 }
+    return window.frame.height - frame.maxY
   }
 
   // MARK: Waiting

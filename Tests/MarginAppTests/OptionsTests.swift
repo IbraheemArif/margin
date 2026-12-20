@@ -6,7 +6,7 @@ import Testing
 
 @testable import MarginApp
 
-/// The strip above the tray. It is about the marks that are selected, or else about the tool.
+/// The options in the toolbar. They are about the marks that are selected, or else about the tool.
 extension WindowTests {
   private static func arrow(_ y: CGFloat = 500) -> Mark {
     Mark(
@@ -46,7 +46,7 @@ extension WindowTests {
       #expect(desk.marks()[0].ink == .blue)
 
       desk.hand.command("c")
-      desk.hand.command("1")
+      desk.hand.command("7")
       desk.set { $0.draw.shape = .highlighter }
       desk.hand.command("v")
       #expect(desk.model.swatches == Swatch.standard)
@@ -66,7 +66,7 @@ extension WindowTests {
       desk.model.select(marks[0].id)
       #expect(desk.model.styledTool == .draw && desk.model.shownOptions == [.width, .colour])
       desk.hand.settle(0.5)
-      #expect(desk.hand.frame(of: "Thick") != nil)
+      #expect(desk.hand.frame(of: "Thick") != nil && desk.hand.frame(of: "Dashes and fill") != nil)
       #expect(desk.hand.frame(of: "Box") == nil, "it wouldn't become one")
       desk.model.select(marks[1].id)
       #expect(desk.model.shownOptions == [.colour] && desk.model.swatches == Swatch.forHighlighter)

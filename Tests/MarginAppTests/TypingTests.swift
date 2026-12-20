@@ -328,9 +328,11 @@ extension WindowTests {
   @Test("Whoever scrolls away while typing stays there until the next letter")
   func lookingElsewhere() async throws {
     try await Desk.work(.form) { desk in
+      desk.desk.setZoom(1.5)
+      desk.hand.waitUntilSharp()
       desk.hand.click(desk.hand.onPage(0, 150, 115))
       desk.hand.type("Nor")
-      desk.hand.scroll(230)
+      desk.hand.scroll(330)
       desk.hand.settle(0.2)
       let away = desk.desk.scrolledTo.y
       #expect(away > 150)

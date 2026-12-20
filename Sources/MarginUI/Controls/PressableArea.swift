@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Where a view that lies over something else answers to the pointer, measured in the coordinate space `space`.
 ///
-/// The tray, the margin and messages lie over the pages and cover only a part of the room they are given. An AppKit
+/// The margin, messages and what stands in the bars cover only a part of the room they are given. An AppKit
 /// window can't tell which part, so they say it.
 public struct PressableAreas: PreferenceKey {
   /// Whoever lays the view over something gives this name to the space it is in.

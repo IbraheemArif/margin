@@ -21,7 +21,7 @@ public struct PageLabels: Equatable, Sendable {
   }
 }
 
-/// Takes the place of the tray while page numbers or a watermark are chosen.
+/// Takes the place of the options while page numbers or a watermark are chosen.
 public struct LabelsBar: View {
   @Binding private var labels: PageLabels
   private let pages: Int
@@ -61,15 +61,12 @@ public struct LabelsBar: View {
           .onExitCommand(perform: onCancel)
           .onAppear { isFocused = true }
       }
-      MarginButton(words.all(pages), kind: .cream) { onPut(true) }.disabled(!labels.saysSomething)
+      MarginButton(words.all(pages), kind: .raised) { onPut(true) }.disabled(!labels.saysSomething)
       if labels.kind == .watermark, pages > 1 {
         MarginButton(words.one, kind: .outlineOnGreen) { onPut(false) }.disabled(!labels.saysSomething)
       }
       MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
     }
-    .padding(Measure.panelPadding)
-    .background { TrayPlate(corner: Corner.panel) }
-    .answersToPointer()
     .accessibilityElement(children: .contain)
     .accessibilityLabel(labels.kind == .numbers ? words.numbers : words.watermark)
   }

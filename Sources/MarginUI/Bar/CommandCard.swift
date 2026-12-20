@@ -5,22 +5,6 @@ public enum PagesView: CaseIterable, Sendable {
   case single, one, double, all, dark
 }
 
-/// The words in the bar that open a card with everything there is to do of one kind.
-public enum BarCard: String, CaseIterable, Identifiable, Sendable {
-  case pages, view, document
-
-  public var id: Self { self }
-
-  public var name: String {
-    let words = Words.current.cards
-    return switch self {
-    case .pages: words.pages
-    case .view: words.view
-    case .document: words.document
-    }
-  }
-}
-
 /// Something that can be done, with a few words on what that means.
 public struct CardItem: Identifiable, Equatable, Sendable {
   public var id: String
@@ -34,16 +18,14 @@ public struct CardItem: Identifiable, Equatable, Sendable {
   public var key: String?
   public var isOn: Bool
   public var isEnabled: Bool
-  /// The card stays open, because it is often done again at once.
-  public var isRepeated: Bool
 
   public init(
     id: String, symbol: String, art: IconArt? = nil, title: String, detail: String? = nil, key: String? = nil,
-    isOn: Bool = false, isEnabled: Bool = true, isRepeated: Bool = false
+    isOn: Bool = false, isEnabled: Bool = true
   ) {
     self.art = art
     (self.id, self.symbol, self.title, self.detail, self.key) = (id, symbol, title, detail, key)
-    (self.isOn, self.isEnabled, self.isRepeated) = (isOn, isEnabled, isRepeated)
+    (self.isOn, self.isEnabled) = (isOn, isEnabled)
   }
 }
 
@@ -221,8 +203,7 @@ private struct CardRow: View {
     if let art = item.art {
       Icon(art, size: 20)
     } else {
-      // Three digits side by side are as wide as two symbols.
-      Image(systemName: item.symbol).font(.system(size: item.symbol == "textformat.123" ? 10 : 14))
+      Image(systemName: item.symbol).font(.system(size: 14))
     }
   }
 }
@@ -325,55 +306,5 @@ private struct LayoutTile: View {
     RoundedRectangle.rounded(1.5)
       .fill(Palette.cream.opacity(item.isOn ? 0.95 : 0.6).color)
       .frame(width: width, height: height)
-  }
-}
-
-/// The words in the bar.
-struct CardWords: View {
-  let open: BarCard?
-  /// - Parameter middle: Of the word, from the left of the window.
-  let onOpen: (BarCard, _ middle: CGFloat) -> Void
-  let onPlace: (BarCard, _ middle: CGFloat) -> Void
-  @Themed private var theme
-
-  var body: some View {
-    HStack(spacing: 2) {
-      ForEach(BarCard.allCases) { card in CardWord(card: card, open: open, onOpen: onOpen, onPlace: onPlace) }
-    }
-    .fixedSize()
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Words.current.cards.all)
-  }
-}
-
-private struct CardWord: View {
-  let card: BarCard
-  let open: BarCard?
-  let onOpen: (BarCard, CGFloat) -> Void
-  let onPlace: (BarCard, CGFloat) -> Void
-  @Themed private var theme
-  @State private var middle: CGFloat = 0
-
-  var body: some View {
-    QuietButton(name: card.name, help: card.name, size: CGSize(width: 40, height: 30), isOn: open == card) {
-      onOpen(card, middle)
-    } label: {
-      Text(card.name)
-        .font(theme.font(.tool))
-        .foregroundStyle((open == card ? theme.text : theme.soft).color)
-        .fixedSize()
-        .padding(.horizontal, 12)
-    }
-    .fixedSize()
-    // While one is open, the others open when the pointer comes to them, as in a menu bar.
-    .onHover { if $0, let open, open != card { onOpen(card, middle) } }
-    .background {
-      GeometryReader { room in
-        Color.clear
-          .onAppear { middle = room.frame(in: .global).midX }
-          .onChange(of: room.frame(in: .global).midX) { middle = $1 }
-      }
-    }
-    .onChange(of: middle) { onPlace(card, $1) }
   }
 }

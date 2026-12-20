@@ -101,7 +101,7 @@ public struct MessageStrip: View {
     }
     .fixedSize()
     .padding(EdgeInsets(top: 10, leading: 18, bottom: 10, trailing: 9))
-    .frame(minHeight: Measure.tray)
+    .frame(minHeight: Measure.message)
     .background { TrayPlate() }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)

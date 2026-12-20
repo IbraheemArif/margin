@@ -2,7 +2,8 @@ import CoreGraphics
 
 /// The pictures on the controls, drawn on a 24 by 24 square.
 public enum IconArt: String, CaseIterable, Sendable {
-  case draw, text, fill, sign, blackOut
+  case select, fill, text, sign, date, yours, note, shapes, stamp, editText, whiteOut, blackOut, findPrivate
+  case undo, redo, print, pagesSide, marginSide
   case find, magnifier, previous, next, close, plus, minus, done
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
@@ -17,8 +18,6 @@ public enum IconArt: String, CaseIterable, Sendable {
     var width: CGFloat = IconArt.lineWidth
     var isCutSquare = false
     var opacity = 1.0
-    /// Drawn in pencil red when the tool is chosen.
-    var isMark = false
   }
 
   static let side: CGFloat = 24
@@ -26,12 +25,49 @@ public enum IconArt: String, CaseIterable, Sendable {
 
   var lines: [Line] {
     switch self {
-    case .draw:
+    case .select: [Line(data: ["m6 3.5 12.5 8.7-5.7 1.1 3.2 6-2.3 1.2-3.2-6.1-4.1 4z"])]
+    case .date:
+      [
+        Line(data: ["M4 10h16M8.5 3v4.5M15.5 3v4.5"], rect: CGRect(x: 4, y: 5.5, width: 16, height: 15)),
+        Line(data: ["M8 14.6h.01M12 14.6h.01M16 14.6h.01"]),
+      ]
+    // A card with somebody on it, and a few lines about them.
+    case .yours:
       [
         Line(
-          data: ["m21.4 20.6-6.6-5M14.6 19l.2-3.4 3.4.2"], ellipse: CGRect(x: 2.6, y: 3.9, width: 14, height: 13.4),
-          isMark: true)
+          data: ["M5.9 15.8c.3-1.7 1.4-2.6 2.9-2.6s2.6.9 2.9 2.6M14.6 10h3.4M14.6 14h3.4"],
+          rect: CGRect(x: 3, y: 5, width: 18, height: 14)),
+        Line(ellipse: CGRect(x: 7, y: 7.6, width: 3.6, height: 3.6)),
       ]
+    case .note: [Line(data: ["M5 4.5h14v11l-4 4H5zM15 19.5v-4h4M8.5 9h7M8.5 12.5h4"])]
+    case .shapes:
+      [
+        Line(
+          ellipse: CGRect(x: 10.5, y: 3.5, width: 10, height: 10), rect: CGRect(x: 3.5, y: 9.5, width: 11, height: 10.5)
+        )
+      ]
+    case .stamp:
+      [
+        Line(data: [
+          "M9.5 13c.6-2.6-1.5-4-1.5-6.2C8 4.6 9.8 2.8 12 2.8s4 1.8 4 4C16 9 13.9 10.4 14.5 13M5 13h14v4H5zM5.5 20.5h13"
+        ])
+      ]
+    case .editText:
+      [Line(data: ["M4 6.5V4.5h11v2M9.5 4.5v11M7.5 15.5h4M13.5 19.5l.8-3 5.2-5.2 2.2 2.2-5.2 5.2z"])]
+    case .whiteOut: [Line(data: ["m8.5 19.5-5-5L14 4l6 6-9.5 9.5zM9 9l6 6M8.5 19.5h11"])]
+    case .findPrivate:
+      [
+        Line(
+          data: ["M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 16.5c.7-2 2.2-3 4-3s3.3 1 4 3"],
+          ellipse: CGRect(x: 9.7, y: 8.2, width: 4.6, height: 4.6))
+      ]
+    case .undo: [Line(data: ["M8 5 3.5 9.5 8 14M4 9.5h10c3 0 5.5 2.5 5.5 5.5s-2.5 5.5-5.5 5.5h-3"])]
+    case .redo: [Line(data: ["m16 5 4.5 4.5L16 14M20 9.5H10C7 9.5 4.5 12 4.5 15S7 20.5 10 20.5h3"])]
+    case .print: [Line(data: ["M7 8.5V4h10v4.5M7 16.5H4v-8h16v8h-3M7 13.5h10V20H7z"])]
+    case .pagesSide:
+      [Line(data: ["M9.5 5v14M5.9 8.5h1.4M5.9 11.5h1.4"], rect: CGRect(x: 3.5, y: 5, width: 17, height: 14))]
+    case .marginSide:
+      [Line(data: ["M13.5 5v14M16 9h2M16 12h2"], rect: CGRect(x: 3.5, y: 5, width: 17, height: 14))]
     case .text: [Line(data: ["M5 7.2V4.8h14v2.4M12 4.8v14.4M9.2 19.2h5.6"])]
     case .fill: [Line(data: ["M3.5 18.6h17M3.5 5.4h6M6 10.4h1.6M12.4 14.6l7-9.2 1.8 1.4-7 9.2-2.4 1z"])]
     case .sign:
@@ -71,7 +107,7 @@ public enum IconArt: String, CaseIterable, Sendable {
     case .minus: [Line(data: ["M5.4 12h13.2"])]
     case .done: [Line(data: ["m4.6 12.8 4.8 5 10-11.4"])]
     case .pen: [Line(data: ["M4 20c3-8 5-12 7-11s-3 7 0 7 4-8 9-11"])]
-    case .highlighter: [Line(data: ["M4 12h16"], width: 7, isCutSquare: true, opacity: 0.55)]
+    case .highlighter: [Line(data: ["m13.5 4.5 6 6-8 8H7l-2-2V14zM10 8l6 6M4 21h7"])]
     case .arrow: [Line(data: ["M4 19 20 6M11 5.4 20 6l-1.6 8.6"])]
     case .box: [Line(rect: CGRect(x: 4, y: 6, width: 16, height: 12))]
     case .circle: [Line(ellipse: CGRect(x: 3.4, y: 5.6, width: 17.2, height: 12.8))]

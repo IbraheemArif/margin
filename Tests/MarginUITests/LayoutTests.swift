@@ -199,17 +199,14 @@ struct LayoutTests {
   @Test("The menus are in title case, and everything in the window is in sentence case")
   func cases() {
     let words = Words.english
-    let items = [
-      "left", "right", "crop", "straighten", "hold", "delete", "insert", "blank", "numbers", "watermark", "lens",
-      "dark", "width", "contents", "notes", "save", "print", "split", "join", "private", "compare", "note", "forget",
-    ]
+    let items = ["lens", "dark", "width", "contents", "notes", "goTo"]
     let inWindow =
-      items.compactMap(words.cards.titles) + [
-        words.cards.sort, words.hiding.find, words.hiding.hide(2), words.splitting.splitAnyway, words.labels.numbers,
+      items.compactMap(words.cards.titles) + ToolbarTool.allCases.map(words.tray.names) + [
+        words.look.save, words.hiding.hide(2), words.splitting.splitAnyway, words.labels.numbers,
         words.index.addBookmark, words.index.removeBookmark, words.pages.blank, words.pages.fromFile,
         words.margin.editDetails, words.tray.moreFonts,
       ]
-    #expect(inWindow.count == items.count + 11)
+    #expect(inWindow.count == items.count + 14 + 10)
     for title in inWindow { #expect(title.dropFirst().allSatisfy { !$0.isUppercase }, "\(title)") }
     let menus = words.menus
     #expect(
@@ -227,10 +224,38 @@ struct LayoutTests {
     #expect(ForgetRequest.document(name: "Statement").goes.count == 3)
   }
 
-  @Test("Each tool has its own letter", arguments: zip(TrayTool.allCases, ["d", "t", "f", "s", "b"]))
-  func letters(tool: TrayTool, key: String) {
-    #expect(String(tool.key) == key)
-    #expect(TrayTool(key: Character(key.uppercased())) == tool)
+  @Test("The letters of the tools are their own, and those without one say so")
+  func letters() {
+    let keys = ToolbarTool.allCases.compactMap { tool in tool.key.map { (tool, $0) } }
+    #expect(String(keys.map(\.1)) == "vftshndewb")
+    for (tool, key) in keys { #expect(ToolbarTool(key: Character(key.uppercased())) == tool) }
+    #expect(ToolbarTool(key: "x") == nil)
+  }
+
+  @Test("The toolbar has all tools in the order of the work, with the saved things beside what needs them")
+  func places() {
+    #expect(ToolbarPlace.all.count == 15 && Set(ToolbarPlace.all).count == 15)
+    #expect(ToolbarPlace.all.filter { $0 != .yours } == ToolbarTool.allCases.map(ToolbarPlace.tool))
+    #expect(ToolbarPlace.groups[1].last == .yours)
+    #expect(ToolbarPlace.tool(.date).next(1) == .yours && ToolbarPlace.yours.next(1) == .tool(.highlight))
+    #expect(ToolbarPlace.tool(.select).next(-1) == .tool(.select), "it ends there")
+    #expect(ToolbarPlace.tool(.fill).next(99) == .tool(.findPrivate))
+  }
+
+  @MainActor
+  @Test("The toolbar is as high as the window says, and the options are beside the tools where both fit")
+  func toolbarMeasure() {
+    let small = ToolbarMeasure(window: Measure.smallestWindow)
+    let usual = ToolbarMeasure(window: Measure.openingWindow)
+    let large = ToolbarMeasure(window: CGSize(width: 2505, height: 1303))
+    #expect(small.hasOwnRow && usual.hasOwnRow && !large.hasOwnRow)
+    #expect(small.optionHeight == 40 && usual.height == small.height && large.optionHeight == 0)
+    // The names stay as large as they are, and only the space round them goes.
+    #expect(small.fontSize == 11.5 && usual.fontSize == 11.5 && large.fontSize == 12.5)
+    #expect(small.padding < usual.padding && usual.padding == 7)
+    #expect(usual.icon == 21 && large.icon == 24)
+    let bigger = ToolbarMeasure(window: Measure.openingWindow, textScale: 1.45)
+    #expect(bigger.fontSize > 16 && bigger.height > usual.height)
   }
 
   @MainActor

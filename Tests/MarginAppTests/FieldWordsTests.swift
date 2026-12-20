@@ -137,7 +137,7 @@ extension WindowTests {
       engines.pages = HalfBlind(reader: engines.pages, blindOn: 500)
       let paper = try #require(PDFDocument(data: Papers.agreement()))
       paper.page(at: 1)?.setBounds(CGRect(x: 0, y: 0, width: 500, height: 700), for: .mediaBox)
-      let hand = Hand(engines: engines, size: Measure.openingWindow)
+      let hand = Hand(engines: engines, size: Hand.usualSize)
       defer { hand.close() }
       #expect(hand.open(try files.add(try #require(paper.dataRepresentation()), named: "Half.pdf")))
       hand.model.beginHiding()

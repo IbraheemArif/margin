@@ -38,7 +38,7 @@ extension WindowTests {
       @MainActor func isUnderPointer() -> Bool {
         let place = CGPoint(x: lens.layer.position.x - desk.origin.x, y: lens.layer.position.y - desk.origin.y)
         return !lens.layer.isHidden
-          && place.isNear(CGPoint(x: pointer.x - Measure.strip, y: pointer.y - Measure.bar), within: 1)
+          && place.isNear(CGPoint(x: pointer.x - Measure.strip, y: pointer.y - hand.underBar), within: 1)
       }
       #expect(isUnderPointer())
       let before = lens.area
@@ -108,17 +108,17 @@ extension WindowTests {
     }
   }
 
-  @Test("A card stays under its word when the window gets another size")
-  func cardFollowsItsWord() async throws {
+  @Test("A card stays under its sign when the window gets another size")
+  func cardFollowsItsSign() async throws {
     try await Desk.work(.agreement) { desk in
       let hand = desk.hand
       hand.press("View")
       hand.settle(0.3)
       hand.window.setContentSize(CGSize(width: 1000, height: 700))
       hand.settle(0.4)
-      let word = try #require(hand.frame(of: "View"))
+      let sign = try #require(hand.frame(of: "View"))
       let card = try #require(hand.controller.state.card)
-      #expect(abs(card.middle - word.midX) < 1)
+      #expect(abs(card - sign.midX) < 1)
     }
   }
 
@@ -168,7 +168,7 @@ extension WindowTests {
       #expect(model.indexTab == .contents)
       hand.press(.escape)
       leaves("a size") { hand.command("+") }
-      leaves("a tool") { hand.command("1") }
+      leaves("a tool") { hand.command("7") }
       #expect(model.tool == .draw)
       hand.press(.escape)
       leaves("Page Numbers") { hand.choose(Words.current.menus.pageNumbers) }

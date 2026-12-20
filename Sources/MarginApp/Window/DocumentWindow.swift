@@ -51,6 +51,7 @@ public final class DocumentWindow: NSWindow {
   public override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
     let isDone = super.makeFirstResponder(responder)
     if controller?.stage?.isAmongPages == true { controller?.model?.letGoOnPaper() }
+    controller?.showSteps()
     return isDone
   }
 
@@ -58,6 +59,7 @@ public final class DocumentWindow: NSWindow {
   private(set) var isPressing = false
 
   public override func sendEvent(_ event: NSEvent) {
+    defer { if [.keyDown, .leftMouseDown, .leftMouseUp].contains(event.type) { controller?.showSteps() } }
     follow(event)
     if onlyHurries(event) || isLeftOver(event) || isForCard(event) { return }
     if let model = controller?.model, model.isWalking {
@@ -245,13 +247,20 @@ public final class DocumentWindow: NSWindow {
   }
 
   @objc func undo(_ sender: Any?) {
-    if let field { return field.undoManager?.undo() ?? () }
+    if let field { return step(in: field) { $0.undo() } }
     // What is being done just now is the last thing, and all of it is taken back.
     if controller?.desk?.callOffDrag() != true { controller?.model?.undo() }
   }
 
   @objc func redo(_ sender: Any?) {
-    if let field { field.undoManager?.redo() } else { controller?.model?.redo() }
+    if let field { step(in: field) { $0.redo() } } else { controller?.model?.redo() }
+  }
+
+  /// The field has to hear of it, or what is looked for would be another word than the one that stands there.
+  private func step(in field: NSTextView, _ step: (UndoManager) -> Void) {
+    guard let manager = field.undoManager else { return }
+    step(manager)
+    field.didChangeText()
   }
 
   public override func validateMenuItem(_ item: NSMenuItem) -> Bool {
@@ -280,10 +289,10 @@ extension NSEvent {
   }
 }
 
-/// Something in the window that a person sees as one thing: the paper, the margin, the tray, a sheet.
+/// Something in the window that a person sees as one thing: the paper, the margin, the toolbar, a sheet.
 protocol WindowPart: NSView {}
 
-/// The part of the bar where the window can be taken hold of.
+/// Where the window can be taken hold of: the bar and the toolbar, beside what can be pressed in them.
 final class BarHandle: NSView, WindowPart {
   override func mouseDown(with event: NSEvent) {
     if event.clickCount == 2 {

@@ -106,7 +106,7 @@ extension WindowTests {
   @Test("The key for the small pages leads to them, and the arrows work there at once")
   func arrowsAfterChoosePages() async throws {
     try await Desk.report(4) { desk in
-      desk.hand.command("p", .option)
+      desk.hand.command("p", .control)
       desk.hand.settle(0.1)
       desk.hand.press(.down)
       desk.hand.wait { !desk.desk.isMoving }
@@ -122,7 +122,8 @@ extension WindowTests {
       #expect(hand.frame(of: "Draw") != nil)
       model.gridIsOpen = true
       hand.settle(0.4)
-      #expect(hand.frame(of: "Draw") == nil && hand.frame(of: "Yours") == nil && hand.frame(of: "Find") != nil)
+      #expect(hand.frame(of: "Add pages") == nil, "only what lies over them")
+      #expect(hand.frame(of: "Draw") != nil && hand.frame(of: "Find") != nil)
       #expect(hand.perform("Choose", on: "Page 3") && model.selectedPages == [pages[2]])
       #expect(hand.perform("Move down", on: "Page 1"))
       #expect(desk.pages.map(\.id) == [pages[1], pages[0]] + pages[2...])

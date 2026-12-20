@@ -153,7 +153,7 @@ extension WindowTests {
   @Test("Closing the box that Sign opened puts Sign down, so it doesn't come back at each click")
   func cancellingTheFirst() async throws {
     try await Desk.work(.agreement) { desk in
-      desk.hand.command("4")
+      desk.hand.command("3")
       #expect(desk.model.sheet == .signature(nil))
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Cancel"))

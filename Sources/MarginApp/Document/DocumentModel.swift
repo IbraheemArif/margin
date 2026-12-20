@@ -6,7 +6,7 @@ import PrivateStore
 
 /// A document being worked on: the one place that says what is so.
 ///
-/// The desk, the margin, the pages at the left, the tray and the menus all show this and ask it for
+/// The desk, the margin, the pages at the left, the toolbar and the menus all show this and ask it for
 /// changes. None of them keeps anything of its own that could disagree with it.
 @MainActor
 @Observable
@@ -20,11 +20,17 @@ public final class DocumentModel {
 
   // MARK: In hand
 
-  public internal(set) var tool: TrayTool?
-  /// What the tools draw, write and cover with. `options` is what the strip above the tray shows.
+  public internal(set) var tool: HandTool?
+  /// What the tools draw, write and cover with. `options` is what the toolbar shows.
   public internal(set) var inHand = ToolOptions()
-  /// The ink of the highlighter while something else is drawn with, and the other way round.
-  @ObservationIgnored var otherInk = DrawOptions(shape: .highlighter, colour: .yellow)
+  /// What the pen, the highlighter and the shapes were like when each was in hand last.
+  @ObservationIgnored var otherInks: [DrawShape.Kind: DrawOptions] = [
+    .highlighter: DrawOptions(shape: .highlighter, colour: .yellow), .shape: DrawOptions(shape: .box),
+  ]
+  /// Whether the colour that isn't in hand covers words or areas. White out begins with areas.
+  @ObservationIgnored var otherCovering = BlackOutMode.area
+  /// The stamp that was taken last.
+  var stampWord: String?
   public internal(set) var selectedMarks: Set<Mark.ID> = []
   /// Words on the pages themselves. Either they are selected or marks are.
   public internal(set) var wordSelection: WordSelection?
@@ -125,7 +131,7 @@ public final class DocumentModel {
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
-  @ObservationIgnored var toolBeforeCarrying: TrayTool?
+  @ObservationIgnored var toolBeforeCarrying: HandTool?
   /// All pages are shown at a glance, over everything else.
   public internal(set) var gridIsOpen = false {
     didSet { if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) } }
@@ -381,30 +387,18 @@ public final class DocumentModel {
 
   // MARK: Tools
 
-  public func choose(_ tool: TrayTool?) {
+  /// - Parameter opensPad: Whether Sign asks for a signature if there is none.
+  public func choose(_ tool: HandTool?, opensPad: Bool = true) {
     endCropping()
+    endHiding()
     labels = nil
     take(tool)
     guard tool == .sign else { return }
     // A signature has to exist before it can be put anywhere.
-    if person.signatures.isEmpty { sheet = .signature(nil) } else { sayHowToSign() }
+    if opensPad, person.signatures.isEmpty { sheet = .signature(nil) } else { sayHowToSign() }
   }
 
-  /// A letter picks up its tool, unless it may be meant for something else. Returns false if it does
-  /// nothing.
-  func choose(letter: Character) -> Bool {
-    if letter.lowercased() == "n", typing == nil, hasSelectedWords {
-      remarkOnSelectedWords()
-      return true
-    }
-    guard let tool = TrayTool(key: letter), typing == nil, activeBlank == nil, !hasSelection
-    else { return false }
-    take(tool)
-    if tool == .sign { sayHowToSign() }
-    return true
-  }
-
-  private func take(_ tool: TrayTool?) {
+  private func take(_ tool: HandTool?) {
     if tool != nil { leaveGrid() }
     endTyping()
     self.tool = tool
@@ -414,19 +408,23 @@ public final class DocumentModel {
     switch tool {
     // Words that are selected wait for the highlighter, which may only be chosen next.
     case .draw: if inHand.draw.shape == .highlighter { useOnSelectedWords() }
-    case .blackOut: useOnSelectedWords()
-    case .text, .fill, .sign: wordSelection = nil
+    case .blackOut, .editText: useOnSelectedWords()
+    case .text, .fill, .sign, .note: wordSelection = nil
     case nil: break
     }
     if tool != .sign { unsayHowToSign() }
     desk?.handChanged()
   }
 
-  /// The highlighter and Black out take the words that were selected before they were picked up. But
+  /// The highlighter, Black out and Edit text take the words that were selected before they were picked up. But
   /// only if one can see which: those may have been found on another page long ago.
   func useOnSelectedWords() {
     if desk?.seesSelectedWords == false { wordSelection = nil }
-    if tool == .blackOut { blackOutSelectedWords() } else { highlightSelectedWords() }
+    switch tool {
+    case .blackOut: blackOutSelectedWords()
+    case .editText: editSelectedWords()
+    default: highlightSelectedWords()
+    }
   }
 
   /// Whether there is something that a click beside it lets go of.
@@ -588,8 +586,6 @@ public protocol DeskShowing: AnyObject {
   func sees(_ page: Page.ID) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
-  /// Keeps a place that was pressed from lying under what rises from the tray then.
-  func keepClear(_ page: Page.ID, _ area: CGRect)
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.

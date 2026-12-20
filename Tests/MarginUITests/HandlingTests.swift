@@ -11,7 +11,8 @@ struct HandlingTests {
   /// Holds what the views change, as the app would.
   @Observable
   final class Desk {
-    var tool: TrayTool?
+    var tool = ToolbarTool.select
+    var yoursIsOpen = false
     var options = ToolOptions()
     var zoom = 1.0
     var order = ["1", "2", "3", "4"]
@@ -104,23 +105,37 @@ struct HandlingTests {
     }
   }
 
-  struct TrayStage: View {
+  struct ToolbarStage: View {
     @Bindable var desk: Desk
-    var body: some View { Tray(chosen: desk.tool, options: $desk.options) { desk.tool = $0 }.fixedSize() }
+    static let window = Measure.openingWindow
+    static let measure = ToolbarMeasure(window: window)
+
+    var body: some View {
+      Toolbar(
+        Self.measure, lit: desk.tool, yoursIsOpen: desk.yoursIsOpen, hasOptions: ToolOptionsRow.isFor(desk.tool),
+        onChoose: { desk.tool = $0 }, onYours: { desk.yoursIsOpen.toggle() }
+      ) {
+        ToolOptionsRow(tool: desk.tool, options: $desk.options)
+      }
+    }
   }
 
   @Test("A click picks up a tool, and its options can be changed")
-  func tray() {
+  func toolbar() {
     let desk = Desk()
-    let stage = Stage(TrayStage(desk: desk), size: CGSize(width: 600, height: 300))
-    // The tray is 452 wide in the middle, and Draw is its first tool.
-    stage.click(CGPoint(x: 110, y: 150))
-    #expect(desk.tool == .draw)
-    // The strip above it starts with the pen and the highlighter.
-    stage.click(CGPoint(x: 105, y: 95))
-    #expect(desk.options.draw.shape == .highlighter)
-    stage.click(CGPoint(x: 490, y: 150))
-    #expect(desk.tool == .blackOut)
+    let measure = ToolbarStage.measure
+    let stage = Stage(ToolbarStage(desk: desk), size: CGSize(width: ToolbarStage.window.width, height: measure.height))
+    let middle = ToolbarMeasure.top + measure.tileHeight / 2
+    // Select is the first one, and Fill in the next one after the line.
+    let fill = measure.side + measure.leastTile + 2 * measure.groupSpace + 1 + measure.leastTile / 2
+    stage.click(CGPoint(x: fill, y: middle))
+    #expect(desk.tool == .fill)
+    // The options begin under the first tool.
+    let matches = desk.options.text.matches
+    stage.click(CGPoint(x: 50, y: measure.height - measure.optionHeight / 2))
+    #expect(desk.options.text.matches != matches)
+    stage.click(CGPoint(x: measure.side + 20, y: middle))
+    #expect(desk.tool == .select)
   }
 
   struct StripStage: View {

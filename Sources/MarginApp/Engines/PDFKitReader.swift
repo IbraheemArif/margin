@@ -14,6 +14,8 @@ public struct PDFKitReader: PageReading {
 
   public init() {}
 
+  public func isScan(_ page: Page) -> Bool { ScanWords.shared.isScan(page) }
+
   public func lean(of page: Page) -> Double? { ScanWords.shared.lean(of: page) }
 
   public func straightened(_ page: Page) async throws -> StraightPage? {

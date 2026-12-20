@@ -6,7 +6,7 @@ extension Gallery {
   func drawPieces(_ stages: Stages) throws {
     try drawControls()
     try drawBar()
-    try drawTray()
+    try drawToolbar()
     try drawPages(stages)
     try drawMargin(stages)
     try drawSheets(stages)
@@ -53,7 +53,7 @@ extension Gallery {
         Sample("\(Int(side)) points") {
           HStack(spacing: 14) {
             ForEach(IconArt.allCases.filter { $0 != .intoPage }, id: \.self) { art in
-              Icon(art, size: side, mark: side == 48 ? Palette.pencilOnGreen.color : nil)
+              Icon(art, size: side)
             }
             Icon(.intoPage, size: 31).foregroundStyle(Palette.pencilOnGreen.color)
           }
@@ -70,9 +70,7 @@ extension Gallery {
       -> some View
     {
       TitleBar(
-        document: document, find: .constant(find), zoom: .constant(1.13), onZoom: { _ in },
-        onFindStep: { _ in },
-        onSend: {}
+        document: document, window: CGSize(width: width, height: 600), find: .constant(find), zoom: .constant(1.13)
       )
       .frame(width: width)
     }
@@ -101,24 +99,26 @@ extension Gallery {
     }
   }
 
-  private func drawTray() throws {
-    let tools: [TrayTool?] = [nil, .draw, .text, .fill, .sign, .blackOut]
-    let board = ZStack {
-      Palette.paper.color
-      VStack(spacing: 74) {
-        ForEach(tools, id: \.self) { tool in
-          Tray(
-            chosen: tool,
-            options: .constant(
-              ToolOptions(draw: DrawOptions(shape: .pen, width: .thin, colour: .blue)))
-          ) { _ in }
-          .fixedSize()
+  private func drawToolbar() throws {
+    func board(_ window: CGSize, _ tools: [ToolbarTool]) -> some View {
+      let measure = ToolbarMeasure(window: window)
+      return VStack(spacing: 30) {
+        ForEach(tools) { tool in
+          Toolbar(
+            measure, lit: tool, hint: Words.current.tray.hints(tool), hasOptions: ToolOptionsRow.isFor(tool),
+            onChoose: { _ in }
+          ) {
+            ToolOptionsRow(tool: tool, options: .constant(ToolOptions()), stamp: "PAID")
+          }
         }
       }
-      .padding(.top, 30)
+      .frame(width: window.width)
     }
-    try picture("tray", size: CGSize(width: 620, height: 800)) { board }
-    try picture("tray-1x", size: CGSize(width: 620, height: 800), scale: 1) { board }
+    for window in [Measure.smallestWindow, Measure.openingWindow, CGSize(width: 2505, height: 1303)] {
+      let all = board(window, ToolbarTool.allCases)
+      let height = 14 * (ToolbarMeasure(window: window).height + 30)
+      try picture("toolbar-\(Int(window.width))", size: CGSize(width: window.width, height: height)) { all }
+    }
   }
 
   private func drawPages(_ stages: Stages) throws {

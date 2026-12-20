@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Takes the place of the tray while somebody looks at what was found to be private, before any of it is covered.
+/// Takes the place of the options while somebody looks at what was found to be private, before any of it is covered.
 public struct HidingBar: View {
   public struct Kind: Identifiable, Equatable, Sendable {
     public var kind: PrivateKind
@@ -41,29 +41,16 @@ public struct HidingBar: View {
 
   public var body: some View {
     let words = Words.current.hiding
-    VStack(alignment: .leading, spacing: 9) {
+    HStack(spacing: 8) {
       if let progress {
-        HStack(spacing: 12) {
-          Text(words.looking).font(theme.font(.tool)).foregroundStyle(theme.toolText.color)
-          ProgressLine(part: progress)
-          MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
-        }
-        .padding(.leading, 8)
+        Text(words.looking).font(theme.font(.tool)).foregroundStyle(theme.toolText.color)
+        ProgressLine(part: progress)
       } else {
-        HStack(spacing: 4) { ForEach(kinds) { kind in Chip(kind: kind) { onKind(kind.kind) } } }
-        HStack(spacing: 8) {
-          Text(words.hint).font(theme.font(.count)).foregroundStyle(theme.softOnMargin.color)
-            .fixedSize()
-          Spacer(minLength: 20)
-          MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
-          MarginButton(words.hide(covered), kind: .cream, action: onHide).disabled(covered == 0)
-        }
-        .padding(.leading, 8)
+        HStack(spacing: 2) { ForEach(kinds) { kind in Chip(kind: kind) { onKind(kind.kind) } } }
+        MarginButton(words.hide(covered), kind: .raised, action: onHide).disabled(covered == 0)
       }
+      MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
     }
-    .padding(Measure.panelPadding)
-    .background { TrayPlate(corner: Corner.panel) }
-    .answersToPointer()
     .animation(theme.animation(.hover), value: kinds)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.title)
@@ -88,12 +75,12 @@ private struct Chip: View {
     ) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         Text(name).font(theme.font(.tool))
-        // Quieter by its weight alone. Any paler, and it can't be read on the tray.
+        // Quieter by its weight alone. Any paler, and it can't be read on green.
         Text("\(kind.count)").font(theme.font(.second).monospacedDigit())
       }
       .foregroundStyle((kind.isOn ? theme.text : isLit ? theme.toolText : theme.softOnMargin).color)
       .fixedSize()
-      .padding(.horizontal, 12)
+      .padding(.horizontal, 9)
     }
     .fixedSize()
     .onHover { isHovered = $0 }

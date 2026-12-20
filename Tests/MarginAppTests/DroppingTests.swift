@@ -46,7 +46,7 @@ extension WindowTests {
       desk.hand.settle(0.6)
       desk.hand.key(String(UnicodeScalar(NSEndFunctionKey).map(Character.init) ?? " "), code: 119)
       desk.hand.settle(0.6)
-      #expect(desk.hand.hold([desk.files.invoice], over: CGPoint(x: 1150, y: 860), drops: true))
+      #expect(desk.hand.hold([desk.files.invoice], over: CGPoint(x: 1150, y: 962), drops: true))
       #expect(desk.hand.wait { desk.pages.count == 5 })
       #expect(desk.pages[4].source?.file.url.lastPathComponent == "Invoice.pdf")
     }
@@ -62,7 +62,7 @@ extension WindowTests {
       desk.hand.settle(0.4)
       #expect(desk.desk.overlay.dropLine == nil)
       let before = desk.desk.scrolledTo.y
-      for _ in 0..<6 { desk.hand.hold([desk.files.form], over: CGPoint(x: 600, y: 890)) }
+      for _ in 0..<6 { desk.hand.hold([desk.files.form], over: CGPoint(x: 600, y: 992)) }
       #expect(desk.desk.scrolledTo.y > before)
     }
   }

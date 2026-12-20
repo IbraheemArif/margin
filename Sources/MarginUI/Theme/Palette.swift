@@ -1,6 +1,6 @@
 /// Every colour in the design, by name. Views ask `Theme` for a colour instead, so Increase Contrast is respected.
 public enum Palette {
-  // The greens, from the desk up to the tray.
+  // The greens, from the desk up to what lies over the window.
   public static let desk = Tint(0x182F25)
   public static let deskLit = Tint(0x234636)
   public static let bar = Tint(0x1A3328)
@@ -9,6 +9,10 @@ public enum Palette {
   public static let margin = Tint(0x2B5544)
   public static let marginLit = Tint(0x31604E)
   public static let tray = Tint(0x315B4A)
+
+  /// What the tool in hand lies on, from its top to its foot.
+  public static let plate = Tint(0x41735C)
+  public static let plateFoot = Tint(0x35604C)
 
   // Words on green.
   public static let text = Tint(0xF3F5EA)

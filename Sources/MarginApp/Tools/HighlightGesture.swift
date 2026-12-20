@@ -10,11 +10,15 @@ final class HighlightGesture: PointerGesture {
   private let text: PrintedText
   /// The word it began on, or beside.
   private let first: Range<Int>
-  private let ink: Mark.Ink
+  private let done: ((page: Page.ID, words: Highlight)) -> Void
   private let layer = InkLayer()
   private(set) var words: Highlight?
 
-  init?(_ desk: DeskController, at start: DeskPoint) {
+  /// - Parameter done: Gets what the button was let go over.
+  init?(
+    _ desk: DeskController, at start: DeskPoint, ink: Mark.Ink,
+    then done: @escaping ((page: Page.ID, words: Highlight)) -> Void
+  ) {
     guard let text = desk.model.texts.text(on: start.page),
       let first = text.wordToMark(at: start.point, except: start.page.blackAreas)
     else { return nil }
@@ -22,7 +26,7 @@ final class HighlightGesture: PointerGesture {
     self.text = text
     self.first = first
     page = start.page
-    ink = desk.model.inHand.draw.ink
+    self.done = done
     layer.strokeColor = nil
     layer.fillColor = ink.colour
     // As strong as the mark will be.
@@ -43,7 +47,7 @@ final class HighlightGesture: PointerGesture {
 
   func end() {
     layer.removeFromSuperlayer()
-    if let words { desk.model.highlight([(page.id, words)], ink) }
+    if let words { done((page.id, words)) }
   }
 
   func cancel() { layer.removeFromSuperlayer() }

@@ -194,32 +194,34 @@ extension WindowTests {
       desk.hand.settle(0.3)
       let frame = try #require(desk.hand.window.contentView?.superview)
       @MainActor func hits(_ x: CGFloat, _ y: CGFloat) -> NSView? {
-        frame.hitTest(CGPoint(x: x, y: 900 - y))
+        frame.hitTest(CGPoint(x: x, y: Hand.usualSize.height - y))
       }
-      #expect(hits(638, 853) is OverlayHost<TrayPart>)
-      #expect(hits(380, 853) === desk.desk.view, "beside the tray is the page")
-      #expect(hits(638, 800) === desk.desk.view, "no options, so nothing is above it")
+      let draw = try #require(desk.hand.frame(of: "Draw"))
+      #expect(hits(draw.midX, draw.midY) is OverlayHost<ToolbarPart>)
+      #expect(hits(1400, draw.midY) is BarHandle, "beside the tools the window can be taken hold of")
+      #expect(hits(200, draw.maxY + 25) is BarHandle, "there are no options")
       desk.take("d")
       desk.hand.settle(0.4)
-      #expect(hits(638, 798) is OverlayHost<TrayPart>)
+      let thick = try #require(desk.hand.frame(of: "Thick"))
+      #expect(hits(thick.midX, thick.midY) is OverlayHost<ToolbarPart>)
+      #expect(hits(638, 960) === desk.desk.view, "nothing lies over the foot of the paper")
       #expect(hits(1100, 400) is OverlayHost<MarginPart>)
       #expect(hits(978, 400) === desk.desk.view, "arrows let clicks through to the paper")
       #expect(hits(400, 26) is BarHandle)
       #expect(hits(1374, 26) is OverlayHost<BarPart>)
-      #expect(hits(638, 70) === desk.desk.view, "there is no message")
+      #expect(hits(638, desk.hand.underBar + 18) === desk.desk.view, "there is no message")
     }
   }
 
-  @Test("The tray works with the pointer")
-  func tray() async throws {
+  @Test("The toolbar works with the pointer")
+  func toolbar() async throws {
     try await Desk.work(.agreement) { desk in
-      desk.hand.click(CGPoint(x: 465, y: 853))
-      #expect(desk.model.tool == .draw)
-      desk.hand.settle(0.4)
-      desk.hand.click(CGPoint(x: 526, y: 798))
-      #expect(desk.model.options.draw.shape == .box)
+      #expect(desk.hand.press("Shapes"))
+      #expect(desk.model.tool == .draw && desk.model.litTool == .shapes)
+      #expect(desk.hand.press("Circle"))
+      #expect(desk.model.options.draw.shape == .circle)
       desk.hand.settle(NSEvent.doubleClickInterval)
-      desk.hand.click(CGPoint(x: 465, y: 853))
+      #expect(desk.hand.press("Shapes"))
       #expect(desk.model.tool == nil, "a second press puts it down")
     }
   }

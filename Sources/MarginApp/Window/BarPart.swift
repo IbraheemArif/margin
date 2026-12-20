@@ -2,12 +2,13 @@ import AppKit
 import MarginUI
 import SwiftUI
 
-/// The bar, for whatever the window shows.
+/// The title bar, for whatever the window shows.
 struct BarPart: View {
   let state: WindowState
   let desk: () -> DeskController?
-  let onLens: () -> Void
-  let onCard: (BarCard, _ middle: CGFloat) -> Void
+  /// Sends what an item of the menu bar would.
+  let onCommand: (Selector) -> Void
+  let onView: (_ middle: CGFloat) -> Void
   /// The keyboard was in the bar for a moment, and can go back.
   let onTyped: () -> Void
 
@@ -18,7 +19,7 @@ struct BarPart: View {
       document: model.map {
         BarDocument(name: $0.name, status: $0.saver.standing == .kept && !$0.hasWork ? "" : $0.saver.status)
       },
-      leading: state.isFullScreen ? 20 : Measure.barLeading,
+      window: state.size, leading: state.isFullScreen ? 12 : Measure.barLeading,
       find: Binding {
         model?.find ?? FindState()
       } set: {
@@ -29,18 +30,110 @@ struct BarPart: View {
       } set: {
         desk()?.dragSize(to: $0)
       },
-      fitted: { desk()?.fitted },
-      card: state.card?.card, onCard: onCard,
-      onWord: {
-        state.words[$0] = $1
-        // It stays under its word when the window gets another size.
-        if state.card?.card == $0 { state.card?.middle = $1 }
-      },
-      hasLens: desk()?.place.hasLens ?? false, onLens: onLens, onZoom: { desk()?.show($0) },
-      onZoomDragged: { desk()?.endSizeDrag() }, onTyped: onTyped,
-      onFindStep: { model?.findStep($0) }, onSend: { model?.send(aim: .send) }
+      fitted: { desk()?.fitted }, undo: state.undo, redo: state.redo,
+      pagesAreOpen: model?.pagesAreOpen ?? true, marginIsOpen: model?.marginIsOpen ?? true,
+      cardIsOpen: state.card != nil, actions: actions
     )
     .frame(maxHeight: .infinity, alignment: .top)
+    .accessibilityHidden(state.isCovered)
+  }
+
+  private var actions: BarActions {
+    var actions = BarActions()
+    actions.undo = { onCommand(#selector(DocumentWindow.undo(_:))) }
+    actions.redo = { onCommand(#selector(DocumentWindow.redo(_:))) }
+    actions.pages = { onCommand(#selector(DocumentWindowController.switchPages(_:))) }
+    actions.margin = { onCommand(#selector(DocumentWindowController.switchMargin(_:))) }
+    actions.view = onView
+    actions.viewIsAt = {
+      state.viewIsAt = $0
+      // It stays under its sign when the window gets another size.
+      if state.card != nil { state.card = $0 }
+    }
+    actions.zoom = { desk()?.show($0) }
+    actions.zoomDragged = { desk()?.endSizeDrag() }
+    actions.typed = onTyped
+    actions.findStep = { state.model?.findStep($0) }
+    actions.print = { onCommand(#selector(DocumentWindowController.printDocument(_:))) }
+    actions.save = { onCommand(#selector(DocumentWindowController.saveCopy(_:))) }
+    actions.send = { onCommand(#selector(DocumentWindowController.sendCopy(_:))) }
+    return actions
+  }
+}
+
+/// The toolbar under it, for the document that is open.
+struct ToolbarPart: View {
+  let state: WindowState
+  @State private var press = DoublePress()
+  @Themed private var theme
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if let model = state.model, let measure = state.toolbar {
+        let told = model.toldTool
+        Toolbar(
+          measure, lit: model.litTool, yoursIsOpen: model.yoursIsOpen, hint: hint(for: model),
+          hasOptions: isAsked(model) || ToolOptionsRow.isFor(told)
+        ) { tool in
+          // A second press puts it down again, but not the second one of a double click.
+          if !press.isSecond(on: tool) { model.press(tool) }
+        } onYours: {
+          if !press.isSecond(on: ToolbarPlace.yours) { model.switchYours() }
+        } options: {
+          options(told, model)
+        }
+      }
+    }
+    .onChange(of: theme.textScale, initial: true) { state.textScale = $1 }
+    .accessibilityHidden(state.isCovered)
+  }
+
+  /// Whether the app asks something in the place of the options.
+  private func isAsked(_ model: DocumentModel) -> Bool {
+    model.cropping != nil || model.hiding != nil || model.labels != nil
+  }
+
+  private func hint(for model: DocumentModel) -> String? {
+    if model.cropping != nil || model.labels != nil || model.hiding?.progress != nil { return nil }
+    return Words.current.tray.hints(model.litTool)
+  }
+
+  @ViewBuilder private func options(_ tool: ToolbarTool, _ model: DocumentModel) -> some View {
+    if model.cropping != nil {
+      CropBar(pages: model.packet.pages.count) {
+        model.crop(isEverywhere: $0)
+      } onCancel: {
+        model.endCropping()
+      }
+    } else if let hiding = model.hiding {
+      let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.areaCount)
+      HidingBar(
+        kinds: PrivateKind.allCases.compactMap { kind in
+          counts[kind].map { HidingBar.Kind(kind, count: $0, isOn: hiding.kinds.contains(kind)) }
+        }, covered: hiding.covered.areaCount, progress: hiding.progress, onKind: { model.toggleHiding($0) },
+        onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
+    } else if let labels = model.labels {
+      LabelsBar(
+        labels: Binding {
+          labels
+        } set: {
+          model.labels = $0
+        }, pages: model.packet.pages.count
+      ) {
+        model.putLabels(isEverywhere: $0)
+      } onCancel: {
+        model.labels = nil
+      }
+    } else {
+      ToolOptionsRow(
+        tool: tool,
+        options: Binding {
+          model.options
+        } set: {
+          model.setOptions($0)
+        }, swatches: model.swatches, shown: model.shownOptions, signature: model.nextSignature,
+        stamp: model.lastStamp, onSignature: { model.askForSignature() }, onStamp: { model.takeStamp($0) })
+    }
   }
 }
 

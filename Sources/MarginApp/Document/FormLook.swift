@@ -74,9 +74,10 @@ extension DocumentModel {
     return style
   }
 
-  /// What the options over the tray say while somebody fills in a form: how the answer in hand looks.
+  /// What the options say while somebody fills in a form: how the answer in hand looks, or the next one.
   var answerOptions: TextOptions {
-    guard let place = activeBlank, let page = page(place.page), let blank = blank(at: place) else {
+    let next = activeBlank ?? allBlanks.first { $0.blank.kind != .tick && $0.blank.kind != .signature }?.place
+    guard let place = next, let page = page(place.page), let blank = blank(at: place) else {
       return TextOptions()
     }
     let there = answer(in: place)?.answer

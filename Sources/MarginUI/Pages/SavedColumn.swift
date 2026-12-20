@@ -39,7 +39,6 @@ public struct SavedColumn: View {
 
   private let things: [SavedThing]
   private let carried: SavedThing.ID?
-  private let foot: CGFloat
   private let onTake: (SavedThing.ID) -> Void
   private let onDrag: (SavedThing.ID) -> NSItemProvider
   private let onSign: () -> Void
@@ -50,17 +49,15 @@ public struct SavedColumn: View {
 
   /// - Parameters:
   ///   - carried: The one that waits for a click on the page.
-  ///   - foot: How much of the list may lie under something else. It can be scrolled out from there.
   ///   - onSign: Makes the first signature.
   ///   - onEdit: Opens everything that is saved, to add to it or to change it.
   public init(
-    things: [SavedThing], carried: SavedThing.ID? = nil, foot: CGFloat = 0, onTake: @escaping (SavedThing.ID) -> Void,
+    things: [SavedThing], carried: SavedThing.ID? = nil, onTake: @escaping (SavedThing.ID) -> Void,
     onDrag: @escaping (SavedThing.ID) -> NSItemProvider, onSign: @escaping () -> Void = {},
     onEdit: @escaping () -> Void, onClose: @escaping () -> Void = {}
   ) {
     self.things = things
     self.carried = carried
-    self.foot = foot
     self.onTake = onTake
     self.onDrag = onDrag
     self.onSign = onSign
@@ -129,7 +126,7 @@ public struct SavedColumn: View {
             }
           }
           .padding(.top, 6)
-          .padding(.bottom, 6 + foot)
+          .padding(.bottom, 6)
           .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.automatic)

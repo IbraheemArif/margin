@@ -157,7 +157,7 @@ extension WindowTests {
       let model = hand.model
       /// Returns which of them were on before.
       @MainActor func choose(_ name: String) -> Set<String> {
-        let content = hand.controller.content(of: .view)
+        let content = hand.controller.card
         let items = content.layouts + content.groups.flatMap(\.items)
         #expect(hand.press("View"))
         hand.settle(0.3)

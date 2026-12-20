@@ -26,43 +26,66 @@ struct WindowPartsTests {
     return areas.all
   }
 
-  private func tray(_ chosen: TrayTool?, styled: TrayTool?) -> some View {
-    Tray(chosen: chosen, styled: styled, options: .constant(ToolOptions())) { _ in }.fixedSize()
-  }
-
-  @Test("The tray answers on itself and on the strip above it, and nowhere else")
-  func trayAreas() {
-    let size = CGSize(width: 700, height: 240)
-    let alone = areas(of: tray(.fill, styled: nil), in: size)
-    #expect(alone.count == 1)
-    #expect(alone.first?.height == Measure.tray && alone.first?.midX == 350)
-    let withStrip = areas(of: tray(.draw, styled: .draw), in: size)
-    #expect(withStrip.count == 2)
-    #expect(withStrip.map(\.maxY).min() ?? 0 < withStrip.map(\.maxY).max() ?? 0)
-  }
-
-  @Test("A selected mark brings the options of its tool, without picking the tool up")
-  func styledTray() {
-    #expect(areas(of: tray(nil, styled: .draw), in: CGSize(width: 700, height: 240)).count == 2)
-    #expect(areas(of: tray(nil, styled: nil), in: CGSize(width: 700, height: 240)).count == 1)
-  }
-
-  @Test("For a mark the strip has only what changes it, and Sign has one of its own")
-  func partsOfTheStrip() throws {
-    func width(_ tool: TrayTool, _ shown: Set<DrawOption>, _ signature: [InkStroke]? = nil) -> CGFloat? {
-      let tray = Tray(
-        chosen: tool, styled: tool, options: .constant(ToolOptions()), shown: shown, signature: signature
-      ) { _ in }.fixedSize()
-      return areas(of: tray, in: CGSize(width: 700, height: 240)).min { $0.maxY < $1.maxY }?.width
+  private func toolbar(_ tool: ToolbarTool, in window: CGSize, shown: Set<DrawOption> = Set(DrawOption.allCases))
+    -> some View
+  {
+    Toolbar(
+      ToolbarMeasure(window: window), lit: tool, hint: "Drag over words.", hasOptions: ToolOptionsRow.isFor(tool),
+      onChoose: { _ in }
+    ) {
+      ToolOptionsRow(tool: tool, options: .constant(ToolOptions()), shown: shown)
     }
-    let all = try #require(width(.draw, [.shape, .width, .colour]))
-    let some = try #require(width(.draw, [.width, .colour]))
-    let least = try #require(width(.draw, [.colour]))
+  }
+
+  @Test("The toolbar answers on the tools and on the options, and leaves the rest for moving the window")
+  func toolbarAreas() throws {
+    for window in [Measure.smallestWindow, Measure.openingWindow, CGSize(width: 2505, height: 1303)] {
+      let measure = ToolbarMeasure(window: window)
+      let alone = areas(of: toolbar(.note, in: window), in: CGSize(width: window.width, height: measure.height))
+      #expect(alone.count == 1, "a hint isn't anything to press")
+      let tools = try #require(alone.first)
+      #expect(tools.minX == measure.side && tools.maxX <= window.width - measure.side, "\(tools) in \(window)")
+      #expect(tools.minY == 2 && tools.height == measure.tileHeight)
+      for tool in ToolbarTool.allCases where ToolOptionsRow.isFor(tool) {
+        let both = areas(of: toolbar(tool, in: window), in: CGSize(width: window.width, height: measure.height))
+        let options = try #require(both.first { $0 != tools }, "\(tool)")
+        #expect(both.contains(tools), "\(tool) moves the tools")
+        #expect(options.maxX <= window.width - measure.side && !options.intersects(tools), "\(tool): \(options)")
+        #expect(options.minY >= 0 && options.maxY <= measure.height + 0.5, "\(tool): \(options)")
+      }
+    }
+  }
+
+  @Test("What takes the place of the options fits as well, with everything in it that can be")
+  func placeOfTheOptions() throws {
+    let kinds = PrivateKind.allCases.map { HidingBar.Kind($0, count: 24, isOn: true) }
+    for window in [Measure.smallestWindow, Measure.openingWindow, CGSize(width: 2505, height: 1303)] {
+      let measure = ToolbarMeasure(window: window)
+      @MainActor func check(_ name: String, _ view: some View) throws {
+        let bar = Toolbar(measure, lit: .select, hasOptions: true, onChoose: { _ in }) { view }
+        let found = areas(of: bar, in: CGSize(width: window.width, height: measure.height))
+        let place = try #require(found.max { $0.maxX < $1.maxX })
+        #expect(found.count == 2 && place.maxX <= window.width - measure.side, "\(name): \(found) in \(window)")
+      }
+      try check(
+        "private", HidingBar(kinds: kinds, covered: 168, progress: nil, onKind: { _ in }, onHide: {}, onCancel: {}))
+      try check("crop", CropBar(pages: 240, onCrop: { _ in }, onCancel: {}))
+      let mark = PageLabels(.watermark, word: "DRAFT")
+      try check("watermark", LabelsBar(labels: .constant(mark), pages: 240, onPut: { _ in }, onCancel: {}))
+    }
+  }
+
+  @Test("For a mark there is only what changes it")
+  func partsOfTheOptions() throws {
+    let window = Measure.openingWindow
+    func width(_ shown: Set<DrawOption>) -> CGFloat? {
+      let size = CGSize(width: window.width, height: ToolbarMeasure(window: window).height)
+      return areas(of: toolbar(.shapes, in: window, shown: shown), in: size).max { $0.maxY < $1.maxY }?.width
+    }
+    let all = try #require(width([.shape, .width, .colour]))
+    let some = try #require(width([.width, .colour]))
+    let least = try #require(width([.colour]))
     #expect(all > some + 100 && some > least + 80)
-    let first = try #require(width(.sign, []))
-    let stroke = InkStroke(points: [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 60, y: 20, width: 2)])
-    let other = try #require(width(.sign, [], [stroke]))
-    #expect(first > 80 && other > first)
   }
 
   @Test("The margin lets clicks through where only its arrows are")
@@ -109,13 +132,18 @@ struct WindowPartsTests {
 
   @Test("The bar answers where its controls are, and leaves the rest for moving the window")
   func barAreas() throws {
-    let bar = TitleBar(
-      document: BarDocument(name: "Form"), find: .constant(FindState()), zoom: .constant(1), onZoom: { _ in },
-      onFindStep: { _ in }, onSend: {})
-    let found = areas(of: bar, in: CGSize(width: 1000, height: 52)).sorted { $0.minX < $1.minX }
-    #expect(found.count == 2, "the words that open cards, and the controls at the end")
-    #expect(found.last?.maxX == 988 && (found.last?.minX ?? 0) > 700)
-    #expect((found.first?.minX ?? 0) > 200 && (found.first?.maxX ?? 999) < 680)
+    for width in [900.0, 1100, 1440, 2505] {
+      let window = CGSize(width: width, height: 1000)
+      for find in [FindState(), FindState(isOpen: true, text: "Nora", result: .found(current: 13, total: 240))] {
+        let bar = TitleBar(
+          document: BarDocument(name: "An application with a rather long name", status: "Kept on this Mac"),
+          window: window, find: .constant(find), zoom: .constant(1))
+        let found = areas(of: bar, in: CGSize(width: width, height: 52)).sorted { $0.minX < $1.minX }
+        #expect(found.count == 2, "the sign for the pages, and the controls at the end")
+        #expect(found.first?.minX == Measure.barLeading && found.last?.maxX == width - 12, "\(found) in \(width)")
+        #expect((found.last?.minX ?? 0) > (found.first?.maxX ?? 999), "\(found) in \(width)")
+      }
+    }
   }
 
   @Test("A page flies to where the sheet in its note lies")

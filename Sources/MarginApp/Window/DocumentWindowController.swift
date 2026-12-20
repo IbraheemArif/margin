@@ -11,9 +11,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   package let engines: Engines
   let person: Person
   let state = WindowState()
-  private let root = WindowRoot()
+  private lazy var root = WindowRoot(state)
   private(set) var stage: DocumentStage?
   private var bar: OverlayHost<BarPart>?
+  private var toolbar: OverlayHost<ToolbarPart>?
   private(set) var sheets: OverlayHost<SheetPart>?
   private var cards: OverlayHost<CardPart>?
   private var empty: OverlayHost<EmptyPart>?
@@ -121,10 +122,15 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     empty.takesAll = true
     let bar = OverlayHost(
       BarPart(
-        state: state, desk: { [weak self] in self?.desk }, onLens: { [weak self] in self?.toggleLens(nil) },
-        onCard: { [weak self] in self?.open($0, at: $1) },
+        state: state, desk: { [weak self] in self?.desk },
+        onCommand: { [weak self] in
+          guard let self else { return }
+          NSApplication.shared.sendAction($0, to: self.window?.responds(to: $0) == true ? self.window : self, from: nil)
+        },
+        onView: { [weak self] in self?.switchCard(at: $0) },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })
+    let toolbar = OverlayHost(ToolbarPart(state: state), onEscape: { [weak self] in self?.desk?.escape() })
     let sheets = OverlayHost(
       SheetPart(
         state: state, person: person,
@@ -138,16 +144,55 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     sheets.grip = root.grip
     let cards = OverlayHost(
       CardPart(
-        state: state, content: { [weak self] in self?.content(of: $0) ?? CardContent(groups: []) },
+        state: state, content: { [weak self] in self?.card ?? CardContent(groups: []) },
         onChoose: { [weak self] in self?.take($0) }, onPoint: { [weak self] in self?.pointerLights($0) }),
       onEscape: { [state] in state.card = nil })
     cards.isHidden = true
-    (self.empty, self.bar, self.sheets, self.cards) = (empty, bar, sheets, cards)
-    root.set(content: empty, bar: bar, sheets: sheets, cards: cards)
+    (self.empty, self.bar, self.toolbar, self.sheets, self.cards) = (empty, bar, toolbar, sheets, cards)
+    root.set(content: empty, bar: bar, toolbar: toolbar, sheets: sheets, cards: cards)
     followCards()
     followSheets()
     followFind()
     followGrid()
+    followSteps()
+    followTextSize()
+  }
+
+  /// What Undo and Redo say in the bar is what the menu says at that moment.
+  private func followSteps() {
+    withObservationTracking {
+      _ = (state.model?.packet, state.model?.sheet)
+    } onChange: { [weak self] in
+      DispatchQueue.main.async { MainActor.assumeIsolated { self?.followSteps() } }
+    }
+    showSteps()
+  }
+
+  /// Also asked after every key and press: what is typed in a field has steps of its own, and tells nobody.
+  func showSteps() {
+    func step(_ action: Selector, _ name: String) -> BarStep {
+      let item = NSMenuItem(title: name, action: action, keyEquivalent: "")
+      let isEnabled = window?.validateMenuItem(item) == true
+      return BarStep(item.title, isEnabled: isEnabled)
+    }
+    let undo = step(#selector(DocumentWindow.undo(_:)), Words.current.bar.undo)
+    let redo = step(#selector(DocumentWindow.redo(_:)), Words.current.bar.redo)
+    if state.undo != undo { state.undo = undo }
+    if state.redo != redo { state.redo = redo }
+  }
+
+  /// Larger text can make the toolbar higher.
+  private func followTextSize() {
+    withObservationTracking {
+      _ = state.textScale
+    } onChange: { [weak self] in
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated {
+          self?.root.needsLayout = true
+          self?.followTextSize()
+        }
+      }
+    }
   }
 
   /// While none is open, nothing lies over the document.
@@ -258,8 +303,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// The views of a sheet lie over everything, so they are hidden while there is none.
   private func followSheets() {
     let hasSheet = withObservationTracking {
-      if case .locked = state.phase { return true }
-      return state.model?.sheet != nil || state.forgetting != nil
+      state.isCovered
     } onChange: { [weak self] in
       DispatchQueue.main.async { MainActor.assumeIsolated { self?.followSheets() } }
     }
@@ -448,7 +492,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     state.model = model
     let stage = DocumentStage(model, state)
     self.stage = stage
-    stage.bar = bar
+    (stage.bar, stage.toolbar) = (bar, toolbar)
     root.set(content: stage)
     state.phase = .document
     window?.title = model.name
@@ -579,22 +623,34 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   }
 }
 
-/// What lies in the window: the content, the bar over it, and our own sheets over both.
+/// What lies in the window: the title bar, the toolbar and the content under each other, and our own sheets over all.
 final class WindowRoot: NSView {
+  private let state: WindowState
   private var content: NSView?
   private var bar: NSView?
+  private var toolbar: NSView?
   private var sheets: NSView?
   private var cards: NSView?
   private let handle = BarHandle()
+  /// The same between the tools, as in every toolbar of the Mac.
+  private let toolbarHandle = BarHandle()
   private let ground = NSHostingView(rootView: DeskGround())
+
+  init(_ state: WindowState) {
+    self.state = state
+    super.init(frame: .zero)
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("Windows are built in code.") }
 
   override var isFlipped: Bool { true }
 
-  func set(content: NSView, bar: NSView, sheets: NSView, cards: NSView) {
+  func set(content: NSView, bar: NSView, toolbar: NSView, sheets: NSView, cards: NSView) {
     ground.safeAreaRegions = []
     ground.sizingOptions = []
-    for part in [ground, content, cards, handle, bar, sheets] { addSubview(part) }
-    (self.content, self.bar, self.sheets, self.cards) = (content, bar, sheets, cards)
+    for part in [ground, content, toolbarHandle, toolbar, cards, handle, bar, sheets] { addSubview(part) }
+    (self.content, self.bar, self.toolbar, self.sheets, self.cards) = (content, bar, toolbar, sheets, cards)
   }
 
   /// The window can be moved by its bar, also while a sheet lies over it.
@@ -627,13 +683,20 @@ final class WindowRoot: NSView {
 
   override func layout() {
     super.layout()
-    let top = top
+    if state.size != bounds.size, bounds.width > 1 { state.size = bounds.size }
+    let (width, top) = (bounds.width, top)
+    let tools = state.toolbar?.height ?? 0
+    func under(_ y: CGFloat) -> CGRect { CGRect(x: 0, y: y, width: width, height: max(bounds.height - y, 1)) }
     ground.frame = bounds
-    handle.frame = CGRect(x: 0, y: 0, width: bounds.width, height: Measure.bar)
-    content?.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 1))
-    // Its shadow falls on what is under it.
-    bar?.frame = CGRect(x: 0, y: 0, width: bounds.width, height: top + 24)
-    cards?.frame = CGRect(x: 0, y: top, width: bounds.width, height: max(bounds.height - top, 1))
+    handle.frame = CGRect(x: 0, y: 0, width: width, height: Measure.bar)
+    // The shadow of the last of them falls on what is under it.
+    bar?.frame = CGRect(x: 0, y: 0, width: width, height: top + 24)
+    toolbar?.frame = CGRect(x: 0, y: top, width: width, height: tools + 24)
+    toolbarHandle.frame = CGRect(x: 0, y: top, width: width, height: tools)
+    toolbar?.isHidden = tools == 0
+    toolbarHandle.isHidden = tools == 0
+    content?.frame = under(top + tools)
+    cards?.frame = under(top)
     sheets?.frame = bounds
   }
 }

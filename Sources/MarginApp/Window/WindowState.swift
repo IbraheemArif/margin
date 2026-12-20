@@ -24,14 +24,27 @@ final class WindowState {
   /// False for the moment in which they are looked for. Nobody who has some is taken for somebody new then.
   var knowsRecents = true
   var isFullScreen = false
-  /// What hangs from the bar just now.
-  var card: OpenCard? { didSet { if card?.card != oldValue?.card { (lit, keyedAt) = (nil, nil) } } }
+  var size = Measure.openingWindow
+  /// How large the person has text on their Mac, as the toolbar heard it.
+  var textScale: CGFloat = 1
+  /// How large everything in the toolbar is. Nil while there is none: without a document nothing could be done with it.
+  var toolbar: ToolbarMeasure? { model == nil ? nil : ToolbarMeasure(window: size, textScale: textScale) }
+  /// What Undo and Redo would do now, as the menu says it.
+  var undo = BarStep(Words.current.bar.undo)
+  var redo = BarStep(Words.current.bar.redo)
+  /// Where the card with the ways to look at the pages hangs, from the left of the window, while it is open.
+  var card: CGFloat? { didSet { if (card == nil) != (oldValue == nil) { (lit, keyedAt) = (nil, nil) } } }
   /// The thing on it that the pointer or the keys are at. They share one light.
   var lit: CardItem.ID?
   /// Where the pointer rested when a key moved the light.
   @ObservationIgnored var keyedAt: CGPoint?
-  /// Where the words are that the cards hang from.
-  @ObservationIgnored var words: [BarCard: CGFloat] = [:]
+  /// Where the sign is that it hangs from.
+  @ObservationIgnored var viewIsAt: CGFloat = 0
+  /// One of our sheets lies over the window, and nothing under it is for anybody now.
+  var isCovered: Bool {
+    if case .locked = phase { return true }
+    return model?.sheet != nil || forgetting != nil
+  }
   /// Work that the person wants to forget without opening it, because its file is gone.
   var forgetting: KeptDocument?
 

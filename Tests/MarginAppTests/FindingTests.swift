@@ -247,11 +247,7 @@ extension WindowTests {
   @Test("What was found out of sight isn't covered or marked when a tool is picked up")
   func foundOutOfSight() async throws {
     try await Desk.work(.agreement) { desk in
-      for key in ["5", "1"] {
-        if key == "1" {
-          desk.model.choose(.highlighter)
-          desk.hand.press(.escape)
-        }
+      for key in ["b", "h"] {
         for isSeen in [false, true] {
           self.find("heating", desk)
           desk.hand.press(.escape)
@@ -260,7 +256,7 @@ extension WindowTests {
             desk.hand.scroll(1_000)
             desk.hand.settle(0.3)
           }
-          desk.hand.command(key)
+          desk.take(key)
           #expect(!desk.model.hasSelectedWords)
           #expect(desk.marks().count == (isSeen ? 1 : 0), "\(key), \(isSeen)")
           while desk.model.tool != nil { desk.hand.press(.escape) }
@@ -279,7 +275,7 @@ extension WindowTests {
       desk.hand.press(.escape)
       #expect(desk.hand.wait { desk.model.selectedText == "Foundry" })
       desk.hand.press(.escape)
-      for tool in [TrayTool.text, .sign] {
+      for tool in [HandTool.text, .sign] {
         desk.model.choose(tool)
         desk.model.sheet = nil
         desk.readWords()

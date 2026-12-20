@@ -23,7 +23,7 @@ public enum MainMenu {
   }
 
   private static var words: Words.Menus { Words.current.menus }
-  /// In a menu every word begins with a capital, also the names that the tray writes like any other words.
+  /// In a menu every word begins with a capital, also the names that the toolbar writes like any other words.
   private static func title(_ name: String) -> String { name.capitalized(with: .current) }
 
   private static var name: String {
@@ -114,6 +114,10 @@ public enum MainMenu {
 
   private static func viewMenu() -> NSMenu {
     let menu = NSMenu(title: "View")
+    menu.item(words.showPages, #selector(DocumentWindowController.switchPages(_:)), "p", [.command, .option])
+    menu.item(words.showMargin, #selector(DocumentWindowController.switchMargin(_:)), "m", [.command, .option])
+    menu.item(words.showYours, #selector(DocumentWindowController.switchYours(_:)))
+    menu.addItem(.separator())
     menu.item("One Page After Another", #selector(DocumentWindowController.showOnePage(_:)), "1", [.command, .option])
     menu.item("One Page at a Time", #selector(DocumentWindowController.showPageByPage(_:)), "4", [.command, .option])
     menu.item("Two Pages Side by Side", #selector(DocumentWindowController.showTwoPages(_:)), "2", [.command, .option])
@@ -144,25 +148,35 @@ public enum MainMenu {
     return menu
   }
 
-  /// The letters work without Command, and a menu would take them away from typing. So they are
-  /// only shown, in the tooltips of the tray.
+  /// The letters work without Command, and a menu would take them away from typing. So they only stand beside the names.
+  /// The first tools have a key with Command as well, which also works in the middle of a text.
   private static func toolsMenu() -> NSMenu {
     let menu = NSMenu(title: "Tools")
-    for (index, tool) in TrayTool.allCases.enumerated() {
-      let item = menu.item(
-        Self.title(tool.name), #selector(DocumentWindowController.chooseTool(_:)), "\(index + 1)")
+    for (index, tool) in ToolbarTool.allCases.enumerated() {
+      if ToolbarPlace.groups.dropFirst().contains(where: { $0.first == .tool(tool) }) { menu.addItem(.separator()) }
+      // Command-8, 9 and 0 are sizes of the page.
+      let item =
+        tool == .findPrivate
+        ? menu.item(
+          words.findPrivate, #selector(DocumentWindowController.chooseTool(_:)), "h", [.command, .option, .shift])
+        : menu.item(
+          title(tool.name), #selector(DocumentWindowController.chooseTool(_:)),
+          (1...7).contains(index) ? "\(index)" : "")
       item.tag = index
+      if let key = tool.key { item.badge = NSMenuItemBadge(string: String(key).uppercased()) }
     }
-    menu.item("No Tool", #selector(DocumentWindowController.putDownTool(_:)))
     menu.addItem(.separator())
-    let shapes = NSMenu(title: "Draw With")
-    for (index, shape) in DrawShape.allCases.enumerated() {
-      shapes.item(Self.title(shape.name), #selector(DocumentWindowController.chooseShape(_:))).tag = index
+    let shapes = NSMenu(title: words.shape)
+    for (index, shape) in DrawShape.shapes.enumerated() {
+      shapes.item(title(shape.name), #selector(DocumentWindowController.chooseShape(_:))).tag = index
     }
-    menu.item("Draw With", nil).submenu = shapes
+    menu.item(words.shape, nil).submenu = shapes
+    let stamps = NSMenu(title: words.stampWith)
+    for (index, word) in Words.current.shelf.stampWords.enumerated() {
+      stamps.item(word, #selector(DocumentWindowController.chooseStamp(_:))).tag = index
+    }
+    menu.item(words.stampWith, nil).submenu = stamps
     menu.item(words.signature, #selector(DocumentWindowController.chooseSignature(_:)))
-    menu.item(
-      words.findPrivate, #selector(DocumentWindowController.findPrivate(_:)), "h", [.command, .option, .shift])
     menu.addItem(.separator())
     menu.item(
       "Next Blank", #selector(DocumentWindowController.nextBlank(_:)), "]", [.command, .option])
@@ -206,7 +220,7 @@ public enum MainMenu {
       words.goToPage, #selector(DocumentWindowController.askForPage(_:)), "g", [.command, .option])
     menu.item(
       words.choosePages, #selector(DocumentWindowController.choosePages(_:)), "p",
-      [.command, .option])
+      [.command, .control])
     return menu
   }
 

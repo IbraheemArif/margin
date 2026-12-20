@@ -102,7 +102,7 @@ extension WindowTests {
   @Test("A name that was written stays on the pad when one clicks beside it, and an empty pad goes")
   func clickBesideThePad() async throws {
     try await Desk.work(.agreement) { desk in
-      let beside = CGPoint(x: 100, y: 820)
+      let beside = CGPoint(x: 100, y: 920)
       @MainActor func open() {
         desk.model.choose(.sign)
         desk.hand.settle(0.3 + NSEvent.doubleClickInterval)
@@ -131,9 +131,9 @@ extension WindowTests {
       desk.model.askForPage()
       desk.hand.settle(0.5)
       for x in [400.0, 1374] {
-        #expect(frame.hitTest(CGPoint(x: x, y: 900 - 26)) is BarHandle)
+        #expect(frame.hitTest(CGPoint(x: x, y: Hand.usualSize.height - 26)) is BarHandle)
       }
-      #expect(frame.hitTest(CGPoint(x: 400, y: 900 - 400)) is OverlayHost<SheetPart>)
+      #expect(frame.hitTest(CGPoint(x: 400, y: Hand.usualSize.height - 400)) is OverlayHost<SheetPart>)
     }
   }
 
@@ -153,7 +153,7 @@ extension WindowTests {
       }
       defer { Asking.answer = nil }
       #expect(hand.open(files.agreement))
-      hand.command("4")
+      hand.command("3")
       hand.settle(0.5)
       hand.drag(from: CGPoint(x: 600, y: 420), to: CGPoint(x: 800, y: 450))
       hand.settle(0.2)

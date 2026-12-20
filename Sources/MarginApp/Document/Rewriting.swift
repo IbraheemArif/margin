@@ -11,16 +11,88 @@ struct Rewriting {
   let cover: Mark.ID
   let before: String
   /// What was in hand, to go on with it.
-  let tool: TrayTool?
+  let tool: HandTool?
+}
+
+/// What a press with Edit text finds on a page.
+enum PrintToEdit: Equatable {
+  /// The letters of a whole line, and where it is.
+  case line(Range<Int>, CGRect)
+  /// There is a line, and nothing of it can be changed.
+  case blocked(Reason)
+
+  enum Reason { case scan, covered, upright }
 }
 
 extension DocumentModel {
-  /// Whether the words that are selected can be changed: some on one page, which lie upright, with nothing covered on
-  /// their lines.
+  // MARK: The line under the pointer
+
+  /// The printed line at a point. Nil where nothing is printed, or while the page is still being read.
+  func printToEdit(at point: CGPoint, on page: Page) -> PrintToEdit? {
+    // Between two words or a little beside the line is near enough.
+    guard let text = texts.text(on: page), let word = text.word(at: point, within: 12),
+      let line = text.lines(touching: word).first, let area = text.areas(of: line).first,
+      area.insetBy(dx: -4, dy: -2).contains(point), text.text(of: line).contains(where: { !$0.isWhitespace })
+    else { return nil }
+    if engines.pages.isScan(page) { return .blocked(.scan) }
+    guard Self.openLines(touching: word, of: text, on: page) != nil else { return .blocked(.covered) }
+    guard text.areas(of: word).allSatisfy({ $0.width >= $0.height * 0.5 }) else { return .blocked(.upright) }
+    return .line(line, area)
+  }
+
+  /// Makes the line at a point editable, or says why it can't be changed. Returns whether it can be typed in now.
+  @discardableResult
+  func rewrite(at point: CGPoint, on id: Page.ID) -> Bool {
+    // What was typed until now may have brought back the print that it lay on.
+    endTyping()
+    guard let page = page(id), let found = printToEdit(at: point, on: page) else {
+      select(nil)
+      return false
+    }
+    switch found {
+    case .line(let letters, _):
+      guard let text = texts.text(on: page) else { return false }
+      select(nil)
+      unsay(Self.cannotEdit)
+      rewrite(letters, of: text, on: page)
+      return rewriting != nil
+    case .blocked(let reason):
+      sayWhyNot(reason)
+      return false
+    }
+  }
+
+  private func sayWhyNot(_ reason: PrintToEdit.Reason) {
+    let words = Words.current.remarks
+    let saying =
+      switch reason {
+      case .scan: words.isScan
+      case .covered: words.isCovered
+      case .upright: words.isUpright
+      }
+    say(saying.title, saying.detail, id: Self.cannotEdit)
+  }
+  private static let cannotEdit = "cannotEdit"
+
+  /// Edit text was picked up while words were selected.
+  func editSelectedWords() {
+    if canRewrite { return rewriteSelectedWords() }
+    if let (page, letters) = selectedLetters.first, let area = texts.text(on: page)?.areas(of: letters).first,
+      case .blocked(let reason) = printToEdit(at: CGPoint(x: area.midX, y: area.midY), on: page)
+    {
+      sayWhyNot(reason)
+    }
+    wordSelection = nil
+  }
+
+  // MARK: The words that are selected
+
+  /// Whether the words that are selected can be changed: some on one page that isn't a scan, which lie level, with
+  /// nothing covered on their lines.
   var canRewrite: Bool {
     let parts = selectedLetters
     guard parts.count == 1, let (page, letters) = parts.first, let text = texts.text(on: page),
-      Self.openLines(touching: letters, of: text, on: page) != nil
+      !engines.pages.isScan(page), Self.openLines(touching: letters, of: text, on: page) != nil
     else { return false }
     return text.areas(of: letters, except: page.blackAreas).allSatisfy { $0.width >= $0.height * 0.5 }
   }
@@ -82,7 +154,8 @@ extension DocumentModel {
     }
     guard isDone else { return }
     let before = tool
-    tool = .text
+    // Edit text stays in hand, for the next line.
+    if tool != .editText { tool = .text }
     editText(mark.id)
     rewriting = Rewriting(text: mark.id, cover: cover.id, before: words, tool: before)
   }

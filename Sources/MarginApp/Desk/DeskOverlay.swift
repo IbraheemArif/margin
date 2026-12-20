@@ -18,6 +18,8 @@ final class DeskOverlay {
   private let caret = StillLayer()
   private let composing = CAShapeLayer()
   private let drop = StillLayer()
+  /// Round the printed line that can be changed where the pointer is.
+  private let line = StillLayer()
   /// Dims what will be cut off.
   private let cut = CAShapeLayer()
   private(set) var caretFrame: CGRect?
@@ -43,10 +45,15 @@ final class DeskOverlay {
     drop.backgroundColor = Palette.sage.cgColor
     drop.cornerRadius = 1.5
     drop.isHidden = true
+    line.borderWidth = 1
+    line.borderColor = Palette.find.cgColor
+    line.cornerRadius = 3
+    line.cornerCurve = .continuous
+    line.isHidden = true
     cut.actions = none
     cut.fillRule = .evenOdd
     cut.fillColor = Palette.shade.opacity(0.55).cgColor
-    for layer in [cut, found, place, words, selection, frame, handles, composing, caret, drop] {
+    for layer in [cut, found, place, words, selection, line, frame, handles, composing, caret, drop] {
       host.addSublayer(layer)
     }
   }
@@ -197,6 +204,15 @@ final class DeskOverlay {
   var placeInHand: [CGRect] { place.sublayers?.map(\.frame) ?? [] }
 
   var foundAreas: [CGRect] { found.sublayers?.map(\.frame) ?? [] }
+
+  // MARK: A line to edit
+
+  func showLine(_ area: CGRect?) {
+    line.isHidden = area == nil
+    if let area { line.frame = area.insetBy(dx: -4, dy: -2.5) }
+  }
+
+  var editableLine: CGRect? { line.isHidden ? nil : line.frame }
 
   // MARK: Files from outside
 

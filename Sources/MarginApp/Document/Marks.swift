@@ -18,22 +18,18 @@ extension DocumentModel {
 
   // MARK: Style
 
-  /// The marks that the options above the tray are about: the text being typed, or the ones that
+  /// The marks that the options are about: the text being typed, or the ones that
   /// are selected, as far as they have a colour.
-  private var styledMarks: [Mark] {
+  var styledMarks: [Mark] {
     if typing?.target == .text { return [typedMark ?? draft].compactMap { $0 } }
     return pickedMarks.map(\.mark).filter(\.hasStyle)
   }
 
-  /// The tool whose options are shown: the one that made the marks that are selected, or else the
-  /// one in hand.
-  public var styledTool: TrayTool? {
+  /// What the options are for: what made the marks that are selected, or else what is in hand.
+  public var styledTool: HandTool? {
     if typing?.target == .text { return .text }
     if let mark = styledMarks.first { return mark.isText ? .text : .draw }
-    guard tool == .fill else { return tool }
-    // The look of an answer is about somebody who is writing one. On a form that is only read it would be in the way.
-    if case .blank? = typing?.target { return .fill }
-    return nil
+    return tool
   }
 
   /// Whether the options are about letters, which can be bold or slanted.
@@ -113,15 +109,22 @@ extension DocumentModel {
     let before = inHand.draw
     inHand = new
     let shape = new.draw.shape
-    if (shape == .highlighter) != (before.shape == .highlighter) {
-      // Each of the two inks keeps its own colour and width.
-      inHand.draw = otherInk
+    if shape.kind != before.shape.kind {
+      // Each of the inks keeps its own colour and width.
+      otherInks[before.shape.kind] = before
+      inHand.draw = otherInks[shape.kind] ?? DrawOptions()
       inHand.draw.shape = shape
       if new.draw.width != old.draw.width { inHand.draw.width = new.draw.width }
       if new.draw.colour != old.draw.colour { inHand.draw.colour = new.draw.colour }
-      otherInk = before
+      if new.draw.isDashed != old.draw.isDashed { inHand.draw.isDashed = new.draw.isDashed }
+      if new.draw.fill != old.draw.fill { inHand.draw.fill = new.draw.fill }
     }
     if tool == .draw, shape == .highlighter, before.shape != shape { useOnSelectedWords() }
+  }
+
+  /// The one that Shapes draws.
+  var lastShape: DrawShape {
+    inHand.draw.shape.kind == .shape ? inHand.draw.shape : otherInks[.shape]?.shape ?? .box
   }
 
   /// Picks up Draw with one of its shapes.
@@ -263,6 +266,19 @@ struct Restyling: Equatable {
   /// Bold and then a ground are two things to undo, and a size that is pressed several times is one.
   let text: Set<TextChoice>
   let isFill, isDash: Bool
+}
+
+extension DrawShape {
+  /// What has a colour and a width of its own.
+  enum Kind { case pen, highlighter, shape }
+
+  var kind: Kind {
+    switch self {
+    case .pen: .pen
+    case .highlighter: .highlighter
+    case .arrow, .box, .circle, .line, .star, .hexagon, .bubble: .shape
+    }
+  }
 }
 
 extension DrawOptions {

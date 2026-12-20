@@ -91,6 +91,9 @@ public protocol PageReading: Sendable {
   /// What some words are, for the margin: *Number, date*.
   func name(for text: String) -> String
 
+  /// Whether the words of a page are only a picture of words. Quick for one whose words were read.
+  func isScan(_ page: Page) -> Bool
+
   var canStraighten: Bool { get }
   /// How far a page leans, in radians, if that is known by now.
   func lean(of page: Page) -> Double?
@@ -100,6 +103,7 @@ public protocol PageReading: Sendable {
 
 extension PageReading {
   public func lean(of page: Page) -> Double? { nil }
+  public func isScan(_ page: Page) -> Bool { false }
 }
 
 /// Everything the app gets from elsewhere, in one place. Putting in other engines changes only this.

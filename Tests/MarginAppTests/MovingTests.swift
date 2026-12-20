@@ -83,12 +83,12 @@ extension WindowTests {
     }
   }
 
-  @Test("The pages scroll wherever the pointer rests on them, also on the tray")
+  @Test("The pages scroll wherever the pointer rests on them, also at the foot of the window")
   func scrollingOverParts() async throws {
     try await Desk.work(.agreement) { desk in
       let window = desk.hand.window.frame
-      let tray = CGPoint(x: 640, y: window.height - 45)
-      for (index, place) in [CGPoint(x: 600, y: 400), CGPoint(x: 1150, y: 500), tray].enumerated() {
+      let foot = CGPoint(x: 640, y: window.height - 45)
+      for (index, place) in [CGPoint(x: 600, y: 400), CGPoint(x: 1150, y: 500), foot].enumerated() {
         let before = desk.desk.scrolledTo.y
         desk.hand.wheel(1, at: place)
         desk.hand.wait { !desk.desk.isMoving }
@@ -98,7 +98,7 @@ extension WindowTests {
         #expect(desk.desk.scrolledTo.y == before + 78, "place \(index)")
       }
       let zoom = desk.desk.place.zoom
-      desk.hand.pinch(by: 1.5, at: tray)
+      desk.hand.pinch(by: 1.5, at: foot)
       #expect(abs(desk.desk.place.zoom - zoom * 1.5) < 0.05)
     }
   }

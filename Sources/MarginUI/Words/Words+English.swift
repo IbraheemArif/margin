@@ -24,14 +24,48 @@ extension Words {
       fitPage: "Fit the page",
       actualSize: "Actual size",
       typeNumber: "Type a number…",
-      lens: "Magnifier", lensHelp: "Hold a glass over small print (`)"),
+      smaller: "Smaller", larger: "Larger", undo: "Undo", redo: "Redo", pages: "Pages", margin: "Margin",
+      sideHelp: { ($1 ? "Hide the " : "Show the ") + $0.lowercased() },
+      view: "View", viewHelp: "How the pages are shown", print: "Print", save: "Save…",
+      saveHelp: "Save a copy. Your PDF stays as it is"),
     tray: Tray(
       tools: "Tools",
-      draw: "Draw",
-      text: "Text",
-      fill: "Fill",
-      sign: "Sign",
-      blackOut: "Black out",
+      names: {
+        switch $0 {
+        case .select: "Select"
+        case .fill: "Fill in"
+        case .text: "Add text"
+        case .sign: "Sign"
+        case .date: "Date"
+        case .highlight: "Highlight"
+        case .note: "Note"
+        case .draw: "Draw"
+        case .shapes: "Shapes"
+        case .stamp: "Stamp"
+        case .editText: "Edit text"
+        case .whiteOut: "White out"
+        case .blackOut: "Black out"
+        case .findPrivate: "Find private"
+        }
+      },
+      hints: {
+        switch $0 {
+        case .select: "Click anything to move it. Drag over words to select them."
+        case .fill: "Click a blank, or press Tab."
+        case .text: "Click on the page and type."
+        case .sign: "Click where your name should go."
+        case .date: "Click where today’s date should go."
+        case .highlight: "Drag over words."
+        case .note: "Drag over words, or click beside them, and write. Only you see it."
+        case .draw: "Draw on the page."
+        case .shapes: "Drag a shape onto the page."
+        case .stamp: "Click where it should go."
+        case .editText: "Click printed words and change them."
+        case .whiteOut: "Drag over what should look empty. It is taken out of the copy."
+        case .blackOut: "Drag over what nobody should read. It is taken out of the copy."
+        case .findPrivate: "Click one on the page to leave it as it is."
+        }
+      },
       pen: "Pen",
       highlighter: "Highlighter",
       arrow: "Arrow",
@@ -41,7 +75,6 @@ extension Words {
       star: "Star",
       hexagon: "Hexagon",
       bubble: "Speech bubble",
-      moreShapes: "More shapes",
       lineStyle: "Dashes and fill",
       whole: "Whole line",
       dashed: "Dashed line",
@@ -69,14 +102,10 @@ extension Words {
       wordsHelp: "Cover whole words",
       area: "Area",
       areaHelp: "Cover any part of the page",
-      coverColour: "Colour",
-      blackCover: "Black",
-      blackHelp: "Anyone can see that something was covered",
-      whiteOut: "White out",
-      whiteHelp: "Covers it in the colour of the paper. What was there is not in the copy",
       options: { "Options for \($0)" },
-      match: "Match",
+      matchPage: "Match the page",
       matchHelp: "Look like the print beside it: font, size and colour",
+      matchForm: "Match the form",
       matchFormHelp: "Answers look like the form: font, size and colour",
       font: "Font", ownFont: "System", moreFonts: "All fonts", style: "Style", bold: "Bold", italic: "Italic",
       alignment: "Alignment",
@@ -272,69 +301,32 @@ extension Words {
       forPrint: "For printing",
       inFolder: { "\($0) pictures, in a folder with this name." }),
     cards: Cards(
-      all: "What can be done", pages: "Pages", view: "View", document: "Document",
-      these: { $0 > 1 ? "These \($0) pages" : "This page" }, add: "Add and arrange", look: "Look",
-      goTo: "Find your way",
-      copies: "Files", check: "Check and keep", sort: "Sort all pages", sortDetail: "Drag them into another order",
+      look: "Look", goTo: "Find your way",
       scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",
       titles: {
         switch $0 {
-        case "left": "Turn left"
-        case "right": "Turn right"
-        case "crop": "Crop…"
-        case "straighten": "Straighten"
-        case "hold": "Hold back"
-        case "delete": "Delete"
-        case "insert": "Pages or photos…"
-        case "blank": "Blank page"
-        case "numbers": "Page numbers…"
-        case "watermark": "Watermark…"
         case "lens": "Magnifier"
         case "dark": "Dark paper"
         case "width": "Fit the width"
         case "contents": "Contents"
         case "notes": "Your notes"
-        case "save": "Save a copy…"
-        case "print": "Print…"
-        case "split": "Split…"
-        case "join": "Join files…"
-        case "private": "Find private details"
-        case "compare": "Compare…"
-        case "note": "Write in the margin"
-        case "forget": "Forget this document…"
+        case "goTo": "Go to a page…"
         default: nil
         }
       },
       details: {
         switch $0 {
-        case "left", "right": "A quarter turn"
-        case "crop": "Cut the edges off"
-        case "straighten": "For scans that lie crooked"
-        case "hold": "It stays here and isn’t sent"
-        case "delete": "Undo brings it back"
-        case "blank": "After this one"
-        case "insert": "From other files on this Mac"
-        case "numbers": "At the foot of every page"
-        case "watermark": "A pale word across the pages"
         case "lens": "A glass over small print"
         case "dark": "Easier on the eyes at night"
         case "width": "Pages as wide as the window"
         case "contents": "Chapters and bookmarks"
         case "notes": "Highlights and comments"
         case "bookmark": "To come back here later"
-        case "save": "Smaller, locked or as pictures"
-        case "print": "Exactly what you would send"
-        case "split": "By chapter, size or length"
-        case "join": "Several files in one"
-        case "private": "To black them out together"
-        case "compare": "See what changed in a new version"
-        case "note": "Beside the words it is about"
-        case "forget": "Only your work, never the file"
+        case "goTo": "By its number"
         default: nil
         }
       }),
     hiding: Hiding(
-      find: "Find private details", findHelp: "Names, numbers and addresses on all pages. You look at them first",
       title: "Private details",
       kinds: {
         switch $0 {
@@ -360,7 +352,7 @@ extension Words {
       },
       looking: "Looking through all pages",
       ready: { ($0 == 1 ? "One place is marked." : "\($0) places are marked.") + " Tab goes from one to the next." },
-      goes: "will be blacked out", stays: "stays as it is", hint: "Click one on the page to leave it as it is.",
+      goes: "will be blacked out", stays: "stays as it is",
       hide: { $0 == 0 ? "Black out" : "Black out \($0)" },
       done: {
         $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
@@ -571,11 +563,18 @@ extension Words {
       stamps: "Stamps", stampWords: ["PAID", "APPROVED", "DRAFT", "CONFIDENTIAL", "RECEIVED", "VOID"],
       whereToPut: "Click where it should go.",
       hint: "Drag onto the page, or click one, then the place.", close: "Hide Yours", signature: "Signature",
-      addSignature: "Add your signature", switchHelp: "Your name, address, signature and more"),
+      addSignature: "Add your signature", switchHelp: "Your saved details, signatures and stamps"),
     remarks: Remarks(
       edit: "Edit", editWords: "Edit Words", highlight: "Highlight", note: "Note", hint: "Write a note",
       write: "Write a note", delete: "Delete",
-      menu: "Add Note", comment: "Comment", staysHere: "Notes stay on this Mac. They are never in a copy."),
+      menu: "Add Note", comment: "Comment", staysHere: "Notes stay on this Mac. They are never in a copy.",
+      isScan: Saying(
+        "This page is a scan.",
+        "Its words are a picture and can’t be changed. White them out, and add text in their place."),
+      isCovered: Saying(
+        "Something on this line is covered.", "Take the cover away first, or cover the whole line and add text over it."
+      ),
+      isUpright: Saying("This line stands upright.", "Only lines that lie level can be changed. Turn the page first.")),
     index: Index(
       contents: "Contents", marks: "Your notes", found: "Found", close: "Close",
       noContents: "This PDF brings no table of contents. Bookmarks you add are listed here.",
@@ -612,7 +611,9 @@ extension Words {
       report: "Report a Problem",
       lens: "Magnifier", join: "Join Files…", joinButton: "Join",
       findPrivate: "Find Private Details", pageNumbers: "Page Numbers…", watermark: "Watermark…",
-      addBookmark: "Bookmark This Page", removeBookmark: "Remove Bookmark"),
+      addBookmark: "Bookmark This Page", removeBookmark: "Remove Bookmark",
+      showPages: "Show Pages", hidePages: "Hide Pages", showMargin: "Show Margin", hideMargin: "Hide Margin",
+      showYours: "Show Your Saved Things", hideYours: "Hide Your Saved Things", shape: "Shape", stampWith: "Stamp With"),
     help: englishHelp,
     about: About(
       title: { "About \($0)" },
@@ -632,6 +633,7 @@ extension Words {
       close: "Close",
       done: "Done",
       withKey: { "\($0) (\($1))" },
+      on: "on", off: "off",
       message: "Message",
       problem: "Problem",
       question: "Question"))

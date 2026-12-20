@@ -1,0 +1,84 @@
+import AppKit
+import SwiftUI
+
+/// How large everything in the toolbar is in a window. Whoever lays out the window asks the same as the toolbar itself, so
+/// that the paper begins right under it. It depends on the window and the size of text alone, and never on the tool in
+/// hand, or the paper would jump.
+@MainActor
+public struct ToolbarMeasure: Equatable {
+  /// Whether the options have a row of their own under the tools, because both don't fit beside each other.
+  public let hasOwnRow: Bool
+  public let height: CGFloat
+
+  /// Names stay whole in every window. If room is short they give up the space beside them first, and only then are they
+  /// written smaller.
+  let textScale: CGFloat
+  let optionScale: CGFloat
+  let fontSize: CGFloat
+  let icon: CGFloat
+  let tileHeight: CGFloat
+  /// On both sides of a name, and of the thin line between two groups.
+  let padding: CGFloat
+  let leastTile: CGFloat
+  let groupSpace: CGFloat
+  let side: CGFloat
+  let optionHeight: CGFloat
+
+  static let top: CGFloat = 2
+  private static let foot: CGFloat = 8
+  private static let footOverOptions: CGFloat = 6
+  static let dividerSpace: CGFloat = 16
+
+  public init(window: CGSize, textScale wanted: CGFloat = 1) {
+    let isLarge = Measure.isLarge(window)
+    let size: CGFloat = isLarge ? 12.5 : 11.5
+    side = window.width < 1100 ? 10 : 14
+    let room = window.width - 2 * side
+
+    // From the comfortable sizes to the smallest, the first that fits.
+    var (scale, tightness) = (wanted, CGFloat(0))
+    func tile(_ tightness: CGFloat) -> (least: CGFloat, padding: CGFloat, group: CGFloat) {
+      ((isLarge ? 76 : 56) - 18 * tightness, 7 - 5 * tightness, 9 - 5 * tightness)
+    }
+    func width(_ scale: CGFloat, _ tightness: CGFloat) -> CGFloat {
+      let (least, padding, group) = tile(tightness)
+      let tiles = ToolbarPlace.all.map { max(Self.width(of: $0.name, size: size * scale) + 2 * padding, least) }
+      return tiles.reduce(0, +) + CGFloat(tiles.count - ToolbarPlace.groups.count)
+        + CGFloat(ToolbarPlace.groups.count - 1) * (2 * group + 1)
+    }
+    while width(scale, tightness) > room, tightness < 1 || scale > 0.7 {
+      if tightness < 1 { tightness = min(tightness + 0.1, 1) } else { scale -= 0.02 }
+    }
+    (leastTile, padding, groupSpace) = tile(tightness)
+    textScale = scale
+    fontSize = size * scale
+    let theme = Theme(textScale: scale)
+    let sign: CGFloat = isLarge ? 24 : 21
+    icon = theme.icon(sign)
+    tileHeight = ((isLarge ? 66 : 54) + icon - sign + 14 * (scale - 1)).rounded()
+
+    let beside = room - width(scale, tightness) - 2 * Self.dividerSpace - 1
+    hasOwnRow = ToolOptionsRow.widest(scale: wanted) > beside
+    // In a row of their own they get smaller before anything would be cut off.
+    var options = wanted
+    while hasOwnRow, ToolOptionsRow.widest(scale: options) > room, options > 0.7 { options -= 0.05 }
+    optionScale = options
+    optionHeight = hasOwnRow ? (40 + 14 * (options - 1)).rounded() : 0
+    height = Self.top + tileHeight + (hasOwnRow ? Self.footOverOptions + optionHeight : Self.foot)
+  }
+
+  /// Of the row with the tools.
+  var toolRow: CGFloat { height - optionHeight }
+
+  private static var widths: [String: CGFloat] = [:]
+
+  /// As wide as it is when the tool is chosen, so that nothing moves then.
+  private static func width(of name: String, size: CGFloat) -> CGFloat {
+    let key = "\(size) \(name)"
+    if let known = widths[key] { return known }
+    let font = SystemFont.nsFont(size: size, weight: 600)
+    let width = ceil((name as NSString).size(withAttributes: [.font: font]).width)
+    widths[key] = width
+    return width
+  }
+}

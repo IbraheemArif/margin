@@ -188,17 +188,18 @@ extension WindowTests {
     }
   }
 
-  @Test("Over the tray, the margin and a sheet the pointer is an arrow, and the tool's again after")
+  @Test("Over the toolbar, the margin and a sheet the pointer is an arrow, and the tool's again after")
   func pointerElsewhere() async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("d")
       let paper = desk.hand.onPage(0, 300, 250)
-      let tray = CGPoint(x: 638, y: 853)
+      let draw = try #require(desk.hand.frame(of: "Draw"))
+      let tool = CGPoint(x: draw.midX, y: draw.midY)
       #expect(desk.pointer(at: paper) == .crosshair)
-      #expect(desk.pointer(at: tray) == .arrow)
+      #expect(desk.pointer(at: tool) == .arrow)
       // Whatever lies there may show a pointer of its own, and nothing takes it away again.
       desk.desk.show(.iBeam)
-      #expect(desk.pointer(at: tray + CGPoint(x: 4, y: 0)) == .iBeam)
+      #expect(desk.pointer(at: tool + CGPoint(x: 4, y: 0)) == .iBeam)
       #expect(desk.pointer(at: paper) == .crosshair)
       #expect(desk.pointer(at: CGPoint(x: 1100, y: 400)) == .arrow)
       #expect(desk.pointer(at: desk.hand.onPage(0, -40, 250)) == .arrow, "beside the paper")
@@ -324,16 +325,16 @@ extension WindowTests {
       let word = try #require(desk.model.selectedText)
       desk.take("d")
       #expect(desk.model.tool == nil && desk.model.selectedText == word, "a letter lets them be")
-      desk.hand.command("1")
+      desk.hand.command("7")
       #expect(desk.model.selectedText == word && desk.marks().count == 1)
       var options = desk.model.options
       options.draw.shape = .highlighter
       desk.model.setOptions(options)
       #expect(desk.marks().count == 2 && desk.model.wordSelection == nil)
-      // The next time it has the highlighter in it already.
+      // The highlighter itself takes them as soon as it is picked up, also with its letter.
       desk.hand.press(.escape)
       desk.hand.click(desk.hand.onPage(0, 400, 526), clicks: 2)
-      desk.hand.command("1")
+      desk.take("h")
       #expect(desk.marks().count == 3)
       desk.hand.press(.escape)
       desk.hand.click(desk.hand.onPage(0, 420, 539), clicks: 2)

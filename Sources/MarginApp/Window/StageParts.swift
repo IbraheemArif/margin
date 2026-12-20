@@ -2,7 +2,7 @@ import MarginCore
 import MarginUI
 import SwiftUI
 
-// What lies over the desk: the pages at the left, the margin, the tray and messages.
+// What lies over the desk: the pages at the left, the margin and messages.
 
 struct StripPart: View {
   let model: DocumentModel
@@ -90,9 +90,7 @@ struct YoursPart: View {
 
   var body: some View {
     SavedColumn(
-      things: model.savedThings, carried: model.carried,
-      // In a small window the options over the tray reach over it.
-      foot: model.yoursHasRoom ? 0 : 84, onTake: { model.takeSaved($0) },
+      things: model.savedThings, carried: model.carried, onTake: { model.takeSaved($0) },
       onDrag: { id in
         model.dragged = id
         let value = model.savedThings.first { $0.id == id }?.value ?? ""
@@ -192,82 +190,6 @@ struct MarginPart: View {
     }
     .animation(.easeOut(duration: 0.16), value: model.shownIndex)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
-}
-
-struct TrayPart: View {
-  let model: DocumentModel
-  @State private var press = DoublePress()
-
-  var body: some View {
-    if model.cropping != nil {
-      cropBar
-    } else if let hiding = model.hiding {
-      hidingBar(hiding)
-    } else if let labels = model.labels {
-      labelsBar(labels)
-    } else {
-      tray
-    }
-  }
-
-  private func labelsBar(_ labels: PageLabels) -> some View {
-    LabelsBar(
-      labels: Binding {
-        labels
-      } set: {
-        model.labels = $0
-      }, pages: model.packet.pages.count
-    ) {
-      model.putLabels(isEverywhere: $0)
-    } onCancel: {
-      model.labels = nil
-    }
-    .fixedSize()
-    .padding(.bottom, Measure.trayBottom)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-  }
-
-  private func hidingBar(_ hiding: Hiding) -> some View {
-    let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.areaCount)
-    return HidingBar(
-      kinds: PrivateKind.allCases.compactMap { kind in
-        counts[kind].map { HidingBar.Kind(kind, count: $0, isOn: hiding.kinds.contains(kind)) }
-      }, covered: hiding.covered.areaCount, progress: hiding.progress, onKind: { model.toggleHiding($0) },
-      onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() }
-    )
-    .fixedSize()
-    .padding(.bottom, Measure.trayBottom)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-  }
-
-  private var cropBar: some View {
-    CropBar(pages: model.packet.pages.count) {
-      model.crop(isEverywhere: $0)
-    } onCancel: {
-      model.endCropping()
-    }
-    .fixedSize()
-    .padding(.bottom, Measure.trayBottom)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-  }
-
-  private var tray: some View {
-    Tray(
-      chosen: model.tool, styled: model.styledTool,
-      options: Binding {
-        model.options
-      } set: {
-        model.setOptions($0)
-      }, swatches: model.swatches, shown: model.shownOptions, signature: model.nextSignature,
-      onSignature: { model.askForSignature() }, onFindPrivate: { model.beginHiding() }
-    ) { tool in
-      // A second press puts it down again, but not the second one of a double click.
-      if !press.isSecond(on: tool) { model.choose(tool == model.tool ? nil : tool) }
-    }
-    .fixedSize()
-    .padding(.bottom, Measure.trayBottom)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
   }
 }
 

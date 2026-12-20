@@ -66,7 +66,8 @@ extension Hand {
       return object.responds(to: question) ? object.perform(question)?.takeUnretainedValue() : nil
     }
     if (object as? NSView)?.isHidden == true { return nil }
-    if ask("accessibilityRole") as? String == NSAccessibility.Role.button.rawValue,
+    let role = ask("accessibilityRole") as? String
+    if role == NSAccessibility.Role.button.rawValue || role == NSAccessibility.Role.checkBox.rawValue,
       ask("accessibilityLabel") as? String == name
     {
       return object

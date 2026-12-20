@@ -8,8 +8,6 @@ extension CardContent {
 
   enum Goal: Equatable {
     case item(CardItem.ID)
-    /// The card beside this one: 1 to the right, -1 to the left.
-    case card(Int)
     /// There is nothing further that way.
     case stay
   }
@@ -19,15 +17,11 @@ extension CardContent {
     let tiles = layouts.filter(\.isEnabled)
     let columns = groups.map { $0.items.filter(\.isEnabled) }
     let all = tiles + columns.joined()
-    guard let first = all.first, let last = all.last else {
-      return way == .left ? .card(-1) : way == .right ? .card(1) : .stay
-    }
+    guard let first = all.first, let last = all.last else { return .stay }
     guard let lit, let here = all.firstIndex(where: { $0.id == lit }) else {
       return switch way {
-      case .down, .next: .item(first.id)
-      case .up, .previous: .item(last.id)
-      case .left: .card(-1)
-      case .right: .card(1)
+      case .down, .next, .right: .item(first.id)
+      case .up, .previous, .left: .item(last.id)
       }
     }
     switch way {
@@ -50,7 +44,7 @@ extension CardContent {
       let step = way == .left ? -1 : 1
       var next = column + step
       while columns.indices.contains(next), columns[next].isEmpty { next += step }
-      guard columns.indices.contains(next) else { return .card(step) }
+      guard columns.indices.contains(next) else { return .stay }
       // At the same height, or as near to it as can be.
       let height = groups[column].items.firstIndex { $0.id == lit } ?? 0
       let items = groups[next].items.enumerated().filter(\.element.isEnabled)
@@ -60,8 +54,8 @@ extension CardContent {
 
   private func goal(fromTile tile: Int, in tiles: [CardItem], _ columns: [[CardItem]], _ way: Way) -> Goal {
     switch way {
-    case .left: return tile > 0 ? .item(tiles[tile - 1].id) : .card(-1)
-    case .right: return tile + 1 < tiles.count ? .item(tiles[tile + 1].id) : .card(1)
+    case .left: return tile > 0 ? .item(tiles[tile - 1].id) : .stay
+    case .right: return tile + 1 < tiles.count ? .item(tiles[tile + 1].id) : .stay
     case .down:
       let place = layouts.firstIndex { $0.id == tiles[tile].id } ?? 0
       let under =
@@ -73,17 +67,17 @@ extension CardContent {
 }
 
 extension DocumentWindowController {
-  /// One of the words in the bar was pressed, or the pointer has come to it while another card was open.
-  func open(_ card: BarCard, at middle: CGFloat) {
-    guard state.card?.card != card else { return state.card = nil }
-    state.card = OpenCard(card: card, middle: middle)
+  /// The sign in the bar was pressed.
+  func switchCard(at middle: CGFloat) {
+    guard state.card == nil else { return state.card = nil }
+    state.card = middle
     // With the pointer one sees where one is. With the keys something has to say it.
     if documentWindow?.isKeyed == true || NSWorkspace.shared.isVoiceOverEnabled { light(.down) }
   }
 
   /// While a card is open every key is for it. One that means nothing there closes it, and does nothing else.
   func takeCardKey(_ event: NSEvent) {
-    guard let open = state.card else { return }
+    guard state.card != nil else { return }
     let flags = event.modifierFlags.intersection([.command, .control, .option])
     let isSpace = event.charactersIgnoringModifiers == " "
     guard flags.isEmpty, event.specialKey != nil || isSpace else { return state.card = nil }
@@ -97,7 +91,7 @@ extension DocumentWindowController {
     case .carriageReturn, .enter, .newline, nil:
       // Held down it would turn a page round and round, and the press that opened the card isn't one on it.
       guard !event.isARepeat else { return }
-      guard let item = items(of: open.card).first(where: { $0.id == state.lit && $0.isEnabled }) else {
+      guard let item = card.all.first(where: { $0.id == state.lit && $0.isEnabled }) else {
         return state.card = nil
       }
       take(item)
@@ -107,7 +101,7 @@ extension DocumentWindowController {
 
   /// Does what an item says, for a click on it as for a key.
   func take(_ item: CardItem) {
-    if !item.isRepeated { state.card = nil }
+    state.card = nil
     choose(item)
   }
 
@@ -119,28 +113,15 @@ extension DocumentWindowController {
   }
 
   private func light(_ way: CardContent.Way) {
-    guard let open = state.card else { return }
-    let goal = content(of: open.card).goal(from: state.lit, way)
-    switch goal {
-    case .stay: return
-    case .item(let id): state.lit = id
-    case .card(let step):
-      let all = BarCard.allCases
-      let next = all[((all.firstIndex(of: open.card) ?? 0) + step + all.count) % all.count]
-      state.card = OpenCard(card: next, middle: state.words[next] ?? open.middle)
-      let content = content(of: next)
-      let column = step < 0 ? content.groups.last(where: { $0.items.contains(where: \.isEnabled) })?.items : nil
-      state.lit = (column ?? content.all).first(where: \.isEnabled)?.id
-    }
+    guard state.card != nil, case .item(let id) = card.goal(from: state.lit, way) else { return }
+    state.lit = id
     state.keyedAt = documentWindow?.pointer
     // Nothing that has the keyboard has changed, so VoiceOver wouldn't say it by itself.
-    if let item = items(of: state.card?.card ?? open.card).first(where: { $0.id == state.lit }) {
+    if let item = card.all.first(where: { $0.id == state.lit }) {
       desk?.accessibility.say(
         [item.title, item.isOn ? Words.current.cards.isOn : nil, item.detail].compactMap { $0 }.joined(separator: ", "))
     }
   }
-
-  private func items(of card: BarCard) -> [CardItem] { content(of: card).all }
 
   private var documentWindow: DocumentWindow? { window as? DocumentWindow }
 }

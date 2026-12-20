@@ -18,23 +18,27 @@ extension DocumentModel {
 
   /// Writes beside the words that are selected, which are highlighted with it.
   public func remarkOnSelectedWords() {
-    let before = Set(packet.pages.flatMap(\.marks).map(\.id))
     withSelectedWords { [weak self] parts in
-      guard let self else { return }
-      self.highlight(
-        parts.compactMap { page, text, letters in
+      self?.remark(
+        on: parts.compactMap { page, text, letters in
           text.highlight(of: letters, except: page.blackAreas).map { (page.id, $0) }
-        }, .yellow)
-      // The words may have been highlighted before, and then it is about that highlight.
-      guard let (page, _, _) = parts.first, let now = self.page(page.id) else { return }
-      let area = parts.first.flatMap { page, text, letters in text.areas(of: letters, except: page.blackAreas).first }
-      let mark =
-        now.marks.last { $0.highlight != nil && !before.contains($0.id) }
-        ?? now.marks.last { mark in
-          area.map { area in mark.highlight?.areas.contains { $0.intersects(area) } == true } ?? false
-        }
-      if let mark { self.write(beside: mark.id) }
+        })
     }
+  }
+
+  /// Highlights some words, and writes beside the first of them.
+  func remark(on parts: [(page: Page.ID, words: Highlight)]) {
+    let before = Set(packet.pages.flatMap(\.marks).map(\.id))
+    endRemark()
+    highlight(parts, .yellow)
+    // The words may have been highlighted before, and then it is about that highlight.
+    guard let (id, words) = parts.first, let page = page(id) else { return }
+    let mark =
+      page.marks.last { $0.highlight != nil && !before.contains($0.id) }
+      ?? page.marks.last { mark in
+        words.areas.first.map { area in mark.highlight?.areas.contains { $0.intersects(area) } == true } ?? false
+      }
+    if let mark { write(beside: mark.id) }
   }
 
   /// Begins one beside a place where nothing is marked.

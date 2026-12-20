@@ -16,7 +16,7 @@ extension WindowTests {
       let words = Words.current.margin
       hand.settle(0.3)
       #expect(model.head.detail == "", "nobody has asked")
-      #expect(hand.press("Fill"))
+      #expect(hand.press("Fill in"))
       #expect(hand.wait { model.head.detail == words.noBlanks })
       // As on a scan, where it takes a second for a page.
       model.lookedThrough = [desk.pages[0].id]
@@ -400,13 +400,13 @@ extension WindowTests {
       }
       // Its upper half is out of view. First it is empty, and then it isn't.
       for text in ["Nora Ellis", ""] {
-        desk.scroll(0, 116, to: Measure.bar)
+        desk.scroll(0, 116, to: desk.hand.underBar)
         click(100, 122)
         desk.hand.type(text)
         desk.hand.press(.escape)
       }
       #expect(self.value("name", desk) == "Nora Ellis")
-      // The same at the foot, beside the tray.
+      // The same at the foot of the window.
       desk.desk.setZoom(4)
       desk.hand.waitUntilSharp()
       desk.desk.scroll(to: .zero)

@@ -9,7 +9,7 @@ import Testing
 /// The column of saved things, and saying of many blanks at once that nothing belongs there.
 extension WindowTests {
   /// A form that is read by the real engine, and somebody whose details are saved.
-  private func withForm(_ size: CGSize = Measure.openingWindow, _ work: @escaping @MainActor (Hand) throws -> Void)
+  private func withForm(_ size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Hand) throws -> Void)
     async throws
   {
     try await Desk.onRunLoop {
@@ -120,7 +120,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The first signature comes where it was asked for, and the size over the tray is the one that is written with")
+  @Test("The first signature comes where it was asked for, and the size in the toolbar is the one that is written with")
   func placesStay() async throws {
     try await withForm { hand in
       let model = hand.model

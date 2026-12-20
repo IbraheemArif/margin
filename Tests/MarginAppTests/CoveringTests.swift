@@ -328,7 +328,7 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       desk.readWords()
       desk.hand.drag(from: desk.hand.onPage(0, 192, 526), to: desk.hand.onPage(0, 130, 539))
-      desk.hand.command("5")
+      desk.take("b")
       #expect(desk.model.tool == .blackOut && !desk.model.hasSelectedWords)
       #expect(desk.marks().count == 2 && desk.model.packet.undoName == "Black Out")
       #expect(texts(desk)[0]?.hasPrefix("Nora Ellis,") == true, "whole words")
@@ -348,7 +348,7 @@ extension WindowTests {
       desk.hand.scroll(200)
       desk.hand.settle(0.6)
       // The keyboard is in the small pages at the left, where Delete takes out a page.
-      desk.hand.click(CGPoint(x: 66, y: 114))
+      desk.hand.click(Desk.small(0))
       desk.hand.scroll(200)
       desk.hand.settle(0.6)
       let note = CGPoint(x: 1060, y: desk.hand.onPage(0, 0, 792 - area.midY).y)

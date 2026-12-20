@@ -89,6 +89,16 @@ public struct Words: Sendable {
     public var watermark: String
     public var addBookmark: String
     public var removeBookmark: String
+    public var showPages: String
+    public var hidePages: String
+    public var showMargin: String
+    public var hideMargin: String
+    /// The column of saved things.
+    public var showYours: String
+    public var hideYours: String
+    /// Lists of their own in the menu of tools.
+    public var shape: String
+    public var stampWith: String
   }
 
   public struct GoToPage: Sendable {
@@ -114,7 +124,7 @@ public struct Words: Sendable {
 
     public var help: String
     public var tools: Page
-    public var about: @Sendable (_ tool: TrayTool) -> String
+    public var about: @Sendable (_ tool: ToolbarTool) -> String
     public var margin: Page
     public var sending: Page
     public var keys: Page
@@ -179,6 +189,10 @@ public struct Words: Sendable {
     /// Of somebody whose name the file doesn't say.
     public var comment: String
     public var staysHere: String
+    /// Why a line of print can't be changed.
+    public var isScan: Saying
+    public var isCovered: Saying
+    public var isUpright: Saying
   }
 
   /// Everything that was saved, at the foot of the margin.
@@ -241,6 +255,9 @@ public struct Words: Sendable {
     public var done: String
     /// A name with the letter that chooses it.
     public var withKey: @Sendable (_ name: String, _ key: String) -> String
+    /// Of a switch, for VoiceOver.
+    public var on: String
+    public var off: String
     public var message: String
     public var problem: String
     public var question: String
@@ -271,17 +288,28 @@ public struct Words: Sendable {
     public var fitPage: String
     public var actualSize: String
     public var typeNumber: String
-    public var lens: String
-    public var lensHelp: String
+    public var smaller: String
+    public var larger: String
+    public var undo: String
+    public var redo: String
+    public var pages: String
+    public var margin: String
+    /// What a press on one of these two does.
+    public var sideHelp: @Sendable (_ name: String, _ isOpen: Bool) -> String
+    public var view: String
+    public var viewHelp: String
+    public var print: String
+    /// Takes the last look, and then asks where to.
+    public var save: String
+    public var saveHelp: String
   }
 
   public struct Tray: Sendable {
     public var tools: String
-    public var draw: String
-    public var text: String
-    public var fill: String
-    public var sign: String
-    public var blackOut: String
+    /// Under their signs, so they are short.
+    public var names: @Sendable (_ tool: ToolbarTool) -> String
+    /// What to do with the one in hand.
+    public var hints: @Sendable (_ tool: ToolbarTool) -> String
     public var pen: String
     public var highlighter: String
     public var arrow: String
@@ -291,7 +319,6 @@ public struct Words: Sendable {
     public var star: String
     public var hexagon: String
     public var bubble: String
-    public var moreShapes: String
     /// Dashes, and what a shape is filled with.
     public var lineStyle: String
     public var whole: String
@@ -315,16 +342,11 @@ public struct Words: Sendable {
     public var wordsHelp: String
     public var area: String
     public var areaHelp: String
-    public var coverColour: String
-    public var blackCover: String
-    public var blackHelp: String
-    public var whiteOut: String
-    public var whiteHelp: String
     public var options: @Sendable (_ tool: String) -> String
     /// Typed words look like the print beside them.
-    public var match: String
-    /// Opens the list of what can be blacked out everywhere at once.
+    public var matchPage: String
     public var matchHelp: String
+    public var matchForm: String
     public var matchFormHelp: String
     public var font: String
     /// The one the Mac itself writes with.
@@ -486,18 +508,8 @@ public struct Words: Sendable {
   /// Page numbers, and a word that lies across every page.
   /// On the cards that hang from the bar.
   public struct Cards: Sendable {
-    public var all: String
-    public var pages: String
-    public var view: String
-    public var document: String
-    public var these: @Sendable (_ count: Int) -> String
-    public var add: String
     public var look: String
     public var goTo: String
-    public var copies: String
-    public var check: String
-    public var sort: String
-    public var sortDetail: String
     public var scroll: String
     public var onePage: String
     public var twoPages: String
@@ -510,8 +522,6 @@ public struct Words: Sendable {
   }
 
   public struct Hiding: Sendable {
-    public var find: String
-    public var findHelp: String
     public var title: String
     /// What was found of a kind, as several.
     public var kinds: @Sendable (PrivateKind) -> String
@@ -523,7 +533,6 @@ public struct Words: Sendable {
     /// And what will become of a place.
     public var goes: String
     public var stays: String
-    public var hint: String
     public var hide: @Sendable (_ count: Int) -> String
     public var done: @Sendable (_ count: Int) -> String
     public var readAgain: String
@@ -656,7 +665,7 @@ public struct Words: Sendable {
     /// The same while nothing can be kept for longer.
     public var noneKeptForNowDetail: String
     public var new: String
-    /// What VoiceOver calls the picture of it above the tray.
+    /// What VoiceOver calls the picture of it in the toolbar.
     public var inUse: String
     public var drawName: String
     public var another: String

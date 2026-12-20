@@ -50,8 +50,8 @@ extension WindowTests {
       desk.hand.press(.escape)
       #expect(desk.model.selectedPages.isEmpty && desk.model.tool == .draw, "one thing at a time")
       choose()
-      // Beside the small pages, on the margin, on the tray and on the bar.
-      for place in [(12, 300), (1150, 700), (465, 853), (1374, 26)] {
+      // Beside the small pages, on the margin, on the toolbar and on the bar.
+      for place in [(12, 300), (1150, 700), (42, 82), (1374, 26)] {
         choose()
         desk.hand.click(CGPoint(x: place.0, y: place.1))
         #expect(desk.model.selectedPages.isEmpty, "\(place)")
@@ -281,7 +281,7 @@ extension WindowTests {
       for _ in 0..<2 { desk.hand.key("z", code: 6, flags: .command) }
       #expect(desk.desk.isMoving && !desk.model.packet.canUndo)
       desk.hand.wait { !desk.desk.isMoving }
-      #expect((52...804).contains(desk.hand.onPage(0, 100, 160).y))
+      #expect((154...1002).contains(desk.hand.onPage(0, 100, 160).y))
       #expect(desk.model.currentPage == desk.pages[0].id)
 
       // The titles of two pages are further apart than the window is high.
@@ -295,17 +295,17 @@ extension WindowTests {
       desk.hand.key("g", code: 5, flags: [.command, .shift])
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.model.find.result == .found(current: 1, total: 6))
-      #expect((52...804).contains(desk.hand.onPage(0, 100, 100).y))
+      #expect((154...1002).contains(desk.hand.onPage(0, 100, 100).y))
       #expect(desk.model.currentPage == desk.pages[0].id)
     }
   }
 
-  @Test("While the paper glides, what counts is where it will be, and what the tray covers there")
+  @Test("While the paper glides, what counts is where it will be")
   func undoWhileGliding() async throws {
     try await Desk.report(4) { desk in
-      let (free, underTheTray) = (CGFloat(700), CGFloat(844))
+      let (near, below) = (CGFloat(900), CGFloat(1060))
       let zoom = CGFloat(desk.desk.place.zoom)
-      for (height, steps) in [(free, Int32(-3)), (underTheTray, 3)] {
+      for (height, steps) in [(near, Int32(-3)), (below, 3)] {
         desk.scroll(1, 0, to: 300)
         let corner = desk.hand.onPage(1, 0, 0)
         let place = CGPoint(x: (638 - corner.x) / zoom, y: (height - corner.y) / zoom)
@@ -319,8 +319,8 @@ extension WindowTests {
         desk.hand.wait { !desk.desk.isMoving }
         #expect(desk.marks(1).isEmpty)
         let end = desk.hand.onPage(1, place.x, place.y).y
-        // Either it would have come to lie under the tray, or it comes out from there by itself.
-        #expect(steps < 0 ? (52...800).contains(end) : abs(end - free) < 2, "\(end)")
+        // Either it would have gone out of sight, or it comes from there by itself.
+        #expect(steps < 0 ? (154...1002).contains(end) : abs(end - (below - 144)) < 2, "\(end)")
       }
     }
   }
@@ -542,7 +542,7 @@ extension WindowTests {
       #expect(desk.marks(0).count == 1 && desk.marks(1).isEmpty)
       #expect(desk.model.currentPage == desk.pages[1].id, "one sees what is uncovered")
       let place = desk.hand.onPage(1, 60, 712)
-      #expect((52...804).contains(place.y))
+      #expect((154...1002).contains(place.y))
     }
   }
 
@@ -583,8 +583,8 @@ extension WindowTests {
       }
       let out = try self.flight(ids[number], desk)
       #expect(abs(out.page.minY - top) < 1 && out.page.size == before.size, "it doesn't jump")
-      // Under the head of the margin, and over the tray.
-      #expect(out.note.minY > 80 && out.note.maxY < desk.desk.viewport.height - 70)
+      // Under the head of the margin, and whole.
+      #expect(out.note.minY > 80 && out.note.maxY <= desk.desk.viewport.height, "\(out.note)")
       let sheets = desk.desk.currentLayout.sheets
       if number < 4 {
         // The next one has its place, whole from its top.
@@ -793,7 +793,7 @@ extension WindowTests {
       desk.hand.settle(0.8)
       #expect(desk.pages[9].id == first && desk.model.currentPage == first)
       let place = try #require(desk.hand.frame(of: "Page 10"))
-      #expect(place.minY > 40 && place.maxY < 910)
+      #expect(place.minY > 142 && place.maxY < 1012)
     }
   }
 
@@ -810,7 +810,7 @@ extension WindowTests {
       // Out over the paper and back: it lands in the gap where it is let go.
       let ids = desk.pages.map(\.id)
       let way =
-        [(66, 114), (66, 130), (120, 180), (300, 200), (300, 220), (90, 240), (66, 250)]
+        [(66, 216), (66, 232), (120, 282), (300, 302), (300, 322), (90, 342), (66, 352)]
         .map { CGPoint(x: $0.0, y: $0.1) }
       desk.hand.drag(way, wait: 0.03)
       desk.hand.settle(0.8)
@@ -821,12 +821,12 @@ extension WindowTests {
       // a part of the window.
       let order = desk.pages.map(\.id)
       let ways: [[(Double, Double)]] = [
-        [(66, 120), (40, 130), (-30, 140), (-80, 150)],
-        [(66, 100), (66, 60), (66, 30), (66, -20), (66, -90)],
-        [(66, 120), (66, 500), (66, 890), (66, 930), (66, 990)],
+        [(66, 222), (40, 232), (-30, 242), (-80, 252)],
+        [(66, 202), (66, 162), (66, 30), (66, -20), (66, -90)],
+        [(66, 222), (66, 602), (66, 992), (66, 1032), (66, 1092)],
       ]
       for (index, way) in ways.enumerated() {
-        let way = [CGPoint(x: 66, y: 114)] + way.map { CGPoint(x: $0.0, y: $0.1) }
+        let way = [Desk.small(0)] + way.map { CGPoint(x: $0.0, y: $0.1) }
         desk.hand.drag(way, wait: 0.03)
         desk.hand.settle(0.8)
         #expect(handedOver == Array(repeating: [order[0]], count: index + 1), "way \(index)")
@@ -834,24 +834,24 @@ extension WindowTests {
       }
       // Finder takes several as well.
       desk.model.select(pages: Set(order[1...2]))
-      desk.hand.drag([114, 130, 200].map { CGPoint(x: 66, y: $0 + 141) } + [CGPoint(x: -40, y: 400)], wait: 0.03)
+      desk.hand.drag([216, 232, 302].map { CGPoint(x: 66, y: $0 + 141) } + [CGPoint(x: -40, y: 400)], wait: 0.03)
       #expect(handedOver.last == Array(order[1...2]))
     }
   }
 
   @Test("A page can be carried past a hundred others, also once the place it came from is far out of sight")
   func carryingFar() async throws {
-    try await Desk.report(120, size: CGSize(width: 900, height: 600)) { desk in
+    try await Desk.report(120, size: CGSize(width: 900, height: 702)) { desk in
       let first = desk.pages[0].id
       let from = Desk.small(0)
       desk.hand.mouse(.leftMouseDown, from)
-      for y in stride(from: from.y, through: 530, by: 20) {
+      for y in stride(from: from.y, through: 632, by: 20) {
         desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: y))
         desk.hand.settle(0.01)
       }
-      desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: 546))
+      desk.hand.mouse(.leftMouseDragged, CGPoint(x: from.x, y: 648))
       desk.hand.settle(5)
-      let place = CGPoint(x: from.x, y: 300)
+      let place = CGPoint(x: from.x, y: 402)
       desk.hand.mouse(.leftMouseDragged, place)
       desk.hand.settle(0.1)
       desk.hand.mouse(.leftMouseUp, place)
@@ -859,7 +859,7 @@ extension WindowTests {
       let index = try #require(desk.model.packet.index(of: first))
       #expect(index > 12, "\(index)")
       let seen = desk.hand.frame(of: "Page \(index + 1)")
-      #expect(seen.map { $0.contains(CGPoint(x: from.x, y: 300)) } == true, "\(seen as Any)")
+      #expect(seen.map { $0.contains(CGPoint(x: from.x, y: 402)) } == true, "\(seen as Any)")
     }
   }
 
@@ -869,12 +869,12 @@ extension WindowTests {
       let ids = desk.pages.map(\.id)
       desk.take("d")
       desk.hand.mouse(.leftMouseDown, Desk.small(0))
-      for y in [130.0, 200, 320, 400] {
+      for y in [232.0, 302, 422, 502] {
         desk.hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: y))
         desk.hand.settle(0.03)
       }
       desk.hand.press(.escape)
-      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 400))
+      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 502))
       desk.hand.settle(0.8)
       #expect(desk.pages.map(\.id) == ids && desk.model.tool == .draw)
     }
@@ -912,12 +912,12 @@ extension WindowTests {
     try await Desk.report(5) { desk in
       let ids = desk.pages.map(\.id)
       desk.hand.mouse(.leftMouseDown, Desk.small(0))
-      for y in [130.0, 200, 320] {
+      for y in [232.0, 302, 422] {
         desk.hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: y))
         desk.hand.settle(0.03)
       }
       desk.hand.command("s", .shift)
-      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 320))
+      desk.hand.mouse(.leftMouseUp, CGPoint(x: 66, y: 422))
       desk.hand.settle(0.6)
       #expect(desk.model.sheet != nil && desk.pages.map(\.id) == ids)
     }

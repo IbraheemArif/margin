@@ -28,7 +28,6 @@ import Testing
       case .item(let id):
         lit = id
         return id
-      case .card(let step): return step > 0 ? ">" : "<"
       case .stay: return "."
       }
     }
@@ -44,69 +43,58 @@ import Testing
     #expect(ids(from: nil, [.down, .down, .down, .down]) == ["one", "a1", "a3", "."])
     #expect(ids(from: "a3", [.up, .up, .up]) == ["a1", "one", "."])
     #expect(ids(from: "four", [.down, .down, .up]) == ["b2", ".", "three"])
-    #expect(ids(from: "a3", [.right, .right]) == ["b2", ">"] && ids(from: "b2", [.left, .left]) == ["a1", "<"])
-    #expect(ids(from: "three", [.right, .right]) == ["four", ">"] && ids(from: "one", [.left]) == ["<"])
-    #expect(ids(from: nil, [.up]) == ["b2"] && ids(from: nil, [.left]) == ["<"] && ids(from: nil, [.right]) == [">"])
+    #expect(ids(from: "a3", [.right, .right]) == ["b2", "."] && ids(from: "b2", [.left, .left]) == ["a1", "."])
+    #expect(ids(from: "three", [.right, .right]) == ["four", "."] && ids(from: "one", [.left]) == ["."])
+    #expect(ids(from: nil, [.up]) == ["b2"] && ids(from: nil, [.left]) == ["b2"] && ids(from: nil, [.right]) == ["one"])
   }
 
   @Test func nothingToChoose() {
     let content = CardContent(groups: [CardGroup("a", [item("a1", false)]), CardGroup("b", [])])
-    #expect([.down, .up, .next, .previous].allSatisfy { content.goal(from: nil, $0) == .stay })
-    #expect(content.goal(from: nil, .right) == .card(1))
+    #expect([.down, .up, .left, .right, .next, .previous].allSatisfy { content.goal(from: nil, $0) == .stay })
   }
 }
 
 extension WindowTests {
   @Test("A card that was opened with the keys is worked with them, and the paper hears nothing of it")
-  func cardsByKeyboard() async throws {
+  func cardByKeyboard() async throws {
     try await Desk.report(4) { desk in
-      let (hand, model) = (desk.hand, desk.model)
+      let hand = desk.hand
       let (controller, state) = (hand.controller, hand.controller.state)
-      let pages = desk.pages.map(\.id)
-      let place = { (card: BarCard) in state.words[card] ?? 0 }
-      #expect(Set(BarCard.allCases.map(place)).count == 3, "every word has said where it is")
-      let top = desk.desk.origin.y
+      #expect(state.viewIsAt > 0, "the sign has said where it is")
 
-      // As with Space on the word in the bar. Nobody can turn that on for this Mac in a test.
+      // As with Space on the sign in the bar. Nobody can turn that on for this Mac in a test.
       hand.press(.home)
-      controller.open(.pages, at: place(.pages))
-      #expect(state.lit == "left")
+      let top = desk.desk.origin.y
+      controller.switchCard(at: state.viewIsAt)
+      #expect(state.lit == "single")
       hand.settle(0.3)
       hand.press(.down)
-      #expect(state.lit == "right" && desk.isOnPaper)
-      for count in 1...2 {
-        hand.press(.enter)
-        #expect(desk.pages[0].turn.count == count && state.card?.card == .pages && state.lit == "right")
-      }
-      hand.key(" ", code: 49, isHeld: true)
-      #expect(desk.pages[0].turn.count == 2, "held down it isn't pressed again and again")
-      hand.key(" ", code: 49)
-      #expect(desk.pages[0].turn.count == 3)
+      #expect(state.lit == "lens" && desk.isOnPaper)
+      hand.press(.down)
+      hand.press(.down)
+      hand.press(.down)
+      #expect(state.lit == "width", "there is nothing further down")
       hand.press(.tab)
-      #expect(state.lit == "crop")
+      #expect(state.lit == "contents")
       hand.press(.backTab)
       hand.press(.up, isHeld: true)
-      #expect(state.lit == "left")
       hand.press(.right)
-      #expect(state.lit == "blank")
+      #expect(state.lit == "notes")
       hand.press(.right)
-      #expect(state.card == OpenCard(card: .view, middle: place(.view)) && state.lit == "single")
+      #expect(state.lit == "notes" && state.card != nil, "nor further to the right")
       hand.press(.left)
-      #expect(state.card?.card == .pages && state.lit == "blank")
-      hand.press(.left)
-      hand.press(.left)
-      #expect(state.card?.card == .document && state.lit == "private", "round to the last one")
+      #expect(state.lit == "dark")
       hand.press(.escape)
-      #expect(state.card == nil && state.lit == nil && desk.isOnPaper)
+      #expect(state.card == nil && state.lit == nil && desk.isOnPaper && desk.desk.origin.y == top)
 
-      // What isn't repeated closes it, as a click does.
-      controller.open(.pages, at: place(.pages))
-      hand.press(.right)
+      // Return chooses what is lit and closes the card, as a click does. Held down it does nothing.
+      controller.switchCard(at: state.viewIsAt)
+      hand.press(.down)
+      hand.press(.enter, isHeld: true)
+      #expect(state.card != nil && !desk.desk.lensIsOpen)
       hand.press(.enter)
-      #expect(desk.pages.count == 5 && state.card == nil)
-      model.undo()
-      hand.wait { !desk.desk.isMoving }
-      #expect(desk.pages.map(\.id) == pages && desk.desk.origin.y == top || desk.desk.isMoving == false)
+      #expect(state.card == nil && desk.desk.lensIsOpen)
+      hand.press(.escape)
     }
   }
 
@@ -119,23 +107,23 @@ extension WindowTests {
       model.select(box.id)
       let (count, top) = (desk.pages.count, desk.desk.origin.y)
       for key in ["b", "d", "`", "\u{7F}", "1"] {
-        #expect(hand.press("Pages") && state.card != nil && state.lit == nil)
+        #expect(hand.press("View") && state.card != nil && state.lit == nil)
         hand.key(key, code: key == "\u{7F}" ? 51 : 0)
         #expect(state.card == nil && model.tool == nil && !desk.desk.lensIsOpen, "\(key)")
       }
-      #expect(hand.press("Pages"))
+      #expect(hand.press("View"))
       hand.press(.enter)
       #expect(state.card == nil, "nothing was lit")
-      #expect(hand.press("Pages"))
+      #expect(hand.press("View"))
       hand.press(.pageDown)
       #expect(state.card == nil)
       #expect(model.selectedMark == box.id && desk.pages.count == count && desk.desk.origin.y == top)
       #expect(desk.marks()[0].frame == box.frame)
 
-      #expect(hand.press("Pages"))
+      #expect(hand.press("View"))
       hand.press(.down)
-      #expect(state.lit == "left" && desk.marks()[0].frame == box.frame)
-      // The keys that stand on the card, and everywhere else, do what they say there.
+      #expect(state.lit == "single" && desk.marks()[0].frame == box.frame)
+      // The keys of the menu bar do what they say there.
       hand.command("r")
       #expect(desk.pages[0].turn.count == 1 && state.card == nil)
       // A sheet that opens takes its place.
@@ -150,23 +138,23 @@ extension WindowTests {
   func oneLight() async throws {
     try await Desk.report(3) { desk in
       let (hand, state) = (desk.hand, desk.hand.controller.state)
-      #expect(hand.press("Document"))
-      let save = try #require(hand.frame(of: "Save a copy…"))
-      let print = try #require(hand.frame(of: "Print…"))
+      #expect(hand.press("View"))
+      let lens = try #require(hand.frame(of: "Magnifier"))
+      let dark = try #require(hand.frame(of: "Dark paper"))
       @MainActor func point(_ frame: CGRect, _ id: CardItem.ID) {
         hand.mouse(.mouseMoved, CGPoint(x: frame.midX, y: frame.midY))
         hand.controller.pointerLights(id)
       }
-      point(save, "save")
-      #expect(state.lit == "save")
+      point(lens, "lens")
+      #expect(state.lit == "lens")
       hand.press(.down)
-      #expect(state.lit == "print")
+      #expect(state.lit == "dark")
       // It only rests there.
-      hand.controller.pointerLights("save")
-      #expect(state.lit == "print")
-      point(print, "print")
-      point(save, "save")
-      #expect(state.lit == "save")
+      hand.controller.pointerLights("lens")
+      #expect(state.lit == "dark")
+      point(dark, "dark")
+      point(lens, "lens")
+      #expect(state.lit == "lens")
       hand.press(.escape)
     }
   }
@@ -175,45 +163,20 @@ extension WindowTests {
   func pointerAfterACard() async throws {
     try await Desk.report(2) { desk in
       let (hand, state) = (desk.hand, desk.hand.controller.state)
-      let words = try #require(hand.frame(of: "Pages"))
+      let sign = try #require(hand.frame(of: "View"))
       desk.take("d")
-      hand.click(CGPoint(x: words.midX, y: words.midY))
+      hand.click(CGPoint(x: sign.midX, y: sign.midY))
       #expect(hand.wait { desk.desk.pointed == nil } && desk.desk.pointer == .arrow)
       // The press beside the card is the last that was heard of the pointer.
       hand.click(hand.onPage(0, 200, 500))
       #expect(hand.wait { state.card == nil && desk.desk.pointed != nil } && desk.desk.pointer != .arrow)
       #expect(desk.marks().isEmpty, "and it did nothing else")
-      // While the last one is still seen going, another one opens.
+      // While it is still seen going, it is opened again.
       hand.settle(0.1)
-      hand.controller.open(.view, at: 700)
+      hand.controller.switchCard(at: 700)
       hand.settle(0.5)
       #expect(hand.frame(of: "Magnifier") != nil && state.card != nil)
       hand.press(.escape)
-    }
-  }
-
-  @Test("From one card to the next nothing moves, and the last one is gone at once")
-  func cardsDontFade() async throws {
-    try await Desk.report(1) { desk in
-      let (hand, controller, state) = (desk.hand, desk.hand.controller, desk.hand.controller.state)
-      let snapshot = try Snapshot()
-      @MainActor func picture() throws -> Data? {
-        let image = try snapshot.picture(of: hand.window, scale: 1)
-        // The cards, without the bar over them.
-        return image.cropping(to: CGRect(x: 200, y: 60, width: 1000, height: 400))?.dataProvider?.data as Data?
-      }
-      hand.settle(0.5)
-      let bare = try picture()
-      controller.open(.pages, at: state.words[.pages] ?? 0)
-      hand.settle(0.5)
-      controller.open(.document, at: state.words[.document] ?? 0)
-      hand.settle(0.04)
-      let early = try picture()
-      hand.settle(0.5)
-      #expect(try picture() == early && early != bare)
-      state.card = nil
-      hand.settle(0.2)
-      #expect(try picture() == bare)
     }
   }
 
@@ -228,7 +191,7 @@ extension WindowTests {
       let menu = MainMenu.make(for: AppDelegate(engines: .standIns()))
       #expect(Guide.keys(in: menu).flatMap(\.keys).contains { $0.name == Words.current.menus.lens && $0.key == "`" })
       NSApplication.shared.mainMenu = menu
-      let shown = hand.controller.content(of: .view).all
+      let shown = hand.controller.card.all
       #expect(shown.first { $0.id == "lens" }?.key == "`" && shown.first { $0.id == "dark" }?.key == "⇧⌘D")
       NSApplication.shared.mainMenu = nil
 

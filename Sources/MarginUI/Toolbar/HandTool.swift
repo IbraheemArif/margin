@@ -1,57 +1,20 @@
 import SwiftUI
 
-/// The five tools, in the order they always lie in.
-public enum TrayTool: String, CaseIterable, Identifiable, Sendable {
+/// What somebody has in hand. Several buttons of the toolbar can stand for one of these: `ToolbarTool` says which.
+public enum HandTool: String, CaseIterable, Sendable {
   case draw, text, fill, sign, blackOut
-
-  public var id: Self { self }
-
-  /// The letter that picks the tool up.
-  public var key: Character {
-    switch self {
-    case .draw: "d"
-    case .text: "t"
-    case .fill: "f"
-    case .sign: "s"
-    case .blackOut: "b"
-    }
-  }
-
-  public init?(key: Character) {
-    guard let tool = Self.allCases.first(where: { String($0.key) == key.lowercased() }) else { return nil }
-    self = tool
-  }
-
-  public var name: String {
-    let words = Words.current.tray
-    return switch self {
-    case .draw: words.draw
-    case .text: words.text
-    case .fill: words.fill
-    case .sign: words.sign
-    case .blackOut: words.blackOut
-    }
-  }
-
-  var icon: IconArt {
-    switch self {
-    case .draw: .draw
-    case .text: .text
-    case .fill: .fill
-    case .sign: .sign
-    case .blackOut: .blackOut
-    }
-  }
-
+  /// Writes beside words, or beside a place on the page.
+  case note
+  /// Changes the words that are printed on the page.
+  case editText
 }
 
 public enum DrawShape: String, CaseIterable, Identifiable, Sendable {
   case pen, highlighter, arrow, box, circle
-  /// These are behind the last button of the row.
   case line, star, hexagon, bubble
 
-  public static let first: [DrawShape] = [.pen, .highlighter, .arrow, .box, .circle]
-  public static let more: [DrawShape] = [.line, .star, .hexagon, .bubble]
+  /// What the tool Shapes can draw.
+  public static let shapes: [DrawShape] = [.arrow, .box, .circle, .line, .star, .hexagon, .bubble]
 
   /// Whether it has an inside that can be filled.
   public var isClosed: Bool { [.box, .circle, .star, .hexagon, .bubble].contains(self) }
@@ -139,7 +102,7 @@ public struct Swatch: Identifiable, Hashable, Sendable {
   public static let forAnswers = [pen, rust, blue, black]
 }
 
-/// The parts of the strip for drawing. For marks that are there already, only those are shown that change them.
+/// The parts of the options for drawing. For marks that are there already, only those are shown that change them.
 public enum DrawOption: CaseIterable, Sendable {
   case shape, width, colour
 }
@@ -214,7 +177,7 @@ public enum CoverColour: String, CaseIterable, Identifiable, Sendable {
   public var id: Self { self }
 }
 
-/// Everything the strip above the tray can change.
+/// Everything that can be chosen in the toolbar for what is in hand.
 public struct ToolOptions: Equatable, Sendable {
   public var draw: DrawOptions
   public var text: TextOptions

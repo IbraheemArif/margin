@@ -167,7 +167,7 @@ extension WindowTests {
       let before = desk.pages.map(\.id)
       // The first small page, to under the second one.
       desk.hand.drag(
-        (0...24).map { CGPoint(x: 66, y: 114 + Double($0) * 4.5) }, wait: 0.02)
+        (0...24).map { CGPoint(x: 66, y: 216 + Double($0) * 4.5) }, wait: 0.02)
       desk.hand.settle(0.8)
       #expect(desk.pages.map(\.id) == [before[1], before[0], before[2]])
       #expect(desk.desk.currentLayout.sheets.map(\.id) == desk.pages.map(\.id))

@@ -14,9 +14,12 @@ public struct DeskGround: View {
   }
 }
 
-/// The title bar's ground, with the soft shadow it lays on whatever scrolls under it.
+/// The ground of the title bar and of the toolbar under it. The last of them lays a soft shadow on whatever scrolls under
+/// it.
 public struct BarGround: View {
-  public init() {}
+  private let casts: Bool
+
+  public init(casts: Bool = true) { self.casts = casts }
 
   public var body: some View {
     Palette.bar.color
@@ -25,6 +28,7 @@ public struct BarGround: View {
           .overlay(alignment: .top) { Palette.shade.opacity(0.35).color.frame(height: 1) }
           .frame(height: 24)
           .offset(y: 24)
+          .opacity(casts ? 1 : 0)
           .allowsHitTesting(false)
       }
       .accessibilityHidden(true)

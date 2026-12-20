@@ -9,7 +9,7 @@ struct Stage: View {
   var find = FindState()
   var pages: [PageItem] = []
   var selection: Set<String> = []
-  /// The sheets of paper on the desk, and where the first one starts under the top of the window.
+  /// The sheets of paper on the desk, and where the first one starts under the bar.
   var papers: [PaperPage.Content] = []
   var paperTop: CGFloat = 0
   var paperLeading: CGFloat = 238
@@ -17,7 +17,7 @@ struct Stage: View {
   var head = MarginHead(title: "", detail: "")
   var notes: [MarginNote] = []
   var active: String?
-  var tool: TrayTool?
+  var tool = ToolbarTool.select
   var options = ToolOptions()
   var message: MarginMessage?
   var empty: EmptyWindow?
@@ -28,6 +28,7 @@ struct Stage: View {
   @Environment(\.displayScale) private var displayScale
 
   private var zoom: CGFloat { paperWidth / 612 }
+  private var toolbar: ToolbarMeasure { ToolbarMeasure(window: size) }
 
   var body: some View {
     let bar = Measure.bar
@@ -39,11 +40,13 @@ struct Stage: View {
           .frame(width: size.width, height: below)
           .offset(y: bar)
       } else {
-        desk(below: below)
+        desk
+        Toolbar(toolbar, lit: tool, hasOptions: ToolOptionsRow.isFor(tool), onChoose: { _ in }) {
+          ToolOptionsRow(tool: tool, options: .constant(options))
+        }
+        .offset(y: bar)
       }
-      TitleBar(
-        document: document, find: .constant(find), zoom: .constant(zoom), onZoom: { _ in }, onFindStep: { _ in },
-        onSend: {})
+      TitleBar(document: document, window: size, find: .constant(find), zoom: .constant(zoom))
       WindowButtons()
         .offset(x: 20, y: (bar - 12) / 2)
       sheets
@@ -57,8 +60,10 @@ struct Stage: View {
     .background(Color(red: 12 / 255, green: 21 / 255, blue: 18 / 255))
   }
 
-  @ViewBuilder private func desk(below: CGFloat) -> some View {
-    let bar = Measure.bar
+  @ViewBuilder private var desk: some View {
+    let bar = Measure.bar + toolbar.height
+    let below = size.height - bar
+    let paperTop = paperTop + toolbar.height
     // All shadows first: one page's shadow must not fall on the page before it.
     ForEach(papers.indices, id: \.self) { index in
       Palette.paper.color
@@ -84,11 +89,6 @@ struct Stage: View {
     .offset(y: bar)
     Color.clear
       .frame(width: paperWidth, height: below)
-      .overlay(alignment: .bottom) {
-        Tray(chosen: tool, options: .constant(options)) { _ in }
-          .fixedSize()
-          .padding(.bottom, Measure.trayBottom)
-      }
       .marginMessage(message) { _, _ in }
       .offset(x: paperLeading, y: bar)
   }

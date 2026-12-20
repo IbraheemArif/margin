@@ -6,9 +6,9 @@ import MarginUI
 // What lies in the column of saved things, and putting it on a page.
 
 extension DocumentModel {
-  private static let today = "today"
+  static let today = "today"
   private static let signature = "signature "
-  private static let stamp = "stamp "
+  static let stamp = "stamp "
 
   /// Today's date, the signatures, and everything the person has saved.
   public var savedThings: [SavedThing] {
@@ -75,7 +75,13 @@ extension DocumentModel {
     tool = nil
     askForBlanks()
     carried = id
-    say(Words.current.shelf.whereToPut, id: Self.carrying)
+    if thing.kind == .stamp { stampWord = thing.value }
+    // The toolbar says it of what it has itself, and a message would lie over the page where it is to go.
+    if thing.kind == .stamp || thing.kind == .today {
+      unsay(Self.carrying)
+    } else {
+      say(Words.current.shelf.whereToPut, id: Self.carrying)
+    }
     desk?.handChanged()
   }
 
@@ -105,7 +111,15 @@ extension DocumentModel {
   /// - Returns: Whether anything was put there.
   @discardableResult
   func putDown(_ id: SavedThing.ID, at point: CGPoint, on page: Page) -> Bool {
+    let wasCarried = carried == id
     putAwayCarried()
+    // What was in hand before it was taken comes back.
+    defer {
+      if wasCarried, tool != toolBeforeCarrying, typing == nil {
+        tool = toolBeforeCarrying
+        desk?.handChanged()
+      }
+    }
     guard let thing = savedThings.first(where: { $0.id == id }) else { return false }
     let place = thing.kind == .stamp ? nil : blankPlace(at: point, on: page, for: thing)
     if case .signature = thing.kind {

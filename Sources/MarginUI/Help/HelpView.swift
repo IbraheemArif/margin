@@ -105,7 +105,7 @@ public struct HelpView: View {
         VStack(alignment: .leading, spacing: 0) {
           switch section {
           case .tools:
-            ForEach(TrayTool.allCases) { ToolRow(tool: $0) }
+            ForEach(ToolbarTool.allCases) { HelpToolRow(tool: $0) }
           case .margin, .sending:
             ForEach(section.words.parts, id: \.name) { PartRow(part: $0) }
           case .keys:
@@ -123,7 +123,9 @@ public struct HelpView: View {
 
   private var allKeys: [HelpKeyGroup] {
     let words = Words.current.help
-    let tools = TrayTool.allCases.map { HelpKey($0.name, String($0.key).uppercased()) }
+    let tools = ToolbarTool.allCases.compactMap { tool in
+      tool.key.map { HelpKey(tool.name, String($0).uppercased()) }
+    }
     return [HelpKeyGroup(words.tools.name, tools + words.toolKeys)] + words.otherKeys + keys
   }
 
@@ -173,20 +175,20 @@ private struct HelpRow<Leading: View, Trailing: View>: View {
   }
 }
 
-private struct ToolRow: View {
-  let tool: TrayTool
+private struct HelpToolRow: View {
+  let tool: ToolbarTool
 
   var body: some View {
     let words = Words.current
+    let key = tool.key.map { String($0).uppercased() }
     HelpRow(name: tool.name, text: words.help.about(tool)) {
-      Icon(tool.icon, size: 20, mark: Palette.pencil.color)
-        .foregroundStyle(Palette.ink.color)
+      Icon(tool.icon, size: 20).foregroundStyle(Palette.ink.color)
     } trailing: {
-      KeyCap(key: String(tool.key).uppercased())
+      if let key { KeyCap(key: key) }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("\(tool.name). \(words.help.about(tool))")
-    .accessibilityValue(words.help.spoken(String(tool.key).uppercased()))
+    .accessibilityValue(key.map(words.help.spoken) ?? "")
     .accessibilityAddTraits(.isStaticText)
   }
 }

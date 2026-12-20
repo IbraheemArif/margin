@@ -119,47 +119,4 @@ extension WindowTests {
       #expect(!model.isWalking && desk.marks().count == filled)
     }
   }
-
-  @Test("The paper glides out of the way of the options, and stays if somebody has scrolled since")
-  func glidesOutOfTheWay() async throws {
-    try await Desk.work(.form, size: CGSize(width: 1100, height: 640)) { desk in
-      let (hand, model, controller) = (desk.hand, desk.model, desk.desk)
-      controller.show(.size(2))
-      hand.wait { !controller.isMoving }
-      // One that can be scrolled down to the tray.
-      let found = try #require(
-        model.allBlanks.filter { $0.blank.kind == .line }.min { $0.blank.area.minY < $1.blank.area.minY })
-      let sheet = try #require(controller.sheet(of: found.place.page))
-      let blank = sheet.onDesk(found.blank.area)
-      let tray = try #require(controller.covers().map(\.maxY).max())
-      @MainActor func press() {
-        controller.scroll(to: CGPoint(x: 0, y: blank.maxY - (controller.viewport.height - tray) + 12))
-        hand.settle(0.2)
-        #expect(controller.origin.y > 0)
-        let area = found.blank.area
-        hand.mouse(.leftMouseDown, hand.onPage(0, area.midX, desk.pages[0].size.height - area.midY))
-        hand.mouse(.leftMouseUp, hand.onPage(0, area.midX, desk.pages[0].size.height - area.midY))
-      }
-      press()
-      let start = controller.origin.y
-      var seen: Set<CGFloat> = []
-      let end = Date().addingTimeInterval(1)
-      while Date() < end {
-        hand.settle(0.005)
-        seen.insert(controller.origin.y)
-      }
-      #expect(model.activeBlank == found.place && controller.origin.y > start)
-      #expect(seen.count > 4 || Glide.reducesMotion, "\(seen)")
-      hand.press(.escape)
-      hand.press(.escape)
-      hand.settle(0.3)
-
-      press()
-      hand.scroll(-20)
-      hand.settle(0.02)
-      let there = controller.origin.y
-      hand.settle(0.6)
-      #expect(controller.origin.y == there)
-    }
-  }
 }

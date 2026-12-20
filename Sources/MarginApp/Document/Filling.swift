@@ -190,11 +190,7 @@ extension DocumentModel {
     desk?.handChanged()
     // Space ticks or signs now, wherever the keyboard was.
     desk?.takeKeyboard()
-    if isInView {
-      desk?.keepClear(place.page, blank.area)
-    } else {
-      desk?.reveal(place.page, blank.area, isGentle: true)
-    }
+    if !isInView { desk?.reveal(place.page, blank.area, isGentle: true) }
   }
 
   /// Where the blanks after the one in hand begin, or else those from the page in view on.

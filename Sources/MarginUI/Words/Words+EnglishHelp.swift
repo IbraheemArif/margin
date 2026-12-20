@@ -5,22 +5,35 @@ extension Words {
   static let englishHelp = Help(
     help: "Help",
     tools: Help.Page(
-      name: "Tools", title: "Five tools.",
+      name: "Tools", title: "The tools.",
       explanation: "Press a letter to pick one up, and Escape to put it down."),
     about: { tool in
       switch tool {
-      case .draw:
-        "Pen, highlighter, lines, arrows and shapes. Draw one roughly and hold still at the end, and it becomes a clean "
-          + "one. The highlighter takes whole words."
-      case .text:
-        "Click anywhere and type on the page itself. It looks like the print beside it until you choose otherwise."
+      case .select: "Nothing in hand. Click anything to move it, and drag over words to select them."
       case .fill:
         "Tab goes to what waits next, and Return to the next blank. Where none was found, click to make one. The small "
           + "cross beside a note says that a blank isn’t needed."
+      case .text:
+        "Click anywhere and type on the page itself. It looks like the print beside it until you choose otherwise."
       case .sign: "Draw your name once. After that, a click on a line puts it there, and a drag moves it."
+      case .date:
+        "Click a blank, and today’s date is in it the way the form asks for it. It can go anywhere else as well."
+      case .highlight: "Drag over words. It takes whole words, also if you begin a little beside them."
+      case .note:
+        "Drag over words, or click beside them, and write. What you write is for you alone, and never in a copy."
+      case .draw:
+        "A pen. Draw a line, an arrow or a shape roughly and hold still at the end, and it becomes a clean one."
+      case .shapes: "Arrows, boxes, circles and more, as clean as if they were printed. They can be dashed or filled."
+      case .stamp: "Paid, approved, draft and others. Click where it should go."
+      case .editText:
+        "Click a printed line and type. It keeps its font and its size, and the old words are gone from the copy. A scan "
+          + "has no letters that could be changed."
+      case .whiteOut:
+        "Covers anything in the colour of the paper, to write something else there. What was there isn’t in the copy."
       case .blackOut:
-        "Click a word, or drag over words or any part of a page. Find Private Details looks for names and numbers on "
-          + "all pages, and shows you each one first. What is under the black isn’t in the copy."
+        "Click a word, or drag over words or any part of a page. What is under the black isn’t in the copy."
+      case .findPrivate:
+        "Looks for names and numbers on all pages, and shows you each one first. Then black out all of them."
       }
     },
     margin: Help.Page(

@@ -25,7 +25,7 @@ final class Desk {
     let engines = Engines.samples(hasSignature: hasSignature)
     self.engines = engines
     files = try SampleFiles()
-    hand = Hand(engines: engines, size: size ?? Measure.openingWindow)
+    hand = Hand(engines: engines, size: size ?? Hand.usualSize)
     let file: URL? =
       switch kind {
       case .form: files.form
@@ -36,7 +36,7 @@ final class Desk {
     if let file {
       try #require(hand.open(file))
       // These tests are about places, which depend on the font. How text matches the page has tests of its own.
-      set { $0.text.matches = false }
+      hand.model.inHand.text.matches = false
     }
   }
 
@@ -104,7 +104,7 @@ final class Desk {
 
   func mark(_ id: Mark.ID?) -> Mark? { id.flatMap { id in pages.lazy.compactMap { $0[id] }.first } }
 
-  /// Changes something in the strip above the tray.
+  /// Changes something in the options.
   func set(_ change: (inout ToolOptions) -> Void) {
     var options = model.options
     change(&options)

@@ -11,7 +11,7 @@ import Testing
 
 extension Desk {
   /// Where a small page is in the window. They are counted from 0, and the list isn't scrolled.
-  static func small(_ page: Int) -> CGPoint { CGPoint(x: 66, y: 114 + 141 * Double(page)) }
+  static func small(_ page: Int) -> CGPoint { CGPoint(x: 66, y: 216 + 141 * Double(page)) }
 
   /// Opens a report of so many full pages.
   static func report(
@@ -289,7 +289,7 @@ extension WindowTests {
     try await Desk.work(.form) { desk in
       desk.hand.press(.tab)
       desk.hand.type("Nora")
-      desk.hand.command("p", .option)
+      desk.hand.command("p", .control)
       #expect(desk.isInStrip && desk.model.typing == nil)
       desk.hand.press(.backTab)
       #expect(desk.isOnPaper)

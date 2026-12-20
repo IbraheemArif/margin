@@ -82,7 +82,7 @@ extension WindowTests {
   func slidingAway() async throws {
     try await Desk.work(.form) { desk in
       desk.readWords()
-      for tool in [TrayTool.fill, nil] {
+      for tool in [HandTool.fill, nil] {
         desk.model.choose(tool)
         desk.hand.drag(from: desk.hand.onPage(0, 468, 267), to: desk.hand.onPage(0, 100, 290))
         #expect(desk.marks().isEmpty && desk.model.hasSelectedWords)
@@ -169,8 +169,8 @@ extension WindowTests {
     }
   }
 
-  @Test("A mark that is selected is moved from inside, with every tool", arguments: TrayTool.allCases)
-  func movingWithTools(tool: TrayTool) async throws {
+  @Test("A mark that is selected is moved from inside, with every tool", arguments: HandTool.allCases)
+  func movingWithTools(tool: HandTool) async throws {
     try await Desk.work(.agreement, hasSignature: true) { desk in
       let mark = Self.box(200, 120, 100, 80)
       desk.model.add(mark, to: desk.pages[0].id)
@@ -500,7 +500,7 @@ extension WindowTests {
   @Test("Undo and the arrow keys leave the page alone while the mark can be seen")
   func pageStays() async throws {
     try await Desk.work(.agreement) { desk in
-      // Beside the tray, in the lowest part of the window.
+      // In the lowest part of the window.
       let height = desk.hand.window.frame.height
       let foot = (height - 70 - desk.hand.onPage(0, 0, 0).y) / CGFloat(desk.desk.place.zoom)
       desk.take("d")

@@ -1,48 +1,71 @@
 import SwiftUI
 
-/// The options of one tool.
-struct OptionStrip: View {
-  let tool: TrayTool
-  @Binding var options: ToolOptions
-  let swatches: [Swatch]
-  var shown = Set(DrawOption.allCases)
-  /// The one that is used next, if any is kept.
-  var signature: [InkStroke]?
-  var onSignature: () -> Void = {}
-  var onFindPrivate: () -> Void = {}
+/// What one tool can be told.
+public struct ToolOptionsRow: View {
+  private let tool: ToolbarTool
+  @Binding private var options: ToolOptions
+  private let swatches: [Swatch]
+  private let shown: Set<DrawOption>
+  private let signature: [InkStroke]?
+  private let stamp: String
+  private let onSignature: () -> Void
+  private let onStamp: (String) -> Void
   @Themed private var theme
 
-  var body: some View {
+  /// - Parameters:
+  ///   - tool: The one in hand, or the one that made what is selected.
+  ///   - shown: Which of the options for drawing are about what is in hand or selected.
+  ///   - signature: The one that Sign puts on a line, if any is kept.
+  ///   - stamp: The word that Stamp has in hand.
+  ///   - onSignature: Someone wants to draw one, or to choose another.
+  public init(
+    tool: ToolbarTool, options: Binding<ToolOptions>, swatches: [Swatch] = Swatch.standard,
+    shown: Set<DrawOption> = Set(DrawOption.allCases), signature: [InkStroke]? = nil, stamp: String = "",
+    onSignature: @escaping () -> Void = {}, onStamp: @escaping (String) -> Void = { _ in }
+  ) {
+    self.tool = tool
+    _options = options
+    self.swatches = swatches
+    self.shown = shown
+    self.signature = signature
+    self.stamp = stamp
+    self.onSignature = onSignature
+    self.onStamp = onStamp
+  }
+
+  /// Whether there is anything to choose for a tool.
+  public static func isFor(_ tool: ToolbarTool) -> Bool {
+    switch tool {
+    case .fill, .text, .sign, .highlight, .draw, .shapes, .stamp, .whiteOut, .blackOut: true
+    case .select, .date, .note, .editText, .findPrivate: false
+    }
+  }
+
+  public var body: some View {
     HStack(spacing: 0) {
       switch tool {
-      case .draw: draw
+      case .highlight, .draw, .shapes: draw
       case .text: text
       case .sign: sign
-      case .blackOut: blackOut
+      case .whiteOut, .blackOut: covering
       case .fill: answers
+      case .stamp: stamps
+      case .select, .date, .note, .editText, .findPrivate: EmptyView()
       }
     }
-    .padding(Measure.trayPadding)
-    .background { TrayPlate(corner: Corner.strip) }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Words.current.tray.options(tool.name))
   }
 
   @ViewBuilder private var draw: some View {
     let words = Words.current.tray
-    if shown.contains(.shape) {
+    if tool == .shapes, shown.contains(.shape) {
       OptionGroup(name: words.shape) {
-        ForEach(DrawShape.first) { shape in
+        ForEach(DrawShape.shapes) { shape in
           OptionButton(name: shape.name, isOn: options.draw.shape == shape) {
             options.draw.shape = shape
           } label: {
             Icon(shape.icon, size: theme.icon(19))
-          }
-        }
-        let other = DrawShape.more.first { $0 == options.draw.shape }
-        MenuButton(name: words.moreShapes, value: other?.name, art: other?.icon ?? .more, isOn: other != nil) {
-          DrawShape.more.map { shape in
-            .choice(shape.name, isOn: options.draw.shape == shape) { options.draw.shape = shape }
           }
         }
       }
@@ -57,21 +80,20 @@ struct OptionStrip: View {
             WidthSample(width: width)
           }
         }
-        lineStyle
+        if tool == .shapes { lineStyle }
       }
       OptionDivider()
     }
     SwatchRow(swatches: swatches, chosen: $options.draw.colour)
   }
 
-  /// The pen has no use for it. It stays in its place all the same, or the shapes would move under the pointer.
   private var lineStyle: some View {
     let words = Words.current.tray
-    let (isDashed, fill, isOfUse) = (options.draw.isDashed, options.draw.fill, options.draw.shape.isShape)
-    let value = (isDashed ? words.dashed : words.whole) + (fill == .none ? "" : ", " + words.fills(fill))
+    let (isDashed, fill) = (options.draw.isDashed, options.draw.fill)
     return MenuButton(
-      name: words.lineStyle, value: isOfUse ? value : nil, symbol: isDashed && isOfUse ? "square.dashed" : "square",
-      isOn: isOfUse && (fill != .none || isDashed)
+      name: words.lineStyle,
+      value: (isDashed ? words.dashed : words.whole) + (fill == .none ? "" : ", " + words.fills(fill)),
+      symbol: isDashed ? "square.dashed" : "square", isOn: fill != .none || isDashed
     ) {
       [
         .choice(words.whole, isOn: !isDashed) { options.draw.isDashed = false },
@@ -81,7 +103,19 @@ struct OptionStrip: View {
           .choice(words.fills(ground), isOn: fill == ground) { options.draw.fill = ground }
         }
     }
-    .disabled(!isOfUse)
+  }
+
+  private var stamps: some View {
+    OptionGroup(name: Words.current.shelf.stamps) {
+      ForEach(Words.current.shelf.stampWords, id: \.self) { word in
+        OptionButton(name: word, isOn: word == stamp) {
+          onStamp(word)
+        } label: {
+          OptionLabel(text: word)
+        }
+        .fixedSize()
+      }
+    }
   }
 
   /// What will be put on the line, and the way to another one.
@@ -104,7 +138,7 @@ struct OptionStrip: View {
   }
 
   @ViewBuilder private var text: some View {
-    match(Words.current.tray.matchHelp)
+    match(Words.current.tray.matchPage, Words.current.tray.matchHelp)
     letters {
       let words = Words.current.tray
       MenuButton(
@@ -129,15 +163,15 @@ struct OptionStrip: View {
 
   /// All answers on a form look alike, so where they stand and what is behind them isn't a choice.
   @ViewBuilder private var answers: some View {
-    match(Words.current.tray.matchFormHelp)
+    match(Words.current.tray.matchForm, Words.current.tray.matchFormHelp)
     letters { EmptyView() }
   }
 
-  @ViewBuilder private func match(_ help: String) -> some View {
-    OptionButton(name: Words.current.tray.match, help: help, isOn: options.text.matches) {
+  @ViewBuilder private func match(_ name: String, _ help: String) -> some View {
+    OptionButton(name: name, help: help, isOn: options.text.matches) {
       options.text.matches.toggle()
     } label: {
-      OptionLabel(text: Words.current.tray.match)
+      OptionLabel(text: name)
     }
     .fixedSize()
     OptionDivider()
@@ -165,48 +199,52 @@ struct OptionStrip: View {
     SwatchRow(swatches: swatches, chosen: $options.text.colour)
   }
 
-  @ViewBuilder private var blackOut: some View {
+  private var covering: some View {
     let words = Words.current.tray
-    OptionGroup(name: words.blackOut) {
-      OptionButton(name: words.wordsOnly, help: words.wordsHelp, isOn: options.blackOut == .words) {
-        options.blackOut = .words
-      } label: {
-        OptionLabel(text: words.wordsOnly)
+    return OptionGroup(name: tool.name) {
+      ForEach(BlackOutMode.allCases) { mode in
+        let name = mode == .words ? words.wordsOnly : words.area
+        OptionButton(
+          name: name, help: mode == .words ? words.wordsHelp : words.areaHelp, isOn: options.blackOut == mode
+        ) {
+          options.blackOut = mode
+        } label: {
+          OptionLabel(text: name)
+        }
+        .fixedSize()
       }
-      .fixedSize()
-      OptionButton(name: words.area, help: words.areaHelp, isOn: options.blackOut == .area) {
-        options.blackOut = .area
-      } label: {
-        OptionLabel(text: words.area)
-      }
-      .fixedSize()
     }
-    OptionDivider()
-    OptionGroup(name: words.coverColour) {
-      OptionButton(name: words.blackCover, help: words.blackHelp, isOn: options.cover == .black) {
-        options.cover = .black
-      } label: {
-        OptionLabel(text: words.blackCover)
-      }
-      .fixedSize()
-      OptionButton(name: words.whiteOut, help: words.whiteHelp, isOn: options.cover == .paper) {
-        options.cover = .paper
-      } label: {
-        OptionLabel(text: words.whiteOut)
-      }
-      .fixedSize()
+  }
+}
+
+extension ToolOptionsRow {
+  private static var known: [CGFloat: CGFloat] = [:]
+
+  /// The width of the widest options there are, with everything in them that can be.
+  static func widest(scale: CGFloat) -> CGFloat {
+    let scale = (scale * 100).rounded() / 100
+    if let width = known[scale] { return width }
+    func width(_ view: some View) -> CGFloat {
+      NSHostingView(rootView: view.fixedSize().environment(\.themeOverride, Theme(textScale: scale))).fittingSize.width
     }
-    OptionDivider()
-    let hiding = Words.current.hiding
-    OptionButton(name: hiding.find, help: hiding.findHelp, isOn: false, action: onFindPrivate) {
-      HStack(spacing: 7) {
-        Image(systemName: "text.magnifyingglass").font(.system(size: 13))
-        Text(hiding.find).font(theme.font(.tool))
-      }
-      .fixedSize()
-      .padding(.horizontal, 12)
-    }
-    .fixedSize()
+    var options = ToolOptions()
+    // Longer than there is room for.
+    options.text.font = "The longest name that any font on this Mac can have"
+    options.text.size = TextOptions.sizes.upperBound
+    let labels = PageLabels(.watermark)
+    let kinds = PrivateKind.allCases.map { HidingBar.Kind($0, count: 88, isOn: true) }
+    let most =
+      [
+        width(ToolOptionsRow(tool: .text, options: .constant(options))),
+        width(ToolOptionsRow(tool: .fill, options: .constant(options), swatches: Swatch.forAnswers)),
+        width(ToolOptionsRow(tool: .shapes, options: .constant(options))),
+        width(ToolOptionsRow(tool: .stamp, options: .constant(options))),
+        width(CropBar(pages: 888, onCrop: { _ in }, onCancel: {})),
+        width(LabelsBar(labels: .constant(labels), pages: 888, onPut: { _ in }, onCancel: {})),
+        width(HidingBar(kinds: kinds, covered: 888, progress: nil, onKind: { _ in }, onHide: {}, onCancel: {})),
+      ].max() ?? 0
+    known[scale] = most
+    return most
   }
 }
 
@@ -228,7 +266,6 @@ private struct OptionDivider: View {
     theme.hairline.color
       .frame(width: 1, height: 22)
       .padding(.horizontal, 8)
-      .frame(maxWidth: .infinity)
       .accessibilityHidden(true)
   }
 }
@@ -268,9 +305,7 @@ private struct MenuButton: View {
   let name: String
   /// What is chosen, for VoiceOver.
   var value: String?
-  var symbol = ""
-  /// Instead of a symbol, one of our own pictures.
-  var art: IconArt?
+  let symbol: String
   var isOn = false
   let items: () -> [MenuAnchor.Item]
   @State private var menu = MenuAnchor()
@@ -279,7 +314,7 @@ private struct MenuButton: View {
     OptionButton(name: name, isOn: isOn) {
       menu.show(items())
     } label: {
-      if let art { Icon(art, size: 19) } else { Image(systemName: symbol).font(.system(size: 14)) }
+      Image(systemName: symbol).font(.system(size: 14))
     }
     .accessibilityValue(value ?? "")
     .background { MenuAnchorView(anchor: menu) }
@@ -402,7 +437,7 @@ private struct SwatchFace: View {
       .fill((isPressed ? swatch.tint.mixed(with: Palette.shade, by: 0.25) : swatch.tint).color)
       .frame(width: 18, height: 18)
       .overlay {
-        // Dark colours need an edge to be seen on the tray.
+        // Dark colours need an edge to be seen on green.
         Circle().strokeBorder(Palette.line.opacity(theme.increasesContrast ? 0.6 : 0.16).color, lineWidth: 1)
       }
       .overlay {

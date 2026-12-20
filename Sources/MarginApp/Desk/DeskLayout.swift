@@ -57,11 +57,11 @@ public struct DeskLayout: Equatable, Sendable {
   static let leastDesk: CGFloat = 24
   /// Between pages, in points of the page.
   static let gap: CGFloat = 16
-  /// Under the last page, so that the tray never has to cover its foot.
-  static let foot: CGFloat = 112
-  /// Over and under a page that has the window for itself. The tray lies under it.
+  /// Under the last page, so that a note beside its end can be seen whole.
+  static let foot: CGFloat = 40
+  /// Over and under a page that has the window for itself.
   static let pagedHead: CGFloat = 20
-  static let pagedFoot: CGFloat = 84
+  static let pagedFoot: CGFloat = 20
 
   /// - Parameters:
   ///   - usual: How wide the pages of this document are. One that is wider, such as a plan among letters, is shown
@@ -141,7 +141,7 @@ public struct DeskLayout: Equatable, Sendable {
     min(paperRight - x, viewport.width - Measure.margin)
   }
 
-  /// The middle of the paper that can be seen, where the tray belongs.
+  /// The middle of the paper that can be seen, where messages belong.
   public func paperMiddle(scrolled x: CGFloat) -> CGFloat {
     let left = max(paperRight - paperWidth - x, 0)
     return ((left + marginLeft(scrolled: x)) / 2).rounded()

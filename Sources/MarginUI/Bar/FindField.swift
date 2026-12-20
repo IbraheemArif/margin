@@ -27,8 +27,10 @@ public enum FindStep: Sendable {
   case next, previous
 }
 
-/// The find field, opened in the bar where the button was.
+/// The find field while something is looked for. It takes the place of `FindPlace`.
 public struct FindField: View {
+  public static let width: CGFloat = 300
+
   @Binding private var find: FindState
   private let press: DoublePress
   private let onStep: (FindStep) -> Void
@@ -85,13 +87,14 @@ public struct FindField: View {
       }
       .padding(.trailing, 3)
     }
-    .frame(width: 300, height: theme.grown(32))
-    .background { shape.fill(Palette.shade.opacity(theme.reducesTransparency ? 1 : 0.34).over(Palette.bar).color) }
-    .overlay { shape.strokeBorder(theme.hairline.color).allowsHitTesting(false) }
+    .frame(minWidth: 210, maxWidth: Self.width)
+    .frame(height: theme.grown(32))
+    .fieldGround(theme)
     .overlay(alignment: .bottomLeading) {
       if let progress = find.progress {
         Palette.sage.color
-          .frame(width: max(300 * progress, 6), height: 2)
+          .frame(height: 2)
+          .scaleEffect(x: max(progress, 0.02), anchor: .leading)
           .animation(theme.animation(.slip), value: progress)
           .transition(.opacity)
           .accessibilityHidden(true)
@@ -154,5 +157,58 @@ public struct FindField: View {
 
   private func close() {
     find.isOpen = false
+  }
+}
+
+/// The same field before anybody uses it. A press on it, or Command-F, makes it the real one.
+struct FindPlace: View {
+  let width: CGFloat
+  let action: () -> Void
+  @Themed private var theme
+
+  var body: some View {
+    let words = Words.current.bar
+    Button(action: action) {
+      HStack(spacing: 7) {
+        Icon(.find, size: 16).foregroundStyle(theme.faint.color)
+        Text(words.find).font(theme.font(.body)).foregroundStyle(theme.soft.color)
+        Spacer(minLength: 0)
+      }
+      .padding(.leading, 9)
+      .frame(width: width, height: theme.grown(32))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(FindPlaceStyle())
+    .focusEffectDisabled()
+    .help(Words.current.general.withKey(words.findInDocument, "⌘F"))
+    .accessibilityLabel(words.find)
+    .accessibilityHint(words.findInDocument)
+  }
+}
+
+private struct FindPlaceStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View { Face(label: configuration.label) }
+
+  private struct Face<Label: View>: View {
+    let label: Label
+    @Themed private var theme
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.controlPose) private var pose
+
+    var body: some View {
+      label.fieldGround(theme)
+        .focusRing(isFocused || pose.contains(.focused), corner: Corner.large, on: .green)
+    }
+  }
+}
+
+extension View {
+  /// What can be typed in lies a little deeper than the bar.
+  fileprivate func fieldGround(_ theme: Theme) -> some View {
+    let shape = RoundedRectangle.rounded(Corner.large)
+    return background {
+      shape.fill(Palette.shade.opacity(theme.reducesTransparency ? 1 : 0.34).over(Palette.bar).color)
+    }
+    .overlay { shape.strokeBorder(theme.hairline.color).allowsHitTesting(false) }
   }
 }

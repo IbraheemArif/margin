@@ -5,36 +5,28 @@ public struct Icon: View {
   private let art: IconArt
   private let size: CGFloat
   private let weight: CGFloat
-  private let mark: Color?
 
   @Environment(\.displayScale) private var displayScale
 
   /// - Parameters:
   ///   - size: The side of the square, in points.
   ///   - weight: How thick the lines are beside the drawing's.
-  ///   - mark: The colour for the part that stands for a person's mark. Nil draws it like the rest.
-  public init(_ art: IconArt, size: CGFloat = 20, weight: CGFloat = 1, mark: Color? = nil) {
+  public init(_ art: IconArt, size: CGFloat = 20, weight: CGFloat = 1) {
     self.art = art
     self.size = size
     self.weight = weight
-    self.mark = mark
   }
 
   public var body: some View {
     ZStack {
       ForEach(Array(art.lines.enumerated()), id: \.offset) { _, line in
         IconLine(line: line, canvas: art.canvas, weight: weight, displayScale: displayScale)
-          .fill(style(line))
+          .fill(.foreground)
           .opacity(line.opacity)
       }
     }
     .frame(width: size, height: size * art.canvas.height / art.canvas.width)
     .accessibilityHidden(true)
-  }
-
-  private func style(_ line: IconArt.Line) -> AnyShapeStyle {
-    if line.isMark, let mark { return AnyShapeStyle(mark) }
-    return AnyShapeStyle(.foreground)
   }
 }
 

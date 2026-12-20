@@ -30,7 +30,10 @@ struct ThemeTests {
       ("note", theme.text, Palette.marginLit),
       ("second line of a note", theme.softOnMargin, Palette.marginLit),
       ("active note", theme.text, here),
-      ("tool", theme.toolText, Palette.tray),
+      ("tool", theme.toolText, Palette.bar),
+      ("tool in hand", .white, Palette.plate),
+      ("tool in hand, at its foot", .white, Palette.plateFoot),
+      ("hint", theme.soft, Palette.shade.opacity(0.2).over(Palette.bar)),
       ("chosen tool", Palette.ink, Palette.cream),
       ("heading, second line and key on a card", theme.softOnMargin, Palette.tray),
       ("the same under the pointer", theme.toolText, Palette.line.opacity(0.1).over(Palette.tray)),
@@ -134,7 +137,7 @@ struct ThemeTests {
   func sizes() {
     #expect(Measure.bar == 52 && Measure.strip == 132 && Measure.thumb == 78 && Measure.margin == 296)
     #expect(Corner.small == 6 && Corner.large == 8 && Corner.tool == 10 && Corner.sheet == 18)
-    #expect(Corner.tray == 15 && Corner.strip == 13 && Corner.card == 16 && Corner.panel == 17)
+    #expect(Corner.message == 15 && Corner.card == 16)
     #expect(MarginButton.Size.small.height >= 28)
   }
 

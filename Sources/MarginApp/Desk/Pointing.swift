@@ -18,7 +18,7 @@ extension DeskController {
 
   // MARK: Pressing, dragging, letting go
 
-  /// Whether nothing lies over the desk here, such as the tray, a message or a sheet.
+  /// Whether nothing lies over the desk here, such as the margin, a message or a sheet.
   private func isMeant(_ event: NSEvent) -> Bool {
     guard let frame = view.window?.contentView?.superview else { return true }
     return frame.hitTest(event.locationInWindow)?.isDescendant(of: view) == true
@@ -92,7 +92,12 @@ extension DeskController {
     model.select(nil)
     let start = start.keptOnPage
     return switch drag {
-    case .highlight: HighlightGesture(self, at: start)
+    case .highlight where model.tool == .note:
+      HighlightGesture(self, at: start, ink: .yellow) { [model] in model.remark(on: [$0]) }
+    case .highlight:
+      HighlightGesture(self, at: start, ink: model.inHand.draw.ink) { [model, ink = model.inHand.draw.ink] in
+        model.highlight([$0], ink)
+      }
     case .shape: ShapeGesture(self, at: start)
     case .cover: CoverGesture(self, at: start)
     default: InkGesture(self, at: start)
@@ -182,6 +187,9 @@ extension DeskController {
       if model.activeBlank != nil { model.endTyping() }
       model.addBlank(at: point.point, on: point.page)
     case .sign(let place): model.sign(place)
+    case .note: model.beginRemark(beside: point.point.y, on: point.page.id)
+    case .remark(let mark): model.write(beside: mark)
+    case .rewrite: if model.rewrite(at: point.point, on: point.page.id) { typing.placeCaret(at: point.point) }
     case .follow(let link): model.follow(link, on: point.page)
     }
   }
@@ -202,13 +210,16 @@ extension DeskController {
     guard pointed != nil, gesture == nil else { return }
     pointed = nil
     show(.arrow)
+    overlay.showLine(nil)
     lens?.hide()
   }
 
   /// Another tool or another selection changes what a press would do where the pointer rests.
   func showPointer() {
     guard gesture == nil, let pointed else { return }
-    show(point(pointed).map(pointer(at:)) ?? .arrow)
+    let point = point(pointed)
+    show(point.map(pointer(at:)) ?? .arrow)
+    overlay.showLine(point.flatMap(lineToEdit))
   }
 
   func show(_ pointer: NSCursor) {

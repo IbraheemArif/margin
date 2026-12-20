@@ -116,8 +116,7 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       desk.take("t")
       let height = desk.hand.window.frame.height
-      // At the foot beside the tray.
-      for (y, edge) in [(300.0, Measure.bar), (770, height)] {
+      for (y, edge) in [(300.0, desk.hand.underBar), (770, height)] {
         desk.scroll(0, y, to: 400)
         desk.hand.click(desk.hand.onPage(0, 30, y))
         desk.hand.type("Ask first")
@@ -217,7 +216,7 @@ extension WindowTests {
     }
   }
 
-  @Test("What is typed stays in view when the page is large, and clear of the tray")
+  @Test("What is typed stays in view when the page is large")
   func caretInView() async throws {
     try await Desk.work(.agreement) { desk in
       desk.desk.setZoom(2.4)
@@ -228,7 +227,6 @@ extension WindowTests {
         let place = desk.desk.view.convert(caret, to: nil)
         let left = desk.hand.window.frame.width - Measure.margin
         return desk.desk.visible.contains(caret) && place.maxX < left
-          && !desk.desk.covers().contains { $0.intersects(place) }
       }
       let height = desk.hand.window.frame.height
       desk.hand.click(CGPoint(x: 900, y: 400))
@@ -238,8 +236,8 @@ extension WindowTests {
       }
       desk.hand.press(.escape)
       desk.hand.settle(0.5)
-      // Over the options, which lie over the tray.
-      desk.hand.click(CGPoint(x: 640, y: height - 135))
+      // At the foot of the window.
+      desk.hand.click(CGPoint(x: 640, y: height - 35))
       for line in ["one", "two", "three", "four"] {
         desk.hand.type(line)
         #expect(isFree(), "\(line)")

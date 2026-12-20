@@ -87,7 +87,7 @@ public final class Job {
 
     hand.type("s")
     hand.model.desk?.reveal(hand.model.packet.pages[1].id, nil, isGentle: false)
-    // The tray lies over the foot of the window.
+    // Further down the page.
     hand.scroll(200)
     hand.waitUntilSharp()
     hand.click(hand.onPage(1, 400, 622))

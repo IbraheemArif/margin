@@ -28,7 +28,7 @@ extension WindowTests {
       desk.hand.click(word, clicks: 2)
       #expect(desk.hand.wait { desk.model.selectedText == "5550104728" }, "\(desk.model.selectedText ?? "")")
       #expect(desk.hand.choose("Start Speaking") && voice.text == "5550104728")
-      desk.hand.command("5")
+      desk.take("b")
       #expect(desk.hand.wait { !desk.marks().isEmpty })
       #expect(desk.hand.choose("Start Speaking"))
       #expect(desk.hand.wait { voice.text?.contains("Passport") == true })

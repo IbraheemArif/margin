@@ -15,14 +15,24 @@ extension DocumentWindowController: NSMenuItemValidation {
     guard let model, let desk, model.sheet == nil else { return false }
     switch action {
     case #selector(chooseTool(_:)):
-      item.state = model.tool == Self.tool(item) ? .on : .off
+      item.state = model.litTool == Self.tool(item) ? .on : .off
       return true
-    case #selector(putDownTool(_:)): return model.tool != nil
+    case #selector(switchPages(_:)):
+      item.title = model.pagesAreOpen ? Words.current.menus.hidePages : Words.current.menus.showPages
+      return true
+    case #selector(switchMargin(_:)):
+      item.title = model.marginIsOpen ? Words.current.menus.hideMargin : Words.current.menus.showMargin
+      return true
+    case #selector(switchYours(_:)):
+      item.title = model.yoursIsOpen ? Words.current.menus.hideYours : Words.current.menus.showYours
+      return true
     // While it is being asked which work this is, nothing is kept that could be forgotten.
     case #selector(forgetDocument(_:)): return model.saver.document != nil
     case #selector(chooseShape(_:)):
-      let shape = DrawShape.allCases.indices.contains(item.tag) ? DrawShape.allCases[item.tag] : nil
-      item.state = model.tool == .draw && model.inHand.draw.shape == shape ? .on : .off
+      item.state = model.litTool == .shapes && model.inHand.draw.shape == Self.shape(item) ? .on : .off
+      return true
+    case #selector(chooseStamp(_:)):
+      item.state = model.litTool == .stamp && model.lastStamp == Self.stamp(item) ? .on : .off
       return true
     case #selector(printDocument(_:)): return !hasPanel
     case #selector(duplicateMark(_:)): return !model.movableMarks.isEmpty
@@ -109,8 +119,11 @@ extension DocumentWindowController: NSMenuItemValidation {
     }
   }
 
-  private static func tool(_ item: NSMenuItem) -> TrayTool? {
-    TrayTool.allCases.indices.contains(item.tag) ? TrayTool.allCases[item.tag] : nil
+  private static func tool(_ item: NSMenuItem) -> ToolbarTool? { one(item, of: ToolbarTool.allCases) }
+  private static func shape(_ item: NSMenuItem) -> DrawShape? { one(item, of: DrawShape.shapes) }
+  private static func stamp(_ item: NSMenuItem) -> String? { one(item, of: Words.current.shelf.stampWords) }
+  private static func one<Thing>(_ item: NSMenuItem, of all: [Thing]) -> Thing? {
+    all.indices.contains(item.tag) ? all[item.tag] : nil
   }
 
   private var activeSuggestion: BlankPlace? {
@@ -155,6 +168,9 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   // MARK: View
 
+  @objc func switchPages(_ sender: Any?) { model?.switchPages() }
+  @objc func switchMargin(_ sender: Any?) { model?.switchMargin() }
+  @objc func switchYours(_ sender: Any?) { model?.switchYours() }
   @objc func actualSize(_ sender: Any?) { desk?.show(.size(1)) }
   @objc func zoomIn(_ sender: Any?) { desk?.show(.larger) }
   @objc func zoomOut(_ sender: Any?) { desk?.show(.smaller) }
@@ -163,13 +179,12 @@ extension DocumentWindowController: NSMenuItemValidation {
 
   // MARK: Tools
 
-  @objc func chooseTool(_ sender: NSMenuItem) { model?.choose(Self.tool(sender)) }
-  @objc func putDownTool(_ sender: Any?) { model?.choose(nil) }
-
-  @objc func chooseShape(_ sender: NSMenuItem) {
-    guard let model, DrawShape.allCases.indices.contains(sender.tag) else { return }
-    model.choose(DrawShape.allCases[sender.tag])
+  @objc func chooseTool(_ sender: NSMenuItem) {
+    // One that is carried already would be put away again.
+    if let tool = Self.tool(sender), tool != model?.litTool || tool == .select { model?.pickUp(tool) }
   }
+  @objc func chooseShape(_ sender: NSMenuItem) { Self.shape(sender).map { model?.choose($0) } }
+  @objc func chooseStamp(_ sender: NSMenuItem) { Self.stamp(sender).map { model?.takeStamp($0) } }
 
   @objc func chooseSignature(_ sender: Any?) { model?.askForSignature() }
 
@@ -215,7 +230,6 @@ extension DocumentWindowController: NSMenuItemValidation {
   }
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
-  @objc func findPrivate(_ sender: Any?) { model?.beginHiding() }
   @objc func editWords(_ sender: Any?) { model?.rewriteSelectedWords() }
   @objc func addPageNumbers(_ sender: Any?) { model?.beginLabels(PageLabels(.numbers)) }
   @objc func addWatermark(_ sender: Any?) {
@@ -261,6 +275,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   /// Moves the keyboard to the pages at the left, from wherever it is.
   @objc func choosePages(_ sender: Any?) {
     model?.endTyping()
+    if model?.pagesAreOpen == false { model?.switchPages() }
     stage?.goToStrip()
   }
 }

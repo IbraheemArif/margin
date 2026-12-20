@@ -5,6 +5,8 @@ public struct MarginButton: View {
   public enum Kind: CaseIterable, Sendable {
     /// The main thing to do, on green.
     case cream
+    /// The main thing to do in the toolbar, where nothing is as bright as what sends a copy.
+    case raised
     case outlineOnGreen
     /// The main thing to do, on paper.
     case deep
@@ -12,7 +14,7 @@ public struct MarginButton: View {
 
     var ground: Ground {
       switch self {
-      case .cream, .outlineOnGreen: .green
+      case .cream, .raised, .outlineOnGreen: .green
       case .deep, .outlineOnPaper: .paper
       }
     }
@@ -156,7 +158,7 @@ private struct MarginButtonFace<Label: View>: View {
   private var words: Tint {
     switch kind {
     case .cream, .outlineOnPaper: Palette.ink
-    case .outlineOnGreen: Palette.text
+    case .outlineOnGreen, .raised: Palette.text
     case .deep: Palette.cream
     }
   }
@@ -165,6 +167,7 @@ private struct MarginButtonFace<Label: View>: View {
     switch kind {
     case .outlineOnGreen: theme.hairline
     case .outlineOnPaper: theme.paperOutline
+    case .raised: theme.increasesContrast ? theme.hairline : nil
     case .cream, .deep: nil
     }
   }
@@ -174,6 +177,9 @@ private struct MarginButtonFace<Label: View>: View {
     case .cream:
       if pressed { return Palette.cream.mixed(with: Palette.ink, by: 0.14).color }
       return (hovered ? Palette.cream.mixed(with: .white, by: 0.45) : Palette.cream).color
+    case .raised:
+      if pressed { return Palette.plate.mixed(with: Palette.shade, by: 0.3).color }
+      return (hovered ? Palette.plate.mixed(with: .white, by: 0.08) : Palette.plate).color
     case .deep:
       if pressed { return Palette.deep.mixed(with: Palette.shade, by: 0.4).color }
       return (hovered ? Palette.deep.mixed(with: Palette.tray, by: 0.5) : Palette.deep).color

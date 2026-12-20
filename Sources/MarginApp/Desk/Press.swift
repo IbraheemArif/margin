@@ -22,6 +22,11 @@ struct Press: Equatable {
     case tick(BlankPlace)
     case makeBlank
     case sign(SignPlace)
+    /// Begins a note beside this place, or goes on with the one beside a highlight.
+    case note
+    case remark(Mark.ID)
+    /// Makes a printed line editable, or says why it can't be.
+    case rewrite
     case follow(PageLink)
     /// One of the saved things goes here.
     case putDown
@@ -35,8 +40,8 @@ struct Press: Equatable {
     /// click never does: the first one was about what was there.
     fileprivate var putsSomethingDown: Bool {
       switch self {
-      case .write, .tick, .makeBlank, .sign: true
-      case .nothing, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .putDown, .spare, .asDrag: false
+      case .write, .tick, .makeBlank, .sign, .note, .rewrite: true
+      case .nothing, .remark, .letGo, .pick, .pickAnother, .edit, .fill, .follow, .putDown, .spare, .asDrag: false
       }
     }
   }
@@ -94,7 +99,7 @@ extension DeskController {
   // MARK: Clicks
 
   private func click(on hand: Under) -> Press.Click {
-    if let text = hand.mark, text.isText, model.tool == .text || hand.clicks == 2 {
+    if let text = hand.mark, text.isText, model.tool == .text || model.tool == .editText || hand.clicks == 2 {
       return .edit(text.id)
     }
     if hand.isWords { return .asDrag }
@@ -133,6 +138,18 @@ extension DeskController {
       }
 
     case .blackOut: return hand.mark == nil && hand.takesWord ? .asDrag : pickOnce(hand)
+
+    case .note:
+      // The second press of a double click lets the note be that the first one has begun.
+      guard hand.clicks == 1 else { return .nothing }
+      if let mark = hand.nearMark, mark.highlight != nil || mark.remark != nil { return .remark(mark.id) }
+      // While one is written, a click only ends it.
+      return hand.isOnPage && model.remark == nil && !model.hasSelection ? .note : .letGo
+
+    case .editText:
+      if let mark = hand.mark, !mark.isBlackout { return .pick(mark.id) }
+      if let place = filledBlank(at: hand) { return .fill(place) }
+      return model.printToEdit(at: hand.point.point, on: hand.page) == nil ? .letGo : .rewrite
     }
   }
 
@@ -173,7 +190,8 @@ extension DeskController {
         return .selectLetters(place)
       }
       return hand.hasWords ? .selectWords(clicks: 1) : .nothing
-    case .text: return .asClick
+    case .text, .editText: return .asClick
+    case .note: return hand.startsHighlight ? .highlight : .asClick
     case .sign: return .nothing
     case .draw:
       guard hand.isBesidePage else { return .nothing }
@@ -278,11 +296,13 @@ private struct Under {
       takesWord = word != nil && !isFree
       startsHighlight =
         !isFree && text?.wordToMark(at: place, except: page.blackAreas) != nil
+    case .note:
+      (takesWord, startsHighlight) = (false, text?.wordToMark(at: place, except: page.blackAreas) != nil)
     case .blackOut:
       let words = desk.coversWords(point) ? model.texts.words(on: page) : []
       takesWord = WordRange.word(at: place, in: words, within: WordRange.near) != nil
       startsHighlight = false
-    case nil, .text, .fill, .sign: (takesWord, startsHighlight) = (false, false)
+    case nil, .text, .fill, .sign, .editText: (takesWord, startsHighlight) = (false, false)
     }
     let readsWords = tool == nil || tool == .fill
     let extends = point.flags.contains(.shift) && model.wordSelection != nil
@@ -297,8 +317,8 @@ private struct Under {
     let other: Mark? =
       switch tool {
       // These draw over what is there.
-      case .draw, .blackOut: nil
-      case .text: mark.flatMap { $0.isSolid ? $0 : nil }
+      case .draw, .blackOut, .note: nil
+      case .text, .editText: mark.flatMap { $0.isSolid ? $0 : nil }
       case .sign: mark ?? nearMark.flatMap { $0.isHighlighter ? nil : $0 }
       case nil, .fill: mark ?? (blank == nil ? nearMark.flatMap { $0.canBeMoved ? $0 : nil } : nil)
       }
@@ -337,15 +357,27 @@ extension DeskController {
     }
     switch press.click {
     case .fill, .write: return .iBeam
-    case .edit where model.tool == .text: return .iBeam
-    case .tick, .sign(.blank), .follow, .spare: return .pointingHand
-    case .sign(.point), .makeBlank, .putDown: return .crosshair
+    case .edit where model.tool == .text || model.tool == .editText: return .iBeam
+    // Where a click only says why nothing can be changed, nothing is promised.
+    case .rewrite: return lineToEdit(at: point) == nil ? .arrow : .iBeam
+    case .tick, .sign(.blank), .follow, .spare, .remark: return .pointingHand
+    case .sign(.point), .makeBlank, .putDown, .note: return .crosshair
     default: break
     }
     if case .move = press.drag { return .openHand }
     guard case .selectWords = press.drag else { return .arrow }
     return model.texts.text(on: point.page)?
       .word(at: point.point, within: 3, except: point.page.blackAreas) == nil ? .arrow : .iBeam
+  }
+}
+
+extension DeskController {
+  /// The printed line that a click here would make editable, on the desk.
+  func lineToEdit(at point: DeskPoint) -> CGRect? {
+    guard model.tool == .editText, !typing.holds(point.desk), press(at: point).click == .rewrite,
+      case .line(_, let area) = model.printToEdit(at: point.point, on: point.page)
+    else { return nil }
+    return sheet(of: point.page.id)?.onDesk(area)
   }
 }
 

@@ -63,7 +63,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The shapes of the strip above the tray", arguments: DrawShape.allCases)
+  @Test("Everything that can be drawn with", arguments: DrawShape.allCases)
   func shapes(shape: DrawShape) async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("d")
@@ -249,7 +249,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The pen and the highlighter each keep their colour and width")
+  @Test("The pen, the highlighter and the shapes each keep their colour and width")
   func inks() async throws {
     try await Desk.work(.agreement) { desk in
       desk.take("d")
@@ -259,9 +259,14 @@ extension WindowTests {
       #expect(desk.model.options.draw == DrawOptions(shape: .highlighter, colour: .yellow))
       desk.set { $0.draw.colour = .blue }
       desk.set { $0.draw.shape = .box }
-      #expect(desk.model.options.draw == DrawOptions(shape: .box, width: .thick, colour: .black))
+      #expect(desk.model.options.draw == DrawOptions(shape: .box))
+      desk.set { $0.draw.width = .thin }
       desk.set { $0.draw.shape = .highlighter }
       #expect(desk.model.options.draw.colour == .blue)
+      desk.set { $0.draw.shape = .circle }
+      #expect(desk.model.options.draw == DrawOptions(shape: .circle, width: .thin), "all shapes have one together")
+      desk.set { $0.draw.shape = .pen }
+      #expect(desk.model.options.draw == DrawOptions(shape: .pen, width: .thick, colour: .black))
     }
   }
 
@@ -346,14 +351,19 @@ extension WindowTests {
   @Test("The letters of the tools, and the numbers in the menu")
   func letters() async throws {
     try await Desk.work(.agreement) { desk in
-      for (letter, tool) in [("d", TrayTool.draw), ("t", .text), ("f", .fill), ("b", .blackOut)] {
-        desk.hand.type(letter)
-        #expect(desk.model.tool == tool)
+      // Sign says how to go on, and opens nothing.
+      for tool in ToolbarTool.allCases {
+        guard let key = tool.key else { continue }
+        desk.hand.type(String(key))
+        #expect(desk.model.litTool == tool && desk.model.sheet == nil, "\(tool)")
       }
-      desk.hand.command("1")
-      #expect(desk.model.tool == .draw)
-      #expect(desk.hand.choose("No Tool"))
-      #expect(desk.model.tool == nil)
+      for (number, tool) in [ToolbarTool.fill, .text, .sign, .date, .highlight, .note, .draw].enumerated() {
+        desk.hand.command("\(number + 1)")
+        #expect(desk.model.litTool == tool, "\(tool)")
+        desk.model.closeSheet()
+      }
+      #expect(desk.hand.choose("Select"))
+      #expect(desk.model.tool == nil && desk.model.litTool == .select)
     }
   }
 

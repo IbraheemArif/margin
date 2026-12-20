@@ -28,13 +28,11 @@ public enum Measure {
   static let noteCross: CGFloat = 16
   public static let noteSpacing: CGFloat = 8
 
-  public static let tray: CGFloat = 50
-  public static let trayBottom: CGFloat = 22
-  public static let trayStripSpacing: CGFloat = 8
+  /// The least height of a message.
+  static let message: CGFloat = 50
   /// Between what can be pressed and the edge of what it lies on.
-  static let trayPadding: CGFloat = 5
+  static let messagePadding: CGFloat = 5
   static let cardPadding: CGFloat = 8
-  static let panelPadding: CGFloat = 9
 
   /// The smallest a thing to press may be, and the space that answers to it.
   public static let press: CGFloat = 28
@@ -49,13 +47,9 @@ public enum Corner {
   public static let small: CGFloat = 6
   public static let large: CGFloat = 8
   public static let tool: CGFloat = 10
-  public static let tray = tool + Measure.trayPadding
-  /// The options over the tray.
-  static let strip = large + Measure.trayPadding
+  static let message = tool + Measure.messagePadding
   /// What hangs from the bar.
   static let card = large + Measure.cardPadding
-  /// What takes the place of the tray for a while.
-  static let panel = large + Measure.panelPadding
   public static let sheet: CGFloat = 18
 }
 

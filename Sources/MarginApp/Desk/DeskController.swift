@@ -15,7 +15,7 @@ public final class DeskController: NSObject, DeskShowing {
   public let margin = MarginState()
   public let pictures = PagePictures()
   public let flights = Flights()
-  /// The margin or the tray have to go somewhere else.
+  /// What lies over the desk has to go somewhere else.
   var onPlaceChange: () -> Void = {}
   /// Tab goes on to another part of the window.
   var onLeave: (_ backwards: Bool) -> Void = { _ in }
@@ -76,8 +76,6 @@ public final class DeskController: NSObject, DeskShowing {
   var pointed: NSEvent?
   /// What the pointer looks like, as far as the desk decides.
   package var pointer = NSCursor.arrow
-  /// What lies over the paper at the foot of the window, such as the tray, in the window's points.
-  var covers: () -> [CGRect] = { [] }
   lazy var overlay = DeskOverlay(in: view.overlay)
   lazy var typing = TypingController(self)
   lazy var accessibility = DeskAccessibility(self)
@@ -724,32 +722,11 @@ public final class DeskController: NSObject, DeskShowing {
     go(to: place(toSee: target, isGentle: !isNear), isGentle: glides)
   }
 
-  /// The options of a tool rise over the tray a moment after a press. If they would lie over what was pressed, the paper
-  /// makes room for them.
-  public func keepClear(_ id: Page.ID, _ area: CGRect) {
-    let here = origin
-    Task { [weak self] in
-      try? await Task.sleep(for: .milliseconds(160))
-      // Whoever has scrolled since wants to see something else.
-      guard let self, origin == here, gesture == nil, model.activeBlank?.page == id, let sheet = sheet(of: id)
-      else { return }
-      keepInView(sheet.onDesk(area), glides: true)
-    }
-  }
-
   /// What can be seen of the paper beside the margin, once it has come to rest.
   private var free: CGRect {
     var free = restingView
     free.size.width = min(free.width, layout.marginLeft(scrolled: resting.x))
     return free
-  }
-
-  /// What lies over the paper then, on the desk.
-  private var covered: [CGRect] {
-    let resting = resting
-    return covers().map {
-      view.convert($0, from: nil).offsetBy(dx: resting.x - origin.x, dy: resting.y - origin.y)
-    }
   }
 
   public func sees(_ page: Page.ID) -> Bool {
@@ -780,10 +757,9 @@ public final class DeskController: NSObject, DeskShowing {
     func size(_ rect: CGRect) -> CGFloat {
       rect.isNull ? 0 : max(rect.width, 1) * max(rect.height, 1)
     }
-    let hidden = covered.reduce(0) { $0 + size($1.intersection(seen)) }
     var most = target
     most.size.width = min(target.width, free.width)
-    return (size(seen) - hidden) / size(most) >= (target.height < 60 ? 0.95 : 0.5)
+    return size(seen) / size(most) >= (target.height < 60 ? 0.95 : 0.5)
   }
 
   /// Where to scroll. Someone who goes somewhere sees it in the upper half of the window, and what
@@ -791,13 +767,10 @@ public final class DeskController: NSObject, DeskShowing {
   private func place(toSee target: CGRect, isGentle: Bool) -> CGPoint {
     let free = free
     var point = resting
-    // The tray and its options cover the foot of the window.
-    let foot = covered.reduce(80) { max($0, free.maxY - $1.minY) } + 16
-    let room = CGRect(
-      x: free.minX, y: free.minY + 16, width: free.width, height: max(free.height - 16 - foot, 1))
+    let room = CGRect(x: free.minX, y: free.minY + 16, width: free.width, height: max(free.height - 32, 1))
     if target.minY < room.minY || target.maxY > room.maxY {
       if isGentle || target.height > room.height {
-        point.y = target.midY - (free.height - foot) * 0.42
+        point.y = target.midY - free.height * 0.38
       } else {
         point.y += target.minY < room.minY ? target.minY - room.minY : target.maxY - room.maxY
       }

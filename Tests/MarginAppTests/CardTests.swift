@@ -6,10 +6,10 @@ import Testing
 
 @testable import MarginApp
 
-// The cards that hang from the bar, and how answers look.
+// The card that hangs from the bar, and how answers look.
 extension WindowTests {
-  @Test("Everything on the cards is in the menus too, has a name, and opens with one press")
-  func cards() async throws {
+  @Test("Everything on the card is in the menus too, has a name, and opens with one press")
+  func card() async throws {
     try await Desk.report(3) { desk in
       let (hand, controller) = (desk.hand, desk.hand.controller)
       let menus = MainMenu.make(for: AppDelegate(engines: .standIns()))
@@ -20,37 +20,29 @@ extension WindowTests {
         }
       }
       let known = actions(menus)
-      for card in BarCard.allCases {
-        #expect(hand.press(card.name))
-        #expect(controller.state.card?.card == card)
-        let content = controller.content(of: card)
-        let items = content.layouts + content.groups.flatMap(\.items)
-        #expect(Set(items.map(\.id)).count == items.count && items.allSatisfy { !$0.title.isEmpty })
-        #expect(
-          content.groups.flatMap(\.items).allSatisfy {
-            $0.art != nil || NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
-          })
-        for item in items { #expect(controller.action(of: item).map(known.contains) == true, "\(item.id)") }
-      }
+      #expect(hand.press("View") && controller.state.card != nil)
+      let content = controller.card
+      #expect(Set(content.all.map(\.id)).count == content.all.count && content.all.allSatisfy { !$0.title.isEmpty })
+      #expect(
+        content.groups.flatMap(\.items).allSatisfy {
+          $0.art != nil || NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
+        })
+      for item in content.all { #expect(controller.action(of: item).map(known.contains) == true, "\(item.id)") }
       hand.press(.escape)
       #expect(controller.state.card == nil)
 
-      // Turning is often done twice, so the card stays.
-      let page = try #require(desk.model.currentPage)
-      hand.press("Pages")
-      hand.settle(0.3)
-      for times in 1...2 {
-        #expect(hand.press("Turn right"))
-        #expect(desk.model.page(page)?.turn.count == times && controller.state.card != nil)
-      }
       // A press beside it only closes it.
+      #expect(hand.press("View"))
       let marks = desk.model.packet.pages.map(\.marks.count)
-      hand.click(CGPoint(x: 700, y: 700))
+      hand.click(CGPoint(x: 500, y: 700))
       #expect(hand.wait { controller.state.card == nil } && desk.model.packet.pages.map(\.marks.count) == marks)
       hand.settle(0.5)
 
-      #expect(hand.press("Magnifier") && desk.desk.lensIsOpen && desk.desk.place.hasLens)
-      #expect(hand.press("Magnifier") && !desk.desk.lensIsOpen)
+      for isOpen in [true, false] {
+        #expect(hand.press("View") && hand.press("Magnifier"))
+        #expect(desk.desk.lensIsOpen == isOpen && desk.desk.place.hasLens == isOpen && controller.state.card == nil)
+        hand.settle(0.5)
+      }
     }
   }
 
@@ -68,7 +60,7 @@ extension WindowTests {
       let matched = looks()
       #expect(matched[0] != nil && matched[0] == matched[1])
 
-      #expect(model.styledTool != .fill, "nobody is writing yet")
+      #expect(model.styledTool == .fill && model.options.text.matches, "also before anybody writes")
       model.goToBlank(places[0])
       #expect(model.styledTool == .fill && model.options.text.matches)
       var options = model.options
@@ -131,12 +123,10 @@ extension WindowTests {
       let before = NSApplication.shared.mainMenu
       NSApplication.shared.mainMenu = MainMenu.make(for: AppDelegate(engines: .standIns()))
       defer { NSApplication.shared.mainMenu = before }
-      for card in BarCard.allCases {
-        let items = desk.hand.controller.content(of: card).groups.flatMap(\.items)
-        #expect(items.contains { $0.key != nil } && items.allSatisfy { $0.detail != nil })
-        for item in items { #expect(CardMeasure.fits(item, scale: 1), "\(item.title)") }
-        #expect(CardMeasure.rowHeight(for: items, scale: 1) == 45)
-      }
+      let items = desk.hand.controller.card.groups.flatMap(\.items)
+      #expect(items.contains { $0.key != nil } && items.allSatisfy { $0.detail != nil })
+      for item in items { #expect(CardMeasure.fits(item, scale: 1), "\(item.title)") }
+      #expect(CardMeasure.rowHeight(for: items, scale: 1) == 45)
     }
   }
 
@@ -184,31 +174,7 @@ extension WindowTests {
 }
 
 extension WindowTests {
-  @Test("The options never rise over the blank that was clicked")
-  func optionsMakeRoom() async throws {
-    try await Desk.work(.form) { desk in
-      let (model, controller) = (desk.model, desk.desk)
-      let place = try #require(model.allBlanks.first { $0.blank.kind == .line })
-      let sheet = try #require(controller.sheet(of: place.place.page))
-      // Just over the tray, where the options will be.
-      let tray = try #require(controller.covers().map(\.maxY).max())
-      let blank = sheet.onDesk(place.blank.area)
-      controller.scroll(to: CGPoint(x: 0, y: blank.maxY - (controller.viewport.height - tray) + 12))
-      desk.hand.settle(0.2)
-      let before = controller.origin.y
-      model.goToBlank(place.place, isInView: true)
-      desk.hand.settle(0.8)
-      let strip = try #require(controller.covers().map(\.maxY).max())
-      #expect(strip > tray + 20, "the options are there")
-      let foot = controller.viewport.height - (sheet.onDesk(place.blank.area).maxY - controller.origin.y)
-      #expect(
-        foot >= strip - 1 || controller.origin.y <= before, "\(foot) over the foot, and the options reach \(strip)")
-    }
-  }
-}
-
-extension WindowTests {
-  @Test("The words in the bar stay where they are, whatever is said beside the name")
+  @Test("The sign for the card keeps its place, whatever is said beside the name")
   func barStaysPut() async throws {
     try await Desk.report(1) { desk in
       let hand = desk.hand
@@ -218,15 +184,13 @@ extension WindowTests {
           hand.press(.escape)
           hand.settle(0.4)
         }
-        return hand.controller.state.card?.middle
+        return hand.controller.state.card
       }
       let before = try #require(place())
       desk.model.add(.box(CGRect(x: 80, y: 500, width: 60, height: 40)), to: desk.model.packet.pages[0].id)
       hand.settle(0.3)
       #expect(desk.model.hasWork, "there is a word on how it is kept now")
       #expect(try #require(place()) == before)
-      // The words aren't equally long, so the one in the middle isn't quite there.
-      #expect(abs(before - hand.window.frame.width / 2) < 20)
     }
   }
 }
