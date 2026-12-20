@@ -109,7 +109,11 @@ struct WindowPartsTests {
     busy.offers = [MarginHead.Offer(id: .fillIn, title: "Fill in all 4")]
     let low = MarginColumn.highest(under: busy)
     #expect(MarginColumn.highest(under: quiet) < plain && plain < low - Measure.press)
-    busy.offers.append(MarginHead.Offer(id: .sign, title: "Sign"))
+    let later = MarginHead(
+      title: busy.title, detail: busy.detail, offers: [.init(id: .sign, title: "Sign", isForLater: true)])
+    #expect(later.next == nil && later.others.count == 1)
+    #expect(plain < MarginColumn.highest(under: later) && MarginColumn.highest(under: later) < low, "no wide button")
+    busy.offers.append(MarginHead.Offer(id: .sign, title: "Sign", isForLater: true))
     #expect(MarginColumn.highest(under: busy) > low, "the second one has a line of its own")
     #expect(MarginColumn.highest(under: busy, width: 400) > MarginColumn.highest(under: busy))
     #expect(MarginColumn.highest(under: busy, textScale: 1.45) > MarginColumn.highest(under: busy))

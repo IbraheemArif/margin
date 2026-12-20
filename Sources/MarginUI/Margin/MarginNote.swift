@@ -12,12 +12,19 @@ public struct MarginHead: Equatable, Sendable {
     public enum ID: Sendable { case fillIn, sign, notNeeded, chooseMore, chooseNone }
     public var id: ID
     public var title: String
+    /// It can be done, but there is something to do before it. Nobody signs a form that is still empty.
+    public var isForLater: Bool
 
-    public init(id: ID, title: String) {
+    public init(id: ID, title: String, isForLater: Bool = false) {
       self.id = id
       self.title = title
+      self.isForLater = isForLater
     }
   }
+
+  /// What to do next, if any of it is.
+  public var next: Offer? { offers.first.flatMap { $0.isForLater ? nil : $0 } }
+  public var others: [Offer] { next == nil ? offers : Array(offers.dropFirst()) }
 
   public init(title: String, detail: String, offers: [Offer] = []) {
     self.title = title

@@ -132,6 +132,32 @@ extension WindowTests {
     }
   }
 
+  @Test("Signing is what comes next once nothing else is left, and waits quietly until then")
+  func signingComesLast() async throws {
+    try await Desk.work(.agreement, hasSignature: true) { desk in
+      #expect(desk.model.head.offers.map(\.id) == [.sign] && desk.model.head.next?.id == .sign)
+    }
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      let file = FileManager.default.temporaryDirectory.appending(path: "card-\(UUID().uuidString).pdf")
+      try PracticePage.pdf(Words.current.practice).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file) && hand.wait(20) { hand.desk.margin.notes.count > 5 })
+      let model = hand.model
+      let head = model.head
+      #expect(head.offers.map(\.id) == [.sign] && head.next == nil && head.others.count == 1, "a form is still empty")
+      let last = Set(model.linesToSign + model.datesToSign.map(\.place))
+      for page in model.packet.pages {
+        for blank in model.blanks(on: page.id) {
+          let place = BlankPlace(page: page.id, blank: blank.id)
+          if !last.contains(place) { model.ignore(place) }
+        }
+      }
+      #expect(model.head.next?.id == .sign && model.waitingCount == last.count)
+    }
+  }
+
   @Test("Picking up Note opens it at once, so that the paper doesn't move under the hand, also if it was closed before")
   func marginWithNote() async throws {
     try await Desk.work(.statement) { desk in

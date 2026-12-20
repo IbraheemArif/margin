@@ -274,7 +274,8 @@ private struct HeadView: View {
   static func height(of head: MarginHead, _ theme: Theme, _ width: CGFloat) -> CGFloat {
     let lines = MarginTitle.height(of: head.detail, theme, width)
     guard !head.offers.isEmpty else { return lines + 8 }
-    return lines + 14 + theme.grown(MarginButton.Size.large.height) + (head.offers.count > 1 ? 4 + Measure.press : 6)
+    guard head.next != nil else { return lines + 4 + Measure.press }
+    return lines + 14 + theme.grown(MarginButton.Size.large.height) + (head.others.isEmpty ? 6 : 4 + Measure.press)
   }
 
   var body: some View {
@@ -298,18 +299,20 @@ private struct HeadView: View {
       .accessibilityElement(children: .combine)
       .accessibilityHint(Words.current.index.open)
       .accessibilityAddTraits([.isHeader, .updatesFrequently])
-      if let next = head.offers.first {
+      if !head.offers.isEmpty {
         VStack(alignment: .leading, spacing: 4) {
-          MarginButton(next.title, kind: .deep, size: .large, fillsWidth: true, casts: CastShadow.next) {
-            onOffer(next.id)
+          if let next = head.next {
+            MarginButton(next.title, kind: .deep, size: .large, fillsWidth: true, casts: CastShadow.next) {
+              onOffer(next.id)
+            }
           }
           HStack(spacing: 18) {
-            ForEach(head.offers.dropFirst()) { offer in
+            ForEach(head.others) { offer in
               Button(offer.title) { onOffer(offer.id) }.buttonStyle(MarginLinkStyle()).focusEffectDisabled()
             }
           }
         }
-        .padding(.top, 14)
+        .padding(.top, head.next == nil ? 4 : 14)
         // As far from the edge as from the fold, as it looks.
         .padding(.trailing, Measure.noteTrailing)
         .transition(.opacity)

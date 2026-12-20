@@ -424,7 +424,10 @@ extension DocumentModel {
     let known = fillable.count
     if known > 1 { offers.append(MarginHead.Offer(id: .fillIn, title: words.fillInAll(known))) }
     let (lines, dates) = (linesToSign.count, datesToSign.count)
-    if lines > 0 { offers.append(MarginHead.Offer(id: .sign, title: words.signAll(lines, dates > 0))) }
+    if lines > 0 {
+      let isForLater = waitingCount > lines + dates
+      offers.append(MarginHead.Offer(id: .sign, title: words.signAll(lines, dates > 0), isForLater: isForLater))
+    }
     return offers
   }
 
