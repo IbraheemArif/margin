@@ -129,7 +129,7 @@ extension WindowTests {
     }
     try await Desk.work(.statement) { desk in
       desk.take("t")
-      desk.hand.click(desk.hand.onPage(0, 100, 600))
+      desk.hand.click(desk.hand.onPage(0, 100, 560))
       desk.hand.type("Hello")
       desk.hand.press(.tab)
       #expect(desk.model.typing == nil && desk.marks().first?.note?.text == "Hello")

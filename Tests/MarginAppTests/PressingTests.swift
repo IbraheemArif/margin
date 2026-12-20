@@ -584,7 +584,7 @@ extension WindowTests {
       for letter in ["s", "t", "f"] {
         desk.take(letter)
         desk.model.select(box.id)
-        desk.doubleClick(desk.hand.onPage(0, 90, 610))
+        desk.doubleClick(desk.hand.onPage(0, 90, 560))
         desk.hand.settle(0.2)
         #expect(desk.model.selectedMarks.isEmpty && desk.marks().count == 1, "\(letter)")
         #expect(desk.model.typing == nil && desk.model.activeBlank == nil, "\(letter)")
@@ -593,7 +593,7 @@ extension WindowTests {
       // Where nothing was selected the first press has begun a text, and typing goes on.
       desk.hand.settle(NSEvent.doubleClickInterval)
       desk.take("t")
-      desk.doubleClick(desk.hand.onPage(0, 90, 610))
+      desk.doubleClick(desk.hand.onPage(0, 90, 560))
       desk.hand.type("Hi")
       #expect(desk.model.typedText == "Hi" && desk.marks().count == 2)
     }
