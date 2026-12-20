@@ -437,6 +437,8 @@ extension Words {
       name: "Your name",
       phone: "Phone",
       email: "Email",
+      givenName: "First name",
+      familyName: "Last name",
       address: "Address",
       city: "City",
       postcode: "Postcode",

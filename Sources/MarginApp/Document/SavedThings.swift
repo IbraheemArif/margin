@@ -188,7 +188,9 @@ extension DetailKind {
   var name: String {
     let words = Words.current.details
     return switch self {
-    case .name, .givenName, .familyName: words.name
+    case .name: words.name
+    case .givenName: words.givenName
+    case .familyName: words.familyName
     case .address, .cityAndPostcode: words.address
     case .city: words.city
     case .postcode: words.postcode

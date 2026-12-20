@@ -32,6 +32,19 @@ public struct DetailField: Identifiable, Equatable, Sendable {
     ]
     return fields.map { DetailField(id: $0.0, label: $0.1, value: values[$0.0] ?? "", width: $0.2) }
   }
+
+  /// The same with the parts of a name that were saved by themselves, under the whole one. Nobody else is asked for
+  /// them, because they are taken from the name.
+  public static func standard(withGivenNames given: Int, familyNames family: Int) -> [DetailField] {
+    let words = Words.current.details
+    // One of each share a line.
+    let width = given == 1 && family == 1 ? Width.half : .full
+    var fields = standard()
+    let parts = [("givenName", words.givenName, given), ("familyName", words.familyName, family)]
+    fields.insert(
+      contentsOf: parts.filter { $0.2 > 0 }.map { DetailField(id: $0.0, label: $0.1, width: width) }, at: 1)
+    return fields
+  }
 }
 
 /// Name, address and so on. It looks like a form, because that is where the words will go.

@@ -54,6 +54,22 @@ extension WindowTests {
     #expect(person.values(for: .cityAndPostcode) == ["Port Ellery PE4 7LN"])
   }
 
+  @Test("A first or last name that was saved by itself is in the settings, and can be changed and deleted there")
+  func partsInTheSettings() {
+    let person = Person(Keeper())
+    let fields = SettingsPart.fields(of: person)
+    #expect(!fields.wrappedValue.contains { $0.label == "First name" || $0.label == "Last name" })
+    person.save("Nora", as: .givenName)
+    person.save("Ellis", as: .familyName)
+    person.save("Ellis-Penn", as: .familyName)
+    #expect(
+      fields.wrappedValue.prefix(5).map(\.label) == ["Your name", "First name", "Last name", "Last name 2", "Phone"])
+    var new = fields.wrappedValue
+    (new[1].value, new[2].value) = ("", "Ellis-Pen")
+    fields.wrappedValue = new
+    #expect(person.values(for: .givenName).isEmpty && person.values(for: .familyName) == ["Ellis-Pen", "Ellis"])
+  }
+
   @Test("Everything that is known goes in at once, and comes out with one undo")
   func fillInAll() async throws {
     try await Desk.work(.form) { desk in

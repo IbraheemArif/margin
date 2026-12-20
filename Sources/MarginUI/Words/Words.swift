@@ -652,6 +652,9 @@ public struct Words: Sendable {
     public var phone: String
     public var email: String
     public var address: String
+    /// Parts of it, if they were saved by themselves.
+    public var givenName: String
+    public var familyName: String
     public var city: String
     public var postcode: String
     public var birthDate: String

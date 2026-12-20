@@ -180,7 +180,7 @@ package final class SettingsState {
   }
 }
 
-private struct SettingsPart: View {
+struct SettingsPart: View {
   @Bindable var state: SettingsState
   let person: Person
   let keeper: Keeper
@@ -192,7 +192,7 @@ private struct SettingsPart: View {
   var body: some View {
     ZStack {
       SettingsView(
-        section: $state.section, fields: fields,
+        section: $state.section, fields: Self.fields(of: person),
         signatures: person.signatures.map {
           KeptSignature(id: $0.id.uuidString, strokes: $0.strokes)
         },
@@ -224,10 +224,12 @@ private struct SettingsPart: View {
     }
   }
 
-  private var fields: Binding<[DetailField]> {
+  static func fields(of person: Person) -> Binding<[DetailField]> {
     Binding {
       // After the first of each kind come the others, such as a second address.
-      DetailField.standard().flatMap { field -> [DetailField] in
+      DetailField.standard(
+        withGivenNames: person.every[.givenName]?.count ?? 0, familyNames: person.every[.familyName]?.count ?? 0
+      ).flatMap { field -> [DetailField] in
         let values = DetailKind(rawValue: field.id).flatMap { person.every[$0] } ?? []
         return (values.isEmpty ? [""] : values).enumerated().map { index, value in
           var field = field
