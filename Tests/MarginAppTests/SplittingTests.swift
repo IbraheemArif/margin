@@ -24,7 +24,7 @@ extension WindowTests {
       #expect(desk.hand.wait { model.message?.title == "The same is written on page 2." })
       model.split(.every(1), to: folder)
       #expect(desk.hand.wait(60) { model.message?.title == question }, "\(model.message as Any)")
-      #expect(model.message?.action == "Split Anyway" && !FileManager.default.fileExists(atPath: folder.path))
+      #expect(model.message?.action == "Split anyway" && !FileManager.default.fileExists(atPath: folder.path))
 
       // The answer would be about pages that aren't there any more like that.
       model.turnPages([desk.pages[2].id])
@@ -33,7 +33,7 @@ extension WindowTests {
       model.split(.every(1), to: folder)
       #expect(desk.hand.wait(60) { model.message?.title == question })
       desk.hand.settle(0.4)
-      #expect(desk.hand.press("Split Anyway"))
+      #expect(desk.hand.press("Split anyway"))
       #expect(desk.hand.wait(30) { model.message?.title == "Split into 3 files." })
       let texts = inFolder(folder).map { PDFDocument(url: folder.appending(path: $0))?.string ?? "" }
       #expect(texts.map { $0.contains("Nora Ellis") } == [false, true, false])

@@ -88,6 +88,8 @@ extension DocumentWindowController {
           ]),
       ])
     case .view:
+      let index = Words.current.index
+      let bookmark = model?.isBookmarked == true ? index.removeBookmark : index.addBookmark
       return CardContent(
         layouts: [
           item("single", "single", title: words.scroll), item("one", "one", title: words.onePage),
@@ -96,10 +98,13 @@ extension DocumentWindowController {
         groups: [
           CardGroup(
             words.look,
-            [item("lens", "plus.magnifyingglass"), item("dark", "moon"), item("width", "arrow.left.and.right")]),
+            [item("lens", "", art: .magnifier), item("dark", "moon"), item("width", "arrow.left.and.right")]),
           CardGroup(
             words.goTo,
-            [item("contents", "list.bullet.indent"), item("notes", "note.text"), item("bookmark", "bookmark")]),
+            [
+              item("contents", "list.bullet.indent"), item("notes", "note.text"),
+              item("bookmark", "bookmark", title: bookmark),
+            ]),
         ])
     case .document:
       return CardContent(groups: [
@@ -121,14 +126,16 @@ extension DocumentWindowController {
 
   /// - Parameter title: Instead of what the menu calls it.
   private func item(
-    _ id: String, _ symbol: String, title: String? = nil, detail: String? = nil, isRepeated: Bool = false
+    _ id: String, _ symbol: String, art: IconArt? = nil, title: String? = nil, detail: String? = nil,
+    isRepeated: Bool = false
   ) -> CardItem {
     let words = Words.current.cards
     let known = Self.actions[id].flatMap { NSApplication.shared.mainMenu?.item(doing: $0) }
     let asked = NSMenuItem(title: known?.title ?? "", action: Self.actions[id], keyEquivalent: "")
     let isEnabled = validateMenuItem(asked)
     return CardItem(
-      id: id, symbol: symbol, title: title ?? words.titles(id) ?? asked.title, detail: detail ?? words.details(id),
+      id: id, symbol: symbol, art: art, title: title ?? words.titles(id) ?? asked.title,
+      detail: detail ?? words.details(id),
       key: known?.writtenKey, isOn: asked.state == .on, isEnabled: isEnabled, isRepeated: isRepeated)
   }
 }

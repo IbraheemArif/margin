@@ -25,7 +25,7 @@ struct Hiding: Equatable {
 
   func isCovered(_ index: Int) -> Bool { kinds.contains(found[index].kind) && !spared.contains(index) }
 
-  var covered: [FoundPlace] { found.indices.filter(isCovered).map { found[$0].place } }
+  var covered: [PrivatePlace] { found.indices.filter(isCovered).map { found[$0] } }
 
   /// One of the places on a page that can be covered or spared.
   func index(at point: CGPoint, on page: Page.ID) -> Int? {
@@ -80,7 +80,7 @@ extension DocumentModel {
     // If nothing is found but dates, they are what somebody came for.
     if hiding?.covered.isEmpty == true { hiding?.kinds = Set(PrivateKind.allCases) }
     desk?.handChanged()
-    if let first = hiding?.covered.first, desk?.sees(first.page) != true {
+    if let first = hiding?.covered.first?.place, desk?.sees(first.page) != true {
       desk?.reveal(first.page, first.areas.first, isGentle: true)
     }
   }
@@ -153,11 +153,12 @@ extension DocumentModel {
     endHiding()
     let gesture = Packet.Gesture()
     let isDone = change { packet in
-      for place in places {
+      for (kind, place) in places.map({ ($0.kind, $0.place) }) {
         for area in place.areas {
           // What was typed has a frame of its own, and print needs some room for the tails of its letters.
           let cover = place.mark == nil ? Cover.over(area, text: place.text) : Cover(area: area, text: place.text)
-          try packet.add(.blackout(cover.area, text: cover.text), to: place.page, during: gesture)
+          try packet.add(
+            .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
         }
       }
     }

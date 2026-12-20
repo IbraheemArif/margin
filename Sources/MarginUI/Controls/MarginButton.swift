@@ -125,7 +125,7 @@ private struct MarginButtonFace<Label: View>: View {
     let pressed = isPressed || pose.contains(.pressed)
     let hovered = (isHovered || pose.contains(.hovered)) && isEnabled
     let height = theme.grown(size.height)
-    let shape = RoundedRectangle(cornerRadius: size.corner, style: .circular)
+    let shape = RoundedRectangle.rounded(size.corner)
 
     label
       .font(theme.font(size == .large || size == .opening ? .largeButton : .button))
@@ -192,7 +192,7 @@ struct TopLight: Shape {
   let corner: CGFloat
 
   func path(in rect: CGRect) -> Path {
-    let whole = RoundedRectangle(cornerRadius: corner, style: .circular).path(in: rect)
+    let whole = RoundedRectangle.rounded(corner).path(in: rect)
     return whole.subtracting(whole.offsetBy(dx: 0, dy: 1))
   }
 }

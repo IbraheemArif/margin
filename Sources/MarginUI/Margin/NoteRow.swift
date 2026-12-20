@@ -82,7 +82,7 @@ struct NoteRow: View, Equatable {
       }
     }
     .padding(.leading, Measure.noteLeading)
-    .padding(.trailing, Measure.noteTrailing)
+    .padding(.trailing, NoteMeasure.trailing(of: note))
     .frame(width: Measure.margin, height: height)
     .background {
       LinearGradient(
@@ -106,16 +106,8 @@ struct NoteRow: View, Equatable {
     }
     .overlay(alignment: .trailing) {
       if !note.isHeld, detail == nil, !isChoosing, isActive || isPointedAt {
-        Button(action: onIgnore) {
-          Icon(.close, size: 12, weight: 1.2)
-            .foregroundStyle(theme.softOnMargin.color)
-            .frame(width: Measure.noteTrailing, height: 26)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(Words.current.margin.ignore)
-        .accessibilityLabel(Words.current.margin.ignore + ", " + note.title)
-        .transition(.opacity)
+        NoteCross(name: Words.current.margin.ignore, what: note.title, action: onIgnore)
+          .transition(.opacity)
       }
     }
     .onHover {
@@ -186,6 +178,29 @@ struct NoteRow: View, Equatable {
     if case .suggestion(let value) = note.kind { return words.useNamed(value) }
     if case .today(let date) = note.kind { return words.useNamed(date) }
     return words.putBackNamed(note.title)
+  }
+}
+
+/// The small cross of a note, and of what lies over the notes. Laid over the right edge of the margin it is always in
+/// the same place, in the room that `Measure.noteCrossRoom` leaves.
+struct NoteCross: View {
+  let name: String
+  /// What it is about, for VoiceOver.
+  var what: String?
+  let action: () -> Void
+  @Themed private var theme
+
+  var body: some View {
+    Button(action: action) {
+      Icon(.close, size: 14)
+        .foregroundStyle(theme.softOnMargin.color)
+        .frame(width: Measure.press, height: Measure.press)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .help(name)
+    .accessibilityLabel([name, what].compactMap { $0 }.joined(separator: ", "))
+    .padding(.trailing, Measure.noteCross - Measure.press / 2)
   }
 }
 

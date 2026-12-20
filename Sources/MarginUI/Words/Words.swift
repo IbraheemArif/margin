@@ -48,7 +48,8 @@ public struct Words: Sendable {
     return .english
   }()
 
-  /// Names in the menu bar and in the menu under the pointer.
+  /// Names in the menu bar and in the menu under the pointer, in title case as everywhere on a Mac. Everything in the
+  /// window is in sentence case, so what stands in both places is here and there.
   public struct Menus: Sendable {
     public var copy: String
     public var lookUp: @Sendable (_ words: String) -> String
@@ -80,6 +81,11 @@ public struct Words: Sendable {
     /// Several files become one document.
     public var join: String
     public var joinButton: String
+    public var findPrivate: String
+    public var pageNumbers: String
+    public var watermark: String
+    public var addBookmark: String
+    public var removeBookmark: String
   }
 
   public struct GoToPage: Sendable {
@@ -483,9 +489,10 @@ public struct Words: Sendable {
     public var find: String
     public var findHelp: String
     public var title: String
+    /// What was found of a kind, as several.
     public var kinds: @Sendable (PrivateKind) -> String
-    /// One place of that kind.
-    public var oneKind: @Sendable (PrivateKind) -> String
+    /// What one of them is called beside its black area.
+    public var kind: @Sendable (PrivateKind) -> String
     public var looking: String
     /// For VoiceOver, once everything was looked through.
     public var ready: @Sendable (_ count: Int) -> String
@@ -507,6 +514,8 @@ public struct Words: Sendable {
     public var position: String
     public var positions: @Sendable (PageLabels.Position) -> String
     public var style: String
+    /// Each style, as it begins on a document of so many pages.
+    public var styles: @Sendable (PageLabels.Style, _ count: Int) -> String
     public var number: @Sendable (PageLabels.Style, _ number: Int, _ count: Int) -> String
     public var all: @Sendable (_ count: Int) -> String
     public var one: String

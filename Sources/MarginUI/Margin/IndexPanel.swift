@@ -87,16 +87,9 @@ public struct IndexPanel: View {
           .accessibilityAddTraits(isOn ? .isSelected : [])
         }
         Spacer()
-        Button(action: onClose) {
-          Icon(.close, size: 14).foregroundStyle(theme.softOnMargin.color).frame(width: 28, height: 28)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(words.close)
-        .accessibilityLabel(words.close)
+        NoteCross(name: words.close, action: onClose)
       }
       .padding(.leading, Measure.noteLeading)
-      .padding(.trailing, 10)
       .padding(.top, 12)
       .padding(.bottom, 8)
 

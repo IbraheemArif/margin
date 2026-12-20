@@ -151,7 +151,7 @@ extension WindowTests {
     try await Desk.report(3) { desk in
       let (hand, state) = (desk.hand, desk.hand.controller.state)
       #expect(hand.press("Document"))
-      let save = try #require(hand.frame(of: "Save a Copy…"))
+      let save = try #require(hand.frame(of: "Save a copy…"))
       let print = try #require(hand.frame(of: "Print…"))
       @MainActor func point(_ frame: CGRect, _ id: CardItem.ID) {
         hand.mouse(.mouseMoved, CGPoint(x: frame.midX, y: frame.midY))

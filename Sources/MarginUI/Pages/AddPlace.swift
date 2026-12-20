@@ -20,7 +20,7 @@ struct AddPlace: View {
         .foregroundStyle((isHovered ? theme.text : theme.softOnMargin).color)
         .frame(width: Measure.thumb, height: Self.height)
         .background {
-          RoundedRectangle(cornerRadius: Corner.small, style: .circular)
+          RoundedRectangle.rounded(Corner.small)
             .strokeBorder(theme.softOnMargin.opacity(isHovered ? 0.7 : 0.35).color, style: StrokeStyle(dash: [4, 4]))
         }
         .contentShape(Rectangle())

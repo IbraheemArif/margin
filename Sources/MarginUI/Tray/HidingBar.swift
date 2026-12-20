@@ -50,9 +50,9 @@ public struct HidingBar: View {
         }
         .padding(.leading, 8)
       } else {
-        HStack(spacing: 4) { ForEach(kinds) { chip($0) } }
+        HStack(spacing: 4) { ForEach(kinds) { kind in Chip(kind: kind) { onKind(kind.kind) } } }
         HStack(spacing: 8) {
-          Text(words.hint).font(theme.font(.count)).foregroundStyle(theme.faint.color)
+          Text(words.hint).font(theme.font(.count)).foregroundStyle(theme.softOnMargin.color)
             .fixedSize()
           Spacer(minLength: 20)
           MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
@@ -61,31 +61,42 @@ public struct HidingBar: View {
         .padding(.leading, 8)
       }
     }
-    .padding(9)
-    .background { TrayPlate() }
+    .padding(Measure.panelPadding)
+    .background { TrayPlate(corner: Corner.panel) }
     .answersToPointer()
     .animation(theme.animation(.hover), value: kinds)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.title)
   }
 
-  private func chip(_ kind: Kind) -> some View {
+}
+
+/// One kind, how often it was found, and whether it goes.
+private struct Chip: View {
+  let kind: HidingBar.Kind
+  let action: () -> Void
+  @Themed private var theme
+  @Environment(\.controlPose) private var pose
+  @State private var isHovered = false
+
+  var body: some View {
     let name = Words.current.hiding.kinds(kind.kind)
-    return QuietButton(
-      name: "\(name), \(kind.count)", size: CGSize(width: 34, height: 32), corner: Corner.large, isOn: kind.isOn
+    let isLit = isHovered || pose.contains(.hovered)
+    QuietButton(
+      name: "\(name), \(kind.count)", size: CGSize(width: 34, height: 32), corner: Corner.large, isOn: kind.isOn,
+      action: action
     ) {
-      onKind(kind.kind)
-    } label: {
-      HStack(spacing: 6) {
-        Text(name)
-        Text("\(kind.count)").monospacedDigit().opacity(0.62)
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(name).font(theme.font(.tool))
+        // Quieter by its weight alone. Any paler, and it can't be read on the tray.
+        Text("\(kind.count)").font(theme.font(.second).monospacedDigit())
       }
-      .font(theme.font(.tool))
-      .foregroundStyle((kind.isOn ? theme.text : theme.faint).color)
+      .foregroundStyle((kind.isOn ? theme.text : isLit ? theme.toolText : theme.softOnMargin).color)
       .fixedSize()
       .padding(.horizontal, 12)
     }
     .fixedSize()
+    .onHover { isHovered = $0 }
   }
 }
 

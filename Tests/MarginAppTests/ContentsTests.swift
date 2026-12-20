@@ -171,8 +171,8 @@ extension WindowTests {
       #expect(choose("All") == ["One at a time"] && model.gridIsOpen)
       model.gridIsOpen = false
       #expect(choose("Scroll") == ["One at a time"] && !model.isPaged && !model.gridIsOpen)
-      #expect(choose("Dark Paper") == ["Scroll"] && DarkPaper.isOn)
-      #expect(choose("Dark Paper") == ["Scroll", "Dark Paper"] && !DarkPaper.isOn)
+      #expect(choose("Dark paper") == ["Scroll"] && DarkPaper.isOn)
+      #expect(choose("Dark paper") == ["Scroll", "Dark paper"] && !DarkPaper.isOn)
     }
   }
 

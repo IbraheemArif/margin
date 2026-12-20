@@ -158,7 +158,7 @@ extension View {
   /// - Parameter onEnd: One of its buttons was pressed, or without an answer it was closed, or was there for as long as
   ///   a notice stays. Whoever has the message takes it away.
   public func marginMessage(
-    _ message: MarginMessage?, top: CGFloat = 14,
+    _ message: MarginMessage?, top: CGFloat = 8,
     onEnd: @escaping (MarginMessage, MarginMessage.Answer?) -> Void
   ) -> some View {
     modifier(MessageHost(message: message, top: top, onEnd: onEnd))

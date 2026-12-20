@@ -53,7 +53,7 @@ private struct QuietButtonFace<Label: View>: View {
   var body: some View {
     let pressed = isPressed || pose.contains(.pressed)
     let hovered = (isHovered || pose.contains(.hovered)) && isEnabled
-    let shape = RoundedRectangle(cornerRadius: corner, style: .circular)
+    let shape = RoundedRectangle.rounded(corner)
     label
       .frame(minWidth: size.width, minHeight: size.height)
       .background {
@@ -73,7 +73,7 @@ private struct QuietButtonFace<Label: View>: View {
     let under = ground == .green ? Palette.tray : Palette.paper
     let light = ground == .green ? Palette.line : Palette.deep
     if pressed { return theme.wash(Palette.shade, ground == .green ? 0.22 : 0.1, on: under) }
-    if isOn { return theme.wash(Palette.sage, hovered ? 0.28 : 0.2, on: under) }
+    if isOn { return theme.wash(Palette.sage, hovered ? 0.25 : 0.2, on: under) }
     return hovered ? theme.wash(light, ground == .green ? 0.1 : 0.06, on: under) : light.opacity(0).color
   }
 }

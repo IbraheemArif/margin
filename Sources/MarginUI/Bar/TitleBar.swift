@@ -128,8 +128,7 @@ public struct TitleBar: View {
             .transition(.opacity)
           }
           QuietButton(name: words.lens, help: words.lensHelp, isOn: hasLens, action: onLens) {
-            Image(systemName: "plus.magnifyingglass").font(.system(size: 14 * theme.textScale))
-              .foregroundStyle((hasLens ? theme.text : theme.soft).color)
+            Icon(.magnifier, size: theme.icon(18)).foregroundStyle((hasLens ? theme.text : theme.soft).color)
           }
           .padding(.leading, 2)
           ZoomControl(

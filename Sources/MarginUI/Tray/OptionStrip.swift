@@ -22,8 +22,8 @@ struct OptionStrip: View {
       case .fill: answers
       }
     }
-    .padding(5)
-    .background { TrayPlate() }
+    .padding(Measure.trayPadding)
+    .background { TrayPlate(corner: Corner.strip) }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Words.current.tray.options(tool.name))
   }
@@ -40,7 +40,7 @@ struct OptionStrip: View {
           }
         }
         let other = DrawShape.more.first { $0 == options.draw.shape }
-        MenuButton(name: other?.name ?? words.moreShapes, art: other?.icon ?? .more, isOn: other != nil) {
+        MenuButton(name: words.moreShapes, value: other?.name, art: other?.icon ?? .more, isOn: other != nil) {
           DrawShape.more.map { shape in
             .choice(shape.name, isOn: options.draw.shape == shape) { options.draw.shape = shape }
           }
@@ -57,24 +57,31 @@ struct OptionStrip: View {
             WidthSample(width: width)
           }
         }
-        if options.draw.shape.isShape {
-          MenuButton(
-            name: words.lineStyle, symbol: options.draw.isDashed ? "square.dashed" : "square",
-            isOn: options.draw.fill != .none || options.draw.isDashed
-          ) {
-            [
-              .choice(words.whole, isOn: !options.draw.isDashed) { options.draw.isDashed = false },
-              .choice(words.dashed, isOn: options.draw.isDashed) { options.draw.isDashed = true }, .divider,
-            ]
-              + TextOptions.Ground.allCases.map { fill in
-                .choice(words.fills(fill), isOn: options.draw.fill == fill) { options.draw.fill = fill }
-              }
-          }
-        }
+        lineStyle
       }
       OptionDivider()
     }
     SwatchRow(swatches: swatches, chosen: $options.draw.colour)
+  }
+
+  /// The pen has no use for it. It stays in its place all the same, or the shapes would move under the pointer.
+  private var lineStyle: some View {
+    let words = Words.current.tray
+    let (isDashed, fill, isOfUse) = (options.draw.isDashed, options.draw.fill, options.draw.shape.isShape)
+    let value = (isDashed ? words.dashed : words.whole) + (fill == .none ? "" : ", " + words.fills(fill))
+    return MenuButton(
+      name: words.lineStyle, value: isOfUse ? value : nil, symbol: isDashed && isOfUse ? "square.dashed" : "square",
+      isOn: isOfUse && (fill != .none || isDashed)
+    ) {
+      [
+        .choice(words.whole, isOn: !isDashed) { options.draw.isDashed = false },
+        .choice(words.dashed, isOn: isDashed) { options.draw.isDashed = true }, .divider,
+      ]
+        + TextOptions.Ground.allCases.map { ground in
+          .choice(words.fills(ground), isOn: fill == ground) { options.draw.fill = ground }
+        }
+    }
+    .disabled(!isOfUse)
   }
 
   /// What will be put on the line, and the way to another one.
@@ -100,14 +107,19 @@ struct OptionStrip: View {
     match(Words.current.tray.matchHelp)
     letters {
       let words = Words.current.tray
-      MenuButton(name: words.alignment, symbol: options.text.alignment.symbol) {
+      MenuButton(
+        name: words.alignment, value: words.alignments(options.text.alignment), symbol: options.text.alignment.symbol
+      ) {
         TextOptions.Alignment.allCases.map { alignment in
           .choice(words.alignments(alignment), isOn: options.text.alignment == alignment) {
             options.text.alignment = alignment
           }
         }
       }
-      MenuButton(name: words.ground, symbol: options.text.ground == .none ? "a.square" : "a.square.fill") {
+      MenuButton(
+        name: words.ground, value: words.grounds(options.text.ground),
+        symbol: options.text.ground == .none ? "a.square" : "a.square.fill"
+      ) {
         TextOptions.Ground.allCases.map { ground in
           .choice(words.grounds(ground), isOn: options.text.ground == ground) { options.text.ground = ground }
         }
@@ -254,6 +266,8 @@ private struct OptionButton<Label: View>: View {
 /// Opens a short list of choices.
 private struct MenuButton: View {
   let name: String
+  /// What is chosen, for VoiceOver.
+  var value: String?
   var symbol = ""
   /// Instead of a symbol, one of our own pictures.
   var art: IconArt?
@@ -267,6 +281,7 @@ private struct MenuButton: View {
     } label: {
       if let art { Icon(art, size: 19) } else { Image(systemName: symbol).font(.system(size: 14)) }
     }
+    .accessibilityValue(value ?? "")
     .background { MenuAnchorView(anchor: menu) }
   }
 }
@@ -396,7 +411,7 @@ private struct SwatchFace: View {
           .strokeBorder(Palette.cream.color, lineWidth: 1.5)
           .opacity(isOn ? 1 : isHovered ? 0.35 : 0)
       }
-      .focusRing(isFocused || pose.contains(.focused), corner: 12, on: .green)
+      .focusRing(isFocused || pose.contains(.focused), round: Circle(), on: .green)
       .frame(width: 31, height: 34)
       .contentShape(Rectangle())
       .onHover { isHovered = $0 }

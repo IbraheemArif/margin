@@ -310,7 +310,8 @@ private struct HeadView: View {
     }
     .padding(.top, 14)
     .padding(.leading, Measure.noteLeading)
-    .padding(.trailing, 14)
+    // The cross of what it opens comes to the same place.
+    .padding(.trailing, Measure.noteCross - Measure.press / 2)
     .frame(width: Measure.margin, alignment: .topLeading)
     .frame(maxHeight: .infinity, alignment: .top)
     // Notes that have gone under the head can't be pressed through it.

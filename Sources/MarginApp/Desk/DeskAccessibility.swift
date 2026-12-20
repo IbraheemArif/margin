@@ -56,7 +56,7 @@ final class DeskAccessibility {
   }
 
   private func name(of item: PrivatePlace) -> String {
-    Words.current.hiding.oneKind(item.kind) + ", " + item.place.text
+    Words.current.hiding.kind(item.kind) + ", " + item.place.text
   }
 
   var elements: [SpokenElement] {

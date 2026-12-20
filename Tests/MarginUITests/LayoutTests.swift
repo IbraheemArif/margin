@@ -184,6 +184,39 @@ struct LayoutTests {
     #expect(words.further("page 2") == "Further down, page 2")
   }
 
+  @Test("What was blacked out is counted in words and called by its kind, and page numbers show how they count")
+  func hidingWords() {
+    let words = Words.english
+    #expect(words.hiding.done(13) == "Thirteen details are blacked out.")
+    #expect(words.hiding.done(1) == "One detail is blacked out.")
+    #expect(words.hiding.hide(13) == "Black out 13" && words.hiding.hide(0) == "Black out")
+    #expect(
+      PrivateKind.allCases.map(words.hiding.kind)
+        == ["Name", "Phone", "Email", "Address", "Account or ID", "Date", "Amount"])
+    #expect(PageLabels.Style.allCases.map { words.labels.styles($0, 24) } == ["1, 2, 3", "Page 1", "1 of 24"])
+  }
+
+  @Test("The menus are in title case, and everything in the window is in sentence case")
+  func cases() {
+    let words = Words.english
+    let items = [
+      "left", "right", "crop", "straighten", "hold", "delete", "insert", "blank", "numbers", "watermark", "lens",
+      "dark", "width", "contents", "notes", "save", "print", "split", "join", "private", "compare", "note", "forget",
+    ]
+    let inWindow =
+      items.compactMap(words.cards.titles) + [
+        words.cards.sort, words.hiding.find, words.hiding.hide(2), words.splitting.splitAnyway, words.labels.numbers,
+        words.index.addBookmark, words.index.removeBookmark, words.pages.blank, words.pages.fromFile,
+        words.margin.editDetails, words.tray.moreFonts,
+      ]
+    #expect(inWindow.count == items.count + 11)
+    for title in inWindow { #expect(title.dropFirst().allSatisfy { !$0.isUppercase }, "\(title)") }
+    let menus = words.menus
+    #expect(
+      [menus.findPrivate, menus.pageNumbers, menus.addBookmark, menus.removeBookmark]
+        == ["Find Private Details", "Page Numbers…", "Bookmark This Page", "Remove Bookmark"])
+  }
+
   @Test("The confirmation says exactly what goes")
   func forgetting() {
     let some = ForgetRequest.everything(documents: 1, signatures: 2, details: 0)

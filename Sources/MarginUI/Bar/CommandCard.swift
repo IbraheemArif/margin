@@ -24,8 +24,10 @@ public enum BarCard: String, CaseIterable, Identifiable, Sendable {
 /// Something that can be done, with a few words on what that means.
 public struct CardItem: Identifiable, Equatable, Sendable {
   public var id: String
-  /// One of the Mac's own symbols.
+  /// One of the Mac's own symbols, unless there is `art`.
   public var symbol: String
+  /// One of our own pictures.
+  public var art: IconArt?
   public var title: String
   public var detail: String?
   /// As menus write it: *⌘R*.
@@ -36,9 +38,10 @@ public struct CardItem: Identifiable, Equatable, Sendable {
   public var isRepeated: Bool
 
   public init(
-    id: String, symbol: String, title: String, detail: String? = nil, key: String? = nil, isOn: Bool = false,
-    isEnabled: Bool = true, isRepeated: Bool = false
+    id: String, symbol: String, art: IconArt? = nil, title: String, detail: String? = nil, key: String? = nil,
+    isOn: Bool = false, isEnabled: Bool = true, isRepeated: Bool = false
   ) {
+    self.art = art
     (self.id, self.symbol, self.title, self.detail, self.key) = (id, symbol, title, detail, key)
     (self.isOn, self.isEnabled, self.isRepeated) = (isOn, isEnabled, isRepeated)
   }
@@ -85,9 +88,10 @@ public struct CommandCard: View {
   }
 
   public var body: some View {
+    let height = CardMeasure.rowHeight(for: content.groups.flatMap(\.items), scale: theme.textScale)
     VStack(alignment: .leading, spacing: 10) {
       if !content.layouts.isEmpty {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
           ForEach(content.layouts) { item in LayoutTile(item: item, lit: $lit) { onChoose(item) } }
         }
         .accessibilityElement(children: .contain)
@@ -98,19 +102,21 @@ public struct CommandCard: View {
           VStack(alignment: .leading, spacing: 1) {
             Text(group.title)
               .font(theme.font(.count))
-              .foregroundStyle(theme.faint.color)
-              .padding(.horizontal, 11)
+              .foregroundStyle(theme.softOnMargin.color)
+              .padding(.horizontal, CardMeasure.side)
               .padding(.top, 3)
               .padding(.bottom, 5)
               .accessibilityAddTraits(.isHeader)
-            ForEach(group.items) { item in CardRow(item: item, lit: $lit) { onChoose(item) } }
+            ForEach(group.items) { item in CardRow(item: item, height: height, lit: $lit) { onChoose(item) } }
           }
-          .frame(width: Self.column)
+          .frame(width: CardMeasure.column(scale: theme.textScale))
+          // VoiceOver reads a column to its end, as one does with the eyes.
+          .accessibilityElement(children: .contain)
         }
       }
     }
-    .padding(8)
-    .background { TrayPlate() }
+    .padding(Measure.cardPadding)
+    .background { TrayPlate(corner: Corner.card) }
     .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .contain)
   }
@@ -128,39 +134,80 @@ extension View {
   }
 }
 
+/// How high the rows of a card are. All of them are the same, so that both columns line up, and as soon as one needs a
+/// second line for its few words, every row has the room for it.
+@MainActor
+package enum CardMeasure {
+  static let side: CGFloat = 11
+
+  /// Wider for larger text, though less than that, so that the titles stay whole and both columns still fit the
+  /// smallest window.
+  static func column(scale: CGFloat) -> CGFloat {
+    (CommandCard.column * Theme(textScale: scale).displayScale).rounded()
+  }
+
+  fileprivate static let symbol: CGFloat = 22
+  /// What says that something is on.
+  fileprivate static let mark: CGFloat = 12
+  private static let title: CGFloat = 16
+  private static let detail: CGFloat = 15
+  private static let space: CGFloat = 14
+
+  package static func rowHeight(for items: [CardItem], scale: CGFloat) -> CGFloat {
+    let lines: CGFloat = items.allSatisfy { fits($0, scale: scale) } ? 1 : 2
+    return (space + (title + detail * lines) * scale).rounded(.up)
+  }
+
+  /// Whether the few words about it stay on one line.
+  package static func fits(_ item: CardItem, scale: CGFloat) -> Bool {
+    func width(_ text: String) -> CGFloat {
+      let type = ControlType.second
+      let font = SystemFont.nsFont(size: type.size * scale, weight: type.weight)
+      return ceil((text as NSString).size(withAttributes: [.font: font]).width)
+    }
+    let end = item.isOn ? mark + side : item.key.map { width($0) + side } ?? 0
+    return width(item.detail ?? "") + end <= column(scale: scale) - side * 3 - symbol
+  }
+}
+
 private struct CardRow: View {
   let item: CardItem
+  let height: CGFloat
   @Binding var lit: CardItem.ID?
   let action: () -> Void
   @Themed private var theme
-  private var isHovered: Bool { lit == item.id }
+  @Environment(\.controlPose) private var pose
 
   var body: some View {
+    let isLit = (lit == item.id || pose.contains(.hovered)) && item.isEnabled
+    let quiet = (isLit ? theme.toolText : theme.softOnMargin).color
     Button(action: action) {
-      HStack(spacing: 11) {
-        Image(systemName: item.symbol)
-          .font(.system(size: 14, weight: .regular))
+      HStack(spacing: CardMeasure.side) {
+        picture
           .foregroundStyle((item.isOn ? Palette.sage : theme.soft).color)
-          .frame(width: 22)
+          .frame(width: CardMeasure.symbol)
         VStack(alignment: .leading, spacing: 1.5) {
-          Text(item.title).font(theme.font(.tool)).foregroundStyle(theme.text.color)
+          Text(item.title).font(theme.font(.tool)).foregroundStyle(theme.text.color).lineLimit(1)
           if let detail = item.detail {
-            Text(detail).font(theme.font(.second)).foregroundStyle(theme.faint.color)
+            Text(detail).font(theme.font(.second)).foregroundStyle(quiet)
+              .lineLimit(2)
+              .fixedSize(horizontal: false, vertical: true)
           }
         }
-        .lineLimit(1)
-        Spacer(minLength: 6)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         if item.isOn {
           Image(systemName: "checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.sage.color)
+            .frame(width: CardMeasure.mark)
         } else if let key = item.key {
-          Text(key).font(theme.font(.second)).foregroundStyle(theme.faint.color).opacity(isHovered ? 1 : 0.7)
+          Text(key).font(theme.font(.second)).foregroundStyle(quiet).fixedSize()
         }
       }
-      .padding(.horizontal, 11)
-      .frame(maxWidth: .infinity, minHeight: item.detail == nil ? 34 : 45, alignment: .leading)
+      .padding(.horizontal, CardMeasure.side)
+      .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
       .contentShape(Rectangle())
     }
-    .buttonStyle(CardRowStyle(isHovered: isHovered && item.isEnabled))
+    .buttonStyle(CardPartStyle(isHovered: isLit))
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.38)
     .lights(item, $lit)
@@ -169,23 +216,54 @@ private struct CardRow: View {
     .accessibilityHint(item.detail ?? "")
     .accessibilityAddTraits(item.isOn ? .isSelected : [])
   }
+
+  @ViewBuilder private var picture: some View {
+    if let art = item.art {
+      Icon(art, size: 20)
+    } else {
+      // Three digits side by side are as wide as two symbols.
+      Image(systemName: item.symbol).font(.system(size: item.symbol == "textformat.123" ? 10 : 14))
+    }
+  }
 }
 
-private struct CardRowStyle: ButtonStyle {
+/// The ground of everything on a card that can be pressed.
+private struct CardPartStyle: ButtonStyle {
   let isHovered: Bool
-  @Themed private var theme
-  @Environment(\.isFocused) private var isFocused
+  var isOn = false
 
   func makeBody(configuration: Configuration) -> some View {
-    configuration.label
+    CardPartFace(label: configuration.label, isPressed: configuration.isPressed, isHovered: isHovered, isOn: isOn)
+  }
+}
+
+private struct CardPartFace<Label: View>: View {
+  let label: Label
+  let isPressed: Bool
+  let isHovered: Bool
+  let isOn: Bool
+  @Themed private var theme
+  @Environment(\.isFocused) private var isFocused
+  @Environment(\.controlPose) private var pose
+
+  var body: some View {
+    let pressed = isPressed || pose.contains(.pressed)
+    let shape = RoundedRectangle.rounded(Corner.large)
+    label
       .background {
-        RoundedRectangle(cornerRadius: Corner.large, style: .circular)
-          .fill(
-            configuration.isPressed
-              ? theme.wash(Palette.shade, 0.22, on: Palette.tray)
-              : isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color)
+        shape.fill(ground(pressed: pressed))
+        // The light has to be seen on one that is on as well.
+        if isOn { shape.strokeBorder(Palette.sage.opacity(theme.increasesContrast || isHovered ? 0.9 : 0.35).color) }
       }
-      .focusRing(isFocused, corner: Corner.large, on: .green)
+      .focusRing(isFocused || pose.contains(.focused), corner: Corner.large, on: .green)
+      // The light follows the arrows at once. Down at once, and back up in ninety milliseconds, as every button.
+      .animation(pressed ? nil : theme.animation(.press), value: pressed)
+  }
+
+  private func ground(pressed: Bool) -> Color {
+    if pressed { return theme.wash(Palette.shade, 0.22, on: Palette.tray) }
+    if isOn { return theme.wash(Palette.sage, isHovered ? 0.25 : 0.2, on: Palette.tray) }
+    return isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color
   }
 }
 
@@ -195,31 +273,24 @@ private struct LayoutTile: View {
   @Binding var lit: CardItem.ID?
   let action: () -> Void
   @Themed private var theme
-  private var isHovered: Bool { lit == item.id }
+  @Environment(\.controlPose) private var pose
 
   var body: some View {
+    let isLit = (lit == item.id || pose.contains(.hovered)) && item.isEnabled
     Button(action: action) {
       VStack(spacing: 8) {
         drawing.frame(width: 44, height: 34)
-        Text(item.title).font(theme.font(.second)).foregroundStyle((item.isOn ? theme.text : theme.soft).color)
+        Text(item.title).font(theme.font(.second))
+          .foregroundStyle((item.isOn ? theme.text : isLit ? theme.toolText : theme.softOnMargin).color)
           .multilineTextAlignment(.center)
           .lineLimit(1)
           .minimumScaleFactor(0.85)
       }
       .padding(.horizontal, 6)
       .frame(maxWidth: .infinity, minHeight: 78)
-      .background {
-        let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
-        shape.fill(
-          item.isOn
-            ? theme.wash(Palette.sage, isHovered ? 0.28 : 0.2, on: Palette.tray)
-            : isHovered ? theme.wash(Palette.line, 0.1, on: Palette.tray) : Palette.line.opacity(0).color)
-        // The light has to be seen on one that is on as well.
-        if item.isOn { shape.strokeBorder(Palette.sage.opacity(isHovered ? 0.9 : 0.35).color) }
-      }
       .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(CardPartStyle(isHovered: isLit, isOn: item.isOn))
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.38)
     .lights(item, $lit)
@@ -251,7 +322,7 @@ private struct LayoutTile: View {
   }
 
   private func sheet(_ width: CGFloat, _ height: CGFloat) -> some View {
-    RoundedRectangle(cornerRadius: 1.5)
+    RoundedRectangle.rounded(1.5)
       .fill(Palette.cream.opacity(item.isOn ? 0.95 : 0.6).color)
       .frame(width: width, height: height)
   }
@@ -296,7 +367,6 @@ private struct CardWord: View {
     .fixedSize()
     // While one is open, the others open when the pointer comes to them, as in a menu bar.
     .onHover { if $0, let open, open != card { onOpen(card, middle) } }
-    .onChange(of: middle) { onPlace(card, $1) }
     .background {
       GeometryReader { room in
         Color.clear
@@ -304,5 +374,6 @@ private struct CardWord: View {
           .onChange(of: room.frame(in: .global).midX) { middle = $1 }
       }
     }
+    .onChange(of: middle) { onPlace(card, $1) }
   }
 }

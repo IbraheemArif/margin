@@ -52,8 +52,12 @@ struct FocusRing<Outline: InsettableShape>: ViewModifier {
 extension View {
   func focusRing(_ isShown: Bool, corner: CGFloat, on ground: Ground) -> some View {
     // The ring's corner runs parallel to the corner inside it.
-    modifier(
-      FocusRing(isShown: isShown, outline: ParallelRectangle(corner: corner), ground: ground))
+    focusRing(isShown, round: ParallelRectangle(corner: corner), on: ground)
+  }
+
+  /// For what isn't a rounded rectangle. Round things have a round ring.
+  func focusRing(_ isShown: Bool, round outline: some InsettableShape, on ground: Ground) -> some View {
+    modifier(FocusRing(isShown: isShown, outline: outline, ground: ground))
   }
 
   /// Gives a small control at least 32 points that answer to a click.
@@ -69,7 +73,7 @@ struct ParallelRectangle: InsettableShape {
   var insetAmount: CGFloat = 0
 
   func path(in rect: CGRect) -> Path {
-    RoundedRectangle(cornerRadius: max(0, corner - insetAmount), style: .circular)
+    RoundedRectangle.rounded(max(0, corner - insetAmount))
       .path(in: rect.insetBy(dx: insetAmount, dy: insetAmount))
   }
 

@@ -89,7 +89,7 @@ struct PageThumb: View, Equatable {
         .transaction { $0.animation = nil }
     }
     .background {
-      RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+      RoundedRectangle.rounded(Corner.large)
         .fill(theme.wash(Palette.sage, 0.2, on: Palette.desk))
         .padding(EdgeInsets(top: -8, leading: -12, bottom: -2, trailing: -12))
         .opacity(isSelected ? 1 : 0)

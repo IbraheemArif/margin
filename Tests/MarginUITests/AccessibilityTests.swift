@@ -15,6 +15,9 @@ struct AccessibilityTests {
     var help: String
     var actions: [String]
     var isEnabled = true
+    var isSelected = false
+    /// In the window, from its left.
+    var frame = CGRect.zero
 
     /// Plain text can be its own value, and everything else has a label.
     var words: String { [label, value].filter { !$0.isEmpty }.joined(separator: ", ") }
@@ -53,7 +56,11 @@ struct AccessibilityTests {
         role: text("accessibilityRole"), label: text("accessibilityLabel"), value: text("accessibilityValue"),
         help: text("accessibilityHelp"), actions: actions.map(\.name),
         isEnabled: object.responds(to: NSSelectorFromString("isAccessibilityEnabled"))
-          && object.value(forKey: "accessibilityEnabled") as? Bool == true))
+          && object.value(forKey: "accessibilityEnabled") as? Bool == true,
+        isSelected: object.responds(to: NSSelectorFromString("isAccessibilitySelected"))
+          && object.value(forKey: "accessibilitySelected") as? Bool == true,
+        frame: object.responds(to: NSSelectorFromString("accessibilityFrame"))
+          ? (object.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue ?? .zero : .zero))
     let children = ask("accessibilityChildrenInNavigationOrder") ?? ask("accessibilityChildren")
     for child in children as? [NSObject] ?? [] { collect(child, into: &found) }
   }
@@ -108,6 +115,147 @@ struct AccessibilityTests {
     expectNames(kept, atLeast: 5 + 1)
     #expect(kept.contains { $0.label == "Your signature" } && kept.contains { $0.label == "Another…" })
     #expect(elements(of: tray(nil)).contains { $0.label == "Draw your name…" })
+  }
+
+  @Test("A card names everything on it, says what it means, what is on and what can't be done now")
+  func card() throws {
+    let content = CardContent(
+      layouts: [
+        CardItem(id: "single", symbol: "single", title: "Scroll", isOn: true),
+        CardItem(id: "double", symbol: "double", title: "Side by side", isEnabled: false),
+      ],
+      groups: [
+        CardGroup(
+          "Look",
+          [
+            CardItem(id: "lens", symbol: "", art: .magnifier, title: "Magnifier", detail: "A glass over small print"),
+            CardItem(id: "dark", symbol: "moon", title: "Dark paper", detail: "Easier on the eyes", isOn: true),
+          ]),
+        CardGroup(
+          "Files", [CardItem(id: "split", symbol: "scissors", title: "Split…", detail: "By chapter", isEnabled: false)]),
+      ])
+    let found = elements(of: CommandCard(content, lit: .constant(nil)) { _ in })
+    expectNames(found, atLeast: 5)
+    func button(_ name: String) throws -> Element {
+      try #require(found.first { $0.role == "AXButton" && $0.label == name })
+    }
+    #expect(found.filter { $0.role == "AXHeading" }.map(\.label) == ["Look", "Files"])
+    #expect(try button("Scroll").isSelected && !button("Side by side").isSelected)
+    #expect(try button("Scroll").isEnabled && !button("Side by side").isEnabled)
+    #expect(try button("Magnifier").help == "A glass over small print" && !button("Magnifier").isSelected)
+    #expect(try button("Dark paper").isSelected && button("Dark paper").isEnabled)
+    #expect(try !button("Split…").isEnabled)
+  }
+
+  @Test("With larger text the few words take two lines, and the rows of both columns still line up")
+  func largeCard() throws {
+    func item(_ id: String, _ detail: String) -> CardItem {
+      CardItem(id: id, symbol: "moon", title: id, detail: detail, key: "⌥⇧⌘H")
+    }
+    let short = "Undo brings it back"
+    let groups = [
+      CardGroup("One", [item("a", short), item("b", "See what changed in a new version"), item("c", short)]),
+      CardGroup("Two", [item("d", short), item("e", short), item("f", short)]),
+    ]
+    for scale in [1.2, 1.3, 1.45] {
+      let card = CommandCard(CardContent(groups: groups), lit: .constant(nil)) { _ in }.environment(
+        \.themeOverride, Theme(textScale: scale))
+      let rows = elements(of: card).filter { $0.role == "AXButton" }.sorted { $0.label < $1.label }
+        .map(\.frame)
+      #expect(rows.count == 6 && Set(rows.map(\.height)).count == 1, "\(rows)")
+      #expect(rows.prefix(3).map(\.minY) == rows.suffix(3).map(\.minY))
+      #expect(rows[0].height > 60, "there is room for the second line")
+      let ring = Measure.focusDistance + Measure.focusWidth
+      let height = CardMeasure.rowHeight(for: groups[0].items, scale: scale) + 2 * ring
+      #expect(abs(rows[0].height - height) < 0.6, "the words didn't make it higher: \(rows[0])")
+    }
+  }
+
+  @Test("What was found to be private is read by kind, with how often, and whether it goes")
+  func hiding() throws {
+    func bar(_ covered: Int, _ progress: Double? = nil) -> [Element] {
+      elements(
+        of: HidingBar(
+          kinds: [.init(.name, count: 9, isOn: true), .init(.date, count: 2, isOn: false)], covered: covered,
+          progress: progress, onKind: { _ in }, onHide: {}, onCancel: {}))
+    }
+    let found = bar(9)
+    expectNames(found, atLeast: 4)
+    #expect(found.contains { $0.label == "Private details" })
+    #expect(try #require(found.first { $0.label == "Names, 9" }).isSelected)
+    #expect(try !#require(found.first { $0.label == "Dates, 2" }).isSelected)
+    #expect(try #require(found.first { $0.label == "Black out 9" }).isEnabled)
+    #expect(try !#require(bar(0).first { $0.label == "Black out" }).isEnabled)
+    let looking = bar(0, 0.5)
+    #expect(looking.contains { $0.words.contains("Looking through all pages") })
+    #expect(looking.contains { $0.label == "Cancel" } && !looking.contains { $0.label == "Names, 9" })
+  }
+
+  @Test("What opens a list says what is chosen in it")
+  func lists() {
+    var options = ToolOptions()
+    (options.text.alignment, options.text.ground) = (.centre, .yellow)
+    (options.draw.shape, options.draw.isDashed, options.draw.fill) = (.star, true, .white)
+    func strip(_ tool: TrayTool) -> [Element] {
+      elements(of: Tray(chosen: tool, options: .constant(options)) { _ in }.fixedSize())
+    }
+    let text = strip(.text)
+    #expect(text.contains { $0.label == "Alignment" && $0.value == "Centre" })
+    #expect(text.contains { $0.label == "Background" && $0.value == "Yellow" })
+    #expect(text.contains { $0.label == "Font" && $0.value == "System" })
+    let draw = strip(.draw)
+    #expect(draw.contains { $0.label == "More shapes" && $0.value == "Star" })
+    #expect(draw.contains { $0.label == "Dashes and fill" && $0.value == "Dashed line, Filled white" && $0.isEnabled })
+    options.draw.shape = .pen
+    let pen = strip(.draw)
+    #expect(pen.contains { $0.label == "Dashes and fill" && $0.value.isEmpty && !$0.isEnabled })
+  }
+
+  @Test("Nothing in the strip moves when another shape is chosen")
+  func shapesStay() {
+    func places(_ shape: DrawShape) -> [String: CGFloat] {
+      var options = ToolOptions()
+      options.draw.shape = shape
+      let found = elements(of: Tray(chosen: .draw, options: .constant(options)) { _ in }.fixedSize())
+      let buttons = found.filter { $0.role == "AXButton" }
+      return Dictionary(buttons.map { ($0.label, $0.frame.minX) }, uniquingKeysWith: { first, _ in first })
+    }
+    let pen = places(.pen)
+    #expect(pen.count >= 5 + 6 + 3 + 1 + 3 && pen.values.contains { $0 != 0 })
+    for shape in DrawShape.allCases { #expect(places(shape) == pen, "\(shape)") }
+  }
+
+  @Test("Every cross in the margin has one size and one place, and never lies on words")
+  func crosses() throws {
+    let notes = [
+      MarginNote(id: "a", kind: .offer("Straighten"), title: "Lies crooked", anchor: 120),
+      MarginNote(id: "b", kind: .waiting, title: "Who can we call in an emergency", anchor: 180),
+      MarginNote(id: "c", kind: .suggestion("Nora Ellis"), title: "Name", anchor: 240),
+      MarginNote(id: "d", kind: .marked(quote: "The rent", remark: nil), title: "", anchor: 300),
+      MarginNote(id: "e", kind: .marked(quote: nil, remark: "Ask them"), title: "", anchor: 360),
+    ]
+    let margin = elements(
+      of: MarginColumn(
+        head: MarginHead(title: "Two left", detail: ""), notes: notes, active: "c", onGo: { _ in }, onUse: { _ in },
+        onPutBack: { _ in }
+      ).environment(\.controlPose, .hovered), size: CGSize(width: Measure.margin + Measure.arrowReach, height: 520))
+    let index = elements(
+      of: IndexPanel(
+        tab: .constant(.contents), contents: [], marks: [], isBookmarked: false, onGo: { _ in }, onBookmark: {},
+        onCopy: {}, onClose: {}
+      ).padding(.leading, Measure.arrowReach), size: CGSize(width: Measure.margin + Measure.arrowReach, height: 520))
+    let crosses = margin.filter { $0.label.hasPrefix("Not needed") || $0.label == "Delete" }
+    #expect(crosses.count == notes.count, "\(crosses.map(\.label))")
+    let close = try #require(index.first { $0.role == "AXButton" && $0.label == "Close" })
+    for cross in crosses + [close] {
+      #expect(cross.frame.width >= Measure.press && cross.frame.height >= Measure.press, "\(cross)")
+      #expect(abs(cross.frame.midX - close.frame.midX) < 0.01, "\(cross)")
+    }
+    // The words of the widest ones end before it.
+    for button in margin where button.label == "Straighten" || button.label == "Use Nora Ellis" {
+      // A small button answers two points around itself.
+      #expect(button.frame.maxX <= close.frame.minX + 2, "\(button)")
+    }
   }
 
   @Test("A page says its number and can be moved without dragging")

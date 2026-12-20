@@ -10,7 +10,10 @@ extension DocumentModel {
   func name(of blackout: Blackout, on id: Page.ID) -> String? {
     guard let text = blackout.text?.withoutLoosePunctuation else { return nil }
     if isBirthday(text, at: blackout.area, on: id) { return Words.current.details.birthDate }
-    return heldName(of: text)
+    let name = heldName(of: text)
+    guard let kind = blackout.kind else { return name }
+    // What is printed before a number, such as *Passport*, says more than that it is one.
+    return kind == .number && text.hasPrefix(name) ? name : Words.current.hiding.kind(kind)
   }
 
   /// A date, if the words with it say *born* or *birth*.
@@ -32,6 +35,12 @@ extension DocumentModel {
     return text.contains("birth")
       || text.split { !$0.isLetter }.contains("born")
   }
+}
+
+extension Blackout {
+  /// What it was found as, if it was one of the private details. It is kept as the reason, by its plain name, so that
+  /// the note says it in whatever language the app speaks when the document is opened again.
+  var kind: PrivateKind? { reason.flatMap(PrivateKind.init) }
 }
 
 extension [PageWord] {

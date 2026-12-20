@@ -14,7 +14,7 @@ public struct KeptSignature: Identifiable, Equatable, Sendable {
 
 /// Draws a name once, so it can be put on any line after that.
 public struct SignaturePad: View {
-  public static let width: CGFloat = 640
+  public static let width: CGFloat = 660
 
   private let kept: [KeptSignature]
   private let most: Int?
@@ -110,7 +110,7 @@ public struct SignaturePad: View {
         MarginButton(words.keep, kind: .deep, key: .main) { onKeep(strokes) }
           .disabled(!isSignature || most != nil)
       }
-      .padding(EdgeInsets(top: 15, leading: 18, bottom: 15, trailing: 18))
+      .padding(EdgeInsets(top: 15, leading: 32, bottom: 15, trailing: 32))
       .background(Palette.paperFoot.color)
     }
     .disabled(deleting != nil)
@@ -232,7 +232,7 @@ private struct SignatureCard: View {
 
   var body: some View {
     let words = Words.current.signature
-    let shape = RoundedRectangle(cornerRadius: Corner.large, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.large)
     let showsDelete = isHovered || deleteHasFocus || isFocused || pose.contains(.hovered)
     Button {
       onUse?()
@@ -266,7 +266,7 @@ private struct SignatureCard: View {
       .padding(-Self.reach)
       .focused($deleteHasFocus)
       .focusEffectDisabled()
-      .focusRing(deleteHasFocus, corner: 10, on: .paper)
+      .focusRing(deleteHasFocus, round: Circle(), on: .paper)
       .help(words.delete)
       .accessibilityLabel("\(words.delete), \(name)")
       .offset(x: Self.reach, y: -Self.reach)

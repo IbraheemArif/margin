@@ -265,7 +265,7 @@ private struct DropFrame: View {
   let isFilled: Bool
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: Corner.tool, style: .circular)
+    let shape = RoundedRectangle.rounded(Corner.tool)
     Group {
       if isFilled {
         shape.fill(Palette.sage.opacity(0.07).color)
