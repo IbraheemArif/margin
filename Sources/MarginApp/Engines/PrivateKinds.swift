@@ -63,7 +63,8 @@ struct PrivateKinds {
     // Alone on its line a name looks like any two words, and within its page like a name.
     let whole = read.map { $0.pieces.map(\.text).joined(separator: "\n") }
     finder.known += try await finder.names(
-      among: texts + whole, labelled: read.flatMap { try Piece.labelled($0.pieces, as: .name) })
+      among: texts + whole, labelled: read.flatMap { try Piece.labelled($0.pieces, as: .name) },
+      overAddresses: read.flatMap { try Piece.overAddresses($0.pieces) })
 
     var found: [PrivatePlace] = []
     for (page, pieces) in read {
@@ -126,6 +127,18 @@ struct PrivateKinds {
     }
 
     enum Label { case name, number }
+
+    /// What stands right over an address, as on an envelope. It is the name of whoever lives there, if it looks like one.
+    static func overAddresses(_ pieces: [Piece]) throws -> [Piece] {
+      try zip(pieces, pieces.dropFirst()).compactMap { piece, address in
+        let gap = piece.area.minY - address.area.maxY
+        guard gap > -2, gap < piece.area.height * 1.6, abs(piece.area.minX - address.area.minX) < 24,
+          address.text.utf16.count <= PrivateKinds.longestWord
+        else { return nil }
+        try Task.checkCancellation()
+        return PrivateKinds.addresses(in: address.text).contains { $0.location == 0 } ? piece : nil
+      }
+    }
 
     /// What stands beside, over or under a word that says what it is, such as *Tenant* or *Account no.*
     static func labelled(_ pieces: [Piece], as label: Label) throws -> [Piece] {
@@ -362,7 +375,7 @@ struct PrivateKinds {
   // MARK: Names
 
   /// Everyone who is named in a document, as it is written there.
-  private func names(among texts: [String], labelled: [Piece]) async throws -> [Known] {
+  private func names(among texts: [String], labelled: [Piece], overAddresses: [Piece]) async throws -> [Known] {
     var found: Set<String> = []
     let tagger = NLTagger(tagSchemes: [.nameType])
     for text in Set(texts) {
@@ -372,7 +385,7 @@ struct PrivateKinds {
         if !name.contains(where: \.isNewline) { found.insert(name) }
       }
     }
-    for piece in labelled {
+    for piece in labelled + overAddresses {
       let words = piece.text.split(separator: " ")
       let isName =
         (2...4).contains(words.count)
