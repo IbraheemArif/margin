@@ -476,14 +476,18 @@ private struct GapPlace: View {
 }
 
 /// The pages in hand: the held one on top, and the edges of up to two more.
-private struct CarriedPages: View {
-  let image: Image?
-  let height: CGFloat
-  let count: Int
-  let isLanding: Bool
+package struct CarriedPages: View {
+  private let image: Image?
+  private let height: CGFloat
+  private let count: Int
+  private let isLanding: Bool
   @Themed private var theme
 
-  var body: some View {
+  package init(image: Image?, height: CGFloat, count: Int, isLanding: Bool) {
+    (self.image, self.height, self.count, self.isLanding) = (image, height, count, isLanding)
+  }
+
+  package var body: some View {
     ZStack {
       ForEach(Array((1..<max(min(count, 3), 1)).reversed()), id: \.self) { depth in
         Color.white

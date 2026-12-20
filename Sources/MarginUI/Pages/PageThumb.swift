@@ -24,7 +24,7 @@ public struct PageItem: Identifiable, Equatable {
   }
 
   /// Very long or very wide pages keep a size that can be pressed.
-  var height: CGFloat { (Measure.thumb * min(max(aspect, 0.35), 2.4)).rounded() }
+  package var height: CGFloat { (Measure.thumb * min(max(aspect, 0.35), 2.4)).rounded() }
 }
 
 /// A page picture, or plain paper until there is one.
