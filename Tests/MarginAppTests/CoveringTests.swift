@@ -265,7 +265,7 @@ extension WindowTests {
   func limitsAreSaidAtOnce() async throws {
     try await Desk.work(.statement) { desk in
       let plan = try desk.files.add(Papers.plan(), named: "Plan.pdf")
-      let words = "Page 2 is too large for a copy with something blacked out. Hold it back, and the others can go."
+      let words = "Page 2 is too large for a copy with something blacked out. Leave it out, and the others can go."
       @MainActor func isSaid() -> Bool { desk.model.message?.detail == words }
       // A plan by itself is no problem.
       #expect(desk.hand.hold([plan], over: CGPoint(x: 600, y: 700), drops: true))
