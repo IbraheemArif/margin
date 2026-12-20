@@ -10,14 +10,25 @@ struct StripPart: View {
   let carrier: Carrier
 
   var body: some View {
+    let size = model.pagesSize
+    PagesPlace(size: size, foot: foot, onGlance: { model.toggleGrid() }) { strip(size) }
+  }
+
+  private func strip(_ size: PagesSize) -> some View {
     let pages = model.faces
-    let ids = Dictionary(uniqueKeysWithValues: pages.map { ($0.id.uuidString, $0.id) })
-    PageStrip(
+    let staying = model.stayingFaces
+    let ids = Dictionary(uniqueKeysWithValues: (pages + staying).map { ($0.id.uuidString, $0.id) })
+    return PageStrip(
       pages: pages.enumerated().map { index, page in
         PageItem(
           id: page.id.uuidString, number: index + 1, image: nil,
           aspect: page.size.height / page.size.width)
       },
+      staying: staying.map { page in
+        StayingPage(
+          id: page.id.uuidString, name: model.title(ofHeld: page.id), aspect: page.size.height / page.size.width)
+      },
+      size: size,
       current: { model.currentPage?.uuidString },
       selection: Binding {
         Set(model.selectedPages.map(\.uuidString))
@@ -39,18 +50,71 @@ struct StripPart: View {
             model.insert(dropped: $0, at: index, goesThere: true)
           }
       },
-      onRemove: { chosen in model.holdBack(chosen.compactMap { ids[$0] }) },
+      actions: PageActions(
+        onTurn: { if model.sheet == nil { model.turnPages($0.compactMap { ids[$0] }) } },
+        onHoldBack: { model.sheet == nil && model.holdBack($0.compactMap { ids[$0] }) },
+        onDelete: { if model.sheet == nil { model.delete(pages: $0.compactMap { ids[$0] }) } },
+        onPutBack: { id, gap in if model.sheet == nil, let id = ids[id] { model.putBack(id, at: gap) } }),
       onAddBlank: { if model.sheet == nil { model.insertBlankPage(after: model.packet.pages.last?.id) } },
-      onAddFiles: {
-        NSApplication.shared.sendAction(#selector(DocumentWindowController.insertPages(_:)), to: nil, from: nil)
-      },
+      onAddFiles: addFiles,
       onCarryOut: { chosen, place in
         let ids = pages.map(\.id).filter { chosen.contains($0.uuidString) }
-        return carrier.stage?.carryOut(ids, to: place) ?? false
+        return carrier.stage?.carryOut(ids, to: CGPoint(x: place.x, y: place.y + PagesSize.head)) ?? false
       }
     ) { chosen in
       StripMenu(model: model, pages: pages.map(\.id).filter { chosen.contains($0.uuidString) })
     }
+  }
+
+  private var foot: some View { StripFoot(model: model, onAddFiles: addFiles) }
+
+  private func addFiles() {
+    NSApplication.shared.sendAction(#selector(DocumentWindowController.insertPages(_:)), to: nil, from: nil)
+  }
+}
+
+/// What is done with the chosen pages, or with the one in view. It asks for that page by itself, so that the pages
+/// over it aren't worked out again whenever another one comes into view.
+private struct StripFoot: View {
+  let model: DocumentModel
+  let onAddFiles: () -> Void
+
+  var body: some View {
+    let pages = model.chosenPages
+    PagesFoot(
+      size: model.pagesSize, count: pages.count, canCrop: pages.count == 1,
+      canDelete: !pages.isEmpty && pages.count < model.faces.count,
+      onTurn: { if model.sheet == nil { model.turnPages(pages) } },
+      onDelete: { if model.sheet == nil { model.delete(pages: pages) } },
+      onCrop: { if let page = pages.first { model.crop(page) } }, more: { more(pages) })
+  }
+
+  /// What can't be done now isn't there.
+  private func more(_ pages: [Page.ID]) -> [[PagesFoot.Entry]] {
+    guard model.sheet == nil, !pages.isEmpty else { return [] }
+    let words = Words.current
+    let canHoldBack = pages.count < model.faces.count
+    let canSplit = model.faces.count > 1 && model.splitting == nil
+    func split() {
+      NSApplication.shared.sendAction(#selector(DocumentWindowController.splitFile(_:)), to: nil, from: nil)
+    }
+    return [
+      [.init(words.menus.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }]
+        + (model.engines.pages.canStraighten ? [.init(words.pages.straighten) { model.straighten(pages) }] : [])
+        + (canHoldBack ? [.init(words.menus.holdBack(pages.count)) { model.holdBack(pages) }] : []),
+      [
+        .init(words.menus.addBlankPage) { model.insertBlankPage(after: pages.last) },
+        .init(words.menus.insertPages, onAddFiles),
+      ],
+      [
+        .init(words.menus.pageNumbers) { model.beginLabels(PageLabels(.numbers)) },
+        .init(words.menus.watermark) {
+          model.beginLabels(PageLabels(.watermark, word: words.labels.usualWord))
+        },
+      ],
+      (canSplit ? [.init(words.splitting.split, split)] : [])
+        + [.init(words.menus.savePages(pages.count)) { model.send(aim: .save, only: pages) }],
+    ]
   }
 }
 
@@ -65,8 +129,7 @@ struct StripMenu: View {
     if model.engines.pages.canStraighten { Button(Words.current.pages.straighten) { model.straighten(pages) } }
     if pages.count == 1 {
       Button(Words.current.pages.crop) {
-        model.go(to: pages[0])
-        model.beginCropping()
+        model.crop(pages[0])
       }
     }
     if pages.contains(where: { model.page($0)?.isTrimmed == true }) {
@@ -84,7 +147,7 @@ struct StripMenu: View {
   }
 }
 
-/// The column of saved things, or nothing.
+/// The column of saved things.
 struct YoursPart: View {
   let model: DocumentModel
 
@@ -102,13 +165,6 @@ struct YoursPart: View {
       onEdit: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onClose: { model.switchYours() })
   }
-}
-
-/// At the foot of the pages, where the column opens beside it.
-struct YoursSwitchPart: View {
-  let model: DocumentModel
-
-  var body: some View { SavedSwitch(isOpen: model.yoursIsOpen) { model.switchYours() } }
 }
 
 struct MarginPart: View {
@@ -130,7 +186,6 @@ struct MarginPart: View {
         }
       },
       onPutBack: { if case .held(let id) = state.targets[$0] { model.putBack(id) } },
-      onDelete: { if case .held(let id) = state.targets[$0] { model.delete(pages: [id]) } },
       onChoose: { if case .blank(let place) = state.targets[$0] { model.useSuggestion(at: place, $1) } },
       onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onIgnore: { if case .blank(let place) = state.targets[$0] { model.ignore(place) } },

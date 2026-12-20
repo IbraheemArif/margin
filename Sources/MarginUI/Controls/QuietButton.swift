@@ -8,12 +8,15 @@ struct QuietButton<Label: View>: View {
   var corner = Corner.small
   var ground: Ground = .green
   var isOn = false
+  /// Whether the keys are at it, where it can't tell by itself: within something that has the keyboard as a whole, such
+  /// as the small pages, every button would think that it has it.
+  var hasFocus: Bool?
   let action: () -> Void
   @ViewBuilder let label: Label
 
   var body: some View {
     Button(action: action) { label }
-      .buttonStyle(QuietButtonStyle(size: size, corner: corner, ground: ground, isOn: isOn))
+      .buttonStyle(QuietButtonStyle(size: size, corner: corner, ground: ground, isOn: isOn, hasFocus: hasFocus))
       .focusEffectDisabled()
       .help(help ?? name)
       // VoiceOver would otherwise say the name twice.
@@ -28,11 +31,12 @@ struct QuietButtonStyle: ButtonStyle {
   let corner: CGFloat
   let ground: Ground
   var isOn = false
+  var hasFocus: Bool?
 
   func makeBody(configuration: Configuration) -> some View {
     QuietButtonFace(
       label: configuration.label, isPressed: configuration.isPressed, size: size, corner: corner, ground: ground,
-      isOn: isOn)
+      isOn: isOn, hasFocus: hasFocus)
   }
 }
 
@@ -43,6 +47,7 @@ private struct QuietButtonFace<Label: View>: View {
   let corner: CGFloat
   let ground: Ground
   let isOn: Bool
+  let hasFocus: Bool?
 
   @Themed private var theme
   @Environment(\.isEnabled) private var isEnabled
@@ -61,7 +66,7 @@ private struct QuietButtonFace<Label: View>: View {
         if isOn { shape.strokeBorder(Palette.sage.opacity(theme.increasesContrast ? 0.9 : 0.35).color) }
       }
       .opacity(isEnabled ? 1 : 0.4)
-      .focusRing(isFocused || pose.contains(.focused), corner: corner, on: ground)
+      .focusRing(hasFocus ?? isFocused || pose.contains(.focused), corner: corner, on: ground)
       .hitArea(size)
       .onHover { isHovered = $0 }
       .animation(theme.animation(.hover), value: hovered)

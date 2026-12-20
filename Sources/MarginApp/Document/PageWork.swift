@@ -31,9 +31,11 @@ extension DocumentModel {
     change(moves: true) { $0.turn(ids, by: turn) }
   }
 
-  public func holdBack(_ ids: [Page.ID]) {
+  /// Returns false if nothing is left then that could be sent, which is said in the window.
+  @discardableResult
+  public func holdBack(_ ids: [Page.ID]) -> Bool {
     endTyping()
-    change(moves: true) { try $0.takeOut(ids) }
+    return change(moves: true) { try $0.takeOut(ids) }
   }
 
   /// Deletes pages for good. There is no question, because undo is offered at once, and the file itself never changes.
@@ -56,14 +58,16 @@ extension DocumentModel {
   }
 
   /// Puts back a page, or uncovers an area, and shows where it is.
-  public func putBack(_ id: HeldItem.ID) {
+  ///
+  /// - Parameter gap: Where a page goes among the others, if not to where it was.
+  public func putBack(_ id: HeldItem.ID, at gap: Int? = nil) {
     let covered = packet.page(with: id).flatMap { page in page[id].map { (page.id, $0.frame) } }
-    change(moves: true) { $0.putBack(id) }
+    change(moves: true) { if let gap { $0.putBack(id, at: gap) } else { $0.putBack(id) } }
     if let (page, area) = covered { look(at: page, area) } else { look(at: id) }
   }
 
   /// What was held back last and still is. Nobody knows the order of what was held back before the
-  /// document was opened, so that is put back in the margin, where one sees what it is.
+  /// document was opened, so that is put back where it lies, where one sees what it is.
   var lastHeldBack: HeldItem.ID? { heldInOrder.last }
 
   /// Follows what is held back, whichever way it came about.

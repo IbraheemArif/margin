@@ -348,7 +348,7 @@ extension WindowTests {
       desk.hand.scroll(200)
       desk.hand.settle(0.6)
       // The keyboard is in the small pages at the left, where Delete takes out a page.
-      desk.hand.click(CGPoint(x: 66, y: 114))
+      desk.hand.click(Desk.small(0))
       desk.hand.scroll(200)
       desk.hand.settle(0.6)
       let note = CGPoint(x: 1060, y: desk.hand.onPage(0, 0, 792 - area.midY).y)

@@ -13,6 +13,11 @@ struct GridHand: Equatable {
 }
 
 extension DocumentModel {
+  func toggleGrid() {
+    endTyping()
+    gridIsOpen.toggle()
+  }
+
   /// Goes there, and puts the pages away again.
   func goFromGrid(to page: Page.ID?) {
     gridIsOpen = false

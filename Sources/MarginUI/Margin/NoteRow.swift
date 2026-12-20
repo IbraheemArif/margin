@@ -14,8 +14,6 @@ struct NoteRow: View, Equatable {
   var detail: String?
   let onGo: () -> Void
   let onButton: () -> Void
-  /// Only for a page that is held back.
-  var onDelete: () -> Void = {}
   /// One of the others was chosen.
   var onChoose: (String) -> Void = { _ in }
   var onEditDetails: () -> Void = {}
@@ -39,15 +37,9 @@ struct NoteRow: View, Equatable {
   var body: some View {
     HStack(spacing: NoteMeasure.gap) {
       Button(action: press) {
-        HStack(spacing: NoteMeasure.gap) {
-          if case .heldPage(let image) = note.kind {
-            TiltedSheet(image: image, shape: note.shape)
-              .opacity(note.isAway ? 0 : 1)
-          }
-          lines
-        }
-        .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-        .contentShape(Rectangle())
+        lines
+          .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
+          .contentShape(Rectangle())
       }
       .buttonStyle(NoteButtonStyle())
       .focusEffectDisabled()
@@ -59,23 +51,16 @@ struct NoteRow: View, Equatable {
       .accessibilityAddTraits(isActive ? .isSelected : [])
 
       if let title = note.buttonTitle, !isChoosing || !note.waits {
-        VStack(spacing: 4) {
-          HStack(spacing: 2) {
-            if note.waits, !isActive, !isPointedAt, detail == nil {
-              // With a frame around each of them a long form would be a wall of buttons.
-              Button(title, action: onButton).buttonStyle(CalmStyle()).accessibilityLabel(buttonLabel)
-            } else {
-              MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
-                .accessibilityLabel(buttonLabel)
-            }
-            if !note.others.isEmpty, detail == nil {
-              OtherDetails(name: note.title, others: note.others, onChoose: onChoose, onEdit: onEditDetails)
-            }
+        HStack(spacing: 2) {
+          if note.waits, !isActive, !isPointedAt, detail == nil {
+            // With a frame around each of them a long form would be a wall of buttons.
+            Button(title, action: onButton).buttonStyle(CalmStyle()).accessibilityLabel(buttonLabel)
+          } else {
+            MarginButton(title, kind: isActive ? .cream : .outlineOnGreen, size: .small, action: onButton)
+              .accessibilityLabel(buttonLabel)
           }
-          if isPage {
-            Button(Words.current.margin.delete, action: onDelete)
-              .buttonStyle(DeleteStyle())
-              .accessibilityLabel(Words.current.margin.delete + ", " + note.title)
+          if !note.others.isEmpty, detail == nil {
+            OtherDetails(name: note.title, others: note.others, onChoose: onChoose, onEdit: onEditDetails)
           }
         }
         .layoutPriority(1)
@@ -126,10 +111,6 @@ struct NoteRow: View, Equatable {
       return onGo()
     }
     onChooseNote(flags.contains(.shift))
-  }
-
-  private var isPage: Bool {
-    if case .heldPage = note.kind { detail == nil } else { false }
   }
 
   private var isPointedAt: Bool { isHovered || pose.contains(.hovered) }
@@ -275,22 +256,6 @@ private struct CalmStyle: ButtonStyle {
   }
 }
 
-/// Quieter than the button over it, because it is wanted less often.
-private struct DeleteStyle: ButtonStyle {
-  @Themed private var theme
-  @State private var isHovered = false
-
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(theme.font(.second))
-      .foregroundStyle((isHovered || configuration.isPressed ? theme.text : theme.softOnMargin).color)
-      .padding(.horizontal, 10)
-      .frame(minHeight: 24)
-      .contentShape(Rectangle())
-      .onHover { isHovered = $0 }
-  }
-}
-
 private struct NoteButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
     NoteButtonFace(label: configuration.label, isPressed: configuration.isPressed)
@@ -319,25 +284,5 @@ struct NoteArrow: View {
     Icon(.intoPage, size: 31, weight: theme.increasesContrast ? 1.35 : 1.05)
       .foregroundStyle(Palette.pencilOnGreen.color)
       .allowsHitTesting(false)
-  }
-}
-
-/// A page held back, lying a little crooked beside the gap it left.
-public struct TiltedSheet: View {
-  public static let tilt = Angle.degrees(-1.6)
-  private let image: Image?
-  private let shape: CGFloat
-
-  /// - Parameter shape: The height of the page divided by its width.
-  public init(image: Image?, shape: CGFloat) { (self.image, self.shape) = (image, shape) }
-
-  public var body: some View {
-    let size = NoteMeasure.sheet(shape)
-    PagePicture(image: image, whole: PageShape.whole(shape, filling: size))
-      .frame(width: size.width, height: size.height)
-      .casting(CastShadow.heldPage)
-      .rotationEffect(Self.tilt, anchor: .center)
-      .frame(width: NoteMeasure.pageWidth, height: NoteMeasure.pageHeight)
-      .accessibilityHidden(true)
   }
 }

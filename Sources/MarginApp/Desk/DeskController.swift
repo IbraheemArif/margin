@@ -14,7 +14,6 @@ public final class DeskController: NSObject, DeskShowing {
   public let place = DeskPlace()
   public let margin = MarginState()
   public let pictures = PagePictures()
-  public let flights = Flights()
   /// The margin or the tray have to go somewhere else.
   var onPlaceChange: () -> Void = {}
   /// Tab goes on to another part of the window.
@@ -33,8 +32,6 @@ public final class DeskController: NSObject, DeskShowing {
   var shadows: [Page.ID: CALayer] = [:]
   /// The pages as they were shown last, to see what changed.
   private var shown: [Page] = []
-  /// And those before them.
-  private(set) var shownBefore: Set<Page.ID> = []
   private var faces: [PageFace] = []
 
   let glider = ScrollGlider()
@@ -97,7 +94,6 @@ public final class DeskController: NSObject, DeskShowing {
     }
     pictures.onCover = { [weak model] in model?.coverChanged() }
     pictures.onSheet = { [weak self] id in self?.roughIsReady(id) }
-    flights.landed = { [weak self] id in self?.landed(id) }
     NotificationCenter.default.addObserver(
       self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification,
       object: scrollView.contentView)
@@ -142,8 +138,6 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   // MARK: Measures
-
-  var paperTop: CGFloat { layout.paperTop }
 
   var pixels: CGFloat { view.window?.backingScaleFactor ?? 2 }
   var viewport: CGSize { scrollView.contentView.bounds.size }
@@ -199,8 +193,6 @@ public final class DeskController: NSObject, DeskShowing {
     // another may lie in the middle now. New pages may lie there instead of it.
     if pages.allSatisfy({ known.contains($0.id) }) { chosenPage = model.currentPage }
     let next = makeLayout(zoom: layout.sheets.isEmpty ? zoom(by: rule) : zoomGoal)
-    let leaving = moves ? leavingPages(pages) : []
-    let (notes, before) = (margin.notes, origin)
     if next != layout {
       // What was left of a glide is a part of this movement.
       let resting = resting
@@ -211,23 +203,29 @@ public final class DeskController: NSObject, DeskShowing {
       if let wasHere { scroll(to: wasHere) }
       placeBefore = (facesBefore, came: resting, left: origin)
     }
-    // What flies begins where it was seen, however far the paper was scrolled for it.
-    let shift = CGSize(width: origin.x - before.x, height: origin.y - before.y)
     for page in pages {
       guard let layer = pageLayers[page.id], let old = shown.first(where: { $0.id == page.id })
       else { continue }
       if old.look != page.look { turn(layer, from: old, to: page, moves: moves) }
       if old.marks != page.marks { showMarks(of: page, moves: moves) }
     }
-    shownBefore = known
     shown = pages
-    pictures.update(
-      pages + heldPages, near: model.currentPage.flatMap { layout.index(of: $0) } ?? 0)
+    drawPictures()
     Task { [pictures] in await pictures.updateCover(pages.first) }
-    if moves { letComeBack(pages, from: notes, shift) }
     showVisible()
     handChanged()
-    letLeave(leaving, shift)
+  }
+
+  /// The small ones, also of pages that stay here.
+  private func drawPictures() {
+    pictures.update(
+      model.packet.pages + model.heldPages, near: model.currentPage.flatMap { layout.index(of: $0) } ?? 0)
+  }
+
+  /// The small pages are shown larger or smaller from now on.
+  func pagesSizeChanged() {
+    pictures.width = Int(model.pagesSize.thumb * 2)
+    drawPictures()
   }
 
   /// The pages are the same, and only something on them is different. While someone drags a mark
@@ -472,7 +470,6 @@ public final class DeskController: NSObject, DeskShowing {
   private func updatePlace() {
     let scroll = origin.y - layout.paperTop
     if place.scroll != scroll { place.scroll = scroll }
-    if place.left != origin.x { place.left = origin.x }
     if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
     let left = layout.marginLeft(scrolled: origin.x)
     let middle = layout.paperMiddle(scrolled: origin.x)
@@ -642,20 +639,12 @@ public final class DeskController: NSObject, DeskShowing {
     PageShadow.fit(shadow, around: sheet.frame)
     view.shadows.addSublayer(shadow)
     shadows[page.id] = shadow
-    if flights.isFlying(page.id) {
-      // It is still in the air, and this is where it will land.
-      layer.paper.opacity = 0
-      shadow.opacity = 0
-    }
     showBlanks(on: page.id)
     return layer
   }
 
   private func roughIsReady(_ id: Page.ID) {
-    guard let layer = pageLayers[id], let page = model.page(id) else {
-      if model.page(id) == nil { updateMargin() }
-      return
-    }
+    guard let layer = pageLayers[id], let page = model.page(id) else { return }
     Glide.still { layer.show(page, rough: pictures.sheet(of: page)) }
   }
 

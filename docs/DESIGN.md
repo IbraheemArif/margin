@@ -38,7 +38,11 @@ Text on its ground is at least 4.5 to 1, also under the pointer and on what is c
 Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows.
 
 - **Bar**, 52. Document name, *Kept on this Mac*, the words *Pages*, *View* and *Document*, find, magnifier, zoom, **Send a copy**. The words stand in the middle of the window and never move, whatever is said beside the name. Each opens a card like the tray, 8 under the bar, with two columns of 280. Its rows are 45 high and 1 apart, with a few words on one line under each name. With larger text they take two lines, and then every row is as high as the highest. A message lies 8 under the bar as well.
-- **Pages**, 132 on the left. Each 78 wide, 18 apart. No panel behind them: they lie on the desk. A ring is round the one in view. Chosen ones lie on a plate of sage.
+- **Pages**, 132 on the left with previews of 92, 14 apart. In a large window, from 1750 by 980, 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A ring is round the one in view. Chosen ones lie on a plate of sage.
+  - At the top, 44 high, *Pages* and the sign for all of them at a glance.
+  - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, hold back, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.
+  - Under the last page a dashed place, *Add*. Under that *Stays here*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees.
+  - At the foot *Turn*, *Delete*, *Crop* and *More*, with their names. They stay while the pages scroll. What can't be done is dimmed.
 - **The paper**, with the margin attached to its right edge. Together they are centred in what is left.
 - **The margin**, 296. It scrolls with the paper. When the paper is wider than the window, the margin stays at the right and the paper slides under it.
 - **The tray**, 50 high, 22 from the bottom, centred under the paper. Tools never move. A tool's own options rise in a second strip above it.
@@ -51,14 +55,13 @@ A note sits level with the thing it is about, like a note in the margin of a boo
 
 - Notes are at least 8 apart. When two want the same place, the later one moves down, and the one being worked on keeps its place.
 - A small arrow crosses the edge of the paper towards a blank. Things held back have no arrow, because nothing is waiting.
-- A page held back waits beside the gap it left, as a small tilted sheet.
 - The head stays at the top: one line of serif that says how things stand. *Five left to fill*, *One thing left*, *Ready to send*. One soft line under it.
 - Notes that are out of view are counted at the foot: *3 more below*.
 - The small cross is the same everywhere: 14 in a target of 28, its middle 16 from the edge of the margin. A note that can have one keeps 30 free for it, so that it never lies on words and nothing moves when it comes.
 
 ## Controls
 
-- Corners: 6 for small buttons, 8 for large ones, 10 for the tools, 18 for sheets. What lies around something else bends around it, so its corner is the one inside and the distance between them: the tray 10 + 5 = 15, the options over it 8 + 5 = 13, a card from the bar 8 + 8 = 16, and what takes the place of the tray for a while 8 + 9 = 17. Paper has square corners. Corners are continuous curves and not parts of a circle, and what follows them, borders, the light along the top, shadows and focus rings, follows the same curve.
+- Corners: 6 for small buttons, 8 for large ones, 10 for the tools, 18 for sheets. What lies around something else bends around it, so its corner is the one inside and the distance between them: the tray 10 + 5 = 15, the options over it 8 + 5 = 13, a card from the bar 8 + 8 = 16, what takes the place of the tray for a while 8 + 9 = 17, and the signs on a page 6 + 2 = 8. Paper has square corners. Corners are continuous curves and not parts of a circle, and what follows them, borders, the light along the top, shadows and focus rings, follows the same curve.
 - Nothing to press is smaller than 28 high, with at least 32 of space to hit.
 - Hover lightens the ground a little. Press darkens it at once. Keyboard focus is a 2 pt sage ring, 3 away.
 - Buttons say what happens: *Put back*, *Use*, *Save…*. No icon without a name in its tooltip and for VoiceOver.
@@ -72,7 +75,8 @@ Motion shows where something went, and nothing else moves.
 | Press | 90 ms |
 | Tool change, hover | 140 ms |
 | A note arriving or leaving | spring, 320 ms, no bounce |
-| A page going to the margin or coming back | spring, 420 ms, along a slight arc |
+| A page going to *Stays here* or coming back | spring, 320 ms, tilting on the way |
+| The pages or the saved things opening and closing | the paper slides, 240 ms opening and 180 ms closing |
 | Going to a blank | 380 ms, only if it is out of view |
 | Another size, from the bar, the menus, the keys or a wheel | 240 ms. Pinching and dragging the number follow the hand |
 | Last look | 240 ms from the button that opened it |

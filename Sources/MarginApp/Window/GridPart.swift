@@ -151,7 +151,7 @@ struct GridPart: View {
           }
           // Escape is for the pages in hand now.
           isFocused = true
-          carry.take(Set(chosen(with: id)), holding: id)
+          carry.take(Set(chosen(with: id)), holding: id, at: model.pagesSize.thumb)
         }
         follow(value.location)
         scroller.follow(value.location.y, height: viewport.height) { follow(value.location) }

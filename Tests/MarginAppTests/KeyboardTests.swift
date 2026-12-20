@@ -11,7 +11,7 @@ import Testing
 
 extension Desk {
   /// Where a small page is in the window. They are counted from 0, and the list isn't scrolled.
-  static func small(_ page: Int) -> CGPoint { CGPoint(x: 66, y: 114 + 141 * Double(page)) }
+  static func small(_ page: Int) -> CGPoint { CGPoint(x: 66, y: 163 + 155 * Double(page)) }
 
   /// Opens a report of so many full pages.
   static func report(

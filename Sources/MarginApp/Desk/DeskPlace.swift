@@ -11,8 +11,6 @@ public final class DeskPlace {
   public internal(set) var scroll: CGFloat = 0
   /// How far the first page is from the top of the desk before anybody scrolls.
   public internal(set) var paperTop: CGFloat = 0
-  /// How far wide paper is scrolled to the right.
-  public internal(set) var left: CGFloat = 0
   /// From the left edge of the desk.
   public internal(set) var marginLeft: CGFloat = 0
   public internal(set) var paperMiddle: CGFloat = 0

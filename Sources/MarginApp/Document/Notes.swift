@@ -7,7 +7,8 @@ import SwiftUI
 /// What a note in the margin is about.
 public enum NoteTarget: Hashable, Sendable {
   case blank(BlankPlace)
-  case held(HeldItem.ID)
+  /// Something blacked out.
+  case held(Mark.ID)
   /// A highlight or a remark.
   case mark(Mark.ID)
   case chosenWords
@@ -40,22 +41,18 @@ struct NoteFact: Equatable {
   var isSavable = false
   /// What is suggested is today's date.
   var isToday = false
-  /// What it stands beside: a place on a page, or the gap before a page that is sent.
+  /// What it stands beside.
   enum Beside: Equatable {
     case area(CGRect, page: Page.ID)
-    case gap(Int)
   }
   var beside: Beside
   var isCounted = true
-  var isPage = false
-  /// The height of the page divided by its width, if it is one.
-  var shape: CGFloat?
   /// How it looks if it is the person's own.
   var own: MarginNote.Kind?
 }
 
 extension DocumentModel {
-  /// Everything that waits for the person, and everything held back.
+  /// Everything that waits for the person, and everything that is blacked out.
   var noteFacts: [NoteFact] {
     waitingFacts + heldFacts + ownFacts + commentFacts + crookedFacts + differenceFacts
   }
@@ -109,20 +106,12 @@ extension DocumentModel {
   }
 
   private var heldFacts: [NoteFact] {
-    packet.heldBack.map { item in
-      switch item.kind {
-      case .area(let blackout, let page):
-        return NoteFact(
-          target: .held(item.id),
-          title: name(of: blackout, on: page) ?? "Part of the page",
-          detail: blackout.text?.withoutLoosePunctuation, beside: .area(blackout.area, page: page))
-      case .page(let page, let gap):
-        // It has no number now, and the one it had is under another page.
-        let line = pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 }
-        return NoteFact(
-          target: .held(item.id), title: line ?? Words.current.margin.heldPage, beside: .gap(gap),
-          isPage: true, shape: page.size.height / max(page.size.width, 1))
-      }
+    packet.heldBack.compactMap { item in
+      guard case .area(let blackout, let page) = item.kind else { return nil }
+      return NoteFact(
+        target: .held(item.id),
+        title: name(of: blackout, on: page) ?? "Part of the page",
+        detail: blackout.text?.withoutLoosePunctuation, beside: .area(blackout.area, page: page))
     }
   }
 
@@ -178,10 +167,7 @@ extension DocumentModel {
     case .comment(let page, _, let area): desk?.reveal(page, area, isGentle: true)
     case .held(let id):
       desk?.takeKeyboard()
-      guard let page = packet.page(with: id), let mark = page[id] else {
-        goToGap(of: id)
-        return
-      }
+      guard let page = packet.page(with: id), let mark = page[id] else { return }
       // These tools begin something anywhere, also right beside the area, where its dots would be.
       select(tool == .draw || tool == .blackOut ? nil : id)
       desk?.reveal(page.id, mark.frame, isGentle: true)
@@ -195,18 +181,12 @@ extension DocumentModel {
     return (page, mark)
   }
 
-  private func goToGap(of id: HeldItem.ID) {
-    for item in packet.heldBack where item.id == id {
-      guard case .page(_, let gap) = item.kind else { return }
-      let page = packet.pages[min(gap, packet.pages.count - 1)]
-      // The gap is above the page that follows it, or at the foot of the last one.
-      let edge = gap < packet.pages.count ? page.size.height : 0
-      desk?.reveal(
-        page.id, CGRect(x: 0, y: edge - 1, width: page.size.width, height: 2), isGentle: true)
-    }
+  /// What a page that is held back is called. It has no number now, and the one it had is under another page.
+  func title(ofHeld page: Page.ID) -> String {
+    pageTitles[page].flatMap { $0.isEmpty ? nil : $0 } ?? Words.current.margin.heldPage
   }
 
-  /// Reads what stands first on a page that is held back, so that its note can say which one it is.
+  /// Reads what stands first on a page that is held back, so that one can say which one it is.
   func readTitles() {
     for item in packet.heldBack {
       guard case .page(let page, _) = item.kind, pageTitles[page.id] == nil else { continue }
@@ -215,7 +195,6 @@ extension DocumentModel {
         let words = (try? await engines.pages.words(on: page)) ?? []
         let line = words.filter { $0.line == words.first?.line }.map(\.text)
         self?.pageTitles[page.id] = line.joined(separator: " ")
-        self?.desk?.handChanged()
       }
     }
   }

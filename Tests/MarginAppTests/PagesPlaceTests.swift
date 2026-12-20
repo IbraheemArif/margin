@@ -1,0 +1,365 @@
+import AppKit
+import DeskKit
+import MarginCore
+import Testing
+
+@testable import MarginApp
+@testable import MarginUI
+
+/// The place of the pages at the left: the signs on a page, what is under them, and the pages that stay here.
+extension WindowTests {
+  /// The middle of something that has this name.
+  @MainActor
+  private func middle(of name: String, _ desk: Desk) throws -> CGPoint {
+    let frame = try #require(desk.hand.frame(of: name), "\(name)")
+    return CGPoint(x: frame.midX, y: frame.midY)
+  }
+
+  /// In the upper part of *Stays here*.
+  @MainActor
+  private func stays(_ desk: Desk) -> CGPoint { CGPoint(x: 66, y: 200 + 155 * Double(desk.pages.count)) }
+
+  /// Presses a sign, and not so soon after the last one that it would be the second half of a double click.
+  @MainActor
+  private func press(_ name: String, _ desk: Desk) throws {
+    desk.hand.settle(NSEvent.doubleClickInterval)
+    desk.hand.click(try middle(of: name, desk))
+  }
+
+  @MainActor
+  private func carry(_ desk: Desk, from start: CGPoint, to end: CGPoint) {
+    desk.hand.drag(
+      (0...16).map { step in
+        let t = CGFloat(step) / 16
+        return CGPoint(x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t)
+      }, wait: 0.02)
+    desk.hand.settle(0.6)
+  }
+
+  // MARK: The signs on a page
+
+  @Test("The signs on a page turn it, hold it back or delete it at once, and nobody goes there for that")
+  func signsOnAPage() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      #expect(hand.frame(of: "Turn, page 2") == nil)
+      hand.point(at: Desk.small(1))
+      try self.press("Turn, page 2", desk)
+      #expect(desk.pages.map { $0.turn.count } == [0, 1, 0, 0, 0])
+      #expect(model.currentPage == ids[0] && desk.isOnPaper, "the keys are for what they were for")
+      hand.point(at: Desk.small(2))
+      #expect(hand.frame(of: "Turn, page 2") == nil)
+      try self.press("Hold back, page 3", desk)
+      #expect(model.heldPages.map(\.id) == [ids[2]])
+      hand.settle(0.6)
+      hand.point(at: Desk.small(2))
+      try self.press("Delete, page 3", desk)
+      #expect(desk.pages.map(\.id) == [ids[0], ids[1], ids[4]] && model.currentPage == ids[0])
+      for _ in 0..<3 { hand.command("z") }
+      #expect(desk.pages.map(\.id) == ids && desk.pages.allSatisfy { $0.turn == .none })
+    }
+  }
+
+  @Test("On one of several chosen pages the signs are about all of them, and never about every page there is")
+  func signsOnChosenPages() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      model.select(pages: [ids[1], ids[3]])
+      hand.point(at: Desk.small(1))
+      try self.press("Turn 2 pages", desk)
+      #expect(desk.pages.map { $0.turn.count } == [0, 1, 0, 1, 0] && model.selectedPages.count == 2)
+      hand.point(at: Desk.small(2))
+      try self.press("Turn, page 3", desk)
+      #expect(desk.pages.map { $0.turn.count } == [0, 1, 1, 1, 0], "that one isn't chosen")
+      model.select(pages: Set(ids))
+      hand.point(at: Desk.small(1))
+      try self.press("Delete 5 pages", desk)
+      #expect(desk.pages.count == 5)
+    }
+  }
+
+  @Test("A drag that begins on a sign carries nothing, and a press between two signs goes nowhere")
+  func dragFromASign() async throws {
+    try await Desk.report(4) { desk in
+      let ids = desk.pages.map(\.id)
+      desk.hand.point(at: Desk.small(1))
+      let sign = try self.middle(of: "Turn, page 2", desk)
+      self.carry(desk, from: sign, to: sign + CGPoint(x: 0, y: 200))
+      #expect(desk.pages.map(\.id) == ids && desk.pages.allSatisfy { $0.turn == .none })
+      #expect(desk.model.currentPage == ids[0])
+    }
+  }
+
+  @Test("The page that the keys have led to shows its signs, and one that was only clicked doesn't")
+  func signsForTheKeys() async throws {
+    try await Desk.report(4) { desk in
+      desk.hand.click(Desk.small(1))
+      desk.hand.settle(0.3)
+      #expect(desk.hand.frame(of: "Turn, page 2") == nil)
+      desk.hand.press(.down)
+      #expect(desk.hand.wait { desk.hand.frame(of: "Turn, page 3") != nil })
+      // The keys are at the page, and not at each of its signs. Over them there is nothing but the plate.
+      desk.hand.settle(0.3)
+      let first = try #require(desk.hand.frame(of: "Turn, page 3"))
+      let last = try #require(desk.hand.frame(of: "Delete, page 3"))
+      let image = try Snapshot().picture(of: desk.hand.window, scale: 2)
+      let line = image.pixels(
+        in: CGRect(x: first.midX * 2, y: (first.minY + 5) * 2, width: (last.midX - first.midX) * 2, height: 1))
+      let green = stride(from: 1, to: line.count, by: 4).map { Int(line[$0]) }
+      #expect((green.max() ?? 255) - (green.min() ?? 0) < 30, "no ring")
+    }
+  }
+
+  // MARK: The foot
+
+  @Test("The names at the foot are about the chosen pages, or else the one in view")
+  func footOfThePages() async throws {
+    try await Desk.report(4) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      #expect(hand.press("Turn"))
+      #expect(desk.pages.map { $0.turn.count } == [1, 0, 0, 0] && desk.isOnPaper)
+      model.select(pages: [ids[1], ids[2]])
+      hand.settle()
+      #expect(hand.press("Delete"))
+      #expect(desk.pages.map(\.id) == [ids[0], ids[3]])
+      model.select(pages: Set([ids[0], ids[3]]))
+      hand.settle()
+      #expect(hand.press("Delete") && desk.pages.count == 2, "one has to stay")
+      #expect(hand.press("Crop") && model.cropping == nil, "that is for one page")
+      model.select(pages: [ids[3]])
+      hand.settle()
+      #expect(hand.press("Crop"))
+      #expect(model.cropping?.page == ids[3] && model.currentPage == ids[3])
+      model.endCropping()
+      model.select(pages: [])
+      #expect(hand.press("All pages at a glance") && model.gridIsOpen)
+    }
+  }
+
+  /// What *More* would open, as it stands in the menu. A line between two groups is empty.
+  @MainActor
+  private func more(_ desk: Desk) -> [(title: String, action: () -> Void)] {
+    var items: [MenuAnchor.Item] = []
+    MenuAnchor.onShow = { items = $0 }
+    defer { MenuAnchor.onShow = nil }
+    #expect(desk.hand.press("More"))
+    return items.map { if case .choice(let title, _, let action) = $0 { (title, action) } else { ("", {}) } }
+  }
+
+  @Test("More has what else can be done now, with the words of the menu bar")
+  func moreAboutPages() async throws {
+    try await Desk.report(3) { desk in
+      let ids = desk.pages.map(\.id)
+      let items = self.more(desk)
+      #expect(
+        items.map(\.title) == [
+          "Turn Page Left", "Straighten", "Hold Back Page", "", "Add Blank Page", "Insert Pages…", "", "Page Numbers…",
+          "Watermark…", "", "Split…", "Save Page as PDF…",
+        ])
+      let bar = Set(desk.hand.menuItems.map(\.title))
+      #expect(items.allSatisfy { $0.title.isEmpty || bar.contains($0.title) })
+      items[2].action()
+      #expect(desk.pages.map(\.id) == Array(ids[1...]))
+      items[4].action()
+      #expect(desk.pages.count == 3)
+      items[7].action()
+      #expect(desk.model.labels != nil)
+    }
+    try await Desk.work(.statement) { desk in
+      let titles = self.more(desk).map(\.title)
+      #expect(!titles.contains("Hold Back Page") && !titles.contains("Split…") && titles.contains("Save Page as PDF…"))
+    }
+  }
+
+  // MARK: Stays here
+
+  @Test("A page that is dragged to Stays here leaves the copy, and is dragged out again to any gap")
+  func draggingToStay() async throws {
+    try await Desk.report(3) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      let names = ["Part 1"]
+      self.carry(desk, from: Desk.small(0), to: self.stays(desk))
+      #expect(desk.pages.map(\.id) == Array(ids[1...]) && model.heldPages.map(\.id) == [ids[0]])
+      #expect(model.packet.undoName == "Hold Back Page")
+      #expect(hand.wait { hand.frame(of: names[0]) != nil })
+
+      // To the end, which isn't where it was.
+      let place = try self.middle(of: names[0], desk)
+      self.carry(desk, from: place, to: Desk.small(1) + CGPoint(x: 0, y: 110))
+      #expect(desk.pages.map(\.id) == [ids[1], ids[2], ids[0]] && model.heldPages.isEmpty)
+      #expect(model.packet.undoName == "Put Back Page" && hand.frame(of: names[0]) == nil)
+      hand.command("z")
+      #expect(desk.pages.map(\.id) == Array(ids[1...]) && model.heldPages.map(\.id) == [ids[0]], "in one step")
+      hand.command("z")
+      #expect(desk.pages.map(\.id) == ids)
+    }
+  }
+
+  @Test("Several pages can stay here together, and Escape or too many of them change nothing")
+  func draggingSeveralToStay() async throws {
+    try await Desk.report(3) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      let place = self.stays(desk)
+      model.select(pages: Set(ids))
+      hand.settle()
+      self.carry(desk, from: Desk.small(0), to: place)
+      #expect(desk.pages.map(\.id) == ids && model.heldPages.isEmpty)
+      #expect(model.message?.title == "One page has to stay, or there would be nothing to send.")
+      #expect(hand.wait { hand.frame(of: "Page 1") != nil }, "they are back in their places")
+
+      model.select(pages: [ids[0], ids[1]])
+      hand.settle()
+      hand.mouse(.leftMouseDown, Desk.small(0))
+      for step in 1...10 {
+        let t = CGFloat(step) / 10
+        hand.mouse(.leftMouseDragged, CGPoint(x: 66, y: 163 + (place.y - 163) * t))
+        hand.settle(0.02)
+      }
+      hand.press(.escape)
+      hand.mouse(.leftMouseUp, place)
+      hand.settle(0.6)
+      #expect(desk.pages.map(\.id) == ids && model.heldPages.isEmpty)
+
+      self.carry(desk, from: Desk.small(0), to: place)
+      #expect(desk.pages.map(\.id) == [ids[2]] && Set(model.heldPages.map(\.id)) == Set(ids[0...1]))
+      #expect(hand.wait { hand.frame(of: "Part 1") != nil && hand.frame(of: "Part 2") != nil })
+    }
+  }
+
+  @Test("A press on a page that stays here shows its signs: it is put back, or deleted")
+  func signsWhereTheyStay() async throws {
+    try await Desk.report(4) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      model.holdBack([ids[1]])
+      #expect(hand.wait { hand.frame(of: "Part 2") != nil })
+      let place = try self.middle(of: "Part 2", desk) - CGPoint(x: 0, y: 30)
+      hand.click(place)
+      hand.settle(0.3)
+      #expect(model.currentPage == ids[0])
+      try self.press("Put back Part 2", desk)
+      #expect(desk.pages.map(\.id) == ids)
+      model.holdBack([ids[1]])
+      #expect(hand.wait { hand.frame(of: "Part 2") != nil })
+      hand.settle(0.5)
+      #expect(hand.frame(of: "Put back Part 2") == nil, "nobody pressed it since")
+      hand.click(place)
+      hand.settle(0.3)
+      try self.press("Delete Part 2", desk)
+      #expect(desk.pages.count == 3 && model.heldPages.isEmpty)
+      #expect(hand.perform("Hold back", on: "Page 2") && model.heldPages.map(\.id) == [ids[2]])
+      #expect(hand.wait { hand.frame(of: "Part 3") != nil })
+      #expect(hand.perform("Put back", on: "Part 3") && model.heldPages.isEmpty)
+    }
+  }
+
+  // MARK: Open and closed
+
+  @Test("The pages close and open, the paper slides to its place, and both can be turned round halfway")
+  func closingThePages() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let stage = try #require(hand.controller.stage)
+      let paper = try #require(desk.desk.scrollView.layer)
+      @MainActor func slides() -> Int { paper.animationKeys()?.count ?? 0 }
+      let (zoom, still) = (desk.desk.currentLayout.zoom, slides())
+      #expect(stage.left == PagesSize.usual.strip && hand.frame(of: "More") != nil)
+      model.switchPages()
+      #expect(hand.wait { stage.left == 0 }, "everything has its place at once")
+      #expect(desk.desk.scrollView.frame.minX == 0 && desk.desk.currentLayout.zoom == zoom)
+      #expect(slides() > still || Glide.reducesMotion)
+      model.switchPages()
+      #expect(hand.wait { stage.left == PagesSize.usual.strip })
+      #expect(hand.wait { slides() == still } && hand.frame(of: "More") != nil)
+      model.switchPages()
+      #expect(hand.wait { hand.frame(of: "More") == nil && slides() == still })
+      // Nothing is left there that a press could reach.
+      #expect(
+        hand.window.contentView?.superview?.hitTest(CGPoint(x: 60, y: 60))?.isDescendant(of: stage.desk.view) == true)
+    }
+  }
+
+  @Test("The keyboard doesn't stay in pages that are closed, and Choose Pages opens them again")
+  func keyboardWhenClosing() async throws {
+    try await Desk.report(4) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let stage = try #require(hand.controller.stage)
+      hand.click(Desk.small(1))
+      hand.wait { !desk.desk.isMoving }
+      #expect(desk.isInStrip)
+      model.switchPages()
+      #expect(hand.wait { stage.left == 0 } && desk.isOnPaper)
+      hand.press(.delete)
+      #expect(desk.pages.count == 4)
+      #expect(hand.choose("Choose Pages"))
+      #expect(desk.isInStrip && model.pagesAreOpen && stage.left == PagesSize.usual.strip)
+      hand.press(.down)
+      #expect(model.currentPage == desk.pages[2].id)
+    }
+  }
+
+  @Test("The next window begins with the pages as they were left")
+  func pagesAreRemembered() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let engines = Engines.samples()
+      let windows = Windows(engines: engines, person: Person(engines.keeper))
+      let hand = Hand(windows)
+      defer { hand.close() }
+      hand.open(files.agreement)
+      #expect(hand.model.pagesAreOpen)
+      hand.model.switchPages()
+
+      let next = windows.make()
+      let window = try #require(next.window)
+      Hand.putOutOfSight(window, size: Measure.openingWindow)
+      window.orderBack(nil)
+      defer { window.close() }
+      next.open(files.form)
+      #expect(hand.wait { next.model != nil })
+      hand.settle(0.2)
+      #expect(next.model?.pagesAreOpen == false && next.stage?.left == 0)
+      hand.model.switchPages()
+      #expect(Settled.pagesAreOpen)
+    }
+  }
+
+  // MARK: Sizes
+
+  @Test("In a large window the pages are larger, sharp, and answer where they are seen")
+  func largePages() async throws {
+    try await Desk.report(3, size: CGSize(width: 1800, height: 1000)) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let (stage, ids) = (try #require(hand.controller.stage), desk.pages.map(\.id))
+      let large = PagesSize.large
+      #expect(stage.left == large.strip && hand.frame(of: "Page 1")?.midX == large.strip / 2)
+      #expect(hand.wait { desk.pages.allSatisfy { (desk.desk.pictures.sheet(of: $0)?.width ?? 0) >= 300 } })
+      let second = try self.middle(of: "Page 2", desk)
+      hand.click(second)
+      #expect(model.currentPage == ids[1])
+      // The first one to under the second one.
+      self.carry(desk, from: try self.middle(of: "Page 1", desk), to: second - CGPoint(x: 0, y: 20))
+      #expect(desk.pages.map(\.id) == [ids[1], ids[0], ids[2]])
+      hand.window.setContentSize(Measure.openingWindow)
+      #expect(hand.wait { stage.left == PagesSize.usual.strip && hand.frame(of: "Page 1")?.midX == 66 })
+    }
+  }
+
+  @Test("In a low window the pages scroll, and what is under them stays")
+  func lowWindow() async throws {
+    try await Desk.report(8, size: Measure.smallestWindow) { desk in
+      let hand = desk.hand
+      let before = try #require(hand.frame(of: "More"))
+      #expect(before.maxY <= 600 && before.minY > 500)
+      hand.scroll(400, at: CGPoint(x: 66, y: 300))
+      hand.settle(0.3)
+      #expect(hand.frame(of: "More") == before && hand.frame(of: "Page 1")?.minY ?? -1000 < 0)
+    }
+  }
+}

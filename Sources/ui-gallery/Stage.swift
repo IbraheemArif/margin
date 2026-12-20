@@ -9,6 +9,9 @@ struct Stage: View {
   var find = FindState()
   var pages: [PageItem] = []
   var selection: Set<String> = []
+  /// Pages that aren't in the copy, and their picture.
+  var staying: [StayingPage] = []
+  var notesPage: Image?
   /// The sheets of paper on the desk, and where the first one starts under the top of the window.
   var papers: [PaperPage.Content] = []
   var paperTop: CGFloat = 0
@@ -26,6 +29,19 @@ struct Stage: View {
   var kept: [KeptSignature] = []
 
   @Environment(\.displayScale) private var displayScale
+
+  static let notes = [StayingPage(id: "notes", name: "My notes", aspect: 792 / 612)]
+
+  static func strip(
+    _ pages: [PageItem], staying: [StayingPage], current: String?, selection: Set<String>, notes: Image?
+  ) -> PageStrip<EmptyView> {
+    PageStrip(
+      pages: pages, staying: staying, current: current, selection: .constant(selection), picture: { _ in notes },
+      onGo: { _ in }, onMove: { _, _ in },
+      actions: PageActions(onTurn: { _ in }, onHoldBack: { _ in false }, onDelete: { _ in }, onPutBack: { _, _ in }),
+      onAddBlank: {}
+    ) { _ in EmptyView() }
+  }
 
   private var zoom: CGFloat { paperWidth / 612 }
 
@@ -76,9 +92,13 @@ struct Stage: View {
     )
     .frame(height: below)
     .offset(x: paperLeading + paperWidth - Measure.arrowReach, y: bar)
-    PageStrip(pages: pages, current: pages.first?.id, selection: .constant(selection), onGo: { _ in }) { _, _ in
-    } menu: { _ in
-      EmptyView()
+    PagesPlace(
+      size: .usual,
+      foot: PagesFoot(
+        size: .usual, count: 1, canCrop: true, canDelete: pages.count > 1, onTurn: {}, onDelete: {}, onCrop: {},
+        more: { [] }), onGlance: {}
+    ) {
+      Self.strip(pages, staying: staying, current: pages.first?.id, selection: selection, notes: notesPage)
     }
     .frame(height: below)
     .offset(y: bar)

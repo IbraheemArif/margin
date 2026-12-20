@@ -4,12 +4,12 @@ import MarginUI
 import Observation
 import SwiftUI
 
-/// The small pictures of pages: for the strip at the left, for the margin, and for a page on the
-/// desk until its sharp one is ready.
+/// The small pictures of pages: for the place at the left, and for a page on the desk until its sharp
+/// one is ready.
 @MainActor
 @Observable
 public final class PagePictures {
-  /// With the marks on them, for the strip and the margin.
+  /// With the marks on them, for the place at the left.
   public private(set) var strip: [Page.ID: Image] = [:]
   /// Without marks, because the desk draws those itself.
   @ObservationIgnored private var sheets: [Page.ID: (look: Page.Look, picture: CGImage)] = [:]
@@ -29,7 +29,8 @@ public final class PagePictures {
   /// Called when it is another one.
   @ObservationIgnored var onCover: () -> Void = {}
 
-  nonisolated static let width = Int(Measure.thumb * 2)
+  /// How many pixels wide the small ones are. What was drawn larger is as good.
+  @ObservationIgnored var width = Int(PagesSize.usual.thumb * 2)
   nonisolated static let coverWidth = 640
 
   func sheet(of page: Page) -> CGImage? {
@@ -63,7 +64,7 @@ public final class PagePictures {
     first = pages.first?.id
     let ids = Set(pages.map(\.id))
     for id in sheets.keys where !ids.contains(id) { sheets[id] = nil }
-    let missing = pages.enumerated().filter { sheet(of: $0.element) == nil }
+    let missing = pages.enumerated().filter { (sheet(of: $0.element)?.width ?? 0) < width }
     queue = missing.sorted { abs($0.offset - near) < abs($1.offset - near) }.map(\.element)
     for page in pages where sheet(of: page) != nil && marked[page.id] != page.marks { mark(page) }
     if !queue.isEmpty, reader == nil { reader = Task { [weak self] in await self?.drawMissing() } }
@@ -74,9 +75,9 @@ public final class PagePictures {
       // A handful at a time, so that pages the person went to meanwhile come first again soon.
       let next = Array(queue.prefix(strip.isEmpty ? 4 : 16))
       queue.removeFirst(next.count)
-      let drawn = await Task.detached(priority: .userInitiated) {
+      let drawn = await Task.detached(priority: .userInitiated) { [width] in
         next.map { page in
-          PagePainter.picture(of: page, width: Self.width).map { sheet in
+          PagePainter.picture(of: page, width: width).map { sheet in
             (sheet: sheet, marked: Self.marked(sheet, with: page))
           }
         }

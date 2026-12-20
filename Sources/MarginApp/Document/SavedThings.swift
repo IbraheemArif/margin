@@ -38,14 +38,6 @@ extension DocumentModel {
     return things
   }
 
-  /// Beside a form it is open from the beginning if there is room for it, unless someone has said otherwise.
-  public var yoursIsOpen: Bool { yoursChoice ?? (!clearForms.isEmpty && yoursHasRoom && Settled.opensYours) }
-
-  func switchYours() {
-    let isOpen = !yoursIsOpen
-    (yoursChoice, Settled.opensYours) = (isOpen, isOpen)
-  }
-
   /// It was pressed. It goes where the person is typing, or else waits for a click on the page.
   func takeSaved(_ id: SavedThing.ID) {
     guard let thing = savedThings.first(where: { $0.id == id }) else { return }

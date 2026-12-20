@@ -21,7 +21,6 @@ extension DeskController {
           anchor = layout.sheets[index].onDesk(CGPoint(x: 0, y: area.midY)).y
           place = Words.current.pages.page(index + 1).lowercased()
         }
-      case .gap(let index): anchor = layout.gap(before: index)
       }
       let kind: MarginNote.Kind =
         switch fact.target {
@@ -29,12 +28,11 @@ extension DeskController {
         case .blank:
           fact.suggestion.map { fact.isToday ? .today(TodaysDate.spoken()) : .suggestion($0) }
             ?? (fact.isSavable ? .savable : .waiting)
-        case .held(let id): fact.isPage ? .heldPage(pictures.strip[id]) : .heldDetail
+        case .held: .heldDetail
         }
       return MarginNote(
         id: id, kind: kind, title: fact.title, detail: fact.detail,
-        anchor: anchor - layout.paperTop, place: place,
-        isAway: fact.isPage && isFlying(fact.target), others: fact.others, shape: fact.shape ?? 1.3)
+        anchor: anchor - layout.paperTop, place: place, others: fact.others)
     }
     margin.targets = targets
     if let pointed = model.pointedNote, targets[pointed.id] == nil { model.pointedNote = nil }
@@ -49,9 +47,5 @@ extension DeskController {
   func updateHead() {
     let head = model.head
     if margin.head != head { margin.head = head }
-  }
-
-  private func isFlying(_ target: NoteTarget) -> Bool {
-    if case .held(let id) = target { flights.isFlying(toMargin: id) } else { false }
   }
 }

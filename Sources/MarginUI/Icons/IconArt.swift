@@ -6,7 +6,7 @@ public enum IconArt: String, CaseIterable, Sendable {
   case find, magnifier, previous, next, close, plus, minus, done
   case pen, highlighter, arrow, box, circle
   case down, up, intoPage
-  case pages
+  case pages, glance, turn, crop, delete, holdBack, putBack
   case line, star, hexagon, bubble, more
 
   /// One line of an icon, and how it is drawn.
@@ -56,6 +56,19 @@ public enum IconArt: String, CaseIterable, Sendable {
     case .more: [Line(data: ["M6 12h.01M12 12h.01M18 12h.01"], width: 2.6)]
     case .pages:
       [Line(rect: CGRect(x: 3.6, y: 5, width: 7, height: 14)), Line(rect: CGRect(x: 13.4, y: 5, width: 7, height: 14))]
+    case .glance:
+      [4, 13.5].flatMap { y in [4, 13.5].map { Line(rect: CGRect(x: $0, y: y, width: 6.5, height: 6.5)) } }
+    case .turn:
+      [
+        Line(data: [
+          "M19 8C17 4.8 13 3.4 9.4 4.7 5.8 6.1 3.7 9.8 4.3 13.5 4.9 17.3 8.1 20.1 12 20.2 15.8 20.3 19.2 17.7 20 14",
+          "M20 4v4.5h-4.5",
+        ])
+      ]
+    case .crop: [Line(data: ["M7 3v14h14M3 7h14v14"])]
+    case .delete: [Line(data: ["M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7"])]
+    case .holdBack: [Line(data: ["M4 13v6h16v-6M12 4v10M8 10.5l4 4 4-4"])]
+    case .putBack: [Line(data: ["M10 5 3.5 11.5 10 18M4 11.5h16"])]
     case .find: [Line(data: ["m15 15 5 5"], ellipse: CGRect(x: 4.5, y: 4.5, width: 12, height: 12))]
     // The same glass as Find, with a plus in the middle of it.
     case .magnifier:

@@ -87,7 +87,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## Pages
 
 - The page with the ring is the one that is in view. Turn, Hold Back, Move and Save Page are about that one. A page that was gone to or clicked on keeps the ring until someone scrolls, and at the very end of a document the last page has it, however short it is. A page that is out of view never has it. If the page in view is moved, the paper goes along.
-- When a page is taken out, the one that takes its place has the ring and is seen from its beginning. The page flies from where it was to its note, and comes back into its gap.
+- When a page is taken out, the one that takes its place has the ring and is seen from its beginning. Its preview flies to *Stays here*, and comes back into its gap.
 - If several pages are chosen, a command says how many it is about.
 - Files that were chosen, or dropped between the small pages, are shown where they went. Files that were dropped on the paper lie where the person is looking, and nothing moves.
 - A click on a small page goes there and chooses nothing. Only Command or Shift and a click choose pages, they look different from the ring, and Escape or a click anywhere else in the window lets go of them. Scrolling and moving the window don't.
@@ -95,8 +95,11 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Pages that are carried have their place as soon as they are let go of.
 - Among all pages at a glance they are carried in the same way, and so are files that come from outside. A line shows where they will be, also after the last page. Where there is none, letting go changes nothing.
 - What is said about pages lies over all of them as well. A command that is for the paper, such as a tool, *Crop*, *Find* or *Go to Page*, puts them away first. Escape lets go of the chosen ones, and then goes back.
+- Three signs on a preview turn its page, hold it back or delete it, without going there. If it is one of several that are chosen, they are about all of them. The names at the foot are about the chosen pages too, or else about the one in view. After a press on any of these the keyboard is where it was.
+- Pages are dragged to *Stays here* and from there to any gap. The place lights up if they can stay. One page has to be left for the copy: if it is the last one it goes back, and a message says why. A press on a page that stays here shows its signs, *Put back* and *Delete*.
+- The pages can be closed, and the next window begins the way the last one was left. The paper slides to its new place and can be turned round halfway, and everything can be used there at once. The keyboard goes to the paper if it was among them. *Choose Pages* opens them again.
 - Put Back Last is about what was held back since the document was opened. It shows what it puts back.
-- Notes, messages and the last look call pages by the number that is written under them now. A page that is held back has none, so its note calls it by its first line.
+- Notes, messages and the last look call pages by the number that is written under them now. A page that is held back has none. It is called by its first line, also by VoiceOver.
 - A document that is opened again begins where the person was reading.
 
 ## What is said
@@ -162,7 +165,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Every note about a blank can be dismissed with its small cross. A box that a signature or a drawing stands in is done.
 
 - Everything that was saved has a column of its own beside the pages, with today's date and the signatures. Each can be dragged onto a page, or pressed and then put down with a click. Meanwhile the blanks it could go into are lit, and Escape gives back the tool that was in hand. In a blank it is the answer, and anywhere else it stands by itself. What the blank in hand asks for is lit, and nothing ever changes its place there. Without a pointer, Return puts what was pressed into the blank in hand and goes on to the next one that waits, and pressing a blank or a page with VoiceOver puts it there.
-- The column is open by itself beside a form if the window has room for it, and *Yours* under the pages opens and closes it. Whoever closes it isn't shown it again. In a small window it takes the place of the pages. It never lies over the paper or the margin. It comes and goes softly, and the paper slides to its new place, but everything can be used there at once.
+- The column opens and closes from the View menu, and never by itself: beside a form the margin offers the same. In a small window it takes the place of the pages. It never lies over the paper or the margin. It comes and goes softly, and the paper slides to its new place, but everything can be used there at once.
 - What is typed looks like what is printed: an answer has the font and the ink of the form, and a text box those of the words beside it. Over something that was whited out it looks like what was there. *Match* turns that off, and a size or colour that someone chose stays. Signatures keep their pen.
 - The answers on a form have one look together, because a form in two sizes and three fonts looks careless. Whoever writes in a blank finds *Match*, font, size and colour over the tray, and what they choose is for every answer in the document, as one step for undo. It is kept with the work. The ring is round the colour they are written in, and the first one is the pen, which is used where the form doesn't say. In the ink of the form none has a ring. The form itself is measured by the words beside its blanks, and not by a title or the small print. On a scan, where nobody knows the font, it is a plain one.
 - What is done at once is written out place by place. The view flies from one to the next and goes close to each, and back at the end. The margin makes room for that time, because it isn't level with anything then. A press or a key does the rest at once, and nothing else: whatever lay under the pointer isn't ticked, opened or chosen, also while the view still flies back.
@@ -211,17 +214,17 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Pages that go and pages that come
 
-- *Hold back* puts a page in the margin, and it can be put back at any time. *Delete* takes it away for good, also from the margin. There is no question, because the message offers undo and the file itself never changes.
-- A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it is in the margin and the app says to look.
+- *Hold back* puts a page under the others, in *Stays here*, and it can be put back at any time. *Delete* takes it away for good, also from there. There is no question, because the message offers undo and the file itself never changes.
+- A deleted page doesn't come back by itself, also not when the PDF has changed since. If it isn't certain which page it was, it lies in *Stays here* and the app says to look.
 - *Join Files* puts several files into the open document, or makes a new one of them if none is open. One that can't be opened is left out and named, and the others don't go with it.
-- A blank page is as large as the one before it. The plus under the last page adds one, or pages from a file.
+- A blank page is as large as the one before it. *Add* under the last page adds one, or pages from a file.
 
 ## The margin, on every document
 
 It says one of four things, level with what it is about:
 
 1. **What is left:** blanks and lines to sign.
-2. **What is held back:** black areas and pages that don't go.
+2. **What is blacked out:** each area with its name. Its head also counts the pages that don't go.
 3. **What you marked:** highlights with their first words, and what you wrote.
 4. **Where you are:** the page, the chapters, and the way back after a jump.
 

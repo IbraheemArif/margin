@@ -80,14 +80,26 @@ package final class EdgeScroller {
 
 package struct EdgeScrollerView: NSViewRepresentable {
   private let scroller: EdgeScroller
+  private let isNarrow: Bool
 
-  package init(scroller: EdgeScroller) { self.scroller = scroller }
+  /// - Parameter isNarrow: Where there is a bar all the time it takes less room.
+  package init(scroller: EdgeScroller, isNarrow: Bool = false) { (self.scroller, self.isNarrow) = (scroller, isNarrow) }
 
   package func makeNSView(context: Context) -> NSView {
-    let view = NSView()
+    let view = InList()
+    view.isNarrow = isNarrow
     scroller.view = view
     return view
   }
 
   package func updateNSView(_ view: NSView, context: Context) { scroller.view = view }
+
+  private final class InList: NSView {
+    var isNarrow = false
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      if isNarrow { enclosingScrollView?.verticalScroller?.controlSize = .small }
+    }
+  }
 }

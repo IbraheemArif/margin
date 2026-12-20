@@ -122,7 +122,7 @@ extension WindowTests {
       #expect(hand.frame(of: "Draw") != nil)
       model.gridIsOpen = true
       hand.settle(0.4)
-      #expect(hand.frame(of: "Draw") == nil && hand.frame(of: "Yours") == nil && hand.frame(of: "Find") != nil)
+      #expect(hand.frame(of: "Draw") == nil && hand.frame(of: "More") == nil && hand.frame(of: "Find") != nil)
       #expect(hand.perform("Choose", on: "Page 3") && model.selectedPages == [pages[2]])
       #expect(hand.perform("Move down", on: "Page 1"))
       #expect(desk.pages.map(\.id) == [pages[1], pages[0]] + pages[2...])

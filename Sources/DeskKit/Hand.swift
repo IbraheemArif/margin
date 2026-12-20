@@ -33,8 +33,6 @@ public final class Hand {
     // What a test opens or closes isn't remembered by anything else.
     Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
     Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
-    // The same window every time, unless a test is about the column beside it.
-    Settled.opensYours = false
     unsafeWindow = controller.window ?? NSWindow()
     Self.putOutOfSight(window, size: size)
     window.orderBack(nil)
@@ -140,6 +138,32 @@ public final class Hand {
       modifierFlags: flags, timestamp: time, windowNumber: window.windowNumber, context: nil,
       eventNumber: 0, clickCount: clicks, pressure: type == .leftMouseUp ? 0 : 1)
     if let event { window.sendEvent(event) }
+  }
+
+  /// The part of the window that was told last that the pointer is on it.
+  private weak var pointedPart: NSView?
+
+  /// Rests the pointer on something, for what is only shown then. The Mac tells a part of the window that the pointer has
+  /// come or gone only where the real one is, so it is told here.
+  package func point(at place: CGPoint) {
+    mouse(.mouseMoved, place)
+    let point = CGPoint(x: place.x, y: window.frame.height - place.y)
+    func area(of view: NSView) -> NSTrackingArea? {
+      view.trackingAreas.first { $0.owner === view && $0.options.contains(.mouseMoved) }
+    }
+    func event(_ type: NSEvent.EventType, _ view: NSView) -> NSEvent? {
+      area(of: view).flatMap {
+        NSEvent.enterExitEvent(
+          with: type, location: point, modifierFlags: [], timestamp: time, windowNumber: window.windowNumber,
+          context: nil, eventNumber: 0, trackingNumber: unsafeBitCast($0, to: Int.self), userData: nil)
+      }
+    }
+    if let pointedPart, let left = event(.mouseExited, pointedPart) { pointedPart.mouseExited(with: left) }
+    var view = window.contentView?.superview?.hitTest(point)
+    while let next = view, area(of: next) == nil { view = next.superview }
+    if let view, let entered = event(.mouseEntered, view) { view.mouseEntered(with: entered) }
+    pointedPart = view
+    settle(0.25)
   }
 
   public func click(_ place: CGPoint, clicks: Int = 1, flags: NSEvent.ModifierFlags = []) {

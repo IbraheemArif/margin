@@ -159,13 +159,30 @@ struct LayoutTests {
     #expect(layout.textWidth > 200)
   }
 
-  @Test("A page flies along an arc and arrives exactly")
-  func flight() {
-    let path = FlightPath(
-      start: CGRect(x: 0, y: 0, width: 600, height: 800), end: CGRect(x: 900, y: 400, width: 50, height: 65))
-    #expect(path.frame(at: 0) == path.start)
-    #expect(path.frame(at: 1) == path.end)
-    #expect(path.frame(at: 0.5).midY < (path.start.midY + path.end.midY) / 2)
+  @Test("Pages that stay lie one under the other, each in its own shape, with room for the tilt")
+  func staying() {
+    let size = PagesSize.usual
+    let heights = [792.0 / 612, 1 / 1.414, 30].map { PageShape.height($0, at: size.thumb) }
+    #expect(heights == [119, 65, 221])
+    let layout = StayingLayout(heights: heights, title: 15)
+    #expect(layout.tops[0] >= StayingLayout.edge + 15)
+    for (index, next) in layout.tops.enumerated().dropFirst() {
+      #expect(next - layout.tops[index - 1] - heights[index - 1] == StayingLayout.spacing)
+    }
+    #expect(layout.height == layout.tops[2] + 221 + StayingLayout.foot)
+  }
+
+  @MainActor
+  @Test("The signs lie on the foot of a page, and all of them have room there", arguments: [2, 3])
+  func signs(count: Int) {
+    for size in [PagesSize.usual, .large] {
+      for aspect in [792.0 / 612, 1 / 1.414, 0.1] {
+        let page = CGSize(width: size.thumb, height: PageShape.height(aspect, at: size.thumb))
+        let plate = PageSigns.frame(of: count, on: page, size: size)
+        #expect(plate.minX >= 0 && plate.maxX <= page.width && plate.minY >= 0 && plate.maxY <= page.height)
+        #expect(plate.midX == page.width / 2 && plate.width == CGFloat(count) * size.sign + 4)
+      }
+    }
   }
 
   @Test("The words count properly")
@@ -249,7 +266,6 @@ struct LayoutTests {
     #expect(height(.suggestion("Port Ellery"), "City") == 36)
     #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years") == 36)
     #expect(height(.suggestion("Port Ellery"), "Town or city where you lived for five years", isActive: true) == 55)
-    #expect(height(.heldPage(nil), "Page 3", "My notes") == 65)
     #expect(height(.waiting, "City", scale: 1.45) > 34)
   }
 }

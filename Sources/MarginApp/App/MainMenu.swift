@@ -58,7 +58,7 @@ public enum MainMenu {
     recent.delegate = delegate
     menu.item("Open Recent", nil).submenu = recent
     menu.item(
-      "Insert Pages…", #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
+      words.insertPages, #selector(DocumentWindowController.insertPages(_:)), "i", [.command, .shift])
     menu.item(Words.current.menus.join, #selector(DocumentWindowController.joinFiles(_:)), "j", [.command, .shift])
     menu.item(Words.current.comparing.compare, #selector(DocumentWindowController.compareFile(_:)))
     menu.item(Words.current.splitting.split, #selector(DocumentWindowController.splitFile(_:)))
@@ -114,6 +114,8 @@ public enum MainMenu {
 
   private static func viewMenu() -> NSMenu {
     let menu = NSMenu(title: "View")
+    menu.item(words.showYours, #selector(DocumentWindowController.switchYours(_:)))
+    menu.addItem(.separator())
     menu.item("One Page After Another", #selector(DocumentWindowController.showOnePage(_:)), "1", [.command, .option])
     menu.item("One Page at a Time", #selector(DocumentWindowController.showPageByPage(_:)), "4", [.command, .option])
     menu.item("Two Pages Side by Side", #selector(DocumentWindowController.showTwoPages(_:)), "2", [.command, .option])

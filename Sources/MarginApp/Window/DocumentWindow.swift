@@ -49,6 +49,12 @@ public final class DocumentWindow: NSWindow {
   /// However it gets into the small pages, the keys mean pages there. Nothing on the paper may look as if
   /// Delete were about it.
   public override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+    // A press on a button among them leaves the keys where they are, and SwiftUI would take them.
+    if isPressing, let view = responder as? NSView, let stage = controller?.stage, stage.isStrip(view),
+      stage.isStripButton(at: pointer)
+    {
+      return false
+    }
     let isDone = super.makeFirstResponder(responder)
     if controller?.stage?.isAmongPages == true { controller?.model?.letGoOnPaper() }
     return isDone

@@ -8,39 +8,41 @@ import Testing
 
 /// The column of saved things, and saying of many blanks at once that nothing belongs there.
 extension WindowTests {
-  /// A form that is read by the real engine, and somebody whose details are saved.
-  private func withForm(_ size: CGSize = Measure.openingWindow, _ work: @escaping @MainActor (Hand) throws -> Void)
-    async throws
-  {
+  /// A form that is read by the real engine, and somebody whose details are saved and lie open beside it.
+  private func withForm(
+    _ size: CGSize = Measure.openingWindow, isOpen: Bool = true, _ work: @escaping @MainActor (Hand) throws -> Void
+  ) async throws {
     try await Desk.onRunLoop {
       let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
       defer { hand.close() }
       hand.window.setContentSize(size)
-      Settled.opensYours = true
       let file = FileManager.default.temporaryDirectory.appending(path: "form-\(UUID().uuidString).pdf")
       try Papers.form().write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
       #expect(hand.open(file))
       #expect(hand.wait(20) { hand.model.waitingCount > 3 && hand.desk.margin.notes.count > 3 })
+      #expect(!hand.model.yoursIsOpen, "it waits until somebody asks for it")
+      if isOpen { hand.model.switchYours() }
       hand.settle(0.3)
       try work(hand)
     }
   }
 
-  @Test("Beside a form the column is open by itself, lies over nothing, and whoever closes it is left alone")
+  @Test("The column opens from the View menu between the pages and the paper, and lies over nothing")
   func yoursBesideAForm() async throws {
-    try await withForm { hand in
+    try await withForm(isOpen: false) { hand in
       let model = hand.model
-      #expect(model.yoursIsOpen)
       let stage = try #require(hand.desk.scrollView.superview as? DocumentStage)
-      #expect(stage.left == Measure.strip + SavedColumn.width && hand.desk.scrollView.frame.minX == stage.left)
+      #expect(stage.left == PagesSize.usual.strip)
+      #expect(hand.choose("Show Your Saved Things") && hand.wait { stage.left > PagesSize.usual.strip })
+      #expect(model.yoursIsOpen && !hand.choose("Show Your Saved Things"), "now it would close it")
+      #expect(
+        stage.left == PagesSize.usual.strip + SavedColumn.width && hand.desk.scrollView.frame.minX == stage.left)
       // The paper has room between the column and the margin.
       let sheet = hand.desk.currentLayout.sheets[0].frame
       #expect(sheet.minX >= 0 && sheet.maxX + Measure.margin <= hand.desk.scrollView.frame.width + 1)
       #expect(hand.press("Hide Yours"))
-      #expect(hand.wait { stage.left == Measure.strip } && !model.yoursIsOpen && !Settled.opensYours)
-      #expect(hand.press("Yours"))
-      #expect(hand.wait { stage.left > Measure.strip } && Settled.opensYours)
+      #expect(hand.wait { stage.left == PagesSize.usual.strip } && !model.yoursIsOpen)
     }
   }
 
@@ -54,31 +56,32 @@ extension WindowTests {
       hand.settle(0.5)
       let (size, still) = (hand.desk.currentLayout.zoom, slides())
       model.switchYours()
-      #expect(hand.wait { stage.left == Measure.strip }, "everything has its place at once")
+      #expect(hand.wait { stage.left == PagesSize.usual.strip }, "everything has its place at once")
       #expect(slides() > still || Glide.reducesMotion || hand.desk.currentLayout.zoom != size)
       #expect(hand.frame(of: "Hide Yours") != nil, "it is still seen going")
       model.switchYours()
       #expect(hand.wait { slides() == still } && hand.frame(of: "Hide Yours") != nil)
       model.switchYours()
       #expect(hand.wait { slides() == still && hand.frame(of: "Hide Yours") == nil })
-      #expect(hand.press("Yours") && hand.wait { stage.left > Measure.strip } && hand.press("Hide Yours"))
+      model.switchYours()
+      #expect(hand.wait { stage.left > PagesSize.usual.strip } && hand.press("Hide Yours"))
       #expect(hand.wait { !model.yoursIsOpen })
     }
   }
 
   @Test("In a small window it takes the place of the pages, and the paper fits and gets its size back")
   func yoursInASmallWindow() async throws {
-    try await withForm(CGSize(width: 1000, height: 700)) { hand in
+    try await withForm(CGSize(width: 1000, height: 700), isOpen: false) { hand in
       let (model, desk) = (hand.model, hand.desk)
       let stage = try #require(desk.scrollView.superview as? DocumentStage)
-      #expect(!model.yoursIsOpen && stage.left == Measure.strip)
+      #expect(!model.yoursIsOpen && stage.left == PagesSize.usual.strip)
       let before = desk.currentLayout.zoom
       model.switchYours()
       #expect(hand.wait { stage.left == SavedColumn.width })
       let sheet = desk.currentLayout.sheets[0].frame
       #expect(desk.currentLayout.zoom < before && sheet.maxX + Measure.margin <= desk.scrollView.frame.width + 1)
       model.switchYours()
-      #expect(hand.wait { stage.left == Measure.strip && abs(desk.currentLayout.zoom - before) < 0.001 })
+      #expect(hand.wait { stage.left == PagesSize.usual.strip && abs(desk.currentLayout.zoom - before) < 0.001 })
     }
   }
 

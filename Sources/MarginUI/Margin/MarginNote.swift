@@ -49,8 +49,6 @@ public struct MarginNote: Identifiable, Equatable {
     case today(String)
     /// Something blacked out. Nothing waits, so it has no arrow.
     case heldDetail
-    /// A page that was taken out, with its picture.
-    case heldPage(Image?)
   }
 
   public let id: String
@@ -61,16 +59,12 @@ public struct MarginNote: Identifiable, Equatable {
   public var anchor: CGFloat
   /// Where that is, in words: *page 2*. It is said when the note is out of view.
   public var place: String?
-  /// Its page is still on the way to the margin, or back. The place for it is kept free.
-  public var isAway: Bool
   /// Other things that were saved and would fit as well.
   public var others: [String]
-  /// Of a page that was taken out: its height divided by its width.
-  public var shape: CGFloat
 
   public init(
     id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
-    isAway: Bool = false, others: [String] = [], shape: CGFloat = 1.3
+    others: [String] = []
   ) {
     self.id = id
     self.kind = kind
@@ -78,17 +72,10 @@ public struct MarginNote: Identifiable, Equatable {
     self.detail = detail
     self.anchor = anchor
     self.place = place
-    self.isAway = isAway
     self.others = others
-    self.shape = shape
   }
 
-  var isHeld: Bool {
-    switch kind {
-    case .heldDetail, .heldPage: true
-    case .waiting, .suggestion, .savable, .today, .marked, .writing, .chosen, .comment, .offer: false
-    }
-  }
+  var isHeld: Bool { kind == .heldDetail }
 
   /// Whether it is the person's own, and waits for nothing.
   var isOwn: Bool {
@@ -105,7 +92,7 @@ public struct MarginNote: Identifiable, Equatable {
     case .suggestion: Words.current.margin.use
     case .today: Words.current.margin.today
     case .savable: Words.current.margin.save
-    case .heldDetail, .heldPage: Words.current.margin.putBack
+    case .heldDetail: Words.current.margin.putBack
     }
   }
 
@@ -132,16 +119,6 @@ public struct MarginNote: Identifiable, Equatable {
 /// from the view.
 @MainActor
 final class NoteMeasure {
-  static let pageWidth: CGFloat = 50
-  static let pageHeight: CGFloat = 65
-
-  /// How large the sheet of a page is in the room for it. One that lies on its side is as wide as the others, and lower.
-  static func sheet(_ shape: CGFloat) -> CGSize {
-    let shape = PageShape.shown(shape)
-    let width = min(pageWidth, pageHeight / shape)
-    return CGSize(width: width.rounded(), height: (width * shape).rounded())
-  }
-
   static let gap: CGFloat = 12
   static let titleLine: CGFloat = 19
   static let secondLine: CGFloat = 17
@@ -170,7 +147,6 @@ final class NoteMeasure {
     let lines = isActive || !note.waits ? titleLines(of: note, scale: scale) : 1
     var height = CGFloat(lines) * (Self.titleLine * scale).rounded()
     if note.secondLine(isActive: isActive) != nil { height += (Self.secondLine * scale).rounded() }
-    if case .heldPage = note.kind { height = max(height, Self.pageHeight) }
     return max(height, ((note.waits && !isActive ? Self.row : Self.smallest) * scale).rounded())
   }
 
@@ -186,7 +162,6 @@ final class NoteMeasure {
       room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
       if !note.others.isEmpty { room -= 26 }
     }
-    if case .heldPage = note.kind { room -= Self.pageWidth + Self.gap }
     return width(of: note.title, type: .name, scale: scale) > room ? 2 : 1
   }
 

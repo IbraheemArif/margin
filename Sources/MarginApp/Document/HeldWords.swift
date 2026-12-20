@@ -16,7 +16,7 @@ extension DocumentModel {
     return kind == .number && text.hasPrefix(name) ? name : Words.current.hiding.kind(kind)
   }
 
-  /// Pages that are in the margin. Nobody who blacked something out on one meant it to be read on the others.
+  /// Pages that stay here. Nobody who blacked something out on one meant it to be read on the others.
   var heldPages: [Page] {
     packet.heldBack.compactMap { if case .page(let page, _) = $0.kind { page } else { nil } }
   }

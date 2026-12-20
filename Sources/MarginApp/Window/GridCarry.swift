@@ -37,9 +37,12 @@ final class GridCarry {
     if page != held { pictures[page] = nil }
   }
 
-  func take(_ pages: Set<Page.ID>, holding held: Page.ID) {
+  /// How wide pages are in the hand: as wide as among the small ones at the left.
+  private(set) var width = PagesSize.usual.thumb
+
+  func take(_ pages: Set<Page.ID>, holding held: Page.ID, at width: CGFloat) {
     end()
-    (self.pages, self.held) = (pages, held)
+    (self.pages, self.held, self.width) = (pages, held, width)
   }
 
   func end() { (pages, held, gap, isLanding, growth) = ([], nil, nil, false, 1) }
@@ -48,7 +51,7 @@ final class GridCarry {
   func land(on place: CGRect, by movement: Animation?) {
     guard isLanding, let held else { return }
     withAnimation(movement) {
-      (pointer, growth) = (CGPoint(x: place.midX, y: place.midY), place.width / Measure.thumb)
+      (pointer, growth) = (CGPoint(x: place.midX, y: place.midY), place.width / width)
     } completion: { [weak self] in
       // Another one may have been taken up meanwhile.
       if self?.isLanding == true, self?.held == held { self?.end() }
@@ -98,13 +101,13 @@ struct GridCarryView: View {
           .offset(x: line.minX, y: line.minY)
       }
       if let held = carry.held, let page = model.page(held) {
-        let height = PageItem(id: "", number: 0, image: nil, aspect: page.size.height / page.size.width).height
+        let height = PageShape.height(page.size.height / page.size.width, at: carry.width)
         CarriedPages(
-          image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, aspect: height / Measure.thumb,
-          height: height, count: carry.pages.count, isLanding: carry.isLanding
+          image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, aspect: height / carry.width,
+          size: CGSize(width: carry.width, height: height), count: carry.pages.count, isLanding: carry.isLanding
         )
         .scaleEffect(carry.growth)
-        .offset(x: carry.pointer.x - Measure.thumb / 2, y: carry.pointer.y - height / 2)
+        .offset(x: carry.pointer.x - carry.width / 2, y: carry.pointer.y - height / 2)
       }
     }
     .allowsHitTesting(false)

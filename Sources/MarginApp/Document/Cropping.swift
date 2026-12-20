@@ -35,6 +35,12 @@ extension DocumentModel {
     }
   }
 
+  /// The same for any page. If it isn't the one in view, it is gone to.
+  func crop(_ page: Page.ID) {
+    if page != currentPage { go(to: page) }
+    beginCropping()
+  }
+
   func endCropping() {
     guard cropping != nil else { return }
     cropping = nil

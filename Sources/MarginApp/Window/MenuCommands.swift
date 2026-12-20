@@ -66,6 +66,9 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(toggleGrid(_:)):
       item.state = model.gridIsOpen ? .on : .off
       return true
+    case #selector(switchYours(_:)):
+      item.title = model.yoursIsOpen ? Words.current.menus.hideYours : Words.current.menus.showYours
+      return true
     case #selector(toggleBold(_:)):
       item.state = model.writesLetters && model.options.text.isBold ? .on : .off
       return model.writesLetters
@@ -209,9 +212,9 @@ extension DocumentWindowController: NSMenuItemValidation {
     model.setOptions(options)
   }
   @objc func cropPage(_ sender: Any?) {
+    guard let model else { return }
     // Among all pages it is about the one that the keys are at, like everything else there.
-    if let model, model.gridIsOpen, let page = model.chosenPages.first { model.go(to: page) }
-    model?.beginCropping()
+    if model.gridIsOpen, let page = model.chosenPages.first { model.crop(page) } else { model.beginCropping() }
   }
   @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleLens(_ sender: Any?) { desk?.toggleLens() }
@@ -221,10 +224,8 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func addWatermark(_ sender: Any?) {
     model?.beginLabels(PageLabels(.watermark, word: Words.current.labels.usualWord))
   }
-  @objc func toggleGrid(_ sender: Any?) {
-    model?.endTyping()
-    model?.gridIsOpen.toggle()
-  }
+  @objc func toggleGrid(_ sender: Any?) { model?.toggleGrid() }
+  @objc func switchYours(_ sender: Any?) { model?.switchYours() }
   @objc func toggleDarkPaper(_ sender: Any?) {
     DarkPaper.isOn.toggle()
     // All windows show the same paper.
@@ -252,7 +253,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func showContents(_ sender: Any?) { model.map { $0.openIndex($0.indexTab == .contents ? nil : .contents) } }
   @objc func showMarks(_ sender: Any?) { model.map { $0.openIndex($0.indexTab == .marks ? nil : .marks) } }
   @objc func addBlankPage(_ sender: Any?) { model?.insertBlankPage() }
-  @objc func holdBackPages(_ sender: Any?) { model.map { $0.holdBack($0.chosenPages) } }
+  @objc func holdBackPages(_ sender: Any?) { if let model { model.holdBack(model.chosenPages) } }
   @objc func putBackLast(_ sender: Any?) { model?.putBackLast() }
   @objc func savePages(_ sender: Any?) { model.map { $0.send(aim: .save, only: $0.chosenPages) } }
   @objc func nextPage(_ sender: Any?) { model?.goToPage(after: 1) }

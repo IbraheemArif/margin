@@ -119,32 +119,33 @@ extension WindowTests {
 
   // MARK: Pages
 
-  @Test("A page that is held back flies to the margin, and back when it is undone halfway")
+  @Test("A page that is held back flies to where it stays, and back when it is undone halfway")
   func flights() async throws {
     try await Desk.work(.agreement) { desk in
-      let first = desk.pages[0].id
-      desk.model.holdBack([first])
-      #expect(desk.desk.flights.isFlying(toMargin: first))
-      #expect(desk.desk.margin.notes.first { $0.id == first.uuidString }?.isAway == true)
-      desk.hand.settle(0.12)
-      desk.hand.command("z")
-      #expect(desk.desk.flights.isFlying(first) && !desk.desk.flights.isFlying(toMargin: first))
-      #expect(desk.desk.pageLayers[first]?.paper.opacity == 0, "it isn't back yet")
-      #expect(desk.hand.wait(3) { !desk.desk.flights.isFlying(first) })
-      #expect(desk.desk.pageLayers[first]?.paper.opacity == 1)
-      #expect(desk.pages.first?.id == first)
+      let hand = desk.hand
+      desk.model.holdBack([desk.pages[2].id])
+      #expect(hand.wait { hand.frame(of: "My notes") != nil }, "it is called by its first line")
+      desk.model.putBack(desk.model.heldPages[0].id)
+      #expect(hand.wait { hand.frame(of: "Page 3") != nil && hand.frame(of: "My notes") == nil })
+
+      desk.model.holdBack([desk.pages[2].id])
+      hand.settle(0.1)
+      #expect(hand.frame(of: "My notes") == nil || Glide.reducesMotion, "it isn't there yet")
+      hand.command("z")
+      #expect(hand.frame(of: "Page 3") == nil || Glide.reducesMotion, "nor is it back")
+      #expect(hand.wait(3) { hand.frame(of: "Page 3") != nil } && desk.pages.count == 3)
+      #expect(hand.frame(of: "My notes") == nil)
     }
   }
 
-  @Test("The note of a page that is held back calls it by its first line, and puts it back")
+  @Test("A page that is held back has no note in the margin, whose head still counts it")
   func heldPage() async throws {
     try await Desk.work(.agreement) { desk in
       let third = desk.pages[2].id
       desk.model.holdBack([third])
-      #expect(desk.hand.wait { desk.model.pageTitles[third]?.isEmpty == false })
+      #expect(desk.hand.wait { desk.model.title(ofHeld: third) == "My notes" })
       desk.hand.settle(0.6)
-      let note = try #require(desk.desk.margin.notes.first { $0.id == third.uuidString })
-      #expect(note.title == "My notes", "it has no number now, and another page may have that")
+      #expect(!desk.desk.margin.notes.contains { $0.id == third.uuidString })
       #expect(desk.model.head.detail == "A page is held back.")
       desk.model.putBack(third)
       #expect(desk.pages.count == 3)
@@ -167,7 +168,7 @@ extension WindowTests {
       let before = desk.pages.map(\.id)
       // The first small page, to under the second one.
       desk.hand.drag(
-        (0...24).map { CGPoint(x: 66, y: 114 + Double($0) * 4.5) }, wait: 0.02)
+        (0...24).map { Desk.small(0) + CGPoint(x: 0, y: CGFloat($0) * 4.5) }, wait: 0.02)
       desk.hand.settle(0.8)
       #expect(desk.pages.map(\.id) == [before[1], before[0], before[2]])
       #expect(desk.desk.currentLayout.sheets.map(\.id) == desk.pages.map(\.id))

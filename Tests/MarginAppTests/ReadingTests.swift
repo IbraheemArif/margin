@@ -38,7 +38,7 @@ extension WindowTests {
       @MainActor func isUnderPointer() -> Bool {
         let place = CGPoint(x: lens.layer.position.x - desk.origin.x, y: lens.layer.position.y - desk.origin.y)
         return !lens.layer.isHidden
-          && place.isNear(CGPoint(x: pointer.x - Measure.strip, y: pointer.y - Measure.bar), within: 1)
+          && place.isNear(CGPoint(x: pointer.x - PagesSize.usual.strip, y: pointer.y - Measure.bar), within: 1)
       }
       #expect(isUnderPointer())
       let before = lens.area
