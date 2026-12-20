@@ -118,6 +118,8 @@ public final class DocumentModel {
   public internal(set) var carried: SavedThing.ID?
   /// All pages are shown at a glance, over everything else.
   public internal(set) var gridIsOpen = false
+  /// While someone decides what is kept of a page.
+  var cropping: CropFrame?
   /// How many pages lie side by side.
   public internal(set) var columns = 1
   /// One page has the window for itself, and the next one takes its place.
@@ -322,6 +324,7 @@ public final class DocumentModel {
   // MARK: Tools
 
   public func choose(_ tool: TrayTool?) {
+    endCropping()
     take(tool)
     guard tool == .sign else { return }
     // A signature has to exist before it can be put anywhere.

@@ -67,6 +67,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(toggleItalic(_:)):
       item.state = model.styledTool == .text && model.options.text.isItalic ? .on : .off
       return model.styledTool == .text
+    case #selector(showWholePage(_:)): return model.chosenPages.contains { model.page($0)?.isTrimmed == true }
     case #selector(showOnePage(_:)):
       item.state = model.columns == 1 && !model.isPaged ? .on : .off
       return true
@@ -192,6 +193,8 @@ extension DocumentWindowController: NSMenuItemValidation {
     change(&options.text)
     model.setOptions(options)
   }
+  @objc func cropPage(_ sender: Any?) { model?.beginCropping() }
+  @objc func showWholePage(_ sender: Any?) { model.map { $0.showWhole($0.chosenPages) } }
   @objc func toggleGrid(_ sender: Any?) {
     model?.endTyping()
     model?.gridIsOpen.toggle()

@@ -9,7 +9,8 @@ import Foundation
 ///
 /// Marks say what was under a black area, so this is as private as the document itself.
 public struct SavedWork: Codable, Equatable, Sendable {
-  /// The second one knows remarks in the margin, and the third one stars, hexagons and speech bubbles. Work without
+  /// The second one knows remarks in the margin, and the third one cropped pages, stars, hexagons and speech
+  /// bubbles. Work without
   /// any is still written the way it was before.
   public static let currentVersion = 3
 
@@ -26,6 +27,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
     /// Also said of a page that was deleted, so that a version that doesn't know about that never sends it.
     let isHeld: Bool
     var isGone: Bool?
+    var trim: SavedTrim?
     let marks: [Mark]
   }
 
@@ -33,6 +35,12 @@ public struct SavedWork: Codable, Equatable, Sendable {
     /// `file` counts in `sources`, and `page` from 0.
     case page(Int, file: Int, turn: QuarterTurn)
     case picture(ContentDigest, size: CGSize, turn: QuarterTurn)
+  }
+
+  /// What was kept of a page that was cropped. Work without any is still written the way it was before.
+  struct SavedTrim: Codable, Equatable, Sendable {
+    var sheet: CGRect?
+    var original: CGRect?
   }
 
   public let version: Int
@@ -100,7 +108,9 @@ public struct SavedWork: Codable, Equatable, Sendable {
 
   private static func version(for pages: [SavedPage]) -> Int {
     let marks = pages.lazy.flatMap(\.marks)
-    if marks.contains(where: { if case .figure = $0.kind { true } else { false } }) { return 3 }
+    let isNew =
+      pages.contains { $0.trim != nil } || marks.contains { if case .figure = $0.kind { true } else { false } }
+    if isNew { return 3 }
     return marks.contains { $0.remark != nil || $0.isPlace } ? 2 : 1
   }
 
@@ -113,7 +123,9 @@ public struct SavedWork: Codable, Equatable, Sendable {
     func saved(_ sheet: Sheet) -> SavedSheet {
       switch sheet.content {
       case .picture(let picture):
-        return .picture(picture.digest, size: (-sheet.turn).size(sheet.size), turn: sheet.turn)
+        var whole = sheet
+        whole.trim = nil
+        return .picture(picture.digest, size: (-sheet.turn).size(whole.size), turn: sheet.turn)
       case .file(let source, let page):
         let file =
           sources.firstIndex { $0.digest == source.digest }
@@ -125,9 +137,11 @@ public struct SavedWork: Codable, Equatable, Sendable {
       }
     }
     pages = packet.everyPage.map { page in
-      SavedPage(
+      let trim = SavedTrim(sheet: page.sheet.trim, original: page.original?.trim)
+      return SavedPage(
         id: page.id, sheet: saved(page.sheet), original: page.original.map(saved),
-        isHeld: !page.isSent, isGone: page.isGone ? true : nil, marks: page.marks)
+        isHeld: !page.isSent, isGone: page.isGone ? true : nil, trim: trim == SavedTrim() ? nil : trim,
+        marks: page.marks)
     }
     self.sources = sources
     version = Self.version(for: pages)
@@ -188,11 +202,23 @@ extension Packet {
       return sheet
     }
 
+    func trimmed(_ sheet: Sheet, to trim: CGRect?) throws -> Sheet {
+      guard let trim else { return sheet }
+      var cut = sheet
+      let whole = CGRect(origin: .zero, size: (-sheet.turn).size(sheet.size))
+      guard trim.minX.isFinite, trim.minY.isFinite, whole.insetBy(dx: -0.5, dy: -0.5).contains(trim) else {
+        throw Problem.savedWorkDamaged
+      }
+      cut.trim = trim
+      guard Sheet.isUsable(cut.size) else { throw Problem.savedWorkDamaged }
+      return cut
+    }
+
     var seen: Set<Mark.ID> = []
     var everyPage = try work.pages.map { saved in
       try Task.checkCancellation()
-      var page = Page(try sheet(saved.sheet), id: saved.id)
-      page.original = try saved.original.map(sheet)
+      var page = Page(try trimmed(sheet(saved.sheet), to: saved.trim?.sheet), id: saved.id)
+      page.original = try saved.original.map { try trimmed(sheet($0), to: saved.trim?.original) }
       page.isHeld = saved.isHeld
       page.isGone = saved.isGone == true && saved.isHeld
       guard saved.marks.count <= Limits.marksPerPage else { throw Problem.savedWorkDamaged }

@@ -342,6 +342,13 @@ public struct Words: Sendable {
     public var isStraight: @Sendable (_ count: Int) -> String
     public var moreCrooked: @Sendable (_ count: Int) -> String
     public var straightenThem: String
+    public var crop: String
+    public var cropThis: String
+    public var cropAll: @Sendable (_ count: Int) -> String
+    public var cropped: @Sendable (_ count: Int) -> String
+    public var croppedDetail: String
+    /// Takes cropping back, also long after.
+    public var showWhole: String
   }
 
   public struct Margin: Sendable {

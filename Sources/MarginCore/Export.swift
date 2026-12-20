@@ -9,7 +9,8 @@ import Foundation
 /// document details, attachments, earlier versions. Drawing starts with nothing instead.
 ///
 /// There are two kinds of copy, and the pages decide which. If any of them has something blacked
-/// out, every page becomes a picture. No caller can ask for the other kind.
+/// out, every page becomes a picture. No caller can ask for the other kind. A page that was cropped
+/// becomes a picture in any case: otherwise what was cut off would still be there, only out of sight.
 public enum Export {
   public static func isPicturesOnly(_ pages: [Page]) -> Bool {
     pages.contains(where: \.hasBlackout)
@@ -39,7 +40,7 @@ public enum Export {
     for (index, page) in pages.enumerated() {
       try Task.checkCancellation()
       try autoreleasepool {
-        if asPictures {
+        if asPictures || page.isTrimmed {
           try add(PrintedPage(page, number: index + 1), to: pdf, searchableWith: reader)
         } else {
           pdf.beginPDFPage(boxes(of: page))
@@ -67,6 +68,11 @@ public enum Export {
     var boxes = [kCGPDFContextMediaBox: box(CGRect(origin: .zero, size: size))]
     if let crop { boxes[kCGPDFContextCropBox] = box(crop) }
     return boxes as CFDictionary
+  }
+
+  /// Whether words have to be read from pictures, so that they can be found in the copy.
+  public static func hasPictures(_ pages: [Page]) -> Bool {
+    isPicturesOnly(pages) || pages.contains(where: \.isTrimmed)
   }
 
   // MARK: Blacking out

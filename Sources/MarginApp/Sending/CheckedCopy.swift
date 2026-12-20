@@ -45,7 +45,7 @@ public struct CheckedCopy: Identifiable, Sendable {
     do {
       let data = try Export.data(for: pages, searchableWith: reader) { say($0, isReading: false) }
       let request = MarginCore.LastLook.Request(
-        pages: pages, blanks: blanks, isSearchable: Export.isPicturesOnly(pages), places: places)
+        pages: pages, blanks: blanks, isSearchable: Export.hasPictures(pages), places: places)
       let report = try MarginCore.LastLook.report(on: data, for: request) { say($0, isReading: true) }
       return CheckedCopy(data: data, report: report.counted(as: numbers), pages: pages)
     } catch let mismatch as CopyMismatch {

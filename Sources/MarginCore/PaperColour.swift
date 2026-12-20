@@ -64,3 +64,40 @@ extension Page {
     return PaperColour(red: mean(most.red), green: mean(most.green), blue: mean(most.blue))
   }
 }
+
+extension Page {
+  /// Round everything that is printed or drawn on it, or nil if it is empty.
+  public var printedArea: CGRect? {
+    let scale = min(1, 1_200 / max(size.width, size.height))
+    let (width, height) = (Int(size.width * scale), Int(size.height * scale))
+    guard width > 8, height > 8 else { return nil }
+    var pixels = [UInt8](repeating: 255, count: width * height)
+    let isDrawn = pixels.withUnsafeMutableBytes { memory -> Bool in
+      guard
+        let context = CGContext(
+          data: memory.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
+      else { return false }
+      context.setFillColor(gray: 1, alpha: 1)
+      context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+      context.scaleBy(x: scale, y: scale)
+      return draw(in: context)
+    }
+    guard isDrawn else { return nil }
+    var counts = [Int](repeating: 0, count: 256)
+    for pixel in pixels { counts[Int(pixel)] += 1 }
+    let paper = counts.indices.max { counts[$0] < counts[$1] } ?? 255
+    var (left, right, top, bottom) = (width, -1, height, -1)
+    // At the very edge there can be a trace of what is behind the page.
+    for row in 2..<height - 2 {
+      for column in 2..<width - 2 where abs(Int(pixels[row * width + column]) - paper) > 28 {
+        (left, right) = (min(left, column), max(right, column))
+        (top, bottom) = (min(top, row), max(bottom, row))
+      }
+    }
+    guard right >= left, bottom >= top else { return nil }
+    return CGRect(
+      x: CGFloat(left) / scale, y: CGFloat(height - 1 - bottom) / scale, width: CGFloat(right - left + 1) / scale,
+      height: CGFloat(bottom - top + 1) / scale)
+  }
+}

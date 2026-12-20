@@ -298,6 +298,52 @@ struct PagesTests {
     }
   }
 
+  // MARK: Cropping
+
+  @Test mutating func aCroppedPageKeepsItsMarksAndCanBeShownWhole() throws {
+    let page = packet.pages[0]
+    let size = page.size
+    let inside = Mark.box(CGRect(x: 120, y: 220, width: 60, height: 40))
+    let outside = Mark.box(CGRect(x: 10, y: 10, width: 40, height: 30))
+    for mark in [inside, outside] { try packet.add(mark, to: page.id) }
+    let area = CGRect(x: 100, y: 200, width: 300, height: 250)
+    try packet.crop([page.id: area])
+    #expect(packet.pages[0].size == area.size && packet.pages[0].isTrimmed && packet.undoName == "Crop Page")
+    #expect(packet.pages[0].marks.map(\.frame) == [CGRect(x: 20, y: 20, width: 60, height: 40)])
+    #expect(packet.pages[0].look != page.look)
+    // Cropped once more, turned, kept and brought back, it is still the same part.
+    try packet.crop([page.id: CGRect(x: 10, y: 10, width: 200, height: 100)])
+    packet.turn([page.id])
+    #expect(packet.pages[0].size == CGSize(width: 100, height: 200))
+    let work = try SavedWork(reading: SavedWork(packet).data())
+    #expect(work.version == 3)
+    let back = try Packet(restoring: work, files: packet.sources)
+    #expect(back.pages[0].size == CGSize(width: 100, height: 200) && back.pages[0].look == packet.pages[0].look)
+    #expect(back.pages[0].marks == packet.pages[0].marks)
+    packet.uncrop([page.id])
+    #expect(packet.pages[0].size == CGSize(width: size.height, height: size.width) && !packet.pages[0].isTrimmed)
+    packet.turn([page.id], by: QuarterTurn(3))
+    #expect(abs(packet.pages[0].marks[0].frame.minX - inside.frame.minX) < 0.01)
+    #expect(abs(packet.pages[0].marks[0].frame.minY - inside.frame.minY) < 0.01)
+    for _ in 0..<5 { packet.undo() }
+    #expect(packet.pages[0].look == page.look && packet.pages[0].marks == [inside, outside])
+  }
+
+  @Test mutating func whatIsCutOffIsNotInTheCopy() throws {
+    let page = packet.pages[0]
+    let all = try #require(PDFDocument(data: Export.data(for: packet.pages)))
+    let words = try #require(all.page(at: 0)?.string)
+    #expect(!words.isEmpty)
+    try packet.crop([page.id: CGRect(x: 0, y: 0, width: 40, height: 40)])
+    let copy = try Export.data(for: packet.pages)
+    let pages = try #require(PDFDocument(data: copy))
+    #expect(pages.page(at: 0)?.bounds(for: .mediaBox).size == CGSize(width: 40, height: 40))
+    #expect(pages.page(at: 0)?.string?.isEmpty != false)
+    // The others are as they were, with their words.
+    #expect(pages.page(at: 1)?.string == all.page(at: 1)?.string)
+    _ = try LastLook.report(on: copy, for: LastLook.Request(pages: packet.pages))
+  }
+
   // MARK: Straightening
 
   @Test mutating func aStraightenedPageCanBeUndoneAndRestored() throws {

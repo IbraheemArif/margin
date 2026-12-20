@@ -90,7 +90,8 @@ public enum LastLook {
       DispatchQueue.concurrentPerform(iterations: group.count) { place in
         autoreleasepool {
           lookers[place].look(
-            at: start + place, for: request, held: held, left: left, missed: missed, isPictures: base.isPictures)
+            at: start + place, for: request, held: held, left: left, missed: missed,
+            isPictures: base.isPictures || request.pages[start + place].isTrimmed)
         }
       }
       for looker in lookers.prefix(group.count) {

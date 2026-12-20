@@ -33,6 +33,12 @@ public struct Page: Identifiable, Sendable {
   public var size: CGSize { sheet.size }
   /// What other viewers show of this page, if its file crops it. Here the whole page is seen.
   public var crop: CGRect? { sheet.crop }
+  /// Whether a part of it was cut off here. That part is never in a copy.
+  public var isTrimmed: Bool { sheet.trim != nil }
+  /// Whether something that its file has at a place can be seen, or was cut off.
+  public func shows(_ area: CGRect) -> Bool {
+    !isTrimmed || CGRect(origin: .zero, size: size).contains(CGPoint(x: area.midX, y: area.midY))
+  }
   /// How often it was turned here, clockwise, on top of what its file says.
   public var turn: QuarterTurn { sheet.turn }
 
@@ -58,6 +64,7 @@ public struct Page: Identifiable, Sendable {
     private let content: Content
     private let size: CGSize
     private let turn: QuarterTurn
+    private let trim: CGRect?
 
     fileprivate init(_ sheet: Sheet) {
       switch sheet.content {
@@ -66,10 +73,11 @@ public struct Page: Identifiable, Sendable {
       }
       size = sheet.size
       turn = sheet.turn
+      trim = sheet.trim
     }
 
     public static func == (a: Look, b: Look) -> Bool {
-      a.content == b.content && a.size == b.size && a.turn == b.turn
+      a.content == b.content && a.size == b.size && a.turn == b.turn && a.trim == b.trim
     }
 
     public func hash(into hasher: inout Hasher) {

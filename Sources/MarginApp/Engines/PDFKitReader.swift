@@ -37,6 +37,7 @@ public struct PDFKitReader: PageReading {
         guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else {
           continue
         }
+        guard page.shows(box.applying(place)) else { continue }
         // Measured before the page is turned, because lines run across it there.
         if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX {
           line += 1
@@ -85,7 +86,9 @@ public struct PDFKitReader: PageReading {
           let text = content.string ?? ""
           guard text.contains(where: { !$0.isWhitespace }) else { return nil }
           return search.places(in: text, atMost: left).compactMap { range in
-            guard let selection = content.selection(for: range) else { return nil }
+            guard let selection = content.selection(for: range),
+              page.shows(selection.bounds(for: content).applying(page.fromFile))
+            else { return nil }
             var place = FoundPlace(
               page: page.id,
               areas: selection.selectionsByLine().map {
@@ -117,7 +120,9 @@ public struct PDFKitReader: PageReading {
         file.withPage(index) { content -> [FoundPlace] in
           let text = content.string ?? ""
           return Self.ranges(of: wanted, in: text).compactMap { range in
-            guard let selection = content.selection(for: range) else { return nil }
+            guard let selection = content.selection(for: range),
+              page.shows(selection.bounds(for: content).applying(page.fromFile))
+            else { return nil }
             let areas = selection.selectionsByLine().map { $0.bounds(for: content).applying(page.fromFile) }
             return FoundPlace(page: page.id, areas: areas, text: (text as NSString).substring(with: range))
           }

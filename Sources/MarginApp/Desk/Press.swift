@@ -49,6 +49,8 @@ struct Press: Equatable {
     /// Goes into a blank and selects what is written there.
     case selectLetters(BlankPlace)
     case ink, highlight, shape, cover
+    /// Of the frame round what is kept of a page.
+    case crop
   }
 
   var click: Click
@@ -58,6 +60,7 @@ struct Press: Equatable {
 extension DeskController {
   func press(at point: DeskPoint, clicks: Int = 1) -> Press {
     if model.carried != nil { return Press(click: point.isOnPage ? .putDown : .letGo, drag: .asClick) }
+    if model.cropping != nil { return Press(click: .nothing, drag: .crop) }
     if let (handle, mark) = grip(at: point) {
       return Press(click: .nothing, drag: .resize(mark.id, handle))
     }
@@ -312,6 +315,11 @@ extension DeskController {
     if typing.holds(point.desk) { return .iBeam }
     let press = press(at: point)
     switch press.drag {
+    case .crop:
+      guard let frame = model.cropping, let page = model.page(frame.page) else { return .arrow }
+      let place = point.on(page)
+      if let handle = frame.box.handle(at: place, within: point.near(12)) { return .resizing(handle, of: frame.box) }
+      return frame.area.contains(place) ? .openHand : .crosshair
     case .resize(let id, let handle):
       return point.page[id].map { .resizing(handle, of: $0) } ?? .arrow
     // The cross of a tool is for the paper only.

@@ -31,6 +31,8 @@ struct Sheet: Equatable, Sendable {
   private let face: Face
   /// Turns made here, on top of what the file says.
   var turn = QuarterTurn.none
+  /// The part that was kept when it was cropped here, measured on the whole page before any turn made here.
+  var trim: CGRect?
 
   init(_ source: SourceFile, page: Int) {
     content = .file(source, page: page)
@@ -43,9 +45,26 @@ struct Sheet: Equatable, Sendable {
     face = Face(size: size, crop: nil, fromFile: .identity)
   }
 
-  var size: CGSize { turn.size(face.size) }
-  var crop: CGRect? { face.crop?.applying(turn.transform(on: face.size)) }
-  var fromFile: CGAffineTransform { face.fromFile.concatenating(turn.transform(on: face.size)) }
+  /// Upright, before any turn made here.
+  private var kept: CGRect { trim ?? CGRect(origin: .zero, size: face.size) }
+  /// From the whole page to what is seen of it.
+  private var toSeen: CGAffineTransform {
+    CGAffineTransform(translationX: -kept.minX, y: -kept.minY).concatenating(turn.transform(on: kept.size))
+  }
+
+  var size: CGSize { turn.size(kept.size) }
+  var crop: CGRect? {
+    // Whoever crops a page here decides what others see of it.
+    trim == nil ? face.crop?.applying(toSeen) : nil
+  }
+  var fromFile: CGAffineTransform { face.fromFile.concatenating(toSeen) }
+
+  /// The same with only a part of it left, measured as it is seen now.
+  func trimmed(to area: CGRect) -> Sheet {
+    var sheet = self
+    sheet.trim = area.applying(toSeen.inverted()).standardized.intersection(kept)
+    return sheet
+  }
 
   /// Returns false if the page couldn't be drawn, so that an export doesn't take it for an empty
   /// one.
@@ -53,7 +72,8 @@ struct Sheet: Equatable, Sendable {
   func draw(in context: CGContext) -> Bool {
     context.saveGState()
     defer { context.restoreGState() }
-    context.concatenate(turn.transform(on: face.size))
+    if trim != nil { context.clip(to: CGRect(origin: .zero, size: size)) }
+    context.concatenate(toSeen)
     switch content {
     case .file(let source, let index):
       return source.withPage(index) { $0.draw(with: .mediaBox, to: context) } != nil

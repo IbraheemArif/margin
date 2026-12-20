@@ -73,7 +73,15 @@ extension SavedWork {
         continue
       }
       let shown = number(of: page.sheet).flatMap { pairs.places[$0] }
-      let size = shown.map { sheet.turn.size(document.pages[$0].size) }
+      let whole = shown.map { document.pages[$0].size }
+      // A page that is smaller now may not have the part that was kept, and then all of it is shown.
+      var trim = page.trim
+      if let whole, let kept = trim?.sheet,
+        !CGRect(origin: .zero, size: whole).insetBy(dx: -0.5, dy: -0.5).contains(kept)
+      {
+        trim?.sheet = nil
+      }
+      let size = whole.map { sheet.turn.size(trim?.sheet?.size ?? $0) }
       let marks = page.marks.filter { mark in size.map { mark.isUsable(on: $0) } ?? true }
       left += page.marks.count - marks.count
       // A straightened page shows a picture, and is still that page.
@@ -93,7 +101,7 @@ extension SavedWork {
       all.append(
         SavedPage(
           id: page.id, sheet: sheet, original: page.original.flatMap(moved), isHeld: page.isHeld,
-          isGone: isGone, marks: marks))
+          isGone: isGone, trim: trim, marks: marks))
     }
     // What the person never saw can't have been held back, and a page that is missing from a copy without a word
     // would be worse than one too many.
@@ -125,7 +133,7 @@ extension SavedWork {
       try found(page.sheet).map { sheet in
         SavedPage(
           id: page.id, sheet: sheet, original: try page.original.flatMap(found), isHeld: page.isHeld,
-          isGone: page.isGone, marks: page.marks)
+          isGone: page.isGone, trim: page.trim, marks: page.marks)
       }
     }
     guard left.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }

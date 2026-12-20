@@ -170,6 +170,38 @@ extension Packet {
       original: pages[index].original ?? pages[index].sheet, named: "Straighten Page", move, during: gesture)
   }
 
+  /// Keeps a part of each page and cuts off the rest. Marks move with the page, and those on what is cut off go.
+  ///
+  /// - Parameter areas: What is kept, measured on the page as it is seen.
+  public mutating func crop(_ areas: [Page.ID: CGRect], during gesture: Gesture? = nil) throws {
+    var edits: [History.Edit] = []
+    for page in pages {
+      guard let area = areas[page.id]?.intersection(CGRect(origin: .zero, size: page.size)), !area.isNull,
+        area.width < page.size.width - 0.5 || area.height < page.size.height - 0.5
+      else { continue }
+      let sheet = page.sheet.trimmed(to: area)
+      guard Sheet.isUsable(sheet.size), area.width >= 18, area.height >= 18 else { throw Problem.pictureTooLarge }
+      let marks = page.marks.map { $0.moved(by: -area.minX, -area.minY) }.filter { $0.isUsable(on: sheet.size) }
+      edits.append(.sheet(page.id, sheet, original: page.original, marks: marks))
+    }
+    guard !edits.isEmpty else { return }
+    perform(
+      edits.count == 1 ? "Crop Page" : "Crop Pages", on: edits.count == 1 ? areas.keys.first : nil, edits,
+      during: gesture)
+  }
+
+  /// Shows all of a page again that was cropped, with the marks where they belong on it.
+  public mutating func uncrop(_ ids: [Page.ID]) {
+    let edits = pages.filter { ids.contains($0.id) && $0.isTrimmed }.map { page -> History.Edit in
+      var sheet = page.sheet
+      sheet.trim = nil
+      let corner = CGPoint.zero.applying(page.sheet.fromFile.inverted()).applying(sheet.fromFile)
+      let marks = page.marks.map { $0.moved(by: corner.x, corner.y) }
+      return .sheet(page.id, sheet, original: page.original, marks: marks)
+    }
+    if !edits.isEmpty { perform("Uncrop", on: ids.count == 1 ? ids.first : nil, edits) }
+  }
+
   /// Shows again what was on the page before a picture took its place, also long after that.
   public mutating func restoreOriginal(
     of id: Page.ID, movingMarksBy move: ((CGPoint) -> CGPoint)? = nil

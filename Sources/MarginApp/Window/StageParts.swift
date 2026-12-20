@@ -63,6 +63,15 @@ struct StripMenu: View {
     Button(words.turnRight(pages.count)) { model.turnPages(pages) }
     Button(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
     if model.engines.pages.canStraighten { Button(Words.current.pages.straighten) { model.straighten(pages) } }
+    if pages.count == 1 {
+      Button(Words.current.pages.crop) {
+        model.go(to: pages[0])
+        model.beginCropping()
+      }
+    }
+    if pages.contains(where: { model.page($0)?.isTrimmed == true }) {
+      Button(Words.current.pages.showWhole) { model.showWhole(pages) }
+    }
     Divider()
     Button(words.addBlankPage) { model.insertBlankPage(after: pages.last) }
     Divider()
@@ -187,6 +196,21 @@ struct TrayPart: View {
   @State private var press = DoublePress()
 
   var body: some View {
+    if model.cropping != nil { cropBar } else { tray }
+  }
+
+  private var cropBar: some View {
+    CropBar(pages: model.packet.pages.count) {
+      model.crop(isEverywhere: $0)
+    } onCancel: {
+      model.endCropping()
+    }
+    .fixedSize()
+    .padding(.bottom, Measure.trayBottom)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+  }
+
+  private var tray: some View {
     Tray(
       chosen: model.tool, styled: model.styledTool,
       options: Binding {

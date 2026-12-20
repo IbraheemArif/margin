@@ -61,7 +61,7 @@ extension DocumentModel {
       let black = page.blackAreas
       return all.enumerated().compactMap { number, comment in
         let area = comment.area.applying(page.fromFile)
-        guard !black.contains(where: { $0.intersects(area) }) else { return nil }
+        guard page.shows(area), !black.contains(where: { $0.intersects(area) }) else { return nil }
         return NoteFact(
           target: .comment(page.id, number, area), title: comment.author, beside: .area(area, page: page.id),
           isCounted: false, own: .comment(comment.text))

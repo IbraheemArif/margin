@@ -15,6 +15,8 @@ final class DeskOverlay {
   private let caret = StillLayer()
   private let composing = CAShapeLayer()
   private let drop = StillLayer()
+  /// Dims what will be cut off.
+  private let cut = CAShapeLayer()
   private(set) var caretFrame: CGRect?
   /// Colours the paper and leaves the letters as dark as they are.
   private static let ink = "multiplyBlendMode"
@@ -38,7 +40,10 @@ final class DeskOverlay {
     drop.backgroundColor = Palette.sage.cgColor
     drop.cornerRadius = 1.5
     drop.isHidden = true
-    for layer in [found, words, selection, frame, handles, composing, caret, drop] {
+    cut.actions = none
+    cut.fillRule = .evenOdd
+    cut.fillColor = Palette.shade.opacity(0.55).cgColor
+    for layer in [cut, found, words, selection, frame, handles, composing, caret, drop] {
       host.addSublayer(layer)
     }
   }
@@ -47,6 +52,21 @@ final class DeskOverlay {
     showSelectedMarks(desk)
     showSelectedWords(desk)
     showFound(desk)
+    showCrop(desk)
+  }
+
+  private func showCrop(_ desk: DeskController) {
+    guard let crop = desk.model.cropping, let sheet = desk.sheet(of: crop.page) else { return cut.path = nil }
+    let area = sheet.onDesk(crop.area)
+    let dim = CGMutablePath()
+    dim.addRect(sheet.frame)
+    dim.addRect(area)
+    cut.path = dim
+    let dots = CGMutablePath()
+    for point in crop.box.handles.values.map(sheet.onDesk) {
+      dots.addEllipse(in: CGRect(x: point.x - 4.5, y: point.y - 4.5, width: 9, height: 9))
+    }
+    (frame.path, handles.path) = (CGPath(rect: area, transform: nil), dots)
   }
 
   // MARK: The selected marks

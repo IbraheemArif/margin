@@ -26,7 +26,9 @@ struct FormFinder: FormReading {
   func read(_ page: Page, isAsked: Bool) async throws -> FormPage {
     do {
       guard let known = try await known(page, withScans: isAsked) else { return FormPage([]) }
-      let found = known.reading.blanks.filter { $0.confidence >= Self.shown }
+      let found = known.reading.blanks.filter {
+        $0.confidence >= Self.shown && page.shows($0.rect.applying(page.fromFile))
+      }
       var blanks = found.map { blank(from: $0, on: page, atDates: known.atDates) }
       let words = found.isEmpty ? [] : (try? await PDFKitReader().words(on: page)) ?? []
       if found.count >= 3, !words.isEmpty, let room = LabelledRoom(page) {

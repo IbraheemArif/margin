@@ -74,6 +74,7 @@ extension DeskController {
   func begin(_ drag: Press.Drag, at start: DeskPoint) -> (any PointerGesture)? {
     switch drag {
     case .nothing, .asClick: return nil
+    case .crop: return CropGesture(self, at: start)
     case .resize(let mark, let handle): return ResizeGesture(self, mark, handle, at: start)
     case .move(let mark):
       if !model.selectedMarks.contains(mark) {
@@ -216,6 +217,7 @@ extension DeskController {
   func escape() {
     if callOffDrag() { return }
     if model.carried != nil { return model.putAwayCarried() }
+    if model.cropping != nil { return model.endCropping() }
     if model.gridIsOpen { return model.gridIsOpen = false }
     if !model.chosenNotes.isEmpty { return model.chooseNoNotes() }
     if model.indexTab != nil { return model.openIndex(nil) }
@@ -278,7 +280,9 @@ extension DeskController {
 
   /// Return goes on to the next blank, or into the text that is selected.
   private func goOn() -> Bool {
-    if model.activeBlank != nil {
+    if model.cropping != nil {
+      model.crop(isEverywhere: false)
+    } else if model.activeBlank != nil {
       model.goOn()
     } else if let mark = model.selected?.mark, mark.isText {
       model.editText(mark.id)

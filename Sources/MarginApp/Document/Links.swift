@@ -28,7 +28,8 @@ final class PageLinks {
     Task { [weak self] in
       let links = try? await aside(at: .utility) { file.links(on: index) }
       guard let self, let links, found[id]?.look == look else { return }
-      found[id] = (look, links.map { PageLink(area: $0.area.applying(fromFile), target: $0.target) })
+      let there = links.map { PageLink(area: $0.area.applying(fromFile), target: $0.target) }
+      found[id] = (look, there.filter { page.shows($0.area) })
     }
   }
 

@@ -225,6 +225,49 @@ extension WindowTests {
     }
   }
 
+  @Test("A frame lies round what is printed, can be pulled, and what is outside is gone, on one page or on all")
+  func cropping() async throws {
+    try await withChapters { hand in
+      let model = hand.model
+      let size = model.packet.pages[0].size
+      hand.command("k")
+      #expect(model.cropping != nil)
+      let first = model.cropping
+      #expect(hand.wait { model.cropping != first }, "it finds what is printed")
+      hand.settle(0.3)
+      let area = try #require(model.cropping?.area)
+      #expect(area.width < size.width && area.height < size.height)
+      // A new frame, then one of its corners, and then all of it.
+      hand.drag(from: hand.onPage(0, 20, 20), to: hand.onPage(0, 300, 320))
+      var frame = try #require(model.cropping?.area)
+      #expect(abs(frame.width - 280) < 1.5 && abs(frame.height - 300) < 1.5, "\(frame)")
+      hand.drag(from: hand.onPage(0, 300, 320), to: hand.onPage(0, 340, 380))
+      frame = try #require(model.cropping?.area)
+      #expect(abs(frame.width - 320) < 2 && abs(frame.height - 360) < 2, "\(frame)")
+      hand.drag(from: hand.onPage(0, 180, 200), to: hand.onPage(0, 190, 220))
+      let moved = try #require(model.cropping?.area)
+      #expect(abs(moved.minX - frame.minX - 10) < 1.5)
+      #expect(model.packet.pages[0].marks.isEmpty && !model.packet.canUndo)
+      hand.press(.escape)
+      #expect(model.cropping == nil)
+
+      hand.command("k")
+      hand.settle(0.3)
+      hand.drag(from: hand.onPage(0, 20, 20), to: hand.onPage(0, 320, 320))
+      #expect(hand.press("Crop this page"))
+      #expect(model.packet.pages[0].isTrimmed && abs(model.packet.pages[0].size.width - 300) < 2)
+      #expect(!model.packet.pages[1].isTrimmed && model.message?.title == "The page is cropped.")
+      model.answerMessage()
+      #expect(!model.packet.pages[0].isTrimmed)
+      hand.command("k")
+      hand.settle(0.3)
+      #expect(hand.press("Crop all 6 pages"))
+      #expect(model.packet.pages.allSatisfy { $0.isTrimmed })
+      model.showWhole(model.packet.pages.map(\.id))
+      #expect(model.packet.pages.allSatisfy { $0.size == size })
+    }
+  }
+
   @Test("Two pages lie side by side, and each of them can be worked on")
   func twoPages() async throws {
     try await withChapters { hand in

@@ -163,7 +163,7 @@ struct SavedWorkTests {
   @Test(arguments: [
     ("", Problem.savedWorkDamaged), ("[]", .savedWorkDamaged), ("{}", .savedWorkDamaged),
     (#"{"version":"1"}"#, .savedWorkDamaged), (#"{"version":0}"#, .savedWorkDamaged),
-    (#"{"version":1}"#, .savedWorkDamaged), (#"{"version":3}"#, .savedByNewerVersion),
+    (#"{"version":1}"#, .savedWorkDamaged), (#"{"version":4}"#, .savedByNewerVersion),
     (#"{"version":99,"pages":"anything"}"#, .savedByNewerVersion),
     (#"{"version":1,"sources":[],"pages":[]}"#, .savedWorkDamaged),
   ])
