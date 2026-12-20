@@ -313,6 +313,7 @@ extension Gallery {
           help(.keys)
         }
         GridRow {
+          help(.pages)
           help(.tools).environment(\.themeOverride, larger)
         }
         GridRow {

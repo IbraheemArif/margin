@@ -91,9 +91,9 @@ Find looks through the print of the pages, with `PageReading`, and through what 
 
 A press on a button never moves the keyboard, so nothing has to give it back: `OverlayHost` declines it while the window hands out a press. Only the pages at the left take it, and not the buttons among them, which say where they are with `answersToPointer`. Sheets and the bar borrow it through `lendKeyboard` and return it through `giveKeyboardBack` in `DocumentWindowController`, and there is no other way. On the desk it belongs to the text being typed, or else to the paper: `DeskController.keyboard` says which. A text waits while Find or a sheet has the keyboard, and its caret is hidden. A key that the part with the keyboard doesn't know ends in `DocumentWindowController.keyDown`, which passes it to the paper. When the keyboard gets into the small pages, however it does, `DocumentWindow.makeFirstResponder` lets go of what is selected on the paper. SwiftUI keeps Escape and Tab to itself: `OverlayHost` hands on the first, and `DocumentStage.tab` leads from one part to the next, because SwiftUI only goes round within one of its views. `DeskController.tab` goes to what waits, and leaves the paper once nothing does.
 
-Two things lie over the document and take its keys. An open card never has the keyboard: `DocumentWindow` hands every key to `takeCardKey`, and `CardContent.goal` says where it leads. All pages at a glance borrow the keyboard, see `followGrid`, and `DocumentModel.gridHand` is the page that the keys are at there. What a key means among small pages is said in `PageKey`, for them and for the strip.
+Two things lie over the document and take its keys. The open card never has the keyboard: `DocumentWindow` hands every key to `takeCardKey`, and `CardContent.goal` says where it leads. All pages at a glance borrow the keyboard, see `followGrid`, and `DocumentModel.gridHand` is the page that the keys are at there. What a key means among small pages is said in `PageKey`, for them and for the strip.
 
-Keys without Command that no menu may have are in `PaperKey`, where the paper, the cards and the help read them.
+Keys without Command that no menu may have are in `PaperKey`, where the paper, the card and the help read them.
 
 Keys with Command go to the window before the menu bar. `DocumentWindow` keeps the ones for deleting and for the arrows while someone types, because the menus use them for pages.
 
@@ -136,7 +136,7 @@ What can go wrong is a `Notice` with words from `MarginUI`. One about the docume
 
 Before that, the app looks on all pages for the words that are blacked out, and tells `LastLook` where they stand.
 
-A copy counts its pages from 1. `CheckedCopy.make` is told what is written under them in the window, and everything that leaves it calls them by those numbers, what went wrong as well. `Page.leavesBehind` says what its file has that a copy can't carry, and the slip names that. The window only knows the copy on the slip while the slip is open. Whatever is handed to another app remembers which copy it was and has a file of its own, because that can take longer than the slip is there, and another may be on its way at the same time.
+A copy counts its pages from 1. `CheckedCopy.make` is told what is written under them in the window, and everything that leaves it calls them by those numbers, what went wrong as well. `Page.leavesBehind` says what its file has that a copy can't carry, and the last look names that. The window only knows the copy in the last look while that is open. Whatever is handed to another app remembers which copy it was and has a file of its own, because that can take longer than the slip is there, and another may be on its way at the same time.
 
 ### Testing the window
 

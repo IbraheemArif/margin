@@ -17,7 +17,7 @@ There is one look, in light and dark mode alike.
 | Soft text | `#B9CBBD` | Second lines on green |
 | Faint text | `#93AF9E` | Page numbers, status |
 | Sage | `#A8CDB4` | Selection, focus ring on green |
-| Cream | `#F4F1E4` | Main buttons on green. In the bar and the toolbar it is *Send a copy* alone. Text on it is `#16291F` |
+| Cream | `#F4F1E4` | Main buttons on green. In a window with a document it is *Send a copy* alone. Text on it is `#16291F` |
 | Paper | `#FFFEFA` | Our own sheets. A PDF page is drawn on plain white |
 | Deep button | `#1F4436` | Main buttons on paper and on the margin |
 | Pencil | `#B44832` | Marks people draw. `#A23F2A` for the small arrows from the margin |
@@ -34,7 +34,7 @@ Text on its ground is at least 4.5 to 1, also under the pointer and on what is c
 
 - Controls and notes: the system font. 13.5 medium for names, 12 regular for second lines, 13 semibold for buttons.
 - In the margin the name of a blank is small, 12, and what belongs in it stands under it in 13.5. What the person wrote there themselves is in a handwriting, 17.5. In a large window all of it is a ninth larger.
-- Quiet moments: Margin Display, light. 28 in the margin, 36 in a large window, 33 to 35 on sheets, 78 in the empty window. Tracking about -2.5%.
+- Quiet moments: Margin Display, light. 28 in the margin and in the last look, 36 in a large window, 33 on sheets, 66 in the empty window, where it grows with the folder. Tracking about -2.5%.
 - Numbers that change use tabular figures.
 
 ## The window
@@ -47,15 +47,27 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 - **The options** of the tool in hand stand beside the tools if the widest there are fit there. Otherwise they have a row of their own, 40 high, on a slightly darker ground. It is there with every tool, so that the paper never jumps. A short hint stands at its end, or alone in it.
 - *Large* is a window of at least 1750 by 980.
 - A message lies 8 under the toolbar.
-- **Pages**, 132 on the left with previews of 92, 14 apart. In a large window, from 1750 by 980, 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A ring is round the one in view. Chosen ones lie on a plate of sage.
+- **Pages**, 132 on the left with previews of 92, 14 apart. In a large window 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A ring is round the one in view. Chosen ones lie on a plate of sage.
   - At the top, 44 high, *Pages* and the sign for all of them at a glance.
   - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, hold back, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.
   - Under the last page a dashed place, *Add*. Under that *Stays here*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees.
   - At the foot *Turn*, *Delete*, *Crop* and *More*, with their names. They stay while the pages scroll. What can't be done is dimmed.
+- **The size it opens at** is 690 for a letter page. In a large window all of the page is seen if it is larger like that: it leaves the margin its room, open or not, and is never over 150%.
 - **The paper**, 24 under what lies over the desk, with the margin attached to its right edge. Together they are centred in what is left. While the margin is closed the paper is centred alone.
-- **The margin**, 296, and 400 in a large window, which is one of at least 1750 by 980. Its top is level with that of the first page at rest, and it ends 24 above the foot of the window. Its right corners are 16. It stays where it is while the paper scrolls, and the notes on it go along. When the paper is wider than the window, the margin stays at the right and the paper slides under it.
+- **The margin**, 296, and 400 in a large window. Its top is level with that of the first page at rest, and it ends 24 above the foot of the window. Its right corners are 16. It stays where it is while the paper scrolls, and the notes on it go along. When the paper is wider than the window, the margin stays at the right and the paper slides under it.
+
+- **The last look** lies where the margin does, looks like it and is as wide, but at least 340: its left edge at the right edge of the paper, its top level with the first page. If there is no room for that it stays inside the window, 12 from its right edge. Nothing is dimmed, so that the pages that go out and the list about them are seen beside each other. Its buttons are at the foot.
 
 The paper casts a narrow shadow onto the margin, so the margin reads as lying underneath, and the margin a soft one onto the desk at its right. None falls on the paper.
+
+## Before anything is open
+
+A folder lies open on the desk: 1040 by 640 at most, 1560 by 920 in a large window, with at least 32 round it.
+
+- The left leaf is deep green: the question, one line, and *Open a PDF* in cream.
+- The right leaf has the ground of the margin. *Go on with*, and under it what was open last, as rows with a thin line under each: the first page in 44 by 57, the name, how it stands. In a large window the page is 60 by 78. If there are more rows than fit, they scroll inside the leaf.
+- Somebody new sees the made-up form there instead, with a line that says what it is and a button that opens it.
+- While a file is held over the window a line of sage goes round the whole folder, and everything on it but the question and *Let go to open it.* steps back.
 
 ## The margin
 
@@ -91,7 +103,7 @@ Motion shows where something went, and nothing else moves.
 | Going to a blank | 380 ms, only if it is out of view |
 | Another size, from the bar, the menus, the keys or a wheel | 240 ms. Pinching and dragging the number follow the hand |
 | The margin opens, and the paper goes aside for it | 240 ms, closing 180 ms |
-| Last look | 240 ms from the button that opened it |
+| Last look | fades in and comes 8 from the paper, 240 ms |
 
 Every movement can be interrupted and reversed from where it is. With Reduce Motion on, things fade in 120 ms instead of moving. Typing and drawing are never animated or delayed, and neither is scrolling with the fingers. A wheel and the keys go in steps, and the paper glides from one to the next in 240 ms.
 

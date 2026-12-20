@@ -127,6 +127,9 @@ public struct Words: Sendable {
     public var help: String
     public var tools: Page
     public var about: @Sendable (_ tool: ToolbarTool) -> String
+    /// The button among the tools that is none.
+    public var aboutYours: String
+    public var pages: Page
     public var margin: Page
     public var sending: Page
     public var keys: Page

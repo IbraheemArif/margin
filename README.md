@@ -12,24 +12,25 @@ I needed this tool myself, and I hope it helps other people too. It is free, it 
 
 **For every PDF**
 
+- **Every tool is in sight, with its name**, in a toolbar over the page. Nothing has to be looked for.
 - **Read** it as one long sheet, one page at a time, as a grid of all pages, or on dark paper at night. Contents, bookmarks and links work, and a magnifier is there for small print.
 - **Write in the margin.** Select words and write a note beside them. Your highlights and notes are listed there with the words themselves, and so are comments that other people left in the file.
 - **Find** words, and see every place in a list. Scans are read too, on your Mac, so you can search, select and copy from them. A crooked one is straightened with one click.
 - **Draw and type** on the page: pens, a highlighter that takes whole words, lines, arrows, shapes, stamps, page numbers and a watermark. What you type takes the font, size and ink of the print around it.
-- **Change printed words.** Select them, choose Edit Words, and type. The old ones are gone from the copy.
-- **Pages.** Reorder, turn, crop, hold back, delete and add them, from other PDFs and from photos. Join files, or split one by chapter, by size or every few pages.
+- **Change printed words.** Press *Edit text*, click the line, and type. The old words are gone from the copy.
+- **Pages.** Turn, hold back or delete one with the signs on its preview, drag it to another place, crop it, or add pages from other PDFs and from photos. What you drag to *Stays here* isn't in the copy. Join files, or split one by chapter, by size or every few pages.
 - **Compare** two versions, with what changed listed in the margin. **Copy a table** as a table.
 
 **For forms**
 
 - It finds the blanks that are printed on the page, also where the PDF has no fields, and names them from the words beside them. Tab goes to what waits next, and one letter goes in each square where there are squares.
-- **Fill in all** puts your saved details where they belong, flying from one to the next so that you can watch. Nothing is saved unless you choose to.
-- **Sign** by drawing your name once. After that, a click on a line puts it there, with the date if one is asked for.
+- **Fill in all**, at the top of the margin, puts your saved details where they belong, flying from one to the next so that you can watch. Nothing is saved unless you choose to.
+- **Sign** by drawing your name once. After that, a click on a line puts it there. **Date** does the same with today's date, written the way the form asks for it.
 
 **Before anything leaves**
 
-- **Black out** words or areas. **Find Private Details** looks for names, numbers and addresses on all pages and shows you each one before it covers them together. What was underneath is gone from the copy.
-- **One last look.** Before a copy can be sent, saved or printed, it is opened again and read back to you.
+- **Black out** words or areas. **Find private** looks for names, numbers and addresses on all pages and lists each one beside the page before it covers them together. What was underneath is gone from the copy.
+- **One last look.** Before a copy can be sent, saved or printed, it is opened again and read back to you, beside the pages that go out.
 - The copy can be made smaller, locked with a password, or saved as pictures. Your original is never changed.
 
 **It keeps your work** by itself, encrypted on this Mac and apart from your PDFs. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
