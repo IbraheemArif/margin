@@ -381,11 +381,13 @@ public struct Departures: Equatable, Sendable {
   public var added: [(name: String?, count: Int)] = []
   /// Pages of the original were moved, turned, cropped, straightened or deleted.
   public var isRearranged = false
+  /// The page numbers and the watermark that were added.
+  public var labels = PageLabels()
 
-  public var isEmpty: Bool { made == WorkTally() && added.isEmpty && !isRearranged }
+  public var isEmpty: Bool { made == WorkTally() && added.isEmpty && !isRearranged && labels.isEmpty }
 
   public static func == (a: Departures, b: Departures) -> Bool {
-    a.made == b.made && a.isRearranged == b.isRearranged
+    a.made == b.made && a.isRearranged == b.isRearranged && a.labels == b.labels
       && a.added.map(\.name) == b.added.map(\.name) && a.added.map(\.count) == b.added.map(\.count)
   }
 }
@@ -433,6 +435,7 @@ extension Packet {
     }
     let own = now.filter { isFrom(original, $0) }
     departures.isRearranged = own.map(\.look) != original.pagesInOrder.map(\.look)
+    departures.labels = labels
     return departures
   }
 
@@ -440,7 +443,7 @@ extension Packet {
   /// and none left out.
   public func isLike(_ original: Packet) -> Bool {
     let now = everyPage.filter { !$0.isGone }
-    return now.map(\.look) == original.pagesInOrder.map(\.look)
+    return labels.isEmpty && now.map(\.look) == original.pagesInOrder.map(\.look)
       && now.allSatisfy { $0.isSent && $0.everyMark.isEmpty && $0.original == nil }
   }
 
@@ -455,10 +458,11 @@ extension Packet {
     guard !fresh.isEmpty, fresh.count <= Limits.pages else { return }
     for file in original.sources where !sources.contains(where: { $0 === file }) { sources.append(file) }
     for file in original.protected where !isOriginal(file.url) { protected.append(file) }
-    let edits: [History.Edit] = [
+    var edits: [History.Edit] = [
       .remove(everyPage.map(\.id)),
       .insert(fresh.enumerated().map { History.Placed(page: $0.element, index: $0.offset) }),
     ]
+    if !labels.isEmpty { edits.append(.labels(PageLabels())) }
     let reverse = edits.map { apply($0) }
     history.record(
       Change(name: "Revert to Original", page: nil, area: nil, aside: aside), reverse, during: nil,

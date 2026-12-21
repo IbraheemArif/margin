@@ -13,9 +13,8 @@ The first version for other people.
 - **Correct a printed line** with a click on it, also on a scan.
 - **Turn, leave out or delete a page** with the signs on its preview. A page that is left out stays in your document, but isn't in the copy you send. It lies under the others, and you can put it back whenever you like.
 - **Pick pages for a new PDF:** *Pick pages* shows all of them. Click the ones you want, or type *1-3, 7-9*, and save or send them. Then pick others for somebody else.
-- **Page numbers and a watermark** are in the toolbar as well. In a narrow window they are in the list behind » at its end.
 - **Go through a form blank by blank.** *Go through* takes you to each blank your saved details fit and shows them there, pale. Return uses them, Delete leaves the blank empty, or type something else. It proposes your address only where it is yours, not under *Your employer*, *Emergency contact* or *Former addresses*, and never twice for different questions. *Use all the rest* fills in what is left in one go.
-- **Page numbers as in Word and Google Docs.** Put them at the top or bottom, left, centre, right or alternating on facing pages, as *Page 1 of 9*, *i ii iii* or in your own words, on all pages or only some, starting at any number, in the font of the page or your own. The pages show them while you choose. Afterwards a click on any of them changes all, and they follow when you add, move or leave out pages. The watermark has the same choices, and lies across the page or straight.
+- **Page numbers as in Word and Google Docs**, with *Numbers* in the toolbar. Put them at the top or bottom, left, centre, right or alternating on facing pages, as *Page 1 of 9*, *i ii iii* or in your own words, on all pages or only some, starting at any number, in the font of the page or your own. The pages show them while you choose. Afterwards a click on any of them changes all, and they follow when you add, move or leave out pages. *Watermark* has the same choices, and lies across the page or straight. In a narrow window both are in the list behind » at the end of the toolbar.
 - **The margin says what to do next** and has the button for it. It is there when it has something to say, and gives its room to the page when it hasn't. You can open and close it yourself.
 - **See every private detail that was found** in a list, kind by kind, before anything is blacked out.
 - **Look at the pages and at what is in the copy side by side** before you send it.
@@ -27,9 +26,9 @@ The first version for other people.
 ### Saving
 
 - **You can see that your work is saved.** *Saved* stands beside the name, and a press on it says when, shows your original in Finder and can forget the document. If something can't be saved, it says that, and why.
-- **One folder for finished PDFs.** The first time you save a copy, the app asks where they should go. From then on *Save in margin* is one press. A name that is taken gets a number, and nothing is ever replaced. The settings can change the folder, or switch between it and choosing each time.
-- **Revert to Original.** Under *Saved* and in the File menu. It says first what goes, and Undo brings all of it back. Your work before it stays as earlier work, also after you close the window. A document made by joining files goes back to what was joined.
+- **One folder for finished PDFs.** The first time you save a copy, the app asks where they should go. From then on *Save in margin* is one press. A name that is taken gets a number, and nothing is ever replaced.
 - **Finished PDFs have their own part of the settings.** Choose another folder there, or switch between saving into it and choosing each time, without losing it. *Finished PDFs Folder…* under *Saved* opens it, and the last look offers one folder again if you chose each time.
+- **Revert to Original.** Under *Saved* and in the File menu. It says first what goes, page numbers and the watermark included, and Undo brings all of it back. Your work before it stays as earlier work, also after you close the window. A document made by joining files goes back to what was joined.
 - **Continue, or start fresh.** When you open a PDF you have worked on before, you see what there is and choose. Starting fresh keeps the earlier work, and a press on *Saved* goes back to it. If you always want to continue, tick the box, or say so in the settings.
 
 ### What it does

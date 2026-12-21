@@ -14,6 +14,8 @@ public final class PagePictures {
   /// Without marks, because the desk draws those itself.
   @ObservationIgnored private var sheets: [Page.ID: (look: Page.Look, picture: CGImage)] = [:]
   @ObservationIgnored private var marked: [Page.ID: [Mark]] = [:]
+  /// What was last asked to be drawn on each page. A picture that is drawn later than that is not shown.
+  @ObservationIgnored private var wanted: [Page.ID: [Mark]] = [:]
   @ObservationIgnored private var fresh: [Page.ID: Image] = [:]
   @ObservationIgnored private var isPassingOn = false
   @ObservationIgnored private var reader: Task<Void, Never>?
@@ -69,7 +71,7 @@ public final class PagePictures {
     drawnWidth = pages.count > 250 ? min(width, Int(PagesSize.usual.thumb * 2)) : width
     let missing = pages.enumerated().filter { (sheet(of: $0.element)?.width ?? 0) < drawnWidth }
     queue = missing.sorted { abs($0.offset - near) < abs($1.offset - near) }.map(\.element)
-    for page in pages where sheet(of: page) != nil && marked[page.id] != page.drawn { mark(page) }
+    mark(pages.filter { sheet(of: $0) != nil && marked[$0.id] != $0.drawn })
     if !queue.isEmpty, reader == nil { reader = Task { [weak self] in await self?.drawMissing() } }
   }
 
@@ -101,18 +103,34 @@ public final class PagePictures {
     if waitingToMark.isEmpty {
       DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(80)) { [weak self] in
         guard let self else { return }
-        for page in self.waitingToMark.values {
-          self.mark(page)
-          if page.id == self.first { Task { await self.updateCover(page) } }
-        }
+        let pages = Array(self.waitingToMark.values)
         self.waitingToMark = [:]
+        self.mark(pages)
+        if let first = pages.first(where: { $0.id == self.first }) { Task { await self.updateCover(first) } }
       }
     }
     waitingToMark[page.id] = page
   }
 
-  private func mark(_ page: Page) {
-    if let sheet = sheet(of: page) { show(Self.marked(sheet, with: page), of: page) }
+  /// A few at once, and many apart from the main thread: page numbers change all pages together.
+  private func mark(_ pages: [Page]) {
+    let sheets = pages.compactMap { page in sheet(of: page).map { (page: page, sheet: $0) } }
+    for (page, _) in sheets { wanted[page.id] = page.drawn }
+    guard sheets.count > 16 else {
+      for (page, sheet) in sheets { show(Self.marked(sheet, with: page), of: page) }
+      return
+    }
+    Task {
+      for start in stride(from: 0, to: sheets.count, by: 32) {
+        let some = Array(sheets[start..<min(start + 32, sheets.count)])
+        let drawn = await Task.detached(priority: .userInitiated) {
+          some.map { Self.marked($0.sheet, with: $0.page) }
+        }.value
+        for ((page, _), picture) in zip(some, drawn) where wanted[page.id] == page.drawn && sheet(of: page) != nil {
+          show(picture, of: page)
+        }
+      }
+    }
   }
 
   private func show(_ picture: CGImage, of page: Page) {

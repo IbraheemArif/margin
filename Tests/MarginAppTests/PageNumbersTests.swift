@@ -145,6 +145,106 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "While numbers or a watermark are chosen, the row under the toolbar says what to do instead of a tool's options")
+  func panelHasAHint() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      let words = Words.current.labels
+      let thin = LineWidth.thin.name
+      desk.take("d")
+      hand.settle(0.2)
+      #expect(hand.frame(of: thin) != nil)
+      #expect(hand.press("Numbers"))
+      hand.settle(0.3)
+      #expect(ToolbarPart.hint(for: model) == words.numbersHint && hand.frame(of: thin) == nil)
+      #expect(hand.press("Watermark"))
+      hand.settle(0.3)
+      #expect(ToolbarPart.hint(for: model) == words.watermarkHint && hand.frame(of: thin) == nil)
+      model.cancelLabels()
+      hand.settle(0.3)
+      #expect(ToolbarPart.hint(for: model) == Words.current.tools.hints(model.litTool))
+    }
+  }
+
+  @Test("Pages carried out of the window while the panel is open have what was added, and nothing that is only tried")
+  func carriedPagesHaveWhatWasAdded() async throws {
+    try await Desk.work(.agreement) { desk in
+      let model = desk.model
+      let stage = try #require(desk.hand.controller.stage)
+      var handedOver: [Page] = []
+      stage.carrier.windowUnder = { _ in -1 }
+      stage.carrier.onHandOver = { handedOver = $0 }
+      let count = desk.pages.count
+      model.beginLabels(.numbers)
+      model.labels?.choose(.page)
+      model.putLabels()
+      model.beginLabels(.numbers)
+      model.labels?.choose(.pageOfAll)
+      #expect(desk.pages[1].number?.note?.text == "Page 2 of \(count)")
+      #expect(stage.carryOut([desk.pages[1].id], to: .zero))
+      #expect(handedOver.map(\.id) == [desk.pages[1].id] && handedOver[0].number?.note?.text == "Page 2")
+      model.cancelLabels()
+      model.beginLabels(.watermark)
+      #expect(desk.pages[0].watermark != nil)
+      #expect(stage.carryOut([desk.pages[0].id], to: .zero))
+      #expect(handedOver[0].watermark == nil && handedOver[0].number?.note?.text == "Page 1")
+      #expect(model.labels?.kind == .watermark && desk.pages[0].watermark != nil, "the panel stays as it is")
+    }
+  }
+
+  @Test("Revert takes the page numbers and the watermark away as well, and says so first")
+  func revertTakesThemAway() async throws {
+    try await Desk.work(.agreement) { desk in
+      let model = desk.model
+      #expect(!model.canRevert)
+      model.beginLabels(.numbers)
+      model.putLabels()
+      #expect(model.canRevert && model.revertWords.detail == "The page numbers go. You can undo this.")
+      model.beginLabels(.watermark)
+      model.putLabels()
+      #expect(model.revertWords.detail == "The page numbers and the watermark go. You can undo this.")
+      model.revert()
+      #expect(desk.hand.wait { model.packet.labels.isEmpty })
+      #expect(desk.pages.allSatisfy { $0.number == nil && $0.watermark == nil } && !model.canRevert)
+      desk.hand.command("z")
+      #expect(desk.pages.allSatisfy { $0.number != nil && $0.watermark != nil })
+    }
+  }
+
+  @Test("What is typed into the panel is shown on the pages once typing pauses, and Add takes it at once")
+  func typingWaitsForAPause() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      model.beginLabels(.numbers)
+      hand.settle(0.2)
+      var typed = try #require(model.labels)
+      typed.words = "Page {n}"
+      model.typeLabels(typed)
+      #expect(model.labels?.words == "Page {n}" && desk.pages[0].number?.note?.text == "1")
+      hand.settle(0.3)
+      #expect(desk.pages[0].number?.note?.text == "Page 1")
+      typed.words = "No. {n}"
+      model.typeLabels(typed)
+      model.putLabels()
+      #expect(desk.pages[0].number?.note?.text == "No. 1" && model.packet.labels.numbers?.words == "No. {n}")
+      hand.settle(0.3)
+      #expect(desk.pages[0].number?.note?.text == "No. 1")
+    }
+  }
+
+  @Test("Numbers on many pages are drawn on their small pictures as well")
+  func smallPicturesShowTheNumbers() async throws {
+    try await Desk.report(40) { desk in
+      let pictures = desk.desk.pictures
+      #expect(desk.hand.wait(30) { pictures.strip.count == 40 })
+      let before = pictures.strip
+      desk.model.beginLabels(.numbers)
+      desk.model.putLabels()
+      #expect(desk.hand.wait(10) { pictures.strip.allSatisfy { before[$0.key] != $0.value } })
+    }
+  }
+
   @Test("Every option of the panel is kept as it was chosen")
   func everyOptionIsKept() {
     var choices = LabelChoices(.numbers)

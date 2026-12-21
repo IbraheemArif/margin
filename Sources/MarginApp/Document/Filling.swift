@@ -112,8 +112,13 @@ extension DocumentModel {
 
   /// The blanks on a page with what the person said about them.
   public func blanks(on page: Page.ID) -> [FormBlank] {
+    self.page(page).map(blanks(on:)) ?? []
+  }
+
+  /// The same for a page at hand, so that going through all of them doesn't look for each one among the others.
+  func blanks(on shown: Page) -> [FormBlank] {
+    let page = shown.id
     let ignored = blankChanges.ignored[page] ?? []
-    guard let shown = self.page(page) else { return [] }
     let found =
       showsBlanks ? (blanks[page] ?? []).filter { !ignored.contains($0.id) }.map { dressed($0, on: shown) } : []
     guard let added = blankChanges.added[page] else { return found }
@@ -134,7 +139,7 @@ extension DocumentModel {
 
   var allBlanks: [(place: BlankPlace, blank: FormBlank)] {
     packet.pages.flatMap { page in
-      blanks(on: page.id).map { (BlankPlace(page: page.id, blank: $0.id), $0) }
+      blanks(on: page).map { (BlankPlace(page: page.id, blank: $0.id), $0) }
     }
   }
 

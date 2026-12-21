@@ -631,6 +631,9 @@ public struct Words: Sendable {
     public var numbersTool: String
     public var numbersHelp: String
     public var watermarkHelp: String
+    /// Under the toolbar while the panel is open.
+    public var numbersHint: String
+    public var watermarkHint: String
     public var watermark: String
     public var usualWord: String
     /// Under the title: the pages show it while it is chosen.

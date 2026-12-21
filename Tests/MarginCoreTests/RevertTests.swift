@@ -93,6 +93,19 @@ struct RevertTests {
     #expect(packet.savedWork != before && packet.canUndo)
   }
 
+  @Test mutating func pageNumbersAndTheWatermarkGoAndComeBack() throws {
+    let labels = PageLabels(numbers: PageNumbers(words: "Page {n}"), watermark: Watermark(words: "DRAFT"))
+    packet.setLabels(labels, named: "Add Page Numbers")
+    #expect(!packet.isLike(original) && packet.departures(from: original).labels == labels)
+    #expect(packet.pages.allSatisfy { $0.number != nil && $0.watermark != nil })
+
+    packet.revert(to: original)
+    #expect(packet.isLike(original) && packet.labels.isEmpty && packet.departures(from: original).isEmpty)
+    #expect(packet.pages.allSatisfy { $0.number == nil && $0.watermark == nil })
+    packet.undo()
+    #expect(packet.labels == labels && packet.pages.allSatisfy { $0.number != nil && $0.watermark != nil })
+  }
+
   @Test mutating func whatWasKeptComesBackFromTheSavedWorkAlone() throws {
     try work()
     let other = try #require(packet.sources.first { $0.url.lastPathComponent == "Invoice.pdf" })

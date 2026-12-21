@@ -396,7 +396,10 @@ extension Words {
       noneMeans: "That doesn’t mean that nothing is there. Read the pages yourself."),
     labels: Labels(
       numbers: "Page numbers", numbersTool: "Numbers", numbersHelp: "Put a number on every page",
-      watermarkHelp: "Put a pale word across every page", watermark: "Watermark", usualWord: "DRAFT",
+      watermarkHelp: "Put a pale word across every page",
+      numbersHint: "Choose how the numbers look in the margin. Click a number on a page to change them all.",
+      watermarkHint: "Choose how the watermark looks in the margin. Click it on a page to change it.",
+      watermark: "Watermark", usualWord: "DRAFT",
       detail: "The pages show how it will look.", format: "Number",
       formats: { format, count in
         switch format {

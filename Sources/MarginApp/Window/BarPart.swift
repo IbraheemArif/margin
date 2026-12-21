@@ -77,8 +77,10 @@ struct ToolbarPart: View {
       if let model = state.model, let measure = state.toolbar {
         let told = model.toldTool
         Toolbar(
-          measure, lit: model.litPlace, yoursIsOpen: model.yoursIsOpen, hint: hint(for: model),
-          hasOptions: model.picking == nil && (isAsked(model) || ToolOptionsRow.isFor(told))
+          measure, lit: model.litPlace, yoursIsOpen: model.yoursIsOpen, hint: Self.hint(for: model),
+          // The tool in hand has nothing to say while pages are picked or numbered.
+          hasOptions: model.picking == nil
+            && (isAsked(model) || model.labels == nil && ToolOptionsRow.isFor(told))
         ) { place in
           // A second press puts it down again, but not the second one of a double click.
           if !press.isSecond(on: place) { model.press(place) }
@@ -96,10 +98,15 @@ struct ToolbarPart: View {
     model.cropping != nil || model.hiding != nil && !model.marginIsOpen
   }
 
-  private func hint(for model: DocumentModel) -> String? {
+  /// The few words at the end of the row under the toolbar.
+  static func hint(for model: DocumentModel) -> String? {
     if model.picking != nil { return Words.current.picking.hint }
-    if model.cropping != nil || model.labels != nil || model.hiding?.progress != nil { return nil }
-    return Words.current.tools.hints(model.litTool)
+    if model.cropping != nil || model.hiding?.progress != nil { return nil }
+    switch model.labels?.kind {
+    case .numbers: return Words.current.labels.numbersHint
+    case .watermark: return Words.current.labels.watermarkHint
+    case nil: return Words.current.tools.hints(model.litTool)
+    }
   }
 
   @ViewBuilder private func options(_ tool: ToolbarTool, _ model: DocumentModel) -> some View {

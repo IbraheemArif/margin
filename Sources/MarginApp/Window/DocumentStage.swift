@@ -322,14 +322,14 @@ final class DocumentStage: NSView {
   func carryOut(_ ids: [Page.ID], to place: CGPoint) -> Bool {
     guard let window, hasLeft(at: window.convertPoint(toScreen: strip.convert(place, to: nil)))
     else { return false }
+    let pages = model.pagesAsAdded(ids)
     if let onHandOver = carrier.onHandOver {
-      onHandOver(ids)
+      onHandOver(pages)
       return true
     }
     guard let event = NSApp.currentEvent, event.type == .leftMouseDragged else { return false }
     // Whatever was wrong with the last copy, this is another one.
     model.unsay(DocumentModel.noCopy)
-    let pages = ids.compactMap { model.page($0) }
     guard !pages.isEmpty else { return false }
     let items = pages.map { page -> NSDraggingItem in
       let number = (model.packet.index(of: page.id) ?? 0) + 1
@@ -392,7 +392,7 @@ final class Carrier {
     NSWindow.windowNumber(at: $0, belowWindowWithWindowNumber: 0)
   }
   /// Tools for developers take the pages here, so that the Mac has nothing to drag.
-  var onHandOver: (([Page.ID]) -> Void)?
+  var onHandOver: (([Page]) -> Void)?
 }
 
 extension DocumentModel {

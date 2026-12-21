@@ -79,7 +79,7 @@ extension DocumentModel {
   private var hasSomethingToFill: Bool {
     activeBlank != nil || isWalking
       || packet.pages.contains { page in
-        blanks(on: page.id).contains { waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
+        blanks(on: page).contains { waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
       }
   }
 

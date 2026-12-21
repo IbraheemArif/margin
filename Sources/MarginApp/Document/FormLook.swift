@@ -126,7 +126,7 @@ extension DocumentModel {
   private func dressAnswers() -> Bool {
     var new: [(mark: Mark.ID, value: String, set: PlacedAnswer, blank: FormBlank)] = []
     for page in packet.pages {
-      for blank in blanks(on: page.id) where blank.kind != .tick && blank.kind != .signature {
+      for blank in blanks(on: page) where blank.kind != .tick && blank.kind != .signature {
         guard let mark = answer(in: BlankPlace(page: page.id, blank: blank.id)), let answer = mark.answer else {
           continue
         }

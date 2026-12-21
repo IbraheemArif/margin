@@ -201,7 +201,7 @@ extension DocumentModel {
   /// What was written on the pages, also in blanks. A blank says what it asked for.
   private var typedPrivately: [PrivateKinds.Typed] {
     packet.pages.flatMap { page -> [PrivateKinds.Typed] in
-      let blanks = blanks(on: page.id)
+      let blanks = blanks(on: page)
       return page.marks.compactMap { mark in
         switch mark.kind {
         case .text(let note):

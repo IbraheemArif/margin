@@ -29,6 +29,10 @@ extension Words {
     public var isRearranged = false
     /// Blanks were added, or said not to be any.
     public var blanks = false
+    /// Page numbers were added.
+    public var numbers = false
+    /// A watermark was added.
+    public var watermark = false
     /// The document was joined from several files, and goes back to what it was right after that.
     public var isJoined = false
 
@@ -42,7 +46,8 @@ extension Words {
         b.answers, b.signatures, b.blackouts, b.others, b.heldPages
       )
         && a.added.map(\.name) == b.added.map(\.name) && a.added.map(\.count) == b.added.map(\.count)
-        && (a.isRearranged, a.blanks, a.isJoined) == (b.isRearranged, b.blanks, b.isJoined)
+        && (a.isRearranged, a.blanks, a.isJoined, a.numbers, a.watermark)
+          == (b.isRearranged, b.blanks, b.isJoined, b.numbers, b.watermark)
     }
   }
 }
@@ -77,11 +82,12 @@ extension Words.Reverting {
       [
         some(gone.answers, "answer", "answers"), some(gone.signatures, "signature", "signatures"),
         some(gone.others, "mark", "marks"), some(gone.blackouts, "black area", "black areas"),
+        gone.numbers ? "the page numbers" : nil, gone.watermark ? "the watermark" : nil,
       ].compactMap { $0 } + added
     var sentences: [String] = []
     if gone.isJoined { sentences.append("It goes back to how it was right after the files were joined.") }
     if !parts.isEmpty {
-      let isOne = parts.count == 1 && parts[0].hasPrefix("the ")
+      let isOne = parts.count == 1 && parts[0].hasPrefix("the ") && !gone.numbers
       let line = list(parts)
       let start = line.hasPrefix("the ") ? "T" + line.dropFirst() : "Your " + line
       sentences.append(start + (isOne ? " goes." : " go."))

@@ -21,6 +21,7 @@ extension DocumentModel {
       blackouts: departures.made.blackouts, others: departures.made.others, heldPages: departures.made.heldPages)
     gone.added = departures.added
     gone.isRearranged = departures.isRearranged
+    (gone.numbers, gone.watermark) = (departures.labels.numbers != nil, departures.labels.watermark != nil)
     gone.blanks = blankChanges != WorkState.Blanks()
     gone.isJoined = beginning != nil
     let words = Words.current.reverting

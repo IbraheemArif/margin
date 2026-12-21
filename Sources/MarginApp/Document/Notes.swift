@@ -82,7 +82,7 @@ extension DocumentModel {
       proposals(skipping: goingThrough?.decided ?? []).map { ($0.place, $0.value) }, uniquingKeysWith: { a, _ in a })
     let inHand = proposalInHand
     return packet.pages.flatMap { page -> [NoteFact] in
-      let all = blanks(on: page.id)
+      let all = blanks(on: page)
       var asked: Set<String> = []
       return all.compactMap { blank in
         let place = BlankPlace(page: page.id, blank: blank.id)

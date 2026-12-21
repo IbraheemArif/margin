@@ -25,8 +25,26 @@ extension DocumentModel {
     desk?.takeKeyboard()
   }
 
+  /// What is typed into a field of the panel. The pages show it once typing pauses, since every change goes through
+  /// all of them.
+  func typeLabels(_ choices: LabelChoices) {
+    guard labels != nil else { return }
+    labelsWait = true
+    defer { labelsWait = false }
+    labels = choices
+  }
+
   /// Shows what is chosen on the pages. Called whenever it changes.
   func showLabels() {
+    showingLabels?.cancel()
+    showingLabels = nil
+    if labelsWait {
+      showingLabels = Task { [weak self] in
+        try? await Task.sleep(for: .milliseconds(150))
+        if !Task.isCancelled { self?.showLabels() }
+      }
+      return
+    }
     if let labels, labels.matchesPage, matched(labels) != labels { return self.labels = matched(labels) }
     packet.trial = labels.map(tried)
     showChange(moves: false)
@@ -79,6 +97,15 @@ extension DocumentModel {
     labels = nil
     change { $0.setLabels(new, named: kind == .numbers ? "Remove Page Numbers" : "Remove Watermark") }
     desk?.takeKeyboard()
+  }
+
+  /// Pages as they are with the numbers and the watermark that were added, and never with those that are only tried:
+  /// for pages that leave the window while the panel is open.
+  func pagesAsAdded(_ ids: [Page.ID]) -> [Page] {
+    var added = packet
+    added.trial = nil
+    let pages = Dictionary(uniqueKeysWithValues: added.pages.map { ($0.id, $0) })
+    return ids.compactMap { pages[$0] }
   }
 
   /// The labels of the pages with what is chosen in the place of the one kind.

@@ -179,6 +179,10 @@ public final class DocumentModel {
   @ObservationIgnored var comparedLooks: [Page.ID: Page.Look] = [:]
   /// Page numbers or a watermark, while someone decides how they look. The pages show it all the while.
   var labels: LabelChoices? { didSet { if labels != oldValue { showLabels() } } }
+  /// What was typed into the panel, shown on the pages once typing pauses.
+  @ObservationIgnored var showingLabels: Task<Void, Never>?
+  /// Set while what is typed is taken.
+  @ObservationIgnored var labelsWait = false
   /// Printed words that were made editable, until typing ends.
   @ObservationIgnored var rewriting: Rewriting?
   /// How many pages lie side by side.

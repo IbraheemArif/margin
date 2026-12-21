@@ -806,7 +806,7 @@ extension WindowTests {
       carrier.windowUnder = {
         window.frame.contains($0) ? window.windowNumber : window.windowNumber + 1
       }
-      carrier.onHandOver = { handedOver.append($0) }
+      carrier.onHandOver = { handedOver.append($0.map(\.id)) }
       // Out over the paper and back: it lands in the gap where it is let go.
       let ids = desk.pages.map(\.id)
       let way =

@@ -278,6 +278,11 @@ struct MarginPart: View {
         model.labels ?? LabelChoices(.numbers)
       } set: {
         if model.labels != nil { model.labels = $0 }
+      },
+      typed: Binding {
+        model.labels ?? LabelChoices(.numbers)
+      } set: {
+        model.typeLabels($0)
       }, count: model.labelledPages, hasLeftOut: !model.heldPages.isEmpty, isChange: model.labelsAreThere,
       onAdd: { model.putLabels() }, onRemove: { model.removeLabels() }, onCancel: { model.cancelLabels() }
     )

@@ -95,6 +95,7 @@ public struct LabelChoices: Equatable, Sendable, Codable {
 /// pages show it all the while, and nothing is put on them before the button at the foot is pressed.
 public struct LabelsPanel: View {
   @Binding private var choices: LabelChoices
+  @Binding private var typed: LabelChoices
   private let count: Int
   private let hasLeftOut: Bool
   private let isChange: Bool
@@ -105,15 +106,17 @@ public struct LabelsPanel: View {
   @Environment(\.marginWidth) private var marginWidth
 
   /// - Parameters:
+  ///   - typed: The same, for what is typed into its fields. The pages may show that once typing pauses.
   ///   - count: How many pages it will be on.
   ///   - hasLeftOut: Some pages are left out, and they may count or not.
   ///   - isChange: They are on the pages already, and can be removed.
   public init(
-    choices: Binding<LabelChoices>, count: Int, hasLeftOut: Bool = false,
+    choices: Binding<LabelChoices>, typed: Binding<LabelChoices>? = nil, count: Int, hasLeftOut: Bool = false,
     isChange: Bool = false, onAdd: @escaping () -> Void, onRemove: @escaping () -> Void,
     onCancel: @escaping () -> Void
   ) {
     _choices = choices
+    _typed = typed ?? choices
     self.count = count
     self.hasLeftOut = hasLeftOut
     self.isChange = isChange
@@ -199,7 +202,7 @@ public struct LabelsPanel: View {
       }
     }
     Row(words.wordsName) {
-      Field(name: words.wordsName, text: $choices.words, onSubmit: add)
+      Field(name: words.wordsName, text: $typed.words, onSubmit: add)
     }
     Text(words.wordsHint)
       .font(.system(size: 11.5 * theme.textScale))
@@ -212,7 +215,7 @@ public struct LabelsPanel: View {
   @ViewBuilder private var watermarkWords: some View {
     let words = Words.current.labels
     Row(words.wordsName) {
-      Field(name: words.wordsName, text: $choices.words, onSubmit: add)
+      Field(name: words.wordsName, text: $typed.words, onSubmit: add)
     }
     Row(words.angle) {
       Choice(name: words.angle, title: choices.isAcross ? words.across : words.straight) {
@@ -265,15 +268,15 @@ public struct LabelsPanel: View {
     if choices.pages == .range {
       Row(words.from) {
         HStack(spacing: 6) {
-          NumberField(name: words.from, number: $choices.from)
+          NumberField(name: words.from, number: $typed.from)
           Text(words.to).font(theme.font(.body)).foregroundStyle(theme.margin.soft.color)
-          NumberField(name: words.toName, number: $choices.to, hint: words.end)
+          NumberField(name: words.toName, number: $typed.to, hint: words.end)
         }
       }
     }
     if isNumbers {
       Row(words.start) {
-        NumberField(name: words.start, number: $choices.start, hint: words.automatic)
+        NumberField(name: words.start, number: $typed.start, hint: words.automatic)
       }
     }
     if hasLeftOut {
