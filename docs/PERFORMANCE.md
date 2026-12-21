@@ -40,6 +40,7 @@ What was wrong:
 - **Undo steps with thousands of changes.** Each change in a step looked at every change before it, and for each of those at every page. A step keeps the newest last now, knows what its changes are about, and looks only at those that can have changed.
 - **A copy that can't be made** was refused only after the words of all pages had been read for it.
 - **Small pictures of pages much taller than wide** were as tall as the page asked for. They are at most four times as tall as wide now.
+- **The form of 2,000 fields seemed to have no blanks.** The app found all of them; the test read its form with the stand-in that only knows the samples, and asked before the pages were read. It uses the app's reader now and waits for it.
 
 
 ## Measured after the fixes
@@ -114,16 +115,16 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | One page of 5 by 5 metres | Opens, sharp in 10 ms, an ordinary copy in 1.5 s |
 | Pages from 1 by 1 point to 14,400 by 72, turned by the file | Open and copy |
 | 2,000 fields on 40 pages, 10,000 comments on one page, 50,000 in a file, 1,000 links and contents 200 deep | Open in 0.1 s and copy. The page with 10,000 comments is sharp after 235 ms |
+| The form of 2,000 fields with Fill | All 2,000 are blanks, read in 8.7 s, held 59 ms. Going to the last one 408 ms, held 143 ms; a letter typed there middle 48 ms |
 
 ## Still slow or limited
 
 - **Each change looks at every page.** After every change the packet makes its list of the pages that are sent again, and the margin, the bar and the head of the margin each go through all pages, a few times a frame. With 5,000 pages that is most of a frame while gliding, 213 ms for each step of moving a box, and 124 s for blacking out 15,000 places at once, all of it on the main thread. Each step should be told what changed, and what is worked out from all pages kept until then. That is the next thing to do.
 - **Small pictures of every page are kept,** 175 KB each: 875 MB for 5,000 pages and 1.75 GB for 10,000. Keeping only those near what is seen, or fewer pixels in long documents, would change how the strip looks while it scrolls. That is a choice of design.
-- **Find stops at 2,000 places** and doesn't say so, so in a long document the word may be on later pages too. Whether it should say so or find more is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
+- **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
 - **Opening a long piece of work held the window for 1.2 s** with 54,500 marks, and a copy of 20 pages with something blacked out held it for 1.2 s in a document of 5,000 pages. Where was not looked into.
 - **Pick pages** held the window for 305 ms with 5,000 pages, while the grid of all of them was made.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
 - **A picture that can't be read** stops a copy of its page. That is safe, but the person can only hold the page back.
-- **The made-up form of 2,000 fields showed no blanks** when Fill was taken. Either the test asked too early or the fields of that file aren't taken for blanks. It needs a look.
 - **Memory after closing.** After a long document was closed the process held up to a few hundred MB more than before it was opened, although nothing of the document was left, and opening and closing it again didn't add to it.
 - **A frame of 0.5 to 2 s** came now and then while gliding past a page of 72 by 14,400 points with the small pages open, and not without them. It could not be told apart from the other work on the Mac, and needs a run on a quiet Mac with Instruments.

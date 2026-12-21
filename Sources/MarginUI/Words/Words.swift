@@ -290,6 +290,8 @@ public struct Words: Sendable {
     public var count: @Sendable (_ current: Int, _ total: Int) -> String
     /// While there are still pages to read.
     public var countSoFar: @Sendable (_ current: Int, _ total: Int) -> String
+    /// When the search stopped at its most.
+    public var countMore: @Sendable (_ current: Int, _ total: Int) -> String
     public var nothingFound: String
     public var looking: String
     public var zoom: String

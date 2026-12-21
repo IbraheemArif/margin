@@ -50,6 +50,8 @@ public struct FoundWords: Equatable, Sendable {
   public var unread: [Page.ID] = []
   /// Pages whose words were read from a picture, so that some may be missing.
   public var scans: [Page.ID] = []
+  /// Whether the search stopped at its most and there is more.
+  public var hasMore = false
 
   public init() {}
 }

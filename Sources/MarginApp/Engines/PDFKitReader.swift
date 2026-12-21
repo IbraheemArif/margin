@@ -81,7 +81,8 @@ public struct PDFKitReader: PageReading {
     guard let search = WordSearch(text) else { return found }
     for page in pages {
       try Task.checkCancellation()
-      let left = Self.mostFound - found.places.count
+      // One more than is kept, to know whether there is more.
+      let left = Self.mostFound + 1 - found.places.count
       if ScanWords.shared.isScan(page) {
         // Reading takes a while, so the caller decides when that is done.
         if let words = ScanWords.shared.known(page) {
@@ -118,6 +119,10 @@ public struct PDFKitReader: PageReading {
       } else {
         found.unread.append(page.id)
       }
+    }
+    if found.places.count > Self.mostFound {
+      found.places.removeLast(found.places.count - Self.mostFound)
+      found.hasMore = true
     }
     return found
   }

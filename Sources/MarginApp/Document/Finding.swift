@@ -242,6 +242,7 @@ extension DocumentModel {
   private func showFound(_ index: Int) {
     let count = foundPlaces.count
     find.result = count == 0 ? .nothing : .found(current: index + 1, total: count)
+    find.hasMore = foundPrinted.hasMore
   }
 
   private func revealFound() {

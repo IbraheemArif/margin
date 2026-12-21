@@ -16,6 +16,7 @@ extension Words {
       closeFind: "Close find",
       count: { "\($0) of \($1)" },
       countSoFar: { "\($0) of \($1) so far" },
+      countMore: { "\($0) of more than \($1)" },
       nothingFound: "Not found",
       looking: "Looking",
       zoom: "Zoom",

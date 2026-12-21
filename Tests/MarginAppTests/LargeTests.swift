@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import Foundation
 import MarginCore
+import MarginUI
 import Testing
 
 @testable import MarginApp
@@ -94,6 +95,32 @@ extension WindowTests {
       guard case .lastLook(.ready) = desk.model.sheet else {
         return #expect(Bool(false), "\(String(describing: desk.model.sheet))")
       }
+    }
+  }
+}
+
+extension LargeTests {
+  @Test("Find stops at two thousand places, and says when there are more")
+  func findSaysThereIsMore() async throws {
+    for (times, hasMore) in [(2_000, false), (2_001, true)] {
+      let file = try SourceFile(contents: StrangeFiles.repeated(times), from: URL(filePath: "/premises.pdf"))
+      let found = try await PDFKitReader().search(for: "premises", in: Packet(file).pages)
+      #expect(found.places.count == 2_000 && found.hasMore == hasMore, "\(times): \(found.places.count)")
+    }
+    #expect(Words.current.bar.countMore(3, 2_000) == "3 of more than 2000")
+  }
+}
+
+extension WindowTests {
+  @Test("The find field says when there are more places than it found")
+  func findFieldSaysThereIsMore() async throws {
+    try await Desk.work(.nothing) { desk in
+      let file = try desk.files.add(StrangeFiles.repeated(2_400), named: "Premises.pdf")
+      try #require(desk.hand.open(file))
+      desk.model.setFind(FindState(isOpen: true))
+      desk.model.setFind(FindState(isOpen: true, text: "premises"))
+      #expect(desk.hand.wait(20) { if case .found = desk.model.find.result { true } else { false } })
+      #expect(desk.model.find.result == .found(current: 1, total: 2_000) && desk.model.find.hasMore)
     }
   }
 }

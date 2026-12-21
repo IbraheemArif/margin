@@ -288,6 +288,27 @@ enum StrangeFiles {
     return raw
   }
 
+  /// Pages with "premises" `times` times in all, four hundred on each.
+  static func repeated(_ times: Int) -> Data {
+    var raw = RawFile()
+    let font = raw.add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    let parent = raw.reserve()
+    let count = (times + 399) / 400
+    let pages = (0..<count).map { index in
+      let lines = stride(from: 0, to: min(400, times - index * 400), by: 10).map { first in
+        let words = Array(repeating: "premises", count: min(10, times - index * 400 - first)).joined(separator: " ")
+        return "1 0 0 1 72 \(740 - first / 10 * 16) Tm (\(words)) Tj"
+      }
+      let content = raw.add(RawFile.stream("BT /F1 10 Tf \(lines.joined(separator: " ")) ET"))
+      return raw.add(
+        "<< /Type /Page /Parent \(parent) 0 R /MediaBox [0 0 612 792] /Contents \(content) 0 R /Resources << /Font << /F1 \(font) 0 R >> >> >>"
+      )
+    }
+    raw.set(parent, "<< /Type /Pages /Kids [\(pages.map { "\($0) 0 R" }.joined(separator: " "))] /Count \(count) >>")
+    raw.root = raw.add("<< /Type /Catalog /Pages \(parent) 0 R >>")
+    return raw.data
+  }
+
   /// A drawing that draws itself, so drawing it never ends unless something stops it.
   private static func selfCalling() -> Data {
     one(

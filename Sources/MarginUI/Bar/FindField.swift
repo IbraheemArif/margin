@@ -15,6 +15,8 @@ public struct FindState: Equatable, Sendable {
   public var result: Result
   /// How much is read, from 0 to 1, while pages have to be read from their pictures.
   public var progress: Double?
+  /// The search stopped at its most, and there is more than was found.
+  public var hasMore = false
 
   public init(isOpen: Bool = false, text: String = "", result: Result = .idle) {
     self.isOpen = isOpen
@@ -118,7 +120,9 @@ public struct FindField: View {
       case .looking: words.looking
       case .nothing: words.nothingFound
       case .found(let current, let total):
-        find.progress == nil ? words.count(current, total) : words.countSoFar(current, total)
+        find.hasMore
+          ? words.countMore(current, total)
+          : find.progress == nil ? words.count(current, total) : words.countSoFar(current, total)
       }
     if let text {
       Text(text)
