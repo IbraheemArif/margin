@@ -1,78 +1,136 @@
-# margin.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/art/wordmark-light.svg">
+    <img src="docs/art/wordmark.svg" alt="margin." width="280">
+  </picture>
+</p>
 
-A native PDF editor for Mac. Read and mark up anything, fill in and sign a form, black something out for good, and choose which pages to send.
+<p align="center">
+  <b>A native PDF editor for Mac.</b><br>
+  Mark it up, fill it in, sign it and send it.<br>
+  Whatever you would rather keep stays in the margin.
+</p>
 
-I needed this tool myself, and I hope it helps other people too. It is free, it runs on your Mac, and it never uploads your files: macOS doesn't let it use the network. All it may do is read and write the files you choose, and print.
+<p align="center">
+  <a href="https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg"><img alt="Download for Mac" src="https://img.shields.io/badge/Download_for_Mac-free-1C302C?style=for-the-badge"></a>
+</p>
 
-> **This is an early version.** It does whole jobs from start to finish, but it has only been tried on made-up documents, and nobody independent has reviewed it. Please don't rely on it yet to remove sensitive information from a real document.
+<p align="center">
+  <img alt="macOS 14 or later" src="https://img.shields.io/badge/macOS-14_or_later-3D5A52?style=flat-square">
+  <img alt="Apple silicon and Intel" src="https://img.shields.io/badge/Apple_silicon_and_Intel-3D5A52?style=flat-square">
+  <img alt="Notarized by Apple" src="https://img.shields.io/badge/notarized_by_Apple-3D5A52?style=flat-square">
+  <a href="LICENSE"><img alt="Licence GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-3D5A52?style=flat-square"></a>
+</p>
 
-![The margin. window with a rental agreement open](docs/window.png)
+<p align="center">
+  <a href="https://getmargin.ca">Website</a> &nbsp;·&nbsp;
+  <a href="https://github.com/IbraheemArif/margin/releases">What's new</a> &nbsp;·&nbsp;
+  <a href="ROADMAP.md">Roadmap</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Help make it</a>
+</p>
+
+![The margin. window: a rental agreement with a circled date, two blacked-out details, and the margin saying that one signature is still missing](docs/window.png)
+
+> [!IMPORTANT]
+> **This is an early version.** It does whole jobs from start to finish, but it has only been tried on made-up documents, and nobody independent has reviewed it yet. Please don't rely on it yet to remove sensitive information from a real document.
+
+## Why margin.
+
+| Stays on your Mac | Leaves nothing behind | Free and open |
+| :-- | :-- | :-- |
+| No account and no upload. macOS doesn't even let it use the internet. | Blacked-out words are gone from the copy, not just covered. Every copy is read back to you first. | Use it, read it, change it. Anyone can check how it treats a private page. |
 
 ## What it does
 
-**For every PDF**
+#### Every PDF
 
-- **Every tool is in sight, with its name**, in a toolbar over the page. Nothing has to be looked for.
-- **Read** it as one long sheet, one page at a time, as a grid of all pages, or on dark paper at night. Contents, bookmarks and links work, and a magnifier is there for small print.
-- **Write in the margin.** Select words and write a note beside them. Your highlights and notes are listed there with the words themselves, and so are comments that other people left in the file.
-- **Find** words, and see every place in a list. Scans are read too, on your Mac, so you can search, select and copy from them. A crooked one is straightened with one click.
-- **Draw and type** on the page: pens, a highlighter that takes whole words, lines, arrows, shapes, stamps, page numbers and a watermark. What you type takes the font, size and ink of the print around it.
-- **Change printed words.** Press *Edit text*, click the line, and type. The old words are gone from the copy.
-- **Pages.** Turn, leave out or delete one with the signs on its preview, drag it to another place, crop it, or add pages from other PDFs and from photos. A page that is left out stays in your document, but isn't in the copy you send. Join files, or split one by chapter, by size or every few pages.
-- **Pick pages** for a PDF of their own: click the ones you want, or type *1-3, 7-9*, and save or send them. Then pick others for somebody else.
-- **Compare** two versions, with what changed listed in the margin. **Copy a table** as a table.
+| | |
+| :-- | :-- |
+| **Read** | One long sheet, page by page, or all pages at once. Dark paper, contents, links and a magnifier. |
+| **Notes** | Write beside the words. Highlights, notes and other people's comments in one list. |
+| **Find** | Every place in a list. Scans are read on your Mac, and crooked ones straightened. |
+| **Draw and type** | Pens, shapes, stamps, page numbers and a watermark. What you type matches the print around it. |
+| **Edit text** | Click a printed line and type. The old words are gone from the copy. |
+| **Pages** | Turn, move, crop, leave out, add from PDFs and photos. Join, split and compare files. |
+| **Pick pages** | Click the ones you want, or type *1-3, 7-9*, for a PDF of their own. |
 
-**For forms**
+#### Forms
 
-- It finds the blanks that are printed on the page, also where the PDF has no fields, and names them from the words beside them. Tab goes to what waits next, and one letter goes in each square where there are squares.
-- **Go through**, at the top of the margin, takes you from one blank your saved details fit to the next and shows them there. Return uses them, Delete leaves the blank empty. Nothing is saved unless you choose to.
-- **Sign** by drawing your name once. After that, a click on a line puts it there. **Date** does the same with today's date, written the way the form asks for it.
+| | |
+| :-- | :-- |
+| **Fill in** | Finds the blanks printed on the page, also where the PDF has no fields. One letter per square. |
+| **Go through** | Shows your saved details in each blank they fit. Return uses them, Delete leaves it empty. |
+| **Sign and date** | Draw your name once. After that, one click puts it on a line. |
 
-**Before anything leaves**
+#### Before anything leaves
 
-- **Black out** words or areas. **Find private** looks for names, numbers and addresses on all pages and lists each one beside the page before it covers them together. What was underneath is gone from the copy.
-- **One last look.** Before a copy can be sent, saved or printed, it is opened again and read back to you, beside the pages that go out.
-- **One folder for finished PDFs**, if you like. The first time you save a copy you are asked, and from then on **Save in margin** puts it there with one press, and never in the place of another file. *Save as…* asks for the name and the place.
-- The copy can be made smaller, locked with a password, or saved as pictures. Your original is never changed.
+| | |
+| :-- | :-- |
+| **Black out** | Words or areas. *Find private* lists names, numbers and addresses before it covers them. |
+| **One last look** | Every copy is opened again and read back to you, beside the pages that go out. |
+| **Finished PDFs** | One folder and one press. Nothing is ever replaced. Smaller, locked or as pictures, if you like. |
 
-**Your work is saved** by itself, encrypted on this Mac and apart from your PDFs. *Saved* beside the name says so, and when. Quit whenever you like: the next time, everything is where it was, also if the file was renamed or moved. Open a PDF you have worked on, and you choose between going on with that and **starting fresh**. Either way nothing is lost: *Saved* leads back to the other one. **Forget** really deletes it. Undo has no limit, and nearly everything can be done with the keyboard and with VoiceOver.
+**Your work saves itself**, encrypted on this Mac and apart from your PDFs, which are never changed. Undo has no limit, and nearly everything works with the keyboard and VoiceOver.
 
-## What isn't there yet
+## Install
 
-- A page with something blacked out on it can't keep the rest of its text as it was. Such a copy is made of pictures, with the words that can still be seen added again.
-- Photos that were taken at an angle are turned straight, but not flattened.
-- Translating, and signing by holding paper up to the camera.
+1. [Download `Margin.dmg`](https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg) (about 12 MB).
+2. Open it and drag **margin.** to Applications.
 
-## Build it
+It needs macOS 14 or later, on an Apple silicon or Intel Mac. Each release lists the checksum of its disk image.
 
-You need Xcode 26. The app is made for macOS 14 or newer, but so far it has only been run on macOS 26.
+## Not there yet
+
+- A page with something blacked out is sent as a picture, with its visible words added back for searching.
+- Photos taken at an angle are turned straight, but not flattened.
+- Translating, and signing on paper in front of the camera. See the [roadmap](ROADMAP.md).
+
+## More about it
+
+<details>
+<summary><b>How a copy is made</b></summary>
+
+<br>
+
+Your original is never changed. Your work is saved by itself, so Command-S makes a copy, and so does **Send a copy**. A copy is a new PDF, drawn from scratch with only the pages you kept.
+
+- Text in it can still be searched and selected.
+- Links, bookmarks, comments, attachments, the title and the author are not copied across. Filled-in forms become part of the page. A digital signature and a password don't go along either. If your PDF has any of this, the last look names it, except for the title and author.
+- Things hidden on the pages you keep do stay, such as text under a drawn shape or the location inside a photo. A font that a removed page shared with a kept one may still show which letters it used.
+
+[SECURITY.md](SECURITY.md) has the whole list.
+
+</details>
+
+<details>
+<summary><b>How blacking out works</b></summary>
+
+<br>
+
+Drawing a black box over text in a PDF normally leaves the text in the file. When something is blacked out, margin. makes every page of the copy into a picture, writes the black into it, and only then does anything else with it.
+
+- Print is kept at 300 dpi, photos and scans at 200.
+- The original text, links, forms, attachments and metadata are not copied across.
+- So that the copy can still be searched, your Mac reads the finished pictures and adds the words it finds. It never sees what is under the black.
+- Up to 300 pages can be sent this way at a time, and up to 10,000 in an ordinary copy. A page that would get less than 144 dpi is refused: about 31 by 31 inches.
+
+</details>
+
+<details>
+<summary><b>Build it, and check it yourself</b></summary>
+
+<br>
+
+You need Xcode 26. The app is made for macOS 14 or newer.
 
 ```sh
 Scripts/build-app.sh
 open Margin.app
 ```
 
-The build is signed only for your own Mac. Your work is locked with a key in your Keychain, and to macOS every such build is another app: after a new one it asks for your login password before it hands over the key. Set `SIGNING_IDENTITY` to a certificate of your own to avoid that.
+The build is signed only for your own Mac. Your work is locked with a key in your Keychain, and to macOS every such build is another app, so after a new one it asks for your login password. Set `SIGNING_IDENTITY` to a certificate of your own to avoid that.
 
-## How a copy is made
-
-Your original is never changed. Your work on it is saved by itself, so Command-S makes a copy, and so does **Send a copy**. A copy is a new PDF, drawn from scratch with only the pages you kept.
-
-Text in it can still be searched and selected. Links, bookmarks, comments, attachments and the document's title and author are not copied across, and filled-in forms become part of the page. A digital signature and a password don't go along either. If your PDF has any of this, the last look names it, except for the title and author.
-
-Things hidden on the pages you keep do stay, such as text under a drawn shape or the location inside a photo. One trace of a removed page can stay too: a font it shared with a kept page may still show which letters it used. [SECURITY.md](SECURITY.md) has the whole list.
-
-## How blacking out works
-
-Drawing a black box over text in a PDF normally leaves the text in the file. When something is blacked out, margin. makes every page of the copy into a picture, writes the black into it, and only then does anything else with it. Print is kept at 300 dpi, photos and scans at 200. The original text, links, forms, attachments and metadata are not copied across.
-
-So that the copy can still be searched, your Mac reads the finished pictures and adds the words it finds. It never sees what is under the black.
-
-Up to 300 pages can be sent this way at a time, and up to 10,000 in an ordinary copy. Very large pages get fewer dots, and a page that would need less than 144 dpi is refused: about 31 by 31 inches.
-
-## Check it yourself
-
-`Samples/` has a made-up three-page document with a marker hidden in four places: visible text, invisible text, metadata and an attachment. This exports it with the same code the window uses, then has two other PDF libraries look for the marker in the copies. You need Python 3.11 or newer.
+`Samples/` has a made-up document with a marker hidden in four places: visible text, invisible text, metadata and an attachment. This exports it with the same code the window uses, then has two other PDF libraries look for the marker in the copies. It needs Python 3.11 or newer.
 
 ```sh
 Scripts/check-export.sh
@@ -80,22 +138,28 @@ Scripts/check-export.sh
 
 `swift test` runs the app's own tests. Some of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen. `swift run desk-check jobs` shows two whole jobs done that way, step by step.
 
-## Files
+</details>
 
-| File | What it is |
-| --- | --- |
+<details>
+<summary><b>Where things are</b></summary>
+
+<br>
+
+| Folder | What it is |
+| :-- | :-- |
 | `Sources/MarginCore` | Pages, marks, undo and exporting |
 | `Sources/MarginUI` | The views, which know nothing about PDFs |
 | `Sources/MarginApp` | The app: windows, the desk the pages lie on, tools and menus |
 | `Sources/PrivateStore` | Keeps your work, details and signatures, encrypted |
-| `Sources/Margin` | Starts it |
 | `Tests` | Tests for all of them |
-| `Scripts/build-app.sh` | Builds, signs and checks `Margin.app` |
-| `Scripts/check-export.sh` | Checks exported copies for anything left behind |
-| `Scripts/make_sample.py` | Makes the sample document |
+| `Scripts` | Building, checking exports, making releases |
 
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [docs/storage](docs/storage/README.md) how your work is saved, [docs/DESIGN.md](docs/DESIGN.md) how it should look, [CONTRIBUTING.md](CONTRIBUTING.md) how to help, and [ROADMAP.md](ROADMAP.md) what comes next.
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [storage](docs/storage/README.md) how your work is saved, [DESIGN.md](docs/DESIGN.md) how it should look, and [PERFORMANCE.md](docs/PERFORMANCE.md) what large documents cost.
+
+</details>
 
 ## Licence
 
-[GPL-3.0-or-later](LICENSE): use it, change it and share it, and keep what you share open too. The font Margin Display has a licence of its own, the [SIL Open Font License](Sources/MarginUI/Fonts/MarginDisplay-OFL.txt). The name and icon are separate, see [TRADEMARKS.md](TRADEMARKS.md).
+[GPL-3.0-or-later](LICENSE): use it, change it and share it, and keep what you share open too. The font Margin Display has its own licence, the [SIL Open Font License](Sources/MarginUI/Fonts/MarginDisplay-OFL.txt). The name and icon are separate, see [TRADEMARKS.md](TRADEMARKS.md).
+
+<sub>I needed this tool myself, and I hope it helps other people too.</sub>
