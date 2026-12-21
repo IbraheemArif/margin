@@ -145,7 +145,16 @@ extension DocumentModel {
 
   // MARK: What is in them
 
-  func page(_ id: Page.ID) -> Page? { packet.pages.first { $0.id == id } }
+  /// A page that is sent. It is looked up and not searched for, because the margin asks for each page and each blank, and
+  /// with thousands of pages searching held the window for seconds.
+  func page(_ id: Page.ID) -> Page? {
+    let pages = packet.pages
+    if let index = pageIndex[id], pages.indices.contains(index), pages[index].id == id { return pages[index] }
+    guard let index = pages.firstIndex(where: { $0.id == id }) else { return nil }
+    // The pages are others now, or in another order.
+    pageIndex = Dictionary(pages.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+    return pages[index]
+  }
 
   /// The answer in a blank, if something was filled in.
   public func answer(in place: BlankPlace) -> Mark? {

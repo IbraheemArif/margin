@@ -79,7 +79,9 @@ extension DocumentModel {
   private var hasSomethingToFill: Bool {
     activeBlank != nil || isWalking
       || packet.pages.contains { page in
-        blanks(on: page).contains { waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
+        // It is asked with each frame, and most pages of a long document have none.
+        (blanks[page.id]?.isEmpty == false || blankChanges.added[page.id]?.isEmpty == false)
+          && blanks(on: page).contains { waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
       }
   }
 

@@ -82,6 +82,7 @@ final class PagePainter: Sendable {
 
   /// A small picture of a page, without its marks.
   static func picture(of page: Page, width: Int) -> CGImage? {
+    let width = pictureWidth(of: page.size, width)
     let height = max(Int((CGFloat(width) * page.size.height / page.size.width).rounded()), 1)
     guard
       let context = CGContext(
@@ -94,6 +95,14 @@ final class PagePainter: Sendable {
     context.interpolationQuality = .high
     draw(page, in: context, pixels: (width, height))
     return context.makeImage()
+  }
+
+  /// How wide the small picture of a page is when it is asked for at `width`. One of a page far taller than wide, such
+  /// as a receipt or a scroll, has fewer pixels across, so that it is at most four times as tall: otherwise it would take
+  /// a hundred megabytes, and more than the screen can show at once.
+  static func pictureWidth(of size: CGSize, _ width: Int) -> Int {
+    let narrowest = CGFloat(width) * 4 * size.width / max(size.height, 1)
+    return max(min(width, Int(narrowest.rounded(.down))), 1)
   }
 
   static let colours = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()

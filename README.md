@@ -68,7 +68,7 @@ Drawing a black box over text in a PDF normally leaves the text in the file. Whe
 
 So that the copy can still be searched, your Mac reads the finished pictures and adds the words it finds. It never sees what is under the black.
 
-Up to 300 pages can be sent this way at a time, and up to 500 in an ordinary copy. Very large pages get fewer dots, and a page that would need less than 144 dpi is refused: about 31 by 31 inches.
+Up to 300 pages can be sent this way at a time, and up to 10,000 in an ordinary copy. Very large pages get fewer dots, and a page that would need less than 144 dpi is refused: about 31 by 31 inches.
 
 ## Check it yourself
 

@@ -1,0 +1,99 @@
+import AppKit
+import DeskKit
+import Foundation
+import MarginCore
+import Testing
+
+@testable import MarginApp
+
+// Quick guards against what the stress tests found once. The stress tests themselves only run when
+// asked: see `Stress`.
+
+@MainActor
+struct LargeTests {
+  /// One page of a point by four hundred, as some files have for a strip of paper or a receipt.
+  private static func page(_ size: CGSize) throws -> Page {
+    let data = NSMutableData()
+    var box = CGRect(origin: .zero, size: size)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    context.fill(CGRect(x: 0, y: 0, width: size.width / 2, height: size.height / 2))
+    context.endPDFPage()
+    context.closePDF()
+    let file = try SourceFile(contents: data as Data, from: URL(filePath: "/strip.pdf"))
+    return try #require(Packet(file).pages.first)
+  }
+
+  @Test("The small picture of a page far taller than wide is at most four times as tall as wide")
+  func tallPicture() throws {
+    for size in [CGSize(width: 1, height: 400), CGSize(width: 72, height: 14_400), CGSize(width: 200, height: 2_000)] {
+      let picture = try #require(PagePainter.picture(of: try Self.page(size), width: 184))
+      #expect(picture.height <= 4 * 184, "\(size)")
+      #expect(picture.width == PagePainter.pictureWidth(of: size, 184), "\(size)")
+    }
+    let usual = try #require(PagePainter.picture(of: try Self.page(CGSize(width: 612, height: 792)), width: 184))
+    #expect(usual.width == 184 && usual.height == 238)
+  }
+
+  @Test("A book of five thousand pages opens, and its work is kept and comes back")
+  func longBook() throws {
+    let file = try SourceFile(contents: StrangeFiles.rawPages(5_000).data, from: URL(filePath: "/book.pdf"))
+    var packet = Packet(file)
+    #expect(packet.pages.count == 5_000)
+    try packet.add(.box(CGRect(x: 10, y: 10, width: 50, height: 20)), to: packet.pages[4_999].id)
+    let back = try Packet(restoring: packet.savedWork, files: [file])
+    #expect(back.pages.count == 5_000 && back.pages[4_999].marks.count == 1)
+  }
+}
+
+extension WindowTests {
+  @Test(
+    "In a document of thousands of pages and comments the margin is worked out in a moment, so that scrolling doesn't wait"
+  )
+  func marginOfALongDocument() async throws {
+    try await Desk.work(.nothing) { desk in
+      let file = try desk.files.add(StrangeFiles.comments(pages: 5_000, each: 1), named: "Book.pdf")
+      try #require(desk.hand.open(file))
+      let clock = ContinuousClock()
+      let head = clock.measure { _ = desk.model.head }
+      let notes = clock.measure { _ = desk.model.noteFacts }
+      #expect(head < .milliseconds(400), "\(head)")
+      #expect(notes < .milliseconds(400), "\(notes)")
+      // A comment on each page, in the margin beside them.
+      #expect(desk.hand.wait(20) { desk.desk.margin.notes.count == 5_000 })
+      let change = clock.measure { desk.desk.handChanged() }
+      #expect(change < .milliseconds(150), "\(change)")
+      // All of them picked for a new PDF, with the numbers and the name that say which.
+      desk.model.beginPicking()
+      desk.model.pickAll()
+      let numbers = clock.measure { #expect(desk.model.pickedNumbers == "1-5000") }
+      let name = clock.measure { _ = desk.model.nameOfPicked }
+      #expect(numbers < .milliseconds(400), "\(numbers)")
+      #expect(name < .milliseconds(400), "\(name)")
+    }
+  }
+}
+
+extension WindowTests {
+  @Test("A copy with something blacked out that would have too many pages says so at once, before any page is read")
+  func tooManyToBlackOutAtOnce() async throws {
+    try await Desk.work(.nothing) { desk in
+      let file = try desk.files.add(StrangeFiles.rawPages(Limits.blackoutPages + 1).data, named: "Long.pdf")
+      try #require(desk.hand.open(file))
+      desk.model.add(.blackout(CGRect(x: 70, y: 690, width: 100, height: 30)), to: desk.pages[0].id)
+      desk.model.send(aim: .save)
+      #expect(
+        desk.model.sheet
+          == .lastLook(.failed(message: Problem.tooManyPagesToBlackOut.localizedDescription, canRetry: false)))
+      desk.model.leaveSheet()
+      // Some of them can go.
+      desk.model.send(aim: .save, only: desk.pages.prefix(2).map(\.id))
+      #expect(desk.model.sheet == .lastLook(.working))
+      #expect(desk.hand.wait(60) { desk.model.sheet != .lastLook(.working) })
+      guard case .lastLook(.ready) = desk.model.sheet else {
+        return #expect(Bool(false), "\(String(describing: desk.model.sheet))")
+      }
+    }
+  }
+}

@@ -24,6 +24,12 @@ extension DocumentModel {
     let pages = outgoingPages
     let ids = Set(pages.map(\.id))
     let numbers = numbers(of: pages.map(\.id))
+    // What can't be made is said at once, and not after the words on thousands of pages were read.
+    if let problem = Export.problem(with: pages)?.counted(as: numbers) {
+      sending = nil
+      sheet = .lastLook(.failed(message: problem.localizedDescription, canRetry: Self.mayPass(problem)))
+      return
+    }
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
@@ -88,7 +94,7 @@ extension DocumentModel {
 
   /// - Parameter chosen: They may be pages that were left out. Nil for all that are sent.
   private func pages(only chosen: [Page.ID]?) -> [Page] {
-    guard let chosen else { return packet.pages }
+    guard let chosen = chosen.map(Set.init) else { return packet.pages }
     return packet.pagesInOrder.filter { chosen.contains($0.id) }
   }
 

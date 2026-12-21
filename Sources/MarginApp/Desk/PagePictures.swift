@@ -69,7 +69,9 @@ public final class PagePictures {
     for id in sheets.keys where !ids.contains(id) { sheets[id] = nil }
     // Those of a thick book would take more memory than they are worth.
     drawnWidth = pages.count > 250 ? min(width, Int(PagesSize.usual.thumb * 2)) : width
-    let missing = pages.enumerated().filter { (sheet(of: $0.element)?.width ?? 0) < drawnWidth }
+    let missing = pages.enumerated().filter { page in
+      (sheet(of: page.element)?.width ?? 0) < PagePainter.pictureWidth(of: page.element.size, drawnWidth)
+    }
     queue = missing.sorted { abs($0.offset - near) < abs($1.offset - near) }.map(\.element)
     mark(pages.filter { sheet(of: $0) != nil && marked[$0.id] != $0.drawn })
     if !queue.isEmpty, reader == nil { reader = Task { [weak self] in await self?.drawMissing() } }

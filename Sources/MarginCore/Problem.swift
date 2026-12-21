@@ -42,7 +42,7 @@ public enum Problem: LocalizedError, Equatable {
     case .restricted:
       "Whoever made this PDF doesn't allow it to be changed or copied, so it can't be edited here."
     case .tooManyPages:
-      "That is too many pages. The limit is \(Limits.pages) pages altogether."
+      "That is too many pages. The limit is \(Limits.pages.formatted()) pages altogether."
     case .unusablePage(let number):
       "Page \(number) is damaged or has a size that can't be used, so the file wasn't opened."
     case .unreadablePicture:

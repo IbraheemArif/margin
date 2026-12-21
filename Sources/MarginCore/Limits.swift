@@ -4,8 +4,9 @@ import CoreGraphics
 /// number here is a ceiling on what one can ask for.
 public enum Limits {
   public static let fileBytes = 500_000_000
-  /// Pages altogether, with the ones that were taken out.
-  public static let pages = 500
+  /// Pages altogether, with the ones that were taken out. Long manuals and minutes have a few thousand. Opening ten
+  /// thousand takes seconds, and the cost of each page is in docs/PERFORMANCE.md.
+  public static let pages = 10_000
   /// The PDF format's own ceiling for a page side, in points: 200 inches.
   public static let pageSide: CGFloat = 14_400
   public static let pageOffset: CGFloat = 1_000_000
@@ -46,7 +47,7 @@ public enum Limits {
 
   // MARK: Saved work
 
-  // Each page and each mark has its ceiling, and five hundred pages full of them would still keep
+  // Each page and each mark has its ceiling, and thousands of pages full of them would still keep
   // someone waiting for minutes. So there are some for a document as a whole: ten times what a very
   // thorough reader leaves behind, and what is restored in a few seconds.
   public static let savedWorkBytes = 200_000_000

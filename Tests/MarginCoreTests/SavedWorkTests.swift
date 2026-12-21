@@ -283,13 +283,17 @@ struct SavedWorkTests {
       }
       return SavedWork(sources: [.init(digest: file.digest, name: "long.pdf")], pages: pages)
     }
+    // On each page a little more than its share of the ceiling.
     let box = Mark.box(CGRect(x: 1, y: 1, width: 50, height: 50))
     let line = Mark(
-      .pen(Stroke((0..<20_000).map { CGPoint(x: Double($0 % 600), y: Double($0 % 7)) })))
+      .pen(
+        Stroke((0...Limits.savedPoints / Limits.pages).map { CGPoint(x: Double($0 % 600), y: Double($0 % 7)) })))
     let note = Mark(
       .text(
-        TextNote(String(repeating: "x ", count: 9_999), topLeft: CGPoint(x: 1, y: 100), width: 500)))
-    for marks in [Array(repeating: box, count: 401), [line], [note]] {
+        TextNote(
+          String(repeating: "x ", count: Limits.savedText / Limits.pages / 2 + 1), topLeft: CGPoint(x: 1, y: 100),
+          width: 500)))
+    for marks in [Array(repeating: box, count: Limits.savedMarks / Limits.pages + 1), [line], [note]] {
       #expect(throws: Problem.savedWorkTooLarge) {
         try Packet(restoring: work(marks), files: [file])
       }

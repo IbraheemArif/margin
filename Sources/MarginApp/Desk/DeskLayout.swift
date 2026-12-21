@@ -61,6 +61,8 @@ public struct DeskLayout: Equatable, Sendable {
   /// The part of the desk that each page has for itself, if one is shown at a time.
   private let stops: [ClosedRange<CGFloat>]
   public let size: CGSize
+  /// Where each page is among `sheets`. The margin asks for each of its notes, and there can be thousands of both.
+  private let places: [Page.ID: Int]
 
   /// The desk to be seen over the first page, where the margin begins as well.
   static let head: CGFloat = 24
@@ -138,6 +140,7 @@ public struct DeskLayout: Equatable, Sendable {
       top += height + between
     }
     self.sheets = sheets
+    places = Dictionary(sheets.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
     self.rows = rows
     self.stops = stops
     let end = stops.last?.upperBound ?? (rows.last?.upperBound ?? top) + Self.foot
@@ -178,7 +181,7 @@ public struct DeskLayout: Equatable, Sendable {
 
   // MARK: Finding pages
 
-  public func index(of id: Page.ID) -> Int? { sheets.firstIndex { $0.id == id } }
+  public func index(of id: Page.ID) -> Int? { places[id] }
 
   /// The pages that touch a band of the desk.
   public func pages(from top: CGFloat, to bottom: CGFloat) -> Range<Int> {

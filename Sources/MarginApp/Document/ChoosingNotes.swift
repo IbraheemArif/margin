@@ -6,7 +6,7 @@ import MarginUI
 
 extension DocumentModel {
   /// The blanks whose notes are chosen, in the order of the pages.
-  var chosenBlanks: [BlankPlace] { waitingPlaces.filter { chosenNotes.contains($0) } }
+  var chosenBlanks: [BlankPlace] { chosenNotes.isEmpty ? [] : waitingPlaces.filter { chosenNotes.contains($0) } }
 
   /// Everything that waits and has a note, from the first page to the last.
   private var waitingPlaces: [BlankPlace] {

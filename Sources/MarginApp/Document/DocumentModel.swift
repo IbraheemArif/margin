@@ -142,6 +142,8 @@ public final class DocumentModel {
   @ObservationIgnored let links = PageLinks()
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
+  /// Where each page that is sent was, the last time one was looked for. See `page(_:)`.
+  @ObservationIgnored var pageIndex: [Page.ID: Int] = [:]
   /// Someone picked up Fill in or Sign, or something was filled in before.
   @ObservationIgnored var blanksAreAsked = false
   /// Somebody wants to fill something in, and looking for the places takes longer than anyone would notice.

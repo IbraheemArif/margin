@@ -127,9 +127,12 @@ extension DocumentModel {
   /// What pages are called by in a copy of some of them: the numbers under them in the window. Those that were left out
   /// have one only where all pages are seen together.
   func numbers(of pages: [Page.ID]) -> [Int] {
-    let all = packet.pagesInOrder.map(\.id)
-    let isTogether = picking != nil || pages.contains { packet.index(of: $0) == nil }
-    let order = isTogether ? all : packet.pages.map(\.id)
-    return pages.compactMap { order.firstIndex(of: $0) }.map { $0 + 1 }
+    let sent = packet.pages.map(\.id)
+    let isSent = Set(sent)
+    let isTogether = picking != nil || pages.contains { !isSent.contains($0) }
+    let order = isTogether ? packet.pagesInOrder.map(\.id) : sent
+    // Looked up, because all of thousands of pages may be picked.
+    let numbers = Dictionary(order.enumerated().map { ($1, $0 + 1) }, uniquingKeysWith: { first, _ in first })
+    return pages.compactMap { numbers[$0] }
   }
 }

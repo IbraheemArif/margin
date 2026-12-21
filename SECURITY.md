@@ -117,7 +117,7 @@ The app can't protect you from other software on your Mac. Software that runs un
 
 ## Limits
 
-- Files up to 500 MB, and up to 500 pages altogether
+- Files up to 500 MB, and up to 10,000 pages altogether
 - Pages up to 200 inches on a side
 - Blacking out: up to 300 pages at a time. Pages are kept at 300 dpi, photos and scans at 200, and very large pages at less. A page that would need less than 144 dpi is refused: about 31 by 31 inches.
 - No files whose maker doesn't allow changes or copying. Locked files can be opened with their password, but not added to another document.
