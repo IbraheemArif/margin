@@ -31,7 +31,11 @@ private struct Tool {
     return String(decoding: data, as: UTF8.self)
   }
 
-  func kill() { Darwin.kill(process.processIdentifier, SIGKILL) }
+  /// Only while it runs: once it has ended, its number may already belong to another process.
+  func kill() {
+    guard process.isRunning, process.processIdentifier > 0 else { return }
+    Darwin.kill(process.processIdentifier, SIGKILL)
+  }
 }
 
 private struct Numbered: Codable, Sendable {

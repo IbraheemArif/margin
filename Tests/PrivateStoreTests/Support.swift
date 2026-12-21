@@ -155,7 +155,11 @@ struct Tool {
   /// Waits for its first words.
   func firstWords() -> String { String(decoding: output.fileHandleForReading.availableData, as: UTF8.self) }
 
-  func kill() { Darwin.kill(process.processIdentifier, SIGKILL) }
+  /// Only while it runs: once it has ended, its number may already belong to another process.
+  func kill() {
+    guard process.isRunning, process.processIdentifier > 0 else { return }
+    Darwin.kill(process.processIdentifier, SIGKILL)
+  }
 
   var wasKilled: Bool { process.terminationReason == .uncaughtSignal && process.terminationStatus == SIGKILL }
 }
