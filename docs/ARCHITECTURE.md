@@ -217,6 +217,8 @@ All of that is with the store at work. Earlier work with 20,000 marks on those 5
 
 These numbers end where the compositor begins. How it feels in front of a real screen can't be measured this way.
 
+What documents of thousands of pages, very large pages and broken files cost is in [PERFORMANCE.md](PERFORMANCE.md).
+
 ## Why it is done this way
 
 **Why not edit the PDF and save it?** The first version did. After removing a page, the copy still had that page's bookmarks and the document's title and author. Finding everything worth deleting in a PDF means knowing every place to look. Starting with an empty file doesn't.
