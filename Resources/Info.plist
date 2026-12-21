@@ -2,8 +2,34 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- The app's name, for people. Nothing else in the project spells it out. -->
 	<key>CFBundleDisplayName</key>
 	<string>margin.</string>
+	<key>CFBundleName</key>
+	<string>Margin</string>
+	<key>CFBundleIdentifier</key>
+	<string>io.github.ibraheemarif.margin</string>
+	<key>CFBundleExecutable</key>
+	<string>Margin</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.9.0</string>
+	<key>CFBundleVersion</key>
+	<string>2</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<!-- Where the project lives. "Report a Problem" adds /issues and opens it in the browser. -->
+	<key>MarginProjectAddress</key>
+	<string>https://github.com/IbraheemArif/margin</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -19,6 +45,7 @@
 			</array>
 		</dict>
 		<dict>
+			<!-- A photo of a page opens as a page. The photo itself is never written to. -->
 			<key>CFBundleTypeName</key>
 			<string>Picture of a page</string>
 			<key>CFBundleTypeRole</key>
@@ -34,29 +61,5 @@
 			</array>
 		</dict>
 	</array>
-	<key>CFBundleExecutable</key>
-	<string>Margin</string>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
-	<key>CFBundleIdentifier</key>
-	<string>io.github.ibraheemarif.margin</string>
-	<key>CFBundleName</key>
-	<string>Margin</string>
-	<key>CFBundlePackageType</key>
-	<string>APPL</string>
-	<key>CFBundleShortVersionString</key>
-	<string>0.9.0</string>
-	<key>CFBundleVersion</key>
-	<string>2</string>
-	<key>LSApplicationCategoryType</key>
-	<string>public.app-category.productivity</string>
-	<key>LSMinimumSystemVersion</key>
-	<string>14.0</string>
-	<key>MarginProjectAddress</key>
-	<string>https://github.com/IbraheemArif/margin</string>
-	<key>NSHighResolutionCapable</key>
-	<true/>
-	<key>NSPrincipalClass</key>
-	<string>NSApplication</string>
 </dict>
 </plist>
