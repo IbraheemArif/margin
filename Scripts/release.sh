@@ -39,3 +39,7 @@ xcrun stapler staple "$image"
 spctl --assess --type execute --verbose "$app"
 spctl --assess --type open --context context:primary-signature --verbose "$image"
 shasum -a 256 "$image" | tee "$image.sha256"
+
+# The same image without its number, for the address that always gives the newest release:
+# https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg, which the website links to.
+cp "$image" "$(basename "$app" .app).dmg"

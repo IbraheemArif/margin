@@ -30,11 +30,11 @@ None of these may ever be in the repository, in an issue or in a setting on GitH
    It stops if anything isn't committed, if a test fails, if the app could do more than it should, or if Apple refuses it.
 
 6. Open the disk image on a Mac that has never had the app, and start it from there.
-7. Tag the commit, and publish the image with its checksum and the part of the changelog:
+7. Tag the commit, and publish the image with its checksum and the part of the changelog. `Margin.dmg` is the same image without its number: the website's download link always points to the newest one (`releases/latest/download/Margin.dmg`), so it never has to change.
 
    ```sh
    git tag -a v0.9.0 -m "margin. 0.9.0" && git push origin v0.9.0
-   gh release create v0.9.0 Margin-0.9.0.dmg Margin-0.9.0.dmg.sha256 --notes-file notes.md
+   gh release create v0.9.0 Margin-0.9.0.dmg Margin-0.9.0.dmg.sha256 Margin.dmg --notes-file notes.md
    ```
 
 ## If a release is bad
