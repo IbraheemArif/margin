@@ -32,6 +32,10 @@ fi
 
 # Anything left from an older build would be signed along with the rest.
 found="$(cd "$app" && find . -type f | LC_ALL=C sort)"
+# After notarizing, Apple's ticket is stapled on as Contents/CodeResources. It is allowed only when it is one.
+if [[ -f "$app/Contents/CodeResources" ]] && xcrun stapler validate -q "$app" 2>/dev/null; then
+  found="$(grep -vx "./Contents/CodeResources" <<<"$found")"
+fi
 expected="./Contents/Info.plist
 ./Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")
 ./Contents/Resources/AppIcon.icns
