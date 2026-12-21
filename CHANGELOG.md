@@ -2,7 +2,7 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
-## [0.9.0] - not released yet
+## [0.9.0] - 2026-12-20
 
 The first version for other people.
 
