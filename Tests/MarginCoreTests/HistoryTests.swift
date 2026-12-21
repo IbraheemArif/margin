@@ -15,6 +15,24 @@ struct HistoryTests {
     ids = packet.pages.map(\.id)
   }
 
+  /// Such as blacking out everything that was found in a long document, or filling in every blank of a long form.
+  @Test func thousandsOfChangesInOneStepTakeMomentsAndAreUndoneAtOnce() throws {
+    var packet = Packet(try folder.open(RawPDF.pages(Array(repeating: "X", count: 500)).data))
+    let gesture = Packet.Gesture()
+    let clock = ContinuousClock()
+    let adding = try clock.measure {
+      for (number, page) in (packet.pages + packet.pages + packet.pages).enumerated() {
+        try packet.add(
+          .blackout(CGRect(x: 10, y: 10 + Double(number % 3) * 30, width: 60, height: 20)), to: page.id, during: gesture
+        )
+      }
+    }
+    #expect(adding < .seconds(5), "\(adding)")
+    #expect(packet.pages.allSatisfy { $0.marks.count == 3 })
+    packet.undo()
+    #expect(packet.pages.allSatisfy(\.marks.isEmpty) && !packet.canUndo)
+  }
+
   @Test mutating func namesWhatItWouldTakeBackAndWhere() throws {
     let circle = Mark.circle(CGRect(x: 100, y: 100, width: 50, height: 50))
     try packet.add(circle, to: ids[2])

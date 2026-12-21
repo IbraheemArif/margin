@@ -45,6 +45,8 @@ struct History: Sendable {
 
     /// What it decides completely. Of two edits about the same thing in one step, undoing needs
     /// only the older one.
+    fileprivate var isAboutAMark: Bool { if case .mark = self { true } else { false } }
+
     fileprivate var subject: Subject? {
       switch self {
       case .mark(let id, let page, _, _): .mark(id, on: page)
@@ -56,7 +58,7 @@ struct History: Sendable {
     }
   }
 
-  fileprivate enum Subject: Equatable {
+  fileprivate enum Subject: Hashable {
     /// With its page, because it may go from one to another.
     case mark(Mark.ID, on: Page.ID)
     case sheet(Page.ID)
@@ -71,11 +73,56 @@ struct History: Sendable {
 
   fileprivate struct Step: Sendable {
     let change: Packet.Change
-    /// In the order they have to be carried out.
-    var edits: [Edit]
+    /// The newest last, the other way round from how they are carried out. A step can hold thousands, such as for
+    /// blacking out everything that was found, and putting each in front of all the others took minutes.
+    private var newestLast: [Edit]
+    /// What they are about.
+    private var subjects: Set<Subject>
     let gesture: Packet.Gesture?
     /// What marks were like when the gesture began to move or resize them.
     var starts: [Mark.ID: Mark] = [:]
+
+    /// - Parameter edits: In the order they have to be carried out.
+    init(change: Packet.Change, edits: [Edit], gesture: Packet.Gesture?) {
+      self.change = change
+      newestLast = edits.reversed()
+      subjects = Set(edits.compactMap(\.subject))
+      self.gesture = gesture
+    }
+
+    /// In the order they have to be carried out.
+    var edits: ReversedCollection<[Edit]> { newestLast.reversed() }
+
+    func isAbout(_ subject: Subject) -> Bool { subjects.contains(subject) }
+
+    /// Of two edits about the same thing, undoing needs only the older one. Returns false if that is here already.
+    mutating func add(_ edit: Edit) -> Bool {
+      if let subject = edit.subject, !subjects.insert(subject).inserted { return false }
+      newestLast.append(edit)
+      return true
+    }
+
+    /// Leaves out the edits about marks that are as they were before the step, among those from `start` on and those
+    /// about `again`. Without them, among all.
+    mutating func dropUnchanged(
+      from start: Int? = nil, about again: Set<Subject> = [], _ now: (Mark.ID, Page.ID) -> Mark?
+    ) {
+      func isUnchanged(_ edit: Edit) -> Bool {
+        if case .mark(let id, let page, let mark, _) = edit { now(id, page) == mark } else { false }
+      }
+      var candidates = Array(newestLast.indices)
+      if let start {
+        candidates = Array(start..<newestLast.count)
+        if !again.isEmpty {
+          candidates += newestLast.indices.prefix(start).filter { newestLast[$0].subject.map(again.contains) == true }
+        }
+      }
+      let drop = IndexSet(candidates.filter { isUnchanged(newestLast[$0]) })
+      guard !drop.isEmpty else { return }
+      for index in drop.reversed() {
+        if let subject = newestLast.remove(at: index).subject { subjects.remove(subject) }
+      }
+    }
 
     /// The change, with the place where its marks are once the edits are carried out.
     var place: Packet.Change {
@@ -106,7 +153,9 @@ struct History: Sendable {
 
   /// Where a mark lay among the others on a page when `gesture` took it away from there.
   func index(of mark: Mark.ID, on page: Page.ID, during gesture: Packet.Gesture?) -> Int? {
-    guard let gesture, let step = done.last, step.gesture == gesture else { return nil }
+    guard let gesture, let step = done.last, step.gesture == gesture, step.isAbout(.mark(mark, on: page)) else {
+      return nil
+    }
     for case .mark(mark, page, .some, let index) in step.edits { return index }
     return nil
   }
@@ -127,15 +176,17 @@ struct History: Sendable {
     }
     undone = []
     if let start, step.starts[start.id] == nil { step.starts[start.id] = start }
-    for edit in reverse {
-      if let subject = edit.subject, step.edits.contains(where: { $0.subject == subject }) {
-        continue
-      }
-      step.edits.insert(edit, at: 0)
+    let first = step.edits.count
+    var again: Set<Subject> = []
+    for edit in reverse where !step.add(edit) {
+      if let subject = edit.subject { again.insert(subject) }
     }
-    // Something dragged back to where it was, or typed and deleted again, leaves nothing to undo.
-    step.edits.removeAll { edit in
-      if case .mark(let id, let page, let mark, _) = edit { now(id, page) == mark } else { false }
+    // Something dragged back to where it was, or typed and deleted again, leaves nothing to undo. If only marks changed
+    // now, only they can have come back.
+    if reverse.allSatisfy(\.isAboutAMark) {
+      step.dropUnchanged(from: first, about: again, now)
+    } else {
+      step.dropUnchanged(now)
     }
     if step.edits.isEmpty { undone = dropped } else { done.append(step) }
   }
@@ -196,8 +247,7 @@ extension Packet {
 
   /// Carries out a step and returns the one that does the opposite.
   private mutating func reversed(_ step: History.Step) -> History.Step {
-    var reverse: [History.Edit] = []
-    for edit in step.edits { reverse.insert(apply(edit), at: 0) }
-    return History.Step(change: step.change, edits: reverse, gesture: nil)
+    let reverse = step.edits.map { apply($0) }
+    return History.Step(change: step.change, edits: reverse.reversed(), gesture: nil)
   }
 }
