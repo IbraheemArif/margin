@@ -59,13 +59,16 @@ enum Stress {
   // MARK: Measuring
 
   /// Works in a window of its own, closes it, and says whether anything of its document is still in
-  /// memory a few seconds later.
+  /// memory a few seconds later. The forms of the samples are known without reading them, so a
+  /// made-up form of any other kind needs the app's own reader.
   @MainActor
-  static func closing(_ work: (Hand) -> Void) -> Bool {
+  static func closing(readsForms: Bool = false, _ work: (Hand) -> Void) -> Bool {
     weak var model: DocumentModel?
     weak var window: DocumentWindowController?
     autoreleasepool {
-      let hand = Hand(engines: .samples())
+      var engines = Engines.samples()
+      if readsForms { engines.forms = FormFinder() }
+      let hand = Hand(engines: engines)
       work(hand)
       (model, window) = (hand.controller.model, hand.controller)
       hand.close()

@@ -464,15 +464,13 @@ extension WindowTests {
     let file = Stress.file("Form of \(fields) fields.pdf") { StrangeFiles.form(pages: 40, fields: fields) }
     try await Desk.onRunLoop {
       let name = "A form of 40 pages and \(fields.formatted()) fields"
-      _ = Stress.closing { hand in
+      _ = Stress.closing(readsForms: true) { hand in
         guard hand.tryOpen(file) == nil else { return }
         let model = hand.model
+        // Until every page is read. That it is still looking only shows after a moment, so that alone says nothing.
         let finding = Stress.measure(
-          hand, most: 300,
-          {
-            model.choose(.fill)
-            hand.settle(0.3)
-          }, until: { !model.looksForBlanks })
+          hand, most: 300, { model.choose(.fill) },
+          until: { model.lookedThrough.isEmpty && !model.looksForBlanks })
         Stress.note(
           name,
           "Fill finds \(model.allBlanks.count) blanks in \(Stress.ms(finding.time)), held \(Stress.ms(finding.held))")
