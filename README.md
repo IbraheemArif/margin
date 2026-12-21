@@ -29,6 +29,8 @@
   <a href="CONTRIBUTING.md">Help make it</a>
 </p>
 
+https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
+
 ![The margin. window: a rental agreement with a circled date, two blacked-out details, and the margin saying that one signature is still missing](docs/window.png)
 
 > [!IMPORTANT]
