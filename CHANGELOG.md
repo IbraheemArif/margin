@@ -64,7 +64,7 @@ The first version for other people.
 
 ### Everything it does
 
-| | |
+| Part | What it does |
 | :-- | :-- |
 | **Reading** | One long sheet, page by page or all at once. Dark paper, contents, bookmarks, links, a magnifier, and reading aloud. |
 | **Notes** | In the margin beside their words, with highlights and other people's comments in one list. |

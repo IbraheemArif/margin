@@ -42,9 +42,7 @@
 
 ## What it does
 
-#### Every PDF
-
-| | |
+| Every PDF | |
 | :-- | :-- |
 | **Read** | One long sheet, page by page, or all pages at once. Dark paper, contents, links and a magnifier. |
 | **Notes** | Write beside the words. Highlights, notes and other people's comments in one list. |
@@ -54,17 +52,13 @@
 | **Pages** | Turn, move, crop, leave out, add from PDFs and photos. Join, split and compare files. |
 | **Pick pages** | Click the ones you want, or type *1-3, 7-9*, for a PDF of their own. |
 
-#### Forms
-
-| | |
+| Forms | |
 | :-- | :-- |
 | **Fill in** | Finds the blanks printed on the page, also where the PDF has no fields. One letter per square. |
 | **Go through** | Shows your saved details in each blank they fit. Return uses them, Delete leaves it empty. |
 | **Sign and date** | Draw your name once. After that, one click puts it on a line. |
 
-#### Before anything leaves
-
-| | |
+| Before anything leaves | |
 | :-- | :-- |
 | **Black out** | Words or areas. *Find private* lists names, numbers and addresses before it covers them. |
 | **One last look** | Every copy is opened again and read back to you, beside the pages that go out. |
