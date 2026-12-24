@@ -339,6 +339,37 @@ struct TellingTests {
     ("Every tenant keeps the key", ["Every tenant keeps the key"], ["the key", "Every tenant"]),
     ("Please Print Clearly", ["please print clearly"], ["Please Print"]),
     ("in writing", [], ["in writing"]), ("Mr. and Mrs.", [], ["Mr. and Mrs. Ortiz"]),
+    // Two numbers beside or under each other are two.
+    (
+      "Visa 4417 1234 5678 9113 04/28", ["with 4417 1234 5678 9113", "4417123456789113", "4417 1234 5678 9113 05/29"],
+      ["4417 1234", "in 04/28"]
+    ),
+    ("London W1K 1AA 020 7946 0958", ["Call 020 7946 0958"], ["Call 020 7946 0332", "Call 7946 0332"]),
+    ("020 7946 0958 07700 900111", ["020 7946 0958", "07700 900111"], ["020 7946 0332"]),
+    ("Flat 3 555 010 4728", ["5550104728"], ["555 010 4729"]),
+    ("20-45-17 7021 9945", ["account 7021 9945"], ["20-45-18"]),
+    ("2. 046 454 286", ["SIN 046 454 286"], ["2. Rent"]), ("BSB 062 000 1234 5678", ["account 1234 5678"], ["062 001"]),
+    ("046 454 286\n123 456 782", ["SIN 046 454 286", "123456782"], ["286 123"]),
+    ("980.00\n450.00\n75.50", ["Paid 980.00", "450.00"], ["in 1980"]),
+    ("4417 1234 5678 9113\n4417 9999 5678 9114", ["from 4417 9999 5678 9114"], ["4417 9999 1111 2222"]),
+    ("SW1A 1AA\nEC1A 1BB", ["at SW1A 1AA", "EC1A 1BB"], ["SW1A 1BB"]),
+    ("555-0104 555-0163", ["Call 555-0104", "555-0163"], ["555-0199"]),
+    (
+      "DE89 3704 0044 0532 0130 00", ["DE89 3704 0044 0532 0130 00"], ["DE21 3704 0044 0999 1234 00", "BLZ 370 400 44"]
+    ),
+    // A label can say that a word is a name.
+    ("Last name: Hill", ["Ms Hill", "signed by Hill"], ["Last name", "up the hill"]),
+    ("SURNAME YOUNG", ["Dear Ms Young"], ["young people"]), ("Nachname: Koch", ["Herr Koch"], ["der koch"]),
+    ("Nom : Petit", ["Mme Petit"], ["un petit"]), ("Surname: Green", ["Ms Green"], ["Green Lane", "the green"]),
+    ("Surname\tHill", ["Ms Hill", "signed by Hill"], ["Surname"]), ("Surname: Page", ["Mr Page"], ["Page 2 of 4"]),
+    (
+      "First name: Grace\tLast name: Hill", ["Grace Hill has paid", "Hill, Grace", "Ms Hill"],
+      ["Grace Period", "Hill Street", "First name"]
+    ),
+    ("First name\tGrace\tLast name\tYoung", ["Grace Young"], ["Young savers", "Grace Period"]),
+    ("Surname: Young\nFirst name: Grace", ["Grace M. Young"], ["Young savers"]),
+    ("Last name Miller First name Grace", ["Grace Miller"], ["Grace Period"]),
+    ("Name: Hill\nName: Wood", ["signed by Hill", "signed by Wood"], ["made of wood"]),
   ]
 
   @Test("What was covered is told in every way it can be written, and nothing else is", arguments: table.indices)

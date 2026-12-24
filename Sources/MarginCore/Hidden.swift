@@ -264,7 +264,10 @@ public struct Hidden: Sendable {
       for text in black.texts {
         // What was typed is under it for certain, and of several lines nobody can say in which order a page has them.
         let isCertain = text.isTyped || text.text.contains("\n")
-        take(sorted[text] ?? [Word(text.text)], of: black, isCertain: isCertain)
+        for word in sorted[text] ?? [Word(text.text)] {
+          // *First name: Grace* beside *Last name: Hill* says *Grace Hill*, and has it nowhere in one piece.
+          take([word], of: black, isCertain: isCertain || !HeldText(word).isFound(in: text.text))
+        }
       }
     }
     takeAcross(sorted)

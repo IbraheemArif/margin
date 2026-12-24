@@ -31,6 +31,16 @@ extension HiddenTests {
       ),
       ("dismissed for theft", "was dismissed for theft", "“dismissed for theft” is blacked out, but page 2 still says"),
       (
+        "Visa 4417 1234 5678 9113 04/28", "from 4417123456789113",
+        "Page 2 still says “4417123456789113”, a part of what you blacked out."
+      ),
+      ("Last name: Hill", "Ms Hill has paid", "“Hill” is blacked out, but page 2 still says it."),
+      ("Surname: Green", "Ms Green has paid", "“Green” is blacked out, but page 2 still says it."),
+      (
+        "First name: Grace          Last name: Hill", "Grace Hill has paid",
+        "“Grace Hill” is blacked out, but page 2 still says it."
+      ),
+      (
         "Nora Ellis and Olive Hart", "for Nora Ellis and Olive Hart",
         "Some things are blacked out, but page 2 still says them."
       ),
@@ -114,6 +124,20 @@ extension HiddenTests {
     try await desk.dragLine()
     #expect(try await desk.question()?.contains("“Length 1”") == true)
     await desk.close()
+  }
+
+  @Test("Numbers under each other are told one by one, by their own names")
+  func column() throws {
+    var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"], ["x"]]), from: URL(filePath: "/x.pdf")))
+    for (index, text) in ["046 454 286", "123 456 782", "987 654 324"].enumerated() {
+      let area = CGRect(x: 50, y: 90 - CGFloat(index) * 20, width: 90, height: 18)
+      try packet.add(.blackout(area, text: text), to: packet.pages[0].id)
+    }
+    let words = "Deducted for 123 456 782 in May".split(separator: " ").enumerated().map {
+      FoundWord(String($1), in: CGRect(x: CGFloat($0) * 60, y: 300, width: 50, height: 12))
+    }
+    let places = Hidden.now(in: packet).places(on: packet.pages[1].id, among: words).withoutPartsOfOthers
+    #expect(places.map(\.text) == ["123 456 782"])
   }
 
   // MARK: What is a part of something else

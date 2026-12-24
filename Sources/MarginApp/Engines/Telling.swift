@@ -42,14 +42,50 @@ enum Telling {
 
   /// - Parameter isTyped: Somebody wrote it here, where nobody minds capitals.
   static func words(in text: String, isTyped: Bool = false) -> [Hidden.Word] {
-    // Each cell of a table is a text of its own.
-    let cells = text.split(separator: "\t").map { CoveredPiece.all(of: String($0), isTyped: isTyped) }
+    let cells = cells(of: text).map { CoveredPiece.all(of: $0, isTyped: isTyped) }
     let isOnly = cells.reduce(0) { $0 + $1.count } == 1
     let found = cells.map { pieces(of: $0, isOnly: isOnly) }
     let isNothing = found.allSatisfy(\.isEmpty)
-    return zip(cells, found).flatMap { cell, found in
+    let all = zip(cells, found).flatMap { cell, found in
       found.map(\.word) + rest(of: cell, besides: found.map(\.range), isAll: isNothing)
     }
+    let people = people(in: zip(cells, found).flatMap { cell, found in found.map { ($0, cell) } })
+      .map { (parts: $0, whole: words(in: $0.map(\.text).joined(separator: " "), isTyped: isTyped)) }
+      .filter { !$0.whole.isEmpty }
+    return all.filter { word in !people.contains { $0.parts.contains(word) } } + people.flatMap(\.whole)
+  }
+
+  /// Each cell of a table is a text of its own, and a label belongs to what stands in the next one: *Last name | Hill*.
+  private static func cells(of text: String) -> [String] {
+    text.split(separator: "\t").reduce(into: []) { cells, cell in
+      let last = cells.last?.split { !$0.isLetter }.last.map { EverydayNames.asking.contains($0.lowercased()) }
+      if last == true { cells[cells.count - 1] += ": " + cell } else { cells.append(String(cell)) }
+    }
+  }
+
+  /// *First name: Grace* and *Last name: Hill* are one person, beside each other or in two boxes. Each of them has the
+  /// first name before the family name.
+  private static func people(in found: [(piece: Piece, cell: [CoveredPiece])]) -> [[Hidden.Word]] {
+    var (people, before): ([[Hidden.Word]], (word: Hidden.Word, isFirst: Bool)?) = ([], nil)
+    for (piece, cell) in found where piece.range.count == 1 {
+      let label = cell[..<piece.range.lowerBound].suffix(2).compactMap(\.word).filter { !$0.small.hasPrefix("name") }
+      guard isAsked(piece.range, in: cell), let label = label.last?.small else { continue }
+      let isFirst = EverydayNames.beforeFirst.contains(label)
+      guard isFirst || EverydayNames.beforeFamily.contains(label) else { continue }
+      if let one = before, one.isFirst != isFirst {
+        people.append(isFirst ? [piece.word, one.word] : [one.word, piece.word])
+        before = nil
+      } else {
+        before = (piece.word, isFirst)
+      }
+    }
+    return people
+  }
+
+  /// Whether the label before it says that a single word is a name, whatever else it means: *Last name: Hill*.
+  private static func isAsked(_ run: Range<Int>, in pieces: [CoveredPiece]) -> Bool {
+    run.count == 1 && run.lowerBound > 0
+      && pieces[run.lowerBound - 1].word.map { EverydayNames.asking.contains($0.small) } == true
   }
 
   /// What is worth looking for by itself, and where it stands.
@@ -97,10 +133,12 @@ enum Telling {
     return first.base[first.startIndex..<last.endIndex].split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
 
-  /// Whether something that isn't written within a number stands before a piece.
+  /// Whether something that isn't written within a number stands before a piece, or it begins a line.
   private static func isParted(_ index: Int, in pieces: [CoveredPiece]) -> Bool {
     // *(555) 010-4728* is one.
-    pieces[index].gap.contains { ",;:(".contains($0) || $0 == ")" && !pieces[index - 1].gap.hasSuffix("(") }
+    pieces[index].gap.contains {
+      ",;:(".contains($0) || $0.isNewline || $0 == ")" && !pieces[index - 1].gap.hasSuffix("(")
+    }
   }
 
   // MARK: Addresses and numbers
@@ -111,9 +149,9 @@ enum Telling {
     }
   }
 
-  /// The longest rows of pieces with digits, up to a word, a comma or a bracket. From four digits on they are also looked
-  /// for without the letters beside them, as *123 456* of *AB 123 456*. Fewer digits only say something together with
-  /// letters: *K1A 0B1*, *AB12 CDE*.
+  /// The longest rows of pieces with digits, up to a word, a comma, a bracket or the end of the line. From four digits on
+  /// they are also looked for without the letters beside them, as *123 456* of *AB 123 456*. Fewer digits only say
+  /// something together with letters: *K1A 0B1*, *AB12 CDE*.
   private static func numbers(in pieces: [CoveredPiece], isOnly: Bool) -> [Piece] {
     func letters(_ index: Int, isParted: Bool) -> String? {
       guard !isParted, pieces.indices.contains(index), let word = pieces[index].word else { return nil }
@@ -169,6 +207,9 @@ enum Telling {
   private static func name(_ run: Range<Int>, in pieces: [CoveredPiece], isOnly: Bool) -> Piece? {
     let words = pieces[run].compactMap(\.word)
     let before = run.lowerBound > 0 ? pieces[run.lowerBound - 1].word : nil
+    // As if nothing else had been covered.
+    let isAsked = isAsked(run, in: pieces)
+    let isOnly = isOnly || isAsked
     // In the middle of an English sentence only a name has a capital.
     let isInside =
       words.count == 1 && EverydayWords.isEnglish(words[0].plain) && !pieces[run.lowerBound].isAfterPoint
@@ -197,7 +238,7 @@ enum Telling {
     if words.count == 1, before?.small == "the", words[0].plain.count > 4, words[0].plain.hasSuffix("s") {
       parts = [.init(String(words[0].plain.dropLast()), parts[0].kind)]
     }
-    let isSure = before?.isTitle == true || parts.contains { $0.kind == .alone || $0.kind == .anywhere }
+    let isSure = before?.isTitle == true || isAsked || parts.contains { $0.kind == .alone || $0.kind == .anywhere }
     // *Card Holder* is a label of two words that can also be names, and *U.S.* is nobody.
     guard
       isSure || words.count > 1 && words.contains(where: { $0.plain.count > 1 && (!$0.mayBeLabel || $0.isGivenName) })

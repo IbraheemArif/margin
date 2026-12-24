@@ -112,13 +112,24 @@ struct HeldText {
     .map { Found(words: $0, isWhole: $1) }.sorted { $0.words.lowerBound < $1.words.lowerBound }
   }
 
-  /// Pieces without a space in them that have digits and are long enough to be someone's.
+  /// What can be a number by itself, the longest first: each piece without a space in it that has digits and is long enough
+  /// to be someone's, and a few of them together. Two numbers can stand beside each other, *4417 1234 5678 9113 04/28*, and
+  /// nothing says where one ends.
   let tellingParts: [String]
 
   private static func tellingParts(of original: String, _ ways: [String]) -> [String] {
-    original.split(whereSeparator: \.isWhitespace).map { joined(String($0)) }.filter { part in
-      part.count >= 6 && !ways.contains(part) && part.contains(where: \.isNumber)
+    let pieces = original.split(whereSeparator: \.isWhitespace).map { joined(String($0)) }
+    let digits = pieces.map { $0.count(where: \.isNumber) }
+    let rows = pieces.indices.flatMap { start in
+      // No number has more than eight groups.
+      (start..<min(start + 8, pieces.count)).filter { end in
+        if start == end { return pieces[start].count >= 6 && digits[start] > 0 }
+        // How a number begins says little: *020 7946* is each phone of that part of the town.
+        return digits[start...end].reduce(0, +) >= (end == pieces.count - 1 ? 7 : 9)
+      }
+      .map { pieces[start...$0].joined() }
     }
+    return Set(rows).subtracting(ways).sorted { ($0.count, $0) > ($1.count, $1) }
   }
 
   private static func ranges(of wanted: String, in said: Said) -> [Range<Int>] {

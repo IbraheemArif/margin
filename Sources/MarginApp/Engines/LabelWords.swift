@@ -45,7 +45,7 @@ enum LabelWords {
     february federal fee feedback fees female fi figure figures file filing final finance finances financial
     finding findings fire first five fixed fixtures flat floor following food foreign forename form former forms
     forward four frequency friday from ft fuel full funding funds furnishings furniture further future garage
-    garbage gas gender general goods government graduation gross group gst guarantee guarantor guardian guests
+    garbage gas gender general given goods government graduation gross group gst guarantee guarantor guardian guests
     guidance guide guidelines handbook handling hazard heading health hearing heating height help high history
     hold holder holders holiday holidays homeowner hospital hotel hour hourly hours household housing hr hst
     husband iban id identification identity immigration immunization important improvement inc incident income
@@ -116,7 +116,7 @@ enum LabelWords {
     adresse agosto alquiler anlage annee anschrift antrag antragsteller aout apellido apellidos appartement
     arbeitgeber assurance attn avril bancaire bemerkungen beruf betrag cellulaire ciudad codigo compte conduire
     contrat contrato courriel cuenta datum decembre demande demandeur dezember diciembre direccion employeur
-    enero entreprise etat facture familienstand febrero februar fecha fevrier firma formulaire geburtsdatum
+    enero entreprise etat facture familienname familienstand febrero februar fecha fevrier firma formulaire geburtsdatum
     geburtsort gesamt gesamtbetrag geschlecht hausnummer hd heure importe inquilino ja januar janvier jour
     juillet juin juli juni junio kaution konto kontonummer l'attention lieu locataire l’attention marz marzo
     mayo miete mieter mietvertrag mois montant nachname nacimiento naissance nationalite nein no nom nombre non
