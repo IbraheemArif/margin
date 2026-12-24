@@ -98,4 +98,157 @@ extension HiddenTests {
     #expect(hidden.cleaned(name, orElse: "Document").text == clean, "\(desk.black)")
     await desk.close()
   }
+
+  // MARK: What is a part of something else
+
+  @Test(
+    "A part of something that was covered too says nothing new, whoever covered it, wherever, and in whatever order",
+    arguments: [
+      ("GRACE M YOUNG", "Young", "Young savers get more"), ("Grace Young", "YOUNG, GRACE", "The Young Vic"),
+      ("Grace Young", "Grace Anne Young", "Anne has paid"), ("Ignatius Holloway", "Holloway-Nakamura", "Ms Nakamura"),
+      ("0417552986", "2986", "ending 2986"), ("9 June 1994", "June 9, 1994", "in 1994"),
+      ("88 Juniper Court", "Juniper Court", "the juniper"), ("AB 123 456", "123456", "AB rules"),
+    ])
+  func partsSayNothingNew(_ whole: String, _ part: String, _ quiet: String) throws {
+    for texts in [[whole, part], [part, whole]] {
+      var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"], ["x"]]), from: URL(filePath: "/x.pdf")))
+      let pages = packet.pages.map(\.id)
+      for (text, page) in zip(texts, pages) {
+        try packet.add(.blackout(CGRect(x: 50, y: 50, width: 90, height: 20), text: text), to: page)
+      }
+      let words = quiet.split(separator: " ").enumerated().map {
+        FoundWord(String($1), in: CGRect(x: CGFloat($0) * 60, y: 300, width: 50, height: 12))
+      }
+      let hidden = Hidden.now(in: packet)
+      #expect(hidden.words.count == 1, "\(hidden.words.map(\.text))")
+      #expect(hidden.places(on: pages[1], among: words).isEmpty)
+      // Nothing is offered either for the part by itself.
+      let index = texts[0] == part ? 0 : 1
+      var own = Hidden(in: packet, under: [try #require(packet.pages[index].marks.first).id])
+      own.sort(Telling.wordsNow(in: own.texts))
+      #expect(own.places(on: pages[1], among: words).isEmpty)
+    }
+  }
+
+  // MARK: Whoever covers all that is offered has nothing left to look at
+
+  /// A page that says something in every way, and each word of it by itself as well, as a shop or a product is called.
+  private func covering(_ covered: String, _ lines: [String]) throws -> [String] {
+    var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"], ["x"]]), from: URL(filePath: "/x.pdf")))
+    let (first, second) = (packet.pages[0].id, packet.pages[1].id)
+    let alone = covered.split { !$0.isLetter && !$0.isNumber }.flatMap {
+      ["\($0.capitalized) savers", "A \($0) for all"]
+    }
+    let words = (lines + alone).enumerated().flatMap { number, line in
+      line.split(whereSeparator: \.isWhitespace).enumerated().map { index, word in
+        let place = CGPoint(x: 20 + CGFloat(index) * 44, y: 770 - CGFloat(number) * 14)
+        return FoundWord(String(word), in: CGRect(origin: place, size: CGSize(width: 40, height: 10)))
+      }
+    }
+    try packet.add(.blackout(CGRect(x: 50, y: 50, width: 90, height: 20), text: covered), to: first)
+    func open() -> [MarginCore.LastLook.Place] {
+      let black = packet.pages[1].blackAreas
+      return Hidden.now(in: packet).places(on: second, among: words).filter { place in
+        !place.areas.allSatisfy { area in black.contains { $0.hidesPart(of: area) } }
+      }
+    }
+    for place in open() {
+      // As *Cover it too* does: what stands on one line is one area.
+      for line in Dictionary(grouping: place.areas, by: \.minY).values {
+        let area = line.reduce(CGRect.null) { $0.union($1) }
+        let text = words.filter { area.hidesPart(of: $0.area) }.map(\.text).joined(separator: " ")
+        try packet.add(.blackout(area.insetBy(dx: -1, dy: -1), text: text), to: second)
+      }
+    }
+    return open().map { "\($0.said) (\($0.text))" }
+  }
+
+  @Test(
+    "After covering all that is offered nothing is left, whatever was covered", arguments: TellingTests.table.indices)
+  func endsAfterOnce(_ row: Int) throws {
+    let (covered, told, quiet) = TellingTests.table[row]
+    let left = try covering(covered, told + quiet)
+    #expect(left == [], "\(covered): \(left)")
+  }
+
+  @Test("The same for names, in every way they are written", arguments: TellingTests.names)
+  func endsAfterOnceForNames(_ name: String) throws {
+    let words = name.split(separator: " ").map(String.init)
+    let turned = words.count > 1 ? "\(words[words.count - 1]), \(words.dropLast().joined(separator: " "))" : name
+    let last = words[words.count - 1]
+    let lines = ["Dear Ms. \(last),", name.uppercased(), "\(turned) 12.50", "\(last)'s Bakery", "\(name)’s lease"]
+    for covered in [name, "Tenant: \(name), born 9 June 1994"] {
+      let left = try covering(covered, lines)
+      #expect(left == [], "\(covered): \(left)")
+    }
+  }
+
+  /// Papers as people have them. What is dragged over is given by the first and the last height of the drag.
+  nonisolated static let papers:
+    [(name: String, pages: [[(String, Double, Double)]], drags: [(Double, Double, Double)])] = [
+      (
+        "a statement with a letter and a table",
+        [
+          [
+            ("GRACE M YOUNG", 72, 700), ("88 JUNIPER COURT APT 4B", 72, 684), ("MAPLEWOOD OH 43999", 72, 668),
+            ("Dear Ms. Young,", 72, 620), ("Thank you for being with Maplewood Savings, Grace.", 72, 600),
+            ("Account number 0417552986", 72, 560),
+          ],
+          [
+            ("12 May", 72, 700), ("YOUNG'S BAKERY", 160, 700), ("18.20", 400, 700), ("13 May", 72, 680),
+            ("Transfer from YOUNG GRACE", 160, 680), ("120.00", 400, 680), ("14 May", 72, 660),
+            ("88 GRILL MAPLEWOOD", 160, 660), ("31.50", 400, 660), ("Account ending 2986", 72, 600),
+          ],
+          [
+            ("Young savers get more. Ask at 88 Main Street.", 72, 700), ("Grace Period for cards: 21 days", 72, 680),
+            ("Account 0417 5529 86, Grace Marie Young", 72, 640),
+          ],
+        ], [(705, 66, 672), (564, 66, 564)]
+      ),
+      (
+        "a lease with signatures",
+        [
+          [
+            ("Tenant", 72, 700), ("Daniel O'Rourke", 160, 700), ("14 March 1988", 300, 700), ("555 010 4417", 420, 700),
+            ("The home is let to Daniel P. O'Rourke for one year.", 72, 640),
+          ],
+          [
+            ("Daniel O'Rourke", 72, 300), ("Tenant", 72, 284), ("DANIEL P. O'ROURKE", 72, 268),
+            ("D. O'Rourke, born March 14, 1988, phone 555-010-4417", 72, 200), ("O'Rourke's Bar is next door", 72, 180),
+          ],
+        ], [(704, 66, 704)]
+      ),
+      (
+        "a letter with an address, and a form",
+        [
+          [
+            ("Mark Wood", 72, 700), ("Flat 9, 12 Harbour Street", 72, 684), ("London SW1A 1AA", 72, 668),
+            ("Dear Mr Wood", 72, 620), ("the floor is made of wood from Harbour Mills", 72, 600),
+          ],
+          [
+            ("Family name", 72, 700), ("Wood", 200, 700), ("First name", 72, 680), ("Mark", 200, 680),
+            ("Postcode", 72, 660), ("SW1A 1AA", 200, 660), ("Mark the box if you live in London", 72, 600),
+            ("Harbour Street 12", 200, 640), ("Mr M. Wood", 72, 560),
+          ],
+        ], [(705, 66, 672)]
+      ),
+    ]
+
+  @Test(
+    "After covering all that is offered the last look is calm, on papers as people have them", arguments: papers.indices
+  )
+  func endsAfterOnceOnPapers(_ index: Int) async throws {
+    let paper = Self.papers[index]
+    for (from, left, to) in paper.drags {
+      let desk = try CoverDesk(
+        CoverDesk.pdf(paper.pages.map { $0.map { ($0.0, CGFloat($0.1), CGFloat($0.2)) } }))
+      try await desk.drag(from: CGPoint(x: left, y: from), to: CGPoint(x: 560, y: to))
+      try await desk.coverWhatIsOffered()
+      let left = try await desk.open()
+      #expect(left == [], "\(paper.name): \(left), \(desk.black)")
+      #expect(try await desk.question(only: nil) == nil, "\(paper.name)")
+      #expect(!desk.model.isSaid(SameElsewhere.id))
+      await desk.close()
+    }
+  }
 }

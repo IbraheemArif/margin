@@ -62,8 +62,8 @@ enum Telling {
     pieces.compactMap { if case .address = $0.kind { Hidden.Word(String($0.raw)) } else { nil } }
   }
 
-  /// The longest rows of pieces with digits, up to a word, a comma or a bracket. From four digits on they are looked for
-  /// without the letters beside them, and are only called *AB 123 456*. Fewer digits only say something together with
+  /// The longest rows of pieces with digits, up to a word, a comma or a bracket. From four digits on they are also looked
+  /// for without the letters beside them, as *123 456* of *AB 123 456*. Fewer digits only say something together with
   /// letters: *K1A 0B1*, *AB12 CDE*.
   private static func numbers(in pieces: [CoveredPiece], isOnly: Bool) -> [Hidden.Word] {
     func isParted(_ index: Int) -> Bool {
@@ -83,7 +83,8 @@ enum Telling {
       let after = letters(run.upperBound, isParted: isPartedAfter || isTaken)
       let whole = [before, number, after].compactMap(\.self).joined(separator: " ")
       if number.count(where: \.isNumber) > 3 {
-        return isOnly || !isYearOrTime(number) ? Hidden.Word(whole, ways: [number]) : nil
+        return isOnly || !isYearOrTime(number)
+          ? Hidden.Word(whole, ways: whole == number ? [number] : [whole, number]) : nil
       }
       guard pieces[run].contains(where: \.isMixed) else { return nil }
       let ways = Set([number, [before ?? "", number].joined(), [number, after ?? ""].joined(), whole])

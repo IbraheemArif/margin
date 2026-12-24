@@ -76,6 +76,7 @@ A page that was cropped keeps the marks on what was cut off. `Page.everyMark` ha
 - **A number** is the longest row of pieces with digits, from four digits on, however it is spaced. A comma, a bracket or a word ends it. Letters and digits together count from five signs on, *K1A 0B1*, and one of fewer digits belongs to the words beside it: *48 Ridge Road*.
 - **A date** with its day, month and year is looked for in the usual orders (`SaidDate`), and an address of a mail or of the web always.
 - **Cells of a table** are texts of their own. `[FoundWord].inCells` parts words that stand further apart than a letter is high, with a tab.
+- **What was covered already says what a part of it is worth.** *Young* in *Dear Ms. Young* is a part of *Grace M Young*, so it isn't looked for by itself as well (`CoveredParts`). It makes no difference who covered which, on which page or in what order. So whoever covers all that is offered has nothing left to look at: `endsAfterOnce` in the tests tries that on many papers.
 
 It goes by the words alone, and never by which pages are in memory or which languages the Mac speaks. In doubt it asks. *Find private* goes by the same rule. How often it asks without need is counted, and not felt: before it is changed, look at the tables in `TellingTests`.
 

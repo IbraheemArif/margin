@@ -20,7 +20,7 @@ struct SaidDate: Equatable {
       }
       let said = Array(pieces[start..<start + count])
       let text = said.joined(separator: " ")
-      places.append((start..<start + count, Hidden.Word(text, ways: [text] + Set(read(said).flatMap(\.ways)).sorted())))
+      places.append((start..<start + count, Hidden.Word(text, others: Set(read(said).flatMap(\.ways)).sorted())))
       start += count
     }
     return places

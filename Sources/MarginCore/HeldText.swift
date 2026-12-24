@@ -9,6 +9,7 @@ struct HeldText {
   /// What it is called.
   let original: String
   private let ways: [String]
+  private let others: [String]
   private let parts: [(letters: String, kind: Hidden.Word.Part.Kind)]
   /// *de*, *la*
   private let between: Set<String>
@@ -19,9 +20,13 @@ struct HeldText {
   init(_ word: Hidden.Word) {
     original = word.text
     isName = !word.parts.isEmpty
+    // *Young, Grace Young* has two parts and not three.
+    var seen: Set<String> = []
     parts = word.parts.filter { $0.kind != .between }.map { (Self.joined($0.text), $0.kind) }
+      .filter { seen.insert($0.0).inserted }
     between = Set(word.parts.filter { $0.kind == .between }.map { Self.joined($0.text) })
     ways = isName ? [Self.joined(word.text)] : word.ways.map(Self.joined).filter { !$0.isEmpty }
+    others = word.others.map(Self.joined)
     tellingParts = isName ? [] : Self.tellingParts(of: word.text, ways)
   }
 
@@ -89,12 +94,20 @@ struct HeldText {
   private func numbers(among said: Said) -> [Found] {
     var found: [Range<Int>: Bool] = [:]
     for way in ways where said.has(way) { for range in Self.ranges(of: way, in: said) { found[range] = true } }
+    for way in others where said.has(way) {
+      for range in Self.ranges(of: way, in: said) where said.isApart(range) { found[range] = true }
+    }
     for part in tellingParts where said.has(part) {
       for range in Self.ranges(of: part, in: said) where !found.keys.contains(where: { $0.overlaps(range) }) {
         found[range] = false
       }
     }
-    return found.map { Found(words: $0, isWhole: $1) }.sorted { $0.words.lowerBound < $1.words.lowerBound }
+    // *AB 123 456* is one place, and not *123 456* in it as well.
+    let all = found.keys
+    return found.filter { one in
+      !all.contains { $0 != one.key && $0.lowerBound <= one.key.lowerBound && $0.upperBound >= one.key.upperBound }
+    }
+    .map { Found(words: $0, isWhole: $1) }.sorted { $0.words.lowerBound < $1.words.lowerBound }
   }
 
   /// Pieces without a space in them that have digits and are long enough to be someone's.
@@ -137,10 +150,11 @@ struct HeldText {
 
   // MARK: Names
 
+  private typealias Hit = (part: Int, end: Int)
+
   /// Every part of a name that says who it is: by itself, or together with another one beside it, in either order and
   /// also with an initial or a second name between them.
   private func names(among said: Said) -> [Found] {
-    typealias Hit = (part: Int, end: Int)
     let there = parts.indices.filter { said.has(parts[$0].letters) }
     guard there.contains(where: { parts[$0].letters.count > 1 }) else { return [] }
     let hits = said.words.indices.map { index -> [Hit] in
@@ -172,27 +186,56 @@ struct HeldText {
       }
       return next
     }
-    /// Where the next part of a name can stand: at once, or behind something small or somebody's second name.
-    func near(_ end: Int) -> [Int] {
-      let next = said.words[end...].firstIndex { !between.contains($0) } ?? said.words.count
-      return [next, next + 1].filter { $0 < said.words.count && ($0 == next || said.mayStandBetween(next)) }
-    }
     // *N O R A  E L L I S*, and names of scripts that have no spaces.
     var found = Self.inside(said, ways[0]).filter { ways[0].count > 2 && said.words[$0].allSatisfy(Self.isUnspaced) }
     for index in said.words.indices where !hits[index].isEmpty {
       // *GraceYoung*, *grace.young@…*
       let isWhole = parts.count > 1 && said.says(ways[0], at: index) || hits[index].count > 1 && said.isLarge(index)
       if isWhole { found.append(index..<index + 1) }
-      for hit in hits[index] {
-        if isAlone(hit.part, at: index) { found.append(index..<hit.end) }
-        for next in near(hit.end) {
-          found += hits[next].filter { isPair(hit, at: index, $0, at: next) }.map { index..<$0.end }
-        }
-      }
+      for hit in hits[index] where isAlone(hit.part, at: index) { found.append(index..<hit.end) }
     }
+    found += together(hits, in: said) { isPair($0, at: $1, $2, at: $3) }
     // *Whitlock, Edith Whitlock* are two places, and not one that is said in both orders.
     let whole = said.words.indices.compactMap { index in whole(from: index).map { index..<$0 } }
     return joined(found.filter { range in !whole.contains { $0.overlaps(range) } } + whole, in: said)
+  }
+
+  /// The parts of one person, joined: first those that stand as they were covered, then those in the other order. Each time
+  /// first what is beside each other, then what has an initial between it, and then two that have nobody else beside them
+  /// and a second name between them. *Tenant* between two signatures is none, and nobody has a part twice.
+  private func together(_ hits: [[Hit]], in said: Said, isPair: (Hit, Int, Hit, Int) -> Bool) -> [Range<Int>] {
+    typealias Person = (words: Range<Int>, first: Hit, last: Hit, start: Int, parts: Set<Int>)
+    var people: [Person] = hits.indices.compactMap { index in
+      hits[index].first.map { (index..<$0.end, $0, $0, index, Set(hits[index].map(\.part))) }
+    }
+    for step in 0..<6 {
+      var index = 0
+      while index + 1 < people.count {
+        let (one, next) = (people[index], people[index + 1])
+        var beside = one.words.upperBound
+        while beside < next.words.lowerBound, between.contains(said.words[beside]) { beside += 1 }
+        let gap = next.words.lowerBound - beside
+        let isAllowed =
+          switch step % 3 {
+          case 0: gap == 0
+          case 1: gap == 1 && said.mayStandBetween(beside) && said.words[beside].count == 1
+          default:
+            gap == 1 && said.mayStandBetween(beside) && said.words[beside].count > 1
+              && one.parts.count == 1 && next.parts.count == 1
+          }
+        if isAllowed, (one.last.part < next.first.part) == (step < 3), one.parts.isDisjoint(with: next.parts),
+          isPair(one.last, one.start, next.first, next.words.lowerBound)
+        {
+          people[index] = (
+            one.words.lowerBound..<next.words.upperBound, one.first, next.last, next.start, one.parts.union(next.parts)
+          )
+          people.remove(at: index + 1)
+        } else {
+          index += 1
+        }
+      }
+    }
+    return people.filter { $0.parts.count > 1 }.map(\.words)
   }
 
   /// Whether nothing says where a word ends: one letter of a line that is spread out, or Chinese, Japanese, Korean, Thai.

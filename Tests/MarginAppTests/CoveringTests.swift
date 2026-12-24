@@ -93,13 +93,13 @@ extension WindowTests {
       #expect(desk.desk.margin.notes.contains { $0.detail == "5550104728" })
       desk.hand.command("z")
       for _ in 0..<3 { desk.hand.press(.down, flags: .shift) }
-      #expect(texts(desk) == [nil], "\(texts(desk))")
+      #expect(texts(desk) == [""], "\(texts(desk))")
       desk.hand.command("z")
       #expect(texts(desk) == ["Passport 5550104728"] && desk.marks()[0].frame == before)
       desk.hand.command("d")
       desk.hand.drag(
         from: desk.hand.onPage(0, 140, 688), to: desk.hand.onPage(0, 140, 730))
-      #expect(desk.marks().count == 2 && texts(desk).last == .some(nil))
+      #expect(desk.marks().count == 2 && texts(desk).last == "")
     }
   }
 

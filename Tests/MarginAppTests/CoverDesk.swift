@@ -135,6 +135,22 @@ final class CoverDesk {
     try #require(isSo(), "waited for: \(what)")
   }
 
+  /// Where what is black can still be read, on any page.
+  func open() async throws -> [String] {
+    let hidden = try await PDFKitReader().hidden(in: model.packet, leaving: model.packet.pages)
+    return hidden.places(on: model.packet.pages).filter { place in
+      guard let page = model.page(place.page) else { return false }
+      return !place.areas.allSatisfy { area in page.blackAreas.contains { $0.hidesPart(of: area) } }
+    }.map { "\($0.said) (\($0.text))" }
+  }
+
+  /// Covers all that is offered, once.
+  func coverWhatIsOffered() async throws {
+    try await until("the offer") { self.model.isSaid(SameElsewhere.id) }
+    model.messages.end(SameElsewhere.id, .action)
+    try await settle()
+  }
+
   // MARK: The last look
 
   /// What the last look says before a copy leaves, or nil if it has no question.
