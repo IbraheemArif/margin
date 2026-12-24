@@ -710,10 +710,23 @@ extension WindowTests {
           let back = Stress.glide(hand, by: -900, frames: pages / 5, at: strip)
           Stress.note(
             name, "the strip, 30 points a frame: \(calm); 900 a frame: \(down), \(atEnd); back \(back), \(memory())")
-          let desk = Stress.glide(hand, by: 900, frames: min(pages * 2, 1_000)) {
-            model.currentPage == model.packet.pages.last?.id
+          for isOpen in [true, false] {
+            if model.pagesAreOpen != isOpen { model.switchPages() }
+            model.desk?.reveal(model.packet.pages[0].id, nil, isGentle: false)
+            hand.settle(1)
+            let down = Stress.glide(hand, by: 900, frames: pages * 2) {
+              model.currentPage == model.packet.pages.last?.id
+            }
+            let up = Stress.glide(hand, by: -900, frames: pages * 2) {
+              model.currentPage == model.packet.pages.first?.id
+            }
+            Stress.note(
+              name,
+              "gliding over the paper to the end, the strip \(isOpen ? "open" : "closed"): \(down); back: \(up), \(memory())"
+            )
           }
-          Stress.note(name, "gliding over the paper: \(desk), \(memory())")
+          model.switchPages()
+          hand.settle(0.5)
           model.toggleGrid()
           hand.settle(1)
           let opened = memory()

@@ -53,11 +53,9 @@ public struct PageStrip<Menu: View>: View {
   @State private var incoming: Int?
   /// Files were let go of, and their pages aren't there yet.
   @State private var arrival: Arrival?
-  /// The first of the pages that arrived last. The others slide out from under it.
-  @State private var opening: PageItem.ID?
   @State private var hold = DropHold()
-  /// New pages that lie further down than anybody can see. They follow once the others have made room.
-  @State private var following: Set<PageItem.ID> = []
+  /// Which pages can be seen. Only the rows ask for it, so that scrolling doesn't work everything out again.
+  @State private var sight = StripSight()
   /// Where choosing pages began.
   @State private var anchor: PageItem.ID?
   @State private var scroller = EdgeScroller()
@@ -186,95 +184,84 @@ public struct PageStrip<Menu: View>: View {
   }
 
   public var body: some View {
-    // As long as nobody has seen the new pages, they take no more room than the gap that they go to.
     let folded = foldedPages
     let gap = if let carry { carry.place.gap } else { incoming ?? (folded == nil ? arrival?.index : nil) }
-    let isMakingRoom = carry != nil || gap != nil
     let layout = layout
     let lifted = carry.map(indices) ?? []
     let room = room
-    let first = folded.map { pages[$0.lowerBound].id } ?? opening
-    let offsets = isMakingRoom ? layout.offsets(lifted: lifted, gap: gap ?? 0, room: gap == nil ? nil : room) : []
-    // What comes from elsewhere has no place in the list yet.
-    let extra = gap != nil && lifted.isEmpty ? room + PagesSize.spacing : 0
+    let places = places(
+      layout, lifted: lifted, gap: gap, room: carry == nil && gap == nil && folded == nil ? nil : room, folded)
     let flying = Set(flights.map(\.id))
 
-    ScrollViewReader { proxy in
-      ScrollView(.vertical) {
-        VStack(spacing: 0) {
-          // Each has the space under it in its own row, so that a row can open from nothing.
-          LazyVStack(spacing: 0) {
-            ForEach(rows(folded), id: \.element.id) { index, page in
-              let isFolded = folded?.contains(index) == true
-              thumb(page, index: index)
-                .opacity(lifted.contains(index) || flying.contains(page.id) || isFolded ? 0 : 1)
-                .animation(theme.animation(.press), value: isFolded)
-                .accessibilityHidden(flying.contains(page.id))
-                .offset(y: isMakingRoom ? offsets[index] : 0)
-                .zIndex(-Double(index))
-                .modifier(
-                  RowOfStrip(
-                    openness: isFolded ? 0 : 1, height: layout.heights[index] + PagesSize.spacing,
-                    room: room + PagesSize.spacing, isFirst: page.id == first))
-            }
-          }
-          .background(alignment: .top) {
-            if let place = gap ?? folded?.lowerBound {
-              GapPlace(size: CGSize(width: size.thumb, height: room - PagesSize.overNumber - numberHeight))
-                .offset(y: layout.gapTop(lifted: lifted, gap: place))
-                .transition(.opacity)
-            }
-          }
-          .padding(.bottom, extra)
-          if let onAddBlank { AddPlace(size: size, onBlank: onAddBlank, onFiles: onAddFiles) }
-          if let actions {
-            stayingPlace(actions, flying).padding(.top, (onAddBlank == nil ? 0 : PagesSize.spacing) + 4)
+    ScrollView(.vertical) {
+      VStack(spacing: 0) {
+        StripRows(pages: pages, tops: places.tops, sight: sight) { index, page in
+          let isFolded = folded?.contains(index) == true
+          thumb(page, index: index)
+            .opacity(lifted.contains(index) || flying.contains(page.id) || isFolded ? 0 : 1)
+            .animation(theme.animation(.press), value: isFolded)
+            .accessibilityHidden(flying.contains(page.id))
+        }
+        .frame(maxWidth: .infinity, minHeight: places.height, maxHeight: places.height, alignment: .top)
+        .background(alignment: .top) {
+          if let place = gap ?? folded?.lowerBound {
+            GapPlace(size: CGSize(width: size.thumb, height: room - PagesSize.overNumber - numberHeight))
+              .offset(y: layout.gapTop(lifted: lifted, gap: place))
+              .transition(.opacity)
           }
         }
-        // The new pages have come into their gap, and nothing has moved yet.
-        .transaction { if folded != nil { ($0.animation, $0.disablesAnimations) = (nil, true) } }
-        .onGeometryChange(for: Range<Int>.self) {
-          [inSight = InSight(layout, stayingLayout(of: staying), stayingTop), viewport] in
-          let top = -$0.frame(in: .named(StripSpace.viewport)).minY
-          return inSight.pages(from: top, to: top + viewport)
-        } action: {
-          onSee($0)
+        if let onAddBlank {
+          AddPlace(size: size, onBlank: onAddBlank, onFiles: onAddFiles).padding(.top, PagesSize.spacing)
         }
-        .coordinateSpace(.named(StripSpace.content))
-        .overlay(alignment: .top) { inTheAir }
-        .animation(theme.movement(.note), value: [pages.count, staying.count])
-        .padding(.top, PagesSize.top)
-        .padding(.bottom, onAddBlank == nil && actions == nil ? 0 : PagesSize.spacing)
-        .frame(width: size.strip)
-        // With a mouse there may be a bar at the right all the time. It has the room beside the pages, which stay where
-        // they are whether it is there or not.
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: viewport, alignment: .topLeading)
-        .background { EdgeScrollerView(scroller: scroller, isNarrow: true) }
-        .contentShape(Rectangle())
-        // Beside the pages it lets go of the chosen ones.
-        .onTapGesture {
-          isFocused = true
-          selection = []
-          opened = nil
+        if let actions {
+          stayingPlace(actions, flying).padding(.top, PagesSize.spacing + 4)
         }
-        .gesture(carrying)
-        .onDrop(of: accepts, delegate: dropDelegate())
-        .animation(theme.movement(.note), value: gap)
-        .animation(theme.animation(.hover), value: gap == nil)
       }
-      .scrollIndicators(.automatic)
-      .coordinateSpace(.named(StripSpace.viewport))
-      .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { viewport = $0 })
-      .background {
-        CurrentPage(now: now, order: pages.map(\.id)) { old, new in
-          guard let id = new.id, carry == nil else { return }
-          // Whoever has scrolled away from the page stays there when only its place changes.
-          if old.id == new.id, !isInView(old.index) { return }
-          // Scrolls only as far as it must, and not at all when the page is in view. Over a long way, or while one
-          // page follows the other quickly, gliding would only be a blur, so then it goes there at once.
-          let isCalm = follow.isCalm()
-          withAnimation(isCalm && isNear(old, new) ? theme.movement(.travel) : nil) { proxy.scrollTo(id) }
-        }
+      // The new pages have come into their gap, and nothing has moved yet.
+      .transaction { if folded != nil { ($0.animation, $0.disablesAnimations) = (nil, true) } }
+      .onGeometryChange(for: Range<Int>.self) {
+        [inSight = InSight(layout, stayingLayout(of: staying), stayingTop), viewport] in
+        let top = -$0.frame(in: .named(StripSpace.viewport)).minY
+        return inSight.pages(from: top, to: top + viewport)
+      } action: {
+        sight.seen = $0
+        onSee($0)
+      }
+      .coordinateSpace(.named(StripSpace.content))
+      .overlay(alignment: .top) { inTheAir }
+      .animation(theme.movement(.note), value: [pages.count, staying.count])
+      .padding(.top, PagesSize.top)
+      .padding(.bottom, PagesSize.spacing)
+      .frame(width: size.strip)
+      // With a mouse there may be a bar at the right all the time. It has the room beside the pages, which stay where
+      // they are whether it is there or not.
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: viewport, alignment: .topLeading)
+      .background { EdgeScrollerView(scroller: scroller, isNarrow: true) }
+      .contentShape(Rectangle())
+      // Beside the pages it lets go of the chosen ones.
+      .onTapGesture {
+        isFocused = true
+        selection = []
+        opened = nil
+      }
+      .gesture(carrying)
+      .onDrop(of: accepts, delegate: dropDelegate())
+      .animation(theme.movement(.note), value: gap)
+      .animation(theme.animation(.hover), value: gap == nil)
+    }
+    .scrollIndicators(.automatic)
+    .coordinateSpace(.named(StripSpace.viewport))
+    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { viewport = $0 })
+    .background {
+      CurrentPage(now: now, pages: pages) { old, new in
+        guard new.id != nil, carry == nil else { return }
+        // Whoever has scrolled away from the page stays there when only its place changes.
+        if old.id == new.id, !isInView(old.index) { return }
+        // Over a long way, or while one page follows the other quickly, gliding would only be a blur, so then it goes
+        // there at once.
+        let glides = follow.isCalm() && isNear(old, new) && !theme.reducesMotion
+        // Pages that have just come have to have their room first.
+        DispatchQueue.main.async { reveal(new.index, glides: glides) }
       }
     }
     .frame(width: size.strip)
@@ -286,7 +273,7 @@ public struct PageStrip<Menu: View>: View {
     .onChange(of: isFocused) { if $1 { isKeyed = NSApp?.currentEvent?.type == .keyDown } }
     .onChange(of: Lying(pages: pages, staying: staying)) {
       letFly($0, $1)
-      // They have to lie there before they can slide out: what comes and moves at once is only seen at the end of its way.
+      // They have to lie in the gap before they can slide out of it.
       if folded != nil { DispatchQueue.main.async { unfold() } }
     }
     .accessibilityElement(children: .contain)
@@ -359,6 +346,13 @@ public struct PageStrip<Menu: View>: View {
     return top + layout.heights[index] > 0 && top < viewport
   }
 
+  private func reveal(_ index: Int?, glides: Bool) {
+    let layout = layout
+    guard let index, layout.heights.indices.contains(index) else { return }
+    let top = layout.tops[index] + PagesSize.top
+    scroller.reveal(from: top, to: top + layout.heights[index], glides: glides)
+  }
+
   // MARK: Pages that arrive
 
   /// The pages that have come for the gap that is kept, until the strip opens for them.
@@ -367,40 +361,8 @@ public struct PageStrip<Menu: View>: View {
     return first..<(pages[first...].firstIndex { arrival.known.contains($0.id) } ?? pages.count)
   }
 
-  /// Of the new ones only as many as fill the strip. The others would all be made at once while they take no room.
-  private func front(of folded: Range<Int>) -> Range<Int> {
-    var height: CGFloat = 0
-    let end = folded.first { index in
-      height += pages[index].height(at: size.thumb)
-      return height > viewport
-    }
-    return folded.lowerBound..<(end.map { $0 + 1 } ?? folded.upperBound)
-  }
-
-  private func rows(_ folded: Range<Int>?) -> [(offset: Int, element: PageItem)] {
-    let all = Array(pages.enumerated())
-    if let folded {
-      let front = front(of: folded)
-      return all.filter { !folded.contains($0.offset) || front.contains($0.offset) }
-    }
-    return following.isEmpty ? all : all.filter { !following.contains($0.element.id) }
-  }
-
   /// The pages slide from where they were dropped to their places, and the strip closes round them.
-  private func unfold() {
-    guard let folded = foldedPages else { return }
-    let movement = theme.movement(.note)
-    let later = movement == nil ? [] : Set(pages[front(of: folded).upperBound..<folded.upperBound].map(\.id))
-    opening = pages[folded.lowerBound].id
-    withAnimation(movement, completionCriteria: .logicallyComplete) {
-      (arrival, following) = (nil, later)
-    } completion: {
-      guard !later.isEmpty, following == later else { return }
-      var still = Transaction()
-      still.disablesAnimations = true
-      withTransaction(still) { following = [] }
-    }
-  }
+  private func unfold() { if foldedPages != nil { withAnimation(theme.movement(.note)) { arrival = nil } } }
 
   /// Nothing came for a gap, or nothing more will. It closes unless pages are on their way into it already.
   private func close(_ gap: Arrival) {
@@ -408,6 +370,32 @@ public struct PageStrip<Menu: View>: View {
       try? await Task.sleep(for: .milliseconds(50))
       if arrival == gap { withAnimation(theme.movement(.note)) { arrival = nil } }
     }
+  }
+
+  // MARK: Where they lie
+
+  /// The top of every page as things are now, and how high all of them are together.
+  ///
+  /// - Parameters:
+  ///   - room: How high the gap is, or nil if there is none.
+  ///   - folded: The pages that have just come lie in the gap, one on the other, until the strip opens for them.
+  private func places(
+    _ layout: PageStripLayout, lifted: Set<Int>, gap: Int?, room: CGFloat?, _ folded: Range<Int>?
+  ) -> (tops: [CGFloat], height: CGFloat) {
+    let tops = layout.tops
+    guard let room else { return (tops, layout.total) }
+    if let folded {
+      let start = tops[folded.lowerBound]
+      let end = folded.upperBound < tops.count ? tops[folded.upperBound] : layout.total + PagesSize.spacing
+      let less = end - start - room - PagesSize.spacing
+      return (
+        tops.enumerated().map { folded.contains($0) ? start : $0 < folded.lowerBound ? $1 : $1 - less },
+        layout.total - less
+      )
+    }
+    let offsets = layout.offsets(lifted: lifted, gap: gap ?? 0, room: gap == nil ? nil : room)
+    // What comes from elsewhere has no place in the list yet.
+    return (zip(tops, offsets).map(+), layout.total + (gap != nil && lifted.isEmpty ? room + PagesSize.spacing : 0))
   }
 
   private var numberHeight: CGFloat { theme.line(15) }
@@ -743,26 +731,82 @@ private enum StripSpace: Hashable {
   case viewport, content
 }
 
-/// The room that a page has in the strip. Pages that came together begin in one gap, under the first of them, and slide out
-/// from there while their rows open. Both are worked out from one number, or one would run ahead of the other.
-private struct RowOfStrip: ViewModifier, Animatable {
-  var openness: CGFloat
-  /// Of the page with its number and the space under it.
-  let height: CGFloat
-  /// The same of the gap.
-  let room: CGFloat
-  let isFirst: Bool
+/// What can be seen of the strip, counted through the pages that are left out after the others.
+@MainActor
+@Observable
+private final class StripSight {
+  var seen = 0..<0
+  /// Counts how often everything has come to rest after a change.
+  fileprivate var rests = 0
+  @ObservationIgnored private var changes = 0
+  /// The pages that were shown last, among which others.
+  @ObservationIgnored fileprivate var shown: Set<PageItem.ID> = []
+  @ObservationIgnored fileprivate var known: [PageItem.ID] = []
+  /// Pages that were shown before the last change. They are seen going to their places, however far those are.
+  @ObservationIgnored fileprivate var leaving: Set<PageItem.ID> = []
 
-  nonisolated var animatableData: CGFloat {
-    get { openness }
-    set { openness = newValue }
+  /// The rows that there have to be: what is seen, a screen on both sides, and what is on its way out of sight.
+  fileprivate func rows(of pages: [PageItem]) -> [(index: Int, page: PageItem)] {
+    let screen = max(seen.count, 4)
+    let near = max(seen.lowerBound - screen, 0)..<max(min(seen.upperBound + screen, pages.count), 0)
+    if known.count != pages.count || !zip(known, pages).allSatisfy({ $0 == $1.id }) {
+      known = pages.map(\.id)
+      leaving = shown
+      changes += 1
+      DispatchQueue.main.asyncAfter(deadline: .now() + Motion.travel.seconds) { [weak self, changes] in
+        guard let self, self.changes == changes, !leaving.isEmpty else { return }
+        leaving = []
+        rests += 1
+      }
+    }
+    var indices = near.isEmpty ? [] : Array(near)
+    if !leaving.isEmpty { indices = pages.indices.filter { near.contains($0) || leaving.contains(pages[$0].id) } }
+    shown = Set(indices.map { pages[$0].id })
+    return indices.map { ($0, pages[$0]) }
+  }
+}
+
+/// The pages of the strip, each at its place. Only the rows near what is seen exist: a list that keeps every row it has
+/// ever made gets slower the further somebody scrolls. All heights are known, so where a page lies is arithmetic.
+private struct StripRows<Row: View>: View {
+  let pages: [PageItem]
+  let tops: [CGFloat]
+  let sight: StripSight
+  @ViewBuilder let row: (Int, PageItem) -> Row
+  /// Another one each time the strip is worked out. As long as it is the same, a row that is there is as it should be.
+  private let edition = Edition()
+
+  private final class Edition {}
+
+  init(pages: [PageItem], tops: [CGFloat], sight: StripSight, @ViewBuilder row: @escaping (Int, PageItem) -> Row) {
+    (self.pages, self.tops, self.sight, self.row) = (pages, tops, sight, row)
   }
 
-  func body(content: Content) -> some View {
-    let folded = isFirst ? room : 0
-    content
-      .offset(y: isFirst ? 0 : -room * (1 - openness))
-      .frame(height: folded + (height - folded) * openness, alignment: .top)
+  var body: some View {
+    _ = sight.rests
+    return ZStack(alignment: .top) {
+      ForEach(sight.rows(of: pages), id: \.page.id) { index, page in
+        Still(index: index, page: page, edition: edition, row: row)
+          .equatable()
+          // A page moves as one, with its number.
+          .geometryGroup()
+          .offset(y: tops[index])
+          // New pages slide out from under the first of them.
+          .zIndex(-Double(index))
+      }
+    }
+  }
+
+  private struct Still: View, Equatable {
+    let index: Int
+    let page: PageItem
+    let edition: Edition
+    let row: (Int, PageItem) -> Row
+
+    nonisolated static func == (a: Still, b: Still) -> Bool {
+      MainActor.assumeIsolated { a.edition === b.edition && a.index == b.index }
+    }
+    var body: some View { row(index, page) }
   }
 }
 
@@ -838,12 +882,13 @@ private struct CurrentPage: View {
   }
 
   let now: @MainActor () -> PageItem.ID?
-  let order: [PageItem.ID]
+  let pages: [PageItem]
   let onChange: (Place, Place) -> Void
 
   var body: some View {
     let id = now()
-    Color.clear.onChange(of: Place(id: id, index: id.flatMap { order.firstIndex(of: $0) })) { onChange($0, $1) }
+    Color.clear
+      .onChange(of: Place(id: id, index: id.flatMap { id in pages.firstIndex { $0.id == id } })) { onChange($0, $1) }
   }
 }
 

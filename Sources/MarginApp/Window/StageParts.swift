@@ -30,7 +30,8 @@ struct StripPart: View {
           id: page.id.uuidString, name: model.title(ofHeld: page.id), aspect: page.size.height / page.size.width)
       },
       size: size,
-      current: { model.currentPage?.uuidString },
+      // While the strip is closed it follows nothing.
+      current: { model.pagesAreSeen ? model.currentPage?.uuidString : nil },
       selection: Binding {
         Set(model.selectedPages.map(\.uuidString))
       } set: {
@@ -82,7 +83,7 @@ private struct StripFoot: View {
   let onAddFiles: () -> Void
 
   var body: some View {
-    let pages = model.chosenPages
+    let pages = model.pagesAreSeen ? model.chosenPages : []
     PagesFoot(
       size: model.pagesSize, count: pages.count, canGo: !pages.isEmpty && pages.count < model.faces.count,
       onTurn: { if model.sheet == nil { model.turnPages(pages) } },

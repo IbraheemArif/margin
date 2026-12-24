@@ -172,6 +172,16 @@ extension WindowTests {
       }
       #expect(seen.count >= 4 && seen.allSatisfy { sharp().contains($0 - 1) }, "\(seen)")
       #expect(sharp().contains(0) && sharp().count < 120, "those on the desk stay")
+      #expect(hand.frame(of: "Page 1") == nil, "only the rows near what is seen exist")
+      // It goes to a page that has no row yet, and also to one that came into view while the strip was closed.
+      for number in [900, 30] {
+        if number == 30 { desk.model.switchPages() }
+        desk.model.go(to: desk.pages[number - 1].id)
+        hand.settle(0.6)
+        if number == 30 { desk.model.switchPages() }
+        #expect(
+          hand.wait { hand.frame(of: "Page \(number)").map { $0.minY >= 188 && $0.maxY <= 894 } ?? false }, "\(number)")
+      }
       desk.model.toggleGrid()
       hand.settle(0.5)
       #expect(hand.wait { pictures.isComplete })
