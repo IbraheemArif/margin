@@ -158,9 +158,9 @@ A test that works the window does it from the run loop and not from a task, with
 
 ### Pictures for the website
 
-`swift run -c release desk-check site <documents> <folder>` works the window the same way and writes what the website shows: the window once for each tool that answers there and `window.json` with the places of its buttons, the pages of the scenes, the signs of the toolbar as SVG, and two example files. Names after the two folders make only those, such as `sign` or `icons`. It needs `cwebp`, and it stops if a number that was blacked out is still in the example.
+`swift run -c release desk-check site <documents> <folder>` works the window the same way and writes what the website shows: the window once for each tool that has a picture there, the toolbar alone with each of all tools (`bar-…`), `window.json` with the places of its buttons, the last look, the pages of the scenes, the signs of the toolbar as SVG, and the example files. Names after the two folders make only those, such as `sign`, `bar` or `statement`. It needs `cwebp`, and it stops if a number that was blacked out is still in an example.
 
-`<folder>` is what the website serves as it is, and only `app` and `files` in it are written. The documents are public ones and aren't in the repository: *Lease - Alder Lane.pdf* (the model lease HUD-90105-A of the U.S. housing department), *W-9.pdf* and *Tax guide 2026.pdf* (Form W-9 and Publication 17 of the U.S. tax office) and *Agriculture.pdf* (Title 7 of the U.S. Code). Places on them are written in `SitePictures.swift` and `SiteWindow.swift`, so another edition may need others. What is typed into them is made up, and the day is always the same.
+`<folder>` is what the website serves as it is, and only `app` and `files` in it are written. The documents are public ones and aren't in the repository: *Lease - Alder Lane.pdf* (the model lease HUD-90105-A of the U.S. housing department), *W-9.pdf* and *Tax guide 2026.pdf* (Form W-9 and Publication 17 of the U.S. tax office) and *Agriculture.pdf* (Title 7 of the U.S. Code). Places on them are written in `SitePictures.swift` and `SiteStates.swift`, so another edition may need others. The bank statement and the rental agreement are those of `DeskKit`. What is typed into them is made up, and the day is always the same.
 
 ## Exporting
 

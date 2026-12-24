@@ -57,16 +57,23 @@ struct SitePictures {
 
   /// A copy of it, named as the window should call it.
   func titled(_ paper: Paper) throws -> URL {
-    let copy = files.folder.appending(path: UUID().uuidString).appending(path: paper.title + ".pdf")
-    try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let copy = try place(for: paper.title)
     try FileManager.default.copyItem(at: file(paper), to: copy)
     return copy
+  }
+
+  /// Where a file with this name can be written, whatever others are called.
+  func place(for name: String) throws -> URL {
+    let folder = files.folder.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    return folder.appending(path: name + ".pdf")
   }
 
   func draw() throws {
     defer { files.delete() }
     try drawWindow()
     try drawScenes()
+    try drawStatement()
   }
 
   func isWanted(_ name: String) -> Bool { names.isEmpty || names.contains(where: name.contains) }
@@ -90,7 +97,7 @@ struct SitePictures {
     guard hand.open(file) else { throw Problem.missing(file.lastPathComponent) }
     guard isForm else { return hand.settle(0.5) }
     if hand.model.tool != .fill { hand.type("f") }
-    guard hand.wait(30, until: { !hand.model.blanks(on: hand.model.packet.pages[0].id).isEmpty }) else {
+    guard hand.wait(30, until: { hand.blankCount > 0 }) else {
       throw Problem.notThere("blanks")
     }
     var count = -1
@@ -103,26 +110,25 @@ struct SitePictures {
   /// The first page of the lease, filled in.
   func openLease(
     landlord: String = "Edith Whitlock, Whitlock & Daughter", tenant: String = "Nora Ellis",
-    address: String = "14 Alder Lane, Port Ellery", in hand: Hand
+    address: String = "14 Alder Lane, Port Ellery", project: String = "Alder Lane", in hand: Hand
   ) throws {
     try open(file(.lease), in: hand)
     hand.fill([
       (CGPoint(x: 343, y: 300), landlord), (CGPoint(x: 343, y: 339), tenant),
       (CGPoint(x: 349, y: 411), "Apartment 3"), (CGPoint(x: 339, y: 450), address),
+      (CGPoint(x: 353, y: 490), project), (CGPoint(x: 359, y: 561), "01/01/2027"),
+      (CGPoint(x: 357, y: 601), "12/31/2027"), (CGPoint(x: 349, y: 700), "One year"),
     ])
-    // The dates stand in the middle of their lines, where she clicked.
-    for (height, date) in [(565.0, "01/01/2027"), (604.5, "12/31/2027")] {
-      hand.show(0, at: height, 420)
-      hand.type("t")
-      var options = hand.model.options
-      (options.text.font, options.text.size, options.text.matches) = ("Arial", 12, false)
-      hand.model.setOptions(options)
-      hand.click(hand.onPage(0, 372, height))
-      hand.type(date)
-      hand.press(.escape)
-      hand.press(.escape)
-    }
-    hand.settle(0.3)
+  }
+
+  /// A copy of the lease with its first page filled in, as somebody gets it who is asked to read it.
+  func filledLease() throws -> URL {
+    let copy = try place(for: Paper.lease.title)
+    let writer = sit()
+    try openLease(in: writer.hand)
+    try save(writer.hand, to: copy)
+    writer.quit()
+    return copy
   }
 
   /// The W-9 up to its address: a name, what she is, and her number. What isn't for her is waved away.
@@ -136,14 +142,15 @@ struct SitePictures {
     hand.waveAway { blank in optional.contains { blank.area.contains(CGPoint(x: $0.x, y: 792 - $0.y)) } }
   }
 
-  /// The W-9 with everything in it but the signature.
-  func openFormToSign(in hand: Hand) throws {
+  /// The W-9 with everything in it but the signature, and the date if it isn't meant to have one yet.
+  func openFormToSign(isDated: Bool = true, in hand: Hand) throws {
     try openForm(in: hand)
-    hand.fill([
+    let address = [
       (CGPoint(x: 200, y: 292), "14 Alder Lane, Apartment 3"), (CGPoint(x: 200, y: 316), "Port Ellery"),
-      (CGPoint(x: 490, y: 593), "January 15, 2027"),
-    ])
-    hand.waveAway { _ in true }
+    ]
+    hand.fill(address + (isDated ? [(CGPoint(x: 490, y: 593), "January 15, 2027")] : []))
+    // The signature and the date are still to come.
+    hand.waveAway { $0.kind != .signature && $0.date == nil }
   }
 
   /// Puts the name on its line. The line has to be in view.
@@ -152,16 +159,27 @@ struct SitePictures {
     hand.click(hand.onPage(0, 190, 597))
     guard let name = Self.signature(in: hand)?.frame else { throw Problem.notThere("signature") }
     // There is little room between the lines, so she takes it by its corner. The dots lie just outside of it.
-    let (foot, share, room) = (792 - name.minY, 0.5, 4.5)
-    let (from, to) = (
-      hand.onPage(0, name.maxX, foot - name.height),
-      hand.onPage(0, name.minX + name.width * share, foot - name.height * share)
-    )
-    hand.drag(from: CGPoint(x: from.x + room, y: from.y - room), to: CGPoint(x: to.x + room, y: to.y - room))
-    guard let now = Self.signature(in: hand)?.frame, now.width < name.width * 0.6 else {
-      throw Problem.notMade("signature")
+    let (foot, share, room) = (792 - name.minY, 20 / name.height, 4.5)
+    if share < 0.95 {
+      let (from, to) = (
+        hand.onPage(0, name.maxX, foot - name.height),
+        hand.onPage(0, name.minX + name.width * share, foot - name.height * share)
+      )
+      hand.drag(from: CGPoint(x: from.x + room, y: from.y - room), to: CGPoint(x: to.x + room, y: to.y - room))
+      guard let now = Self.signature(in: hand)?.frame, now.height < 22 else { throw Problem.notMade("signature") }
     }
     hand.press(.escape)
+    hand.settle(0.3)
+  }
+
+  /// Takes the last look, and saves the copy.
+  func save(_ hand: Hand, to file: URL) throws {
+    hand.command("s")
+    guard hand.wait(60, until: { hand.model.copyToSend != nil }) else { throw Problem.notMade(file.lastPathComponent) }
+    hand.model.save(to: file)
+    guard hand.wait(20, until: { FileManager.default.fileExists(atPath: file.path) && hand.model.sheet == nil }) else {
+      throw Problem.notMade(file.lastPathComponent)
+    }
     hand.settle(0.3)
   }
 
@@ -179,7 +197,7 @@ extension Hand {
 
   /// Goes into one blank of the first page after another and types. Places are measured from the top left of the page.
   func fill(_ answers: [(place: CGPoint, text: String)]) {
-    for (place, text) in answers {
+    for (place, text) in answers where !text.isEmpty {
       show(0, at: place.y, 420)
       click(onPage(0, place.x, place.y))
       type(text)

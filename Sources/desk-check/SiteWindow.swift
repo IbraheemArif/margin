@@ -1,106 +1,9 @@
 import AppKit
 import DeskKit
-import MarginApp
 import MarginCore
 import MarginUI
 
-// The window at work, once for each tool that answers on the website.
-
-/// One picture of the window, and what of it a phone shows.
-struct SiteShot {
-  /// The name of its files, and of the tool.
-  let id: String
-  /// The part for a phone, in points of the window. It is a quarter higher than wide, and chosen so that lines end in it
-  /// where they can.
-  let phone: CGRect
-  /// A narrow window of its own for the phone, where what belongs together lies too far apart in the large one.
-  let narrow: (@MainActor (SitePictures, Hand) throws -> Void)?
-  let work: @MainActor (SitePictures, Hand) throws -> Void
-
-  init(
-    _ id: String, phone x: CGFloat, _ y: CGFloat, width: CGFloat,
-    narrow: (@MainActor (SitePictures, Hand) throws -> Void)? = nil,
-    _ work: @escaping @MainActor (SitePictures, Hand) throws -> Void
-  ) {
-    (self.id, self.narrow, self.work) = (id, narrow, work)
-    phone = CGRect(x: x, y: y, width: width, height: width * 1.25)
-  }
-
-  static let highlight = SiteShot("highlight", phone: 672, 108, width: 632) { try $0.highlight($1) }
-  /// The blank is at the left of the form, and what the margin says about it at the right.
-  static let fill = SiteShot("fill", phone: 231, 112, width: 664, narrow: { try $0.fillInNarrow($1) }) {
-    try $0.fillIn($1)
-  }
-  /// The same twice, so that the website can write the name on the line.
-  static let beforeSigning = SiteShot("sign-before", phone: 200, 214, width: 548) { try $0.getReadyToSign($1) }
-  static let sign = SiteShot("sign", phone: 200, 214, width: 548) { try $0.sign($1) }
-  static let yours = SiteShot("yours", phone: 132, 158, width: 580) { try $0.yours($1) }
-  static let edit = SiteShot("edit", phone: 323, 112, width: 630) { try $0.edit($1) }
-  static let findPrivate = SiteShot("private", phone: 362, 200, width: 540) { try $0.findPrivate($1) }
-  static let pick = SiteShot("pick", phone: 24, 155, width: 596) { try $0.pick($1) }
-  static let numbers = SiteShot("numbers", phone: 250, 165, width: 578) { try $0.numbers($1) }
-  static let watermark = SiteShot("watermark", phone: 357, 180, width: 548) { try $0.watermark($1) }
-
-  /// Each row is one sitting, and what comes later in it goes on from what was there.
-  static let all = [
-    [highlight], [fill], [beforeSigning, sign], [yours], [edit], [findPrivate], [pick], [numbers], [watermark],
-  ]
-}
-
-extension ToolbarPlace {
-  /// What the website calls it.
-  var siteName: String {
-    switch self {
-    case .tool(.editText): "edit"
-    case .tool(.whiteOut): "whiteout"
-    case .tool(.blackOut): "blackout"
-    case .tool(.findPrivate): "private"
-    case .tool(let tool): tool.rawValue
-    case .yours: "yours"
-    case .pickPages: "pick"
-    case .numbers: "numbers"
-    case .watermark: "watermark"
-    case .further: "further"
-    }
-  }
-}
-
-/// `window.json`: where the buttons of the toolbar are in the pictures, in percent of them.
-private struct WindowPlaces: Codable {
-  struct Place: Codable {
-    var x, y, w, h: Double
-
-    init(_ area: CGRect, in whole: CGRect = CGRect(origin: .zero, size: SitePictures.window)) {
-      func share(_ part: CGFloat, of whole: CGFloat) -> Double { (part / whole * 10_000).rounded() / 100 }
-      (x, w) = (share(area.minX - whole.minX, of: whole.width), share(area.width, of: whole.width))
-      (y, h) = (share(area.minY - whole.minY, of: whole.height), share(area.height, of: whole.height))
-    }
-  }
-
-  struct State: Codable {
-    /// The button that is lit.
-    var inHand: String
-    /// What a phone shows of the picture. Nil if that is a window of its own.
-    var phone: Place?
-    var tools: [String: Place]
-  }
-
-  var width = Int(SitePictures.window.width)
-  var height = Int(SitePictures.window.height)
-  /// What is written on each button.
-  var names: [String: String] = [:]
-  /// They are in the same place whatever is in hand. This is where.
-  var tools: [String: Place] = [:]
-  var states: [String: State] = [:]
-  /// Around the name that was signed, in the picture *sign* and in the one for a phone.
-  var signature: Place?
-  var phoneSignature: Place?
-
-  enum CodingKeys: String, CodingKey {
-    case width, height, names, tools, states, signature
-    case phoneSignature = "signature-phone"
-  }
-}
+// Photographs the window at work, once for each tool that has a picture on the website.
 
 extension SitePictures {
   func drawWindow() throws {
@@ -114,23 +17,42 @@ extension SitePictures {
         try photograph(shot, sitting.hand, &places)
       }
       sitting.quit()
-      for shot in row {
-        guard let narrow = shot.narrow else { continue }
-        let sitting = sit(size: CGSize(width: Measure.smallestWindow.width, height: 960))
-        try narrow(self, sitting.hand)
-        try writePhone(pictureWhenStill(shot, sitting.hand), of: shot)
-        sitting.quit()
-      }
+      try drawNarrow(row.filter { $0.narrow != nil })
     }
+    if isWanted("bar") { try drawOtherBars() }
     let writer = JSONEncoder()
     writer.outputFormatting = [.prettyPrinted, .sortedKeys]
     try writer.encode(places).write(to: list)
   }
 
+  /// Those that a phone sees in a narrow window, one after the other in it.
+  private func drawNarrow(_ row: [SiteShot]) throws {
+    guard !row.isEmpty else { return }
+    let sitting = sit(size: CGSize(width: Measure.smallestWindow.width, height: 1000))
+    for shot in row {
+      try shot.narrow?(self, sitting.hand)
+      try writePhone(pictureWhenStill(shot.id, sitting.hand), of: shot)
+    }
+    sitting.quit()
+  }
+
+  /// The toolbar with each tool that has no picture of its own.
+  private func drawOtherBars() throws {
+    let sitting = sit()
+    let hand = sitting.hand
+    try open(filledLease(), in: hand)
+    hand.waveAway { _ in true }
+    for tool in SiteShot.onlyBars {
+      hand.model.pickUp(tool)
+      try writeBar(pictureWhenStill(tool.rawValue, hand), of: .tool(tool), hand)
+    }
+    sitting.quit()
+  }
+
   /// The window once everything is saved, sharp and at rest.
-  private func pictureWhenStill(_ shot: SiteShot, _ hand: Hand) throws -> CGImage {
+  func pictureWhenStill(_ name: String, _ hand: Hand) throws -> CGImage {
     hand.point(at: CGPoint(x: hand.window.frame.width - 8, y: hand.window.frame.height - 8))
-    guard hand.wait(30, until: { hand.model.saver.standing == .kept }) else { throw Problem.notMade(shot.id) }
+    guard hand.wait(30, until: { hand.model.saver.standing == .kept }) else { throw Problem.notMade(name) }
     // Whatever still moves or fades.
     hand.waitUntilSharp()
     hand.settle(1)
@@ -138,7 +60,7 @@ extension SitePictures {
   }
 
   private func photograph(_ shot: SiteShot, _ hand: Hand, _ places: inout WindowPlaces) throws {
-    let picture = try pictureWhenStill(shot, hand)
+    let picture = try pictureWhenStill(shot.id, hand)
     let app = folder.appending(path: "app")
     try web.write(picture, to: app.appending(path: shot.id + ".webp"), most: 250_000)
     try web.write(picture, to: app.appending(path: shot.id + "-1440.webp"), size: (1440, 900), most: 110_000)
@@ -154,6 +76,8 @@ extension SitePictures {
     }
     places.tools = buttons
     let lit = hand.model.yoursIsOpen ? ToolbarPlace.yours : hand.model.litPlace
+    if shot.id == lit.siteName { try writeBar(picture, of: lit, hand) }
+    places.bar = .init(Self.barArea(in: hand))
     places.states[shot.id] = .init(
       inHand: lit.siteName, phone: shot.narrow == nil ? .init(shot.phone) : nil, tools: buttons)
     if shot.id == SiteShot.sign.id, let name = Self.signature(in: hand) {
@@ -165,6 +89,17 @@ extension SitePictures {
       try write(name, as: area.size)
     }
     print(shot.id)
+  }
+
+  /// The row of the toolbar and the row under it, from one side of the window to the other.
+  private static func barArea(in hand: Hand) -> CGRect {
+    CGRect(x: 0, y: Measure.bar, width: window.width, height: hand.underBar - Measure.bar)
+  }
+
+  private func writeBar(_ picture: CGImage, of place: ToolbarPlace, _ hand: Hand) throws {
+    let area = Self.barArea(in: hand).applying(CGAffineTransform(scaleX: 2, y: 2))
+    guard let part = picture.cropping(to: area) else { throw Problem.notMade(place.name) }
+    try web.write(part, to: folder.appending(path: "app/bar-\(place.siteName).webp"), quality: 86)
   }
 
   private func writePhone(_ picture: CGImage, of shot: SiteShot) throws {
@@ -195,165 +130,5 @@ extension SitePictures {
     let place = folder.appending(path: "app/scenes")
     try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
     try Data(svg.utf8).write(to: place.appending(path: "signature.svg"))
-  }
-
-  // MARK: The nine, and the form before it is signed
-
-  fileprivate func highlight(_ hand: Hand) throws {
-    try openLease(in: hand)
-    hand.waveAway { _ in true }
-    hand.desk.setZoom(1.4)
-    hand.show(0, at: 792, 829)
-    hand.type("d")
-    hand.drag(Writing.roughCircle(in: CGRect(x: 363, y: 591, width: 78, height: 26)).map { hand.onPage(0, $0.x, $0.y) })
-    hand.press(.escape)
-    hand.type("h")
-    // *one time period each*, and the line for that is empty.
-    hand.drag(from: hand.onPage(0, 350, 670), to: hand.onPage(0, 445, 670))
-    hand.type("n")
-    hand.click(hand.onPage(0, 400, 670))
-    hand.settle(0.4)
-    hand.type("How long is one period? Ask Edith.")
-    hand.press(.escape)
-    hand.settle(0.3)
-    hand.press(.escape)
-    hand.type("h")
-    // That notes stay on this Mac is said once, and goes by itself.
-    hand.settle(9)
-  }
-
-  fileprivate func fillIn(_ hand: Hand) throws {
-    try openForm(in: hand)
-    hand.desk.setZoom(1.5)
-    hand.show(0, at: 36, 176)
-    hand.model.goThrough()
-    hand.settle(1)
-    hand.show(0, at: 36, 176)
-  }
-
-  fileprivate func fillInNarrow(_ hand: Hand) throws {
-    try openForm(in: hand)
-    hand.desk.setZoom(1.7)
-    hand.model.goThrough()
-    hand.settle(1)
-    hand.scroll(0, across: -2000)
-    hand.show(0, at: 292, 520)
-  }
-
-  fileprivate func getReadyToSign(_ hand: Hand) throws {
-    try openFormToSign(in: hand)
-    hand.desk.setZoom(1.6)
-    hand.show(0, at: 588, 612)
-    hand.type("s")
-  }
-
-  fileprivate func sign(_ hand: Hand) throws {
-    try signForm(in: hand)
-    hand.type("s")
-  }
-
-  fileprivate func yours(_ hand: Hand) throws {
-    try openForm(in: hand)
-    hand.press("Yours")
-    hand.settle(0.6)
-    hand.show(0, at: 0, hand.underBar + 24)
-    hand.click(hand.onPage(0, 200, 292))
-    hand.settle(1)
-  }
-
-  fileprivate func edit(_ hand: Hand) throws {
-    try openLease(in: hand)
-    hand.waveAway { _ in true }
-    hand.desk.setZoom(1.34)
-    hand.show(0, at: 0, hand.underBar + 24)
-    hand.type("e")
-    hand.click(hand.onPage(0, 300, 110))
-    hand.command("a")
-    hand.type("Lease for 14 Alder Lane, Apartment 3")
-    // What is new stands out: the address, back to its first word.
-    for _ in 0..<5 { hand.press(.left, flags: [.option, .shift]) }
-  }
-
-  /// A copy of the first page, as somebody else would get it: what was typed there is printed now.
-  fileprivate func findPrivate(_ hand: Hand) throws {
-    let page = files.folder.appending(path: Paper.lease.rawValue + ".pdf")
-    let writer = sit()
-    try openLease(
-      landlord: "Edith Whitlock", tenant: "Nora Ellis, 555-0104, nora.ellis@example.com",
-      address: "14 Alder Lane, Apartment 3, Port Ellery", in: writer.hand)
-    writer.hand.model.delete(pages: writer.hand.model.packet.pages.dropFirst().map(\.id))
-    try save(writer.hand, to: page)
-    writer.quit()
-
-    try open(page, in: hand)
-    hand.waveAway { _ in true }
-    hand.press("Find private")
-    guard hand.wait(30, until: { hand.frame(of: "Cancel") != nil }) else { throw Problem.notThere("Cancel") }
-    hand.settle(1)
-    // The number of the form and the address of the office aren't private, so she leaves them.
-    hand.click(hand.onPage(0, 516, 40))
-    hand.click(hand.onPage(0, 220, 171))
-    hand.settle(0.5)
-  }
-
-  fileprivate func pick(_ hand: Hand) throws {
-    try openGuide(in: hand)
-    hand.press("Pick pages")
-    hand.settle(1.5)
-    try hand.goInto(field: "1-3, 7-9")
-    hand.type("1-3, 7-9")
-    hand.press(.enter)
-    hand.settle(1)
-  }
-
-  fileprivate func numbers(_ hand: Hand) throws {
-    try openGuide(in: hand)
-    var choices = LabelChoices(.numbers)
-    choices.choose(.pageOfAll)
-    // As high as what is printed at the foot of these pages.
-    choices.distance = 28
-    Settled.setLabels(choices)
-    hand.press("Numbers")
-    hand.settle(1)
-    hand.desk.setZoom(1.4)
-    // The foot of one page and the beginning of the next.
-    hand.show(2, at: 792, 590)
-  }
-
-  fileprivate func watermark(_ hand: Hand) throws {
-    try openLease(in: hand)
-    hand.waveAway { _ in true }
-    var choices = LabelChoices(.watermark)
-    choices.words = "DEMO"
-    Settled.setLabels(choices)
-    hand.press("Watermark")
-    hand.settle(1)
-    hand.choose("Fit the Page")
-    hand.settle(0.5)
-  }
-
-  /// The tax guide, with a line marked far down in it, where no picture shows it: there is something to save.
-  private func openGuide(in hand: Hand) throws {
-    try open(titled(.guide), isForm: false, in: hand)
-    hand.show(60, at: 300, 400)
-    hand.wait { !hand.desk.wordsAreMissing }
-    hand.type("h")
-    hand.drag(from: hand.onPage(60, 60, 300), to: hand.onPage(60, 150, 300))
-    hand.press(.escape)
-    hand.press(.escape)
-    hand.show(0, at: 0, hand.underBar + 24)
-  }
-}
-
-extension SitePictures {
-  /// Takes the last look, and saves the copy.
-  func save(_ hand: Hand, to file: URL) throws {
-    hand.command("s")
-    guard hand.wait(60, until: { hand.model.copyToSend != nil }) else { throw Problem.notMade(file.lastPathComponent) }
-    hand.model.save(to: file)
-    guard hand.wait(20, until: { FileManager.default.fileExists(atPath: file.path) && hand.model.sheet == nil }) else {
-      throw Problem.notMade(file.lastPathComponent)
-    }
-    hand.settle(0.3)
   }
 }

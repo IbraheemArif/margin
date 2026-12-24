@@ -5,7 +5,7 @@ import MarginUI
 import PDFKit
 
 // What the scenes of the website show besides the window: pages, a form with something covered in two ways, the signs of
-// the toolbar, and the two example files.
+// the toolbar, and that form as an example file.
 
 extension SitePictures {
   func drawScenes() throws {
@@ -83,6 +83,15 @@ extension SitePictures {
 
   // MARK: Covered, and gone
 
+  /// Where one of the example files is written. The one from before is gone.
+  func example(_ name: String) throws -> URL {
+    let place = folder.appending(path: "files")
+    try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+    let file = place.appending(path: name + ".pdf")
+    if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+    return file
+  }
+
   /// `w9.json`: where the number is in both pictures, in percent, and what another program finds there.
   private struct Covered: Codable {
     var width, height: Int
@@ -94,13 +103,7 @@ extension SitePictures {
 
   /// Nora's W-9 as she keeps it and as she sends it, and beside them one on which somebody drew a black box.
   private func drawForms() throws {
-    let examples = folder.appending(path: "files")
-    try FileManager.default.createDirectory(at: examples, withIntermediateDirectories: true)
-    let (kept, sent) = (examples.appending(path: "w9-kept.pdf"), examples.appending(path: "w9-sent.pdf"))
-    for old in [kept, sent] where FileManager.default.fileExists(atPath: old.path) {
-      try FileManager.default.removeItem(at: old)
-    }
-
+    let (kept, sent) = (try example("w9-kept"), try example("w9-sent"))
     let sitting = sit()
     let hand = sitting.hand
     try openFormToSign(in: hand)
