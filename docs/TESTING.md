@@ -49,7 +49,7 @@ Two groups only run when they are asked for: the stress tests, and those that us
 A test says the same on every Mac, whatever its settings are:
 
 - **Something that moves** is tested twice, with `arguments: Movement.allCases`: with one it moves, and with the other, which is *Reduce Motion*, the end is right at once. `Desk.work` and `Desk.onRunLoop` are told which one it is.
-- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. `Pace.work` counts only what the thread itself did, and not what other tests did meanwhile. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others.
+- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. `Pace.work` counts only what the thread itself did, and not what other tests did meanwhile. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others. What is stopped needs a thread as well before it can notice. In a full quick run a task that does nothing waited 3 seconds for any thread and 22 for the main one, so a limit of a second there says nothing about the app. Such a test belongs among those of the window, which run by themselves.
 - **Without a printer** the tests of printing test what they can, and say what they didn't.
 - **Waiting** is for something that happens, with `hand.wait` or `isSoon`, and not for a number of seconds.
 
