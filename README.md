@@ -22,6 +22,9 @@
   <a href="LICENSE"><img alt="Licence GPL-3.0" src="https://img.shields.io/badge/licence-GPL--3.0-3D5A52?style=flat-square"></a>
 </p>
 
+> [!IMPORTANT]
+> **0.9.1 and blacking out:** words that you black out on one page and that also stand on another aren't always pointed out to you. Look through the other pages before you send. [Which cases, and what to do](https://github.com/IbraheemArif/margin/releases/tag/v0.9.1). 0.9.2 repairs it.
+
 <p align="center">
   <a href="https://getmargin.ca">Website</a> &nbsp;·&nbsp;
   <a href="https://github.com/IbraheemArif/margin/releases">What's new</a> &nbsp;·&nbsp;
