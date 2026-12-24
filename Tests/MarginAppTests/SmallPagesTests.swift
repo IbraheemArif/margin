@@ -7,6 +7,7 @@ import SwiftUI
 import Testing
 
 @testable import MarginApp
+@testable import MarginCore
 
 /// The small pictures of pages: which of them are drawn and kept, and what they take.
 @MainActor
@@ -130,6 +131,112 @@ struct SmallPagesTests {
     #expect(pictures.images(of: ids[20]) == PageImages(), "white paper is better than what isn't so")
     let changed = try #require(packet.pages.first { $0.id == ids[20] })
     #expect(pictures.sheet(of: changed) != nil, "without its marks it still is")
+    pictures.stop()
+  }
+
+  /// Pages that take a while to draw, with nothing in the middle.
+  private static func plans(_ count: Int, lines: Int = 500) throws -> Packet {
+    var random = SeededNumbers(seed: 7)
+    let points = (0..<lines * 2).map { _ in
+      CGPoint(x: CGFloat.random(in: 0..<612, using: &random), y: CGFloat.random(in: 0..<200, using: &random))
+    }
+    let page: (CGContext) -> Void = { context in
+      context.setLineWidth(0.1)
+      for start in stride(from: 0, to: points.count, by: 500) {
+        context.addLines(between: Array(points[start..<start + 500]))
+        context.strokePath()
+      }
+    }
+    let data = try CoverDesk.drawn(Array(repeating: page, count: count))
+    return Packet(try SourceFile(contents: data, from: URL(filePath: "/plans.pdf")))
+  }
+
+  /// Whether the middle of what is shown of a page is black. Nil if nothing sharp is shown.
+  private static func isBlack(_ pictures: PagePictures, _ id: Page.ID) throws -> Bool? {
+    guard let image = pictures.images(of: id).sharp else { return nil }
+    let shown = try #require(ImageRenderer(content: image).cgImage)
+    let middle = try #require(
+      shown.cropping(to: CGRect(x: shown.width / 2, y: shown.height / 2, width: 1, height: 1)))
+    var pixel: [UInt8] = [0, 0, 0, 0]
+    let context = try #require(
+      CGContext(
+        data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+    context.draw(middle, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+    return pixel[0] < 60
+  }
+
+  @Test(
+    "A page that is deleted and brought back while it is being drawn shows every change to it afterwards",
+    arguments: [0, 6])
+  func backWhileItIsDrawn(before: Int) async throws {
+    var packet = try Self.plans(2, lines: 5_000)
+    let id = packet.pages[0].id
+    let pictures = PagePictures(budget: PictureBudget(limit: 100_000_000))
+    pictures.update(packet.pages)
+    pictures.see(0..<2, in: .strip)
+    try await Self.finish(pictures)
+    for index in 0..<before {
+      try packet.add(.box(CGRect(x: 20 + index * 30, y: 20, width: 20, height: 20)), to: id)
+      pictures.markSoon(packet.pages[0])
+    }
+    try await Self.finish(pictures)
+    packet.turn([id])
+    pictures.update(packet.pages)
+    // Its drawing has begun, and can't be called off any more.
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(!pictures.isComplete)
+    try packet.delete(pages: [id])
+    pictures.update(packet.pages)
+    _ = packet.undo()
+    pictures.update(packet.pages)
+    try await Self.finish(pictures)
+    #expect(try Self.isBlack(pictures, id) == false)
+    try packet.add(.blackout(CGRect(x: 156, y: 296, width: 300, height: 200)), to: id)
+    pictures.markSoon(packet.pages[0])
+    try await Self.finish(pictures)
+    #expect(try Self.isBlack(pictures, id) == true)
+    pictures.stop()
+  }
+
+  @Test(
+    "Whatever is done to a page while it is being drawn, in the end its picture has the black that is there",
+    arguments: 1...6)
+  func picturesAreTrue(_ seed: UInt64) async throws {
+    var random = SeededNumbers(seed: seed)
+    var packet = try Self.plans(5)
+    let pictures = PagePictures(budget: PictureBudget(limit: 100_000_000))
+    pictures.update(packet.pages)
+    pictures.see(0..<5, in: .strip)
+    func isCovered(_ page: Page) -> Bool { page.marks.contains(where: \.isBlackout) }
+    for _ in 0..<40 {
+      let pages = packet.pages
+      let page = pages[Int.random(in: pages.indices, using: &random)]
+      let before = pages.map(PageFace.init) + packet.heldPages.map(PageFace.init)
+      switch Int.random(in: 0..<7, using: &random) {
+      case 0: packet.turn([page.id])
+      case 1, 2:
+        if let black = page.marks.first(where: \.isBlackout) {
+          packet.delete(marks: [black.id])
+        } else {
+          try packet.add(.blackout(CGRect(x: 156, y: 296, width: 300, height: 200)), to: page.id)
+        }
+      case 3: if pages.count > 2 { try packet.delete(pages: [page.id]) }
+      case 4: if pages.count > 2 { try packet.takeOut([page.id]) }
+      default: _ = packet.canUndo ? packet.undo() : nil
+      }
+      let all = packet.pages + packet.heldPages
+      // As the desk does it.
+      if all.map(PageFace.init) != before { pictures.update(all) } else { all.forEach(pictures.markSoon) }
+      pictures.see(0..<all.count, in: .strip)
+      if Int.random(in: 0..<3, using: &random) < 2 {
+        try await Task.sleep(for: .milliseconds(Int.random(in: 0..<60, using: &random)))
+      }
+    }
+    try await Self.finish(pictures)
+    let all = packet.pages + packet.heldPages
+    let shown = try all.map { try Self.isBlack(pictures, $0.id) }
+    #expect(shown == all.map { Optional(isCovered($0)) })
     pictures.stop()
   }
 

@@ -32,7 +32,8 @@ public final class PagePictures {
   /// All of the document, also those that aren't in the copy, and how they lie.
   private var pages: [Page.ID: Page] = [:]
   private var order: [Page.ID] = []
-  /// Counts the changes to what is seen of a page. A picture from before the last one is out of date.
+  /// Counts the changes to what is seen of a page. A picture from before the last one is out of date. It never goes back,
+  /// also not for a page that is deleted and brought back: a picture that was begun before that would pass for a new one.
   private var versions: [Page.ID: Int] = [:]
   private var sights: [Place: Sight] = [:]
   private var hidden: Set<Place> = []
@@ -175,7 +176,10 @@ public final class PagePictures {
   }
 
   private func forget(_ id: Page.ID) {
-    (cells[id], versions[id], sharp[id], tiny[id], failed[id]) = (nil, nil, nil, nil, nil)
+    versions[id, default: 0] += 1
+    (sharp[id], tiny[id], failed[id]) = (nil, nil, nil)
+    // Whoever still holds it hears when the page is back.
+    cells[id]?.images = PageImages()
   }
 
   // MARK: Which ones are drawn and kept
@@ -314,7 +318,7 @@ public final class PagePictures {
   func stop() {
     drawer.draw([])
     (sights, pages, order, cells) = ([:], [:], [], [:])
-    (sharp, tiny, kept, waiting, versions, failed) = ([:], [:], [:], [], [:], [:])
+    (sharp, tiny, kept, waiting, failed) = ([:], [:], [:], [], [:])
     isMarking = false
     budget.leave(self)
   }
