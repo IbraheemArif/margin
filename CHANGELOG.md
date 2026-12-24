@@ -2,6 +2,14 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+**Long documents stay quick**
+
+- Moving something, typing and scrolling are far quicker in documents with thousands of pages. The margin and the toolbar only look at the page you change.
+- **Black out everything that was found at once**, thousands of places in a book, and undo it as quickly. All of it goes, or nothing does.
+- *Pick pages* opens at once in a long document, and earlier work with tens of thousands of marks no longer holds up the window.
+
 ## [0.9.1] - 2026-12-21
 
 **A new icon:** the *m.* of the wordmark, cream and rust on the deep sage of the app. At the smallest sizes, in Finder lists and menus, its letters are drawn heavier so they stay clear.

@@ -8,7 +8,6 @@ margin. stays fast and light, also with a document of thousands of pages. Every 
 
 ## Next: speed first
 
-- After a change, the margin and the toolbar look only at the pages it touched, instead of all of them.
 - Small pictures of pages are kept only around what is in view, so a 5,000-page document uses a fraction of the memory it uses now.
 - Copies of long documents and *Find private* run page by page in parallel, without holding the window, with their progress shown.
 - A save that is already under way can no longer keep changes you chose to give up.

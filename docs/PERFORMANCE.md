@@ -8,7 +8,7 @@ MARGIN_STRESS=full MARGIN_STRESS_DIR=<folder> swift test --filter stress
 
 `MARGIN_STRESS=small` makes every document a few dozen pages long, to see that the tests themselves work. `MARGIN_STRESS_PAGES=1000,5000` chooses the long documents. The documents are kept in the folder, so a second run doesn't make them again, and each result is a row of `results.md` there. Delete the folder afterwards: the largest documents are 300 MB.
 
-The cheap ones of what these tests found are guarded in the usual suite: `LargeTests.swift`, and the first test of `HistoryTests`.
+The cheap ones of what these tests found are guarded in the usual suite: `LargeTests.swift`, `PageListTests`, and the first test of `HistoryTests`.
 
 ## How they were measured
 
@@ -27,7 +27,7 @@ On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 202
 | The numbers and the name of 5,000 picked pages | 0.73 s each | under 0.4 s |
 | Saying that a copy with something blacked out would have too many pages, 1,000 pages | 13 s | 2 ms |
 | Blacking out 3,000 places that Find private found on 1,000 pages, in one step | more than 5 minutes, stopped | 9.5 s, after the first of the two changes to undo steps |
-| Blacking out 15,000 such places on 5,000 pages | more than 4 minutes, stopped | 124 s: see what is still slow |
+| Blacking out 15,000 such places on 5,000 pages | more than 4 minutes, stopped | 124 s, and far less since: see below |
 | Gliding through 5,000 pages, a frame | middle 94 ms | middle 83 ms, by passing over pages without blanks |
 | 1,500 black areas on 500 pages with one gesture, in the core | 39 s | 4 s |
 | The small picture of a page of 1 by 400 points | 73,600 pixels high, 54 MB | 736 pixels high |
@@ -102,6 +102,30 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | A full disk while 1,000 pages with 400 marks are kept | While it is full | *Your last changes aren't saved yet.* |
 | | Once there is room again | kept by itself; opened again, all 401 marks are there |
 
+## A change looks only at the pages it touches
+
+What the margin, the toolbar and the menus know about the pages is kept for each page, see *What is known of the pages* in [ARCHITECTURE.md](ARCHITECTURE.md). `StressKnownTests` measures what that is for. Both columns are **a release build** on the same Mac mini with an M4 and 16 GB, with macOS 26.6.1 and no screen, on 24 December 2026. The left one is version 0.9.1. *Held* counts a wait that isn't over yet as well, which it didn't in the tables above.
+
+| What | 1,000 pages before | after | 5,000 pages before | after |
+| --- | --- | --- | --- | --- |
+| Gliding right after opening, 900 points a frame: middle, 95%, worst | 2.5, 19, 58 ms | 1.7, 9.7, 46 ms | 26, 44, 62 ms | 1.2, 11, 40 ms |
+| Until all pages are looked through for blanks, after 1,200 such frames | at once | at once | 45 s | at once |
+| Gliding later, 120 points a frame: middle, 95%, worst | 1.0, 12, 32 ms | 1.1, 10, 24 ms | 0.7, 39, 47 ms | 0.8, 30, 44 ms |
+| Moving a box, a step: middle, 95%, worst | 12, 21, 48 ms | 3.4, 4.0, 14 ms | 45, 93, 110 ms | 3.3, 4.2, 11 ms |
+| Typing a letter, held: middle, 95%, worst | 14, 24, 36 ms | 13, 16, 33 ms | 39, 86, 89 ms | 8.7, 46, 53 ms |
+| *Pick pages*, held, opened at the last page | 112 ms | 69 ms | 738 ms | 97 ms |
+| Blacking out three places on each page in one step | 1.2 s, all held | 82 ms, held 45 ms | 24 s, all held | 226 ms, held 84 ms |
+| Undoing that | 276 ms, all held | 41 ms, held 23 ms | 7.8 s, all held | 104 ms, held 65 ms |
+
+| 100 pages with 54,500 marks | Before | After |
+| --- | --- | --- |
+| Opening it with its work, held | 276 ms | 76 ms |
+| Putting all the marks on the pages, in the core | 38 s | 2.0 s |
+| Deleting the 5,000 marks of the first page, and undoing that, held | 1.1 s and 587 ms | 21 ms and 57 ms |
+| Gliding through it, 300 points a frame: middle, 95%, worst | 2.4, 60, 90 ms | 1.6, 12, 20 ms |
+
+After blacking out everything, version 0.9.1 went on being busy: with 1,000 pages single frames took up to 17 s on the MacBook Pro. Each black area with a number in it had its page read to see whether it was a date of birth, and each page that was read had all notes made again. What was found as something else is no date, and no page is read only for that.
+
 ## Strange files
 
 | File | What happens |
@@ -119,11 +143,12 @@ The 5,000 pages and everything under them come from one run on the finished bran
 
 ## Still slow or limited
 
-- **Each change looks at every page.** After every change the packet makes its list of the pages that are sent again, and the margin, the bar and the head of the margin each go through all pages, a few times a frame. With 5,000 pages that is most of a frame while gliding, 213 ms for each step of moving a box, and 124 s for blacking out 15,000 places at once, all of it on the main thread. Each step should be told what changed, and what is worked out from all pages kept until then. That is the next thing to do.
+- **A frame of 25 to 45 ms while gliding** comes about seven times a second, when another page comes into view, and a letter in every six takes as long. Both are the small pages at the left, which are made again together, also those further up that were made before and those of a strip that is closed. In a document of 5,000 pages there are more of them.
+- **After thousands of pages were changed at once** their small pictures are drawn again, and handing that out holds the window once, for 154 ms with 5,000 pages.
+- **Page numbers and a watermark** are worked out for all pages while they are chosen, on the main thread.
 - **Small pictures of every page are kept,** 175 KB each: 875 MB for 5,000 pages and 1.75 GB for 10,000. Keeping only those near what is seen, or fewer pixels in long documents, would change how the strip looks while it scrolls. That is a choice of design.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
-- **Opening a long piece of work held the window for 1.2 s** with 54,500 marks, and a copy of 20 pages with something blacked out held it for 1.2 s in a document of 5,000 pages. Where was not looked into.
-- **Pick pages** held the window for 305 ms with 5,000 pages, while the grid of all of them was made.
+- **A copy of 20 pages with something blacked out** held the window for 1.2 s in a document of 5,000 pages, in a debug build. Where was not looked into.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
 - **A picture that can't be read** stops a copy of its page. That is safe, but the person can only hold the page back.
 - **Memory after closing.** After a long document was closed the process held up to a few hundred MB more than before it was opened, although nothing of the document was left, and opening and closing it again didn't add to it.

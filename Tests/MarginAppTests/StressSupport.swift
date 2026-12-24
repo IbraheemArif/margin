@@ -191,25 +191,32 @@ final class MainWatch: @unchecked Sendable {
   private let lock = NSLock()
   private var worst: Double = 0
   private var isOn = true
+  /// Since when it owes an answer.
+  private var asked: ContinuousClock.Instant?
 
   init() {
     Thread.detachNewThread { [self] in
       while lock.withLock({ isOn }) {
-        let sent = ContinuousClock.now
+        lock.withLock { asked = .now }
         let answered = DispatchSemaphore(value: 0)
         DispatchQueue.main.async { answered.signal() }
         answered.wait()
-        let held = Stress.milliseconds(ContinuousClock.now - sent)
-        lock.withLock { worst = max(worst, held) }
+        lock.withLock { answer() }
         usleep(3_000)
       }
     }
   }
 
-  /// The longest wait, in milliseconds.
+  private func answer() {
+    if let asked { worst = max(worst, Stress.milliseconds(ContinuousClock.now - asked)) }
+    asked = nil
+  }
+
+  /// The longest wait, in milliseconds. One that isn't over yet counts as well.
   func stop() -> Double {
     lock.withLock {
       isOn = false
+      answer()
       return worst
     }
   }
