@@ -170,6 +170,8 @@ extension WindowTests {
         }
         #expect(hand.press(wrong.contains(index) ? words.leaveEmptyNamed(name) : words.useNamed(value, name)))
         clicks += 1
+        // Nobody counts the clicks of this hand, so two that come too soon after each other are taken for a double click.
+        hand.settle(0.2)
       }
       #expect(model.goingThrough == nil && clicks == 31)
       #expect(model.packet.pages.map { $0.marks.count } == [10, 7, 10])
