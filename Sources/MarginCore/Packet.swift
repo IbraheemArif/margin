@@ -758,6 +758,9 @@ extension Mark {
 // MARK: - What is under black
 
 extension Packet {
+  /// Those with black that says nothing yet, in their order, also if they are left out.
+  public var pagesWithBlind: [Page] { everyPage.filter { !$0.isGone && $0.hasBlind } }
+
   /// Writes down what is printed under black that says nothing yet. Nobody has done anything to the document with that: it
   /// is no step for undo, and what was undone can still be done again.
   ///

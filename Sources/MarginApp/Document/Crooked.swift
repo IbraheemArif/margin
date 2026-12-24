@@ -69,11 +69,9 @@ extension DocumentModel {
               if let cropped { $0.learn(from: cropped) }
               try $0.replace(
                 id, with: straight.picture, size: straight.size, movingMarksBy: straight.move, during: gesture)
-              // What reaches over a crop still says what was there.
-              let black = $0.pages.first { $0.id == id }?.marks.filter { $0.isBlackout && $0.blackout?.text == nil }
-              try self.lookUnder(black?.map(\.id) ?? [], in: &$0, during: gesture)
             } catch { problem = error }
           }
+          if let page = self.page(id), page.hasBlind { texts.read(page) }
           if let problem { failed.append((id, problem)) } else { done.append(id) }
         } catch is CancellationError { return } catch { failed.append((id, error)) }
       }

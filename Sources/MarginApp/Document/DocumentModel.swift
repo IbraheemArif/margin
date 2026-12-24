@@ -266,8 +266,6 @@ public final class DocumentModel {
   @ObservationIgnored var offers: [SameElsewhere] = []
   /// Why no copy can have what is blacked out here, as it was said last.
   @ObservationIgnored var limit: Problem?
-  /// Black areas that lie on words nobody has read yet, and what they were drawn with.
-  @ObservationIgnored var unread: [Mark.ID: Packet.Gesture] = [:]
   /// Whether it was said once what to do with Sign in hand.
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
@@ -343,6 +341,7 @@ public final class DocumentModel {
   }
 
   func showChange(moves: Bool) {
+    learnWhatIsCovered()
     let now = packet.pages.map(PageFace.init)
     let before = faces
     let staying = heldPages.map(PageFace.init)

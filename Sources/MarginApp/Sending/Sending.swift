@@ -101,6 +101,8 @@ extension DocumentModel {
     // Something was blacked out while it was made, or the words under some black are known only now. Nobody would expect
     // the copy from before, and it is made again by itself.
     guard copy.isStill(in: packet, as: outgoingPages) else { return send() }
+    // What was read for this one needn't be read for the next.
+    packet.learn(from: copy.hidden)
     let state = state(of: copy)
     let isUnread = !copy.hidden.unread(in: copy.pages).isEmpty
     if aim == .print, !isUnread, case .ready = state {
@@ -523,8 +525,8 @@ extension [Page] {
   func showTheSame(as other: [Page]) -> Bool {
     count == other.count
       && zip(self, other).allSatisfy {
-        $0.id == $1.id && $0.look == $1.look && $0.marks == $1.marks && $0.number == $1.number
-          && $0.watermark == $1.watermark
+        $0.id == $1.id && $0.look == $1.look && $0.number == $1.number && $0.watermark == $1.watermark
+          && $0.marks.elementsEqual($1.marks) { $0.looksLike($1) }
       }
   }
 }

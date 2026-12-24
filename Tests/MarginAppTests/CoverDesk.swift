@@ -125,9 +125,7 @@ final class CoverDesk {
 
   /// Until every page with black on it was read.
   func settle() async throws {
-    try await until("the words are read") {
-      !self.model.unread.keys.contains { self.model.packet.page(with: $0) != nil }
-    }
+    try await until("the words are read") { self.model.unread.isEmpty }
   }
 
   func until(_ what: String, _ isSo: @escaping () -> Bool) async throws {
@@ -168,6 +166,13 @@ final class CoverDesk {
       Issue.record("\(state)")
       return nil
     }
+  }
+}
+
+extension DocumentModel {
+  /// Pages with black that says nothing because they are being read. One that was left out is only read for a copy.
+  var unread: [Page.ID] {
+    packet.pagesWithBlind.map(\.id).filter { id in page(id).map { texts.text(on: $0) == nil } ?? false }
   }
 }
 

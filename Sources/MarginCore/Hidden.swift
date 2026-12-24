@@ -149,16 +149,14 @@ public struct Hidden: Sendable {
   /// A name for whoever can't wait until pages were read, such as while a page is being dragged. It is asked on the main
   /// thread, so of thousands of words only those are looked at that may be in it.
   ///
-  /// - Parameters:
-  ///   - isRead: Whether the words of a page are known. While they aren't, nobody can say whether the name says what is
-  ///     under the black there, and it is called `other`.
-  ///   - sorted: What `sort(_:)` takes, for these texts.
+  /// While some black says nothing, nobody can tell whether the name says what is under it, and it is called `other`.
+  ///
+  /// - Parameter sorted: What `sort(_:)` takes, for these texts.
   public static func cleaned(
-    _ name: String, in packet: Packet, orElse other: String, isRead: (Page.ID) -> Bool,
-    sorted: ([Text]) -> [Text: [Word]]
+    _ name: String, in packet: Packet, orElse other: String, sorted: ([Text]) -> [Text: [Word]]
   ) -> CopyName {
     var hidden = Hidden(unsortedIn: packet)
-    guard hidden.black.allSatisfy({ !$0.isBlind || isRead($0.page) }) else { return .neutral(other) }
+    guard !hidden.black.contains(where: \.isBlind) else { return .neutral(other) }
     let letters = HeldText.words(of: name).joined()
     for index in hidden.black.indices {
       hidden.black[index].texts.removeAll { !HeldText.words(of: $0.text).contains(where: letters.contains) }
@@ -175,9 +173,9 @@ public struct Hidden: Sendable {
     return hidden.texts
   }
 
-  private static func black(in packet: Packet) -> [Black] {
+  private static func black(in packet: Packet, asIfUnread read: [Mark.ID: String] = [:]) -> [Black] {
     packet.everyPage.filter { !$0.isGone }.flatMap { page -> [Black] in
-      let areas = page.everyMark.filter(\.isBlackout)
+      let areas = page.everyMark.filter(\.isBlackout).map { read[$0.id] == nil ? $0 : $0.elsewhere }
       guard !areas.isEmpty else { return [] }
       let shift = page.shiftWithoutCrop
       let typed = page.everyMark.filter(\.isTyped)
@@ -220,13 +218,14 @@ public struct Hidden: Sendable {
   /// What was read under black that said nothing, as far as it still lies where it did.
   func read(in packet: Packet) -> [Mark.ID: String] {
     guard !read.isEmpty else { return [:] }
-    let areas = Dictionary(uniqueKeysWithValues: black.map { ($0.mark, $0.area) })
+    let areas = Dictionary(black.map { ($0.mark, $0.area) }, uniquingKeysWith: { first, _ in first })
     let still = Set(Self.black(in: packet).filter { $0.isBlind && areas[$0.mark] == $0.area }.map(\.mark))
     return read.filter { still.contains($0.key) }
   }
 
-  /// Whether the same is hidden in the document as when this was made.
-  public func isStill(in packet: Packet) -> Bool { found == Self.black(in: packet) }
+  /// Whether the same is hidden in the document as when this was made. Words that this one has read itself make no
+  /// difference, if somebody else has read them by now.
+  public func isStill(in packet: Packet) -> Bool { found == Self.black(in: packet, asIfUnread: read) }
 
   // MARK: What is under the black
 
@@ -258,12 +257,15 @@ public struct Hidden: Sendable {
       read[black[index].mark] = covered
       guard let text = Self.saying(covered) else { continue }
       black[index].texts.append(Text(text, isTyped: false))
-      take([Word(text)], of: black[index])
+      let word = Word(text)
+      // Only added to the others. Making all of it ready again after each page would take far longer than reading them,
+      // and `sort(_:)` does it once, without what is only a part of something else.
+      if known[text] == nil, case let held = HeldText(word), !held.isShort { sought.append(held) }
+      take([word], of: black[index])
     }
     // What goes on in the next line is known only now, also beside black that said something before.
     let across = Self.across(black.filter { $0.page == page } + besides.filter { $0.page == page })
     for index in black.indices where black[index].page == page { black[index].across = across[black[index].mark] }
-    seek(beside: [])
   }
 
   /// Takes what has to be looked for because of each of the `texts`. One that isn't among them is looked for as it is.
@@ -411,12 +413,22 @@ extension Page {
   /// is written.
   public var coveredWords: [String] { everyMark.compactMap(\.blackout).flatMap(words(under:)) }
 
+  /// Whether there is black that says nothing yet, over words that can be read on the page as it is seen. What was cropped
+  /// off can only be read on the whole page.
+  public var hasBlind: Bool { marks.contains(where: isBlind) }
+  public var blind: [Mark] { marks.filter(isBlind) }
+
+  private func isBlind(_ mark: Mark) -> Bool {
+    guard let blackout = mark.blackout, blackout.text == nil else { return false }
+    return !isTrimmed || !reachesOverCrop(blackout)
+  }
+
   /// Whether a black area reaches over something that was cropped off, now or before the page was laid straight.
   func reachesOverCrop(_ blackout: Blackout) -> Bool {
     mayHaveCutOff && !CGRect(origin: .zero, size: size).insetBy(dx: -2, dy: -2).contains(blackout.area)
   }
 
-  /// Black over such a part that says nothing yet.
+  /// The black over such a part that says nothing yet.
   public var blindOverCrop: Set<Mark.ID> {
     Set(everyMark.filter { $0.blackout.map { $0.text == nil && reachesOverCrop($0) } ?? false }.map(\.id))
   }
@@ -442,6 +454,11 @@ extension Page {
     page.sheet.trim = nil
     return page
   }
+}
+
+extension Mark {
+  /// Whether both look the same. What somebody has read under black by now can't be seen.
+  public func looksLike(_ other: Mark) -> Bool { self == other || isBlackout && elsewhere == other.elsewhere }
 }
 
 extension CGRect {
