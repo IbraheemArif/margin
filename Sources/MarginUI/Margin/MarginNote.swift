@@ -162,6 +162,44 @@ final class NoteMeasure {
 
   private var widths: [Key: CGFloat] = [:]
 
+  /// Everything that decides where the notes go. How far the document is scrolled isn't among it.
+  private struct Arrangement: Equatable {
+    var notes: [MarginNote]
+    var active: MarginNote.ID?
+    var scale: CGFloat
+    var width: CGFloat
+    var highest: CGFloat
+  }
+
+  /// The notes in their places, by their numbers among all notes.
+  struct Placed {
+    var places: [NoteLayout.Place<Int>] = []
+    var ids: [MarginNote.ID] = []
+    /// The first one that waits for the person.
+    var waiting: MarginNote.ID?
+    var active: Int?
+  }
+
+  private var kept: (for: Arrangement, placed: Placed)?
+
+  /// Where all notes go. That is worked out once and kept while the document is scrolled, because there can be thousands.
+  func placed(
+    _ notes: [MarginNote], active: MarginNote.ID?, scale: CGFloat, width: CGFloat, under highest: CGFloat
+  ) -> Placed {
+    let now = Arrangement(notes: notes, active: active, scale: scale, width: width, highest: highest)
+    if let kept, kept.for == now { return kept.placed }
+    let number = active.flatMap { id in notes.firstIndex { $0.id == id } }
+    let items = notes.enumerated().map { index, note in
+      NoteLayout.Item(
+        id: index, anchor: note.anchor, height: height(of: note, isActive: index == number, scale: scale, width: width))
+    }
+    let placed = Placed(
+      places: NoteLayout.places(for: items, active: number, top: highest), ids: notes.map(\.id),
+      waiting: notes.first(where: \.waits)?.id, active: number)
+    kept = (now, placed)
+    return placed
+  }
+
   /// - Parameters:
   ///   - scale: How much larger than usual the words are.
   ///   - width: Of the margin.

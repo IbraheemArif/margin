@@ -67,11 +67,27 @@ public enum NoteLayout {
   }
 
   /// The notes that can't be seen, nearest first. A note counts as seen while its middle is.
+  ///
+  /// - Parameter places: From the highest to the lowest, as `places` gives them.
   public static func hidden<ID: Hashable & Sendable>(
     _ places: [Place<ID>], visible: ClosedRange<CGFloat>
-  ) -> (above: [ID], below: [ID]) {
-    let above = places.filter { $0.middle < visible.lowerBound }.sorted { $0.middle > $1.middle }
-    let below = places.filter { $0.middle > visible.upperBound }.sorted { $0.middle < $1.middle }
-    return (above.map(\.id), below.map(\.id))
+  ) -> (above: ReversedCollection<ArraySlice<Place<ID>>>, below: ArraySlice<Place<ID>>) {
+    let seen = seen(places, from: visible.lowerBound, to: visible.upperBound)
+    return (places[..<seen.lowerBound].reversed(), places[seen.upperBound...])
+  }
+
+  /// The ones with their middle between two heights. It is asked with every step of scrolling, and there can be
+  /// thousands, so half of them are ruled out with each look.
+  static func seen<ID>(_ places: [Place<ID>], from top: CGFloat, to bottom: CGFloat) -> Range<Int> {
+    func first(where isPast: (CGFloat) -> Bool) -> Int {
+      var (low, high) = (0, places.count)
+      while low < high {
+        let middle = (low + high) / 2
+        if isPast(places[middle].middle) { high = middle } else { low = middle + 1 }
+      }
+      return low
+    }
+    let start = first { $0 >= top }
+    return start..<max(start, first { $0 > bottom })
   }
 }
