@@ -144,6 +144,8 @@ final class ScanWords: Sendable {
     } ?? false
   }
 
+  /// Throws if the page couldn't be drawn, which is something else than a page without words. Nothing of that is
+  /// remembered, so that the next one who asks has it read again.
   private static func read(_ page: Page) throws -> (words: [PageWord], lean: Double?) {
     let size = page.size
     // As sharp as a good scan, and no larger than recognition has a use for.
@@ -153,11 +155,11 @@ final class ScanWords: Sendable {
       let context = CGContext(
         data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
         space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
-    else { return ([], nil) }
+    else { throw PageNotRead() }
     context.setFillColor(gray: 1, alpha: 1)
     context.fill(CGRect(x: 0, y: 0, width: width, height: height))
     context.scaleBy(x: scale, y: scale)
-    guard page.drawSheet(in: context), let picture = context.makeImage() else { return ([], nil) }
+    guard page.drawSheet(in: context), let picture = context.makeImage() else { throw PageNotRead() }
 
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate

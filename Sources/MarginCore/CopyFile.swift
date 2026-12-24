@@ -113,27 +113,44 @@ struct CopyFile {
     return objects.map(\.number).filter { !reached.contains($0) }
   }
 
-  /// Whether the words are anywhere in the bytes: as they are, in the usual encodings, as hex
+  /// Which of these words are anywhere in the bytes: as they are, in the usual encodings, as hex
   /// digits, or in any part that can be decompressed. Pictures are left out, since words in them
-  /// are pixels.
+  /// are pixels. Each part is decompressed once for all of them.
   ///
-  /// - Parameter known: How often each of these objects may say them, because they are the words of
-  ///   a page that someone left where they are.
-  func contains(_ words: String, besides known: [Int: Int] = [:]) -> Bool {
+  /// - Parameter sought: With each text, how often each of these objects may say it, because it is among the words of a
+  ///   page that someone left where they are.
+  /// - Returns: The places of what was found in `sought`.
+  func contained(_ sought: [(words: String, known: [Int: Int])], threads: Int) throws -> Set<Int> {
+    guard !sought.isEmpty else { return [] }
+    let forms = sought.map { Self.forms(of: $0.words) }
+    let known = sought.map(\.known)
+    var found = Set(forms.indices.filter { forms[$0].contains(where: plain.holds) })
+    let bodies = objects.compactMap { object in
+      object.isPicture ? nil : object.body.map { (number: object.number, body: $0) }
+    }
+    guard !bodies.isEmpty else { return found }
+    try SeveralPages.each(of: bodies.count, threads: threads) { _, index, isWanted -> [Int] in
+      let (number, body) = bodies[index]
+      let parts = [body, Self.inflated(body)]
+      return try forms.indices.filter { text in
+        guard isWanted() else { throw CancellationError() }
+        guard let most = known[text][number] else {
+          return forms[text].contains { form in parts.contains { $0.holds(form) } }
+        }
+        return parts.reduce(0) { count, part in forms[text].reduce(count) { $0 + part.count(of: $1) } } > most
+      }
+    } take: {
+      found.formUnion($1)
+    }
+    return found
+  }
+
+  private static func forms(of words: String) -> [Data] {
     let hex = words.utf8.map { String($0, radix: 16) }.joined()
-    let forms = [
+    return [
       Data(words.utf8), words.data(using: .utf16BigEndian), words.data(using: .utf16LittleEndian),
       Data(hex.utf8), Data(hex.uppercased().utf8),
     ].compactMap { $0 }.filter { !$0.isEmpty }
-    func isIn(_ part: Data) -> Bool { forms.contains(where: part.holds) }
-    if isIn(plain) { return true }
-    return objects.contains { object in
-      guard let body = object.body, !object.isPicture else { return false }
-      let parts = [body, Self.inflated(body)]
-      guard let most = known[object.number] else { return parts.contains(where: isIn) }
-      return parts.reduce(0) { count, part in forms.reduce(count) { $0 + part.count(of: $1) } }
-        > most
-    }
   }
 
   /// The objects with the drawing instructions of each page, in the order of the pages, found the

@@ -12,7 +12,7 @@ The cheap ones of what these tests found are guarded in the usual suite: `LargeT
 
 ## How they were measured
 
-On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the table in [ARCHITECTURE.md](ARCHITECTURE.md). The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
+On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the table in [ARCHITECTURE.md](ARCHITECTURE.md). Copies and *Find private* were measured again in a release build, below, and are much quicker since. The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
 
 ## What was found and fixed
 
@@ -102,6 +102,38 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | A full disk while 1,000 pages with 400 marks are kept | While it is full | *Your last changes aren't saved yet.* |
 | | Once there is room again | kept by itself; opened again, all 401 marks are there |
 
+## Copies and Find private in a release build
+
+Measured by themselves, one after another, on a Mac with an M4 and 16 GB with macOS 26.6.1 that did little else, on 24 December 2026. A page of text has about 560 words. *A copy* is made and read back, all of it. Memory is the most it took on top meanwhile, with the copy itself.
+
+| What | Before | After |
+| --- | --- | --- |
+| A copy of 20 pages of text, out of 1,000 or 5,000 | 0.18 s | 0.13 s |
+| A copy of 1,000 pages of text | 9.0 s, 0.5 GB | 5.0 s, 0.3 GB |
+| A copy of 5,000 pages of text | 65 s, 2.3 GB | 26 s, 0.3 GB |
+| A copy of 20 pages of text with something blacked out | 19 s | 6.9 s |
+| A copy of 300 such pages | 253 s | 96 s, 0.5 GB |
+| Finding where 900 details that are blacked out on 300 pages stand elsewhere | 3.4 s | 0.2 s |
+| Reading that copy back | 18 s | 5.1 s |
+| A copy of 300 scanned pages, 354 MB | 15 s | 11 s |
+| The same with something blacked out | 96 s | 39 s |
+| The window held at the end of a copy of 20 pages with something blacked out, out of 5,000 | 56 ms, in a debug build 1.2 s | 63 ms, in a debug build 0.11 s |
+| Find private on 1,000 pages, 3,000 places | 15 s | 2.6 s |
+| Find private on 5,000 pages, 15,000 places | 68 s | 14 s |
+
+What was slow:
+
+- **One page after another.** Pages that become pictures are made several at once now, and more of them are read back at once: see *Threads* in [ARCHITECTURE.md](ARCHITECTURE.md).
+- **How the letters look** was found out for every word that was only looked for. That took 6 of the 8 ms that reading a page takes.
+- **Guessing by the words of a language.** Recognition did that for every page that became a picture, and it took more than half of the time. Print doesn't need it: of 3,998 words of our made-up papers 21 weren't read without it, and 17 with it. Scans still have it.
+- **Hundreds of details** were each made ready anew for every page, and every part of the copy was decompressed again for each of them.
+- **The copy was kept open** with every page that had been looked at. It is opened again every 48 pages.
+- **The window was held** at the end of a copy with something blacked out, because for each page that still said it, every page of the document was asked whether the word is a name there. Only the few pages whose words are remembered are asked now, and once for each word. A quick Mac didn't show it in a release build. What is left is the margin, which goes through all pages: see what is still slow.
+
+A copy of pages with something blacked out can't be much quicker than this. macOS recognizes the words in one picture after another, whoever asks and on whichever part of the chip: 0.28 s for a full page of print and 0.7 s with guessing, with one thread as with eleven. Everything else takes 0.02 s a page. Without the words it would be a copy nobody can search.
+
+*Cancel* closes the last look at once. Behind it at most the two pages that are being recognized are broken off, and nothing was written.
+
 ## Strange files
 
 | File | What happens |
@@ -122,7 +154,7 @@ The 5,000 pages and everything under them come from one run on the finished bran
 - **Each change looks at every page.** After every change the packet makes its list of the pages that are sent again, and the margin, the bar and the head of the margin each go through all pages, a few times a frame. With 5,000 pages that is most of a frame while gliding, 213 ms for each step of moving a box, and 124 s for blacking out 15,000 places at once, all of it on the main thread. Each step should be told what changed, and what is worked out from all pages kept until then. That is the next thing to do.
 - **Small pictures of every page are kept,** 175 KB each: 875 MB for 5,000 pages and 1.75 GB for 10,000. Keeping only those near what is seen, or fewer pixels in long documents, would change how the strip looks while it scrolls. That is a choice of design.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
-- **Opening a long piece of work held the window for 1.2 s** with 54,500 marks, and a copy of 20 pages with something blacked out held it for 1.2 s in a document of 5,000 pages. Where was not looked into.
+- **Opening a long piece of work held the window for 1.2 s** with 54,500 marks. Where was not looked into.
 - **Pick pages** held the window for 305 ms with 5,000 pages, while the grid of all of them was made.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
 - **A picture that can't be read** stops a copy of its page. That is safe, but the person can only hold the page back.

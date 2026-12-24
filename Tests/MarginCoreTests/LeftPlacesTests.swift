@@ -48,7 +48,7 @@ struct LeftPlacesTests {
   private func places(_ pages: [Page]) throws -> [LastLook.Place] {
     let held = LastLook.heldWords(on: pages)
     return try pages.flatMap {
-      try LastLook.places(of: held, on: $0.id, among: words(on: $0))
+      try LastLook.places(of: .init(held), on: $0.id, among: words(on: $0))
     }
   }
 
@@ -57,7 +57,7 @@ struct LeftPlacesTests {
     var packet = packet
     let page = packet.pages[number]
     let place = try #require(
-      LastLook.places(of: [text], on: page.id, among: words(on: page)).first)
+      LastLook.places(of: .init([text]), on: page.id, among: words(on: page)).first)
     let area = place.areas.reduce(CGRect.null) { $0.union($1) }
     try packet.add(.blackout(area.insetBy(dx: -1, dy: -2), text: text), to: page.id)
     return packet
@@ -81,7 +81,7 @@ struct LeftPlacesTests {
 
   private func export(_ packet: Packet) throws -> Data {
     try Export.data(
-      for: packet.pages, searchableWith: Reader(pages: packet.pages.map { try words(on: $0) }))
+      for: packet.pages, searchableWith: Reader(pages: packet.pages.map { try words(on: $0) }), threads: 1)
   }
 
   private func look(
@@ -128,7 +128,7 @@ struct LeftPlacesTests {
       FoundWord($1, in: CGRect(x: CGFloat($0) * 100, y: 500, width: 80, height: 12))
     }
     func found(_ text: String) -> [[CGFloat]] {
-      LastLook.places(of: [text], on: page, among: words).map { $0.areas.map(\.minX) }
+      LastLook.places(of: .init([text]), on: page, among: words).map { $0.areas.map(\.minX) }
     }
     #expect(found("4417 9901") == [[100, 200]] && found("Whitlock") == [[400]])
     #expect(found("front") == [[300]] && found("Whit") == [])

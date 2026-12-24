@@ -724,6 +724,8 @@ public struct Words: Sendable {
     public var working: String
     /// The same once it has taken a while.
     public var progress: @Sendable (_ progress: LookProgress) -> String
+    /// Something is blacked out, and these pages couldn't be read to see whether they still say it.
+    public var notChecked: @Sendable (_ pages: [Int]) -> String
     /// What is left to fill in is no reason not to.
     public var canStill: @Sendable (_ aim: LastLook.Aim, _ left: String) -> String
     /// The copy is there, and couldn't leave.

@@ -140,6 +140,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Once a message is closed, going to another window and back doesn't bring it back. Its button never does something to a page that looks different by now. What is about a document goes with it.
 - There is one offer to cover the same elsewhere, for everything that is blacked out. Once it is closed only new places are offered, and all of them again to someone who goes back from the last look because of them.
 - What goes wrong with a copy is said in its last look, with the copy still there.
+- If making a copy takes longer than a moment, the last look says which page it is at, and a line over the list how far all of it is. *Cancel* stands where the last button will be. It stops at once, and nothing was written anywhere.
+- If something is blacked out and a page can't be read to see whether it still says it, no copy is made with that page, and the last look says which one it is.
 - *Sent* is a document that was handed over to be sent, and only until something on it changes. Saving isn't sending.
 - What someone did on a PDF is there when they open it again, or the app says why not. If it isn't sure whose work it is, it asks, shows nothing of it, and asks again the next time if nobody answered.
 - Someone who only read a PDF is never asked or told anything about keeping it.

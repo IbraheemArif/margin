@@ -5,15 +5,76 @@ import Foundation
 /// The same number can be written with spaces, dashes or neither, and someone who reads a picture
 /// gets capitals and accents wrong. So only letters and digits count, and small differences between
 /// them don't.
-struct HeldText {
+struct HeldText: Sendable {
   let original: String
   private let words: [String]
   private let joined: String
+  /// Pieces without a space in them that have digits and are long enough to be someone's.
+  let tellingParts: [String]
+  /// Everything that is looked for: all of it, and those pieces, without what parts their letters.
+  private let sought: [Sought]
 
   init(_ text: String) {
     original = text
     words = Self.words(of: text)
-    joined = words.joined()
+    let joined = words.joined()
+    self.joined = joined
+    var sought = joined.isEmpty ? [] : [Sought(joined)]
+    tellingParts = text.split(whereSeparator: \.isWhitespace).map(String.init).filter { part in
+      let plain = Self.words(of: part).joined()
+      guard plain.count >= 6, plain != joined, plain.contains(where: \.isNumber) else { return false }
+      sought.append(Sought(plain))
+      return true
+    }
+    self.sought = sought
+  }
+
+  private struct Sought: Sendable {
+    let text: String
+    let isLong: Bool
+    let bytes: Bytes
+
+    init(_ text: String) {
+      self.text = text
+      // Long enough that finding it inside something else is no coincidence.
+      isLong = text.count >= 6
+      bytes = Bytes(text)
+    }
+  }
+
+  /// Letters as bytes, among which something is found a hundred times sooner.
+  fileprivate struct Bytes: Sendable {
+    let all: [UInt8]
+    /// Then a byte is a letter, and looking for bytes finds the same as looking for letters.
+    let isPlain: Bool
+
+    init(_ text: String) {
+      all = Array(text.utf8)
+      isPlain = all.allSatisfy { $0 < 0x80 }
+    }
+  }
+
+  /// The words of a page, made ready once for everything that is looked for among them.
+  struct Said: Sendable {
+    let words: [String]
+    fileprivate let joined: String
+    fileprivate let bytes: Bytes
+    /// Where each word ends in `joined`, in UTF-16 units.
+    fileprivate let ends: [Int]
+
+    /// - Parameter words: As `HeldText.words` gives them.
+    init(_ words: [String]) {
+      self.words = words
+      joined = words.joined()
+      bytes = Bytes(joined)
+      var end = 0
+      ends = words.map { word in
+        end += word.utf16.count
+        return end
+      }
+    }
+
+    init(_ text: String) { self.init(HeldText.words(of: text)) }
   }
 
   /// Nothing in it can be looked for, such as a lone dash.
@@ -39,34 +100,20 @@ struct HeldText {
   /// Whether `text` says it: all of it, or a part of it that gives something away by itself, such
   /// as the number in *Account 4417 1234 5678*.
   func isFound(in text: String) -> Bool {
-    isFound(amongWords: Self.words(of: text))
+    isFound(among: Said(text))
   }
 
-  func isFound(amongWords others: [String]) -> Bool {
-    !places(amongWords: others).isEmpty
-  }
+  func isFound(among said: Said) -> Bool { !places(among: said).isEmpty }
 
   /// Which of the words of a page say it, each time they do.
-  func places(amongWords others: [String]) -> [Range<Int>] {
-    guard !isEmpty else { return [] }
-    return ([joined] + tellingParts.map { Self.words(of: $0).joined() }).flatMap {
-      Self.places(of: $0, in: others)
-    }
+  func places(among said: Said) -> [Range<Int>] {
+    sought.flatMap { $0.isLong ? Self.inside(said, $0) : Self.whole(said.words, $0.text) }
   }
 
-  /// Pieces without a space in them that have digits and are long enough to be someone's.
-  var tellingParts: [String] {
-    original.split(whereSeparator: \.isWhitespace).map(String.init).filter { part in
-      let plain = Self.words(of: part).joined()
-      return plain.count >= 6 && plain != joined && plain.contains(where: \.isNumber)
-    }
-  }
-
-  private static func places(of wanted: String, in words: [String]) -> [Range<Int>] {
-    // Long enough that finding it inside something else is no coincidence.
-    if wanted.count >= 6 { return inside(words, wanted) }
-    // Otherwise it has to be whole words, or 1234 would be found in 512345.
-    return words.indices.compactMap { start in
+  /// It has to be whole words, or 1234 would be found in 512345.
+  private static func whole(_ words: [String], _ wanted: String) -> [Range<Int>] {
+    words.indices.compactMap { start in
+      guard wanted.hasPrefix(words[start]) else { return nil }
       var candidate = ""
       for (index, word) in words[start...].enumerated() {
         candidate += word
@@ -78,22 +125,36 @@ struct HeldText {
   }
 
   /// As if the words had no spaces between them, because the same number can be written in groups.
-  private static func inside(_ words: [String], _ wanted: String) -> [Range<Int>] {
-    let all = words.joined()
-    let found = all.ranges(of: wanted)
-    guard !found.isEmpty else { return [] }
-    // Where each word ends, for telling which ones it was.
-    var end = 0
-    let ends = words.map { word in
-      end += word.utf16.count
-      return end
+  private static func inside(_ said: Said, _ wanted: Sought) -> [Range<Int>] {
+    var found: [Range<Int>] = []
+    if wanted.bytes.isPlain {
+      found = places(of: wanted.bytes.all, in: said.bytes.all)
+      // Letters can only be there if their bytes are.
+      if found.isEmpty { return [] }
     }
+    if !wanted.bytes.isPlain || !said.bytes.isPlain {
+      let all = said.joined
+      found = all.ranges(of: wanted.text).map {
+        $0.lowerBound.utf16Offset(in: all)..<$0.upperBound.utf16Offset(in: all)
+      }
+    }
+    let ends = said.ends
     return found.map { range in
-      let (from, to) = (
-        range.lowerBound.utf16Offset(in: all), range.upperBound.utf16Offset(in: all)
-      )
-      let first = ends.firstIndex { $0 > from } ?? 0
-      return first..<(ends.firstIndex { $0 >= to } ?? words.count - 1) + 1
+      let first = ends.firstIndex { $0 > range.lowerBound } ?? 0
+      return first..<(ends.firstIndex { $0 >= range.upperBound } ?? said.words.count - 1) + 1
+    }
+  }
+
+  private static func places(of wanted: [UInt8], in all: [UInt8]) -> [Range<Int>] {
+    all.withUnsafeBytes { all in
+      var (found, from): ([Range<Int>], Int) = ([], 0)
+      guard let start = all.baseAddress else { return found }
+      while let place = memmem(start + from, all.count - from, wanted, wanted.count) {
+        let first = UnsafeRawPointer(place) - start
+        found.append(first..<first + wanted.count)
+        from = first + wanted.count
+      }
+      return found
     }
   }
 }

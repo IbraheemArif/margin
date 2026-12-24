@@ -91,21 +91,43 @@ extension String {
   }
 }
 
+/// Something is blacked out, and nobody could look on some pages whether they still say it.
+struct PagesNotChecked: LocalizedError {
+  /// Counted from 1.
+  var pages: [Int]
+
+  var errorDescription: String? { Words.current.look.notChecked(pages) }
+
+  func counted(as numbers: [Int]) -> PagesNotChecked {
+    PagesNotChecked(pages: pages.compactMap { numbers.indices.contains($0 - 1) ? numbers[$0 - 1] : nil })
+  }
+}
+
 extension PageReading {
   /// What the last look has to know about words that are blacked out: wherever the pages that are
-  /// sent say them.
+  /// sent say them. Throws `PagesNotChecked` if one of them couldn't be read.
   ///
-  /// - Parameter covered: What else is meant to be hidden, such as on pages of the document that aren't among these.
-  func placesOfHeldWords(on pages: [Page], covered: [String] = []) async -> [MarginCore.LastLook.Place] {
-    let held = MarginCore.LastLook.heldWords(in: pages.flatMap(\.coveredWords) + covered)
+  /// - Parameters:
+  ///   - covered: What else is meant to be hidden, such as on pages of the document that aren't among these.
+  ///   - progress: Called after each page with the part that is done.
+  func placesOfHeldWords(
+    on pages: [Page], covered: [String] = [], progress: @Sendable (Double) -> Void = { _ in }
+  ) async throws -> [MarginCore.LastLook.Place] {
+    let held = MarginCore.LastLook.Sought(
+      MarginCore.LastLook.heldWords(in: pages.flatMap(\.coveredWords) + covered))
     guard !held.isEmpty else { return [] }
-    var places: [MarginCore.LastLook.Place] = []
-    for page in pages {
-      let words = (try? await words(on: page)) ?? []
-      for words in [words.map { FoundWord($0.text, in: $0.area) }] + page.typedWords {
-        places += MarginCore.LastLook.places(of: held, on: page.id, among: words)
+    var (places, unread): ([MarginCore.LastLook.Place], [Int]) = ([], [])
+    try await eachPage(of: pages) { page, words in
+      words.map { words in
+        ([words.map { FoundWord($0.text, in: $0.area) }] + page.typedWords).flatMap {
+          MarginCore.LastLook.places(of: held, on: page.id, among: $0)
+        }
       }
+    } take: { index, found in
+      if let found { places += found } else { unread.append(index + 1) }
+      progress(Double(index + 1) / Double(pages.count))
     }
+    guard unread.isEmpty else { throw PagesNotChecked(pages: unread) }
     return places
   }
 }

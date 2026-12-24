@@ -33,6 +33,14 @@ final class PageTexts {
   /// Nothing while they are being read.
   func words(on page: Page) -> [PageWord] { use(page)?.words ?? [] }
 
+  /// The words of the few pages that are remembered. Whoever only wants to know what is known by now needn't ask for each
+  /// of thousands of pages.
+  ///
+  /// - Parameter page: The page with this number as it is now, or nil if it is gone.
+  func remembered(_ page: (Page.ID) -> Page?) -> [[PageWord]] {
+    known.compactMap { id, known in page(id)?.look == known.look ? known.words : nil }
+  }
+
   /// Nil while it is being read.
   func text(on page: Page) -> PrintedText? { use(page)?.text }
 

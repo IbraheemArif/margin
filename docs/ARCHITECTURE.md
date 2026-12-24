@@ -169,7 +169,7 @@ Only after that does anything look at the pixels. Print and drawings are kept at
 
 ### Searchable copies
 
-`Export.data` can be given a `WordReader`. It is shown only the finished picture, with the black already in it, and its words are written as text that isn't drawn. Words that touch a black area are left out, and so are words where nothing can be seen.
+`Export.data` can be given a `WordReader`. It is shown only the finished picture, with the black already in it, and whether that was drawn from letters or is a scan: print is read without guessing by the words of a language, which is more than twice as quick. Its words are written as text that isn't drawn. Words that touch a black area are left out, and so are words where nothing can be seen.
 
 ### The last look
 
@@ -187,18 +187,22 @@ Everything in the core can be used from any thread. PDFKit's own objects can't, 
 
 Keep the `Packet` you change on the main thread and hand a copy of it to the background. Exports and the last look take as long as drawing every page does: run them in a task, pass `progress`, and cancel the task to stop them.
 
+`SeveralPages` works on a few pages at once, as many as the Mac has cores and memory for and never more than eight, and hands over what came of each in the order of the pages on the thread that asked. So a copy, and what is said about it, is the same with any number of threads, and a test compares them byte for byte. At most twice as many results as threads wait for their turn, so the memory doesn't grow with the pages. Pages that become pictures are made that way, and every copy is read back that way. Print goes into a copy as print, which only one thread can write. `InTurn` is the same for tasks: `PageReading.eachPage` reads the words of many pages with it, for *Find private* and for what the last look has to know beforehand.
+
+What is looked for among the words of a page is prepared once (`HeldText`, `LastLook.Sought`), and so are the words (`HeldText.Said`), because there can be hundreds of details on hundreds of pages.
+
 ## What it costs
 
 Measured with `swift run -c release export-check --measure <folder>` on an M3 Pro, with made-up documents and one line blacked out:
 
 | Document | Export | Last look | Size |
 | --- | --- | --- | --- |
-| Letter, 2 full pages | 0.1 s | 0.2 s | 0.6 MB |
+| Letter, 2 full pages | 0.1 s | 0.1 s | 0.6 MB |
 | The same, scanned with grain | 0.3 s | 0.1 s | 0.8 MB |
-| 200 full pages | 8 s | 7 s | 61 MB |
-| 200 full pages, nothing blacked out | 0.4 s | 1.4 s | 0.7 MB |
+| 200 full pages | 2.1 s | 3.9 s | 61 MB |
+| 200 full pages, nothing blacked out | 0.4 s | 0.8 s | 0.8 MB |
 
-Drawing a page as a picture takes about 35 MB while it lasts, and the last look does that for four pages at once. At its highest, the run with 200 pages used 660 MB, and one with 5 pages 360 MB.
+These are without the words of the pictures, which macOS recognizes one after another. Drawing a page as a picture takes about 35 MB while it lasts, and up to eight pages are worked on at once. The run with 200 pages took 600 MB on top at its highest. More pages don't take more, but for the finished copy, which is held in memory.
 
 The window, measured with `swift run -c release desk-check measure` on the same Mac, with a document of 500 full pages. A frame is the work of the main thread. At 120 frames a second there are 8.3 ms for it.
 

@@ -75,7 +75,7 @@ extension DocumentModel {
     splitting = Task { [weak self, engines] in
       defer { self?.splitting = nil }
       do {
-        let places = await engines.pages.placesOfHeldWords(on: pages, covered: held) + told
+        let places = try await engines.pages.placesOfHeldWords(on: pages, covered: held) + told
         var (made, open): ([PartToWrite], [Int]) = ([], [])
         var bytes = 0
         for (number, part) in parts.enumerated() {

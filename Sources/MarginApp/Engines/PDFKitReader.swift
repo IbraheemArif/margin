@@ -28,22 +28,29 @@ public struct PDFKitReader: PageReading {
   }
   public func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
 
-  public func words(on page: Page) async throws -> [PageWord] {
+  public func words(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: true) }
+
+  public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: false) }
+
+  private func words(on page: Page, areStyled: Bool) async throws -> [PageWord] {
     if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
     let printed =
-      file.withLentPage(index) { lent -> [PageWord] in
+      file.withLentPage(index) { lent -> [PageWord]? in
         let content = lent.page
         let text = (content.string ?? "") as NSString
         var words: [PageWord] = []
         var starts: [Int] = []
         var last: CGRect?
         var line = 0
-        for range in Self.words(in: text) {
+        let ranges = Self.words(in: text)
+        var isPlaced = ranges.isEmpty
+        for range in ranges {
           guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else {
             continue
           }
+          isPlaced = true
           guard page.shows(box.applying(place)) else { continue }
           // Measured before the page is turned, because lines run across it there.
           if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX {
@@ -53,12 +60,16 @@ public struct PDFKitReader: PageReading {
           words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
           starts.append(range.location)
         }
-        var styles = PrintedStyles(lent, read: styled)
-        for (index, start) in starts.enumerated() {
-          words[index].style = styles.style(at: start, height: words[index].area.height)
+        if areStyled {
+          var styles = PrintedStyles(lent, read: styled)
+          for (index, start) in starts.enumerated() {
+            words[index].style = styles.style(at: start, height: words[index].area.height)
+          }
         }
-        return words
-      } ?? []
+        // There are words, and nobody can say where a single one of them stands.
+        return isPlaced ? words : nil
+      } ?? nil
+    guard let printed else { throw PageNotRead() }
     return printed + FieldWords.on(page)
   }
 

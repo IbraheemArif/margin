@@ -158,9 +158,8 @@ extension DocumentModel {
   private func isNamed(_ text: String) -> Bool {
     let wanted = text.withoutLoosePunctuation
     guard wanted.first?.isUppercase == true, !wanted.contains(where: \.isWhitespace) else { return false }
-    return packet.pages.contains { page in
-      let words = texts.words(on: page)
-      return zip(words, words.dropFirst()).contains { before, word in
+    return texts.remembered(page).contains { words in
+      zip(words, words.dropFirst()).contains { before, word in
         before.line == word.line && before.text.first?.isLowercase == true && before.text.last?.isLetter == true
           && word.text.withoutLoosePunctuation == wanted
       }

@@ -22,10 +22,20 @@ public enum Export {
   /// called on the same thread after each page with the part that is done, from 0 to 1. Cancelling
   /// the task it runs in makes it throw `CancellationError` before the next page.
   ///
+  /// Pages that become pictures are made several at once, and put into the copy in their order.
+  ///
   /// `reader` makes a copy of pictures searchable. An ordinary copy has its text anyway, so there
   /// it isn't used.
   public static func data(
     for pages: [Page], searchableWith reader: (any WordReader)? = nil,
+    progress: ((Double) -> Void)? = nil
+  ) throws -> Data {
+    try data(for: pages, searchableWith: reader, threads: nil, progress: progress)
+  }
+
+  /// - Parameter threads: Nil for as many as there is room for. The copy is the same with any number of them.
+  static func data(
+    for pages: [Page], searchableWith reader: (any WordReader)? = nil, threads: Int?,
     progress: ((Double) -> Void)? = nil
   ) throws -> Data {
     guard !pages.isEmpty else { throw Problem.nothingToExport }
@@ -37,18 +47,43 @@ public enum Export {
       let pdf = CGContext(consumer: consumer, mediaBox: nil, nil)
     else { throw Problem.copyFailed }
 
-    for (index, page) in pages.enumerated() {
-      try Task.checkCancellation()
+    // Fonts go into the copy once for each document they are drawn from. These are drawn from by nobody else, neither the
+    // window nor the pages that become pictures, so that the copy is the same whatever else goes on.
+    var own: [ObjectIdentifier: SourceFile] = [:]
+    func finish(_ index: Int, _ picture: FinishedPage?) throws {
       try autoreleasepool {
-        if asPictures || page.isPictureInCopy {
-          try add(PrintedPage(page, number: index + 1), to: pdf, searchableWith: reader)
+        if let picture {
+          add(picture, to: pdf)
         } else {
+          var page = pages[index]
+          if let file = page.source?.file {
+            let twin = own[ObjectIdentifier(file)] ?? file.twin()
+            own[ObjectIdentifier(file)] = twin
+            page.sheet = page.sheet.drawn(from: twin)
+          }
           pdf.beginPDFPage(boxes(of: page))
           guard page.draw(in: pdf) else { throw Problem.pageFailed(index + 1) }
           pdf.endPDFPage()
         }
       }
       progress?(Double(index + 1) / Double(pages.count))
+    }
+    if hasPictures(pages) {
+      let threads = threads ?? SeveralPages.threads
+      let turns = ReadingTurns()
+      try SeveralPages.each(of: pages.count, threads: threads) { _, index, isWanted -> FinishedPage? in
+        let page = pages[index]
+        guard asPictures || page.isPictureInCopy else { return nil }
+        return try FinishedPage(page, number: index + 1, searchableWith: reader, turns, isWanted: isWanted)
+      } take: {
+        try finish($0, $1)
+      }
+    } else {
+      // Print goes into the copy as print, and only one thread can write that.
+      for index in pages.indices {
+        try Task.checkCancellation()
+        try finish(index, nil)
+      }
     }
     pdf.closePDF()
 
@@ -88,9 +123,41 @@ public enum Export {
     return tooLarge.map { .tooLargeToBlackOut($0 + 1) }
   }
 
-  private static func add(
-    _ printed: PrintedPage, to pdf: CGContext, searchableWith reader: (any WordReader)?
-  ) throws {
+  /// A page that is a picture, with the words that were read in it.
+  private struct FinishedPage {
+    let printed: PrintedPage
+    var words: [FoundWord] = []
+
+    init(
+      _ page: Page, number: Int, searchableWith reader: (any WordReader)?, _ turns: ReadingTurns,
+      isWanted: @escaping @Sendable () -> Bool
+    ) throws {
+      printed = try PrintedPage(page, number: number)
+      guard let reader else { return }
+      let picture = FinishedPicture(
+        image: printed.image, size: printed.size, isPrint: !printed.isLossy && page.hasLetters, isWanted: isWanted)
+      let read = try turns.wait(while: isWanted) { try reader.words(in: picture) }
+      words = visible(printed.searchable(read), in: printed)
+    }
+  }
+
+  /// The Mac recognizes words in one picture after another, whoever asks. More than two at once would only take memory,
+  /// and all of them would have to be finished when somebody cancels.
+  private final class ReadingTurns: Sendable {
+    private let free = DispatchSemaphore(value: 2)
+
+    func wait<Result>(while isWanted: () -> Bool, _ work: () throws -> Result) throws -> Result {
+      while free.wait(timeout: .now() + .milliseconds(30)) == .timedOut {
+        guard isWanted() else { throw CancellationError() }
+      }
+      defer { free.signal() }
+      guard isWanted() else { throw CancellationError() }
+      return try work()
+    }
+  }
+
+  private static func add(_ page: FinishedPage, to pdf: CGContext) {
+    let printed = page.printed
     let whole = CGRect(origin: .zero, size: printed.size)
     pdf.beginPDFPage(boxes(size: printed.size))
     pdf.draw(printed.image, in: whole)
@@ -100,10 +167,7 @@ public enum Export {
       pdf.setFillColor(CGColor(gray: 0, alpha: 1))
       for area in printed.black { pdf.fill(area.intersection(whole)) }
     }
-    if let reader {
-      let words = try reader.words(in: FinishedPicture(image: printed.image, size: printed.size))
-      write(visible(printed.searchable(words), in: printed), to: pdf)
-    }
+    if !page.words.isEmpty { write(page.words, to: pdf) }
     pdf.endPDFPage()
   }
 

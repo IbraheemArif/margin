@@ -20,8 +20,9 @@ extension DocumentModel {
     (checked, lookProblem, lookProgress) = (nil, nil, nil)
     unsay(Self.noCopy)
     let isSilent = self.aim == .print && sheet == nil
-    if !isSilent { sheet = .lastLook(.working) }
     let pages = outgoingPages
+    lookLines = lines(for: pages)
+    if !isSilent { sheet = .lastLook(.working) }
     let ids = Set(pages.map(\.id))
     let numbers = numbers(of: pages.map(\.id))
     // What can't be made is said at once, and not after the words on thousands of pages were read.
@@ -41,17 +42,19 @@ extension DocumentModel {
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
     // the page itself is left out.
     let covered = wordsToHide
+    let pace = CopyPace(pages, looksFirst: !covered.isEmpty) { [weak self] progress in
+      Task { @MainActor in self?.show(progress) }
+    }
     sending = Task { [weak self, engines] in
       if isSilent { self?.showSlipIfItTakesLonger() }
-      let places = await engines.pages.placesOfHeldWords(on: pages, covered: covered) + told
-      let work = Task.detached(priority: .userInitiated) { [weak self] in
-        try CheckedCopy.make(
-          of: pages, numbered: numbers, blanks: blanks, places: places, heldElsewhere: covered
-        ) { progress in
-          Task { @MainActor in self?.show(progress) }
-        }
-      }
       do {
+        let places =
+          try await engines.pages.placesOfHeldWords(on: pages, covered: covered) { pace.reached(.finding, $0) } + told
+        let work = Task.detached(priority: .userInitiated) {
+          try CheckedCopy.make(
+            of: pages, numbered: numbers, blanks: blanks, places: places, heldElsewhere: covered,
+            progress: pace.reached)
+        }
         let copy = try await withTaskCancellationHandler {
           try await work.value
         } onCancel: {
@@ -62,6 +65,7 @@ extension DocumentModel {
         self.finish(copy)
       } catch {
         guard !Task.isCancelled, !(error is CancellationError), let self else { return }
+        let error = (error as? PagesNotChecked)?.counted(as: numbers) ?? error
         self.sending = nil
         self.sheet = .lastLook(
           .failed(message: error.localizedDescription, canRetry: Self.mayPass(error)))
@@ -77,7 +81,9 @@ extension DocumentModel {
   }
 
   private func show(_ progress: LookProgress) {
-    if sheet == .lastLook(.working) { lookProgress = progress }
+    // What a copy that was called off still had to say comes too late, and nothing goes backwards.
+    guard sheet == .lastLook(.working), progress.part >= lookProgress?.part ?? 0 else { return }
+    lookProgress = progress
   }
 
   /// Whether the same pages may work the next time. What is wrong with them stays wrong, and the last look
@@ -379,9 +385,8 @@ extension DocumentModel {
 
   /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about pages left out or what stays
   /// behind if there is nothing of the kind.
-  var lookLines: Int {
-    let pages = outgoingPages
-    return 5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
+  private func lines(for pages: [Page]) -> Int {
+    5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
       + (numbersLeftOut.isEmpty ? 0 : 1) + (Self.staysBehind(pages) == nil ? 0 : 1)
   }
 
@@ -421,7 +426,9 @@ extension DocumentModel {
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
     // That a word everybody uses stands elsewhere too is worth a line, and no reason to stop.
-    let telling = report.alsoWritten.filter { tells($0.text) }
+    // The same can stand on hundreds of pages, and is looked up once.
+    let tellings = Set(report.alsoWritten.map(\.text)).filter(tells)
+    let telling = report.alsoWritten.filter { tellings.contains($0.text) }
     let also = Set(telling.map(\.page)).sorted()
     let blanks = max(report.blanksLeft.count, waiting - unsigned)
     var rows = [

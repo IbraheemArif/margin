@@ -256,7 +256,17 @@ extension Words {
       working: "Making the copy and reading it back.",
       progress: { progress in
         let page = "page \(progress.page) of \(progress.count)"
-        return progress.isReading ? "Reading \(page) back." : "Making \(page)."
+        return switch progress.step {
+        case .finding: "Checking \(page)."
+        case .making: "Making \(page)."
+        case .reading: "Reading \(page) back."
+        }
+      },
+      notChecked: { pages in
+        let which = list(pages, of: "page")
+        let (them, one) = pages.count == 1 ? ("it", "it") : ("them", "they")
+        return "\(which.prefix(1).uppercased() + which.dropFirst()) couldn't be read, so nobody knows whether \(one) "
+          + "still \(pages.count == 1 ? "says" : "say") what you blacked out. Leave \(them) out, and the others can go."
       },
       canStill: { aim, left in
         let can =

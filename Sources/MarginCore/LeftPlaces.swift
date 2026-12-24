@@ -42,31 +42,60 @@ extension LastLook {
   /// Every place among the words of a page that says one of the `heldWords`. It looks in the same
   /// way as the last look does, so it misses none that would stop a copy.
   public static func places(
-    of held: [String], on page: Page.ID, among words: [FoundWord]
+    of held: Sought, on page: Page.ID, among words: [FoundWord]
   ) -> [Place] {
     // *front-door* is one word on the page and two to look for.
     let pieces = words.enumerated().flatMap { index, word in
       HeldText.words(of: word.text).map { (text: $0, word: index) }
     }
-    let texts = pieces.map(\.text)
-    return held.flatMap { held in
-      HeldText(held).places(amongWords: texts).map { range in
+    let said = HeldText.Said(pieces.map(\.text))
+    return held.texts.flatMap { held in
+      held.places(among: said).map { range in
         let whole = Set(pieces[range].map(\.word)).sorted()
-        return Place(page: page, areas: whole.map { words[$0].area }, text: held)
+        return Place(page: page, areas: whole.map { words[$0].area }, text: held.original)
       }
     }
+  }
+
+  /// Words to look for, made ready once for all pages.
+  public struct Sought: Sendable {
+    let texts: [HeldText]
+    public var isEmpty: Bool { texts.isEmpty }
+
+    public init(_ words: [String]) { texts = words.map(HeldText.init) }
   }
 }
 
 /// The places where the words of one black area may be left, for each page.
-struct LeftPlaces {
-  struct OnPage {
+struct LeftPlaces: Sendable {
+  struct OnPage: Sendable {
     /// Where someone found them beforehand.
     var found: [[CGRect]] = []
     /// A name is also read in a signature, which nobody can say before it is drawn.
     var signatures: [CGRect] = []
 
     var isEmpty: Bool { found.isEmpty && signatures.isEmpty }
+  }
+
+  /// What the request says about all of its pages, for looking up. There can be hundreds of words to look for.
+  struct Asked {
+    /// By what they say, without what parts their letters.
+    let places: [String: [LastLook.Place]]
+    let black: [Page.ID: [CGRect]]
+    /// The ones that no black touches.
+    let signatures: [Page.ID: [CGRect]]
+
+    init(_ request: LastLook.Request) {
+      places = Dictionary(grouping: request.places.filter { !$0.areas.isEmpty }) { LeftPlaces.letters($0.text) }
+      let black = Dictionary(
+        request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) }, uniquingKeysWith: { $1 })
+      self.black = black
+      signatures = request.pages.reduce(into: [:]) { all, page in
+        let open = page.marks.filter(\.isSignature).map(\.frame)
+          .filter { !LeftPlaces.touches(black[page.id] ?? [], $0) }
+        if !open.isEmpty { all[page.id] = open }
+      }
+    }
   }
 
   /// How much further than the words a black area reaches, because it was drawn with some room.
@@ -81,14 +110,12 @@ struct LeftPlaces {
   ///
   /// - Parameter isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in
   ///   this copy. Nobody can look there whether it lies on the words.
-  init(_ held: HeldText, in request: LastLook.Request, isElsewhere: Bool = false) {
+  init(_ held: HeldText, in asked: Asked, isElsewhere: Bool = false) {
     let wanted = ([held.original] + held.tellingParts).map(Self.letters)
-    let black = Dictionary(
-      request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) },
-      uniquingKeysWith: { $1 })
+    let black = asked.black
     var (isKnown, isHit) = (false, false)
     for text in Set(wanted) {
-      let all = request.places.filter { Self.letters($0.text) == text && !$0.areas.isEmpty }
+      let all = asked.places[text] ?? []
       let isCovered =
         isElsewhere
         || all.contains { place in
@@ -103,10 +130,8 @@ struct LeftPlaces {
         pages[place.page, default: OnPage()].found.append(place.areas)
       }
       // Nobody signs with a number.
-      for page in request.pages where !held.original.contains(where: \.isNumber) {
-        let signatures = page.marks.filter(\.isSignature).map(\.frame)
-          .filter { !Self.touches(black[page.id] ?? [], $0) }
-        if !signatures.isEmpty { pages[page.id, default: OnPage()].signatures = signatures }
+      if !held.original.contains(where: \.isNumber) {
+        for (page, signatures) in asked.signatures { pages[page, default: OnPage()].signatures = signatures }
       }
     }
     isMissed = isKnown && !isHit

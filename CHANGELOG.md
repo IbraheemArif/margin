@@ -4,6 +4,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+- **Copies are ready much sooner**, above all those with something blacked out. A long one says how far it is, and *Cancel* stops it at once.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
 
 ## [0.9.1] - 2026-12-21
