@@ -158,4 +158,29 @@ extension WindowTests {
       #expect(!model.outbox.hasFiles && !model.isWriting)
     }
   }
+
+  @Test("While Find private reads a long document it counts what it has found, and then the list has it all")
+  func privateDetailsSoFar() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "long-\(UUID().uuidString).pdf")
+      try StrangeFiles.text(400).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let model = hand.model
+      model.beginHiding()
+      #expect(model.hiding?.progress == 0 && model.hiding?.soFar == nil)
+      var parts: [Double] = []
+      var counts: [Int] = []
+      hand.wait(120) {
+        if let part = model.hiding?.progress { parts.append(part) }
+        if let soFar = model.hiding?.soFar { counts.append(soFar[.email] ?? 0) }
+        return model.hiding?.progress == nil
+      }
+      #expect(parts == parts.sorted() && counts == counts.sorted())
+      #expect((counts.first ?? 0) > 0 && (counts.last ?? 0) <= 400)
+      #expect(model.hiding?.soFar == nil && model.hiding?.found.count { $0.kind == .email } == 400)
+    }
+  }
 }

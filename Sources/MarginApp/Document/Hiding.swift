@@ -15,6 +15,9 @@ struct Hiding: Equatable {
   var spared: Set<Int> = []
   /// How much was looked through, or nil when all of it was.
   var progress: Double? = 0
+  /// How many of each kind there are on the pages that were read so far, once it has taken a while. A few more turn up
+  /// at the end, because then the names of the whole document are known.
+  var soFar: [PrivateKind: Int]?
   /// Pages that couldn't be looked through, although they may have words on them.
   var unread: [Page.ID] = []
   /// Where the keys are, also if its kind is switched off meanwhile.
@@ -65,9 +68,11 @@ extension DocumentModel {
       let unread = OSAllocatedUnfairLock(initialState: [Page.ID]())
       let found = try? await PrivateKinds.places(
         in: pages, typed: typed, known: known, with: engines.pages,
-        onPage: { number in
+        onPart: { part, soFar in
           Task { @MainActor in
-            self?.hiding?.progress.map { _ in self?.hiding?.progress = Double(number) / Double(pages.count) }
+            guard let done = self?.hiding?.progress, done < part else { return }
+            self?.hiding?.progress = part
+            self?.hiding?.soFar = soFar
           }
         }, onUnread: { id in unread.withLock { $0.append(id) } })
       guard !Task.isCancelled, let self, self.hiding != nil else { return }
@@ -94,6 +99,7 @@ extension DocumentModel {
     }
     hiding?.found = open
     hiding?.progress = nil
+    hiding?.soFar = nil
     // If nothing is found but dates, they are what somebody came for.
     if hiding?.covered.isEmpty == true { hiding?.kinds = Set(PrivateKind.allCases) }
     desk?.handChanged()
@@ -210,7 +216,8 @@ extension DocumentModel {
           guard case .letters = answer.place else { return nil }
           let blank = blanks.first { $0.id == answer.blank }
           let kind = blank?.date != nil ? .date : blank?.detail.map(Self.kind)
-          return PrivateKinds.Typed(page: page.id, mark: mark.id, text: answer.value, area: mark.frame, kind: kind)
+          return PrivateKinds.Typed(
+            page: page.id, mark: mark.id, text: answer.value, area: mark.frame, kind: kind, asked: blank?.name)
         default: return nil
         }
       }
