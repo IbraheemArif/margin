@@ -125,29 +125,6 @@ struct PrivateKindsTests {
     #expect(address.text(inArea: 1) == "Port Ellery" && address.text == "22 Quill Street Port Ellery")
   }
 
-  @Test("The button and the margin count the same, which is what is black on the page")
-  func countsAgree() async throws {
-    try await Desk.onRunLoop {
-      let file = FileManager.default.temporaryDirectory.appending(path: "letter-\(UUID().uuidString).pdf")
-      try Scans.file([["Nora Ellis", "22 Quill Street", "Port Ellery", "", "My account number is 8835 2210 4471"]])
-        .write(to: file)
-      defer { try? FileManager.default.removeItem(at: file) }
-      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
-      defer { hand.close() }
-      #expect(hand.open(file))
-      let model = hand.model
-      model.beginHiding()
-      #expect(hand.wait(20) { model.hiding?.progress == nil })
-      let count = try #require(model.hiding?.covered.areaCount)
-      #expect(hand.frame(of: Words.current.hiding.hide(count)) != nil)
-      model.hideWhatWasFound()
-      let black = model.packet.pages[0].marks.compactMap(\.blackout)
-      #expect(black.count == count && model.heldDetailCount == count)
-      let said = black.compactMap { $0.text?.withoutLoosePunctuation }
-      #expect(Set(said).count == count && said.contains("8835 2210 4471"), "\(said)")
-    }
-  }
-
   @Test("With four times as many names it doesn't take three times as long")
   func timeForNames() async throws {
     let line = "and nobody in the room had anything to add to what was said there before"
@@ -193,6 +170,29 @@ struct PrivateKindsTests {
 }
 
 extension WindowTests {
+  @Test("The button and the margin count the same, which is what is black on the page")
+  func countsAgree() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "letter-\(UUID().uuidString).pdf")
+      try Scans.file([["Nora Ellis", "22 Quill Street", "Port Ellery", "", "My account number is 8835 2210 4471"]])
+        .write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      try #require(hand.open(file))
+      let model = hand.model
+      model.beginHiding()
+      #expect(hand.wait(20) { model.hiding?.progress == nil })
+      let count = try #require(model.hiding?.covered.areaCount)
+      #expect(hand.frame(of: Words.current.hiding.hide(count)) != nil)
+      model.hideWhatWasFound()
+      let black = model.packet.pages[0].marks.compactMap(\.blackout)
+      #expect(black.count == count && model.heldDetailCount == count)
+      let said = black.compactMap { $0.text?.withoutLoosePunctuation }
+      #expect(Set(said).count == count && said.contains("8835 2210 4471"), "\(said)")
+    }
+  }
+
   @Test("Everything of one kind goes in one step, on all pages, has its note, and can come back")
   func blackOutByKind() async throws {
     try await Desk.onRunLoop {

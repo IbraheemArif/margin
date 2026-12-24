@@ -156,6 +156,10 @@ A copy counts its pages from 1. `CheckedCopy.make` is told what is written under
 
 A test that works the window does it from the run loop and not from a task, with `Desk.work`. The app's own tasks would wait for it otherwise.
 
+A test says in `ReduceMotion` which of the two it is about, with that setting or without. `Glide` and `Theme` go by it, so it never depends on the Mac. The `Hand` has settings of its own, `SettingsInMemory`, so nothing is left on the Mac.
+
+If a dozen threads ask macOS for their first font at the same moment, it may never answer any of them. So the app asks for one in `Theme.prepare`, alone and before the first window, and the tests do the same as they are loaded, in `Tests/FirstFont`. `Tests/InShort` says what a mark or a page is in a few words when a test fails.
+
 ## Exporting
 
 `Export.data` makes a whole new PDF in memory and returns it, or throws. `Export.problem` says ahead whether the limits of a copy with something blacked out would stop it. `Packet.save` writes it in one step and refuses every file the pages came from. Because the two are separate, a problem can never leave half a file.
