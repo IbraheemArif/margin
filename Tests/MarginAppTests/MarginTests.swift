@@ -64,9 +64,11 @@ extension WindowTests {
     return abs(frame.minX - (room - frame.maxX - margin)) <= 1
   }
 
-  @Test("Beside a letter it is closed and the paper has its room. Opened, the paper goes aside and keeps its size")
-  func marginOfALetter() async throws {
-    try await Desk.work(.statement) { desk in
+  @Test(
+    "Beside a letter it is closed and the paper has its room. Opened, the paper goes aside and keeps its size",
+    arguments: Movement.allCases)
+  func marginOfALetter(_ movement: Movement) async throws {
+    try await Desk.work(.statement, movement) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let view = try marginView(hand)
       let paper = try #require(desk.desk.scrollView.layer)
@@ -78,7 +80,7 @@ extension WindowTests {
       model.switchMargin()
       #expect(hand.wait { !view.isHidden } && isCentred(desk.desk, with: Measure.margin), "its place is there at once")
       #expect(desk.desk.layout.zoom == zoom && view.alphaValue == 1)
-      #expect(slides() > 0 || Glide.reducesMotion)
+      #expect((slides() > 0) == (movement == .moves))
       // Turned round halfway, and back once more.
       model.switchMargin()
       #expect(hand.wait { isCentred(desk.desk, with: 0) } && !view.isHidden, "it is still seen going")
@@ -126,9 +128,11 @@ extension WindowTests {
     }
   }
 
-  @Test("It is open beside a form, and what can be done at once is offered with the reason for it")
-  func marginOfAForm() async throws {
-    try await Desk.work(.form, hasSignature: true) { desk in
+  @Test(
+    "It is open beside a form, and what can be done at once is offered with the reason for it",
+    arguments: Movement.allCases)
+  func marginOfAForm(_ movement: Movement) async throws {
+    try await Desk.work(.form, movement, hasSignature: true) { desk in
       let (hand, model) = (desk.hand, desk.model)
       #expect(model.marginIsOpen)
       let known = try #require(model.head.offers.first)
@@ -140,7 +144,7 @@ extension WindowTests {
       model.switchMargin()
       #expect(hand.wait { (try? marginView(hand))?.isHidden == true })
       model.useTheRest()
-      #expect(hand.wait(5) { desk.desk.closeUp != nil || Glide.reducesMotion })
+      #expect(hand.wait(5) { movement == .still ? !desk.marks().isEmpty : desk.desk.closeUp != nil })
       #expect(hand.wait(20) { !model.isWalking && desk.desk.closeUp == nil })
       #expect(desk.marks().count > 2 && !model.marginIsOpen && isCentred(desk.desk, with: 0))
       #expect(try marginView(hand).isHidden)

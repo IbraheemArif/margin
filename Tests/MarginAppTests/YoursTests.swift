@@ -10,9 +10,10 @@ import Testing
 extension WindowTests {
   /// A form that is read by the real engine, and somebody whose details are saved and lie open beside it.
   private func withForm(
-    _ size: CGSize = Hand.usualSize, isOpen: Bool = true, _ work: @escaping @MainActor (Hand) throws -> Void
+    _ size: CGSize = Hand.usualSize, _ movement: Movement = .moves, isOpen: Bool = true,
+    _ work: @escaping @MainActor (Hand) throws -> Void
   ) async throws {
-    try await Desk.onRunLoop {
+    try await Desk.onRunLoop(movement) {
       let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
       defer { hand.close() }
       hand.window.setContentSize(size)
@@ -46,9 +47,11 @@ extension WindowTests {
     }
   }
 
-  @Test("The column comes and goes softly, the paper slides beside it, and both can be turned round halfway")
-  func yoursMovesSoftly() async throws {
-    try await withForm { hand in
+  @Test(
+    "The column comes and goes softly, the paper slides beside it, and both can be turned round halfway",
+    arguments: Movement.allCases)
+  func yoursMovesSoftly(_ movement: Movement) async throws {
+    try await withForm(Hand.usualSize, movement) { hand in
       let model = hand.model
       let stage = try #require(hand.desk.scrollView.superview as? DocumentStage)
       let paper = try #require(hand.desk.scrollView.layer)
@@ -57,7 +60,7 @@ extension WindowTests {
       let (size, still) = (hand.desk.currentLayout.zoom, slides())
       model.switchYours()
       #expect(hand.wait { stage.left == PagesSize.usual.strip }, "everything has its place at once")
-      #expect(slides() > still || Glide.reducesMotion || hand.desk.currentLayout.zoom != size)
+      #expect((slides() > still) == (movement == .moves) || hand.desk.currentLayout.zoom != size)
       #expect(hand.frame(of: "Hide Yours") != nil, "it is still seen going")
       model.switchYours()
       #expect(hand.wait { slides() == still } && hand.frame(of: "Hide Yours") != nil)

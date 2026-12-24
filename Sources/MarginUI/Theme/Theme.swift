@@ -155,11 +155,13 @@ public struct Themed: DynamicProperty {
 
   public init() {}
 
-  public var wrappedValue: Theme {
+  @MainActor public var wrappedValue: Theme {
     var theme =
       override
       ?? Theme(
-        increasesContrast: contrast == .increased, reducesMotion: reduceMotion,
+        increasesContrast: contrast == .increased,
+        // Asked of SwiftUI, which draws again when the setting changes.
+        reducesMotion: ReduceMotion.said ?? reduceMotion,
         reducesTransparency: reduceTransparency, textScale: typeSize.textScale)
     if let marginWidth { theme.textScale *= Theme.marginScale(marginWidth) }
     return theme

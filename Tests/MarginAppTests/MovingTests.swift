@@ -41,12 +41,13 @@ extension WindowTests {
     }
   }
 
-  @Test("A wheel glides from step to step and ends where its steps add up to")
-  func wheel() async throws {
-    try await Desk.work(.agreement) { desk in
+  @Test("A wheel glides from step to step and ends where its steps add up to", arguments: Movement.allCases)
+  func wheel(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
       var places: [CGFloat] = []
-      for _ in 0..<6 {
+      for step in 1...6 {
         desk.hand.wheel(1)
+        if movement == .still { #expect(desk.desk.scrolledTo.y == CGFloat(step) * 48 && !desk.desk.isMoving) }
         for _ in 0..<4 {
           desk.hand.settle(0.01)
           places.append(desk.desk.scrolledTo.y)
@@ -56,7 +57,7 @@ extension WindowTests {
       places.append(desk.desk.scrolledTo.y)
       #expect(desk.desk.scrolledTo.y == 288)
       #expect(places == places.sorted())
-      #expect(Set(places).count > 10)
+      #expect(movement == .still || Set(places).count > 10)
       // The other way, before it has come to rest.
       desk.hand.wheel(2)
       desk.hand.settle(0.05)
@@ -121,12 +122,13 @@ extension WindowTests {
     }
   }
 
-  @Test("The arrows glide like the wheel, and quick presses add up")
-  func arrows() async throws {
-    try await Desk.work(.agreement) { desk in
+  @Test("The arrows glide like the wheel, and quick presses add up", arguments: Movement.allCases)
+  func arrows(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
       var places: [CGFloat] = []
-      for _ in 0..<5 {
+      for step in 1...5 {
         desk.hand.press(.down)
+        if movement == .still { #expect(desk.desk.scrolledTo.y == CGFloat(step) * 56 && !desk.desk.isMoving) }
         for _ in 0..<4 {
           desk.hand.settle(0.01)
           places.append(desk.desk.scrolledTo.y)
@@ -134,7 +136,7 @@ extension WindowTests {
       }
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.desk.scrolledTo.y == 280)
-      #expect(places == places.sorted() && Set(places).count > 10)
+      #expect(places == places.sorted() && (movement == .still || Set(places).count > 10))
       desk.hand.press(.up)
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.desk.scrolledTo.y == 224)
@@ -166,15 +168,18 @@ extension WindowTests {
     }
   }
 
-  @Test("Command and a wheel zooms in even steps that glide, with the paper under the pointer still")
-  func wheelZoom() async throws {
-    try await Desk.work(.agreement) { desk in
+  @Test(
+    "Command and a wheel zooms in even steps that glide, with the paper under the pointer still",
+    arguments: Movement.allCases)
+  func wheelZoom(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
       desk.desk.setZoom(1)
       let place = desk.hand.onPage(0, 330, 400)
       var zooms: [Double] = []
       // However fast it is turned, and whatever macOS says about that.
       for steps in [Int32(-1), -1, -1, -4, -9, -1] {
         desk.hand.wheel(steps, flags: .command, at: place)
+        #expect(movement == .moves || !desk.desk.isMoving)
         for _ in 0..<4 {
           desk.hand.settle(0.01)
           zooms.append(desk.desk.place.zoom)
@@ -182,7 +187,8 @@ extension WindowTests {
       }
       desk.hand.wait { !desk.desk.isMoving }
       #expect(abs(desk.desk.place.zoom - 2) < 0.001)
-      #expect(zooms == zooms.sorted() && Set(zooms).count > 12)
+      // Six steps, and with Reduce Motion no size between them.
+      #expect(zooms == zooms.sorted() && (movement == .still ? Set(zooms).count == 6 : Set(zooms).count > 12))
       #expect(desk.hand.onPage(0, 330, 400).isNear(place, within: 1.5))
       desk.hand.wheel(1, flags: .command, at: place)
       desk.hand.wait { !desk.desk.isMoving }
@@ -190,14 +196,17 @@ extension WindowTests {
     }
   }
 
-  @Test("A size from the bar glides like one from the menu bar, and dragging it follows the hand")
-  func zoomFromTheBar() async throws {
-    try await Desk.work(.agreement) { desk in
+  @Test(
+    "A size from the bar glides like one from the menu bar, and dragging it follows the hand",
+    arguments: Movement.allCases)
+  func zoomFromTheBar(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
       let bar = try #require(desk.hand.frame(of: "Zoom"))
       let middle = CGPoint(x: bar.midX, y: bar.midY)
       desk.desk.show(.size(2))
+      if movement == .still { #expect(desk.desk.place.zoom == 2 && !desk.desk.isMoving) }
       desk.hand.settle(0.03)
-      #expect(desk.desk.place.zoom > 1.13 && desk.desk.place.zoom < 2)
+      if movement == .moves { #expect(desk.desk.place.zoom > 1.13 && desk.desk.place.zoom < 2) }
       desk.hand.wait { !desk.desk.isMoving }
       desk.hand.mouse(.leftMouseDown, middle)
       desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 10, y: middle.y))
@@ -253,12 +262,12 @@ extension WindowTests {
     }
   }
 
-  @Test("A size that was chosen arrives, whatever is done before it has")
-  func sizeArrives() async throws {
-    try await Desk.report(6) { desk in
+  @Test("A size that was chosen arrives, whatever is done before it has", arguments: Movement.allCases)
+  func sizeArrives(_ movement: Movement) async throws {
+    try await Desk.report(6, movement) { desk in
       desk.desk.setZoom(1)
-      desk.hand.command("+")
-      #expect(desk.desk.isMoving)
+      desk.hand.key("+", code: 0, flags: .command)
+      #expect(movement == .moves ? desk.desk.isMoving : desk.desk.place.zoom == 1.25 && !desk.desk.isMoving)
       desk.hand.press(.down, flags: .command)
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.desk.place.zoom == 1.25 && desk.model.currentPage == desk.pages[1].id)
@@ -354,9 +363,9 @@ extension WindowTests {
     }
   }
 
-  @Test("Fitting the page, its size and its place arrive together")
-  func fittingThePage() async throws {
-    try await Desk.report(5) { desk in
+  @Test("Fitting the page, its size and its place arrive together", arguments: Movement.allCases)
+  func fittingThePage(_ movement: Movement) async throws {
+    try await Desk.report(5, movement) { desk in
       @MainActor func middle() -> CGFloat {
         desk.desk.currentLayout.sheets[2].frame.midY - desk.desk.scrolledTo.y
       }
@@ -383,12 +392,14 @@ extension WindowTests {
         // Once it is nearly as large as it will be, it is nearly there.
         if abs(last.zoom / end.zoom - 1) < 0.02 { #expect(abs(next.off - last.off) < 30) }
       }
+      #expect(movement == .moves || Set(seen.map(\.zoom)).count == 1, "it has its size at once")
       // If it has the size already, it glides to its place all the same.
       desk.hand.wheel(2)
       desk.hand.wait { !desk.desk.isMoving }
       #expect(middle() < desk.desk.viewport.height / 2 - 90)
       let again = fit()
-      #expect(Set(again.map(\.off)).count > 4 && abs(middle() - desk.desk.viewport.height / 2) < 1)
+      #expect(movement == .still ? Set(again.map(\.off)).count == 1 : Set(again.map(\.off)).count > 4)
+      #expect(abs(middle() - desk.desk.viewport.height / 2) < 1)
     }
   }
 

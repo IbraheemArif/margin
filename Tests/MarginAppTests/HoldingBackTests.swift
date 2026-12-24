@@ -122,9 +122,11 @@ extension WindowTests {
 
   // MARK: Pages
 
-  @Test("A page that is held back flies to where it stays, and back when it is undone halfway")
-  func flights() async throws {
-    try await Desk.work(.agreement) { desk in
+  @Test(
+    "A page that is held back flies to where it stays, and back when it is undone halfway", arguments: Movement.allCases
+  )
+  func flights(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
       let hand = desk.hand
       desk.model.holdBack([desk.pages[2].id])
       #expect(hand.wait { hand.frame(of: "My notes") != nil }, "it is called by its first line")
@@ -133,9 +135,9 @@ extension WindowTests {
 
       desk.model.holdBack([desk.pages[2].id])
       hand.settle(0.1)
-      #expect(hand.frame(of: "My notes") == nil || Glide.reducesMotion, "it isn't there yet")
+      #expect((hand.frame(of: "My notes") == nil) == (movement == .moves), "it isn't there yet")
       hand.command("z")
-      #expect(hand.frame(of: "Page 3") == nil || Glide.reducesMotion, "nor is it back")
+      #expect((hand.frame(of: "Page 3") == nil) == (movement == .moves), "nor is it back")
       #expect(hand.wait(3) { hand.frame(of: "Page 3") != nil } && desk.pages.count == 3)
       #expect(hand.frame(of: "My notes") == nil)
     }
