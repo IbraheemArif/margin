@@ -120,6 +120,9 @@ public struct Hidden: Sendable {
   private var sought: [HeldText] = []
   /// The letters of what a name of a file mustn't say, and how many of them it takes at least.
   private(set) var notInNames: [String: Int] = [:]
+  /// Parts of names that everybody uses as a word too, with the other parts of the same name. There as well they need company:
+  /// *April Summers* has nothing to do with *Statement April 2026*.
+  private(set) var pairedInNames: [String: Set<String>] = [:]
 
   /// Where the words are written on the pages that leave, whether or not black lies on them.
   private var placesByPage: [Page.ID: [LastLook.Place]] = [:]
@@ -259,7 +262,7 @@ public struct Hidden: Sendable {
   /// Takes what has to be looked for because of each of the `texts`. One that isn't among them is looked for as it is.
   public mutating func sort(_ sorted: [Text: [Word]]) {
     (known, order, sought) = ([:], [], [])
-    (pagesWithBlack, marks, notInNames) = ([:], [:], [:])
+    (pagesWithBlack, marks, notInNames, pairedInNames) = ([:], [:], [:], [:])
     for black in black {
       for text in black.texts {
         // What was typed is under it for certain, and of several lines nobody can say in which order a page has them.
@@ -323,7 +326,16 @@ public struct Hidden: Sendable {
       keepOut(text, least: 4)
     }
     // *Li* is somebody's name too.
-    for part in word.parts where part.kind != .between { keepOut(part.text, least: 2) }
+    let parts = word.parts.filter { $0.kind != .between }.map {
+      ($0.text, $0.kind, HeldText.words(of: $0.text).joined())
+    }
+    for (text, kind, letters) in parts {
+      if kind == .paired, parts.count > 1, letters.count > 2 || letters.allSatisfy(\.isNumber) {
+        pairedInNames[letters, default: []].formUnion(parts.map(\.2).filter { $0 != letters })
+      } else {
+        keepOut(text, least: 2)
+      }
+    }
   }
 
   /// Everything that is to be looked for, in the order of the pages.

@@ -193,7 +193,9 @@ enum Telling {
   /// Words with capitals that stand together, without labels and what joins the words of a sentence. Small ones are
   /// somebody if no dictionary has them.
   private static func names(in pieces: [CoveredPiece], isOnly: Bool) -> [Piece] {
-    var runs = runs(in: pieces) { $0.word?.mayBeInName == true }
+    // *Linh Do* and *Priya Das* are two words with capitals and nothing else, and the first is somebody.
+    let isPair = pieces.count == 2 && pieces[0].word?.isSomebody == true && pieces[1].word?.isLarge == true
+    var runs = runs(in: pieces) { $0.word?.mayBeInName == true || isPair && $0.word?.isJoining == true }
     // *Maria de la Cruz* is one.
     for index in runs.indices.dropFirst().reversed() {
       let between = pieces[runs[index - 1].upperBound..<runs[index].lowerBound]
@@ -210,10 +212,10 @@ enum Telling {
     // As if nothing else had been covered.
     let isAsked = isAsked(run, in: pieces)
     let isOnly = isOnly || isAsked
-    // In the middle of an English sentence only a name has a capital.
+    // In the middle of an English sentence only a name has a capital, or what a contract defines: *the Dwelling*.
     let isInside =
       words.count == 1 && EverydayWords.isEnglish(words[0].plain) && !pieces[run.lowerBound].isAfterPoint
-      && before.map { !$0.isLarge && $0.plain.count > 1 } == true
+      && before.map { !$0.isLarge && $0.plain.count > 1 && (!$0.isArticle || words[0].plain.hasSuffix("s")) } == true
       && pieces.contains { $0.word.map { !$0.isLarge && !$0.isJoining } == true }
     func kind(_ index: Int) -> Hidden.Word.Part.Kind {
       let word = words[index]
@@ -222,7 +224,7 @@ enum Telling {
       }
       // A small one at the beginning can be the rest of a word that was broken at the end of the line before.
       let isRest = word.isSmall && !isOnly && run.lowerBound + index == 0
-      if word.isRare && !isRest || isOnly && word.isNew { return word.isSmall ? .anywhere : .alone }
+      if word.isRare && !isRest && !word.isJoining || isOnly && word.isNew { return word.isSmall ? .anywhere : .alone }
       if !word.isLarge { return .paired }
       // A name that is a label too only counts after a title there as well: *Dr Page*, and not *Page 2*.
       if word.mayBeLabel {

@@ -198,6 +198,7 @@ struct TellingTests {
       ("grace.young@mail.com", "Write to grace.young@mail.com after six"), ("rose@hill.org", "rose@hill.org"),
       ("Contact Nora Ellis, nora.ellis@mail.ca", "Write to nora.ellis@mail.ca after six"),
       ("See www.woodworks.com for more", "www.woodworks.com"), ("woodworks.com", "Look at woodworks.com/tables"),
+      ("WOODWORKS.COM", "Look at woodworks.com"),
       ("Address 12 Harbour Street", "She lives at 12 Harbour Street in spring"),
     ])
   func withItsLabel(_ covered: String, _ page: String) {
@@ -370,6 +371,27 @@ struct TellingTests {
     ("Surname: Young\nFirst name: Grace", ["Grace M. Young"], ["Young savers"]),
     ("Last name Miller First name Grace", ["Grace Miller"], ["Grace Period"]),
     ("Name: Hill\nName: Wood", ["signed by Hill", "signed by Wood"], ["made of wood"]),
+    // A whole sentence names nobody, and a family can be called like a label or a small word.
+    (
+      "Das Kind wohnt bei der Mutter und sieht den Vater selten.", [],
+      [
+        "Das Amt zahlt die Fahrt.", "Die Mutter bringt es mit.", "Das Kind muss nicht dabei sein.",
+        "Der Vater holt sie ab.",
+      ]
+    ),
+    ("Ihre Leistung war in letzter Zeit nicht gut", [], ["Ihre Papiere erhalten Sie", "In dieser Zeit", "Unser Büro"]),
+    ("Sehr geehrte Damen und Herren", [], ["Sehr gut", "Damen und Herren"]),
+    (
+      "The Tenant has kept a dog in the Dwelling and did not pay in Good Time.", [],
+      ["The Dwelling has two rooms", "in Good Repair", "Time is of the essence"]
+    ),
+    ("The Employee was warned twice in Writing.", [], ["Notices are given in Writing"]),
+    ("Bill Gross", ["Signed for Bill Gross in spring", "Gross, Bill"], ["Gross 20.00", "Bill to"]),
+    ("Priya Parent", ["for Priya Parent", "Parent, Priya", "Ms Parent"], ["Parent or guardian"]),
+    ("Linh Do", ["for Linh Do", "Do, Linh"], ["Do not enter"]),
+    ("Priya Das", ["for Priya Das"], ["Das Amt zahlt die Fahrt."]),
+    // An initial or a title without a space.
+    ("Signed: N.Ellis", ["Ms Ellis has paid", "Nora Ellis"], ["Signed"]), ("Dr.Ellis", ["Nora Ellis"], ["Dr. Hart"]),
   ]
 
   @Test("What was covered is told in every way it can be written, and nothing else is", arguments: table.indices)

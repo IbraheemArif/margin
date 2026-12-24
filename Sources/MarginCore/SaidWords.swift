@@ -204,6 +204,8 @@ extension Hidden {
     guard word.utf8.contains(where: { $0 == UInt8(ascii: "@") || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: ":") })
     else { return false }
     return word.contains("@") || word.contains("://") || word.lowercased().hasPrefix("www.")
-      || word.range(of: #"\p{L}\.\p{L}{2,}(/|[.,;:)]*$)"#, options: .regularExpression) != nil
+      // Not *N.Ellis* and *Dr.Ellis*, which only have no space.
+      || word.range(
+        of: #"(\p{L}\.\p{Ll}{2,}|\p{L}{2}\.\p{Lu}{2,3})(/|[.,;:)]*$)"#, options: .regularExpression) != nil
   }
 }

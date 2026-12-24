@@ -95,6 +95,8 @@ struct CoveredWord {
   var isTitle: Bool { EverydayNames.titles.contains(small) }
   /// It joins the words of a sentence or of a name.
   var isJoining: Bool { LabelWords.joining.contains(small) || EverydayNames.particles.contains(plain) }
+  /// Somebody after it is a family: *the Smiths*.
+  var isArticle: Bool { ["a", "an", "each", "the", "this"].contains(small) }
   /// *CEO*, *NHS*, *AB* before a number.
   var isShortCapitals: Bool { plain.count < 4 && plain.allSatisfy(\.isUppercase) }
 
@@ -110,6 +112,8 @@ struct CoveredWord {
   /// *levothyroxine* is in the Mac's dictionary, and still nothing that everybody says. It counts if it was covered by
   /// itself.
   var isNew: Bool { isSmall && !mayBeLabel && !isJoining && EverydayWords.isNew(plain) }
+  /// A first name, or what no dictionary has, and nothing else.
+  var isSomebody: Bool { mayBeInName && !mayBeLabel && (isGivenName || isRare) }
   /// Nobody else is called that, so it says who it is by itself.
   var isRare: Bool {
     !mayBeLabel && plain.count > 2 && !isShortCapitals

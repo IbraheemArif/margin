@@ -45,9 +45,9 @@ enum LabelWords {
     february federal fee feedback fees female fi figure figures file filing final finance finances financial
     finding findings fire first five fixed fixtures flat floor following food foreign forename form former forms
     forward four frequency friday from ft fuel full funding funds furnishings furniture further future garage
-    garbage gas gender general given goods government graduation gross group gst guarantee guarantor guardian guests
+    garbage gas gender general given goods government graduation group gst guarantee guarantor guardian guests
     guidance guide guidelines handbook handling hazard heading health hearing heating height help high history
-    hold holder holders holiday holidays homeowner hospital hotel hour hourly hours household housing hr hst
+    hold holders holiday holidays homeowner hospital hotel hour hourly hours household housing hr hst
     husband iban id identification identity immigration immunization important improvement inc incident income
     incomplete increase indemnity index individual industry information initial initials injury inquiries
     inspection inspector institution instruction instructions instructor instrument insurance insured insurer
@@ -68,14 +68,14 @@ enum LabelWords {
     occupational oct october offence offense offer office officer official old one online opening operating
     operation operations operator opinion option optional options order orders organisation organization origin
     original other others outcome outstanding overall overdraft overdue overtime overview owed owner owners
-    ownership oz package paid paragraph paragraphs parent parents parking part partial participant participants
+    ownership oz package paid paragraph paragraphs parents parking part partial participant participants
     parties partner partners partnership parts party passenger passengers passport password past patient
     patients pay payable payee payer paying payment payments payroll penalties penalty pending pension people
     percent percentage performance period periods permanent permission permissions permit person personal
     personnel persons pet pets ph pharmacy phone photo photograph physical physician picture pin plaintiff plan
     planning plans plate plc pm po points police policies policy population position possession postal postcode
     practice practitioner preferred preliminary premises premium preparation prepared preparer prescription
-    present presenting previous primary principal print printed prior priority privacy private problem problems
+    present presenting previous primary principal print printed priority privacy private problem problems
     procedure procedures proceedings process processing product products profession professional profile program
     programme progress project promissory promotion proof properties property proposal proposed protection
     provider providers province provision provisions pst pub public publication purchase purchaser purpose
@@ -106,35 +106,35 @@ enum LabelWords {
     usage use used user utilities utility vacancy vacation vaccination vaccinations validity valuation value
     values variation vat vehicle vehicles vendor venue verification version victim visa visit visitor visitors
     visits void volume volunteer voucher wage wages waiver warning warranties warranty waste website wednesday
-    week weekend weekly weeks weight welfare wi widowed wife withdrawal withholding witness witnesses work
-    worker workers working workplace worksheet year yearly years yes zip zone
+    week weekend weekly weight welfare wi widowed wife withdrawal withholding witness witnesses work
+    worker workers working workplace worksheet writing year yearly years yes zip zone
     """)
 
   /// Many forms have two languages. These are the most usual ones in French, German and Spanish.
   static let elsewhere = words(
     """
     adresse agosto alquiler anlage annee anschrift antrag antragsteller aout apellido apellidos appartement
-    arbeitgeber assurance attn avril bancaire bemerkungen beruf betrag cellulaire ciudad codigo compte conduire
-    contrat contrato courriel cuenta datum decembre demande demandeur dezember diciembre direccion employeur
+    arbeitgeber assurance attn avril bancaire bemerkungen bescheid beruf betrag cellulaire ciudad codigo compte conduire
+    contrat contrato courriel cuenta damen datum decembre demande demandeur dezember diciembre direccion employeur
     enero entreprise etat facture familienname familienstand febrero februar fecha fevrier firma formulaire geburtsdatum
-    geburtsort gesamt gesamtbetrag geschlecht hausnummer hd heure importe inquilino ja januar janvier jour
-    juillet juin juli juni junio kaution konto kontonummer l'attention lieu locataire l’attention marz marzo
-    mayo miete mieter mietvertrag mois montant nachname nacimiento naissance nationalite nein no nom nombre non
+    geburtsort gesamt gesamtbetrag geschlecht hausnummer hd herren heure importe inquilino ja januar janvier jour
+    juillet juin juli juni junio kaution konto kontonummer l'attention leistung lieu locataire l’attention marz marzo
+    mayo miete mieter mietvertrag mois montant mutter nachname nacimiento naissance nationalite nein no nom nombre non
     noviembre numero objet octobre octubre oktober ort oui pagina pais passeport pays permis personnels plz
     postleitzahl prenom propietario proprietaire rechnung rechnungsnummer remarques renseignements rue seite
     septembre septiembre sexe si societe staatsangehorigkeit steuernummer strasse straße telefon telefonnummer
-    telefono telephone titre unterschrift vermieter versicherung vertrag ville vorname zhd
+    telefono telephone titre unterschrift vater vermieter versicherung vertrag ville vorname zeit zhd
     """)
 
   /// Used in labels, and people are called that as well: *Bill*, *Page*, *Church*. What stands with them decides.
   static let either = words(
     """
     april art august bank best bill bishop black block blue bond box branch brand brown card case cash chance
-    child christian church court day dean delta driver early east english field fields flood french garden grace
-    grant gray green ground guest guy head home honour house jan job judge jun june junior justice key keys
+    child christian church court day dean delta driver early east english field fields flood french garden good grace
+    grant gray green gross ground guest guy head holder home honour house jan job judge jun june junior justice key keys
     kitchen land lane law light lock locks long low mai mail major mar mark marks may merit minor north nurse
-    page pages parcel park place point post power price prices race range red rich road rule sale sales sample
-    seal self service short small south speed star stay sterling stock street summer town water west white will
+    page pages parcel parent park place point post power price prices prior race range red rich road rule sale sales sample
+    seal self service short small south speed star stay sterling stock street summer town water weeks west white will
     winter worth
     """)
 
@@ -147,7 +147,7 @@ enum LabelWords {
     please same shall she should since so some such than that the their theirs them then there these they this those
     through to too two under until up upon us very was we were what when where whether which while who whom whose why
     with within without would you your yours
-    der dem die ein eine einer im ist und des les une est
+    das dem der des die ein eine einer est ihr ihre ihren ihrer im ist les mein meine sehr sie und une unser unsere wir
     """)
 
   private static func words(_ list: String) -> Set<String> {

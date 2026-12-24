@@ -116,6 +116,21 @@ extension HiddenTests {
     await desk.close()
   }
 
+  @Test(
+    "A word that everybody uses stays in the name of a file, unless more of the same name is in it",
+    arguments: [
+      ("April Summers", "Statement April 2026", "Statement April 2026"), ("48 Ridge Road", "Invoice 48", "Invoice 48"),
+      ("Will Power", "Power of attorney", "Power of attorney"), ("Bill Page", "Page 2 of lease", "Page 2 of lease"),
+      ("Grace Young", "Young people survey", "Young people survey"), ("Grace Young", "young_grace lease", "lease"),
+      ("Grace Young", "Lease Ms Young", "Lease Ms"), ("48 Ridge Road", "48 Ridge Road lease", "Lease"),
+      ("April Summers", "AprilSummers2026", "2026"), ("Bill Gross", "Lease Bill Gross", "Lease"),
+    ])
+  func everydayWordsInNames(_ covered: String, _ name: String, _ clean: String) throws {
+    var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"]]), from: URL(filePath: "/x.pdf")))
+    try packet.add(.blackout(CGRect(x: 50, y: 50, width: 90, height: 20), text: covered), to: packet.pages[0].id)
+    #expect(Hidden.now(in: packet).cleaned(name, orElse: "Document").text == clean)
+  }
+
   @Test("*Length 12* is written in every file, so it is only looked for on the pages")
   func isNoInstruction() async throws {
     #expect(
