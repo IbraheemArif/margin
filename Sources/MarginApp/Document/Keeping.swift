@@ -235,10 +235,10 @@ extension DocumentModel {
 
   /// Puts away the work that is open here, and goes on with another. What was done here before is kept apart.
   private func exchange(for restored: RestoredWork) async throws {
-    finishLargeStep()
     let keeper = engines.keeper
     heldNames.merge(await engines.names(in: restored.packet)) { old, _ in old }
-    do { try await saver.settle() } catch {
+    // The window goes on while this waits, and what is done in it meanwhile belongs to the work that is put away.
+    do { try await finishAndSettle() } catch {
       if restored.isCopy { try? await keeper.work.forget([restored.work.document]) }
       await restored.work.abandon()
       throw error
@@ -265,7 +265,7 @@ extension DocumentModel {
     await finishCover?()
     // For one or two pages this is over long before. For hundreds nobody should wait.
     if let recognising { await finished(within: .milliseconds(500)) { await recognising.value } }
-    try await saver.settle()
+    try await finishAndSettle()
   }
 
   /// Other work was forgotten. It can't be offered any more.

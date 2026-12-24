@@ -4,9 +4,11 @@ import Foundation
 import MarginUI
 import PDFKit
 import Testing
+import os
 
 @testable import MarginApp
 @testable import MarginCore
+@testable import PrivateStore
 
 /// Blacking out thousands of places is worked out aside. Whoever answers a question meanwhile that lets a file go has
 /// asked for the black before, and nothing may leave without it.
@@ -152,6 +154,36 @@ extension LargeStepTests {
     #expect(model.hiding?.found.contains { $0.kind == .email } != true)
     await desk.close()
   }
+
+  @Test("Other pages in the place of these are never written over by a step that was about these")
+  func otherPages() async throws {
+    let desk = try CoverDesk(LongBook.data())
+    let model = desk.model
+    LongBook.pressBlackOut(model)
+    let step = try #require(model.largeStep)
+    let other = Packet(try SourceFile(contents: CoverDesk.pdf([[("Another paper", 72, 700)]]), from: desk.folder))
+    model.showChange(model.replacePages(with: other), moves: false)
+    #expect(model.largeStep == nil)
+    await step.task.value
+    #expect(model.packet.pages.map(\.id) == other.pages.map(\.id) && model.heldDetailCount == 0)
+    await desk.close()
+  }
+}
+
+/// Presses a key once, at the moment when what is here has been written down and the window doesn't know it yet.
+private final class LateKey: Sendable {
+  private let state = OSAllocatedUnfairLock<(@MainActor @Sendable () -> Void)?>(initialState: nil)
+
+  func press(_ press: @escaping @MainActor @Sendable () -> Void) { state.withLock { $0 = press } }
+
+  func wrote(_ kind: Kind, _ step: WriteStep) {
+    guard kind == .document, step == .renamed else { return }
+    let press = state.withLock { press in
+      defer { press = nil }
+      return press
+    }
+    if let press { DispatchQueue.main.async { MainActor.assumeIsolated { press() } } }
+  }
 }
 
 extension WindowTests {
@@ -186,6 +218,59 @@ extension WindowTests {
       try #require(second.hand.open(file))
       #expect(second.model.heldDetailCount == LongBook.count)
       #expect(second.quit())
+    }
+  }
+
+  @Test(
+    "A large Undo while earlier work comes back belongs to what is put away, and that work comes whole",
+    arguments: [nil, 10])
+  func undoWhileEarlierWorkComes(_ fewerPages: Int?) async throws {
+    try await Shelf.work { shelf in
+      let (late, usual) = (LateKey(), shelf.place.options.step)
+      shelf.place.options.step = { kind, step in
+        try usual(kind, step)
+        late.wrote(kind, step)
+      }
+      let file = try shelf.files.add(LongBook.data(), named: "Book.pdf")
+      let first = shelf.sit()
+      try #require(first.hand.open(file))
+      if let fewerPages { first.model.delete(pages: first.model.packet.pages.dropFirst(fewerPages).map(\.id)) }
+      let black = Mark.blackout(CGRect(x: 60, y: 494, width: 300, height: 22), text: LongBook.sentence)
+      first.model.add(black, to: first.model.packet.pages[0].id)
+      let count = first.model.packet.pages.count
+      #expect(first.waitUntilKept() && first.quit())
+
+      let second = shelf.sit()
+      Settled.asksAboutWork = true
+      second.app.application(NSApplication.shared, open: [file])
+      try #require(second.hand.press("Start fresh") && second.hand.wait(30) { second.hand.controller.model != nil })
+      let (model, hand) = (second.model, second.hand)
+      try #require(hand.wait(30) { model.earlier.count == 1 })
+      LongBook.pressBlackOut(model)
+      try #require(hand.wait(60) { model.heldDetailCount == LongBook.count } && second.waitUntilKept(60))
+      var isPressed = false
+      late.press { [weak model] in
+        guard let model else { return }
+        isPressed = model.heldDetailCount == LongBook.count
+        // Undo, on a Mac that takes its time for it, so that the other work is there before this is done.
+        model.change(many: LongBook.count) { packet in
+          Thread.sleep(forTimeInterval: 1)
+          _ = packet.undo()
+        } then: { _ in
+        }
+      }
+      model.goBack(to: model.earlier[0])
+      #expect(hand.wait(60) { hand.boxes().contains(black.id) } && isPressed)
+      hand.settle(2)
+      #expect(hand.boxes().contains(black.id) && model.heldDetailCount == 1 && model.packet.pages.count == count)
+      #expect(second.waitUntilKept(60) && second.quit())
+      #expect(try shelf.isKept(black.id))
+
+      Settled.asksAboutWork = false
+      let third = shelf.sit()
+      try #require(third.hand.open(file))
+      #expect(third.model.heldDetailCount == 1 && third.model.packet.pages.count == count)
+      #expect(third.quit())
     }
   }
 }

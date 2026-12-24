@@ -5,7 +5,7 @@ import MarginCore
 // meanwhile is the document as it was, and half of a step is nowhere.
 //
 // It was asked for, so it is done. Nobody can refuse it any more, whatever they press next, and Undo takes it back.
-// Whoever goes by the pages, or lets go of the document, has it finished first.
+// Whoever goes by the pages, puts others in their place, or lets go of the document, has it finished first.
 
 /// A step that is being worked out.
 struct LargeStep {
@@ -64,5 +64,14 @@ extension DocumentModel {
     largeStep = nil
     step.task.cancel()
     step.atOnce()
+  }
+
+  /// Returns when everything that was asked for up to now is done and safe. Right after it nothing is waiting: a step that
+  /// began while something was being saved is finished and saved as well.
+  func finishAndSettle() async throws {
+    repeat {
+      finishLargeStep()
+      try await saver.settle()
+    } while largeStep != nil
   }
 }

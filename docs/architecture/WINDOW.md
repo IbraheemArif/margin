@@ -16,7 +16,8 @@ The margin, its head, the toolbar and the menus ask all the time what waits in t
 A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. It was asked for, so nothing that is pressed next calls it off, not even closing the list it came from: Undo takes it back. These see to that:
 
 - **Any other change** comes after it, in `DocumentModel.edit`. So does everything that leaves by the pages as they are: a copy, a split, a page that is dragged out, the clipboard.
-- **Letting go of the document** finishes it as well: closing, quitting, and going back to the original. `hasWork` counts it.
+- **Letting go of the document** finishes it as well: closing, quitting, going back to the original, and going on with other work (`finishAndSettle`, which looks again after each time it has waited). `hasWork` counts it.
+- **Other pages in their place** (`replacePages`) call it off for good, because by then it is about pages that are gone.
 
 `whateverIsPressedNext` in `LargeStepTests` is the table of what somebody can press meanwhile. A new way to go on belongs into it.
 
