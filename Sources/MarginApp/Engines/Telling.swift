@@ -100,11 +100,16 @@ enum Telling {
 
   // MARK: Names
 
-  /// *N O R A  E L L I S*, as at the top of a letter.
+  /// *N O R A  E L L I S* or *N o r a  E l l i s*, as at the top of a letter. Now and then two of the letters are read as
+  /// one word. *I N V O I C E* is nobody.
   private static func wideNames(in pieces: [CoveredPiece]) -> [(range: Range<Int>, word: Hidden.Word)] {
-    runs(in: pieces) { $0.word?.plain.count == 1 && $0.word?.isLarge == true }.filter { $0.count > 3 }.map { run in
-      (run, Hidden.Word(pieces[run].map(\.raw).joined(separator: " ")))
-    }
+    runs(in: pieces) { piece in
+      piece.word.map { $0.plain.count == 1 || $0.plain.count == 2 && $0.isLarge } == true
+    }.filter { run in
+      let words = pieces[run].compactMap(\.word)
+      return words.count > 3 && words.count { $0.plain.count == 1 } > 2 && words[0].isLarge
+        && !LabelWords.certain.contains(words.map(\.small).joined())
+    }.map { run in (run, Hidden.Word(pieces[run].map(\.raw).joined(separator: " "))) }
   }
 
   /// Words with capitals that stand together, without labels and what joins the words of a sentence. Small ones are

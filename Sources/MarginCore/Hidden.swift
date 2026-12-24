@@ -432,13 +432,104 @@ extension CGRect {
 extension [FoundWord] {
   /// All of them as one text. Words that stand further apart on a line than a letter is high are in cells of their own,
   /// such as the names over two lines to sign on, or the columns of a table. A tab parts these, and a new line the lines.
+  /// Letters that a form has in boxes, one in each, are written as the word that they are.
   public var inCells: String {
+    let boxes = signsInBoxes
     var text = ""
     for (index, word) in enumerated() {
-      if index > 0 { text += self[index - 1].area.sign(before: word.area) }
+      if index > 0 { text += boxes[index] ?? self[index - 1].area.sign(before: word.area) }
       text += word.text
     }
     return text
+  }
+
+  /// What comes before each letter that stands in a box behind another one: nothing, or a space if the box between them is
+  /// empty or the boxes stand in groups.
+  private var signsInBoxes: [Int: String] {
+    var signs: [Int: String] = [:]
+    var row: [(index: Int, step: CGRect.Step)] = []
+    for index in indices.dropFirst() {
+      let isLetter = self[index - 1].mayBeInBoxes && self[index].mayBeInBoxes
+      if isLetter, let step = self[index - 1].area.step(to: self[index].area) {
+        row.append((index, step))
+      } else {
+        signs.merge(signsInBoxes(of: row)) { $1 }
+        row = []
+      }
+    }
+    return signs.merging(signsInBoxes(of: row)) { $1 }
+  }
+
+  /// The boxes of a form are as wide as each other, and about twice as wide as a letter is high at the most. The columns
+  /// of a table are wider, and can have a single digit in each cell as well: *3 | 1 | 4* is no number.
+  private func signsInBoxes(of row: [(index: Int, step: CGRect.Step)]) -> [Int: String] {
+    // Now and then two letters are read as one word.
+    let single = row.filter { self[$0.index - 1].text.count == 1 && self[$0.index].text.count == 1 }.map(\.step)
+    guard single.count > 1, let height = row.map(\.step.height).max() else { return [:] }
+    let box = single.map(\.middle).median
+    guard box > height * 0.9, box < height * 2.3 else { return [:] }
+    // In a heading with room between its letters it is the room that is always the same, and not the way from one to the
+    // next.
+    func unevenness(_ far: KeyPath<CGRect.Step, CGFloat>) -> CGFloat {
+      let usual = single.map { $0[keyPath: far] }.median
+      return single.reduce(0) { $0 + Swift.min(abs($1[keyPath: far] - usual), height * 0.5) }
+    }
+    guard Swift.min(unevenness(\.middle), unevenness(\.start)) <= unevenness(\.gap) + 0.1 else { return [:] }
+    var (signs, run): ([Int: String], [Int: String]) = ([:], [:])
+    func end() {
+      let letters = run.keys.min().map { self[$0 - 1].text + run.keys.map { self[$0].text }.joined() } ?? ""
+      // A few digits beside each other say nothing, and are more often points or marks.
+      if letters.count > (letters.contains(where: \.isLetter) ? 3 : 4) { signs.merge(run) { $1 } }
+      run = [:]
+    }
+    for (index, step) in row {
+      let usual = CGFloat(self[index - 1].text.count + self[index].text.count) / 2 * box
+      // Letters stand in the middle of their boxes, or all begin at the same place in them.
+      if Swift.min(abs(step.middle - usual), abs(step.start - usual)) < height * 0.25 {
+        run[index] = ""
+      } else if step.middle > usual, step.middle < usual + box + height * 0.25 {
+        run[index] = " "
+      } else {
+        end()
+      }
+    }
+    end()
+    return signs
+  }
+}
+
+extension [CGFloat] {
+  fileprivate var median: CGFloat { isEmpty ? 0 : sorted()[count / 2] }
+}
+
+extension FoundWord {
+  fileprivate var mayBeInBoxes: Bool { text.count < 3 && text.allSatisfy { $0.isLetter || $0.isNumber } }
+}
+
+extension CGRect {
+  /// How far it is from one letter to the next on a line.
+  fileprivate struct Step {
+    var middle: CGFloat
+    var start: CGFloat
+    var gap: CGFloat
+    /// Of the line.
+    var height: CGFloat
+  }
+
+  /// Nil if the other one isn't further along on the same line. That can run up or down, and then letters are wide.
+  fileprivate func step(to next: CGRect) -> Step? {
+    if Swift.min(maxY, next.maxY) - Swift.max(minY, next.minY) >= Swift.min(height, next.height) / 2 {
+      guard next.midX > midX else { return nil }
+      return Step(
+        middle: next.midX - midX, start: next.minX - minX, gap: next.minX - maxX,
+        height: Swift.max(height, next.height))
+    }
+    guard width > height, next.width > next.height,
+      Swift.min(maxX, next.maxX) - Swift.max(minX, next.minX) >= Swift.min(width, next.width) / 2
+    else { return nil }
+    return Step(
+      middle: abs(next.midY - midY), start: next.midY > midY ? next.minY - minY : maxY - next.maxY,
+      gap: next.midY > midY ? next.minY - maxY : minY - next.maxY, height: Swift.max(width, next.width))
   }
 }
 

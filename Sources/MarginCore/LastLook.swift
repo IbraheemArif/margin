@@ -104,12 +104,10 @@ public enum LastLook {
       progress?(Double(start + group.count) / Double(request.pages.count))
     }
     // Whatever it says in the text of the pages was looked at there. This is for everywhere else.
-    for text in held where text.isDistinct {
-      let known = known(text.original, spelled, in: file)
-      if file.contains(text.original, besides: known) {
-        findings.append(.heldText(text.original, page: nil))
-      }
-    }
+    let contents = file.contentsOfPages
+    let distinct = held.filter(\.isDistinct).map(\.original)
+    let said = file.says(distinct.map { SoughtWords($0, besides: known($0, spelled, on: contents)) })
+    findings += distinct.filter(said.contains).map { .heldText($0, page: nil) }
     findings += pageFindings
     guard findings.isEmpty else {
       throw CopyMismatch(
@@ -125,10 +123,10 @@ public enum LastLook {
 
   /// How often the instructions of each page may say something, by the number of their object.
   private static func known(
-    _ text: String, _ spelled: [[String: Int]], in file: CopyFile
+    _ text: String, _ spelled: [[String: Int]], on contents: [[Int]]
   ) -> [Int: Int] {
     guard spelled.contains(where: { $0[text] ?? 0 > 0 }) else { return [:] }
-    let pages = zip(file.contentsOfPages, spelled).compactMap { contents, spelled -> (Int, Int)? in
+    let pages = zip(contents, spelled).compactMap { contents, spelled -> (Int, Int)? in
       guard contents.count == 1, let count = spelled[text], count > 0 else { return nil }
       return (contents[0], count)
     }
@@ -140,7 +138,7 @@ public enum LastLook {
   private static func look(
     atFile file: CopyFile, _ report: inout CopyReport
   ) -> [CopyMismatch.Finding] {
-    var (bookmarks, forms, others, pictures) = (0, 0, 0, 0)
+    var (bookmarks, forms, others) = (0, 0, 0)
     file.forEachDictionary { entries in
       let keys = Set(entries.keys)
       let kind = entries["Subtype"]?.name
@@ -158,10 +156,7 @@ public enum LastLook {
       if !keys.isDisjoint(with: ["Metadata", "PieceInfo", "OCProperties", "Alternates"]) {
         others += 1
       }
-      if kind == "Image" {
-        pictures += 1
-        if report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
-      }
+      if kind == "Image", report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
     }
     for object in file.objects where object.value["Producer"] != nil {
       guard case .dictionary(let entries) = object.value else { continue }
@@ -177,7 +172,7 @@ public enum LastLook {
     let usual: Set = ["CreationDate", "ModDate", "Producer"]
     if others > 0 || !Set(report.details).isSubset(of: usual) { findings.append(.details) }
     if file.hasLaterVersion { findings.append(.otherVersion) }
-    if !file.leftovers.isEmpty || (report.isPictures && pictures != report.pages) {
+    if !file.leftovers.isEmpty || (report.isPictures && !file.picturesOfNoPage.isEmpty) {
       findings.append(.leftovers)
     }
     return findings

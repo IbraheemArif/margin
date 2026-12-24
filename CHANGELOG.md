@@ -47,6 +47,8 @@ What is so now:
 
 ### Also repaired
 
+- **Two pages may look the same.** With two blank pages in a document, or the same sheet in it twice, every copy with something blacked out was stopped as a mistake of the app.
+- **Half a name is told as well.** If you covered only *Nora* of *Nora Ellis* on another page, nothing said that *Ellis* can still be read beside it.
 - **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
 - **Escape works right after a note in the margin.** With *Reduce Motion* on, the keys went nowhere once a note was done: Escape didn't put the tool away, and the letters of the tools did nothing until the next click.
 - **A command right after *Fit the Page* is about the page you see.** With *Reduce Motion* on, one that came within a tenth of a second could be about another page.
