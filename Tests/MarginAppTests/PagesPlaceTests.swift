@@ -446,6 +446,65 @@ extension WindowTests {
     }
   }
 
+  /// A page that is taken up under or over the gap that waits for a slow file: which one, how far, and the order after it.
+  struct Grab: Sendable {
+    var page: Int
+    var way: CGFloat
+    var order: [Int]
+  }
+
+  @Test(
+    "While a dropped file is still being read, a page that is dragged or clicked is the one that is seen",
+    arguments: [
+      // A hand that only shakes, down and up, moves nothing.
+      Grab(page: 3, way: 6, order: [1, 2, 3, 4, 5, 6]), Grab(page: 3, way: -6, order: [1, 2, 3, 4, 5, 6]),
+      Grab(page: 3, way: 108, order: [1, 2, 4, 3, 5, 6]), Grab(page: 3, way: -150, order: [1, 3, 2, 4, 5, 6]),
+      Grab(page: 1, way: 108, order: [2, 1, 3, 4, 5, 6]),
+    ])
+  func dragWhileAFileIsRead(_ grab: Grab) async throws {
+    try await Desk.report(6) { desk in
+      let hand = desk.hand
+      let ids = desk.pages.map(\.id)
+      // A pipe is read only as quickly as somebody writes into it.
+      let pipe = desk.files.folder.appending(path: "Slow.pdf")
+      #expect(mkfifo(pipe.path, 0o600) == 0)
+      #expect(hand.hold([pipe], over: CGPoint(x: 66, y: 370), drops: true))
+      hand.settle(1.2)
+      #expect(desk.model.message?.title == "Adding “Slow.pdf”")
+      @MainActor func tops() -> [CGFloat] { (1...5).map { hand.frame(of: "Page \($0)")?.minY ?? -1 } }
+      let before = tops()
+      #expect(before[1] - before[0] > 300 && before[2] - before[1] < 160, "the gap is between the first two")
+      let seen = try #require(hand.frame(of: "Page \(grab.page)"))
+      let start = CGPoint(x: seen.midX, y: seen.minY + 67)
+      func at(_ way: CGFloat) -> CGPoint { CGPoint(x: start.x, y: start.y + way) }
+      hand.mouse(.leftMouseDown, start)
+      for step in 1...6 { hand.mouse(.leftMouseDragged, at(grab.way < 0 ? -CGFloat(step) : CGFloat(step))) }
+      hand.settle(0.6)
+      // What lies under the hand and further down stays where it is.
+      if grab.page == 3 { #expect(zip(tops()[3...], before[3...]).allSatisfy { abs($0 - $1) < 1 }, "\(tops())") }
+      for step in 1...12 { hand.mouse(.leftMouseDragged, at(grab.way * CGFloat(step) / 12)) }
+      hand.settle(0.3)
+      hand.mouse(.leftMouseUp, at(grab.way))
+      hand.settle(0.8)
+      #expect(desk.pages.map(\.id) == grab.order.map { ids[$0 - 1] })
+      if abs(grab.way) < 10 {
+        #expect(desk.model.currentPage == ids[grab.page - 1], "it was a click")
+        #expect(zip(tops(), before).allSatisfy { abs($0 - $1) < 1 }, "the gap still waits")
+      }
+      Thread.detachNewThread {
+        for _ in 0..<2 {
+          let end = FileHandle(forWritingAtPath: pipe.path)
+          try? end?.write(contentsOf: Data("no file".utf8))
+          try? end?.close()
+          Thread.sleep(forTimeInterval: 0.3)
+        }
+      }
+      #expect(hand.wait(10) { desk.model.message?.title == "“Slow.pdf” can’t be added." })
+      hand.settle(0.6)
+      #expect(tops()[1] - tops()[0] < 160, "it has closed, \(tops())")
+    }
+  }
+
   @Test("More files can be dropped while the strip still opens for the ones before")
   func droppingTwice() async throws {
     try await Desk.report(3) { desk in

@@ -71,7 +71,9 @@ extension Hand {
 
   private func hold(_ held: HeldFiles, over place: CGPoint, drops: Bool) -> Bool {
     held.draggingLocation = NSPoint(x: place.x, y: window.frame.height - place.y)
-    defer { held.draggingPasteboard.releaseGlobally() }
+    // What was dropped is read a moment later, and has to be there then, as it is on the Mac.
+    let pasteboard = held.draggingPasteboard
+    defer { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { pasteboard.releaseGlobally() } }
     guard let view = receiver(at: held.draggingLocation), view.draggingEntered(held) == .copy,
       view.draggingUpdated(held) == .copy
     else {

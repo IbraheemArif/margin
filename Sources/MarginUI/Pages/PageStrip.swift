@@ -107,11 +107,15 @@ public struct PageStrip<Menu: View>: View {
     /// From here on down they would be left out. It is as it was when they were taken up: the gap that opens for a page
     /// moves the place itself down, and back under the pointer again.
     var stayingTop: CGFloat
+    /// The gap that waited for the pages of a file when they were taken up. There is only one gap at a time, so it closes.
+    var waiting: Arrival?
+    /// How much lower the list lies meanwhile. The waiting gap was over them, and what is under the hand must not move.
+    var shift: CGFloat = 0
     var isLanding = false
 
     func landing(at top: CGFloat, in gap: Int) -> Carry {
       var landing = self
-      (landing.place, landing.top, landing.isLanding) = (.gap(gap), top, true)
+      (landing.place, landing.top, landing.shift, landing.isLanding) = (.gap(gap), top, 0, true)
       return landing
     }
   }
@@ -229,6 +233,7 @@ public struct PageStrip<Menu: View>: View {
         sight.seen = $0
         onSee($0)
       }
+      .padding(.top, carry?.shift ?? 0)
       .coordinateSpace(.named(StripSpace.content))
       .overlay(alignment: .top) { inTheAir }
       .animation(theme.movement(.note), value: [pages.count, staying.count])
@@ -370,6 +375,7 @@ public struct PageStrip<Menu: View>: View {
     Task {
       try? await Task.sleep(for: .milliseconds(50))
       if arrival == gap { withAnimation(theme.movement(.note)) { arrival = nil } }
+      if carry?.waiting == gap { carry?.waiting = nil }
     }
   }
 
@@ -618,6 +624,7 @@ public struct PageStrip<Menu: View>: View {
         if hypot(value.translation.width, value.translation.height) < 10, self.carry?.place == carry.start {
           // The hand shook a little during a click.
           self.carry = nil
+          if let waiting = carry.waiting, pages.allSatisfy({ waiting.known.contains($0.id) }) { arrival = waiting }
           if carry.start == .staying { opened = carry.held } else { click(carry.held) }
         } else {
           land()
@@ -636,16 +643,21 @@ public struct PageStrip<Menu: View>: View {
           .contains(CGPoint(x: place.x - (size.strip - size.thumb) / 2, y: y - top))
     }
     let layout = layout
-    if let index = zip(layout.tops, layout.heights).enumerated().first(where: {
+    // Under a gap that waits for the pages of a file they all lie lower.
+    let waiting = carry == nil && foldedPages == nil ? arrival : nil
+    let opened = waiting == nil ? 0 : room + PagesSize.spacing
+    let tops = layout.tops.enumerated().map { $1 + ($0 >= waiting?.index ?? .max ? opened : 0) }
+    if let index = zip(tops, layout.heights).enumerated().first(where: {
       y >= $1.0 - PagesSize.spacing / 2 && y <= $1.0 + $1.1 + PagesSize.spacing / 2
     })?.offset {
-      let (page, top) = (pages[index], layout.tops[index])
+      let (page, top) = (pages[index], tops[index])
+      let shift = top - layout.tops[index]
       guard !isOnSigns(3, page.aspect, from: top) else { return nil }
       let ids = targets(page.id)
       let gap = Place.gap(pages[..<index].count { !ids.contains($0.id) })
       return Carry(
         ids: ids, held: page.id, images: images(of: page.id), grip: y - top, top: top, place: gap, start: gap,
-        stayingTop: stayingTop)
+        stayingTop: stayingTop - opened + shift, waiting: waiting, shift: shift)
     }
     let below = stayingLayout(of: staying)
     for (page, top) in zip(staying, below.tops.map({ $0 + stayingTop })) {
@@ -654,7 +666,7 @@ public struct PageStrip<Menu: View>: View {
       return Carry(
         ids: [page.id], held: page.id, images: images(of: page.id), grip: y - top, top: top, place: .staying,
         start: .staying,
-        stayingTop: stayingTop)
+        stayingTop: stayingTop, waiting: waiting, shift: opened)
     }
     return nil
   }
@@ -667,7 +679,7 @@ public struct PageStrip<Menu: View>: View {
     next.top = pointer - next.grip
     next.place =
       actions != nil && pointer >= next.stayingTop
-      ? .staying : .gap(layout.gap(at: next.top + height / 2, lifted: indices(next)))
+      ? .staying : .gap(layout.gap(at: next.top - next.shift + height / 2, lifted: indices(next)))
     if next != carry { carry = next }
   }
 
