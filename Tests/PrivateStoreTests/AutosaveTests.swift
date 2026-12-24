@@ -361,7 +361,7 @@ struct AutosaveTests {
   /// they did any of its work, the state would have been written down more than once by then. No clock is needed for
   /// either, which would be about how busy the Mac is.
   @Test func neverMakesTheCallerWait() async throws {
-    enum Save { case held, free, freedBecauseNothingWentOn }
+    enum Save: Sendable { case held, free, freedBecauseNothingWentOn }
     let state = Guarded(Save.held)
     let mayGoOn = DispatchSemaphore(value: 0)
     let (saves, begins) = AsyncStream.makeStream(of: Void.self)
@@ -373,7 +373,7 @@ struct AutosaveTests {
         mayGoOn.wait()
       }
     }
-    func free(_ how: Save) {
+    @Sendable func free(_ how: Save) {
       let wasHeld = state.use { state in
         defer { if state == .held { state = how } }
         return state == .held

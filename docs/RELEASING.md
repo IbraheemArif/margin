@@ -28,7 +28,7 @@ None of these may ever be in the repository, in an issue or in a setting on GitH
    SIGNING_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=margin Scripts/release.sh
    ```
 
-   It stops if anything isn't committed, if the checks of this commit on GitHub didn't end with success, if a test fails, if the app could do more than it should, or if Apple refuses it. At the end it writes `docs/releases/<version>.md`: the version, the commit, the checksum, and what each check said. Nobody writes in that file by hand.
+   It stops if anything isn't committed, if the checks of this commit on GitHub didn't end with success, if a test fails, if the app could do more than it should, or if Apple refuses it. At the end it writes a page about it in `docs/releases`: the version, the commit, the checksum, and what each check said. Nobody writes in that file by hand.
 
 6. Open the disk image on a Mac that has never had the app, and start it from there.
 7. Tag the commit, and publish the image with its checksum and the part of the changelog. `Margin.dmg` is the same image without its number: the website's download link always points to the newest one (`releases/latest/download/Margin.dmg`), so it never has to change.
