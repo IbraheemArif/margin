@@ -14,6 +14,6 @@ margin. is free and looked after by one person, so answers can take a while. Eve
 
 ## Before you write
 
-- Are you on the latest version? It is the only one that gets fixes.
+- Are you on the [latest version](https://github.com/IbraheemArif/margin/releases/latest)? It is the only one that gets fixes, and the app can't tell you about a new one, because it doesn't use the internet.
 - **The copy can't be made.** The last look says what it found. That sentence is what I need to know.
 - **macOS asks about the Keychain.** It does after you build the app yourself, because each build looks like a new app to it. Official builds shouldn't ask.

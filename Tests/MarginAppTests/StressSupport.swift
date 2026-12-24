@@ -9,7 +9,7 @@ import Testing
 /// Large and strange documents, measured. They take minutes and gigabytes, so they only run when
 /// somebody asks for them, and the results go into a table in a folder:
 ///
-///     MARGIN_STRESS=small|full MARGIN_STRESS_DIR=<folder> w6.sh stress "stress"
+///     MARGIN_STRESS=small|full MARGIN_STRESS_DIR=<folder> swift test --filter stress
 ///
 /// `small` makes every document a few dozen pages long, to see that the tests work.
 enum Stress {
