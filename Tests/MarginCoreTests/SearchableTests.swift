@@ -328,6 +328,15 @@ struct HeldTextTests {
     isTheSameWithAccents(held, text, isFound)
   }
 
+  @Test func aPartThatNeedsCompanyCountsAfterATitle() {
+    let held = HeldText(
+      Hidden.Word(name: "Mei-Ling Ng", [.init("Mei", .alone), .init("Ling", .alone), .init("Ng", .paired)]))
+    #expect(["Ms Ng", "Dr. Ng’s", "NG, MEI-LING", "Mei-Ling"].allSatisfy { held.isFound(in: $0) })
+    #expect(!["Ng", "5 ng/mL", "ms ng", "the NG tube"].contains { held.isFound(in: $0) })
+    let small = HeldText(Hidden.Word(name: "whitlock", [.init("whitlock", .anywhere)]))
+    #expect(small.isFound(in: "Whitlock") && small.isFound(in: "for whitlock") && !small.isFound(in: "white lock"))
+  }
+
   @Test func wordsAreTheSameOnBothWays() {
     let text = "The 2nd WATER bill of CooperJane2027, no. 12-345B: O'Neil & Sons (Ottawa) x1Y2 a.b.c"
     // An apostrophe is within a word there.

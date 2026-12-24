@@ -1,3 +1,5 @@
+import MarginCore
+
 /// Names that are words of the language as well. A dictionary finds nothing wrong with them, so whoever looks for names has
 /// to know them.
 enum EverydayNames {
@@ -49,7 +51,7 @@ enum EverydayNames {
   /// First names that say when more often than who.
   static let months: Set = ["april", "may", "june", "august"]
 
-  /// Somebody comes after them: *by Grace*, *Tenant Grace*.
+  /// Somebody comes after them, and they aren't a part of the name: *Tenant Grace*.
   static let beforePeople = words(
     """
     agent applicant attention beneficiary borrower buyer by child client contact customer debtor doctor driver
@@ -58,10 +60,10 @@ enum EverydayNames {
     """)
 
   /// They stand before a name or after it.
-  static let titles = words(
-    """
-    ceo cfo cpa cto dame dds dr dvm esq frau herr ii iii iv jr madame mba md miss mlle mme monsieur mr mrs ms mx phd prof professor rn señor señora signor signora sir sr
-    """)
+  static let titles = Hidden.titles.union(
+    [
+      "ceo", "cfo", "cpa", "cto", "dds", "dvm", "esq", "ii", "iii", "iv", "jr", "mba", "md", "phd", "rn", "sr",
+    ])
 
   private static func words(_ list: String) -> Set<String> {
     Set(list.split(whereSeparator: \.isWhitespace).map(String.init))

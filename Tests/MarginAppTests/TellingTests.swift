@@ -143,8 +143,8 @@ struct TellingTests {
     for name in EverydayNames.given.sorted() {
       let name = name.capitalized
       #expect(isTold("Smith, \(name)", "Signed for \(name) Smith in spring"))
-      // *Paid by April* says when.
-      if ["April", "May", "June", "August"].contains(name) { continue }
+      // *Paid by April* says when, and *Grace* is on every other bill.
+      if LabelWords.either.contains(name.lowercased()) { continue }
       #expect(isTold("paid by \(name) on Monday", "It was \(name)"), "paid by \(name) on Monday")
     }
   }
@@ -152,8 +152,9 @@ struct TellingTests {
   @Test(
     "A single word that everybody uses is somebody after a title, and where nothing else has a capital",
     arguments: [
-      ("signed by Mr Miller today", "Miller"), ("paid by Miller on Monday", "Miller"), ("Mrs Green’s", "Green"),
-      ("Dr. Stone MD", "Stone"), ("the Woods’ lease", "Woods"), ("Nguyễn Văn An and others", "Nguyễn Văn An"),
+      ("signed by Mr Miller today", "Miller"), ("paid by Miller on Monday", "Miller"), ("Mrs Green’s", "Mrs Green"),
+      ("Dr. Stone MD", "Stone"), ("the Woods’ lease", "Woods"), ("paid by Mr Wood today", "Wood"),
+      ("Nguyễn Văn An and others", "Nguyễn Văn An"),
       ("Mark Wood’s", "Mark Wood"), ("(Nora Ellis’s)", "Nora Ellis"), ("Eric M. Holder", "Eric Holder"),
       ("Weeks, Ruth", "Ruth Weeks"), ("Tenant: Terry Gross, 9 June 1994", "Terry Gross"),
       ("the lease of Maria de la Cruz ends", "MARIA DE LA CRUZ"),
@@ -211,6 +212,111 @@ struct TellingTests {
     #expect(Telling.words(in: "SIN 046 454 286").map(\.text) == ["046 454 286"])
   }
 
+  // MARK: Everything in one table
+
+  /// What was covered, what is told then, and what isn't.
+  nonisolated static let table: [(covered: String, told: [String], quiet: [String])] = [
+    (
+      "Account number 4417 1234 5678 9113",
+      ["Paid from 4417 1234 5678 9113 in May", "4417123456789113", "4417-1234-5678-9113"],
+      ["Account number", "The account is closed"]
+    ),
+    ("IBAN DE89 3704 0044 0532 0130 00", ["to DE89370400440532013000"], ["IBAN and BIC"]),
+    ("Phone 020 7946 0958", ["ring 020 7946 0958", "02079460958"], ["Phone or write", "in 2020"]),
+    ("Social insurance number 046 454 286", ["SIN 046454286", "046-454-286"], ["Social insurance number"]),
+    ("Passport AB 123 456", ["AB123456", "AB 123 456"], ["Passport office"]),
+    (
+      "Date of birth 9 June 1994", ["born 9 June 1994", "June 9, 1994", "1994-06-09"],
+      ["Date of birth", "19 June 1994", "in June"]
+    ),
+    ("Email: nora.ellis@mail.ca", ["write to nora.ellis@mail.ca"], ["by Email"]),
+    ("Nora Ellis Olive Hart", ["Signed for Nora Ellis in spring", "Ms Hart", "Olive Hart"], ["an olive tree"]),
+    ("Nora Ellis\tOttawa\tPaid", ["Nora Ellis", "Ms Ellis"], ["Paid in full"]),
+    ("Grace Young\tMathematics\tExcellent", ["Grace Young", "Young, Grace"], ["young people", "Grace Period"]),
+    (
+      "Grace Young",
+      [
+        "GRACE YOUNG", "Grace M. Young", "grace.young@mail.ca", "graceyoung84@mail.ca", "Young, Grace M.",
+        "Grace Young’s",
+      ], ["a young girl", "Grace Period", "Young people", "The Young Vic", "with grace"]
+    ),
+    ("grace.young@mail.com", ["Write to grace.young@mail.com after six"], ["mail", "young"]),
+    ("N O R A  E L L I S", ["Nora Ellis", "NORA ELLIS"], ["Nor a word"]),
+    ("AB12 CDE", ["the car AB12 CDE", "AB12CDE"], ["AB", "12 people"]),
+    ("Registration AB12 CDE", ["the car AB12 CDE", "AB12CDE"], ["Registration"]),
+    ("SW1A 1AA", ["London SW1A 1AA"], ["1AA"]),
+    ("14 Alder Lane, London SW1A 1AA", ["Alder Lane", "SW1A 1AA", "14 Alder Lane"], ["in the lane", "14 days"]),
+    ("K1A 0B1", ["Ottawa K1A 0B1", "K1A0B1"], []),
+    ("nellis_84", ["user nellis_84", "@nellis_84"], ["84 people"]),
+    ("QQ 12 34 56 C", ["QQ123456C", "QQ 12 34 56 C"], []),
+    ("A-7731", ["file A-7731", "A7731"], []),
+    ("HX-204", ["HX-204", "HX204"], []),
+    ("987", [], ["987 people"]),
+    ("whitlock", ["Edith Whitlock", "whitlock"], ["white lock"]),
+    ("nora ellis", ["Nora Ellis", "nora ellis"], []),
+    ("signed by nora ellis", ["Nora Ellis", "nora ellis"], ["signed by the tenant"]),
+    ("levothyroxine", ["takes levothyroxine", "Levothyroxine 50"], []),
+    ("depression", [], ["the depression of 1929"]),
+    ("Hashimoto", ["Hashimoto disease"], []),
+    ("Mohammed bin Salman Al Saud", ["Mohammed", "Al Saud", "bin Salman"], ["the bin"]),
+    ("José García", ["Jose Garcia", "GARCÍA, José", "Señor García"], []),
+    ("Ayşe Yılmaz", ["AYŞE YILMAZ", "Ayse Yilmaz"], []),
+    ("Łukasz Nowak", ["Lukasz Nowak", "NOWAK"], []),
+    ("Jean-Luc Møller", ["Jean Luc Moller", "Møller", "JL Møller"], []),
+    ("Kim Lee", ["Kim Lee", "LEE KIM", "Lee, Kim", "K. Lee"], ["the lee side"]),
+    ("Kim", ["Kim called", "KIM"], ["skim milk"]),
+    ("Ng", ["Ms Ng"], ["5 ng/mL"]),
+    ("Mei-Ling Ng", ["Mei-Ling", "NG, MEI-LING", "Ms Ng"], ["5 ng/mL", "NG tube"]),
+    ("the Smiths’ lease", ["Mr Smith", "the Smiths"], ["the lease"]),
+    ("the Woods’ flat", ["Mr Woods"], ["made of wood", "the flat"]),
+    ("Mr Waters’ lease", ["Mr Waters"], ["Water and heating are included", "the waters"]),
+    ("Ms Banks’ account", ["Ms Banks"], ["The bank keeps the original", "Bank account"]),
+    ("O'Brien", ["OBrien", "O’Brien", "AOIFE O'BRIEN"], ["brie"]),
+    ("Page", [], ["Page 2 of 4", "page"]),
+    ("Dr Page", ["Dr Page", "Ms Page"], ["Page 2 of 4"]),
+    ("Bill Page", ["Bill Page", "Page, Bill"], ["Bill number 4", "Page 2", "Bill to"]),
+    ("April Summers", ["April Summers", "Summers, April"], ["in April", "Summers are warm"]),
+    (
+      "Tenant: Grace Young, born 9.6.1994, SIN 046 454 286, 14 Alder Lane",
+      ["Grace Young", "9.6.1994", "09/06/1994", "046454286", "Alder Lane"], ["Tenant", "14 days", "Lane"]
+    ),
+    ("Harbour Lawn Care", ["Harbour Lawn Care"], ["the harbour", "lawn care", "Care"]),
+    ("山田太郎", ["山田太郎様"], []),
+    ("Müller", ["MÜLLER", "Muller"], ["muller"]),
+    ("Weiß", ["WEISS", "Weiss"], []),
+    ("$48,250.00", ["48,250.00"], ["48 people"]),
+    ("48 Ridge Road, Apt 4B", ["48 Ridge Road", "Ridge Road"], ["the ridge", "Apt 4B", "48 people"]),
+    ("www.noraellis.ca", ["see www.noraellis.ca"], ["www"]),
+    ("Room 12", [], ["Room 12", "12 rooms"]),
+    ("Total $20.00", [], ["Total"]),
+    ("McDonald", ["MCDONALD", "Mr McDonald"], []),
+    ("de la Cruz", ["Abigail de la Cruz", "DE LA CRUZ"], ["de la"]),
+    ("Abigail de la Cruz", ["Ms de la Cruz", "Abigail"], ["de la"]),
+    ("Eller-\nmann", ["Ellermann"], []),
+    ("555 010 4728 Nora", ["5550104728", "Nora Ellis"], []),
+    ("CLIA 99D9999999", ["99D9999999"], []),
+    // Beside them.
+    ("SIN 046 454 286; 14", ["046454286"], ["14"]), ("1,250.00 (2026)", ["1,250.00"], ["in 2026"]),
+    ("2nd floor, 10am", [], ["2nd floor", "at 10am"]), ("Form W-9", [], ["Form W-9", "W-9"]),
+    ("a 24-hour notice", [], ["24-hour service"]), ("14 days", [], ["14 days"]), ("3 March", [], ["on 3 March"]),
+    ("Room 12, Page 2", [], ["Page 2", "Room 12"]), ("Lindenallee 9", ["Lindenallee 9", "Lindenallee"], ["9 rooms"]),
+    ("b. Provide a list of all rooms", [], ["Provide a key"]), ("It is over. Timber is dear", [], ["Timber and stone"]),
+    ("Condition of Dwelling Unit", [], ["The Dwelling is clean"]), ("the IRS sends it", [], ["the IRS"]),
+    ("ceived the overtime", [], ["ceived a letter"]),
+    ("Der Mieter zahlt für die Wohnung", [], ["zahlt für die Wohnung", "Wohnung"]),
+    ("Miete von Frau Weber für Mai", ["Herr Weber", "Weber"], ["Miete für Juni"]),
+    ("signé par Boulanger hier", ["M. Boulanger"], ["signé hier"]),
+  ]
+
+  @Test("What was covered is told in every way it can be written, and nothing else is", arguments: table.indices)
+  func inEveryWay(_ row: Int) {
+    let (covered, told, quiet) = Self.table[row]
+    let words = Telling.words(in: covered)
+    let held = words.map(HeldText.init).filter { !$0.isShort }
+    for page in told { #expect(held.contains { $0.isFound(in: page) }, "\(covered) in \(page): \(words)") }
+    for page in quiet { #expect(!held.contains { $0.isFound(in: page) }, "\(covered) in \(page): \(words)") }
+  }
+
   // MARK: What is no reason to ask
 
   @Test(
@@ -235,7 +341,8 @@ struct TellingTests {
 
   @Test("What somebody typed is a name without capitals too, and a plain answer is none")
   func typed() {
-    #expect(isTold("frank miller", "Frank Miller", isTyped: true) && !isTold("frank miller", "Frank Miller"))
+    #expect(
+      isTold("frank miller", "Frank Miller", isTyped: true) && isTold("grace young", "Grace Young", isTyped: true))
     for answer in ["yes", "none", "same as above", "not applicable", "married", "x"] {
       #expect(Telling.words(in: answer, isTyped: true).isEmpty, "\(answer)")
     }

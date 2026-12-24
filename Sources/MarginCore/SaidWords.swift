@@ -114,6 +114,10 @@ extension HeldText {
     /// Written as a name is. In an address nobody writes capitals.
     func isLarge(_ word: Int) -> Bool { !areSmall[word] || areInAddress[word] }
 
+    func isAfterTitle(_ word: Int) -> Bool {
+      word > 0 && !areInAddress[word] && Hidden.titles.contains(words[word - 1])
+    }
+
     /// An initial or a second name.
     func mayStandBetween(_ word: Int) -> Bool {
       isLarge(word) && !areInAddress[word] && !words[word].contains(where: \.isNumber)

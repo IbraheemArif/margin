@@ -9,7 +9,7 @@ struct HeldText {
   /// What it is called.
   let original: String
   private let ways: [String]
-  private let parts: [(letters: String, isAlone: Bool)]
+  private let parts: [(letters: String, kind: Hidden.Word.Part.Kind)]
   /// *de*, *la*
   private let between: Set<String>
   let isName: Bool
@@ -19,7 +19,7 @@ struct HeldText {
   init(_ word: Hidden.Word) {
     original = word.text
     isName = !word.parts.isEmpty
-    parts = word.parts.filter { $0.kind != .between }.map { (Self.joined($0.text), $0.kind == .alone) }
+    parts = word.parts.filter { $0.kind != .between }.map { (Self.joined($0.text), $0.kind) }
     between = Set(word.parts.filter { $0.kind == .between }.map { Self.joined($0.text) })
     ways = isName ? [Self.joined(word.text)] : word.ways.map(Self.joined).filter { !$0.isEmpty }
   }
@@ -123,15 +123,30 @@ struct HeldText {
     let hits = said.words.indices.map { index -> [Hit] in
       parts.indices.compactMap { part in said.length(at: index, of: parts[part].letters).map { (part, index + $0) } }
     }
-    /// Without capitals *smith will* is nobody, unless the words stand as they were covered or no dictionary has them. Two
-    /// initials are nobody either.
+    /// Whether a part says it by itself there.
+    func isAlone(_ part: Int, at index: Int) -> Bool {
+      switch parts[part].kind {
+      case .anywhere: true
+      case .alone: said.isLarge(index)
+      case .paired, .between: said.isLarge(index) && said.isAfterTitle(index)
+      }
+    }
+    /// With capitals, or two that no dictionary has: *smith will* is nobody. Nor are two initials.
     func isPair(_ first: Hit, at start: Int, _ second: Hit, at next: Int) -> Bool {
       let (one, other) = (parts[first.part], parts[second.part])
-      guard first.part != second.part, abs(first.part - second.part) <= 2,
-        max(one.letters.count, other.letters.count) > 1
-      else { return false }
-      return one.isAlone && other.isAlone || said.isLarge(start) && said.isLarge(next)
-        || second.part == first.part + 1 && next == first.end
+      return first.part != second.part && abs(first.part - second.part) <= 2
+        && max(one.letters.count, other.letters.count) > 1
+        && (said.isLarge(start) && said.isLarge(next) || one.kind != .paired && other.kind != .paired)
+    }
+    /// All of it as it was covered, also without a capital: *grace young*.
+    func whole(from index: Int) -> Int? {
+      var next = index
+      for part in parts.indices {
+        if part > 0 { next = said.words[next...].firstIndex { !between.contains($0) } ?? said.words.count }
+        guard next < said.words.count, let length = said.length(at: next, of: parts[part].letters) else { return nil }
+        next += length
+      }
+      return next
     }
     /// Where the next part of a name can stand: at once, or behind something small or somebody's second name.
     func near(_ end: Int) -> [Int] {
@@ -144,8 +159,9 @@ struct HeldText {
       // *GraceYoung*, *grace.young@…*
       let isWhole = parts.count > 1 && said.says(ways[0], at: index) || hits[index].count > 1 && said.isLarge(index)
       if isWhole { found.append(index..<index + 1) }
+      if parts.count > 1, let end = whole(from: index) { found.append(index..<end) }
       for hit in hits[index] {
-        if parts[hit.part].isAlone, said.isLarge(index) { found.append(index..<hit.end) }
+        if isAlone(hit.part, at: index) { found.append(index..<hit.end) }
         for next in near(hit.end) {
           found += hits[next].filter { isPair(hit, at: index, $0, at: next) }.map { index..<$0.end }
         }

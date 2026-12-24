@@ -415,7 +415,7 @@ struct PrivateKinds {
       names.append(Known(kind: .name, text: text))
       guard parts.count > 1 else { continue }
       // The family name by itself is the same person, if it isn't a word that everybody uses.
-      if let last = parts.last, last.count > 3, await !Telling.isEveryday(last) {
+      if let last = parts.last, last.count > 3, await !EverydayWords.has(last) {
         names.append(Known(kind: .name, text: last))
       }
     }

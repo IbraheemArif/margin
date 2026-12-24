@@ -1,6 +1,5 @@
-import AppKit
+import Foundation
 import MarginCore
-import NaturalLanguage
 
 /// What to look for because of what was blacked out: every name, number and address in it, piece by piece.
 ///
@@ -15,7 +14,7 @@ enum Telling {
   /// Whether it is somebody's name and nothing else, also *Eric Holder* and *Terry Gross*, whose families are called like
   /// what forms ask for.
   static func isName(_ text: String) -> Bool {
-    pieces(of: text, isTyped: false).allSatisfy { piece in
+    CoveredPiece.all(of: text, isTyped: false).allSatisfy { piece in
       piece.word.map { word in
         (word.isLarge || EverydayNames.particles.contains(word.plain))
           && !(word.isLabel && EverydayNames.beforePeople.contains(word.small))
@@ -44,114 +43,72 @@ enum Telling {
   /// - Parameter isTyped: Somebody wrote it here, where nobody minds capitals.
   static func words(in text: String, isTyped: Bool = false) -> [Hidden.Word] {
     // Each cell of a table is a text of its own.
-    let cells = text.split(separator: "\t").map { pieces(of: String($0), isTyped: isTyped) }
+    let cells = text.split(separator: "\t").map { CoveredPiece.all(of: String($0), isTyped: isTyped) }
     let isOnly = cells.reduce(0) { $0 + $1.count } == 1
     return cells.flatMap { cell -> [Hidden.Word] in
       let whole = SaidDate.places(in: cell.map { String($0.raw) }) + wideNames(in: cell)
       var rest = cell
       for (range, _) in whole.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
-        rest.replaceSubrange(range, with: [Piece(raw: "")])
+        rest.replaceSubrange(range, with: [CoveredPiece(raw: "", gap: "", kind: .sign)])
       }
       return whole.map(\.word) + addresses(in: rest) + numbers(in: rest, isOnly: isOnly)
         + names(in: rest, isOnly: isOnly)
     }
   }
 
-  // MARK: Pieces
-
-  private struct Piece {
-    /// Without what stands around it.
-    let raw: Substring
-    /// Nil for what has a digit in it, for an address, and for a sign that parts two people.
-    var word: Word?
-  }
-
-  private struct Word {
-    let plain: String
-    let small: String
-    /// Written as names are.
-    let isLarge: Bool
-    /// The dictionary has it written small as well.
-    let isEveryday: Bool
-
-    var isLabel: Bool { LabelWords.certain.contains(small) }
-    /// Used in labels, and also what somebody can be called: *Bill*, *Page*, *Grant*.
-    var mayBeLabel: Bool { isLabel || LabelWords.either.contains(small) }
-    /// Nobody else is called that, so it says who it is by itself.
-    var isRare: Bool { !isEveryday && !mayBeLabel && plain.count > 2 && !isShortCapitals }
-    var isGivenName: Bool { EverydayNames.given.contains(small) }
-    var isTitle: Bool { EverydayNames.titles.contains(small) }
-    /// By itself a word that everybody uses is only looked for if nothing else was covered, or if it is a first name.
-    func mayBeAlone(after before: Word?, isOnly: Bool) -> Bool {
-      guard plain.count > 1 else { return false }
-      if !mayBeLabel { return isOnly || isGivenName }
-      // *Paid by Grace*, but not *paid by April*.
-      return isGivenName && !EverydayNames.months.contains(small)
-        && (isOnly || before.map { EverydayNames.beforePeople.contains($0.small) } == true)
-    }
-    var mayBeInName: Bool { isLarge && !isLabel && !isTitle && !LabelWords.joining.contains(small) }
-    /// *CEO*, *NHS*, *AB* before a number.
-    var isShortCapitals: Bool { plain.count < 4 && plain.allSatisfy(\.isUppercase) }
-  }
-
-  private static func pieces(of text: String, isTyped: Bool) -> [Piece] {
-    // *Eller-* at the end of a line goes on in the next one, and without it says nothing.
-    let text = text.replacing(/(\p{L})[-\u{AD}\u{2010}\u{2011}]\s+(?=\p{Ll})/) { $0.1 }
-      .replacing(/\S+\p{L}[-\u{AD}\u{2010}\u{2011}]$/, with: "")
-    return text.split(whereSeparator: \.isWhitespace).flatMap { raw -> [Piece] in
-      // *Grace / Mark* and *Grace & Mark* are two people.
-      if raw.allSatisfy({ "/&+•·|".contains($0) }) { return [Piece(raw: raw)] }
-      let isLarge = isTyped || raw.first(where: \.isLetter)?.isLowercase == false
-      let raw = raw.trimmed
-      if Hidden.isAddress(raw) || raw.contains(where: \.isNumber) { return [Piece(raw: raw)] }
-      let sides = raw.split(separator: "/").map { side in
-        // *Smith-Jones*
-        side.split { !$0.isLetter && !"'’ʼʻ".contains($0) }.map { part in
-          var part = part
-          for ending in ["'s", "’s", "'S", "’S"] where part.hasSuffix(ending) { part.removeLast(ending.count) }
-          let plain = String(part)
-          let small = plain.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-          return Piece(
-            raw: part, word: Word(plain: plain, small: small, isLarge: isLarge, isEveryday: isEveryday(plain)))
-        }
-      }
-      return Array(sides.joined(separator: [Piece(raw: "/")]))
-    }
-  }
-
   // MARK: Addresses and numbers
 
-  private static func addresses(in pieces: [Piece]) -> [Hidden.Word] {
-    pieces.filter { Hidden.isAddress($0.raw) }.map { Hidden.Word(String($0.raw)) }
+  private static func addresses(in pieces: [CoveredPiece]) -> [Hidden.Word] {
+    pieces.compactMap { if case .address = $0.kind { Hidden.Word(String($0.raw)) } else { nil } }
   }
 
-  /// The longest rows of pieces with digits, from four digits on. *AB 123 456* is called with its letters.
-  private static func numbers(in pieces: [Piece], isOnly: Bool) -> [Hidden.Word] {
-    runs(in: pieces) { $0.raw.contains(where: \.isNumber) && !Hidden.isAddress($0.raw) }.compactMap { run in
+  /// The longest rows of pieces with digits, up to a word, a comma or a bracket. From four digits on they are looked for
+  /// without the letters beside them, and are only called *AB 123 456*. Fewer digits only say something together with
+  /// letters: *K1A 0B1*, *AB12 CDE*.
+  private static func numbers(in pieces: [CoveredPiece], isOnly: Bool) -> [Hidden.Word] {
+    func isParted(_ index: Int) -> Bool {
+      // *(555) 010-4728* is one.
+      pieces[index].gap.contains { ",;(".contains($0) || $0 == ")" && !pieces[index - 1].gap.hasSuffix("(") }
+    }
+    func letters(_ index: Int, isParted: Bool) -> String? {
+      guard !isParted, pieces.indices.contains(index), let word = pieces[index].word else { return nil }
+      return word.isShortCapitals && !word.isLabel ? word.plain : nil
+    }
+    return runs(in: pieces, partedAt: isParted) { $0.isNumber }.compactMap { run in
       let number = pieces[run].map(\.raw).joined(separator: " ")
-      guard number.count(where: \.isNumber) > 3, isOnly || !isYearOrTime(number) else { return nil }
-      let before = run.lowerBound > 0 ? pieces[run.lowerBound - 1].word : nil
-      let letters = before.flatMap { $0.isShortCapitals && !$0.isLabel ? $0.plain + " " : nil } ?? ""
-      return Hidden.Word(letters + number, ways: [number])
+      let before = letters(run.lowerBound - 1, isParted: run.lowerBound > 0 && isParted(run.lowerBound))
+      // *P* of *6620 1187 3 P Moffat* belongs to him.
+      let isTaken = run.upperBound + 1 < pieces.count && pieces[run.upperBound + 1].word?.mayBeInName == true
+      let isPartedAfter = run.upperBound < pieces.count && isParted(run.upperBound)
+      let after = letters(run.upperBound, isParted: isPartedAfter || isTaken)
+      let whole = [before, number, after].compactMap(\.self).joined(separator: " ")
+      if number.count(where: \.isNumber) > 3 {
+        return isOnly || !isYearOrTime(number) ? Hidden.Word(whole, ways: [number]) : nil
+      }
+      guard pieces[run].contains(where: \.isMixed) else { return nil }
+      let ways = [number, [before ?? "", number].joined(), [number, after ?? ""].joined(), whole]
+      let long = ways.filter { $0[...].signs > 4 }
+      return long.isEmpty ? nil : Hidden.Word(whole, ways: long)
     }
   }
 
   /// They stand on every other page.
   private static func isYearOrTime(_ number: String) -> Bool {
-    number.wholeMatch(of: /(19|20)\d\d|\d{1,2}[:.]\d\d/) != nil
+    number.wholeMatch(of: /(19|20)\d\d|\d{1,2}[:.]\d\d([AaPp][Mm])?/) != nil
   }
 
   // MARK: Names
 
   /// *N O R A  E L L I S*, as at the top of a letter.
-  private static func wideNames(in pieces: [Piece]) -> [(range: Range<Int>, word: Hidden.Word)] {
+  private static func wideNames(in pieces: [CoveredPiece]) -> [(range: Range<Int>, word: Hidden.Word)] {
     runs(in: pieces) { $0.word?.plain.count == 1 && $0.word?.isLarge == true }.filter { $0.count > 3 }.map { run in
       (run, Hidden.Word(pieces[run].map(\.raw).joined(separator: " ")))
     }
   }
 
-  /// Words with capitals that stand together, without labels and what joins the words of a sentence.
-  private static func names(in pieces: [Piece], isOnly: Bool) -> [Hidden.Word] {
+  /// Words with capitals that stand together, without labels and what joins the words of a sentence. Small ones are
+  /// somebody if no dictionary has them.
+  private static func names(in pieces: [CoveredPiece], isOnly: Bool) -> [Hidden.Word] {
     var runs = runs(in: pieces) { $0.word?.mayBeInName == true }
     // *Maria de la Cruz* is one.
     for index in runs.indices.dropFirst().reversed() {
@@ -159,78 +116,76 @@ enum Telling {
       guard between.allSatisfy({ $0.word.map { EverydayNames.particles.contains($0.plain) } == true }) else { continue }
       runs[index - 1] = runs[index - 1].lowerBound..<runs.remove(at: index).upperBound
     }
-    return runs.compactMap { run in
-      let words = pieces[run].compactMap(\.word)
-      let before = run.lowerBound > 0 ? pieces[run.lowerBound - 1].word : nil
-      let parts = words.enumerated().map { index, word in
-        let isAfterTitle = index == 0 && before?.isTitle == true
-        let isOne = words.count == 1 && word.mayBeAlone(after: before, isOnly: isOnly)
-        if !word.isLarge { return Hidden.Word.Part(word.plain, .between) }
-        return Hidden.Word.Part(word.plain, isAfterTitle || isOne || word.isRare ? .alone : .paired)
-      }
-      // *Card Holder* is a label of two words that can also be names, and *U.S.* is nobody.
-      let isPair = words.count > 1 && words.contains { $0.plain.count > 1 && (!$0.mayBeLabel || $0.isGivenName) }
-      guard isPair || parts.contains(where: { $0.kind == .alone }) else { return nil }
-      // As it was written, with its comma and its points.
-      let (first, last) = (pieces[run.lowerBound].raw, pieces[run.upperBound - 1].raw)
-      return Hidden.Word(name: String(first.base[first.startIndex..<last.endIndex]), parts)
-    }
+    runs += self.runs(in: pieces) { $0.word.map { $0.isSmallName || isOnly && $0.isNew } == true }
+    return runs.compactMap { name($0, in: pieces, isOnly: isOnly) }
   }
 
-  private static func runs(in pieces: [Piece], where isIn: (Piece) -> Bool) -> [Range<Int>] {
+  private static func name(_ run: Range<Int>, in pieces: [CoveredPiece], isOnly: Bool) -> Hidden.Word? {
+    let words = pieces[run].compactMap(\.word)
+    let before = run.lowerBound > 0 ? pieces[run.lowerBound - 1].word : nil
+    // In the middle of an English sentence only a name has a capital.
+    let isInside =
+      words.count == 1 && EverydayWords.isEnglish(words[0].plain) && !pieces[run.lowerBound].isAfterPoint
+      && before.map { !$0.isLarge && $0.plain.count > 1 } == true
+      && pieces.contains { $0.word.map { !$0.isLarge && !$0.isJoining } == true }
+    func kind(_ index: Int) -> Hidden.Word.Part.Kind {
+      let word = words[index]
+      if !word.isLarge, EverydayNames.particles.contains(word.plain) { return .between }
+      // A small one at the beginning can be the rest of a word that was broken at the end of the line before.
+      let isRest = word.isSmall && !isOnly && run.lowerBound + index == 0
+      if word.isRare && !isRest || isOnly && word.isNew { return word.isSmall ? .anywhere : .alone }
+      if !word.isLarge { return .paired }
+      // A name that is a label too only counts after a title there as well: *Dr Page*, and not *Page 2*.
+      if word.mayBeLabel {
+        return isOnly && word.isGivenName && !EverydayNames.months.contains(word.small) ? .alone : .paired
+      }
+      let isNamed = index == 0 && before?.isTitle == true
+      let isOne = words.count == 1 && (word.isGivenName || isInside && word.plain.count > 2)
+      let isAlone = isOnly && word.plain.count > 1 || isNamed && word.plain.count > 2 || isOne && !word.isShortCapitals
+      return isAlone ? .alone : .paired
+    }
+    var parts = words.indices.map { Hidden.Word.Part(words[$0].plain, kind($0)) }
+    // *the Smiths* are called Smith.
+    if words.count == 1, before?.small == "the", words[0].plain.count > 4, words[0].plain.hasSuffix("s") {
+      parts = [.init(String(words[0].plain.dropLast()), parts[0].kind)]
+    }
+    let isSure = before?.isTitle == true || parts.contains { $0.kind == .alone || $0.kind == .anywhere }
+    // *Card Holder* is a label of two words that can also be names, and *U.S.* is nobody.
+    guard
+      isSure || words.count > 1 && words.contains(where: { $0.plain.count > 1 && (!$0.mayBeLabel || $0.isGivenName) })
+    else { return nil }
+    var place = run
+    // *48 Ridge Road*, *Lindenallee 9*, but not *4 Exemptions*.
+    if isSure || words.count > 1, !words.allSatisfy(\.mayBeLabel), let number = numberBeside(run, in: pieces) {
+      parts.insert(.init(String(pieces[number].raw), .paired), at: number < run.lowerBound ? 0 : parts.count)
+      place = min(number, run.lowerBound)..<max(number + 1, run.upperBound)
+    }
+    // As it was written, with its comma and its points.
+    let (first, last) = (pieces[place.lowerBound].raw, pieces[place.upperBound - 1].raw)
+    return Hidden.Word(name: String(first.base[first.startIndex..<last.endIndex]), parts)
+  }
+
+  /// A number of a few digits that stands right before some words or behind them, and says nothing by itself.
+  private static func numberBeside(_ run: Range<Int>, in pieces: [CoveredPiece]) -> Int? {
+    let (front, back) = (run.lowerBound - 1, run.upperBound)
+    func isShort(_ index: Int, _ next: Int, _ gap: Int) -> Bool {
+      pieces.indices.contains(index) && pieces[index].isShortNumber && pieces[gap].gap.allSatisfy(\.isWhitespace)
+        && !(pieces.indices.contains(next) && pieces[next].isNumber)
+    }
+    return isShort(front, front - 1, front + 1) ? front : isShort(back, back + 1, back) ? back : nil
+  }
+
+  private static func runs(
+    in pieces: [CoveredPiece], partedAt isParted: (Int) -> Bool = { _ in false }, where isIn: (CoveredPiece) -> Bool
+  ) -> [Range<Int>] {
     var runs: [Range<Int>] = []
     for index in pieces.indices where isIn(pieces[index]) {
-      if let last = runs.last, last.upperBound == index {
+      if let last = runs.last, last.upperBound == index, !isParted(index) {
         runs[runs.count - 1] = last.lowerBound..<index + 1
       } else {
         runs.append(index..<index + 1)
       }
     }
     return runs
-  }
-
-  // MARK: The dictionary
-
-  private static var known: [String: Bool] = [:]
-  private static let tagger = NLTagger(tagSchemes: [.nameType])
-
-  /// Whether everybody uses a word. Only an English dictionary is asked: *Boulanger* is a word on a Mac that speaks French,
-  /// and must be somebody there as well.
-  static func isEveryday(_ word: String) -> Bool {
-    let word = word.lowercased().replacing("’", with: "'")
-    if let known = known[word] { return known }
-    // The Mac says of a word in another script, and of any of two letters, that nothing is wrong with it.
-    let isEveryday =
-      word.count > 2 && word.unicodeScalars.allSatisfy { $0.value < 0x250 } && isInDictionary(word) && !isSomebody(word)
-    if known.count > 5_000 { known = [:] }
-    known[word] = isEveryday
-    return isEveryday
-  }
-
-  private static func isInDictionary(_ word: String) -> Bool {
-    ["en", "en_GB"].contains { language in
-      NSSpellChecker.shared.checkSpelling(
-        of: word, startingAt: 0, language: language, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
-      ).location == NSNotFound
-    }
-  }
-
-  /// It lets *ellis* and *smith* pass. In a sentence that is always the same nobody is met but somebody.
-  private static func isSomebody(_ word: String) -> Bool {
-    let (before, name) = ("I met ", word.capitalized)
-    let text = before + name + " today."
-    tagger.string = text
-    tagger.setLanguage(.english, range: text.startIndex..<text.endIndex)
-    let tag = tagger.tag(at: text.index(text.startIndex, offsetBy: before.count), unit: .word, scheme: .nameType).0
-    return tag == .personalName || tag == .placeName
-  }
-}
-
-extension Substring {
-  /// Without what stands around it.
-  fileprivate var trimmed: Substring {
-    func says(_ letter: Character) -> Bool { letter.isLetter || letter.isNumber }
-    guard let first = firstIndex(where: says), let last = lastIndex(where: says) else { return "" }
-    return self[first...last]
   }
 }

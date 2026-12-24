@@ -29,9 +29,13 @@ public struct Hidden: Sendable {
     /// A part of a name.
     public struct Part: Hashable, Sendable {
       public enum Kind: Sendable {
-        /// It says who it is by itself, because no dictionary has it or nothing else was covered.
+        /// It says who it is by itself, because no dictionary has it or nothing else was covered. With a capital, because it
+        /// was covered with one.
         case alone
-        /// A word of the language as well, which says it together with another part: *Grace Young* and *Young, Grace*.
+        /// It says it by itself, also written small: *whitlock*.
+        case anywhere
+        /// A word of the language as well, which says it together with another part, *Grace Young* and *Young, Grace*, or
+        /// after a title: *Ms Young*.
         case paired
         /// *de la*, which stands between the others.
         case between
@@ -64,10 +68,16 @@ public struct Hidden: Sendable {
     /// The same words, covered twice: in one place perhaps by themselves, and in another beside something else.
     fileprivate func merged(with other: Word) -> Word {
       guard !parts.isEmpty, !other.parts.isEmpty else { return self }
-      let alone = Set((parts + other.parts).filter { $0.kind == .alone }.map(\.text))
-      return Word(name: text, parts.map { alone.contains($0.text) ? Part($0.text, .alone) : $0 })
+      let alone = Set(other.parts.filter { $0.kind == .alone }.map(\.text))
+      return Word(name: text, parts.map { $0.kind == .paired && alone.contains($0.text) ? Part($0.text, .alone) : $0 })
     }
   }
+
+  /// They stand before a name and say that it is one, in small letters.
+  public static let titles: Set = [
+    "dame", "dr", "frau", "herr", "madame", "miss", "mlle", "mme", "monsieur", "mr", "mrs", "ms", "mx", "prof",
+    "professor", "senor", "senora", "signor", "signora", "sir",
+  ]
 
   private struct Black: Equatable, Sendable {
     let mark: Mark.ID

@@ -70,12 +70,13 @@ A page that was cropped keeps the marks on what was cut off. `Page.everyMark` ha
 
 `Telling` says what to look for because of a text that was covered, piece by piece, and only words that everybody uses need company. So it makes no difference what else lies under the same black: a label, a title, an *’s*, the next cell of a table.
 
-- **A name** is a row of words with capitals, without the labels, which `LabelWords` knows, and without the words that join a sentence. A part that no dictionary has counts by itself: *Ellis* of *Nora Ellis*. So does one that the Mac takes for somebody in a sentence (`NLTagger`), because its dictionary knows *smith* and *ellis* too. Any other part counts together with one beside it, in either order: *Grace Young*, *Young, Grace*, *Grace M. Young*. By itself such a word is only looked for if nothing else was covered, or if it is one of the first names in `EverydayNames`.
-- **A number** is the longest row of pieces with digits, from four digits on, however it is spaced.
+- **What a piece is** says `CoveredPiece`: a word, a number, an address, or a sign between two people. `EverydayWords` asks the Mac about a word: its dictionaries, `NLTagger`, because a dictionary has *smith* and *ellis* too, and the old word list that is on every Mac.
+- **A name** is a row of words with capitals, without the labels, which `LabelWords` knows, and without the words that join a sentence. A part that no dictionary has counts by itself: *Ellis* of *Nora Ellis*. Any other part counts together with one beside it, in either order, *Grace Young*, *Young, Grace*, *Grace M. Young*, or after a title, *Ms Young*. By itself such a word is only looked for if nothing else was covered, if it is one of the first names in `EverydayNames`, or if it has a capital in the middle of a sentence. A small word is somebody if no language has it: *whitlock*.
+- **A number** is the longest row of pieces with digits, from four digits on, however it is spaced. A comma, a bracket or a word ends it. Letters and digits together count from five signs on, *K1A 0B1*, and one of fewer digits belongs to the words beside it: *48 Ridge Road*.
 - **A date** with its day, month and year is looked for in the usual orders (`SaidDate`), and an address of a mail or of the web always.
 - **Cells of a table** are texts of their own. `[FoundWord].inCells` parts words that stand further apart than a letter is high, with a tab.
 
-It goes by the words alone, and never by which pages are in memory or which languages the Mac speaks. In doubt it asks. *Find private* goes by the same rule. How often it asks without need is counted, and not felt: before it is changed, look at `isQuiet` in `TellingTests`.
+It goes by the words alone, and never by which pages are in memory or which languages the Mac speaks. In doubt it asks. *Find private* goes by the same rule. How often it asks without need is counted, and not felt: before it is changed, look at the tables in `TellingTests`.
 
 That a page couldn't be read is an error, `PageNotRead`, and never an empty list of words. Nobody on the way to a copy turns it into one.
 
