@@ -75,7 +75,7 @@ struct CoveredParts {
   private mutating func leaveOutNumbers() {
     let whole = words.indices.filter { words[$0].parts.isEmpty }
     guard !whole.isEmpty else { return }
-    let letters = words.map { HeldText.words(of: $0.ways.first ?? "").joined() }
+    let letters = words.map { HeldText.words(of: ($0.ways + $0.others).first ?? "").joined() }
     // *N O R A  E L L I S*
     let joined = Set(words.filter { !$0.parts.isEmpty }.map { HeldText.words(of: $0.text).joined() })
     var pieces: [String: [Int]] = [:]
@@ -96,13 +96,15 @@ struct CoveredParts {
       if isNothing { isLeftOut.insert(index) }
     }
     // Its beginning or its end, if that is found because of it. *4417* by itself isn't: somebody who covers the end of a
-    // card as well means it. In the order of the alphabet what goes on after it comes right behind it.
+    // card as well means it. In the order of the alphabet what goes on after it comes right behind it. A number over
+    // another one is one by itself, and is called like that.
     for isEnd in [false, true] {
       let all = whole.filter { !isLeftOut.contains($0) }
         .map { (index: $0, letters: isEnd ? String(letters[$0].reversed()) : letters[$0]) }
         .sorted { ($0.letters, $0.index) < ($1.letters, $1.index) }
       for (one, next) in zip(all, all.dropFirst())
       where next.letters.count > one.letters.count && next.letters.hasPrefix(one.letters)
+        && !(words[one.index].text.contains(" ") && held[next.index].tellingParts.contains(letters[one.index]))
         && Self.isAll(of: words[one.index].text, saidBecauseOf: held[next.index])
       {
         isLeftOut.insert(one.index)

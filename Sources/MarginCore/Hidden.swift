@@ -64,6 +64,10 @@ public struct Hidden: Sendable {
       (self.text, self.ways, self.others, parts) = (text, ways ?? [text], others, [])
     }
 
+    /// What is only looked for in these very words, one after the other: *12 High Street*.
+    public init(asItStands text: String) { self.init(text, ways: [], others: [text]) }
+    var isAsItStands: Bool { parts.isEmpty && ways.isEmpty }
+
     public init(name text: String, _ parts: [Part]) {
       (self.text, self.parts, ways, others) = (text, parts, [], [])
     }
@@ -276,7 +280,10 @@ public struct Hidden: Sendable {
       for text in black.texts {
         // What was typed is under it for certain, and of several lines nobody can say in which order a page has them.
         let isCertain = text.isTyped || text.text.contains("\n")
-        take(sorted[text] ?? [Word(text.text)], of: black, isCertain: isCertain)
+        for word in sorted[text] ?? [Word(text.text)] {
+          // *First name: Grace* beside *Last name: Hill* says *Grace Hill*, and has it nowhere in one piece.
+          take([word], of: black, isCertain: isCertain || !HeldText(word).isFound(in: text.text))
+        }
       }
     }
     takeAcross(sorted)
@@ -284,14 +291,20 @@ public struct Hidden: Sendable {
   }
 
   /// The names that begin on one line and end on the next. Where one is complete on its line, the lines are about two
-  /// people, or about somebody and a town.
+  /// people, or about somebody and a town. So is an address of nothing but labels, *12 High Street*, and *Ellis* under it
+  /// makes no *Street Ellis*.
   private mutating func takeAcross(_ sorted: [Text: [Word]]) {
     let complete = words.map(CoveredParts.parts).filter { $0.count > 1 }
+    let addresses = words.filter(\.isAsItStands).map(\.text).filter { text in
+      text.contains(where: \.isNumber) && !text.split(separator: " ").contains { $0.first?.isLowercase == true }
+    }
     for black in black {
       guard let across = black.across else { continue }
+      let above = addresses.filter { across.text.contains($0) && !across.text.hasSuffix($0) }.flatMap(HeldText.words)
       let words = (sorted[across] ?? [Word(across.text)]).filter { word in
         let parts = CoveredParts.parts(of: word)
-        return !complete.contains { $0.isSubset(of: parts) }
+        return !word.isAsItStands && !complete.contains { $0.isSubset(of: parts) }
+          && Set(above).isDisjoint(with: HeldText.words(of: word.text))
       }
       take(words, of: black, isCertain: true)
     }

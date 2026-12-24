@@ -156,9 +156,10 @@ extension HeldText {
         && [word - 1, word + 1].contains { words.indices.contains($0) && Hidden.titles.contains(words[$0]) }
     }
 
-    /// An initial or a second name.
+    /// An initial or a second name. With a title somebody else begins: *12 High Street, Ms Ellis*.
     func mayStandBetween(_ word: Int) -> Bool {
       isLarge(word) && !areInAddress[word] && !words[word].contains(where: \.isNumber)
+        && !Hidden.titles.contains(words[word])
     }
 
     /// Over how many words a part of a name goes that begins in this one: two if it is broken at the end of a line. Nil if

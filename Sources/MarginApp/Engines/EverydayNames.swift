@@ -59,6 +59,13 @@ enum EverydayNames {
     payee physician signed spouse student surname tenant trustee witness
     """)
 
+  /// On a form a name comes after them, *Last name: Hill*, in the languages that `LabelWords` knows.
+  static let asking = words(
+    "apellido apellidos familienname forename nachname name names nom nombre prenom surname vorname")
+  /// Which of the two it is. *First* and *last* stand before *name*.
+  static let beforeFirst = words("first forename given nombre prenom vorname")
+  static let beforeFamily = words("apellido apellidos familienname family last nachname nom surname")
+
   /// They stand before a name or after it.
   static let titles = Hidden.titles.union(
     [

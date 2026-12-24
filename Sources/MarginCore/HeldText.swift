@@ -27,18 +27,19 @@ struct HeldText {
     between = Set(word.parts.filter { $0.kind == .between }.map { Self.joined($0.text) })
     ways = isName ? [Self.joined(word.text)] : word.ways.map(Self.joined).filter { !$0.isEmpty }
     others = word.others.map(Self.joined)
-    tellingParts = isName ? [] : Self.tellingParts(of: word.text, ways)
+    tellingParts = isName || ways.isEmpty ? [] : Self.tellingParts(of: word.text, ways)
   }
 
   /// Nothing in it can be looked for, such as a lone dash.
-  var isEmpty: Bool { ways.allSatisfy(\.isEmpty) }
+  var isEmpty: Bool { (ways + others).allSatisfy(\.isEmpty) }
   /// Too short to mean anything elsewhere. A name can have three letters, because it has a capital too.
-  var isShort: Bool { !isName && !ways.contains { $0.count >= 4 } }
+  var isShort: Bool { !isName && !(ways + others).contains { $0.count >= 4 } }
 
   /// Says enough to be looked for in the bytes of a file. A single word such as *Page* or *Version*
-  /// is part of how every PDF is written.
+  /// is part of how every PDF is written, and so is *Length 12*.
   var isDistinct: Bool {
     let words = Self.words(of: original)
+    if ways.isEmpty, words.count < 3, original.contains(where: \.isNumber) { return false }
     return words.joined().count >= 6 && (words.count > 1 || original.contains(where: \.isNumber))
   }
 
@@ -94,8 +95,9 @@ struct HeldText {
   private func numbers(among said: Said) -> [Found] {
     var found: [Range<Int>: Bool] = [:]
     for way in ways where said.has(way) { for range in Self.ranges(of: way, in: said) { found[range] = true } }
+    // *12 High Street* is all there is to look for, and counts beside a bracket or a slash as well.
     for way in others where said.has(way) {
-      for range in Self.ranges(of: way, in: said) where said.isApart(range) { found[range] = true }
+      for range in Self.whole(way, in: said) where ways.isEmpty || said.isApart(range) { found[range] = true }
     }
     for part in tellingParts where said.has(part) {
       for range in Self.ranges(of: part, in: said) where !found.keys.contains(where: { $0.overlaps(range) }) {
@@ -110,20 +112,35 @@ struct HeldText {
     .map { Found(words: $0, isWhole: $1) }.sorted { $0.words.lowerBound < $1.words.lowerBound }
   }
 
-  /// Pieces without a space in them that have digits and are long enough to be someone's.
+  /// What can be a number by itself, the longest first: each piece without a space in it that has digits and is long enough
+  /// to be someone's, and a few of them together. Two numbers can stand beside each other, *4417 1234 5678 9113 04/28*, and
+  /// nothing says where one ends.
   let tellingParts: [String]
 
   private static func tellingParts(of original: String, _ ways: [String]) -> [String] {
-    original.split(whereSeparator: \.isWhitespace).map { joined(String($0)) }.filter { part in
-      part.count >= 6 && !ways.contains(part) && part.contains(where: \.isNumber)
+    let pieces = original.split(whereSeparator: \.isWhitespace).map { joined(String($0)) }
+    let digits = pieces.map { $0.count(where: \.isNumber) }
+    let rows = pieces.indices.flatMap { start in
+      // No number has more than eight groups.
+      (start..<min(start + 8, pieces.count)).filter { end in
+        if start == end { return pieces[start].count >= 6 && digits[start] > 0 }
+        // How a number begins says little: *020 7946* is each phone of that part of the town.
+        return digits[start...end].reduce(0, +) >= (end == pieces.count - 1 ? 7 : 9)
+      }
+      .map { pieces[start...$0].joined() }
     }
+    return Set(rows).subtracting(ways).sorted { ($0.count, $0) > ($1.count, $1) }
   }
 
   private static func ranges(of wanted: String, in said: Said) -> [Range<Int>] {
     // Long enough that finding it inside something else is no coincidence.
     if wanted.count >= 6 { return inside(said, wanted) }
     // Otherwise it has to be whole words, or 1234 would be found in 512345.
-    return said.words.indices.compactMap { start in
+    return whole(wanted, in: said)
+  }
+
+  private static func whole(_ wanted: String, in said: Said) -> [Range<Int>] {
+    said.words.indices.compactMap { start in
       var candidate = ""
       for (index, word) in said.words[start...].enumerated() {
         candidate += word
