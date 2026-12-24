@@ -102,6 +102,23 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | A full disk while 1,000 pages with 400 marks are kept | While it is full | *Your last changes aren't saved yet.* |
 | | Once there is room again | kept by itself; opened again, all 401 marks are there |
 
+## Knowing what is hidden
+
+Since 0.9.2 every copy knows what is blacked out in the whole document. Measured on 24 December 2026 on the same MacBook Pro in a **release build**, one after the other and with nothing else being tested, with `--filter stressHidden`. The copies are of 20 pages, from a document with one black area.
+
+| Pages | | 0.9.1 | 0.9.2 |
+| --- | --- | --- | --- |
+| 1,000 | Opening, until the first page is sharp | 185 ms | 180 ms |
+| | Covering something | 4.9 ms | 4.9 ms |
+| | A copy of 20 other pages | 508 ms | 536 ms |
+| | A copy of 20 pages, the black one among them | 19 s | 20 s |
+| 5,000 | Opening, until the first page is sharp | 729 ms | 718 ms |
+| | Covering something | 23 ms | 23 ms |
+| | A copy of 20 other pages | 671 ms | 709 ms |
+| | A copy of 20 pages, the black one among them | 21 s | 21 to 25 s |
+
+Nearly all of a copy with something black in it goes into reading its pictures, so that it can be searched.
+
 ## Strange files
 
 | File | What happens |
@@ -119,6 +136,7 @@ The 5,000 pages and everything under them come from one run on the finished bran
 
 ## Still slow or limited
 
+- **Thousands of black areas.** With three on each of 1,000 pages, a copy of 20 pages takes more than two minutes, and the window stands still for about 30 s of it, in 0.9.1 as in 0.9.2. Most of that is the list of notes in the margin, which is worked out again and again.
 - **Each change looks at every page.** After every change the packet makes its list of the pages that are sent again, and the margin, the bar and the head of the margin each go through all pages, a few times a frame. With 5,000 pages that is most of a frame while gliding, 213 ms for each step of moving a box, and 124 s for blacking out 15,000 places at once, all of it on the main thread. Each step should be told what changed, and what is worked out from all pages kept until then. That is the next thing to do.
 - **Small pictures of every page are kept,** 175 KB each: 875 MB for 5,000 pages and 1.75 GB for 10,000. Keeping only those near what is seen, or fewer pixels in long documents, would change how the strip looks while it scrolls. That is a choice of design.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
