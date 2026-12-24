@@ -260,17 +260,12 @@ public final class DocumentModel {
   @ObservationIgnored var saidUnread = false
   @ObservationIgnored var sending: Task<Void, Never>?
   @ObservationIgnored var checked: CheckedCopy?
-  /// Where the same as something blacked out is written, as the person was told, and how the page
-  /// looked then.
-  @ObservationIgnored var toldPlaces: [(place: MarginCore.LastLook.Place, look: Page.Look)] = []
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []
   /// Why no copy can have what is blacked out here, as it was said last.
   @ObservationIgnored var limit: Problem?
-  /// Black areas that lie on words nobody has read yet, and those of them that are new. What is under
-  /// the new ones is looked for elsewhere, too.
+  /// Black areas that lie on words nobody has read yet, and what they were drawn with.
   @ObservationIgnored var unread: [Mark.ID: Packet.Gesture] = [:]
-  @ObservationIgnored var unreadAndNew: Set<Mark.ID> = []
   /// Whether it was said once what to do with Sign in hand.
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?

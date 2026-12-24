@@ -64,8 +64,10 @@ public enum LastLook {
     report.isPictures = Export.isPicturesOnly(request.pages)
     let (ids, places) = (Set(request.pages.map(\.id)), request.hidden.places(on: request.pages))
     // Black that is cut off, or on a page that isn't in this copy, was meant to hide its words here as well.
-    let all = request.hidden.words.map { HeldText($0.text) }.filter { !$0.isEmpty }.map { held in
-      let isElsewhere = !request.hidden.isBlack(held.original, on: ids)
+    let all = request.hidden.words.map { (word: $0, held: HeldText($0)) }.filter { !$0.held.isEmpty }.map {
+      word, held in
+      // The other order of a name doesn't stand under the black.
+      let isElsewhere = word.turnedFrom != nil || !request.hidden.isBlack(held.original, on: ids)
       return (held: held, places: LeftPlaces(held, at: places, in: request, isElsewhere: isElsewhere))
     }
     let held = all.map(\.held)
@@ -107,7 +109,7 @@ public enum LastLook {
     for text in held where text.isDistinct {
       let known = known(text.original, spelled, in: file)
       if file.contains(text.original, besides: known) {
-        findings.append(.heldText(text.original, page: nil))
+        findings.append(.heldText(text.name, page: nil))
       }
     }
     findings += pageFindings

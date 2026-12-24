@@ -14,34 +14,37 @@ extension PageReading {
   ///
   /// - Parameters:
   ///   - pages: Those of the copy. None if only the words are of interest, such as for a name.
-  ///   - told: Places that somebody was told about before.
+  ///   - marks: Only what lies under these, for the offer to cover the same elsewhere. A copy needs all of it.
   @MainActor
-  func hidden(
-    in packet: Packet, leaving pages: [Page], told: [MarginCore.LastLook.Place]
-  ) async throws -> Hidden {
-    // The dictionary belongs to the main thread, which is busy in a long document as soon as the last look opens. So what is
-    // known by now is sorted before that, unless it is a lot.
-    let texts = Hidden.texts(in: packet)
+  func hidden(in packet: Packet, leaving pages: [Page], under marks: Set<Mark.ID>? = nil) async throws -> Hidden {
+    // The dictionary belongs to the main thread, which is busy in a long document as soon as the last look opens. So
+    // what is known by now is sorted before that, unless it is a lot.
+    let texts = Hidden.texts(in: packet, under: marks)
     let sorted = texts.count > 300 ? [:] : Telling.wordsNow(in: texts)
-    return try await hidden(in: packet, leaving: pages, told: told, sorted: sorted)
+    return try await hidden(in: packet, leaving: pages, under: marks, sorted: sorted)
   }
 
   private func hidden(
-    in packet: Packet, leaving pages: [Page], told: [MarginCore.LastLook.Place], sorted: [Hidden.Text: [Hidden.Word]]
+    in packet: Packet, leaving pages: [Page], under marks: Set<Mark.ID>?, sorted: [Hidden.Text: [Hidden.Word]]
   ) async throws -> Hidden {
-    var hidden = Hidden(in: packet)
-    for page in hidden.pagesToRead { hidden.learn(try await printed(on: page), on: page.id) }
+    var hidden = Hidden(in: packet, under: marks)
+    for page in hidden.pagesToRead {
+      let words = try await orNothing { try await self.words(on: page).map { FoundWord($0.text, in: $0.area) } }
+      hidden.learn(words, on: page.id)
+    }
     let rest = hidden.texts.filter { sorted[$0] == nil }
     hidden.sort(rest.isEmpty ? sorted : sorted.merging(await Telling.words(in: rest)) { first, _ in first })
     guard hidden.isLookedFor else { return hidden }
-    hidden.add(told)
-    for page in pages { hidden.look(at: page, printed: try await printed(on: page)) }
+    let wanted = hidden
+    for page in pages {
+      hidden.look(at: page, printed: try await orNothing { try await places(of: wanted, on: page) })
+    }
     return hidden
   }
 
-  /// Nil if it couldn't be read, which is something else than a page without words.
-  private func printed(on page: Page) async throws -> [FoundWord]? {
-    do { return try await words(on: page).map { FoundWord($0.text, in: $0.area) } } catch {
+  /// Nil if a page couldn't be read, which is something else than a page without words.
+  private func orNothing<T>(_ read: () async throws -> T) async throws -> T? {
+    do { return try await read() } catch {
       try Task.checkCancellation()
       return nil
     }

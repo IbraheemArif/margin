@@ -14,11 +14,6 @@ enum Telling {
   /// Whether it is somebody's name and nothing else.
   static func isName(_ text: String) -> Bool { words(in: text).first?.kind == .name }
 
-  /// The parts of it to look for elsewhere: all of it, long numbers, and names in the middle of other words.
-  static func parts(of text: String, isTyped: Bool = false) -> [String] {
-    LastLook.heldWords(in: words(in: text, isTyped: isTyped).filter { $0.kind != .ordinary }.map(\.text))
-  }
-
   /// What has to be looked for because of each text. There can be thousands, so the main thread is let go in between.
   static func words(in texts: [Hidden.Text]) async -> [Hidden.Text: [Hidden.Word]] {
     var all: [Hidden.Text: [Hidden.Word]] = [:]
@@ -52,7 +47,34 @@ enum Telling {
       return [last.plain, last.singular].compactMap(\.self).map { (start + [$0]).joined(separator: " ") }
     }
     let own = text.filter(\.isLetter)
-    return [whole] + written.filter { $0.filter(\.isLetter) != own || !isName }.map { Hidden.Word($0, .name) }
+    // The other order of a whole name can't be anything else: *Young, Grace* is Grace Young.
+    let turned = names.flatMap { name in
+      self.turned(tokens[name]).map { other in
+        let called = (tokens[name].dropLast().map(\.written) + [tokens[name.upperBound - 1].plain]).joined(
+          separator: " ")
+        return Hidden.Word(other, .name, turnedFrom: called.filter(\.isLetter) == own ? text : called)
+      }
+    }
+    return [whole] + written.filter { $0.filter(\.isLetter) != own || !isName }.map { Hidden.Word($0, .name) } + turned
+  }
+
+  /// A name of two or three words the other way round, with or without a comma between what somebody is called and the
+  /// family. *De la* goes with the family.
+  private static func turned(_ name: ArraySlice<Token>) -> [String] {
+    let count = name.count { !$0.isParticle }
+    guard (2...3).contains(count), !name.contains(where: { $0.isTitle || $0.isSuffix || $0.hasNumber }),
+      // *Page, G.* would be *G Page*, and *Page G* is a place in a book.
+      !name.contains(where: \.isInitial) || !name.contains(where: \.mayBeLabel)
+    else { return [] }
+    func said(_ tokens: some Sequence<Token>) -> String { tokens.map(\.plain).joined(separator: " ") }
+    if let comma = name.firstIndex(where: { $0.after == .comma }), comma < name.endIndex - 1 {
+      return [said(name[(comma + 1)...]) + " " + said(name[...comma])]
+    }
+    var family = name.endIndex - 1
+    while family - 1 > name.startIndex, name[family - 1].isParticle { family -= 1 }
+    let turned = said(name[family...]) + ", " + said(name[..<family])
+    // Of three words without a comma nobody knows whether the family is the first or the last.
+    return count == 3 ? [turned, said(name.dropFirst()) + " " + said(name.prefix(1))] : [turned]
   }
 
   // MARK: Words one by one

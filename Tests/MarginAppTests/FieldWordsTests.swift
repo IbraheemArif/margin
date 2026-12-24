@@ -129,7 +129,6 @@ extension WindowTests {
       return try await reader.words(on: page)
     }
     func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
-    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] { [] }
     func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
     func name(for text: String) -> String { reader.name(for: text) }
     func straightened(_ page: Page) async throws -> StraightPage? { nil }

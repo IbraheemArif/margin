@@ -83,7 +83,7 @@ struct EngineTests {
     let pages = try packet(Papers.statement()).pages
     let reader = PDFKitReader()
     #expect(
-      try await reader.places(sameAs: "4471-0092-8835", in: pages).map(\.text) == ["4471 0092 8835"]
+      try await reader.places(sameAs: "4471-0092-8835", in: pages).map(\.said) == ["4471 0092 8835"]
     )
     #expect(try await reader.places(sameAs: "44", in: pages).isEmpty, "too short to mean anything")
     #expect(try await reader.search(for: " ", in: pages) == FoundWords())

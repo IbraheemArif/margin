@@ -7,13 +7,28 @@ import Foundation
 /// them don't.
 struct HeldText {
   let original: String
+  /// What it is called, which is the name as it was covered if this is that name in the other order.
+  let name: String
   private let words: [String]
   private let joined: String
+  /// Those of its words that are written small, such as *de la*. The others have to have a capital, because *Smith will
+  /// pay* isn't Will Smith. Nil if it makes no difference.
+  private let smallWords: Set<String>?
 
-  init(_ text: String) {
+  init(_ text: String) { self.init(text, turnedFrom: nil) }
+
+  init(_ word: Hidden.Word) { self.init(word.text, turnedFrom: word.turnedFrom) }
+
+  private init(_ text: String, turnedFrom name: String?) {
     original = text
+    self.name = name ?? text
     words = Self.words(of: text)
     joined = words.joined()
+    smallWords = name.map { _ in
+      Set(
+        text.split { !$0.isLetter && !$0.isNumber }.filter { $0.first?.isLowercase == true }
+          .flatMap { Self.words(of: String($0)) })
+    }
   }
 
   /// Nothing in it can be looked for, such as a lone dash.
@@ -45,6 +60,7 @@ struct HeldText {
     /// After how many letters of each word something else begins, as in *Cooper2027* and *CooperJane*.
     private var breaks: [[Int]] = []
     private var areInAddress: [Bool] = []
+    private var areSmall: [Bool] = []
 
     init(_ text: String) {
       for part in Self.parts(of: text) { add(part.word, isInAddress: part.isInAddress) }
@@ -59,6 +75,7 @@ struct HeldText {
       words.append(plain)
       self.breaks.append(breaks)
       areInAddress.append(isInAddress)
+      areSmall.append(word.first?.isLowercase == true)
     }
 
     private static func any(_ word: Substring) -> (plain: String, breaks: [Int]) {
@@ -115,6 +132,14 @@ struct HeldText {
 
     /// Whether what stands after some letters of a word doesn't belong to them. Small letters that go on do: *Cooper* isn't
     /// in *cooperate*. A digit or a capital doesn't, and in an address nothing says where a name ends.
+    /// Whether some words are written as a name is, and are nothing more than that. In an address nobody writes capitals.
+    fileprivate func isName(_ range: Range<Int>, _ name: String, small: Set<String>) -> Bool {
+      if range.allSatisfy({ areInAddress[$0] }) { return true }
+      let letters = words[range].joined()
+      return (letters == name || letters == name + "s")
+        && range.allSatisfy { !areSmall[$0] || small.contains(words[$0]) }
+    }
+
     fileprivate func mayEnd(_ word: Int, after count: Int) -> Bool {
       count >= words[word].count || areInAddress[word] || breaks[word].contains(count)
         || words[word].dropFirst(count) == "s"
@@ -130,6 +155,9 @@ struct HeldText {
   /// Which of the words of a page say it, each time they do.
   func places(among said: Said) -> [Range<Int>] {
     guard !isEmpty else { return [] }
+    if let smallWords {
+      return Self.places(of: joined, in: said.words).filter { said.isName($0, joined, small: smallWords) }
+    }
     let all = ([joined] + tellingParts.map { Self.words(of: $0).joined() }).flatMap {
       Self.places(of: $0, in: said.words)
     }

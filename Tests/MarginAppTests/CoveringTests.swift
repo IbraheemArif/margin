@@ -226,9 +226,6 @@ extension WindowTests {
     func search(for text: String, in pages: [Page]) async throws -> FoundWords {
       try await real.search(for: text, in: pages)
     }
-    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] {
-      try await real.places(sameAs: text, in: pages)
-    }
     func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
     func name(for text: String) -> String { real.name(for: text) }
     func straightened(_ page: Page) async throws -> StraightPage? { nil }

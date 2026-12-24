@@ -264,9 +264,6 @@ extension WindowTests {
     func search(for text: String, in pages: [Page]) async throws -> FoundWords {
       try await reader.search(for: text, in: pages)
     }
-    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] {
-      try await reader.places(sameAs: text, in: pages)
-    }
     func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
     func name(for text: String) -> String { reader.name(for: text) }
     func lean(of page: Page) -> Double? { reader.lean(of: page) }

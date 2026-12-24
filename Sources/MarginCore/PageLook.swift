@@ -123,7 +123,7 @@ struct PageLook {
     let said = HeldText.Said(text)
     for held in held where held.isFound(among: said) && !isOnlyLeft(held) {
       if !missed.contains(held.original), isPlainToSee(held) { continue }
-      findings.append(.heldText(held.original, page: number))
+      findings.append(.heldText(held.name, page: number))
     }
     for mark in page.marks where !isSeen(mark) {
       findings.append(
@@ -334,7 +334,7 @@ struct PageLook {
     // Where they can be seen, whether or not whoever read the picture could read them. And wherever
     // they were read: anywhere else they would have stopped the copy.
     for held in held where !held.isShort {
-      let words = CopyReport.Words(page: number, text: held.original)
+      let words = CopyReport.Words(page: number, text: held.name)
       guard !report.alsoWritten.contains(words) else { continue }
       if !placesLeft(for: held).isEmpty || held.isFound(among: said) || isStamped(held) {
         report.alsoWritten.append(words)

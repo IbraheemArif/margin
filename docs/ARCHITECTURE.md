@@ -61,7 +61,8 @@ A page that was cropped keeps the marks on what was cut off. `Page.everyMark` ha
 
 `Hidden` is the one value that says what is hidden in a document: the words under every black area, printed or typed, also on pages that are left out and on what was cropped off; which of them give something away; where the pages that leave say them; and which pages nobody could read. Only a page that was deleted has no say.
 
-- **Who makes it.** Only a whole `Packet` gives one, so nobody can ask about the pages that leave and forget the others. The app fills it in `PageReading.hidden(in:leaving:told:)`: it reads the pages with black on them that nobody has read, has `Telling` sort the words, and looks through the pages that leave.
+- **Who makes it.** Only a whole `Packet` gives one, so nobody can ask about the pages that leave and forget the others. The app fills it in `PageReading.hidden(in:leaving:)`: it reads the pages with black on them that nobody has read, has `Telling` sort the words, and looks through the pages that leave.
+- **One way of looking.** `Hidden.places(on:among:)` finds the words on a page, for the last look, for the pages that leave and for the offer to cover the same elsewhere, which asks only about the black that was just drawn. `PDFKitReader.places(of:on:)` gives it all words of a page and measures only those that say something.
 - **Who needs it.** `CheckedCopy.make`, `LastLook.Request` and, through `CopyName`, everything that writes a file or prints. None of them has a default for it. A new way out can't be written without one, and `WayOut` in the tests is the table that it belongs into.
 - **When it is made.** Each time something is about to leave, and never kept for later. `isStill(in:)` says whether one from before is still right: a copy in the last look, *Try again* and *Split anyway* ask it.
 - **What it costs.** Nothing while nothing is black. Otherwise one look at every black area, and the words of the pages that leave.

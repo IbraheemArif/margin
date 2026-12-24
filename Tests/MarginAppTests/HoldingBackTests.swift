@@ -248,7 +248,7 @@ extension WindowTests {
     let place = files.folder.appending(path: "Page.pdf")
     func order(_ index: Int, named name: String = "Page") -> PagePromise.Order {
       PagePromise.Order(
-        page: packet.pages[index], number: index + 1, packet: packet, told: [], name: .plain(name),
+        page: packet.pages[index], number: index + 1, packet: packet, name: .plain(name),
         reader: PDFKitReader())
     }
     guard case .written = await PagePromise.write(order(1), to: place) else { return #expect(Bool(false), "no file") }
@@ -273,7 +273,7 @@ extension WindowTests {
     try packet.add(.blackout(area, text: "Nora Ellis"), to: packet.pages[1].id)
     let place = files.folder.appending(path: "Page.pdf")
     let order = PagePromise.Order(
-      page: packet.pages[1], number: 2, packet: packet, told: [], name: .plain("Page"), reader: PDFKitReader())
+      page: packet.pages[1], number: 2, packet: packet, name: .plain("Page"), reader: PDFKitReader())
     guard case .failed(let said) = await PagePromise.write(order, to: place) else {
       return #expect(Bool(false), "it was let through")
     }

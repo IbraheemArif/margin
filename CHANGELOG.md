@@ -18,7 +18,7 @@ What you blacked out was always gone from its own place in the copy. But the sam
 - **All**, while you pick pages for a new PDF, took the pages along that you had left out of the copy.
 - **The words of your last watermark** and of page numbers were kept in the app's settings without encryption, and shown in the next document.
 
-**What to do with copies from before:** open each one in which something was blacked out, and look for the same name or number on its other pages, and in the name of the file. If it is there, whoever got the copy can read it. A new copy from this version tells you. Look also for the same name written in another way, because the app looks for a name as you covered it: with *Nora Ellis* blacked out, it doesn't tell you about *Ms Ellis*, *Ellis, Nora* or *n.ellis@…*. The same goes for a date written in another way, and for the end of a number.
+**What to do with copies from before:** open each one in which something was blacked out, and look for the same name or number on its other pages, and in the name of the file. If it is there, whoever got the copy can read it. A new copy from this version tells you. Look also for the same name written in another way, because the app only knows the name you covered, in both orders: with *Nora Ellis* blacked out, it doesn't tell you about *Ms Ellis* or *n.ellis@…*. The same goes for a date written in another way, and for the end of a number.
 
 What is so now:
 
@@ -28,7 +28,7 @@ What is so now:
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.
 - If a page couldn't be read, the last look names it.
-- While the last look is open, the offer to cover the same elsewhere waits, and is there again when you go back.
+- The offer to cover the same elsewhere finds exactly what the last look finds, also *Young, Grace* for *Grace Young* and a name in an email address. While the last look is open it waits, and is there again when you go back.
 - Lines to write on, made of underscores, no longer count as hidden text.
 - A page you left out only goes into a new PDF if you pick it itself, and then the line under the pages says so.
 - *Copy All Notes* writes *[blacked out]*.
