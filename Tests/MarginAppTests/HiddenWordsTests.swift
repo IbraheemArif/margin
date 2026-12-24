@@ -117,13 +117,13 @@ extension HiddenTests {
   }
 
   @Test(
-    "A word that everybody uses stays in the name of a file, unless more of the same name is in it",
+    "Each part of a covered name goes out of the name of a file, also a word that everybody uses",
     arguments: [
-      ("April Summers", "Statement April 2026", "Statement April 2026"), ("48 Ridge Road", "Invoice 48", "Invoice 48"),
-      ("Will Power", "Power of attorney", "Power of attorney"), ("Bill Page", "Page 2 of lease", "Page 2 of lease"),
-      ("Grace Young", "Young people survey", "Young people survey"), ("Grace Young", "young_grace lease", "lease"),
-      ("Grace Young", "Lease Ms Young", "Lease Ms"), ("48 Ridge Road", "48 Ridge Road lease", "Lease"),
-      ("April Summers", "AprilSummers2026", "2026"), ("Bill Gross", "Lease Bill Gross", "Lease"),
+      ("Grace Young", "Young lease", "Lease"), ("Grace Young", "young_grace lease", "lease"),
+      ("Grace Young", "Lease Ms Young", "Lease Ms"), ("Bill Page", "Page 2 of lease", "2 of lease"),
+      ("April Summers", "Statement April 2026", "Statement 2026"), ("April Summers", "AprilSummers2026", "2026"),
+      ("48 Ridge Road", "48 Ridge Road lease", "Lease"), ("Bill Gross", "Lease Bill Gross", "Lease"),
+      ("Signed: N.Ellis", "Ellis lease", "Lease"),
     ])
   func everydayWordsInNames(_ covered: String, _ name: String, _ clean: String) throws {
     var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"]]), from: URL(filePath: "/x.pdf")))

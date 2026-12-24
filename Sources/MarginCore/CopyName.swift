@@ -47,16 +47,11 @@ extension Hidden {
   }
 
   /// Where a name says something that is hidden. People write a name of a file in every way: *Ellis, Nora*,
-  /// *nora_ellis*, *NoraEllis2027*. So each part of somebody's name counts here, also without a capital, and the whole of it
-  /// without spaces. Only a word that everybody uses needs another part of the same name in it, or a title.
+  /// *nora_ellis*, *NoraEllis2027*. So each part of somebody's name counts by itself here, and the whole of it also
+  /// without spaces.
   private func places(inName name: String) -> [Range<String.Index>] {
     let letters = NameLetters(name, initials: Set(notInNames.filter { $0.value == 2 }.compactMap(\.key.first)))
-    let paired = pairedInNames.filter { part, others in
-      others.union(Self.titles).contains { !letters.places(of: $0, least: 2).isEmpty }
-    }
-    return letters.joined(
-      notInNames.flatMap { letters.places(of: $0.key, least: $0.value) }
-        + paired.keys.flatMap { letters.places(of: $0, least: 2) })
+    return letters.joined(notInNames.flatMap { letters.places(of: $0.key, least: $0.value) })
   }
 
   // MARK: Taking it out
