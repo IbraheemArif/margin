@@ -164,6 +164,104 @@ struct AutosaveTests {
     #expect(try await store.text(on: file) == "mine")
   }
 
+  /// Stops a write right before the record takes its place, until it is told to go on.
+  private final class Gate: Sendable {
+    private let (arrived, open) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+    private let isShut = Guarded<Kind?>(nil)
+
+    /// The next record of this kind is stopped.
+    func shut(for kind: Kind) { isShut.use { $0 = kind } }
+
+    func pass(_ kind: Kind, _ step: WriteStep) {
+      guard step == .synced, isShut.use({ $0 == kind }) else { return }
+      isShut.use { $0 = nil }
+      arrived.signal()
+      open.wait()
+    }
+
+    func isReached() async {
+      // Not on the threads that all tests share.
+      await withCheckedContinuation { done in
+        DispatchQueue.global().async { [arrived] in
+          arrived.wait()
+          done.resume()
+        }
+      }
+    }
+
+    func letThrough() { open.signal() }
+  }
+
+  /// Somebody agreed to lose the changes while they were being written.
+  @Test(arguments: [true, false]) func abandoningStopsASaveThatIsUnderWay(isNew: Bool) async throws {
+    let gate = Gate()
+    let heard = Heard<SaveStatus>()
+    let store = try await PrivateStore.manual(folder, keys) { $0.step = { gate.pass($0, $1) } }
+    let file = try folder.pdf("one")
+    let work: DocumentWork<Work>
+    if isNew {
+      work = try await store.begin(opened(file), as: Work.self) { heard.add($0) }
+    } else {
+      let id = try await store.keep("mine", on: file)
+      work = try await store.resume(id, in: opened(file), as: Work.self) { heard.add($0) }
+    }
+    work.update(Work(text: "more"))
+    gate.shut(for: .document)
+    let saving = Task { try await work.flush() }
+    await gate.isReached()
+    work.abandon()
+    gate.letThrough()
+    await #expect(throws: StoreProblem.closed) { try await saving.value }
+    #expect(try await store.text(on: file) == (isNew ? nil : "mine"))
+    #expect(Inside(folder).names("incoming").isEmpty)
+    // Nothing went wrong, so nothing is said.
+    #expect(heard.all.isEmpty)
+    // Also for a store that is opened afresh, and it can be saved again.
+    let other = try await PrivateStore.manual(folder, keys)
+    #expect(try await other.text(on: file) == (isNew ? nil : "mine"))
+    try await other.keep("another", on: file)
+  }
+
+  @Test func abandoningStopsAFileThatIsBeingAdded() async throws {
+    let gate = Gate()
+    let store = try await PrivateStore.manual(folder, keys) { $0.step = { gate.pass($0, $1) } }
+    let file = try folder.pdf("one")
+    let id = try await store.keep("mine", on: file)
+    let work = try await store.resume(id, in: opened(file), as: Work.self)
+    try await work.flush()
+    gate.shut(for: .attachment)
+    let adding = Task { try await work.attach(Data("photo".utf8), named: "photo.jpg") }
+    await gate.isReached()
+    work.abandon()
+    gate.letThrough()
+    await #expect(throws: StoreProblem.closed) { try await adding.value }
+    let again = try await store.resume(id, in: opened(file), as: Work.self)
+    #expect(try await again.attachments().isEmpty)
+    #expect(Inside(folder).names("incoming").isEmpty)
+    try await again.close()
+  }
+
+  /// A window that closes, or just goes away, doesn't take a save with it.
+  @Test(arguments: ["closed", "let go of"]) func closingLosesNoSaveThatIsUnderWay(_ how: String) async throws {
+    let gate = Gate()
+    let store = try await PrivateStore.manual(folder, keys) { $0.step = { gate.pass($0, $1) } }
+    let file = try folder.pdf("one")
+    let id = try await store.keep("mine", on: file)
+    var work: DocumentWork<Work>? = try await store.resume(id, in: opened(file), as: Work.self)
+    work?.update(Work(text: "more"))
+    gate.shut(for: .document)
+    // The store holds nothing of the window, so that it can really go.
+    let saving = Task { try await store.flush() }
+    await gate.isReached()
+    let closing = how == "closed" ? Task { [work] in try await work?.close() } : nil
+    work = nil
+    gate.letThrough()
+    try await saving.value
+    try await closing?.value
+    // Read past the open document, which may need a moment to let go.
+    #expect(try await store.glance(at: id, as: Work.self).text == "more")
+  }
+
   /// Once the store is another one, what was only opened isn't anywhere but here.
   @Test func savesWhatWasOnlyOpenedToAStoreThatIsNew() async throws {
     let failing = Guarded<StoreProblem?>(nil)
