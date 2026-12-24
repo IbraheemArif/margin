@@ -424,36 +424,9 @@ private struct Field: View {
   @Binding var text: String
   var hint = ""
   let onSubmit: () -> Void
-  @Themed private var theme
-  @FocusState private var isFocused: Bool
   @Environment(\.cancelsLabels) private var cancel
 
-  var body: some View {
-    TextField(name, text: $text, prompt: Text(hint).foregroundStyle(theme.margin.hint.color))
-      .textFieldStyle(.plain)
-      .font(theme.font(.body))
-      .foregroundStyle(theme.margin.text.color)
-      .tint(Palette.find.color)
-      .focused($isFocused)
-      .onExitCommand { cancel.run() }
-      .onSubmit(onSubmit)
-      .padding(.horizontal, 8)
-      .frame(height: theme.grown(28))
-      .background { FieldGround(isFocused: isFocused) }
-  }
-}
-
-private struct FieldGround: View {
-  let isFocused: Bool
-  @Themed private var theme
-
-  var body: some View {
-    RoundedRectangle.rounded(Corner.small).fill(Palette.paper.opacity(0.55).color)
-      .overlay {
-        RoundedRectangle.rounded(Corner.small)
-          .strokeBorder((isFocused ? Palette.find : theme.margin.outline).color, lineWidth: isFocused ? 1.5 : 1)
-      }
-  }
+  var body: some View { MarginField(name: name, text: $text, hint: hint, onSubmit: onSubmit) { cancel.run() } }
 }
 
 /// A whole number, or nothing.
@@ -476,7 +449,7 @@ private struct NumberField: View {
       .onExitCommand { cancel.run() }
       .padding(.horizontal, 8)
       .frame(width: 64, height: theme.grown(28))
-      .background { FieldGround(isFocused: isFocused) }
+      .background { MarginFieldGround(isFocused: isFocused) }
       .onAppear { text = number.map(String.init) ?? "" }
       .onChange(of: number) { _, new in
         if Int(text.trimmingCharacters(in: .whitespaces)) != new { text = new.map(String.init) ?? "" }
@@ -535,7 +508,7 @@ private struct DistanceField: View {
       }
       .padding(.horizontal, 8)
       .frame(width: 92, height: theme.grown(28))
-      .background { FieldGround(isFocused: isFocused) }
+      .background { MarginFieldGround(isFocused: isFocused) }
       Stepper(
         words.distance,
         onIncrement: { change(by: Self.step) },

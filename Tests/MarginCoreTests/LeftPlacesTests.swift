@@ -46,7 +46,7 @@ struct LeftPlacesTests {
   }
 
   private func places(_ pages: [Page]) throws -> [LastLook.Place] {
-    let held = LastLook.heldWords(on: pages)
+    let held = LastLook.heldWords(in: pages.flatMap(\.coveredWords)).map(HeldText.init)
     return try pages.flatMap {
       try LastLook.places(of: held, on: $0.id, among: words(on: $0))
     }
@@ -57,7 +57,7 @@ struct LeftPlacesTests {
     var packet = packet
     let page = packet.pages[number]
     let place = try #require(
-      LastLook.places(of: [text], on: page.id, among: words(on: page)).first)
+      LastLook.places(of: [HeldText(text)], on: page.id, among: words(on: page)).first)
     let area = place.areas.reduce(CGRect.null) { $0.union($1) }
     try packet.add(.blackout(area.insetBy(dx: -1, dy: -2), text: text), to: page.id)
     return packet
@@ -89,7 +89,7 @@ struct LeftPlacesTests {
   ) throws -> CopyReport {
     let known = try places ?? self.places(packet.pages)
     return try LastLook.report(
-      on: copy, for: .init(pages: packet.pages, isSearchable: true, places: known))
+      on: copy, for: .init(pages: packet.pages, isSearchable: true, hidden: .on(packet.pages, knowing: known)))
   }
 
   private func findings(
@@ -128,14 +128,14 @@ struct LeftPlacesTests {
       FoundWord($1, in: CGRect(x: CGFloat($0) * 100, y: 500, width: 80, height: 12))
     }
     func found(_ text: String) -> [[CGFloat]] {
-      LastLook.places(of: [text], on: page, among: words).map { $0.areas.map(\.minX) }
+      LastLook.places(of: [HeldText(text)], on: page, among: words).map { $0.areas.map(\.minX) }
     }
     #expect(found("4417 9901") == [[100, 200]] && found("Whitlock") == [[400]])
     #expect(found("front") == [[300]] && found("Whit") == [])
     var packet = packet
     try packet.add(.blackout(Self.whole, text: "Let under 4417-9901"), to: packet.firstPage)
     try packet.add(.blackout(Self.whole, text: "at"), to: packet.firstPage)
-    #expect(LastLook.heldWords(on: packet.pages) == ["Let under 4417-9901", "4417-9901"])
+    #expect(LastLook.heldWords(in: packet.pages.flatMap(\.coveredWords)) == ["Let under 4417-9901", "4417-9901"])
   }
 
   // MARK: What still stops a copy
@@ -244,7 +244,7 @@ struct LeftPlacesTests {
             "4ab", place: .letters(squares, size: 12, angle: 0),
             area: CGRect(x: 76, y: 296, width: 60, height: 20)))), to: id)
     try packet.add(.box(CGRect(x: 9, y: 9, width: 20, height: 20)), to: id)
-    let typed = packet.pages[0].typedWords
+    let typed = packet.pages[0].typed.map(\.words)
     #expect(
       typed.map { $0.map(\.text) } == [["Ask", "Nora", "Ellis", "about", "the", "cat"], ["4ab"]])
     #expect(
@@ -253,7 +253,7 @@ struct LeftPlacesTests {
     #expect(abs(typed[1][0].area.minX - 80) < 1 && typed[1][0].area.maxX > 120)
     // They turn with the page.
     packet.turn([id])
-    let turned = packet.pages[0].typedWords
+    let turned = packet.pages[0].typed.map(\.words)
     #expect(turned[0][1].area.height > turned[0][1].area.width)
     #expect(turned[1][0].area.height > turned[1][0].area.width)
   }

@@ -103,10 +103,6 @@ public struct Page: Identifiable, Sendable {
   /// the ones used here.
   public var fromFile: CGAffineTransform { sheet.fromFile }
 
-  /// What the words under its black areas are, also under those that are cut off. Somebody meant to hide them, wherever
-  /// else they are written.
-  public var coveredWords: [String] { everyMark.compactMap { $0.blackout?.text } }
-
   /// Whether some marks may lie on a part that can't be seen.
   var mayHaveCutOff: Bool { isTrimmed || original?.trim != nil || !cutOff.isEmpty }
 

@@ -184,8 +184,12 @@ final class DeskAccessibility {
         role: { .link },
         label: { [unowned self] in
           guard let page = self.model.page(id) else { return nil }
-          let words = self.model.texts.words(on: page)
-            .filter { link.area.contains(CGPoint(x: $0.area.midX, y: $0.area.midY)) }
+          // What is covered isn't said.
+          let covered = page.blackAreas
+          let words = self.model.texts.words(on: page).filter { word in
+            link.area.contains(CGPoint(x: word.area.midX, y: word.area.midY))
+              && !covered.contains { $0.intersects(word.area.insetBy(dx: 1, dy: 2)) }
+          }
           if !words.isEmpty { return words.map(\.text).joined(separator: " ") }
           return switch link.target {
           case .page(let index): "Page \(index + 1)"
@@ -276,7 +280,10 @@ final class DeskAccessibility {
     return SpokenElement(
       Speech(
         role: { if case .text = now()?.kind { .textArea } else { .layoutItem } },
-        label: { now()?.spokenName },
+        label: {
+          guard let mark = now(), let blackout = mark.blackout else { return now()?.spokenName }
+          return [mark.spokenName, model.text(under: blackout, on: page)].compactMap { $0 }.joined(separator: ", ")
+        },
         frame: { [unowned self] in now().map { self.frame($0.frame, on: page) } ?? .zero },
         value: { if case .text(let note) = now()?.kind { note.text } else { nil } },
         isFocused: { model.selectedMarks.contains(id) },
@@ -342,8 +349,7 @@ extension Mark {
     case .signature: "Signature"
     case .place: "Note"
     case .blackout(let blackout):
-      blackout.paper != nil
-        ? "Whited out" : "Blacked out" + (blackout.text.map { ", \($0.withoutLoosePunctuation)" } ?? "")
+      blackout.paper != nil ? "Whited out" : "Blacked out"
     }
   }
 }

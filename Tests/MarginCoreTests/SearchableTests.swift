@@ -162,7 +162,7 @@ struct SearchableTests {
     }
     #expect(count(CGRect(x: 20, y: 640, width: 400, height: 120)) > 2_000)
     #expect(count(Self.secret) == 0)
-    let request = LastLook.Request(pages: [packet.pages[0]], isSearchable: true)
+    let request = LastLook.Request(pages: [packet.pages[0]], isSearchable: true, hidden: Hidden(in: packet))
     #expect(findings(copy, request).contains(.textAtBlack(page: 1)) == false)
   }
 
@@ -196,9 +196,9 @@ struct SearchableTests {
     let copy = try Export.data(for: packet.pages, searchableWith: reader)
     let words = try text(of: copy).split(whereSeparator: \.isWhitespace)
     #expect(words == ["Phone", "and", "more"])
-    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true)) == [])
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
     // Without saying so, words in it are a surprise.
-    #expect(findings(copy, .init(pages: packet.pages)) == [.unexpectedText(page: 1)])
+    #expect(findings(copy, .init(pages: packet.pages, hidden: Hidden(in: packet))) == [.unexpectedText(page: 1)])
   }
 
   /// Core Graphics draws emoji as pictures, even where text is invisible.
@@ -254,7 +254,7 @@ struct SearchableTests {
     let copy = try Export.data(for: packet.pages, searchableWith: reader)
     let second = try #require(PDFDocument(data: copy)?.page(at: 1))
     #expect(second.string?.trimmingCharacters(in: .whitespacesAndNewlines) == "PLAIN")
-    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true)) == [])
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
   }
 
   /// A blacked-out digit is also in every date. It can't be told apart there, so it is left out of
@@ -273,7 +273,7 @@ struct SearchableTests {
     let copy = try Export.data(for: packet.pages, searchableWith: reader)
     let found = HeldText.words(of: try text(of: copy))
     #expect(found == ["may", "1995"])
-    let request = LastLook.Request(pages: packet.pages, isSearchable: true)
+    let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
     #expect(try LastLook.report(on: copy, for: request).searchablePages == [1])
   }
 
@@ -297,6 +297,13 @@ struct HeldTextTests {
     ("Dispatch at MARGIN-PRIVATE-7319", "nothing but margin private 7319 here", true),
     ("Dispatch at MARGIN-PRIVATE-7319", "dispatch at noon", false),
     ("12 Elm Street", "12 Elm\nStreet", true), ("ﬁnal offer", "FINAL OFFER", true),
+    // A name of one word: what goes on after it decides whether it is still that name.
+    ("Cooper", "cooper1984@mail.ca", true), ("Cooper", "Cooper2027", true), ("Cooper", "CooperJane", true),
+    ("Cooper", "cooperj@mail.ca", true), ("Cooper", "www.cooperandsons.ca", true),
+    ("Cooper", "https://a.ca/cooperj", true),
+    ("Cooper", "The Coopers", true), ("Cooper", "Cooper’s", true), ("Cooper", "MsCooper", true),
+    ("Cooper", "they cooperate", false), ("Cooper", "COOPERATE", false), ("Cooper", "Cooperation 5", false),
+    ("Hunter", "hunters and gatherers", true), ("Turner", "Turnerstown", false),
   ])
   func findsItHoweverItIsWritten(_ held: String, _ text: String, _ isFound: Bool) {
     #expect(HeldText(held).isFound(in: text) == isFound)

@@ -304,7 +304,21 @@ extension Words {
         // A name with more numbers than that says less than how many there are.
         guard PickedNumbers.rows(of: pages).count < 7 else { return "\(name), \(pages.count) pages" }
         return "\(name), page\(pages.count == 1 ? "" : "s") \(PickedNumbers.text(of: pages, dash: "–"))"
-      }),
+      },
+      nameless: "Document",
+      nameSays: { "The name of the file says \(names($0)). The copy goes out as:" },
+      nameStillSays: { "This name says \(names($0)), which is blacked out." },
+      nameOfCopy: "Name of the copy",
+      notRead: { pages, leftOut in
+        let which = [pages.isEmpty ? nil : list(pages), leftOut ? "a page you left out" : nil].compactMap { $0 }
+          .joined(separator: " and ")
+        return "\(which.prefix(1).uppercased() + which.dropFirst()) couldn’t be read, so nobody looked there."
+      },
+      staysHere: { pages in
+        "Something you blacked out can still be read on \(list(pages)), so no \(pages.count == 1 ? "file was" : "files were") made."
+      },
+      lookAtIt: "Look…",
+      show: "Show"),
     saving: Saving(
       format: "Format:",
       formats: { ["pdf": "PDF", "png": "PNG pictures", "jpeg": "JPEG pictures", "heic": "HEIC pictures"][$0] ?? $0 },
@@ -470,7 +484,7 @@ extension Words {
       every: { $0 == 1 ? "Every page (\($1) files)" : "Every \($0) pages (\($1) files)" },
       working: "Splitting", workingOn: { "Making file \($0) of \($1)" },
       done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
-      failed: "It wasn’t split.",
+      failed: "It wasn’t split.", renamed: "Their names leave out what is blacked out.",
       someAreThere: { "\(names($0)) \($0.count == 1 ? "is" : "are") in the folder “\($1)” all the same." },
       stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
       nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split anyway",
@@ -653,7 +667,8 @@ extension Words {
       isCovered: Saying(
         "Something on this line is covered.", "Take the cover away first, or cover the whole line and add text over it."
       ),
-      isUpright: Saying("This line stands upright.", "Only lines that lie level can be changed. Turn the page first.")),
+      isUpright: Saying("This line stands upright.", "Only lines that lie level can be changed. Turn the page first."),
+      blackedOut: "[blacked out]", whitedOut: "[whited out]"),
     index: Index(
       contents: "Contents", marks: "Your notes", found: "Found", close: "Close",
       noContents: "This PDF brings no table of contents. Bookmarks you add are listed here.",

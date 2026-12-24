@@ -211,6 +211,9 @@ public struct Words: Sendable {
     /// Why a line of print can't be changed.
     public var isCovered: Saying
     public var isUpright: Saying
+    /// Stand in a quote for words that are covered.
+    public var blackedOut: String
+    public var whitedOut: String
   }
 
   /// Everything that was saved, at the foot of the margin.
@@ -549,6 +552,8 @@ public struct Words: Sendable {
     public var done: @Sendable (_ files: Int) -> String
     public var inFolder: @Sendable (_ name: String) -> String
     public var failed: String
+    /// The names of the files leave out what is blacked out.
+    public var renamed: String
     /// Some of the files are there all the same, because they couldn't be taken away again.
     public var someAreThere: @Sendable (_ files: [String], _ folder: String) -> String
     /// Something that is blacked out stands there uncovered. The numbers are those of the files, from 1.
@@ -758,6 +763,23 @@ public struct Words: Sendable {
     public var behind: Behind
     /// The name of a copy that has only these pages.
     public var part: @Sendable (_ name: String, _ pages: [Int]) -> String
+    /// What a copy is called whose document has a name that is blacked out in it, all of it.
+    public var nameless: String
+    /// The document is called something that is blacked out in it, and the copy isn't any more.
+    public var nameSays: @Sendable (_ says: [String]) -> String
+    /// Somebody has typed it again.
+    public var nameStillSays: @Sendable (_ says: [String]) -> String
+    public var nameOfCopy: String
+    /// Nobody could look on these pages for what is blacked out.
+    ///
+    /// - Parameter leftOut: Whether a page that is left out, and has no number, is one of them.
+    public var notRead: @Sendable (_ pages: [Int], _ leftOut: Bool) -> String
+    /// Pages that were dragged out of the window, and weren't written.
+    public var staysHere: @Sendable (_ pages: [Int]) -> String
+    /// Opens the last look because of that.
+    public var lookAtIt: String
+    /// Goes to the page because of which there is no copy.
+    public var show: String
   }
 
   /// What a PDF has that a copy of it can't take along.

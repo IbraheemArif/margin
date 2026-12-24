@@ -17,7 +17,7 @@ extension DocumentModel {
     // What is being typed is on the page already, and goes on after the last look.
     typingPace.rest()
     sending?.cancel()
-    (checked, lookProblem, lookProgress) = (nil, nil, nil)
+    (checked, lookProblem, lookProgress, naming) = (nil, nil, nil, nil)
     unsay(Self.noCopy)
     let isSilent = self.aim == .print && sheet == nil
     if !isSilent { sheet = .lastLook(.working) }
@@ -26,8 +26,9 @@ extension DocumentModel {
     let numbers = numbers(of: pages.map(\.id))
     // What can't be made is said at once, and not after the words on thousands of pages were read.
     if let problem = Export.problem(with: pages)?.counted(as: numbers) {
-      sending = nil
-      sheet = .lastLook(.failed(message: problem.localizedDescription, canRetry: Self.mayPass(problem)))
+      (sending, pageOfProblem) = (nil, nil)
+      sheet = .lastLook(
+        .failed(message: problem.localizedDescription, canRetry: Self.mayPass(problem), hasPlace: false))
       return
     }
     // Whether a line is signed and a question answered is asked in other ways.
@@ -40,33 +41,38 @@ extension DocumentModel {
     let told = toldPlaces(on: pages)
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
     // the page itself is left out.
-    let covered = wordsToHide
-    sending = Task { [weak self, engines] in
+    sending = Task { [weak self, engines, packet] in
       if isSilent { self?.showSlipIfItTakesLonger() }
-      let places = await engines.pages.placesOfHeldWords(on: pages, covered: covered) + told
-      let work = Task.detached(priority: .userInitiated) { [weak self] in
-        try CheckedCopy.make(
-          of: pages, numbered: numbers, blanks: blanks, places: places, heldElsewhere: covered
-        ) { progress in
-          Task { @MainActor in self?.show(progress) }
-        }
-      }
       do {
+        let hidden = try await engines.pages.hidden(in: packet, leaving: pages, told: told)
+        let work = Task.detached(priority: .userInitiated) { [weak self] in
+          try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, hidden: hidden) { progress in
+            Task { @MainActor in self?.show(progress) }
+          }
+        }
         let copy = try await withTaskCancellationHandler {
           try await work.value
         } onCancel: {
           work.cancel()
         }
         guard !Task.isCancelled, let self else { return }
-        self.lookedPlaces = places
         self.finish(copy)
       } catch {
         guard !Task.isCancelled, !(error is CancellationError), let self else { return }
         self.sending = nil
+        self.pageOfProblem = (error as? CopyMismatch)?.page.flatMap(numbers.firstIndex(of:)).map { pages[$0].id }
         self.sheet = .lastLook(
-          .failed(message: error.localizedDescription, canRetry: Self.mayPass(error)))
+          .failed(
+            message: error.localizedDescription, canRetry: Self.mayPass(error), hasPlace: self.pageOfProblem != nil))
       }
     }
+  }
+
+  /// Goes back from a last look that failed to the page that it was about.
+  func showProblem() {
+    let page = pageOfProblem
+    closeSheet()
+    if let page { look(at: page) }
   }
 
   /// What was said about words elsewhere. On a page that was turned since, they are somewhere else.
@@ -98,21 +104,21 @@ extension DocumentModel {
     return packet.pagesInOrder.filter { chosen.contains($0.id) }
   }
 
-  /// What the copy is called until someone gives it another name.
-  var outgoingName: String {
-    guard let sendingOnly else { return name }
-    return picking == nil ? Words.current.look.part(name, numbers(of: sendingOnly)) : nameOfPicked
-  }
-
   private func finish(_ copy: CheckedCopy) {
     sending = nil
     let state = state(of: copy)
-    if aim == .print, case .ready = state {
+    let isUnread = !copy.hidden.unread(in: copy.pages).isEmpty
+    if aim == .print, !isUnread, case .ready = state {
       // Meanwhile another sheet may have been opened, which stays.
       if case .lastLook = sheet { sheet = nil }
-      onPrint(copy)
+      onPrint(copy, outgoingName(of: copy))
     } else {
       checked = copy
+      let usual = copy.hidden.name(usualName)
+      if !usual.says.isEmpty {
+        let clean = outgoingName(of: copy)
+        naming = NameInQuestion(says: usual.says, proposed: clean.text, typed: clean.text, now: clean)
+      }
       sheet = .lastLook(state)
     }
   }
@@ -138,7 +144,7 @@ extension DocumentModel {
   public func closeSheet() {
     if case .lastLook = sheet {
       sending?.cancel()
-      (checked, lookProblem, lookProgress) = (nil, nil, nil)
+      (checked, lookProblem, lookProgress, naming, pageOfProblem) = (nil, nil, nil, nil, nil)
     }
     // Without a signature there is nothing to do with Sign, and it would only ask again.
     let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
@@ -160,7 +166,7 @@ extension DocumentModel {
     switch state {
     case .ready, .attention(_, _, canSend: true):
       // It is put away when something else comes to the pages. Should that ever be forgotten, it still stays here.
-      return checked.flatMap { $0.pages.showTheSame(as: outgoingPages) ? $0 : nil }
+      return checked.flatMap { $0.isStill(in: packet, as: outgoingPages) ? $0 : nil }
     case .working, .failed, .attention: return nil
     }
   }
@@ -187,18 +193,12 @@ extension DocumentModel {
     }
   }
 
-  /// A page that was dragged out has no last look to say it on.
-  func saysNoCopy(_ error: any Error) {
-    guard !(error is CancellationError) else { return }
-    let title = Words.current.look.failedTitle
-    say(title, error.localizedDescription, kind: .problem, id: Self.noCopy, isDanger: true)
-  }
-
   /// Prints the copy from the last look, although something about it needed a look.
   func printAnyway() {
     guard let copy = copyToSend else { return }
+    let name = outgoingName(of: copy)
     closeSheet()
-    onPrint(copy)
+    onPrint(copy, name)
   }
 
   /// Saves the copy from the last look under a name the person chose. That isn't sending it.
@@ -214,7 +214,7 @@ extension DocumentModel {
   /// taken there gets a number.
   func saveInFolder() {
     guard let copy = copyToSend, saves[copy.id] == nil, let folder = Settled.finished.folder else { return }
-    save(CopyToSave(copy: copy, only: sendingOnly, goal: .folder(folder, name: outgoingName)))
+    save(CopyToSave(copy: copy, only: sendingOnly, goal: .folder(folder, name: outgoingName(of: copy))))
   }
 
   private func save(_ job: CopyToSave) {
@@ -224,7 +224,7 @@ extension DocumentModel {
     }
   }
 
-  private func save(_ job: CopyToSave, in folder: KeptFolder, named name: String) {
+  private func save(_ job: CopyToSave, in folder: KeptFolder, named name: CopyName) {
     if checked?.id == job.copy.id { lookProblem = nil }
     saves[job.copy.id] = Task { [copy = job.copy, waitForDisk] in
       // The folder may lie on a disk that has gone to sleep.
@@ -352,10 +352,10 @@ extension DocumentModel {
   }
 
   private func saveAgain(_ job: CopyToSave) {
-    if pages(only: job.only).showTheSame(as: job.copy.pages) {
+    if job.copy.isStill(in: packet, as: pages(only: job.only)) {
       save(job)
     } else {
-      // Something may have been blacked out since, and nobody would expect a file without it.
+      // Something may have been blacked out since, also on another page, and nobody would expect a file without it.
       send(aim: .save, only: job.only)
     }
   }
@@ -421,7 +421,7 @@ extension DocumentModel {
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
     // That a word everybody uses stands elsewhere too is worth a line, and no reason to stop.
-    let telling = report.alsoWritten.filter { tells($0.text) }
+    let telling = copy.stillSays
     let also = Set(telling.map(\.page)).sorted()
     let blanks = max(report.blanksLeft.count, waiting - unsigned)
     var rows = [
@@ -444,13 +444,20 @@ extension DocumentModel {
     if let pages = Self.pages(Set(report.alsoWritten.map(\.page)).sorted()) {
       rows.append(LookRow(words.alsoWritten, pages, needsLook: !also.isEmpty))
     }
+    // That nobody could look is something else than that nothing was found.
+    let unread = copy.hidden.unread(in: copy.pages)
+    if !unread.isEmpty {
+      rows.append(.sentence(notRead(unread), needsLook: true))
+    }
     if let behind = Self.staysBehind(copy.pages) { rows.append(LookRow(words.behind.row, behind)) }
     rows.append(
       LookRow("Size", Self.size(report.bytes), needsLook: report.bytes > Self.fitsInAnEmail))
 
     // What is blacked out comes first. Nothing else can't be put right later.
     if !also.isEmpty {
-      let texts = Set(telling.map { $0.text.withoutLoosePunctuation })
+      // A name in a longer text that says it as well isn't another thing.
+      let all = Set(telling.map { $0.text.withoutLoosePunctuation })
+      let texts = all.filter { text in !all.contains { $0 != text && $0.contains(text) } }
       let text = texts.count == 1 ? texts.first : nil
       let message = words.alsoWrittenMessage(text, also)
       return .attention(rows, message: message, canSend: true)
@@ -503,7 +510,7 @@ private struct CopyToSave {
     /// Where the person said in the Mac's window.
     case file(URL, SaveChoice)
     /// The folder for finished PDFs.
-    case folder(KeptFolder, name: String)
+    case folder(KeptFolder, name: CopyName)
   }
 
   /// As the person knows it. A folder has no ending, and a full stop in its name is part of it.
@@ -511,7 +518,7 @@ private struct CopyToSave {
     switch goal {
     case .file(let file, let choice):
       choice.isFolder(for: copy.report.pages) ? file.lastPathComponent : file.deletingPathExtension().lastPathComponent
-    case .folder(_, let name): name
+    case .folder(_, let name): name.text
     }
   }
 }

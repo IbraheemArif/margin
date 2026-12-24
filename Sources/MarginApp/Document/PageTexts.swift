@@ -8,6 +8,8 @@ final class PageTexts {
     let look: Page.Look
     let words: [PageWord]
     let text: PrintedText
+    /// False if the page couldn't be read. Then it has no words here, and nobody may take that for a page without any.
+    let isRead: Bool
     var lastUse: Int
   }
 
@@ -36,6 +38,12 @@ final class PageTexts {
   /// Nil while it is being read.
   func text(on page: Page) -> PrintedText? { use(page)?.text }
 
+  /// Whether somebody tried to read the page, and couldn't.
+  func couldNotRead(_ page: Page) -> Bool { known[page.id].map { $0.look == page.look && !$0.isRead } ?? false }
+
+  /// Lets a page that couldn't be read be read once more, for somebody who covers something on it now.
+  func forgetFailure(on page: Page) { if couldNotRead(page) { known[page.id] = nil } }
+
   /// Reads a page, unless that was done or has begun.
   func read(_ page: Page) {
     guard known[page.id]?.look != page.look, reading[page.id]?.look != page.look else { return }
@@ -57,7 +65,8 @@ final class PageTexts {
   @discardableResult
   private func begin(_ page: Page) -> Task<PrintedText, Never> {
     let task = Task { [reader, weak self] in
-      let (words, text) = await Self.read(page, with: reader)
+      let words = try? await reader.words(on: page)
+      let text = await Self.text(of: words ?? [], on: page)
       self?.keep(words, text, of: page)
       return text
     }
@@ -65,21 +74,17 @@ final class PageTexts {
     return task
   }
 
-  private nonisolated static func read(_ page: Page, with reader: any PageReading) async -> (
-    [PageWord], PrintedText
-  ) {
-    let words = (try? await reader.words(on: page)) ?? []
-    let text = PrintedText(
-      words.map { PrintedText.Word($0.text, in: $0.area, line: $0.line) }, on: page)
-    return (words, text)
+  private nonisolated static func text(of words: [PageWord], on page: Page) async -> PrintedText {
+    PrintedText(words.map { PrintedText.Word($0.text, in: $0.area, line: $0.line) }, on: page)
   }
 
-  private func keep(_ words: [PageWord], _ text: PrintedText, of page: Page) {
+  /// - Parameter words: Nil if the page couldn't be read.
+  private func keep(_ words: [PageWord]?, _ text: PrintedText, of page: Page) {
     // Someone may have turned it meanwhile, and then it is read once more.
     guard reading[page.id]?.look == page.look else { return }
     reading[page.id] = nil
     uses += 1
-    known[page.id] = Known(look: page.look, words: words, text: text, lastUse: uses)
+    known[page.id] = Known(look: page.look, words: words ?? [], text: text, isRead: words != nil, lastUse: uses)
     if known.count > Self.most, let oldest = known.min(by: { $0.value.lastUse < $1.value.lastUse }) {
       known[oldest.key] = nil
     }

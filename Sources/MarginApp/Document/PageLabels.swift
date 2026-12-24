@@ -99,12 +99,16 @@ extension DocumentModel {
     desk?.takeKeyboard()
   }
 
-  /// Pages as they are with the numbers and the watermark that were added, and never with those that are only tried:
-  /// for pages that leave the window while the panel is open.
-  func pagesAsAdded(_ ids: [Page.ID]) -> [Page] {
+  /// The document with the numbers and the watermark that were added, and never with those that are only tried: for
+  /// pages that leave the window while the panel is open.
+  var packetAsAdded: Packet {
     var added = packet
     added.trial = nil
-    let pages = Dictionary(uniqueKeysWithValues: added.pages.map { ($0.id, $0) })
+    return added
+  }
+
+  func pagesAsAdded(_ ids: [Page.ID]) -> [Page] {
+    let pages = Dictionary(uniqueKeysWithValues: packetAsAdded.pages.map { ($0.id, $0) })
     return ids.compactMap { pages[$0] }
   }
 
@@ -209,16 +213,58 @@ extension LabelChoices {
 }
 
 extension Settled {
-  /// What was chosen last time, for the next document.
+  /// How the numbers or the watermark looked last time and where they stood, for the next document. What they said isn't
+  /// among it: the settings aren't encrypted, and the next document may be somebody else's.
   static func labels(_ kind: LabelChoices.Kind) -> LabelChoices? {
-    store.data(forKey: key(kind)).flatMap { try? JSONDecoder().decode(LabelChoices.self, from: $0) }
+    store.data(forKey: key(kind)).flatMap { try? JSONDecoder().decode(LookOfLabels.self, from: $0) }.map { look in
+      var choices = LabelChoices(kind)
+      look.dress(&choices)
+      return choices
+    }
   }
 
   static func setLabels(_ choices: LabelChoices) {
-    store.set(try? JSONEncoder().encode(choices), forKey: key(choices.kind))
+    store.set(try? JSONEncoder().encode(LookOfLabels(choices)), forKey: key(choices.kind))
+  }
+
+  /// Version 0.9.1 kept the words too, in the open. They go the first time that a newer one starts, and the look stays.
+  static func forgetWordsOfLabels() {
+    for kind in [LabelChoices.Kind.numbers, .watermark] where store.object(forKey: key(kind)) != nil {
+      if let look = labels(kind) { setLabels(look) } else { store.removeObject(forKey: key(kind)) }
+    }
   }
 
   private static func key(_ kind: LabelChoices.Kind) -> String {
     kind == .numbers ? "LastPageNumbers" : "LastWatermark"
+  }
+}
+
+/// All of a choice of page numbers or a watermark that may stand in the settings. It has no place for words, so nobody
+/// can keep them by mistake. The names are those of `LabelChoices`, which 0.9.1 kept as a whole.
+private struct LookOfLabels: Codable {
+  private var edge: LabelChoices.Edge
+  private var side: LabelChoices.Side
+  private var distance: CGFloat
+  private var numerals: LabelChoices.Numerals
+  private var font: String?
+  private var matchesPage: Bool
+  private var size: CGFloat?
+  private var colour: LabelChoices.Colour
+  private var isBold: Bool
+  private var hasGround: Bool
+  private var isAcross: Bool
+  private var strength: LabelChoices.Strength
+
+  init(_ choices: LabelChoices) {
+    (edge, side, distance, numerals) = (choices.edge, choices.side, choices.distance, choices.numerals)
+    (font, matchesPage, size, colour) = (choices.font, choices.matchesPage, choices.size, choices.colour)
+    (isBold, hasGround, isAcross, strength) = (choices.isBold, choices.hasGround, choices.isAcross, choices.strength)
+  }
+
+  func dress(_ choices: inout LabelChoices) {
+    (choices.edge, choices.side, choices.distance, choices.numerals) = (edge, side, distance, numerals)
+    (choices.font, choices.matchesPage, choices.size, choices.colour) = (font, matchesPage, size, colour)
+    (choices.isBold, choices.hasGround) = (isBold, hasGround)
+    (choices.isAcross, choices.strength) = (isAcross, strength)
   }
 }

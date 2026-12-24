@@ -51,7 +51,7 @@ struct VariantsTests {
 
   private func copy(of data: Data) throws -> CheckedCopy {
     let file = try SourceFile(contents: data, from: URL(filePath: "/nowhere/Photos.pdf"))
-    return try CheckedCopy.make(of: Packet(file).pages)
+    return try CheckedCopy.make(of: Packet(file).pages, hidden: Hidden(in: Packet(file)))
   }
 
   @Test("Smaller files keep their words, and one that can't get smaller says so")

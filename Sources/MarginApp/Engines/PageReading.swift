@@ -81,9 +81,15 @@ public struct StraightPage: Sendable {
   }
 }
 
+/// The words of a page couldn't be read. That is something else than a page without words, and whoever looks for something
+/// on it has to say so.
+public struct PageNotRead: Error {
+  public init() {}
+}
+
 /// Reads what is on pages: their words, what may be private, and whether they lie crooked.
 public protocol PageReading: Sendable {
-  /// In reading order.
+  /// In reading order. Throws if the page couldn't be read, and only returns none if there are none.
   func words(on page: Page) async throws -> [PageWord]
   /// Also finds words that go on in the next line.
   func search(for text: String, in pages: [Page]) async throws -> FoundWords

@@ -213,7 +213,7 @@ extension Gallery {
             .failed(
               message:
                 "Page 4 is too large for a copy with something blacked out. Leave it out, and the others can go.",
-              canRetry: false))
+              canRetry: false, hasPlace: false))
         }
         GridRow(alignment: .top) {
           look(

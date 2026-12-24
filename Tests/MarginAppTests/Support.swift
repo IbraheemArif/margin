@@ -1,11 +1,11 @@
 import AppKit
 import DeskKit
 import Foundation
-import MarginCore
 import MarginUI
 import Testing
 
 @testable import MarginApp
+@testable import MarginCore
 
 /// Every test that works a window, one after another: they share one keyboard and one pointer.
 @MainActor
@@ -147,4 +147,24 @@ extension CGPoint {
 
   static func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
   static func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
+}
+
+extension Hidden {
+  /// Without reading a page, for tests that aren't about where else something is written.
+  @MainActor
+  static func now(in packet: Packet) -> Hidden {
+    var hidden = Hidden(in: packet)
+    hidden.sort(Telling.wordsNow(in: hidden.texts))
+    return hidden
+  }
+}
+
+extension Telling {
+  /// Words of a language and nothing else, or a label. A name or a number is never among them.
+  static func isOrdinary(_ text: String) -> Bool { !words(in: text).contains { $0.kind != .ordinary } }
+}
+
+extension CopyName {
+  /// For a document with nothing blacked out in it.
+  static func plain(_ text: String) -> CopyName { Hidden(in: Packet(everyPage: [], sources: [])).name(text) }
 }

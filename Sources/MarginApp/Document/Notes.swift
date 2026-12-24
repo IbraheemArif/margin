@@ -123,7 +123,7 @@ extension DocumentModel {
       return NoteFact(
         target: .held(item.id),
         title: name(of: blackout, on: page) ?? "Part of the page",
-        detail: blackout.text?.withoutLoosePunctuation, beside: .area(blackout.area, page: page))
+        detail: text(under: blackout, on: page), beside: .area(blackout.area, page: page))
     }
   }
 

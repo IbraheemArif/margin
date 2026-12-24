@@ -18,6 +18,8 @@ struct HeldText {
 
   /// Nothing in it can be looked for, such as a lone dash.
   var isEmpty: Bool { joined.isEmpty }
+  /// A word without a digit, which others can begin with.
+  private var isOneWord: Bool { words.count == 1 && !joined.contains(where: \.isNumber) }
   /// Too short to mean anything elsewhere.
   var isShort: Bool { joined.count < 4 }
 
@@ -36,21 +38,77 @@ struct HeldText {
       options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
   }
 
+  /// The words of a page or of a name, made ready for looking among them.
+  struct Said {
+    /// As they are compared.
+    private(set) var words: [String] = []
+    /// After how many letters of each word something else begins, as in *Cooper2027* and *CooperJane*.
+    private var breaks: [[Int]] = []
+    private var areInAddress: [Bool] = []
+
+    init(_ text: String) {
+      for part in Self.parts(of: text) { add(part.word, isInAddress: part.isInAddress) }
+    }
+
+    init() {}
+
+    /// - Parameter word: Only letters and digits, as they are written.
+    mutating func add(_ word: Substring, isInAddress: Bool) {
+      var plain = ""
+      var breaks: [Int] = []
+      var last: Character?
+      for letter in word {
+        if let last, last.isNumber != letter.isNumber || last.isLowercase && letter.isUppercase {
+          breaks.append(plain.count)
+        }
+        plain += HeldText.words(of: String(letter)).joined()
+        last = letter
+      }
+      guard !plain.isEmpty else { return }
+      words.append(plain)
+      self.breaks.append(breaks)
+      areInAddress.append(isInAddress)
+    }
+
+    /// Letters and digits that stand together, and whether that is in an address of a mail or of the web.
+    static func parts(of text: String) -> [(word: Substring, isInAddress: Bool)] {
+      text.split(whereSeparator: \.isWhitespace).flatMap { word in
+        let isInAddress =
+          word.contains("@") || word.contains("://") || word.lowercased().hasPrefix("www.")
+          || word.range(of: #"\p{L}\.\p{L}{2,}(/|$)"#, options: .regularExpression) != nil
+        return word.split { !$0.isLetter && !$0.isNumber }.map { ($0, isInAddress) }
+      }
+    }
+
+    /// Whether what stands after some letters of a word doesn't belong to them. Small letters that go on do: *Cooper* isn't
+    /// in *cooperate*. A digit or a capital doesn't, and in an address nothing says where a name ends.
+    fileprivate func mayEnd(_ word: Int, after count: Int) -> Bool {
+      count >= words[word].count || areInAddress[word] || breaks[word].contains(count)
+        || words[word].dropFirst(count) == "s"
+    }
+  }
+
   /// Whether `text` says it: all of it, or a part of it that gives something away by itself, such
   /// as the number in *Account 4417 1234 5678*.
-  func isFound(in text: String) -> Bool {
-    isFound(amongWords: Self.words(of: text))
-  }
+  func isFound(in text: String) -> Bool { isFound(among: Said(text)) }
 
-  func isFound(amongWords others: [String]) -> Bool {
-    !places(amongWords: others).isEmpty
-  }
+  func isFound(among said: Said) -> Bool { !places(among: said).isEmpty }
 
   /// Which of the words of a page say it, each time they do.
-  func places(amongWords others: [String]) -> [Range<Int>] {
+  func places(among said: Said) -> [Range<Int>] {
     guard !isEmpty else { return [] }
-    return ([joined] + tellingParts.map { Self.words(of: $0).joined() }).flatMap {
-      Self.places(of: $0, in: others)
+    let all = ([joined] + tellingParts.map { Self.words(of: $0).joined() }).flatMap {
+      Self.places(of: $0, in: said.words)
+    }
+    guard isOneWord else { return all }
+    return all.filter { range in
+      let words = said.words[range]
+      let before = words.dropLast().reduce(0) { $0 + $1.count }
+      let letters = words.joined()
+      return letters.ranges(of: joined).contains { found in
+        said.mayEnd(
+          range.upperBound - 1, after: letters.distance(from: letters.startIndex, to: found.upperBound) - before)
+      }
     }
   }
 

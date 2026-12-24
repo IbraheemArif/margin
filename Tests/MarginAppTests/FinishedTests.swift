@@ -196,7 +196,7 @@ extension WindowTests {
       hand.press(.escape)
       model.send(aim: .save, only: [desk.pages[0].id])
       #expect(hand.wait(20) { model.copyToSend != nil } && hand.press("Save in margin"))
-      #expect(hand.wait { (try? mac.names.contains("\(model.outgoingName).pdf")) == true })
+      #expect(hand.wait { (try? mac.names.contains("\(model.usualName).pdf")) == true })
     }
   }
 

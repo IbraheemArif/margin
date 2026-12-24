@@ -193,10 +193,13 @@ extension WindowTests {
         .blackout(CGRect(x: 60, y: 560, width: 80, height: 20), text: "5550104728"), to: page.id)
       desk.model.send()
       #expect(desk.hand.wait(30) { desk.model.sheet != .lastLook(.working) })
-      guard case .lastLook(.failed(let message, let canRetry)) = desk.model.sheet else {
+      guard case .lastLook(.failed(let message, let canRetry, let hasPlace)) = desk.model.sheet else {
         return #expect(Bool(false), "it was let through")
       }
-      #expect(message.contains("5550104728") && message.contains("Cover it there too"))
+      // It says where, and not what: people send a picture of this to whoever may help.
+      #expect(message.hasPrefix("A number you blacked out on page 1 can still be read on the same page."), "\(message)")
+      #expect(!message.contains("5550104728") && message.contains("Black it out there too"))
+      #expect(hasPlace && desk.hand.frame(of: "Show") != nil)
       #expect(desk.model.copyToSend == nil)
       // The same pages would only be stopped again.
       desk.hand.settle(0.4)
@@ -205,7 +208,7 @@ extension WindowTests {
       desk.model.save(to: place)
       #expect(!FileManager.default.fileExists(atPath: place.path))
       desk.hand.press(.enter)
-      #expect(desk.model.sheet == nil, "Return goes back")
+      #expect(desk.model.sheet == nil && desk.model.currentPage == page.id, "Return goes to the page that it is about")
     }
   }
 
@@ -416,10 +419,10 @@ extension WindowTests {
     let files = try SampleFiles()
     defer { files.delete() }
     let packet = Packet(try SourceFile(opening: files.statement))
-    let copy = try CheckedCopy.make(of: packet.pages)
+    let copy = try CheckedCopy.make(of: packet.pages, hidden: .now(in: packet))
     let root = files.folder.appending(path: "Copies")
     let outbox = Outbox(in: root)
-    let file = try outbox.file(for: copy, named: "Statement")
+    let file = try outbox.file(for: copy, named: copy.hidden.name("Statement"))
     #expect(file.lastPathComponent == "Statement.pdf")
     #expect(try Data(contentsOf: file) == copy.data)
     func rights(_ url: URL) throws -> Int? {
@@ -430,13 +433,13 @@ extension WindowTests {
     outbox.empty()
     #expect(!FileManager.default.fileExists(atPath: file.path) && !outbox.hasFiles)
     // What somebody has taken isn't taken away from them, unless it is to be forgotten.
-    let taken = try outbox.file(for: copy, named: "Statement")
+    let taken = try outbox.file(for: copy, named: copy.hidden.name("Statement"))
     outbox.delete(taken, after: .seconds(60))
     outbox.empty()
     #expect(FileManager.default.fileExists(atPath: taken.path) && outbox.hasFiles)
     outbox.deleteAll()
     #expect(!FileManager.default.fileExists(atPath: taken.path) && !outbox.hasFiles)
-    _ = try outbox.file(for: copy, named: "Left behind")
+    _ = try outbox.file(for: copy, named: copy.hidden.name("Left behind"))
     Outbox.clear(root)
     #expect(!FileManager.default.fileExists(atPath: root.path))
   }

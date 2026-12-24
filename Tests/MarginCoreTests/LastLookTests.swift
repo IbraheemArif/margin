@@ -32,7 +32,7 @@ struct LastLookTests {
   ) -> [CopyMismatch.Finding] {
     do {
       _ = try LastLook.report(
-        on: copy, for: LastLook.Request(pages: pages, isSearchable: isSearchable))
+        on: copy, for: LastLook.Request(pages: pages, isSearchable: isSearchable, hidden: .on(pages)))
       return []
     } catch let mismatch as CopyMismatch {
       return mismatch.findings
@@ -96,7 +96,7 @@ struct LastLookTests {
   @Test func saysWhatIsInACopyOfPictures() throws {
     let packet = try worked()
     let copy = try Export.data(for: packet.pages)
-    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages))
+    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
     var expected = CopyReport(pages: 3, bytes: copy.count)
     expected.isPictures = true
     expected.signedPages = [2]
@@ -115,7 +115,7 @@ struct LastLookTests {
         """)
     let packet = Packet(try folder.open(pdf.data, as: "hidden.pdf"))
     let copy = try Export.data(for: packet.pages)
-    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages))
+    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
     #expect(!report.isPictures && report.searchablePages == [1] && report.signedPages.isEmpty)
     #expect(report.unseenText.map(\.page) == [1])
     let unseen = Set(report.unseenText[0].text.split(separator: " "))
@@ -135,7 +135,7 @@ struct LastLookTests {
         """)
     let packet = Packet(try folder.open(pdf.data, as: "name.pdf"))
     let copy = try Export.data(for: packet.pages)
-    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages))
+    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
     #expect(report.unseenText == [.init(page: 1, text: "Jane Example")])
   }
 
@@ -164,7 +164,8 @@ struct LastLookTests {
       try packet.add(.blackout(lines[2]), to: page)
     }
     let copy = try Export.data(for: packet.pages)
-    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, blanks: blanks))
+    let report = try LastLook.report(
+      on: copy, for: .init(pages: packet.pages, blanks: blanks, hidden: Hidden(in: packet)))
     #expect(
       report.blanksLeft.map(\.name)
         == (isBlackedOut ? ["blank 1", "blank 3"] : ["blank 1", "blank 2", "blank 3"]))
@@ -423,7 +424,7 @@ struct LastLookTests {
         try packet.add(.blackout(CGRect(x: 20, y: 300, width: 90, height: 20)), to: id)
       }
       let copy = try Export.data(for: packet.pages)
-      let report = try LastLook.report(on: copy, for: .init(pages: packet.pages))
+      let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
       #expect(report.signedPages == [1], "\(height) high")
     }
   }
@@ -564,19 +565,48 @@ struct LastLookTests {
   }
 
   @Test func saysWhatWasWrong() throws {
-    let mismatch = CopyMismatch([.heldText("555-0104", page: 2), .links(1), .bookmarks])
+    func said(_ text: String, on page: Int?, black: Int? = 1, isName: Bool = false) -> String {
+      CopyMismatch([.heldText(text, page: page), .links(1)], held: [text: .init(page: black, isName: isName)])
+        .localizedDescription
+    }
     #expect(
-      mismatch.localizedDescription
-        == "“555-0104” is blacked out, but it is still in the text of page 2. 2 more things were wrong. Cover it there too, or leave that page out."
+      said("555-0104", on: 2)
+        == "A number you blacked out on page 1 can still be read on page 2. 1 more thing was wrong. Black it out there too, or leave that page out."
     )
     #expect(
+      said("Nora Ellis", on: 2, isName: true).hasPrefix("A name you blacked out on page 1 can still be read on page 2.")
+    )
+    #expect(said("the cat", on: 1).hasPrefix("Something you blacked out on page 1 can still be read on the same page."))
+    #expect(
+      said("the cat", on: 4, black: nil).hasPrefix(
+        "Something you blacked out on another page can still be read on page 4."))
+    #expect(
       CopyMismatch([.notBlack(page: 1)]).localizedDescription
-        == "Something you blacked out on page 1 isn't solid black. Hold that page back, and the others can go."
+        == "Something you blacked out on page 1 isn't solid black. Leave that page out, and the others can go."
     )
   }
 
+  /// People send a picture of such a message to whoever may help, and it must not say what they blacked out.
+  @Test func neverSaysWhatIsBlackedOut() throws {
+    let pages: [Int?] = [nil, 1, 4]
+    for (secret, page) in ["Nora Ellis", "5550104728", "14 Alder Lane"].flatMap({ text in pages.map { (text, $0) } }) {
+      let said = CopyMismatch([.heldText(secret, page: page)], held: [secret: .init(page: 1, isName: true)])
+        .localizedDescription
+      #expect(!said.contains("Ellis") && !said.contains("555") && !said.contains("Alder"))
+    }
+    // A mistake of the app is reported where not everybody reads it.
+    let mistake = CopyMismatch([.heldText("Nora Ellis", page: nil)]).localizedDescription
+    #expect(mistake.contains("in private") && mistake.hasSuffix("Don't send the document or a picture of it."))
+  }
+
   @Test func callsThePagesByTheirNumbersInTheDocument() {
-    let mismatch = CopyMismatch([.heldText("555-0104", page: 1), .wrongPage(2), .heldText("x", page: nil)])
+    let mismatch = CopyMismatch(
+      [.heldText("555-0104", page: 1), .wrongPage(2), .heldText("x", page: nil)],
+      held: ["555-0104": .init(page: 2, isName: false)])
+    #expect(mismatch.counted(as: [4, 7]).page == 4)
+    #expect(
+      mismatch.counted(as: [4, 7]).localizedDescription.hasPrefix(
+        "A number you blacked out on page 7 can still be read on page 4."))
     #expect(
       mismatch.counted(as: [4, 7]).findings
         == [.heldText("555-0104", page: 4), .wrongPage(7), .heldText("x", page: nil)])
@@ -598,7 +628,7 @@ struct LastLookTests {
     let task = Task.detached {
       var count = 0
       do {
-        _ = try LastLook.report(on: copy, for: .init(pages: pages)) { _ in
+        _ = try LastLook.report(on: copy, for: .init(pages: pages, hidden: .on(pages))) { _ in
           count += 1
           if count == 2 { withUnsafeCurrentTask { $0?.cancel() } }
         }

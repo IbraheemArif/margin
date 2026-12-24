@@ -14,8 +14,10 @@ final class Printing: NSObject {
   init(finish: @escaping () -> Void = {}) { self.finish = finish }
 
   /// Everything happens in memory until the pages are handed to macOS.
+  ///
+  /// - Parameter name: Stands in the list of print jobs, which others can see on a shared printer, and over the panel.
   static func operation(
-    for copy: CheckedCopy, named name: String, with settings: NSPrintInfo = .shared
+    for copy: CheckedCopy, named name: CopyName, with settings: NSPrintInfo = .shared
   ) -> NSPrintOperation? {
     guard let document = PDFDocument(data: copy.data), let first = copy.pages.first,
       let info = settings.copy() as? NSPrintInfo
@@ -29,7 +31,7 @@ final class Printing: NSObject {
     // As large as they are, or smaller if the paper is. Nothing is made larger without being asked.
     let operation = document.printOperation(
       for: info, scalingMode: .pageScaleDownToFit, autoRotate: true)
-    operation?.jobTitle = name
+    operation?.jobTitle = name.text
     operation?.printPanel.options = [
       .showsCopies, .showsPageRange, .showsPaperSize, .showsOrientation, .showsScaling,
       .showsPreview,
@@ -37,7 +39,7 @@ final class Printing: NSObject {
     return operation
   }
 
-  func run(_ copy: CheckedCopy, named name: String, in window: NSWindow) {
+  func run(_ copy: CheckedCopy, named name: CopyName, in window: NSWindow) {
     guard let operation = Self.operation(for: copy, named: name) else { return finish() }
     operation.runModal(
       for: window, delegate: self, didRun: #selector(didRun(_:success:context:)), contextInfo: nil)

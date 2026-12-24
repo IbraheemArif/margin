@@ -33,7 +33,7 @@ extension CopyMismatch {
           .details, .otherVersion, .leftovers:
           finding
         }
-      })
+      }, held: held.mapValues { Held(page: $0.page.map(number), isName: $0.isName) })
   }
 }
 

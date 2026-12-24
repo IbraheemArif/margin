@@ -333,9 +333,9 @@ private struct Under {
 }
 
 extension PrintedText {
-  /// Whether some letters are a word, and not only a line of dots to write on.
+  /// Whether some letters are a word, and not only a line of dots to write on. What they say stays here.
   fileprivate func says(_ letters: Range<Int>) -> Bool {
-    text(of: letters).contains { $0.isLetter || $0.isNumber }
+    text(of: letters, except: []).contains { $0.isLetter || $0.isNumber }
   }
 }
 

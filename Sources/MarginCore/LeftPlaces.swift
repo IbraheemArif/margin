@@ -28,10 +28,6 @@ extension LastLook {
   /// where that was cut off, and every part of them that gives something away by itself, such as a long number.
   ///
   /// Words of three letters or fewer are found everywhere and mean nothing.
-  public static func heldWords(on pages: [Page]) -> [String] {
-    heldWords(in: pages.flatMap(\.coveredWords))
-  }
-
   public static func heldWords(in texts: [String]) -> [String] {
     var seen: Set<String> = []
     return texts.map(HeldText.init).filter { !$0.isShort }
@@ -41,18 +37,18 @@ extension LastLook {
 
   /// Every place among the words of a page that says one of the `heldWords`. It looks in the same
   /// way as the last look does, so it misses none that would stop a copy.
-  public static func places(
-    of held: [String], on page: Page.ID, among words: [FoundWord]
-  ) -> [Place] {
+  static func places(of held: [HeldText], on page: Page.ID, among words: [FoundWord]) -> [Place] {
     // *front-door* is one word on the page and two to look for.
-    let pieces = words.enumerated().flatMap { index, word in
-      HeldText.words(of: word.text).map { (text: $0, word: index) }
+    var said = HeldText.Said()
+    var pieces: [Int] = []
+    for (index, word) in words.enumerated() {
+      for part in HeldText.Said.parts(of: word.text) { said.add(part.word, isInAddress: part.isInAddress) }
+      pieces += Array(repeating: index, count: said.words.count - pieces.count)
     }
-    let texts = pieces.map(\.text)
     return held.flatMap { held in
-      HeldText(held).places(amongWords: texts).map { range in
-        let whole = Set(pieces[range].map(\.word)).sorted()
-        return Place(page: page, areas: whole.map { words[$0].area }, text: held)
+      held.places(among: said).map { range in
+        let whole = Set(pieces[range]).sorted()
+        return Place(page: page, areas: whole.map { words[$0].area }, text: held.original)
       }
     }
   }
@@ -79,20 +75,22 @@ struct LeftPlaces {
   /// Only if the words really are under black somewhere. An area that says what it covers and lies
   /// beside it was a mistake, and no reason to let the words pass.
   ///
-  /// - Parameter isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in
-  ///   this copy. Nobody can look there whether it lies on the words.
-  init(_ held: HeldText, in request: LastLook.Request, isElsewhere: Bool = false) {
+  /// - Parameters:
+  ///   - places: Where the pages of the copy say any of the words that are hidden.
+  ///   - isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in this copy.
+  ///     Nobody can look there whether it lies on the words.
+  init(_ held: HeldText, at places: [LastLook.Place], in request: LastLook.Request, isElsewhere: Bool) {
     let wanted = ([held.original] + held.tellingParts).map(Self.letters)
     let black = Dictionary(
       request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) },
       uniquingKeysWith: { $1 })
     var (isKnown, isHit) = (false, false)
     for text in Set(wanted) {
-      let all = request.places.filter { Self.letters($0.text) == text && !$0.areas.isEmpty }
+      let all = places.filter { Self.letters($0.text) == text && !$0.areas.isEmpty }
       let isCovered =
         isElsewhere
         || all.contains { place in
-          place.areas.allSatisfy { Self.isUnder(black[place.page] ?? [], $0) }
+          place.areas.allSatisfy { area in (black[place.page] ?? []).contains { $0.hidesPart(of: area) } }
         }
       isKnown = isKnown || !all.isEmpty
       isHit = isHit || isCovered
@@ -116,15 +114,6 @@ struct LeftPlaces {
   func on(_ page: Page.ID) -> OnPage { pages[page] ?? OnPage() }
 
   private static func letters(_ text: String) -> String { HeldText.words(of: text).joined() }
-
-  /// Covered for the most part, as the words were when the area got its text.
-  private static func isUnder(_ black: [CGRect], _ area: CGRect) -> Bool {
-    let covered = black.map { black in
-      let part = black.intersection(area)
-      return part.isNull ? 0 : part.width * part.height
-    }.max()
-    return covered.map { $0 > area.width * area.height * 0.4 } ?? false
-  }
 
   private static func touches(_ black: [CGRect], _ area: CGRect) -> Bool {
     let words = area.insetBy(

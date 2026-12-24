@@ -47,7 +47,7 @@ private func measure(
     copy = try Export.data(for: packet.pages) { _ in most = max(most, memory()) }
   }
   let look = try clock.measure {
-    _ = try LastLook.report(on: copy, for: .init(pages: packet.pages)) { _ in
+    _ = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet))) { _ in
       mostInLook = max(mostInLook, memory())
     }
   }

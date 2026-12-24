@@ -20,21 +20,15 @@ public enum LastLook {
     public var blanks: [Blank]
     /// Whether the copy was made with a `WordReader`.
     public var isSearchable: Bool
-    /// Everywhere on the pages themselves where `heldWords` are written. They are found again there even if whoever
-    /// reads the picture of a page can't read them.
-    public var places: [Place]
-    /// Words that are blacked out on other pages of the document, if these are only some of them.
-    public var heldElsewhere: [String]
+    /// What is blacked out in the whole document, and everywhere on these pages where it is written. It is found again
+    /// there even if whoever reads the picture of a page can't read it.
+    public var hidden: Hidden
 
-    public init(
-      pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false, places: [Place] = [],
-      heldElsewhere: [String] = []
-    ) {
-      self.heldElsewhere = heldElsewhere
+    public init(pages: [Page], blanks: [Blank] = [], isSearchable: Bool = false, hidden: Hidden) {
       self.pages = pages
       self.blanks = blanks
       self.isSearchable = isSearchable
-      self.places = places
+      self.hidden = hidden
     }
   }
 
@@ -68,14 +62,11 @@ public enum LastLook {
 
     var report = CopyReport(pages: document.pageCount, bytes: copy.count)
     report.isPictures = Export.isPicturesOnly(request.pages)
-    let here = request.pages.flatMap { $0.marks.compactMap { $0.blackout?.text } }
-    var seen = Set(here)
+    let (ids, places) = (Set(request.pages.map(\.id)), request.hidden.places(on: request.pages))
     // Black that is cut off, or on a page that isn't in this copy, was meant to hide its words here as well.
-    let elsewhere = (request.pages.flatMap { $0.cutOff.compactMap { $0.blackout?.text } } + request.heldElsewhere)
-      .filter { seen.insert($0).inserted }
-    let all = [(here, false), (elsewhere, true)].flatMap { texts, isElsewhere in
-      texts.map(HeldText.init).filter { !$0.isEmpty }
-        .map { (held: $0, places: LeftPlaces($0, in: request, isElsewhere: isElsewhere)) }
+    let all = request.hidden.words.map { HeldText($0.text) }.filter { !$0.isEmpty }.map { held in
+      let isElsewhere = !request.hidden.isBlack(held.original, on: ids)
+      return (held: held, places: LeftPlaces(held, at: places, in: request, isElsewhere: isElsewhere))
     }
     let held = all.map(\.held)
     let left = all.filter { !$0.places.isEmpty }
@@ -120,7 +111,15 @@ public enum LastLook {
       }
     }
     findings += pageFindings
-    guard findings.isEmpty else { throw CopyMismatch(findings) }
+    guard findings.isEmpty else {
+      throw CopyMismatch(
+        findings,
+        held: Dictionary(
+          uniqueKeysWithValues: request.hidden.words.map { word in
+            let page = request.pages.firstIndex { request.hidden.isBlack(word.text, on: [$0.id]) }
+            return (word.text, CopyMismatch.Held(page: page.map { $0 + 1 }, isName: word.kind == .name))
+          }))
+    }
     return report
   }
 
@@ -269,14 +268,6 @@ public struct CopyReport: Equatable, Sendable {
   }
 }
 
-extension CopyReport {
-  /// What stops the copy where nobody can be asked whether words that are blacked out may stay in another place. Nil if
-  /// there are none.
-  public var mismatch: CopyMismatch? {
-    alsoWritten.isEmpty ? nil : CopyMismatch(alsoWritten.map { .heldText($0.text, page: $0.page) })
-  }
-}
-
 /// The copy isn't what was asked for, and mustn't be sent.
 public struct CopyMismatch: LocalizedError, Equatable {
   public enum Finding: Equatable, Sendable {
@@ -304,33 +295,64 @@ public struct CopyMismatch: LocalizedError, Equatable {
     case leftovers
   }
 
-  public let findings: [Finding]
+  /// What there is to say about words that are blacked out and still in the copy, without saying them.
+  struct Held: Equatable {
+    /// The page of the copy where they are under black. Nil if that isn't in it.
+    let page: Int?
+    let isName: Bool
+  }
 
-  init(_ findings: [Finding]) { self.findings = findings }
+  public let findings: [Finding]
+  let held: [String: Held]
+
+  init(_ findings: [Finding], held: [String: Held] = [:]) {
+    self.findings = findings
+    self.held = held
+  }
+
+  /// The one that is told. Of the same words in the file and on a page, the page is where something can be done.
+  private var first: Finding? {
+    findings.first { if case .heldText(_, page: .some) = $0 { true } else { false } } ?? findings.first
+  }
+
+  /// The page that this is about, for showing it.
+  public var page: Int? {
+    switch first {
+    case .heldText(_, let page): page
+    case .wrongSize(let page), .wrongPage(let page), .notPictures(let page), .notBlack(let page),
+      .onlyCovered(let page),
+      .textAtBlack(let page), .unexpectedText(let page), .signatureMissing(let page), .answerMissing(let page):
+      page
+    case .unreadable, .pageCount, .links, .attachments, .scripts, .bookmarks, .annotations, .details, .otherVersion,
+      .leftovers, nil:
+      nil
+    }
+  }
 
   /// The first thing that was wrong and what can be done about it, in words the window can show.
+  ///
+  /// It never says what is blacked out. People send pictures of such a message to whoever may help.
   public var errorDescription: String? {
-    // Of the same words in the file and on a page, the page is where something can be done.
-    let onPage = findings.first { if case .heldText(_, page: .some) = $0 { true } else { false } }
-    guard let first = onPage ?? findings.first else { return nil }
+    guard let first else { return nil }
     let rest = findings.count - 1
     let more = rest > 0 ? " \(rest) more thing\(rest == 1 ? " was" : "s were") wrong." : ""
-    return Self.words(first) + more + " " + Self.help(first)
+    return words(first) + more + " " + Self.help(first)
   }
 
   private static func help(_ finding: Finding) -> String {
     switch finding {
-    case .heldText(_, page: .some): "Cover it there too, or leave that page out."
+    case .heldText(_, page: .some): "Black it out there too, or leave that page out."
     case .wrongSize, .wrongPage, .notPictures, .notBlack, .onlyCovered, .textAtBlack,
       .unexpectedText, .signatureMissing, .answerMissing:
-      "Hold that page back, and the others can go."
+      "Leave that page out, and the others can go."
     case .unreadable, .pageCount, .heldText, .links, .attachments, .scripts, .bookmarks,
       .annotations, .details, .otherVersion, .leftovers:
-      "That is a mistake of the app. The Help menu says where to report it."
+      "That is a mistake of the app. Report a Security Problem in the Help menu says how to tell the maker in private. "
+        + "Don't send the document or a picture of it."
     }
   }
 
-  private static func words(_ finding: Finding) -> String {
+  private func words(_ finding: Finding) -> String {
     switch finding {
     case .unreadable: "The copy can't be opened again."
     case .pageCount(let count, let expected):
@@ -339,9 +361,7 @@ public struct CopyMismatch: LocalizedError, Equatable {
     case .wrongPage(let page): "The copy of page \(page) doesn't look like the page."
     case .notPictures(let page):
       "The copy of page \(page) should be a single picture, and there is more on it."
-    case .heldText(let text, let page):
-      "“\(text.prefix(80))” is blacked out, but it is still in the text of "
-        + (page.map { "page \($0)." } ?? "the copy.")
+    case .heldText(let text, let page): Self.words(held[text], isNumber: text.contains(where: \.isNumber), on: page)
     case .notBlack(let page): "Something you blacked out on page \(page) isn't solid black."
     case .onlyCovered(let page):
       "Something you blacked out on page \(page) is only covered, and still there underneath."
@@ -359,5 +379,15 @@ public struct CopyMismatch: LocalizedError, Equatable {
     case .otherVersion: "The copy holds more than one version of the document."
     case .leftovers: "The copy holds something that isn't on any page."
     }
+  }
+
+  private static func words(_ held: Held?, isNumber: Bool, on page: Int?) -> String {
+    let what = isNumber ? "A number" : held?.isName == true ? "A name" : "Something"
+    guard let page else { return "\(what) you blacked out is still somewhere in the copy." }
+    guard let black = held?.page else {
+      return "\(what) you blacked out on another page can still be read on page \(page)."
+    }
+    return "\(what) you blacked out on page \(black) can still be read on "
+      + (black == page ? "the same page." : "page \(page).")
   }
 }

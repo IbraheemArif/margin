@@ -60,7 +60,7 @@ public enum Problem: LocalizedError, Equatable {
     case .nothingToExport:
       "There are no pages to export."
     case .tooManyPagesToBlackOut:
-      "With something blacked out, a copy can have up to \(Limits.blackoutPages) pages. Hold some back, or save a few of them by themselves."
+      "With something blacked out, a copy can have up to \(Limits.blackoutPages) pages. Leave some out, or save a few of them by themselves."
     case .tooLargeToBlackOut(let number):
       "Page \(number) is too large for a copy with something blacked out. Leave it out, and the others can go."
     case .pageFailed(let number):

@@ -41,7 +41,7 @@ import Testing
     let copy = try Export.data(for: packet.pages)
     let page = try #require(PDFDocument(data: copy)?.page(at: 0))
     #expect(page.string?.contains("555") != true && copy.range(of: Data("5550104728".utf8)) == nil)
-    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages))
+    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
     #expect(report.blackAreas == 0 && !report.isPictures)
     // Nothing darker than the paper is left where the number was.
     let picture = page.thumbnail(of: CGSize(width: 800, height: 1200), for: .mediaBox)

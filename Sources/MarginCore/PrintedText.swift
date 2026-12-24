@@ -4,6 +4,10 @@ import PDFKit
 
 /// The words printed on a page, letter by letter, for selecting and copying them.
 ///
+/// Whoever asks it for words or their places says what is black on the page, because it doesn't change with the page:
+/// `Page.blackAreas`. Nobody can leave that out by mistake. Who really means everything that is printed there, black or
+/// not, writes `except: []`.
+///
 /// Whoever reads the page finds its words, their lines and their order. This adds where each letter
 /// is, which lines belong together, and what is left out because it lies under a black area.
 public struct PrintedText: Sendable {
@@ -109,7 +113,7 @@ public struct PrintedText: Sendable {
   }
 
   /// The same, unless it lies under black.
-  public func word(at point: CGPoint, within distance: CGFloat, except black: [CGRect] = [])
+  public func word(at point: CGPoint, within distance: CGFloat, except black: [CGRect])
     -> Range<Int>?
   {
     word(at: point, within: distance).flatMap {
@@ -129,7 +133,7 @@ public struct PrintedText: Sendable {
   private func turn(at index: Int) -> QuarterTurn { block(of: index)?.turn ?? .none }
 
   /// What some letters cover, one area for each line, or more if a part of it is under black.
-  public func areas(of letters: Range<Int>, except black: [CGRect] = []) -> [CGRect] {
+  public func areas(of letters: Range<Int>, except black: [CGRect]) -> [CGRect] {
     visible(letters, except: black).flatMap { part in
       blocks.filter { $0.letters.overlaps(part) }.flatMap { $0.places.areas(of: part) }
     }.filter { $0.width > 0.1 && $0.height > 0.1 }
@@ -231,7 +235,7 @@ public struct PrintedText: Sendable {
   // MARK: What is under black
 
   /// What some letters say, as it should be pasted somewhere else.
-  public func text(of letters: Range<Int>, except black: [CGRect] = []) -> String {
+  public func text(of letters: Range<Int>, except black: [CGRect]) -> String {
     let all = text as NSString
     return visible(letters, except: black).map { part in
       let written = all.substring(with: NSRange(part))
@@ -275,7 +279,7 @@ public struct PrintedText: Sendable {
 
 extension PrintedText {
   /// Marks some letters, each line exactly as high as it is. Nil if none of them can be seen.
-  public func highlight(of letters: Range<Int>, except black: [CGRect] = []) -> Highlight? {
+  public func highlight(of letters: Range<Int>, except black: [CGRect]) -> Highlight? {
     let areas = areas(of: letters, except: black)
     guard !areas.isEmpty else { return nil }
     return Highlight(areas, turn: turn(at: letters.lowerBound))
@@ -285,7 +289,7 @@ extension PrintedText {
   public func letters(under highlight: Highlight) -> Range<Int>? {
     guard let (start, end) = highlight.ends else { return nil }
     let (from, to) = (index(at: start), index(at: end))
-    guard from < to, let found = self.highlight(of: from..<to), let (first, last) = found.ends
+    guard from < to, let found = self.highlight(of: from..<to, except: []), let (first, last) = found.ends
     else { return nil }
     let isThere = [(first, start), (last, end)].allSatisfy { $0.distance(to: $1) < 2 }
     return isThere ? from..<to : nil

@@ -131,14 +131,54 @@ extension DocumentModel {
     return facts
   }
 
-  /// The words a highlight lies on. They are looked up once, as soon as the page was read.
+  /// The words a highlight lies on, or those of a text. They are looked up once, as soon as the page was read, and again
+  /// when something is covered or uncovered.
+  ///
+  /// It is shown in the margin and copied with the notes, so what is black on the page is black here too, also if only a
+  /// part of a word is.
   func quote(of mark: Mark, on page: Page) -> String {
-    guard let words = mark.highlight else { return mark.note?.text ?? Words.current.remarks.highlight }
-    if let known = quotes[mark.id], known.areas == words.areas { return known.text }
-    guard texts.text(on: page) != nil else { return Words.current.remarks.highlight }
+    let nothing = Words.current.remarks.highlight
+    let covers = page.marks.compactMap(\.cover)
+    guard let words = mark.highlight else {
+      guard let note = mark.note else { return nothing }
+      let typed = page.typed.first { $0.mark == mark.id }?.words ?? []
+      let isCovered = typed.contains { word in covers.contains { word.area.isTouched(by: $0.area) } }
+      return isCovered ? Self.quote(typed.map { ($0.text, $0.area) }, except: covers) : note.text
+    }
+    if let known = quotes[mark.id], known.areas == words.areas, known.covers == covers { return known.text }
+    guard texts.text(on: page) != nil else { return nothing }
     let all = texts.words(on: page)
-    let text = words.areas.compactMap { WordRange.text(under: $0, in: all) }.joined(separator: " ")
-    quotes[mark.id] = (words.areas, text.isEmpty ? Words.current.remarks.highlight : text)
-    return text.isEmpty ? Words.current.remarks.highlight : text
+    let text = words.areas.map { area in
+      Self.quote(all.filter { area.isMostly(over: $0.area) }.map { ($0.text, $0.area) }, except: covers)
+    }.filter { !$0.isEmpty }.joined(separator: " ")
+    quotes[mark.id] = (words.areas, covers, text.isEmpty ? nothing : text)
+    return text.isEmpty ? nothing : text
+  }
+
+  /// Words in their order. Those that are covered side by side are one thing that isn't said.
+  private static func quote(_ words: [(text: String, area: CGRect)], except covers: [Blackout]) -> String {
+    var said: [String] = []
+    let names = Words.current.remarks
+    for word in words {
+      let over = covers.filter { word.area.isTouched(by: $0.area) }
+      let covered = over.contains { $0.paper == nil } ? names.blackedOut : names.whitedOut
+      if over.isEmpty { said.append(word.text) } else if said.last != covered { said.append(covered) }
+    }
+    return said.joined(separator: " ")
+  }
+}
+
+extension CGRect {
+  /// Whether black lies on this word or a part of it, as `PrintedText` sees it: it is drawn with a little room, which
+  /// doesn't cover the words beside it.
+  fileprivate func isTouched(by black: CGRect) -> Bool {
+    let room = min(min(width, height) * 0.2, 2)
+    return black.intersects(insetBy(dx: room, dy: room))
+  }
+
+  /// Whether a highlight lies on most of a word.
+  fileprivate func isMostly(over word: CGRect) -> Bool {
+    let part = intersection(word)
+    return !part.isNull && part.width * part.height > word.width * word.height * 0.4
   }
 }

@@ -31,7 +31,7 @@ jobs:
         run: swift build --build-tests -Xswiftc -warnings-as-errors
       - name: Test
         # The quick suites. The window tests and the attacks on the store, which kill processes on purpose, run in the job below.
-        run: swift test -Xswiftc -warnings-as-errors --filter '^MarginCoreTests|^MarginUITests|^PrivateStoreTests|^MarginAppTests\.(ScanTests|EngineTests|FormFinder|LargeTests)'
+        run: swift test -Xswiftc -warnings-as-errors --filter '^MarginCoreTests|^MarginUITests|^PrivateStoreTests|^MarginAppTests\.(ScanTests|EngineTests|FormFinder|LargeTests|HiddenTests|TellingTests|KeptSamplesTests)'
       - name: Build the app
         run: Scripts/build-app.sh
       - name: Check what the app may do

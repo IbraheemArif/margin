@@ -69,7 +69,7 @@ extension WindowTests {
       switch model.sheet {
       case .lastLook(.ready): "ready"
       case .lastLook(.attention(_, let message, _)): "attention: \(message)"
-      case .lastLook(.failed(let message, _)): "failed: \(message)"
+      case .lastLook(.failed(let message, _, _)): "failed: \(message)"
       default: sending.isDone ? String(describing: model.sheet) : "still working"
       }
     model.leaveSheet()
@@ -273,7 +273,7 @@ extension WindowTests {
       switch model.sheet {
       case .lastLook(.ready): "ready"
       case .lastLook(.attention(_, let message, _)): "attention: \(message)"
-      case .lastLook(.failed(let message, _)): "failed: \(message)"
+      case .lastLook(.failed(let message, _, _)): "failed: \(message)"
       default:
         sending.isDone
           ? String(describing: model.sheet)
@@ -524,8 +524,8 @@ extension WindowTests {
     let start = clock.now
     var outcome = ""
     do {
-      let copy = try await Task.detached {
-        try CheckedCopy.make(of: chosen, places: [], reader: NoWords())
+      let copy = try await Task.detached { [packet] in
+        try CheckedCopy.make(of: chosen, hidden: Hidden(in: packet), reader: NoWords())
       }.value
       outcome = "made and checked, \(copy.report.bytes / 1_000_000) MB"
     } catch {

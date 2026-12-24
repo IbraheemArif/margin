@@ -356,7 +356,7 @@ struct PagesTests {
     #expect(pages.page(at: 0)?.string?.isEmpty != false)
     // The others are as they were, with their words.
     #expect(pages.page(at: 1)?.string == all.page(at: 1)?.string)
-    _ = try LastLook.report(on: copy, for: LastLook.Request(pages: packet.pages))
+    _ = try LastLook.report(on: copy, for: LastLook.Request(pages: packet.pages, hidden: Hidden(in: packet)))
   }
 
   // MARK: Straightening

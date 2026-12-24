@@ -20,6 +20,8 @@ public final class Hand {
   public let voice = QuietVoice()
   /// What would have gone to the print panel.
   public private(set) var printed: [CheckedCopy] = []
+  /// What the job in the list of the printer is called, for each of them.
+  public private(set) var printedNames: [String] = []
   /// The lists of ways to send a copy that would have opened, and where the button was for each.
   package private(set) var shared: [(picker: SharePicker, button: CGRect)] = []
   private let unsafeWindow: NSWindow
@@ -44,7 +46,10 @@ public final class Hand {
     window.orderBack(nil)
     controller.clipboard = clipboard
     controller.voice = voice
-    controller.onPrint = { [weak self] in self?.printed.append($0) }
+    controller.onPrint = { [weak self] in
+      self?.printed.append($0)
+      self?.printedNames.append($1.text)
+    }
     controller.onShare = { [weak self] picker, button in
       guard let self else { return }
       let place = button.convert(button.bounds, to: nil)

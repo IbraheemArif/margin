@@ -222,16 +222,19 @@ extension WindowTests {
     defer { files.delete() }
     let packet = Packet(try SourceFile(opening: files.agreement))
     let place = files.folder.appending(path: "Page.pdf")
-    try await PagePromise.write(packet.pages[1], number: 2, to: place) { _ in }
+    func order(_ index: Int, named name: String = "Page") -> PagePromise.Order {
+      PagePromise.Order(
+        page: packet.pages[index], number: index + 1, packet: packet, told: [], name: .plain(name),
+        reader: PDFKitReader())
+    }
+    guard case .written = await PagePromise.write(order(1), to: place) else { return #expect(Bool(false), "no file") }
     let copy = try #require(PDFDocument(url: place))
     #expect(copy.pageCount == 1 && copy.string?.contains("What we agreed") == true)
     #expect(copy.documentAttributes?[PDFDocumentAttribute.titleAttribute] == nil)
     // Finder finds a free name. Should there be a file after all, it stays as it is.
-    await #expect(throws: (any Error).self) {
-      try await PagePromise.write(packet.pages[0], number: 1, to: place) { _ in }
-    }
+    if case .failed = await PagePromise.write(order(0), to: place) {} else { Issue.record("it was written over") }
     #expect(PDFDocument(url: place)?.string == copy.string)
-    let promise = PagePromise.provider(for: packet.pages[0], number: 1, named: "a/b: c") { _ in }
+    let promise = PagePromise.provider(for: order(0, named: "a/b: c")) { _ in }
     let name = promise.delegate?.filePromiseProvider(promise, fileNameForType: "com.adobe.pdf")
     #expect(name == "a b  c.pdf")
   }
@@ -245,11 +248,12 @@ extension WindowTests {
     let area = CGRect(x: 60, y: 60, width: 80, height: 20)
     try packet.add(.blackout(area, text: "Nora Ellis"), to: packet.pages[1].id)
     let place = files.folder.appending(path: "Page.pdf")
-    var said: (any Error)?
-    await #expect(throws: CopyMismatch.self) {
-      try await PagePromise.write(packet.pages[1], number: 2, to: place) { said = $0 }
+    let order = PagePromise.Order(
+      page: packet.pages[1], number: 2, packet: packet, told: [], name: .plain("Page"), reader: PDFKitReader())
+    guard case .failed(let said) = await PagePromise.write(order, to: place) else {
+      return #expect(Bool(false), "it was let through")
     }
-    #expect(said?.localizedDescription.contains("in the text of page 2.") == true)
+    #expect(said.localizedDescription.hasPrefix("A name you blacked out on page 2 can still be read on the same page."))
     #expect(!FileManager.default.fileExists(atPath: place.path))
   }
 

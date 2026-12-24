@@ -19,7 +19,7 @@ extension WindowTests {
     switch state {
     case .ready(let rows): return (rows, "", true)
     case .attention(let rows, let message, let canSend): return (rows, message, canSend)
-    case .failed(let message, _): return ([], message, false)
+    case .failed(let message, _, _): return ([], message, false)
     case .working: return ([], "", false)
     }
   }
@@ -84,7 +84,7 @@ extension WindowTests {
       desk.model.select(pages: [desk.pages[1].id, desk.pages[2].id])
       #expect(desk.hand.choose("Save 2 Pages as PDF…"))
       #expect(
-        desk.model.aim == .save && desk.model.outgoingName == "Rental agreement, pages 2–3")
+        desk.model.aim == .save && desk.model.usualName == "Rental agreement, pages 2–3")
       let look = try lastLook(desk)
       #expect(look.rows.first == LookRow("Pages", "2 of 3") && look.canSend)
       #expect(look.message == "One thing left. You can still save it.")
@@ -98,6 +98,55 @@ extension WindowTests {
       #expect(try self.lastLook(desk).rows.first == LookRow("Pages", "3"))
       desk.model.save(to: desk.files.folder.appending(path: "All.pdf"))
       #expect(desk.model.sentAt == nil && desk.model.sheet == nil, "nor is saving all of it")
+    }
+  }
+
+  @Test("A file called by a name that is black in it goes out under another one, which can be changed on the spot")
+  func nameOfTheFile() async throws {
+    try await Desk.onRunLoop {
+      let files = try SampleFiles()
+      defer { files.delete() }
+      let file = files.folder.appending(path: "Nora Ellis agreement.pdf")
+      try FileManager.default.copyItem(at: files.agreement, to: file)
+      let hand = Hand(engines: .samples())
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let model = hand.model
+      hand.type("b")
+      hand.wait { !hand.desk.wordsAreMissing }
+      hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+      #expect(hand.wait { model.message?.title == "The same is written on page 2." })
+      model.messages.endShown(.action)
+      hand.command("s", .shift)
+      #expect(hand.wait(40) { model.copyToSend != nil })
+      hand.settle(0.4)
+      #expect(model.naming?.says == ["Nora Ellis"] && model.naming?.typed == "Agreement")
+      // The keyboard is in the name, which is chosen whole.
+      hand.type("For Ellis")
+      #expect(model.naming?.typed == "For Ellis" && model.naming?.now.says == ["Ellis"])
+      hand.command("a")
+      hand.type("Our lease")
+      #expect(model.naming?.now.says == [] && model.copyToSend != nil)
+      // Return takes the name and goes nowhere, and Escape goes back.
+      hand.press(.enter)
+      #expect(model.copyToSend != nil && model.naming?.typed == "Our lease")
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil })
+      // So it does from the middle of a name, as on every sheet.
+      hand.command("s", .shift)
+      #expect(hand.wait(40) { model.copyToSend != nil })
+      hand.settle(0.4)
+      hand.type("Our")
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil }, "Escape closes the last look")
+      hand.command("s", .shift)
+      #expect(hand.wait(40) { model.copyToSend != nil })
+      model.save(to: files.folder.appending(path: "Out.pdf"))
+      // The printer hears the other name too, without anybody being asked.
+      hand.command("p")
+      #expect(hand.wait(40) { !hand.printed.isEmpty || model.copyToSend != nil })
+      if hand.printed.isEmpty { model.printAnyway() }
+      #expect(hand.printedNames == ["Agreement"])
     }
   }
 

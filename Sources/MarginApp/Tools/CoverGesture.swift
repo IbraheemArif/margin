@@ -141,12 +141,9 @@ enum WordRange {
     max(area.minX - x, x - area.maxX, 0)
   }
 
-  /// The words a free area covers for the most part.
+  /// The words that nobody can read as a whole any more under a free area.
   static func text(under area: CGRect, in words: [PageWord]) -> String? {
-    let covered = words.filter { word in
-      let part = word.area.intersection(area)
-      return !part.isNull && part.width * part.height > word.area.width * word.area.height * 0.4
-    }
+    let covered = words.filter { area.hidesPart(of: $0.area) }
     return covered.isEmpty ? nil : covered.map(\.text).joined(separator: " ")
   }
 }

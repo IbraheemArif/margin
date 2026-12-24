@@ -115,7 +115,7 @@ struct PrintedTextTests {
       PrintedText.Word(word.text == "*" ? "•" : word.text, in: word.area, line: word.line)
     }
     let text = PrintedText(words, on: page)
-    #expect(text.text(of: 0..<text.count) == lines.joined(separator: joint))
+    #expect(text.text(of: 0..<text.count, except: []) == lines.joined(separator: joint))
   }
 
   @Test func columnsAreReadOneAfterTheOther() throws {
@@ -133,17 +133,17 @@ struct PrintedTextTests {
     let place = text.index(at: CGPoint(x: 330, y: 672))
     #expect(place > start.location && all.substring(from: place).hasPrefix("locked.") == false)
     #expect(all.range(of: "is locked.").location <= place)
-    let across = text.areas(of: end.location..<start.upperBound)
+    let across = text.areas(of: end.location..<start.upperBound, except: [])
     #expect(across.count == 2 && across[0].maxX < 320 && across[1].minX >= 319)
   }
 
   @Test func theSelectionIsOneAreaForEachLine() throws {
     let text = text(try page(Self.paragraph))
-    let areas = text.areas(of: 6..<70)
+    let areas = text.areas(of: 6..<70, except: [])
     #expect(areas.count == 2)
     #expect(
       areas[0].minX > 72 && abs(areas[1].minX - 72) < 0.5 && areas[0].minY > areas[1].maxY - 1)
-    #expect(text.areas(of: 5..<5).isEmpty && text.areas(of: 0..<9_999).count == 4)
+    #expect(text.areas(of: 5..<5, except: []).isEmpty && text.areas(of: 0..<9_999, except: []).count == 4)
   }
 
   @Test func wordsAndLinesAreFoundAroundAPlace() throws {
@@ -183,7 +183,7 @@ struct PrintedTextTests {
   @Test func wordsUnderBlackAreNeitherMarkedNorCopied() throws {
     let text = text(try page(Self.paragraph))
     let range = (text.text as NSString).range(of: "Nora Ellis,")
-    let words = text.areas(of: range.location..<range.upperBound)
+    let words = text.areas(of: range.location..<range.upperBound, except: [])
     let black = [words[0].insetBy(dx: -1, dy: -1)]
     let copied = text.text(of: 0..<text.count, except: black)
     #expect(copied.hasPrefix("Edith lets the home to who will live there"))
@@ -196,7 +196,7 @@ struct PrintedTextTests {
     #expect(!text.text(of: 0..<text.count, except: [half]).contains("ora"))
     let place = CGPoint(x: half.midX, y: half.midY)
     #expect(text.word(at: place, within: 3, except: [half]) == nil)
-    #expect(text.word(at: place, within: 3) == range.location..<range.location + 4)
+    #expect(text.word(at: place, within: 3, except: []) == range.location..<range.location + 4)
     #expect(
       text.visible(0..<text.count, except: [CGRect(x: 0, y: 0, width: 612, height: 792)]) == [])
   }
@@ -216,7 +216,7 @@ struct PrintedTextTests {
       let isOnItsSide = turn % 180 != 0
       #expect(isOnItsSide ? caret.height < 0.01 : caret.width < 0.01)
     }
-    #expect(text.areas(of: 6..<70).count == 2)
+    #expect(text.areas(of: 6..<70, except: []).count == 2)
   }
 
   /// Words that were read from a picture have no letters in the file.
@@ -238,9 +238,9 @@ struct PrintedTextTests {
   @Test func nothingIsSelectedWhereNothingIsWritten() throws {
     let text = text(try page([]))
     #expect(text.isEmpty && text.count == 0 && text.index(at: .zero) == 0)
-    #expect(text.areas(of: 0..<5).isEmpty && text.text(of: 0..<5).isEmpty)
+    #expect(text.areas(of: 0..<5, except: []).isEmpty && text.text(of: 0..<5, except: []).isEmpty)
     #expect(text.word(around: 3).isEmpty && text.line(around: 0).isEmpty)
-    #expect(text.caret(before: 0).isNull && text.word(at: .zero, within: 100) == nil)
+    #expect(text.caret(before: 0).isNull && text.word(at: .zero, within: 100, except: []) == nil)
     #expect(
       text.index(from: 0, up: true) == 0 && text.index(from: 0, forward: true, byWord: true) == 0)
   }

@@ -57,5 +57,5 @@ private func roundTrip(_ source: SourceFile, isBlackedOut: Bool) throws {
       .signature(name, on: CGPoint(x: page.size.width / 2, y: 60), height: 24), to: page.id)
   }
   let copy = try Export.data(for: packet.pages)
-  _ = try LastLook.report(on: copy, for: LastLook.Request(pages: packet.pages))
+  _ = try LastLook.report(on: copy, for: LastLook.Request(pages: packet.pages, hidden: Hidden(in: packet)))
 }

@@ -30,12 +30,15 @@ extension DocumentModel {
   /// The printed line at a point. Nil where nothing is printed, or while the page is still being read.
   func printToEdit(at point: CGPoint, on page: Page) -> PrintToEdit? {
     // Between two words or a little beside the line is near enough.
-    guard let text = texts.text(on: page), let word = text.word(at: point, within: 12),
-      let line = text.lines(touching: word).first, let area = text.areas(of: line).first,
-      area.insetBy(dx: -4, dy: -2).contains(point), text.text(of: line).contains(where: { !$0.isWhitespace })
+    guard let text = texts.text(on: page), let word = text.word(at: point, within: 12, except: []),
+      let line = text.lines(touching: word).first, let area = text.areas(of: line, except: []).first,
+      area.insetBy(dx: -4, dy: -2).contains(point),
+      text.text(of: line, except: []).contains(where: { !$0.isWhitespace })
     else { return nil }
     guard Self.openLines(touching: word, of: text, on: page) != nil else { return .blocked(.covered) }
-    guard text.areas(of: word).allSatisfy({ $0.width >= $0.height * 0.5 }) else { return .blocked(.upright) }
+    guard text.areas(of: word, except: []).allSatisfy({ $0.width >= $0.height * 0.5 }) else {
+      return .blocked(.upright)
+    }
     return .line(line, area)
   }
 
@@ -75,7 +78,8 @@ extension DocumentModel {
   /// Edit text was picked up while words were selected.
   func editSelectedWords() {
     if canRewrite { return rewriteSelectedWords() }
-    if let (page, letters) = selectedLetters.first, let area = texts.text(on: page)?.areas(of: letters).first,
+    if let (page, letters) = selectedLetters.first,
+      let area = texts.text(on: page)?.areas(of: letters, except: []).first,
       case .blocked(let reason) = printToEdit(at: CGPoint(x: area.midX, y: area.midY), on: page)
     {
       sayWhyNot(reason)
@@ -117,13 +121,13 @@ extension DocumentModel {
     guard let page = self.page(page.id), let lines = Self.openLines(touching: letters, of: text, on: page) else {
       return
     }
-    let areas = lines.compactMap { text.areas(of: $0).first }
+    let areas = lines.compactMap { text.areas(of: $0, except: page.blackAreas).first }
     guard let first = areas.first, areas.count == lines.count else { return }
     let whole = areas.reduce(CGRect.null) { $0.union($1) }
     let style = texts.words(on: page).style(in: whole.insetBy(dx: -1, dy: -1))
     // Lines of one paragraph flow on, and others stay under one another.
     let words = lines.enumerated().map { index, line -> String in
-      let written = text.text(of: line)
+      let written = text.text(of: line, except: page.blackAreas)
       guard index + 1 < lines.count else { return written }
       return written + (text.isBroken(between: line, and: lines[index + 1]) ? "\n" : " ")
     }.joined()

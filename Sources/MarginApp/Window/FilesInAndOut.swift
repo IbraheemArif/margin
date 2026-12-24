@@ -43,7 +43,7 @@ extension DocumentWindowController {
     }
     let panel = NSSavePanel()
     panel.allowedContentTypes = []
-    panel.nameFieldStringValue = model.name + " parts"
+    panel.nameFieldStringValue = model.cleaned(model.name).text + " parts"
     panel.prompt = words.button
     let box = NSView(frame: CGRect(x: 0, y: 0, width: 340, height: 54))
     list.setFrameOrigin(CGPoint(x: 20, y: 14))
@@ -128,7 +128,7 @@ extension DocumentWindowController {
     guard let model, let copy = model.copyToSend, let button = button ?? sheets else { return }
     let (id, pages) = (copy.id, copy.pages)
     do {
-      let file = try model.outbox.file(for: copy, named: model.outgoingName)
+      let file = try model.outbox.file(for: copy, named: model.outgoingName(of: copy))
       let picker = SharePicker(file) { [weak self, weak model] outcome in
         switch outcome {
         case .handedOver: model?.wasSent(id, of: pages)
@@ -199,8 +199,10 @@ extension DocumentWindowController {
     guard let model, let copy = model.copyToSend, !model.isSaving, !hasPanel else { return }
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
-    let name = model.sendingOnly == nil ? model.name + " copy" : model.outgoingName
-    panel.nameFieldStringValue = Outbox.fileName(for: name)
+    let name = model.outgoingName(of: copy)
+    // Whoever changed it has said what it is to be called.
+    let isUsual = model.sendingOnly == nil && model.naming == nil
+    panel.nameFieldStringValue = Outbox.fileName(for: name.text + (isUsual ? " copy" : ""))
     let choices = SaveChoices(copy, in: panel)
     saveChoices = choices
     ask(panel) { [weak self] in

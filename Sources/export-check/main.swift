@@ -33,7 +33,7 @@ func copySample(_ source: URL, into folder: URL) throws {
 
   func save(_ name: String, _ pages: [Page], searchableWith reader: (any WordReader)? = nil) throws {
     let copy = try Export.data(for: pages, searchableWith: reader)
-    let request = LastLook.Request(pages: pages, isSearchable: reader != nil)
+    let request = LastLook.Request(pages: pages, isSearchable: reader != nil, hidden: Hidden(in: packet))
     let report = try LastLook.report(on: copy, for: request)
     print(
       "\(name): \(report.pages) pages, \(report.bytes / 1000) KB, signed on \(report.signedPages),",

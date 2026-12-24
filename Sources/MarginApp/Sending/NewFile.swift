@@ -1,4 +1,5 @@
 import Foundation
+import MarginCore
 
 /// A finished file that comes into a folder of the person's, under a name that nothing in there has.
 ///
@@ -11,14 +12,14 @@ enum NewFile {
   /// - Parameter name: What the document is called. If that is taken, a number follows it.
   /// - Returns: Where it is now.
   static func write(
-    _ data: Data, named name: String, in folder: URL, naming: Naming = { exclusively($0, $1) }
+    _ data: Data, named name: CopyName, in folder: URL, naming: Naming = { exclusively($0, $1) }
   ) throws -> URL {
     clearLeftovers(in: folder)
     let hidden = folder.appending(path: prefix + UUID().uuidString)
-    let wanted = folder.appending(path: Outbox.fileName(for: name))
+    let wanted = folder.appending(path: Outbox.fileName(for: name.text))
     do {
       try data.write(to: hidden, options: .withoutOverwriting)
-      return try give(hidden, name, in: folder, naming)
+      return try give(hidden, name.text, in: folder, naming)
     } catch {
       unlink(hidden.path)
       // It is said with the name that the person knows, and not with ours.

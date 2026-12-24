@@ -15,6 +15,28 @@ public struct LookRow: Identifiable, Equatable, Sendable {
     self.value = value
     self.needsLook = needsLook
   }
+
+  /// Something that takes a whole sentence to say, over all of the line.
+  public static func sentence(_ text: String, needsLook: Bool) -> LookRow { LookRow(text, "", needsLook: needsLook) }
+}
+
+/// The name of the copy, if the document is called something that is blacked out in it.
+public struct LookName: Equatable, Sendable {
+  /// What the name of the document says.
+  public var says: [String]
+  /// What the copy is called, as somebody typed it.
+  public var text: String
+  /// What it is called if nothing is typed.
+  public var proposed: String
+  /// What is typed says something that is blacked out as well.
+  public var stillSays: [String]
+
+  public init(says: [String], text: String, proposed: String, stillSays: [String]) {
+    self.says = says
+    self.text = text
+    self.proposed = proposed
+    self.stillSays = stillSays
+  }
 }
 
 /// How the copy stands.
@@ -24,8 +46,9 @@ public enum LookState: Equatable, Sendable {
   case ready([LookRow])
   /// Something in the copy isn't as asked. `canSend` is true when that is only something the person left undone.
   case attention([LookRow], message: String, canSend: Bool)
-  /// There is no copy. `canRetry` is true only if the same pages may work the next time.
-  case failed(message: String, canRetry: Bool)
+  /// There is no copy. `canRetry` is true only if the same pages may work the next time, and `hasPlace` if there is a
+  /// page to look at because of it.
+  case failed(message: String, canRetry: Bool, hasPlace: Bool)
 }
 
 /// How far a copy is that takes a while.
@@ -60,6 +83,7 @@ public struct LastLook: View {
   private let aim: Aim
   private let progress: LookProgress?
   private let lines: Int
+  private let name: LookName?
   private let problem: Words.Saying?
   private let isSaving: Bool
   private let folder: String?
@@ -70,6 +94,8 @@ public struct LastLook: View {
   private let onSaveInFolder: () -> Void
   private let onPrint: () -> Void
   private let onRetry: () -> Void
+  private let onName: (String) -> Void
+  private let onShow: () -> Void
   private let onClose: () -> Void
 
   @Themed private var theme
@@ -79,6 +105,7 @@ public struct LastLook: View {
   ///   - paperTop: Where the paper beside it starts, from its own top.
   ///   - progress: Nil until it has taken long enough to say so.
   ///   - lines: How many rows the finished list will have, so that nothing moves under the pointer.
+  ///   - name: Nil if there is nothing to say about what the copy is called.
   ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
   ///   - isSaving: The copy is being written into a file, and can't go another way until that is done.
   ///   - above: If it stands alone, as the margin does where it has no room beside the paper, how much further up it
@@ -90,14 +117,18 @@ public struct LastLook: View {
   ///   - onSave: Ask for a name and a place.
   ///   - onSaveInFolder: Save it in the folder at once.
   ///   - onRetry: Make the copy again, after it failed.
+  ///   - onName: The copy gets another name.
+  ///   - onShow: Go to the page because of which there is no copy.
   ///   - onClose: Back to the page, also with Escape.
   public init(
     margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, above: CGFloat? = nil, state: LookState, aim: Aim = .send,
-    progress: LookProgress? = nil, lines: Int = 6, problem: Words.Saying? = nil, isSaving: Bool = false,
+    progress: LookProgress? = nil, lines: Int = 6, name: LookName? = nil, problem: Words.Saying? = nil,
+    isSaving: Bool = false,
     folder: String? = nil, asksEachTime: Bool = false, onAskFolder: @escaping () -> Void = {},
     onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
     onSaveInFolder: @escaping () -> Void = {}, onPrint: @escaping () -> Void = {},
-    onRetry: @escaping () -> Void, onClose: @escaping () -> Void
+    onRetry: @escaping () -> Void, onName: @escaping (String) -> Void = { _ in }, onShow: @escaping () -> Void = {},
+    onClose: @escaping () -> Void
   ) {
     self.margin = margin
     self.paperTop = paperTop
@@ -106,6 +137,7 @@ public struct LastLook: View {
     self.aim = aim
     self.progress = progress
     self.lines = lines
+    self.name = name
     self.problem = problem
     self.isSaving = isSaving
     self.onSend = onSend
@@ -116,6 +148,8 @@ public struct LastLook: View {
     self.onSaveInFolder = onSaveInFolder
     self.onPrint = onPrint
     self.onRetry = onRetry
+    self.onName = onName
+    self.onShow = onShow
     self.onClose = onClose
   }
 
@@ -174,7 +208,7 @@ public struct LastLook: View {
     return switch state {
     case .working: progress.map(words.progress) ?? words.working
     case .ready: words.ready
-    case .attention(_, let message, _), .failed(let message, _): message
+    case .attention(_, let message, _), .failed(let message, _, _): message
     }
   }
 
@@ -183,6 +217,8 @@ public struct LastLook: View {
       theme.margin.hairline.color.frame(height: 1)
       switch state {
       case .ready(let rows), .attention(let rows, _, _):
+        // It asks for something, so it is in sight in the smallest window too. The other rows only say what is so.
+        if let name { NameLine(name: name, onName: onName, onEscape: onClose) }
         ForEach(rows) { LookLine(row: $0) }
       case .working:
         ForEach(0..<lines, id: \.self) { PendingLine(index: $0) }
@@ -202,12 +238,14 @@ public struct LastLook: View {
       case .attention(_, _, let canSend):
         goBack(isMain: true)
         if canSend { ways(hasMain: false).disabled(isSaving) }
-      case .failed(_, let canRetry):
+      case .failed(_, let canRetry, let hasPlace):
         HStack(spacing: 8) {
           if canRetry {
             MarginButton(words.tryAgain, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onRetry)
+          } else if hasPlace {
+            MarginButton(words.show, kind: .deep, size: .large, key: .main, fillsWidth: true, action: onShow)
           }
-          goBack(isMain: !canRetry)
+          goBack(isMain: !canRetry && !hasPlace)
         }
       }
     }
@@ -372,11 +410,72 @@ private struct LookButton: View {
   }
 }
 
+/// What the document is called says something that is blacked out, so the copy is called something else, and one can say
+/// what.
+private struct NameLine: View {
+  let name: LookName
+  let onName: (String) -> Void
+  let onEscape: () -> Void
+  @Themed private var theme
+  @FocusState private var isFocused: Bool
+
+  var body: some View {
+    let words = Words.current.look
+    let isClean = name.stillSays.isEmpty
+    VStack(alignment: .leading, spacing: 8) {
+      Text(isClean ? words.nameSays(name.says) : words.nameStillSays(name.stillSays))
+        .font(theme.font(isClean ? .body : .flaggedValue))
+        .foregroundStyle((isClean ? theme.margin.soft : theme.margin.rust).color)
+        .lineSpacing(2)
+        .fixedSize(horizontal: false, vertical: true)
+        .contentTransition(.opacity)
+      MarginField(
+        name: words.nameOfCopy, text: Binding(get: { name.text }, set: { onName($0) }), hint: name.proposed,
+        ending: ".pdf",
+        onSubmit: { isFocused = false }, onEscape: onEscape
+      )
+      .focused($isFocused)
+    }
+    .padding(.vertical, 12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
+    .padding(.bottom, 1)
+    .animation(theme.animation(.hover), value: isClean)
+    .accessibilityElement(children: .contain)
+    .onChange(of: name.stillSays) { _, says in
+      if !says.isEmpty { AccessibilityNotification.Announcement(words.nameStillSays(says)).post() }
+    }
+  }
+}
+
 private struct LookLine: View {
   let row: LookRow
   @Themed private var theme
 
   var body: some View {
+    Group { if row.value.isEmpty { sentence } else { pair } }
+      .padding(.vertical, 10)
+      .frame(minHeight: theme.line(38))
+      .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
+      .padding(.bottom, 1)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(
+        ([row.label, row.value].filter { !$0.isEmpty } + (row.needsLook ? [Words.current.look.needsLook] : []))
+          .joined(separator: ", ")
+      )
+      .accessibilityAddTraits(.isStaticText)
+  }
+
+  private var sentence: some View {
+    Text(row.label)
+      .font(theme.font(row.needsLook ? .flaggedValue : .body))
+      .foregroundStyle((row.needsLook ? theme.margin.rust : theme.margin.soft).color)
+      .lineSpacing(2)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var pair: some View {
     HStack(alignment: .firstTextBaseline, spacing: 18) {
       Text(row.label)
         .font(theme.font(.body))
@@ -389,15 +488,6 @@ private struct LookLine: View {
         .multilineTextAlignment(.trailing)
         .fixedSize(horizontal: false, vertical: true)
     }
-    .padding(.vertical, 10)
-    .frame(minHeight: theme.line(38))
-    .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
-    .padding(.bottom, 1)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(
-      ([row.label, row.value] + (row.needsLook ? [Words.current.look.needsLook] : [])).joined(separator: ", ")
-    )
-    .accessibilityAddTraits(.isStaticText)
   }
 }
 

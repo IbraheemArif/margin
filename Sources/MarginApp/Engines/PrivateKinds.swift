@@ -408,35 +408,18 @@ struct PrivateKinds {
       let parts = name.split(separator: " ").map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter {
         !$0.isEmpty
       }
-      var areOrdinary = true
-      for part in parts { if await !EverydayWords.contain(part) { areOrdinary = false } }
+      let text = parts.joined(separator: " ")
       // *Animal Clinic* begins with capitals too.
-      guard certain.contains(name) || !areOrdinary, parts.count < 5 else { continue }
-      names.append(Known(kind: .name, text: parts.joined(separator: " ")))
+      let isName = await Telling.isName(text)
+      guard certain.contains(name) || isName, parts.count < 5 else { continue }
+      names.append(Known(kind: .name, text: text))
       guard parts.count > 1 else { continue }
-      // The family name by itself is the same person.
-      if let last = parts.last, last.count > 3, await !EverydayWords.contain(last) {
+      // The family name by itself is the same person, if it isn't a word that everybody uses.
+      if let last = parts.last, last.count > 3, await !Telling.isEveryday(last, isWrittenLarge: true) {
         names.append(Known(kind: .name, text: last))
       }
     }
     return names
-  }
-
-  /// Whether a word is in the dictionary also when it is written small, so that it alone is nobody's name.
-  @MainActor private enum EverydayWords {
-    private static var known: [String: Bool] = [:]
-
-    static func contain(_ word: String) -> Bool {
-      let word = word.lowercased()
-      if let isKnown = known[word] { return isKnown }
-      let isOne = ["en", "en_GB"].contains { language in
-        NSSpellChecker.shared.checkSpelling(
-          of: word, startingAt: 0, language: language, wrap: false, inSpellDocumentWithTag: 0, wordCount: nil
-        ).location == NSNotFound
-      }
-      known[word] = isOne
-      return isOne
-    }
   }
 
   private static let titledName = finder(

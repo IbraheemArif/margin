@@ -18,7 +18,7 @@ It is early software written by one person, and nobody independent has reviewed 
 
 **What you put in is made anew.** A photo opened or added as a page is kept as pixels. What the camera wrote into it, such as where it was taken, is not.
 
-**Nothing goes out unseen.** Every copy is opened again and read before it can be sent, saved, printed or dragged out of the window, and one that isn't what you asked for can't be. In the code only a copy that has passed can be handed to the parts that write files and print, so this can't be forgotten in a new place.
+**Nothing goes out unseen.** Every copy is opened again and read before it can be sent, saved, printed or dragged out of the window, and one that isn't what you asked for can't be. In the code only a copy that has passed can be handed to the parts that write files and print, and none can be made without saying what is hidden in the whole document, so neither can be forgotten in a new place.
 
 **Hostile files have little to reach.** A PDF may be made to attack whoever opens it. The app doesn't follow links or run scripts in a PDF, and the sandbox limits what a successful attack could get at.
 
@@ -35,7 +35,11 @@ A copy with something blacked out has none of these problems. If they matter to 
 In every copy:
 
 - The size of a black box can hint at what was under it.
-- The same thing may be written somewhere else in the document. The app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. Whether it may stay there is for you to decide. In a picture or a scan your Mac has to read the words first, and it may miss some.
+- The same thing may be written somewhere else in the document. The app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. That counts for print and for what you typed here, and wherever the black is: on another page, on one you left out, or on a part you cropped off. Whether it may stay there is for you to decide. In a picture or a scan your Mac has to read the words first, and it may miss some. If it can't read a page at all, the last look says which one.
+- The same person or thing may be written in another way: *Ms Ellis* where you covered *Nora Ellis*, *June 9, 1994* where you covered *9 June 1994*, or only the end of a number. The app doesn't look for those.
+- On a page with printed words, words that are only in a picture, such as a logo or a photo of a card, are read only if the copy is one of pictures. A page by itself with nothing blacked out on it isn't, and there nobody looks into its pictures.
+- Labels, such as *Address*, are left alone. To tell a label from a name like *Grace Young*, the app goes by capitals and by a list of the words that forms and letters use, and asks if it isn't sure. A name of everyday words written without capitals, in the middle of a line, is not told from the words around it. Nor is a family name that forms use as a word, such as *Church* or *Page*, if it was blacked out all by itself.
+- The name of the file goes along. If it says something you blacked out, the last look says so and proposes a name without it. What you then type is up to you.
 - The file says when it was exported and with which version of macOS.
 - The original still has everything. Send the copy.
 
@@ -43,9 +47,9 @@ In every copy:
 
 Before a copy goes out, the app reads it back and compares what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong you see what it was, and nothing is sent, saved or printed.
 
-Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they can plainly be seen in the copy, also if nobody had found them there before, or where your own signature says them, and only if no black touches them. It names every page where they are. Anywhere else they still stop the copy: under a black area, where nothing can be seen, or in the details of the file. They also stop it if the black missed the words it was meant for. Words of three letters or fewer are found everywhere, so it doesn't say where else those can be read.
+Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they can plainly be seen in the copy, also if nobody had found them there before, or where your own signature says them, and only if no black touches them. It names every page where they are, and every page that it couldn't read. Anywhere else they still stop the copy: under a black area, where nothing can be seen, or in the details of the file. They also stop it if the black missed the words it was meant for. Words of three letters or fewer are found everywhere, so it doesn't say where else those can be read. A name, a date and a number are looked for as they were covered: with *Nora Ellis* blacked out, it doesn't tell you about *Ms Ellis*, *Ellis, Nora* or *n.ellis@…* elsewhere, with *9 June 1994* not about *June 9, 1994*, and with *555-010-4728* not about *010-4728*. Look for those yourself. If it stops a copy it says on which page, and not which words: people send pictures of such a message.
 
-This is also so for words whose black area was cut off with a part of the page. A page that is dragged out of the window has nobody to ask, so there such words always stop it. If you split a document into files, what is blacked out anywhere in it is looked for in every one of them. If one still says it, no file is written before you have decided.
+This is also so for words whose black area was cut off with a part of the page, or lies on a page that isn't in the copy. If you split a document into files, what is blacked out anywhere in it is looked for in every one of them. If one still says it, no file is written before you have decided. A page that is dragged out of the window can't be asked about in the middle of the drag. If it says something that is blacked out anywhere in the document, no file is written, and a message leads you to the last look for it. A page that you deleted from the document has no say in any of this.
 
 It is a second pair of eyes and not a proof. These things it can't notice:
 
@@ -75,21 +79,21 @@ Which folder it is stands in the app's settings on this Mac, which aren't encryp
 
 ## On paper
 
-What is printed is a copy that passed the last look. The app makes it in memory and hands it to macOS, which keeps the pages and the name of the document until they are printed, and the name for longer, in the list of print jobs. Other people can see that list on a shared printer.
+What is printed is a copy that passed the last look. The app makes it in memory and hands it to macOS, which keeps the pages and the name of the document until they are printed, and the name for longer, in the list of print jobs. Other people can see that list on a shared printer. What you blacked out is taken out of that name.
 
 The print panel belongs to macOS. It can save a PDF by itself, and what it saves is the same copy. But it doesn't know which file is your original, so if you give it that name and agree, it replaces it.
 
 ## Words and marks you copy
 
-What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices, also if you copy it while you type, from the find field or from your details in the settings. Words under a black area are never selected or copied, and a black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
+What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices, also if you copy it while you type, from the find field or from your details in the settings. Words under a black area are never selected or copied, also not with your notes: a highlight quotes *[blacked out]* there. A black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
 
 **Look Up** and **Services** in the menus hand the words you selected to macOS or to another app. That only happens when you choose them. Look Up is part of macOS, and may ask Apple about the words over the internet, depending on your settings.
 
-**Report a Problem** and **Source code** open a page in your browser. The app sends nothing along.
+**Report a Problem**, **Report a Security Problem**, **Look for a Newer Version** and **Source code** open a page in your browser. The app sends nothing along. It has no network and can't tell you that there is a newer version, so look now and then.
 
 ## Your work
 
-Your marks, answers and signature, the words you blacked out, and the files and photos you added are as private as the document itself. The app keeps them so that they are still there the next time, with the place where you were reading, and a small picture of the first page for the list of recent documents. All of it is encrypted, with a key in your Mac's Keychain, in the app's own part of your Mac. The names of your files are encrypted too. [docs/storage/PROTECTION.md](docs/storage/PROTECTION.md) says exactly what is protected, what someone can still see from outside, and what deleting can promise.
+Your marks, answers and signature, the words you blacked out, and the files and photos you added are as private as the document itself. The app keeps them so that they are still there the next time, with the place where you were reading, and a small picture of the first page for the list of recent documents. All of it is encrypted, with a key in your Mac's Keychain, in the app's own part of your Mac. The words of a watermark and of page numbers are kept in the same way, with the document they are on. The app's settings, which aren't encrypted, only hold how they looked and where they stood. The names of your files are encrypted too. [docs/storage/PROTECTION.md](docs/storage/PROTECTION.md) says exactly what is protected, what someone can still see from outside, and what deleting can promise.
 
 Two people's copies of one blank form hold the same bytes. So when you open a PDF that is like one you worked on, and the app can't prove that it is the same file, it asks, and shows nothing of the earlier work before you answer but when you worked on it and, if there is more than one, the names of the files.
 
@@ -129,6 +133,6 @@ The tests build PDFs with a marker in every place a PDF can keep something, expo
 
 ## Telling me about a problem
 
-Please don't open a public issue. Use **Report a vulnerability** on this repository's **Security** tab, which only I can see. Something left behind in an exported file is the most important kind. Don't attach a real private document: a made-up one, or steps for the sample, is better.
+Please don't open a public issue. Use **Report a vulnerability** on this repository's **Security** tab, which only I can see. *Report a Security Problem* in the app's Help menu goes there. Something left behind in an exported file is the most important kind. Don't attach a real private document: a made-up one, or steps for the sample, is better.
 
 I do this in my own time and will answer as soon as I can. Only the latest version gets fixes.

@@ -271,8 +271,8 @@ extension WindowTests {
       #expect(desk.marks().count == 1 && mark.ink == .yellow && words.areas.count == 2)
       let text = try #require(desk.model.texts.text(on: desk.pages[0]))
       let letters = try #require(text.letters(under: words))
-      #expect(text.text(of: letters) == "Nora Ellis, who will live there and look after")
-      #expect(words.areas == text.areas(of: letters), "as high as the lines, and no higher")
+      #expect(text.text(of: letters, except: []) == "Nora Ellis, who will live there and look after")
+      #expect(words.areas == text.areas(of: letters, except: []), "as high as the lines, and no higher")
 
       // Its end goes on to another word, and back over a whole line.
       desk.hand.press(.escape)
@@ -379,7 +379,7 @@ extension WindowTests {
       let text = try #require(desk.model.texts.text(on: desk.pages[0]))
       @MainActor func words() -> [String] {
         desk.marks().compactMap(\.highlight).compactMap(text.letters(under:)).map {
-          text.text(of: $0)
+          text.text(of: $0, except: [])
         }
       }
       @MainActor func mark(_ from: CGFloat, _ to: CGFloat) {
@@ -435,7 +435,7 @@ extension WindowTests {
       let text = try #require(desk.model.texts.text(on: desk.pages[0]))
       @MainActor func words() -> String? {
         guard case .highlight(let words) = desk.marks().last?.kind else { return nil }
-        return text.letters(under: words).map { text.text(of: $0) }
+        return text.letters(under: words).map { text.text(of: $0, except: []) }
       }
       let place = desk.hand.onPage(0, 190, 526)
       desk.hand.mouse(.leftMouseDown, place)

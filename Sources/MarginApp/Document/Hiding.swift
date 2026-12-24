@@ -177,8 +177,9 @@ extension DocumentModel {
         for (index, area) in place.areas.enumerated() {
           // Each has its own note, and is looked for by itself wherever else it may be written.
           let text = place.text(inArea: index)
-          // What was typed has a frame of its own, and print needs some room for the tails of its letters.
-          let cover = place.mark == nil ? Cover.over(area, text: text) : Cover(area: area, text: text)
+          // What was typed has a frame of its own, and is known from itself. Print needs some room for the tails of its
+          // letters.
+          let cover = place.mark == nil ? Cover.over(area, text: text) : Cover(area: area)
           try packet.add(
             .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
         }

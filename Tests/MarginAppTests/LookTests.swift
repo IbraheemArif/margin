@@ -234,7 +234,7 @@ extension WindowTests {
       hand.press(.escape)
       #expect(model.packet.pages[0].marks.count == 2 && model.packet.pages[0].marks[0].cover?.paper != nil)
       copy = try Export.data(for: model.packet.pages, searchableWith: VisionReader())
-      _ = try CheckedCopy.make(of: model.packet.pages)
+      _ = try CheckedCopy.make(of: model.packet.pages, hidden: .now(in: model.packet))
 
       // Two lines stay two lines, as far from each other as before.
       hand.drag(from: hand.onPage(0, 90, 792 - 544), to: hand.onPage(0, 180, 792 - 524))

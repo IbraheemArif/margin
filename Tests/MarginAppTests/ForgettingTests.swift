@@ -317,13 +317,14 @@ extension WindowTests {
   func handedOverAndForgotten() async throws {
     try await Shelf.work { shelf in
       let sitting = shelf.sit()
-      let copy = try CheckedCopy.make(of: Packet(try SourceFile(opening: shelf.files.form)).pages)
+      let packet = Packet(try SourceFile(opening: shelf.files.form))
+      let copy = try CheckedCopy.make(of: packet.pages, hidden: .now(in: packet))
       @MainActor func handOver(_ file: URL) throws -> (hand: Hand, copy: URL, document: DocumentID) {
         let hand = sitting.window()
         hand.open(file)
         sitting.drawBox(on: hand)
         #expect(hand.wait { hand.model.saver.standing == .kept })
-        let place = try hand.model.outbox.file(for: copy, named: "Copy")
+        let place = try hand.model.outbox.file(for: copy, named: copy.hidden.name("Copy"))
         hand.model.outbox.delete(place, after: Outbox.patience)
         return (hand, place, try #require(hand.model.saver.document))
       }

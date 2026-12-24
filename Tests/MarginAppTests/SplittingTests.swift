@@ -84,31 +84,40 @@ extension WindowTests {
     }
   }
 
-  @Test("A page that says somewhere else what is black on it can't be dragged out")
-  func draggingOutStopsForWordsElsewhere() async throws {
+  /// A security check of 20 December 2026 said that *splitting, or dragging a page out, doesn't warn when something
+  /// blacked out can still be read somewhere else*. Only the half about the dragged page itself was repaired then, and a
+  /// test whose name promised more passed.
+  @Test(
+    "A page isn't written if it says what is black anywhere in the document",
+    arguments: ["on itself", "on another page"])
+  func draggedPageSaysWhatIsBlackAnywhere(_ black: String) async throws {
     let files = try SampleFiles()
     defer { files.delete() }
-    var packet = Packet(try SourceFile(opening: files.statement))
-    let page = packet.pages[0]
-    let number = try #require(
-      try await PDFKitReader().places(sameAs: "4471 0092 8835", in: [page]).first?.areas.first)
-    try packet.add(.blackout(Cover.over(number, text: nil).area, text: "4471 0092 8835"), to: page.id)
-    let place = files.folder.appending(path: "Page.pdf")
-    try await PagePromise.write(packet.pages[0], number: 4, to: place) { _ in }
-    try FileManager.default.removeItem(at: place)
-
-    try packet.add(.text("Ours: 4471-0092-8835", at: CGPoint(x: 330, y: 680), on: page, size: 15), to: page.id)
-    var said: (any Error)?
-    await #expect(throws: CopyMismatch.self) {
-      try await PagePromise.write(packet.pages[0], number: 4, to: place) { said = $0 }
+    var packet = Packet(try SourceFile(opening: files.agreement))
+    try packet.append(try SourceFile(opening: files.statement))
+    let (dragged, other) = (try #require(packet.pages.last), packet.pages[0])
+    let number = "4471 0092 8835"
+    let printed = try #require(
+      try await PDFKitReader().places(sameAs: number, in: [dragged]).first?.areas.first)
+    func write() async -> PagePromise.Outcome {
+      let page = packet.pages[packet.pages.count - 1]
+      let order = PagePromise.Order(
+        page: page, number: 4, packet: packet, told: [], name: .plain("Page"), reader: PDFKitReader())
+      return await PagePromise.write(order, to: place)
     }
-    #expect(
-      said?.localizedDescription == "“4471 0092 8835” is blacked out, but it is still in the text of page 4. "
-        + "Cover it there too, or leave that page out.")
+    let place = files.folder.appending(path: "Page.pdf")
+    if black == "on itself" {
+      try packet.add(.blackout(Cover.over(printed, text: nil).area, text: number), to: dragged.id)
+      guard case .written = await write() else { return #expect(Bool(false), "it says it nowhere else") }
+      try FileManager.default.removeItem(at: place)
+      try packet.add(
+        .text("Ours: 4471-0092-8835", at: CGPoint(x: 330, y: 680), on: dragged, size: 15), to: dragged.id)
+    } else {
+      // The page itself has nothing black on it, and its copy would be one with real text.
+      try packet.add(.blackout(CGRect(x: 60, y: 60, width: 80, height: 20), text: number), to: other.id)
+    }
+    guard case .stillSays = await write() else { return #expect(Bool(false), "it was let through") }
     #expect(!FileManager.default.fileExists(atPath: place.path))
-    // Nor does anybody get such a copy who didn't look for the words beforehand, and so can't be asking.
-    #expect(throws: CopyMismatch.self) { try CheckedCopy.make(of: packet.pages) }
-    #expect(try CheckedCopy.make(of: packet.pages, places: []).report.alsoWritten.map(\.page) == [1])
   }
 
   @Test("A page that is saved by itself is looked through for what is black on the others")

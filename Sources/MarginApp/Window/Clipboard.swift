@@ -59,8 +59,9 @@ extension DocumentWindowController {
 
   @objc func cut(_ sender: Any?) {
     guard let model, !model.hasSelectedWords, !model.marksToCopy.isEmpty else { return }
+    let marks = model.marksToCopy.map(\.id)
     copy(sender)
-    model.delete(model.movableMarks)
+    model.delete(marks)
   }
 
   @objc func paste(_ sender: Any?) {
@@ -134,12 +135,12 @@ package final class Application: NSApplication {
 }
 
 extension DocumentModel {
-  /// The marks that are selected and can go to another page, without what was under black areas. It is
-  /// the words of this one.
+  /// The marks that are selected and can go to another page, without what is under black areas: every app can read the
+  /// clipboard. The black itself doesn't say what it covers there, and a text that lies under it stays where it is.
   var marksToCopy: [Mark] {
-    pickedMarks.map(\.mark).filter(\.canBeMoved).map { mark in
+    pickedMarks.filter { page, mark in mark.canBeMoved && !page.isCovered(mark) }.map { _, mark in
       guard let blackout = mark.blackout else { return mark }
-      return .blackout(blackout.area)
+      return Mark(.blackout(Blackout(blackout.area)), id: mark.id)
     }
   }
 

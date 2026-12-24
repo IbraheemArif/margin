@@ -35,7 +35,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var onAnswer: ((NSApplication.ModalResponse) -> Void)?
   var printing: Printing?
   /// Tools for developers take the copy here, so that no panel opens.
-  package var onPrint: ((CheckedCopy) -> Void)?
+  package var onPrint: ((CheckedCopy, CopyName) -> Void)?
   /// The same for panels that ask for a file.
   package var onPanel: ((NSSavePanel) -> Void)?
   /// What is chosen in such a panel. It isn't asked itself: one that wasn't shown names the person's own folders.
@@ -574,7 +574,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
 
   public func show(_ document: OpenedDocument) {
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
-    model.onPrint = { [weak self] in self?.showPrintPanel(for: $0) }
+    model.onPrint = { [weak self] in self?.showPrintPanel(for: $0, named: $1) }
     model.onOpenElsewhere = { [weak self] in self?.onOpenElsewhere($0) ?? false }
     model.onChoosePlace = { [weak self] in self?.chooseWhereToSaveSoon() }
     model.onReveal = { [weak self] file in
@@ -605,12 +605,12 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     onKept()
   }
 
-  private func showPrintPanel(for copy: CheckedCopy) {
-    guard let window, let model, !hasPanel else { return }
+  private func showPrintPanel(for copy: CheckedCopy, named name: CopyName) {
+    guard let window, !hasPanel else { return }
     let printing = Printing { [weak self] in self?.printing = nil }
     self.printing = printing
-    if let onPrint { return onPrint(copy) }
-    printing.run(copy, named: model.name, in: window)
+    if let onPrint { return onPrint(copy, name) }
+    printing.run(copy, named: name, in: window)
   }
 
   /// Goes back to the empty window.

@@ -316,6 +316,17 @@ final class DocumentStage: NSView {
     window.map { carrier.windowUnder(point) != $0.windowNumber } ?? false
   }
 
+  /// What hangs under the pointer: the page as it leaves, and never what is under its black.
+  static func picture(of page: Page, on sheet: CGImage, _ size: CGSize) -> NSImage {
+    NSImage(size: size, flipped: false) { area in
+      guard let context = NSGraphicsContext.current?.cgContext else { return false }
+      context.draw(sheet, in: area)
+      context.scaleBy(x: area.width / page.size.width, y: area.height / page.size.height)
+      page.drawMarks(in: context)
+      return true
+    }
+  }
+
   /// Hands pages to the Mac's own dragging, so that Finder and other apps can take them.
   ///
   /// - Parameter place: Where the pointer is, from the top left of the strip.
@@ -332,10 +343,9 @@ final class DocumentStage: NSView {
     model.unsay(DocumentModel.noCopy)
     guard !pages.isEmpty else { return false }
     let items = pages.map { page -> NSDraggingItem in
-      let number = (model.packet.index(of: page.id) ?? 0) + 1
-      let promise = PagePromise.provider(
-        for: page, number: number, named: Words.current.look.part(model.name, [number])
-      ) { [weak model] error in model?.saysNoCopy(error) }
+      let promise = PagePromise.provider(for: model.order(for: page)) { [weak model] outcome in
+        model?.say(outcome, of: page.id)
+      }
       let item = NSDraggingItem(pasteboardWriter: promise)
       let size = CGSize(
         width: model.pagesSize.thumb, height: model.pagesSize.thumb * page.size.height / page.size.width)
@@ -344,7 +354,7 @@ final class DocumentStage: NSView {
         CGRect(
           x: place.x - size.width / 2, y: place.y - size.height / 2, width: size.width,
           height: size.height),
-        contents: desk.pictures.sheet(of: page).map { NSImage(cgImage: $0, size: size) })
+        contents: desk.pictures.sheet(of: page).map { Self.picture(of: page, on: $0, size) })
       return item
     }
     let session = beginDraggingSession(with: items, event: event, source: self)

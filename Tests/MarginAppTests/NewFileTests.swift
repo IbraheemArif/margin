@@ -35,7 +35,7 @@ struct NewFileTests {
       try files.createSymbolicLink(
         at: folder.appending(path: "Lease 3.pdf"), withDestinationURL: folder.appending(path: "nowhere"))
       for expected in ["Lease 4.pdf", "Lease 5.pdf"] {
-        let file = try NewFile.write(Data(expected.utf8), named: "Lease", in: folder)
+        let file = try NewFile.write(Data(expected.utf8), named: .plain("Lease"), in: folder)
         #expect(file.lastPathComponent == expected && contents(folder, expected) == expected)
       }
       #expect(contents(folder, "LEASE.pdf") == "mine")
@@ -43,7 +43,7 @@ struct NewFileTests {
 
       // The same letter, written as one sign and as two.
       try Data("mine".utf8).write(to: folder.appending(path: "R\u{E9}sum\u{E9}.pdf"))
-      let file = try NewFile.write(Data("new".utf8), named: "RE\u{301}SUME\u{301}", in: folder)
+      let file = try NewFile.write(Data("new".utf8), named: .plain("RE\u{301}SUME\u{301}"), in: folder)
       #expect(file.lastPathComponent.hasSuffix(" 2.pdf") && contents(folder, "R\u{E9}sum\u{E9}.pdf") == "mine")
     }
   }
@@ -58,7 +58,7 @@ struct NewFileTests {
           let words = "copy \(number)"
           group.addTask {
             if number % 4 == 0 { return (Self.another(words, in: folder), words) }
-            return (try NewFile.write(Data(words.utf8), named: "Lease", in: folder, naming: naming), words)
+            return (try NewFile.write(Data(words.utf8), named: .plain("Lease"), in: folder, naming: naming), words)
           }
         }
         for try await one in group { written.append((one.0, one.1)) }
@@ -80,7 +80,7 @@ struct NewFileTests {
         String(repeating: "Long ", count: 90), String(repeating: "e\u{301}", count: 300),
       ] {
         for _ in 0..<2 {
-          let file = try NewFile.write(Data(name.utf8), named: name, in: folder)
+          let file = try NewFile.write(Data(name.utf8), named: .plain(name), in: folder)
           #expect(file.deletingLastPathComponent().path == folder.path && !file.lastPathComponent.hasPrefix("."))
           #expect(file.pathExtension == "pdf" && contents(folder, file.lastPathComponent) == name)
         }
@@ -94,7 +94,7 @@ struct NewFileTests {
     try await inFolder { folder in
       try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
       let error = #expect(throws: CocoaError.self) {
-        try NewFile.write(Data("new".utf8), named: "Lease", in: folder)
+        try NewFile.write(Data("new".utf8), named: .plain("Lease"), in: folder)
       }
       #expect(error?.code == .fileWriteNoPermission)
       #expect(error?.localizedDescription.contains("Lease.pdf") == true, "\(error?.localizedDescription ?? "")")
@@ -106,7 +106,7 @@ struct NewFileTests {
   func stopped(problem: Int32) async throws {
     try await inFolder { folder in
       #expect(throws: CocoaError.self) {
-        try NewFile.write(Data("new".utf8), named: "Lease", in: folder) { _, _ in problem }
+        try NewFile.write(Data("new".utf8), named: .plain("Lease"), in: folder) { _, _ in problem }
       }
       let left = try names(in: folder)
       #expect(left.isEmpty)
@@ -127,7 +127,7 @@ struct NewFileTests {
       try put(running, .now)
       try put(".margin-notes", old)
       try put("Mine.pdf", old)
-      _ = try NewFile.write(Data("new".utf8), named: "Lease", in: folder)
+      _ = try NewFile.write(Data("new".utf8), named: .plain("Lease"), in: folder)
       #expect(try names(in: folder) == [running, ".margin-notes", "Lease.pdf", "Mine.pdf"].sorted())
     }
   }

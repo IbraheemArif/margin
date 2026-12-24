@@ -110,7 +110,7 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | With a password, also one that only allows printing | Asks for it |
 | Only printing allowed, without a password to open it | Refused: *Whoever made this PDF doesn't allow it to be changed or copied* |
 | A drawing that draws itself, operators that don't exist, a stream that claims to be compressed, a font that is missing | Open in about 0.1 s, draw what can be drawn, and copy |
-| A picture that can't be read | Opens and draws. The copy is refused after 16 s: *The copy of page 1 doesn't look like the page. Hold that page back, and the others can go.* |
+| A picture that can't be read | Opens and draws. The copy is refused after 16 s: *The copy of page 1 doesn't look like the page. Leave that page out, and the others can go.* |
 | Right to left, Chinese, Japanese, emoji, ligatures, a word of 1,000 letters, text turned at angles | Open and copy. The last look says that there are words on it that nobody can see |
 | One page of 5 by 5 metres | Opens, sharp in 10 ms, an ordinary copy in 1.5 s |
 | Pages from 1 by 1 point to 14,400 by 72, turned by the file | Open and copy |
@@ -125,6 +125,6 @@ The 5,000 pages and everything under them come from one run on the finished bran
 - **Opening a long piece of work held the window for 1.2 s** with 54,500 marks, and a copy of 20 pages with something blacked out held it for 1.2 s in a document of 5,000 pages. Where was not looked into.
 - **Pick pages** held the window for 305 ms with 5,000 pages, while the grid of all of them was made.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
-- **A picture that can't be read** stops a copy of its page. That is safe, but the person can only hold the page back.
+- **A picture that can't be read** stops a copy of its page. That is safe, but the person can only leave the page out.
 - **Memory after closing.** After a long document was closed the process held up to a few hundred MB more than before it was opened, although nothing of the document was left, and opening and closing it again didn't add to it.
 - **A frame of 0.5 to 2 s** came now and then while gliding past a page of 72 by 14,400 points with the small pages open, and not without them. It could not be told apart from the other work on the Mac, and needs a run on a quiet Mac with Instruments.

@@ -33,17 +33,20 @@ public struct PDFKitReader: PageReading {
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
     let printed =
-      file.withLentPage(index) { lent -> [PageWord] in
+      file.withLentPage(index) { lent -> [PageWord]? in
         let content = lent.page
         let text = (content.string ?? "") as NSString
         var words: [PageWord] = []
         var starts: [Int] = []
         var last: CGRect?
         var line = 0
-        for range in Self.words(in: text) {
+        let ranges = Self.words(in: text)
+        var isPlaced = ranges.isEmpty
+        for range in ranges {
           guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else {
             continue
           }
+          isPlaced = true
           guard page.shows(box.applying(place)) else { continue }
           // Measured before the page is turned, because lines run across it there.
           if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX {
@@ -57,8 +60,10 @@ public struct PDFKitReader: PageReading {
         for (index, start) in starts.enumerated() {
           words[index].style = styles.style(at: start, height: words[index].area.height)
         }
-        return words
-      } ?? []
+        // There are words, and nobody can say where a single one of them stands.
+        return isPlaced ? words : nil
+      } ?? nil
+    guard let printed else { throw PageNotRead() }
     return printed + FieldWords.on(page)
   }
 
@@ -153,11 +158,16 @@ public struct PDFKitReader: PageReading {
       }
       found += here ?? []
       found += FieldWords.on(page).places(on: page.id) { Self.ranges(of: wanted, in: $0) }
-      // What was written here is on the page as well.
-      found += page.marks.compactMap { mark in
-        let said = mark.answer?.value ?? mark.note?.text
-        guard let said, !Self.ranges(of: wanted, in: said).isEmpty else { return nil }
-        return FoundPlace(page: page.id, areas: [mark.frame], text: said)
+      // What was written here is on the page as well. It is measured by its letters: a blank is wider than its answer,
+      // and black over the answer would look as if some of it could still be read.
+      for (mark, typed) in page.typed {
+        found += typed.map { PageWord($0.text, in: $0.area, line: 0) }.places(on: page.id) {
+          Self.ranges(of: wanted, in: $0)
+        }.map { place in
+          var place = place
+          place.mark = mark
+          return place
+        }
       }
     }
     return found

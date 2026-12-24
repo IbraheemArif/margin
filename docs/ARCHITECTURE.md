@@ -35,7 +35,7 @@ A `Mark` has an identity that never changes and a kind: pen, highlighter, highli
 - A `TextNote` is as wide as its words, up to the edge of the paper, until someone gives it a width. `followsWords` says which of the two it is, and `Mark.whole(on:)` sets its lines anew wherever it is put. It is found by its lines and not by its frame.
 - An `Answer` is a value, the places of its letters and the blank it belongs to. The core doesn't look for blanks. Letters are measured with `Lettering.font`.
 - A `Signature` is made of lines with a varying width and has no size until it is put on a line.
-- A `Blackout` says what was under it and why, if someone told it. The core never guesses either. The app looks again whenever one was moved or resized.
+- A `Blackout` says what is printed under it and why it is there, if someone told it. The core never guesses either. The app looks again whenever one was moved or resized. What was typed under it isn't written down: `Page.words(under:)` says both as they are at that moment.
 
 When a page is turned its marks turn with it, words and signatures included.
 
@@ -45,17 +45,31 @@ They aren't marks. `Packet.labels` holds one `PageNumbers` and one `Watermark`, 
 
 `Page.drawn` is the watermark, the number and then the marks, and everything that draws a page draws that, the copies too. So the number is real text in an ordinary copy, in its font, and in a copy of pictures it lies under every black area and nothing of it, its white ground neither, shows through. `Page.marks` doesn't have them: nothing selects, moves, lists or keeps them like a mark. `Page.label(at:)` says whether a click was on one.
 
-While somebody chooses, `Packet.trial` is shown in the place of `labels`. It is no step and is never kept, and whoever makes a copy takes it away first. In the app `DocumentModel.labels` is what the panel in the margin shows, a `LabelChoices`, and `PageLabels.swift` turns it into the value of the core and back. What was chosen last is kept among the settings.
+While somebody chooses, `Packet.trial` is shown in the place of `labels`. It is no step and is never kept, and whoever makes a copy takes it away first. In the app `DocumentModel.labels` is what the panel in the margin shows, a `LabelChoices`, and `PageLabels.swift` turns it into the value of the core and back. How it looked and where it stood last is kept among the settings, as a `LookOfLabels`, which has no place for the words.
 
 ### Words on a page
 
-`PrintedText` is made from the words and lines that someone read on a page. It adds where each letter is, from the file if it has letters and from their usual widths if it is a scan, and which lines belong to a paragraph. `LetterPlaces` holds those places, for printed words as for typed ones. Selecting, copying, the highlighter and its handles all ask `PrintedText`, and it leaves out words under a black area whenever it is asked, so nobody has to remember that.
+`PrintedText` is made from the words and lines that someone read on a page. It adds where each letter is, from the file if it has letters and from their usual widths if it is a scan, and which lines belong to a paragraph. `LetterPlaces` holds those places, for printed words as for typed ones. Selecting, copying, the highlighter and its handles all ask `PrintedText`. Whoever asks says what is black on the page, and gets the words without what lies under it. There is no default for that, so it can't be left out by mistake. What a highlight quotes goes by the same areas, in `DocumentModel.quote`, and says *[blacked out]* there.
 
 ### Leaving out
 
 A page that was taken out stays in its place in the list, but isn't sent. So it goes back beside its neighbours, however they were moved meanwhile. `Packet.pages` are the ones that go, and `Packet.pagesInOrder` are all of them. `Packet.heldBack` lists those that don't go and all black areas, and `putBack` returns either. Nothing can be removed for good, because the original always has it.
 
-A page that was cropped keeps the marks on what was cut off. `Page.everyMark` has all marks in their order, and is what is turned, moved, undone and kept. `Page.marks` are those that touch what is left of the page, and everything that draws, lists, counts or exports uses only them. `Page.cutOff` are the others. The words under black ones are still among `LastLook.heldWords`.
+A page that was cropped keeps the marks on what was cut off. `Page.everyMark` has all marks in their order, and is what is turned, moved, undone and kept. `Page.marks` are those that touch what is left of the page, and everything that draws, lists, counts or exports uses only them. `Page.cutOff` are the others. The words under black ones still count as hidden.
+
+### What is hidden
+
+`Hidden` is the one value that says what is hidden in a document: the words under every black area, printed or typed, also on pages that are left out and on what was cropped off; which of them give something away; where the pages that leave say them; and which pages nobody could read. Only a page that was deleted has no say.
+
+- **Who makes it.** Only a whole `Packet` gives one, so nobody can ask about the pages that leave and forget the others. The app fills it in `PageReading.hidden(in:leaving:told:)`: it reads the pages with black on them that nobody has read, has `Telling` sort the words, and looks through the pages that leave.
+- **Who needs it.** `CheckedCopy.make`, `LastLook.Request` and, through `CopyName`, everything that writes a file or prints. None of them has a default for it. A new way out can't be written without one, and `WayOut` in the tests is the table that it belongs into.
+- **When it is made.** Each time something is about to leave, and never kept for later. `isStill(in:)` says whether one from before is still right: a copy in the last look, *Try again* and *Split anyway* ask it.
+- **What it costs.** Nothing while nothing is black. Otherwise one look at every black area, and the words of the pages that leave.
+- **If a step is forgotten** it says too much and never too little. A word nobody has sorted tells something, and a page nobody has looked through is named.
+
+`Telling` decides what gives something away: numbers, words that no dictionary has, and names. Names of everyday words, such as *Grace Young*, look like labels, such as *Bank Account*. So several words with capitals that stand together are a name, unless `LabelWords` knows them from forms, letters and contracts. A single one is a name if `EverydayNames` has it, some 600 first names that are in a dictionary too, or if a sentence writes it with a capital. Black often covers more than a name: a label, a title, an *’s*, a second name after a slash. So the name by itself is always among what is looked for. It goes by the words alone, and never by which pages are in memory. In doubt it asks. *Find private* goes by the same rule.
+
+That a page couldn't be read is an error, `PageNotRead`, and never an empty list of words. Nobody on the way to a copy turns it into one.
 
 ### Undo
 
@@ -140,11 +154,11 @@ What can go wrong is a `Notice` with words from `MarginUI`. One about the docume
 
 ### Sending
 
-`CheckedCopy` can only be made by making a copy and passing `LastLook`. `Outbox`, saving, `Printing` and dragging a page out take nothing else. `VisionReader` is the `WordReader` that macOS brings along.
+`CheckedCopy` can only be made by making a copy and passing `LastLook`, and it needs what is `Hidden` in the document. `Outbox`, saving, `Printing` and dragging a page out take nothing else, and a `CopyName` to go with it, which only `Hidden` can make. If the name of the document says something that is blacked out, the last look says so and proposes one without it. `VisionReader` is the `WordReader` that macOS brings along.
 
 `FinishedPDFs` says where finished PDFs go. It is in `Settled`, for all windows and the settings. The folder itself is a `KeptFolder`, a security-scoped bookmark that has access only while its `use` runs. `NewFile` writes into it: under a hidden name, and then with `renamex_np` and `RENAME_EXCL`, which fails if the name is taken. `FolderPanel` makes the Mac's windows that the permission comes from. Tests put folders of their own in the place of Documents, and say themselves what was chosen in a panel: one that wasn't shown names a real folder.
 
-Before that, the app looks on all pages for the words that are blacked out, and tells `LastLook` where they stand.
+A page that is dragged out has nobody to ask in the middle of the drag. `PagePromise` is given the whole document as it was when the page was taken, and makes the same copy with the same checks. If the page still says something, no file is written, and a message leads to the last look for it.
 
 A copy counts its pages from 1. `CheckedCopy.make` is told what is written under them in the window, and everything that leaves it calls them by those numbers, what went wrong as well. `Page.leavesBehind` says what its file has that a copy can't carry, and the last look names that. The window only knows the copy in the last look while that is open. Whatever is handed to another app remembers which copy it was and has a file of its own, because that can take longer than the slip is there, and another may be on its way at the same time.
 
@@ -175,7 +189,7 @@ Only after that does anything look at the pixels. Print and drawings are kept at
 
 `LastLook.report` gets the finished bytes and what was asked for, and opens the bytes afresh. `CopyFile` reads every object in them without a PDF library, also ones nothing refers to. `CopyContent` follows the drawing instructions. `PageLook` draws each page and looks at it. The report says what they found. If it isn't what was asked for, there is a `CopyMismatch` and no report.
 
-The same words may stand in two places and be covered in one. `LeftPlaces` are the other ones: where someone found them before the copy was made, as long as they really are covered somewhere. If everything in the copy that says them stands in such a place and can be seen there, the report says so. If anything does not, the copy is stopped.
+The same words may stand in two places and be covered in one. `LeftPlaces` are the other ones: where someone found them before the copy was made, as long as they really are covered somewhere. If everything in the copy that says them stands in such a place and can be seen there, the report says so. If anything does not, the copy is stopped. What it says then names the pages and never the words, because people send pictures of such a message to whoever may help.
 
 It shares no code with `PrintedPage`, so that a mistake in one doesn't hide in the other.
 

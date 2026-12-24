@@ -75,12 +75,12 @@ extension WindowTests {
   func problemOfACopy() async throws {
     try await Desk.work(.agreement) { desk in
       let stopped = Problem.copyFailed
-      desk.model.saysNoCopy(stopped)
+      desk.model.say(.failed(stopped), of: desk.pages[0].id)
       #expect(desk.model.message?.title == "No copy was made.")
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 75, 675), to: desk.hand.onPage(0, 200, 675))
       #expect(desk.marks().count == 1 && desk.model.message == nil)
-      desk.model.saysNoCopy(stopped)
+      desk.model.say(.failed(stopped), of: desk.pages[0].id)
       desk.hand.command("s")
       #expect(desk.hand.wait(40) { desk.model.copyToSend != nil })
       desk.hand.press(.escape)

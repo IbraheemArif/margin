@@ -86,6 +86,12 @@ public final class DocumentModel {
   @ObservationIgnored var asksOnlyForFolder = false
   /// Why the copy in the last look couldn't leave.
   public internal(set) var lookProblem: Words.Saying?
+  /// The name of the copy in the last look, if it is one to think about.
+  var naming: NameInQuestion?
+  /// The page that a last look failed because of.
+  @ObservationIgnored var pageOfProblem: Page.ID?
+  /// Pages that were dragged out and weren't written, as the message says it.
+  @ObservationIgnored var staying: [Page.ID] = []
   public internal(set) var sentAt: Date?
 
   /// Keeps all of this, and says how much of it is safe.
@@ -209,11 +215,11 @@ public final class DocumentModel {
   @ObservationIgnored var failedWrites = 0
   @ObservationIgnored var splitting: Task<Void, Never>?
   /// The pages that were to be split, while somebody decides about words that can still be read in a part.
-  @ObservationIgnored var splitInQuestion: [Page]?
+  @ObservationIgnored var splitInQuestion: SplitInQuestion?
   /// What is being written in the margin.
   var remark: RemarkInHand?
   @ObservationIgnored var saidNotesStay = false
-  @ObservationIgnored var quotes: [Mark.ID: (areas: [CGRect], text: String)] = [:]
+  @ObservationIgnored var quotes: [Mark.ID: (areas: [CGRect], covers: [Blackout], text: String)] = [:]
   /// Whether the column of saved things is shown.
   public internal(set) var yoursIsOpen = false
   /// Whether the pages at the left are shown. A new window begins as the last one was left.
@@ -258,8 +264,6 @@ public final class DocumentModel {
   @ObservationIgnored var toldPlaces: [(place: MarginCore.LastLook.Place, look: Page.Look)] = []
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []
-  /// Where the last look was told that words under black areas are written.
-  @ObservationIgnored var lookedPlaces: [MarginCore.LastLook.Place] = []
   /// Why no copy can have what is blacked out here, as it was said last.
   @ObservationIgnored var limit: Problem?
   /// Black areas that lie on words nobody has read yet, and those of them that are new. What is under
@@ -270,7 +274,7 @@ public final class DocumentModel {
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
   /// Shows the print panel.
-  @ObservationIgnored var onPrint: (CheckedCopy) -> Void = { _ in }
+  @ObservationIgnored var onPrint: (CheckedCopy, CopyName) -> Void = { _, _ in }
   @ObservationIgnored var heldNames: [String: String] = [:]
   /// What was held back since the document was opened, the last one at the end.
   @ObservationIgnored var heldInOrder: [HeldItem.ID] = []

@@ -20,6 +20,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
   /// launching, and its work should be there with it.
   public func applicationWillFinishLaunching(_ notification: Notification) {
     Outbox.clear()
+    Settled.forgetWordsOfLabels()
     // They are made before that, so that there is someone to tell if it can't be opened.
     windows.onSettings = { [weak self] in self?.settings.show($0) }
     engines.keeper.start()

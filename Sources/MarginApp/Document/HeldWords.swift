@@ -8,7 +8,7 @@ import MarginUI
 extension DocumentModel {
   /// What some covered words are: *Passport*, *Date of birth*. Nil if nobody knows what they say.
   func name(of blackout: Blackout, on id: Page.ID) -> String? {
-    guard let text = blackout.text?.withoutLoosePunctuation else { return nil }
+    guard let text = text(under: blackout, on: id) else { return nil }
     if isBirthday(text, at: blackout.area, on: id) { return Words.current.details.birthDate }
     let name = heldName(of: text)
     guard let kind = blackout.kind else { return name }
@@ -16,13 +16,16 @@ extension DocumentModel {
     return kind == .number && text.hasPrefix(name) ? name : Words.current.hiding.kind(kind)
   }
 
+  /// What a black area covers, printed or typed, for showing it in the margin.
+  func text(under blackout: Blackout, on id: Page.ID) -> String? {
+    let words = page(id)?.words(under: blackout) ?? []
+    return words.isEmpty ? nil : words.joined(separator: " ").withoutLoosePunctuation
+  }
+
   /// Pages that stay here. Nobody who blacked something out on one meant it to be read on the others.
   var heldPages: [Page] {
     packet.heldBack.compactMap { if case .page(let page, _) = $0.kind { page } else { nil } }
   }
-
-  /// Everything that is blacked out in the document, on the pages that go and on those that don't.
-  var wordsToHide: [String] { (packet.pages + heldPages).flatMap(\.coveredWords) }
 
   /// A date, if the words with it say *born* or *birth*.
   private func isBirthday(_ text: String, at area: CGRect, on id: Page.ID) -> Bool {
@@ -88,25 +91,6 @@ extension String {
       }
     }
     return text.isEmpty ? self : text.trimmingCharacters(in: loose)
-  }
-}
-
-extension PageReading {
-  /// What the last look has to know about words that are blacked out: wherever the pages that are
-  /// sent say them.
-  ///
-  /// - Parameter covered: What else is meant to be hidden, such as on pages of the document that aren't among these.
-  func placesOfHeldWords(on pages: [Page], covered: [String] = []) async -> [MarginCore.LastLook.Place] {
-    let held = MarginCore.LastLook.heldWords(in: pages.flatMap(\.coveredWords) + covered)
-    guard !held.isEmpty else { return [] }
-    var places: [MarginCore.LastLook.Place] = []
-    for page in pages {
-      let words = (try? await words(on: page)) ?? []
-      for words in [words.map { FoundWord($0.text, in: $0.area) }] + page.typedWords {
-        places += MarginCore.LastLook.places(of: held, on: page.id, among: words)
-      }
-    }
-    return places
   }
 }
 

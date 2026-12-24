@@ -22,3 +22,12 @@ let madeUpSignature: Signature = {
 extension Packet {
   var firstPage: Page.ID { pages[0].id }
 }
+
+extension Hidden {
+  /// For pages without the packet that they come from, and whatever somebody found on them.
+  static func on(_ pages: [Page], knowing places: [LastLook.Place] = []) -> Hidden {
+    var hidden = Hidden(in: Packet(everyPage: pages, sources: []))
+    hidden.add(places)
+    return hidden
+  }
+}

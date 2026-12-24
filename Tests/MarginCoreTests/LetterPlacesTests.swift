@@ -135,7 +135,7 @@ struct WindowFactsTests {
       try Packet(restoring: packet.savedWork, files: [], pictures: [:])
     }
     let copy = try Export.data(for: packet.pages)
-    #expect(try LastLook.report(on: copy, for: .init(pages: packet.pages)).pages == 1)
+    #expect(try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet))).pages == 1)
   }
 
   @Test("No copy goes over a photo that became a page, also not by way of a link")

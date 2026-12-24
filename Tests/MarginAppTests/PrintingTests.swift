@@ -61,7 +61,7 @@ extension WindowTests {
   ) {
     let settings = NSPrintInfo()
     settings.paperSize = paper
-    let operation = try #require(Printing.operation(for: copy, named: "Test", with: settings))
+    let operation = try #require(Printing.operation(for: copy, named: copy.hidden.name("Test"), with: settings))
     #expect(operation.jobTitle == "Test")
     operation.showsPrintPanel = false
     operation.showsProgressPanel = false
@@ -86,7 +86,7 @@ extension WindowTests {
       try packet.add(.blackout(black), to: packet.pages[0].id)
       packet.turn([packet.pages[1].id])
       try packet.takeOut(packet.pages[2].id)
-      let copy = try CheckedCopy.make(of: packet.pages)
+      let copy = try CheckedCopy.make(of: packet.pages, hidden: .now(in: packet))
       let letter = CGSize(width: 612, height: 792)
       let (printed, place) = try printed(
         copy, on: letter, to: files.folder.appending(path: "Printed.pdf"))
@@ -123,7 +123,8 @@ extension WindowTests {
     try await Desk.onRunLoop {
       let files = try SampleFiles()
       defer { files.delete() }
-      let copy = try CheckedCopy.make(of: Packet(try SourceFile(opening: files.statement)).pages)
+      let packet = Packet(try SourceFile(opening: files.statement))
+      let copy = try CheckedCopy.make(of: packet.pages, hidden: .now(in: packet))
       for paper in [
         CGSize(width: 612, height: 792), CGSize(width: 420, height: 595),
         CGSize(width: 842, height: 1191),

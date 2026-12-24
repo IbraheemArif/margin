@@ -1,4 +1,5 @@
 import Foundation
+import MarginCore
 
 /// The files that are handed to Mail, Messages or AirDrop.
 ///
@@ -26,7 +27,7 @@ public final class Outbox {
   }
 
   /// Writes a copy under a name that whoever receives it can make sense of.
-  public func file(for copy: CheckedCopy, named name: String) throws -> URL {
+  public func file(for copy: CheckedCopy, named name: CopyName) throws -> URL {
     try Self.write(copy, named: name, in: newFolder())
   }
 
@@ -44,10 +45,10 @@ public final class Outbox {
     return folder
   }
 
-  nonisolated static func write(_ copy: CheckedCopy, named name: String, in folder: URL) throws
+  nonisolated static func write(_ copy: CheckedCopy, named name: CopyName, in folder: URL) throws
     -> URL
   {
-    let file = folder.appending(path: fileName(for: name))
+    let file = folder.appending(path: fileName(for: name.text))
     try write(copy, to: file)
     return file
   }

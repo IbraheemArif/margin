@@ -62,48 +62,51 @@ extension DocumentModel {
     guard splitting == nil else { return }
     endTyping()
     labels = nil
-    let pages = packet.pages
+    let (pages, packet) = (packet.pages, packet)
     let parts = parts(by: way).map { part in
-      PartToWrite(
+      Part(
         name: part.name, pages: part.pages.compactMap { page($0) },
         numbers: part.pages.compactMap { packet.index(of: $0) }.map { $0 + 1 })
     }
-    let words = Words.current.splitting
-    let (told, held) = (toldPlaces(on: pages), wordsToHide)
+    let (words, nameless) = (Words.current.splitting, Words.current.look.nameless)
+    let told = toldPlaces(on: pages)
     splitInQuestion = nil
     say(words.working, kind: .lasting, id: Self.splitMessage)
     splitting = Task { [weak self, engines] in
       defer { self?.splitting = nil }
       do {
-        let places = await engines.pages.placesOfHeldWords(on: pages, covered: held) + told
+        let hidden = try await engines.pages.hidden(in: packet, leaving: pages, told: told)
         var (made, open): ([PartToWrite], [Int]) = ([], [])
         var bytes = 0
         for (number, part) in parts.enumerated() {
           _ = self?.resay(Self.splitMessage, words.workingOn(number + 1, parts.count), nil, button: nil)
-          var part = part
-          (part.places, part.held) = (places, held)
-          let copy = try await aside { [part] in try part.copy() }
-          guard !Task.isCancelled, let self else { return }
+          let (copy, new) = try await aside { () -> (CheckedCopy, PartToWrite) in
+            let part = PartToWrite(part, hidden, orElse: nameless)
+            return (try part.copy(), part)
+          }
+          var ready = new
+          guard !Task.isCancelled else { return }
           // As in the last look of a copy: a word that everybody uses is no reason to stop.
-          if copy.report.alsoWritten.contains(where: { self.tells($0.text) }) { open.append(number + 1) }
+          if !copy.stillSays.isEmpty { open.append(number + 1) }
           bytes += copy.data.count
-          if bytes <= Self.mostHeld { part.data = copy.data }
-          made.append(part)
+          if bytes <= Self.mostHeld { ready.data = copy.data }
+          made.append(ready)
         }
         if open.isEmpty {
           await self?.write(made, to: folder)
         } else {
-          self?.ask(about: open, in: made, of: pages, to: folder)
+          self?.ask(about: open, in: made, of: hidden, to: folder)
         }
       } catch is CancellationError {} catch { self?.couldNotSplit(error) }
     }
   }
 
-  private func ask(about open: [Int], in parts: [PartToWrite], of pages: [Page], to folder: URL) {
+  private func ask(about open: [Int], in parts: [PartToWrite], of hidden: Hidden, to folder: URL) {
     let words = Words.current.splitting
-    splitInQuestion = pages
+    let asked = SplitInQuestion(pages: parts.flatMap(\.pages), hidden: hidden)
+    splitInQuestion = asked
     // Something was changed while they were made, and nobody would expect files of how it was before.
-    let isOld = !packet.pages.showTheSame(as: pages)
+    let isOld = !asked.isStill(in: packet)
     say(
       words.stillSays(open), words.nothingYet, kind: .problem, id: Self.splitMessage,
       button: isOld ? nil : words.splitAnyway, isDanger: true
@@ -118,7 +121,7 @@ extension DocumentModel {
 
   /// The question is about pages that aren't there any more like that.
   func followSplitting() {
-    guard let asked = splitInQuestion, !packet.pages.showTheSame(as: asked) else { return }
+    guard let asked = splitInQuestion, !asked.isStill(in: packet) else { return }
     splitInQuestion = nil
     unsay(Self.splitMessage)
   }
@@ -128,8 +131,20 @@ extension DocumentModel {
     do {
       try await aside { try Self.write(parts, to: folder) }
       unsay(Self.splitMessage)
-      say(words.done(parts.count), words.inFolder(folder.lastPathComponent), id: "splitDone")
+      let details = [words.inFolder(folder.lastPathComponent), notes(on: parts)].compactMap { $0 }
+      say(words.done(parts.count), details.joined(separator: " "), id: "splitDone")
     } catch is CancellationError {} catch { couldNotSplit(error) }
+  }
+
+  /// What nobody was asked about, and has to hear all the same: pages that couldn't be looked through, and names that
+  /// aren't what somebody expects in the folder.
+  private func notes(on parts: [PartToWrite]) -> String? {
+    guard let hidden = parts.first?.hidden else { return nil }
+    let unread = hidden.unread(in: parts.flatMap(\.pages))
+    let isRenamed = parts.contains(where: \.isRenamed)
+    let notes = [unread.isEmpty ? nil : notRead(unread), isRenamed ? Words.current.splitting.renamed : nil]
+    let said = notes.compactMap { $0 }.joined(separator: " ")
+    return said.isEmpty ? nil : said
   }
 
   private func couldNotSplit(_ error: any Error) {
@@ -145,27 +160,45 @@ extension DocumentModel {
     for part in parts {
       let data = try part.data ?? autoreleasepool { try part.copy().data }
       try Task.checkCancellation()
-      try new.add(data, named: Outbox.fileName(for: part.name))
+      try new.add(data, named: Outbox.fileName(for: part.name.text))
     }
     try new.finish(ifTaken: .counts)
   }
 }
 
-/// A part that becomes a file, with what has to be known to look at its copy.
-private struct PartToWrite: Sendable {
+/// The parts that somebody decides about, because one of them still says something that is blacked out.
+struct SplitInQuestion {
+  let pages: [Page]
+  let hidden: Hidden
+
+  @MainActor
+  func isStill(in packet: Packet) -> Bool { packet.pages.showTheSame(as: pages) && hidden.isStill(in: packet) }
+}
+
+/// The pages of a part, before anybody knows what is hidden in the document.
+private struct Part: Sendable {
   let name: String
   let pages: [Page]
   /// What is written under them in the window.
   let numbers: [Int]
-  /// What is blacked out in the whole document, and where its pages say that.
-  var held: [String] = []
-  var places: [MarginCore.LastLook.Place] = []
+}
+
+/// A part that becomes a file, with what has to be known to look at its copy.
+private struct PartToWrite: Sendable {
+  let name: CopyName
+  /// The name of the document or of a chapter says something that is blacked out, so the file is called something else.
+  let isRenamed: Bool
+  let pages: [Page]
+  let numbers: [Int]
+  let hidden: Hidden
   /// The copy, which has passed the last look. Nil if there were too many to hold all of them.
   var data: Data?
 
-  func copy() throws -> CheckedCopy {
-    let ids = Set(pages.map(\.id))
-    return try CheckedCopy.make(
-      of: pages, numbered: numbers, places: places.filter { ids.contains($0.page) }, heldElsewhere: held)
+  init(_ part: Part, _ hidden: Hidden, orElse nameless: String) {
+    (pages, numbers, self.hidden) = (part.pages, part.numbers, hidden)
+    name = hidden.cleaned(part.name, orElse: nameless)
+    isRenamed = name.text != part.name
   }
+
+  func copy() throws -> CheckedCopy { try CheckedCopy.make(of: pages, numbered: numbers, hidden: hidden) }
 }

@@ -120,8 +120,8 @@ struct PageLook {
     if !copied.annotations.isEmpty { findings.append(.annotations) }
     if isPictures { findings += pictureFindings }
 
-    let said = HeldText.words(of: text)
-    for held in held where held.isFound(amongWords: said) && !isOnlyLeft(held) {
+    let said = HeldText.Said(text)
+    for held in held where held.isFound(among: said) && !isOnlyLeft(held) {
       if !missed.contains(held.original), isPlainToSee(held) { continue }
       findings.append(.heldText(held.original, page: number))
     }
@@ -185,21 +185,21 @@ struct PageLook {
   private func isOnlyLeft(_ held: HeldText) -> Bool {
     let (places, signatures) = (placesLeft(for: held), signatures(for: held))
     guard !places.isEmpty || !signatures.isEmpty else { return false }
-    let words = words
-    let said = held.places(amongWords: words.map(\.text))
+    let (words, areas) = words
+    let said = held.places(among: words)
     return !said.isEmpty
       && said.allSatisfy { range in
-        places.contains { place in words[range].allSatisfy { isAt(place, $0.area) } }
-          || signatures.contains { name in words[range].allSatisfy { isPart(of: name, $0.area) } }
+        places.contains { place in areas[range].allSatisfy { isAt(place, $0) } }
+          || signatures.contains { name in areas[range].allSatisfy { isPart(of: name, $0) } }
       }
   }
 
   /// Whether it can be read everywhere the page says it. Someone can leave a word where it is, and is told that it is
   /// there. What nobody can see is another matter: nobody could know that it is still in the copy.
   private func isPlainToSee(_ held: HeldText) -> Bool {
-    let words = words
-    let said = held.places(amongWords: words.map(\.text))
-    return !said.isEmpty && said.allSatisfy { range in words[range].allSatisfy { isPlainToSee($0.area) } }
+    let (words, areas) = words
+    let said = held.places(among: words)
+    return !said.isEmpty && said.allSatisfy { range in areas[range].allSatisfy(isPlainToSee) }
   }
 
   private func isPlainToSee(_ word: CGRect) -> Bool {
@@ -256,17 +256,15 @@ struct PageLook {
   }
 
   /// The words of the page with their places, each looked up for itself, which is slow.
-  private var words: [(text: String, area: CGRect)] {
-    var found: [(String, CGRect)] = []
-    var start = text.startIndex
-    while let first = text[start...].firstIndex(where: { $0.isLetter || $0.isNumber }) {
-      let end = text[first...].firstIndex { !$0.isLetter && !$0.isNumber } ?? text.endIndex
-      let range = NSRange(first..<end, in: text)
-      let area = uncropped.selection(for: range)?.bounds(for: uncropped) ?? .null
-      found += HeldText.words(of: String(text[first..<end])).map { ($0, area) }
-      start = end
+  private var words: (said: HeldText.Said, areas: [CGRect]) {
+    var (said, areas) = (HeldText.Said(), [CGRect]())
+    for (word, isInAddress) in HeldText.Said.parts(of: text) {
+      said.add(word, isInAddress: isInAddress)
+      guard said.words.count > areas.count else { continue }
+      let range = NSRange(word.startIndex..<word.endIndex, in: text)
+      areas.append(uncropped.selection(for: range)?.bounds(for: uncropped) ?? .null)
     }
-    return found
+    return (said, areas)
   }
 
   /// Compares how dark the page is here and there. It is meant for a page that was swapped, left
@@ -328,13 +326,15 @@ struct PageLook {
       report.signedPages.append(number)
     }
     report.blackAreas += black.count
-    let said = held.isEmpty ? [] : HeldText.words(of: text)
+    let said = HeldText.Said(held.isEmpty ? "" : text)
     // Where they can be seen, whether or not whoever read the picture could read them. And wherever
     // they were read: anywhere else they would have stopped the copy.
     for held in held where !held.isShort {
       let words = CopyReport.Words(page: number, text: held.original)
       guard !report.alsoWritten.contains(words) else { continue }
-      if !placesLeft(for: held).isEmpty || held.isFound(amongWords: said) { report.alsoWritten.append(words) }
+      if !placesLeft(for: held).isEmpty || held.isFound(among: said) || isStamped(held) {
+        report.alsoWritten.append(words)
+      }
     }
     if !isPictures {
       if content.texts.contains(where: \.isInvisible) {
@@ -347,6 +347,16 @@ struct PageLook {
       }
     }
     report.blanksLeft += blanks.filter(isLeft)
+  }
+
+  /// Whether a stamp, the watermark or the page number says it. Slanted and pale words are often not read in a picture,
+  /// and the app knows what it has put there.
+  private func isStamped(_ held: HeldText) -> Bool {
+    page.stamped.contains { mark in
+      guard let text = mark.stampedText, held.isFound(in: text) else { return false }
+      let area = mark.frame.offsetBy(dx: -offset.x, dy: -offset.y)
+      return !black.contains { $0.contains(area) }
+    }
   }
 
   /// Words that are in the text of the page where nothing can be seen: covered by a flat shape, as

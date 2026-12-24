@@ -104,7 +104,7 @@ struct CroppedMarksTests {
     #expect(page.mark(at: CGPoint(x: 100, y: 605), within: 500) == nil)
     #expect(!Export.isPicturesOnly(packet.pages))
     let copy = try Export.data(for: [page])
-    #expect(try LastLook.report(on: copy, for: .init(pages: [page])).blackAreas == 0)
+    #expect(try LastLook.report(on: copy, for: .init(pages: [page], hidden: .on([page]))).blackAreas == 0)
     // One that isn't seen can't be changed either, whoever still knows of it.
     #expect(throws: Problem.unusableMark) { try packet.add(Self.black, to: id) }
     packet.delete(marks: [Self.black.id])
@@ -159,7 +159,7 @@ struct CroppedMarksTests {
   @Test mutating func theWordsUnderThemAreStillLookedFor() throws {
     try packet.add(Self.black, to: packet.firstPage)
     try packet.crop([packet.firstPage: Self.kept])
-    #expect(LastLook.heldWords(on: packet.pages) == ["Passport \(Self.number)", Self.number])
+    #expect(LastLook.heldWords(in: packet.pages.flatMap(\.coveredWords)) == ["Passport \(Self.number)", Self.number])
     let copy = try Export.data(for: packet.pages)
     let found = file.withPage(2) { page -> CGRect? in
       let text = (page.string ?? "") as NSString
@@ -167,19 +167,31 @@ struct CroppedMarksTests {
     }
     let there = LastLook.Place(page: packet.pages[2].id, areas: [try #require(found ?? nil)], text: Self.number)
     for places in [[], [there]] {
-      let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, places: places))
+      let report = try LastLook.report(
+        on: copy, for: .init(pages: packet.pages, hidden: .on(packet.pages, knowing: places)))
       #expect(report.alsoWritten == [.init(page: 3, text: "Passport \(Self.number)")])
-      #expect(report.mismatch?.findings == [.heldText("Passport \(Self.number)", page: 3)])
     }
   }
 
-  @Test func wordsThatAreBlackOnAnotherPageAreLookedForInSomePages() throws {
-    let copy = try Export.data(for: [packet.pages[2]])
-    func report(_ held: [String]) throws -> CopyReport {
-      try LastLook.report(on: copy, for: .init(pages: [packet.pages[2]], heldElsewhere: held))
+  /// Whatever becomes of the page with the black, what is under it was meant to be hidden.
+  @Test(arguments: ["there", "left out", "cut off", "deleted"])
+  func wordsThatAreBlackOnAnotherPageAreLookedForInSomePages(_ page: String) throws {
+    var packet = packet
+    try packet.add(.blackout(Self.black.frame, text: Self.number), to: packet.firstPage)
+    switch page {
+    case "left out": try packet.takeOut(packet.firstPage)
+    case "deleted": try packet.delete(pages: [packet.firstPage])
+    case "cut off": try packet.crop([packet.firstPage: Self.kept])
+    default: break
     }
-    #expect(try report([Self.number]).alsoWritten == [.init(page: 1, text: Self.number)])
-    #expect(try report(["Nobody"]).mismatch == nil)
+    let last = try #require(packet.pages.last)
+    let copy = try Export.data(for: [last])
+    func report(_ packet: Packet) throws -> CopyReport {
+      try LastLook.report(on: copy, for: .init(pages: [last], hidden: Hidden(in: packet)))
+    }
+    // One that was deleted for good has no say any more.
+    #expect(try report(packet).alsoWritten == (page == "deleted" ? [] : [.init(page: 1, text: Self.number)]))
+    #expect(try report(self.packet).alsoWritten.isEmpty)
   }
 
   // MARK: Saved work

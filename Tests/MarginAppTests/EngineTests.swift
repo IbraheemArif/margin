@@ -202,12 +202,12 @@ struct EngineTests {
   }
 
   @Test("A copy with black areas can be searched with what macOS reads in its pictures")
-  func searchable() throws {
+  @MainActor func searchable() throws {
     var packet = try packet(Papers.agreement())
     try packet.add(
       .blackout(CGRect(x: 66, y: 108, width: 280, height: 24), text: "Passport 5550104728"),
       to: packet.pages[0].id)
-    let copy = try CheckedCopy.make(of: [packet.pages[0]])
+    let copy = try CheckedCopy.make(of: [packet.pages[0]], hidden: .now(in: packet))
     #expect(copy.report.isPictures && copy.report.searchablePages == [1])
     #expect(copy.report.blackAreas == 1)
   }
