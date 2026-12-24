@@ -196,6 +196,31 @@ struct CroppedMarksTests {
     #expect(try report(self.packet).alsoWritten.isEmpty)
   }
 
+  /// The straight picture only has what was left of the page, so nobody can read there what was cut off.
+  @Test(arguments: ["cut off", "cut through", "inside"], [false, true])
+  func theWordsAreKnownOnceThePageWasLaidStraight(_ place: String, isOld: Bool) throws {
+    var packet = packet
+    let id = packet.firstPage
+    try packet.add(Self.black, to: id)
+    let top: CGFloat = ["cut off": 600, "cut through": 705, "inside": 780][place] ?? 0
+    try packet.crop([id: CGRect(x: 0, y: 0, width: 612, height: top)])
+    let picture = try PagePicture(PagesTests.picture(400, 500))
+    try packet.replace(id, with: picture, size: packet.pages[0].size) { $0.applying(.init(rotationAngle: 0.01)) }
+    let text = place == "inside" ? nil : Self.black.blackout?.text
+    func texts(_ packet: Packet) -> [String?] {
+      (packet.pages[0].marks + packet.pages[0].cutOff).map { $0.blackout?.text }
+    }
+    #expect(texts(packet) == [text] && packet.pages[0].marks.isEmpty == (place == "cut off"))
+    // Also in another sitting, and if 0.9.1 has read it: that is better than nothing.
+    var kept = try #require(JSONSerialization.jsonObject(with: packet.savedWork.data()) as? [String: Any])
+    if isOld { kept["reader"] = nil }
+    let back = try Packet(
+      restoring: SavedWork(reading: JSONSerialization.data(withJSONObject: kept)), files: packet.sources,
+      pictures: [picture.digest: picture.data])
+    #expect(texts(back) == [text])
+    #expect(Hidden(in: back).pagesToRead.isEmpty == (text != nil))
+  }
+
   // MARK: Saved work
 
   @Test mutating func onlyWorkWithSomeNeedsTheNewVersion() throws {

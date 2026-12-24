@@ -126,18 +126,15 @@ extension DocumentModel {
       let sheet = CGRect(origin: .zero, size: page.size).insetBy(dx: -2, dy: -2)
       let isBeyond = page.isTrimmed && !sheet.contains(blackout.area)
       let isRead = !isBeyond && texts.isRead(page)
-      if !isRead, !isBeyond, !texts.couldNotRead(page) {
-        unread[id] = gesture
-        texts.read(page)
-      }
-      // Until then it says nothing, and never what it covered elsewhere.
+      let isBeingRead = !isRead && !isBeyond && !texts.couldNotRead(page)
+      if isBeingRead { texts.read(page) }
+      // Until then it says nothing, and never what it covered elsewhere. `learnWhatIsCovered` says it once it is there.
       let text = isRead ? WordRange.text(under: blackout.area, in: texts.words(on: page)) : nil
       let before = blackout.text ?? known[id] ?? ""
       // Over other words it is no longer what it was found as.
       let isOther = before.withoutLoosePunctuation != (text ?? "").withoutLoosePunctuation
-      if isRead, blackout.kind != nil, isOther || text == nil && page.typed(under: blackout).isEmpty {
-        blackout.reason = nil
-      }
+      let isEmpty = text == nil && page.typed(under: blackout).isEmpty
+      if blackout.kind != nil, isBeingRead || isRead && (isOther || isEmpty) { blackout.reason = nil }
       // Empty is something else than nothing: somebody has looked, and only what was typed there is under it, or nothing.
       blackout.text = isRead ? text ?? "" : nil
       mark.kind = .blackout(blackout)
@@ -150,14 +147,23 @@ extension DocumentModel {
     marks.reduce(into: [:]) { $0[$1] = packet.page(with: $1)?[$1]?.blackout?.text }
   }
 
-  /// The words on a page are known now.
-  func lookUnderUnread(on page: Page.ID) {
-    let waiting = unread.filter { packet.page(with: $0.key)?.id == page }
-    guard !waiting.isEmpty else { return }
-    for id in waiting.keys { unread[id] = nil }
-    change { packet in
-      for (id, gesture) in waiting { try lookUnder([id], in: &packet, during: gesture) }
+  /// Writes down what is printed under black that says nothing yet, on every page whose words are known by now. However it
+  /// came there: it was drawn before its page was read, brought along or back, undone, or done again.
+  ///
+  /// Nobody did anything with that. So it is no step for undo, whatever is held in the hand stays there, nothing is saved
+  /// or sent because of it, and no copy is made again. No page is read for it either.
+  ///
+  /// - Returns: Whether there was any.
+  @discardableResult
+  func learnWhatIsCovered() -> Bool {
+    var texts: [Mark.ID: String] = [:]
+    for page in packet.pagesWithBlind where self.texts.isRead(page) {
+      let words = self.texts.words(on: page)
+      for mark in page.blind { texts[mark.id] = WordRange.text(under: mark.frame, in: words) ?? "" }
     }
+    guard !texts.isEmpty else { return false }
+    packet.learn(texts)
+    return true
   }
 
   // MARK: The same elsewhere

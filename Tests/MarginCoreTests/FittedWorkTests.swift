@@ -64,6 +64,23 @@ struct FittedWorkTests {
     #expect(packet.pages[0].marks.first?.blackout?.text == nil)
   }
 
+  /// Taking work of 0.9.1 to a new version, or leaving out a lost file, doesn't make its reading any better.
+  @Test(arguments: [true, false]) func readsAnewWhatAnOlderVersionHasRead(isOld: Bool) throws {
+    var packet = packet
+    try packet.append(added)
+    let area = CGRect(x: 60, y: 60, width: 200, height: 40)
+    try packet.add(.blackout(area, text: "5550104728"), to: packet.pages[3].id)
+    var kept = try #require(JSONSerialization.jsonObject(with: packet.savedWork.data()) as? [String: Any])
+    if isOld { kept["reader"] = nil }
+    let work = try SavedWork(reading: JSONSerialization.data(withJSONObject: kept))
+    let new = try folder.open(RawPDF.pages(["A2", "B2", "C2"]).data, as: "new.pdf")
+    let fitted = try work.fitted(to: Packet(new), insteadOf: old.digest).work
+    for work in [fitted, try fitted.without([new.digest]).work] {
+      let back = try Packet(restoring: work, files: [new, added])
+      #expect(back.pages.last?.marks.first?.blackout?.text == (isOld ? nil : "5550104728"))
+    }
+  }
+
   /// A page the person has never seen must not be missing from the copy without a word.
   @Test mutating func showsPagesThatAreNew() throws {
     try packet.append(added)

@@ -50,8 +50,6 @@ extension DocumentModel {
   /// Mac's window for a new folder. While nobody has read what is under some black it is *Document*, because it may be the
   /// name.
   func cleaned(_ name: String) -> CopyName {
-    Hidden.cleaned(
-      name, in: packet, orElse: Words.current.look.nameless,
-      isRead: { id in self.page(id).map(self.texts.isRead) ?? false }, sorted: Telling.wordsNow)
+    Hidden.cleaned(name, in: packet, orElse: Words.current.look.nameless, sorted: Telling.wordsNow)
   }
 }

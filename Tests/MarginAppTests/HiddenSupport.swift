@@ -225,9 +225,7 @@ final class HiddenDesk {
 
   /// Until every page that can be seen was read. One that was left out or cropped meanwhile is read for the copy.
   private func settle() async throws {
-    try await until("nothing is read any more") {
-      !self.model.unread.keys.contains { self.model.packet.page(with: $0) != nil }
-    }
+    try await until("nothing is read any more") { self.model.unread.isEmpty }
   }
 
   func until(_ what: String, _ isSo: @escaping () -> Bool) async throws {

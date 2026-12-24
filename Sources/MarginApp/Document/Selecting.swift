@@ -216,7 +216,7 @@ extension Page {
 
 extension DocumentModel {
   func wordsWereRead(on id: Page.ID) {
-    lookUnderUnread(on: id)
+    if learnWhatIsCovered() { showChange(moves: false) }
     noteLean(of: id)
     guard wordSelection != nil || page(id)?.hasBlackout == true else { return }
     desk?.handChanged()
