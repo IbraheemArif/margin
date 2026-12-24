@@ -254,7 +254,7 @@ What the sections above are about was made side by side, and then measured once 
 | Memory after going through all pages and back, over that of the app without a document | | 90 MB | | 73 MB |
 | The same after closing it | | 64 MB | | 67 MB |
 
-Nothing is slower than it was with each change by itself. Two things were at first, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
+Two things were slower together than each change by itself, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
 
 ## Strange files
 
