@@ -209,9 +209,10 @@ extension DocumentModel {
     during gesture: Packet.Gesture
   ) -> CGSize {
     var gone = distance
+    let before = said(under: marks)
     change { packet in
       gone = try packet.move(marks: marks, by: distance, to: page, during: gesture)
-      try lookUnder(marks, in: &packet, during: gesture)
+      try lookUnder(marks, in: &packet, during: gesture, before: before)
     }
     return gone
   }
@@ -220,10 +221,11 @@ extension DocumentModel {
     _ mark: Mark.ID, _ handle: Mark.Handle, to point: CGPoint, keepingShape: Bool,
     during gesture: Packet.Gesture
   ) {
+    let before = said(under: [mark])
     change { packet in
       try packet.resize(
         mark: mark, handle, to: point, keepingShape: keepingShape, during: gesture)
-      try lookUnder([mark], in: &packet, during: gesture)
+      try lookUnder([mark], in: &packet, during: gesture, before: before)
     }
   }
 

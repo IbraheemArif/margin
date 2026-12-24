@@ -93,6 +93,8 @@ public final class DocumentModel {
   @ObservationIgnored var pageOfProblem: Page.ID?
   /// Pages that were dragged out and weren't written, as the message says it.
   @ObservationIgnored var staying: [Page.ID] = []
+  /// Pages that a file was made of, and that nobody could read.
+  @ObservationIgnored var unlooked: [Page.ID] = []
   public internal(set) var sentAt: Date?
 
   /// Keeps all of this, and says how much of it is safe.

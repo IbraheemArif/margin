@@ -164,7 +164,7 @@ struct WordsToCoverTests {
       #expect(covers.count == 1 && (0..<6).allSatisfy { covers[0].area.contains(words[line * 6 + $0].area) })
       // The black of a line that climbs is higher than the line, and what else lies under it is known.
       let under: [String] = words.filter { covers[0].area.hidesPart(of: $0.area) }.map(\.text)
-      #expect(covers[0].text?.split(separator: " ").map(String.init) == under)
+      #expect(covers[0].text?.split(whereSeparator: \.isWhitespace).map(String.init) == under)
     }
   }
 }

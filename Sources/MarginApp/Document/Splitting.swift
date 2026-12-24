@@ -146,19 +146,11 @@ extension DocumentModel {
     }
     unsay(Self.splitMessage)
     let words = Words.current.splitting
-    let details = [words.inFolder(folder.lastPathComponent), notes(on: made)].compactMap { $0 }
-    say(words.done(made.parts.count), details.joined(separator: " "), id: "splitDone")
-    return true
-  }
-
-  /// What nobody was asked about, and has to hear all the same: pages that couldn't be looked through, and names that
-  /// aren't what somebody expects in the folder.
-  private func notes(on made: SplitInQuestion) -> String? {
-    let unread = made.hidden.unread(in: made.parts.flatMap(\.pages))
     let isRenamed = made.parts.contains(where: \.isRenamed)
-    let notes = [unread.isEmpty ? nil : notRead(unread), isRenamed ? Words.current.splitting.renamed : nil]
-    let said = notes.compactMap { $0 }.joined(separator: " ")
-    return said.isEmpty ? nil : said
+    let details = [words.inFolder(folder.lastPathComponent), isRenamed ? words.renamed : nil].compactMap { $0 }
+    say(words.done(made.parts.count), details.joined(separator: " "), id: "splitDone")
+    sayNotRead(made.hidden.unread(in: made.parts.flatMap(\.pages)))
+    return true
   }
 
   private func couldNotSplit(_ error: any Error) {
@@ -224,7 +216,7 @@ private struct PartToWrite: Sendable {
 
   init(_ part: Part, _ hidden: Hidden, orElse nameless: String) {
     (pages, numbers, self.hidden) = (part.pages, part.numbers, hidden)
-    name = hidden.cleaned(part.name, orElse: nameless)
+    name = hidden.cleaned(part.name, orElse: nameless, isSeen: false)
     isRenamed = name.text != part.name
   }
 

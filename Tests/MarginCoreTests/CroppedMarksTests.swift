@@ -273,7 +273,9 @@ struct CroppedMarksTests {
     var (new, work) = try fitted(["Cover", line, "Nobody at all"])
     #expect(work.left == 0 && work.doubtfulBlack.isEmpty && work.lostBlack == 0)
     let index = try #require(new.index(of: id))
-    #expect(new.pages[index].source?.index == 1 && new.pages[index].cutOff == packet.pages[0].cutOff)
+    #expect(
+      new.pages[index].source?.index == 1 && new.pages[index].cutOff.map(\.frame) == packet.pages[0].cutOff.map(\.frame)
+    )
     new.uncrop([id])
     try saysNothing(new.pages[index])
 

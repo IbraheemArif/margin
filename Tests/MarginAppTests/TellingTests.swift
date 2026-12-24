@@ -295,6 +295,17 @@ struct TellingTests {
     ("Eller-\nmann", ["Ellermann"], []),
     ("555 010 4728 Nora", ["5550104728", "Nora Ellis"], []),
     ("CLIA 99D9999999", ["99D9999999"], []),
+    // From other countries, and passwords.
+    ("Sra. Lucía Fernández de Castro", ["Sra. Fernández", "Lucía"], ["Sra. Ruiz"]),
+    ("Attn: K. O'Neill-Byrne", ["Ms O’Neill"], ["Attn: the office"]),
+    ("Don Miguel Ruiz", ["Don Miguel", "Sr. Ruiz"], ["Don Pedro"]),
+    ("Sig.ra Bianca Costa", ["Sig.ra Bianca", "Sig. Costa"], ["Sig.ra Rossi"]),
+    ("D.ª Carmen Ruiz", ["Carmen Ruiz"], ["D.ª Ana"]),
+    ("z. Hd. Frau Weber", ["Herr Weber"], ["z. Hd. Herrn Maier"]), ("c/o Ruth Adeyo", ["Ms Adeyo"], ["c/o the bank"]),
+    ("à l’attention de Mme Petit", ["Mme Petit"], ["à l’attention de", "petit"]),
+    ("Ms. Winter", ["Winter, Ms."], ["in winter"]),
+    ("Wi-Fi password: tulip-Rain-77", ["tulip-Rain-77", "tuliprain77"], ["Wi-Fi", "77 people"]),
+    ("moved in mid-2026", [], ["since mid-2026"]),
     // Beside them.
     ("SIN 046 454 286; 14", ["046454286"], ["14"]), ("1,250.00 (2026)", ["1,250.00"], ["in 2026"]),
     ("2nd floor, 10am", [], ["2nd floor", "at 10am"]), ("Form W-9", [], ["Form W-9", "W-9"]),

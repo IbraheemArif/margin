@@ -262,7 +262,7 @@ extension Packet {
     _ move: ((CGPoint) -> CGPoint)?, during gesture: Gesture? = nil
   ) throws {
     guard page.everyMark.isEmpty || move != nil else { throw Problem.marksWouldShift }
-    let marks = move.map { move in page.everyMark.map { $0.followed(move) } } ?? []
+    let marks = move.map { move in page.everyMark.map { $0.elsewhere.followed(move) } } ?? []
     let cutOff = Set(page.cutOff.map(\.id))
     guard
       marks.allSatisfy({
@@ -552,7 +552,7 @@ extension Packet {
     for id in ids {
       try change(
         id, "Move", named: ids.count > 1 ? "Move Marks" : nil, to: page, during: gesture
-      ) { mark, size in mark.moved(by: way.width, way.height).whole(on: size) }
+      ) { mark, size in mark.elsewhere.moved(by: way.width, way.height).whole(on: size) }
     }
     return way
   }
@@ -572,7 +572,7 @@ extension Packet {
     during gesture: Gesture? = nil
   ) throws {
     try change(id, "Resize", during: gesture) { mark, size in
-      mark.resized(handle, to: point, keepingShape: keepingShape, on: size)
+      mark.elsewhere.resized(handle, to: point, keepingShape: keepingShape, on: size)
     }
   }
 
@@ -664,7 +664,7 @@ extension Packet {
     let marks = try ids.map { try find($0, goingTo: nil) }
     let way = Mark.way(CGSize(width: 12, height: -12), for: marks.map { ($0.0, $0.1.size) })
     return try marks.map { mark, page, _ in
-      let twin = mark.twin.moved(by: way.width, way.height).whole(on: page.size)
+      let twin = mark.twin.elsewhere.moved(by: way.width, way.height).whole(on: page.size)
       try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: gesture)
       return twin.id
     }

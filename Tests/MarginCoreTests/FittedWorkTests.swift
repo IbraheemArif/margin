@@ -46,6 +46,24 @@ struct FittedWorkTests {
     #expect(try text(of: Export.data(for: [new.pages[0]])) == "C2")
   }
 
+  /// The new version may say something else in the same place, and so may a page that was laid straight.
+  @Test mutating func forgetsWhatWasUnderTheBlack() throws {
+    let id = packet.pages[0].id
+    let area = CGRect(x: 60, y: 60, width: 200, height: 40)
+    try packet.add(.blackout(area, text: "5550104728"), to: id)
+    let new = try fitted(to: ["A2", "B2", "C2"]).packet
+    let black = try #require(new.pages[0].marks.first?.blackout)
+    #expect(black.area == area && black.text == nil)
+    #expect(Hidden(in: new).pagesToRead.map(\.id) == [id])
+    // Cropping and turning leave it over the same words.
+    packet.turn([id])
+    try packet.crop([id: CGRect(x: 0, y: 0, width: 300, height: 600)])
+    #expect(packet.pages[0].marks.first?.blackout?.text == "5550104728")
+    // Moved, it lies on others.
+    try packet.move(mark: try #require(packet.pages[0].marks.first).id, by: CGSize(width: 9, height: 0))
+    #expect(packet.pages[0].marks.first?.blackout?.text == nil)
+  }
+
   /// A page the person has never seen must not be missing from the copy without a word.
   @Test mutating func showsPagesThatAreNew() throws {
     try packet.append(added)

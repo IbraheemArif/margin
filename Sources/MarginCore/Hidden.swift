@@ -73,10 +73,12 @@ public struct Hidden: Sendable {
     }
   }
 
-  /// They stand before a name and say that it is one, in small letters.
+  /// They stand before a name and say that it is one, in small letters and without points.
   public static let titles: Set = [
-    "dame", "dr", "frau", "herr", "madame", "miss", "mlle", "mme", "monsieur", "mr", "mrs", "ms", "mx", "prof",
-    "professor", "senor", "senora", "signor", "signora", "sir",
+    "dame", "dhr", "dna", "don", "dona", "dr", "dª", "frau", "herr", "kum", "madame", "mevr", "miss", "mlle", "mme",
+    "monsieur", "mr", "mrs", "ms", "mx", "prof", "professor", "senor", "senora", "shri", "sig", "signor", "signora",
+    "sigra",
+    "sir", "smt", "sr", "sra", "srta",
   ]
 
   private struct Black: Equatable, Sendable {
@@ -133,11 +135,16 @@ public struct Hidden: Sendable {
   /// A name for whoever can't wait until pages were read, such as while a page is being dragged. It is asked on the main
   /// thread, so of thousands of words only those are looked at that may be in it.
   ///
-  /// - Parameter sorted: What `sort(_:)` takes, for these texts.
+  /// - Parameters:
+  ///   - isRead: Whether the words of a page are known. While they aren't, nobody can say whether the name says what is
+  ///     under the black there, and it is called `other`.
+  ///   - sorted: What `sort(_:)` takes, for these texts.
   public static func cleaned(
-    _ name: String, in packet: Packet, orElse other: String, sorted: ([Text]) -> [Text: [Word]]
+    _ name: String, in packet: Packet, orElse other: String, isRead: (Page.ID) -> Bool,
+    sorted: ([Text]) -> [Text: [Word]]
   ) -> CopyName {
     var hidden = Hidden(unsortedIn: packet)
+    guard hidden.black.allSatisfy({ !$0.isBlind || isRead($0.page) }) else { return .neutral(other) }
     let letters = HeldText.words(of: name).joined()
     for index in hidden.black.indices {
       hidden.black[index].texts.removeAll { !HeldText.words(of: $0.text).contains(where: letters.contains) }
@@ -228,16 +235,21 @@ public struct Hidden: Sendable {
     (known, order, sought) = ([:], [], [])
     (pagesWithBlack, marks, notInNames) = ([:], [:], [:])
     for black in black {
-      for text in black.texts { take(sorted[text] ?? [Word(text.text)], of: black) }
-      if let across = black.across { take(sorted[across] ?? [Word(across.text)], of: black, isAcross: true) }
+      for text in black.texts {
+        // What was typed is under it for certain, and of several lines nobody can say in which order a page has them.
+        let isCertain = text.isTyped || text.text.contains("\n")
+        take(sorted[text] ?? [Word(text.text)], of: black, isCertain: isCertain)
+      }
+      if let across = black.across { take(sorted[across] ?? [Word(across.text)], of: black, isCertain: true) }
     }
     sought = order.compactMap { known[$0].map(HeldText.init) }.filter { !$0.isShort }
   }
 
-  private mutating func take(_ words: [Word], of black: Black, isAcross: Bool = false) {
+  /// - Parameter isCertain: Nobody has to look whether the black really lies on the words.
+  private mutating func take(_ words: [Word], of black: Black, isCertain: Bool = false) {
     for word in words {
       marks[word.text, default: []].insert(black.mark)
-      if black.isInSight, !isAcross { pagesWithBlack[word.text, default: []].insert(black.page) }
+      if black.isInSight, !isCertain { pagesWithBlack[word.text, default: []].insert(black.page) }
       if known[word.text] == nil { order.append(word.text) }
       known[word.text] = known[word.text]?.merged(with: word) ?? word
       keepOutOfNames(word)
@@ -323,7 +335,7 @@ extension Page {
   }
 
   public func words(under blackout: Blackout) -> [String] {
-    texts(under: blackout).map { $0.text.replacing("\t", with: " ") }
+    texts(under: blackout).map { $0.text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
   }
 
   /// Whether black lies on something that was typed, also if only on a part of it.
@@ -372,11 +384,11 @@ extension CGRect {
 
 extension [FoundWord] {
   /// All of them as one text. Words that stand further apart on a line than a letter is high are in cells of their own,
-  /// such as the names over two lines to sign on, or the columns of a table. A tab parts these.
+  /// such as the names over two lines to sign on, or the columns of a table. A tab parts these, and a new line the lines.
   public var inCells: String {
     var text = ""
     for (index, word) in enumerated() {
-      if index > 0 { text += self[index - 1].area.isApart(from: word.area) ? "\t" : " " }
+      if index > 0 { text += self[index - 1].area.sign(before: word.area) }
       text += word.text
     }
     return text
@@ -384,12 +396,14 @@ extension [FoundWord] {
 }
 
 extension CGRect {
-  /// Whether another word stands on the same line and in another cell. Lines can run up or down too.
-  fileprivate func isApart(from next: CGRect) -> Bool {
+  /// What parts a word from the next one. Lines can run up or down too.
+  fileprivate func sign(before next: CGRect) -> String {
     let isLevel = Swift.min(maxY, next.maxY) - Swift.max(minY, next.minY) >= Swift.min(height, next.height) / 2
     let isUpright = Swift.min(maxX, next.maxX) - Swift.max(minX, next.minX) >= Swift.min(width, next.width) / 2
-    if isLevel { return Swift.max(next.minX - maxX, minX - next.maxX) > Swift.max(height, next.height) * 1.1 }
-    guard isUpright, height > width, next.height > next.width else { return false }
-    return Swift.max(next.minY - maxY, minY - next.maxY) > Swift.max(width, next.width) * 1.1
+    if isLevel {
+      return Swift.max(next.minX - maxX, minX - next.maxX) > Swift.max(height, next.height) * 1.1 ? "\t" : " "
+    }
+    guard isUpright, height > width, next.height > next.width else { return "\n" }
+    return Swift.max(next.minY - maxY, minY - next.maxY) > Swift.max(width, next.width) * 1.1 ? "\t" : " "
   }
 }

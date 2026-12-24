@@ -340,6 +340,23 @@ struct HeldTextTests {
     #expect(small.isFound(in: "Whitlock") && small.isFound(in: "for whitlock") && !small.isFound(in: "white lock"))
   }
 
+  @Test(
+    "The same letters are the same, however a file writes them",
+    arguments: [
+      ("Ayşe Yılmaz", "AYŞE YILMAZ"), ("Łukasz Nowak", "Lukasz Nowak"), ("Søren Holm", "Soren Holm"),
+      ("Đorđe Petrović", "Dorde Petrovic"), ("Jörg Weiß", "JÖRG WEISS"), ("Sofia Griffin", "So\u{FB01}a Gri\u{FB03}n"),
+      ("山田太郎", "\u{2F2D}\u{2F65}太郎"), ("葛城太郎", "葛\u{E0100}城太郎"), ("محمد علي", "محمّد عليّ"),
+      ("محمد علي", "\u{FEE3}\u{FEA4}\u{FEE4}\u{FEAA} \u{FECB}\u{FEE0}\u{FEF2}"),
+      ("Nora Ellis", "Nora El\u{200D}lis"), ("Nora Ellis", "Nora El\u{200B}lis"), ("Nora Ellis", "Nora El\u{AD}lis"),
+      ("Sean O'Brien", "Sean O\u{2BC}Brien"), ("Kaʻiulani Kealoha", "Ka'iulani Kealoha"),
+      ("555 010 4728", "\u{FF15}\u{FF15}\u{FF15}\u{FF10}\u{FF11}\u{FF10}\u{FF14}\u{FF17}\u{FF12}\u{FF18}"),
+    ])
+  func sameLetters(_ held: String, _ text: String) {
+    // Not only a part of it, which could be enough for a name.
+    #expect(HeldText(held).places(among: .init("Signed for \(text) today")).map(\.isWhole) == [true])
+    #expect(HeldText(text).places(among: .init("Signed for \(held) today")).map(\.isWhole) == [true])
+  }
+
   @Test func wordsAreTheSameOnBothWays() {
     let text = "The 2nd WATER bill of CooperJane2027, no. 12-345B: O'Neil & Sons (Ottawa) x1Y2 a.b.c"
     // An apostrophe is within a word there.

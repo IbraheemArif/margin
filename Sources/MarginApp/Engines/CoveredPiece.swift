@@ -24,13 +24,11 @@ struct CoveredPiece {
   var isNumber: Bool { if case .number = kind { true } else { false } }
   /// *14* of *14 Alder Lane* and *12B*, which say nothing by themselves.
   var isShortNumber: Bool { isNumber && raw.count(where: \.isNumber) < 4 && raw.count < 5 }
-  /// *AB12*, *HX-204* and *nellis_84*, but not *2nd* and not *24-hour*.
+  /// *AB12*, *HX-204*, *nellis_84* and *tulip-Rain-77*, but not *2nd*, not *24-hour* and not *mid-2026*.
   var isMixed: Bool {
     guard raw.contains(where: \.isLetter) else { return false }
     return !raw.contains(where: \.isLowercase)
-      || raw.split(separator: "-").contains { part in
-        part.contains(where: \.isLetter) && part.contains(where: \.isNumber) && part.signs > 5
-      }
+      || raw.first?.isLetter == true && raw.signs > 5 && raw.wholeMatch(of: /\p{L}+-(19|20)\d\d/) == nil
   }
   /// After a point a capital says nothing.
   var isAfterPoint: Bool { gap.contains { ".:!?".contains($0) } }
@@ -42,6 +40,7 @@ struct CoveredPiece {
     // *Eller-* at the end of a line goes on in the next one, and without it says nothing.
     let text = text.replacing(/(\p{L})[-\u{AD}\u{2010}\u{2011}]\s+(?=\p{Ll})/) { $0.1 }
       .replacing(/\S+\p{L}[-\u{AD}\u{2010}\u{2011}]$/, with: "")
+      .withoutJoiners
     var pieces: [CoveredPiece] = []
     func add(_ raw: Substring, _ kind: Kind) {
       pieces.append(
@@ -54,6 +53,12 @@ struct CoveredPiece {
       }
       let isSmall = raw.first(where: \.isLetter)?.isLowercase == true
       let raw = raw.trimmed
+      // *Sig.ra* and *D.ª*
+      let title = raw.filter { $0 != "." }.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+      if raw.contains("."), Hidden.titles.contains(title) {
+        add(raw, .word(CoveredWord(plain: String(raw), small: title, isSmall: isSmall, isLarge: isTyped || !isSmall)))
+        continue
+      }
       if Hidden.isAddress(raw) || raw.contains(where: \.isNumber) {
         add(raw, Hidden.isAddress(raw) ? .address : .number)
         continue
@@ -93,7 +98,10 @@ struct CoveredWord {
   /// *CEO*, *NHS*, *AB* before a number.
   var isShortCapitals: Bool { plain.count < 4 && plain.allSatisfy(\.isUppercase) }
 
-  var mayBeInName: Bool { isLarge && !isLabel && !isTitle && !LabelWords.joining.contains(small) }
+  /// *Don* is a title and a name.
+  var mayBeInName: Bool {
+    isLarge && !isLabel && (!isTitle || isGivenName) && !LabelWords.joining.contains(small)
+  }
   /// *nora ellis*: small, and no word of any language, or one that is somebody.
   var isSmallName: Bool {
     !isLarge && !mayBeLabel && !isTitle && !isJoining && plain.count > 3
@@ -119,4 +127,12 @@ extension Substring {
 
   /// How many letters and digits it has.
   var signs: Int { count { $0.isLetter || $0.isNumber } }
+}
+
+extension String {
+  /// Without what only says how letters are joined, such as a soft hyphen in the middle of a word.
+  fileprivate var withoutJoiners: String {
+    if utf8.allSatisfy({ $0 < 0x80 }) { return self }
+    return String(String.UnicodeScalarView(unicodeScalars.filter { !$0.properties.isDefaultIgnorableCodePoint }))
+  }
 }

@@ -70,7 +70,7 @@ public struct Mark: Identifiable, Equatable, Sendable, Codable {
 public struct Blackout: Equatable, Sendable, Codable {
   public var area: CGRect
   /// The words under it, as whoever reads the page found them. The core never guesses: nil means
-  /// nobody said. It is shown beside *Put back*, and `LastLook` searches the finished copy for it.
+  /// nobody said, and empty that somebody looked and found none. It is shown beside *Put back*, and `LastLook` searches the finished copy for it.
   public var text: String?
   /// Why it is held back, in words for the person, such as *The same number as on page 1*.
   public var reason: String?

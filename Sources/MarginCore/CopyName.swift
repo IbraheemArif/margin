@@ -15,6 +15,9 @@ public struct CopyName: Equatable, Sendable {
   }
 
   /// The same with an ending of ours, such as *copy*, which can't say anything.
+  /// One that has nothing to do with the document, such as *Document*.
+  static func neutral(_ text: String) -> CopyName { CopyName(text) }
+
   public func with(ending: String) -> CopyName { CopyName(text + ending, says: says) }
 }
 
@@ -26,8 +29,12 @@ extension Hidden {
 
   /// The same name without what is blacked out in the document.
   ///
-  /// - Parameter other: What it is called if nothing is left of it.
-  public func cleaned(_ text: String, orElse other: String) -> CopyName {
+  /// - Parameters:
+  ///   - other: What it is called if nothing is left of it.
+  ///   - isSeen: Whether somebody sees the name before the file is there. Otherwise it is `other` as well while nobody could
+  ///     read what is under some black, because it may be the name.
+  public func cleaned(_ text: String, orElse other: String, isSeen: Bool = true) -> CopyName {
+    if !isSeen, !unread(in: []).isEmpty { return CopyName(other) }
     var name = text
     // What is left can say something again, once what stood in between is gone.
     for _ in 0..<5 {

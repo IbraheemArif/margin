@@ -22,6 +22,7 @@ struct HeldText {
     parts = word.parts.filter { $0.kind != .between }.map { (Self.joined($0.text), $0.kind) }
     between = Set(word.parts.filter { $0.kind == .between }.map { Self.joined($0.text) })
     ways = isName ? [Self.joined(word.text)] : word.ways.map(Self.joined).filter { !$0.isEmpty }
+    tellingParts = isName ? [] : Self.tellingParts(of: word.text, ways)
   }
 
   /// Nothing in it can be looked for, such as a lone dash.
@@ -44,9 +45,27 @@ struct HeldText {
 
   private static func joined(_ text: String) -> String { words(of: text).joined() }
 
+  /// The same letter has many numbers: in one piece or in two, wide, joined with the next one, or with an accent that isn't
+  /// one for the Mac.
   static func plain(_ text: String) -> String {
-    text.folding(
+    if text.utf8.allSatisfy({ $0 < 0x80 }) { return text.lowercased() }
+    let folded = text.precomposedStringWithCompatibilityMapping.folding(
       options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    return String(String.UnicodeScalarView(folded.unicodeScalars.compactMap(plain)))
+  }
+
+  /// Nil for what only says how a letter is read or joined: joiners, soft hyphens, the vowels of Arabic and Hebrew, the
+  /// raised letters of phonetic script, among them the apostrophes of some languages.
+  private static func plain(_ letter: Unicode.Scalar) -> Unicode.Scalar? {
+    switch letter.value {
+    case 0..<0x80: return letter
+    case 0x0131: return "i"
+    case 0x0142: return "l"
+    case 0x00F8: return "o"
+    case 0x0111: return "d"
+    case 0x02B0...0x02FF, 0x0591...0x05C7, 0x0610...0x061A, 0x064B...0x065F, 0x0670: return nil
+    default: return letter.properties.isDefaultIgnorableCodePoint ? nil : letter
+    }
   }
 
   // MARK: Looking for it
@@ -69,8 +88,8 @@ struct HeldText {
 
   private func numbers(among said: Said) -> [Found] {
     var found: [Range<Int>: Bool] = [:]
-    for way in ways { for range in Self.ranges(of: way, in: said) { found[range] = true } }
-    for part in tellingParts {
+    for way in ways where said.has(way) { for range in Self.ranges(of: way, in: said) { found[range] = true } }
+    for part in tellingParts where said.has(part) {
       for range in Self.ranges(of: part, in: said) where !found.keys.contains(where: { $0.overlaps(range) }) {
         found[range] = false
       }
@@ -79,8 +98,10 @@ struct HeldText {
   }
 
   /// Pieces without a space in them that have digits and are long enough to be someone's.
-  var tellingParts: [String] {
-    original.split(whereSeparator: \.isWhitespace).map { Self.joined(String($0)) }.filter { part in
+  let tellingParts: [String]
+
+  private static func tellingParts(of original: String, _ ways: [String]) -> [String] {
+    original.split(whereSeparator: \.isWhitespace).map { joined(String($0)) }.filter { part in
       part.count >= 6 && !ways.contains(part) && part.contains(where: \.isNumber)
     }
   }
@@ -120,15 +141,17 @@ struct HeldText {
   /// also with an initial or a second name between them.
   private func names(among said: Said) -> [Found] {
     typealias Hit = (part: Int, end: Int)
+    let there = parts.indices.filter { said.has(parts[$0].letters) }
+    guard there.contains(where: { parts[$0].letters.count > 1 }) else { return [] }
     let hits = said.words.indices.map { index -> [Hit] in
-      parts.indices.compactMap { part in said.length(at: index, of: parts[part].letters).map { (part, index + $0) } }
+      there.compactMap { part in said.length(at: index, of: parts[part].letters).map { (part, index + $0) } }
     }
     /// Whether a part says it by itself there.
     func isAlone(_ part: Int, at index: Int) -> Bool {
       switch parts[part].kind {
       case .anywhere: true
       case .alone: said.isLarge(index)
-      case .paired, .between: said.isLarge(index) && said.isAfterTitle(index)
+      case .paired, .between: said.isLarge(index) && said.hasTitle(index)
       }
     }
     /// With capitals, or two that no dictionary has: *smith will* is nobody. Nor are two initials.
@@ -140,6 +163,7 @@ struct HeldText {
     }
     /// All of it as it was covered, also without a capital: *grace young*.
     func whole(from index: Int) -> Int? {
+      guard parts.count > 1 else { return nil }
       var next = index
       for part in parts.indices {
         if part > 0 { next = said.words[next...].firstIndex { !between.contains($0) } ?? said.words.count }
@@ -159,7 +183,6 @@ struct HeldText {
       // *GraceYoung*, *grace.young@…*
       let isWhole = parts.count > 1 && said.says(ways[0], at: index) || hits[index].count > 1 && said.isLarge(index)
       if isWhole { found.append(index..<index + 1) }
-      if parts.count > 1, let end = whole(from: index) { found.append(index..<end) }
       for hit in hits[index] {
         if isAlone(hit.part, at: index) { found.append(index..<hit.end) }
         for next in near(hit.end) {
@@ -167,7 +190,9 @@ struct HeldText {
         }
       }
     }
-    return joined(found, in: said)
+    // *Whitlock, Edith Whitlock* are two places, and not one that is said in both orders.
+    let whole = said.words.indices.compactMap { index in whole(from: index).map { index..<$0 } }
+    return joined(found.filter { range in !whole.contains { $0.overlaps(range) } } + whole, in: said)
   }
 
   /// Whether nothing says where a word ends: one letter of a line that is spread out, or Chinese, Japanese, Korean, Thai.
@@ -176,11 +201,11 @@ struct HeldText {
       || word.unicodeScalars.contains { (0x0E00..<0x0F00).contains($0.value) || (0x2E80..<0xD7B0).contains($0.value) }
   }
 
-  /// Those that lie on each other or side by side are one, with an initial that belongs to it.
+  /// Those that lie on each other are one, with an initial that belongs to it.
   private func joined(_ found: [Range<Int>], in said: Said) -> [Found] {
     var ranges: [Range<Int>] = []
     for range in found.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-      if let last = ranges.last, range.lowerBound <= last.upperBound {
+      if let last = ranges.last, range.lowerBound < last.upperBound {
         ranges[ranges.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
       } else {
         ranges.append(range)

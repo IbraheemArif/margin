@@ -100,9 +100,7 @@ extension DocumentModel {
     let words = Words.current.look
     switch outcome {
     case .written: break
-    case .unread(let pages):
-      // The page has gone, and it is only said that nobody could look.
-      say(notRead(pages), id: Self.noCopy)
+    case .unread(let pages): sayNotRead(pages)
     case .stillSays:
       // Several may have been dragged at once, and one message speaks for all of them.
       let before = isSaid(Self.noCopy) ? staying : []

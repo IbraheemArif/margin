@@ -86,15 +86,15 @@ enum Telling {
         return isOnly || !isYearOrTime(number) ? Hidden.Word(whole, ways: [number]) : nil
       }
       guard pieces[run].contains(where: \.isMixed) else { return nil }
-      let ways = [number, [before ?? "", number].joined(), [number, after ?? ""].joined(), whole]
-      let long = ways.filter { $0[...].signs > 4 }
+      let ways = Set([number, [before ?? "", number].joined(), [number, after ?? ""].joined(), whole])
+      let long = ways.filter { $0[...].signs > 4 }.sorted()
       return long.isEmpty ? nil : Hidden.Word(whole, ways: long)
     }
   }
 
   /// They stand on every other page.
   private static func isYearOrTime(_ number: String) -> Bool {
-    number.wholeMatch(of: /(19|20)\d\d|\d{1,2}[:.]\d\d([AaPp][Mm])?/) != nil
+    number.wholeMatch(of: /(\p{L}+-)?(19|20)\d\d|\d{1,2}[:.]\d\d([AaPp][Mm])?/) != nil
   }
 
   // MARK: Names
@@ -130,7 +130,9 @@ enum Telling {
       && pieces.contains { $0.word.map { !$0.isLarge && !$0.isJoining } == true }
     func kind(_ index: Int) -> Hidden.Word.Part.Kind {
       let word = words[index]
-      if !word.isLarge, EverydayNames.particles.contains(word.plain) { return .between }
+      if !word.isLarge && EverydayNames.particles.contains(word.plain) || word.isTitle && words.count > 1 {
+        return .between
+      }
       // A small one at the beginning can be the rest of a word that was broken at the end of the line before.
       let isRest = word.isSmall && !isOnly && run.lowerBound + index == 0
       if word.isRare && !isRest || isOnly && word.isNew { return word.isSmall ? .anywhere : .alone }
@@ -139,7 +141,7 @@ enum Telling {
       if word.mayBeLabel {
         return isOnly && word.isGivenName && !EverydayNames.months.contains(word.small) ? .alone : .paired
       }
-      let isNamed = index == 0 && before?.isTitle == true
+      let isNamed = (index == 0 ? before : words[index - 1])?.isTitle == true
       let isOne = words.count == 1 && (word.isGivenName || isInside && word.plain.count > 2)
       let isAlone = isOnly && word.plain.count > 1 || isNamed && word.plain.count > 2 || isOne && !word.isShortCapitals
       return isAlone ? .alone : .paired

@@ -42,7 +42,7 @@ enum LabelWords {
     estimated ethnicity eu evaluation event events evidence exam examination examiner exceptions exclusions
     executive exemption exhibit exhibits exp expenditure expense expenses experience expiration expiry
     explanation extension external extra eye facilities facility facts failure family fathers fax features feb
-    february federal fee feedback fees female figure figures file filing final finance finances financial
+    february federal fee feedback fees female fi figure figures file filing final finance finances financial
     finding findings fire first five fixed fixtures flat floor following food foreign forename form former forms
     forward four frequency friday from ft fuel full funding funds furnishings furniture further future garage
     garbage gas gender general goods government graduation gross group gst guarantee guarantor guardian guests
@@ -106,24 +106,24 @@ enum LabelWords {
     usage use used user utilities utility vacancy vacation vaccination vaccinations validity valuation value
     values variation vat vehicle vehicles vendor venue verification version victim visa visit visitor visitors
     visits void volume volunteer voucher wage wages waiver warning warranties warranty waste website wednesday
-    week weekend weekly weeks weight welfare widowed wife withdrawal withholding witness witnesses work worker
-    workers working workplace worksheet year yearly years yes zip zone
+    week weekend weekly weeks weight welfare wi widowed wife withdrawal withholding witness witnesses work
+    worker workers working workplace worksheet year yearly years yes zip zone
     """)
 
   /// Many forms have two languages. These are the most usual ones in French, German and Spanish.
   static let elsewhere = words(
     """
     adresse agosto alquiler anlage annee anschrift antrag antragsteller aout apellido apellidos appartement
-    arbeitgeber assurance avril bancaire bemerkungen beruf betrag cellulaire ciudad codigo compte conduire
+    arbeitgeber assurance attn avril bancaire bemerkungen beruf betrag cellulaire ciudad codigo compte conduire
     contrat contrato courriel cuenta datum decembre demande demandeur dezember diciembre direccion employeur
     enero entreprise etat facture familienstand febrero februar fecha fevrier firma formulaire geburtsdatum
-    geburtsort gesamt gesamtbetrag geschlecht hausnummer heure importe inquilino ja januar janvier jour juillet
-    juin juli juni junio kaution konto kontonummer lieu locataire marz marzo mayo miete mieter mietvertrag mois
-    montant nachname nacimiento naissance nationalite nein no nom nombre non noviembre numero objet octobre
-    octubre oktober ort oui pagina pais passeport pays permis personnels plz postleitzahl prenom propietario
-    proprietaire rechnung rechnungsnummer remarques renseignements rue seite septembre septiembre sexe si
-    societe staatsangehorigkeit steuernummer strasse straße telefon telefonnummer telefono telephone titre
-    unterschrift vermieter versicherung vertrag ville vorname
+    geburtsort gesamt gesamtbetrag geschlecht hausnummer hd heure importe inquilino ja januar janvier jour
+    juillet juin juli juni junio kaution konto kontonummer l'attention lieu locataire l’attention marz marzo
+    mayo miete mieter mietvertrag mois montant nachname nacimiento naissance nationalite nein no nom nombre non
+    noviembre numero objet octobre octubre oktober ort oui pagina pais passeport pays permis personnels plz
+    postleitzahl prenom propietario proprietaire rechnung rechnungsnummer remarques renseignements rue seite
+    septembre septiembre sexe si societe staatsangehorigkeit steuernummer strasse straße telefon telefonnummer
+    telefono telephone titre unterschrift vermieter versicherung vertrag ville vorname zhd
     """)
 
   /// Used in labels, and people are called that as well: *Bill*, *Page*, *Church*. What stands with them decides.

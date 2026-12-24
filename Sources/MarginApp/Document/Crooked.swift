@@ -67,6 +67,8 @@ extension DocumentModel {
             do {
               try $0.replace(
                 id, with: straight.picture, size: straight.size, movingMarksBy: straight.move, during: gesture)
+              let black = $0.pages.first { $0.id == id }?.marks.filter(\.isBlackout) ?? []
+              try self.lookUnder(black.map(\.id), in: &$0, during: gesture)
             } catch { problem = error }
           }
           if let problem { failed.append((id, problem)) } else { done.append(id) }

@@ -99,7 +99,8 @@ extension SavedWork {
         guard let whole else { return mark }
         let there = mark.moved(by: corner.x, corner.y)
         guard there.isUsable(on: sheet.turn.size(whole)) else { return nil }
-        return isWhole ? there : mark
+        // Something else may be printed there now.
+        return (isWhole ? there : mark).elsewhere
       }
       if isWhole { cutOff = [] }
       left += every.count - marks.count

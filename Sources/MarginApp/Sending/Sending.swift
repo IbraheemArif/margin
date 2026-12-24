@@ -98,6 +98,9 @@ extension DocumentModel {
 
   private func finish(_ copy: CheckedCopy) {
     sending = nil
+    // Something was blacked out while it was made, or the words under some black are known only now. Nobody would expect
+    // the copy from before, and it is made again by itself.
+    guard copy.isStill(in: packet, as: outgoingPages) else { return send() }
     let state = state(of: copy)
     let isUnread = !copy.hidden.unread(in: copy.pages).isEmpty
     if aim == .print, !isUnread, case .ready = state {

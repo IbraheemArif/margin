@@ -30,7 +30,7 @@ extension WindowTests {
       hand.settle(0.6)
       #expect(model.message == nil, "nobody wants to cover every Address")
       let copy = try CheckedCopy.make(of: model.packet.pages, hidden: .now(in: model.packet))
-      #expect(copy.report.alsoWritten.contains { $0.page == 2 && $0.text == "Address" })
+      #expect(copy.report.alsoWritten.isEmpty)
       if case .attention = model.state(of: copy) { #expect(model.waitingCount > 0, "that is no reason to look") }
 
       model.blackOut(

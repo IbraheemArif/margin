@@ -178,9 +178,10 @@ extension WindowTests {
       cover(desk, names.owner, 526)
       #expect(texts(desk).contains("Edith Whitlock"))
       #expect(
-        desk.hand.wait { desk.model.message?.title == "The same is written in 2 more places." })
+        desk.hand.wait { desk.model.message?.title == "The same is written in 7 more places." })
       #expect(desk.hand.press("Cover them too"))
-      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock"])
+      // Her name stands over both pages as well: *Whitlock & Daughter*.
+      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock", "E. Whitlock", "Whitlock"])
       #expect(desk.model.message == nil)
       for _ in 0..<2 { desk.hand.command("z") }
       #expect(desk.marks(0).count == 1 && desk.marks(1).isEmpty)
@@ -204,10 +205,10 @@ extension WindowTests {
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(40) { desk.model.copyToSend != nil })
       #expect(desk.hand.press("Go back"))
-      #expect(desk.model.message?.title == "The same is written in 2 more places.")
+      #expect(desk.model.message?.title == "The same is written in 7 more places.")
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Cover them too"))
-      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock"])
+      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock", "E. Whitlock", "Whitlock"])
     }
   }
 

@@ -81,23 +81,46 @@ extension HeldText {
     }
 
     private static let apostrophes: Set<Character> = ["'", "’", "‘", "ʼ", "ʻ", "`", "´", "′", "＇"]
+    /// The Mac doesn't take the Chinese radicals for letters, which some files have in the place of these.
+    private static func isPart(_ letter: Character) -> Bool {
+      letter.isLetter || letter.isNumber || isWithin(letter)
+        || letter.unicodeScalars.contains { (0x2E80..<0x2FE0).contains($0.value) }
+    }
+
+    /// What is within a word and no letter of it: an apostrophe, as in *O’Brien*, a soft hyphen, a joiner.
+    private static func isWithin(_ letter: Character) -> Bool {
+      apostrophes.contains(letter) || letter.unicodeScalars.allSatisfy(\.properties.isDefaultIgnorableCodePoint)
+    }
+
     private static let hyphens: Set<Character> = ["-", "\u{2010}", "\u{2011}", "\u{AD}"]
 
     /// Letters and digits that stand together, whether that is in an address of a mail or of the web, and whether they go
-    /// on in the next line. An apostrophe is within a word, as in *O’Brien*.
+    /// on in the next line.
     static func parts(of text: String) -> [Part] {
       text.split(whereSeparator: \.isWhitespace).flatMap { raw -> [Part] in
         let isInAddress = Hidden.isAddress(raw)
-        let parts = raw.split { !$0.isLetter && !$0.isNumber && !apostrophes.contains($0) }
+        let parts = raw.split { !isPart($0) }
         let isBroken = raw.last.map(hyphens.contains) == true
         return parts.enumerated().map { index, part in
-          let word = part.contains(where: apostrophes.contains) ? part.filter { !apostrophes.contains($0) }[...] : part
+          let word = part.contains(where: isWithin) ? part.filter { !isWithin($0) }[...] : part
           return Part(word: word, source: part, isInAddress: isInAddress, goesOn: isBroken && index == parts.count - 1)
         }
       }
     }
 
     // MARK: Asking
+
+    /// Whether some letters are in it at all. Mostly they aren't, and this says so a hundred times faster than looking
+    /// where.
+    func has(_ letters: String) -> Bool {
+      var (all, wanted) = (joined, letters)
+      return all.withUTF8 { all in
+        wanted.withUTF8 { wanted in
+          guard let from = all.baseAddress, let what = wanted.baseAddress, !wanted.isEmpty else { return false }
+          return memmem(from, all.count, what, wanted.count) != nil
+        }
+      }
+    }
 
     func begins(_ word: Int) -> Int { starts[word] }
 
@@ -114,8 +137,10 @@ extension HeldText {
     /// Written as a name is. In an address nobody writes capitals.
     func isLarge(_ word: Int) -> Bool { !areSmall[word] || areInAddress[word] }
 
-    func isAfterTitle(_ word: Int) -> Bool {
-      word > 0 && !areInAddress[word] && Hidden.titles.contains(words[word - 1])
+    /// *Ms Winter*, and *Winter, Ms* in a list.
+    func hasTitle(_ word: Int) -> Bool {
+      !areInAddress[word]
+        && [word - 1, word + 1].contains { words.indices.contains($0) && Hidden.titles.contains(words[$0]) }
     }
 
     /// An initial or a second name.
