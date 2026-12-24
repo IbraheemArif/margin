@@ -6,6 +6,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 - **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
 - **Escape works right after a note in the margin.** With *Reduce Motion* on, the keys went nowhere once a note was done: Escape didn't put the tool away, and the letters of the tools did nothing until the next click.
+- **A command right after *Fit the Page* is about the page you see.** With *Reduce Motion* on, one that came within a tenth of a second could be about another page.
 
 ## [0.9.1] - 2026-12-21
 

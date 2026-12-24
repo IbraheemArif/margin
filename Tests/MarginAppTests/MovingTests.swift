@@ -386,6 +386,7 @@ extension WindowTests {
       desk.hand.settle(0.3)
       #expect(desk.model.currentPage == desk.pages[2].id)
       let seen = fit()
+      #expect(desk.model.currentPage == desk.pages[2].id, "the next command is about the page that is seen")
       let end = try #require(seen.last)
       #expect(abs(end.off) < 1 && desk.desk.fitted == .page)
       for (last, next) in zip(seen, seen.dropFirst()) {
