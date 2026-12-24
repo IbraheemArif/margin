@@ -752,9 +752,9 @@ struct SaverTests {
       throw StoreProblem.busy
     }
     #expect(!saver.isSettled && saver.standing == .keeping)
-    try await Task.sleep(for: .seconds(1))
     let document = try #require(saver.document)
-    #expect(try await memory.glance(at: document).waiting == 2)
+    // It is saved by itself, and nobody asks for it here: `settle` would save it as well.
+    #expect(try await isSoon { try await memory.glance(at: document).waiting == 2 })
     // And once something was deleted there is nothing left to do, whether or not all of it was.
     let left = try await Saver.stop([saver]) {
       done = 3

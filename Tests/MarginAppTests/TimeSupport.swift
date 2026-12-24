@@ -45,3 +45,15 @@ func timeToStop(after wait: Duration, _ work: @escaping @Sendable () async throw
   }
   return await task.value.map { $0 - calledOff }
 }
+
+/// Waits until something has happened that nobody asks for, such as a save after its delay. True as soon as it has. The
+/// minute is only for a fault: while other tests hold every thread, a second can pass without a chance for anybody.
+@MainActor
+func isSoon(_ isDone: () async throws -> Bool) async throws -> Bool {
+  let end = ContinuousClock.now + .seconds(60)
+  while try await !isDone() {
+    guard ContinuousClock.now < end else { return false }
+    try await Task.sleep(for: .milliseconds(20))
+  }
+  return true
+}
