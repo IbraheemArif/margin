@@ -12,6 +12,7 @@ struct StripPart: View {
   var body: some View {
     let size = model.pagesSize
     PagesPlace(size: size, foot: foot, onGlance: { model.toggleGrid() }) { strip(size) }
+      .onChange(of: model.pagesAreSeen, initial: true) { pictures.show(.strip, $1) }
   }
 
   private func strip(_ size: PagesSize) -> some View {
@@ -29,13 +30,15 @@ struct StripPart: View {
           id: page.id.uuidString, name: model.title(ofHeld: page.id), aspect: page.size.height / page.size.width)
       },
       size: size,
-      current: { model.currentPage?.uuidString },
+      // While the strip is closed it follows nothing.
+      current: { model.pagesAreSeen ? model.currentPage?.uuidString : nil },
       selection: Binding {
         Set(model.selectedPages.map(\.uuidString))
       } set: {
         model.select(pages: Set($0.compactMap { ids[$0] }))
       },
-      picture: { id in ids[id].flatMap { pictures.strip[$0] } }, accepts: DroppedFiles.kinds,
+      picture: { id in ids[id].map { pictures.images(of: $0) } ?? PageImages() }, accepts: DroppedFiles.kinds,
+      onSee: { pictures.see($0, in: .strip) },
       onGo: {
         model.endTyping()
         if let id = ids[$0] { model.go(to: id) }
@@ -44,10 +47,10 @@ struct StripPart: View {
         // Under one of our sheets the document stays as it is.
         if model.sheet == nil { model.movePages(chosen.compactMap { ids[$0] }, to: gap) }
       },
-      onInsert: { providers, index in
+      onInsert: { providers, index, isOver in
         model.sheet == nil
           && DroppedFiles.read(providers) {
-            model.insert(dropped: $0, at: index, goesThere: true)
+            model.insert(dropped: $0, at: index, goesThere: true, then: isOver)
           }
       },
       actions: PageActions(
@@ -73,19 +76,19 @@ struct StripPart: View {
   }
 }
 
-/// What is done with the chosen pages, or with the one in view. It asks for that page by itself, so that the pages
-/// over it aren't worked out again whenever another one comes into view.
+/// What is done with the chosen pages, or with the one in view. Which one that is it asks when something is done, so that
+/// it isn't worked out again whenever another one comes into view.
 private struct StripFoot: View {
   let model: DocumentModel
   let onAddFiles: () -> Void
 
   var body: some View {
-    let pages = model.chosenPages
+    let count = max(model.selectedPages.count, 1)
     PagesFoot(
-      size: model.pagesSize, count: pages.count, canGo: !pages.isEmpty && pages.count < model.faces.count,
-      onTurn: { if model.sheet == nil { model.turnPages(pages) } },
-      onDelete: { if model.sheet == nil { model.delete(pages: pages) } },
-      onLeaveOut: { if model.sheet == nil { model.holdBack(pages) } }, more: { more(pages) })
+      size: model.pagesSize, count: count, canGo: count < model.faces.count,
+      onTurn: { if model.sheet == nil { model.turnPages(model.chosenPages) } },
+      onDelete: { if model.sheet == nil { model.delete(pages: model.chosenPages) } },
+      onLeaveOut: { if model.sheet == nil { model.holdBack(model.chosenPages) } }, more: { more(model.chosenPages) })
   }
 
   /// What can't be done now isn't there.

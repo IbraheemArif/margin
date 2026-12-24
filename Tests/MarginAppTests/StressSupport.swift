@@ -125,7 +125,9 @@ enum Stress {
   /// The frames of gliding through a document, as `desk-check measure` counts them: everything the
   /// main thread does between two pictures on the screen.
   @MainActor
-  static func glide(_ hand: Hand, by distance: CGFloat, frames: Int, until isEnd: () -> Bool = { false }) -> Frames {
+  static func glide(
+    _ hand: Hand, by distance: CGFloat, frames: Int, at place: CGPoint? = nil, until isEnd: () -> Bool = { false }
+  ) -> Frames {
     var times: [Double] = []
     var next = Date()
     var slowest: (time: Double, at: String)?
@@ -138,7 +140,7 @@ enum Stress {
           parts.append(milliseconds(ContinuousClock.now - last))
           last = .now
         }
-        hand.scroll(distance)
+        hand.scroll(distance, at: place)
         lap()
         for _ in 0..<3 { CFRunLoopRunInMode(.defaultMode, 0, true) }
         lap()

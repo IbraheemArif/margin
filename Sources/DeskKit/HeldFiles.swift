@@ -45,6 +45,24 @@ extension Hand {
     hold(HeldFiles(files as [NSURL], over: window), over: place, drops: drops)
   }
 
+  /// Takes files away again that were held over a place.
+  package func takeAway(_ files: [URL], from place: CGPoint) {
+    let held = HeldFiles(files as [NSURL], over: window)
+    defer { held.draggingPasteboard.releaseGlobally() }
+    held.draggingLocation = NSPoint(x: place.x, y: window.frame.height - place.y)
+    receiver(at: held.draggingLocation)?.draggingExited(held)
+  }
+
+  /// As macOS does, the front one of the views that take files is asked. It needn't be the one that takes clicks:
+  /// SwiftUI has a view of its own for this.
+  private func receiver(at point: NSPoint) -> NSView? {
+    func front(in view: NSView) -> NSView? {
+      guard !view.isHidden, view.visibleRect.contains(view.convert(point, from: nil)) else { return nil }
+      return view.subviews.reversed().lazy.compactMap(front).first ?? (view.registeredDraggedTypes.isEmpty ? nil : view)
+    }
+    return window.contentView.flatMap(front)
+  }
+
   /// The same for words, from this app or from another one.
   @discardableResult
   package func hold(words: String, isFromHere: Bool, over place: CGPoint, drops: Bool = false) -> Bool {
@@ -54,23 +72,16 @@ extension Hand {
   private func hold(_ held: HeldFiles, over place: CGPoint, drops: Bool) -> Bool {
     held.draggingLocation = NSPoint(x: place.x, y: window.frame.height - place.y)
     defer { held.draggingPasteboard.releaseGlobally() }
-    // As macOS does, the innermost view that takes files is asked.
-    let hit = window.contentView?.superview?.hitTest(held.draggingLocation)
-    var view = hit
-    while let here = view, here.registeredDraggedTypes.isEmpty { view = here.superview }
-    // SwiftUI has a view of its own for it, which no press ever finds.
-    if view == nil, let hit { view = Self.taker(at: held.draggingLocation, in: hit) }
-    guard let view, view.draggingEntered(held) == .copy, view.draggingUpdated(held) == .copy else {
+    guard let view = receiver(at: held.draggingLocation), view.draggingEntered(held) == .copy,
+      view.draggingUpdated(held) == .copy
+    else {
       return false
     }
     settle()
-    return !drops || view.prepareForDragOperation(held) && view.performDragOperation(held)
-  }
-
-  /// The innermost view inside of another one that files can be dropped on.
-  private static func taker(at place: NSPoint, in view: NSView) -> NSView? {
-    guard !view.isHidden, view.convert(view.bounds, to: nil).contains(place) else { return nil }
-    for part in view.subviews.reversed() { if let found = taker(at: place, in: part) { return found } }
-    return view.registeredDraggedTypes.isEmpty ? nil : view
+    guard drops else { return true }
+    let isTaken = view.prepareForDragOperation(held) && view.performDragOperation(held)
+    if isTaken { view.concludeDragOperation(held) }
+    view.draggingEnded(held)
+    return isTaken
   }
 }

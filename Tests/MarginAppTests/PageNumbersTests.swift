@@ -237,11 +237,13 @@ extension WindowTests {
   func smallPicturesShowTheNumbers() async throws {
     try await Desk.report(40) { desk in
       let pictures = desk.desk.pictures
-      #expect(desk.hand.wait(30) { pictures.strip.count == 40 })
-      let before = pictures.strip
+      #expect(desk.hand.wait(30) { pictures.isComplete })
+      let before = desk.pages.map(\.id).filter { pictures.images(of: $0).sharp != nil }
+        .map { (id: $0, picture: pictures.images(of: $0).sharp) }
+      #expect(before.count > 20)
       desk.model.beginLabels(.numbers)
       desk.model.putLabels()
-      #expect(desk.hand.wait(10) { pictures.strip.allSatisfy { before[$0.key] != $0.value } })
+      #expect(desk.hand.wait(10) { before.allSatisfy { pictures.images(of: $0.id).sharp != $0.picture } })
     }
   }
 

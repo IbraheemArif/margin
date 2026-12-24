@@ -462,7 +462,7 @@ enum StrangeFiles {
 
   // MARK: Helpers
 
-  private static func pdf(
+  static func pdf(
     _ count: Int, size: CGSize = letter, sizes: ((Int) -> CGSize)? = nil, _ draw: (CGContext, Int) -> Void
   ) -> Data {
     let data = NSMutableData()

@@ -6,6 +6,17 @@ import SwiftUI
 package final class EdgeScroller {
   weak var view: NSView?
   private var timer: Timer?
+  private var gliding: Timer?
+  private var way: Way?
+
+  /// From one place in the list to another.
+  private struct Way {
+    let began: ContinuousClock.Instant
+    let start: CGFloat
+    let end: CGFloat
+    /// Where it was put last. If it is somewhere else, somebody has scrolled.
+    var last: CGFloat
+  }
   private var last = ContinuousClock.now
   private var speed: CGFloat = 0
   private var moved: () -> Void = {}
@@ -57,6 +68,39 @@ package final class EdgeScroller {
     last = now
     // After a pause it goes on from where it is, and doesn't make up for the time.
     if speed != 0 { scroll(by: speed * min(seconds, 0.05)) }
+  }
+
+  /// Scrolls only as far as it must until something in the list can be seen, and not at all when it can be already.
+  ///
+  /// - Parameter glides: Whoever scrolls meanwhile has the list from there on.
+  func reveal(from top: CGFloat, to bottom: CGFloat, glides: Bool) {
+    guard let scrollView, let document = scrollView.documentView else { return }
+    stopGliding()
+    let view = scrollView.contentView.bounds
+    let wanted = top < view.minY ? top : bottom > view.maxY ? min(top, bottom - view.height) : view.minY
+    let end = min(max(wanted, 0), max(0, document.frame.height - view.height))
+    guard end != view.minY else { return }
+    guard glides else { return scroll(by: end - view.minY) }
+    way = Way(began: .now, start: view.minY, end: end, last: view.minY)
+    let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
+      MainActor.assumeIsolated { self?.glide() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    gliding = timer
+  }
+
+  private func glide() {
+    guard var way, abs(offset - way.last) < 1 else { return stopGliding() }
+    let share = Motion.travel.progress(after: (ContinuousClock.now - way.began) / .seconds(1))
+    scroll(by: way.start + (way.end - way.start) * share - offset)
+    way.last = offset
+    self.way = way
+    if share == 1 { stopGliding() }
+  }
+
+  private func stopGliding() {
+    gliding?.invalidate()
+    (gliding, way) = (nil, nil)
   }
 
   static func speed(at y: CGFloat, height: CGFloat) -> CGFloat {

@@ -35,7 +35,8 @@ final class DocumentStage: NSView {
     let head = GridHead()
     gridHead = head
     grid = OverlayHost(
-      GridPart(model: model) { head.height = $0 }, onEscape: { [weak model] in model?.escapeGrid() })
+      GridPart(model: model, pictures: desk.pictures) { head.height = $0 },
+      onEscape: { [weak model] in model?.escapeGrid() })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
     // Between the paper and the scrollers, so that scrolling over the margin scrolls the paper and

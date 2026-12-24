@@ -275,14 +275,12 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// The small ones, also of pages that stay here.
   private func drawPictures() {
-    pictures.update(
-      model.packet.pages + model.heldPages, near: model.currentPage.flatMap { layout.index(of: $0) } ?? 0)
+    pictures.update(model.packet.pages + model.heldPages)
   }
 
   /// The small pages are shown larger or smaller from now on.
   func pagesSizeChanged() {
     pictures.width = Int(model.pagesSize.thumb * 2)
-    drawPictures()
   }
 
   /// The pages are the same, and only something on them is different. While someone drags a mark
@@ -674,6 +672,7 @@ public final class DeskController: NSObject, DeskShowing {
       layout.pages(
         from: visible.minY - reach * (isGoingDown ? 0.6 : 1.2),
         to: visible.maxY + reach * (isGoingDown ? 1.2 : 0.6)))
+    pictures.see(layout.pages(from: visible.minY, to: visible.maxY), in: .desk)
     let nearIDs = Set(near.map { layout.sheets[$0].id })
     Glide.still {
       for (id, layer) in pageLayers where !nearIDs.contains(id) {

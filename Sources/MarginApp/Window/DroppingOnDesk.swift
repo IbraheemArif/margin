@@ -135,10 +135,16 @@ extension DeskLayout {
 
 extension DocumentModel {
   /// Adds what was dropped as one step.
-  func insert(dropped files: [URL], at index: Int, goesThere: Bool = false) {
+  ///
+  /// - Parameter isOver: Called when the pages are there, or none will come.
+  func insert(
+    dropped files: [URL], at index: Int, goesThere: Bool = false, then isOver: @escaping @MainActor () -> Void = {}
+  ) {
+    guard !files.isEmpty else { return isOver() }
     let reading = insert(files, at: index, goesThere: goesThere)
     Task {
       await reading.value
+      isOver()
       DroppedFiles.deleteCopies(files)
     }
   }

@@ -11,9 +11,11 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - *Pick pages* opens at once in a long document, and earlier work with tens of thousands of marks no longer holds up the window.
 - **Copies are ready much sooner**, above all those with something blacked out. A long one says how far it is, and *Cancel* stops it at once.
 - **Find private is several times as quick** in long documents, and counts what it has found while it reads on.
+- **Long documents take far less memory.** The previews at the left and among all pages follow what you look at, however many pages there are.
 
-**Nothing gets lost, and nothing stays that should go**
+**Put right**
 
+- **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
 

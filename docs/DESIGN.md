@@ -50,7 +50,7 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 - **The options** of the tool in hand stand beside the tools if the widest there are fit there. Otherwise they have a row of their own, 40 high, on a slightly darker ground. It is there with every tool, so that the paper never jumps. A short hint stands at its end, or alone in it.
 - *Large* is a window of at least 1750 by 980.
 - A message lies 8 under the toolbar, over the middle of the paper that is seen. While pages are picked it lies under the question, in the middle of the window. There is never more than one.
-- **Pages**, 132 on the left with previews of 92, 14 apart. In a large window 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A ring is round the one in view. Chosen ones lie on a plate of sage.
+- **Pages**, 132 on the left with previews of 92, 14 apart. In a large window 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A page is white paper of its own shape with its number under it from the first moment, and its picture comes onto it in 140 ms. Seen before, it is there softly at once and then sharp. A ring is round the one in view. Chosen ones lie on a plate of sage.
   - At the top, 44 high, *Pages* and the sign for all of them at a glance.
   - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, leave out, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.
   - Under the last page a dashed place, *Add*. Under that *Left out of the copy*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees. A line under its name says that they are still in the document, or while it is empty how a page gets there.
@@ -113,6 +113,7 @@ Motion shows where something went, and nothing else moves.
 | Another tool | nothing moves or fades, because it happens a hundred times a day |
 | A note arriving or leaving | spring, 320 ms, no bounce |
 | A page that is left out or put back | spring, 320 ms, tilting on the way |
+| Pages from a file that was dropped between the previews | spring, 320 ms: they fade in and slide out of the gap to their places, and the strip closes round them |
 | The pages or the saved things opening and closing | the paper slides, 240 ms opening and 180 ms closing |
 | Going to a blank | 380 ms, only if it is out of view |
 | Another size, from the bar, the menus, the keys or a wheel | 240 ms. Pinching and dragging the number follow the hand |
