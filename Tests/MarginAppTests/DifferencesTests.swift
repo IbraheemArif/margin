@@ -79,12 +79,10 @@ struct DifferencesTests {
   @Test("It can be stopped while it compares")
   func stopping() async throws {
     let (old, new) = (random(30_000, outOf: 3_000, seed: 1), random(30_000, outOf: 3_000, seed: 2))
-    let task = Task.detached { try Differences.steps(from: old, to: new, atMost: 60_000) }
-    try await Task.sleep(for: .milliseconds(100))
-    task.cancel()
-    let start = ContinuousClock.now
-    await #expect(throws: CancellationError.self) { try await task.value }
-    #expect(ContinuousClock.now - start < .seconds(1))
+    let time = await timeToStop(after: .milliseconds(100)) {
+      _ = try Differences.steps(from: old, to: new, atMost: 60_000)
+    }
+    #expect(try #require(time) < .seconds(1))
   }
 
   @Test("Where too much is new to look word by word, what is the same around it is still the same")

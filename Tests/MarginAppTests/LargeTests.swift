@@ -59,19 +59,19 @@ extension WindowTests {
       let clock = ContinuousClock()
       let head = clock.measure { _ = desk.model.head }
       let notes = clock.measure { _ = desk.model.noteFacts }
-      #expect(head < .milliseconds(400), "\(head)")
-      #expect(notes < .milliseconds(400), "\(notes)")
+      #expect(head < Pace.limit(.milliseconds(400)), "\(head)")
+      #expect(notes < Pace.limit(.milliseconds(400)), "\(notes)")
       // A comment on each page, in the margin beside them.
       #expect(desk.hand.wait(20) { desk.desk.margin.notes.count == 5_000 })
       let change = clock.measure { desk.desk.handChanged() }
-      #expect(change < .milliseconds(150), "\(change)")
+      #expect(change < Pace.limit(.milliseconds(150)), "\(change)")
       // All of them picked for a new PDF, with the numbers and the name that say which.
       desk.model.beginPicking()
       desk.model.pickAll()
       let numbers = clock.measure { #expect(desk.model.pickedNumbers == "1-5000") }
       let name = clock.measure { _ = desk.model.nameOfPicked }
-      #expect(numbers < .milliseconds(400), "\(numbers)")
-      #expect(name < .milliseconds(400), "\(name)")
+      #expect(numbers < Pace.limit(.milliseconds(400)), "\(numbers)")
+      #expect(name < Pace.limit(.milliseconds(400)), "\(name)")
     }
   }
 }

@@ -187,12 +187,8 @@ struct PrivateKindsTests {
   @Test("It stops when nobody waits for it any more")
   func stopping() async throws {
     let reader = try Reader((0..<20).map { page in (0..<45).map { "Anna Ellison\(page) paid $\($0).50 on 3 May" } })
-    let task = Task { try await reader.found() }
-    try await Task.sleep(for: .milliseconds(100))
-    task.cancel()
-    let start = ContinuousClock.now
-    await #expect(throws: CancellationError.self) { try await task.value }
-    #expect(ContinuousClock.now - start < .seconds(1))
+    let time = await timeToStop(after: .milliseconds(100)) { _ = try await reader.found() }
+    #expect(try #require(time) < .seconds(1))
   }
 }
 
