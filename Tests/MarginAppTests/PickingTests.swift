@@ -354,6 +354,62 @@ extension WindowTests {
     }
   }
 
+  @Test("All means the pages that go, and never one that was left out")
+  func pickingAllWithoutTheOneLeftOut() async throws {
+    try await Desk.report(3) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      model.holdBack([desk.pages[1].id])
+      try self.begin(desk)
+      #expect(hand.press("All") && self.picked(desk) == [1, 3] && model.pickedNumbers == "1, 3")
+      #expect(hand.press("None") && self.picked(desk).isEmpty)
+      hand.command("a")
+      #expect(self.picked(desk) == [1, 3], "Select All")
+      for typed in ["all", "1-3", "1-", "-3"] {
+        try self.goInto(0, desk)
+        hand.command("a")
+        hand.type("2")
+        #expect(self.picked(desk) == [2] && model.leftOutButPicked == [2], "its own number picks it")
+        hand.command("a")
+        hand.type(typed)
+        #expect(self.picked(desk) == [1, 3], "\(typed)")
+        hand.press(.enter)
+        hand.settle(0.2)
+      }
+      // A row that is picked with Shift goes past it as well.
+      #expect(hand.press("None"))
+      hand.click(try self.page(1, desk))
+      hand.click(try self.page(3, desk), flags: .shift)
+      #expect(self.picked(desk) == [1, 3])
+
+      let file = try self.save(desk) { _ = hand.press($0) }
+      let data = try Data(contentsOf: file)
+      let copy = try #require(PDFDocument(data: data))
+      #expect(copy.pageCount == 2 && copy.string?.contains("Part 1") == true && copy.string?.contains("Part 3") == true)
+      #expect(copy.string?.contains("Part 2") == false && data.range(of: Data("Part 2".utf8)) == nil)
+
+      // Its own number picks it, and so does a click. Then the foot says so.
+      hand.click(try self.page(1, desk))
+      try self.goInto(0, desk)
+      hand.command("a")
+      hand.type("all, 2")
+      #expect(self.picked(desk) == [1, 2, 3] && model.leftOutButPicked == [2])
+      hand.press(.enter)
+      hand.settle(0.2)
+      try self.goInto(0, desk)
+      #expect(model.pickedNumbers == "1-2, 3", "read again it means the same")
+      hand.press(.escape)
+      #expect(hand.press("None"))
+      hand.click(try self.page(2, desk))
+      #expect(self.picked(desk) == [2] && model.leftOutButPicked == [2])
+    }
+    let count = Words.current.picking.count
+    #expect(count(14, [6]) == "14 pages, with page 6 that you left out")
+    #expect(count(14, [6, 9]) == "14 pages, with pages 6 and 9 that you left out")
+    #expect(count(90, Array(stride(from: 2, to: 18, by: 2))) == "90 pages, with 8 pages that you left out")
+    #expect(count(1, [6]) == "1 page, which you left out" && count(2, [6, 7]) == "2 pages, which you left out")
+    #expect(count(1, []) == "1 page" && count(0, []) == "No page picked yet")
+  }
+
   @Test("What is blacked out is gone from the new PDF, also on a page that was left out, and is looked for in it")
   func pickingBlackPages() async throws {
     try await Desk.work(.agreement) { desk in

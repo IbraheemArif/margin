@@ -126,7 +126,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - While pages are picked, *Save…*, *Send a copy* and *Print* in the title bar and their keys are about these pages too. Somebody who means three pages must not send all of them.
 - Once it is saved or handed over they are back among all pages, with nothing picked and a quiet line that says so, for the next one. *Save in margin* in that last look saves at once and goes back there, and the message *Saved in margin.* lies under the question, with *Show in Finder*. Whoever goes back from the last look still has them picked.
 - Nothing there changes the document: pages aren't moved, what would change them is dimmed in the menus, and they have no menu of their own. *Done*, Escape and everything that is for the paper lead back to it.
-- Pages that were left out can be picked as well, and say that they are. Here every page has the number of its place in the whole document.
+- Pages that were left out can be picked as well, and say that they are. *All* and Command-A mean the pages that would go into a copy, and so do *all* and a row such as *1-9* in the field, and Shift and a click: what was left out is picked only by a click, by a drag over it or by its own number. The line under the pages says it then: *14 pages, with page 6 that you left out*. Here every page has the number of its place in the whole document.
 - With the keys it is as among all pages at a glance, only that Space picks and Return is *Save as PDF…*.
 - *Split* is for a file of every chapter or every few pages, and *Save Pages as PDF* in the menu of the small pages for those that are chosen there. They get the same kind of name.
 

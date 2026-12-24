@@ -40,7 +40,8 @@ extension DocumentModel {
     var pages = picking.pages
     let order = packet.pagesInOrder.map(\.id)
     if isRow, let start = picking.last.flatMap(order.firstIndex(of:)), let end = order.firstIndex(of: id) {
-      pages.formUnion(order[min(start, end)...max(start, end)])
+      let going = Set(packet.pages.map(\.id))
+      pages.formUnion(order[min(start, end)...max(start, end)].filter { going.contains($0) || $0 == id })
     } else {
       pages.formSymmetricDifference([id])
     }
@@ -56,11 +57,24 @@ extension DocumentModel {
     self.picking?.said = nil
   }
 
-  func pickAll() { pickPages(Set(packet.pagesInOrder.map(\.id))) }
+  /// All that would go into a copy. A page that somebody left out is only picked by itself: by a click, by a drag over it
+  /// or by its own number.
+  func pickAll() { pickPages(Set(packet.pages.map(\.id))) }
+
+  /// The numbers of those that are picked although they are left out otherwise.
+  var leftOutButPicked: [Int] {
+    let going = Set(packet.pages.map(\.id))
+    return numbers(of: pickedPages.filter { !going.contains($0) })
+  }
+
+  private var leftOutNumbers: Set<Int> {
+    let going = Set(packet.pages.map(\.id))
+    return Set(numbers(of: packet.pagesInOrder.map(\.id).filter { !going.contains($0) }))
+  }
 
   /// The numbers in the field go along with the clicks, and the other way round.
   var pickedNumbers: String {
-    get { picking?.typed ?? PickedNumbers.text(of: numbers(of: pickedPages)) }
+    get { picking?.typed ?? PickedNumbers.text(of: numbers(of: pickedPages), leftOut: leftOutNumbers) }
     set {
       guard newValue != pickedNumbers else { return }
       let order = packet.pagesInOrder.map(\.id)
@@ -77,7 +91,7 @@ extension DocumentModel {
   func endTypingNumbers() { if pickProblem == nil { picking?.typed = nil } }
 
   private func read(_ text: String) -> PickedNumbers {
-    PickedNumbers(text, of: packet.pagesInOrder.count, all: Words.current.picking.all)
+    PickedNumbers(text, of: packet.pagesInOrder.count, leftOut: leftOutNumbers, all: Words.current.picking.all)
   }
 
   /// In the order of the document.

@@ -16,7 +16,7 @@ struct PickedNumbersTests {
       ("3, 1-4, 3", [1, 2, 3, 4]), ("007", [7]), ("٣", [3]), ("1-3,\n7", [1, 2, 3, 7]), ("7-, 1", [1, 7, 8, 9]),
     ] as [(String, Set<Int>)])
   func understood(text: String, numbers: Set<Int>) {
-    let read = PickedNumbers(text, of: 9)
+    let read = PickedNumbers(text, of: 9, leftOut: [])
     #expect(read.numbers == numbers && read.problem == nil, "\(text)")
   }
 
@@ -28,7 +28,7 @@ struct PickedNumbersTests {
       ("99999999999999999999999", []), ("9-99999999999999999999999", [9]),
     ] as [(String, Set<Int>)])
   func missing(text: String, numbers: Set<Int>) {
-    let read = PickedNumbers(text, of: 9)
+    let read = PickedNumbers(text, of: 9, leftOut: [])
     #expect(read.numbers == numbers && read.problem == .missing, "\(text)")
   }
 
@@ -39,7 +39,7 @@ struct PickedNumbersTests {
       ("2.5", [], "2.5"), ("1, two, 33", [1], "two"), ("½", [], "½"), ("3a", [], "3a"),
     ] as [(String, Set<Int>, String)])
   func rubbish(text: String, numbers: Set<Int>, part: String) {
-    let read = PickedNumbers(text, of: 9)
+    let read = PickedNumbers(text, of: 9, leftOut: [])
     #expect(read.numbers == numbers && read.problem == .unreadable(part), "\(text)")
   }
 
@@ -49,8 +49,25 @@ struct PickedNumbersTests {
     #expect(PickedNumbers.text(of: [1, 2], dash: "–") == "1–2" && PickedNumbers.text(of: [Int]()).isEmpty)
     for bits in 0..<512 {
       let numbers = Set((1...9).filter { bits & (1 << ($0 - 1)) != 0 })
-      let read = PickedNumbers(PickedNumbers.text(of: numbers), of: 9)
+      let read = PickedNumbers(PickedNumbers.text(of: numbers), of: 9, leftOut: [])
       #expect(read.numbers == numbers && read.problem == nil)
+    }
+  }
+
+  @Test("A page that was left out is only meant by its own number, and what is written says so")
+  func leftOut() {
+    let cases: [(String, Set<Int>)] = [
+      ("all", [1, 3, 4, 5, 7, 8, 9]), ("1-9", [1, 3, 4, 5, 7, 8, 9]), ("-3", [1, 3]), ("5-", [5, 7, 8, 9]),
+      ("1-6", [1, 3, 4, 5, 6]), ("6", [6]), ("all, 2", [1, 2, 3, 4, 5, 7, 8, 9]), ("2-2", [2]),
+    ]
+    for (text, numbers) in cases { #expect(PickedNumbers(text, of: 9, leftOut: [2, 6]).numbers == numbers, "\(text)") }
+    #expect(PickedNumbers.text(of: [1, 2, 3, 7, 8], leftOut: [2]) == "1-2, 3, 7-8")
+    for left in [[2], [1, 9], [4, 5, 6], Array(1...9)] {
+      for bits in 0..<512 {
+        let numbers = Set((1...9).filter { bits & (1 << ($0 - 1)) != 0 })
+        let read = PickedNumbers(PickedNumbers.text(of: numbers, leftOut: Set(left)), of: 9, leftOut: Set(left))
+        #expect(read.numbers == numbers && read.problem == nil)
+      }
     }
   }
 

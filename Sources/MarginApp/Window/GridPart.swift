@@ -74,7 +74,7 @@ struct GridPart: View {
 
   private var foot: some View {
     PickFoot(
-      count: model.picking?.pages.count ?? 0,
+      count: model.picking?.pages.count ?? 0, leftOut: model.leftOutButPicked,
       name: Binding {
         model.picking?.name ?? model.usualNameOfPicked
       } set: {

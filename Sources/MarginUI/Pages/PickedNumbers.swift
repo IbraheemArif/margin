@@ -16,13 +16,15 @@ public struct PickedNumbers: Equatable, Sendable {
 
   /// - Parameters:
   ///   - count: How many pages there are. They are counted from 1.
+  ///   - leftOut: Pages that go nowhere unless somebody means them. Neither *all* nor a row takes them along, only their
+  ///     own number.
   ///   - all: The word for all of them.
-  public init(_ text: String, of count: Int, all: String = "all") {
+  public init(_ text: String, of count: Int, leftOut: Set<Int>, all: String = "all") {
     var numbers: Set<Int> = []
     var problem: Problem?
     for part in Self.parts(of: text) {
       if part.lowercased() == all.lowercased() {
-        numbers.formUnion(1..<count + 1)
+        numbers.formUnion(Set(1..<count + 1).subtracting(leftOut))
         continue
       }
       let ends = part.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
@@ -36,7 +38,10 @@ public struct PickedNumbers: Equatable, Sendable {
       let last = ends.count == 1 ? first : ends[1].isEmpty ? max(count, first) : Self.number(ends[1])
       let (from, to) = (min(first, last), max(first, last))
       if from < 1 || to > count { problem = problem ?? .missing }
-      if max(from, 1) <= min(to, count) { numbers.formUnion(max(from, 1)...min(to, count)) }
+      guard max(from, 1) <= min(to, count) else { continue }
+      let row = max(from, 1)...min(to, count)
+      let own = ends.compactMap { $0.isEmpty ? nil : Self.number($0) }.filter(row.contains)
+      numbers.formUnion(row.filter { !leftOut.contains($0) } + own)
     }
     (self.numbers, self.problem) = (numbers, problem)
   }
@@ -55,15 +60,20 @@ public struct PickedNumbers: Equatable, Sendable {
   }
 
   /// Writes pages as short as it goes: *1-3, 7*.
-  public static func text(of numbers: some Collection<Int>, dash: String = "-") -> String {
-    rows(of: numbers).map { $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)\(dash)\($0.upperBound)" }
-      .joined(separator: ", ")
+  ///
+  /// - Parameter leftOut: They are never in the middle of a row, so that it means the same when it is read again. For a
+  ///   text that nobody reads again, such as a name, there are none.
+  public static func text(of numbers: some Collection<Int>, leftOut: Set<Int> = [], dash: String = "-") -> String {
+    rows(of: numbers, leftOut: leftOut).map {
+      $0.count == 1 ? "\($0.lowerBound)" : "\($0.lowerBound)\(dash)\($0.upperBound)"
+    }
+    .joined(separator: ", ")
   }
 
   /// Pages that follow one another, as one.
-  static func rows(of numbers: some Collection<Int>) -> [ClosedRange<Int>] {
+  static func rows(of numbers: some Collection<Int>, leftOut: Set<Int> = []) -> [ClosedRange<Int>] {
     numbers.sorted().reduce(into: []) { rows, number in
-      if let last = rows.last, number <= last.upperBound + 1 {
+      if let last = rows.last, number <= last.upperBound + 1, last.count == 1 || !leftOut.contains(last.upperBound) {
         rows[rows.count - 1] = last.lowerBound...number
       } else {
         rows.append(number...number)

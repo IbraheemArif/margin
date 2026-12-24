@@ -15,6 +15,7 @@ What you blacked out was always gone from its own place in the copy. But the sam
 - ***Copy All Notes*** put the words under a highlight on the clipboard, also if you had blacked them out since.
 - **The name of the file** could say what is black in it, and nothing pointed that out.
 - **A page the Mac couldn't read** counted as a page without words.
+- **All**, while you pick pages for a new PDF, took the pages along that you had left out of the copy.
 - **The words of your last watermark** and of page numbers were kept in the app's settings without encryption, and shown in the next document.
 
 **What to do with copies from before:** open each one in which something was blacked out, and look for the same name or number on its other pages, and in the name of the file. If it is there, whoever got the copy can read it. A new copy from this version tells you. Look also for the same name written in another way, because the app looks for a name as you covered it: with *Nora Ellis* blacked out, it doesn't tell you about *Ms Ellis*, *Ellis, Nora* or *n.ellis@…*. The same goes for a date written in another way, and for the end of a number.
@@ -27,6 +28,7 @@ What is so now:
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.
 - If a page couldn't be read, the last look names it.
+- A page you left out only goes into a new PDF if you pick it itself, and then the line under the pages says so.
 - *Copy All Notes* writes *[blacked out]*.
 - The settings keep how a watermark looked, and never what it said. What 0.9.1 left there is deleted at the first start.
 - If a copy is stopped, the message says on which page and doesn't repeat the words, and *Show* goes there.
@@ -38,7 +40,7 @@ What is so now:
 
 ### Known problems in 0.9.1
 
-This version, and 0.9.0 as well, doesn't always tell you when something you blacked out can still be read somewhere else: in names made of everyday words, in what you typed in margin. itself, on a page you drag out of the window, in *Copy All Notes*, in the name of the file, and on a page that couldn't be read. A drag with *Black out* over something you typed beside print can cover too little. It also keeps the words of your last watermark without encryption. All of it is repaired in 0.9.2, and what to do with copies you made before stands there.
+This version, and 0.9.0 as well, doesn't always tell you when something you blacked out can still be read somewhere else: in names made of everyday words, in what you typed in margin. itself, on a page you drag out of the window, in *Copy All Notes*, in the name of the file, and on a page that couldn't be read. *All*, while you pick pages for a new PDF, takes the pages along that you left out. A drag with *Black out* over something you typed beside print can cover too little. It also keeps the words of your last watermark without encryption. All of it is repaired in 0.9.2, and what to do with copies you made before stands there.
 
 ## [0.9.0] - 2026-12-20
 

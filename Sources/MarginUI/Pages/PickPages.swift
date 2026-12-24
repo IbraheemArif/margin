@@ -75,6 +75,7 @@ public struct PickHead: View {
 /// Under them, always in sight: how many are picked, what the new PDF is called, and the two ways for it to go.
 public struct PickFoot: View {
   private let count: Int
+  private let leftOut: [Int]
   @Binding private var name: String
   private let usualName: String
   private let said: String?
@@ -88,14 +89,16 @@ public struct PickFoot: View {
 
   /// - Parameters:
   ///   - count: How many pages are picked.
+  ///   - leftOut: The numbers of those among them that somebody has left out of the copy.
   ///   - usualName: What it is called if nobody gives it another name. Empty while no page is picked.
   ///   - said: What became of the one before.
   public init(
-    count: Int, name: Binding<String>, usualName: String, said: String?, isLarge: Bool = false,
+    count: Int, leftOut: [Int], name: Binding<String>, usualName: String, said: String?, isLarge: Bool = false,
     isCovered: Bool = false,
     onSave: @escaping () -> Void, onSend: @escaping () -> Void, onLeaveField: @escaping () -> Void
   ) {
     self.count = count
+    self.leftOut = leftOut
     _name = name
     self.usualName = usualName
     self.said = said
@@ -136,10 +139,10 @@ public struct PickFoot: View {
   private var status: some View {
     HStack(spacing: 7) {
       if count == 0, said != nil { Icon(.done, size: 15).foregroundStyle(Palette.sage.color) }
-      Text(count == 0 ? said ?? Words.current.picking.count(0) : Words.current.picking.count(count))
+      Text((count == 0 ? said : nil) ?? Words.current.picking.count(count, leftOut))
         .font(theme.font(count == 0 ? .body : .name).monospacedDigit())
         .foregroundStyle((count == 0 && said == nil ? theme.soft : theme.text).color)
-        .lineLimit(1)
+        .lineLimit(leftOut.isEmpty ? 1 : 2)
         .truncationMode(.middle)
     }
     .accessibilityElement(children: .combine)

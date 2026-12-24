@@ -500,7 +500,14 @@ extension Words {
         case .missing: count == 1 ? "There is only one page." : "There are only pages 1 to \(count)."
         }
       },
-      all: "All", none: "None", count: { $0 == 0 ? "No page picked yet" : $0 == 1 ? "1 page" : "\($0) pages" },
+      all: "All", none: "None",
+      count: { count, leftOut in
+        let pages = count == 0 ? "No page picked yet" : count == 1 ? "1 page" : "\(count) pages"
+        return leftOut.isEmpty
+          ? pages
+          : leftOut.count == count
+            ? "\(pages), which you left out" : "\(pages), with \(list(leftOut)) that you left out"
+      },
       name: "Name of the new PDF", save: "Save as PDF…", send: "Send…", saved: { "Saved: \($0)" },
       sent: { "Sent: \($0)" }, leftOut: { "\($0), left out" }, picked: "picked"),
     comparing: Comparing(

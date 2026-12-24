@@ -622,8 +622,8 @@ public struct Words: Sendable {
     public var problem: @Sendable (PickedNumbers.Problem, _ count: Int) -> String
     public var all: String
     public var none: String
-    /// How many are picked, also when there are none.
-    public var count: @Sendable (_ count: Int) -> String
+    /// How many are picked, also when there are none, and the numbers of those among them that are left out otherwise.
+    public var count: @Sendable (_ count: Int, _ leftOut: [Int]) -> String
     public var name: String
     public var save: String
     public var send: String
