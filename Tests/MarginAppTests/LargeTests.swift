@@ -3,6 +3,7 @@ import DeskKit
 import Foundation
 import MarginCore
 import MarginUI
+import TestSupport
 import Testing
 
 @testable import MarginApp

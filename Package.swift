@@ -31,13 +31,13 @@ let package = Package(
 
     // Asks macOS for the first font before any test does.
     .target(name: "FirstFont", path: "Tests/FirstFont"),
-    // What the tests say about marks and pages, in a few words.
-    .target(name: "InShort", dependencies: ["MarginCore"], path: "Tests/InShort"),
-    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "FirstFont", "InShort", "MarginCore"]),
+    // What the tests say about marks and pages in a few words, and how quick the Mac is that they run on.
+    .target(name: "TestSupport", dependencies: ["MarginCore"], path: "Tests/TestSupport"),
+    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "FirstFont", "MarginCore", "TestSupport"]),
     .testTarget(name: "MarginUITests", dependencies: ["FirstFont", "MarginUI"]),
     .testTarget(
       name: "MarginAppTests",
-      dependencies: ["DeskKit", "FirstFont", "InShort", "MarginApp", "PrivateStore", "desk-check"]),
+      dependencies: ["DeskKit", "FirstFont", "MarginApp", "PrivateStore", "TestSupport", "desk-check"]),
     .testTarget(
       name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],
       exclude: ["Fixtures"]),

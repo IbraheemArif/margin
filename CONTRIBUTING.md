@@ -23,9 +23,9 @@ All five have to pass. If you changed something that can be seen, run `swift run
 A test says the same on every Mac, whatever its settings are:
 
 - **Something that moves** is tested twice, with `arguments: Movement.allCases`: with one it moves, and with the other, which is *Reduce Motion*, the end is right at once. `Desk.work` and `Desk.onRunLoop` are told which one it is.
-- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others.
+- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. `Pace.work` counts only what the thread itself did, and not what other tests did meanwhile. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others.
 - **Without a printer** the tests of printing test what they can, and say what they didn't.
-- **Waiting** is for something that happens, with `hand.wait`, and not for a number of seconds.
+- **Waiting** is for something that happens, with `hand.wait` or `isSoon`, and not for a number of seconds.
 
 ## What a change needs
 

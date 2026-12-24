@@ -1,27 +1,5 @@
 import Foundation
 
-/// How quick this Mac is, for limits of time. A limit in seconds is about the Mac as much as about the app, and those that
-/// test in the cloud take twice as long for everything.
-enum Pace {
-  /// What `known` takes on the Mac that the limits were written on, an M4.
-  private static let usual = Duration.milliseconds(16)
-
-  /// A limit, and longer on a slower Mac by as much as that one is slower. Never more than four times: what takes that
-  /// much longer isn't the fault of the Mac.
-  static func limit(_ limit: Duration) -> Duration { limit * min(max(known / usual, 1), 4) }
-
-  /// A piece of work that never changes, the best of a few times.
-  private static var known: Duration {
-    (0..<5).map { _ in
-      ContinuousClock().measure {
-        var places: [String: Int] = [:]
-        for number in 0..<20_000 { places["Page \(number &* 7_919 % 20_000)"] = number }
-        precondition(places.keys.sorted().count == 20_000)
-      }
-    }.min() ?? usual
-  }
-}
-
 /// How long some work goes on after it was called off, or nil if it was done to the end.
 ///
 /// Both moments are taken where they happen, and neither by the test. All tests share a few threads, and if others hold

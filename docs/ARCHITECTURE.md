@@ -158,7 +158,7 @@ A test that works the window does it from the run loop and not from a task, with
 
 A test says in `ReduceMotion` which of the two it is about, with that setting or without. `Glide` and `Theme` go by it, so it never depends on the Mac. The `Hand` has settings of its own, `SettingsInMemory`, so nothing is left on the Mac.
 
-If a dozen threads ask macOS for their first font at the same moment, it may never answer any of them. So the app asks for one in `Theme.prepare`, alone and before the first window, and the tests do the same as they are loaded, in `Tests/FirstFont`. `Tests/InShort` says what a mark or a page is in a few words when a test fails.
+If a dozen threads ask macOS for their first font at the same moment, it may never answer any of them. So the app asks for one in `Theme.prepare`, alone and before the first window, and the tests do the same as they are loaded, in `Tests/FirstFont`. `Tests/TestSupport` says what a mark or a page is in a few words when a test fails, and how quick the Mac is that they run on.
 
 ## Exporting
 

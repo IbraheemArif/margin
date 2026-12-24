@@ -2,6 +2,7 @@ import DeskKit
 import Foundation
 import MarginCore
 import PDFKit
+import TestSupport
 import Testing
 import os
 
@@ -115,9 +116,11 @@ struct EngineTests {
     #expect(!endless.remainder.isEmpty)
     #expect(endless.carets.allSatisfy { $0.maxX <= blank.area.maxX + 0.5 })
     // Somebody may paste a whole book, and nobody should have to wait for that.
-    let start = ContinuousClock.now
-    let book = forms.placement(of: String(repeating: "Olive ", count: 20_000), in: blank, on: page)
-    #expect(book.remainder.count > 100_000 && ContinuousClock.now - start < .seconds(1))
+    var book = endless
+    let time = Pace.work {
+      book = forms.placement(of: String(repeating: "Olive ", count: 20_000), in: blank, on: page)
+    }
+    #expect(book.remainder.count > 100_000 && time < Pace.limit(.seconds(1)), "\(time)")
     #expect(book.place == endless.place, "and as many letters fit as before")
     #expect(forms.placement(of: "  ", in: blank, on: page).place == nil)
   }
