@@ -139,6 +139,22 @@ struct LastLookTests {
     #expect(report.unseenText == [.init(page: 1, text: "Jane Example")])
   }
 
+  /// A lease that somebody typed: lines to write on are rows of underscores, points or dashes.
+  @Test func linesToWriteOnAreNoHiddenText() throws {
+    let pdf = RawPDF.page(
+      "/MediaBox [0 0 612 792]",
+      content: """
+        BT /F1 12 Tf 72 700 Td (Tenant: ______________________ Date: ____________) Tj ET
+        BT /F1 12 Tf 72 670 Td (Rent ............................ dollars) Tj ET
+        BT /F1 12 Tf 72 640 Td (Signed by __________________ - - - - - - - - - - - -) Tj ET
+        BT /F1 12 Tf 72 610 Td (_______________________________________________) Tj ET
+        """)
+    let packet = Packet(try folder.open(pdf.data, as: "lease.pdf"))
+    let copy = try Export.data(for: packet.pages)
+    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
+    #expect(report.unseenText.isEmpty, "\(report.unseenText)")
+  }
+
   @Test(arguments: [false, true]) func countsTheBlanksThatAreLeft(_ isBlackedOut: Bool) throws {
     var packet = Packet(
       try folder.open(

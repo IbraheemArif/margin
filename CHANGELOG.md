@@ -28,6 +28,8 @@ What is so now:
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.
 - If a page couldn't be read, the last look names it.
+- While the last look is open, the offer to cover the same elsewhere waits, and is there again when you go back.
+- Lines to write on, made of underscores, no longer count as hidden text.
 - A page you left out only goes into a new PDF if you pick it itself, and then the line under the pages says so.
 - *Copy All Notes* writes *[blacked out]*.
 - The settings keep how a watermark looked, and never what it said. What 0.9.1 left there is deleted at the first start.

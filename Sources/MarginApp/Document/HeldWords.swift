@@ -10,7 +10,10 @@ extension DocumentModel {
   func name(of blackout: Blackout, on id: Page.ID) -> String? {
     guard let text = text(under: blackout, on: id) else { return nil }
     if isBirthday(text, at: blackout.area, on: id) { return Words.current.details.birthDate }
-    let name = heldName(of: text)
+    // Digits that were typed into boxes, a few in each, are one number.
+    let pieces = page(id)?.words(under: blackout) ?? []
+    let isNumber = pieces.count > 1 && pieces.allSatisfy { $0.allSatisfy(\.isNumber) }
+    let name = heldName(of: isNumber ? pieces.joined() : text)
     guard let kind = blackout.kind else { return name }
     // What is printed before a number, such as *Passport*, says more than that it is one.
     return kind == .number && text.hasPrefix(name) ? name : Words.current.hiding.kind(kind)

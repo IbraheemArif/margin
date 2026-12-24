@@ -121,7 +121,7 @@ public struct Hidden: Sendable {
         guard let blackout = mark.blackout else { return nil }
         var texts = Page.texts(under: blackout, among: typed)
         // A name can end on the next line, and each line has an area of its own.
-        if let first = above[mark.id], let next = blackout.text {
+        if let first = above[mark.id], let next = blackout.text.flatMap(saying) {
           texts.append(Text(first + " " + next, isTyped: false))
         }
         return Black(
@@ -134,7 +134,7 @@ public struct Hidden: Sendable {
   /// What is printed under the black over the line above each area, in whatever order somebody has drawn them.
   private static func linesAbove(_ areas: [Mark]) -> [Mark.ID: String] {
     let lines = areas.compactMap { mark in
-      mark.blackout.flatMap { black in black.text.map { (mark.id, black.area, $0) } }
+      mark.blackout.flatMap { black in black.text.flatMap(saying).map { (mark.id, black.area, $0) } }
     }
     .sorted { $0.1.maxY > $1.1.maxY }
     var above: [Mark.ID: String] = [:]
@@ -143,6 +143,16 @@ public struct Hidden: Sendable {
       above[line.0] = lines[max(index - 12, 0)..<index].last { line.1.follows($0.1) }?.2
     }
     return above
+  }
+
+  /// The words without what stands around them and has no letter and no digit, such as the dashes between the boxes for a
+  /// number. Nil if nothing is left: nobody has to look for that.
+  fileprivate static func saying(_ text: String) -> String? {
+    let words = text.split(whereSeparator: \.isWhitespace)
+    func says(_ word: Substring) -> Bool { word.contains { $0.isLetter || $0.isNumber } }
+    guard let first = words.firstIndex(where: says), let last = words.lastIndex(where: says) else { return nil }
+    guard first > 0 || last < words.count - 1 else { return text }
+    return words[first...last].joined(separator: " ")
   }
 
   /// Whether the same is hidden in the document as when this was made.
@@ -267,7 +277,7 @@ extension Page {
   /// What lies under a black area: the print, as somebody read it, and what was typed here, as it is now. Each by itself,
   /// because a label and the answer beside it are two things to look for.
   fileprivate static func texts(under blackout: Blackout, among typed: [Mark]) -> [Hidden.Text] {
-    let printed = blackout.text.map { [Hidden.Text($0, isTyped: false)] } ?? []
+    let printed = blackout.text.flatMap(Hidden.saying).map { [Hidden.Text($0, isTyped: false)] } ?? []
     return printed
       + typed.compactMap { mark in mark.typed(under: blackout.area).map { Hidden.Text($0, isTyped: true) } }
       .filter { typed in blackout.text.map { !HeldText(typed.text).isFound(in: $0) } ?? true }

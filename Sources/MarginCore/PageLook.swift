@@ -364,7 +364,8 @@ struct PageLook {
   }
 
   /// Words that are in the text of the page where nothing can be seen: covered by a flat shape, as
-  /// white as the paper, invisible, or cropped off.
+  /// white as the paper, invisible, or cropped off. A row of underscores is no word: it is a line to write on, whose ink
+  /// lies under the middle where this looks.
   private var unseenWords: [String] {
     let all = text as NSString
     var found: [String] = []
@@ -381,10 +382,13 @@ struct PageLook {
         all.enumerateSubstrings(
           in: line.range(at: index, on: uncropped), options: [.byWords, .substringNotRequired]
         ) { _, range, _, _ in
-          guard let word = uncropped.selection(for: range)?.bounds(for: uncropped) else { return }
+          let letters = all.substring(with: range)
+          guard letters.contains(where: { $0.isLetter || $0.isNumber }),
+            let word = uncropped.selection(for: range)?.bounds(for: uncropped)
+          else { return }
           let middle = word.insetBy(dx: 0, dy: word.height * 0.25)
           if !shown.intersects(middle) || seen.isBlank(in: middle) {
-            found.append(all.substring(with: range))
+            found.append(letters)
           }
         }
       }

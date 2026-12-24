@@ -70,6 +70,7 @@ public final class DocumentModel {
   public internal(set) var sheet: DocumentSheet? {
     didSet {
       if asksForFolder, sheet != oldValue { asksForFolder = false }
+      letOfferWait()
       guard sheet == nil else { return }
       let waiting = afterSheet
       afterSheet = []
@@ -518,7 +519,10 @@ public final class DocumentModel {
   /// The document is shown in a window, or in none any more.
   func speak(in messages: Messages) {
     for notice in self.messages.all.reversed() where notice.isOfDocument { messages.say(notice) }
+    // What waits here is nothing to the document that comes into this window next.
+    self.messages.waiting = nil
     self.messages = messages
+    letOfferWait()
   }
 
   /// What is seen now, if it is about the document.

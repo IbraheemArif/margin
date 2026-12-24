@@ -13,7 +13,9 @@ final class Messages {
   /// tells something, and then what is still going on. Of those that matter as much, what is about the document comes
   /// first, and then the newest.
   private(set) var all: [Notice] = []
-  var shown: Notice? { all.first }
+  /// What waits for as long as something lies over the page that has to be answered first. It is said, and only not seen.
+  var waiting: String?
+  var shown: Notice? { all.first { $0.id != waiting } }
 
   /// Something about the same takes the place of what was said about it before, without coming in anew.
   func say(_ notice: Notice) {

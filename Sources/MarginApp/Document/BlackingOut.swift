@@ -243,6 +243,15 @@ extension DocumentModel {
     ) { [weak self] in self?.coverWhatIsOffered() }
   }
 
+  /// A last look says where the same is written, and lies over everything else, so nobody could press the button of the
+  /// offer. It is there again for whoever goes back.
+  func letOfferWait() {
+    var isLooking = false
+    if case .lastLook = sheet { isLooking = true }
+    let waiting = isLooking ? SameElsewhere.id : nil
+    if messages.waiting != waiting { messages.waiting = waiting }
+  }
+
   /// Someone who closed the message doesn't want to hear of the same again.
   private func followAnswer() {
     guard !isSaid(SameElsewhere.id) else { return }

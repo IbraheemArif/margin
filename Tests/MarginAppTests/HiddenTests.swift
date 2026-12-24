@@ -277,6 +277,29 @@ struct HiddenTests {
     await desk.close()
   }
 
+  // MARK: What the margin says of it
+
+  @Test("The margin calls a number in boxes a number, without the dashes that are printed between")
+  func dashesSayNothing() async throws {
+    let desk = try HiddenDesk(.printedName)
+    let model = desk.model
+    let id = desk.page(1).id
+    for (x, digits) in [(80, "987"), (140, "65"), (180, "4321")] {
+      model.add(.text(digits, at: CGPoint(x: CGFloat(x), y: 416), on: desk.page(1), size: 12), to: id)
+    }
+    // What was printed under it, as the drag over the boxes wrote it down.
+    let area = CGRect(x: 72, y: 400, width: 200, height: 20)
+    _ = model.change { try $0.add(.blackout(area, text: "– –"), to: id) }
+    let black = try #require(desk.page(1).marks.compactMap(\.blackout).first)
+    #expect(model.text(under: black, on: id) == "987 65 4321" && model.name(of: black, on: id) == "Number")
+    #expect(!Hidden.now(in: model.packet).texts.contains { !$0.text.contains(where: \.isNumber) })
+    let other = CGRect(x: 72, y: 300, width: 90, height: 20)
+    _ = model.change { try $0.add(.blackout(other, text: "Phone – –"), to: id) }
+    let label = try #require(desk.page(1).marks.compactMap(\.blackout).last)
+    #expect(model.text(under: label, on: id) == "Phone")
+    await desk.close()
+  }
+
   // MARK: The settings
 
   /// What 0.9.1 left in the settings, as it wrote it.
