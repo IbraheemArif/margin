@@ -95,12 +95,27 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | A copy with something blacked out | 301 pages | refused before it begins |
 | | 300 pages, the most there may be | made and checked in 154 s, 87 MB, at most 132 MB more memory meanwhile |
 | Eight windows of 1,000 pages each | Opening all of them | 2.0 s, held 400 ms; 444 MB |
-| | When all their small pages are drawn | 664 MB; 545 MB after seven were closed |
+| | After seven were closed | 545 MB |
 | The same file twice | Opening it again | the window that has it comes to the front |
 | | A copy of it under another name | opens in a window of its own |
 | A file written over, and then emptied, while it is open | Its 1,000 pages | stay as they were opened: gliding, finding and a copy of 30 pages work, and nothing is said |
 | A full disk while 1,000 pages with 400 marks are kept | While it is full | *Your last changes aren't saved yet.* |
 | | Once there is room again | kept by itself; opened again, all 401 marks are there |
+
+## Small pages, in a release build
+
+Pictures of pages follow what is seen, and so do the rows of the strip: see [ARCHITECTURE.md](ARCHITECTURE.md). `stressSmallPages` measures both at 1,000, 5,000 and 10,000 pages of text: scrolling the strip to the end and back at 900 points a frame, gliding over the paper, all pages at a glance, and closing. These are from a MacBook Pro with an M3 Pro and 18 GB, on 24 December 2026, while other builds ran on it. *Before* is 0.9.1 on the same Mac.
+
+| | 1,000 pages | 5,000 pages | 10,000 pages |
+| --- | --- | --- | --- |
+| Until all pictures are drawn that are asked for after opening | 1.8 s → 13 ms | 16 s → 26 ms | 42 s → 12 ms |
+| The longest that this held the window | 11 → 1.7 ms | 145 → 4.4 ms | 988 → 10 ms |
+| Memory after the strip was scrolled to the end and back | 403 → 131 MB | 1,985 → 176 MB | 3,798 → 184 MB |
+| Memory after gliding through all pages at a glance | 924 → 236 MB | 2,649 → 253 MB | not measured → 407 MB |
+
+Of these, the sharp pictures of all windows together take at most 100 MB, and the tiny ones that stay 6 KB for each page that was seen. After a document of 5,000 pages was opened, gone through and closed, the process holds as much as before, 159 MB against 170. In 0.9.1 it was 1,456 MB, and 2,859 MB after the second time: the list of small pages kept the document and its pictures.
+
+**Pages of 72 by 14,400 points.** Gliding through a file with pages of many sizes had one frame of 0.6 s on the way down and one of 1.3 to 1.9 s on the way up, in each of 24 runs, also with the strip closed. So it wasn't the other work on the Mac. It is gone since the strip works out by itself where its rows lie, and no longer leaves that to a list of SwiftUI: the longest frame in the same runs is 25 ms.
 
 ## Strange files
 
@@ -120,11 +135,8 @@ The 5,000 pages and everything under them come from one run on the finished bran
 ## Still slow or limited
 
 - **Each change looks at every page.** After every change the packet makes its list of the pages that are sent again, and the margin, the bar and the head of the margin each go through all pages, a few times a frame. With 5,000 pages that is most of a frame while gliding, 213 ms for each step of moving a box, and 124 s for blacking out 15,000 places at once, all of it on the main thread. Each step should be told what changed, and what is worked out from all pages kept until then. That is the next thing to do.
-- **Small pictures of every page are kept,** 175 KB each: 875 MB for 5,000 pages and 1.75 GB for 10,000. Keeping only those near what is seen, or fewer pixels in long documents, would change how the strip looks while it scrolls. That is a choice of design.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
 - **Opening a long piece of work held the window for 1.2 s** with 54,500 marks, and a copy of 20 pages with something blacked out held it for 1.2 s in a document of 5,000 pages. Where was not looked into.
 - **Pick pages** held the window for 305 ms with 5,000 pages, while the grid of all of them was made.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
 - **A picture that can't be read** stops a copy of its page. That is safe, but the person can only hold the page back.
-- **Memory after closing.** After a long document was closed the process held up to a few hundred MB more than before it was opened, although nothing of the document was left, and opening and closing it again didn't add to it.
-- **A frame of 0.5 to 2 s** came now and then while gliding past a page of 72 by 14,400 points with the small pages open, and not without them. It could not be told apart from the other work on the Mac, and needs a run on a quiet Mac with Instruments.

@@ -25,7 +25,7 @@ public struct PageStrip<Menu: View>: View {
   private let pages: [PageItem]
   private let staying: [StayingPage]
   private let size: PagesSize
-  /// Only the two pages it is about ask for it, so that scrolling through hundreds doesn't go through all of them.
+  /// Only `CurrentPage` follows it, so that scrolling through hundreds doesn't go through all of them.
   private let now: @MainActor () -> PageItem.ID?
   /// Each page asks for its own picture, for the same reason.
   private let picture: @MainActor (PageItem.ID) -> PageImages
@@ -255,6 +255,7 @@ public struct PageStrip<Menu: View>: View {
     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { viewport = $0 })
     .background {
       CurrentPage(now: now, pages: pages) { old, new in
+        sight.current = new.id
         guard new.id != nil, carry == nil else { return }
         // Whoever has scrolled away from the page stays there when only its place changes.
         if old.id == new.id, !isInView(old.index) { return }
@@ -285,7 +286,8 @@ public struct PageStrip<Menu: View>: View {
 
   private func thumb(_ page: PageItem, index: Int) -> some View {
     StripThumb(
-      page: page, size: size, now: now, picture: picture, selection: selection, hasFocus: isFocused,
+      page: page, size: size, mark: sight.mark(of: page.id), picture: picture, selection: selection,
+      hasFocus: isFocused,
       isKeyed: isKeyed, isCarrying: carry != nil, numberHeight: numberHeight, actions: spoken(page),
       onClick: { click(page.id) }, onOpen: { onGo(page.id) }
     ) {
@@ -737,7 +739,19 @@ private enum StripSpace: Hashable {
 @MainActor
 @Observable
 private final class StripSight {
+  /// Whether the ring is round a page. Each row asks for its own, so that only two of them change with the page in view.
+  @Observable
+  final class Mark { fileprivate(set) var isCurrent = false }
+
   var seen = 0..<0
+  @ObservationIgnored var current: PageItem.ID? {
+    didSet {
+      guard current != oldValue else { return }
+      if let oldValue { marks[oldValue]?.isCurrent = false }
+      if let current { marks[current]?.isCurrent = true }
+    }
+  }
+  @ObservationIgnored private var marks: [PageItem.ID: Mark] = [:]
   /// Counts how often everything has come to rest after a change.
   fileprivate var rests = 0
   @ObservationIgnored private var changes = 0
@@ -747,10 +761,18 @@ private final class StripSight {
   /// Pages that were shown before the last change. They are seen going to their places, however far those are.
   @ObservationIgnored fileprivate var leaving: Set<PageItem.ID> = []
 
-  /// The rows that there have to be: what is seen, two more on both sides, and what is on its way out of sight.
+  func mark(of id: PageItem.ID) -> Mark {
+    if let known = marks[id] { return known }
+    let mark = Mark()
+    mark.isCurrent = id == current
+    marks[id] = mark
+    return mark
+  }
+
+  /// The rows that there have to be: what is seen, one more on both sides, and what is on its way out of sight.
   fileprivate func rows(of pages: [PageItem]) -> [(index: Int, page: PageItem)] {
-    let end = min(max(seen.upperBound, 4) + 2, pages.count)
-    let near = min(max(seen.lowerBound - 2, 0), end)..<end
+    let end = min(max(seen.upperBound, 4) + 1, pages.count)
+    let near = min(max(seen.lowerBound - 1, 0), end)..<end
     if known.count != pages.count || !zip(known, pages).allSatisfy({ $0 == $1.id }) {
       known = pages.map(\.id)
       leaving = shown
@@ -764,6 +786,7 @@ private final class StripSight {
     var indices = near.isEmpty ? [] : Array(near)
     if !leaving.isEmpty { indices = pages.indices.filter { near.contains($0) || leaving.contains(pages[$0].id) } }
     shown = Set(indices.map { pages[$0].id })
+    marks = marks.filter { shown.contains($0.key) }
     return indices.map { ($0, pages[$0]) }
   }
 }
@@ -821,7 +844,7 @@ private struct StripThumb: View {
 
   let page: PageItem
   let size: PagesSize
-  let now: @MainActor () -> PageItem.ID?
+  let mark: StripSight.Mark
   let picture: @MainActor (PageItem.ID) -> PageImages
   let selection: Set<PageItem.ID>
   let hasFocus: Bool
@@ -837,7 +860,7 @@ private struct StripThumb: View {
 
   var body: some View {
     let words = Words.current.pages
-    let isCurrent = page.id == now()
+    let isCurrent = mark.isCurrent
     let isSelected = selection.contains(page.id)
     let images = page.image.map { PageImages(sharp: $0) } ?? picture(page.id)
     let isShown = !isCarrying && (isHovered || hasFocus && isKeyed && isCurrent)
@@ -906,7 +929,9 @@ private struct CurrentPage: View {
   var body: some View {
     let id = now()
     Color.clear
-      .onChange(of: Place(id: id, index: id.flatMap { id in pages.firstIndex { $0.id == id } })) { onChange($0, $1) }
+      .onChange(of: Place(id: id, index: id.flatMap { id in pages.firstIndex { $0.id == id } }), initial: true) {
+        onChange($0, $1)
+      }
   }
 }
 

@@ -461,3 +461,29 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test("The line between all pages goes when files are dropped there")
+  func droppingAmongAllPages() async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      desk.model.toggleGrid()
+      hand.settle(0.6)
+      let (first, second) = (try #require(hand.frame(of: "Page 1")), try #require(hand.frame(of: "Page 2")))
+      let middle = CGPoint(x: (first.maxX + second.minX) / 2, y: first.midY)
+      @MainActor func hasLine() throws -> Bool {
+        let picture = try Snapshot().picture(of: hand.window, scale: 1)
+        let line = try #require(picture.colour(x: Int(middle.x), y: Int(middle.y)))
+        let ground = try #require(picture.colour(x: 14, y: Int(middle.y)))
+        return abs(line.green - ground.green) > 40
+      }
+      #expect(hand.hold([desk.files.form], over: middle))
+      #expect(try hasLine())
+      #expect(hand.hold([desk.files.form], over: middle, drops: true))
+      #expect(
+        hand.wait { desk.pages.count == 4 } && desk.pages[1].source?.file.url.lastPathComponent == "New patient.pdf")
+      hand.settle(0.6)
+      #expect(try !hasLine())
+    }
+  }
+}
