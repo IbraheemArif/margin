@@ -51,6 +51,8 @@ extension [PrivatePlace] {
 extension DocumentModel {
   func beginHiding() {
     guard sheet == nil, hiding == nil else { return }
+    // It looks for what is still to be covered then.
+    finishLargeStep()
     endTyping()
     select(nil)
     leaveGrid()
@@ -187,11 +189,10 @@ extension DocumentModel {
     finishLargeStep()
     guard let places = hiding?.covered, !places.isEmpty else { return }
     let unread = unreadPages
-    // The places stay marked until all of them are black. Whoever closes the list before that wants none of it.
+    // The places stay marked until all of them are black. Whoever closes the list before that has pressed the button all
+    // the same, and what takes it back is Undo.
     change(many: places.areaCount) { [weak self] in
-      guard let self, hiding != nil else { return false }
-      forgetHiding()
-      return true
+      self?.forgetHiding()
     } _: { packet in
       try Self.cover(places, in: &packet)
     } then: { [weak self] in

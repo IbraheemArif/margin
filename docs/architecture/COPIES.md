@@ -25,7 +25,7 @@ Only after that does anything look at the pixels. Print and drawings are kept at
 
 ## Searchable copies
 
-`Export.data` can be given a `WordReader`. It is shown only the finished picture, with the black already in it, and whether that was drawn from letters or is a scan: print is read without guessing by the words of a language, which is more than twice as quick. Its words are written as text that isn't drawn. Words that touch a black area are left out, and so are words where nothing can be seen.
+`Export.data` can be given a `WordReader`. It is shown only the finished picture, with the black already in it, and whether everything on it is print: that is read without guessing by the words of a language, which is more than twice as quick. It is print only if all that can be seen there are letters of a font, beside long rules and frames (`OnlyPrint`). A picture, words that nobody can see, outlines without a font, a drawing or a signature may be a name in somebody's hand, which is hard to read. Such a page is read with that help, and so is every page about which this isn't sure. Its words are written as text that isn't drawn. Words that touch a black area are left out, and so are words where nothing can be seen.
 
 ## Several pages at once
 

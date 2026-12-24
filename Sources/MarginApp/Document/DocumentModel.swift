@@ -386,6 +386,9 @@ public final class DocumentModel {
   /// Puts other pages in the place of all of these, as when earlier work comes back. Nothing that was known is true then
   /// until the changes are shown.
   func replacePages(with new: Packet) -> PageChanges {
+    // It has been finished by now. If it hasn't, it is about pages that are gone, and must never come over these.
+    largeStep?.task.cancel()
+    largeStep = nil
     packet = new
     known.forget()
     return packet.everything
@@ -661,8 +664,8 @@ public final class DocumentModel {
   /// Stops everything in the background. The document is about to close.
   public func close() async {
     engines.keeper.remove(self)
-    largeStep?.task.cancel()
-    largeStep = nil
+    // It is kept with the rest.
+    finishLargeStep()
     reading?.cancel()
     finding?.cancel()
     texts.stop()

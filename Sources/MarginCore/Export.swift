@@ -135,7 +135,7 @@ public enum Export {
       printed = try PrintedPage(page, number: number)
       guard let reader else { return }
       let picture = FinishedPicture(
-        image: printed.image, size: printed.size, isPrint: !printed.isLossy && page.hasLetters, isWanted: isWanted)
+        image: printed.image, size: printed.size, isPrint: !printed.isLossy && page.isPrint, isWanted: isWanted)
       let read = try turns.wait(while: isWanted) { try reader.words(in: picture) }
       words = visible(printed.searchable(read), in: printed)
     }

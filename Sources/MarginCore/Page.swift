@@ -52,10 +52,13 @@ public struct Page: Identifiable, Sendable {
   /// How often it was turned here, clockwise, on top of what its file says.
   public var turn: QuarterTurn { sheet.turn }
 
-  /// Whether its file has letters on it, and not only a picture of some.
-  var hasLetters: Bool {
-    source.map { file, index in
-      file.withPage(index) { ($0.string ?? "").contains { $0.isLetter || $0.isNumber } } ?? false
+  /// Whether everything that can be seen on it is letters of its file, beside rules, what lies under or over them, and the
+  /// paper. Whatever else was put on it can be handwriting. See `OnlyPrint`.
+  var isPrint: Bool {
+    guard watermark == nil, marks.allSatisfy(\.leavesPrint), let (file, index) = source else { return false }
+    return file.withLentPage(index) { lent in
+      let hasLetters = (lent.page.string ?? "").contains { $0.isLetter || $0.isNumber }
+      return hasLetters && lent.attempt(OnlyPrint.isAll) ?? false
     } ?? false
   }
 

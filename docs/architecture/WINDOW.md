@@ -14,7 +14,13 @@ The margin, its head, the toolbar and the menus ask all the time what waits in t
 - Something new that `facts(of:)` looks at has to tell in the same way, and gets a case in `findSomething` in `KnowingTests`, which changes every one of these sources in a random order.
 - Views read `KnownPages.signs`, such as whether anything waits at all. They are made again when the answer changes, and not with every number.
 
-A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. Whatever is done meanwhile, also asking for a copy or putting something on the clipboard, first finishes it (`finishLargeStep`).
+A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. It was asked for, so nothing that is pressed next calls it off, not even closing the list it came from: Undo takes it back. These see to that:
+
+- **Any other change** comes after it, in `DocumentModel.edit`. So does everything that leaves by the pages as they are: a copy, a split, a page that is dragged out, the clipboard.
+- **Letting go of the document** finishes it as well: closing, quitting, going back to the original, and going on with other work (`finishAndSettle`, which looks again after each time it has waited). `hasWork` counts it.
+- **Other pages in their place** (`replacePages`) call it off for good, because by then it is about pages that are gone.
+
+`whateverIsPressedNext` in `LargeStepTests` is the table of what somebody can press meanwhile. A new way to go on belongs into it.
 
 `KnowingTests` and `PageListTests` compare all of this with a fresh count after long random series of changes, and `LargeTests` count how many pages were looked at.
 

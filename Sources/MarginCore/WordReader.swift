@@ -15,7 +15,8 @@ public struct FinishedPicture: Sendable {
   public let image: CGImage
   /// Of the page, in points. Areas are measured from its bottom left.
   public let size: CGSize
-  /// Whether it was drawn from letters and is as sharp as print. Otherwise it is a picture of them, such as a scan.
+  /// Whether everything on it was drawn from letters and is as sharp as print. Otherwise something on it can be a picture
+  /// of words, such as a scan or a signature, and is harder to read.
   public let isPrint: Bool
   /// Whether anybody still waits for the words. Reading takes a while, and shouldn't go on for nobody.
   public let isWanted: @Sendable () -> Bool

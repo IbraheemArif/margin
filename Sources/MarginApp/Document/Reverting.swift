@@ -29,6 +29,8 @@ extension DocumentModel {
   }
 
   func askToRevert() {
+    // The sheet says how much goes.
+    finishLargeStep()
     guard canRevert, sheet == nil, !isReverting else { return }
     endTyping()
     sheet = .revert
@@ -38,6 +40,7 @@ extension DocumentModel {
   /// is there also after the window was closed. If that can't be done, nothing changes.
   func revert() {
     closeSheet()
+    finishLargeStep()
     guard canRevert, !isReverting else { return }
     isReverting = true
     Task {
@@ -77,7 +80,7 @@ extension DocumentModel {
 
   /// Keeps what was done until now as other work on the same file, and says which. Nil if nothing was kept of it yet.
   private func keepApart() async throws -> EarlierStep? {
-    try await saver.settle()
+    try await finishAndSettle()
     guard let own = saver.document else { return nil }
     let work = engines.keeper.work
     let copy = try await work.begin(file.opened, copying: own)
@@ -107,7 +110,7 @@ extension DocumentModel {
     desk?.handChanged()
     keepSoon()
     Task {
-      try? await saver.settle()
+      try? await finishAndSettle()
       lookForEarlier()
     }
   }
