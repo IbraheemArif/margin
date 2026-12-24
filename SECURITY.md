@@ -2,7 +2,9 @@
 
 People trust this app with private documents, so here is what it protects, what it doesn't, and how to tell me when I got it wrong.
 
-It is early software written by one person, and nobody independent has reviewed it. Before you send something sensitive, open the exported copy and check it.
+It is early software. One person is responsible for it, and nobody independent has reviewed it yet. Before you send something sensitive, open the exported copy and check it.
+
+**If you have 0.9.1 or 0.9.0, please update.** They didn't always point out words that are blacked out on one page and also stand on another. 0.9.2 does, however a page leaves. [The changelog](CHANGELOG.md) says what to do with copies from before. What the app still can't find for you stands below, under [What isn't](#what-isnt).
 
 ## What is protected
 
@@ -129,7 +131,7 @@ The app can't protect you from other software on your Mac. Software that runs un
 
 ## How it is checked
 
-The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. They quit and start the app again, kill it in the middle of its work, fill its disk, take its key away and delete its store, and check that what it said was kept is there and what was forgotten isn't. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the three it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. All of it runs on every change.
+The tests build PDFs with a marker in every place a PDF can keep something, export them, and search every byte of the result, also after decompressing it. Others check each pixel under a black mark, on pages turned and cropped in every way, and make copies that differ only in what was blacked out, which have to be the same. The last look is tested with copies that were tampered with. A table takes each thing that can be hidden, printed, typed, on a page that was left out or in the name of the file, past each way out, and checks that somebody hears of it and that the copies don't say it. Other tests work the real window from the first click to the saved file, and look for what was held back in its bytes. They quit and start the app again, kill it in the middle of its work, fill its disk, take its key away and delete its store, and check that what it said was kept is there and what was forgotten isn't. Then `Scripts/check-export.sh` has two other PDF libraries, pypdf and PDFium, take five copies of the sample apart, and `Scripts/check-app.sh` looks at the finished app: that its permissions are exactly the three it should have, that the hardened runtime is on, that it isn't linked with the network libraries of macOS, and that no file is in it that shouldn't be. The tests of copies and of the store and both scripts run on every change. The tests that work the real window, and those that kill the app, fill its disk or delete its store, run once a week.
 
 ## Telling me about a problem
 
