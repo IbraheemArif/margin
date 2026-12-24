@@ -3,6 +3,7 @@ import Foundation
 import MarginCore
 @testable import MarginUI
 import PDFKit
+import TestSupport
 import Testing
 
 @testable import MarginApp
@@ -231,8 +232,8 @@ extension WindowTests {
       let size = model.packet.pages[0].size
       hand.command("k")
       #expect(model.cropping != nil)
-      let first = model.cropping
-      #expect(hand.wait { model.cropping != first }, "it finds what is printed")
+      // On a quick Mac it may have been found already.
+      #expect(hand.wait { model.cropping.map { $0.area.width < size.width } == true }, "it finds what is printed")
       hand.settle(0.3)
       let area = try #require(model.cropping?.area)
       #expect(area.width < size.width && area.height < size.height)
@@ -479,8 +480,7 @@ struct HostileContentsTests {
   @Test("A small file with millions of entries in its contents is given up on, and not read to the end")
   func millions() throws {
     let file = try SourceFile(contents: Self.file, from: URL(filePath: "/nowhere/Contents.pdf"))
-    let start = ContinuousClock.now
-    #expect(file.chapters().isEmpty, "the one with a title stands after all the others")
-    #expect(ContinuousClock.now - start < .seconds(10))
+    let time = Pace.work { #expect(file.chapters().isEmpty, "the one with a title stands after all the others") }
+    #expect(time < Pace.limit(.seconds(10)), "\(time)")
   }
 }

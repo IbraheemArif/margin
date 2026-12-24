@@ -12,6 +12,14 @@ import Testing
 @Suite("The window", .serialized)
 struct WindowTests {}
 
+/// The two ways everything that moves can be, whatever the Mac says that the tests run on. A test of a movement runs in
+/// both of them: with one it moves, and with the other the end is right at once.
+enum Movement: CaseIterable, CustomTestStringConvertible {
+  case moves, still
+
+  var testDescription: String { self == .moves ? "it moves" : "with Reduce Motion" }
+}
+
 /// A window with a made-up document in it, and the folder it is in.
 @MainActor
 final class Desk {
@@ -48,18 +56,28 @@ final class Desk {
   /// The work is done from the run loop and not from a task. A task on the main actor would keep
   /// the app's own tasks waiting until the test is over.
   static func work(
-    _ kind: Kind, hasSignature: Bool = false, size: CGSize? = nil,
+    _ kind: Kind, _ movement: Movement = .moves, hasSignature: Bool = false, size: CGSize? = nil,
     _ work: @escaping @MainActor (Desk) throws -> Void
   ) async throws {
-    try await onRunLoop {
+    try await onRunLoop(movement) {
       let desk = try Desk(kind, hasSignature: hasSignature, size: size)
       defer { desk.close() }
       try work(desk)
     }
   }
 
-  static func onRunLoop(_ work: @escaping @MainActor () throws -> Void) async throws {
-    try await withCheckedThrowingContinuation { done in begin(work) { done.resume(with: $0) } }
+  static func onRunLoop(
+    _ movement: Movement = .moves, _ work: @escaping @MainActor () throws -> Void
+  ) async throws {
+    try await withCheckedThrowingContinuation { done in
+      begin {
+        ReduceMotion.said = movement == .still
+        defer { ReduceMotion.said = nil }
+        try work()
+      } then: {
+        done.resume(with: $0)
+      }
+    }
   }
 
   /// Another test may be running the run loop from a task just now. Inside of that the app's tasks

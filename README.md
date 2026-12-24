@@ -132,7 +132,7 @@ The build is signed only for your own Mac. Your work is locked with a key in you
 Scripts/check-export.sh
 ```
 
-`swift test` runs the app's own tests. Some of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen. `swift run desk-check jobs` shows two whole jobs done that way, step by step.
+`Scripts/test.sh` runs the app's own tests. Some of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen. `swift run desk-check jobs` shows two whole jobs done that way, step by step.
 
 </details>
 

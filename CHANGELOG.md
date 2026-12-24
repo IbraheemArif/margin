@@ -45,6 +45,13 @@ What is so now:
 - If a copy is stopped, the message says on which page and doesn't repeat the words, and *Show* goes there.
 - *Look for a Newer Version* and *Report a Security Problem* are in the Help menu, and *About* says when your version was released.
 
+### Also repaired
+
+- **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
+- **Escape works right after a note in the margin.** With *Reduce Motion* on, the keys went nowhere once a note was done: Escape didn't put the tool away, and the letters of the tools did nothing until the next click.
+- **A command right after *Fit the Page* is about the page you see.** With *Reduce Motion* on, one that came within a tenth of a second could be about another page.
+- **No false alarm after a full disk.** If the app ended before a document with an added photo or file was saved for the first time, and the disk was full at the next start, it later said that something else had deleted that file. It had tidied up itself, and nothing you had saved was missing.
+
 ## [0.9.1] - 2026-12-21
 
 **A new icon:** the *m.* of the wordmark, cream and rust on the deep sage of the app. At the smallest sizes, in Finder lists and menus, its letters are drawn heavier so they stay clear.

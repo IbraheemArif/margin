@@ -29,10 +29,17 @@ let package = Package(
     // The process that the tests of the store kill half way through a save, and its measurements.
     .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
-    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "MarginCore"], exclude: ["Fixtures"]),
-    .testTarget(name: "MarginUITests", dependencies: ["MarginUI"]),
+    // Asks macOS for the first font before any test does.
+    .target(name: "FirstFont", path: "Tests/FirstFont"),
+    // What the tests say about marks and pages in a few words, and how quick the Mac is that they run on.
+    .target(name: "TestSupport", dependencies: ["MarginCore"], path: "Tests/TestSupport"),
     .testTarget(
-      name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp", "PrivateStore", "desk-check"],
+      name: "MarginCoreTests", dependencies: ["ExceptionGuard", "FirstFont", "MarginCore", "TestSupport"],
+      exclude: ["Fixtures"]),
+    .testTarget(name: "MarginUITests", dependencies: ["FirstFont", "MarginUI"]),
+    .testTarget(
+      name: "MarginAppTests",
+      dependencies: ["DeskKit", "FirstFont", "MarginApp", "PrivateStore", "TestSupport", "desk-check"],
       exclude: ["Fixtures"]),
     .testTarget(
       name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],

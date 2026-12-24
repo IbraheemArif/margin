@@ -65,6 +65,8 @@ public final class DeskController: NSObject, DeskShowing {
   /// The one that the margin speaks of.
   private var saidPage: Page.ID?
   private var pageSaidAt: TimeInterval = 0
+  /// The sheets have their new places, and the paper isn't scrolled yet to where it belongs among them.
+  private var isOnItsWay = false
   private var lastTop: CGFloat = 0
   private var isGoingDown = true
 
@@ -423,6 +425,8 @@ public final class DeskController: NSObject, DeskShowing {
     let (old, before) = (layout, origin)
     let start = start ?? before
     layout = next
+    let wasOnItsWay = isOnItsWay
+    isOnItsWay = true
     Glide.still {
       scrollView.aside = next.aside
       view.setFrameSize(next.size)
@@ -438,6 +442,7 @@ public final class DeskController: NSObject, DeskShowing {
       // Nobody sees the paper go from between two pages to one of them.
       if model.isPaged, !isZooming, pinch == nil { scroll(to: rest(at: origin)) }
     }
+    isOnItsWay = wasOnItsWay
     let shift = CGSize(width: origin.x - before.x, height: origin.y - before.y)
     for (id, layer) in pageLayers {
       guard let sheet = sheet(of: id) else { continue }
@@ -531,7 +536,8 @@ public final class DeskController: NSObject, DeskShowing {
       place.paperMiddle = middle
       onPlaceChange()
     }
-    updateCurrentPage()
+    // A command that comes right then must be about the page that is seen, and not about one that was passed.
+    if !isOnItsWay { updateCurrentPage() }
   }
 
   /// Says which page is read. While pages fly by it is said only now and then, because the strip at

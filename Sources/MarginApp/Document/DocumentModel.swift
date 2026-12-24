@@ -622,6 +622,8 @@ public protocol DeskShowing: AnyObject {
   func write(_ mark: Mark, on page: Page.ID, for duration: Double) async
   /// The keys go to the paper from now on, or to the text that is being typed there.
   func takeKeyboard()
+  /// The same, if they are still in the field of a note in the margin.
+  func takeKeyboardFromMargin()
   /// The place on a page beside a place in the margin, measured from the top of the first page.
   func place(besideMargin y: CGFloat) -> (page: Page.ID, height: CGFloat)?
   /// Puts words into the text that is being typed, where the caret is.

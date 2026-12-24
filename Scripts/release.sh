@@ -19,7 +19,7 @@ grep -q "^## \[$version\]" CHANGELOG.md || {
 }
 image="$(basename "$app" .app)-$version.dmg"
 
-swift test -Xswiftc -warnings-as-errors
+Scripts/test.sh all -Xswiftc -warnings-as-errors
 Scripts/check-export.sh
 UNIVERSAL=1 Scripts/build-app.sh
 

@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import MarginCore
@@ -19,15 +20,14 @@ struct HistoryTests {
   @Test func thousandsOfChangesInOneStepTakeMomentsAndAreUndoneAtOnce() throws {
     var packet = Packet(try folder.open(RawPDF.pages(Array(repeating: "X", count: 500)).data))
     let gesture = Packet.Gesture()
-    let clock = ContinuousClock()
-    let adding = try clock.measure {
+    let adding = try Pace.work {
       for (number, page) in (packet.pages + packet.pages + packet.pages).enumerated() {
         try packet.add(
           .blackout(CGRect(x: 10, y: 10 + Double(number % 3) * 30, width: 60, height: 20)), to: page.id, during: gesture
         )
       }
     }
-    #expect(adding < .seconds(5), "\(adding)")
+    #expect(adding < Pace.limit(.seconds(5)), "\(adding)")
     #expect(packet.pages.allSatisfy { $0.marks.count == 3 })
     packet.undo()
     #expect(packet.pages.allSatisfy(\.marks.isEmpty) && !packet.canUndo)

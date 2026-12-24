@@ -8,7 +8,7 @@ import QuartzCore
 /// starts where the old one is, and not where it would have ended.
 @MainActor
 enum Glide {
-  static var reducesMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+  static var reducesMotion: Bool { ReduceMotion.isOn }
 
   /// Puts a layer in its new place, and lets it be seen on its way there.
   ///

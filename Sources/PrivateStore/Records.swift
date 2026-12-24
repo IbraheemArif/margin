@@ -752,7 +752,13 @@ final class Records {
 
   /// Finishes what a process that ended half way had started, and compares the list with the folder.
   private func tidy(_ ledger: inout Ledger, _ headers: [UUID: Header?], _ key: StoreKey) {
-    for (id, entry) in ledger.entries where entry.state == .present {
+    let listed = ledger.entries
+    /// Listed before its first save, which never came: its record isn't there either. One that is gone can have no revision
+    /// as well, but it was saved.
+    func wasNeverSaved(_ id: UUID) -> Bool {
+      listed[id].map { $0.state == .present && $0.revision == 0 } == true && headers[id] == nil
+    }
+    for (id, entry) in listed where entry.state == .present {
       if let header = headers[id] {
         // Otherwise the version before it could be put back unnoticed, until it is saved again.
         if let header, entry.fit(header) == .next,
@@ -763,7 +769,11 @@ final class Records {
         continue
       }
       let kind = Kind(rawValue: entry.kind) ?? .document
-      if entry.revision > 0 {
+      if let owner = entry.owner, wasNeverSaved(owner) {
+        // It goes with its document, below. If it is gone already, that was here: they are deleted before the list is
+        // saved, and on a full disk that may have failed.
+        continue
+      } else if entry.revision > 0 {
         tell(Report(what: kind.reported, why: .missing, isSetAside: false), about: id.uuidString)
         ledger.entries[id]?.state = .gone
       } else if let claim = try? claim(entry.owner ?? id) {
