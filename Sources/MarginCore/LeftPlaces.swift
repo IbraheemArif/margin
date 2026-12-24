@@ -14,31 +14,23 @@ extension LastLook {
     public var page: Page.ID
     /// On the page as it is seen: one area for each line or each word.
     public var areas: [CGRect]
-    /// What was looked for, out of `heldWords`.
+    /// What it is called that was looked for.
     public var text: String
-    /// The same words as the page has them.
+    /// The words that the page has of it.
     public var said: String
+    /// Whether that is all of it.
+    public var isWhole: Bool
 
-    public init(page: Page.ID, areas: [CGRect], text: String, said: String = "") {
+    public init(page: Page.ID, areas: [CGRect], text: String, said: String = "", isWhole: Bool = true) {
       self.page = page
       self.areas = areas
       self.text = text
       self.said = said
+      self.isWhole = isWhole
     }
   }
 
-  /// What has to be looked for on every page before the last look: the words under each black area, also
-  /// where that was cut off, and every part of them that gives something away by itself, such as a long number.
-  ///
-  /// Words of three letters or fewer are found everywhere and mean nothing.
-  public static func heldWords(in texts: [String]) -> [String] {
-    var seen: Set<String> = []
-    return texts.map(HeldText.init).filter { !$0.isShort }
-      .flatMap { [$0.original] + $0.tellingParts }
-      .filter { seen.insert($0).inserted }
-  }
-
-  /// Every place among the words of a page that says one of the `heldWords`. It looks in the same
+  /// Every place among the words of a page that says something of it. It looks in the same
   /// way as the last look does, so it misses none that would stop a copy.
   ///
   /// - Parameter area: Where a word stands. It is only asked for the words that matter, because measuring takes the time.
@@ -50,17 +42,19 @@ extension LastLook {
     var said = HeldText.Said()
     var pieces: [Int] = []
     for (index, word) in words.enumerated() {
-      for part in HeldText.Said.parts(of: word) { said.add(part.word, isInAddress: part.isInAddress) }
+      for part in HeldText.Said.parts(of: word) { said.add(part) }
       pieces += Array(repeating: index, count: said.words.count - pieces.count)
     }
     var places: [Place] = []
     for held in held {
-      for range in held.places(among: said) {
-        let whole = Set(pieces[range]).sorted()
+      for found in held.places(among: said) {
+        let whole = Set(pieces[found.words]).sorted()
         let areas = whole.compactMap(area)
         guard areas.count == whole.count else { return nil }
         places.append(
-          Place(page: page, areas: areas, text: held.original, said: whole.map { words[$0] }.joined(separator: " ")))
+          Place(
+            page: page, areas: areas, text: held.original, said: whole.map { words[$0] }.joined(separator: " "),
+            isWhole: found.isWhole))
       }
     }
     return places
@@ -75,7 +69,7 @@ extension LastLook {
 struct LeftPlaces {
   struct OnPage {
     /// Where someone found them beforehand.
-    var found: [[CGRect]] = []
+    var found: [LastLook.Place] = []
     /// A name is also read in a signature, which nobody can say before it is drawn.
     var signatures: [CGRect] = []
 
@@ -97,44 +91,50 @@ struct LeftPlaces {
   ///   - isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in this copy.
   ///     Nobody can look there whether it lies on the words.
   init(_ held: HeldText, at places: [LastLook.Place], in request: LastLook.Request, isElsewhere: Bool) {
-    let wanted = ([held.original] + held.tellingParts).map(Self.letters)
     let black = Dictionary(
       request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) },
       uniquingKeysWith: { $1 })
-    var (isKnown, isHit) = (false, false)
-    for text in Set(wanted) {
-      let all = places.filter { Self.letters($0.text) == text && !$0.areas.isEmpty }
-      let isCovered =
-        isElsewhere
-        || all.contains { place in
-          place.areas.allSatisfy { area in (black[place.page] ?? []).contains { $0.hidesPart(of: area) } }
-        }
-      isKnown = isKnown || !all.isEmpty
-      isHit = isHit || isCovered
-      guard isCovered else { continue }
-      for place in all {
-        let near = black[place.page] ?? []
-        guard !place.areas.contains(where: { Self.touches(near, $0) }) else { continue }
-        pages[place.page, default: OnPage()].found.append(place.areas)
+    let all = places.filter { $0.text == held.original && !$0.areas.isEmpty }
+    let isCovered =
+      isElsewhere
+      || all.contains { place in
+        place.areas.allSatisfy { area in (black[place.page] ?? []).contains { $0.hidesPart(of: area) } }
       }
-      // Nobody signs with a number.
-      for page in request.pages where !held.original.contains(where: \.isNumber) {
-        let signatures = page.marks.filter(\.isSignature).map(\.frame)
-          .filter { !Self.touches(black[page.id] ?? [], $0) }
-        if !signatures.isEmpty { pages[page.id, default: OnPage()].signatures = signatures }
-      }
+    isMissed = !all.isEmpty && !isCovered
+    guard isCovered else { return }
+    for place in all {
+      let near = black[place.page] ?? []
+      guard !place.areas.contains(where: { Self.touches(near, $0) }) else { continue }
+      pages[place.page, default: OnPage()].found.append(place)
     }
-    isMissed = isKnown && !isHit
+    // Nobody signs with a number.
+    for page in request.pages where !held.original.contains(where: \.isNumber) {
+      let signatures = page.marks.filter(\.isSignature).map(\.frame)
+        .filter { !Self.touches(black[page.id] ?? [], $0) }
+      if !signatures.isEmpty { pages[page.id, default: OnPage()].signatures = signatures }
+    }
   }
 
   var isEmpty: Bool { pages.isEmpty }
   func on(_ page: Page.ID) -> OnPage { pages[page] ?? OnPage() }
 
-  private static func letters(_ text: String) -> String { HeldText.words(of: text).joined() }
-
   private static func touches(_ black: [CGRect], _ area: CGRect) -> Bool {
     let words = area.insetBy(
       dx: min(room.across, area.width * 0.2), dy: area.height * room.up)
     return black.contains { $0.intersects(words) }
+  }
+}
+
+extension [LastLook.Place] {
+  /// Without those that say a part of something where all of something else stands: *Ellis* of *Nora Ellis, Director* in
+  /// *Nora Ellis*.
+  public var withoutPartsOfOthers: [LastLook.Place] {
+    let whole = filter(\.isWhole)
+    return filter { place in
+      place.isWhole
+        || !whole.contains { other in
+          other.page == place.page && place.areas.allSatisfy { area in other.areas.contains { $0 == area } }
+        }
+    }
   }
 }

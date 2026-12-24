@@ -153,10 +153,13 @@ private struct NameLetters {
     var found: [Range<Int>] = []
     var start = 0
     while start + wanted.count <= letters.count {
-      let end = start + wanted.count
+      var end = start + wanted.count
+      let isIt = letters[start..<end].elementsEqual(wanted)
+      // *The Smiths*
+      if isIt, wanted.count > 3, !ends[end - 1], end < letters.count, letters[end] == "s", ends[end] { end += 1 }
       let isWhole =
         begins[start] && ends[end - 1] && (wanted.count > 2 || name[places[start]].first?.isLowercase == false)
-      if isWhole || wanted.count >= 8, letters[start..<end].elementsEqual(wanted) {
+      if isIt, isWhole || wanted.count >= 8 {
         found.append(start..<end)
         start = end
       } else {

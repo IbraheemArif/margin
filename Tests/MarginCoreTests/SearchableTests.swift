@@ -297,26 +297,42 @@ struct HeldTextTests {
     ("Dispatch at MARGIN-PRIVATE-7319", "nothing but margin private 7319 here", true),
     ("Dispatch at MARGIN-PRIVATE-7319", "dispatch at noon", false),
     ("12 Elm Street", "12 Elm\nStreet", true), ("ﬁnal offer", "FINAL OFFER", true),
-    // A name of one word: what goes on after it decides whether it is still that name.
-    ("Cooper", "cooper1984@mail.ca", true), ("Cooper", "Cooper2027", true), ("Cooper", "CooperJane", true),
-    ("Cooper", "cooperj@mail.ca", true), ("Cooper", "www.cooperandsons.ca", true),
-    ("Cooper", "https://a.ca/cooperj", true),
-    ("Cooper", "The Coopers", true), ("Cooper", "Cooper’s", true), ("Cooper", "MsCooper", true),
-    ("Cooper", "they cooperate", false), ("Cooper", "COOPERATE", false), ("Cooper", "Cooperation 5", false),
-    ("Hunter", "hunters and gatherers", true), ("Turner", "Turnerstown", false),
+    ("cooper@mail.ca", "Write to cooper@mail.ca.", true), ("9 June 1994", "19 June 1994", false),
   ])
   func findsItHoweverItIsWritten(_ held: String, _ text: String, _ isFound: Bool) {
     #expect(HeldText(held).isFound(in: text) == isFound)
-    // Plain letters go a shorter way than others, and one that isn't plain makes no difference.
-    if text.allSatisfy(\.isASCII), !text.contains("@"), !text.contains("/") {
-      #expect(HeldText(held).isFound(in: text.replacing("e", with: "é").replacing("o", with: "ö")) == isFound)
-    }
+    isTheSameWithAccents(HeldText(held), text, isFound)
+  }
+
+  /// Plain letters go a shorter way than others, and one that isn't plain makes no difference.
+  private func isTheSameWithAccents(_ held: HeldText, _ text: String, _ isFound: Bool) {
+    guard text.allSatisfy(\.isASCII), !text.contains("@"), !text.contains("/") else { return }
+    #expect(held.isFound(in: text.replacing("e", with: "é").replacing("o", with: "ö")) == isFound)
+  }
+
+  @Test(
+    "What goes on after a name decides whether it is still that name",
+    arguments: [
+      ("Cooper", "cooper1984@mail.ca", true), ("Cooper", "Cooper2027", true), ("Cooper", "CooperJane", true),
+      ("Cooper", "cooperj@mail.ca", true), ("Cooper", "www.cooperandsons.ca", true),
+      ("Cooper", "https://a.ca/cooperj", true),
+      ("Cooper", "The Coopers", true), ("Cooper", "Cooper’s", true), ("Cooper", "MsCooper", true),
+      ("Cooper", "they cooperate", false), ("Cooper", "COOPERATE", false), ("Cooper", "Cooperation 5", false),
+      ("Hunter", "hunters and gatherers", false), ("Turner", "Turnerstown", false), ("Smith", "The Smiths", true),
+      ("O’Brien", "Sean O'Brien", true), ("O'Brien", "OBRIEN", true), ("Ellermann", "Eller- mann", true),
+      ("Ellermann", "Eller mann", false),
+    ])
+  func findsANameOfOneWord(_ name: String, _ text: String, _ isFound: Bool) {
+    let held = HeldText(Hidden.Word(name: name, [.init(name, .alone)]))
+    #expect(held.isFound(in: text) == isFound)
+    isTheSameWithAccents(held, text, isFound)
   }
 
   @Test func wordsAreTheSameOnBothWays() {
     let text = "The 2nd WATER bill of CooperJane2027, no. 12-345B: O'Neil & Sons (Ottawa) x1Y2 a.b.c"
-    #expect(HeldText.Said(text).words == HeldText.words(of: text))
+    // An apostrophe is within a word there.
+    #expect(HeldText.Said(text).words == HeldText.words(of: text.replacing("'", with: "")))
     let other = text.replacing("e", with: "é").replacing("a", with: "Å")
-    #expect(HeldText.Said(other).words == HeldText.words(of: other))
+    #expect(HeldText.Said(other).words == HeldText.words(of: other.replacing("'", with: "")))
   }
 }

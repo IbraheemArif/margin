@@ -159,17 +159,19 @@ struct CroppedMarksTests {
   @Test mutating func theWordsUnderThemAreStillLookedFor() throws {
     try packet.add(Self.black, to: packet.firstPage)
     try packet.crop([packet.firstPage: Self.kept])
-    #expect(LastLook.heldWords(in: packet.pages.flatMap(\.coveredWords)) == ["Passport \(Self.number)", Self.number])
+    let text = "Passport \(Self.number)"
+    #expect(Hidden(in: packet).words.map(\.text) == [text])
     let copy = try Export.data(for: packet.pages)
     let found = file.withPage(2) { page -> CGRect? in
       let text = (page.string ?? "") as NSString
       return page.selection(for: text.range(of: Self.number))?.bounds(for: page)
     }
-    let there = LastLook.Place(page: packet.pages[2].id, areas: [try #require(found ?? nil)], text: Self.number)
+    let there = LastLook.Place(
+      page: packet.pages[2].id, areas: [try #require(found ?? nil)], text: text, said: Self.number, isWhole: false)
     for places in [[], [there]] {
       let report = try LastLook.report(
         on: copy, for: .init(pages: packet.pages, hidden: .on(packet.pages, knowing: places)))
-      #expect(report.alsoWritten == [.init(page: 3, text: "Passport \(Self.number)")])
+      #expect(report.alsoWritten == [.init(page: 3, text: text, part: places.isEmpty ? nil : Self.number)])
     }
   }
 

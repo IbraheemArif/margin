@@ -46,7 +46,7 @@ struct LeftPlacesTests {
   }
 
   private func places(_ pages: [Page]) throws -> [LastLook.Place] {
-    let held = LastLook.heldWords(in: pages.flatMap(\.coveredWords)).map(HeldText.init)
+    let held = Set(pages.flatMap(\.coveredWords)).map { HeldText($0) }
     return try pages.flatMap {
       try LastLook.places(of: held, on: $0.id, among: words(on: $0))
     }
@@ -135,7 +135,8 @@ struct LeftPlacesTests {
     var packet = packet
     try packet.add(.blackout(Self.whole, text: "Let under 4417-9901"), to: packet.firstPage)
     try packet.add(.blackout(Self.whole, text: "at"), to: packet.firstPage)
-    #expect(LastLook.heldWords(in: packet.pages.flatMap(\.coveredWords)) == ["Let under 4417-9901", "4417-9901"])
+    let hidden = Hidden(in: packet)
+    #expect(hidden.isLookedFor && hidden.places(on: page, among: words).map(\.isWhole) == [false])
   }
 
   // MARK: What still stops a copy

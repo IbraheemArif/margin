@@ -47,7 +47,7 @@ enum WordRange {
     return Dictionary(grouping: chosen.map { words[$0] }, by: \.line).sorted { $0.key < $1.key }.map { _, line in
       let area = line.reduce(CGRect.null) { $0.union($1.area) }
       guard words.contains(where: \.isTyped) else {
-        return Cover.over(area, text: line.map(\.text).joined(separator: " "))
+        return Cover.over(area, text: line.map { FoundWord($0.text, in: $0.area) }.inCells)
       }
       let whole = whole(area, in: words)
       return Cover.over(whole, text: text(under: whole, in: words))
@@ -71,7 +71,7 @@ enum WordRange {
   /// because it can change: `Page.words(under:)` knows it as it is at any moment.
   static func text(under area: CGRect, in words: [PageWord]) -> String? {
     let covered = words.filter { !$0.isTyped && area.hidesPart(of: $0.area) }
-    return covered.isEmpty ? nil : covered.map(\.text).joined(separator: " ")
+    return covered.isEmpty ? nil : covered.map { FoundWord($0.text, in: $0.area) }.inCells
   }
 }
 

@@ -290,6 +290,12 @@ extension Words {
         let (says, it) = (pages.count == 1 ? "says" : "say", text == nil ? "them" : "it")
         return "\(what), but \(list(pages)) still \(says) \(it). Go back to cover \(it) there too, or leave \(it)."
       },
+      alsoWrittenPart: { part, pages in
+        let (where_, says) = (list(pages), pages.count == 1 ? "says" : "say")
+        return
+          "\(where_.prefix(1).uppercased() + where_.dropFirst()) still \(says) “\(part)”, a part of what you blacked out. "
+          + "Go back to cover it there too, or leave it."
+      },
       behind: Behind(
         row: "Stays behind",
         links: "links",

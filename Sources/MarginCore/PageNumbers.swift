@@ -7,7 +7,7 @@ extension CopyReport {
     report.searchablePages = searchablePages.map { numbers.number($0) }
     report.signedPages = signedPages.map { numbers.number($0) }
     report.pagesWithInvisibleText = pagesWithInvisibleText.map { numbers.number($0) }
-    report.alsoWritten = alsoWritten.map { Words(page: numbers.number($0.page), text: $0.text) }
+    report.alsoWritten = alsoWritten.map { Words(page: numbers.number($0.page), text: $0.text, part: $0.part) }
     report.unseenText = unseenText.map { Words(page: numbers.number($0.page), text: $0.text) }
     return report
   }

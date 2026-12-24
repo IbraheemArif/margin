@@ -59,16 +59,23 @@ A page that was cropped keeps the marks on what was cut off. `Page.everyMark` ha
 
 ### What is hidden
 
-`Hidden` is the one value that says what is hidden in a document: the words under every black area, printed or typed, also on pages that are left out and on what was cropped off; which of them give something away; where the pages that leave say them; and which pages nobody could read. Only a page that was deleted has no say.
+`Hidden` is the one value that says what is hidden in a document: the words under every black area, printed or typed, also on pages that are left out and on what was cropped off; what has to be looked for because of them; where the pages that leave say it; and which pages nobody could read. Only a page that was deleted has no say.
 
-- **Who makes it.** Only a whole `Packet` gives one, so nobody can ask about the pages that leave and forget the others. The app fills it in `PageReading.hidden(in:leaving:)`: it reads the pages with black on them that nobody has read, has `Telling` sort the words, and looks through the pages that leave.
+- **Who makes it.** Only a whole `Packet` gives one, so nobody can ask about the pages that leave and forget the others. The app fills it in `PageReading.hidden(in:leaving:)`: it reads the pages with black on them that nobody has read, has `Telling` say what to look for, and looks through the pages that leave.
 - **One way of looking.** `Hidden.places(on:among:)` finds the words on a page, for the last look, for the pages that leave and for the offer to cover the same elsewhere, which asks only about the black that was just drawn. `PDFKitReader.places(of:on:)` gives it all words of a page and measures only those that say something.
 - **Who needs it.** `CheckedCopy.make`, `LastLook.Request` and, through `CopyName`, everything that writes a file or prints. None of them has a default for it. A new way out can't be written without one, and `WayOut` in the tests is the table that it belongs into.
 - **When it is made.** Each time something is about to leave, and never kept for later. `isStill(in:)` says whether one from before is still right: a copy in the last look, *Try again* and *Split anyway* ask it.
 - **What it costs.** Nothing while nothing is black. Otherwise one look at every black area, and the words of the pages that leave.
-- **If a step is forgotten** it says too much and never too little. A word nobody has sorted tells something, and a page nobody has looked through is named.
+- **If a step is forgotten** it says too much and never too little. A text nobody has sorted is looked for as it is, and a page nobody has looked through is named.
 
-`Telling` decides what gives something away: numbers, words that no dictionary has, and names. Names of everyday words, such as *Grace Young*, look like labels, such as *Bank Account*. So several words with capitals that stand together are a name, unless `LabelWords` knows them from forms, letters and contracts. A single one is a name if `EverydayNames` has it, some 600 first names that are in a dictionary too, or if a sentence writes it with a capital. Black often covers more than a name: a label, a title, an *’s*, a second name after a slash. So the name by itself is always among what is looked for. It goes by the words alone, and never by which pages are in memory. In doubt it asks. *Find private* goes by the same rule.
+`Telling` says what to look for because of a text that was covered, piece by piece, and only words that everybody uses need company. So it makes no difference what else lies under the same black: a label, a title, an *’s*, the next cell of a table.
+
+- **A name** is a row of words with capitals, without the labels, which `LabelWords` knows, and without the words that join a sentence. A part that no dictionary has counts by itself: *Ellis* of *Nora Ellis*. So does one that the Mac takes for somebody in a sentence (`NLTagger`), because its dictionary knows *smith* and *ellis* too. Any other part counts together with one beside it, in either order: *Grace Young*, *Young, Grace*, *Grace M. Young*. By itself such a word is only looked for if nothing else was covered, or if it is one of the first names in `EverydayNames`.
+- **A number** is the longest row of pieces with digits, from four digits on, however it is spaced.
+- **A date** with its day, month and year is looked for in the usual orders (`SaidDate`), and an address of a mail or of the web always.
+- **Cells of a table** are texts of their own. `[FoundWord].inCells` parts words that stand further apart than a letter is high, with a tab.
+
+It goes by the words alone, and never by which pages are in memory or which languages the Mac speaks. In doubt it asks. *Find private* goes by the same rule. How often it asks without need is counted, and not felt: before it is changed, look at `isQuiet` in `TellingTests`.
 
 That a page couldn't be read is an error, `PageNotRead`, and never an empty list of words. Nobody on the way to a copy turns it into one.
 

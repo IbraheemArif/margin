@@ -155,8 +155,7 @@ extension DocumentModel {
     let pages = packet.pages
     Task { [engines, packet, weak self] in
       guard let hidden = try? await engines.pages.hidden(in: packet, leaving: pages, under: marks) else { return }
-      let words = hidden.words.filter { $0.kind != .ordinary && $0.turnedFrom == nil }
-      self?.offer(Self.elsewhere(words.map(\.text), in: hidden, on: pages))
+      self?.offer(Self.elsewhere(hidden.words.map(\.text), in: hidden, on: pages))
     }
   }
 
@@ -164,19 +163,19 @@ extension DocumentModel {
   private static func elsewhere(_ texts: [String], in hidden: Hidden, on pages: [Page]) -> [SameElsewhere] {
     let places = pages.flatMap { page -> [(place: MarginCore.LastLook.Place, offer: SameElsewhere.Place)] in
       let look = page.look
-      return hidden.places(on: [page]).map { found in
+      return hidden.places(on: [page]).withoutPartsOfOthers.map { found in
         // What was typed there is known from itself.
         let mark = page.typed.first { $0.words.contains { $0.area == found.areas.first } }?.mark
-        let place = FoundPlace(
-          page: page.id, areas: found.areas.joinedOnLines, text: found.said.withoutLoosePunctuation, mark: mark)
-        return (found, SameElsewhere.Place(place: place, text: hidden.name(for: found.text), look: look))
+        let said = found.said.withoutLoosePunctuation
+        let place = FoundPlace(page: page.id, areas: found.areas.joinedOnLines, text: said, mark: mark)
+        return (found, SameElsewhere.Place(place: place, text: found.isWhole ? found.text : said, look: look))
       }
     }
     guard !places.isEmpty else { return [] }
     return texts.map { text in
       SameElsewhere(
         marks: hidden.black(over: text),
-        places: places.filter { hidden.isSaid($0.place, because: text) }.map(\.offer))
+        places: places.filter { $0.place.text == text }.map(\.offer))
     }
   }
 
@@ -279,7 +278,7 @@ extension DocumentModel {
   /// Someone went back from a last look that says what is still written somewhere. All of that is offered
   /// again, whatever became of it before, also if it was never offered in this window.
   func offerAgain(after copy: CheckedCopy) {
-    let left = Set(copy.report.alsoWritten.map(\.text).filter(copy.hidden.tells))
+    let left = Set(copy.stillSays.map(\.text))
     guard !left.isEmpty else { return }
     for index in offers.indices { offers[index].isDeclined = false }
     // Also what is black on a page that isn't in this copy.

@@ -123,7 +123,7 @@ struct PageLook {
     let said = HeldText.Said(text)
     for held in held where held.isFound(among: said) && !isOnlyLeft(held) {
       if !missed.contains(held.original), isPlainToSee(held) { continue }
-      findings.append(.heldText(held.name, page: number))
+      findings.append(.heldText(held.original, page: number))
     }
     for mark in page.marks where !isSeen(mark) {
       findings.append(
@@ -188,9 +188,9 @@ struct PageLook {
     let (words, areas) = words
     let said = held.places(among: words)
     return !said.isEmpty
-      && said.allSatisfy { range in
-        places.contains { place in areas[range].allSatisfy { isAt(place, $0) } }
-          || signatures.contains { name in areas[range].allSatisfy { isPart(of: name, $0) } }
+      && said.allSatisfy { found in
+        places.contains { place in areas[found.words].allSatisfy { isAt(place.areas, $0) } }
+          || signatures.contains { name in areas[found.words].allSatisfy { isPart(of: name, $0) } }
       }
   }
 
@@ -199,7 +199,7 @@ struct PageLook {
   private func isPlainToSee(_ held: HeldText) -> Bool {
     let (words, areas) = words
     let said = held.places(among: words)
-    return !said.isEmpty && said.allSatisfy { range in areas[range].allSatisfy(isPlainToSee) }
+    return !said.isEmpty && said.allSatisfy { areas[$0.words].allSatisfy(isPlainToSee) }
   }
 
   private func isPlainToSee(_ word: CGRect) -> Bool {
@@ -214,17 +214,19 @@ struct PageLook {
     let (places, signatures) = (placesLeft(for: held), signatures(for: held))
     let wanted = Data(held.original.utf8)
     return content.texts.filter { text in
-      isPlainToSee(text.area) || places.contains { isAt($0, text.area) }
+      isPlainToSee(text.area) || places.contains { isAt($0.areas, text.area) }
         || signatures.contains { isPart(of: $0, text.area) }
     }.reduce(0) { $0 + $1.bytes.count(of: wanted) }
   }
 
   /// On the copy, and only where something can be seen.
-  private func placesLeft(for held: HeldText) -> [[CGRect]] {
+  private func placesLeft(for held: HeldText) -> [LastLook.Place] {
     left.filter { $0.held.original == held.original }.flatMap(\.places.found).map { place in
-      place.map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
+      var place = place
+      place.areas = place.areas.map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
+      return place
     }.filter { place in
-      place.allSatisfy { !seen.isBlank(in: $0.insetBy(dx: 0, dy: $0.height * 0.25)) }
+      place.areas.allSatisfy { !seen.isBlank(in: $0.insetBy(dx: 0, dy: $0.height * 0.25)) }
     }
   }
 
@@ -258,10 +260,10 @@ struct PageLook {
   /// The words of the page with their places, each looked up for itself, which is slow.
   private var words: (said: HeldText.Said, areas: [CGRect]) {
     var (said, areas) = (HeldText.Said(), [CGRect]())
-    for (word, isInAddress) in HeldText.Said.parts(of: text) {
-      said.add(word, isInAddress: isInAddress)
+    for part in HeldText.Said.parts(of: text) {
+      said.add(part)
       guard said.words.count > areas.count else { continue }
-      let range = NSRange(word.startIndex..<word.endIndex, in: text)
+      let range = NSRange(part.source.startIndex..<part.source.endIndex, in: text)
       areas.append(uncropped.selection(for: range)?.bounds(for: uncropped) ?? .null)
     }
     return (said, areas)
@@ -333,12 +335,15 @@ struct PageLook {
     let said = HeldText.Said(held.isEmpty ? "" : text)
     // Where they can be seen, whether or not whoever read the picture could read them. And wherever
     // they were read: anywhere else they would have stopped the copy.
-    for held in held where !held.isShort {
-      let words = CopyReport.Words(page: number, text: held.name)
-      guard !report.alsoWritten.contains(words) else { continue }
-      if !placesLeft(for: held).isEmpty || held.isFound(among: said) || isStamped(held) {
-        report.alsoWritten.append(words)
-      }
+    let left = held.map { (held: $0, places: placesLeft(for: $0)) }
+    let told = left.flatMap(\.places).withoutPartsOfOthers
+    for (held, places) in left where !places.isEmpty || held.isFound(among: said) || isStamped(held) {
+      let here = told.filter { $0.text == held.original }
+      // It is only a part of something that is said there as a whole.
+      if !places.isEmpty, here.isEmpty { continue }
+      let part = here.allSatisfy { !$0.isWhole } ? here.first?.said : nil
+      let words = CopyReport.Words(page: number, text: held.original, part: part)
+      if !report.alsoWritten.contains(words) { report.alsoWritten.append(words) }
     }
     if !isPictures {
       if content.texts.contains(where: \.isInvisible) {

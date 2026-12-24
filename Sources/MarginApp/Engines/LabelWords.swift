@@ -7,102 +7,102 @@ enum LabelWords {
   /// The usual ones of an English document.
   static let english = words(
     """
-    am av ave blvd bc cm eu ft gst hr hst id kg lb mm nr oz ph pm po pst qr rd sq st tv uk us vat
     absence academic acceptance access accident accommodation accompanying account accountant accounting accounts
     acknowledgement acknowledgment action activity addendum additional address addresses adjustment administration
     administrative administrator admission adult adults advance adviser advisor affidavit age agency agent agreement
-    agreements allergies allergy allowance alternative amended amendment amendments amount amounts animal animals
+    agreements allergies allergy allowance alternative am amended amendment amendments amount amounts animal animals
     annex annual annually answer answers apartment appeal appendix appliance appliances applicable applicant
     applicants application applications applied applying appointment appraisal approval approved appt apt area
     arrears arrival assessment asset assets assignment assistance assistant associate associated association attached
     attachment attachments attendance attention attorney auditor author authorisation authority authorization
-    authorized automatic available average award background balance banking bankruptcy basic bathroom bedroom
-    bedrooms beginning beneficiaries beneficiary benefit benefits billing birth birthday blood board body bonus
-    booking bookings borrower breach breakdown brokerage budget building buildings business buyer calculation
-    calendar cancellation capacity cardholder cards care carrier cases category cause caution cellphone census centre
-    certificate certificates certification certified change changes chapter charge charges check checked checklist
-    cheque childcare children choice citizen citizenship city civil claim claimant claims class classification clause
-    clauses clearance client clients clinic clinical closing co code codes collateral collection college colour
-    column comments commercial commission commitment committee common communication community company compensation
-    competition complaint complaints complete completed completion compliance condition conditions conduct conference
-    confidential confidentiality confirmation confirmed consent consideration construction consultant consultation
-    consumer contact contacts content contents contract contractor contracts contribution contributions control
-    conviction convictions copies copy corp corporation correspondence cost costs council country county course
-    courses court cover coverage created credit creditor creditors criminal currency current custody customer
-    customers daily damage damages data date dated dates daughter days debit debt debtor debts deceased december
-    decision declaration deduction deductions deed default defendant definition definitions degree delivery demand
-    dental department departure dependant dependants dependent dependents deposit deposits depot description
-    destination detail details diagnosis diet difference digits direct direction directions director directory
-    disability disabled disclaimer disclosure disclosures discount dispute distribution district division divorced
-    dob doctor document documentation documents domestic donation donor draft drivers driving due duplicate duration
-    duties duty earnings economic education effective eight electric electrical electricity electronic eligibility
-    eligible email emergency employee employees employer employers employment enclosed enclosure enclosures end
-    ending enquiries enrollment enrolment entry environment environmental equipment establishment estate estimate
-    estimated ethnicity evaluation event events evidence exam examination examiner exceptions exclusions executive
-    exemption exhibit expenditure expense expenses experience expiration expiry explanation extension external extra
-    eye facilities facility facts failure family fathers fax features february federal fee feedback fees female
-    figure figures file filing final finance finances financial finding findings fire first five fixed fixtures flat
-    floor following food foreign forename form former forms forward four frequency friday from fuel full funding
-    funds furnishings furniture further future garage garbage gas gender general goods government graduation gross
-    group guarantee guarantor guardian guests guidance guide guidelines handbook handling hazard heading health
-    hearing heating height help high history hold holder holders holiday holidays homeowner hospital hotel hour
-    hourly hours household housing husband identification identity immigration immunization important improvement inc
-    incident income incomplete increase indemnity index individual industry information initial initials injury
-    inquiries inspection inspector institution instruction instructions instructor instrument insurance insured
-    insurer interest internal international internet interview introduction inventory investigation investment
-    investments invoice invoices issue issued issuer issues item itemised itemized items january joint journal
-    judgement judgment july jurisdiction kin label laboratory labour landlord landlords language languages large last
-    late laundry lawyer lawyers learning lease leases leave left legal lender length lessee lessor letter letters
-    level levels liabilities liability licence license licensed licensee licensing licensor lien life limit
-    limitation limitations limited line lines list listing living llc loan loans local location log login loss losses
-    ltd maiden mailing main maintenance male management manager managers mandatory manual manufacturer march margin
-    marital marketing marriage married material materials maternal matter maximum meal meals means measurement
-    measurements mediation medical medication medications medicine meeting member members membership memorandum
-    mental message meter method middle military minimum minors minutes miscellaneous missing mob mobile model
-    modification monday month monthly months mortgage mother mothers motor moving municipal name named names national
-    nationality nature net new next night nine no noise nominee none normal note notes notice notices notification
-    november nr number numbers nursing nutrition object objective objectives obligation obligations occupancy
-    occupant occupants occupation occupational october offence offense offer office officer official old one online
-    opening operating operation operations operator opinion option optional options order orders organisation
-    organization origin original other others outcome outstanding overall overdraft overdue overtime overview owed
-    owner owners ownership package paid paragraph parent parents parking part partial participant participants
-    parties partner partners partnership parts party passenger passengers passport password past patient patients pay
-    payable payee payer paying payment payments payroll penalties penalty pending pension people percent percentage
-    performance period periods permanent permission permissions permit person personal personnel persons pet pets
-    pharmacy phone photo photograph physical physician picture pin plaintiff plan planning plans plate plc points
-    police policies policy population position possession postal postcode practice practitioner preferred preliminary
-    premises premium preparation prepared preparer prescription present presenting previous primary principal print
-    printed prior priority privacy private problem problems procedure procedures proceedings process processing
-    product products profession professional profile program programme progress project promissory promotion proof
-    properties property proposal proposed protection provider providers province provision provisions public
-    publication purchase purchaser purpose purposes qualification qualifications quality quantity quarter quarterly
-    question questionnaire questions quotation quote rate rates rating reading reason reasons receipt receipts
-    receivable received recipient recipients recommendation recommendations record records recovery redundancy ref
-    reference references referral referred refund refunds refusal region regional register registered registrar
-    registration regular regulation regulations reimbursement relationship relative relatives release relevant
-    religion remaining remarks reminder remittance removal renewal rent rental renter renters repair repairs repayment
-    replacement reply report reporting reports representative request requested requests required requirement
-    requirements research reservation reserve residence residency resident residential residents resignation
-    resolution resources respiratory respondent response responsibilities responsibility result results retirement
-    return returned returns revenue review revised revision right rights risk risks road room rooms route routine
-    rules salary salutation saturday savings schedule scheduled scheme school scope score screening search season
-    seat second secondary section sections security select seller semester separated separation september serial
-    series services session settlement seven sex share shares sheet shipment shipping sibling side sign signatory
-    signature signatures signed signing single site situation six size skills smoking social society software
-    solicitor source spare special specialist specific specification specifications sponsor spouse staff stage
-    standard standing start state statement statements states status statutory step steps storage student students
-    subject submission submitted subscription subsidy subtotal suitable suite sum summary sunday supervisor
-    supplement supplementaries supplementary supplier suppliers supplies supply support surcharge surgery surname
-    survey suspension symptoms system table taken task tasks tax taxable taxation taxes tba tbd teacher team
-    technical tel telephone temperature template temporary ten tenancy tenant tenants term termination terms test
-    testament testing tests third three thursday ticket time times title today total totals tracking trade training
-    transaction transactions transfer transfers transit translation transport transportation travel traveler
-    traveller treatment trial trust trustee tuesday tuition two type types undersigned unemployment union unit units
-    university update updated urgent usage use used user utilities utility vacancy vacation vaccination vaccinations
-    validity valuation value values variation vehicle vehicles vendor venue verification version victim visa visit
-    visitor visitors visits void volume volunteer voucher wage wages waiver warning warranties warranty waste website
-    wednesday week weekend weekly weeks weight welfare widowed wife withdrawal withholding witness witnesses work
-    worker workers working workplace worksheet year yearly years yes zip zone
+    authorized automatic av available ave average award background balance banking bankruptcy basic bathroom bc
+    bedroom bedrooms beginning beneficiaries beneficiary benefit benefits bic billing birth birthday blood blvd board
+    body bonus booking bookings borrower breach breakdown brokerage budget building buildings business buyer
+    calculation calendar cancellation capacity cardholder cards care carrier cases category cause caution cellphone
+    census centre certificate certificates certification certified change changes chapter charge charges check
+    checked checklist cheque childcare children choice citizen citizenship city civil claim claimant claims class
+    classification clause clauses clearance client clients clinic clinical closing cm co code codes collateral
+    collection college colour column comments commercial commission commitment committee common communication
+    community company compensation competition complaint complaints complete completed completion compliance
+    condition conditions conduct conference confidential confidentiality confirmation confirmed consent consideration
+    construction consultant consultation consumer contact contacts content contents contract contractor contracts
+    contribution contributions control conviction convictions copies copy corp corporation correspondence cost costs
+    council country county course courses court cover coverage created credit creditor creditors criminal currency
+    current custody customer customers daily damage damages data date dated dates daughter days debit debt debtor
+    debts deceased december decision declaration deduction deductions deed default defendant definition definitions
+    degree delivery demand dental department departure dependant dependants dependent dependents deposit deposits
+    depot description destination detail details diagnosis diet difference digits direct direction directions
+    director directory disability disabled disclaimer disclosure disclosures discount dispute distribution district
+    division divorced dob doctor document documentation documents domestic donation donor draft drivers driving due
+    duplicate duration duties duty earnings economic education effective eight ein electric electrical electricity
+    electronic eligibility eligible email emergency employee employees employer employers employment enclosed
+    enclosure enclosures end ending enquiries enrollment enrolment entry environment environmental equipment
+    establishment estate estimate estimated ethnicity eu evaluation event events evidence exam examination examiner
+    exceptions exclusions executive exemption exhibit expenditure expense expenses experience expiration expiry
+    explanation extension external extra eye facilities facility facts failure family fathers fax features february
+    federal fee feedback fees female figure figures file filing final finance finances financial finding findings
+    fire first five fixed fixtures flat floor following food foreign forename form former forms forward four
+    frequency friday from ft fuel full funding funds furnishings furniture further future garage garbage gas gender
+    general goods government graduation gross group gst guarantee guarantor guardian guests guidance guide guidelines
+    handbook handling hazard heading health hearing heating height help high history hold holder holders holiday
+    holidays homeowner hospital hotel hour hourly hours household housing hr hst husband iban id identification
+    identity immigration immunization important improvement inc incident income incomplete increase indemnity index
+    individual industry information initial initials injury inquiries inspection inspector institution instruction
+    instructions instructor instrument insurance insured insurer interest internal international internet interview
+    introduction inventory investigation investment investments invoice invoices issue issued issuer issues item
+    itemised itemized items january joint journal judgement judgment july jurisdiction kg kin label laboratory labour
+    landlord landlords language languages large last late laundry lawyer lawyers lb learning lease leases leave left
+    legal lender length lessee lessor letter letters level levels liabilities liability licence license licensed
+    licensee licensing licensor lien life limit limitation limitations limited line lines list listing living llc
+    loan loans local location log login loss losses ltd maiden mailing main maintenance male management manager
+    managers mandatory manual manufacturer march margin marital marketing marriage married material materials
+    maternal matter maximum meal meals means measurement measurements mediation medical medication medications
+    medicine meeting member members membership memorandum mental message meter method middle military minimum minors
+    minutes miscellaneous missing mm mob mobile model modification monday month monthly months mortgage mother
+    mothers motor moving municipal name named names national nationality nature net new next nhs night nine no noise
+    nominee none normal note notes notice notices notification november nr number numbers nursing nutrition object
+    objective objectives obligation obligations occupancy occupant occupants occupation occupational october offence
+    offense offer office officer official old one online opening operating operation operations operator opinion
+    option optional options order orders organisation organization origin original other others outcome outstanding
+    overall overdraft overdue overtime overview owed owner owners ownership oz package paid paragraph parent parents
+    parking part partial participant participants parties partner partners partnership parts party passenger
+    passengers passport password past patient patients pay payable payee payer paying payment payments payroll
+    penalties penalty pending pension people percent percentage performance period periods permanent permission
+    permissions permit person personal personnel persons pet pets ph pharmacy phone photo photograph physical
+    physician picture pin plaintiff plan planning plans plate plc pm po points police policies policy population
+    position possession postal postcode practice practitioner preferred preliminary premises premium preparation
+    prepared preparer prescription present presenting previous primary principal print printed prior priority privacy
+    private problem problems procedure procedures proceedings process processing product products profession
+    professional profile program programme progress project promissory promotion proof properties property proposal
+    proposed protection provider providers province provision provisions pst public publication purchase purchaser
+    purpose purposes qr qualification qualifications quality quantity quarter quarterly question questionnaire
+    questions quotation quote rate rates rating rd reading reason reasons receipt receipts receivable received
+    recipient recipients recommendation recommendations record records recovery redundancy ref reference references
+    referral referred refund refunds refusal region regional register registered registrar registration regular
+    regulation regulations reimbursement relationship relative relatives release relevant religion remaining remarks
+    reminder remittance removal renewal rent rental renter renters repair repairs repayment replacement reply report
+    reporting reports representative request requested requests required requirement requirements research
+    reservation reserve residence residency resident residential residents resignation resolution resources
+    respiratory respondent response responsibilities responsibility result results retirement return returned returns
+    revenue review revised revision right rights risk risks road room rooms route routine rules salary salutation
+    saturday savings schedule scheduled scheme school scope score screening search season seat second secondary
+    section sections security select seller semester separated separation september serial series services session
+    settlement seven sex share shares sheet shipment shipping sibling side sign signatory signature signatures signed
+    signing sin single site situation six size skills smoking social society software solicitor source spare special
+    specialist specific specification specifications sponsor spouse sq ssn st staff stage standard standing start
+    state statement statements states status statutory step steps storage student students subject submission
+    submitted subscription subsidy subtotal suitable suite sum summary sunday supervisor supplement supplementaries
+    supplementary supplier suppliers supplies supply support surcharge surgery surname survey suspension symptoms
+    system table taken task tasks tax taxable taxation taxes tba tbd teacher team technical tel telephone temperature
+    template temporary ten tenancy tenant tenants term termination terms test testament testing tests third three
+    thursday ticket time times title today total totals tracking trade training transaction transactions transfer
+    transfers transit translation transport transportation travel traveler traveller treatment trial trust trustee
+    tuesday tuition tv two type types uk undersigned unemployment union unit units university update updated urgent
+    us usage use used user utilities utility vacancy vacation vaccination vaccinations validity valuation value
+    values variation vat vehicle vehicles vendor venue verification version victim visa visit visitor visitors visits
+    void volume volunteer voucher wage wages waiver warning warranties warranty waste website wednesday week weekend
+    weekly weeks weight welfare widowed wife withdrawal withholding witness witnesses work worker workers working
+    workplace worksheet year yearly years yes zip zone
     """)
 
   /// Many forms have two languages. These are the most usual ones in French, German and Spanish.
@@ -130,14 +130,6 @@ enum LabelWords {
     sterling stock street summer town water west white will winter worth
     """)
 
-  /// Labels that are family names as well. Beside what somebody is called they belong to the name, as in *Holder, Eric*.
-  static let alsoFamilies = words(
-    """
-    blood buyer buyers carrier council court files forms goods gross hazard high hold holder holders holiday husband
-    kin large lien lines living loan main male march means monday officer parent person persons prior records road
-    roads rooms sheet side weeks
-    """)
-
   /// They join the words of a label or a sentence, and say nothing.
   static let joining = words(
     """
@@ -147,6 +139,7 @@ enum LabelWords {
     please same shall she should since so some such than that the their theirs them then there these they this those
     through to too two under until up upon us very was we were what when where whether which while who whom whose why
     with within without would you your yours
+    der dem die ein eine einer im ist und des les une est
     """)
 
   private static func words(_ list: String) -> Set<String> {

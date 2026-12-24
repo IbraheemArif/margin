@@ -403,6 +403,15 @@ extension DocumentModel {
     return names.isEmpty ? nil : names.prefix(1).uppercased() + names.dropFirst()
   }
 
+  /// What was blacked out and is still said, in one sentence: by its name, or by the part of it that is left.
+  private static func message(of left: [CopyReport.Words], on pages: [Int]) -> String {
+    let words = Words.current.look
+    if left.allSatisfy({ $0.part != nil }), let part = onlyOne(of: Set(left.compactMap(\.part))) {
+      return words.alsoWrittenPart(part, pages)
+    }
+    return words.alsoWrittenMessage(onlyOne(of: Set(left.map(\.text))), pages)
+  }
+
   /// Says what was read in the file, and not what was asked for.
   func state(of copy: CheckedCopy) -> LookState {
     let words = Words.current.look
@@ -412,9 +421,7 @@ extension DocumentModel {
     let unsigned = unsigned(on: ids)
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
-    // That a word everybody uses stands elsewhere too is worth a line, and no reason to stop.
-    let telling = copy.stillSays
-    let also = Set(telling.map(\.page)).sorted()
+    let also = Set(copy.stillSays.map(\.page)).sorted()
     let blanks = max(report.blanksLeft.count, waiting - unsigned)
     var rows = [
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
@@ -433,9 +440,7 @@ extension DocumentModel {
     if let left = Self.pages(numbersLeftOut) { rows.append(LookRow(words.leftOut, left)) }
     let white = copy.pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }
     if white > 0 { rows.append(LookRow("Whited out", white == 1 ? "1 place" : "\(white) places")) }
-    if let pages = Self.pages(Set(report.alsoWritten.map(\.page)).sorted()) {
-      rows.append(LookRow(words.alsoWritten, pages, needsLook: !also.isEmpty))
-    }
+    if let pages = Self.pages(also) { rows.append(LookRow(words.alsoWritten, pages, needsLook: true)) }
     // That nobody could look is something else than that nothing was found.
     let unread = copy.hidden.unread(in: copy.pages)
     if !unread.isEmpty {
@@ -447,8 +452,7 @@ extension DocumentModel {
 
     // What is blacked out comes first. Nothing else can't be put right later.
     if !also.isEmpty {
-      let message = words.alsoWrittenMessage(Self.onlyOne(of: Set(telling.map(\.text))), also)
-      return .attention(rows, message: message, canSend: true)
+      return .attention(rows, message: Self.message(of: copy.stillSays, on: also), canSend: true)
     }
     // Blanks can be filled in with a pen, and what nobody sees isn't on paper.
     guard aim != .print, waiting > 0 || !unseen.isEmpty else { return .ready(rows) }

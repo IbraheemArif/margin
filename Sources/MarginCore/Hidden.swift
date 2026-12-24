@@ -24,25 +24,48 @@ public struct Hidden: Sendable {
     }
   }
 
-  /// Some words to look for.
+  /// One thing to look for because of what was covered: a name, a number, an address.
   public struct Word: Hashable, Sendable {
-    public enum Kind: Int, Sendable {
-      /// Everybody uses them, such as *Address*. That they stand elsewhere is no reason to stop anybody.
-      case ordinary
-      case telling
-      /// Nothing but somebody's name, so that a part of it says who it is.
-      case name
+    /// A part of a name.
+    public struct Part: Hashable, Sendable {
+      public enum Kind: Sendable {
+        /// It says who it is by itself, because no dictionary has it or nothing else was covered.
+        case alone
+        /// A word of the language as well, which says it together with another part: *Grace Young* and *Young, Grace*.
+        case paired
+        /// *de la*, which stands between the others.
+        case between
+      }
+
+      public let text: String
+      public let kind: Kind
+
+      public init(_ text: String, _ kind: Kind) {
+        self.text = text
+        self.kind = kind
+      }
     }
 
+    /// What it is called: as it was covered.
     public let text: String
-    public let kind: Kind
-    /// The name as it was covered, if this is the same in the other order: *Young, Grace* for *Grace Young*.
-    public let turnedFrom: String?
+    /// Only of a name.
+    public let parts: [Part]
+    /// All ways to write anything else. Each is looked for as a whole, however it is spaced.
+    public let ways: [String]
 
-    public init(_ text: String, _ kind: Kind, turnedFrom name: String? = nil) {
-      self.text = text
-      self.kind = kind
-      turnedFrom = name
+    public init(_ text: String, ways: [String]? = nil) {
+      (self.text, self.ways, parts) = (text, ways ?? [text], [])
+    }
+
+    public init(name text: String, _ parts: [Part]) {
+      (self.text, self.parts, ways) = (text, parts, [])
+    }
+
+    /// The same words, covered twice: in one place perhaps by themselves, and in another beside something else.
+    fileprivate func merged(with other: Word) -> Word {
+      guard !parts.isEmpty, !other.parts.isEmpty else { return self }
+      let alone = Set((parts + other.parts).filter { $0.kind == .alone }.map(\.text))
+      return Word(name: text, parts.map { alone.contains($0.text) ? Part($0.text, .alone) : $0 })
     }
   }
 
@@ -54,6 +77,8 @@ public struct Hidden: Sendable {
     let isInSight: Bool
     /// What is under it, as far as that is known.
     var texts: [Text]
+    /// With the end of the line above it, which has an area of its own. Nobody finds this in one piece under black.
+    var across: Text?
     /// Nobody has said what is printed under it. There may be nothing.
     let isBlind: Bool
   }
@@ -66,16 +91,12 @@ public struct Hidden: Sendable {
   /// Pages with black on them that nobody has read, as they are without a crop.
   public private(set) var pagesToRead: [Page]
 
-  private var kinds: [String: Word.Kind] = [:]
-  /// What those are called that are only looked for because they are a name in the other order.
-  private var turned: [String: String] = [:]
+  private var known: [String: Word] = [:]
   private var order: [String] = []
   /// The pages on which each of the words is under black that can be seen.
   private var pagesWithBlack: [String: Set<Page.ID>] = [:]
   private var marks: [String: Set<Mark.ID>] = [:]
-  /// The words, and the numbers among them by themselves, ready for looking for them.
   private var sought: [HeldText] = []
-  private var soughtTexts: Set<String> = []
   /// The letters of what a name of a file mustn't say, and how many of them it takes at least.
   private(set) var notInNames: [String: Int] = [:]
 
@@ -110,6 +131,7 @@ public struct Hidden: Sendable {
     let letters = HeldText.words(of: name).joined()
     for index in hidden.black.indices {
       hidden.black[index].texts.removeAll { !HeldText.words(of: $0.text).contains(where: letters.contains) }
+      if hidden.black[index].texts.isEmpty { hidden.black[index].across = nil }
     }
     hidden.sort(sorted(hidden.texts))
     return hidden.cleaned(name, orElse: other)
@@ -131,14 +153,14 @@ public struct Hidden: Sendable {
       let above = linesAbove(areas)
       return areas.compactMap { mark in
         guard let blackout = mark.blackout else { return nil }
-        var texts = Page.texts(under: blackout, among: typed)
         // A name can end on the next line, and each line has an area of its own.
-        if let first = above[mark.id], let next = blackout.text.flatMap(saying) {
-          texts.append(Text(first + " " + next, isTyped: false))
+        let across = above[mark.id].flatMap { first in
+          blackout.text.flatMap(saying).map { Text(first + " " + $0, isTyped: false) }
         }
         return Black(
           mark: mark.id, page: page.id, area: blackout.area.offsetBy(dx: shift.x, dy: shift.y),
-          isInSight: mark.touches(page.size), texts: texts, isBlind: blackout.text == nil)
+          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, among: typed), across: across,
+          isBlind: blackout.text == nil)
       }
     }
   }
@@ -162,9 +184,8 @@ public struct Hidden: Sendable {
   fileprivate static func saying(_ text: String) -> String? {
     let words = text.split(whereSeparator: \.isWhitespace)
     func says(_ word: Substring) -> Bool { word.contains { $0.isLetter || $0.isNumber } }
-    guard let first = words.firstIndex(where: says), let last = words.lastIndex(where: says) else { return nil }
-    guard first > 0 || last < words.count - 1 else { return text }
-    return words[first...last].joined(separator: " ")
+    guard let first = words.first(where: says), let last = words.last(where: says) else { return nil }
+    return String(text[first.startIndex..<last.endIndex])
   }
 
   /// Whether the same is hidden in the document as when this was made.
@@ -175,7 +196,7 @@ public struct Hidden: Sendable {
   /// Everything that lies under black, each once.
   public var texts: [Text] {
     var seen: Set<Text> = []
-    return black.flatMap(\.texts).filter { seen.insert($0).inserted }
+    return black.flatMap { $0.texts + [$0.across].compactMap(\.self) }.filter { seen.insert($0).inserted }
   }
 
   /// Takes the words that are printed on one of the `pagesToRead`. Nil says that they couldn't be read, and then the page
@@ -184,87 +205,47 @@ public struct Hidden: Sendable {
     guard let printed, let blind = blind.removeValue(forKey: page) else { return }
     pagesToRead.removeAll { $0.id == page }
     for index in blind {
-      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }.map(\.text)
-      guard !covered.isEmpty else { continue }
-      let text = Text(covered.joined(separator: " "), isTyped: false)
-      black[index].texts.append(text)
-      take([Word(text.text, .name)], of: black[index])
+      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }
+      guard let text = Self.saying(covered.inCells) else { continue }
+      black[index].texts.append(Text(text, isTyped: false))
+      take([Word(text)], of: black[index])
     }
+    sought = order.compactMap { known[$0].map(HeldText.init) }.filter { !$0.isShort }
   }
 
-  /// Takes what has to be looked for because of each of the `texts`: itself, and the names in the middle of it. One that
-  /// isn't among them is looked for as it is, and tells something.
+  /// Takes what has to be looked for because of each of the `texts`. One that isn't among them is looked for as it is.
   public mutating func sort(_ sorted: [Text: [Word]]) {
-    (kinds, turned, order, sought, soughtTexts) = ([:], [:], [], [], [])
+    (known, order, sought) = ([:], [], [])
     (pagesWithBlack, marks, notInNames) = ([:], [:], [:])
     for black in black {
-      for text in black.texts { take(sorted[text] ?? [Word(text.text, .name)], of: black) }
+      for text in black.texts { take(sorted[text] ?? [Word(text.text)], of: black) }
+      if let across = black.across { take(sorted[across] ?? [Word(across.text)], of: black, isAcross: true) }
     }
+    sought = order.compactMap { known[$0].map(HeldText.init) }.filter { !$0.isShort }
   }
 
-  private mutating func take(_ words: [Word], of black: Black) {
+  private mutating func take(_ words: [Word], of black: Black, isAcross: Bool = false) {
     for word in words {
       marks[word.text, default: []].insert(black.mark)
-      if black.isInSight { pagesWithBlack[word.text, default: []].insert(black.page) }
-      // Somebody covered it in this order as well.
-      if word.turnedFrom == nil, turned.removeValue(forKey: word.text) != nil {
-        sought.removeAll { $0.original == word.text }
-        soughtTexts.remove(word.text)
-        order.removeAll { $0 == word.text }
-        kinds[word.text] = nil
-      }
-      guard let known = kinds[word.text] else {
-        kinds[word.text] = word.kind
-        order.append(word.text)
-        if let name = word.turnedFrom {
-          turned[word.text] = name
-          if soughtTexts.insert(word.text).inserted { sought.append(HeldText(word)) }
-          continue
-        }
-        keepOutOfNames(word)
-        for text in LastLook.heldWords(in: [word.text]) where soughtTexts.insert(text).inserted {
-          sought.append(HeldText(text))
-        }
-        continue
-      }
-      if word.turnedFrom == nil, known.rawValue < word.kind.rawValue {
-        kinds[word.text] = word.kind
-        keepOutOfNames(word)
-      }
+      if black.isInSight, !isAcross { pagesWithBlack[word.text, default: []].insert(black.page) }
+      if known[word.text] == nil { order.append(word.text) }
+      known[word.text] = known[word.text]?.merged(with: word) ?? word
+      keepOutOfNames(word)
     }
   }
 
   private mutating func keepOutOfNames(_ word: Word) {
-    guard word.kind != .ordinary else { return }
-    let held = HeldText(word.text)
     func keepOut(_ text: String, least: Int) {
       let letters = HeldText.words(of: text).joined()
       notInNames[letters] = min(least, notInNames[letters] ?? least)
     }
-    // Of *Passport 5550104728* only the number has to go.
-    let parts = held.tellingParts
-    for text in parts.isEmpty ? [held.original] : parts { keepOut(text, least: 4) }
-    guard word.kind == .name else { return }
-    // *de* and *van* are nobody's name, and *Li* is.
-    for part in word.text.split(whereSeparator: { !$0.isLetter && $0 != "'" && $0 != "’" }) {
-      if part.first?.isLowercase != true { keepOut(String(part), least: 2) }
-    }
+    for text in word.parts.isEmpty ? word.ways + HeldText(word).tellingParts : [word.text] { keepOut(text, least: 4) }
+    // *Li* is somebody's name too.
+    for part in word.parts where part.kind != .between { keepOut(part.text, least: 2) }
   }
 
   /// Everything that is to be looked for, in the order of the pages.
-  public var words: [Word] { order.map { Word($0, kinds[$0] ?? .name, turnedFrom: turned[$0]) } }
-
-  /// What a place is called by, out of what was looked for: the name as it was covered, if it stands there in the other
-  /// order.
-  public func name(for text: String) -> String { turned[text] ?? text }
-
-  /// The places that are there because of some words, also of a part of them or in the other order.
-  public func isSaid(_ place: LastLook.Place, because of: String) -> Bool {
-    place.text == of || turned[place.text] == of || HeldText(of).tellingParts.contains(place.text)
-  }
-
-  /// Whether some words give something away. Those that nobody has said anything about do.
-  public func tells(_ text: String) -> Bool { kinds[text] != .ordinary }
+  public var words: [Word] { order.compactMap { known[$0] } }
 
   /// The black areas because of which some words are looked for.
   public func black(over text: String) -> Set<Mark.ID> { marks[text] ?? [] }
@@ -331,7 +312,9 @@ extension Page {
     Self.texts(under: blackout, among: everyMark.filter(\.isTyped))
   }
 
-  public func words(under blackout: Blackout) -> [String] { texts(under: blackout).map(\.text) }
+  public func words(under blackout: Blackout) -> [String] {
+    texts(under: blackout).map { $0.text.replacing("\t", with: " ") }
+  }
 
   /// Whether black lies on something that was typed, also if only on a part of it.
   public func isCovered(_ typed: Mark) -> Bool {
@@ -374,5 +357,29 @@ extension CGRect {
     let (along, across) = isLevel ? (part.width, part.height) : (part.height, part.width)
     let (length, height) = isLevel ? (word.width, word.height) : (word.height, word.width)
     return across > height * 0.4 && along > min(length * 0.4, height * 0.5)
+  }
+}
+
+extension [FoundWord] {
+  /// All of them as one text. Words that stand further apart on a line than a letter is high are in cells of their own,
+  /// such as the names over two lines to sign on, or the columns of a table. A tab parts these.
+  public var inCells: String {
+    var text = ""
+    for (index, word) in enumerated() {
+      if index > 0 { text += self[index - 1].area.isApart(from: word.area) ? "\t" : " " }
+      text += word.text
+    }
+    return text
+  }
+}
+
+extension CGRect {
+  /// Whether another word stands on the same line and in another cell. Lines can run up or down too.
+  fileprivate func isApart(from next: CGRect) -> Bool {
+    let isLevel = Swift.min(maxY, next.maxY) - Swift.max(minY, next.minY) >= Swift.min(height, next.height) / 2
+    let isUpright = Swift.min(maxX, next.maxX) - Swift.max(minX, next.minX) >= Swift.min(width, next.width) / 2
+    if isLevel { return Swift.max(next.minX - maxX, minX - next.maxX) > Swift.max(height, next.height) * 1.1 }
+    guard isUpright, height > width, next.height > next.width else { return false }
+    return Swift.max(next.minY - maxY, minY - next.maxY) > Swift.max(width, next.width) * 1.1
   }
 }

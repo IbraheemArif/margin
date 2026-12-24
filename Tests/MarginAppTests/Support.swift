@@ -172,12 +172,7 @@ extension PageReading {
 
 extension Telling {
   /// Words of a language and nothing else, or a label. A name or a number is never among them.
-  static func isOrdinary(_ text: String) -> Bool { !words(in: text).contains { $0.kind != .ordinary } }
-
-  /// The parts of it to look for elsewhere: all of it, long numbers, and names in the middle of other words.
-  static func parts(of text: String, isTyped: Bool = false) -> [String] {
-    MarginCore.LastLook.heldWords(in: words(in: text, isTyped: isTyped).filter { $0.kind != .ordinary }.map(\.text))
-  }
+  static func isOrdinary(_ text: String) -> Bool { words(in: text).isEmpty }
 }
 
 extension CopyName {

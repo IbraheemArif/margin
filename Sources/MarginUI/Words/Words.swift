@@ -760,6 +760,8 @@ public struct Words: Sendable {
     public var alsoWritten: String
     /// - Parameter text: Nil if it is about several.
     public var alsoWrittenMessage: @Sendable (_ text: String?, _ pages: [Int]) -> String
+    /// Only a part of what was blacked out is left, such as a family name.
+    public var alsoWrittenPart: @Sendable (_ part: String, _ pages: [Int]) -> String
     public var behind: Behind
     /// The name of a copy that has only these pages.
     public var part: @Sendable (_ name: String, _ pages: [Int]) -> String

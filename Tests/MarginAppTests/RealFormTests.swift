@@ -45,8 +45,8 @@ extension WindowTests {
   /// How it is found on a page is in `HeldTextTests`: the offer looks in the same way as the last look.
   @Test("A label is ordinary, and a name in the middle of other words is not")
   func sameWords() {
-    #expect(Telling.isOrdinary("Address") && Telling.isOrdinary("Date of birth") && !Telling.isOrdinary("Apt 4"))
-    #expect(Telling.parts(of: "Nora Ellis, applicant").contains("Nora Ellis"))
+    #expect(Telling.isOrdinary("Address") && Telling.isOrdinary("Date of birth") && !Telling.isOrdinary("Apt 4417"))
+    #expect(Telling.words(in: "Nora Ellis, applicant").map(\.text) == ["Nora Ellis"])
   }
 
   @Test("A box that says Sign is for a signature, and a note can be dismissed")

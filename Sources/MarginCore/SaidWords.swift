@@ -1,0 +1,166 @@
+import Foundation
+
+extension HeldText {
+  /// The words of a page or of a name, made ready for looking among them.
+  struct Said {
+    /// As they are compared.
+    private(set) var words: [String] = []
+    /// After how many letters of each word something else begins, as in *Cooper2027* and *CooperJane*.
+    private var breaks: [[Int]] = []
+    private var areInAddress: [Bool] = []
+    private var areSmall: [Bool] = []
+    /// Broken at the end of a line, so that the next one belongs to it.
+    private var goOn: [Bool] = []
+    /// All words without the spaces between them, and where each begins, in UTF-16.
+    private(set) var joined = ""
+    private var starts: [Int] = []
+
+    init(_ text: String) {
+      for part in Self.parts(of: text) { add(part) }
+    }
+
+    init() {}
+
+    struct Part {
+      /// Only letters and digits, as they are written.
+      let word: Substring
+      /// Where it stands in the text, with an apostrophe that it has.
+      let source: Substring
+      let isInAddress: Bool
+      let goesOn: Bool
+    }
+
+    mutating func add(_ part: Part) {
+      let (plain, breaks) = Self.simple(part.word) ?? Self.any(part.word)
+      guard !plain.isEmpty else { return }
+      words.append(plain)
+      self.breaks.append(breaks)
+      areInAddress.append(part.isInAddress)
+      areSmall.append(part.word.first?.isLowercase == true)
+      goOn.append(part.goesOn)
+      starts.append(joined.utf16.count)
+      joined += plain
+    }
+
+    private static func any(_ word: Substring) -> (plain: String, breaks: [Int]) {
+      var plain = ""
+      var breaks: [Int] = []
+      var last: Character?
+      for letter in word {
+        if let last, last.isNumber != letter.isNumber || last.isLowercase && letter.isUppercase {
+          breaks.append(plain.count)
+        }
+        plain += HeldText.words(of: String(letter)).joined()
+        last = letter
+      }
+      return (plain, breaks)
+    }
+
+    /// The same for a word of plain letters and digits, as nearly all are, in one go. Nil for any other. Every word of a
+    /// page comes by here a few times for each copy.
+    private static func simple(_ word: Substring) -> (plain: String, breaks: [Int])? {
+      enum Kind { case small, capital, digit }
+      var plain: [UInt8] = []
+      var breaks: [Int] = []
+      var last: Kind?
+      for byte in word.utf8 {
+        let kind: Kind
+        switch byte {
+        case 0x61...0x7A: kind = .small
+        case 0x41...0x5A: kind = .capital
+        case 0x30...0x39: kind = .digit
+        default: return nil
+        }
+        if let last, (last == .digit) != (kind == .digit) || last == .small && kind == .capital {
+          breaks.append(plain.count)
+        }
+        plain.append(kind == .capital ? byte + 0x20 : byte)
+        last = kind
+      }
+      return (String(decoding: plain, as: UTF8.self), breaks)
+    }
+
+    private static let apostrophes: Set<Character> = ["'", "’", "‘", "ʼ", "ʻ", "`", "´", "′", "＇"]
+    private static let hyphens: Set<Character> = ["-", "\u{2010}", "\u{2011}", "\u{AD}"]
+
+    /// Letters and digits that stand together, whether that is in an address of a mail or of the web, and whether they go
+    /// on in the next line. An apostrophe is within a word, as in *O’Brien*.
+    static func parts(of text: String) -> [Part] {
+      text.split(whereSeparator: \.isWhitespace).flatMap { raw -> [Part] in
+        let isInAddress = Hidden.isAddress(raw)
+        let parts = raw.split { !$0.isLetter && !$0.isNumber && !apostrophes.contains($0) }
+        let isBroken = raw.last.map(hyphens.contains) == true
+        return parts.enumerated().map { index, part in
+          let word = part.contains(where: apostrophes.contains) ? part.filter { !apostrophes.contains($0) }[...] : part
+          return Part(word: word, source: part, isInAddress: isInAddress, goesOn: isBroken && index == parts.count - 1)
+        }
+      }
+    }
+
+    // MARK: Asking
+
+    func begins(_ word: Int) -> Int { starts[word] }
+
+    /// The word that a letter of `joined` belongs to.
+    func word(at offset: Int) -> Int {
+      var (low, high) = (0, starts.count - 1)
+      while low < high {
+        let middle = (low + high + 1) / 2
+        if starts[middle] <= offset { low = middle } else { high = middle - 1 }
+      }
+      return low
+    }
+
+    /// Written as a name is. In an address nobody writes capitals.
+    func isLarge(_ word: Int) -> Bool { !areSmall[word] || areInAddress[word] }
+
+    /// An initial or a second name.
+    func mayStandBetween(_ word: Int) -> Bool {
+      isLarge(word) && !areInAddress[word] && !words[word].contains(where: \.isNumber)
+    }
+
+    /// Over how many words a part of a name goes that begins in this one: two if it is broken at the end of a line. Nil if
+    /// the word says something else.
+    func length(at index: Int, of part: String) -> Int? {
+      let word = words[index]
+      if word == part { return 1 }
+      // An initial.
+      if part.count < 2 { return nil }
+      if areInAddress[index] { return begins(word, part, index) || part.count > 3 && word.hasSuffix(part) ? 1 : nil }
+      if begins(word, part, index) { return 1 }
+      for start in breaks[index] where word.dropFirst(start).hasPrefix(part) && mayEnd(index, after: start + part.count)
+      {
+        return 1
+      }
+      guard goOn[index], index + 1 < words.count, part.hasPrefix(word) else { return nil }
+      let rest = part.dropFirst(word.count)
+      return words[index + 1].hasPrefix(rest) && mayEnd(index + 1, after: rest.count) ? 2 : nil
+    }
+
+    /// Whether one word says all of it without a space: *noraellis*, *NoraEllis2027*.
+    func says(_ whole: String, at index: Int) -> Bool {
+      whole.count > 5 && (begins(words[index], whole, index) || areInAddress[index] && words[index].contains(whole))
+    }
+
+    private func begins(_ word: String, _ part: String, _ index: Int) -> Bool {
+      word.hasPrefix(part) && mayEnd(index, after: part.count)
+    }
+
+    /// Whether what stands after some letters of a word doesn't belong to them. Small letters that go on do: *Cooper* isn't
+    /// in *cooperate*. A digit or a capital doesn't, nor an *s*, and in an address nothing says where a name ends.
+    private func mayEnd(_ word: Int, after count: Int) -> Bool {
+      count >= words[word].count || areInAddress[word] || breaks[word].contains(count)
+        || words[word].dropFirst(count) == "s"
+    }
+  }
+}
+
+extension Hidden {
+  /// Of a mail or of the web. Whatever words it is made of, it belongs to somebody.
+  public static func isAddress(_ word: some StringProtocol) -> Bool {
+    guard word.utf8.contains(where: { $0 == UInt8(ascii: "@") || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: ":") })
+    else { return false }
+    return word.contains("@") || word.contains("://") || word.lowercased().hasPrefix("www.")
+      || word.range(of: #"\p{L}\.\p{L}{2,}(/|[.,;:)]*$)"#, options: .regularExpression) != nil
+  }
+}
