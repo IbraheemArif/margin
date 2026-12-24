@@ -307,5 +307,16 @@ struct HeldTextTests {
   ])
   func findsItHoweverItIsWritten(_ held: String, _ text: String, _ isFound: Bool) {
     #expect(HeldText(held).isFound(in: text) == isFound)
+    // Plain letters go a shorter way than others, and one that isn't plain makes no difference.
+    if text.allSatisfy(\.isASCII), !text.contains("@"), !text.contains("/") {
+      #expect(HeldText(held).isFound(in: text.replacing("e", with: "é").replacing("o", with: "ö")) == isFound)
+    }
+  }
+
+  @Test func wordsAreTheSameOnBothWays() {
+    let text = "The 2nd WATER bill of CooperJane2027, no. 12-345B: O'Neil & Sons (Ottawa) x1Y2 a.b.c"
+    #expect(HeldText.Said(text).words == HeldText.words(of: text))
+    let other = text.replacing("e", with: "é").replacing("a", with: "Å")
+    #expect(HeldText.Said(other).words == HeldText.words(of: other))
   }
 }

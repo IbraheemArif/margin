@@ -54,6 +54,14 @@ struct HeldText {
 
     /// - Parameter word: Only letters and digits, as they are written.
     mutating func add(_ word: Substring, isInAddress: Bool) {
+      let (plain, breaks) = Self.simple(word) ?? Self.any(word)
+      guard !plain.isEmpty else { return }
+      words.append(plain)
+      self.breaks.append(breaks)
+      areInAddress.append(isInAddress)
+    }
+
+    private static func any(_ word: Substring) -> (plain: String, breaks: [Int]) {
       var plain = ""
       var breaks: [Int] = []
       var last: Character?
@@ -64,18 +72,43 @@ struct HeldText {
         plain += HeldText.words(of: String(letter)).joined()
         last = letter
       }
-      guard !plain.isEmpty else { return }
-      words.append(plain)
-      self.breaks.append(breaks)
-      areInAddress.append(isInAddress)
+      return (plain, breaks)
+    }
+
+    /// The same for a word of plain letters and digits, as nearly all are, in one go. Nil for any other. Every word of a
+    /// page comes by here a few times for each copy.
+    private static func simple(_ word: Substring) -> (plain: String, breaks: [Int])? {
+      enum Kind { case small, capital, digit }
+      var plain: [UInt8] = []
+      var breaks: [Int] = []
+      var last: Kind?
+      for byte in word.utf8 {
+        let kind: Kind
+        switch byte {
+        case 0x61...0x7A: kind = .small
+        case 0x41...0x5A: kind = .capital
+        case 0x30...0x39: kind = .digit
+        default: return nil
+        }
+        if let last, (last == .digit) != (kind == .digit) || last == .small && kind == .capital {
+          breaks.append(plain.count)
+        }
+        plain.append(kind == .capital ? byte + 0x20 : byte)
+        last = kind
+      }
+      return (String(decoding: plain, as: UTF8.self), breaks)
     }
 
     /// Letters and digits that stand together, and whether that is in an address of a mail or of the web.
     static func parts(of text: String) -> [(word: Substring, isInAddress: Bool)] {
       text.split(whereSeparator: \.isWhitespace).flatMap { word in
+        let mayBeAddress = word.utf8.contains {
+          $0 == UInt8(ascii: "@") || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: ":")
+        }
         let isInAddress =
-          word.contains("@") || word.contains("://") || word.lowercased().hasPrefix("www.")
-          || word.range(of: #"\p{L}\.\p{L}{2,}(/|$)"#, options: .regularExpression) != nil
+          mayBeAddress
+          && (word.contains("@") || word.contains("://") || word.lowercased().hasPrefix("www.")
+            || word.range(of: #"\p{L}\.\p{L}{2,}(/|$)"#, options: .regularExpression) != nil)
         return word.split { !$0.isLetter && !$0.isNumber }.map { ($0, isInAddress) }
       }
     }

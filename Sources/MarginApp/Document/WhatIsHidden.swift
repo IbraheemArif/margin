@@ -15,12 +15,24 @@ extension PageReading {
   /// - Parameters:
   ///   - pages: Those of the copy. None if only the words are of interest, such as for a name.
   ///   - told: Places that somebody was told about before.
+  @MainActor
   func hidden(
     in packet: Packet, leaving pages: [Page], told: [MarginCore.LastLook.Place]
   ) async throws -> Hidden {
+    // The dictionary belongs to the main thread, which is busy in a long document as soon as the last look opens. So what is
+    // known by now is sorted before that, unless it is a lot.
+    let texts = Hidden.texts(in: packet)
+    let sorted = texts.count > 300 ? [:] : Telling.wordsNow(in: texts)
+    return try await hidden(in: packet, leaving: pages, told: told, sorted: sorted)
+  }
+
+  private func hidden(
+    in packet: Packet, leaving pages: [Page], told: [MarginCore.LastLook.Place], sorted: [Hidden.Text: [Hidden.Word]]
+  ) async throws -> Hidden {
     var hidden = Hidden(in: packet)
     for page in hidden.pagesToRead { hidden.learn(try await printed(on: page), on: page.id) }
-    hidden.sort(await Telling.words(in: hidden.texts))
+    let rest = hidden.texts.filter { sorted[$0] == nil }
+    hidden.sort(rest.isEmpty ? sorted : sorted.merging(await Telling.words(in: rest)) { first, _ in first })
     guard hidden.isLookedFor else { return hidden }
     hidden.add(told)
     for page in pages { hidden.look(at: page, printed: try await printed(on: page)) }

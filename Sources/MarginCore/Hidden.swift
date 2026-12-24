@@ -107,6 +107,9 @@ public struct Hidden: Sendable {
     return hidden.cleaned(name, orElse: other)
   }
 
+  /// What lies under the black of a document as far as it is known without reading anything, each once.
+  public static func texts(in packet: Packet) -> [Text] { Hidden(unsortedIn: packet).texts }
+
   private static func black(in packet: Packet) -> [Black] {
     packet.everyPage.filter { !$0.isGone }.flatMap { page -> [Black] in
       let areas = page.everyMark.filter(\.isBlackout)
