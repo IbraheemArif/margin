@@ -211,9 +211,12 @@ struct PageLook {
 
   /// How often the words are written out in the instructions that write what was left.
   func spelled(_ held: HeldText) -> Int {
-    let (places, signatures) = (placesLeft(for: held), signatures(for: held))
     let wanted = Data(held.original.utf8)
-    return content.texts.filter { text in
+    // Whether something can be seen takes far longer to say than whether it has the words.
+    let saying = content.texts.filter { $0.bytes.offset(of: wanted, from: 0) != nil }
+    guard !saying.isEmpty else { return 0 }
+    let (places, signatures) = (placesLeft(for: held), signatures(for: held))
+    return saying.filter { text in
       isPlainToSee(text.area) || places.contains { isAt($0.areas, text.area) }
         || signatures.contains { isPart(of: $0, text.area) }
     }.reduce(0) { $0 + $1.bytes.count(of: wanted) }
@@ -257,8 +260,15 @@ struct PageLook {
     }
   }
 
+  private final class Measured {
+    var words: (said: HeldText.Said, areas: [CGRect])?
+  }
+  /// They are the same for everything that is looked for on the page.
+  private let measured = Measured()
+
   /// The words of the page with their places, each looked up for itself, which is slow.
   private var words: (said: HeldText.Said, areas: [CGRect]) {
+    if let known = measured.words { return known }
     var (said, areas) = (HeldText.Said(), [CGRect]())
     for part in HeldText.Said.parts(of: text) {
       said.add(part)
@@ -266,6 +276,7 @@ struct PageLook {
       let range = NSRange(part.source.startIndex..<part.source.endIndex, in: text)
       areas.append(uncropped.selection(for: range)?.bounds(for: uncropped) ?? .null)
     }
+    measured.words = (said, areas)
     return (said, areas)
   }
 
