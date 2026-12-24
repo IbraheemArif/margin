@@ -338,6 +338,8 @@ struct TellingTests {
       ["Type 2", "Diagnosis", "positive"]
     ),
     ("breast cancer", ["treated for breast cancer"], ["cancer", "breast"]),
+    ("hepatitis B", ["treated for hepatitis B"], ["hepatitis", "Plan B"]),
+
     ("dismissed for theft", ["was dismissed for theft"], ["dismissed", "theft"]),
     ("Every tenant keeps the key", ["Every tenant keeps the key"], ["the key", "Every tenant"]),
     ("Please Print Clearly", ["please print clearly"], ["Please Print"]),

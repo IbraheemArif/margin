@@ -101,8 +101,8 @@ enum Telling {
   // MARK: As it stands
 
   /// Nothing that was covered is looked for nowhere: what no piece came out of is looked for as it stands, *12 High Street*
-  /// and *breast cancer*. Labels say nothing, nor does a single word that everybody uses. Beside something else only a
-  /// number with its words counts, or each *Room 12* would.
+  /// and *breast cancer*. Labels say nothing, nor does a single word that everybody uses, nor letters without a word, as in
+  /// *I N V O I C E*. Beside something else only a number with its words counts, or each *Room 12* would.
   ///
   /// - Parameter isAll: Whether nothing came out of any of it.
   private static func rest(
@@ -111,7 +111,8 @@ enum Telling {
     func words(_ range: Range<Int>) -> [CoveredWord] { pieces[range].compactMap(\.word).filter { !$0.isJoining } }
     func isNumbered(_ range: Range<Int>) -> Bool { pieces[range].contains(where: \.isNumber) }
     func isSaying(_ range: Range<Int>) -> Bool {
-      isAll && words(range).count > 1 && words(range).contains { !$0.mayBeLabel && !$0.isTitle }
+      isAll && words(range).count > 1
+        && words(range).contains { $0.plain.count > 1 && !$0.mayBeLabel && !$0.isTitle }
     }
     var ranges = runs(in: pieces, partedAt: { isParted($0, in: pieces) }) { _ in true }.filter { part in
       !found.contains { $0.overlaps(part) }
