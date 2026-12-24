@@ -13,7 +13,11 @@ public final class Hand {
   /// A window in which the paper has 848 points of height, whatever stands over it.
   public static let usualSize = CGSize(width: 1440, height: 1002)
   public let controller: DocumentWindowController
-  public var window: NSWindow { unsafeWindow }
+  public var window: NSWindow { over ?? unsafeWindow }
+  /// Another window of the app that the hand has gone to, such as the settings.
+  package var over: NSWindow?
+  /// Takes the keys that the menu bar has, instead of the one that the hand makes for itself.
+  package var onMenuKey: ((NSEvent) -> Bool)?
   /// What was copied, apart from what the person at this Mac has copied.
   public let clipboard = NSPasteboard.withUniqueName()
   /// What would have been read aloud.
@@ -23,22 +27,18 @@ public final class Hand {
   /// The lists of ways to send a copy that would have opened, and where the button was for each.
   package private(set) var shared: [(picker: SharePicker, button: CGRect)] = []
   private let unsafeWindow: NSWindow
-  private var time = ProcessInfo.processInfo.systemUptime
+  var time = ProcessInfo.processInfo.systemUptime
 
   public convenience init(_ windows: Windows, size: CGSize = Hand.usualSize) {
     self.init(windows.make(), size: size)
   }
 
   /// Takes over a window that the app has made by itself and not shown yet.
-  public init(_ controller: DocumentWindowController, size: CGSize = Hand.usualSize) {
+  ///
+  /// - Parameter keepsSettings: Whoever makes the hand has given the app settings of its own already.
+  public init(_ controller: DocumentWindowController, size: CGSize = Hand.usualSize, keepsSettings: Bool = false) {
     self.controller = controller
-    // What a test opens or closes isn't remembered by anything else.
-    Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
-    Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
-    // Whoever opens a file here again has come to go on. What is asked of everybody else has tests of its own.
-    Settled.asksAboutWork = false
-    // Nor does anything look into their Documents.
-    FinishedPDFs.documents = .temporaryDirectory.appending(path: "hand-documents", directoryHint: .isDirectory)
+    if !keepsSettings { Self.forgetSettings() }
     unsafeWindow = controller.window ?? NSWindow()
     Self.putOutOfSight(window, size: size)
     window.orderBack(nil)
@@ -57,6 +57,16 @@ public final class Hand {
         ))
     }
     settle()
+  }
+
+  private static func forgetSettings() {
+    // What a test opens or closes isn't remembered by anything else.
+    Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
+    Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
+    // Whoever opens a file here again has come to go on. What is asked of everybody else has tests of its own.
+    Settled.asksAboutWork = false
+    // Nor does anything look into their Documents.
+    FinishedPDFs.documents = .temporaryDirectory.appending(path: "hand-documents", directoryHint: .isDirectory)
   }
 
   /// Makes sure that nobody ever sees a window, also one that the app makes and shows by itself.
@@ -241,7 +251,7 @@ public final class Hand {
       guard let event else { continue }
       // The window is asked before the menu bar.
       if type == .keyDown, flags.contains(.command),
-        window.performKeyEquivalent(with: event) || choose(event)
+        window.performKeyEquivalent(with: event) || (onMenuKey ?? choose)(event)
       {
         break
       }
@@ -434,6 +444,7 @@ public final class Hand {
 /// Remembers what it was given to read, and makes no sound.
 @MainActor
 public final class QuietVoice: Voice {
+  package init() {}
   public private(set) var text: String?
   public var isSpeaking: Bool { text != nil }
   package func speak(_ text: String) { self.text = text }
