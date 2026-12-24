@@ -15,7 +15,7 @@ These are for developers and are never put in the app:
 | Part | What it does |
 | --- | --- |
 | `Sources/DeskKit` | Made-up documents, and a hand that works the real window with events of its own. |
-| `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `measure` says how quick it is. The tests kill it in the middle of its work. |
+| `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `site <documents> <folder>` makes everything the website shows of the app, `measure` says how quick it is. The tests kill it in the middle of its work. |
 | `Sources/ui-gallery` | Draws every view of `MarginUI` by itself. |
 | `Sources/store-check` | The process that the tests of the store kill half way through a save, and the store's measurements. |
 | `Sources/export-check` | Makes the copies that `Scripts/verify_export.py` takes apart, measures exports and tries them on a folder of PDFs. |
@@ -155,6 +155,12 @@ A copy counts its pages from 1. `CheckedCopy.make` is told what is written under
 `Sitting` is a whole app on a store in a temporary folder, from its launch until it quits. A second one in the same place knows only what the first one kept.
 
 A test that works the window does it from the run loop and not from a task, with `Desk.work`. The app's own tasks would wait for it otherwise.
+
+### Pictures for the website
+
+`swift run -c release desk-check site <documents> <folder>` works the window the same way and writes what the website shows: the window once for each tool that answers there and `window.json` with the places of its buttons, the pages of the scenes, the signs of the toolbar as SVG, and two example files. Names after the two folders make only those, such as `sign` or `icons`. It needs `cwebp`, and it stops if a number that was blacked out is still in the example.
+
+`<folder>` is what the website serves as it is, and only `app` and `files` in it are written. The documents are public ones and aren't in the repository: *Lease - Alder Lane.pdf* (the model lease HUD-90105-A of the U.S. housing department), *W-9.pdf* and *Tax guide 2026.pdf* (Form W-9 and Publication 17 of the U.S. tax office) and *Agriculture.pdf* (Title 7 of the U.S. Code). Places on them are written in `SitePictures.swift` and `SiteWindow.swift`, so another edition may need others. What is typed into them is made up, and the day is always the same.
 
 ## Exporting
 

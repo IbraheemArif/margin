@@ -214,7 +214,7 @@ extension Settled {
     store.data(forKey: key(kind)).flatMap { try? JSONDecoder().decode(LabelChoices.self, from: $0) }
   }
 
-  static func setLabels(_ choices: LabelChoices) {
+  package static func setLabels(_ choices: LabelChoices) {
     store.set(try? JSONEncoder().encode(choices), forKey: key(choices.kind))
   }
 
