@@ -17,7 +17,11 @@ extension DocumentModel {
     for page in new { readLooks[page.id] = page.look }
     lookedThrough.formUnion(new.map(\.id))
     // What was filled in before is gone on with.
-    if known.totals.withAnswers > 0 { blanksAreAsked = true }
+    if known.totals.withAnswers > 0, !blanksAreAsked {
+      blanksAreAsked = true
+      // It has heard of the pages already, and reading them all can take a while.
+      desk?.handChanged()
+    }
     let isAsked = blanksAreAsked
     let before = reading
     if isAsked { sayIfLookingTakesLong() }

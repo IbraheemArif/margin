@@ -180,8 +180,8 @@ extension WindowTests {
       model.pageTitles[page.id] = ["", "The first line"][chance(0...1)]
       return "a title is read"
     case 6:
-      if !model.clearForms.insert(page.id).inserted { model.clearForms.remove(page.id) }
-      return "it is clearly a form, or isn't"
+      model.clearForms = model.clearForms.isEmpty ? [page.id] : []
+      return "a page is clearly a form, or none is"
     case 7:
       model.blanksAreAsked.toggle()
       return "somebody asks for blanks, or doesn't"
