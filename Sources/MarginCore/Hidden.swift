@@ -36,10 +36,13 @@ public struct Hidden: Sendable {
 
     public let text: String
     public let kind: Kind
+    /// The name as it was covered, if this is the same in the other order: *Young, Grace* for *Grace Young*.
+    public let turnedFrom: String?
 
-    public init(_ text: String, _ kind: Kind) {
+    public init(_ text: String, _ kind: Kind, turnedFrom name: String? = nil) {
       self.text = text
       self.kind = kind
+      turnedFrom = name
     }
   }
 
@@ -64,6 +67,8 @@ public struct Hidden: Sendable {
   public private(set) var pagesToRead: [Page]
 
   private var kinds: [String: Word.Kind] = [:]
+  /// What those are called that are only looked for because they are a name in the other order.
+  private var turned: [String: String] = [:]
   private var order: [String] = []
   /// The pages on which each of the words is under black that can be seen.
   private var pagesWithBlack: [String: Set<Page.ID>] = [:]
@@ -78,8 +83,11 @@ public struct Hidden: Sendable {
   private var placesByPage: [Page.ID: [LastLook.Place]] = [:]
   private var lookedThrough: Set<Page.ID> = []
 
-  public init(in packet: Packet) {
+  /// - Parameter marks: Only what lies under these black areas is of interest, such as those that were just drawn. Nil for
+  ///   every one, as a copy needs it.
+  public init(in packet: Packet, under marks: Set<Mark.ID>? = nil) {
     self.init(unsortedIn: packet)
+    if let marks { black.removeAll { !marks.contains($0.mark) } }
     for (index, black) in black.enumerated() where black.isBlind { blind[black.page, default: []].append(index) }
     pagesToRead =
       blind.isEmpty ? [] : packet.everyPage.filter { [blind] in blind[$0.id] != nil }.map(\.uncropped)
@@ -113,7 +121,11 @@ public struct Hidden: Sendable {
   }
 
   /// What lies under the black of a document as far as it is known without reading anything, each once.
-  public static func texts(in packet: Packet) -> [Text] { Hidden(unsortedIn: packet).texts }
+  public static func texts(in packet: Packet, under marks: Set<Mark.ID>? = nil) -> [Text] {
+    var hidden = Hidden(unsortedIn: packet)
+    if let marks { hidden.black.removeAll { !marks.contains($0.mark) } }
+    return hidden.texts
+  }
 
   private static func black(in packet: Packet) -> [Black] {
     packet.everyPage.filter { !$0.isGone }.flatMap { page -> [Black] in
@@ -126,7 +138,7 @@ public struct Hidden: Sendable {
         guard let blackout = mark.blackout else { return nil }
         var texts = Page.texts(under: blackout, among: typed)
         // A name can end on the next line, and each line has an area of its own.
-        if let first = above[mark.id], let next = blackout.text {
+        if let first = above[mark.id], let next = blackout.text.flatMap(saying) {
           texts.append(Text(first + " " + next, isTyped: false))
         }
         return Black(
@@ -139,7 +151,7 @@ public struct Hidden: Sendable {
   /// What is printed under the black over the line above each area, in whatever order somebody has drawn them.
   private static func linesAbove(_ areas: [Mark]) -> [Mark.ID: String] {
     let lines = areas.compactMap { mark in
-      mark.blackout.flatMap { black in black.text.map { (mark.id, black.area, $0) } }
+      mark.blackout.flatMap { black in black.text.flatMap(saying).map { (mark.id, black.area, $0) } }
     }
     .sorted { $0.1.maxY > $1.1.maxY }
     var above: [Mark.ID: String] = [:]
@@ -148,6 +160,16 @@ public struct Hidden: Sendable {
       above[line.0] = lines[max(index - 12, 0)..<index].last { line.1.follows($0.1) }?.2
     }
     return above
+  }
+
+  /// The words without what stands around them and has no letter and no digit, such as the dashes between the boxes for a
+  /// number. Nil if nothing is left: nobody has to look for that.
+  fileprivate static func saying(_ text: String) -> String? {
+    let words = text.split(whereSeparator: \.isWhitespace)
+    func says(_ word: Substring) -> Bool { word.contains { $0.isLetter || $0.isNumber } }
+    guard let first = words.firstIndex(where: says), let last = words.lastIndex(where: says) else { return nil }
+    guard first > 0 || last < words.count - 1 else { return text }
+    return words[first...last].joined(separator: " ")
   }
 
   /// Whether the same is hidden in the document as when this was made.
@@ -178,7 +200,7 @@ public struct Hidden: Sendable {
   /// Takes what has to be looked for because of each of the `texts`: itself, and the names in the middle of it. One that
   /// isn't among them is looked for as it is, and tells something.
   public mutating func sort(_ sorted: [Text: [Word]]) {
-    (kinds, order, sought, soughtTexts) = ([:], [], [], [])
+    (kinds, turned, order, sought, soughtTexts) = ([:], [:], [], [], [])
     (pagesWithBlack, marks, notInNames) = ([:], [:], [:])
     for black in black {
       for text in black.texts { take(sorted[text] ?? [Word(text.text, .name)], of: black) }
@@ -189,16 +211,28 @@ public struct Hidden: Sendable {
     for word in words {
       marks[word.text, default: []].insert(black.mark)
       if black.isInSight { pagesWithBlack[word.text, default: []].insert(black.page) }
+      // Somebody covered it in this order as well.
+      if word.turnedFrom == nil, turned.removeValue(forKey: word.text) != nil {
+        sought.removeAll { $0.original == word.text }
+        soughtTexts.remove(word.text)
+        order.removeAll { $0 == word.text }
+        kinds[word.text] = nil
+      }
       guard let known = kinds[word.text] else {
         kinds[word.text] = word.kind
         order.append(word.text)
+        if let name = word.turnedFrom {
+          turned[word.text] = name
+          if soughtTexts.insert(word.text).inserted { sought.append(HeldText(word)) }
+          continue
+        }
         keepOutOfNames(word)
         for text in LastLook.heldWords(in: [word.text]) where soughtTexts.insert(text).inserted {
           sought.append(HeldText(text))
         }
         continue
       }
-      if known.rawValue < word.kind.rawValue {
+      if word.turnedFrom == nil, known.rawValue < word.kind.rawValue {
         kinds[word.text] = word.kind
         keepOutOfNames(word)
       }
@@ -223,7 +257,16 @@ public struct Hidden: Sendable {
   }
 
   /// Everything that is to be looked for, in the order of the pages.
-  public var words: [Word] { order.map { Word($0, kinds[$0] ?? .name) } }
+  public var words: [Word] { order.map { Word($0, kinds[$0] ?? .name, turnedFrom: turned[$0]) } }
+
+  /// What a place is called by, out of what was looked for: the name as it was covered, if it stands there in the other
+  /// order.
+  public func name(for text: String) -> String { turned[text] ?? text }
+
+  /// The places that are there because of some words, also of a part of them or in the other order.
+  public func isSaid(_ place: LastLook.Place, because of: String) -> Bool {
+    place.text == of || turned[place.text] == of || HeldText(of).tellingParts.contains(place.text)
+  }
 
   /// Whether some words give something away. Those that nobody has said anything about do.
   public func tells(_ text: String) -> Bool { kinds[text] != .ordinary }
@@ -242,28 +285,26 @@ public struct Hidden: Sendable {
   /// Whether there is anything to look for on the pages that leave.
   public var isLookedFor: Bool { !sought.isEmpty }
 
-  /// What somebody found who looked through one page that is about to leave.
-  public struct Look: Sendable {
-    fileprivate let page: Page.ID
-    fileprivate let places: [LastLook.Place]
-    fileprivate let isRead: Bool
+  /// Where some words of a page say it. This is the one way of looking for it, before a copy is made and in it.
+  public func places(on page: Page.ID, among words: [FoundWord]) -> [LastLook.Place] {
+    LastLook.places(of: sought, on: page, among: words)
   }
 
-  /// Looks through a page that is about to leave, for what is printed on it and what was typed. Several can be looked
-  /// through at once. A page counts as looked through once somebody hands over what came of it.
+  /// The same for whoever has to measure where a word stands, and is only asked about those that matter. Nil if one of
+  /// these has no place.
+  public func places(on page: Page.ID, among words: [String], area: (Int) -> CGRect?) -> [LastLook.Place]? {
+    LastLook.places(of: sought, on: page, among: words, area: area)
+  }
+
+  /// Takes what a page that is about to leave says, with what was typed on it.
   ///
-  /// - Parameter printed: Nil if it couldn't be read.
-  public func look(at page: Page, printed: [FoundWord]?) -> Look {
-    let places = (page.typed.map(\.words) + [printed ?? []]).flatMap {
-      LastLook.places(of: sought, on: page.id, among: $0)
-    }
-    return Look(page: page.id, places: places, isRead: printed != nil)
-  }
-
-  public mutating func take(_ look: Look) {
+  /// - Parameter printed: Where its print says it. Nil if it couldn't be read.
+  public mutating func look(at page: Page, printed: [LastLook.Place]?) {
     guard isLookedFor else { return }
-    add(look.places)
-    if look.isRead { lookedThrough.insert(look.page) }
+    for typed in page.typed { add(places(on: page.id, among: typed.words)) }
+    guard let printed else { return }
+    add(printed)
+    lookedThrough.insert(page.id)
   }
 
   /// Takes places that somebody found in another way.
@@ -285,7 +326,7 @@ extension Page {
   /// What lies under a black area: the print, as somebody read it, and what was typed here, as it is now. Each by itself,
   /// because a label and the answer beside it are two things to look for.
   fileprivate static func texts(under blackout: Blackout, among typed: [Mark]) -> [Hidden.Text] {
-    let printed = blackout.text.map { [Hidden.Text($0, isTyped: false)] } ?? []
+    let printed = blackout.text.flatMap(Hidden.saying).map { [Hidden.Text($0, isTyped: false)] } ?? []
     return printed
       + typed.compactMap { mark in mark.typed(under: blackout.area).map { Hidden.Text($0, isTyped: true) } }
       .filter { typed in blackout.text.map { !HeldText(typed.text).isFound(in: $0) } ?? true }

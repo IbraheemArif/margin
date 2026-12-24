@@ -70,13 +70,12 @@ extension DocumentModel {
         numbers: part.pages.compactMap { packet.index(of: $0) }.map { $0 + 1 })
     }
     let (words, nameless) = (Words.current.splitting, Words.current.look.nameless)
-    let told = toldPlaces(on: pages)
     splitInQuestion = nil
     say(words.working, kind: .lasting, id: Self.splitMessage)
     splitting = Task { [weak self, engines] in
       defer { self?.splitting = nil }
       do {
-        let hidden = try await engines.pages.hidden(in: packet, leaving: pages, told: told)
+        let hidden = try await engines.pages.hidden(in: packet, leaving: pages)
         var (made, open): ([PartToWrite], [Int]) = ([], [])
         var bytes = 0
         for (number, part) in parts.enumerated() {

@@ -26,7 +26,7 @@ enum HiddenCase: String, CaseIterable, Sendable {
   case typedNumber
   /// Typed on both.
   case typedOnBoth
-  /// The owner's first report: *Black out the same elsewhere and by kind doesn't work correctly*. Each of its words is in
+  /// The first report: *Black out the same elsewhere and by kind doesn't work correctly*. Each of its words is in
   /// the dictionary.
   case nameOfEverydayWords
   /// Black over the second half of it only.
@@ -95,9 +95,6 @@ final class HiddenDesk {
       return try await real.words(on: page)
     }
     func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
-    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] {
-      try await real.places(sameAs: text, in: pages)
-    }
     func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
     func name(for text: String) -> String { real.name(for: text) }
     func straightened(_ page: Page) async throws -> StraightPage? { nil }
@@ -177,7 +174,7 @@ final class HiddenDesk {
   /// Where a page says it.
   private func area(on index: Int) async throws -> CGRect {
     let places = try await PDFKitReader().places(sameAs: what.secret, in: [page(index)])
-    return try #require(places.first?.areas.first, "page \(index + 1) says it")
+    return try #require(places.first, "page \(index + 1) says it").areas.reduce(.null) { $0.union($1) }
   }
 
   // MARK: Hiding it

@@ -117,7 +117,7 @@ extension DocumentModel {
     page.marks.compactMap { mark in
       guard let blackout = mark.blackout else { return nil }
       return NoteFact(
-        target: .held(mark.id), title: name(of: blackout, mark.id, on: page) ?? "Part of the page",
+        target: .held(mark.id), title: name(of: blackout, on: page.id) ?? "Part of the page",
         detail: text(under: blackout, on: page.id), beside: .area(blackout.area, page: page.id))
     }
   }

@@ -68,7 +68,6 @@ struct PrivateKindsTests {
       }
     }
     func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
-    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] { [] }
     func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
     func name(for text: String) -> String { text }
     var canStraighten: Bool { false }
@@ -275,7 +274,7 @@ extension WindowTests {
         model.packet.pages[0].marks.first { $0.blackout?.text?.withoutLoosePunctuation == "Nora Ellis" })
       model.move([mark.id], by: CGSize(width: 0, height: 40), during: Packet.Gesture())
       let moved = try #require(model.packet.pages[0][mark.id]?.blackout)
-      #expect(moved.kind == nil && model.name(of: moved, mark.id, on: model.packet.pages[0]) != "Name")
+      #expect(moved.kind == nil && model.name(of: moved, on: model.packet.pages[0].id) != "Name")
       model.undo()
       #expect(model.packet.pages[0][mark.id]?.blackout?.kind == .name)
     }

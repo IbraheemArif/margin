@@ -16,11 +16,14 @@ extension LastLook {
     public var areas: [CGRect]
     /// What was looked for, out of `heldWords`.
     public var text: String
+    /// The same words as the page has them.
+    public var said: String
 
-    public init(page: Page.ID, areas: [CGRect], text: String) {
+    public init(page: Page.ID, areas: [CGRect], text: String, said: String = "") {
       self.page = page
       self.areas = areas
       self.text = text
+      self.said = said
     }
   }
 
@@ -37,20 +40,34 @@ extension LastLook {
 
   /// Every place among the words of a page that says one of the `heldWords`. It looks in the same
   /// way as the last look does, so it misses none that would stop a copy.
-  static func places(of held: [HeldText], on page: Page.ID, among words: [FoundWord]) -> [Place] {
+  ///
+  /// - Parameter area: Where a word stands. It is only asked for the words that matter, because measuring takes the time.
+  /// - Returns: Nil if one of them has no place.
+  static func places(
+    of held: [HeldText], on page: Page.ID, among words: [String], area: (Int) -> CGRect?
+  ) -> [Place]? {
     // *front-door* is one word on the page and two to look for.
     var said = HeldText.Said()
     var pieces: [Int] = []
     for (index, word) in words.enumerated() {
-      for part in HeldText.Said.parts(of: word.text) { said.add(part.word, isInAddress: part.isInAddress) }
+      for part in HeldText.Said.parts(of: word) { said.add(part.word, isInAddress: part.isInAddress) }
       pieces += Array(repeating: index, count: said.words.count - pieces.count)
     }
-    return held.flatMap { held in
-      held.places(among: said).map { range in
+    var places: [Place] = []
+    for held in held {
+      for range in held.places(among: said) {
         let whole = Set(pieces[range]).sorted()
-        return Place(page: page, areas: whole.map { words[$0].area }, text: held.original)
+        let areas = whole.compactMap(area)
+        guard areas.count == whole.count else { return nil }
+        places.append(
+          Place(page: page, areas: areas, text: held.original, said: whole.map { words[$0] }.joined(separator: " ")))
       }
     }
+    return places
+  }
+
+  static func places(of held: [HeldText], on page: Page.ID, among words: [FoundWord]) -> [Place] {
+    places(of: held, on: page, among: words.map(\.text)) { words[$0].area } ?? []
   }
 }
 

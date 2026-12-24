@@ -27,7 +27,6 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
     /// The document that it is a page of, as it was when it was taken.
     let packet: Packet
     /// Places that somebody was told about before.
-    let told: [MarginCore.LastLook.Place]
     let name: CopyName
     let reader: any PageReading
   }
@@ -74,7 +73,7 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
 
   static func write(_ order: Order, to url: URL) async -> Outcome {
     do {
-      let hidden = try await order.reader.hidden(in: order.packet, leaving: [order.page], told: order.told)
+      let hidden = try await order.reader.hidden(in: order.packet, leaving: [order.page])
       let copy = try await Task.detached(priority: .userInitiated) {
         try CheckedCopy.make(of: [order.page], numbered: [order.number], hidden: hidden)
       }.value
@@ -92,7 +91,7 @@ extension DocumentModel {
   func order(for page: Page) -> PagePromise.Order {
     let number = (packet.index(of: page.id) ?? 0) + 1
     return PagePromise.Order(
-      page: page, number: number, packet: packetAsAdded, told: toldPlaces(on: [page]),
+      page: page, number: number, packet: packetAsAdded,
       name: cleaned(Words.current.look.part(name, [number])), reader: engines.pages)
   }
 

@@ -40,7 +40,6 @@ extension DocumentModel {
     }.map {
       MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
     }
-    let told = toldPlaces(on: pages)
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
     // the page itself is left out.
     let pace = CopyPace(pages, looksFirst: Hidden.isAnything(in: packet)) { [weak self] progress in
@@ -49,9 +48,7 @@ extension DocumentModel {
     sending = Task { [weak self, engines, packet] in
       if isSilent { self?.showSlipIfItTakesLonger() }
       do {
-        let hidden = try await engines.pages.hidden(in: packet, leaving: pages, told: told) {
-          pace.reached(.finding, $0)
-        }
+        let hidden = try await engines.pages.hidden(in: packet, leaving: pages) { pace.reached(.finding, $0) }
         let work = Task.detached(priority: .userInitiated) {
           try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, hidden: hidden, progress: pace.reached)
         }
@@ -78,13 +75,6 @@ extension DocumentModel {
     let page = pageOfProblem
     closeSheet()
     if let page { look(at: page) }
-  }
-
-  /// What was said about words elsewhere. On a page that was turned since, they are somewhere else.
-  func toldPlaces(on pages: [Page]) -> [MarginCore.LastLook.Place] {
-    toldPlaces.filter { told in
-      pages.contains { $0.id == told.place.page && $0.look == told.look }
-    }.map(\.place)
   }
 
   private func show(_ progress: LookProgress) {
@@ -461,11 +451,7 @@ extension DocumentModel {
 
     // What is blacked out comes first. Nothing else can't be put right later.
     if !also.isEmpty {
-      // A name in a longer text that says it as well isn't another thing.
-      let all = Set(telling.map { $0.text.withoutLoosePunctuation })
-      let texts = all.filter { text in !all.contains { $0 != text && $0.contains(text) } }
-      let text = texts.count == 1 ? texts.first : nil
-      let message = words.alsoWrittenMessage(text, also)
+      let message = words.alsoWrittenMessage(Self.onlyOne(of: Set(telling.map(\.text))), also)
       return .attention(rows, message: message, canSend: true)
     }
     // Blanks can be filled in with a pen, and what nobody sees isn't on paper.

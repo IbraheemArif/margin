@@ -99,6 +99,7 @@ public final class DocumentModel {
   public internal(set) var sheet: DocumentSheet? {
     didSet {
       if asksForFolder, sheet != oldValue { asksForFolder = false }
+      letOfferWait()
       guard sheet == nil else { return }
       let waiting = afterSheet
       afterSheet = []
@@ -287,17 +288,12 @@ public final class DocumentModel {
   @ObservationIgnored var saidUnread = false
   @ObservationIgnored var sending: Task<Void, Never>?
   @ObservationIgnored var checked: CheckedCopy?
-  /// Where the same as something blacked out is written, as the person was told, and how the page
-  /// looked then.
-  @ObservationIgnored var toldPlaces: [(place: MarginCore.LastLook.Place, look: Page.Look)] = []
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []
   /// Why no copy can have what is blacked out here, as it was said last.
   @ObservationIgnored var limit: Problem?
-  /// Black areas that lie on words nobody has read yet, and those of them that are new. What is under
-  /// the new ones is looked for elsewhere, too.
+  /// Black areas that lie on words nobody has read yet, and what they were drawn with.
   @ObservationIgnored var unread: [Mark.ID: Packet.Gesture] = [:]
-  @ObservationIgnored var unreadAndNew: Set<Mark.ID> = []
   /// Whether it was said once what to do with Sign in hand.
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
@@ -597,7 +593,10 @@ public final class DocumentModel {
   /// The document is shown in a window, or in none any more.
   func speak(in messages: Messages) {
     for notice in self.messages.all.reversed() where notice.isOfDocument { messages.say(notice) }
+    // What waits here is nothing to the document that comes into this window next.
+    self.messages.waiting = nil
     self.messages = messages
+    letOfferWait()
   }
 
   /// What is seen now, if it is about the document.

@@ -89,6 +89,30 @@ extension WindowTests {
     }
   }
 
+  @Test("While the last look is open the offer to cover the same elsewhere waits, and is there again afterwards")
+  func offerWaitsForTheLastLook() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      desk.take("b")
+      hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+      #expect(hand.wait { model.message?.title == "The same is written on page 2." })
+      #expect(hand.frame(of: "Cover it too") != nil)
+      hand.command("s", .shift)
+      #expect(hand.wait(40) { model.copyToSend != nil })
+      hand.settle(0.4)
+      #expect(model.message == nil && hand.frame(of: "Cover it too") == nil)
+      // Whoever goes back finds it as it was, and it can be pressed.
+      hand.press(.escape)
+      hand.settle(0.4)
+      #expect(model.sheet == nil && model.message?.title == "The same is written on page 2.")
+      #expect(hand.press("Cover it too") && desk.marks(1).count(where: \.isBlackout) == 1)
+      hand.command("s", .shift)
+      #expect(hand.wait(40) { model.copyToSend != nil })
+      hand.press(.escape)
+      #expect(model.message == nil, "there is nothing left to cover")
+    }
+  }
+
   @Test("What is written elsewhere too is offered, and covered in one step")
   func elsewhere() async throws {
     try await Desk.work(.agreement) { desk in
@@ -224,7 +248,7 @@ extension WindowTests {
     let place = files.folder.appending(path: "Page.pdf")
     func order(_ index: Int, named name: String = "Page") -> PagePromise.Order {
       PagePromise.Order(
-        page: packet.pages[index], number: index + 1, packet: packet, told: [], name: .plain(name),
+        page: packet.pages[index], number: index + 1, packet: packet, name: .plain(name),
         reader: PDFKitReader())
     }
     guard case .written = await PagePromise.write(order(1), to: place) else { return #expect(Bool(false), "no file") }
@@ -249,7 +273,7 @@ extension WindowTests {
     try packet.add(.blackout(area, text: "Nora Ellis"), to: packet.pages[1].id)
     let place = files.folder.appending(path: "Page.pdf")
     let order = PagePromise.Order(
-      page: packet.pages[1], number: 2, packet: packet, told: [], name: .plain("Page"), reader: PDFKitReader())
+      page: packet.pages[1], number: 2, packet: packet, name: .plain("Page"), reader: PDFKitReader())
     guard case .failed(let said) = await PagePromise.write(order, to: place) else {
       return #expect(Bool(false), "it was let through")
     }

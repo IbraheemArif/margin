@@ -71,8 +71,10 @@ public enum LastLook {
     report.isPictures = Export.isPicturesOnly(request.pages)
     let (ids, asked) = (Set(request.pages.map(\.id)), LeftPlaces.Asked(request))
     // Black that is cut off, or on a page that isn't in this copy, was meant to hide its words here as well.
-    let all = request.hidden.words.map { HeldText($0.text) }.filter { !$0.isEmpty }.map { held in
-      let isElsewhere = !request.hidden.isBlack(held.original, on: ids)
+    let all = request.hidden.words.map { (word: $0, held: HeldText($0)) }.filter { !$0.held.isEmpty }.map {
+      word, held in
+      // The other order of a name doesn't stand under the black.
+      let isElsewhere = word.turnedFrom != nil || !request.hidden.isBlack(held.original, on: ids)
       return (held: held, places: LeftPlaces(held, in: asked, isElsewhere: isElsewhere))
     }
     let held = all.map(\.held)
@@ -102,10 +104,11 @@ public enum LastLook {
       progress?(Double(index + 1) / Double(request.pages.count))
     }
     // Whatever it says in the text of the pages was looked at there. This is for everywhere else.
-    let distinct = held.filter(\.isDistinct).map(\.original)
+    let distinct = held.filter(\.isDistinct)
     let contents = distinct.isEmpty ? [] : file.contentsOfPages
-    let said = try file.contained(distinct.map { ($0, known($0, spelled, contents)) }, threads: threads)
-    findings += distinct.indices.filter(said.contains).map { .heldText(distinct[$0], page: nil) }
+    let said = try file.contained(
+      distinct.map { ($0.original, known($0.original, spelled, contents)) }, threads: threads)
+    findings += distinct.indices.filter(said.contains).map { .heldText(distinct[$0].name, page: nil) }
     findings += pageFindings
     guard findings.isEmpty else {
       throw CopyMismatch(

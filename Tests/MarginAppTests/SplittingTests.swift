@@ -97,12 +97,12 @@ extension WindowTests {
     try packet.append(try SourceFile(opening: files.statement))
     let (dragged, other) = (try #require(packet.pages.last), packet.pages[0])
     let number = "4471 0092 8835"
-    let printed = try #require(
-      try await PDFKitReader().places(sameAs: number, in: [dragged]).first?.areas.first)
+    let printed = try #require(try await PDFKitReader().places(sameAs: number, in: [dragged]).first)
+      .areas.reduce(CGRect.null) { $0.union($1) }
     func write() async -> PagePromise.Outcome {
       let page = packet.pages[packet.pages.count - 1]
       let order = PagePromise.Order(
-        page: page, number: 4, packet: packet, told: [], name: .plain("Page"), reader: PDFKitReader())
+        page: page, number: 4, packet: packet, name: .plain("Page"), reader: PDFKitReader())
       return await PagePromise.write(order, to: place)
     }
     let place = files.folder.appending(path: "Page.pdf")

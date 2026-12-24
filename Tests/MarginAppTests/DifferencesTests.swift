@@ -21,7 +21,6 @@ struct DifferencesTests {
       }
     }
     func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
-    func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] { [] }
     func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
     func name(for text: String) -> String { text }
     var canStraighten: Bool { false }

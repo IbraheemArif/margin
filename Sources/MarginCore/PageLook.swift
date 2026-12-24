@@ -131,7 +131,7 @@ final class PageLook {
 
     for held in held where held.isFound(among: said) && !isOnlyLeft(held) {
       if !missed.contains(held.original), isPlainToSee(held) { continue }
-      findings.append(.heldText(held.original, page: number))
+      findings.append(.heldText(held.name, page: number))
     }
     for mark in page.marks where !isSeen(mark) {
       findings.append(
@@ -338,7 +338,7 @@ final class PageLook {
     // Where they can be seen, whether or not whoever read the picture could read them. And wherever
     // they were read: anywhere else they would have stopped the copy.
     for held in held where !held.isShort {
-      let words = CopyReport.Words(page: number, text: held.original)
+      let words = CopyReport.Words(page: number, text: held.name)
       guard !report.alsoWritten.contains(words) else { continue }
       if !placesLeft(for: held).isEmpty || held.isFound(among: said) || stamps.contains(where: held.isFound) {
         report.alsoWritten.append(words)
@@ -367,7 +367,8 @@ final class PageLook {
   }
 
   /// Words that are in the text of the page where nothing can be seen: covered by a flat shape, as
-  /// white as the paper, invisible, or cropped off.
+  /// white as the paper, invisible, or cropped off. A row of underscores is no word: it is a line to write on, whose ink
+  /// lies under the middle where this looks.
   private var unseenWords: [String] {
     let all = text as NSString
     var found: [String] = []
@@ -384,10 +385,13 @@ final class PageLook {
         all.enumerateSubstrings(
           in: line.range(at: index, on: uncropped), options: [.byWords, .substringNotRequired]
         ) { [uncropped, seen, shown] _, range, _, _ in
-          guard let word = uncropped.selection(for: range)?.bounds(for: uncropped) else { return }
+          let letters = all.substring(with: range)
+          guard letters.contains(where: { $0.isLetter || $0.isNumber }),
+            let word = uncropped.selection(for: range)?.bounds(for: uncropped)
+          else { return }
           let middle = word.insetBy(dx: 0, dy: word.height * 0.25)
           if !shown.intersects(middle) || seen.isBlank(in: middle) {
-            found.append(all.substring(with: range))
+            found.append(letters)
           }
         }
       }

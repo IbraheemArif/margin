@@ -166,9 +166,25 @@ extension CopyFile {
   }
 }
 
+extension PageReading {
+  /// Everywhere the same number or name is written, as the last look finds it.
+  @MainActor func places(sameAs text: String, in pages: [Page]) async throws -> [MarginCore.LastLook.Place] {
+    var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"]]), from: URL(filePath: "/x.pdf")))
+    try packet.add(.blackout(CGRect(x: 0, y: 0, width: 9, height: 9), text: text), to: packet.pages[0].id)
+    var hidden = Hidden(in: packet)
+    for page in pages { hidden.look(at: page, printed: try await places(of: hidden, on: page)) }
+    return hidden.places(on: pages)
+  }
+}
+
 extension Telling {
   /// Words of a language and nothing else, or a label. A name or a number is never among them.
   static func isOrdinary(_ text: String) -> Bool { !words(in: text).contains { $0.kind != .ordinary } }
+
+  /// The parts of it to look for elsewhere: all of it, long numbers, and names in the middle of other words.
+  static func parts(of text: String, isTyped: Bool = false) -> [String] {
+    MarginCore.LastLook.heldWords(in: words(in: text, isTyped: isTyped).filter { $0.kind != .ordinary }.map(\.text))
+  }
 }
 
 extension CopyName {

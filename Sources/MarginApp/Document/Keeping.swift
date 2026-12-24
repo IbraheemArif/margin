@@ -118,7 +118,7 @@ extension DocumentModel {
     let chosen = sendingOnly.map { ids in ids.compactMap { page($0)?.source }.map { ($0.file.digest, $0.index) } }
     let wanted = sendingOnly?.count
     (selectedMarks, selectedPages, question) = ([], [], nil)
-    (wordSelection, toldPlaces, sendingOnly) = (nil, [], nil)
+    (wordSelection, sendingOnly) = (nil, nil)
     blanks.removeAll()
     (readLooks, pageTitles) = ([:], [:])
     (clearForms, unreadForms, heldBefore) = ([], [], [:])

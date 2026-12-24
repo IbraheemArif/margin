@@ -99,8 +99,8 @@ public protocol PageReading: Sendable {
   func bareWords(on page: Page) async throws -> [PageWord]
   /// Also finds words that go on in the next line.
   func search(for text: String, in pages: [Page]) async throws -> FoundWords
-  /// Everywhere the same number or name is written, also in another way.
-  func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace]
+  /// Where a page says something that is hidden, without what was typed on it. Throws if the page couldn't be read.
+  func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place]
   func suggestions(in pages: [Page]) async throws -> [HidingSuggestion]
   /// What some words are, for the margin: *Number, date*.
   func name(for text: String) -> String
@@ -117,6 +117,9 @@ public protocol PageReading: Sendable {
 
 extension PageReading {
   public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page) }
+  public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
+    hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
+  }
   public func lean(of page: Page) -> Double? { nil }
   public func isScan(_ page: Page) -> Bool { false }
 }

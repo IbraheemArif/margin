@@ -42,15 +42,9 @@ extension WindowTests {
     }
   }
 
-  @Test("The same is found as whole words, however it is spaced")
+  /// How it is found on a page is in `HeldTextTests`: the offer looks in the same way as the last look.
+  @Test("A label is ordinary, and a name in the middle of other words is not")
   func sameWords() {
-    func found(_ wanted: String, in text: String) -> [String] {
-      PDFKitReader.ranges(of: wanted, in: text).map { (text as NSString).substring(with: $0) }
-    }
-    #expect(found("address", in: "Address/Adresse (addressed) ADDRESS") == ["Address", "ADDRESS"])
-    #expect(found("5550104", in: "555-0104, 555 0104 and 15550104") == ["555-0104", "555 0104"])
-    #expect(found("noraellis", in: "Nora\nEllis. Noraellison") == ["Nora\nEllis"])
-    #expect(found("aa", in: "a a a").count == 1 && found("", in: "a").isEmpty && found("a", in: "").isEmpty)
     #expect(Telling.isOrdinary("Address") && Telling.isOrdinary("Date of birth") && !Telling.isOrdinary("Apt 4"))
     #expect(Telling.parts(of: "Nora Ellis, applicant").contains("Nora Ellis"))
   }

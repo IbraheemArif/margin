@@ -7,16 +7,20 @@ import MarginUI
 
 extension DocumentModel {
   /// What some covered words are: *Passport*, *Date of birth*. Nil if nobody knows what they say.
-  func name(of blackout: Blackout, _ mark: Mark.ID, on page: Page) -> String? {
-    guard let text = text(under: blackout, on: page.id) else { return nil }
+  func name(of blackout: Blackout, on id: Page.ID) -> String? {
+    guard let page = page(id), let text = text(under: blackout, on: id) else { return nil }
     // What was found as something else is no date, and there can be thousands of them.
-    if blackout.kind == nil || blackout.kind == .date, isBirthday(text, blackout, mark, on: page) {
+    if blackout.kind == nil || blackout.kind == .date, isBirthday(text, blackout, on: page) {
       return Words.current.details.birthDate
     }
-    // What is printed before a number, such as *Passport*, says more than that it is one.
-    guard let kind = blackout.kind, kind != .number || !text.hasPrefix(heldName(of: text)) else {
-      return heldName(of: text)
+    var name: String {
+      // Digits that were typed into boxes, a few in each, are one number.
+      let pieces = page.words(under: blackout)
+      let isNumber = pieces.count > 1 && pieces.allSatisfy { $0.allSatisfy(\.isNumber) }
+      return heldName(of: isNumber ? pieces.joined() : text)
     }
+    // What is printed before a number, such as *Passport*, says more than that it is one.
+    guard let kind = blackout.kind, kind != .number || !text.hasPrefix(name) else { return name }
     return Words.current.hiding.kind(kind)
   }
 
@@ -31,13 +35,13 @@ extension DocumentModel {
 
   /// A date, if the words with it say *born* or *birth*. Nobody reads a page only for this: it is asked again as soon as
   /// a page near the window was read, and until then it is what it was before.
-  private func isBirthday(_ text: String, _ blackout: Blackout, _ mark: Mark.ID, on page: Page) -> Bool {
+  private func isBirthday(_ text: String, _ blackout: Blackout, on page: Page) -> Bool {
     guard text.contains(where: \.isNumber) else { return false }
     if !Self.saysBirth(text) {
       guard texts.text(on: page) != nil else {
         return known[page.id]?.held?.facts.contains {
-          $0.target == .held(mark) && $0.title == Words.current.details.birthDate && $0.detail == text
-            && $0.beside == .area(blackout.area, page: page.id)
+          $0.beside == .area(blackout.area, page: page.id) && $0.detail == text
+            && $0.title == Words.current.details.birthDate
         } ?? false
       }
       guard texts.words(on: page).beside(blackout.area).contains(where: { Self.saysBirth($0.text) }) else {

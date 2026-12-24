@@ -138,80 +138,31 @@ public struct PDFKitReader: PageReading {
     return found
   }
 
-  public func places(sameAs text: String, in pages: [Page]) async throws -> [FoundPlace] {
-    let wanted = Self.plain(text)
-    // Shorter things are found everywhere and mean nothing.
-    guard wanted.count >= 4 else { return [] }
-    var found: [FoundPlace] = []
-    for page in pages {
-      try Task.checkCancellation()
-      if ScanWords.shared.isScan(page) {
-        let words = (try? await ScanWords.shared.words(on: page)) ?? []
-        try Task.checkCancellation()
-        found += words.places(on: page.id) { Self.ranges(of: wanted, in: $0) }
-      }
-      let here = page.source.flatMap { file, index in
-        file.withPage(index) { content -> [FoundPlace] in
-          let text = content.string ?? ""
-          return Self.ranges(of: wanted, in: text).compactMap { range in
-            guard let selection = content.selection(for: range),
-              page.shows(selection.bounds(for: content).applying(page.fromFile))
-            else { return nil }
-            let areas = selection.selectionsByLine().map { $0.bounds(for: content).applying(page.fromFile) }
-            return FoundPlace(page: page.id, areas: areas, text: (text as NSString).substring(with: range))
+  /// It measures only the words that say it. A name on every page of a long document would take ten times as long
+  /// otherwise.
+  public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
+    if !ScanWords.shared.isScan(page), let (file, index) = page.source {
+      let place = page.fromFile
+      let printed =
+        file.withLentPage(index) { lent -> [MarginCore.LastLook.Place]? in
+          let text = (lent.page.string ?? "") as NSString
+          let ranges = Self.words(in: text)
+          func area(_ index: Int) -> CGRect? {
+            lent.page.selection(for: ranges[index]).map { $0.bounds(for: lent.page) }.flatMap { box in
+              box.isEmpty || !page.shows(box.applying(place)) ? nil : box.applying(place)
+            }
           }
-        }
-      }
-      found += here ?? []
-      found += FieldWords.on(page).places(on: page.id) { Self.ranges(of: wanted, in: $0) }
-      // What was written here is on the page as well. It is measured by its letters: a blank is wider than its answer,
-      // and black over the answer would look as if some of it could still be read.
-      for (mark, typed) in page.typed {
-        found += typed.map { PageWord($0.text, in: $0.area, line: 0) }.places(on: page.id) {
-          Self.ranges(of: wanted, in: $0)
-        }.map { place in
-          var place = place
-          place.mark = mark
-          return place
-        }
+          // If there are words and none of them has a place, it is no page that could be read.
+          guard ranges.isEmpty || ranges.indices.contains(where: { area($0) != nil }) else { return nil }
+          return hidden.places(on: page.id, among: ranges.map(text.substring(with:)), area: area)
+        } ?? nil
+      if let printed {
+        let fields = FieldWords.on(page).map { FoundWord($0.text, in: $0.area) }
+        return printed + hidden.places(on: page.id, among: fields)
       }
     }
-    return found
-  }
-
-  /// Where a text says something, as whole words and however it is spaced: `555-0104` and `555 0104` are the same, and
-  /// *Address* is also in *Address/Adresse*, but not in *addressed*.
-  static func ranges(of wanted: String, in text: String) -> [NSRange] {
-    var letters: [(plain: Character, start: Int, end: Int, begins: Bool)] = []
-    var place = 0
-    var isInWord = false
-    for character in text {
-      let length = character.utf16.count
-      let plain = Self.plain(String(character))
-      for (index, letter) in plain.enumerated() {
-        letters.append((letter, place, place + length, !isInWord && index == 0))
-      }
-      isInWord = !plain.isEmpty
-      place += length
-    }
-    let wanted = Array(wanted)
-    guard !wanted.isEmpty, letters.count >= wanted.count else { return [] }
-    var found: [NSRange] = []
-    var start = 0
-    while start + wanted.count <= letters.count {
-      let end = start + wanted.count
-      if letters[start].begins, end == letters.count || letters[end].begins,
-        (0..<wanted.count).allSatisfy({ letters[start + $0].plain == wanted[$0] }),
-        // Over a gap this wide it isn't one thing any more.
-        zip(letters[start..<end], letters[(start + 1)..<max(end, start + 1)]).allSatisfy({ $1.start - $0.end <= 3 })
-      {
-        found.append(NSRange(location: letters[start].start, length: letters[end - 1].end - letters[start].start))
-        start = end
-      } else {
-        start += 1
-      }
-    }
-    return found
+    // Scans, and a page where such a word is partly cropped off: word by word.
+    return hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
   }
 
   /// Up to a few words on both sides, in one line.

@@ -68,7 +68,7 @@ struct HiddenTests {
     let model = desk.model
     try await desk.hide()
     func hidden() async throws -> Hidden {
-      try await model.engines.pages.hidden(in: model.packet, leaving: [], told: [])
+      try await model.engines.pages.hidden(in: model.packet, leaving: [])
     }
     let before = try await hidden()
     #expect(before.texts == [.init("5550104728", isTyped: true)] && before.isStill(in: model.packet))
@@ -76,7 +76,7 @@ struct HiddenTests {
     let typed = try #require(desk.page(0).marks.first { $0.isText })
     _ = model.change { try $0.setText(of: typed.id, to: "Frank Miller") }
     #expect(!before.isStill(in: model.packet))
-    #expect(try await hidden().words == [.init("Frank Miller", .name)])
+    #expect(try await hidden().words.filter { $0.turnedFrom == nil } == [.init("Frank Miller", .name)])
     // Nothing is under it any more.
     let gesture = Packet.Gesture()
     model.move([typed.id], by: CGSize(width: 0, height: -300), during: gesture)
@@ -107,12 +107,12 @@ struct HiddenTests {
     try await desk.hide()
     let (packet, pages) = (desk.model.packet, desk.model.packet.pages)
     let reader = PDFKitReader()
-    let blind = try await desk.model.engines.pages.hidden(in: packet, leaving: pages, told: [])
+    let blind = try await desk.model.engines.pages.hidden(in: packet, leaving: pages)
     #expect(blind.unread(in: pages) == [pages[0].id] && blind.words.isEmpty)
     // Also for a copy that the page isn't in: nobody knows what is black there.
     #expect(blind.unread(in: [pages[2]]) == [pages[0].id])
-    let seeing = try await reader.hidden(in: packet, leaving: pages, told: [])
-    #expect(seeing.unread(in: pages).isEmpty && seeing.words.map(\.text) == ["Nora Ellis"])
+    let seeing = try await reader.hidden(in: packet, leaving: pages)
+    #expect(seeing.unread(in: pages).isEmpty && seeing.words.first?.text == "Nora Ellis")
     // Whoever forgets to look gets a warning, and no silence.
     #expect(Hidden(in: packet).unread(in: pages) == [pages[0].id])
     await desk.close()
@@ -275,6 +275,110 @@ struct HiddenTests {
     model.leaveSheet()
     #expect(model.naming == nil)
     await desk.close()
+  }
+
+  // MARK: The other order, and one way of looking
+
+  @Test("The margin calls a number in boxes a number, without the dashes that are printed between")
+  func dashesSayNothing() async throws {
+    let desk = try HiddenDesk(.printedName)
+    let model = desk.model
+    let id = desk.page(1).id
+    for (x, digits) in [(80, "987"), (140, "65"), (180, "4321")] {
+      model.add(.text(digits, at: CGPoint(x: CGFloat(x), y: 416), on: desk.page(1), size: 12), to: id)
+    }
+    // What was printed under it, as the drag over the boxes wrote it down.
+    let area = CGRect(x: 72, y: 400, width: 200, height: 20)
+    _ = model.change { try $0.add(.blackout(area, text: "– –"), to: id) }
+    let black = try #require(desk.page(1).marks.compactMap(\.blackout).first)
+    #expect(model.text(under: black, on: id) == "987 65 4321" && model.name(of: black, on: id) == "Number")
+    #expect(!Hidden.now(in: model.packet).texts.contains { !$0.text.contains(where: \.isNumber) })
+    let other = CGRect(x: 72, y: 300, width: 90, height: 20)
+    _ = model.change { try $0.add(.blackout(other, text: "Phone – –"), to: id) }
+    let label = try #require(desk.page(1).marks.compactMap(\.blackout).last)
+    #expect(model.text(under: label, on: id) == "Phone")
+    await desk.close()
+  }
+
+  /// A document that nobody has opened in a window, with the only line of its first page black.
+  private func model(covering text: String, _ others: [[String]]) async throws -> DocumentModel {
+    let folder = URL.temporaryDirectory.appending(path: "order-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appending(path: "Lease.pdf")
+    try HiddenDesk.pdf([[text]] + others).write(to: file)
+    var engines = Engines.real(Keeper(WorkInMemory()))
+    engines.pages = PDFKitReader()
+    let model = DocumentModel(
+      OpenedDocument(file: try ReadFile(file), found: FoundWork()), engines: engines, person: Person(engines.keeper),
+      outbox: Outbox(in: folder.appending(path: "Outbox")))
+    model.blackOut(
+      [Cover(area: CGRect(x: 70, y: 695, width: 300, height: 20), text: text)], on: model.packet.pages[0].id)
+    for _ in 0..<100 where model.message == nil { try await Task.sleep(for: .milliseconds(10)) }
+    return model
+  }
+
+  private func look(_ model: DocumentModel) async throws -> CheckedCopy? {
+    model.send(aim: .save)
+    for _ in 0..<1_500 where model.sheet == .lastLook(.working) { try await Task.sleep(for: .milliseconds(10)) }
+    return model.copyToSend
+  }
+
+  @Test(
+    "A name is found in the other order too, and called as it was covered",
+    arguments: [
+      ("Grace Young", "Tenant: Young, Grace"), ("Grace Young", "YOUNG GRACE"),
+      ("Young, Grace", "for Grace Young today"), ("Grace Anne Young", "Young, Grace Anne"),
+      ("Young, Grace Anne", "for Grace Anne Young"), ("Will Smith", "Smith, Will"),
+      ("Grace Young", "write to young.grace@example.com"), ("Nora Ellis", "Ellis, Nora"),
+      ("Nora M. Ellis", "Ellis, Nora M."), ("Maria de la Cruz", "de la Cruz, Maria"),
+    ])
+  func otherOrder(_ covered: String, _ other: String) async throws {
+    let model = try await model(covering: covered, [[other]])
+    #expect(model.message?.title == "The same is written on page 2.")
+    #expect(model.message?.detail == "“\(covered)” would still be in the copy.")
+    let copy = try await look(model)
+    #expect(copy?.stillSays.contains { $0.text == covered } == true)
+    guard case .lastLook(.attention(_, let message, _)) = model.sheet else {
+      return #expect(Bool(false), "\(String(describing: model.sheet))")
+    }
+    #expect(message.contains("“\(covered)” is blacked out, but page 2 still says it."), "\(message)")
+    // Covered there as well it is gone, and nobody asks again.
+    model.leaveSheet()
+    model.messages.endShown(.action)
+    #expect(try await look(model)?.stillSays.isEmpty == true)
+    await model.close()
+  }
+
+  @Test(
+    "A sentence that only has the same words isn't the name in the other order",
+    arguments: [
+      ("Will Smith", "The smith will mend it"), ("Will Smith", "Smith will pay"),
+      ("Mark Wood", "the wood marks easily"),
+      ("Rose Hill", "Up the hill roses grow"), ("Grace Young", "Young Gracefield"), ("Frank Page", "Page, frankly"),
+    ])
+  func onlyTheSameWords(_ covered: String, _ other: String) async throws {
+    let model = try await model(covering: covered, [[other]])
+    #expect(model.message == nil, "\(model.message?.title ?? "")")
+    #expect(try await look(model)?.stillSays.isEmpty == true)
+    await model.close()
+  }
+
+  @Test("The offer finds what the last look finds, each place once, and says the same after going back")
+  func oneWayOfLooking() async throws {
+    let model = try await model(
+      covering: "Tenant: Grace Young’s",
+      [["Grace Young’s lease", "grace.young84@example.com", "Young, Grace"], ["Signed: Grace Young"]])
+    #expect(model.message?.title == "The same is written in 4 more places.", "\(model.message?.title ?? "nothing")")
+    let copy = try await look(model)
+    #expect(model.message == nil, "nothing that can't be pressed lies over the last look")
+    #expect(Set(copy?.stillSays.map(\.page) ?? []) == [2, 3])
+    model.leaveSheet()
+    #expect(model.message?.title == "The same is written in 4 more places.", "\(model.message?.title ?? "nothing")")
+    model.messages.endShown(.action)
+    #expect(model.packet.pages.map { $0.marks.count(where: \.isBlackout) } == [1, 3, 1])
+    #expect(try await look(model)?.stillSays.isEmpty == true)
+    await model.close()
   }
 
   // MARK: The settings
@@ -448,9 +552,11 @@ extension HiddenDesk {
       try await hide()
       model.messages.endShown(nil)
       gate.signal()
-      try await until("the message") { self.model.message?.action == look.tryAgain }
+      // The offer to cover the same elsewhere may stand before it.
+      func message() -> Notice? { model.messages.all.first { $0.message.action == look.tryAgain } }
+      try await until("the message") { message() != nil }
       model.waitForDisk = {}
-      model.messages.endShown(.action)
+      model.messages.end(try #require(message()).id, .action)
       if let copy = try await lastLook(.save, isBegun: true) { outcome.copies.append(copy.data) }
     case .copyNotes:
       let first = page(0)
