@@ -214,6 +214,38 @@ extension WindowTests {
 }
 
 extension WindowTests {
+  @Test("What is offered to be covered as well is gone through only when other words can be read, and then it is right")
+  func offerFollowsWhatCanBeRead() async throws {
+    try await Desk.work(.nothing) { desk in
+      try #require(desk.hand.open(desk.files.add(StrangeFiles.text(40), named: "Long.pdf")))
+      let (model, pages) = (desk.model, desk.pages.map(\.id))
+      let line = CGRect(x: 126, y: 47, width: 60, height: 12)
+      model.blackOut([Cover(area: line, text: "Nora Ellis")], on: pages[0])
+      let offer = { model.isSaid(SameElsewhere.id) ? model.offers.first.map { $0.places.count } : nil }
+      #expect(desk.hand.wait(20) { offer() != nil })
+      let all = try #require(model.message?.title)
+      let box = Mark.box(CGRect(x: 100, y: 300, width: 50, height: 50))
+      model.add(box, to: pages[2])
+      let gesture = Packet.Gesture()
+      for step in 1...3 { model.move([box.id], by: CGSize(width: step, height: 0), during: gesture) }
+      #expect(model.readable.count == 1 && !model.canReadOtherWords(after: PageChanges(pages: [pages[2]])))
+      #expect(model.message?.title == all)
+      // Covered there by hand, on a page that is turned, and all of it taken back.
+      model.blackOut([Cover(area: line, text: "Nora Ellis")], on: pages[2])
+      let covered = model.message?.title
+      #expect(covered != all)
+      model.turnPages([pages[3]])
+      let turned = model.message?.title
+      #expect(turned != covered && turned != all)
+      model.undo()
+      #expect(model.message?.title == covered)
+      model.undo()
+      #expect(model.message?.title == all)
+      while model.packet.canUndo { model.undo() }
+      #expect(!model.isSaid(SameElsewhere.id) && model.offers.isEmpty)
+    }
+  }
+
   @Test("What goes to the clipboard while a large step is worked out comes after all of it")
   func largeStepsComeBeforeCopying() async throws {
     try await Desk.work(.nothing) { desk in

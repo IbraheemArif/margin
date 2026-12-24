@@ -290,6 +290,8 @@ public final class DocumentModel {
   @ObservationIgnored var checked: CheckedCopy?
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []
+  /// The pages that were changed while something is offered, by what decides which words can be read on them.
+  @ObservationIgnored var readable: [Page.ID: Readable] = [:]
   /// Why no copy can have what is blacked out here, as it was said last.
   @ObservationIgnored var limit: Problem?
   /// Black areas that lie on words nobody has read yet, and what they were drawn with.
@@ -401,7 +403,7 @@ public final class DocumentModel {
     if let typedMark { draft = typedMark }
     followHeldBack(changes.pages)
     if changes.isOtherOrder { followPicking() }
-    updateOffer()
+    if canReadOtherWords(after: changes) { updateOffer() }
     followLimits()
     followFound(isOtherPages: isOtherPages, changes.pages)
     followSplitting()

@@ -67,6 +67,32 @@ extension DocumentModel {
   /// The pages with blanks, in their order.
   var blankPages: [Page.ID] { known.pagesWithBlanks { packet.index(of: $0) } }
 
+  // MARK: What can be read
+
+  /// What decides which words of a page can be read: how it lies, and what is black on it.
+  struct Readable: Equatable {
+    let look: Page.Look
+    let black: [CGRect]
+
+    init(_ page: Page) { (look, black) = (page.look, page.blackAreas) }
+  }
+
+  /// Whether other words can be read after a change. The offer to cover the same elsewhere follows from that alone, and
+  /// it can be about thousands of places, which nobody should go through for every step of a box that is moved.
+  func canReadOtherWords(after changes: PageChanges) -> Bool {
+    guard !offers.isEmpty else {
+      readable = [:]
+      return false
+    }
+    var isOther = changes.isOtherOrder
+    for id in changes.pages {
+      let now = page(id).map(Readable.init)
+      if readable[id] != now { isOther = true }
+      readable[id] = now
+    }
+    return isOther
+  }
+
   // MARK: What is offered
 
   /// What all blanks together offer to do. A value is proposed once in a document, so what one page is offered depends on
