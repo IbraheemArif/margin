@@ -1,4 +1,40 @@
-# Large and strange documents
+# What it costs
+
+How quick the app is and how much memory it needs, first with ordinary documents and then with large and strange ones. What is known to be slow is at the end.
+
+## Ordinary documents
+
+Measured with `swift run -c release export-check --measure <folder>` on an M3 Pro, with made-up documents and one line blacked out:
+
+| Document | Export | Last look | Size |
+| --- | --- | --- | --- |
+| Letter, 2 full pages | 0.1 s | 0.2 s | 0.6 MB |
+| The same, scanned with grain | 0.3 s | 0.1 s | 0.8 MB |
+| 200 full pages | 8 s | 7 s | 61 MB |
+| 200 full pages, nothing blacked out | 0.4 s | 1.4 s | 0.7 MB |
+
+Drawing a page as a picture takes about 35 MB while it lasts, and the last look does that for four pages at once. At its highest, the run with 200 pages used 660 MB, and one with 5 pages 360 MB.
+
+The window, measured with `swift run -c release desk-check measure` on the same Mac, with a document of 500 full pages. A frame is the work of the main thread. At 120 frames a second there are 8.3 ms for it.
+
+| What | Middle | 95% | Longest |
+| --- | --- | --- | --- |
+| Scrolling as one reads, 1,200 frames | 1.1 ms | 3.9 ms | 9.0 ms |
+| Flicking through, 12 pages a second, 1,200 frames | 1.5 ms | 5.5 ms | 9.4 ms |
+| Zooming | 2.8 ms | 4.9 ms | 22 ms |
+| Ink, from a report of the pointer until the line is handed to the compositor | 0.1 ms | 0.3 ms | 0.6 ms, the very first 13 ms |
+| Moving a mark | 3.6 ms | 8.6 ms | 19 ms |
+| Typing a letter in a blank | 2.3 ms | | 7.3 ms |
+
+Each of the first two was late twice. From opening the file to a sharp first page it takes 53 ms. At 400% a page is sharp again 107 ms after it came to rest, and 90 of those are for seeing whether it has. The app uses 86 MB after opening, 202 MB after going through all pages in three ways, and 275 MB at the end, after magnifying to 400%. Going through the pages again and again adds nothing.
+
+All of that is with the store at work. Earlier work with 20,000 marks on those 500 pages makes it 0.4 s from opening the file to a sharp first page. To save it, the main thread collects it in 1.4 ms, and the rest takes half a second elsewhere.
+
+These numbers end where the compositor begins. How it feels in front of a real screen can't be measured this way.
+
+What documents of thousands of pages, very large pages and broken files cost comes next.
+
+## Large and strange documents
 
 What the app does with documents far longer, larger or stranger than usual, and what that costs. The documents are made up on the spot by `Tests/MarginAppTests/StrangeFiles.swift`, with Core Graphics and PDFKit, and nobody in them exists. The tests that measure them run only when asked, because they take up to an hour and a few gigabytes:
 
@@ -6,13 +42,13 @@ What the app does with documents far longer, larger or stranger than usual, and 
 MARGIN_STRESS=full MARGIN_STRESS_DIR=<folder> swift test --filter stress
 ```
 
-`MARGIN_STRESS=small` makes every document a few dozen pages long, to see that the tests themselves work. `MARGIN_STRESS_PAGES=1000,5000` chooses the long documents. The documents are kept in the folder, so a second run doesn't make them again, and each result is a row of `results.md` there. Delete the folder afterwards: the largest documents are 300 MB.
+`MARGIN_STRESS=small` makes every document short, none longer than 240 pages, to see that the tests themselves work. `MARGIN_STRESS_PAGES=1000,5000` chooses the long documents. The documents are kept in the folder, so a second run doesn't make them again, and each result is a row of `results.md` there. Delete the folder afterwards: the largest documents are 300 MB.
 
 The cheap ones of what these tests found are guarded in the usual suite: `LargeTests.swift`, and the first test of `HistoryTests`.
 
 ## How they were measured
 
-On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the table in [ARCHITECTURE.md](ARCHITECTURE.md). The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
+On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the tables above. The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
 
 ## What was found and fixed
 
