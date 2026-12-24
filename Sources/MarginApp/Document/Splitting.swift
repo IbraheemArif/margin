@@ -64,34 +64,54 @@ extension DocumentModel {
     labels = nil
     splitInQuestion = nil
     say(Words.current.splitting.working, kind: .lasting, id: Self.splitMessage)
+    makeFiles(way, to: folder)
+  }
+
+  private func makeFiles(_ way: SplitWay, to folder: URL, again: SplitAgain? = nil) {
     splitting = Task { [weak self] in
       defer { self?.splitting = nil }
       do {
         // Somebody can black something out in the meantime. Then none of the files may be the one from before, and it begins
         // again by itself.
-        while let made = try await self?.partsMade(by: way) {
-          guard let self, made.isStill(in: packet) else { continue }
-          if !made.open.isEmpty { return ask(about: made, to: folder) }
-          if try await write(made, to: folder) { return }
+        var again = again
+        while let made = try await self?.partsMade(by: way, again: again) {
+          guard let self else { return }
+          if made.isStill(in: packetAsAdded) {
+            if !made.open.isEmpty { return ask(about: made, to: folder) }
+            if try await write(made, to: folder) { return }
+          }
+          again = made.again(in: packetAsAdded)
         }
       } catch is CancellationError {} catch { self?.couldNotSplit(error) }
     }
   }
 
   /// A file for each part, made and looked at, and nothing is written yet.
-  private func partsMade(by way: SplitWay) async throws -> SplitInQuestion {
-    let (pages, packet) = (packet.pages, packet)
+  ///
+  /// - Parameter again: Why there were some already that nobody may have.
+  private func partsMade(by way: SplitWay, again: SplitAgain?) async throws -> SplitInQuestion {
+    // Page numbers or a watermark that somebody is only trying out are in no file.
+    let packet = packetAsAdded
+    let pages = packet.pages
+    let places = Dictionary(uniqueKeysWithValues: pages.enumerated().map { ($1.id, $0) })
     let parts = parts(by: way).map { part in
-      Part(
-        name: part.name, pages: part.pages.compactMap { page($0) },
-        numbers: part.pages.compactMap { packet.index(of: $0) }.map { $0 + 1 })
+      let places = part.pages.compactMap { places[$0] }
+      return Part(name: part.name, pages: places.map { pages[$0] }, numbers: places.map { $0 + 1 })
     }
+    // Pages may have been left out since somebody chose how, and with them all chapters.
+    guard parts.count > 1 else { throw OnlyOneFile() }
     let (words, nameless) = (Words.current.splitting, Words.current.look.nameless)
+    func sayWorking(on number: Int) {
+      let title = again == nil ? words.workingOn(number, parts.count) : words.workingAgain(number, parts.count)
+      _ = resay(Self.splitMessage, title, again?.why, button: nil)
+    }
+    // Reading the pages can take a while, and until then it would go on saying the last number.
+    if again != nil { sayWorking(on: 1) }
     let hidden = try await engines.pages.hidden(in: packet, leaving: pages)
-    var made = SplitInQuestion(way: way, pages: pages, hidden: hidden)
+    var made = SplitInQuestion(way: way, packet: packet, hidden: hidden)
     var bytes = 0
     for (number, part) in parts.enumerated() {
-      _ = resay(Self.splitMessage, words.workingOn(number + 1, parts.count), nil, button: nil)
+      sayWorking(on: number + 1)
       let (copy, new) = try await aside { () -> (CheckedCopy, PartToWrite) in
         let part = PartToWrite(part, hidden, orElse: nameless)
         return (try part.copy(), part)
@@ -109,10 +129,10 @@ extension DocumentModel {
   private func ask(about made: SplitInQuestion, to folder: URL) {
     let words = Words.current.splitting
     splitInQuestion = made
-    say(
-      words.stillSays(made.open), words.nothingYet, kind: .problem, id: Self.splitMessage, button: words.splitAnyway,
+    var question = Notice(
+      Words.Saying(words.stillSays(made.open), words.nothingYet), id: Self.splitMessage, button: words.splitAnyway,
       isDanger: true
-    ) { [weak self] in
+    ) { [weak self] _ in
       self?.splitInQuestion = nil
       self?.splitting = Task {
         var isWritten = true
@@ -120,14 +140,18 @@ extension DocumentModel {
           self?.couldNotSplit(error)
         }
         self?.splitting = nil
-        if !isWritten { self?.split(made.way, to: folder) }
+        guard !isWritten, let self else { return }
+        self.makeFiles(made.way, to: folder, again: made.again(in: self.packetAsAdded))
       }
     }
+    // All of the copies are in it.
+    question.onClose = { [weak self] in self?.splitInQuestion = nil }
+    show(question)
   }
 
   /// The question is about pages that aren't there any more like that.
   func followSplitting() {
-    guard let asked = splitInQuestion, !asked.isStill(in: packet) else { return }
+    guard let asked = splitInQuestion, !asked.isStill(in: packetAsAdded) else { return }
     splitInQuestion = nil
     unsay(Self.splitMessage)
   }
@@ -135,21 +159,27 @@ extension DocumentModel {
   /// False if something was blacked out before they had their names. Then there are no files.
   private func write(_ made: SplitInQuestion, to folder: URL) async throws -> Bool {
     let new = try await aside { try Self.files(of: made.parts, in: folder) }
-    guard !Task.isCancelled, made.isStill(in: packet) else {
+    guard !Task.isCancelled, made.isStill(in: packetAsAdded) else {
       new.giveUp()
       try Task.checkCancellation()
       return false
     }
     try await aside {
       defer { new.giveUp() }
-      try new.finish(ifTaken: .counts)
+      try new.finish(ifTaken: .counts) { made, place in
+        try Task.checkCancellation()
+        try FileManager.default.moveItem(at: made, to: place)
+      }
     }
     unsay(Self.splitMessage)
     let words = Words.current.splitting
     let isRenamed = made.parts.contains(where: \.isRenamed)
+    let done = words.done(made.parts.count)
     let details = [words.inFolder(folder.lastPathComponent), isRenamed ? words.renamed : nil].compactMap { $0 }
-    say(words.done(made.parts.count), details.joined(separator: " "), id: "splitDone")
-    sayNotRead(made.hidden.unread(in: made.parts.flatMap(\.pages)))
+      .joined(separator: " ")
+    let unread = made.hidden.unread(in: made.parts.flatMap(\.pages))
+    // One message for both: a problem takes away what only tells something.
+    if unread.isEmpty { say(done, details, id: "splitDone") } else { sayNotRead(unread, done + " " + details) }
     return true
   }
 
@@ -177,22 +207,56 @@ extension DocumentModel {
   }
 }
 
+/// So many pages or chapters were left out meanwhile that there is nothing to split.
+private struct OnlyOneFile: LocalizedError {
+  var errorDescription: String? { Words.current.splitting.onlyOneFile }
+}
+
+/// The files are made once more, because those that were ready are of a document that isn't there any more like that.
+private struct SplitAgain {
+  /// Nil if there is nothing to say about it, such as when the words under some black were only read now.
+  let why: String?
+}
+
 /// The parts of a document as they were made. If one of them still says something that is blacked out, somebody decides
 /// about them.
 struct SplitInQuestion {
   let way: SplitWay
-  let pages: [Page]
+  private let pages: [Page]
+  private let black: Set<Mark.ID>
   let hidden: Hidden
   fileprivate var parts: [PartToWrite] = []
   /// The numbers of those that still say something.
   fileprivate var open: [Int] = []
 
-  fileprivate init(way: SplitWay, pages: [Page], hidden: Hidden) {
-    (self.way, self.pages, self.hidden) = (way, pages, hidden)
+  fileprivate init(way: SplitWay, packet: Packet, hidden: Hidden) {
+    (self.way, pages, black, self.hidden) = (way, packet.pages, Self.black(in: packet), hidden)
   }
 
+  /// Whether these files may still go out. A mark that was made meanwhile and hides nothing is only missing from them.
+  /// Otherwise nobody who goes on working would ever get them.
+  func isStill(in packet: Packet) -> Bool { hasSamePages(as: packet) && hidden.isStill(in: packet) }
+
+  /// The same pages in the same order, with the same page numbers and watermark, and white in the same places.
+  private func hasSamePages(as packet: Packet) -> Bool {
+    packet.pages.count == pages.count
+      && zip(packet.pages, pages).allSatisfy {
+        $0.id == $1.id && $0.look == $1.look && $0.number == $1.number && $0.watermark == $1.watermark
+          && $0.marks.filter(\.isWhiteOut) == $1.marks.filter(\.isWhiteOut)
+      }
+  }
+
+  /// What was changed since these were made, for whoever waits for the next ones.
   @MainActor
-  func isStill(in packet: Packet) -> Bool { packet.pages.showTheSame(as: pages) && hidden.isStill(in: packet) }
+  fileprivate func again(in packet: Packet) -> SplitAgain {
+    let words = Words.current.splitting
+    if !Self.black(in: packet).isSubset(of: black) { return SplitAgain(why: words.blackedOut) }
+    return SplitAgain(why: hasSamePages(as: packet) ? nil : words.pagesChanged)
+  }
+
+  private static func black(in packet: Packet) -> Set<Mark.ID> {
+    Set(packet.pagesInOrder.flatMap { $0.marks + $0.cutOff }.filter(\.isBlackout).map(\.id))
+  }
 }
 
 /// The pages of a part, before anybody knows what is hidden in the document.
