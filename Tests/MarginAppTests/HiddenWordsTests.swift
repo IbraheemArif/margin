@@ -61,6 +61,20 @@ extension HiddenTests {
     }
   }
 
+  @Test("If black lies on one half of a name, the other half is told, and nothing more once both are covered")
+  func besideTheBlack() async throws {
+    let desk = try CoverDesk("Let to Nora Ellis from May", "Signed for Nora Ellis in spring")
+    try await desk.drag(from: CGPoint(x: 114, y: 704), to: CGPoint(x: 154, y: 704))
+    #expect(desk.black == ["Nora Ellis"])
+    try await desk.click("Nora", on: 1)
+    let question = try await desk.question(only: nil)
+    #expect(question?.hasPrefix("Page 2 still says “Ellis”, a part of what") == true, "\(question ?? "nothing")")
+    #expect(try await desk.question() != nil, "also if page 2 leaves by itself")
+    try await desk.click("Ellis", on: 1)
+    #expect(try await desk.question(only: nil) == nil)
+    await desk.close()
+  }
+
   /// - Parameter pitch: How wide a box is.
   private static func boxes(_ text: String, size: CGFloat, pitch: CGFloat, isCentred: Bool) throws -> CoverDesk {
     let page = "Signed by \(text) in spring"
