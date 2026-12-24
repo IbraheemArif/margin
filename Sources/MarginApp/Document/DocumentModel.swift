@@ -660,8 +660,8 @@ public final class DocumentModel {
   /// Stops everything in the background. The document is about to close.
   public func close() async {
     engines.keeper.remove(self)
-    largeStep?.task.cancel()
-    largeStep = nil
+    // It is kept with the rest.
+    finishLargeStep()
     reading?.cancel()
     finding?.cancel()
     texts.stop()

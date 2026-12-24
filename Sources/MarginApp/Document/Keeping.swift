@@ -13,9 +13,10 @@ extension DocumentModel {
     saver.changed()
   }
 
-  /// Whether something would be lost with the work.
+  /// Whether something would be lost with the work, also if it is still being worked out.
   public var hasWork: Bool {
-    hadWork || packet.canUndo || packet.heldPageCount > 0 || sentAt != nil || blankChanges != WorkState.Blanks()
+    hadWork || largeStep != nil || packet.canUndo || packet.heldPageCount > 0 || sentAt != nil
+      || blankChanges != WorkState.Blanks()
       || known.signs.isMarked
   }
 

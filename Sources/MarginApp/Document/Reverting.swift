@@ -29,6 +29,8 @@ extension DocumentModel {
   }
 
   func askToRevert() {
+    // The sheet says how much goes.
+    finishLargeStep()
     guard canRevert, sheet == nil, !isReverting else { return }
     endTyping()
     sheet = .revert
@@ -38,6 +40,7 @@ extension DocumentModel {
   /// is there also after the window was closed. If that can't be done, nothing changes.
   func revert() {
     closeSheet()
+    finishLargeStep()
     guard canRevert, !isReverting else { return }
     isReverting = true
     Task {

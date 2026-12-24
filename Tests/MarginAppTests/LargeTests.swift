@@ -169,7 +169,7 @@ extension WindowTests {
     }
   }
 
-  @Test("A large step that is broken off is nowhere, and a copy that is asked for meanwhile has all of it")
+  @Test("A large step is done once it was asked for, also if the list is closed, and a copy has all of it")
   func largeStepsAreWhole() async throws {
     try await Desk.work(.nothing) { desk in
       let pages = try Self.openBook(desk, pages: 200)
@@ -186,13 +186,17 @@ extension WindowTests {
         model.hidingPages = Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) })
         model.hiding = Hiding(found: found, progress: nil)
       }
-      // Cancel comes before it is done.
+      // Cancel comes after the button was pressed and before it is done. What takes it back is Undo.
       lookAtPlaces()
       model.hideWhatWasFound()
       #expect(model.largeStep != nil)
       model.endHiding()
+      #expect(model.hiding == nil && model.heldDetailCount == 0 && model.hasWork)
       desk.hand.wait(20) { model.largeStep == nil }
-      #expect(model.heldDetailCount == 0 && !model.packet.canUndo && model.message == nil)
+      #expect(model.heldDetailCount == 800 && model.packet.canUndo)
+      model.undo()
+      desk.hand.wait(20) { model.largeStep == nil }
+      #expect(model.heldDetailCount == 0 && !model.packet.canUndo)
       // Pressed twice, it is there once.
       lookAtPlaces()
       model.hideWhatWasFound()
