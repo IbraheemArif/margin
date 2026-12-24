@@ -79,8 +79,8 @@ enum Stress {
     return model != nil || window != nil
   }
 
-  /// What Activity Monitor would show, in megabytes, after the memory that is free again was given
-  /// back.
+  /// What Activity Monitor would show, in megabytes. The memory that is free again is meant to be given back before that,
+  /// but on macOS 26 the call does nothing, and the number depends on what macOS has taken back by itself.
   static func megabytes() -> Int {
     malloc_zone_pressure_relief(nil, 0)
     return megabytesWithoutRelief()

@@ -230,29 +230,41 @@ Of these, the sharp pictures of all windows together take at most 100 MB, and th
 
 ## All of it together
 
-What the sections above are about was made side by side, and then measured once more in one app, in a **release build** on the Mac mini with an M4 and 16 GB, on 24 December 2026, with now and then other tests beside it. Those for 0.9.1 are from the same Mac, and where there are none it was only measured on another one. Three times are the middle, 95% and the worst.
+What the sections above are about was made side by side, and then measured in one app against the version that people have, 0.9.2, on 24 December 2026: a **release build** on a MacBook Pro with an M3 Pro and 18 GB and macOS 26.4.1, both in turn, with a document of text, while other work went on on the same Mac. `stressTableShort` and `stressTableLong` were run for this and aren't in the repository. With 1,000 pages each round is given, three of them, and with 5,000 pages two.
+
+| What | 1,000 pages in 0.9.2 | now | 5,000 pages in 0.9.2 | now |
+| --- | --- | --- | --- | --- |
+| Opening, until the first page is sharp | 263, 446, 202 ms | 254, 168, 186 ms | 869, 725 ms | 723, 624 ms |
+| How long that held the window | 192, 361, 125 ms | 140, 58, 64 ms | 326, 219 ms | 142, 56 ms |
+| Gliding through all pages, the middle frame | 8.6, 11, 8.9 ms | 2.6, 2.1, 2.4 ms | 37, 23 ms | 2.0, 2.2 ms |
+| 95% of the frames are quicker than | 26, 36, 27 ms | 9.3, 8.9, 8.6 ms | 84, 83 ms | 7.2, 7.8 ms |
+| The worst frame | 39, 105, 41 ms | 57, 24, 39 ms | 342, 185 ms | 61, 68 ms |
+| Typing a letter, held, the middle one | 23, 25, 25 ms | 12, 13, 14 ms | 57, 56 ms | 9.7, 13 ms |
+| The worst letter | 31, 100, 38 ms | 45, 26, 28 ms | 103, 87 ms | 52, 70 ms |
+| A copy of 20 pages | 285, 267, 266 ms | 254, 225, 231 ms | 350, 329 ms | 285, 314 ms |
+| The same with something black on them | 21, 20, 19 s | 8.1, 8.0, 8.0 s | 22, 23 s | 8.2, 8.8 s |
+| A copy of all pages | 8.7, 8.7, 8.7 s | 6.6, 6.3, 6.5 s | 45, 50 s | 36, 41 s |
+| Memory after all that | 728, 626, 1,056 MB | 264, 462, 484 MB | 1,861, 2,066 MB | 552, 474 MB |
+| Closing, until all of it is gone | 341, 360, 409 ms | 326, 307, 303 ms | 404, 674 ms | 354, 326 ms |
+| Memory 30 s after closing | 90, 220, 649 MB | 271, 426, 321 MB | 349, 393 MB | 381, 148 MB |
+
+The last line goes up and down in both and shows no winner: see [Still slow or limited](#still-slow-or-limited).
+
+**A copy with something black is only that much quicker for pages of nothing but print.** A logo, a signature or a drawing on a page could have words in it, so such a page is read as carefully as a scan. With a small logo on each of 1,000 pages, as letters and statements have it, 20 pages take 18 and 19 s, and 20 s in 0.9.2. 100 pages take 92 s, and 101 s in 0.9.2. The same pages without the logo take 7.7 and 8.7 s, and 50 s.
+
+What isn't in the table was measured before 0.9.2 was joined to it, against 0.9.1, on a Mac mini with an M4 and 16 GB. Three times are the middle, 95% and the worst.
 
 | What | 1,000 pages in 0.9.1 | now | 5,000 pages in 0.9.1 | now |
 | --- | --- | --- | --- | --- |
-| Opening, until the first page is sharp | 207 ms | 114 ms | | 467 ms |
-| Gliding right after opening, 900 points a frame, with the small pages open | 2.5, 19, 58 ms | 1.6, 5.9, 22 ms | 26, 44, 62 ms | 0.9, 4.5, 20 ms |
-| Gliding to the end, with the small pages open | | 2.2, 15, 22 ms | | 2.4, 16, 25 ms |
-| The same with them closed | | 1.7, 5.0, 18 ms | | 1.7, 5.2, 12 ms |
 | Scrolling the small pages, 900 points a frame | | 1.7, 5.3, 11 ms | | 1.7, 5.2, 12 ms |
-| Typing a letter, held | 14, 24, 36 ms | 13, 18, 43 ms | 39, 86, 89 ms | 13, 17, 30 ms |
 | Moving a box, a step | 12, 21, 48 ms | 2.8, 5.4, 29 ms | 45, 93, 110 ms | 2.8, 5.9, 31 ms |
 | The same while the same words are offered to be covered on every page | | 3.3, 4.5, 29 ms | | 3.6, 4.6, 11 ms |
 | Blacking out three places on each page in one step | 1.2 s, all held | 93 ms, held 51 ms | 24 s, all held | 263 ms, held 82 ms |
 | Undoing that | 276 ms, all held | 32 ms, held 19 ms | 7.8 s, all held | 83 ms, held 30 ms |
 | Until a name that stands twice on every page is offered to be covered everywhere | | 1.4 s | | 11 s |
 | *Find private*, three places on each page | 15 s | 3.1 s | 68 s | 14 s |
-| A copy of 20 pages | 0.18 s | 0.15 s | 0.18 s | 0.15 s |
-| The same with something black on them | 19 s | 6.2 s | 19 s | 6.2 s |
-| The same with three black areas on every page of the document | | 12 s | | 36 s |
+| A copy of 20 pages with three black areas on every page of the document | | 12 s | | 36 s |
 | A copy of 300 pages with something black on them | 253 s | 88 s | 253 s | |
-| A copy of all pages | 9.0 s | 5.2 s | 65 s | 26 s |
-| Memory after going through all pages and back, over that of the app without a document | | 90 MB | | 73 MB |
-| The same after closing it | | 64 MB | | 67 MB |
 
 Two things were slower together than each change by itself, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
 
@@ -277,7 +289,7 @@ Two things were slower together than each change by itself, and were put right: 
 - **Thousands of black areas that all say something else.** Everything that is black anywhere in a document is looked for in every part of a copy. With 15,000 different details, that takes 30 s of the 36 s for a copy of 20 pages. It can be stopped, and the window goes on meanwhile.
 - **With the small pages open** about one frame in sixteen takes 10 to 25 ms while the paper glides past at 900 points a frame, whenever another page comes into view.
 - **Covering thousands of places that are offered** at once holds the window: for 80 ms with 2,000 places, and for 0.2 s with 10,000.
-- **Memory after closing.** After 1,000 pages were worked through and 300 of them copied with something black on them, the process held 700 MB more than before the document was opened, although its window was gone. It gave them back while the next document was open. What holds them isn't known yet.
+- **Memory after closing.** After 1,000 pages were worked through and copied, macOS shows between 90 and 680 MB for the app, another number each time, in 0.9.2 as in this version. Only some 30 MB of its ordinary heap are in use then. The rest is empty heap that macOS hasn't taken back yet. Another 500 to 600 MB are set aside as memory that it may take at any time, and aren't in that number. Five documents one after another don't add to it. `malloc_zone_pressure_relief`, which is meant to ask for that, does nothing on macOS 26: it returns at once and gives back 0 bytes, also in a program of a few lines that has freed hundreds of megabytes.
 - **Page numbers and a watermark** are worked out for all pages while they are chosen, on the main thread.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
