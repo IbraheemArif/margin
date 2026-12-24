@@ -13,25 +13,27 @@ extension DocumentModel {
     let isCrooked = abs(lean) >= Straightening.least
     guard crooked[id] != (isCrooked ? page.look : nil) else { return }
     crooked[id] = isCrooked ? page.look : nil
+    know([id])
     desk?.handChanged()
   }
 
-  /// Said once beside the top of each page that leans, and not again once it was waved away.
-  var crookedFacts: [NoteFact] {
-    guard !crooked.isEmpty else { return [] }
-    return packet.pages.filter(isCrooked).map { page in
-      let words = Words.current.pages
-      let top = CGRect(x: 0, y: page.size.height - 60, width: page.size.width, height: 20)
-      return NoteFact(
+  /// Said once beside the top of a page that leans, and not again once it was waved away.
+  func crookedFacts(on page: Page) -> [NoteFact] {
+    guard isCrooked(page) else { return [] }
+    let words = Words.current.pages
+    let top = CGRect(x: 0, y: page.size.height - 60, width: page.size.width, height: 20)
+    return [
+      NoteFact(
         target: .crooked(page.id), title: words.liesCrooked, beside: .area(top, page: page.id), isCounted: false,
         own: .offer(words.straighten))
-    }
+    ]
   }
 
   private func isCrooked(_ page: Page) -> Bool { crooked[page.id] == page.look }
 
   func leaveCrooked(_ id: Page.ID) {
     crooked[id] = nil
+    know([id])
     desk?.handChanged()
   }
 

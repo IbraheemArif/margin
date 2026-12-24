@@ -15,8 +15,8 @@ extension DocumentModel {
 
   /// Whether something would be lost with the work.
   public var hasWork: Bool {
-    hadWork || packet.canUndo || !packet.heldBack.isEmpty || sentAt != nil
-      || blankChanges != WorkState.Blanks() || packet.pages.contains { !$0.marks.isEmpty || !$0.cutOff.isEmpty }
+    hadWork || packet.canUndo || packet.heldPageCount > 0 || sentAt != nil || blankChanges != WorkState.Blanks()
+      || known.signs.isMarked
   }
 
   package var contentToKeep: Saver.Content {
@@ -120,7 +120,7 @@ extension DocumentModel {
     (selectedMarks, selectedPages, question) = ([], [], nil)
     (wordSelection, toldPlaces, sendingOnly) = (nil, [], nil)
     (readLooks, blanks, pageTitles) = ([:], [:], [:])
-    (clearForms, unreadForms) = ([], [])
+    (clearForms, unreadForms, heldBefore) = ([], [], [:])
     origin = state.document
     blankChanges = state.blanks
     formLook = state.formLook
@@ -134,10 +134,11 @@ extension DocumentModel {
     if likenesses.isEmpty { likenesses = state.glance.pages }
     typingPace.rest()
     packet = restored.packet
+    known.forget()
     (beginning, reverts) = (restored.beginning, [:])
     currentPage = packet.pages.first?.id
     saver.take(restored)
-    showChange(moves: false)
+    showChange(packet.everything, moves: false)
     // Their order isn't known any more.
     heldInOrder = []
     if let notice = Notice.brought(restored, to: packet, isApart: isApart) { show(notice) }
@@ -233,6 +234,7 @@ extension DocumentModel {
 
   /// Puts away the work that is open here, and goes on with another. What was done here before is kept apart.
   private func exchange(for restored: RestoredWork) async throws {
+    finishLargeStep()
     let keeper = engines.keeper
     heldNames.merge(await engines.names(in: restored.packet)) { old, _ in old }
     do { try await saver.settle() } catch {

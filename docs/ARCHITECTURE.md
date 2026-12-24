@@ -26,6 +26,8 @@ A `SourceFile` is a PDF read into memory once, checked against `Limits` and neve
 
 These are plain values. Pages are measured the way they are seen: upright, in points, from the bottom left. `Page.fromFile` turns the coordinates PDFKit uses into those. `Page.drawSheet` and `Mark.draw` are the only code that draws one. The window, the small pages beside it and both kinds of export use them, so what you see is what you send.
 
+A packet keeps its pages in a `PageList`, and nothing else changes them. It knows where each page is and which page each mark is on, so nobody has to go through thousands of pages to find one. Every change ends with `settle`, which brings that up to date for the pages it touched, and `Packet.takeChanges` says which those were. Only when pages come, go or change places are all of them looked at.
+
 ### Marks
 
 A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, star, hexagon, speech bubble, stamp, text, answer, signature or black area. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that. `Mark.way` says how far several can go together, for moving, duplicating and pasting them.
@@ -68,6 +70,18 @@ Each step keeps only what it changed and how to take that back, about 600 bytes 
 ## The app
 
 `DocumentModel` is the one place that says what is so: the packet, the tool in hand and what it draws with, the selected mark, the blank being filled, what was found, and which of our sheets is open. Everything that shows a document reads it, and everything a person does goes there first. It runs on the main actor. The SwiftUI views observe it. The desk is told at once, through `DeskShowing`, so that nothing on it is a frame late.
+
+### What is known of the pages
+
+The margin, its head, the toolbar and the menus ask all the time what waits in the blanks, what is blacked out and what was written beside the pages. `KnownPages` keeps that for each page as `PageFacts`, with the totals of all of them. `DocumentModel.know` works it out again for the pages it is given, and whoever changes a page, or what was read or said about one, calls it. `change` does that with `Packet.takeChanges`. So a change costs as much as the pages it touches, however long the document is.
+
+- `PageFacts` follow from one page alone. What is in hand comes on top where it is asked for, and so does what depends on all pages: `Offered` holds what is proposed, because a value is proposed only once in a document. It is kept until a blank, a saved detail or the day is another one.
+- `PageNotes` are the notes about one page. While they say the same they are the same object, so the desk knows at once whether the margin has to be made again. `NoteMeasure` keeps where the notes go while the paper is scrolled.
+- Views read `KnownPages.signs`, such as whether anything waits at all. They are made again when the answer changes, and not with every number.
+
+A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. Whatever is done meanwhile, also asking for a copy, first finishes it (`finishLargeStep`).
+
+`KnowingTests` and `PageListTests` compare all of this with a fresh count after long random series of changes, and `LargeTests` count how many pages were looked at.
 
 ### The desk
 
@@ -117,6 +131,10 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
 
 `PrivateKinds` finds what people often have to black out. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
+
+### Showing a document
+
+`DocumentWindowController` makes everything that shows a document under what the window still shows (`prepare`), and brings it to the front with its pages in the next turn (`show`). Each of the two takes less time than anybody notices. A page is never seen without its marks: `PageLayer` puts them on together with the page, and `MarkLayer.layers` draws them beside each other, because a page can have thousands.
 
 ### The bars
 

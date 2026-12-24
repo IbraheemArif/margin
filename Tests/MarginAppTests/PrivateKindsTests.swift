@@ -275,7 +275,7 @@ extension WindowTests {
         model.packet.pages[0].marks.first { $0.blackout?.text?.withoutLoosePunctuation == "Nora Ellis" })
       model.move([mark.id], by: CGSize(width: 0, height: 40), during: Packet.Gesture())
       let moved = try #require(model.packet.pages[0][mark.id]?.blackout)
-      #expect(moved.kind == nil && model.name(of: moved, on: model.packet.pages[0].id) != "Name")
+      #expect(moved.kind == nil && model.name(of: moved, mark.id, on: model.packet.pages[0]) != "Name")
       model.undo()
       #expect(model.packet.pages[0][mark.id]?.blackout?.kind == .name)
     }

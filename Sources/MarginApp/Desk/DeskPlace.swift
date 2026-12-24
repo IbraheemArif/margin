@@ -37,5 +37,14 @@ public final class MarginState {
   public internal(set) var chosen: Set<MarginNote.ID> = []
   /// Whether the notes are level with what they are about, and not only would be if nobody looked from close by.
   public internal(set) var isLevel = true
-  @ObservationIgnored var targets: [MarginNote.ID: NoteTarget] = [:]
+  /// What the notes are about. They are listed by their names only once somebody does something with one of them.
+  @ObservationIgnored var pages: [PageNotes] = [] { didSet { listed = nil } }
+  @ObservationIgnored private var listed: [MarginNote.ID: NoteTarget]?
+  var targets: [MarginNote.ID: NoteTarget] {
+    if let listed { return listed }
+    let targets = Dictionary(
+      pages.lazy.flatMap { zip($0.shown, $0.facts) }.map { ($0.id, $1.target) }, uniquingKeysWith: { $1 })
+    listed = targets
+    return targets
+  }
 }

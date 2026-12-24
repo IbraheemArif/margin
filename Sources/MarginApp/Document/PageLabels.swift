@@ -46,8 +46,8 @@ extension DocumentModel {
       return
     }
     if let labels, labels.matchesPage, matched(labels) != labels { return self.labels = matched(labels) }
-    packet.trial = labels.map(tried)
-    showChange(moves: false)
+    let trial = labels.map(tried)
+    showChange(edit { $0.trial = trial }.changes, moves: false)
   }
 
   /// They are on the pages already, and are being changed.
@@ -102,10 +102,10 @@ extension DocumentModel {
   /// Pages as they are with the numbers and the watermark that were added, and never with those that are only tried:
   /// for pages that leave the window while the panel is open.
   func pagesAsAdded(_ ids: [Page.ID]) -> [Page] {
+    finishLargeStep()
     var added = packet
     added.trial = nil
-    let pages = Dictionary(uniqueKeysWithValues: added.pages.map { ($0.id, $0) })
-    return ids.compactMap { pages[$0] }
+    return ids.compactMap { added.page($0) }
   }
 
   /// The labels of the pages with what is chosen in the place of the one kind.

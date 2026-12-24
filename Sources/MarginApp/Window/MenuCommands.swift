@@ -48,7 +48,7 @@ extension DocumentWindowController: NSMenuItemValidation {
     case #selector(highlightWords(_:)): return model.hasSelectedWords
     case #selector(startSpeaking(_:)): return model.hasWordsToSpeak
     case #selector(findNext(_:)), #selector(findPrevious(_:)): return model.canFindMore
-    case #selector(nextBlank(_:)), #selector(previousBlank(_:)): return !model.allBlanks.isEmpty
+    case #selector(nextBlank(_:)), #selector(previousBlank(_:)): return !model.blankPages.isEmpty
     case #selector(useSuggestion(_:)): return activeSuggestion != nil
     case #selector(turnRight(_:)):
       item.title = Words.current.menus.turnRight(model.chosenPages.count)
@@ -70,7 +70,7 @@ extension DocumentWindowController: NSMenuItemValidation {
       return !model.chosenPages.isEmpty && model.chosenPages.count < model.packet.pages.count
     case #selector(addBlankPage(_:)): return true
     case #selector(addRemark(_:)): return true
-    case #selector(copyAllMarks(_:)): return !model.markedItems.isEmpty
+    case #selector(copyAllMarks(_:)): return model.known.totals.withOwn > 0
     case #selector(toggleBookmark(_:)):
       item.title = model.isBookmarked ? Words.current.menus.removeBookmark : Words.current.menus.addBookmark
       return true

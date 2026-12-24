@@ -60,6 +60,7 @@ extension DocumentModel {
   func split(_ way: SplitWay, to folder: URL) {
     // One after another, because there is one message for what becomes of it.
     guard splitting == nil else { return }
+    finishLargeStep()
     endTyping()
     labels = nil
     let pages = packet.pages

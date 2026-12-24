@@ -48,24 +48,24 @@ extension DocumentModel {
       Task { [weak self] in
         guard let found = try? await aside(at: .utility, { file.comments() }), !found.isEmpty, let self else { return }
         comments[ObjectIdentifier(file)] = found
+        know(
+          packet.pages.filter { page in page.source.map { $0.file === file && found[$0.index] != nil } ?? false }
+            .map(\.id))
         desk?.handChanged()
       }
     }
   }
 
-  /// Those on the pages that are here, level with what they are about. What lies under black isn't told.
-  var commentFacts: [NoteFact] {
-    guard comments.values.contains(where: { !$0.isEmpty }) else { return [] }
-    return packet.pages.flatMap { page -> [NoteFact] in
-      guard let (file, index) = page.source, let all = comments[ObjectIdentifier(file)]?[index] else { return [] }
-      let black = page.blackAreas
-      return all.enumerated().compactMap { number, comment in
-        let area = comment.area.applying(page.fromFile)
-        guard page.shows(area), !black.contains(where: { $0.intersects(area) }) else { return nil }
-        return NoteFact(
-          target: .comment(page.id, number, area), title: comment.author, beside: .area(area, page: page.id),
-          isCounted: false, own: .comment(comment.text))
-      }
+  /// Those on a page, level with what they are about. What lies under black isn't told.
+  func commentFacts(on page: Page) -> [NoteFact] {
+    guard let (file, index) = page.source, let all = comments[ObjectIdentifier(file)]?[index] else { return [] }
+    let black = page.blackAreas
+    return all.enumerated().compactMap { number, comment in
+      let area = comment.area.applying(page.fromFile)
+      guard page.shows(area), !black.contains(where: { $0.intersects(area) }) else { return nil }
+      return NoteFact(
+        target: .comment(page.id, number, area), title: comment.author, beside: .area(area, page: page.id),
+        isCounted: false, own: .comment(comment.text))
     }
   }
 }

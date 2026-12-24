@@ -195,6 +195,13 @@ extension WorkState {
     public var added: [UUID: [FormBlank]] = [:]
 
     public init() {}
+
+    /// The pages about which something else was said there.
+    func pages(otherThanIn other: Blanks) -> Set<UUID> {
+      Set(ignored.keys).union(added.keys).union(other.ignored.keys).union(other.added.keys).filter {
+        ignored[$0] != other.ignored[$0] || added[$0] != other.added[$0]
+      }
+    }
   }
 }
 

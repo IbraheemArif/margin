@@ -1,0 +1,202 @@
+import Foundation
+import MarginCore
+import MarginUI
+
+// Working out what there is to know about a page, and what follows from all of them together. Whoever changes a page, or
+// something that was read or said about it, calls `know` with that page, and there is no other way.
+
+extension DocumentModel {
+  /// Something about these pages is different.
+  ///
+  /// - Parameter isOther: Pages have come or gone, or lie in another order.
+  func know(_ pages: some Sequence<Page.ID>, isOther: Bool = false) {
+    known.follow(pages, isOther: isOther, place: { packet.index(of: $0) }) { id in packet.page(id).map(facts(of:)) }
+  }
+
+  /// All that is known about a page, from the beginning.
+  func facts(of page: Page) -> PageFacts {
+    var facts = PageFacts()
+    let (found, added) = (blanks[page.id], blankChanges.added[page.id])
+    facts.isRead = found != nil
+    facts.isBare = found?.isEmpty == true && added == nil
+    facts.comments = PageNotes(commentFacts(on: page), on: page.id)
+    facts.crooked = PageNotes(crookedFacts(on: page), on: page.id)
+    if !page.marks.isEmpty || !page.cutOff.isEmpty {
+      facts.isMarked = true
+      for mark in page.marks {
+        if let blackout = mark.blackout {
+          facts.blackouts += 1
+          if blackout.kind != nil { facts.hasFound = true }
+        }
+        if mark.answer != nil { facts.hasAnswers = true }
+        if mark.remark != nil { facts.hasRemark = true } else if mark.isPlace { facts.hasBookmark = true }
+      }
+      if facts.blackouts > 0 { facts.held = PageNotes(heldFacts(on: page), on: page.id) }
+      facts.own = PageNotes(ownFacts(on: page), on: page.id)
+    }
+    if found?.isEmpty == false || added?.isEmpty == false {
+      facts.look = page.look
+      facts.hasBlanks = added?.isEmpty == false
+      take(blanks(on: page), on: page, into: &facts)
+    }
+    return facts
+  }
+
+  private func take(_ blanks: [FormBlank], on page: Page, into facts: inout PageFacts) {
+    facts.blanks = blanks
+    if facts.asks { facts.hasBlanks = true }
+    facts.empty = Set(blanks.filter { isEmpty($0, on: page, among: blanks) }.map(\.id))
+    let answered = Set(blanks.filter { !facts.empty.contains($0.id) }.compactMap(\.choice?.id))
+    var asked: Set<String> = []
+    for blank in blanks where !blank.isOptional && facts.empty.contains(blank.id) {
+      if let choice = blank.choice, answered.contains(choice.id) { continue }
+      facts.waiting.insert(blank.id)
+    }
+    for blank in blanks {
+      // The first box of a question speaks for all of them.
+      if let choice = blank.choice, !asked.insert(choice.id).inserted { continue }
+      if facts.waiting.contains(blank.id) { facts.waitingNotes += 1 }
+    }
+    guard facts.isMarked else { return }
+    for answer in page.marks.compactMap(\.answer) {
+      if let blank = answer.blank, facts.answers[blank] == nil { facts.answers[blank] = answer.value }
+    }
+  }
+
+  /// The pages with blanks, in their order.
+  var blankPages: [Page.ID] { known.pagesWithBlanks { packet.index(of: $0) } }
+
+  // MARK: What is offered
+
+  /// What all blanks together offer to do. A value is proposed once in a document, so what one page is offered depends on
+  /// the others. It is kept until a blank, a saved detail or the day is another one.
+  struct Offered {
+    struct Key: Equatable {
+      var blanks: Int
+      var decided: Set<BlankPlace>
+      var active: BlankPlace?
+      var details: [DetailKind: [String]]
+      var day: DateComponents
+    }
+
+    fileprivate(set) var key: Key?
+    /// What is proposed for each blank that waits, in the order of reading, and the same for each page.
+    fileprivate(set) var proposals: [(place: BlankPlace, value: String)] = []
+    fileprivate(set) var onPages: [Page.ID: [FormBlank.ID: String]] = [:]
+    /// The lines that wait for a signature, and the dates that belong to them.
+    fileprivate(set) var lines: [BlankPlace] = []
+    fileprivate(set) var dates: [(place: BlankPlace, value: String)] = []
+    /// The proposals without those dates.
+    fileprivate(set) var fillable: [(place: BlankPlace, value: String)] = []
+
+    /// What fits in the empty blanks of each page, as long as that page is as it is.
+    fileprivate var fitting: [Page.ID: (look: PageBlanks, values: [FormBlank.ID: String])] = [:]
+    /// The notes of the blanks that wait on each page, with what was proposed there.
+    fileprivate var notes: [Page.ID: (look: PageBlanks, proposed: [FormBlank.ID: String], notes: PageNotes?)] = [:]
+  }
+
+  /// What the fitting values and the notes of a page depend on.
+  struct PageBlanks: Equatable {
+    let blanks: [FormBlank]
+    let empty: Set<FormBlank.ID>
+    let waiting: Set<FormBlank.ID>
+    let look: Page.Look?
+
+    init(_ facts: PageFacts) {
+      (blanks, empty, waiting, look) = (facts.blanks, facts.empty, facts.waiting, facts.look)
+    }
+  }
+
+  /// - Parameter decided: Blanks that were decided while going through. Whatever was left empty there may be proposed
+  ///   further on.
+  func offered(skipping decided: Set<BlankPlace>) -> Offered {
+    let key = Offered.Key(
+      blanks: known.blanksChange, decided: decided, active: activeBlank, details: person.every,
+      day: Calendar.current.dateComponents([.year, .month, .day], from: .now))
+    if keptOffer.key == key { return keptOffer }
+    var new = Offered()
+    if keptOffer.key?.details == key.details, keptOffer.key?.day == key.day {
+      (new.fitting, new.notes) = (keptOffer.fitting, keptOffer.notes)
+    }
+    new.key = key
+    let pages = blankPages.compactMap { id in known[id].map { (id, $0) } }
+    var given: [String: [(place: BlankPlace, blank: FormBlank)]] = [:]
+    for (page, facts) in pages where !facts.answers.isEmpty {
+      for blank in facts.blanks where blank.kind != .tick && blank.kind != .signature {
+        guard let value = facts.answers[blank.id], !value.isEmpty else { continue }
+        given[value.lowercased(), default: []].append((BlankPlace(page: page, blank: blank.id), blank))
+      }
+    }
+    for (page, facts) in pages {
+      let values = fitting(on: page, facts, &new)
+      let hasLines = facts.blanks.contains { $0.kind == .signature && facts.waiting.contains($0.id) }
+      for blank in facts.blanks {
+        let place = BlankPlace(page: page, blank: blank.id)
+        let isWaiting = facts.waiting.contains(blank.id)
+        if blank.kind == .signature {
+          if isWaiting { new.lines.append(place) }
+          continue
+        }
+        // Any date that is asked for can be today's for the blank in hand.
+        guard let value = place == activeBlank ? suggestion(for: blank, at: place) : values[blank.id] else { continue }
+        if hasLines, blank.date?.isPlain == true, facts.empty.contains(blank.id) { new.dates.append((place, value)) }
+        guard isWaiting, blank.kind != .tick, !decided.contains(place) else { continue }
+        let key = value.lowercased()
+        guard given[key]?.allSatisfy({ isAlike(blank, at: place, $0.blank, at: $0.place) }) != false else { continue }
+        given[key, default: []].append((place, blank))
+        new.proposals.append((place, value))
+        new.onPages[page, default: [:]][blank.id] = value
+      }
+    }
+    let dates = Set(new.dates.map(\.place))
+    new.fillable = new.proposals.filter { !dates.contains($0.place) }
+    keptOffer = new
+    return new
+  }
+
+  /// The details that would fit in the blanks of a page, whichever of them is in hand.
+  private func fitting(on page: Page.ID, _ facts: PageFacts, _ offered: inout Offered) -> [FormBlank.ID: String] {
+    let look = PageBlanks(facts)
+    if let known = offered.fitting[page], known.look == look { return known.values }
+    var values: [FormBlank.ID: String] = [:]
+    for blank in facts.blanks where facts.empty.contains(blank.id) && blank.kind != .tick && blank.kind != .signature {
+      values[blank.id] = suggestion(for: blank, at: BlankPlace(page: page, blank: blank.id), isInHand: false)
+    }
+    offered.fitting[page] = (look, values)
+    return values
+  }
+
+  /// The notes of everything that waits, page by page.
+  var waitingNotes: [PageNotes] {
+    let offered = offered(skipping: goingThrough?.decided ?? [])
+    return blankPages.compactMap { page in
+      guard let facts = known[page] else { return nil }
+      let proposed = offered.onPages[page] ?? [:]
+      guard activeBlank?.page != page else {
+        return same(PageNotes(waitingFacts(on: page, facts, proposed), on: page), .waiting)
+      }
+      guard facts.waitingNotes > 0 else { return nil }
+      let look = PageBlanks(facts)
+      if let kept = keptOffer.notes[page], kept.look == look, kept.proposed == proposed { return kept.notes }
+      let notes = PageNotes(waitingFacts(on: page, facts, proposed), on: page)
+      keptOffer.notes[page] = (look, proposed, notes)
+      return notes
+    }
+  }
+
+  // MARK: Notes that something in hand changes
+
+  /// Notes that are made anew each time, because they are about what is in hand.
+  enum LooseNotes: Hashable {
+    case waiting, writing, newRemark, chosenWords
+    case difference(Int)
+  }
+
+  /// The same object as the last time if it still says the same.
+  func same(_ new: PageNotes?, _ kind: LooseNotes) -> PageNotes? {
+    guard let new else { return nil }
+    if let old = looseNotes[kind], new.saysTheSame(as: old) { return old }
+    looseNotes[kind] = new
+    return new
+  }
+}

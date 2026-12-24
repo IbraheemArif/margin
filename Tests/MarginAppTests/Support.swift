@@ -148,3 +148,9 @@ extension CGPoint {
   static func + (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x + b.x, y: a.y + b.y) }
   static func - (a: CGPoint, b: CGPoint) -> CGPoint { CGPoint(x: a.x - b.x, y: a.y - b.y) }
 }
+
+extension DocumentModel {
+  /// The notes about what somebody else wrote, and those about pages that lie crooked.
+  var commentFacts: [NoteFact] { noteFacts.filter { if case .comment = $0.target { true } else { false } } }
+  var crookedFacts: [NoteFact] { noteFacts.filter { if case .crooked = $0.target { true } else { false } } }
+}

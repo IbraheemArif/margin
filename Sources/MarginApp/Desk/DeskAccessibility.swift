@@ -23,8 +23,7 @@ final class DeskAccessibility {
 
   func changed() {
     children = [:]
-    let ids = Set(model.packet.pages.map(\.id))
-    pages = pages.filter { ids.contains($0.key) }
+    for page in pages.keys where model.packet.index(of: page) == nil { pages[page] = nil }
     sayWhatWasFound()
     if NSWorkspace.shared.isVoiceOverEnabled {
       NSAccessibility.post(element: desk.view, notification: .layoutChanged)

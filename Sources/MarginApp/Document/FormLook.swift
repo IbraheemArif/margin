@@ -76,7 +76,7 @@ extension DocumentModel {
 
   /// What the options say while somebody fills in a form: how the answer in hand looks, or the next one.
   var answerOptions: TextOptions {
-    let next = activeBlank ?? allBlanks.first { $0.blank.kind != .tick && $0.blank.kind != .signature }?.place
+    let next = activeBlank ?? firstBlank { $0.kind != .tick && $0.kind != .signature }
     guard let place = next, let page = page(place.page), let blank = blank(at: place) else {
       return TextOptions()
     }
@@ -117,6 +117,7 @@ extension DocumentModel {
       formLook = before
       return sayThereIsNoRoom(in: activeBlank.map(Typing.Target.blank) ?? .text)
     }
+    know(blankPages)
     keepSoon()
     desk?.typedTextChanged()
     desk?.handChanged()
@@ -125,7 +126,7 @@ extension DocumentModel {
   /// Sets what is written in every blank again. Returns false, and changes nothing, if something would be cut off.
   private func dressAnswers() -> Bool {
     var new: [(mark: Mark.ID, value: String, set: PlacedAnswer, blank: FormBlank)] = []
-    for page in packet.pages {
+    for page in blankPages.compactMap({ page($0) }) {
       for blank in blanks(on: page) where blank.kind != .tick && blank.kind != .signature {
         guard let mark = answer(in: BlankPlace(page: page.id, blank: blank.id)), let answer = mark.answer else {
           continue
