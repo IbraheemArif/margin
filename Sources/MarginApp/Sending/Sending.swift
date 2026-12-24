@@ -349,6 +349,8 @@ extension DocumentModel {
   }
 
   private func saveAgain(_ job: CopyToSave) {
+    // What was asked to be black meanwhile is black first.
+    finishLargeStep()
     if job.copy.isStill(in: packet, as: pages(only: job.only)) {
       save(job)
     } else {

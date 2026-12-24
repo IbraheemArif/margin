@@ -111,6 +111,9 @@ extension DocumentModel {
       words.stillSays(open), words.nothingYet, kind: .problem, id: Self.splitMessage,
       button: isOld ? nil : words.splitAnyway, isDanger: true
     ) { [weak self] in
+      // What was asked to be black meanwhile is black first, and then these may be of how it was before.
+      self?.finishLargeStep()
+      guard self?.splitInQuestion != nil else { return }
       self?.splitInQuestion = nil
       self?.splitting = Task {
         await self?.write(parts, to: folder)
