@@ -23,7 +23,7 @@
 </p>
 
 > [!IMPORTANT]
-> **0.9.1 and blacking out:** words that you black out on one page and that also stand on another aren't always pointed out to you. Look through the other pages before you send. [Which cases, and what to do](https://github.com/IbraheemArif/margin/releases/tag/v0.9.1). 0.9.2 repairs it.
+> **0.9.1 and blacking out:** words that you black out on one page and that also stand on another aren't always pointed out to you. Look through the other pages before you send. [Which cases, and what to do](https://github.com/IbraheemArif/margin/releases/tag/v0.9.1). The repair, 0.9.2, is being tested.
 
 <p align="center">
   <a href="https://getmargin.ca">Website</a> &nbsp;·&nbsp;

@@ -1,6 +1,6 @@
 # Getting help
 
-margin. is free and made by one person, so answers can take a while. Everything gets read.
+margin. is free and looked after by one person, so answers can take a while. Everything gets read.
 
 | You want to | Go to |
 | --- | --- |
