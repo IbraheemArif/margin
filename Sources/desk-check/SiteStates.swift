@@ -141,13 +141,11 @@ extension SitePictures {
 
   func numbers(_ hand: Hand) throws {
     try openGuide(in: hand)
-    var choices = LabelChoices(.numbers)
-    choices.choose(.pageOfAll)
-    // As high as what is printed at the foot of these pages.
-    choices.distance = 28
-    Settled.setLabels(choices)
     hand.press("Numbers")
     hand.settle(1)
+    try hand.replace([("{n}", "Page {n} of {total}")])
+    // As high as what is printed at the foot of these pages, in the measure of this Mac.
+    try hand.replace([("12.7", "9.9"), ("0.50", "0.39")])
     hand.desk.setZoom(1.4)
     // The foot of one page and the beginning of the next.
     hand.show(2, at: 792, 590)
@@ -156,11 +154,9 @@ extension SitePictures {
   func watermark(_ hand: Hand) throws {
     try openLease(in: hand)
     hand.waveAway { _ in true }
-    var choices = LabelChoices(.watermark)
-    choices.words = "DEMO"
-    Settled.setLabels(choices)
     hand.press("Watermark")
     hand.settle(1)
+    try hand.replace([("DRAFT", "DEMO")])
     hand.choose("Fit the Page")
     hand.settle(0.5)
   }

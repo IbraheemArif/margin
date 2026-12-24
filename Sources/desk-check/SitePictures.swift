@@ -231,15 +231,34 @@ extension Hand {
     }
   }
 
+  /// Types something else into a field that says one of these.
+  func replace(_ words: [(old: String, new: String)]) throws {
+    guard let (old, new) = words.first(where: { field(saying: $0.old) != nil }) else {
+      throw SitePictures.Problem.notThere(words.map(\.old).joined(separator: ", "))
+    }
+    try goInto(field: old)
+    command("a")
+    type(new)
+    settle(0.5)
+    // Return would be the button of the panel.
+    desk.takeKeyboard()
+    settle(0.3)
+  }
+
   /// Goes into a field by the words that stand in it. A click would wait in the Mac's own text view for a button that is
   /// let go of.
   func goInto(field words: String) throws {
+    guard let field = field(saying: words) else { throw SitePictures.Problem.notThere(words) }
+    window.makeFirstResponder(field)
+    settle(0.3)
+  }
+
+  private func field(saying words: String) -> NSTextField? {
     func fields(in view: NSView) -> [NSTextField] {
       view.subviews.flatMap { ($0 as? NSTextField).map { [$0] } ?? fields(in: $0) }
     }
-    let field = window.contentView.map(fields)?.first { $0.isEditable && $0.placeholderString == words }
-    guard let field else { throw SitePictures.Problem.notThere(words) }
-    window.makeFirstResponder(field)
-    settle(0.3)
+    return window.contentView.map(fields)?.first {
+      $0.isEditable && ($0.stringValue == words || $0.placeholderString == words)
+    }
   }
 }
