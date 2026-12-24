@@ -18,6 +18,17 @@ extension Hand {
     return true
   }
 
+  /// Presses the button with this name the way VoiceOver does, at once. Returns false if there is none.
+  @discardableResult
+  package func pressUnseen(_ name: String) -> Bool {
+    let press = NSSelectorFromString("accessibilityPerformPress")
+    guard frame(of: name) != nil, let content = window.contentView, let button = Self.button(name, in: content),
+      button.responds(to: press)
+    else { return false }
+    typealias Press = @convention(c) (NSObject, Selector) -> Bool
+    return unsafeBitCast(button.method(for: press), to: Press.self)(button, press)
+  }
+
   /// Does one of the other things that VoiceOver offers for a button. Returns false if there is none.
   @discardableResult
   package func perform(_ action: String, on name: String) -> Bool {

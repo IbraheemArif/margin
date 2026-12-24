@@ -37,9 +37,12 @@ extension WindowTests {
       desk.hand.click(beside)
       #expect(desk.model.sheet == nil)
       // A note in the margin or anything else may open a sheet under the pointer as well.
+      desk.hand.click(beside)
       desk.model.askForPage()
       desk.hand.settle(0.1)
-      desk.hand.click(beside)
+      desk.hand.mouse(.leftMouseDown, beside, clicks: 2)
+      desk.hand.mouse(.leftMouseUp, beside, clicks: 2)
+      desk.hand.settle(0.1)
       #expect(desk.model.sheet == .goToPage)
       desk.hand.press(.escape)
 

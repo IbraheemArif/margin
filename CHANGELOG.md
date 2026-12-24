@@ -10,6 +10,10 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - **Black out everything that was found at once**, thousands of places in a book, and undo it as quickly. All of it goes, or nothing does.
 - *Pick pages* opens at once in a long document, and earlier work with tens of thousands of marks no longer holds up the window.
 
+**Every press counts**
+
+- With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
+
 ## [0.9.1] - 2026-12-21
 
 **A new icon:** the *m.* of the wordmark, cream and rust on the deep sage of the app. At the smallest sizes, in Finder lists and menus, its letters are drawn heavier so they stay clear.
