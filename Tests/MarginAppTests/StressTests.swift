@@ -685,3 +685,50 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test(
+    "The small pages of a long document: what they take, and how they scroll", .enabled(if: Stress.isAsked),
+    arguments: Stress.pages ?? (Stress.isFull ? [1_000, 5_000, 10_000] : [60]))
+  func stressSmallPages(pages: Int) async throws {
+    let file = Stress.file("Text \(pages).pdf") { StrangeFiles.text(pages) }
+    try await Desk.onRunLoop {
+      let name = "Small pages, \(pages.formatted())"
+      let base = Stress.megabytes()
+      let strip = CGPoint(x: 66, y: 400)
+      for round in 1...2 {
+        let isLeft = Stress.closing { hand in
+          guard hand.tryOpen(file) == nil else { return }
+          let model = hand.model
+          func memory() -> String { "\(Stress.megabytes() - base) MB" }
+          let drawing = Stress.measure(hand, most: 600, {}, until: { hand.desk.finishPictures() })
+          Stress.note(name, "at rest after \(Stress.ms(drawing.time)), held \(Stress.ms(drawing.held)): \(memory())")
+          guard round == 1 else { return }
+          let calm = Stress.glide(hand, by: 30, frames: 400, at: strip)
+          let down = Stress.glide(hand, by: 900, frames: pages / 5, at: strip)
+          let atEnd = memory()
+          let back = Stress.glide(hand, by: -900, frames: pages / 5, at: strip)
+          Stress.note(
+            name, "the strip, 30 points a frame: \(calm); 900 a frame: \(down), \(atEnd); back \(back), \(memory())")
+          let desk = Stress.glide(hand, by: 900, frames: min(pages * 2, 1_000)) {
+            model.currentPage == model.packet.pages.last?.id
+          }
+          Stress.note(name, "gliding over the paper: \(desk), \(memory())")
+          model.toggleGrid()
+          hand.settle(1)
+          let opened = memory()
+          let grid = Stress.glide(hand, by: -300, frames: 600)
+          let after = memory()
+          model.leaveGrid()
+          hand.settle(1)
+          Stress.note(name, "all pages at a glance: \(opened), gliding \(grid), \(after); closed again \(memory())")
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        Stress.note(
+          name,
+          "after closing it \(round == 1 ? "once" : "twice"): \(Stress.megabytes() - base) MB more than before"
+            + (isLeft ? ", the document is still in memory" : ""))
+      }
+    }
+  }
+}

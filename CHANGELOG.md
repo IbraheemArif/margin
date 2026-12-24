@@ -2,6 +2,11 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+- **Long documents take far less memory.** The previews at the left and among all pages follow what you look at, however many pages there are.
+- **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
+
 ## [0.9.1] - 2026-12-21
 
 **A new icon:** the *m.* of the wordmark, cream and rust on the deep sage of the app. At the smallest sizes, in Finder lists and menus, its letters are drawn heavier so they stay clear.

@@ -27,25 +27,20 @@ final class GridCarry {
   private(set) var growth: CGFloat = 1
   /// Escape was pressed, and the rest of this drag does nothing.
   @ObservationIgnored var isLetGo = false
-  /// Where each page lies that can be seen, and its picture.
+  /// Where each page lies that can be seen.
   @ObservationIgnored var cells: [Page.ID: CGRect] = [:]
-  @ObservationIgnored var pictures: [Page.ID: CGImage] = [:]
-
-  /// The picture of a page in hand is still seen under the pointer.
-  func lostSight(of page: Page.ID) {
-    cells[page] = nil
-    if page != held { pictures[page] = nil }
-  }
+  /// Of the page in hand as it was taken up. It may be carried far from where it lay.
+  private(set) var images = PageImages()
 
   /// How wide pages are in the hand: as wide as among the small ones at the left.
   private(set) var width = PagesSize.usual.thumb
 
-  func take(_ pages: Set<Page.ID>, holding held: Page.ID, at width: CGFloat) {
+  func take(_ pages: Set<Page.ID>, holding held: Page.ID, _ images: PageImages, at width: CGFloat) {
     end()
-    (self.pages, self.held, self.width) = (pages, held, width)
+    (self.pages, self.held, self.images, self.width) = (pages, held, images, width)
   }
 
-  func end() { (pages, held, gap, isLanding, growth) = ([], nil, nil, false, 1) }
+  func end() { (pages, held, images, gap, isLanding, growth) = ([], nil, PageImages(), nil, false, 1) }
 
   /// The one in hand goes to the middle of its new place.
   func land(on place: CGRect, by movement: Animation?) {
@@ -92,6 +87,7 @@ final class GridCarry {
 struct GridCarryView: View {
   let carry: GridCarry
   let model: DocumentModel
+  let pictures: PagePictures
 
   var body: some View {
     ZStack(alignment: .topLeading) {
@@ -102,8 +98,9 @@ struct GridCarryView: View {
       }
       if let held = carry.held, let page = model.page(held) {
         let height = PageShape.height(page.size.height / page.size.width, at: carry.width)
+        let now = pictures.images(of: held)
         CarriedPages(
-          image: carry.pictures[held].map { Image(decorative: $0, scale: 2) }, aspect: height / carry.width,
+          images: now.sharp == nil && carry.images.sharp != nil ? carry.images : now,
           size: CGSize(width: carry.width, height: height), count: carry.pages.count, isLanding: carry.isLanding
         )
         .scaleEffect(carry.growth)
@@ -117,19 +114,27 @@ struct GridCarryView: View {
 
 /// Files from elsewhere go between the pages, where the line is.
 struct GridDrop: DropDelegate {
+  let hold: DropHold
   /// Where they are, or nil when they have left.
   let move: (CGPoint?) -> Void
   let drop: ([NSItemProvider]) -> Bool
   let mayDrop: () -> Bool
 
   func validateDrop(info: DropInfo) -> Bool { mayDrop() && info.hasItemsConforming(to: DroppedFiles.kinds) }
-  func dropEntered(info: DropInfo) { move(info.location) }
+  func dropEntered(info: DropInfo) {
+    hold.isOver = false
+    move(info.location)
+  }
+
   func dropExited(info: DropInfo) { move(nil) }
 
   func dropUpdated(info: DropInfo) -> DropProposal? {
-    move(info.location)
+    if !hold.isOver { move(info.location) }
     return DropProposal(operation: .copy)
   }
 
-  func performDrop(info: DropInfo) -> Bool { drop(info.itemProviders(for: DroppedFiles.kinds)) }
+  func performDrop(info: DropInfo) -> Bool {
+    hold.isOver = true
+    return drop(info.itemProviders(for: DroppedFiles.kinds))
+  }
 }

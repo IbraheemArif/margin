@@ -5,7 +5,7 @@ public struct PageItem: Identifiable, Equatable {
   public let id: String
   /// The number under it.
   public var number: Int
-  /// A picture of the page, at least twice as wide in pixels as it is shown. Nil while it is being drawn.
+  /// A picture of the page, if it is known already. Otherwise the list asks for it.
   public var image: Image?
   /// Height divided by width, as the page is seen.
   public var aspect: CGFloat
@@ -15,12 +15,6 @@ public struct PageItem: Identifiable, Equatable {
     self.number = number
     self.image = image
     self.aspect = aspect
-  }
-
-  func with(_ image: Image?) -> PageItem {
-    var item = self
-    item.image = image
-    return item
   }
 
   package func height(at width: CGFloat) -> CGFloat { PageShape.height(aspect, at: width) }
@@ -54,6 +48,34 @@ public enum PageShape {
   }
 }
 
+/// What there is of a page among the small ones. Of a very long or very wide one it is the beginning.
+public struct PageImages: Equatable {
+  /// At least as sharp as the screen. Nil while it is being drawn.
+  public var sharp: Image?
+  /// A tiny one from when the page was seen before, to be shown until then.
+  public var soft: Image?
+
+  public init(sharp: Image? = nil, soft: Image? = nil) { (self.sharp, self.soft) = (sharp, soft) }
+}
+
+/// A page among the small ones: white paper, and the picture on it as soon as there is one. It comes softly, so that
+/// nothing flashes while somebody scrolls.
+package struct ThumbPaper: View {
+  private let images: PageImages
+  @Themed private var theme
+
+  package init(images: PageImages) { self.images = images }
+
+  package var body: some View {
+    ZStack {
+      Color.white
+      if let soft = images.soft { soft.resizable().interpolation(.high) }
+      if let sharp = images.sharp { sharp.resizable().interpolation(.high).transition(.opacity) }
+    }
+    .animation(theme.reducesMotion ? nil : theme.animation(.hover), value: images.sharp == nil)
+  }
+}
+
 /// A page picture, or plain paper until there is one.
 struct PagePicture: View {
   let image: Image?
@@ -84,6 +106,7 @@ struct PagePicture: View {
 
 struct PageThumb: View, Equatable {
   let page: PageItem
+  let images: PageImages
   let width: CGFloat
   let isCurrent: Bool
   let isSelected: Bool
@@ -95,7 +118,8 @@ struct PageThumb: View, Equatable {
 
   nonisolated static func == (a: PageThumb, b: PageThumb) -> Bool {
     MainActor.assumeIsolated {
-      a.page == b.page && a.width == b.width && a.isCurrent == b.isCurrent && a.isSelected == b.isSelected
+      a.page == b.page && a.images == b.images && a.width == b.width && a.isCurrent == b.isCurrent
+        && a.isSelected == b.isSelected
         && a.isHovered == b.isHovered && a.hasFocus == b.hasFocus && a.numberHeight == b.numberHeight
     }
   }
@@ -103,7 +127,7 @@ struct PageThumb: View, Equatable {
   var body: some View {
     VStack(spacing: PagesSize.overNumber) {
       let room = CGSize(width: width, height: page.height(at: width))
-      PagePicture(image: page.image, whole: PageShape.whole(page.aspect, filling: room))
+      ThumbPaper(images: images)
         .frame(width: room.width, height: room.height)
         .casting(CastShadow.thumb)
         .overlay {

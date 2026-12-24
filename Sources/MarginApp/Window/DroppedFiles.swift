@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 enum DroppedFiles {
   static let kinds: [UTType] = [.fileURL, .pdf, .image]
 
-  /// Returns false if there is none among them.
+  /// Returns false if there is none among them. `use` gets none if they can't be had after all.
   @MainActor
   static func read(_ providers: [NSItemProvider], then use: @escaping @MainActor ([URL]) -> Void)
     -> Bool
@@ -23,7 +23,7 @@ enum DroppedFiles {
           urls.append(url)
         }
       }
-      if !urls.isEmpty { use(urls) }
+      use(urls)
     }
     return true
   }

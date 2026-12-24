@@ -7,6 +7,7 @@ import SwiftUI
 /// their own. Then they have a question over them and the answer under them, and a click is the answer.
 struct GridPart: View {
   let model: DocumentModel
+  let pictures: PagePictures
   /// How high the question over the pages is, or 0 while there is none. Messages lie under it.
   var onHead: (CGFloat) -> Void = { _ in }
 
@@ -18,6 +19,7 @@ struct GridPart: View {
   @State private var viewport = CGSize.zero
   @State private var carry = GridCarry()
   @State private var sweep = GridSweep()
+  @State private var hold = DropHold()
   @State private var scroller = EdgeScroller()
   /// A double click on a page picks it. Its second half would let go of it again.
   @State private var doublePress = DoublePress()
@@ -105,22 +107,21 @@ struct GridPart: View {
               page: page, number: index + 1, isCurrent: page.id == model.currentPage, pick: pick(for: page),
               isChosen: model.selectedPages.contains(page.id),
               hasFocus: isFocused && model.gridHand.isSeen && page.id == model.gridHand.page,
-              pixels: isLarge ? 600 : 400,
-              onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) },
-              onDraw: { carry.pictures[page.id] = $0 }
+              pictures: pictures,
+              onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) }
             )
-            .id(page.id)
             // What is in hand stays where it was until it is let go of, so that the others lie still under it.
             .opacity(carry.pages.contains(page.id) ? carry.isLanding ? 0 : 0.35 : 1)
             // It comes from the hand then, and not from where it was.
             .transaction { if carry.isLanding, carry.pages.contains(page.id) { $0.animation = nil } }
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
               carry.cells[page.id] = $0
+              look()
               if page.id == carry.held {
                 carry.land(on: GridPage.paper(of: page, in: $0), by: theme.movement(.note))
               }
             }
-            .onDisappear { carry.lostSight(of: page.id) }
+            .onDisappear { carry.cells[page.id] = nil }
             // Everything in it would change the document.
             .contextMenu { if model.picking == nil { StripMenu(model: model, pages: chosen(with: page.id)) } }
           }
@@ -129,10 +130,11 @@ struct GridPart: View {
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
         .padding(EdgeInsets(top: 28, leading: 40, bottom: model.picking == nil ? 120 : 28, trailing: 40))
         .frame(minHeight: viewport.height, alignment: .top)
-        .overlay(alignment: .topLeading) { GridCarryView(carry: carry, model: model) }
+        .overlay(alignment: .topLeading) { GridCarryView(carry: carry, model: model, pictures: pictures) }
         .overlay(alignment: .topLeading) { GridSweepView(sweep: sweep) }
         .background { EdgeScrollerView(scroller: scroller) }
         .coordinateSpace(.named(Space.content))
+        .onGeometryChange(for: Int.self, of: { Int($0.frame(in: .named(Space.viewport)).minY / 40) }) { _ in look() }
         .contentShape(Rectangle())
         .onDrop(of: DroppedFiles.kinds, delegate: dropping)
         // Beside the pages it lets go of the chosen ones, as in the strip. Those that are picked are lost only with *None*.
@@ -151,8 +153,14 @@ struct GridPart: View {
       }
       .onAppear { if let page = model.currentPage { proxy.scrollTo(page, anchor: .center) } }
       .coordinateSpace(.named(Space.viewport))
-      .onGeometryChange(for: CGSize.self, of: { $0.size }, action: { viewport = $0 })
-      .onDisappear { letGo() }
+      .onGeometryChange(for: CGSize.self, of: { $0.size }) {
+        viewport = $0
+        look()
+      }
+      .onDisappear {
+        letGo()
+        pictures.leave(.grid)
+      }
     }
     .focusable()
     .focused($isFocused)
@@ -161,6 +169,17 @@ struct GridPart: View {
     .onDeleteCommand { if model.picking == nil { model.holdBack(model.chosenPages) } }
     // Whatever was typed is read by now.
     .onChange(of: isFocused) { if $1 { model.endTypingNumbers() } }
+  }
+
+  /// Says which pages can be seen, so that their pictures are drawn.
+  private func look() {
+    let view = CGRect(origin: CGPoint(x: 0, y: scroller.offset), size: viewport)
+    let order = model.gridPages.map(\.id)
+    let seen = Set(carry.cells.filter { $0.value.maxY > view.minY && $0.value.minY < view.maxY }.keys)
+    guard let first = order.firstIndex(where: seen.contains), let last = order.lastIndex(where: seen.contains) else {
+      return
+    }
+    pictures.see(first..<last + 1, of: order, in: .grid, width: isLarge ? 600 : 400)
   }
 
   private enum Space: Hashable {
@@ -246,7 +265,8 @@ struct GridPart: View {
           }
           // Escape is for the pages in hand now.
           isFocused = true
-          carry.take(Set(chosen(with: id)), holding: id, at: model.pagesSize.thumb)
+          carry.take(
+            Set(chosen(with: id)), holding: id, pictures.images(of: id), at: model.pagesSize.thumb)
         }
         follow(value.location)
         scroller.follow(value.location.y, height: viewport.height) { follow(value.location) }
@@ -319,7 +339,7 @@ struct GridPart: View {
   }
 
   private var dropping: GridDrop {
-    GridDrop { place in
+    GridDrop(hold: hold) { place in
       guard let place else { return letGo() }
       let seen = CGPoint(x: place.x, y: place.y - scroller.offset)
       follow(seen)
@@ -334,6 +354,14 @@ struct GridPart: View {
   }
 }
 
+/// Asks for its picture by itself, so that a page that was scrolled out of sight lets go of it as well.
+private struct GridPaper: View {
+  let id: Page.ID
+  let pictures: PagePictures
+
+  var body: some View { ThumbPaper(images: pictures.images(of: id)) }
+}
+
 private struct GridPage: View {
   let page: Page
   let number: Int
@@ -342,12 +370,10 @@ private struct GridPage: View {
   let pick: Pick?
   let isChosen: Bool
   let hasFocus: Bool
-  /// How wide its picture is.
-  let pixels: Int
+  let pictures: PagePictures
   /// With Command or Shift it is chosen, and the grid stays.
   let onPress: (PageSelection.Click) -> Void
   let onMove: (_ step: Int) -> Void
-  let onDraw: (CGImage) -> Void
 
   struct Pick: Equatable {
     let isPicked: Bool
@@ -356,7 +382,6 @@ private struct GridPage: View {
     let isLeftOut: Bool
   }
 
-  @State private var picture: CGImage?
   @State private var isHovered = false
 
   var body: some View {
@@ -394,19 +419,12 @@ private struct GridPage: View {
         Button(words.moveDown) { onMove(1) }
       }
     }
-    .task(id: Face(look: page.look, marks: page.marks, pixels: pixels)) {
-      picture = await Self.draw(page, width: pixels) ?? picture
-      if let picture { onDraw(picture) }
-    }
   }
 
   private var paper: some View {
-    ZStack {
-      Color.white
-      if let picture { Image(decorative: picture, scale: 2).resizable().interpolation(.high) }
-    }
-    .aspectRatio(1 / Self.shape(of: page), contentMode: .fit)
-    .casting(CastShadow.thumb)
+    GridPaper(id: page.id, pictures: pictures)
+      .aspectRatio(1 / Self.shape(of: page), contentMode: .fit)
+      .casting(CastShadow.thumb)
   }
 
   private var value: String {
@@ -417,37 +435,11 @@ private struct GridPage: View {
     return all.compactMap { $0 }.joined(separator: ", ")
   }
 
-  private struct Face: Equatable {
-    let look: Page.Look
-    let marks: [Mark]
-    let pixels: Int
-  }
-
   /// Without its number.
   static func paper(of page: Page, in cell: CGRect) -> CGRect {
     CGRect(x: cell.minX, y: cell.minY, width: cell.width, height: cell.width * shape(of: page))
   }
 
-  nonisolated private static func aspect(of page: Page) -> CGFloat { page.size.height / max(page.size.width, 1) }
   /// Height divided by width, as it is shown.
-  nonisolated private static func shape(of page: Page) -> CGFloat { PageShape.shown(aspect(of: page)) }
-
-  nonisolated private static func draw(_ page: Page, width: Int) async -> CGImage? {
-    await Task.detached(priority: .userInitiated) {
-      let height = Int((CGFloat(width) * shape(of: page)).rounded())
-      let whole = PageShape.whole(aspect(of: page), filling: CGSize(width: width, height: height))
-      guard height > 0, !Task.isCancelled, let space = CGColorSpace(name: CGColorSpace.sRGB),
-        let context = CGContext(
-          data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-          bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-      else { return nil }
-      context.setFillColor(CGColor(gray: 1, alpha: 1))
-      context.fill(CGRect(x: 0, y: 0, width: width, height: height))
-      // From its top left corner, as it is read.
-      context.translateBy(x: 0, y: CGFloat(height) - whole.height)
-      context.scaleBy(x: whole.width / max(page.size.width, 1), y: whole.height / max(page.size.height, 1))
-      page.draw(in: context)
-      return context.makeImage()
-    }.value
-  }
+  private static func shape(of page: Page) -> CGFloat { PageShape.shown(page.size.height / max(page.size.width, 1)) }
 }

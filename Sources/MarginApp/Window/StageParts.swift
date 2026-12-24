@@ -12,6 +12,7 @@ struct StripPart: View {
   var body: some View {
     let size = model.pagesSize
     PagesPlace(size: size, foot: foot, onGlance: { model.toggleGrid() }) { strip(size) }
+      .onChange(of: model.pagesAreSeen, initial: true) { pictures.show(.strip, $1) }
   }
 
   private func strip(_ size: PagesSize) -> some View {
@@ -35,7 +36,8 @@ struct StripPart: View {
       } set: {
         model.select(pages: Set($0.compactMap { ids[$0] }))
       },
-      picture: { id in ids[id].flatMap { pictures.strip[$0] } }, accepts: DroppedFiles.kinds,
+      picture: { id in ids[id].map { pictures.images(of: $0) } ?? PageImages() }, accepts: DroppedFiles.kinds,
+      onSee: { pictures.see($0, in: .strip) },
       onGo: {
         model.endTyping()
         if let id = ids[$0] { model.go(to: id) }
@@ -44,10 +46,10 @@ struct StripPart: View {
         // Under one of our sheets the document stays as it is.
         if model.sheet == nil { model.movePages(chosen.compactMap { ids[$0] }, to: gap) }
       },
-      onInsert: { providers, index in
+      onInsert: { providers, index, isOver in
         model.sheet == nil
           && DroppedFiles.read(providers) {
-            model.insert(dropped: $0, at: index, goesThere: true)
+            model.insert(dropped: $0, at: index, goesThere: true, then: isOver)
           }
       },
       actions: PageActions(

@@ -125,7 +125,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         },
         onDrop: { [weak self] providers in
           DroppedFiles.read(providers) { urls in
-            guard let self else { return }
+            guard let self, !urls.isEmpty else { return }
             self.onOpen(urls, self)
           }
         }, onCancel: { [weak self] in self?.cancelOpening() }), onEscape: { [weak self] in self?.escapeEmpty() })
