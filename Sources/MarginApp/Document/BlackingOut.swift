@@ -330,14 +330,17 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     let open = offered.map(\.place)
     change { packet in
+      var made: [Mark.ID] = []
       for place in open {
         for area in place.areas {
-          _ = try black(
-            // What was typed is known from itself, also when it is changed.
-            .over(area, text: place.mark == nil ? place.text : nil), reason: "The same as elsewhere", on: place.page,
-            in: &packet, during: gesture)
+          let cover = Cover.over(area, text: place.mark == nil ? place.text : nil)
+          let mark = try black(
+            cover, reason: "The same as elsewhere", on: place.page, in: &packet, during: gesture)
+          // What was typed is known from itself, also when it is changed.
+          if let mark, place.mark != nil { made.append(mark) }
         }
       }
+      try lookUnder(made, in: &packet, during: gesture)
     }
   }
 }

@@ -11,6 +11,9 @@ extension HeldText {
     private var areSmall: [Bool] = []
     /// Broken at the end of a line, so that the next one belongs to it.
     private var goOn: [Bool] = []
+    /// Whether it is the first or the last of what stands together, as *04* and *2026* of *04/02/2026*.
+    private var areFirst: [Bool] = []
+    private var areLast: [Bool] = []
     /// All words without the spaces between them, and where each begins, in UTF-16.
     private(set) var joined = ""
     private var starts: [Int] = []
@@ -28,6 +31,8 @@ extension HeldText {
       let source: Substring
       let isInAddress: Bool
       let goesOn: Bool
+      let isFirst: Bool
+      let isLast: Bool
     }
 
     mutating func add(_ part: Part) {
@@ -38,6 +43,8 @@ extension HeldText {
       areInAddress.append(part.isInAddress)
       areSmall.append(part.word.first?.isLowercase == true)
       goOn.append(part.goesOn)
+      areFirst.append(part.isFirst)
+      areLast.append(part.isLast)
       starts.append(joined.utf16.count)
       joined += plain
     }
@@ -103,7 +110,10 @@ extension HeldText {
         let isBroken = raw.last.map(hyphens.contains) == true
         return parts.enumerated().map { index, part in
           let word = part.contains(where: isWithin) ? part.filter { !isWithin($0) }[...] : part
-          return Part(word: word, source: part, isInAddress: isInAddress, goesOn: isBroken && index == parts.count - 1)
+          let isLast = index == parts.count - 1
+          return Part(
+            word: word, source: part, isInAddress: isInAddress, goesOn: isBroken && isLast, isFirst: index == 0,
+            isLast: isLast)
         }
       }
     }
@@ -121,6 +131,9 @@ extension HeldText {
         }
       }
     }
+
+    /// Whether nothing stands together with some words that isn't one of them.
+    func isApart(_ range: Range<Int>) -> Bool { areFirst[range.lowerBound] && areLast[range.upperBound - 1] }
 
     func begins(_ word: Int) -> Int { starts[word] }
 

@@ -54,15 +54,18 @@ public struct Hidden: Sendable {
     public let text: String
     /// Only of a name.
     public let parts: [Part]
-    /// All ways to write anything else. Each is looked for as a whole, however it is spaced.
+    /// What to look for because of anything else, as a whole and however it is spaced.
     public let ways: [String]
+    /// Other ways to write the same, which only count where they stand by themselves: *2026-04-02* isn't said by the end of
+    /// one day and the beginning of the next.
+    public let others: [String]
 
-    public init(_ text: String, ways: [String]? = nil) {
-      (self.text, self.ways, parts) = (text, ways ?? [text], [])
+    public init(_ text: String, ways: [String]? = nil, others: [String] = []) {
+      (self.text, self.ways, self.others, parts) = (text, ways ?? [text], others, [])
     }
 
     public init(name text: String, _ parts: [Part]) {
-      (self.text, self.parts, ways) = (text, parts, [])
+      (self.text, self.parts, ways, others) = (text, parts, [], [])
     }
 
     /// The same words, covered twice: in one place perhaps by themselves, and in another beside something else.
@@ -96,6 +99,8 @@ public struct Hidden: Sendable {
   }
 
   private var black: [Black]
+  /// The other black, if only some of it is of interest. What lies under it says whether a word is a part of something.
+  private var besides: [Black] = []
   /// The same as it was found in the packet.
   private let found: [Black]
   /// Which of them nobody has said the print of, page by page.
@@ -120,7 +125,7 @@ public struct Hidden: Sendable {
   ///   every one, as a copy needs it.
   public init(in packet: Packet, under marks: Set<Mark.ID>? = nil) {
     self.init(unsortedIn: packet)
-    if let marks { black.removeAll { !marks.contains($0.mark) } }
+    if let marks { only(under: marks) }
     for (index, black) in black.enumerated() where black.isBlind { blind[black.page, default: []].append(index) }
     pagesToRead =
       blind.isEmpty ? [] : packet.everyPage.filter { [blind] in blind[$0.id] != nil }.map(\.uncropped)
@@ -130,6 +135,11 @@ public struct Hidden: Sendable {
   private init(unsortedIn packet: Packet) {
     found = Self.black(in: packet)
     (black, pagesToRead) = (found, [])
+  }
+
+  private mutating func only(under marks: Set<Mark.ID>) {
+    besides = black.filter { !marks.contains($0.mark) }
+    black.removeAll { !marks.contains($0.mark) }
   }
 
   /// A name for whoever can't wait until pages were read, such as while a page is being dragged. It is asked on the main
@@ -157,7 +167,7 @@ public struct Hidden: Sendable {
   /// What lies under the black of a document as far as it is known without reading anything, each once.
   public static func texts(in packet: Packet, under marks: Set<Mark.ID>? = nil) -> [Text] {
     var hidden = Hidden(unsortedIn: packet)
-    if let marks { hidden.black.removeAll { !marks.contains($0.mark) } }
+    if let marks { hidden.only(under: marks) }
     return hidden.texts
   }
 
@@ -210,10 +220,22 @@ public struct Hidden: Sendable {
 
   // MARK: What is under the black
 
-  /// Everything that lies under black, each once.
+  /// Everything that lies under black, each once, and what may have it as a part.
   public var texts: [Text] {
     var seen: Set<Text> = []
-    return black.flatMap { $0.texts + [$0.across].compactMap(\.self) }.filter { seen.insert($0).inserted }
+    let own = black.flatMap { $0.texts + [$0.across].compactMap(\.self) }.filter { seen.insert($0).inserted }
+    guard !besides.isEmpty else { return own }
+    let words = Set(own.flatMap { HeldText.words(of: $0.text) }.filter { $0.count > 1 })
+    let numbers = words.filter { $0.contains(where: \.isNumber) }
+    return own
+      + besides.flatMap(\.texts).filter { text in
+        guard !seen.contains(text) else { return false }
+        let near = HeldText.words(of: text.text)
+        let isNear =
+          near.contains(where: words.contains) || !numbers.isEmpty && numbers.contains(where: near.joined().contains)
+        if isNear { seen.insert(text) }
+        return isNear
+      }
   }
 
   /// Takes the words that are printed on one of the `pagesToRead`. Nil says that they couldn't be read, and then the page
@@ -227,7 +249,7 @@ public struct Hidden: Sendable {
       black[index].texts.append(Text(text, isTyped: false))
       take([Word(text)], of: black[index])
     }
-    sought = order.compactMap { known[$0].map(HeldText.init) }.filter { !$0.isShort }
+    seek(beside: [])
   }
 
   /// Takes what has to be looked for because of each of the `texts`. One that isn't among them is looked for as it is.
@@ -240,9 +262,32 @@ public struct Hidden: Sendable {
         let isCertain = text.isTyped || text.text.contains("\n")
         take(sorted[text] ?? [Word(text.text)], of: black, isCertain: isCertain)
       }
-      if let across = black.across { take(sorted[across] ?? [Word(across.text)], of: black, isCertain: true) }
     }
-    sought = order.compactMap { known[$0].map(HeldText.init) }.filter { !$0.isShort }
+    takeAcross(sorted)
+    seek(beside: besides.isEmpty ? [] : besides.flatMap(\.texts).flatMap { sorted[$0] ?? [] })
+  }
+
+  /// The names that begin on one line and end on the next. Where one is complete on its line, the lines are about two
+  /// people, or about somebody and a town.
+  private mutating func takeAcross(_ sorted: [Text: [Word]]) {
+    let complete = words.map(CoveredParts.parts).filter { $0.count > 1 }
+    for black in black {
+      guard let across = black.across else { continue }
+      let words = (sorted[across] ?? [Word(across.text)]).filter { word in
+        let parts = CoveredParts.parts(of: word)
+        return !complete.contains { $0.isSubset(of: parts) }
+      }
+      take(words, of: black, isCertain: true)
+    }
+  }
+
+  /// Makes everything ready that is to be looked for, without what is only a part of something else.
+  private mutating func seek(beside others: [Word]) {
+    var seen = Set(order)
+    let all = words + others.filter { seen.insert($0.text).inserted }
+    let parts = CoveredParts(all)
+    order = order.indices.filter { !parts.isLeftOut.contains($0) }.map { order[$0] }
+    sought = words.map(HeldText.init).filter { !$0.isShort }
   }
 
   /// - Parameter isCertain: Nobody has to look whether the black really lies on the words.
@@ -261,7 +306,9 @@ public struct Hidden: Sendable {
       let letters = HeldText.words(of: text).joined()
       notInNames[letters] = min(least, notInNames[letters] ?? least)
     }
-    for text in word.parts.isEmpty ? word.ways + HeldText(word).tellingParts : [word.text] { keepOut(text, least: 4) }
+    for text in word.parts.isEmpty ? word.ways + word.others + HeldText(word).tellingParts : [word.text] {
+      keepOut(text, least: 4)
+    }
     // *Li* is somebody's name too.
     for part in word.parts where part.kind != .between { keepOut(part.text, least: 2) }
   }

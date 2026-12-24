@@ -331,6 +331,14 @@ struct HeldTextTests {
     isTheSameWithAccents(held, text, isFound)
   }
 
+  @Test func aLabelBetweenTwoSignaturesIsNoSecondName() {
+    let held = HeldText(Hidden.Word(name: "Daniel O'Rourke", [.init("Daniel", .alone), .init("O'Rourke", .alone)]))
+    let places = held.places(among: .init("Daniel O'Rourke Tenant DANIEL P. O'ROURKE"))
+    #expect(places.map(\.words) == [0..<2, 3..<6] && places.allSatisfy(\.isWhole))
+    let mark = HeldText(Hidden.Word(name: "Grace Young", [.init("Grace", .paired), .init("Young", .paired)]))
+    #expect(mark.places(among: .init("Grace Young, Mark Young, Grace Anne Young")).map(\.words) == [0..<2, 4..<7])
+  }
+
   @Test func aPartThatNeedsCompanyCountsAfterATitle() {
     let held = HeldText(
       Hidden.Word(name: "Mei-Ling Ng", [.init("Mei", .alone), .init("Ling", .alone), .init("Ng", .paired)]))
