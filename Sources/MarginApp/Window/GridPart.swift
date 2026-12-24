@@ -101,28 +101,29 @@ struct GridPart: View {
           spacing: 28
         ) {
           ForEach(Array(model.gridPages.enumerated()), id: \.element.id) { index, page in
-            GridPage(
-              page: page, number: index + 1, isCurrent: page.id == model.currentPage, pick: pick(for: page),
-              isChosen: model.selectedPages.contains(page.id),
-              hasFocus: isFocused && model.gridHand.isSeen && page.id == model.gridHand.page,
-              pixels: isLarge ? 600 : 400,
-              onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) },
-              onDraw: { carry.pictures[page.id] = $0 }
-            )
-            .id(page.id)
-            // What is in hand stays where it was until it is let go of, so that the others lie still under it.
-            .opacity(carry.pages.contains(page.id) ? carry.isLanding ? 0 : 0.35 : 1)
-            // It comes from the hand then, and not from where it was.
-            .transaction { if carry.isLanding, carry.pages.contains(page.id) { $0.animation = nil } }
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
-              carry.cells[page.id] = $0
-              if page.id == carry.held {
-                carry.land(on: GridPage.paper(of: page, in: $0), by: theme.movement(.note))
+            GridCell {
+              GridPage(
+                page: page, number: index + 1, isCurrent: page.id == model.currentPage, pick: pick(for: page),
+                isChosen: model.selectedPages.contains(page.id),
+                hasFocus: isFocused && model.gridHand.isSeen && page.id == model.gridHand.page,
+                pixels: isLarge ? 600 : 400,
+                onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) },
+                onDraw: { carry.pictures[page.id] = $0 }
+              )
+              // What is in hand stays where it was until it is let go of, so that the others lie still under it.
+              .opacity(carry.pages.contains(page.id) ? carry.isLanding ? 0 : 0.35 : 1)
+              // It comes from the hand then, and not from where it was.
+              .transaction { if carry.isLanding, carry.pages.contains(page.id) { $0.animation = nil } }
+              .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
+                carry.cells[page.id] = $0
+                if page.id == carry.held {
+                  carry.land(on: GridPage.paper(of: page, in: $0), by: theme.movement(.note))
+                }
               }
+              .onDisappear { carry.lostSight(of: page.id) }
+              // Everything in it would change the document.
+              .contextMenu { if model.picking == nil { StripMenu(model: model) { chosen(with: page.id) } } }
             }
-            .onDisappear { carry.lostSight(of: page.id) }
-            // Everything in it would change the document.
-            .contextMenu { if model.picking == nil { StripMenu(model: model, pages: chosen(with: page.id)) } }
           }
         }
         .frame(maxWidth: .infinity)
@@ -143,7 +144,7 @@ struct GridPart: View {
         .gesture(carrying)
       }
       // Also if the page in hand is moved to another place.
-      .onChange(of: model.gridHand.page.flatMap { page in model.gridPages.firstIndex { $0.id == page } }) {
+      .onChange(of: model.gridHand.page.flatMap { model.gridIndex(of: $0) }) {
         // Whoever picks with the pointer sees the page already, and the next one must not move away under it.
         if $1 != nil, let page = model.gridHand.page, model.picking == nil || model.gridHand.isSeen {
           proxy.scrollTo(page)
@@ -289,7 +290,7 @@ struct GridPart: View {
     }
     func follow() {
       let papers = carry.cells.compactMap { id, cell in
-        model.gridPages.first { $0.id == id }.map { (id, GridPage.paper(of: $0, in: cell)) }
+        model.gridPage(id).map { (id, GridPage.paper(of: $0, in: cell)) }
       }
       model.pickPages(sweep.go(to: content(value.location), over: papers))
     }
@@ -332,6 +333,14 @@ struct GridPart: View {
       model.sheet == nil && model.picking == nil
     }
   }
+}
+
+/// The place of a page. What is in it is only made when it comes into view, and not for thousands of pages before it when
+/// one of them is looked for.
+private struct GridCell<Content: View>: View {
+  @ViewBuilder let content: () -> Content
+
+  var body: some View { content() }
 }
 
 private struct GridPage: View {

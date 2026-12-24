@@ -107,7 +107,7 @@ extension WindowTests {
   @MainActor
   private func menu(of count: Int, _ desk: Desk) -> NSWindow {
     let host = NSHostingView(
-      rootView: VStack { StripMenu(model: desk.model, pages: desk.pages.prefix(count).map(\.id)) }
+      rootView: VStack { StripMenu(model: desk.model) { desk.pages.prefix(count).map(\.id) } }
         .frame(width: 300, height: 300))
     let window = NSWindow(
       contentRect: CGRect(x: 0, y: 0, width: 300, height: 300), styleMask: .borderless,

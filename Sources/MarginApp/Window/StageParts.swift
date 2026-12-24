@@ -62,7 +62,7 @@ struct StripPart: View {
         return carrier.stage?.carryOut(ids, to: CGPoint(x: place.x, y: place.y + PagesSize.head)) ?? false
       }
     ) { chosen in
-      StripMenu(model: model, pages: pages.map(\.id).filter { chosen.contains($0.uuidString) })
+      StripMenu(model: model) { pages.map(\.id).filter { chosen.contains($0.uuidString) } }
     }
   }
 
@@ -116,9 +116,11 @@ private struct StripFoot: View {
 
 struct StripMenu: View {
   let model: DocumentModel
-  let pages: [Page.ID]
+  /// Asked only once the menu opens. There is one for each of thousands of pages.
+  let chosen: () -> [Page.ID]
 
   var body: some View {
+    let pages = chosen()
     let words = Words.current.menus
     Button(words.turnRight(pages.count)) { model.turnPages(pages) }
     Button(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
@@ -173,7 +175,7 @@ struct MarginPart: View {
     MarginSheet(width: place.marginWidth, paperTop: -scroll, above: stands ? place.paperTop : nil) {
       ZStack(alignment: .topLeading) {
         if let hiding = model.hiding {
-          list(hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
+          HidingPart(model: model, hiding: hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
         } else if model.labels != nil {
           labels.padding(.leading, Measure.arrowReach).transition(.opacity)
         } else if let tab = model.shownIndex {
@@ -288,10 +290,15 @@ struct MarginPart: View {
     )
     .id(model.labels?.kind)
   }
+}
 
-  /// What was found, kind by kind, in the order of the pages.
-  private func list(_ hiding: Hiding) -> some View {
-    let numbers = Dictionary(uniqueKeysWithValues: model.faces.enumerated().map { ($0.element.id, $0.offset + 1) })
+/// What was found to be private, kind by kind, in the order of the pages. There can be thousands of places, and they
+/// aren't listed again for every step of scrolling, because nothing here says how far that has come.
+private struct HidingPart: View {
+  let model: DocumentModel
+  let hiding: Hiding
+
+  var body: some View {
     let found = Dictionary(grouping: hiding.found.indices) { hiding.found[$0].kind }
     return PrivateList(
       kinds: PrivateKind.allCases.compactMap { kind in
@@ -301,7 +308,8 @@ struct MarginPart: View {
           places: places.map { index in
             let place = hiding.found[index].place
             return PrivateList.Place(
-              id: index, words: place.text, page: numbers[place.page] ?? 0, isCovered: hiding.isCovered(index))
+              id: index, words: place.text, page: model.packet.index(of: place.page).map { $0 + 1 } ?? 0,
+              isCovered: hiding.isCovered(index))
           })
       }, covered: hiding.covered.areaCount, progress: hiding.progress, current: hiding.inHand,
       onKind: { model.toggleHiding($0) }, onPlace: { model.toggleHiding(at: $0) },
