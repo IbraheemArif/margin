@@ -16,6 +16,8 @@ public actor PrivateStore {
 
   package struct Options: Sendable {
     package var saveDelay = Duration.seconds(1)
+    /// Waits until the delay is over. A test says itself when that is.
+    package var wait: @Sendable (Duration) async -> Void = { try? await Task.sleep(for: $0) }
     package var patience = Duration.seconds(10)
     package var format = Format.released
     package var now: @Sendable () -> Date = { Date() }
@@ -482,7 +484,8 @@ public actor PrivateStore {
     _ onStatus: @escaping @Sendable (SaveStatus) -> Void
   ) -> Session {
     let session = Session(
-      id: id, file: file, store: self, claim: claim, isKnown: isKnown, delay: options.saveDelay, onStatus: onStatus)
+      id: id, file: file, store: self, claim: claim, isKnown: isKnown, delay: options.saveDelay,
+      wait: options.wait, onStatus: onStatus)
     sessions = sessions.filter { $0.value.session?.ended == nil && $0.value.session != nil }
     sessions[id] = WeakSession(session: session)
     return session

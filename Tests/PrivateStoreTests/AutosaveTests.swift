@@ -46,21 +46,43 @@ struct AutosaveTests {
   }
 
   /// Someone who never pauses must not be at risk for longer than the delay.
-  @Test func doesNotWaitForAPause() async throws {
-    let saves = Heard<Date>()
-    let store = try await store(delay: .milliseconds(100), saves: saves)
-    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
-    // It changes every few milliseconds and never stops, until it has been saved a few times.
-    let start = ContinuousClock.now
-    var number = 0.0
-    while saves.all.count < 5, ContinuousClock.now - start < .seconds(20) {
-      number += 1
-      work.update(Work(text: "x", number: number))
-      try await Task.sleep(for: .milliseconds(5))
+  ///
+  /// The test says itself when a delay is over. With a clock it would be about the other tests: while they hold every
+  /// thread, the changes come as late as the saves, and there is nothing to save.
+  @Test(.timeLimit(.minutes(5))) func doesNotWaitForAPause() async throws {
+    let (delays, asked) = AsyncStream.makeStream(of: CheckedContinuation<Void, Never>.self)
+    let (saves, saved) = AsyncStream.makeStream(of: Void.self)
+    let count = Guarded((delays: 0, saves: 0))
+    let store = try await PrivateStore.manual(folder, keys) {
+      $0.wait = { _ in
+        count.use { $0.delays += 1 }
+        await withCheckedContinuation { _ = asked.yield($0) }
+      }
+      $0.step = { kind, step in
+        guard kind == .document, step == .created else { return }
+        count.use { $0.saves += 1 }
+        saved.yield()
+      }
     }
-    #expect(saves.all.count >= 5)
-    // And not more often than the delay allows.
-    #expect(Double(saves.all.count) <= (ContinuousClock.now - start) / .milliseconds(100) + 1)
+    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
+    var (delay, save) = (delays.makeAsyncIterator(), saves.makeAsyncIterator())
+    var number = 0.0
+    func changeALot() {
+      for _ in 0..<50 {
+        number += 1
+        work.update(Work(text: "x", number: number))
+      }
+    }
+    for round in 1...5 {
+      changeALot()
+      let isOver = try #require(await delay.next())
+      // These don't make it any longer, and nothing is saved before it is over.
+      changeALot()
+      #expect(count.use { $0 } == (round, round - 1))
+      isOver.resume()
+      await save.next()
+    }
+    #expect(count.use { $0 } == (5, 5))
     try await work.close()
   }
 

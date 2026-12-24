@@ -268,9 +268,11 @@ extension WindowTests {
 
   // MARK: Open and closed
 
-  @Test("The pages close and open, the paper slides to its place, and both can be turned round halfway")
-  func closingThePages() async throws {
-    try await Desk.work(.agreement) { desk in
+  @Test(
+    "The pages close and open, the paper slides to its place, and both can be turned round halfway",
+    arguments: Movement.allCases)
+  func closingThePages(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let stage = try #require(hand.controller.stage)
       let paper = try #require(desk.desk.scrollView.layer)
@@ -280,7 +282,7 @@ extension WindowTests {
       model.switchPages()
       #expect(hand.wait { stage.left == 0 }, "everything has its place at once")
       #expect(desk.desk.scrollView.frame.minX == 0 && desk.desk.currentLayout.zoom == zoom)
-      #expect(slides() > still || Glide.reducesMotion)
+      #expect((slides() > still) == (movement == .moves))
       model.switchPages()
       #expect(hand.wait { stage.left == PagesSize.usual.strip })
       #expect(hand.wait { slides() == still } && hand.frame(of: "More") != nil)

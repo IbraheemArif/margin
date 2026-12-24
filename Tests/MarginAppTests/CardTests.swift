@@ -140,16 +140,21 @@ extension WindowTests {
     #expect(style.font == "Helvetica" && style.size < 11, "the label beside it counts, and not the title below")
   }
 
-  @Test("Filling in all moves only the view of the paper, and puts it back as it was")
-  func closeUp() async throws {
-    try await Desk.work(.form) { desk in
+  @Test("Filling in all moves only the view of the paper, and puts it back as it was", arguments: Movement.allCases)
+  func closeUp(_ movement: Movement) async throws {
+    try await Desk.work(.form, movement) { desk in
       let (model, controller) = (desk.model, desk.desk)
       let (zoom, origin) = (controller.layout.zoom, controller.origin)
       let paper = controller.view.paper
       model.useTheRest()
-      #expect(desk.hand.wait(5) { controller.closeUp?.view.scale ?? 1 > 1.2 })
-      #expect(controller.layout.zoom == zoom && controller.origin == origin, "nothing is laid out again")
-      #expect(paper.allSatisfy { $0.transform.m11 > 1.2 && $0.animation(forKey: "flight") != nil })
+      if movement == .moves {
+        #expect(desk.hand.wait(5) { controller.closeUp?.view.scale ?? 1 > 1.2 })
+        #expect(controller.layout.zoom == zoom && controller.origin == origin, "nothing is laid out again")
+        #expect(paper.allSatisfy { $0.transform.m11 > 1.2 && $0.animation(forKey: "flight") != nil })
+      } else {
+        #expect(desk.hand.wait(5) { !desk.marks().isEmpty } && model.isWalking && controller.closeUp == nil)
+        #expect(paper.allSatisfy { CATransform3DIsIdentity($0.transform) && $0.animation(forKey: "flight") == nil })
+      }
       #expect(desk.hand.wait(30) { !model.isWalking && controller.closeUp == nil })
       #expect(paper.allSatisfy { CATransform3DIsIdentity($0.transform) && $0.animation(forKey: "flight") == nil })
       #expect(controller.layout.zoom == zoom && controller.isSharp || desk.hand.wait(5) { controller.isSharp })

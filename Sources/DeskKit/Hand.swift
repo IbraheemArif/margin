@@ -30,6 +30,8 @@ public final class Hand {
   package private(set) var shared: [(picker: SharePicker, button: CGRect)] = []
   private let unsafeWindow: NSWindow
   var time = ProcessInfo.processInfo.systemUptime
+  /// When it clicked last.
+  private(set) var clicked: TimeInterval = 0
 
   public convenience init(_ windows: Windows, size: CGSize = Hand.usualSize) {
     self.init(windows.make(), size: size)
@@ -66,8 +68,7 @@ public final class Hand {
 
   private static func forgetSettings() {
     // What a test opens or closes isn't remembered by anything else.
-    Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
-    Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
+    Settled.store = SettingsInMemory(suiteName: nil) ?? Settled.store
     // Whoever opens a file here again has come to go on. What is asked of everybody else has tests of its own.
     Settled.asksAboutWork = false
     // Nor does anything look into their Documents.
@@ -198,6 +199,7 @@ public final class Hand {
       mouse(.leftMouseDown, place, clicks: count, flags: flags)
       mouse(.leftMouseUp, place, clicks: count, flags: flags)
     }
+    clicked = ProcessInfo.processInfo.systemUptime
     settle()
   }
 

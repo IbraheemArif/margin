@@ -18,6 +18,9 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
+- **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
+- **Escape works right after a note in the margin.** With *Reduce Motion* on, the keys went nowhere once a note was done: Escape didn't put the tool away, and the letters of the tools did nothing until the next click.
+- **A command right after *Fit the Page* is about the page you see.** With *Reduce Motion* on, one that came within a tenth of a second could be about another page.
 
 **Find private**
 

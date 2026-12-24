@@ -242,16 +242,18 @@ extension WindowTests {
     }
   }
 
-  @Test("Filled in at once the view flies beside the margin, and the margin goes when it has nothing left to say")
-  func nothingLeft() async throws {
-    try await Desk.work(.form, size: CGSize(width: 900, height: 900)) { desk in
+  @Test(
+    "Filled in at once the view flies beside the margin, and the margin goes when it has nothing left to say",
+    arguments: Movement.allCases)
+  func nothingLeft(_ movement: Movement) async throws {
+    try await Desk.work(.form, movement, size: CGSize(width: 900, height: 900)) { desk in
       let (hand, model, controller) = (desk.hand, desk.model, desk.desk)
       controller.setZoom(1.25)
       hand.settle(0.3)
       model.useTheRest()
-      #expect(hand.wait(5) { controller.closeUp != nil || Glide.reducesMotion })
+      #expect(hand.wait(5) { movement == .still ? !desk.marks().isEmpty : controller.closeUp != nil })
       #expect(
-        !controller.margin.isLevel || Glide.reducesMotion, "no arrow points at a place that is somewhere else now")
+        controller.margin.isLevel == (movement == .still), "no arrow points at a place that is somewhere else now")
       #expect(try controller.layout.marginStands && Sides(hand).faults.isEmpty)
       #expect(hand.wait(20) { !model.isWalking && controller.closeUp == nil })
       #expect(controller.margin.isLevel && model.marginIsOpen && model.waitingCount > 0, "something still waits")

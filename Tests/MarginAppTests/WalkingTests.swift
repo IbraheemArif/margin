@@ -15,9 +15,11 @@ extension WindowTests {
     return (desk.hand.onPage(0, area.midX, desk.pages[0].size.height - area.midY), found.place)
   }
 
-  @Test("A press while everything is filled in only finishes it, wherever it is and whichever button")
-  func pressWhileWalking() async throws {
-    try await Desk.work(.form) { desk in
+  @Test(
+    "A press while everything is filled in only finishes it, wherever it is and whichever button",
+    arguments: Movement.allCases)
+  func pressWhileWalking(_ movement: Movement) async throws {
+    try await Desk.work(.form, movement) { desk in
       let (hand, model, state) = (desk.hand, desk.model, desk.hand.controller.state)
       let box = try box(desk)
       let word = try #require(hand.frame(of: "Pages"))
@@ -37,7 +39,10 @@ extension WindowTests {
         model.undo()
         #expect(desk.marks().isEmpty)
         model.useTheRest()
-        #expect(hand.wait(5) { desk.desk.closeUp?.view.scale ?? 1 > 1.2 } && model.isWalking)
+        // With Reduce Motion it is written as well, and nothing comes closer.
+        #expect(
+          hand.wait(5) { movement == .still ? !desk.marks().isEmpty : desk.desk.closeUp?.view.scale ?? 1 > 1.2 })
+        #expect(model.isWalking && (desk.desk.closeUp == nil) == (movement == .still))
         hand.mouse(button, place)
         #expect(!model.isWalking && desk.desk.closeUp == nil && desk.marks().count == count)
         let isLeft = button == .leftMouseDown
@@ -55,9 +60,10 @@ extension WindowTests {
     }
   }
 
-  @Test("The same is true after the last thing is written, and while the view flies back")
-  func pressWhileFlyingBack() async throws {
-    try await Desk.work(.form) { desk in
+  @Test(
+    "The same is true after the last thing is written, and while the view flies back", arguments: Movement.allCases)
+  func pressWhileFlyingBack(_ movement: Movement) async throws {
+    try await Desk.work(.form, movement) { desk in
       let (hand, model) = (desk.hand, desk.model)
       let box = try box(desk)
       model.useTheRest()
@@ -70,11 +76,14 @@ extension WindowTests {
 
       model.undo()
       model.useTheRest()
-      let fliesBack = hand.wait(20) { desk.desk.closeUp?.isReturning == true }
-      #expect(fliesBack || Glide.reducesMotion)
-      #expect(!model.isWalking)
-      hand.click(box.place)
-      #expect(desk.desk.closeUp == nil && desk.marks().count == count && model.answer(in: box.blank) == nil)
+      if movement == .moves {
+        #expect(hand.wait(20) { desk.desk.closeUp?.isReturning == true } && !model.isWalking)
+        hand.click(box.place)
+        #expect(desk.desk.closeUp == nil && desk.marks().count == count && model.answer(in: box.blank) == nil)
+      } else {
+        // Nothing flew there, so nothing flies back, and the next press is one like any other.
+        #expect(hand.wait(20) { !model.isWalking } && desk.desk.closeUp == nil && desk.marks().count == count)
+      }
       #expect(desk.desk.view.paper.allSatisfy { CATransform3DIsIdentity($0.transform) })
       hand.settle(0.3)
       hand.click(box.place)

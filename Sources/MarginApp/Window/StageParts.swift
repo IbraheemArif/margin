@@ -237,7 +237,11 @@ struct MarginPart: View {
           default: break
           }
         },
-        onType: { model.typeRemark($0) }, onDone: { model.endRemark() },
+        onType: { model.typeRemark($0) },
+        onDone: {
+          model.endRemark()
+          model.desk?.takeKeyboardFromMargin()
+        },
         onDelete: {
           switch state.targets[$0] {
           case .mark(let id): model.deleteRemark(id)

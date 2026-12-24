@@ -45,6 +45,7 @@ For anything bigger than a small fix, please open an issue first, so you don't s
 Then these have to pass:
 
 ```sh
+Scripts/test.sh quick        # everything but the window, a few minutes
 swift test --filter <what you changed>
 Scripts/build-app.sh        # makes Margin.app and checks what it may do
 Scripts/check-export.sh     # if it touches copies; needs Python 3.11 or newer
@@ -52,7 +53,7 @@ xcrun swift-format lint --strict --recursive Package.swift Sources Tests
 python3 Scripts/check_docs.py
 ```
 
-`xcrun swift-format format -i -r Package.swift Sources Tests` fixes most of what the fourth one finds. GitHub runs them again with the quick tests, but not the tests of the window, so run those that are about your change yourself.
+`xcrun swift-format format -i -r Package.swift Sources Tests` fixes most of what the last but one finds. GitHub runs them again for a pull request, but the tests of the window only at night, so run those that are about your change yourself.
 
 ## What a pull request needs
 

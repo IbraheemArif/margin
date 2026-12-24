@@ -132,7 +132,7 @@ The build is signed only for your own Mac. Your work is locked with a key in you
 Scripts/check-export.sh
 ```
 
-`swift test` runs the app's own tests. Most of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen, so all of them take about half an hour. [TESTING.md](docs/TESTING.md) says which to run and how we know that it works. `swift run desk-check jobs` does two whole jobs that way, step by step.
+`Scripts/test.sh` runs the app's own tests. Most of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen, so all of them take about 40 minutes. [TESTING.md](docs/TESTING.md) says which to run and how we know that it works. `swift run desk-check jobs` does two whole jobs that way, step by step.
 
 </details>
 

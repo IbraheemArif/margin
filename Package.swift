@@ -32,13 +32,20 @@ let package = Package(
     // The process that the tests of the store kill half way through a save, and its measurements.
     .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
-    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "MarginCore"], exclude: ["Fixtures"]),
-    .testTarget(name: "MarginUITests", dependencies: ["MarginUI"]),
+    // Asks macOS for the first font before any test does.
+    .target(name: "FirstFont", path: "Tests/FirstFont"),
+    // What the tests say about marks and pages, in a few words.
+    .target(name: "InShort", dependencies: ["MarginCore"], path: "Tests/InShort"),
     .testTarget(
-      name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp", "PrivateStore", "desk-check"],
+      name: "MarginCoreTests", dependencies: ["ExceptionGuard", "FirstFont", "InShort", "MarginCore"],
+      exclude: ["Fixtures"]),
+    .testTarget(name: "MarginUITests", dependencies: ["FirstFont", "MarginUI"]),
+    .testTarget(
+      name: "MarginAppTests",
+      dependencies: ["DeskKit", "FirstFont", "InShort", "MarginApp", "PrivateStore", "desk-check"],
       exclude: ["Fixtures"]),
     // They open rooms as processes of their own, and talk to them as the people in them do.
-    .testTarget(name: "DeskRoomTests", dependencies: ["DeskKit", "desk-room"]),
+    .testTarget(name: "DeskRoomTests", dependencies: ["DeskKit", "FirstFont", "desk-room"]),
     .testTarget(
       name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],
       exclude: ["Fixtures"]),

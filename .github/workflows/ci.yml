@@ -6,13 +6,14 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 4 * * 1"
+    - cron: "17 4 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A run by hand or by the clock doesn't call off the one of a push, nor the other way round.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -31,9 +32,8 @@ jobs:
         run: xcrun swift-format lint --strict --recursive Package.swift Sources Tests
       - name: Build
         run: swift build --build-tests -Xswiftc -warnings-as-errors
-      - name: Test
-        # The quick suites. The window tests and the attacks on the store, which kill processes on purpose, run in the job below.
-        run: swift test -Xswiftc -warnings-as-errors --filter '^MarginCoreTests|^MarginUITests|^PrivateStoreTests|^MarginAppTests\.(ScanTests|EngineTests|FormFinder|LargeTests|HiddenTests|TellingTests|KeptSamplesTests)'
+      - name: Test everything but the window
+        run: Scripts/test.sh quick -Xswiftc -warnings-as-errors
       - name: Build the app
         run: Scripts/build-app.sh
       - name: Check what the app may do
@@ -42,15 +42,16 @@ jobs:
         run: Scripts/check-export.sh
 
   window:
-    # Every window, menu and key, in a real window. Weekly and on demand, because it takes a while.
+    # Every window, menu and key, in a real window. It takes over half an hour, so it runs every night and on demand, and
+    # not on each push.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-26
-    timeout-minutes: 120
+    timeout-minutes: 100
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Window tests, and the attacks on the store
-        run: swift test --filter '^MarginAppTests|^PrivateStoreAttack'
+      - name: Test the window
+        run: Scripts/test.sh window

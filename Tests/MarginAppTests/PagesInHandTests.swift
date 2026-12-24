@@ -229,15 +229,16 @@ extension WindowTests {
 
   // MARK: Before the paper has come to rest
 
-  @Test("A command right after the wheel ends where it says, and the paper doesn't go back")
-  func commandWhileGliding() async throws {
-    try await Desk.report(6) { desk in
+  @Test(
+    "A command right after the wheel ends where it says, and the paper doesn't go back", arguments: Movement.allCases)
+  func commandWhileGliding(_ movement: Movement) async throws {
+    try await Desk.report(6, movement) { desk in
       let ids = desk.pages.map(\.id)
       desk.model.go(to: ids[1])
       desk.hand.wait { !desk.desk.isMoving }
       desk.hand.wheel(6)
       desk.hand.settle(0.03)
-      #expect(desk.desk.isMoving && desk.model.currentPage == ids[1])
+      #expect(desk.desk.isMoving == (movement == .moves) && desk.model.currentPage == ids[1])
       desk.hand.press(.delete, flags: .command)
       let place = desk.desk.scrolledTo
       let top = self.seen(desk.desk.currentLayout.sheets[1].frame.minY, desk)
@@ -249,15 +250,15 @@ extension WindowTests {
       desk.hand.wheel(3)
       let goal = place.y + 3 * 48
       desk.hand.settle(0.03)
-      #expect(desk.desk.isMoving && desk.desk.scrolledTo.y < goal)
+      #expect(movement == .still ? desk.desk.scrolledTo.y == goal : desk.desk.isMoving && desk.desk.scrolledTo.y < goal)
       desk.model.holdBack([ids[5]])
       #expect(desk.desk.scrolledTo.y == goal && !desk.desk.isMoving)
     }
   }
 
-  @Test("The ring follows a wheel that goes on turning while files arrive")
-  func filesWhileTurning() async throws {
-    try await Desk.report(8) { desk in
+  @Test("The ring follows a wheel that goes on turning while files arrive", arguments: Movement.allCases)
+  func filesWhileTurning(_ movement: Movement) async throws {
+    try await Desk.report(8, movement) { desk in
       let first = desk.pages[0].id
       desk.hand.click(desk.hand.onPage(0, 20, 300))
       #expect(desk.hand.hold([desk.files.form], over: desk.hand.onPage(0, 300, 500), drops: true))
@@ -267,19 +268,19 @@ extension WindowTests {
         desk.hand.settle(0.015)
         if arrived == nil, desk.pages.count == 9 { arrived = desk.desk.scrolledTo.y }
       }
-      #expect(desk.desk.isMoving && desk.desk.scrolledTo.y > (arrived ?? .infinity) + 900)
+      #expect(desk.desk.isMoving == (movement == .moves) && desk.desk.scrolledTo.y > (arrived ?? .infinity) + 900)
       #expect(desk.model.currentPage != first)
     }
   }
 
-  @Test("Find and Undo end at the last place they went to, also if it was still in view")
-  func thereAndBack() async throws {
-    try await Desk.report(6) { desk in
+  @Test("Find and Undo end at the last place they went to, also if it was still in view", arguments: Movement.allCases)
+  func thereAndBack(_ movement: Movement) async throws {
+    try await Desk.report(6, movement) { desk in
       let area = CGRect(x: 100, y: 600, width: 80, height: 50)
       for page in [0, 2] { desk.model.add(.box(area), to: desk.pages[page].id) }
       // With no more than a moment between them.
       for _ in 0..<2 { desk.hand.key("z", code: 6, flags: .command) }
-      #expect(desk.desk.isMoving && !desk.model.packet.canUndo)
+      #expect(desk.desk.isMoving == (movement == .moves) && !desk.model.packet.canUndo)
       desk.hand.wait { !desk.desk.isMoving }
       #expect((154...1002).contains(desk.hand.onPage(0, 100, 160).y))
       #expect(desk.model.currentPage == desk.pages[0].id)
@@ -291,7 +292,7 @@ extension WindowTests {
       #expect(desk.hand.wait { desk.model.foundPlaces.count == 6 })
       desk.hand.wait { !desk.desk.isMoving }
       desk.hand.key("g", code: 5, flags: .command)
-      #expect(desk.desk.isMoving && desk.model.find.result == .found(current: 2, total: 6))
+      #expect(desk.desk.isMoving == (movement == .moves) && desk.model.find.result == .found(current: 2, total: 6))
       desk.hand.key("g", code: 5, flags: [.command, .shift])
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.model.find.result == .found(current: 1, total: 6))
@@ -300,9 +301,9 @@ extension WindowTests {
     }
   }
 
-  @Test("While the paper glides, what counts is where it will be")
-  func undoWhileGliding() async throws {
-    try await Desk.report(4) { desk in
+  @Test("While the paper glides, what counts is where it will be", arguments: Movement.allCases)
+  func undoWhileGliding(_ movement: Movement) async throws {
+    try await Desk.report(4, movement) { desk in
       let (near, below) = (CGFloat(900), CGFloat(1060))
       let zoom = CGFloat(desk.desk.place.zoom)
       for (height, steps) in [(near, Int32(-3)), (below, 3)] {
@@ -314,7 +315,7 @@ extension WindowTests {
           .box(CGRect(x: place.x - 30, y: top - 10, width: 60, height: 20)), to: desk.pages[1].id)
         desk.hand.wheel(steps)
         desk.hand.settle(0.03)
-        #expect(desk.desk.isMoving)
+        #expect(desk.desk.isMoving == (movement == .moves))
         desk.hand.command("z")
         desk.hand.wait { !desk.desk.isMoving }
         #expect(desk.marks(1).isEmpty)
@@ -569,9 +570,9 @@ extension WindowTests {
 
   @Test(
     "When a page is held back the others glide from where they were seen, and put back it is in view",
-    arguments: [2, 3])
-  func makingRoom(_ number: Int) async throws {
-    try await Desk.report(4) { desk in
+    arguments: [2, 3], Movement.allCases)
+  func makingRoom(_ number: Int, _ movement: Movement) async throws {
+    try await Desk.report(4, movement) { desk in
       let ids = desk.pages.map(\.id)
       // Beside a report it is closed, and there is nothing to fly to.
       desk.model.switchMargin()
@@ -586,9 +587,9 @@ extension WindowTests {
       #expect(desk.model.heldPages.map(\.id) == [ids[number]])
       let glide = desk.desk.pageLayers[ids[beside]]?.paper.animation(forKey: "glide")
       if let from = (glide as? CASpringAnimation)?.fromValue as? CGPoint {
-        #expect(abs(self.seen(from.y, desk) - middle) < 1, "it glides from where it was seen")
+        #expect(movement == .moves && abs(self.seen(from.y, desk) - middle) < 1, "it glides from where it was seen")
       } else {
-        #expect(number == 3 || Glide.reducesMotion, "only the last one leaves the others in peace")
+        #expect(number == 3 || movement == .still, "only the last one leaves the others in peace")
       }
       let sheets = desk.desk.currentLayout.sheets
       if number < 3 {

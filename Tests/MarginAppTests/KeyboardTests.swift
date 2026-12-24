@@ -15,9 +15,10 @@ extension Desk {
 
   /// Opens a report of so many full pages.
   static func report(
-    _ count: Int, size: CGSize? = nil, _ work: @escaping @MainActor (Desk) throws -> Void
+    _ count: Int, _ movement: Movement = .moves, size: CGSize? = nil,
+    _ work: @escaping @MainActor (Desk) throws -> Void
   ) async throws {
-    try await self.work(.nothing, size: size) { desk in
+    try await self.work(.nothing, movement, size: size) { desk in
       let file = try desk.files.add(Papers.report(count), named: "Report.pdf")
       try #require(desk.hand.open(file))
       try work(desk)

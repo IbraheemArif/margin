@@ -19,22 +19,20 @@ The rules that find blanks, in `Sources/FormReading`, have no tests of their own
 ## Running them
 
 ```sh
-swift test                                    # all of them
+Scripts/test.sh                               # all of them, in two processes one after the other
+Scripts/test.sh quick                         # everything but the window, as on GitHub with every push
+Scripts/test.sh window                        # the window by itself
 swift test --filter HistoryTests              # one suite
 swift test --filter blackComesBackAfterACrop  # one test, by the name of its function
 swift test --filter '^MarginCoreTests'        # one folder
 ```
 
-These are the quick ones, the same that run on GitHub with every push:
-
-```sh
-swift test --filter '^MarginCoreTests|^MarginUITests|^PrivateStoreTests|^MarginAppTests\.(ScanTests|EngineTests|FormFinder|LargeTests|HiddenTests|TellingTests|KeptSamplesTests)'
-```
+Beside hundreds of others, which take every thread there is, the window would wait seconds for its files, and its tests would fail without a reason. For the same reason a plain `swift test` can fail. What stands after `quick` or `window` goes to `swift test`, such as `Scripts/test.sh quick --filter ScanTests`. At the end the script says again what failed, in a few lines.
 
 | What | About how long, on an M3 Pro |
 | --- | --- |
-| The quick ones | One to two minutes |
-| All | Half an hour or more. Nearly all of it is the window |
+| The quick ones | A few minutes |
+| All | About 40 minutes. Nearly all of it is the window |
 
 The window tests run one after another. Nothing is seen of them, and you can go on working meanwhile. A Mac that is very busy makes them slow, and then one that waits for something can give up.
 
@@ -47,6 +45,13 @@ Two groups only run when they are asked for: the stress tests, and those that us
 - **Call it what it proves,** as a sentence: *What was blacked out, cropped away and shown again is still black, and not in the copy*.
 - **Test the edges:** nothing, one, very many, cancelled halfway, twice in a row.
 - **Never use a real document,** or a real name, address or number.
+
+A test says the same on every Mac, whatever its settings are:
+
+- **Something that moves** is tested twice, with `arguments: Movement.allCases`: with one it moves, and with the other, which is *Reduce Motion*, the end is right at once. `Desk.work` and `Desk.onRunLoop` are told which one it is.
+- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others.
+- **Without a printer** the tests of printing test what they can, and say what they didn't.
+- **Waiting** is for something that happens, with `hand.wait`, and not for a number of seconds.
 
 ### A test of the window
 
@@ -88,6 +93,10 @@ extension WindowTests {
 - **Do what a person could do.** Call the model only to set something up or to look at it.
 - **Wait for a state, never for time.** `hand.wait { … }` goes on as soon as something is so, and gives up after 10 seconds unless told otherwise. Put it in an `#expect`, or nobody hears that it gave up. `hand.settle()` is the moment between two events. A longer one is only for showing that something *doesn't* happen.
 - **To quit and start the app again,** use `Shelf.work` from `KeepingSupport.swift`. `shelf.sit()` is a `Sitting`: the whole app, from its launch until it quits, on an encrypted store in a temporary folder. After `quit()`, the next one knows only what the first one kept.
+
+A test says in `ReduceMotion` which of the two it is about, with that setting or without. `Glide` and `Theme` go by it, so it never depends on the Mac. The `Hand` has settings of its own, `SettingsInMemory`, so nothing is left on the Mac.
+
+If a dozen threads ask macOS for their first font at the same moment, it may never answer any of them. So the app asks for one in `Theme.prepare`, alone and before the first window, and the tests do the same as they are loaded, in `Tests/FirstFont`. `Tests/InShort` says what a mark or a page is in a few words when a test fails.
 
 ### Documents
 
@@ -152,14 +161,14 @@ The first measures the window with 500 pages. In a window that nobody can see, S
 
 `desk-room` uses the hand of the window tests for somebody who only gets pictures: blurred at a glance, sharp where they look closely, with small print as grey lines. What macOS would open, such as a menu, an alert or a panel, is taken over in `PlainMac` and said in words, and the app waits for the answer as always. Each room is a process with a store, settings, clipboard and temporary folder of its own. `Fence` starts it inside a sandbox that lets it write nowhere else and keeps it from the Keychain, so nothing of whoever owns the Mac is touched, also where the room forgot something. Start it with `swift run -c release desk-room --port 4400 --person <people.json> <id> --papers <folder> --into <folder> --behind <folder>`, and send it what the person does as a list of words, such as `["ada", "tap", "300", "200"]`.
 
-`DeskRoomTests` open such rooms and talk to them as the people in them do. They aren't among the tests that run on GitHub.
+`DeskRoomTests` open such rooms and talk to them as the people in them do. They run with the quick tests.
 
 ## On GitHub
 
 | When | What |
 | --- | --- |
 | Every pull request, and every push to `main` | The style of the code, the links in the docs, a build in which a warning is an error, the quick tests, the finished app and what it may do, and the copies with two other readers |
-| Every Monday, and when it is started by hand | All of that, and beside it every test of the window and the attacks on the store |
+| Every night, and when it is started by hand | All of that, and beside it every test of the window |
 | Before a release, on the maintainer's Mac | All tests, the copies and the finished app. [RELEASING.md](RELEASING.md) says how |
 
 A pull request is therefore green before its window tests have run. If you changed something in `MarginApp` or `MarginUI`, run the ones about it yourself.
