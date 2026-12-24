@@ -24,12 +24,18 @@ public struct Theme: Equatable, Sendable {
   /// on green look one step bolder than they are. Someone who chose a weight for their whole Mac keeps it.
   @MainActor
   public static func prepare() {
+    askForFonts()
     _ = DisplayFont.isRegistered
     let key = "AppleFontSmoothing" as CFString
     if CFPreferencesCopyAppValue(key, kCFPreferencesCurrentApplication) == nil {
       CFPreferencesSetAppValue(key, 0 as CFNumber, kCFPreferencesCurrentApplication)
     }
   }
+
+  /// Asks macOS for a font by its name, once and before anybody else can. If a dozen threads ask for the first time at
+  /// the same moment, as they may when several pages of a document are read, macOS sometimes never answers any of them,
+  /// and none of those pages would ever come.
+  private static func askForFonts() { _ = CTFontCreateWithName("Times New Roman" as CFString, 12, nil) }
 
   // MARK: Colour
 

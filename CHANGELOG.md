@@ -2,6 +2,10 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+- **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
+
 ## [0.9.1] - 2026-12-21
 
 **A new icon:** the *m.* of the wordmark, cream and rust on the deep sage of the app. At the smallest sizes, in Finder lists and menus, its letters are drawn heavier so they stay clear.
