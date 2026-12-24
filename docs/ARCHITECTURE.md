@@ -16,6 +16,7 @@ These are for developers and are never put in the app:
 | --- | --- |
 | `Sources/DeskKit` | Made-up documents, and a hand that works the real window with events of its own. |
 | `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `measure` says how quick it is. The tests kill it in the middle of its work. |
+| `Sources/desk-room` | A room for somebody who has never seen the app. They work it with one hand and by looking at pictures of the screen, and a log says what came of it. |
 | `Sources/ui-gallery` | Draws every view of `MarginUI` by itself. |
 | `Sources/store-check` | The process that the tests of the store kill half way through a save, and the store's measurements. |
 | `Sources/export-check` | Makes the copies that `Scripts/verify_export.py` takes apart, measures exports and tries them on a folder of PDFs. |
@@ -151,6 +152,8 @@ A copy counts its pages from 1. `CheckedCopy.make` is told what is written under
 ### Testing the window
 
 `DeskKit.Hand` puts together the real window, transparent, and sends it events. Nobody has to be at the computer, and the app never comes to the front. `Snapshot` draws the window with the compositor that also draws the screen. SwiftUI goes through animations in a window nobody can see as often as it can, so `desk-check measure` lets it do so once a frame.
+
+`desk-room` uses the same hand for somebody who only gets pictures: blurred at a glance, sharp where they look closely, with small print as grey lines. What macOS would open, such as a menu, an alert or a panel, is taken over in `PlainMac` and said in words, and the app waits for the answer as always. Each room is a process with a store, settings, clipboard and temporary folder of its own. `Fence` starts it inside a sandbox that lets it write nowhere else and keeps it from the Keychain, so nothing of whoever owns the Mac is touched, also where the room forgot something. Start it with `swift run -c release desk-room --port 4400 --person <people.json> <id> --papers <folder> --into <folder> --behind <folder>`, and send it what the person does as a list of words, such as `["ada", "tap", "300", "200"]`.
 
 `Sitting` is a whole app on a store in a temporary folder, from its launch until it quits. A second one in the same place knows only what the first one kept.
 
