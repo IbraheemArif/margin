@@ -92,6 +92,16 @@ final class OpenRoom: Sendable {
     guard !process.isRunning else { throw Failed(why: "It is still open.") }
   }
 
+  /// Looks until some words are on the picture, however long a busy Mac takes for that.
+  func see(_ words: String) async throws {
+    for _ in 0..<60 {
+      try await say("look")
+      if try await Eye.find(words, in: sharp()) != nil { return }
+      try await Task.sleep(for: .milliseconds(500))
+    }
+    throw Failed(why: "“\(words)” never came.")
+  }
+
   func close() {
     if process.isRunning { process.terminate() }
     process.waitUntilExit()

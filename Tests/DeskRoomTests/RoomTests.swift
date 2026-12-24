@@ -71,10 +71,11 @@ struct RoomTests {
     defer { room.close() }
     let papers = try contents(of: room.papers)
     try await room.say("open", "New patient.pdf")
-    try await room.say("wait", "2")
-    // Something is typed, and copied and cut the way people do.
+    try await room.see("left to fill")
+    // Something is typed, and copied and cut the way people do. Without the words this would prove nothing.
     try await room.say("key", "Tab")
     try await room.say("type", "Nora Ellis")
+    try await room.see("Nora Ellis")
     try await room.say("key", "cmd+a")
     try await room.say("key", "cmd+c")
     try await room.say("choose", "Edit > Select All")
@@ -244,8 +245,8 @@ struct RoomTests {
     let room = try await OpenRoom()
     defer { room.close() }
     try await room.say("open", "New patient.pdf")
-    // The app first has to find where somebody is meant to write.
-    try await room.say("wait", "2")
+    // The app first has to find where somebody is meant to write, and says so when it has.
+    try await room.see("left to fill")
     try await room.say("key", "Tab")
     try await room.say("type", "Nora Ellis")
     try await room.say("key", "Escape")
