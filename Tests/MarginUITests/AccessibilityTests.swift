@@ -534,7 +534,8 @@ struct AccessibilityTests {
 
   @Test("About says what it is, and the sheet for a page says which numbers there are")
   func aboutAndPage() {
-    let about = AboutView(name: "margin.", version: "0.1", icon: nil, licence: DisplayFont.licence, onSource: {})
+    let about = AboutView(
+      name: "margin.", version: "0.1", day: nil, icon: nil, licence: DisplayFont.licence, onSource: {})
     let found = elements(of: about)
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.words.contains("Version 0.1") })

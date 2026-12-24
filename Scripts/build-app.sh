@@ -17,6 +17,15 @@ build=(swift build -c release --product "$executable")
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/Fonts"
 cp Resources/Info.plist "$app/Contents/Info.plist"
+# The day the version was released, for *About*. One that has none yet in the changelog isn't released.
+version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+day="$(sed -n "s/^## \[$version\] - \([0-9-]*\)$/\1/p" CHANGELOG.md)"
+if [[ -n "$day" ]]; then
+  plutil -insert MarginVersionDate -string "$day" "$app/Contents/Info.plist"
+elif [[ -n "${SIGNING_IDENTITY:-}" ]]; then
+  echo "CHANGELOG.md doesn't say on which day $version is released." >&2
+  exit 1
+fi
 cp Resources/AppIcon.icns "$app/Contents/Resources/"
 # The font goes with its licence.
 cp Sources/MarginUI/Fonts/MarginDisplay.ttf Sources/MarginUI/Fonts/MarginDisplay-OFL.txt \

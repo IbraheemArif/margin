@@ -689,7 +689,7 @@ extension Words {
       helpMenu: "Help",
       help: { "\($0) Help" },
       practice: "Open the Practice Form",
-      report: "Report a Problem",
+      report: "Report a Problem", reportSecurity: "Report a Security Problem", newer: "Look for a Newer Version",
       lens: "Magnifier", join: "Join Files…", joinButton: "Join",
       findPrivate: "Find Private Details", pickPages: "Pick Pages for a New PDF…", pageNumbers: "Page Numbers…",
       watermark: "Watermark…",
@@ -699,7 +699,7 @@ extension Words {
     help: englishHelp,
     about: About(
       title: { "About \($0)" },
-      version: { "Version \($0)" },
+      version: { version, day in "Version \(version)" + (day.map { ", \($0)" } ?? "") },
       sentence: "Fill in, sign, mark and black out PDFs, and choose which pages to send. All of it on this Mac.",
       licence:
         "This is free software under the GNU General Public License, version 3 or later. You can use it, change it "

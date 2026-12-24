@@ -18,7 +18,7 @@ None of these may ever be in the repository, in an issue or in a setting on GitH
 ## Every time
 
 1. Put the new number in `Resources/Info.plist` (`CFBundleShortVersionString`), and raise `CFBundleVersion` by one.
-2. Finish the part of `CHANGELOG.md` about it, with the date.
+2. Finish the part of `CHANGELOG.md` about it, with the date: `## [0.9.2] - 2026-12-24`. *About* shows it, because the app can't look for a newer version by itself, and the script stops if there is none.
 3. Use the app for a real job: fill in a form, black something out, send the copy, quit, open it again.
 4. Commit, push and wait for the checks.
 5. Make it:

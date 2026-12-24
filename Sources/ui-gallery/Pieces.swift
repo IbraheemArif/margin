@@ -324,7 +324,8 @@ extension Gallery {
     }
     func about(reads: Bool = false) -> some View {
       AboutView(
-        name: "margin.", version: "0.1", icon: nil, licence: DisplayFont.licence, isReading: reads,
+        name: "margin.", version: "0.1", day: "21 December 2026", icon: nil, licence: DisplayFont.licence,
+        isReading: reads,
         onSource: {})
     }
     let page = AboutView.size

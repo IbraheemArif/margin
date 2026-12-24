@@ -86,6 +86,9 @@ public struct Words: Sendable {
     /// Opens the form that the app draws itself.
     public var practice: String
     public var report: String
+    /// In private, unlike the other one.
+    public var reportSecurity: String
+    public var newer: String
     /// Enlarges what is under the pointer.
     public var lens: String
     /// Several files become one document.
@@ -154,7 +157,8 @@ public struct Words: Sendable {
 
   public struct About: Sendable {
     public var title: @Sendable (_ app: String) -> String
-    public var version: @Sendable (_ number: String) -> String
+    /// - Parameter day: When it was released. Nil for one that wasn't.
+    public var version: @Sendable (_ number: String, _ day: String?) -> String
     public var sentence: String
     public var licence: String
     public var font: String

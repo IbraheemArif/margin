@@ -27,6 +27,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A file that takes a moment to open, because its disk sleeps or it is very large, can be left with *Cancel* or Escape. What is open otherwise stays as it is.
 - A window that was made for a file goes again if the file can't be shown, and the window behind it says why.
 - As long as there are no recent documents, the empty window offers a made-up form to try things on in their place, and the Help menu always does. It is drawn on this Mac when it is first asked for, and from then on it is a document like any other, with the work that was done on it. *Forget everything* deletes it too, unless a window still shows it afterwards.
+- The app has no network, so it can't say that there is a newer version. *Look for a Newer Version* in the Help menu shows all of them in the browser, and *About* says on which day this one was released.
+- *Report a Problem* leads to a page that everybody can read. *Report a Security Problem* leads to where only the maker does. A last look that found a mistake of the app names the second one, and asks not to send the document or a picture of it.
 
 ## The hand
 

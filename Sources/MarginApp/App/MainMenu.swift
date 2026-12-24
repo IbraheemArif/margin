@@ -252,7 +252,10 @@ extension MainMenu {
     menu.item(words.help(name), #selector(Guide.showHelp(_:)), "?").target = Guide.shared
     menu.addItem(.separator())
     menu.item(words.practice, #selector(AppDelegate.openPractice(_:))).target = delegate
+    menu.item(words.newer, #selector(Guide.lookForNewerVersion(_:))).target = Guide.shared
+    menu.addItem(.separator())
     menu.item(words.report, #selector(Guide.reportProblem(_:))).target = Guide.shared
+    menu.item(words.reportSecurity, #selector(Guide.reportSecurityProblem(_:))).target = Guide.shared
     return menu
   }
 }

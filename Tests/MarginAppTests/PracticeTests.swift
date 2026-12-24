@@ -74,7 +74,8 @@ extension Sitting {
     let titles = help.items.map(\.title)
     let words = Words.current.menus
     let place = try #require(titles.firstIndex(of: words.practice))
-    #expect(titles[place + 1] == words.report)
+    // Then what leads out of the app.
+    #expect(titles[(place + 1)...].filter { !$0.isEmpty } == [words.newer, words.report, words.reportSecurity])
     let item = help.items[place]
     let (target, action) = (try #require(item.target as? NSObject), try #require(item.action))
     #expect(target === app && item.keyEquivalent.isEmpty)

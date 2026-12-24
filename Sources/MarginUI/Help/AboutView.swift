@@ -6,6 +6,7 @@ public struct AboutView: View {
 
   private let name: String
   private let version: String
+  private let day: String?
   private let icon: Image?
   private let licence: String?
   private let onSource: (() -> Void)?
@@ -14,17 +15,24 @@ public struct AboutView: View {
   @State private var isReading: Bool
 
   /// - Parameters:
+  ///   - day: When the version was released. The app has no network and can't say that there is a newer one, so this is
+  ///     what one can go by.
   ///   - licence: The whole licence of the font, which goes wherever the font goes.
   ///   - onSource: Nil if nobody knows where it is.
-  public init(name: String, version: String, icon: Image?, licence: String?, onSource: (() -> Void)?) {
-    self.init(name: name, version: version, icon: icon, licence: licence, isReading: false, onSource: onSource)
+  public init(
+    name: String, version: String, day: String?, icon: Image?, licence: String?, onSource: (() -> Void)?
+  ) {
+    self.init(
+      name: name, version: version, day: day, icon: icon, licence: licence, isReading: false, onSource: onSource)
   }
 
   package init(
-    name: String, version: String, icon: Image?, licence: String?, isReading: Bool, onSource: (() -> Void)?
+    name: String, version: String, day: String?, icon: Image?, licence: String?, isReading: Bool,
+    onSource: (() -> Void)?
   ) {
     self.name = name
     self.version = version
+    self.day = day
     self.icon = icon
     self.licence = licence
     self.onSource = onSource
@@ -65,7 +73,7 @@ public struct AboutView: View {
           DisplayLine(name, type: .sheet)
             .foregroundStyle(Palette.ink.color)
             .accessibilityAddTraits(.isHeader)
-          Text(words.version(version))
+          Text(words.version(version, day))
             .font(theme.font(.second).monospacedDigit())
             .foregroundStyle(theme.paperSoft.color)
         }

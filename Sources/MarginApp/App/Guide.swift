@@ -34,8 +34,32 @@ package final class Guide: NSObject, NSMenuItemValidation {
 
   static func problems(of project: URL) -> URL { project.appending(path: "issues") }
 
+  /// Where only the maker reads it. What is wrong there can be about somebody's private document.
+  @objc func reportSecurityProblem(_ sender: Any?) {
+    if let project { NSWorkspace.shared.open(Self.security(of: project)) }
+  }
+
+  static func security(of project: URL) -> URL { project.appending(path: "security") }
+
+  /// The app can't ask whether there is a newer version, because it has no network. The browser shows all of them.
+  @objc func lookForNewerVersion(_ sender: Any?) {
+    if let project { NSWorkspace.shared.open(Self.versions(of: project)) }
+  }
+
+  static func versions(of project: URL) -> URL { project.appending(path: "releases") }
+
   package func validateMenuItem(_ item: NSMenuItem) -> Bool {
-    item.action != #selector(reportProblem(_:)) || project != nil
+    let needProject = [
+      #selector(reportProblem(_:)), #selector(reportSecurityProblem(_:)), #selector(lookForNewerVersion(_:)),
+    ]
+    return project != nil || !needProject.contains { $0 == item.action }
+  }
+
+  /// The day a version was released, as `Scripts/build-app.sh` took it from the changelog: *2026-12-21*.
+  static func day(_ text: String?, locale: Locale = .current) -> String? {
+    guard let text, let day = try? Date(text, strategy: .iso8601.year().month().day()) else { return nil }
+    let style = Date.FormatStyle(date: .long, time: .omitted, locale: locale, timeZone: .gmt)
+    return day.formatted(style)
   }
 
   // MARK: Windows
@@ -73,6 +97,7 @@ package final class Guide: NSObject, NSMenuItemValidation {
       Words.current.about.title(name), AboutView.size,
       AboutView(
         name: name, version: facts["CFBundleShortVersionString"] as? String ?? "0",
+        day: Self.day(facts["MarginVersionDate"] as? String),
         icon: (icon ?? NSImage(named: NSImage.applicationIconName)).map(Image.init(nsImage:)),
         licence: DisplayFont.licence,
         onSource: project.map { project in { NSWorkspace.shared.open(project) } }))
