@@ -42,8 +42,10 @@ extension DocumentModel {
     }
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
     // the page itself is left out.
+    let copy = UUID()
+    copyBegun = copy
     let pace = CopyPace(pages, looksFirst: Hidden.isAnything(in: packet)) { [weak self] progress in
-      Task { @MainActor in self?.show(progress) }
+      Task { @MainActor in self?.show(progress, of: copy) }
     }
     sending = Task { [weak self, engines, packet] in
       if isSilent { self?.showSlipIfItTakesLonger() }
@@ -77,9 +79,11 @@ extension DocumentModel {
     if let page { look(at: page) }
   }
 
-  private func show(_ progress: LookProgress) {
-    // What a copy that was called off still had to say comes too late, and nothing goes backwards.
-    guard sheet == .lastLook(.working), progress.part >= lookProgress?.part ?? 0 else { return }
+  /// - Parameter copy: Which one says it. One that was called off finishes the page it is at, and by then the next one may
+  ///   have begun, with other pages.
+  func show(_ progress: LookProgress, of copy: UUID) {
+    // Nothing goes backwards.
+    guard copy == copyBegun, sheet == .lastLook(.working), progress.part >= lookProgress?.part ?? 0 else { return }
     lookProgress = progress
   }
 

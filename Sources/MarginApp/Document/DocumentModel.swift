@@ -290,6 +290,8 @@ public final class DocumentModel {
   /// Whether it was said which pages can't be searched, since Find was opened.
   @ObservationIgnored var saidUnread = false
   @ObservationIgnored var sending: Task<Void, Never>?
+  /// Which copy that is.
+  @ObservationIgnored var copyBegun: UUID?
   @ObservationIgnored var checked: CheckedCopy?
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []
