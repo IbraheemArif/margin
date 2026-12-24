@@ -17,7 +17,7 @@ margin. stays fast and light, also with a document of thousands of pages. Every 
 
 - **Forms and signing:** initials on every page, details for more than one person (*Me*, *My daughter*), keeping new details you typed if you want, totals that add up, the same answer proposed again, a typed signature, and what is still empty before a form goes.
 - **Pictures and scans:** your iPhone as the camera and the pen (Continuity Camera), a picture on a page and both sides of an ID card at real size, photos that look scanned, empty and sideways pages found, a book scan split in two, every page the same size, a new PDF from the clipboard.
-- **Copies:** a copy that keeps links, contents and fillable fields where that is safe, *small enough to send* by a size in megabytes, a name that says what the copy is, the list of copies made, PDF/A for archives, copies that screen readers can read, a reason in a black area, and pages dragged out to Finder or Mail.
+- **Copies:** a copy that keeps links, contents and fillable fields where that is safe, *small enough to send* by a size in megabytes, a name that says what the copy is, the list of copies made, PDF/A for archives, copies that screen readers can read, a reason in a black area, and several pages dragged out together as one PDF.
 
 ## After that: the Mac, reading and safety
 
