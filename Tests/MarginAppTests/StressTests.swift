@@ -521,14 +521,14 @@ extension WindowTests {
           var line = FormBlank(
             id: role, kind: .signature, area: CGRect(x: 72 + 250 * CGFloat(place), y: 60, width: 200, height: 24),
             name: role)
-          line.signer = Blank.Signer(role: role)
+          line.signer = Blank.Signer(party: role)
           return line
         }
       }
       let clock = ContinuousClock()
       let first = clock.measure { _ = model.signers }
       let again = clock.measure { for _ in 0..<1_000 { _ = model.signers } }
-      #expect(model.signers.waiting.count == pages * 2 && model.signers.everybody == ["Tenant", "Landlord"])
+      #expect(model.signers.waiting.count == pages * 2 && model.signers.parties == ["Tenant", "Landlord"])
       Stress.note(
         name,
         "whose line is whose takes \(Stress.ms(Stress.milliseconds(first))), and 1,000 more questions "

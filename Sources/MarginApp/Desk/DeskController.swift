@@ -125,11 +125,11 @@ public final class DeskController: NSObject, DeskShowing {
     followDetails()
   }
 
-  /// What is written down in the settings is offered at once. A name there can also say whose lines are whose, and so
-  /// which of them are lit.
+  /// What is written down in the settings is offered at once. A name there and the signature in use also say whose
+  /// lines are whose, and so which of them are lit.
   private func followDetails() {
     withObservationTracking {
-      _ = model.person.details
+      _ = (model.person.details, model.person.signatures)
     } onChange: { [weak self] in
       DispatchQueue.main.async {
         MainActor.assumeIsolated {

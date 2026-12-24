@@ -490,18 +490,18 @@ public struct Words: Sendable {
     public var signatureIsMissing: @Sendable (_ count: Int) -> String
     /// - Parameters:
     ///   - hasBegun: The same person has signed another line before.
-    ///   - name: `Tenant`, if somebody else signs as well.
-    public var signAll: @Sendable (_ count: Int, _ hasDates: Bool, _ hasBegun: Bool, _ name: String?) -> String
+    ///   - names: `Tenant`, if somebody else signs as well.
+    public var signAll: @Sendable (_ count: Int, _ hasDates: Bool, _ hasBegun: Bool, _ names: [String]) -> String
     /// Several people sign, and nobody knows yet which line is the person's.
     public var sign: String
     public var signHere: @Sendable (_ names: [String]) -> String
     public var notAllNamed: String
+    /// Several lines for one party on a page, which nobody can tell apart.
+    public var linesFor: @Sendable (_ count: Int, _ party: String, _ hasBegun: Bool) -> String
     /// Under the button where it has no room for the name.
-    public var asSigner: @Sendable (_ name: String) -> String
+    public var asSigner: @Sendable (_ names: [String]) -> String
     /// Whose lines aren't signed, because somebody else has to.
     public var stayEmpty: @Sendable (_ names: [String]) -> String
-    /// A second one with the same role, who has no name.
-    public var anotherSigner: @Sendable (_ role: String) -> String
     public var leftToFill: @Sendable (_ count: Int) -> String
     public var nextHint: String
     /// The same, when there is only one.
@@ -759,8 +759,8 @@ public struct Words: Sendable {
     public var progress: @Sendable (_ progress: LookProgress) -> String
     /// Where the copy is signed and by whom, if others sign as well: `Pages 2 and 4`, `Tenant`.
     public var signedAs: @Sendable (_ pages: String, _ names: [String]) -> String
-    /// Who still has to sign.
-    public var notSigned: @Sendable (_ names: [String]) -> String
+    /// Who still has to sign, and how many more lines are empty for a party that has signed or that nobody knows.
+    public var notSigned: @Sendable (_ names: [String], _ more: [(party: String?, count: Int)]) -> String
     /// What is left to fill in is no reason not to.
     public var canStill: @Sendable (_ aim: LastLook.Aim, _ left: String) -> String
     /// The copy is there, and couldn't leave.

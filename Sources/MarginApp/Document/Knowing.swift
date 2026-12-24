@@ -55,7 +55,8 @@ extension DocumentModel {
     }
     facts.signing = blanks.filter { $0.kind == .signature || $0.date?.isPlain == true }.map { blank in
       PageFacts.SigningPlace(
-        blank: blank, isEmpty: facts.empty.contains(blank.id), isUnfilled: facts.unfilled.contains(blank.id))
+        blank: blank, signature: signature(on: blank.id, of: page, among: blanks)?.nameWritten,
+        isUnfilled: facts.unfilled.contains(blank.id))
     }
     for blank in blanks {
       // The first box of a question speaks for all of them.

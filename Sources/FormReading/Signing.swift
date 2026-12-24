@@ -496,7 +496,7 @@ extension BlankFinder {
   }
 
   /// The nearest words above a line.
-  func words(above candidate: Candidate) -> Phrase? {
+  private func words(above candidate: Candidate) -> Phrase? {
     let line = candidate.lines[0]
     return phraseBands.touching(CGRect(x: line.lo, y: line.y + 2, width: line.hi - line.lo, height: 80))
       .filter { $0.baseline > line.y + 4 }.min { $0.baseline < $1.baseline }
@@ -775,7 +775,7 @@ enum Signatory {
     "telefon", "number", "no", "nr", "numero", "nummer", "email", "mail", "age", "id", "title", "type",
   ]
 
-  static let roles = words(
+  private static let roles = words(
     """
     tenant landlord lessor lessee owner buyer seller purchaser vendor lender borrower employer employee contractor client
     customer supplier witness principal agent guest host caretaker member chair chairman chairwoman chairperson president
