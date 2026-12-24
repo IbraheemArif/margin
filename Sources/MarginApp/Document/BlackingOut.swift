@@ -44,8 +44,9 @@ extension DocumentModel {
       guard let self else { return }
       self.blackOut(
         parts.map { page, text, letters in
-          let words = self.texts.words(on: page)
+          let words = page.words(among: self.texts.words(on: page))
           let areas = text.areas(of: text.wholeWords(around: letters), except: page.blackAreas)
+            .map { WordRange.whole($0, in: words) }
           return (page.id, areas.map { .over($0, text: WordRange.text(under: $0, in: words)) })
         })
     }

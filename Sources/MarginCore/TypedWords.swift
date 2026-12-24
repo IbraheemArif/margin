@@ -30,7 +30,8 @@ extension Mark {
 
   var isTyped: Bool { typedText != nil }
 
-  fileprivate var typedWords: [FoundWord] {
+  /// Its words and where they stand on the page.
+  public var typedWords: [FoundWord] {
     switch kind {
     case .text(let note): note.words
     case .answer(let answer): answer.words
@@ -73,7 +74,7 @@ extension TextNote {
 
 extension Answer {
   fileprivate var words: [FoundWord] {
-    guard case .letters(let runs, let size, _) = place else { return [] }
+    guard case .letters(let runs, let size, let angle) = place else { return [] }
     var words: [FoundWord] = []
     var isOfSingles = false
     for run in runs {
@@ -85,7 +86,7 @@ extension Answer {
         let from = CTLineGetOffsetForStringIndex(line, letters.lowerBound, nil)
         let to = CTLineGetOffsetForStringIndex(line, letters.upperBound, nil)
         let area = CGRect(x: from, y: -size * 0.25, width: to - from, height: size * 1.2)
-          .applying(turn.aboutOrigin).offsetBy(
+          .applying(CGAffineTransform(rotationAngle: angle)).applying(turn.aboutOrigin).offsetBy(
             dx: run.origin.x, dy: run.origin.y)
         if isSingle, isOfSingles, let last = words.popLast() {
           words.append(FoundWord(last.text + word, in: last.area.union(area)))

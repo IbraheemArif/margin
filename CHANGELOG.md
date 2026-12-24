@@ -10,6 +10,7 @@ What you blacked out was always gone from its own place in the copy. But the sam
 
 - **A name made of everyday words**, such as *Grace Young* or *Wood, Mark*, wasn't taken for a name. It wasn't offered on the other pages, and the last look didn't stop to ask.
 - **Something you typed in margin. itself** wasn't known when you blacked it out, so nobody looked for it on the other pages.
+- **A drag over something you typed beside print** could cover too little: over a number in a row of boxes only the printed dashes between them, while the digits stayed readable. It showed on the page, but nothing pointed it out.
 - **A page you dragged out of the window** was only checked for what is black on that page, and not for what is black on the others.
 - ***Copy All Notes*** put the words under a highlight on the clipboard, also if you had blacked them out since.
 - **The name of the file** could say what is black in it, and nothing pointed that out.
@@ -21,6 +22,8 @@ What you blacked out was always gone from its own place in the copy. But the sam
 What is so now:
 
 - All of these are found, said and asked about, at every way out: sending, saving, printing, splitting, picked pages and dragging.
+- What you typed counts as words of its line. A drag over an answer covers all of it, with *Black out* and with *White out*, and so does a click.
+- A copy can be made if an answer or a signature was whited out. Before, the last look took it for lost and stopped every copy.
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.
 - If a page couldn't be read, the last look names it.
@@ -35,7 +38,7 @@ What is so now:
 
 ### Known problems in 0.9.1
 
-This version, and 0.9.0 as well, doesn't always tell you when something you blacked out can still be read somewhere else: in names made of everyday words, in what you typed in margin. itself, on a page you drag out of the window, in *Copy All Notes*, in the name of the file, and on a page that couldn't be read. It also keeps the words of your last watermark without encryption. All of it is repaired in 0.9.2, and what to do with copies you made before stands there.
+This version, and 0.9.0 as well, doesn't always tell you when something you blacked out can still be read somewhere else: in names made of everyday words, in what you typed in margin. itself, on a page you drag out of the window, in *Copy All Notes*, in the name of the file, and on a page that couldn't be read. A drag with *Black out* over something you typed beside print can cover too little. It also keeps the words of your last watermark without encryption. All of it is repaired in 0.9.2, and what to do with copies you made before stands there.
 
 ## [0.9.0] - 2026-12-20
 

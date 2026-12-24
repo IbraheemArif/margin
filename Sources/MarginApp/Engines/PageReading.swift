@@ -10,12 +10,15 @@ public struct PageWord: Equatable, Sendable {
   public var line: Int
   /// How it is printed, if that is known.
   public var style: PrintedStyle?
+  /// Somebody wrote it here, and it isn't in the file.
+  public var isTyped: Bool
 
-  public init(_ text: String, in area: CGRect, line: Int, style: PrintedStyle? = nil) {
+  public init(_ text: String, in area: CGRect, line: Int, style: PrintedStyle? = nil, isTyped: Bool = false) {
     self.text = text
     self.area = area
     self.line = line
     self.style = style
+    self.isTyped = isTyped
   }
 }
 

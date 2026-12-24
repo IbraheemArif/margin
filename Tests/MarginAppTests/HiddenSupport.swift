@@ -135,6 +135,25 @@ final class HiddenDesk {
 
   private var typed: Mark { .text(what.secret, at: CGPoint(x: 220, y: 716), on: page(0), size: 14) }
 
+  /// Words of 12 points, each where it is asked to begin.
+  static func pdf(printed: [(String, CGFloat, CGFloat)]) throws -> Data {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    let font = CTFontCreateWithName("Helvetica" as CFString, 12, nil)
+    context.beginPDFPage(nil)
+    for (word, x, y) in printed {
+      context.textPosition = CGPoint(x: x, y: y)
+      CTLineDraw(
+        CTLineCreateWithAttributedString(
+          NSAttributedString(string: word, attributes: [.init(kCTFontAttributeName as String): font])), context)
+    }
+    context.endPDFPage()
+    context.closePDF()
+    return data as Data
+  }
+
   /// Lines of 14 points from the top down.
   static func pdf(_ pages: [[String]]) throws -> Data {
     let data = NSMutableData()

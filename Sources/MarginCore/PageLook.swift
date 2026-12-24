@@ -291,7 +291,7 @@ struct PageLook {
   }
 
   /// Whether a signature or an answer is on the copy, in its colour and its place. True for all
-  /// other marks, and for what was covered by a black area afterwards.
+  /// other marks, and for what was covered afterwards, black or white.
   private func isSeen(_ mark: Mark) -> Bool {
     guard mark.isSignature || mark.answer != nil else { return true }
     let visible = isPictures ? CGRect(origin: .zero, size: size) : shown
@@ -300,8 +300,12 @@ struct PageLook {
     // Off the part of the page that others see.
     guard !area.isNull, !area.isEmpty else { return false }
     guard let alone = part(area, drawing: { mark.draw(in: $0) }) else { return false }
+    // White lies on what was there before it, and black on everything.
+    let white = page.marks.drop { $0.id != mark.id }.filter(\.isWhiteOut).map {
+      $0.frame.offsetBy(dx: -offset.x, dy: -offset.y)
+    }
     // Something drawn over it later may hide a part of it.
-    return seen.share(ofInkIn: alone, at: area.origin, except: black).map { $0 >= 0.5 } ?? true
+    return seen.share(ofInkIn: alone, at: area.origin, except: black + white).map { $0 >= 0.5 } ?? true
   }
 
   /// `area` of the copy, drawn from something else and with pixels in the same places.

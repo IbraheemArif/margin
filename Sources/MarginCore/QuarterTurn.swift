@@ -32,6 +32,9 @@ public struct QuarterTurn: Hashable, Sendable {
 
   /// The turn about the point (0, 0).
   var aboutOrigin: CGAffineTransform { transform(on: .zero) }
+
+  /// Where something that lies this way would be if it lay upright, for comparing it with others.
+  public func upright(_ area: CGRect) -> CGRect { area.applying((-self).aboutOrigin) }
 }
 
 extension QuarterTurn: Codable {

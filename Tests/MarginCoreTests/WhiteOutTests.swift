@@ -55,6 +55,31 @@ import Testing
     }
   }
 
+  @Test("An answer that was whited out isn't missed in the copy, and one written on the white is")
+  func overAnAnswer() throws {
+    func answer(_ text: String, at x: CGFloat) -> Mark {
+      Mark(
+        .answer(
+          Answer(
+            text, place: .letters([.init(text, at: CGPoint(x: x, y: 300))], size: 14, angle: 0),
+            area: CGRect(x: x, y: 295, width: 120, height: 20))))
+    }
+    var packet = try packet()
+    let id = packet.pages[0].id
+    try packet.add(answer("Nora Ellis", at: 100), to: id)
+    try packet.add(.whiteOut(CGRect(x: 95, y: 292, width: 130, height: 24), paper: .white), to: id)
+    func report(on copy: Data) throws -> CopyReport {
+      try LastLook.report(on: copy, for: .init(pages: packet.pages, hidden: Hidden(in: packet)))
+    }
+    let covered = try Export.data(for: packet.pages)
+    #expect(try report(on: covered).pages == 1)
+    #expect(PDFDocument(data: covered)?.string?.contains("Ellis") != true)
+    // Something else is written there now, and has to be in a copy.
+    try packet.add(answer("Olive Hart", at: 100), to: id)
+    #expect(try report(on: Export.data(for: packet.pages)).pages == 1)
+    #expect(throws: CopyMismatch.self) { try report(on: covered) }
+  }
+
   @Test("What is written on it later lies on it, and black lies on everything")
   func order() throws {
     var packet = try packet()

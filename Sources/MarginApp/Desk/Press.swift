@@ -305,8 +305,10 @@ private struct Under {
     case .note:
       (takesWord, startsHighlight) = (false, text?.wordToMark(at: place, except: page.blackAreas) != nil)
     case .blackOut:
-      let words = desk.coversWords(point) ? model.texts.words(on: page) : []
-      takesWord = WordRange.word(at: place, in: words, within: WordRange.near) != nil
+      takesWord =
+        desk.coversWords(point)
+        && (WordRange.word(at: place, in: model.texts.words(on: page), within: WordRange.near) != nil
+          || page.isTyped(at: place, within: WordRange.near))
       startsHighlight = false
     case nil, .text, .fill, .sign, .editText: (takesWord, startsHighlight) = (false, false)
     }
