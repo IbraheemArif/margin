@@ -24,6 +24,63 @@ extension WindowTests {
     return try #require(desk.model.copyToSend)
   }
 
+  /// The first page as somebody sees it who gets the copy, twice as large.
+  private func picture(of copy: Data) throws -> (pixels: [UInt8], width: Int, height: Int) {
+    let page = try #require(PDFDocument(data: copy)?.page(at: 0))
+    let size = page.bounds(for: .cropBox).size
+    let (width, height) = (Int((size.width * 2).rounded()), Int((size.height * 2).rounded()))
+    var pixels = [UInt8](repeating: 255, count: width * height)
+    let context = try #require(
+      CGContext(
+        data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+    context.setFillColor(gray: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+    context.scaleBy(x: 2, y: 2)
+    page.draw(with: .cropBox, to: context)
+    return (pixels, width, height)
+  }
+
+  /// Where the edges are cut, in points: at the top, at the foot, at both, at all of them.
+  @Test(
+    "A copy of a cropped page shows just what the whole one shows there, with the black in its place",
+    arguments: [(72, 0, 0, 0), (0, 0, 72, 0), (100, 0, 50, 0), (0, 40, 0, 0), (90, 30, 60, 50)])
+  func croppedCopyIsAPartOfTheWhole(_ top: Int, _ left: Int, _ foot: Int, _ right: Int) async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("b")
+      desk.hand.drag(from: desk.hand.onPage(0, 75, 675), to: desk.hand.onPage(0, 200, 675))
+      let area = try #require(desk.marks().first?.blackout?.area)
+      let whole = try picture(of: try lastLook(desk).data)
+      desk.model.closeSheet()
+      let size = desk.pages[0].size
+      desk.model.cropping = CropFrame(
+        page: desk.pages[0].id,
+        box: .box(
+          CGRect(
+            x: CGFloat(left), y: CGFloat(foot), width: size.width - CGFloat(left + right),
+            height: size.height - CGFloat(top + foot))))
+      desk.model.crop(isEverywhere: false)
+      let copy = try lastLook(desk).data
+      let part = try picture(of: copy)
+      #expect(part.width == whole.width - 2 * (left + right) && part.height == whole.height - 2 * (top + foot))
+      var (others, black) = (0, 0)
+      for y in 0..<part.height {
+        for x in 0..<part.width {
+          let there = whole.pixels[(y + 2 * top) * whole.width + x + 2 * left]
+          let here = part.pixels[y * part.width + x]
+          if abs(Int(there) - Int(here)) > 90 { others += 1 }
+          let point = CGPoint(x: Double(x) / 2 + Double(left), y: size.height - Double(y) / 2 - Double(top))
+          if area.insetBy(dx: 1, dy: 1).contains(point), here < 40 { black += 1 }
+        }
+      }
+      let all = Int((area.width - 2) * (area.height - 2) * 4)
+      #expect(others < part.width * part.height / 2_000, "\(others) points differ")
+      #expect(Double(black) > Double(all) * 0.97, "\(black) of \(all)")
+      let text = try #require(PDFDocument(data: copy)?.string)
+      #expect(!text.contains("5550104728") && !text.contains("Passport") && text.contains("Born"), "\(text)")
+    }
+  }
+
   @Test("What was blacked out, cropped away and shown again is still black, and not in the copy")
   func blackComesBackAfterACrop() async throws {
     try await Desk.work(.agreement) { desk in
