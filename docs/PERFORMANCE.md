@@ -276,6 +276,7 @@ Two things were slower together than each change by itself, and were put right: 
 - **Thousands of black areas that all say something else.** Everything that is black anywhere in a document is looked for in every part of a copy. With 15,000 different details, that takes 30 s of the 36 s for a copy of 20 pages. It can be stopped, and the window goes on meanwhile.
 - **With the small pages open** about one frame in sixteen takes 10 to 25 ms while the paper glides past at 900 points a frame, whenever another page comes into view.
 - **Covering thousands of places that are offered** at once holds the window: for 80 ms with 2,000 places, and for 0.2 s with 10,000.
+- **Memory after closing.** After 1,000 pages were worked through and 300 of them copied with something black on them, the process held 700 MB more than before the document was opened, although its window was gone. It gave them back while the next document was open. What holds them isn't known yet.
 - **Page numbers and a watermark** are worked out for all pages while they are chosen, on the main thread.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
