@@ -4,7 +4,7 @@ import Foundation
 ///
 /// *Young* covered in *Dear Ms. Young* is a part of *Grace M Young*, which was covered too. By itself it would be looked
 /// for by itself, and find *Young savers*. What was covered already says what a part of it is worth: there *Young* needs
-/// company. The end of a number and the street of an address are the same. It makes no difference who covered which of
+/// company. The street of an address is the same, and so is a number in other groups. The end of a number isn't. It makes no difference who covered which of
 /// them, on which page, or what came first.
 struct CoveredParts {
   /// The numbers of the words that are left out.
@@ -89,15 +89,22 @@ struct CoveredParts {
     for index in whole where !isLeftOut.contains(index) {
       let others = (pieces[letters[index]] ?? []).filter { $0 != index && !isLeftOut.contains($0) }
       // The same number in other groups, or the same day in another order. The first stays.
-      if others.contains(where: { letters[$0].count > letters[index].count || $0 < index }) { isLeftOut.insert(index) }
+      let isNothing = others.contains { other in
+        letters[other].count > letters[index].count
+          ? Self.isAll(of: words[index].text, saidBecauseOf: held[other]) : other < index
+      }
+      if isNothing { isLeftOut.insert(index) }
     }
-    // Its beginning or its end. In the order of the alphabet what goes on after it comes right behind it.
+    // Its beginning or its end, if that is found because of it. *4417* by itself isn't: somebody who covers the end of a
+    // card as well means it. In the order of the alphabet what goes on after it comes right behind it.
     for isEnd in [false, true] {
       let all = whole.filter { !isLeftOut.contains($0) }
         .map { (index: $0, letters: isEnd ? String(letters[$0].reversed()) : letters[$0]) }
         .sorted { ($0.letters, $0.index) < ($1.letters, $1.index) }
       for (one, next) in zip(all, all.dropFirst())
-      where next.letters.count > one.letters.count && next.letters.hasPrefix(one.letters) {
+      where next.letters.count > one.letters.count && next.letters.hasPrefix(one.letters)
+        && Self.isAll(of: words[one.index].text, saidBecauseOf: held[next.index])
+      {
         isLeftOut.insert(one.index)
       }
     }

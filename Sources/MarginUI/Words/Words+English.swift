@@ -241,8 +241,12 @@ extension Words {
     elsewhere: Elsewhere(
       onPage: { "The same is written on page \($0)." },
       inPlaces: { "The same is written in \($0) more places." },
-      wouldStay: { text in
-        "\(text.map { "“\($0.count > 60 ? $0.prefix(57) + "…" : $0)”" } ?? "It") would still be in the copy."
+      wouldStay: { texts in
+        let named = texts.prefix(2).map { "“\(shortened($0, to: texts.count == 1 ? 60 : 30))”" }
+        let what =
+          texts.count > 2
+          ? named.joined(separator: ", ") + " and \(texts.count - 2) more" : named.joined(separator: " and ")
+        return "\(what) would still be in the copy."
       },
       coverIt: "Cover it too",
       coverThem: "Cover them too"),
@@ -749,6 +753,13 @@ extension Words {
       question: "Question"))
 
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
+  /// What is too long loses its middle, as names of files do.
+  private static func shortened(_ text: String, to most: Int) -> String {
+    text.count > most
+      ? "\(text.prefix(most / 2).trimmingCharacters(in: .whitespaces))…\(text.suffix(most / 2 - 1).trimmingCharacters(in: .whitespaces))"
+      : text
+  }
+
   private static func list(_ pages: [Int], of name: String = "page") -> String {
     guard let first = pages.first, let last = pages.last else { return "" }
     if pages.count == 1 { return "\(name) \(first)" }

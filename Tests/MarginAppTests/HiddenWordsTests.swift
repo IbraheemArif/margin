@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import MarginUI
 import Testing
 
 @testable import MarginApp
@@ -106,7 +107,7 @@ extension HiddenTests {
     arguments: [
       ("GRACE M YOUNG", "Young", "Young savers get more"), ("Grace Young", "YOUNG, GRACE", "The Young Vic"),
       ("Grace Young", "Grace Anne Young", "Anne has paid"), ("Ignatius Holloway", "Holloway-Nakamura", "Ms Nakamura"),
-      ("0417552986", "2986", "ending 2986"), ("9 June 1994", "June 9, 1994", "in 1994"),
+      ("AB 123 456 789", "123 456 789", "AB 12"), ("9 June 1994", "June 9, 1994", "in 1994"),
       ("88 Juniper Court", "Juniper Court", "the juniper"), ("AB 123 456", "123456", "AB rules"),
     ])
   func partsSayNothingNew(_ whole: String, _ part: String, _ quiet: String) throws {
@@ -127,6 +128,37 @@ extension HiddenTests {
       var own = Hidden(in: packet, under: [try #require(packet.pages[index].marks.first).id])
       own.sort(Telling.wordsNow(in: own.texts))
       #expect(own.places(on: pages[1], among: words).isEmpty)
+    }
+  }
+
+  @Test("The offer says what it is about: up to two things by their names, the longest first, and how many more")
+  func offerNamesThings() async throws {
+    let page: [CoverDesk.Print] = [
+      ("GRACE M YOUNG", 72, 700), ("88 JUNIPER COURT APT 4B", 72, 684), ("MAPLEWOOD OH 43999", 72, 668),
+    ]
+    let desk = try CoverDesk(
+      CoverDesk.pdf([page, [("Young, Grace, of Maplewood, at 88 Juniper Court", 72, 700)]]))
+    try await desk.drag(from: CGPoint(x: 66, y: 705), to: CGPoint(x: 560, y: 672))
+    try await desk.until("the offer") { desk.model.isSaid(SameElsewhere.id) }
+    #expect(
+      desk.model.message?.detail == "“88 JUNIPER COURT”, “GRACE M YOUNG” and 1 more would still be in the copy.",
+      "\(desk.model.message?.detail ?? "")")
+    await desk.close()
+    let long = Words.current.elsewhere.wouldStay(["GB29 NWBK 6016 1331 9268 19, held at the branch", "Nora Ellis"])
+    #expect(long == "“GB29 NWBK 6016…at the branch” and “Nora Ellis” would still be in the copy.")
+  }
+
+  @Test("The end of a number that somebody covered by itself is told as well, whatever else is covered")
+  func endOfANumber() throws {
+    for texts in [["4417", "4000 1234 5678 4417"], ["Card 4000 1234 5678 4417", "4417"]] {
+      var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"]]), from: URL(filePath: "/x.pdf")))
+      for text in texts {
+        try packet.add(.blackout(CGRect(x: 50, y: 50, width: 90, height: 20), text: text), to: packet.pages[0].id)
+      }
+      let words = "Paid with the card that ends in 4417".split(separator: " ").enumerated().map {
+        FoundWord(String($1), in: CGRect(x: CGFloat($0) * 60, y: 300, width: 50, height: 12))
+      }
+      #expect(Hidden.now(in: packet).places(on: packet.pages[0].id, among: words).map(\.text) == ["4417"])
     }
   }
 
