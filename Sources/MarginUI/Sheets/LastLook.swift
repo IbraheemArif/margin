@@ -5,19 +5,29 @@ import SwiftUI
 public struct LookRow: Identifiable, Equatable, Sendable {
   public var label: String
   public var value: String
+  /// More about it, quietly under the value.
+  public var second: String?
   /// This isn't what the person asked for, or is still waiting for them.
   public var needsLook: Bool
 
   public var id: String { label }
 
-  public init(_ label: String, _ value: String, needsLook: Bool = false) {
+  public init(_ label: String, _ value: String, second: String? = nil, needsLook: Bool = false) {
     self.label = label
     self.value = value
+    self.second = second
     self.needsLook = needsLook
   }
 
   /// Something that takes a whole sentence to say, over all of the line.
   public static func sentence(_ text: String, needsLook: Bool) -> LookRow { LookRow(text, "", needsLook: needsLook) }
+
+  /// What VoiceOver says: *Signed, Page 2, as Tenant. Not signed: Landlord.*
+  var spoken: String {
+    let row = ([label, value].filter { !$0.isEmpty } + (needsLook ? [Words.current.look.needsLook] : []))
+      .joined(separator: ", ")
+    return second.map { "\(row). \($0)." } ?? row
+  }
 }
 
 /// The name of the copy, if the document is called something that is blacked out in it.
@@ -493,17 +503,23 @@ private struct LookLine: View {
   @Themed private var theme
 
   var body: some View {
-    Group { if row.value.isEmpty { sentence } else { pair } }
-      .padding(.vertical, 10)
-      .frame(minHeight: theme.line(38))
-      .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
-      .padding(.bottom, 1)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(
-        ([row.label, row.value].filter { !$0.isEmpty } + (row.needsLook ? [Words.current.look.needsLook] : []))
-          .joined(separator: ", ")
-      )
-      .accessibilityAddTraits(.isStaticText)
+    VStack(alignment: .trailing, spacing: 3) {
+      if row.value.isEmpty { sentence } else { pair }
+      if let second = row.second {
+        Text(second)
+          .font(theme.font(.second))
+          .foregroundStyle(theme.margin.soft.color)
+          .multilineTextAlignment(.trailing)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding(.vertical, 10)
+    .frame(minHeight: theme.line(38))
+    .overlay(alignment: .bottom) { theme.margin.hairline.color.frame(height: 1).offset(y: 1) }
+    .padding(.bottom, 1)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(row.spoken)
+    .accessibilityAddTraits(.isStaticText)
   }
 
   private var sentence: some View {

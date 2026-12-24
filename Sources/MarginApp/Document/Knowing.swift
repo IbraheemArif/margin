@@ -51,12 +51,16 @@ extension DocumentModel {
     var asked: Set<String> = []
     for blank in blanks where !blank.isOptional && facts.empty.contains(blank.id) {
       if let choice = blank.choice, answered.contains(choice.id) { continue }
-      facts.waiting.insert(blank.id)
+      facts.unfilled.insert(blank.id)
+    }
+    facts.signing = blanks.filter { $0.kind == .signature || $0.date?.isPlain == true }.map { blank in
+      PageFacts.SigningPlace(
+        blank: blank, isEmpty: facts.empty.contains(blank.id), isUnfilled: facts.unfilled.contains(blank.id))
     }
     for blank in blanks {
       // The first box of a question speaks for all of them.
       if let choice = blank.choice, !asked.insert(choice.id).inserted { continue }
-      if facts.waiting.contains(blank.id) { facts.waitingNotes += 1 }
+      if facts.unfilled.contains(blank.id) { facts.unfilledNotes += 1 }
     }
     guard facts.isMarked else { return }
     for answer in page.marks.compactMap(\.answer) {
@@ -105,6 +109,8 @@ extension DocumentModel {
   struct Offered {
     struct Key: Equatable {
       var blanks: Int
+      /// What decides whose lines are whose.
+      var signers: KeptSigners.Key
       var decided: Set<BlankPlace>
       var active: BlankPlace?
       var details: [DetailKind: [String]]
@@ -115,10 +121,11 @@ extension DocumentModel {
     /// What is proposed for each blank that waits, in the order of reading, and the same for each page.
     fileprivate(set) var proposals: [(place: BlankPlace, value: String)] = []
     fileprivate(set) var onPages: [Page.ID: [FormBlank.ID: String]] = [:]
-    /// The lines that wait for a signature, and the dates that belong to them.
-    fileprivate(set) var lines: [BlankPlace] = []
+    /// The dates that are written with the lines that are signed all at once.
     fileprivate(set) var dates: [(place: BlankPlace, value: String)] = []
-    /// The proposals without those dates.
+    /// How many dates wait that come with a signature, whoever's it is.
+    fileprivate(set) var datesWithLines = 0
+    /// The proposals without any of those.
     fileprivate(set) var fillable: [(place: BlankPlace, value: String)] = []
 
     /// What fits in the empty blanks of each page, as long as that page is as it is.
@@ -134,8 +141,8 @@ extension DocumentModel {
     let waiting: Set<FormBlank.ID>
     let look: Page.Look?
 
-    init(_ facts: PageFacts) {
-      (blanks, empty, waiting, look) = (facts.blanks, facts.empty, facts.waiting, facts.look)
+    init(_ facts: PageFacts, waiting: Set<FormBlank.ID>) {
+      (blanks, empty, self.waiting, look) = (facts.blanks, facts.empty, waiting, facts.look)
     }
   }
 
@@ -143,7 +150,7 @@ extension DocumentModel {
   ///   further on.
   func offered(skipping decided: Set<BlankPlace>) -> Offered {
     let key = Offered.Key(
-      blanks: known.blanksChange, decided: decided, active: activeBlank, details: person.every,
+      blanks: known.blanksChange, signers: signersKey, decided: decided, active: activeBlank, details: person.every,
       day: Calendar.current.dateComponents([.year, .month, .day], from: .now))
     if keptOffer.key == key { return keptOffer }
     var new = Offered()
@@ -159,19 +166,17 @@ extension DocumentModel {
         given[value.lowercased(), default: []].append((BlankPlace(page: page, blank: blank.id), blank))
       }
     }
+    let (withLines, own) = (datesWithLines, Set(signers.ownDates))
     for (page, facts) in pages {
       let values = fitting(on: page, facts, &new)
-      let hasLines = facts.blanks.contains { $0.kind == .signature && facts.waiting.contains($0.id) }
-      for blank in facts.blanks {
+      let waiting = waiting(on: page, facts)
+      for blank in facts.blanks where blank.kind != .signature {
         let place = BlankPlace(page: page, blank: blank.id)
-        let isWaiting = facts.waiting.contains(blank.id)
-        if blank.kind == .signature {
-          if isWaiting { new.lines.append(place) }
-          continue
-        }
+        let isWaiting = waiting.contains(blank.id)
+        if isWaiting, withLines.contains(place) { new.datesWithLines += 1 }
         // Any date that is asked for can be today's for the blank in hand.
         guard let value = place == activeBlank ? suggestion(for: blank, at: place) : values[blank.id] else { continue }
-        if hasLines, blank.date?.isPlain == true, facts.empty.contains(blank.id) { new.dates.append((place, value)) }
+        if facts.empty.contains(blank.id), own.contains(place) { new.dates.append((place, value)) }
         guard isWaiting, blank.kind != .tick, !decided.contains(place) else { continue }
         let key = value.lowercased()
         guard given[key]?.allSatisfy({ isAlike(blank, at: place, $0.blank, at: $0.place) }) != false else { continue }
@@ -180,15 +185,14 @@ extension DocumentModel {
         new.onPages[page, default: [:]][blank.id] = value
       }
     }
-    let dates = Set(new.dates.map(\.place))
-    new.fillable = new.proposals.filter { !dates.contains($0.place) }
+    new.fillable = new.proposals.filter { !withLines.contains($0.place) }
     keptOffer = new
     return new
   }
 
   /// The details that would fit in the blanks of a page, whichever of them is in hand.
   private func fitting(on page: Page.ID, _ facts: PageFacts, _ offered: inout Offered) -> [FormBlank.ID: String] {
-    let look = PageBlanks(facts)
+    let look = PageBlanks(facts, waiting: facts.unfilled)
     if let known = offered.fitting[page], known.look == look { return known.values }
     var values: [FormBlank.ID: String] = [:]
     for blank in facts.blanks where facts.empty.contains(blank.id) && blank.kind != .tick && blank.kind != .signature {
@@ -207,8 +211,9 @@ extension DocumentModel {
       guard activeBlank?.page != page else {
         return same(PageNotes(waitingFacts(on: page, facts, proposed), on: page), .waiting)
       }
-      guard facts.waitingNotes > 0 else { return nil }
-      let look = PageBlanks(facts)
+      guard facts.unfilledNotes > 0 else { return nil }
+      // A signature on another page can say that a line here is somebody else's.
+      let look = PageBlanks(facts, waiting: waiting(on: page, facts))
       if let kept = keptOffer.notes[page], kept.look == look, kept.proposed == proposed { return kept.notes }
       let notes = PageNotes(waitingFacts(on: page, facts, proposed), on: page)
       keptOffer.notes[page] = (look, proposed, notes)

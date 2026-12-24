@@ -70,6 +70,8 @@ extension DocumentModel {
 
   /// Goes on with text that is on the page.
   public func editText(_ id: Mark.ID) {
+    // Beginning again would end it first, and printed words that nobody has changed yet would be there again under it.
+    if typing?.target == .text, typing?.mark == id { return }
     guard let page = packet.page(with: id), let mark = page[id], mark.isText else { return }
     type(in: mark, on: page.id, isNew: false)
   }

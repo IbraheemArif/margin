@@ -44,11 +44,22 @@ struct PageFacts {
   /// Its blanks, with what the person said about them, and how the page looks that they are on.
   var blanks: [FormBlank] = []
   var look: Page.Look?
-  /// Those of them with nothing in them, and among those the ones that wait for the person.
+  /// Those of them with nothing in them, and among those the ones that somebody has to fill in. Which of these wait for
+  /// this person depends on who signed on other pages: see `DocumentModel.waiting(on:_:)`.
   var empty: Set<FormBlank.ID> = []
-  var waiting: Set<FormBlank.ID> = []
-  /// How many notes say so. The boxes of a question have one together.
-  var waitingNotes = 0
+  var unfilled: Set<FormBlank.ID> = []
+  /// How many notes that makes. The boxes of a question have one together.
+  var unfilledNotes = 0
+  /// The lines to sign and the places for a date, which say together with those of all other pages whose is whose.
+  var signing: [SigningPlace] = []
+  /// Somebody is named at one of the lines.
+  var namesSigners: Bool { signing.contains { $0.blank.signer != nil } }
+
+  struct SigningPlace: Equatable {
+    let blank: FormBlank
+    let isEmpty: Bool
+    let isUnfilled: Bool
+  }
   /// What is written in the others.
   var answers: [FormBlank.ID: String] = [:]
   /// There is something to fill in, or was before it was filled in.
@@ -101,8 +112,9 @@ final class KnownPages {
     var bare = 0
     var withBlanks = 0
     var asking = 0
-    var waiting = 0
-    var waitingNotes = 0
+    var unfilled = 0
+    var unfilledNotes = 0
+    var namingSigners = 0
     var blackouts = 0
     var withFound = 0
     var marked = 0
@@ -119,8 +131,9 @@ final class KnownPages {
       bare += one(facts.isBare)
       withBlanks += one(facts.hasBlanks)
       asking += one(facts.asks)
-      waiting += one(!facts.waiting.isEmpty)
-      waitingNotes += way * facts.waitingNotes
+      unfilled += one(!facts.unfilled.isEmpty)
+      unfilledNotes += way * facts.unfilledNotes
+      namingSigners += one(facts.namesSigners)
       blackouts += way * facts.blackouts
       withFound += one(facts.hasFound)
       marked += one(facts.isMarked)
@@ -134,7 +147,9 @@ final class KnownPages {
 
   /// What the views ask. It changes far less often than the numbers, and only then are they made again.
   struct Signs: Equatable {
-    var isWaiting = false
+    /// Something is to be filled in, by whomever.
+    var isUnfilled = false
+    var namesSigners = false
     var hasBlanks = false
     var hasFound = false
     var hasRemarks = false
@@ -143,7 +158,8 @@ final class KnownPages {
     var isMarked = false
 
     fileprivate init(_ totals: Totals) {
-      isWaiting = totals.waiting > 0
+      isUnfilled = totals.unfilled > 0
+      namesSigners = totals.namingSigners > 0
       hasBlanks = totals.withBlanks > 0
       hasFound = totals.withFound > 0
       hasRemarks = totals.withRemark > 0
@@ -187,6 +203,9 @@ final class KnownPages {
   private(set) var totals = Totals()
   /// Goes up when something about blanks is different anywhere.
   private(set) var blanksChange = 0
+  /// Goes up when something about a line to sign or a date is different, or the pages are. A letter that is typed anywhere
+  /// else is no reason to ask again whose line is whose.
+  private(set) var signingChange = 0
   /// Goes up when a page or a bookmark has come, gone or moved.
   private(set) var contentsChange = 0
   /// Goes up when a note says something else, has come or gone, or stands beside another page.
@@ -212,7 +231,7 @@ final class KnownPages {
     _ changed: some Sequence<Page.ID>, isOther: Bool, place: (Page.ID) -> Int?, _ look: (Page.ID) -> PageFacts?
   ) {
     var totals = totals
-    var (blanksAre, contentsAre, notesAre) = (isOther, isOther, isOther)
+    var (blanksAre, contentsAre, notesAre, signingIs) = (isOther, isOther, isOther, isOther)
     if isOther { (orderedBlanks, orderedNotes) = (nil, nil) }
     for page in changed {
       looks += 1
@@ -225,6 +244,7 @@ final class KnownPages {
         blanksAre = true
         if old?.blanks.isEmpty != new?.blanks.isEmpty { orderedBlanks = nil }
       }
+      if old?.signing ?? [] != new?.signing ?? [] { signingIs = true }
       if old?.hasBookmark ?? false != new?.hasBookmark ?? false { contentsAre = true }
       for kind in Notes.Kind.allCases {
         let (before, now) = (old.flatMap(kind.notes), new.flatMap(kind.notes))
@@ -239,6 +259,7 @@ final class KnownPages {
       }
     }
     if blanksAre { blanksChange += 1 }
+    if signingIs { signingChange += 1 }
     if contentsAre { contentsChange += 1 }
     if notesAre { notesChange += 1 }
     if self.totals != totals { self.totals = totals }
@@ -249,7 +270,11 @@ final class KnownPages {
   func contentsAreOther() { contentsChange += 1 }
 
   /// Nothing of it is true any more, because another document takes the place of this one.
-  func forget() { (facts, totals, orderedNotes, orderedBlanks) = ([:], Totals(), nil, nil) }
+  func forget() {
+    (facts, totals, orderedNotes, orderedBlanks) = ([:], Totals(), nil, nil)
+    blanksChange += 1
+    signingChange += 1
+  }
 
   // MARK: In order
 
@@ -300,7 +325,7 @@ extension [PageNotes] {
 extension PageFacts {
   fileprivate static func areAlikeInBlanks(_ old: PageFacts?, _ new: PageFacts?) -> Bool {
     let (old, new) = (old ?? PageFacts(), new ?? PageFacts())
-    return old.empty == new.empty && old.waiting == new.waiting && old.answers == new.answers
+    return old.empty == new.empty && old.unfilled == new.unfilled && old.answers == new.answers
       && old.hasBlanks == new.hasBlanks && old.look == new.look && old.blanks == new.blanks
   }
 

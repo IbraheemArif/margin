@@ -339,17 +339,62 @@ struct AutosaveTests {
     #expect(try await store.text(on: file) == "mine")
   }
 
-  @Test func neverMakesTheCallerWait() async throws {
-    let store = try await store(delay: .milliseconds(1), saves: Heard(), slow: 100_000)
-    let work = try await store.begin(opened(folder.pdf("one")), as: Work.self)
-    let large = Work(text: String(repeating: "x", count: 5_000_000))
-    var slowest = Duration.zero
-    for _ in 0..<300 {
-      slowest = max(slowest, ContinuousClock().measure { work.update(large) })
-      try await Task.sleep(for: .milliseconds(1))
+  /// Knows how often it was written down.
+  private struct Counted: Codable, Sendable {
+    static let times = Guarded(0)
+    var number = 0
+
+    init(_ number: Int) { self.number = number }
+
+    enum Key: CodingKey { case number }
+    init(from decoder: any Decoder) throws {
+      number = try decoder.container(keyedBy: Key.self).decode(Int.self, forKey: .number)
     }
-    // One frame on a 120 Hz screen is 8 ms. A single save here takes over 100.
-    #expect(slowest < .milliseconds(8), "\(slowest)")
+    func encode(to encoder: any Encoder) throws {
+      Self.times.use { $0 += 1 }
+      var container = encoder.container(keyedBy: Key.self)
+      try container.encode(number, forKey: .number)
+    }
+  }
+
+  /// A save is held fast in the middle, and the changes go on. If they waited for it, they would never come back, and if
+  /// they did any of its work, the state would have been written down more than once by then. No clock is needed for
+  /// either, which would be about how busy the Mac is.
+  @Test func neverMakesTheCallerWait() async throws {
+    enum Save { case held, free, freedBecauseNothingWentOn }
+    let state = Guarded(Save.held)
+    let mayGoOn = DispatchSemaphore(value: 0)
+    let (saves, begins) = AsyncStream.makeStream(of: Void.self)
+    let store = try await PrivateStore.manual(folder, keys) {
+      $0.saveDelay = .milliseconds(1)
+      $0.step = { kind, step in
+        guard kind == .document, step == .created, state.use({ $0 }) == .held else { return }
+        begins.yield()
+        mayGoOn.wait()
+      }
+    }
+    func free(_ how: Save) {
+      let wasHeld = state.use { state in
+        defer { if state == .held { state = how } }
+        return state == .held
+      }
+      if wasHeld { mayGoOn.signal() }
+    }
+    let file = try folder.pdf("one")
+    let work = try await store.begin(opened(file), as: Counted.self)
+    let before = Counted.times.use { $0 }
+    work.update(Counted(0))
+    var save = saves.makeAsyncIterator()
+    await save.next()
+    // So that a fault is a failure, and not a run that stands still.
+    DispatchQueue.global().asyncAfter(deadline: .now() + 60) { free(.freedBecauseNothingWentOn) }
+    for number in 1...300 { work.update(Counted(number)) }
+    #expect(state.use { $0 } == .held, "the changes waited for the save")
+    #expect(Counted.times.use { $0 } == before + 1, "a change was written down by whoever made it")
+    free(.free)
     try await work.close()
+    let again = try await store.resume(work.document, in: opened(file), as: Counted.self)
+    #expect(again.restored?.number == 300, "and the last of them is kept")
+    try await again.close()
   }
 }

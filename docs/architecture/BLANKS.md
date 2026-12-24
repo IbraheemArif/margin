@@ -25,6 +25,12 @@ Where many forms print a label in the corner of a wide cell and nothing else, th
 
 Someone who clicks where nothing was found means that there is a blank, and gets one.
 
+## Who signs
+
+`BlankFinder.signers(at:)` reads who is named at each line to sign: in its label, under it, at the start of its row or in a heading over it. `Signatory.whoSigns` takes the role and the name out of those words, and `SignerRole` and `SignerName` say of two of them whether they are the same, different or unclear.
+
+`Signers` in the app puts the lines of the whole document together with the signatures on them and says whose is whose. Whatever is unclear is never signed along. The words are in `SignerWords.swift`: a missing one means that a line is unclear, and never that it is signed for somebody else.
+
 ## Changing a rule
 
 A wrong answer is only understood by what led to it. `FormReader.reasons(on:)` gives everything that was considered on a page with the reasons for and against it, and `FormReader.boxes(on:)` the closed shapes. Both are there for whoever writes the rules, and the app doesn't use them.

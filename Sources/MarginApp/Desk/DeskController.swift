@@ -125,7 +125,8 @@ public final class DeskController: NSObject, DeskShowing {
     followDetails()
   }
 
-  /// What is written down in the settings is offered at once.
+  /// What is written down in the settings is offered at once. A name there can also say whose lines are whose, and so
+  /// which of them are lit.
   private func followDetails() {
     withObservationTracking {
       _ = model.person.details
@@ -133,7 +134,7 @@ public final class DeskController: NSObject, DeskShowing {
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
           self?.followDetails()
-          self?.updateMargin()
+          self?.handChanged()
         }
       }
     }
@@ -364,6 +365,7 @@ public final class DeskController: NSObject, DeskShowing {
         isPointed || (blank.kind == .signature ? tool == .sign : tool == .fill) || model.takesCarried(blank)
       else { return nil }
       if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
+      if !isPointed, !model.takesCarried(blank), model.isSomebodyElses(blank, at: place) { return nil }
       return .init(blank: blank, state: isPointed ? .pointed : .waiting)
     }
   }

@@ -22,6 +22,9 @@ extension DocumentModel {
       // It has heard of the pages already, and reading them all can take a while.
       desk?.handChanged()
     }
+    // Until they are read nobody can say that there are no blanks, nor sign everything at once: somebody else may sign
+    // on one of them.
+    if tool == .fill || !signers.waiting.isEmpty { desk?.handChanged() }
     let isAsked = blanksAreAsked
     let before = reading
     if isAsked { sayIfLookingTakesLong() }
@@ -188,7 +191,7 @@ extension DocumentModel {
   /// of its boxes waits.
   func waits(_ blank: FormBlank, at place: BlankPlace) -> Bool {
     guard !blank.isOptional, isEmpty(blank, at: place) else { return false }
-    return blank.choice.map { !isAnswered($0, on: place.page) } ?? true
+    return blank.choice.map { !isAnswered($0, on: place.page) } ?? !isSomebodyElses(blank, at: place)
   }
 
   // MARK: Going from one to the next
@@ -440,8 +443,8 @@ extension DocumentModel {
     return !isRow
   }
 
-  /// What going through stops at: every blank that something is proposed for. The dates beside the lines to sign
-  /// belong to *Sign and date*.
+  /// What going through stops at: every blank that something is proposed for. The dates beside lines that aren't signed
+  /// yet come with the signature.
   var fillable: [(place: BlankPlace, value: String)] { fillable(skipping: goingThrough?.decided ?? []) }
 
   private func fillable(skipping decided: Set<BlankPlace>) -> [(place: BlankPlace, value: String)] {
@@ -554,22 +557,17 @@ extension DocumentModel {
     var offers: [MarginHead.Offer] = []
     let known = fillable.count
     if known > 0 { offers.append(MarginHead.Offer(id: .fillIn, title: words.goThrough(known))) }
-    let (lines, dates) = (linesToSign.count, datesToSign.count)
-    if lines > 0 {
-      let isQuiet = waitingCount > lines + dates
-      offers.append(MarginHead.Offer(id: .sign, title: words.signAll(lines, dates > 0), isQuiet: isQuiet))
-    }
+    if let sign = offerToSign(words) { offers.append(sign) }
     return offers
   }
 
   /// The reason for what is offered first, which stands right over it. Nil if it says nothing that isn't known already.
   func whyNext(_ offer: MarginHead.Offer.ID?, _ left: Int) -> String? {
     let words = Words.current.margin
-    let lines = linesToSign.count
     return switch offer {
     case .fillIn: words.detailsFit(fillable.count, left)
     case .useTheRest, .stop: words.goingThroughHint
-    case .sign where lines == left: words.signatureIsMissing(lines)
+    case .sign: whySign(left, words)
     default: nil
     }
   }

@@ -84,6 +84,7 @@ public final class DocumentModel {
   @ObservationIgnored let known = KnownPages()
   /// What was made of that last, for as long as it stays the same.
   @ObservationIgnored var keptOffer = Offered()
+  @ObservationIgnored var keptSigners: KeptSigners?
   @ObservationIgnored var looseNotes: [LooseNotes: PageNotes] = [:]
   @ObservationIgnored var keptContents: (change: Int, lines: [ContentsLine])?
   @ObservationIgnored var keptWidth: CGFloat?

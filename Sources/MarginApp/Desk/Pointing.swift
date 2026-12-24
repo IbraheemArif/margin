@@ -36,6 +36,13 @@ extension DeskController {
     // A press that a view over the desk had no use for is passed on, and may end up here. It was
     // never meant for the page.
     guard isMeant(event) else { return }
+    // macOS gives all presses of a double or triple click to the view that had the first one. If that one has opened a
+    // text, the others are about its letters.
+    if event.clickCount > 1, model.typing?.target == .text,
+      typing.holds(view.convert(event.locationInWindow, from: nil))
+    {
+      return pressLetters(event)
+    }
     let point = takeHold(event)
     let press = point.map { self.press(at: $0, clicks: event.clickCount) }
     // The second press of a double click that does nothing leaves the keys in the text that the first one

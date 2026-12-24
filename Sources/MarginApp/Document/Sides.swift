@@ -74,7 +74,12 @@ extension DocumentModel {
 
   /// Something waits in a blank, or the blank in hand does. Until everything that is done at once has been seen, nothing
   /// is over either.
-  private var hasSomethingToFill: Bool { activeBlank != nil || isWalking || known.signs.isWaiting }
+  private var hasSomethingToFill: Bool {
+    if activeBlank != nil || isWalking { return true }
+    guard known.signs.isUnfilled else { return false }
+    // Where nobody is named at a line, everything is the person's. Otherwise it has to be asked with every blank.
+    return !known.signs.namesSigners || waitingCount > 0
+  }
 
   /// - Parameter hasRoom: The margin lies beside the paper, and takes nothing from it that is wanted now.
   func followMargin(hasRoom: Bool) {

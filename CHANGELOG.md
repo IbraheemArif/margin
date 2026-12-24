@@ -4,6 +4,11 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**Your own lines**
+
+- **Nobody signs for somebody else any more.** On a paper that several people sign, *Sign and date all* signed the lines of the others too. Now you click the line that is yours, and from then on only your other lines are offered: *Sign and date the other 2 as Tenant*. The lines of the landlord and the witness stay empty, don't count as something left, and the last look says so. If your name in *Yours* is printed at a line, your lines are offered from the beginning.
+- Today's date is only written beside your own signatures, and only where it is clear which line it belongs to.
+
 **Long documents stay quick**
 
 - Moving something, typing and scrolling are far quicker in documents with thousands of pages. The margin and the toolbar only look at the page you change.
@@ -15,6 +20,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Put right**
 
+- With *Edit text*, a double click on printed words takes the word and a triple click takes the line, and what you type takes its place. Before, it could end up on top of the old words.
 - **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.

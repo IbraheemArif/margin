@@ -1,5 +1,6 @@
 import AppKit
 import DeskKit
+import FormReading
 import Foundation
 import MarginCore
 import MarginUI
@@ -500,6 +501,64 @@ extension WindowTests {
 }
 
 extension WindowTests {
+  @Test(
+    "A tenant and a landlord who sign on each page of a long document", .enabled(if: Stress.isAsked),
+    arguments: Stress.pages ?? (Stress.isFull ? [1_000, 5_000] : [240]))
+  func stressSigners(pages: Int) async throws {
+    let file = Stress.file("Text \(pages).pdf") { StrangeFiles.text(pages) }
+    try await Desk.onRunLoop {
+      let name = "\(pages.formatted()) pages that two people sign"
+      let hand = Hand(engines: .samples(hasSignature: true))
+      defer { hand.close() }
+      guard hand.tryOpen(file) == nil else { return Stress.note(name, "it didn't open") }
+      let model = hand.model
+      #expect(hand.wait(600) { model.lookedThrough.isEmpty })
+      let desk = model.desk
+      model.desk = nil
+      model.blanksAreAsked = true
+      for page in model.packet.pages {
+        model.blanks[page.id] = ["Tenant", "Landlord"].enumerated().map { place, role in
+          var line = FormBlank(
+            id: role, kind: .signature, area: CGRect(x: 72 + 250 * CGFloat(place), y: 60, width: 200, height: 24),
+            name: role)
+          line.signer = Blank.Signer(role: role)
+          return line
+        }
+      }
+      let clock = ContinuousClock()
+      let first = clock.measure { _ = model.signers }
+      let again = clock.measure { for _ in 0..<1_000 { _ = model.signers } }
+      #expect(model.signers.waiting.count == pages * 2 && model.signers.everybody == ["Tenant", "Landlord"])
+      Stress.note(
+        name,
+        "whose line is whose takes \(Stress.ms(Stress.milliseconds(first))), and 1,000 more questions "
+          + "\(Stress.ms(Stress.milliseconds(again)))")
+      model.desk = desk
+      model.desk?.handChanged()
+      hand.settle(1)
+      // Before the first signature, with it, after it is taken back, and something that has nothing to do with it.
+      let id = model.packet.pages[0].id
+      let steps: [(String, () -> Void)] = [
+        ("the first signature", { model.sign(.blank(BlankPlace(page: id, blank: "Tenant"))) }),
+        ("taking it back", { model.undo() }),
+        ("a box on the page", { model.add(.box(CGRect(x: 100, y: 300, width: 80, height: 40)), to: id) }),
+        ("a text begins", { model.beginText(at: CGPoint(x: 100, y: 500), on: model.packet.pages[0]) }),
+        ("a letter in it", { model.type("T") }), ("another one", { model.type("Th") }),
+        ("the end of it", { model.endTyping() }),
+        (
+          "moving everything",
+          { model.move(model.packet.pages[0].marks.map(\.id), by: CGSize(width: 5, height: 5), during: .init()) }
+        ),
+      ]
+      let clockAfter = clock.measure {
+        model.keptSigners = nil; _ = model.signers
+      }
+      Stress.note(name, "asked again from the beginning \(Stress.ms(Stress.milliseconds(clockAfter)))")
+      let times = steps.map { what, step in "\(what) \(Stress.ms(Stress.step(hand, step)))" }
+      Stress.note(name, "holds the main thread for: " + times.joined(separator: ", "))
+    }
+  }
+
   @Test("The most a copy with something blacked out may have, and one page more", .enabled(if: Stress.isAsked))
   func stressBlackoutLimit() async throws {
     let pages = Stress.isFull ? Limits.blackoutPages : 12

@@ -1,5 +1,6 @@
 import AppKit
 import DeskKit
+import FormReading
 import Foundation
 import MarginCore
 import MarginUI
@@ -18,8 +19,70 @@ struct FreshCount {
   private var pages: [Page] { model.packet.pages }
   private var marks: [Mark] { pages.flatMap(\.marks) }
 
-  private func waits(_ page: Page) -> [FormBlank] {
-    model.blanks(on: page).filter { model.waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
+  /// What somebody has to fill in, whoever that is.
+  private func unfilled(_ page: Page) -> [FormBlank] {
+    model.blanks(on: page).filter { blank in
+      !blank.isOptional && model.isEmpty(blank, at: BlankPlace(page: page.id, blank: blank.id))
+        && blank.choice.map { !model.isAnswered($0, on: page.id) } ?? true
+    }
+  }
+
+  /// Whose line is whose, from the pages as they are now.
+  private var signers: Signers {
+    var lines: [Signers.Line] = []
+    var dates: [Signers.DateLine] = []
+    for page in pages {
+      for blank in model.blanks(on: page) {
+        let place = BlankPlace(page: page.id, blank: blank.id)
+        let isSigned = blank.kind == .signature && model.signature(on: place) != nil
+        if blank.kind == .signature, !blank.isOptional || isSigned || blank.signer?.role != nil {
+          lines.append(
+            Signers.Line(
+              place: place, signer: blank.signer, area: blank.area, isSigned: isSigned, isOptional: blank.isOptional))
+        } else if blank.kind != .signature, blank.date?.isPlain == true {
+          dates.append(Signers.DateLine(place: place, area: blank.area))
+        }
+      }
+    }
+    return Signers(
+      lines, dates: dates, names: model.person.values(for: .name),
+      isWhole: model.lookedThrough.isEmpty && model.unreadForms.isEmpty)
+  }
+
+  /// Whose line is whose is asked for all over the window, and each of those has to have the answer of now.
+  private func compareSigners(_ signers: Signers, _ what: String) {
+    #expect(model.linesToSign == signers.own, "\(what)")
+    #expect(model.signers.others == signers.others && model.signers.waiting == signers.waiting, "\(what)")
+    #expect(model.signers.name == signers.name && model.signers.asksWhose == signers.asksWhose, "\(what)")
+    let dates = signers.ownDates.filter { place in
+      model.blank(at: place).map { model.isEmpty($0, at: place) && model.suggestion(for: $0, at: place) != nil } == true
+    }
+    #expect(model.datesToSign.map(\.place) == dates, "\(what)")
+    let notToPropose = signers.datesOfWaiting.union(signers.ownDates)
+    #expect(
+      model.fillable.map(\.place) == proposals(signers).map(\.place).filter { !notToPropose.contains($0) }, "\(what)")
+    // One note for each question, and none for somebody else's line unless it is in hand.
+    var asked: Set<String> = []
+    let waiting = pages.flatMap { page in
+      unfilled(page).filter { blank in
+        !signers.others.contains(BlankPlace(page: page.id, blank: blank.id))
+          && (blank.choice.map { asked.insert("\(page.id) \($0.id)").inserted } ?? true)
+      }.map { BlankPlace(page: page.id, blank: $0.id) }
+    }
+    #expect(model.waitingCount(on: Set(pages.map(\.id))) == waiting.count, "\(what)")
+    if model.activeBlank == nil {
+      #expect(model.waitingCount == waiting.count, "\(what)")
+      let noted = model.noteFacts.compactMap { if case .blank(let place) = $0.target { place } else { nil } }
+      #expect(noted == waiting, "\(what)")
+    }
+    let isOffered = model.headOffers.contains { $0.id == .sign }
+    #expect(model.goingThrough != nil || isOffered == !signers.waiting.isEmpty, "\(what)")
+    guard let desk = model.desk as? DeskController else { return }
+    #expect(desk.margin.head == model.head, "\(what)")
+    for page in pages where model.tool == .sign && model.pointedNote == nil && model.carried == nil {
+      let lit = Set(desk.litBlanks(on: page.id).map { BlankPlace(page: page.id, blank: $0.blank.id) })
+      #expect(lit.subtracting(model.activeBlank.map { [$0] } ?? []).isDisjoint(with: signers.others), "\(what)")
+    }
   }
 
   private var totals: KnownPages.Totals {
@@ -31,10 +94,11 @@ struct FreshCount {
       model.blankChanges.added[page.id]?.isEmpty == false || model.blanks(on: page).contains { !$0.isOptional }
     }
     totals.asking = pages.count { model.blanks(on: $0).contains { !$0.isOptional } }
-    totals.waiting = pages.count { !waits($0).isEmpty }
-    totals.waitingNotes = pages.reduce(0) { count, page in
+    totals.unfilled = pages.count { !unfilled($0).isEmpty }
+    totals.namingSigners = pages.count { model.blanks(on: $0).contains { $0.signer != nil } }
+    totals.unfilledNotes = pages.reduce(0) { count, page in
       var asked: Set<String> = []
-      let waiting = Set(waits(page).map(\.id))
+      let waiting = Set(unfilled(page).map(\.id))
       return count
         + model.blanks(on: page).count { blank in
           (blank.choice.map { asked.insert($0.id).inserted } ?? true) && waiting.contains(blank.id)
@@ -52,8 +116,8 @@ struct FreshCount {
   }
 
   /// Every note, as it is made from the beginning: what waits, what is black, what was written, and what others wrote.
-  private var notes: [NoteFact] {
-    let proposed = Dictionary(proposals.map { ($0.place, $0.value) }, uniquingKeysWith: { a, _ in a })
+  private func notes(_ signers: Signers) -> [NoteFact] {
+    let proposed = Dictionary(proposals(signers).map { ($0.place, $0.value) }, uniquingKeysWith: { a, _ in a })
     let waiting = pages.flatMap { page -> [NoteFact] in
       let facts = model.facts(of: page)
       let here = facts.blanks.map { ($0.id, proposed[BlankPlace(page: page.id, blank: $0.id)]) }
@@ -64,7 +128,7 @@ struct FreshCount {
   }
 
   /// A value is proposed once, unless two blanks ask for the same.
-  private var proposals: [(place: BlankPlace, value: String)] {
+  private func proposals(_ signers: Signers) -> [(place: BlankPlace, value: String)] {
     let all = pages.flatMap { page in model.blanks(on: page).map { (BlankPlace(page: page.id, blank: $0.id), $0) } }
       .filter { $0.1.kind != .tick && $0.1.kind != .signature }
     var given: [String: [(BlankPlace, FormBlank)]] = [:]
@@ -74,7 +138,9 @@ struct FreshCount {
       }
     }
     var found: [(place: BlankPlace, value: String)] = []
-    for (place, blank) in all where model.waits(blank, at: place) {
+    let waiting = Set(pages.flatMap { page in unfilled(page).map { BlankPlace(page: page.id, blank: $0.id) } })
+      .subtracting(signers.others)
+    for (place, blank) in all where waiting.contains(place) {
       guard let value = model.suggestion(for: blank, at: place),
         given[value.lowercased()]?.allSatisfy({ model.isAlike(blank, at: place, $0.1, at: $0.0) }) != false
       else { continue }
@@ -101,9 +167,12 @@ struct FreshCount {
 
   func compare(_ what: String) {
     let known = model.known
+    let signers = signers
+    let (notes, proposals) = (notes(signers), proposals(signers))
+    compareSigners(signers, what)
     #expect(known.totals == totals, "\(what)")
     let signs = known.signs
-    #expect(signs.isWaiting == (totals.waiting > 0) && signs.hasBlanks == (totals.withBlanks > 0), "\(what)")
+    #expect(signs.isUnfilled == (totals.unfilled > 0) && signs.hasBlanks == (totals.withBlanks > 0), "\(what)")
     #expect(signs.hasFound == (totals.withFound > 0) && signs.isMarked == (totals.marked > 0), "\(what)")
     #expect(signs.hasRemarks == (totals.withRemark > 0) && signs.hasComments == (totals.commented > 0), "\(what)")
     #expect(model.noteFacts == notes, "\(what)")
@@ -114,14 +183,6 @@ struct FreshCount {
     }
     #expect(
       model.allBlanks.map(\.place) == blanks.map(\.0) && model.allBlanks.map(\.blank) == blanks.map(\.1), "\(what)")
-    let lines = blanks.filter { $0.1.kind == .signature && model.waits($0.1, at: $0.0) }.map(\.0)
-    #expect(model.linesToSign == lines, "\(what)")
-    let signed = Set(lines.map(\.page))
-    let dates = blanks.filter { place, blank in
-      signed.contains(place.page) && blank.date?.isPlain == true && model.isEmpty(blank, at: place)
-        && model.suggestion(for: blank, at: place) != nil
-    }
-    #expect(model.datesToSign.map(\.place) == dates.map(\.0), "\(what)")
     #expect(model.faces == pages.map(PageFace.init), "\(what)")
     #expect(model.stayingFaces == model.packet.heldPages.map(PageFace.init), "\(what)")
     // Everything that is held back, each of it once.
@@ -322,6 +383,113 @@ extension WindowTests {
         if Int.random(in: 0..<4, using: &random) == 0 { gesture = Bool.random(using: &random) ? .init() : nil }
         guard Int.random(in: 0..<5, using: &random) == 0 else { continue }
         let steps = Int.random(in: 1...5, using: &random)
+        for way in [true, false] {
+          for _ in 0..<steps {
+            if way { model.undo() } else { model.redo() }
+            count.compare("\(seed), \(step): \(way ? "undone" : "done again")")
+          }
+        }
+      }
+      while model.packet.canUndo {
+        model.undo()
+        count.compare("\(seed), at the end")
+      }
+    }
+  }
+
+  /// Lines for some of several people on a page, each with a date beside it.
+  private static func putLines(on page: Page.ID, _ model: DocumentModel, _ random: inout SeededNumbers) {
+    let people = [
+      nil, Blank.Signer(role: "Tenant"), Blank.Signer(role: "Tenant"), Blank.Signer(role: "Landlord"),
+      Blank.Signer(role: "Tenant", name: "Nora Ellis"), Blank.Signer(role: "Landlord", name: "Olive Penn"),
+      Blank.Signer(role: "Tenant 1"), Blank.Signer(role: "Tenant 2"), Blank.Signer(),
+    ]
+    model.blanks[page] = (0..<Int.random(in: 0...3, using: &random)).flatMap { row -> [FormBlank] in
+      let y = 500 - CGFloat(row) * 120
+      var line = FormBlank(
+        id: "line \(row)", kind: .signature, area: CGRect(x: 60, y: y, width: 220, height: 26), name: "Signature")
+      line.signer = people[Int.random(in: 0..<people.count, using: &random)]
+      var date = FormBlank(
+        id: "date \(row)", kind: .line, area: CGRect(x: 340, y: y, width: 150, height: 22), name: "Date")
+      date.date = DateAsked(label: "Date", printed: "")
+      return [line, date]
+    }
+  }
+
+  /// Something about signing, or about which pages there are and what is known of them.
+  private static func signSomething(_ desk: Desk, _ random: inout SeededNumbers) -> String {
+    let model = desk.model
+    let lines = model.allBlanks.filter { $0.blank.kind == .signature }.map(\.place)
+    let pages = desk.pages.map(\.id)
+    guard let page = pages.randomElement(using: &random) else { return "nothing" }
+    switch Int.random(in: 0...12, using: &random) {
+    case 0, 1, 2:
+      guard let line = lines.randomElement(using: &random) else { return "nothing to sign" }
+      model.sign(.blank(line))
+      return "a line is signed"
+    case 3, 4:
+      model.take(.sign)
+      model.hurry()
+      return "all at once"
+    case 5:
+      let names = desk.pages.flatMap { $0.marks.filter(\.isSignature).map(\.id) }
+      guard let name = names.randomElement(using: &random) else { return "nothing signed" }
+      model.delete([name])
+      return "a signature is taken away"
+    case 6:
+      let names = desk.pages.flatMap { $0.marks.filter(\.isSignature).map(\.id) }
+      guard let name = names.randomElement(using: &random) else { return "nothing signed" }
+      model.move(
+        [name], by: CGSize(width: 0, height: [-120, 120][Int.random(in: 0...1, using: &random)]), during: .init())
+      return "a signature is moved to another line"
+    case 7:
+      putLines(on: page, model, &random)
+      model.desk?.handChanged()
+      return "a page is read again, with other lines"
+    case 8:
+      if pages.count > 1 { model.delete(pages: [page]) }
+      return "a page is deleted"
+    case 9:
+      model.movePages([page], to: Int.random(in: 0..<pages.count, using: &random))
+      return "a page is moved"
+    case 10:
+      model.insert([desk.files.agreement], at: Int.random(in: 0...pages.count, using: &random))
+      desk.hand.wait(5) { desk.pages.count != pages.count }
+      for page in desk.pages.map(\.id) where !pages.contains(page) { putLines(on: page, model, &random) }
+      model.desk?.handChanged()
+      return "another document is added"
+    case 11:
+      if pages.count > 1 { model.holdBack([page]) }
+      return "a page is left out"
+    default:
+      model.person.set([.name: ["Nora Ellis", "Olive Penn", "Sam Reed"][Int.random(in: 0...2, using: &random)]])
+      // The window hears of it a moment later, and then all of it says so.
+      desk.hand.wait(2) { desk.desk.margin.head == model.head }
+      desk.hand.settle(0.02)
+      return "another name is kept"
+    }
+  }
+
+  @Test(
+    "Nobody is offered a line because of an old answer, whatever was signed, undone, moved, added or read again",
+    arguments: 1...8)
+  func whoseLinesStayTrue(_ seed: UInt64) async throws {
+    try await Desk.work(.agreement, hasSignature: true) { desk in
+      let model = desk.model
+      model.choose(.fill)
+      #expect(desk.hand.wait(20) { model.lookedThrough.isEmpty })
+      var random = SeededNumbers(seed: seed)
+      for page in desk.pages { Self.putLines(on: page.id, model, &random) }
+      model.desk?.handChanged()
+      let count = FreshCount(model: model)
+      count.compare("\(seed), at the beginning")
+      for step in 0..<70 {
+        let what = Self.signSomething(desk, &random)
+        count.compare("\(seed), \(step): \(what)")
+        desk.hand.settle(0.002)
+        count.compare("\(seed), \(step): \(what), a moment later")
+        guard Int.random(in: 0..<3, using: &random) == 0 else { continue }
+        let steps = Int.random(in: 1...4, using: &random)
         for way in [true, false] {
           for _ in 0..<steps {
             if way { model.undo() } else { model.redo() }

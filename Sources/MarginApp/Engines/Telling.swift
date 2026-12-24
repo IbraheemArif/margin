@@ -161,15 +161,17 @@ enum Telling {
   private typealias Street = (range: Range<Int>, number: Int, ways: [Range<Int>])
 
   /// *12 High Street* has two words with capitals, and *Hauptstraße 12* one that is no label. Labels are words of a street
-  /// here, but *Room 12* is none, nor is *14 December*.
+  /// here, but *Room 12* is none, nor is *14 December*. *2nd* counts as a word with a capital, as in *12 2nd Street*.
   private static func streets(in pieces: [CoveredPiece]) -> [Street] {
-    func isLarge(_ index: Int) -> Bool { pieces[index].word?.isLarge == true }
+    func isLarge(_ index: Int) -> Bool { pieces[index].word?.isLarge == true || pieces[index].isOrdinal }
     func belongs(_ index: Int) -> Bool {
       isLarge(index)
         || pieces[index].word.map { $0.small == "of" || EverydayNames.particles.contains($0.plain) } == true
     }
     func isMonth(_ index: Int) -> Bool { !SaidDate.places(in: ["1", String(pieces[index].raw), "2000"]).isEmpty }
-    func isNumber(_ index: Int) -> Bool { pieces.indices.contains(index) && pieces[index].isNumber }
+    func isNumber(_ index: Int) -> Bool {
+      pieces.indices.contains(index) && pieces[index].isNumber && !pieces[index].isOrdinal
+    }
     return pieces.indices.flatMap { number -> [Street] in
       guard pieces[number].raw.wholeMatch(of: /\d{1,4}\p{L}?([-\/]\d{1,3}\p{L}?)?/) != nil,
         !isNumber(number - 1) || isParted(number, in: pieces),
@@ -192,7 +194,7 @@ enum Telling {
       // *Bahnhofstr. 3*
       let isBeside =
         pieces[number].gap.allSatisfy(\.isWhitespace) || number > 0 && pieces[number - 1].raw.hasSuffix("str")
-      if start < number, isBeside, isLarge(number - 1), !isMonth(number - 1) {
+      if start < number, isBeside, pieces[number - 1].word?.isLarge == true, !isMonth(number - 1) {
         let ways = (start..<number).filter { first in
           isLarge(first)
             && pieces[first..<number].contains { $0.word.map { $0.isLarge && !$0.mayBeLabel && !$0.isJoining } == true }

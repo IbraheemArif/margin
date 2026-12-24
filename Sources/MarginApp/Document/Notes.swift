@@ -66,12 +66,15 @@ extension DocumentModel {
 
   /// How many things still need the person. The blank in hand has its note also when it is filled in.
   public var waitingCount: Int {
-    guard let page = activeBlank?.page, let facts = known[page] else { return known.totals.waitingNotes }
-    return known.totals.waitingNotes - facts.waitingNotes + waitingFacts(on: page, facts, [:]).count(where: \.isCounted)
+    let all = known.totals.unfilledNotes - currentSigners.notWaitingCount
+    guard let page = activeBlank?.page, let facts = known[page] else { return all }
+    return all - waitingNotes(on: page, facts) + waitingFacts(on: page, facts, [:]).count(where: \.isCounted)
   }
   /// The same for a copy of some pages. What is filled in isn't left there, whatever is in hand.
   func waitingCount(on pages: Set<Page.ID>) -> Int {
-    blankPages.reduce(0) { $0 + (pages.contains($1) ? known[$1]?.waitingNotes ?? 0 : 0) }
+    blankPages.reduce(0) { count, page in
+      count + (pages.contains(page) ? known[page].map { waitingNotes(on: page, $0) } ?? 0 : 0)
+    }
   }
   public var heldDetailCount: Int { known.totals.blackouts }
   /// Whether something is covered that the app found, and not only what somebody saw.
@@ -82,12 +85,13 @@ extension DocumentModel {
   ///   depends on all the others.
   func waitingFacts(on page: Page.ID, _ facts: PageFacts, _ proposed: [FormBlank.ID: String]) -> [NoteFact] {
     let inHand = activeBlank?.page == page ? proposalInHand : nil
+    let waiting = waiting(on: page, facts)
     var asked: Set<String> = []
     return facts.blanks.compactMap { blank in
       let place = BlankPlace(page: page, blank: blank.id)
       let isActive = activeBlank == place
       guard let choice = blank.choice else {
-        guard isActive || facts.waiting.contains(blank.id) else { return nil }
+        guard isActive || waiting.contains(blank.id) else { return nil }
         // While something is typed, what goes on with it is offered.
         let suggestion =
           inHand?.place == place
@@ -105,7 +109,7 @@ extension DocumentModel {
       let active = facts.blanks.first {
         $0.choice?.id == choice.id && activeBlank == BlankPlace(page: page, blank: $0.id)
       }
-      guard active != nil || facts.waiting.contains(blank.id) else { return nil }
+      guard active != nil || waiting.contains(blank.id) else { return nil }
       return NoteFact(
         target: .blank(BlankPlace(page: page, blank: (active ?? blank).id)),
         title: choice.name, beside: .area((active ?? blank).area, page: page),
@@ -154,11 +158,13 @@ extension DocumentModel {
         title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")
     }
     let offers = headOffers
+    let note = goingThrough == nil ? noteOnSigners(words) : nil
     return MarginHead(
       title: words.leftToFill(count),
       // What was found has to be read again, whatever else there is to do. Otherwise the reason fits what stands under it.
       detail: (hasFoundDetails ? held : nil) ?? whyNext(offers.first?.id, count) ?? held
-        ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: offers)
+        ?? (count == 0 ? note ?? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: offers,
+      note: offers.contains { $0.id == .sign } ? note : nil)
   }
 
   // MARK: What the notes do

@@ -228,9 +228,10 @@ extension WindowTests {
       }
       windows.open(broken)
       #expect(hand.wait { windows.all.count == 1 && first.state.messages.all.count == 2 })
+      // They are opened at the same time, so either can be the first to say so.
       #expect(
-        first.state.messages.all.map(\.message.title)
-          == ["Two.pdf", "One.pdf"].map { "“\($0)” can’t be opened." })
+        Set(first.state.messages.all.map(\.message.title))
+          == Set(["One.pdf", "Two.pdf"].map { "“\($0)” can’t be opened." }))
 
       let locked = try files.add(Papers.locked(Papers.form(), password: "x"), named: "Locked.pdf")
       windows.open([locked])

@@ -46,14 +46,14 @@ extension DocumentModel {
 
   // MARK: Everywhere at once
 
-  /// The lines that wait for a signature.
-  var linesToSign: [BlankPlace] { offered(skipping: goingThrough?.decided ?? []).lines }
+  /// The lines that are signed all at once: the person's own, as far as one can know. See `Signers`.
+  var linesToSign: [BlankPlace] { signers.own }
 
-  /// The dates that belong to them: those on the same pages that ask for nothing but the date.
+  /// The dates beside them.
   var datesToSign: [(place: BlankPlace, value: String)] { offered(skipping: goingThrough?.decided ?? []).dates }
 
-  /// Signs every line and writes today's date beside them, in one step for undo. Some of the lines may be somebody
-  /// else's, so it says to look.
+  /// Signs those lines and writes today's date beside them, in one step for undo. Where several people sign and nobody
+  /// knows yet which of them this is, it only leads to the lines.
   public func signAll() {
     endTyping()
     guard let name = person.signatures.first.flatMap({ Signature($0) }) else {
@@ -62,6 +62,7 @@ extension DocumentModel {
       return
     }
     signsAll = false
+    guard !linesToSign.isEmpty else { return goToLines() }
     let (lines, dates) = (linesToSign, datesToSign)
     let gesture = Packet.Gesture()
     var steps = lines.compactMap { line -> (area: CGRect, step: WalkStep)? in
