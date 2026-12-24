@@ -192,7 +192,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   func showSteps() {
     func step(_ action: Selector, _ name: String) -> BarStep {
       let item = NSMenuItem(title: name, action: action, keyEquivalent: "")
-      let isEnabled = window?.validateMenuItem(item) == true
+      let isEnabled = (window as? DocumentWindow)?.canStep(item) == true
       return BarStep(item.title, isEnabled: isEnabled)
     }
     let undo = step(#selector(DocumentWindow.undo(_:)), Words.current.bar.undo)

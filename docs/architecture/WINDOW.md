@@ -14,7 +14,9 @@ The margin, its head, the toolbar and the menus ask all the time what waits in t
 - Something new that `facts(of:)` looks at has to tell in the same way, and gets a case in `findSomething` in `KnowingTests`, which changes every one of these sources in a random order.
 - Views read `KnownPages.signs`, such as whether anything waits at all. They are made again when the answer changes, and not with every number.
 
-A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. It was asked for, so nothing that is pressed next calls it off, not even closing the list it came from: Undo takes it back. These see to that:
+A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. It was asked for, so nothing that is pressed next calls it off, not even closing the list it came from: Undo takes it back.
+
+Whatever somebody does next comes after it. That is true in one place: `DocumentWindow` finishes the step (`finishLargeStep`) before it hands on any key or press, before any command key, and before the Mac hears whether something in a menu can be done. So no command has to think of it, and each finds the document as it will be. What only looks, such as scrolling, zooming and moving the pointer, waits for nothing, and the button for Undo only asks (`canStep`). Something that comes another way, such as a drop, a file that was read, or VoiceOver, is held by these:
 
 - **Any other change** comes after it, in `DocumentModel.edit`. So does everything that leaves by the pages as they are: a copy, a split, a page that is dragged out, the clipboard.
 - **Letting go of the document** finishes it as well: closing, quitting, going back to the original, and going on with other work (`finishAndSettle`, which looks again after each time it has waited). `hasWork` counts it.

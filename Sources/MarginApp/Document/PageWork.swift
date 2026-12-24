@@ -47,11 +47,15 @@ extension DocumentModel {
   /// Adds an empty page after a page, or after the one in view, as large as that one is.
   public func insertBlankPage(after page: Page.ID? = nil) {
     endTyping()
-    guard let index = (page ?? currentPage).flatMap({ packet.index(of: $0) }) ?? packet.pages.indices.last else {
-      return
+    var place: Int?
+    change(moves: true) { packet in
+      // Counted in the pages that are there by now. A place from before could be behind the last one.
+      let before = (page ?? currentPage).flatMap { packet.index(of: $0) } ?? packet.pages.indices.last
+      guard let before else { return }
+      try packet.insert(.blank(packet.pages[before].size), at: before + 1)
+      place = before + 1
     }
-    change(moves: true) { try $0.insert(.blank($0.pages[index].size), at: index + 1) }
-    if packet.pages.indices.contains(index + 1) { go(to: packet.pages[index + 1].id) }
+    if let place, packet.pages.indices.contains(place) { go(to: packet.pages[place].id) }
   }
 
   /// Puts back a page, or uncovers an area, and shows where it is.

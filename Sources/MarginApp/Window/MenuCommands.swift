@@ -6,6 +6,10 @@ import MarginUI
 
 extension DocumentWindowController: NSMenuItemValidation {
   public func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    (window as? DocumentWindow)?.mayDo { canDo(item) } ?? canDo(item)
+  }
+
+  private func canDo(_ item: NSMenuItem) -> Bool {
     guard let action = item.action else { return true }
     // Several files can also be a new document.
     if action == #selector(joinFiles(_:)), model == nil { return isFree && !hasPanel && state.forgetting == nil }

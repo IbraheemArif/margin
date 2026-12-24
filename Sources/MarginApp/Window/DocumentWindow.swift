@@ -64,7 +64,16 @@ public final class DocumentWindow: NSWindow {
   /// A press is being handed to whatever lies under the pointer.
   private(set) var isPressing = false
 
+  /// Whatever somebody does comes after all that they did before, also if that is still being worked out aside. So each
+  /// key, each press and each command begins here with the document as it is then, and nothing further on has to think of
+  /// it. They wait for a moment at most, and are the only ones who can notice.
+  ///
+  /// These are all the ways in: `sendEvent`, `performKeyEquivalent`, and `mayDo`, which the Mac asks before anything in a
+  /// menu is done. What only looks at the document, such as scrolling, zooming and moving the pointer, waits for nothing.
+  private func finishWhatWasAsked() { controller?.model?.finishLargeStep() }
+
   public override func sendEvent(_ event: NSEvent) {
+    if [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { finishWhatWasAsked() }
     defer { if [.keyDown, .leftMouseDown, .leftMouseUp].contains(event.type) { controller?.showSteps() } }
     follow(event)
     if onlyHurries(event) || isLeftOver(event) || isForCard(event) { return }
@@ -109,6 +118,7 @@ public final class DocumentWindow: NSWindow {
   /// While someone types, the keys that delete and that go through a text are for the text, also
   /// with Command. The menus would take them for pages.
   public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    finishWhatWasAsked()
     if event.type == .keyDown, event.modifierFlags.contains(.command), let state = controller?.state, state.card != nil
     {
       // The menus have the same keys as the card, and they are meant as they stand there.
@@ -270,16 +280,29 @@ public final class DocumentWindow: NSWindow {
   }
 
   public override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    mayDo { canStep(item) ?? super.validateMenuItem(item) }
+  }
+
+  /// Something in a menu is about to be chosen, in the menu bar or by its key.
+  func mayDo(_ answer: () -> Bool) -> Bool {
+    finishWhatWasAsked()
+    return answer()
+  }
+
+  /// Whether Undo or Redo can do something, and what: also for the bar, which only shows it. Nil for anything else.
+  func canStep(_ item: NSMenuItem) -> Bool? {
     switch item.action {
     case #selector(undo(_:)):
       let packet = controller?.model?.packet
       item.title = (field == nil ? packet?.undoName : nil).map { "Undo \($0)" } ?? "Undo"
-      return field?.undoManager?.canUndo ?? (canChange && (packet?.canUndo == true || controller?.desk?.isHeld == true))
+      // What is still being worked out can be taken back like anything else.
+      let hasStep = packet?.canUndo == true || controller?.model?.largeStep != nil || controller?.desk?.isHeld == true
+      return field?.undoManager?.canUndo ?? (canChange && hasStep)
     case #selector(redo(_:)):
       let packet = controller?.model?.packet
       item.title = (field == nil ? packet?.redoName : nil).map { "Redo \($0)" } ?? "Redo"
       return field?.undoManager?.canRedo ?? (canChange && packet?.canRedo == true)
-    default: return super.validateMenuItem(item)
+    default: return nil
     }
   }
 
