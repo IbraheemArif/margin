@@ -8,6 +8,15 @@ extension DeskController {
 
   public func takeKeyboard() { view.window?.makeFirstResponder(keyboard) }
 
+  /// The note in the margin is written, and its field goes away. The window would keep the keys then, and Escape, the
+  /// arrows and the letters of the tools would do nothing. If the person has gone on to something else, they stay there.
+  public func takeKeyboardFromMargin() {
+    guard let field = view.window?.firstResponder as? NSText, field.isDescendant(of: scrollView),
+      !field.isDescendant(of: view)
+    else { return }
+    takeKeyboard()
+  }
+
   /// Tab goes to what waits next, and back one blank with Shift. When there is nothing to go to, the
   /// keyboard goes on to the next part of the window.
   func tab(backwards: Bool) {

@@ -177,9 +177,11 @@ extension WindowTests {
     }
   }
 
-  @Test("Picking up Note opens it at once, so that the paper doesn't move under the hand, also if it was closed before")
-  func marginWithNote() async throws {
-    try await Desk.work(.statement) { desk in
+  @Test(
+    "Picking up Note opens it at once, so that the paper doesn't move under the hand, also if it was closed before",
+    arguments: Movement.allCases)
+  func marginWithNote(_ movement: Movement) async throws {
+    try await Desk.work(.statement, movement) { desk in
       let (hand, model) = (desk.hand, desk.model)
       #expect(!model.marginIsOpen)
       desk.take("n")
@@ -187,7 +189,9 @@ extension WindowTests {
       let before = desk.desk.layout.sheets[0].frame
       hand.click(hand.onPage(0, 300, 420))
       #expect(model.remark != nil && desk.desk.layout.sheets[0].frame == before)
+      #expect(hand.wait { hand.window.firstResponder is NSTextView })
       hand.press(.escape)
+      #expect(model.remark == nil && model.tool == .note && desk.isOnPaper, "the keys don't go with the field")
       hand.press(.escape)
       #expect(model.tool == nil && hand.wait { (try? marginView(hand))?.isHidden == true })
       model.switchMargin()
