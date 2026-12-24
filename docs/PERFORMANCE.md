@@ -228,6 +228,34 @@ Of these, the sharp pictures of all windows together take at most 100 MB, and th
 
 **Pages of 72 by 14,400 points.** Gliding through a file with pages of many sizes had one frame of 0.6 s on the way down and one of 1.3 to 1.9 s on the way up, in each of 24 runs, also with the strip closed. So it wasn't the other work on the Mac. It is gone since the strip works out by itself where its rows lie, and no longer leaves that to a list of SwiftUI: the longest frame in the same runs is 25 ms.
 
+## All of it together
+
+What the sections above are about was made side by side, and then measured once more in one app, in a **release build** on the Mac mini with an M4 and 16 GB, on 24 December 2026, with now and then other tests beside it. Those for 0.9.1 are from the same Mac, and where there are none it was only measured on another one. Three times are the middle, 95% and the worst.
+
+| What | 1,000 pages in 0.9.1 | now | 5,000 pages in 0.9.1 | now |
+| --- | --- | --- | --- | --- |
+| Opening, until the first page is sharp | 207 ms | 114 ms | | 467 ms |
+| Gliding right after opening, 900 points a frame, with the small pages open | 2.5, 19, 58 ms | 1.6, 5.9, 22 ms | 26, 44, 62 ms | 0.9, 4.5, 20 ms |
+| Gliding to the end, with the small pages open | | 2.2, 15, 22 ms | | 2.4, 16, 25 ms |
+| The same with them closed | | 1.7, 5.0, 18 ms | | 1.7, 5.2, 12 ms |
+| Scrolling the small pages, 900 points a frame | | 1.7, 5.3, 11 ms | | 1.7, 5.2, 12 ms |
+| Typing a letter, held | 14, 24, 36 ms | 13, 18, 43 ms | 39, 86, 89 ms | 13, 17, 30 ms |
+| Moving a box, a step | 12, 21, 48 ms | 2.8, 5.4, 29 ms | 45, 93, 110 ms | 2.8, 5.9, 31 ms |
+| The same while the same words are offered to be covered on every page | | 3.3, 4.5, 29 ms | | 3.6, 4.6, 11 ms |
+| Blacking out three places on each page in one step | 1.2 s, all held | 93 ms, held 51 ms | 24 s, all held | 263 ms, held 82 ms |
+| Undoing that | 276 ms, all held | 32 ms, held 19 ms | 7.8 s, all held | 83 ms, held 30 ms |
+| Until a name that stands twice on every page is offered to be covered everywhere | | 1.4 s | | 11 s |
+| *Find private*, three places on each page | 15 s | 3.1 s | 68 s | 14 s |
+| A copy of 20 pages | 0.18 s | 0.15 s | 0.18 s | 0.15 s |
+| The same with something black on them | 19 s | 6.2 s | 19 s | 6.2 s |
+| The same with three black areas on every page of the document | | 12 s | | 36 s |
+| A copy of 300 pages with something black on them | 253 s | 88 s | 253 s | |
+| A copy of all pages | 9.0 s | 5.2 s | 65 s | 26 s |
+| Memory after going through all pages and back, over that of the app without a document | | 90 MB | | 73 MB |
+| The same after closing it | | 64 MB | | 67 MB |
+
+Nothing is slower than it was with each change by itself. Two things were at first, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
+
 ## Strange files
 
 | File | What happens |
@@ -245,9 +273,9 @@ Of these, the sharp pictures of all windows together take at most 100 MB, and th
 
 ## Still slow or limited
 
-- **Thousands of black areas.** With three on each of 1,000 pages, a copy of 20 pages takes more than two minutes, and the window stands still for about 30 s of it, in 0.9.1 as in 0.9.2. Most of that is the list of notes in the margin, which is worked out again and again.
-- **A frame of 25 to 45 ms while gliding** comes about seven times a second, when another page comes into view, and a letter in every six takes as long. Both are the small pages at the left, which are made again together, also those further up that were made before and those of a strip that is closed. In a document of 5,000 pages there are more of them.
-- **After thousands of pages were changed at once** their small pictures are drawn again, and handing that out holds the window once, for 154 ms with 5,000 pages.
+- **Thousands of black areas that all say something else.** Everything that is black anywhere in a document is looked for in every part of a copy. With 15,000 different details, that takes 30 s of the 36 s for a copy of 20 pages. It can be stopped, and the window goes on meanwhile.
+- **With the small pages open** about one frame in sixteen takes 10 to 25 ms while the paper glides past at 900 points a frame, whenever another page comes into view.
+- **Covering thousands of places that are offered** at once holds the window: for 80 ms with 2,000 places, and for 0.2 s with 10,000.
 - **Page numbers and a watermark** are worked out for all pages while they are chosen, on the main thread.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
