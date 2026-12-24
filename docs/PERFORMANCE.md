@@ -108,14 +108,16 @@ Since 0.9.2 every copy knows what is blacked out in the whole document. Measured
 
 | Pages | | 0.9.1 | 0.9.2 |
 | --- | --- | --- | --- |
-| 1,000 | Opening, until the first page is sharp | 185 ms | 180 ms |
-| | Covering something | 4.9 ms | 4.9 ms |
-| | A copy of 20 other pages | 508 ms | 536 ms |
+| 1,000 | Opening, until the first page is sharp | 185 ms | 183 ms |
+| | Covering something | 4.9 ms | 4.5 ms |
+| | A copy of 20 other pages | 508 ms | 312 ms |
 | | A copy of 20 pages, the black one among them | 19 s | 20 s |
-| 5,000 | Opening, until the first page is sharp | 729 ms | 718 ms |
-| | Covering something | 23 ms | 23 ms |
-| | A copy of 20 other pages | 671 ms | 709 ms |
-| | A copy of 20 pages, the black one among them | 21 s | 21 to 25 s |
+| 5,000 | Opening, until the first page is sharp | 729 ms | 793 ms |
+| | Covering something | 23 ms | 30 ms |
+| | A copy of 20 other pages | 671 ms | 387 ms |
+| | A copy of 20 pages, the black one among them | 21 s | 19 s |
+
+A name that stands twice on every page is offered to be covered everywhere after 3.1 s with 1,000 pages, and after 33 s with 5,000. Meanwhile the window goes on: it is held for 0.2 s at most.
 
 Nearly all of a copy with something black in it goes into reading its pictures, so that it can be searched.
 

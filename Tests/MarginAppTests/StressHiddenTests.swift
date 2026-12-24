@@ -44,9 +44,11 @@ extension WindowTests {
           return time
         }
         Stress.note(name, "covering: \(covering), held at most \(Stress.ms(held)) while it looks for the same")
-        // One black area from here on, so that every copy has to know about it.
-        model.blackOut([cover], on: ids[0])
-        hand.settle(1)
+        // One black area from here on, so that every copy has to know about it. The name stands on every page, twice.
+        let offering = Stress.measure(
+          hand, most: 300, { model.blackOut([cover], on: ids[0]) }, until: { model.isSaid(SameElsewhere.id) })
+        Stress.note(
+          name, "until all places are offered: \(Stress.ms(offering.time)), held at most \(Stress.ms(offering.held))")
         let part = Array(ids.suffix(20))
         @MainActor func copying(_ pages: [Page.ID]?) -> Double {
           let copy = Stress.measure(
