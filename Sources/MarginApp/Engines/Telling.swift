@@ -45,51 +45,96 @@ enum Telling {
     // Each cell of a table is a text of its own.
     let cells = text.split(separator: "\t").map { CoveredPiece.all(of: String($0), isTyped: isTyped) }
     let isOnly = cells.reduce(0) { $0 + $1.count } == 1
-    return cells.flatMap { cell -> [Hidden.Word] in
-      let whole = SaidDate.places(in: cell.map { String($0.raw) }) + wideNames(in: cell)
-      var rest = cell
-      for (range, _) in whole.sorted(by: { $0.range.lowerBound > $1.range.lowerBound }) {
-        rest.replaceSubrange(range, with: [CoveredPiece(raw: "", gap: "", kind: .sign)])
-      }
-      return whole.map(\.word) + addresses(in: rest) + numbers(in: rest, isOnly: isOnly)
-        + names(in: rest, isOnly: isOnly)
+    let found = cells.map { pieces(of: $0, isOnly: isOnly) }
+    let isNothing = found.allSatisfy(\.isEmpty)
+    return zip(cells, found).flatMap { cell, found in
+      found.map(\.word) + rest(of: cell, besides: found.map(\.range), isAll: isNothing)
     }
+  }
+
+  /// What is worth looking for by itself, and where it stands.
+  private typealias Piece = (range: Range<Int>, word: Hidden.Word)
+
+  private static func pieces(of cell: [CoveredPiece], isOnly: Bool) -> [Piece] {
+    let whole = SaidDate.places(in: cell.map { String($0.raw) }) + wideNames(in: cell)
+    var rest = cell
+    for index in whole.flatMap(\.range) { rest[index] = CoveredPiece(raw: "", gap: "", kind: .sign) }
+    return whole + addresses(in: rest) + numbers(in: rest, isOnly: isOnly) + names(in: rest, isOnly: isOnly)
+  }
+
+  // MARK: As it stands
+
+  /// Nothing that was covered is looked for nowhere: what no piece came out of is looked for as it stands, *12 High Street*
+  /// and *breast cancer*. Labels say nothing, nor does a single word that everybody uses. Beside something else only a
+  /// number with its words counts, or each *Room 12* would.
+  ///
+  /// - Parameter isAll: Whether nothing came out of any of it.
+  private static func rest(
+    of pieces: [CoveredPiece], besides found: [Range<Int>], isAll: Bool
+  ) -> [Hidden.Word] {
+    func words(_ range: Range<Int>) -> [CoveredWord] { pieces[range].compactMap(\.word).filter { !$0.isJoining } }
+    func isNumbered(_ range: Range<Int>) -> Bool { pieces[range].contains(where: \.isNumber) }
+    func isSaying(_ range: Range<Int>) -> Bool {
+      isAll && words(range).count > 1 && words(range).contains { !$0.mayBeLabel && !$0.isTitle }
+    }
+    var ranges = runs(in: pieces, partedAt: { isParted($0, in: pieces) }) { _ in true }.filter { part in
+      !found.contains { $0.overlaps(part) }
+        && (isNumbered(part) && pieces[part].count { $0.word != nil } > 1 || isSaying(part))
+    }
+    if ranges.isEmpty, isAll {
+      // *Rent: 850 Euro* is written *a rent of 850 Euro* elsewhere.
+      let answer = pieces.indices.last { pieces[$0].gap.contains(":") } ?? 0
+      ranges =
+        [answer..<pieces.count, 0..<pieces.count].first { isNumbered($0) && $0.count > 1 || isSaying($0) }
+        .map { [$0] } ?? []
+    }
+    return ranges.map { Hidden.Word(asItStands: text(of: $0, in: pieces)) }
+  }
+
+  /// As it was written, with its comma and its points.
+  private static func text(of range: Range<Int>, in pieces: [CoveredPiece]) -> String {
+    let (first, last) = (pieces[range.lowerBound].raw, pieces[range.upperBound - 1].raw)
+    return first.base[first.startIndex..<last.endIndex].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
+
+  /// Whether something that isn't written within a number stands before a piece.
+  private static func isParted(_ index: Int, in pieces: [CoveredPiece]) -> Bool {
+    // *(555) 010-4728* is one.
+    pieces[index].gap.contains { ",;:(".contains($0) || $0 == ")" && !pieces[index - 1].gap.hasSuffix("(") }
   }
 
   // MARK: Addresses and numbers
 
-  private static func addresses(in pieces: [CoveredPiece]) -> [Hidden.Word] {
-    pieces.compactMap { if case .address = $0.kind { Hidden.Word(String($0.raw)) } else { nil } }
+  private static func addresses(in pieces: [CoveredPiece]) -> [Piece] {
+    pieces.indices.compactMap { index in
+      if case .address = pieces[index].kind { (index..<index + 1, Hidden.Word(String(pieces[index].raw))) } else { nil }
+    }
   }
 
   /// The longest rows of pieces with digits, up to a word, a comma or a bracket. From four digits on they are also looked
   /// for without the letters beside them, as *123 456* of *AB 123 456*. Fewer digits only say something together with
   /// letters: *K1A 0B1*, *AB12 CDE*.
-  private static func numbers(in pieces: [CoveredPiece], isOnly: Bool) -> [Hidden.Word] {
-    func isParted(_ index: Int) -> Bool {
-      // *(555) 010-4728* is one.
-      pieces[index].gap.contains { ",;(".contains($0) || $0 == ")" && !pieces[index - 1].gap.hasSuffix("(") }
-    }
+  private static func numbers(in pieces: [CoveredPiece], isOnly: Bool) -> [Piece] {
     func letters(_ index: Int, isParted: Bool) -> String? {
       guard !isParted, pieces.indices.contains(index), let word = pieces[index].word else { return nil }
       return word.isShortCapitals && !word.isLabel ? word.plain : nil
     }
-    return runs(in: pieces, partedAt: isParted) { $0.isNumber }.compactMap { run in
+    return runs(in: pieces, partedAt: { isParted($0, in: pieces) }) { $0.isNumber }.compactMap { run -> Piece? in
       let number = pieces[run].map(\.raw).joined(separator: " ")
-      let before = letters(run.lowerBound - 1, isParted: run.lowerBound > 0 && isParted(run.lowerBound))
+      let before = letters(run.lowerBound - 1, isParted: run.lowerBound > 0 && isParted(run.lowerBound, in: pieces))
       // *P* of *6620 1187 3 P Moffat* belongs to him.
       let isTaken = run.upperBound + 1 < pieces.count && pieces[run.upperBound + 1].word?.mayBeInName == true
-      let isPartedAfter = run.upperBound < pieces.count && isParted(run.upperBound)
+      let isPartedAfter = run.upperBound < pieces.count && isParted(run.upperBound, in: pieces)
       let after = letters(run.upperBound, isParted: isPartedAfter || isTaken)
       let whole = [before, number, after].compactMap(\.self).joined(separator: " ")
       if number.count(where: \.isNumber) > 3 {
         return isOnly || !isYearOrTime(number)
-          ? Hidden.Word(whole, ways: whole == number ? [number] : [whole, number]) : nil
+          ? (run, Hidden.Word(whole, ways: whole == number ? [number] : [whole, number])) : nil
       }
       guard pieces[run].contains(where: \.isMixed) else { return nil }
       let ways = Set([number, [before ?? "", number].joined(), [number, after ?? ""].joined(), whole])
       let long = ways.filter { $0[...].signs > 4 }.sorted()
-      return long.isEmpty ? nil : Hidden.Word(whole, ways: long)
+      return long.isEmpty ? nil : (run, Hidden.Word(whole, ways: long))
     }
   }
 
@@ -109,7 +154,7 @@ enum Telling {
 
   /// Words with capitals that stand together, without labels and what joins the words of a sentence. Small ones are
   /// somebody if no dictionary has them.
-  private static func names(in pieces: [CoveredPiece], isOnly: Bool) -> [Hidden.Word] {
+  private static func names(in pieces: [CoveredPiece], isOnly: Bool) -> [Piece] {
     var runs = runs(in: pieces) { $0.word?.mayBeInName == true }
     // *Maria de la Cruz* is one.
     for index in runs.indices.dropFirst().reversed() {
@@ -121,7 +166,7 @@ enum Telling {
     return runs.compactMap { name($0, in: pieces, isOnly: isOnly) }
   }
 
-  private static func name(_ run: Range<Int>, in pieces: [CoveredPiece], isOnly: Bool) -> Hidden.Word? {
+  private static func name(_ run: Range<Int>, in pieces: [CoveredPiece], isOnly: Bool) -> Piece? {
     let words = pieces[run].compactMap(\.word)
     let before = run.lowerBound > 0 ? pieces[run.lowerBound - 1].word : nil
     // In the middle of an English sentence only a name has a capital.
@@ -163,9 +208,7 @@ enum Telling {
       parts.insert(.init(String(pieces[number].raw), .paired), at: number < run.lowerBound ? 0 : parts.count)
       place = min(number, run.lowerBound)..<max(number + 1, run.upperBound)
     }
-    // As it was written, with its comma and its points.
-    let (first, last) = (pieces[place.lowerBound].raw, pieces[place.upperBound - 1].raw)
-    return Hidden.Word(name: String(first.base[first.startIndex..<last.endIndex]), parts)
+    return (place, Hidden.Word(name: text(of: place, in: pieces), parts))
   }
 
   /// A number of a few digits that stands right before some words or behind them, and says nothing by itself.

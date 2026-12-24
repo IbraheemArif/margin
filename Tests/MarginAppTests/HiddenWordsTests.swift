@@ -26,6 +26,11 @@ extension HiddenTests {
       ("Email: grace.young@mail.com", "to grace.young@mail.com", "“grace.young@mail.com” is blacked out, but page 2"),
       ("Passport AB 123 456", "AB 123 456 was checked", "“AB 123 456” is blacked out, but page 2 still says it."),
       (
+        "Property: 12 High Street", "lives at 12 High Street now",
+        "“12 High Street” is blacked out, but page 2 still says"
+      ),
+      ("dismissed for theft", "was dismissed for theft", "“dismissed for theft” is blacked out, but page 2 still says"),
+      (
         "Nora Ellis and Olive Hart", "for Nora Ellis and Olive Hart",
         "Some things are blacked out, but page 2 still says them."
       ),
@@ -89,7 +94,8 @@ extension HiddenTests {
       ("Date of birth 9 June 1994", "Born 9 June 1994", "Born"), ("N O R A   E L L I S", "Nora Ellis CV", "CV"),
       ("Nora Ellis          Toronto          Paid", "Nora Ellis lease", "Lease"),
       ("Smith", "The Smiths lease", "The lease"),
-      ("Sean O’Brien", "Lease OBrien", "Lease"), ("Anna Smith-Jones", "Lease Jones", "Lease"),
+      ("Sean O’Brien", "Lease OBrien", "Lease"), ("12 High Street", "12 High Street lease", "Lease"),
+      ("Anna Smith-Jones", "Lease Jones", "Lease"),
     ])
   func namesOfFiles(_ covered: String, _ name: String, _ clean: String) async throws {
     let desk = try CoverDesk(covered, "Nothing", name: name)
@@ -97,6 +103,16 @@ extension HiddenTests {
     #expect(try await desk.question() == nil)
     let hidden = Hidden.now(in: desk.model.packet)
     #expect(hidden.cleaned(name, orElse: "Document").text == clean, "\(desk.black)")
+    await desk.close()
+  }
+
+  @Test("*Length 12* is written in every file, so it is only looked for on the pages")
+  func isNoInstruction() async throws {
+    #expect(
+      !HeldText(.init(asItStands: "Length 12")).isDistinct && HeldText(.init(asItStands: "12 High Street")).isDistinct)
+    let desk = try CoverDesk("Length 1", "Length 1 is the other one")
+    try await desk.dragLine()
+    #expect(try await desk.question()?.contains("“Length 1”") == true)
     await desk.close()
   }
 

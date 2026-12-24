@@ -53,9 +53,8 @@ struct TellingTests {
     "Case Number", "Art Department", "Employment History", "Tax Return", "Driving Licence", "Marital Status",
     "Next of Kin", "Terms of Payment", "Parking Space", "Reference Number", "CONFIDENTIAL", "PRIVATE AND CONFIDENTIAL",
     "Health Insurance Card", "Current Employer", "Job Title", "Net Income", "Repairs and Maintenance", "Notice Period",
-    "For Official Use Only", "Please Print Clearly", "Summer Term", "Church Address", "Long Term Care", "Nursing Home",
-    "the kitchen", "heating costs", "Yes", "None", "on the first of the month", "Every tenant keeps the key",
-    "The Tenant shall keep the Premises in good repair",
+    "For Official Use Only", "Summer Term", "Church Address", "Long Term Care", "Nursing Home",
+    "the kitchen", "heating costs", "Yes", "None", "on the first of the month",
     // Words that are family names as well.
     "Card Holder", "Account Holder", "Policy Holder", "Medical Records", "Application Forms", "Gross Income", "Male",
     "Female / Male",
@@ -287,8 +286,8 @@ struct TellingTests {
     ("$48,250.00", ["48,250.00"], ["48 people"]),
     ("48 Ridge Road, Apt 4B", ["48 Ridge Road", "Ridge Road"], ["the ridge", "Apt 4B", "48 people"]),
     ("www.noraellis.ca", ["see www.noraellis.ca"], ["www"]),
-    ("Room 12", [], ["Room 12", "12 rooms"]),
-    ("Total $20.00", [], ["Total"]),
+    ("Room 12", ["Room 12"], ["12 rooms", "Room 120", "Bathroom 12"]),
+    ("Total $20.00", ["Total 20.00"], ["Total", "20.00"]),
     ("McDonald", ["MCDONALD", "Mr McDonald"], []),
     ("de la Cruz", ["Abigail de la Cruz", "DE LA CRUZ"], ["de la"]),
     ("Abigail de la Cruz", ["Ms de la Cruz", "Abigail"], ["de la"]),
@@ -308,8 +307,9 @@ struct TellingTests {
     ("moved in mid-2026", [], ["since mid-2026"]),
     // Beside them.
     ("SIN 046 454 286; 14", ["046454286"], ["14"]), ("1,250.00 (2026)", ["1,250.00"], ["in 2026"]),
-    ("2nd floor, 10am", [], ["2nd floor", "at 10am"]), ("Form W-9", [], ["Form W-9", "W-9"]),
-    ("a 24-hour notice", [], ["24-hour service"]), ("14 days", [], ["14 days"]), ("3 March", [], ["on 3 March"]),
+    ("2nd floor, 10am", [], ["2nd floor", "at 10am"]), ("Form W-9", ["Form W-9"], ["W-9"]),
+    ("a 24-hour notice", [], ["24-hour service"]), ("14 days", ["within 14 days"], ["14 rooms", "114 days"]),
+    ("3 March", ["on 3 March"], ["in March", "3 April"]),
     ("Room 12, Page 2", [], ["Page 2", "Room 12"]), ("Lindenallee 9", ["Lindenallee 9", "Lindenallee"], ["9 rooms"]),
     ("b. Provide a list of all rooms", [], ["Provide a key"]), ("It is over. Timber is dear", [], ["Timber and stone"]),
     ("Condition of Dwelling Unit", [], ["The Dwelling is clean"]), ("the IRS sends it", [], ["the IRS"]),
@@ -317,6 +317,28 @@ struct TellingTests {
     ("Der Mieter zahlt für die Wohnung", [], ["zahlt für die Wohnung", "Wohnung"]),
     ("Miete von Frau Weber für Mai", ["Herr Weber", "Weber"], ["Miete für Juni"]),
     ("signé par Boulanger hier", ["M. Boulanger"], ["signé hier"]),
+    // As it stands, because no piece of it says anything by itself.
+    (
+      "12 High Street", ["lives at 12 High Street now", "12 HIGH STREET", "(12 High Street/Leeds)"],
+      ["High Street", "112 High Street", "12 Highfield"]
+    ),
+    ("Nora Ellis, 12 High Street", ["at 12 High Street", "Ms Ellis"], ["High Street"]),
+    ("Property: 22 Church Street", ["go to 22 Church Street in Leeds"], ["Property", "Church Street"]),
+    ("12 rue de l’Église", ["au 12 rue de l’Église"], ["rue de l’Église"]),
+    ("9 de junio de 1984", ["nacida el 9 de junio de 1984"], ["en junio", "19 de junio de 1984"]),
+    ("9th of June 1994", ["born on the 9th of June 1994"], ["in June"]), ("3/4/85", ["born 3/4/85"], ["13/4/85"]),
+    ("£950 a month", ["the rent of £950 a month"], ["950 people", "a month"]), ("950", [], ["950 people"]),
+    ("Rent: 850 Euro", ["Die Miete von 850 Euro"], ["Rent", "1850 Euro"]), ("ABC 123", ["the car ABC 123"], ["ABC"]),
+    ("Name\t12 High Street", ["at 12 High Street"], ["Name"]),
+    (
+      "Diagnosis: Type 2 diabetes, HIV positive", ["She is HIV positive", "has type 2 diabetes"],
+      ["Type 2", "Diagnosis", "positive"]
+    ),
+    ("breast cancer", ["treated for breast cancer"], ["cancer", "breast"]),
+    ("dismissed for theft", ["was dismissed for theft"], ["dismissed", "theft"]),
+    ("Every tenant keeps the key", ["Every tenant keeps the key"], ["the key", "Every tenant"]),
+    ("Please Print Clearly", ["please print clearly"], ["Please Print"]),
+    ("in writing", [], ["in writing"]), ("Mr. and Mrs.", [], ["Mr. and Mrs. Ortiz"]),
   ]
 
   @Test("What was covered is told in every way it can be written, and nothing else is", arguments: table.indices)
@@ -348,6 +370,47 @@ struct TellingTests {
     ])
   func isQuiet(_ covered: String, _ page: String) {
     #expect(!isTold(covered, page), "\(Telling.words(in: covered))")
+  }
+
+  /// Words of ordinary papers, once more on another page of them. Whoever covered *Canada* is asked about *Canada*, and
+  /// that is a question that everybody understands. More of them than these would be too many.
+  @Test("Of forty-four ordinary texts only those are asked about that say exactly what was covered")
+  func ordinaryTexts() {
+    let texts = [
+      ("Justin", "Keep the key just in case the door is shut"),
+      ("Justin", "Pay just in time for the first of the month"),
+      ("Ingrid", "The tenant is getting rid of the waste"), ("Alison", "The approval is on the last page"),
+      ("Heather", "The landlord has to heat her home"), ("Carson", "Keep the cars on the street"),
+      ("Nathan", "It is warmer in Montana than here"), ("Weston", "Walk west on Main Street"),
+      ("Dustin", "There is dust in the kitchen"), ("Burger", "The Hamburger is on the menu"),
+      ("Landlord", "The Landlord keeps the premises in good repair"),
+      ("Diagnosis", "The Diagnosis is on the next page"),
+      ("Mathematics", "Mathematics and English were taught"), ("Experience", "Work Experience"),
+      ("Monday", "Closed on Monday"), ("Bathroom", "Bathroom and kitchen are clean"), ("Subtotal", "Subtotal 200"),
+      ("Teacher", "Signature of the Teacher"), ("Shipping", "Shipping and handling"),
+      ("Skills", "Skills and Languages"),
+      ("Blood pressure", "Your Blood pressure was taken"),
+      ("The Tenant pays the Rent on the first", "The Tenant pays the Rent on the first"),
+      ("Washing Machine", "The Washing Machine is new"), ("Purchase Order", "Purchase Order"),
+      ("Physical Education", "Physical Education"), ("Smoke Detectors", "Smoke Detectors"),
+      ("Class Teacher", "Class Teacher"), ("Head Teacher", "Head Teacher"), ("Science", "Science and English"),
+      ("Quiet Enjoyment", "Quiet Enjoyment"), ("IBAN DE89370400440532013000", "The IBAN is on the invoice"),
+      ("NHS number 4857773456", "The NHS pays for it"), ("SIN 046454286", "Write your SIN on each page"),
+      ("SSN 078051120", "Write your SSN on each page"), ("BIC COBADEFFXXX", "The BIC is on the invoice"),
+      ("Miete 850 Euro im Monat", "Die Miete ist am Ersten zu zahlen"),
+      ("Der Mieter zahlt 850 Euro", "Der Mieter haftet für Schäden"),
+      ("Le Locataire paie 850 euros", "Le Locataire garde la clé"),
+      ("The Lease begins on 9 June 1994", "The Lease ends on the last day"), ("Mortgage Broker", "Mortgage Broker"),
+      ("Geography", "Geography and English"), ("Asthma", "Asthma and Allergies"),
+      ("Microsoft Excel", "Microsoft Excel"),
+      ("Canada", "The law of Canada"),
+    ]
+    #expect(texts.count == 44)
+    #expect(
+      texts.filter { isTold($0.0, $0.1) }.map(\.0) == [
+        "Mathematics", "Blood pressure", "Washing Machine", "Smoke Detectors", "Science", "Quiet Enjoyment",
+        "Mortgage Broker", "Geography", "Asthma", "Microsoft Excel", "Canada",
+      ])
   }
 
   @Test("What somebody typed is a name without capitals too, and a plain answer is none")

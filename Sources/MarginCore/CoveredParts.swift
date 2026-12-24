@@ -75,7 +75,7 @@ struct CoveredParts {
   private mutating func leaveOutNumbers() {
     let whole = words.indices.filter { words[$0].parts.isEmpty }
     guard !whole.isEmpty else { return }
-    let letters = words.map { HeldText.words(of: $0.ways.first ?? "").joined() }
+    let letters = words.map { HeldText.words(of: ($0.ways + $0.others).first ?? "").joined() }
     // *N O R A  E L L I S*
     let joined = Set(words.filter { !$0.parts.isEmpty }.map { HeldText.words(of: $0.text).joined() })
     var pieces: [String: [Int]] = [:]
