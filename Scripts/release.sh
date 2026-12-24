@@ -1,5 +1,6 @@
 #!/bin/bash
-# Makes the disk image that people download: signed, checked by Apple, and checked again here.
+# Makes the disk image that people download: signed, checked by Apple, and checked again here. At the end it writes down
+# in docs/releases what was made and what each check said. If anything fails, it stops, and there is no record.
 # docs/RELEASING.md says what has to be there first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,28 +19,95 @@ grep -q "^## \[$version\]" CHANGELOG.md || {
   exit 1
 }
 image="$(basename "$app" .app)-$version.dmg"
+commit="$(git rev-parse HEAD)"
 
-Scripts/test.sh all -Xswiftc -warnings-as-errors
-Scripts/check-export.sh
-UNIVERSAL=1 Scripts/build-app.sh
+said="$(mktemp -d)"
+trap 'rm -rf "$said"' EXIT
+
+# Runs one check, shows what it says and keeps that for the record. If it fails, the release ends here.
+check() {
+  local name="$1"
+  shift
+  "$@" 2>&1 | tee "$said/$name"
+}
+
+# Sends something to Apple and waits. It is told apart here, because notarytool itself doesn't fail if Apple refuses.
+notarize() {
+  check "$1" xcrun notarytool submit "$2" --keychain-profile "$NOTARY_PROFILE" --wait
+  grep -q "status: Accepted" "$said/$1" || {
+    echo "Apple didn't accept $2." >&2
+    exit 1
+  }
+}
+
+# First, because it takes a moment and the rest takes an hour.
+check github Scripts/check-github.sh "$commit"
+check tests Scripts/test.sh all -Xswiftc -warnings-as-errors
+check export Scripts/check-export.sh
+check app env UNIVERSAL=1 Scripts/build-app.sh
 
 # Apple looks at the app and then at the image. Both get their own stamp, so the first start works
 # without the internet too.
 work="$(mktemp -d)"
 ditto -c -k --keepParent "$app" "$work/app.zip"
-xcrun notarytool submit "$work/app.zip" --keychain-profile "$NOTARY_PROFILE" --wait
+notarize apple-app "$work/app.zip"
 rm "$work/app.zip"
 rmdir "$work"
 xcrun stapler staple "$app"
 
-Scripts/make-disk-image.sh "$app" "$image"
-xcrun notarytool submit "$image" --keychain-profile "$NOTARY_PROFILE" --wait
+check image Scripts/make-disk-image.sh "$app" "$image"
+notarize apple-image "$image"
 xcrun stapler staple "$image"
 
-spctl --assess --type execute --verbose "$app"
-spctl --assess --type open --context context:primary-signature --verbose "$image"
+check opens-app spctl --assess --type execute --verbose "$app"
+check opens-image spctl --assess --type open --context context:primary-signature --verbose "$image"
 shasum -a 256 "$image" | tee "$image.sha256"
 
 # The same image without its number, for the address that always gives the newest release:
 # https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg, which the website links to.
 cp "$image" "$(basename "$app" .app).dmg"
+
+# All of that took an hour. What was tested and what was built have to be the commit that the record names.
+[[ "$(git rev-parse HEAD)" == "$commit" && -z "$(git status --porcelain)" ]] || {
+  echo "The files were changed while the release was made. Nothing is written down, and the image shouldn't go out." >&2
+  exit 1
+}
+
+# What a check said, in one line of a table: all lines that match, or the last one.
+line() {
+  local lines
+  if [[ -n "${2:-}" ]]; then lines="$(grep -a "$2" "$said/$1")"; else lines="$(tail -1 "$said/$1")"; fi
+  sed -E 's/^[^[:alnum:]]+//; s/[|]/ /g' <<<"$lines" | paste -s -d "~" - | sed 's/~/<br>/g'
+}
+
+# What Apple said, with the number under which it can be asked again.
+apple() { echo "Accepted, $(awk '$1 == "id:" { id = $2 } END { print id }' "$said/$1")"; }
+
+mkdir -p docs/releases
+record="docs/releases/$version.md"
+cat >"$record" <<RECORD
+# $version
+
+Written by \`Scripts/release.sh\` when everything below had passed. It says what the script did, and not what was tried by hand.
+
+| | |
+| --- | --- |
+| Version | $version, build $(plutil -extract CFBundleVersion raw Resources/Info.plist) |
+| Commit | \`$commit\` |
+| Image | $image, $(stat -f %z "$image") bytes |
+| SHA-256 | \`$(cut -d " " -f 1 "$image.sha256")\` |
+| Made | $(date -u "+%Y-%m-%d %H:%M") UTC, on macOS $(sw_vers -productVersion), with $(xcodebuild -version | paste -s -d " " -) |
+
+| Check | What it said |
+| --- | --- |
+| GitHub, for this commit | $(line github "https") |
+| Tests: all but the window, then the window | $(line tests "Test run with") |
+| Copies, taken apart by two other PDF readers | $(line export) |
+| What the app may do | $(line app) |
+| The app on the image is the one that was checked | $(line image) |
+| Apple, about the app | $(apple apple-app) |
+| Apple, about the image | $(apple apple-image) |
+| A Mac opens the app | $(line opens-app "accepted\|source=") |
+| A Mac opens the image | $(line opens-image "accepted\|source=") |
+RECORD
+echo "$record says what was made and checked. Commit it once the release is out."
