@@ -26,8 +26,9 @@ The first build takes some minutes. To read, change and test the code in Xcode, 
 
 ## Find something to do
 
-- [Issues](https://github.com/IbraheemArif/margin/issues) that nobody has taken. Say there that you are on it.
-- The [roadmap](ROADMAP.md), and *Still slow or limited* in [docs/PERFORMANCE.md](docs/PERFORMANCE.md#still-slow-or-limited).
+- Issues marked [*good first issue*](https://github.com/IbraheemArif/margin/issues?q=is%3Aopen+label%3A%22good+first+issue%22). Each names the file, what somebody would notice, and how to check it.
+- Any other [issue](https://github.com/IbraheemArif/margin/issues) that nobody has taken. Say there that you are on it.
+- *Still slow or limited* in [docs/PERFORMANCE.md](docs/PERFORMANCE.md#still-slow-or-limited). For something on the [roadmap](ROADMAP.md) please ask first, because it may be half built already.
 - Anything that behaves differently from [docs/BEHAVIOUR.md](docs/BEHAVIOUR.md). One of the two is wrong.
 
 For anything bigger than a small fix, please open an issue first, so you don't spend time on something that won't fit. The end of the roadmap says what margin. won't do.
@@ -38,6 +39,8 @@ For anything bigger than a small fix, please open an issue first, so you don't s
 2. Make the change, in the lowest layer that can do it.
 3. If it can be seen, look at it: `swift run -c release desk-check pictures Pictures` draws the real window in each of its states. [docs/DESIGN.md](docs/DESIGN.md) says how it should look and move.
 4. If it does something for every page, measure it with a long document.
+
+**A wording, a comment or a colour** needs none of the ceremony: the quick tests and a picture are enough, and the maintainer runs the rest. **Copies, blacking out and saved work** need all of it, because somebody could be hurt by a mistake there.
 
 Then these have to pass:
 
