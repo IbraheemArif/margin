@@ -8,16 +8,20 @@ import MarginUI
 extension DocumentModel {
   /// What some covered words are: *Passport*, *Date of birth*. Nil if nobody knows what they say.
   func name(of blackout: Blackout, on id: Page.ID) -> String? {
-    guard let page = page(id), let text = text(under: blackout, on: id) else { return nil }
+    page(id).flatMap { name(of: blackout, over: $0.words(under: blackout), on: $0) }
+  }
+
+  /// - Parameter words: What it covers.
+  func name(of blackout: Blackout, over words: [String], on page: Page) -> String? {
+    guard let text = Self.shown(words) else { return nil }
     // What was found as something else is no date, and there can be thousands of them.
     if blackout.kind == nil || blackout.kind == .date, isBirthday(text, blackout, on: page) {
       return Words.current.details.birthDate
     }
     var name: String {
       // Digits that were typed into boxes, a few in each, are one number.
-      let pieces = page.words(under: blackout)
-      let isNumber = pieces.count > 1 && pieces.allSatisfy { $0.allSatisfy(\.isNumber) }
-      return heldName(of: isNumber ? pieces.joined() : text)
+      let isNumber = words.count > 1 && words.allSatisfy { $0.allSatisfy(\.isNumber) }
+      return heldName(of: isNumber ? words.joined() : text)
     }
     // What is printed before a number, such as *Passport*, says more than that it is one.
     guard let kind = blackout.kind, kind != .number || !text.hasPrefix(name) else { return name }
@@ -26,8 +30,11 @@ extension DocumentModel {
 
   /// What a black area covers, printed or typed, for showing it in the margin.
   func text(under blackout: Blackout, on id: Page.ID) -> String? {
-    let words = page(id)?.words(under: blackout) ?? []
-    return words.isEmpty ? nil : words.joined(separator: " ").withoutLoosePunctuation
+    page(id).flatMap { Self.shown($0.words(under: blackout)) }
+  }
+
+  static func shown(_ words: [String]) -> String? {
+    words.isEmpty ? nil : words.joined(separator: " ").withoutLoosePunctuation
   }
 
   /// Pages that stay here. Nobody who blacked something out on one meant it to be read on the others.

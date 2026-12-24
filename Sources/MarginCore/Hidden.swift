@@ -338,6 +338,15 @@ extension Page {
 
   public func words(under blackout: Blackout) -> [String] { texts(under: blackout).map(\.text) }
 
+  /// The same for every black area that can be seen. There can be thousands, and what was typed is looked up once for all
+  /// of a page.
+  public var covered: [(mark: Mark.ID, blackout: Blackout, words: [String])] {
+    let typed = everyMark.filter(\.isTyped)
+    return marks.compactMap { mark in
+      mark.blackout.map { (mark.id, $0, Self.texts(under: $0, among: typed).map(\.text)) }
+    }
+  }
+
   /// Whether black lies on something that was typed, also if only on a part of it.
   public func isCovered(_ typed: Mark) -> Bool {
     marks.contains { mark in mark.blackout.map { typed.typed(under: $0.area) != nil } ?? false }

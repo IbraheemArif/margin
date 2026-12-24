@@ -114,11 +114,10 @@ extension DocumentModel {
   }
 
   func heldFacts(on page: Page) -> [NoteFact] {
-    page.marks.compactMap { mark in
-      guard let blackout = mark.blackout else { return nil }
-      return NoteFact(
-        target: .held(mark.id), title: name(of: blackout, on: page.id) ?? "Part of the page",
-        detail: text(under: blackout, on: page.id), beside: .area(blackout.area, page: page.id))
+    page.covered.map { mark, blackout, words in
+      NoteFact(
+        target: .held(mark), title: name(of: blackout, over: words, on: page) ?? "Part of the page",
+        detail: Self.shown(words), beside: .area(blackout.area, page: page.id))
     }
   }
 
