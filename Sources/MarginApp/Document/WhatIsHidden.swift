@@ -62,11 +62,13 @@ extension DocumentModel {
 
   /// The same after a file has gone without a last look. It is a problem and no notice: it waits until whatever else is
   /// open was closed, and stays until somebody has read it. One message speaks for all pages.
-  func sayNotRead(_ pages: [Page.ID]) {
+  ///
+  /// - Parameter detail: What became of the files, if nothing else says it.
+  func sayNotRead(_ pages: [Page.ID], _ detail: String? = nil) {
     guard !pages.isEmpty else { return }
     let before = isSaid(Self.notRead) ? unlooked : []
     unlooked = before + pages.filter { !before.contains($0) }
-    say(notRead(unlooked), kind: .problem, id: Self.notRead, isDanger: true)
+    say(notRead(unlooked), detail, kind: .problem, id: Self.notRead, isDanger: true)
   }
 
   static let notRead = "notRead"
