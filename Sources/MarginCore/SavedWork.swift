@@ -59,6 +59,11 @@ public struct SavedWork: Codable, Equatable, Sendable {
   let pages: [SavedPage]
   /// Nil if there are none.
   var labels: PageLabels?
+  /// Who read the words under the black areas. Nil for 0.9.1 and older ones, which ran the cells of a row together and
+  /// left out words that were covered only in part. These read past this field and still open the work.
+  private(set) var reader: Int?
+  /// The one that reads now. Whoever reads better one day counts on, and then what this one read is read anew.
+  static let currentReader = 2
 
   /// The pictures that are needed to restore it.
   public var pictures: Set<ContentDigest> {
@@ -129,9 +134,10 @@ public struct SavedWork: Codable, Equatable, Sendable {
     return marks.contains { $0.remark != nil || $0.isPlace } ? 2 : 1
   }
 
-  init(sources: [Source], pages: [SavedPage], labels: PageLabels? = nil) {
+  /// - Parameter reading: That of the work the marks come from. Without it nobody trusts what they say was covered.
+  init(sources: [Source], pages: [SavedPage], labels: PageLabels? = nil, reader: Int? = nil) {
     (version, self.sources, self.pages) = (Self.version(for: pages, labels: labels), sources, pages)
-    self.labels = labels
+    (self.labels, self.reader) = (labels, reader)
   }
 
   init(_ packet: Packet) {
@@ -162,6 +168,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
     self.sources = sources
     labels = packet.labels.isEmpty ? nil : packet.labels
     version = Self.version(for: pages, labels: labels)
+    reader = Self.currentReader
   }
 }
 
@@ -280,6 +287,8 @@ extension Packet {
       }
       guard let all = saved.everyMark else { throw Problem.savedWorkDamaged }
       page.restore(all, areCutOff: !cutOff.isEmpty)
+      // It may not say all that is covered, and a copy would keep quiet about the rest.
+      if work.reader ?? 0 < SavedWork.currentReader { page.forgetWhatWasRead() }
       return page
     }
     // Setting words is most of the work, and pages don't depend on each other.

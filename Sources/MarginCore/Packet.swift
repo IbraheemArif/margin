@@ -262,7 +262,11 @@ extension Packet {
     _ move: ((CGPoint) -> CGPoint)?, during gesture: Gesture? = nil
   ) throws {
     guard page.everyMark.isEmpty || move != nil else { throw Problem.marksWouldShift }
-    let marks = move.map { move in page.everyMark.map { $0.elsewhere.followed(move) } } ?? []
+    // The new picture only has what was left of a cropped page. What was cut off can't be read there any more.
+    let marks =
+      move.map { move in
+        page.everyMark.map { ($0.blackout.map(page.reachesOverCrop) == true ? $0 : $0.elsewhere).followed(move) }
+      } ?? []
     let cutOff = Set(page.cutOff.map(\.id))
     guard
       marks.allSatisfy({
@@ -749,6 +753,35 @@ extension Mark {
     case .place: remark == nil ? ("Bookmark", "Add Bookmark") : ("Note", "Write Note")
     }
   }
+}
+
+// MARK: - What is under black
+
+extension Packet {
+  /// Writes down what is printed under black that says nothing yet. Nobody has done anything to the document with that: it
+  /// is no step for undo, and what was undone can still be done again.
+  ///
+  /// - Parameter texts: Empty where nothing is printed, so that nobody has to look there again.
+  public mutating func learn(_ texts: [Mark.ID: String]) {
+    guard !texts.isEmpty else { return }
+    var all = everyPage
+    for place in all.indices where all[place].everyMark.contains(where: { texts[$0.id] != nil }) {
+      all[place].everyMark = all[place].everyMark.map { mark in
+        // One with more words than can be kept is read for each copy.
+        guard var cover = mark.blackout, cover.text == nil, let text = texts[mark.id],
+          text.utf8.count <= Limits.coveredTextLength
+        else { return mark }
+        cover.text = text
+        var mark = mark
+        mark.kind = .blackout(cover)
+        return mark
+      }
+    }
+    everyPage = all
+  }
+
+  /// The same with what was read to find out what is hidden, which can be on a part that was cropped off.
+  public mutating func learn(from hidden: Hidden) { learn(hidden.read(in: self)) }
 }
 
 // MARK: - Changing the list

@@ -145,9 +145,44 @@ struct SavedWorkTests {
     let page = packet.pages[0]
     #expect(page.turn == QuarterTurn(2) && page.source?.index == 1 && page.marks.count == 6)
     #expect(page.marks[0].kind == .circle(CGRect(x: 10, y: 20, width: 30, height: 40)))
-    #expect(page.marks[1].blackout?.text == "A" && page.marks[1].blackout?.reason == "why")
+    #expect(page.marks[1].blackout?.text == nil && page.marks[1].blackout?.reason == "why")
     #expect(page.marks[4].turn == QuarterTurn(1) && page.marks[4].answer?.blank == "b1")
     #expect(packet.savedWork.version == 1)
+  }
+
+  /// 0.9.1 ran the cells of a row together and left out what was covered only in part. So black that it wrote down says
+  /// nothing until this version has read it, and a copy never keeps quiet about the rest.
+  @Test func readsAnewWhatAnOlderVersionHasRead() throws {
+    let black = { (packet: Packet) in packet.everyPage.flatMap(\.marks).compactMap(\.blackout) }
+    let covered = black(packet)
+    #expect(covered.compactMap(\.text) == ["B"])
+    let old = try restored(SavedWork(reading: tampered { #expect($0.removeValue(forKey: "reader") as? Int == 2) }))
+    #expect(black(old).map(\.area) == covered.map(\.area) && black(old).map(\.reason) == covered.map(\.reason))
+    #expect(black(old).allSatisfy { $0.text == nil } && Hidden(in: old).pagesToRead.count == 2)
+    // Nothing else is different, and what this version keeps from now on is believed again.
+    #expect(
+      old.everyPage.map { $0.marks.filter { !$0.isBlackout } }
+        == packet.everyPage.map { $0.marks.filter { !$0.isBlackout } })
+    #expect(old.savedWork.version == packet.savedWork.version && old.heldBack.map(\.id) == packet.heldBack.map(\.id))
+    #expect(
+      try restored(SavedWork(reading: packet.savedWork.data())).everyPage.map(\.marks) == packet.everyPage.map(\.marks))
+  }
+
+  /// What 0.9.1 knows of saved work. It reads past everything else.
+  private struct WorkIn091: Decodable {
+    let version: Int
+    let sources: [SavedWork.Source]
+    let pages: [SavedWork.SavedPage]
+    let labels: PageLabels?
+  }
+
+  @Test func canStillBeReadBy091() throws {
+    let work = packet.savedWork
+    let there = try JSONDecoder().decode(WorkIn091.self, from: work.data())
+    #expect(there.version == work.version && there.version <= 5)
+    #expect(there.pages == work.pages && there.sources == work.sources && there.labels == work.labels)
+    let keys = try JSONSerialization.jsonObject(with: work.data()) as? [String: Any]
+    #expect(Set(keys?.keys.map(\.self) ?? []) == ["version", "sources", "pages", "reader"])
   }
 
   // MARK: Not believing it

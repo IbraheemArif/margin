@@ -47,7 +47,9 @@ struct KeptSamplesTests {
       first.marks[6].isSignature && first.marks[7].kind == .line(from: CGPoint(x: 10, y: 20), to: CGPoint(x: 90, y: 20))
     )
     let black = try #require(first.marks[8].blackout)
-    #expect(black.text == "Passport 5550104728" && black.reason == "number")
+    // 0.9.1 left some words out, so what it read is read anew.
+    #expect(black.text == nil && black.reason == "number")
+    #expect(Hidden(in: packet).pagesToRead.map(\.id) == [first.id])
     #expect(black.area == CGRect(x: 66, y: 640, width: 340, height: 30))
     // A bookmark.
     #expect(second.marks.count == 1 && second.marks[0].isPlace && second.marks[0].remark == nil)
@@ -67,7 +69,7 @@ struct KeptSamplesTests {
     let stamp = try #require({ if case .stamp(let stamp) = page.marks[3].kind { stamp } else { nil } }())
     #expect(stamp.text == "PAID" && stamp.hasFrame && stamp.rect == CGRect(x: 100, y: 250, width: 120, height: 40))
     #expect(page.marks[4].isWhiteOut && page.marks[4].cover?.paper == PaperColour(red: 250, green: 248, blue: 240))
-    #expect(page.marks[5].blackout?.text == "5550104728" && page.cutOff.isEmpty && page.hasBlackout)
+    #expect(page.marks[5].blackout?.text == nil && page.cutOff.isEmpty && page.hasBlackout)
     // The second one was straightened, and still has the page it was.
     #expect(packet.pages[1].picture != nil && packet.pages[1].hasOriginal)
   }
@@ -77,7 +79,12 @@ struct KeptSamplesTests {
     var packet = try Self.opened(4)
     let page = packet.pages[0]
     #expect(page.marks.map(\.id) == [Self.id(2)] && page.cutOff.map(\.id) == [Self.id(1), Self.id(3)])
-    #expect(page.coveredWords == ["Passport 5550104728", "Nora Ellis"])
+    // They are read on the whole page, and lie there where they did.
+    let whole = try #require(Hidden(in: packet).pagesToRead.first)
+    #expect(whole.id == page.id && !whole.isTrimmed && page.coveredWords.isEmpty)
+    var hidden = Hidden(in: packet)
+    hidden.learn([FoundWord("5550104728", in: CGRect(x: 130, y: 698, width: 80, height: 14))], on: page.id)
+    #expect(hidden.words.map(\.text) == ["5550104728"])
     packet.uncrop([page.id])
     #expect(packet.pages[0].marks.map(\.id) == (1...3).map(Self.id) && packet.pages[0].cutOff.isEmpty)
     #expect(

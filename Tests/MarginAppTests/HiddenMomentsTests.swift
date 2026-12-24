@@ -149,6 +149,88 @@ extension HiddenTests {
     await desk.close()
   }
 
+  /// Two lines of a scan that leans, *Nora Ellis* and *5550104728*, under one black area. The upper one or both are
+  /// cropped off, and then the page is laid straight.
+  @Test(
+    "What was blacked out and cropped off is still known once the page was laid straight", arguments: [true, false],
+    [true, false])
+  func croppedAndLaidStraight(_ isCutThrough: Bool, isRead: Bool) async throws {
+    let lines =
+      ["Let to Nora Ellis from May", "Passport 5550104728", "", ""]
+      + [
+        "The rent is due on the first day of each month", "The home and the garden are kept in good repair",
+        "The keys were handed over on the first of the month", "The garden is watered by whoever lives there",
+        "Nobody keeps animals in the home without asking first", "The heating is paid by whoever lives in the rooms",
+      ]
+    let desk = try CoverDesk(Scans.file([lines, ["Signed for Nora Ellis in spring"]], leaning: [1, 0]))
+    let id = desk.page(0).id
+    let covered = try await desk.words().filter { ["Nora", "Ellis", "5550104728"].contains($0.text) }.map(\.area)
+    let number = try #require(covered.last)
+    #expect(covered.count == 3)
+    let area = covered.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -1, dy: -1)
+    // Nobody has read it if it was drawn just now, or by 0.9.1.
+    desk.model.add(.blackout(area, text: isRead ? "Nora Ellis\n5550104728" : nil), to: id)
+    let top = isCutThrough ? number.maxY + 3 : area.minY - 4
+    desk.model.change { try $0.crop([id: CGRect(x: 0, y: 0, width: 612, height: top)]) }
+    #expect(desk.page(0).marks.count == (isCutThrough ? 1 : 0))
+    desk.model.straighten([id])
+    try await desk.until("it is straight") { desk.page(0).hasOriginal }
+    let hidden = try await PDFKitReader().hidden(in: desk.model.packet, leaving: [desk.page(1)])
+    #expect(hidden.places(on: [desk.page(1)]).contains { $0.text == "Nora Ellis" }, "\(hidden.texts)")
+    await desk.close()
+  }
+
+  // MARK: What only a copy has read
+
+  enum Before: String, CaseIterable { case rowOfATable, fromLabelToLabel, twoNumbers }
+
+  /// The bytes of its work, with the words as it wrote them down.
+  @Test("What 0.9.1 covered is looked for as if it was covered now", arguments: Before.allCases)
+  func coveredBefore(_ what: Before) async throws {
+    let (row, right, text, other): ([CoverDesk.Print], CGFloat, String, String) =
+      switch what {
+      case .rowOfATable:
+        (
+          [("4417 1234 5678", 72, 700), ("2310.50", 260, 700)], 320, "4417 1234 5678 2310.50",
+          "Paid from 4417 1234 5678"
+        )
+      // The answer stands after both labels in the file.
+      case .fromLabelToLabel:
+        (
+          [("Tenant:", 72, 700), ("Date:", 260, 700), ("The home is let", 72, 640), ("Nora Ellis", 122, 700)], 300,
+          "Tenant: Date:", "Signed for Nora Ellis in spring"
+        )
+      case .twoNumbers:
+        ([("10482", 72, 700), ("4417 1234 5678", 160, 700)], 260, "10482 4417 1234 5678", "Paid from 4417 1234 5678")
+      }
+    let file = try SourceFile(contents: CoverDesk.pdf([row, [(other, 72, 700)]]), from: URL(filePath: "/old.pdf"))
+    var packet = Packet(file)
+    try packet.add(
+      .blackout(CGRect(x: 70, y: 696, width: right - 70, height: 16), text: text), to: packet.pages[0].id)
+    var kept = try #require(JSONSerialization.jsonObject(with: packet.savedWork.data()) as? [String: Any])
+    kept["reader"] = nil
+    let work = try SavedWork(reading: JSONSerialization.data(withJSONObject: kept))
+    let pages = try Packet(restoring: work, files: [file])
+    let hidden = try await PDFKitReader().hidden(in: pages, leaving: pages.pages)
+    #expect(!hidden.places(on: [pages.pages[1]]).isEmpty, "looked for \(hidden.texts)")
+  }
+
+  @Test("A date that goes on in the next line is known whole, also if nobody has read its page before the copy")
+  func overTwoLines() async throws {
+    let desk = try CoverDesk(
+      CoverDesk.pdf([
+        [("The tenant was born on 9 June", 72, 700), ("1994 in the house of his parents", 72, 684)],
+        [("Date of birth: 9 June 1994", 72, 700)],
+      ]))
+    for y in [684, 700] {
+      let line = CGRect(x: 70, y: CGFloat(y) - 3, width: 200, height: 14)
+      desk.model.add(.blackout(line), to: desk.page(0).id)
+    }
+    let hidden = try await PDFKitReader().hidden(in: desk.model.packet, leaving: [desk.page(1)])
+    #expect(hidden.places(on: [desk.page(1)]).contains { $0.text.contains("9 June 1994") }, "\(hidden.texts)")
+    await desk.close()
+  }
+
   // MARK: Names of files that nobody sees
 
   @Test(

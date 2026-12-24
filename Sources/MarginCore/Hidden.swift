@@ -96,6 +96,8 @@ public struct Hidden: Sendable {
     var across: Text?
     /// Nobody has said what is printed under it. There may be nothing.
     let isBlind: Bool
+
+    var printed: String? { texts.first { !$0.isTyped }?.text }
   }
 
   private var black: [Black]
@@ -107,6 +109,8 @@ public struct Hidden: Sendable {
   private var blind: [Page.ID: [Int]] = [:]
   /// Pages with black on them that nobody has read, as they are without a crop.
   public private(set) var pagesToRead: [Page]
+  /// What was printed under those, once they were read. Empty where there was nothing.
+  private var read: [Mark.ID: String] = [:]
 
   private var known: [String: Word] = [:]
   private var order: [String] = []
@@ -177,33 +181,31 @@ public struct Hidden: Sendable {
       guard !areas.isEmpty else { return [] }
       let shift = page.shiftWithoutCrop
       let typed = page.everyMark.filter(\.isTyped)
-      let above = linesAbove(areas)
-      return areas.compactMap { mark in
+      var black = areas.compactMap { mark -> Black? in
         guard let blackout = mark.blackout else { return nil }
-        // A name can end on the next line, and each line has an area of its own.
-        let across = above[mark.id].flatMap { first in
-          blackout.text.flatMap(saying).map { Text(first + " " + $0, isTyped: false) }
-        }
         return Black(
           mark: mark.id, page: page.id, area: blackout.area.offsetBy(dx: shift.x, dy: shift.y),
-          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, among: typed), across: across,
+          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, among: typed),
           isBlind: blackout.text == nil)
       }
+      let across = across(black)
+      for index in black.indices { black[index].across = across[black[index].mark] }
+      return black
     }
   }
 
-  /// What is printed under the black over the line above each area, in whatever order somebody has drawn them.
-  private static func linesAbove(_ areas: [Mark]) -> [Mark.ID: String] {
-    let lines = areas.compactMap { mark in
-      mark.blackout.flatMap { black in black.text.flatMap(saying).map { (mark.id, black.area, $0) } }
-    }
-    .sorted { $0.1.maxY > $1.1.maxY }
-    var above: [Mark.ID: String] = [:]
+  /// What each area of a page says with the one over the line above it, in whatever order somebody has drawn them. A name
+  /// can end on the next line, and each line has an area of its own.
+  private static func across(_ black: [Black]) -> [Mark.ID: Text] {
+    let lines = black.compactMap { black in black.printed.map { (black.mark, black.area, $0) } }
+      .sorted { $0.1.maxY > $1.1.maxY }
+    var across: [Mark.ID: Text] = [:]
     for (index, line) in lines.enumerated() {
       // Those before it lie higher. There can be a few beside each other, in columns.
-      above[line.0] = lines[max(index - 12, 0)..<index].last { line.1.follows($0.1) }?.2
+      let above = lines[max(index - 12, 0)..<index].last { line.1.follows($0.1) }
+      across[line.0] = above.map { Text($0.2 + " " + line.2, isTyped: false) }
     }
-    return above
+    return across
   }
 
   /// The words without what stands around them and has no letter and no digit, such as the dashes between the boxes for a
@@ -213,6 +215,14 @@ public struct Hidden: Sendable {
     func says(_ word: Substring) -> Bool { word.contains { $0.isLetter || $0.isNumber } }
     guard let first = words.first(where: says), let last = words.last(where: says) else { return nil }
     return String(text[first.startIndex..<last.endIndex])
+  }
+
+  /// What was read under black that said nothing, as far as it still lies where it did.
+  func read(in packet: Packet) -> [Mark.ID: String] {
+    guard !read.isEmpty else { return [:] }
+    let areas = Dictionary(uniqueKeysWithValues: black.map { ($0.mark, $0.area) })
+    let still = Set(Self.black(in: packet).filter { $0.isBlind && areas[$0.mark] == $0.area }.map(\.mark))
+    return read.filter { still.contains($0.key) }
   }
 
   /// Whether the same is hidden in the document as when this was made.
@@ -244,11 +254,15 @@ public struct Hidden: Sendable {
     guard let printed, let blind = blind.removeValue(forKey: page) else { return }
     pagesToRead.removeAll { $0.id == page }
     for index in blind {
-      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }
-      guard let text = Self.saying(covered.inCells) else { continue }
+      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }.inCells
+      read[black[index].mark] = covered
+      guard let text = Self.saying(covered) else { continue }
       black[index].texts.append(Text(text, isTyped: false))
       take([Word(text)], of: black[index])
     }
+    // What goes on in the next line is known only now, also beside black that said something before.
+    let across = Self.across(black.filter { $0.page == page } + besides.filter { $0.page == page })
+    for index in black.indices where black[index].page == page { black[index].across = across[black[index].mark] }
     seek(beside: [])
   }
 
@@ -396,6 +410,25 @@ extension Page {
   /// What is under all of its black areas, also under those that are cut off. Somebody meant to hide it, wherever else it
   /// is written.
   public var coveredWords: [String] { everyMark.compactMap(\.blackout).flatMap(words(under:)) }
+
+  /// Whether a black area reaches over something that was cropped off, now or before the page was laid straight.
+  func reachesOverCrop(_ blackout: Blackout) -> Bool {
+    mayHaveCutOff && !CGRect(origin: .zero, size: size).insetBy(dx: -2, dy: -2).contains(blackout.area)
+  }
+
+  /// Black over such a part that says nothing yet.
+  public var blindOverCrop: Set<Mark.ID> {
+    Set(everyMark.filter { $0.blackout.map { $0.text == nil && reachesOverCrop($0) } ?? false }.map(\.id))
+  }
+
+  /// Black says nothing again, and is read anew. Only what was cropped off before the page was laid straight can't be read
+  /// any more, because the picture of it only has what was left. There it goes on saying what is known.
+  mutating func forgetWhatWasRead() {
+    let isAllThere = picture == nil || original?.trim == nil && (isTrimmed || cutOff.isEmpty)
+    everyMark = everyMark.map { mark in
+      !isAllThere && mark.blackout.map(reachesOverCrop) == true ? mark : mark.elsewhere
+    }
+  }
 
   /// From where something lies on what is left of the page to where it lies on all of it.
   fileprivate var shiftWithoutCrop: CGPoint {

@@ -55,6 +55,7 @@ extension DocumentModel {
         }
         do {
           let straight = try await engines.pages.straightened(page)
+          let cropped = straight == nil ? nil : try await self?.readWhatWasCroppedOff(page)
           guard !Task.isCancelled, let self, await self.sheetIsClosed() else { return }
           guard let straight else { continue }
           // Someone turned it or took it out meanwhile.
@@ -65,10 +66,12 @@ extension DocumentModel {
           var problem: (any Error)?
           self.change(moves: true) {
             do {
+              if let cropped { $0.learn(from: cropped) }
               try $0.replace(
                 id, with: straight.picture, size: straight.size, movingMarksBy: straight.move, during: gesture)
-              let black = $0.pages.first { $0.id == id }?.marks.filter(\.isBlackout) ?? []
-              try self.lookUnder(black.map(\.id), in: &$0, during: gesture)
+              // What reaches over a crop still says what was there.
+              let black = $0.pages.first { $0.id == id }?.marks.filter { $0.isBlackout && $0.blackout?.text == nil }
+              try self.lookUnder(black?.map(\.id) ?? [], in: &$0, during: gesture)
             } catch { problem = error }
           }
           if let problem { failed.append((id, problem)) } else { done.append(id) }
@@ -82,6 +85,14 @@ extension DocumentModel {
         sayStraightened(done, of: ids)
       }
     }
+  }
+
+  /// What is under black that reaches over a crop, if nobody has read it yet. The straight page only has what was left, so
+  /// this is the last time that anybody can. Nil if there is nothing to read.
+  private func readWhatWasCroppedOff(_ page: Page) async throws -> Hidden? {
+    let blind = page.blindOverCrop
+    guard !blind.isEmpty else { return nil }
+    return try await engines.pages.hidden(in: packet, leaving: [], under: blind)
   }
 
   /// Never that a page is straight when it only couldn't be done.
