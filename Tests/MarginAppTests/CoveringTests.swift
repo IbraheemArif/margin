@@ -320,6 +320,36 @@ extension WindowTests {
     }
   }
 
+  @Test("Two quick presses on two notes both count, with the keyboard, with VoiceOver and with the mouse")
+  func quickPressesOnNotes() async throws {
+    try await Desk.work(.form) { desk in
+      let answers = { desk.marks().compactMap(\.answer?.value) }
+      desk.model.goThrough()
+      desk.hand.settle(0.5)
+      desk.hand.press(.enter)
+      desk.hand.press(.enter)
+      #expect(answers() == ["Nora Ellis", "555-0104"])
+    }
+    try await Desk.work(.form) { desk in
+      let answers = { Set(desk.marks().compactMap(\.answer?.value)) }
+      desk.hand.settle(0.5)
+      #expect(desk.hand.pressUnseen("Use Nora Ellis for Your name"))
+      #expect(desk.hand.pressUnseen("Use 555-0104 for Phone"))
+      #expect(answers() == ["Nora Ellis", "555-0104"])
+      // The others have moved up by then. The lower one goes first, so that the next one stays where it is.
+      desk.hand.settle(0.8)
+      let names = ["Use PE4 7LN for Postcode", "Use Port Ellery for City"]
+      let places = try names.map { try #require(desk.hand.frame(of: $0)) }
+      for place in places {
+        let middle = CGPoint(x: place.midX, y: place.midY)
+        desk.hand.mouse(.leftMouseDown, middle)
+        desk.hand.mouse(.leftMouseUp, middle)
+        desk.hand.settle(0.05)
+      }
+      #expect(answers() == ["Nora Ellis", "555-0104", "PE4 7LN", "Port Ellery"])
+    }
+  }
+
   // MARK: What was chosen first
 
   @Test("Words that are selected are covered when Black out is picked up")

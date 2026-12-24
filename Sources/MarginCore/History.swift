@@ -92,6 +92,7 @@ struct History: Sendable {
 
     /// In the order they have to be carried out.
     var edits: ReversedCollection<[Edit]> { newestLast.reversed() }
+    var count: Int { newestLast.count }
 
     func isAbout(_ subject: Subject) -> Bool { subjects.contains(subject) }
 
@@ -142,7 +143,8 @@ struct History: Sendable {
 
   fileprivate var last: Packet.Change? { done.last?.change }
   fileprivate var next: Packet.Change? { undone.last?.change }
-  fileprivate var count: Int { done.count }
+  fileprivate var lastSize: Int { done.last?.count ?? 0 }
+  fileprivate var nextSize: Int { undone.last?.count ?? 0 }
   var editCounts: [Int] { done.map(\.edits.count) }
 
   /// What `mark` was when `gesture` took hold of it.
@@ -166,29 +168,31 @@ struct History: Sendable {
     startingFrom start: Mark?,
     now: (Mark.ID, Page.ID) -> Mark?
   ) {
-    var step = Step(change: change, edits: [], gesture: gesture)
-    if let gesture, let last = done.last, last.gesture == gesture {
-      step = last
-      done.removeLast()
-    } else {
+    if gesture == nil || done.last?.gesture != gesture {
       dropped = undone
       if !done.isEmpty { done[done.count - 1].starts = [:] }
+      done.append(Step(change: change, edits: [], gesture: gesture))
     }
     undone = []
-    if let start, step.starts[start.id] == nil { step.starts[start.id] = start }
-    let first = step.edits.count
+    // Changed where it is. A step can hold thousands of edits, and one more must not copy the others.
+    let last = done.count - 1
+    if let start, done[last].starts[start.id] == nil { done[last].starts[start.id] = start }
+    let first = done[last].count
     var again: Set<Subject> = []
-    for edit in reverse where !step.add(edit) {
+    for edit in reverse where !done[last].add(edit) {
       if let subject = edit.subject { again.insert(subject) }
     }
     // Something dragged back to where it was, or typed and deleted again, leaves nothing to undo. If only marks changed
     // now, only they can have come back.
     if reverse.allSatisfy(\.isAboutAMark) {
-      step.dropUnchanged(from: first, about: again, now)
+      done[last].dropUnchanged(from: first, about: again, now)
     } else {
-      step.dropUnchanged(now)
+      done[last].dropUnchanged(now)
     }
-    if step.edits.isEmpty { undone = dropped } else { done.append(step) }
+    if done[last].count == 0 {
+      done.removeLast()
+      undone = dropped
+    }
   }
 
   /// Takes out the last step as if it had never begun.
@@ -210,6 +214,12 @@ extension Packet {
   /// What `undo` would take back, for the menu: *Undo Draw Circle*.
   public var undoName: String? { history.last?.name }
   public var redoName: String? { history.next?.name }
+
+  /// The page that was about, if it was one, and how many changes it was. There can be thousands in one step.
+  public var undoPage: Page.ID? { history.last?.page }
+  public var redoPage: Page.ID? { history.next?.page }
+  public var undoSize: Int { history.lastSize }
+  public var redoSize: Int { history.nextSize }
 
   /// Makes one step of undo of something that isn't on the pages, such as that a blank isn't one. Nothing here changes.
   /// Whoever did it takes it back when `undo` returns this id, and does it again when `redo` does.
@@ -247,7 +257,7 @@ extension Packet {
 
   /// Carries out a step and returns the one that does the opposite.
   private mutating func reversed(_ step: History.Step) -> History.Step {
-    let reverse = step.edits.map { apply($0) }
+    let reverse = apply(step.edits)
     return History.Step(change: step.change, edits: reverse.reversed(), gesture: nil)
   }
 }

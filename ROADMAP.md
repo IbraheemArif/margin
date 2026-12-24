@@ -1,29 +1,30 @@
 # Roadmap
 
-What margin. is going to do next, in order. Nothing here has a date: a version is ready when it is as quick and as careful as the rest. [CHANGELOG.md](CHANGELOG.md) has what is already there.
+What margin. is going to do next, in order. The order can change when people who use it show us that something else is needed sooner. Nothing here has a date: a version is ready when it is as quick and as careful as the rest. [CHANGELOG.md](CHANGELOG.md) has what is already there.
 
 ## The rule for everything below
 
 margin. stays fast and light, also with a document of thousands of pages. Every feature is measured on 1,000 and 5,000 pages before it is added ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)): nothing may hold the window while you scroll, type or draw, nothing reads every page just because a document opened, and memory follows what is on the screen, not how long the document is.
 
-## Next: speed first
+## First: keep the promises there are
 
-- After a change, the margin and the toolbar look only at the pages it touched, instead of all of them.
-- Small pictures of pages are kept only around what is in view, so a 5,000-page document uses a fraction of the memory it uses now.
-- Copies of long documents and *Find private* run page by page in parallel, without holding the window, with their progress shown.
-- A save that is already under way can no longer keep changes you chose to give up.
+- **0.9.2** repairs the cases in which words that are blacked out on one page weren't pointed out on another. Nothing new goes before it.
+- **Checks that can be trusted:** the tests of the window run with and without movement, and a failed one says in a line what broke.
 
-## Then: forms, pictures and copies
+## Then: small versions, in the order in which people need them
 
-- **Forms and signing:** initials on every page, details for more than one person (*Me*, *My daughter*), keeping new details you typed if you want, totals that add up, the same answer proposed again, a typed signature, and what is still empty before a form goes.
-- **Pictures and scans:** your iPhone as the camera and the pen (Continuity Camera), a picture on a page and both sides of an ID card at real size, photos that look scanned, empty and sideways pages found, a book scan split in two, every page the same size, a new PDF from the clipboard.
-- **Copies:** a copy that keeps links, contents and fillable fields where that is safe, *small enough to send* by a size in megabytes, a name that says what the copy is, the list of copies made, PDF/A for archives, copies that screen readers can read, a reason in a black area, and pages dragged out to Finder or Mail.
+Each brings a few things that belong together, and is tried by people before the next one begins.
 
-## After that: the Mac, reading and safety
+1. **What they ask for:** a picture on a page, both sides of an ID card at real size, a copy that is small enough to send, initials on every page, and going through a form with each blank close up.
+2. **From paper:** your iPhone as the camera and the pen, sideways and empty pages found, a photo that looks scanned, a book scan in two, photos in the right order, every page the same size, pasting onto a page and starting from the clipboard.
+3. **For the whole family:** details for more than one person, keeping what you typed if you want, the same answer proposed again, totals that add up, and a signature you type.
+4. **A copy like the original:** links, contents and fillable fields where that is safe, names that say what a copy is, a list of the copies you made, several pages dragged out as one PDF, a reason on a black area, and copies that screen readers can read.
+5. **At home on the Mac:** the name in the title bar as in other apps, Shortcuts and Finder actions, Services, *Open PDFs with margin.* in the settings, help that works offline, and what's new, shown once.
+6. **Reading and looking after you:** the way back after a link, *Page 4 of 12* while scrolling, underline and strike through, a reading view with bigger words, finding words in all your work, earlier versions of it, a warning when a link says one address and goes to another, what a PDF you were sent carries, forgetting work after a time you choose, *Sign here* flags for somebody else, colours with names, and a form read aloud.
 
-- **The Mac:** Shortcuts and Finder actions (join, turn, smaller, pictures to PDF), the Share menu and Services, *Open PDFs with margin.* in the settings, the title as a menu with its proxy icon, a short *What's new* after an update, and a Help book that works offline.
-- **Reading and notes:** back after following a link, all notes out as text, underline and strike through, a reading view with bigger words, *Page 4 of 12* while scrolling, and finding words across all your work inside the app.
-- **Privacy and safety:** where a link really goes, what a PDF carries (scripts, attachments, hidden text), Touch ID before your details and signatures are used, forgetting work after a time you choose, *Sign here* flags for someone else, and colours with names.
+**If it can be done well:** the Share menu, opening from the Print dialog, PDF/A for archives, and Touch ID before your details are used. Each needs a trial first, and may turn out not to fit an app that has no network and few permissions.
+
+**1.0** is the version after which people we have never met have used it for real papers, and nothing was lost and nothing got out.
 
 ## What margin. won't do
 

@@ -84,7 +84,8 @@ struct SearchableTests {
         ? [Self.word("Lease", 72, 500), Self.word("für", 140, 500), Self.word("東京", 200, 500)]
         : [Self.word("PLAIN", 72, 700)]
     }
-    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    // It says something else each time it is asked, so the pages come one after another.
+    let copy = try Export.data(for: packet.pages, searchableWith: reader, threads: 1)
     let document = try #require(PDFDocument(data: copy))
     #expect(document.string?.contains("Lease") == true && document.string?.contains("東京") == true)
     let found = try #require(document.findString("lease", withOptions: .caseInsensitive).first)
@@ -113,7 +114,8 @@ struct SearchableTests {
   /// It gets the picture after the black was written into it, and nothing else.
   @Test func theReaderIsOnlyShownTheFinishedPicture() throws {
     let reader = Reader { _ in [] }
-    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    // One after another, so that they are shown in the order of the pages.
+    let copy = try Export.data(for: packet.pages, searchableWith: reader, threads: 1)
     let shown = reader.shown.withLock { $0 }
     #expect(shown.count == 2 && shown[0].size == CGSize(width: 612, height: 792))
     for (index, picture) in shown.enumerated() {
@@ -301,6 +303,10 @@ struct HeldTextTests {
     ("Dispatch at MARGIN-PRIVATE-7319", "dispatch at noon", false),
     ("12 Elm Street", "12 Elm\nStreet", true), ("ﬁnal offer", "FINAL OFFER", true),
     ("cooper@mail.ca", "Write to cooper@mail.ca.", true), ("9 June 1994", "19 June 1994", false),
+    // Letters beyond ASCII on one side, on the other, and on both.
+    ("Kestrel 55501", "for \u{212A}estrel 55501 ß", true), ("\u{212A}estrel 55501", "kestrel 55501", true),
+    ("Müller 55501", "Straße, muller 55501", true), ("Straße 55501", "in der Straße 55501", true),
+    ("Straße 55501", "street 55501", false), ("555010", "Größe 5550 10", true), ("Σωκράτης", "ΣΩΚΡΑΤΗΣ", true),
   ])
   func findsItHoweverItIsWritten(_ held: String, _ text: String, _ isFound: Bool) {
     #expect(HeldText(held).isFound(in: text) == isFound)

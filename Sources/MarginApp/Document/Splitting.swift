@@ -60,6 +60,7 @@ extension DocumentModel {
   func split(_ way: SplitWay, to folder: URL) {
     // One after another, because there is one message for what becomes of it.
     guard splitting == nil else { return }
+    finishLargeStep()
     endTyping()
     labels = nil
     splitInQuestion = nil
@@ -76,6 +77,7 @@ extension DocumentModel {
         var again = again
         while let made = try await self?.partsMade(by: way, again: again) {
           guard let self else { return }
+          finishLargeStep()
           if made.isStill(in: packetAsAdded) {
             if !made.open.isEmpty { return ask(about: made, to: folder) }
             if try await write(made, to: folder) { return }
@@ -133,6 +135,9 @@ extension DocumentModel {
       Words.Saying(words.stillSays(made.open), words.nothingYet), id: Self.splitMessage, button: words.splitAnyway,
       isDanger: true
     ) { [weak self] _ in
+      // What was asked to be black meanwhile is black first, and then these may be of how it was before.
+      self?.finishLargeStep()
+      guard self?.splitInQuestion != nil else { return }
       self?.splitInQuestion = nil
       self?.splitting = Task {
         var isWritten = true
@@ -159,6 +164,7 @@ extension DocumentModel {
   /// False if something was blacked out before they had their names. Then there are no files.
   private func write(_ made: SplitInQuestion, to folder: URL) async throws -> Bool {
     let new = try await aside { try Self.files(of: made.parts, in: folder) }
+    finishLargeStep()
     guard !Task.isCancelled, made.isStill(in: packetAsAdded) else {
       new.giveUp()
       try Task.checkCancellation()

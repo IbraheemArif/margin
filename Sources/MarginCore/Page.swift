@@ -52,6 +52,13 @@ public struct Page: Identifiable, Sendable {
   /// How often it was turned here, clockwise, on top of what its file says.
   public var turn: QuarterTurn { sheet.turn }
 
+  /// Whether its file has letters on it, and not only a picture of some.
+  var hasLetters: Bool {
+    source.map { file, index in
+      file.withPage(index) { ($0.string ?? "").contains { $0.isLetter || $0.isNumber } } ?? false
+    } ?? false
+  }
+
   /// The file it comes from and its place in it, unless it is a picture.
   public var source: (file: SourceFile, index: Int)? {
     if case .file(let file, let index) = sheet.content { (file, index) } else { nil }

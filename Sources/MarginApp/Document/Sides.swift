@@ -59,9 +59,7 @@ extension DocumentModel {
     var reasons: Set<MarginRule.Reason> = []
     if hasSomethingToFill { reasons.insert(.form) }
     if tool == .fill, !hasBlanks { reasons.insert(.noBlanks) }
-    if packet.pages.contains(where: { $0.marks.contains { $0.remark != nil } }) || !commentFacts.isEmpty {
-      reasons.insert(.notes)
-    }
+    if known.signs.hasRemarks || known.signs.hasComments { reasons.insert(.notes) }
     if remark != nil || tool == .note { reasons.insert(.writing) }
     if indexTab != nil { reasons.insert(.contents) }
     // Whoever closed the list only wants the arrows in the bar.
@@ -70,19 +68,17 @@ extension DocumentModel {
     if labels != nil { reasons.insert(.labels) }
     if hasFoundDetails { reasons.insert(.hidden) }
     if !differences.isEmpty { reasons.insert(.comparing) }
-    if !crookedFacts.isEmpty { reasons.insert(.crooked) }
+    if known.signs.isCrooked { reasons.insert(.crooked) }
     return reasons
   }
 
   /// Something waits in a blank, or the blank in hand does. Until everything that is done at once has been seen, nothing
   /// is over either.
   private var hasSomethingToFill: Bool {
-    activeBlank != nil || isWalking
-      || packet.pages.contains { page in
-        // It is asked with each frame, and most pages of a long document have none.
-        (blanks[page.id]?.isEmpty == false || blankChanges.added[page.id]?.isEmpty == false)
-          && blanks(on: page).contains { waits($0, at: BlankPlace(page: page.id, blank: $0.id)) }
-      }
+    if activeBlank != nil || isWalking { return true }
+    guard known.signs.isUnfilled else { return false }
+    // Where nobody is named at a line, everything is the person's. Otherwise it has to be asked with every blank.
+    return !known.signs.namesSigners || waitingCount > 0
   }
 
   /// - Parameter hasRoom: The margin lies beside the paper, and takes nothing from it that is wanted now.

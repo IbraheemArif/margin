@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// A part of a file, and what in it is only how a PDF is written.
 ///
@@ -6,11 +7,12 @@ import Foundation
 /// page, when it was made. One of them can be the very number that somebody covered, such as *000002* or the date of
 /// today. What was left behind stands somewhere else: in a string, a name, a comment, or in a stream that has no numbers
 /// of its own.
-final class CopyPart {
+final class CopyPart: Sendable {
   private let bytes: Data
   /// Whether it follows the rules of PDF, as everything outside of the streams does and the instructions that draw.
   private let isWritten: Bool
-  private lazy var own = OwnNumbers.marked(in: [UInt8](bytes))
+  /// What each of its bytes is there for. Hardly ever does anybody have to know, and then it is worked out once.
+  private let own = OSAllocatedUnfairLock<[OwnNumbers.Kind]?>(initialState: nil)
 
   init(_ bytes: Data, isWritten: Bool) { (self.bytes, self.isWritten) = (bytes, isWritten) }
 
@@ -21,16 +23,48 @@ final class CopyPart {
       var from = 0
       while count < most, let place = bytes.offset(of: form, from: from) {
         let least: OwnNumbers.Kind = index == 0 ? .written : .colour
-        if !isWritten || own[place..<place + form.count].contains(where: { $0 < least }) { count += 1 }
+        if !isWritten || kinds(at: place..<place + form.count).contains(where: { $0 < least }) { count += 1 }
         from = place + 1
       }
     }
     return count
   }
+
+  private func kinds(at place: Range<Int>) -> ArraySlice<OwnNumbers.Kind> {
+    own.withLock { own in
+      let all = own ?? OwnNumbers.marked(in: [UInt8](bytes))
+      own = all
+      return all[place]
+    }
+  }
+}
+
+extension [SoughtWords] {
+  /// Which of them are said, in their order. A few are asked about at once, and many by several threads.
+  func isSaid(threads: Int, _ isSaid: @Sendable (SoughtWords) -> Bool) -> [Bool] {
+    let length = 64
+    guard threads > 1, count > length else { return map(isSaid) }
+    var answers = [Bool](repeating: false, count: count)
+    answers.withUnsafeMutableBufferPointer { answers in
+      nonisolated(unsafe) let answers = answers
+      let line = OSAllocatedUnfairLock(initialState: 0)
+      DispatchQueue.concurrentPerform(iterations: Swift.min(threads, (count + length - 1) / length)) { _ in
+        while true {
+          let start = line.withLock { next in
+            defer { next += length }
+            return next
+          }
+          guard start < count else { return }
+          for index in start..<Swift.min(start + length, count) { answers[index] = isSaid(self[index]) }
+        }
+      }
+    }
+    return answers
+  }
 }
 
 /// Words to look for in the bytes of a file: as they are, in the usual encodings and as hex digits.
-struct SoughtWords {
+struct SoughtWords: Sendable {
   let words: String
   /// How often each of these objects may say them, because they are the words of a page that someone left where they are.
   let known: [Int: Int]
@@ -47,9 +81,9 @@ struct SoughtWords {
   }
 }
 
-private enum OwnNumbers {
+fileprivate enum OwnNumbers {
   /// What a byte is there for.
-  enum Kind: UInt8, Comparable {
+  enum Kind: UInt8, Comparable, Sendable {
     case somebodys
     /// How a PDF is written, so its letters and digits mean nothing. In another encoding they aren't what they look like.
     case written

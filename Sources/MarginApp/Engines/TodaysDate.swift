@@ -2,11 +2,14 @@ import CoreGraphics
 import Foundation
 
 /// Today's date, written the way a blank on a page asks for it.
-enum TodaysDate {
+package enum TodaysDate {
+  /// The day it is. A tool that draws the app sets another one before anything else, so that its pictures stay the same.
+  package nonisolated(unsafe) static var day: @Sendable () -> Date = { .now }
+
   /// The ways it could be written there, from the one that reads best to the shortest. None if the blank has another
   /// number of squares than a date has.
   static func ways(
-    toFill blank: FormBlank, on day: Date = .now, locale: Locale = .current, calendar: Calendar = .current
+    toFill blank: FormBlank, on day: Date = day(), locale: Locale = .current, calendar: Calendar = .current
   ) -> [String] {
     let asked = blank.date?.order
     let parts = calendar.dateComponents([.year, .month, .day], from: day)
@@ -41,7 +44,7 @@ enum TodaysDate {
   }
 
   /// With the name of the month, so that nobody takes the day for the month.
-  static func spoken(_ day: Date = .now, locale: Locale = .current, calendar: Calendar = .current) -> String {
+  static func spoken(_ day: Date = day(), locale: Locale = .current, calendar: Calendar = .current) -> String {
     day.formatted(
       Date.FormatStyle(date: .long, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone))
   }

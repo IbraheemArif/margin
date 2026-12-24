@@ -122,10 +122,13 @@ extension DocumentModel {
   }
 
   /// Page by page: what is printed, and then what was written there.
-  private var everyFound: [FoundPlace] {
+  private var everyFound: [FoundPlace] { found(on: packet.pages) }
+
+  private func found(on pages: [Page]) -> [FoundPlace] {
     guard let search = WordSearch(find.text) else { return [] }
     let printed = Dictionary(grouping: foundPrinted.places, by: \.page)
-    return packet.pages.flatMap { page in
+    return pages.flatMap { page in
+      guard printed[page.id] != nil || !page.marks.isEmpty else { return [FoundPlace]() }
       let all = (printed[page.id] ?? []) + page.marks.flatMap { written(in: $0, on: page, search) }
       // What is blacked out can't be read any more, and nobody should think that it can.
       let black = page.blackAreas
@@ -146,7 +149,7 @@ extension DocumentModel {
     case .text(let note): (text, places) = (note.text, .note(note.letterPlaces))
     case .answer(let answer):
       text = answer.value
-      let blank = blanks(on: page.id).first { $0.id == answer.blank }
+      let blank = known[page.id]?.blanks.first { $0.id == answer.blank }
       places = .answer(
         blank.map { engines.forms.placement(of: text, in: $0, on: page).carets } ?? [],
         area: answer.area)
@@ -161,8 +164,16 @@ extension DocumentModel {
   }
 
   /// The pages or the words on them are different. What was found follows, and the paper stays.
-  func followFound(isOtherPages: Bool) {
+  ///
+  /// - Parameter changed: Those that something was done to.
+  func followFound(isOtherPages: Bool, _ changed: Set<Page.ID>) {
     guard find.isOpen, case let text = find.text, WordSearch(text) != nil else { return }
+    if !isOtherPages {
+      // Nearly always nothing of what was found is on them.
+      let now = Dictionary(grouping: found(on: changed.compactMap { page($0) }), by: \.page)
+      let before = Dictionary(grouping: foundPlaces.filter { changed.contains($0.page) }, by: \.page)
+      guard now != before else { return }
+    }
     // The same place as before, counted on its page, because it may lie elsewhere on it now.
     let before = currentFound.map { place in
       (

@@ -247,6 +247,36 @@ extension WindowTests {
     #expect(text.contains("owner pays") && !text.contains("first day of month 2"), "\(text)")
   }
 
+  @Test("With Edit text a double click takes a word and a triple click the line, and what is typed takes its place")
+  func rewritingWithSeveralClicks() async throws {
+    try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in
+      let model = hand.model
+      let word = try #require(
+        model.texts.words(on: model.packet.pages[0]).last { abs($0.area.midY - 603) < 8 && $0.text == "month" }
+      ).area
+      let line = "The tenant pays the rent on the first day of month 2"
+      for (clicks, now) in [
+        (2, line.replacingOccurrences(of: "month", with: "New")), (3, "New"),
+      ] {
+        model.choose(.editText)
+        hand.click(hand.onPage(0, word.midX, 792 - word.midY), clicks: clicks)
+        #expect(model.typedText == line && model.rewriting != nil)
+        hand.type("New")
+        hand.press(.escape)
+        let marks = model.packet.pages[0].marks
+        #expect(marks.count == 2 && marks.first?.isWhiteOut == true, "the print is gone under what was typed")
+        #expect(marks.last?.note?.text == now)
+        while model.packet.canUndo { model.undo() }
+        #expect(model.packet.pages[0].marks.isEmpty)
+      }
+      // Asked for again while it is typed in, it goes on as it is.
+      hand.click(hand.onPage(0, word.midX, 792 - word.midY))
+      let mark = try #require(model.typing?.mark)
+      model.editText(mark)
+      #expect(model.packet.pages[0].marks.count == 2 && model.typing?.mark == mark && model.rewriting != nil)
+    }
+  }
+
   @Test("A line with a word under black or under paper isn't offered for editing, whichever of its words are selected")
   func rewritingBesideBlack() async throws {
     try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in

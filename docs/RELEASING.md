@@ -34,8 +34,9 @@ None of these may ever be in the repository, in an issue or in a setting on GitH
 7. Tag the commit, and publish the image with its checksum and the part of the changelog. `Margin.dmg` is the same image without its number: the website's download link always points to the newest one (`releases/latest/download/Margin.dmg`), so it never has to change.
 
    ```sh
-   git tag -a v0.9.0 -m "margin. 0.9.0" && git push origin v0.9.0
-   gh release create v0.9.0 Margin-0.9.0.dmg Margin-0.9.0.dmg.sha256 Margin.dmg --notes-file notes.md
+   version="$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+   git tag -a "v$version" -m "margin. $version" && git push origin "v$version"
+   gh release create "v$version" "Margin-$version.dmg" "Margin-$version.dmg.sha256" Margin.dmg --notes-file notes.md
    ```
 
 8. Commit the record in `docs/releases`. The tag stays on the commit before it, which is the one that was tested and built.

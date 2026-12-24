@@ -437,13 +437,17 @@ struct AccessibilityTests {
 
   @Test("The last look reads each line with its answer")
   func look() {
-    let rows = [LookRow("Pages", "2 of 3"), LookRow("Blanks left", "2 on page 1", needsLook: true)]
+    let rows = [
+      LookRow("Pages", "2 of 3"), LookRow("Signed", "Page 2, as Tenant", second: "Not signed: Landlord, Witness"),
+      LookRow("Blanks left", "2 on page 1", needsLook: true),
+    ]
     let found = elements(
       of: LastLook(
         state: .attention(rows, message: "Two blanks are still empty.", canSend: true), onSend: { _ in }, onSave: {},
         onRetry: {}, onClose: {}))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.words == "Pages, 2 of 3" })
+    #expect(found.contains { $0.words == "Signed, Page 2, as Tenant. Not signed: Landlord, Witness." })
     #expect(found.contains { $0.words == "Blanks left, 2 on page 1, needs a look" })
   }
 

@@ -101,15 +101,10 @@ public struct MarginColumn: View {
   public var body: some View {
     GeometryReader { proxy in
       let size = proxy.size
-      let items = notes.map {
-        NoteLayout.Item(
-          id: $0.id, anchor: $0.anchor,
-          height: measure.height(of: $0, isActive: $0.id == active, scale: theme.textScale, width: width))
-      }
       let highest = Self.highest(under: head, theme, width)
-      let places = NoteLayout.places(for: items, active: active, top: highest)
+      let placed = measure.placed(notes, active: active, scale: theme.textScale, width: width, under: highest)
       let free = max(size.height, 1)
-      let hidden = hidden(places, height: free)
+      let hidden = hidden(placed.places, height: free)
 
       ZStack(alignment: .topLeading) {
         Color.clear
@@ -117,7 +112,7 @@ public struct MarginColumn: View {
           // Nothing lies there, so it is a place to write.
           .onTapGesture(coordinateSpace: .local) { remarks.onGround($0.y + scroll) }
           .accessibilityHidden(true)
-        visibleNotes(places, highest, height: free)
+        visibleNotes(placed, highest, height: free)
           .mask(alignment: .topLeading) {
             NotesWindow(
               head: headHeight, foot: hidden.above.isEmpty && hidden.below.isEmpty ? 0 : footHeight,
@@ -130,8 +125,8 @@ public struct MarginColumn: View {
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
-          onAbove: { if let id = hidden.above.first { act(onGo, id) } },
-          onBelow: { if let id = hidden.below.first { act(onGo, id) } },
+          onAbove: { if let first = hidden.above.first { act(onGo, notes[first.id].id) } },
+          onBelow: { if let first = hidden.below.first { act(onGo, notes[first.id].id) } },
           onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }
         )
         .frame(height: footHeight)
@@ -159,17 +154,28 @@ public struct MarginColumn: View {
     var highest: CGFloat
   }
 
-  private func visibleNotes(
-    _ places: [NoteLayout.Place<MarginNote.ID>], _ highest: CGFloat, height: CGFloat
-  ) -> some View {
-    let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    // A long form has hundreds of notes. Only those near the window are made.
-    let near = (scroll - 400)...(scroll + height + 400)
+  private struct NearNote: Identifiable {
+    let note: MarginNote
+    let place: NoteLayout.Place<Int>
+    var id: MarginNote.ID { note.id }
+  }
+
+  private func visibleNotes(_ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat) -> some View {
+    // A long form has hundreds of notes. Only those near the window are made, and the one in hand.
+    let seen = NoteLayout.seen(placed.places, from: scroll - 400, to: scroll + height + 400)
+    var near = placed.places[seen].map { NearNote(note: notes[$0.id], place: $0) }
+    if let active = placed.active, !near.contains(where: { $0.place.id == active }),
+      let index = placed.places.firstIndex(where: { $0.id == active })
+    {
+      near.insert(
+        NearNote(note: notes[active], place: placed.places[index]), at: index < seen.lowerBound ? 0 : near.count)
+    }
     // The arrow leads to what is being filled in, or to what comes next.
-    let next = active ?? notes.first { $0.waits }?.id
+    let next = active ?? placed.waiting
     return ZStack(alignment: .topLeading) {
-      ForEach(places.filter { near.contains($0.middle) || $0.id == active }, id: \.id) { place in
-        if let note = byID[place.id], note.isOwn {
+      ForEach(near) { item in
+        let (note, place) = (item.note, item.place)
+        if note.isOwn {
           RemarkRow(
             note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
             onWrite: { remarks.onWrite(note.id) }, onType: { remarks.onType($0) }, onDone: remarks.onDone,
@@ -179,7 +185,7 @@ public struct MarginColumn: View {
           .equatable()
           .offset(y: place.top)
           .transition(.opacity)
-        } else if let note = byID[place.id] {
+        } else {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
             hasArrow: isLevel && note.id == next && place.isLevel(with: note.anchor),
@@ -199,14 +205,16 @@ public struct MarginColumn: View {
     }
     .frame(width: width, height: height, alignment: .topLeading)
     .animation(
-      theme.movement(.note), value: Arrangement(notes: notes.map(\.id), active: active, highest: highest)
+      theme.movement(.note), value: Arrangement(notes: placed.ids, active: active, highest: highest)
     )
     .offset(y: -scroll)
   }
 
-  private func hidden(
-    _ places: [NoteLayout.Place<MarginNote.ID>], height: CGFloat
-  ) -> (above: [String], below: [String]) {
+  private typealias Hidden = (
+    above: ReversedCollection<ArraySlice<NoteLayout.Place<Int>>>, below: ArraySlice<NoteLayout.Place<Int>>
+  )
+
+  private func hidden(_ places: [NoteLayout.Place<Int>], height: CGFloat) -> Hidden {
     let top = scroll + headHeight
     let bottom = scroll + height - 16
     let first = NoteLayout.hidden(places, visible: top...max(top, bottom))
@@ -216,9 +224,9 @@ public struct MarginColumn: View {
   }
 
   /// A single note further down is worth naming. More are counted.
-  private func next(_ hidden: (above: [String], below: [String])) -> MarginNote? {
+  private func next(_ hidden: Hidden) -> MarginNote? {
     guard hidden.below.count == 1, hidden.above.isEmpty else { return nil }
-    return notes.first { $0.id == hidden.below.first }
+    return hidden.below.first.map { notes[$0.id] }
   }
 
   private var headHeight: CGFloat { HeadView.height(of: head, theme, width) }
@@ -266,119 +274,6 @@ private struct NotesWindow: View {
     } else {
       Color.black
     }
-  }
-}
-
-/// Stays at the top while the notes go under it. What to do next stands directly under the two lines that say why.
-private struct HeadView: View {
-  let head: MarginHead
-  let onOpen: () -> Void
-  let onOffer: (MarginHead.Offer.ID) -> Void
-  @State private var isHovered = false
-  @Themed private var theme
-  @Environment(\.marginWidth) private var marginWidth
-
-  static func height(of head: MarginHead, _ theme: Theme, _ width: CGFloat) -> CGFloat {
-    let lines = MarginTitle.height(of: head.detail, theme, width)
-    guard !head.offers.isEmpty else { return lines + 8 }
-    guard head.next != nil else { return lines + 4 + Measure.press }
-    return lines + 14 + theme.grown(MarginButton.Size.large.height) + (head.others.isEmpty ? 6 : 4 + Measure.press)
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button(action: onOpen) {
-        HStack(alignment: .top, spacing: 4) {
-          MarginTitle(title: head.title, detail: head.detail)
-          Spacer(minLength: 0)
-          Image(systemName: "list.bullet")
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle((isHovered ? theme.margin.text : theme.margin.soft).color)
-            .frame(width: 28, height: 28)
-            .padding(.top, MarginTitle.top)
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(MarginPlainStyle(corner: Corner.small))
-      .focusEffectDisabled()
-      .onHover { isHovered = $0 }
-      .help(Words.current.index.open)
-      .accessibilityElement(children: .combine)
-      .accessibilityHint(Words.current.index.open)
-      .accessibilityAddTraits([.isHeader, .updatesFrequently])
-      if !head.offers.isEmpty {
-        VStack(alignment: .leading, spacing: 4) {
-          if let next = head.next {
-            MarginButton(next.title, kind: .deep, size: .large, fillsWidth: true, casts: CastShadow.next) {
-              onOffer(next.id)
-            }
-          }
-          HStack(spacing: 18) {
-            ForEach(head.others) { offer in
-              Button(offer.title) { onOffer(offer.id) }.buttonStyle(MarginLinkStyle()).focusEffectDisabled()
-            }
-          }
-        }
-        .padding(.top, head.next == nil ? 4 : 14)
-        // As far from the edge as from the fold, as it looks.
-        .padding(.trailing, Measure.noteTrailing)
-        .transition(.opacity)
-      }
-    }
-    .padding(.leading, Measure.noteLeading)
-    // The cross of what it opens comes to the same place.
-    .padding(.trailing, Measure.noteCross - Measure.press / 2)
-    .frame(width: marginWidth, alignment: .topLeading)
-    .frame(maxHeight: .infinity, alignment: .top)
-    // Notes that have gone under the head can't be pressed through it.
-    .contentShape(Rectangle())
-    .onTapGesture {}
-    .animation(theme.animation(.hover), value: head)
-    // It lies over the notes, and would be read after them.
-    .accessibilityElement(children: .contain)
-    .accessibilitySortPriority(1)
-  }
-}
-
-/// The line of serif at the top of the margin that says how things stand, and the soft one under it.
-struct MarginTitle: View {
-  let title: String
-  let detail: String
-  @Themed private var theme
-  @Environment(\.marginWidth) private var marginWidth
-
-  /// Over the line.
-  static let top: CGFloat = 20
-
-  /// In a large window it grows more than the words under it.
-  private static func scale(_ width: CGFloat) -> CGFloat {
-    width > Measure.margin ? 36 / DisplayType.margin.size / Theme(textScale: Theme.marginScale(width)).displayScale : 1
-  }
-
-  static func height(of detail: String, _ theme: Theme, _ width: CGFloat) -> CGFloat {
-    let type = DisplayType.margin
-    let line = (type.size * theme.displayScale * scale(width) * type.lineHeight).rounded()
-    return top + line + (detail.isEmpty ? 0 : 5 + theme.line(18))
-  }
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 5) {
-      DisplayLine(title, type: .margin, scale: Self.scale(marginWidth ?? Measure.margin))
-        .foregroundStyle(theme.margin.text.color)
-        .id(title)
-        .transition(.opacity)
-      if !detail.isEmpty {
-        Text(detail)
-          .font(.system(size: 12.5 * theme.textScale))
-          .foregroundStyle(theme.margin.soft.color)
-          .lineLimit(1)
-          .minimumScaleFactor(0.85)
-          .frame(height: theme.line(18))
-          .id(detail)
-          .transition(.opacity)
-      }
-    }
-    .padding(.top, Self.top)
   }
 }
 

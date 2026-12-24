@@ -7,6 +7,8 @@ public struct MarginHead: Equatable, Sendable {
   public var detail: String
   /// What can be done at once, under the two lines.
   public var offers: [Offer]
+  /// What is good to know about them, under them: *Landlord stays empty.*
+  public var note: String?
 
   public struct Offer: Identifiable, Equatable, Sendable {
     public enum ID: Sendable { case fillIn, useTheRest, stop, sign, notNeeded, chooseMore, chooseNone }
@@ -15,11 +17,22 @@ public struct MarginHead: Equatable, Sendable {
     /// It stands as a quiet line, and not as the wide button: there is something to do before it, as nobody signs a
     /// form that is still empty, or something is being done already, such as going through the blanks.
     public var isQuiet: Bool
+    /// What it says where the title has no room.
+    public var shorter: Shorter?
 
-    public init(id: ID, title: String, isQuiet: Bool = false) {
+    /// Fewer words, and the ones that are missing in the note under them.
+    public struct Shorter: Equatable, Sendable {
+      public var title: String
+      public var note: String
+
+      public init(title: String, note: String) { (self.title, self.note) = (title, note) }
+    }
+
+    public init(id: ID, title: String, isQuiet: Bool = false, shorter: Shorter? = nil) {
       self.id = id
       self.title = title
       self.isQuiet = isQuiet
+      self.shorter = shorter
     }
   }
 
@@ -27,10 +40,11 @@ public struct MarginHead: Equatable, Sendable {
   public var next: Offer? { offers.first.flatMap { $0.isQuiet ? nil : $0 } }
   public var others: [Offer] { next == nil ? offers : Array(offers.dropFirst()) }
 
-  public init(title: String, detail: String, offers: [Offer] = []) {
+  public init(title: String, detail: String, offers: [Offer] = [], note: String? = nil) {
     self.title = title
     self.detail = detail
     self.offers = offers
+    self.note = note
   }
 }
 
@@ -161,6 +175,44 @@ final class NoteMeasure {
   }
 
   private var widths: [Key: CGFloat] = [:]
+
+  /// Everything that decides where the notes go. How far the document is scrolled isn't among it.
+  private struct Arrangement: Equatable {
+    var notes: [MarginNote]
+    var active: MarginNote.ID?
+    var scale: CGFloat
+    var width: CGFloat
+    var highest: CGFloat
+  }
+
+  /// The notes in their places, by their numbers among all notes.
+  struct Placed {
+    var places: [NoteLayout.Place<Int>] = []
+    var ids: [MarginNote.ID] = []
+    /// The first one that waits for the person.
+    var waiting: MarginNote.ID?
+    var active: Int?
+  }
+
+  private var kept: (for: Arrangement, placed: Placed)?
+
+  /// Where all notes go. That is worked out once and kept while the document is scrolled, because there can be thousands.
+  func placed(
+    _ notes: [MarginNote], active: MarginNote.ID?, scale: CGFloat, width: CGFloat, under highest: CGFloat
+  ) -> Placed {
+    let now = Arrangement(notes: notes, active: active, scale: scale, width: width, highest: highest)
+    if let kept, kept.for == now { return kept.placed }
+    let number = active.flatMap { id in notes.firstIndex { $0.id == id } }
+    let items = notes.enumerated().map { index, note in
+      NoteLayout.Item(
+        id: index, anchor: note.anchor, height: height(of: note, isActive: index == number, scale: scale, width: width))
+    }
+    let placed = Placed(
+      places: NoteLayout.places(for: items, active: number, top: highest), ids: notes.map(\.id),
+      waiting: notes.first(where: \.waits)?.id, active: number)
+    kept = (now, placed)
+    return placed
+  }
 
   /// - Parameters:
   ///   - scale: How much larger than usual the words are.

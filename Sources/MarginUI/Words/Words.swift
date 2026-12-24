@@ -332,6 +332,8 @@ public struct Words: Sendable {
     public var names: @Sendable (_ tool: ToolbarTool) -> String
     /// What to do with the one in hand.
     public var hints: @Sendable (_ tool: ToolbarTool) -> String
+    /// The same for Sign where several people sign, and nobody knows yet which of them this is.
+    public var whoseLine: String
     public var pen: String
     public var highlighter: String
     public var arrow: String
@@ -486,7 +488,20 @@ public struct Words: Sendable {
     public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
     /// Why *Sign* is there, when nothing else is left.
     public var signatureIsMissing: @Sendable (_ count: Int) -> String
-    public var signAll: @Sendable (_ count: Int, _ hasDates: Bool) -> String
+    /// - Parameters:
+    ///   - hasBegun: The same person has signed another line before.
+    ///   - name: `Tenant`, if somebody else signs as well.
+    public var signAll: @Sendable (_ count: Int, _ hasDates: Bool, _ hasBegun: Bool, _ name: String?) -> String
+    /// Several people sign, and nobody knows yet which line is the person's.
+    public var sign: String
+    public var signHere: @Sendable (_ names: [String]) -> String
+    public var notAllNamed: String
+    /// Under the button where it has no room for the name.
+    public var asSigner: @Sendable (_ name: String) -> String
+    /// Whose lines aren't signed, because somebody else has to.
+    public var stayEmpty: @Sendable (_ names: [String]) -> String
+    /// A second one with the same role, who has no name.
+    public var anotherSigner: @Sendable (_ role: String) -> String
     public var leftToFill: @Sendable (_ count: Int) -> String
     public var nextHint: String
     /// The same, when there is only one.
@@ -591,6 +606,8 @@ public struct Words: Sendable {
     public var title: String
     /// What was found of a kind, as several.
     public var kinds: @Sendable (PrivateKind) -> String
+    /// The same in the bar, where there is room for a word or two.
+    public var kindsInShort: @Sendable (PrivateKind) -> String
     /// What one of them is called beside its black area.
     public var kind: @Sendable (PrivateKind) -> String
     public var looking: String
@@ -740,6 +757,10 @@ public struct Words: Sendable {
     public var working: String
     /// The same once it has taken a while.
     public var progress: @Sendable (_ progress: LookProgress) -> String
+    /// Where the copy is signed and by whom, if others sign as well: `Pages 2 and 4`, `Tenant`.
+    public var signedAs: @Sendable (_ pages: String, _ names: [String]) -> String
+    /// Who still has to sign.
+    public var notSigned: @Sendable (_ names: [String]) -> String
     /// What is left to fill in is no reason not to.
     public var canStill: @Sendable (_ aim: LastLook.Aim, _ left: String) -> String
     /// The copy is there, and couldn't leave.

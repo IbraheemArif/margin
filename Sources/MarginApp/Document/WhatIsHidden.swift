@@ -15,29 +15,40 @@ extension PageReading {
   /// - Parameters:
   ///   - pages: Those of the copy. None if only the words are of interest, such as for a name.
   ///   - marks: Only what lies under these, for the offer to cover the same elsewhere. A copy needs all of it.
+  ///   - progress: Called after each page that leaves, with the part of them that was looked through.
   @MainActor
-  func hidden(in packet: Packet, leaving pages: [Page], under marks: Set<Mark.ID>? = nil) async throws -> Hidden {
+  func hidden(
+    in packet: Packet, leaving pages: [Page], under marks: Set<Mark.ID>? = nil,
+    progress: @Sendable (Double) -> Void = { _ in }
+  ) async throws -> Hidden {
     // The dictionary belongs to the main thread, which is busy in a long document as soon as the last look opens. So
     // what is known by now is sorted before that, unless it is a lot.
     let texts = Hidden.texts(in: packet, under: marks)
     let sorted = texts.count > 300 ? [:] : Telling.wordsNow(in: texts)
-    return try await hidden(in: packet, leaving: pages, under: marks, sorted: sorted)
+    return try await hidden(in: packet, leaving: pages, under: marks, sorted: sorted, progress: progress)
   }
 
   private func hidden(
-    in packet: Packet, leaving pages: [Page], under marks: Set<Mark.ID>?, sorted: [Hidden.Text: [Hidden.Word]]
+    in packet: Packet, leaving pages: [Page], under marks: Set<Mark.ID>?, sorted: [Hidden.Text: [Hidden.Word]],
+    progress: @Sendable (Double) -> Void
   ) async throws -> Hidden {
     var hidden = Hidden(in: packet, under: marks)
-    for page in hidden.pagesToRead {
-      let words = try await orNothing { try await self.words(on: page).map { FoundWord($0.text, in: $0.area) } }
-      hidden.learn(words, on: page.id)
+    let black = hidden.pagesToRead
+    try await eachPage(of: black) { _, words in
+      words?.map { FoundWord($0.text, in: $0.area) }
+    } take: {
+      hidden.learn($1, on: black[$0].id)
     }
     let rest = hidden.texts.filter { sorted[$0] == nil }
     hidden.sort(rest.isEmpty ? sorted : sorted.merging(await Telling.words(in: rest)) { first, _ in first })
     guard hidden.isLookedFor else { return hidden }
     let wanted = hidden
-    for page in pages {
-      hidden.look(at: page, printed: try await orNothing { try await places(of: wanted, on: page) })
+    // Nobody waits for the offer, so it leaves the Mac to whoever draws and scrolls meanwhile.
+    try await InTurn.each(of: pages.count, atOnce: marks == nil ? SeveralPages.threads : 2) { index in
+      try await orNothing { try await places(of: wanted, on: pages[index]) }
+    } take: { index, places in
+      hidden.look(at: pages[index], printed: places)
+      progress(Double(index + 1) / Double(pages.count))
     }
     return hidden
   }

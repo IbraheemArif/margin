@@ -128,22 +128,32 @@ struct CopyFile {
   /// Whether the words are anywhere in the bytes, see `says`.
   func contains(_ words: String) -> Bool { !says([SoughtWords(words)]).isEmpty }
 
+  func says(_ sought: [SoughtWords]) -> Set<String> {
+    // Nobody can call this one off. If it couldn't say, everything would be there.
+    (try? says(sought, threads: 1)) ?? Set(sought.map(\.words))
+  }
+
   /// Which of the words are anywhere in the bytes: as they are, in the usual encodings, as hex
   /// digits, or in any part that can be decompressed. Pictures are left out, since words in them
   /// are pixels, and so is what the file only says of itself, see `CopyPart`.
-  func says(_ sought: [SoughtWords]) -> Set<String> {
+  ///
+  /// - Parameter threads: They share the words, of which there can be thousands. What it says is the same with any number.
+  /// - Throws: `CancellationError` once the task it is called in is cancelled.
+  func says(_ sought: [SoughtWords], threads: Int) throws -> Set<String> {
     var said: Set<String> = []
     guard !sought.isEmpty else { return said }
     func look(in parts: [CopyPart], of object: Int?) {
-      for one in sought where !said.contains(one.words) {
+      let open = sought.filter { !said.contains($0.words) }
+      let isThere = open.isSaid(threads: threads) { one in
         let least = (object.flatMap { one.known[$0] } ?? 0) + 1
-        let count = parts.reduce(0) { $0 + $1.count(of: one, most: least - $0) }
-        if count >= least { said.insert(one.words) }
+        return parts.reduce(0) { $0 + $1.count(of: one, most: least - $0) } >= least
       }
+      for (one, isThere) in zip(open, isThere) where isThere { said.insert(one.words) }
     }
     look(in: [CopyPart(plain, isWritten: true)], of: nil)
     let (written, silent) = (instructions, streamsWithoutWords)
     for object in objects where !object.isPicture && !silent.contains(object.number) {
+      try Task.checkCancellation()
       guard let body = object.body else { continue }
       // Only one at a time, because together they can be larger than the memory.
       autoreleasepool {

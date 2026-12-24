@@ -2,7 +2,7 @@ import Foundation
 
 extension HeldText {
   /// The words of a page or of a name, made ready for looking among them.
-  struct Said {
+  struct Said: Sendable {
     /// As they are compared.
     private(set) var words: [String] = []
     /// After how many letters of each word something else begins, as in *Cooper2027* and *CooperJane*.

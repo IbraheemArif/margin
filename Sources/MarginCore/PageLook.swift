@@ -3,8 +3,9 @@ import Foundation
 import ImageIO
 import PDFKit
 
-/// One page of a copy, held against the page it should be.
-struct PageLook {
+/// One page of a copy, held against the page it should be. Its words are read once, for everything that is looked for
+/// among them. Only one thread can use it.
+final class PageLook {
   private let copied: PDFPage
   private let content: CopyContent
   private let page: Page
@@ -19,8 +20,13 @@ struct PageLook {
   private let shown: CGRect
   private let uncropped: PDFPage
   private let text: String
-  /// Where each of the words that are blacked out may still stand on this page.
-  private let left: [(held: HeldText, places: LeftPlaces.OnPage)]
+  private lazy var said = HeldText.Said(text)
+  /// The words of the page with their places, each looked up for itself, which is slow.
+  private lazy var words = placedWords
+  /// What its stamps, its watermark and its page number say.
+  private lazy var stamps = stampedWords
+  /// Where each of the words that are blacked out may still stand on this page, by what is blacked out.
+  private let left: [String: LeftPlaces.OnPage]
 
   private var size: CGSize {
     isPictures ? shown.size : page.size
@@ -36,7 +42,10 @@ struct PageLook {
     isPictures: Bool, isSearchable: Bool, left: [(held: HeldText, places: LeftPlaces)] = []
   ) {
     self.copied = copied
-    self.left = left.map { ($0.held, $0.places.on(page.id)) }.filter { !$0.places.isEmpty }
+    self.left = left.reduce(into: [:]) { all, item in
+      let places = item.places.on(page.id)
+      if !places.isEmpty { all[item.held.original] = places }
+    }
     self.page = page
     self.number = number
     self.isPictures = isPictures
@@ -120,7 +129,6 @@ struct PageLook {
     if !copied.annotations.isEmpty { findings.append(.annotations) }
     if isPictures { findings += pictureFindings }
 
-    let said = HeldText.Said(text)
     for held in held where held.isFound(among: said) && !isOnlyLeft(held) {
       if !missed.contains(held.original), isPlainToSee(held) { continue }
       findings.append(.heldText(held.original, page: number))
@@ -185,21 +193,19 @@ struct PageLook {
   private func isOnlyLeft(_ held: HeldText) -> Bool {
     let (places, signatures) = (placesLeft(for: held), signatures(for: held))
     guard !places.isEmpty || !signatures.isEmpty else { return false }
-    let (words, areas) = words
-    let said = held.places(among: words)
+    let said = held.places(among: words.said)
     return !said.isEmpty
       && said.allSatisfy { found in
-        places.contains { place in areas[found.words].allSatisfy { isAt(place.areas, $0) } }
-          || signatures.contains { name in areas[found.words].allSatisfy { isPart(of: name, $0) } }
+        places.contains { place in words.areas[found.words].allSatisfy { isAt(place.areas, $0) } }
+          || signatures.contains { name in words.areas[found.words].allSatisfy { isPart(of: name, $0) } }
       }
   }
 
   /// Whether it can be read everywhere the page says it. Someone can leave a word where it is, and is told that it is
   /// there. What nobody can see is another matter: nobody could know that it is still in the copy.
   private func isPlainToSee(_ held: HeldText) -> Bool {
-    let (words, areas) = words
-    let said = held.places(among: words)
-    return !said.isEmpty && said.allSatisfy { areas[$0.words].allSatisfy(isPlainToSee) }
+    let said = held.places(among: words.said)
+    return !said.isEmpty && said.allSatisfy { words.areas[$0.words].allSatisfy(isPlainToSee) }
   }
 
   private func isPlainToSee(_ word: CGRect) -> Bool {
@@ -224,7 +230,7 @@ struct PageLook {
 
   /// On the copy, and only where something can be seen.
   private func placesLeft(for held: HeldText) -> [LastLook.Place] {
-    left.filter { $0.held.original == held.original }.flatMap(\.places.found).map { place in
+    (left[held.original]?.found ?? []).map { place in
       var place = place
       place.areas = place.areas.map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
       return place
@@ -235,7 +241,7 @@ struct PageLook {
 
   /// That they can be seen is looked at for themselves.
   private func signatures(for held: HeldText) -> [CGRect] {
-    left.filter { $0.held.original == held.original }.flatMap(\.places.signatures)
+    (left[held.original]?.signatures ?? [])
       .map { $0.offsetBy(dx: -offset.x, dy: -offset.y) }
   }
 
@@ -260,15 +266,7 @@ struct PageLook {
     }
   }
 
-  private final class Measured {
-    var words: (said: HeldText.Said, areas: [CGRect])?
-  }
-  /// They are the same for everything that is looked for on the page.
-  private let measured = Measured()
-
-  /// The words of the page with their places, each looked up for itself, which is slow.
-  private var words: (said: HeldText.Said, areas: [CGRect]) {
-    if let known = measured.words { return known }
+  private var placedWords: (said: HeldText.Said, areas: [CGRect]) {
     var (said, areas) = (HeldText.Said(), [CGRect]())
     for part in HeldText.Said.parts(of: text) {
       said.add(part)
@@ -276,7 +274,6 @@ struct PageLook {
       let range = NSRange(part.source.startIndex..<part.source.endIndex, in: text)
       areas.append(uncropped.selection(for: range)?.bounds(for: uncropped) ?? .null)
     }
-    measured.words = (said, areas)
     return (said, areas)
   }
 
@@ -343,12 +340,12 @@ struct PageLook {
       report.signedPages.append(number)
     }
     report.blackAreas += black.count
-    let said = HeldText.Said(held.isEmpty ? "" : text)
     // Where they can be seen, whether or not whoever read the picture could read them. And wherever
     // they were read: anywhere else they would have stopped the copy.
     let left = held.map { (held: $0, places: placesLeft(for: $0)) }
     let told = left.flatMap(\.places).withoutPartsOfOthers
-    for (held, places) in left where !places.isEmpty || held.isFound(among: said) || isStamped(held) {
+    for (held, places) in left
+    where !places.isEmpty || held.isFound(among: said) || stamps.contains(where: held.isFound) {
       let here = told.filter { $0.text == held.original }
       // It is only a part of something that is said there as a whole.
       if !places.isEmpty, here.isEmpty { continue }
@@ -369,13 +366,12 @@ struct PageLook {
     report.blanksLeft += blanks.filter(isLeft)
   }
 
-  /// Whether a stamp, the watermark or the page number says it. Slanted and pale words are often not read in a picture,
-  /// and the app knows what it has put there.
-  private func isStamped(_ held: HeldText) -> Bool {
-    page.stamped.contains { mark in
-      guard let text = mark.stampedText, held.isFound(in: text) else { return false }
+  /// Slanted and pale words are often not read in a picture, and the app knows what it has put there.
+  private var stampedWords: [HeldText.Said] {
+    page.stamped.compactMap { mark in
       let area = mark.frame.offsetBy(dx: -offset.x, dy: -offset.y)
-      return !black.contains { $0.contains(area) }
+      guard !black.contains(where: { $0.contains(area) }) else { return nil }
+      return mark.stampedText.map { HeldText.Said($0) }
     }
   }
 
@@ -397,7 +393,7 @@ struct PageLook {
       for index in 0..<line.numberOfTextRanges(on: uncropped) {
         all.enumerateSubstrings(
           in: line.range(at: index, on: uncropped), options: [.byWords, .substringNotRequired]
-        ) { _, range, _, _ in
+        ) { [uncropped, seen, shown] _, range, _, _ in
           let letters = all.substring(with: range)
           guard letters.contains(where: { $0.isLetter || $0.isNumber }),
             let word = uncropped.selection(for: range)?.bounds(for: uncropped)

@@ -39,9 +39,12 @@ public enum Writing {
   }
 
   /// The same name as the pad would have kept it.
-  public static var signature: StoredSignature {
+  public static var signature: StoredSignature { kept(name()) }
+
+  /// The strokes as the pad keeps them, thinner where the hand was quick.
+  static func kept(_ strokes: [[CGPoint]]) -> StoredSignature {
     StoredSignature(
-      strokes: name().map { points in
+      strokes: strokes.map { points in
         var pen = InkPen()
         for (index, point) in points.enumerated() { pen.add(point, time: Double(index) / 90) }
         return pen.finish()

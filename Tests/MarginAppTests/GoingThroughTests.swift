@@ -97,7 +97,8 @@ extension WindowTests {
       #expect(proposed(model) == ["1 Your name", "1 Phone", "1 Address", "1 City", "1 Postcode", "2 Name"])
       let address = try #require(model.fillable.first { model.blank(at: $0.place)?.name == "Address" })
       #expect(model.blank(at: address.place)?.area.midY ?? 0 > 600, "the one under About you")
-      #expect(model.datesToSign.count == 2 && model.headOffers.first?.title == "Go through 6")
+      #expect(model.datesWithLines.count == 2 && model.headOffers.first?.title == "Go through 6")
+      #expect(model.datesToSign.isEmpty, "nobody knows yet which of the two applicants this is")
     }
   }
 

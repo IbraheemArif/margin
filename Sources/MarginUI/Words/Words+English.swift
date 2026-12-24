@@ -68,6 +68,7 @@ extension Words {
         case .findPrivate: "Click one on the page to leave it as it is."
         }
       },
+      whoseLine: "Click the line that is yours.",
       pen: "Pen",
       highlighter: "Highlighter",
       arrow: "Arrow",
@@ -193,13 +194,26 @@ extension Words {
       proposal: { "\($0) of \($1), \($2): \($3). Return uses it, Delete leaves it empty." },
       wentThrough: "That was the last one.",
       detailsFit: { known, left in
-        known < left ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
+        left == 1
+          ? "Your details fit it."
+          : known < left
+            ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
       },
       signatureIsMissing: { $0 == 1 ? "Your signature is missing." : "Your signatures are missing." },
-      signAll: { count, hasDates in
-        count == 1
-          ? (hasDates ? "Sign and date" : "Sign") : hasDates ? "Sign and date all \(count)" : "Sign all \(count)"
+      signAll: { count, hasDates, hasBegun, name in
+        (hasDates ? "Sign and date" : "Sign")
+          + (hasBegun ? " the other \(count == 1 ? "one" : "\(count)")" : count == 1 ? "" : " all \(count)")
+          + (name.map { " as \($0)" } ?? "")
       },
+      sign: "Sign",
+      signHere: { "\(people($0)) sign\u{a0}here." },
+      notAllNamed: "Not every line says who signs.",
+      asSigner: { name in
+        let short = shortened(role: name)
+        return "As \(short)\(short.hasSuffix("…") ? "" : ".")"
+      },
+      stayEmpty: { "\(people($0)) \($0.count == 1 ? "stays" : "stay")\u{a0}empty." },
+      anotherSigner: { "another \($0)" },
       leftToFill: { count in
         switch count {
         case ...0: "Ready to send"
@@ -260,7 +274,16 @@ extension Words {
       working: "Making the copy and reading it back.",
       progress: { progress in
         let page = "page \(progress.page) of \(progress.count)"
-        return progress.isReading ? "Reading \(page) back." : "Making \(page)."
+        return switch progress.step {
+        case .finding: "Checking \(page)."
+        case .making: "Making \(page)."
+        case .reading: "Reading \(page) back."
+        }
+      },
+      signedAs: { pages, names in names.isEmpty ? pages : keepingLastTwo("\(pages), as \(all(names))") },
+      notSigned: { names in
+        let named = names.count > 3 ? names.prefix(2) + ["\(names.count - 2) more"] : names
+        return keepingLastTwo("Not signed: " + named.joined(separator: ", "))
       },
       canStill: { aim, left in
         let can =
@@ -377,19 +400,11 @@ extension Words {
       }),
     hiding: Hiding(
       title: "Private details",
-      kinds: {
-        switch $0 {
-        case .name: "Names"
-        case .phone: "Phone"
-        case .email: "Email"
-        case .address: "Addresses"
-        case .number: "Account and ID"
-        case .date: "Dates"
-        case .amount: "Amounts"
-        }
-      },
+      kinds: privateKinds,
+      kindsInShort: { $0 == .tax ? "Social security" : privateKinds($0) },
       kind: {
         switch $0 {
+        case .tax: "Social security or tax number"
         case .name: "Name"
         case .phone: "Phone"
         case .email: "Email"
@@ -755,8 +770,51 @@ extension Words {
       problem: "Problem",
       question: "Question"))
 
+  @Sendable private static func privateKinds(_ kind: PrivateKind) -> String {
+    switch kind {
+    case .tax: "Social security and tax"
+    case .name: "Names"
+    case .phone: "Phone"
+    case .email: "Email"
+    case .address: "Addresses"
+    case .number: "Account and ID"
+    case .date: "Dates"
+    case .amount: "Amounts"
+    }
+  }
+
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
   /// What is too long loses its middle, as names of files do.
+  /// *Tenant, Landlord and Witness*. Of more than three only the first two are named.
+  private static func people(_ names: [String]) -> String {
+    let first = names.prefix(names.count > 3 ? 2 : 3)
+    // Three lines are as many as there are in the margin.
+    let isLong = first.reduce(0) { $0 + $1.count } > 86
+    let named = first.map { shortened(role: $0, to: isLong ? 28 : 48) }
+    let text = all(names.count > 3 ? named + ["\(names.count - 2) others"] : named)
+    return text.prefix(1).uppercased() + text.dropFirst()
+  }
+
+  private static func all(_ names: [String]) -> String {
+    (names.count > 1 ? names.dropLast().joined(separator: ", ") + " and " : "") + (names.last ?? "")
+  }
+
+  /// No word stands alone on the last line.
+  private static func keepingLastTwo(_ text: String) -> String {
+    guard let gap = text.lastIndex(of: " ") else { return text }
+    return text.replacingCharacters(in: gap...gap, with: "\u{a0}")
+  }
+
+  /// What somebody is stands at the beginning, and the rest says whose or of what.
+  private static func shortened(role: String, to most: Int = 48) -> String {
+    guard role.count > most else { return role }
+    var words = role.prefix(most).split(separator: " ")
+    // The last one is cut through, and nothing ends with `of the`.
+    if words.count > 1 { words.removeLast() }
+    while words.count > 1, let last = words.last, last.count < 4 { words.removeLast() }
+    return words.joined(separator: " ") + "…"
+  }
+
   private static func shortened(_ text: String, to most: Int) -> String {
     text.count > most
       ? "\(text.prefix(most / 2).trimmingCharacters(in: .whitespaces))…\(text.suffix(most / 2 - 1).trimmingCharacters(in: .whitespaces))"

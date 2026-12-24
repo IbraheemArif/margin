@@ -170,6 +170,11 @@ public struct Hidden: Sendable {
     return hidden.cleaned(name, orElse: other)
   }
 
+  /// Whether anything is black in a document. Otherwise nothing has to be looked for.
+  public static func isAnything(in packet: Packet) -> Bool {
+    packet.everyPage.contains { !$0.isGone && $0.everyMark.contains(where: \.isBlackout) }
+  }
+
   /// What lies under the black of a document as far as it is known without reading anything, each once.
   public static func texts(in packet: Packet, under marks: Set<Mark.ID>? = nil) -> [Text] {
     var hidden = Hidden(unsortedIn: packet)
@@ -411,7 +416,16 @@ extension Page {
   }
 
   public func words(under blackout: Blackout) -> [String] {
-    texts(under: blackout).map { $0.text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    texts(under: blackout).map(\.inOneLine)
+  }
+
+  /// The same for every black area that can be seen. There can be thousands, and what was typed is looked up once for all
+  /// of a page.
+  public var covered: [(mark: Mark.ID, blackout: Blackout, words: [String])] {
+    let typed = everyMark.filter(\.isTyped)
+    return marks.compactMap { mark in
+      mark.blackout.map { (mark.id, $0, Self.texts(under: $0, among: typed).map(\.inOneLine)) }
+    }
   }
 
   /// Whether black lies on something that was typed, also if only on a part of it.
@@ -607,4 +621,9 @@ extension CGRect {
     guard isUpright, height > width, next.height > next.width else { return "\n" }
     return Swift.max(next.minY - maxY, minY - next.maxY) > Swift.max(width, next.width) * 1.1 ? "\t" : " "
   }
+}
+
+extension Hidden.Text {
+  /// Cells of a table that lie under one black area are parted by a tab, which is for whoever looks for them.
+  fileprivate var inOneLine: String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 }

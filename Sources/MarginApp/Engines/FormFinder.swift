@@ -110,6 +110,7 @@ struct FormFinder: FormReading {
     // Nobody has to tick every box, so boxes don't count.
     blank.isOptional = found.kind == .tick || found.confidence < Self.counted
     if found.purpose == .date { blank.date = DateAsked(label: found.label ?? "", printed: atDates[found.order] ?? "") }
+    if isToSign { blank.signer = found.signer }
     if isToSign, !found.isRuled {
       // In a box there is room on all sides, and no line to stand on.
       blank.writing = FormBlank.Writing(size: 13, foot: blank.area.height * 0.14)

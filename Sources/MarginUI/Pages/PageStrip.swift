@@ -25,26 +25,37 @@ public struct PageStrip<Menu: View>: View {
   private let pages: [PageItem]
   private let staying: [StayingPage]
   private let size: PagesSize
-  /// Only the two pages it is about ask for it, so that scrolling through hundreds doesn't go through all of them.
+  /// Only `CurrentPage` follows it, so that scrolling through hundreds doesn't go through all of them.
   private let now: @MainActor () -> PageItem.ID?
   /// Each page asks for its own picture, for the same reason.
-  private let picture: @MainActor (PageItem.ID) -> Image?
+  private let picture: @MainActor (PageItem.ID) -> PageImages
   @Binding private var selection: Set<PageItem.ID>
   private let accepts: [UTType]
   private let onGo: (PageItem.ID) -> Void
   private let onMove: (Set<PageItem.ID>, _ gap: Int) -> Void
-  private let onInsert: ([NSItemProvider], _ index: Int) -> Bool
+  private let onSee: (Range<Int>) -> Void
+  private let onInsert: Insert
   private let actions: PageActions?
   private let onAddBlank: (() -> Void)?
   private let onAddFiles: () -> Void
   private let onCarryOut: (Set<PageItem.ID>, CGPoint) -> Bool
   private let menu: (Set<PageItem.ID>) -> Menu
 
+  /// Takes what was dropped, and the index the new pages start at. Returns false to refuse. `isOver` is called when
+  /// nothing more will come of it, whether pages came or not.
+  public typealias Insert = ([NSItemProvider], _ index: Int, _ isOver: @escaping @MainActor () -> Void) -> Bool
+
   @Themed private var theme
   @State private var carry: Carry?
   /// The pages in hand were handed on or went back, and the rest of this drag does nothing.
   @State private var isLetGo = false
+  /// Where files are held over the pages.
   @State private var incoming: Int?
+  /// Files were let go of, and their pages aren't there yet.
+  @State private var arrival: Arrival?
+  @State private var hold = DropHold()
+  /// Which pages can be seen. Only the rows ask for it, so that scrolling doesn't work everything out again.
+  @State private var sight = StripSight()
   /// Where choosing pages began.
   @State private var anchor: PageItem.ID?
   @State private var scroller = EdgeScroller()
@@ -73,10 +84,20 @@ public struct PageStrip<Menu: View>: View {
     var gap: Int? { if case .gap(let gap) = self { gap } else { nil } }
   }
 
+  /// The gap that is kept for them.
+  struct Arrival: Equatable {
+    let id = UUID()
+    var index: Int
+    /// The pages that were there before.
+    var known: Set<PageItem.ID>
+  }
+
   /// The pages in hand.
   struct Carry: Equatable {
     var ids: Set<PageItem.ID>
     var held: PageItem.ID
+    /// Of the held one as it was taken up. It may be carried far from where it lay.
+    var images: PageImages
     /// From the pointer up to the top of the held page.
     var grip: CGFloat
     var top: CGFloat
@@ -102,7 +123,7 @@ public struct PageStrip<Menu: View>: View {
   ///   - accepts: The kinds of file that may be dropped between pages. None turns dropping off.
   ///   - onMove: The pages to move, and the gap they go to, counted among the pages that stay. It is called as soon as
   ///     they are let go of. Reorder the pages before returning, so nothing jumps.
-  ///   - onInsert: What was dropped, and the index the new pages start at. Return false to refuse.
+  ///   - onSee: Which pages can be seen, counted through those that stay after the others.
   ///   - actions: For the signs on the pages and the place where pages stay. Without them there are none.
   ///   - onCarryOut: Pages were carried off the strip, to a place that is measured from its top left. Return true to
   ///     take them over, for a drag to another app.
@@ -110,9 +131,10 @@ public struct PageStrip<Menu: View>: View {
   public init(
     pages: [PageItem], staying: [StayingPage] = [], size: PagesSize = .usual,
     current: @escaping @MainActor () -> PageItem.ID?, selection: Binding<Set<PageItem.ID>>,
-    picture: @escaping @MainActor (PageItem.ID) -> Image? = { _ in nil }, accepts: [UTType] = [],
+    picture: @escaping @MainActor (PageItem.ID) -> PageImages = { _ in PageImages() }, accepts: [UTType] = [],
+    onSee: @escaping (Range<Int>) -> Void = { _ in },
     onGo: @escaping (PageItem.ID) -> Void, onMove: @escaping (Set<PageItem.ID>, _ gap: Int) -> Void,
-    onInsert: @escaping ([NSItemProvider], _ index: Int) -> Bool = { _, _ in false }, actions: PageActions? = nil,
+    onInsert: @escaping Insert = { _, _, _ in false }, actions: PageActions? = nil,
     onAddBlank: (() -> Void)? = nil, onAddFiles: @escaping () -> Void = {},
     onCarryOut: @escaping (Set<PageItem.ID>, CGPoint) -> Bool = { _, _ in false },
     @ViewBuilder menu: @escaping (Set<PageItem.ID>) -> Menu
@@ -126,6 +148,7 @@ public struct PageStrip<Menu: View>: View {
     self.accepts = accepts
     self.onGo = onGo
     self.onMove = onMove
+    self.onSee = onSee
     self.onInsert = onInsert
     self.actions = actions
     self.onAddBlank = onAddBlank
@@ -137,7 +160,8 @@ public struct PageStrip<Menu: View>: View {
   /// The same for a page that is known already.
   public init(
     pages: [PageItem], staying: [StayingPage] = [], size: PagesSize = .usual, current: PageItem.ID?,
-    selection: Binding<Set<PageItem.ID>>, picture: @escaping @MainActor (PageItem.ID) -> Image? = { _ in nil },
+    selection: Binding<Set<PageItem.ID>>,
+    picture: @escaping @MainActor (PageItem.ID) -> PageImages = { _ in PageImages() },
     onGo: @escaping (PageItem.ID) -> Void, onMove: @escaping (Set<PageItem.ID>, _ gap: Int) -> Void,
     actions: PageActions? = nil, onAddBlank: (() -> Void)? = nil,
     @ViewBuilder menu: @escaping (Set<PageItem.ID>) -> Menu
@@ -154,81 +178,96 @@ public struct PageStrip<Menu: View>: View {
     var strip = self
     strip._carry = State(
       initialValue: Carry(
-        ids: ids, held: held, grip: 0, top: top, place: .gap(gap), start: .gap(gap), stayingTop: .infinity))
+        ids: ids, held: held, images: images(of: held), grip: 0, top: top, place: .gap(gap), start: .gap(gap),
+        stayingTop: .infinity))
     return strip
   }
 
   public var body: some View {
-    let gap = if let carry { carry.place.gap } else { incoming }
-    // Hundreds of pages are only measured while something is being carried over them.
-    let isMakingRoom = carry != nil || incoming != nil
-    let layout = isMakingRoom ? self.layout : PageStripLayout(heights: [], spacing: 0)
+    let folded = foldedPages
+    let gap = if let carry { carry.place.gap } else { incoming ?? (folded == nil ? arrival?.index : nil) }
+    let layout = layout
+    let tops = layout.tops
     let lifted = carry.map(indices) ?? []
-    let room = isMakingRoom ? room(layout: layout) : 0
-    let offsets = isMakingRoom ? layout.offsets(lifted: lifted, gap: gap ?? 0, room: gap == nil ? nil : room) : []
-    // What comes from elsewhere has no place in the list yet.
-    let extra = gap != nil && lifted.isEmpty ? room + PagesSize.spacing : 0
+    let room = room
+    let places = places(
+      layout, lifted: lifted, gap: gap, room: carry == nil && gap == nil && folded == nil ? nil : room, folded)
     let flying = Set(flights.map(\.id))
 
-    ScrollViewReader { proxy in
-      ScrollView(.vertical) {
-        VStack(spacing: 0) {
-          LazyVStack(spacing: PagesSize.spacing) {
-            ForEach(Array(pages.enumerated()), id: \.element.id) { index, page in
-              thumb(page, index: index)
-                .opacity(lifted.contains(index) || flying.contains(page.id) ? 0 : 1)
-                .accessibilityHidden(flying.contains(page.id))
-                .offset(y: isMakingRoom ? offsets[index] : 0)
-                .id(page.id)
-            }
-          }
-          .background(alignment: .top) {
-            if let gap {
-              GapPlace(size: CGSize(width: size.thumb, height: room - PagesSize.overNumber - numberHeight))
-                .offset(y: layout.gapTop(lifted: lifted, gap: gap))
-                .transition(.opacity)
-            }
-          }
-          .padding(.bottom, extra)
-          if let onAddBlank {
-            AddPlace(size: size, onBlank: onAddBlank, onFiles: onAddFiles).padding(.top, PagesSize.spacing)
-          }
-          if let actions { stayingPlace(actions, flying).padding(.top, PagesSize.spacing + 4) }
+    ScrollView(.vertical) {
+      VStack(spacing: 0) {
+        StripRows(pages: pages, tops: places.tops, sight: sight) { index, page in
+          let isFolded = folded?.contains(index) == true
+          thumb(page, index: index)
+            .opacity(lifted.contains(index) || flying.contains(page.id) || isFolded ? 0 : 1)
+            .animation(theme.animation(.press), value: isFolded)
+            .accessibilityHidden(flying.contains(page.id))
+            .frame(width: size.thumb, height: layout.heights[index], alignment: .top)
         }
-        .coordinateSpace(.named(StripSpace.content))
-        .overlay(alignment: .top) { inTheAir }
-        .animation(theme.movement(.note), value: [pages.count, staying.count])
-        .padding(.top, PagesSize.top)
-        .padding(.bottom, PagesSize.spacing)
-        .frame(width: size.strip)
-        // With a mouse there may be a bar at the right all the time. It has the room beside the pages, which stay where
-        // they are whether it is there or not.
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: viewport, alignment: .topLeading)
-        .background { EdgeScrollerView(scroller: scroller, isNarrow: true) }
-        .contentShape(Rectangle())
-        // Beside the pages it lets go of the chosen ones.
-        .onTapGesture {
-          isFocused = true
-          selection = []
-          opened = nil
+        .frame(width: size.strip, height: places.height, alignment: .top)
+        .background(alignment: .top) {
+          if let place = gap ?? folded?.lowerBound {
+            GapPlace(size: CGSize(width: size.thumb, height: room - PagesSize.overNumber - numberHeight))
+              .offset(y: layout.gapTop(lifted: lifted, gap: place))
+              .transition(.opacity)
+          }
         }
-        .gesture(carrying)
-        .onDrop(of: accepts, delegate: dropDelegate())
-        .animation(theme.movement(.note), value: gap)
-        .animation(theme.animation(.hover), value: gap == nil)
+        if let onAddBlank {
+          AddPlace(size: size, onBlank: onAddBlank, onFiles: onAddFiles).padding(.top, PagesSize.spacing)
+        }
+        if let actions {
+          stayingPlace(actions, flying).padding(.top, PagesSize.spacing + 4)
+        }
       }
-      .scrollIndicators(.automatic)
-      .coordinateSpace(.named(StripSpace.viewport))
-      .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { viewport = $0 })
-      .background {
-        CurrentPage(now: now, order: pages.map(\.id)) { old, new in
-          guard let id = new.id, carry == nil else { return }
-          // Whoever has scrolled away from the page stays there when only its place changes.
-          if old.id == new.id, !isInView(old.index) { return }
-          // Scrolls only as far as it must, and not at all when the page is in view. Over a long way, or while one
-          // page follows the other quickly, gliding would only be a blur, so then it goes there at once.
-          let isCalm = follow.isCalm()
-          withAnimation(isCalm && isNear(old, new) ? theme.movement(.travel) : nil) { proxy.scrollTo(id) }
+      // The new pages have come into their gap, and nothing has moved yet.
+      .transaction { if folded != nil { ($0.animation, $0.disablesAnimations) = (nil, true) } }
+      .onGeometryChange(for: Range<Int>.self) {
+        [inSight = InSight(layout, stayingLayout(of: staying), stayingTop), viewport] in
+        let top = -$0.frame(in: .named(StripSpace.viewport)).minY
+        return inSight.pages(from: top, to: top + viewport)
+      } action: {
+        sight.seen = $0
+        onSee($0)
+      }
+      .coordinateSpace(.named(StripSpace.content))
+      .overlay(alignment: .top) { inTheAir }
+      .animation(theme.movement(.note), value: [pages.count, staying.count])
+      .padding(.top, PagesSize.top)
+      .padding(.bottom, PagesSize.spacing)
+      .frame(width: size.strip)
+      // With a mouse there may be a bar at the right all the time. It has the room beside the pages, which stay where
+      // they are whether it is there or not.
+      .frame(minWidth: 0, maxWidth: .infinity, minHeight: viewport, alignment: .topLeading)
+      .background { EdgeScrollerView(scroller: scroller, isNarrow: true) }
+      .contentShape(Rectangle())
+      // Beside the pages it lets go of the chosen ones.
+      .onTapGesture {
+        isFocused = true
+        selection = []
+        opened = nil
+      }
+      .gesture(carrying)
+      .onDrop(of: accepts, delegate: dropDelegate())
+      .animation(theme.movement(.note), value: gap)
+      .animation(theme.animation(.hover), value: gap == nil)
+    }
+    .scrollIndicators(.automatic)
+    .coordinateSpace(.named(StripSpace.viewport))
+    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { viewport = $0 })
+    .background {
+      CurrentPage(now: now, pages: pages) { old, new in
+        sight.current = new.id
+        guard new.id != nil, carry == nil else { return }
+        // Whoever has scrolled away from the page stays there when only its place changes.
+        if old.id == new.id, old.index.map({ isInView(layout, tops, $0) }) != true { return }
+        // Over a long way, or while one page follows the other quickly, gliding would only be a blur, so then it goes
+        // there at once.
+        let glides = follow.isCalm() && isNear(old, new) && !theme.reducesMotion
+        // Pages that have just come have to have their room first.
+        DispatchQueue.main.async {
+          guard let index = new.index else { return }
+          let top = tops[index] + PagesSize.top
+          scroller.reveal(from: top, to: top + layout.heights[index], glides: glides)
         }
       }
     }
@@ -239,7 +278,11 @@ public struct PageStrip<Menu: View>: View {
     .onKeyPress(phases: [.down, .repeat], action: press)
     .onDeleteCommand { if !chosen.isEmpty { _ = actions?.onHoldBack(chosen) } }
     .onChange(of: isFocused) { if $1 { isKeyed = NSApp?.currentEvent?.type == .keyDown } }
-    .onChange(of: Lying(pages: pages, staying: staying), letFly)
+    .onChange(of: Lying(pages: pages, staying: staying)) {
+      letFly($0, $1)
+      // They have to lie in the gap before they can slide out of it.
+      if folded != nil { DispatchQueue.main.async { unfold() } }
+    }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Words.current.pages.pages)
   }
@@ -248,7 +291,8 @@ public struct PageStrip<Menu: View>: View {
 
   private func thumb(_ page: PageItem, index: Int) -> some View {
     StripThumb(
-      page: page, size: size, now: now, picture: picture, selection: selection, hasFocus: isFocused,
+      page: page, size: size, mark: sight.mark(of: page.id), picture: picture, selection: selection,
+      hasFocus: isFocused,
       isKeyed: isKeyed, isCarrying: carry != nil, numberHeight: numberHeight, actions: spoken(page),
       onClick: { click(page.id) }, onOpen: { onGo(page.id) }
     ) {
@@ -260,6 +304,7 @@ public struct PageStrip<Menu: View>: View {
   /// What VoiceOver offers for a page.
   private func spoken(_ page: PageItem) -> [StripThumb.Action] {
     let words = Words.current.pages
+    // `Spoken` counts on two, or on five.
     let moves = [
       StripThumb.Action(name: words.moveUp) { nudge([page.id], by: -1) },
       StripThumb.Action(name: words.moveDown) { nudge([page.id], by: 1) },
@@ -303,11 +348,55 @@ public struct PageStrip<Menu: View>: View {
     return abs(from - to) < 4
   }
 
-  private func isInView(_ index: Int?) -> Bool {
-    let layout = layout
-    guard let index, layout.heights.indices.contains(index) else { return false }
-    let top = layout.tops[index] + PagesSize.top - scroller.offset
+  private func isInView(_ layout: PageStripLayout, _ tops: [CGFloat], _ index: Int) -> Bool {
+    guard tops.indices.contains(index) else { return false }
+    let top = tops[index] + PagesSize.top - scroller.offset
     return top + layout.heights[index] > 0 && top < viewport
+  }
+
+  // MARK: Pages that arrive
+
+  /// The pages that have come for the gap that is kept, until the strip opens for them.
+  private var foldedPages: Range<Int>? {
+    guard let arrival, let first = pages.firstIndex(where: { !arrival.known.contains($0.id) }) else { return nil }
+    return first..<(pages[first...].firstIndex { arrival.known.contains($0.id) } ?? pages.count)
+  }
+
+  /// The pages slide from where they were dropped to their places, and the strip closes round them.
+  private func unfold() { if foldedPages != nil { withAnimation(theme.movement(.note)) { arrival = nil } } }
+
+  /// Nothing came for a gap, or nothing more will. It closes unless pages are on their way into it already.
+  private func close(_ gap: Arrival) {
+    Task {
+      try? await Task.sleep(for: .milliseconds(50))
+      if arrival == gap { withAnimation(theme.movement(.note)) { arrival = nil } }
+    }
+  }
+
+  // MARK: Where they lie
+
+  /// The top of every page as things are now, and how high all of them are together.
+  ///
+  /// - Parameters:
+  ///   - room: How high the gap is, or nil if there is none.
+  ///   - folded: The pages that have just come lie in the gap, one on the other, until the strip opens for them.
+  private func places(
+    _ layout: PageStripLayout, lifted: Set<Int>, gap: Int?, room: CGFloat?, _ folded: Range<Int>?
+  ) -> (tops: [CGFloat], height: CGFloat) {
+    let tops = layout.tops
+    guard let room else { return (tops, layout.total) }
+    if let folded {
+      let start = tops[folded.lowerBound]
+      let end = folded.upperBound < tops.count ? tops[folded.upperBound] : layout.total + PagesSize.spacing
+      let less = end - start - room - PagesSize.spacing
+      return (
+        tops.enumerated().map { folded.contains($0) ? start : $0 < folded.lowerBound ? $1 : $1 - less },
+        layout.total - less
+      )
+    }
+    let offsets = layout.offsets(lifted: lifted, gap: gap ?? 0, room: gap == nil ? nil : room)
+    // What comes from elsewhere has no place in the list yet.
+    return (zip(tops, offsets).map(+), layout.total + (gap != nil && lifted.isEmpty ? room + PagesSize.spacing : 0))
   }
 
   private var numberHeight: CGFloat { theme.line(15) }
@@ -322,7 +411,7 @@ public struct PageStrip<Menu: View>: View {
 
   /// One page's height, and a little more for each page under it. The whole height of ten pages would push
   /// everything else out of sight.
-  private func room(layout: PageStripLayout) -> CGFloat {
+  private var room: CGFloat {
     let aspect = carry.flatMap { self.aspect(of: $0.held) } ?? 792 / 612
     let extra = min(CGFloat((carry?.ids.count ?? 1) - 1), 3) * 12
     return PageShape.height(aspect, at: size.thumb) + PagesSize.overNumber + numberHeight + extra
@@ -421,19 +510,28 @@ public struct PageStrip<Menu: View>: View {
   private var inTheAir: some View {
     ZStack(alignment: .top) {
       ForEach(flights) { flight in
-        FlyingPage(flight: flight, image: picture(flight.id), width: size.thumb) {
+        FlyingPage(flight: flight, images: images(of: flight.id), width: size.thumb) {
           flights.removeAll { $0.id == flight.id }
         }
       }
       if let carry, let aspect = aspect(of: carry.held) {
         CarriedPages(
-          image: pages.first { $0.id == carry.held }?.image ?? picture(carry.held), aspect: aspect,
+          images: images(of: carry),
           size: CGSize(width: size.thumb, height: PageShape.height(aspect, at: size.thumb)), count: carry.ids.count,
           isLanding: carry.isLanding
         )
         .offset(y: carry.top)
       }
     }
+  }
+
+  private func images(of id: PageItem.ID) -> PageImages {
+    pages.first { $0.id == id }?.image.map { PageImages(sharp: $0) } ?? picture(id)
+  }
+
+  private func images(of carry: Carry) -> PageImages {
+    let now = images(of: carry.held)
+    return now.sharp == nil && carry.images.sharp != nil ? carry.images : now
   }
 
   // MARK: Clicks and keys
@@ -506,6 +604,7 @@ public struct PageStrip<Menu: View>: View {
           // Escape is for the pages in hand now.
           isFocused = true
           opened = nil
+          arrival = nil
           carry = taken
         }
         follow(value.location.y)
@@ -545,14 +644,16 @@ public struct PageStrip<Menu: View>: View {
       let ids = targets(page.id)
       let gap = Place.gap(pages[..<index].count { !ids.contains($0.id) })
       return Carry(
-        ids: ids, held: page.id, grip: y - top, top: top, place: gap, start: gap, stayingTop: stayingTop)
+        ids: ids, held: page.id, images: images(of: page.id), grip: y - top, top: top, place: gap, start: gap,
+        stayingTop: stayingTop)
     }
     let below = stayingLayout(of: staying)
     for (page, top) in zip(staying, below.tops.map({ $0 + stayingTop })) {
       guard y >= top, y <= top + PageShape.height(page.aspect, at: size.thumb) else { continue }
       guard !isOnSigns(2, page.aspect, from: top) else { return nil }
       return Carry(
-        ids: [page.id], held: page.id, grip: y - top, top: top, place: .staying, start: .staying,
+        ids: [page.id], held: page.id, images: images(of: page.id), grip: y - top, top: top, place: .staying,
+        start: .staying,
         stayingTop: stayingTop)
     }
     return nil
@@ -614,22 +715,142 @@ public struct PageStrip<Menu: View>: View {
   }
 
   private func dropDelegate() -> StripDrop {
-    StripDrop(accepts: accepts) { y in
+    StripDrop(accepts: accepts, hold: hold) { y in
       incoming = y.map { layout.gap(at: $0 - PagesSize.top, lifted: []) }
+      if incoming != nil { arrival = nil }
     } drop: { providers in
-      let index = incoming ?? pages.count
-      var still = Transaction()
-      still.disablesAnimations = true
-      return withTransaction(still) {
-        incoming = nil
-        return onInsert(providers, index)
-      }
+      // The gap stays until the pages are read, and they go into it.
+      let gap = Arrival(index: incoming ?? pages.count, known: Set(pages.map(\.id)))
+      let isTaken = onInsert(providers, gap.index) { close(gap) }
+      (incoming, arrival) = (nil, isTaken ? gap : nil)
+      return isTaken
     }
   }
 }
 
 private enum StripSpace: Hashable {
   case viewport, content
+}
+
+/// What can be seen of the strip, counted through the pages that are left out after the others.
+@MainActor
+@Observable
+private final class StripSight {
+  /// Whether the ring is round a page. Each row asks for its own, so that only two of them change with the page in view.
+  @Observable
+  final class Mark { fileprivate(set) var isCurrent = false }
+
+  var seen = 0..<0
+  @ObservationIgnored var current: PageItem.ID? {
+    didSet {
+      guard current != oldValue else { return }
+      if let oldValue { marks[oldValue]?.isCurrent = false }
+      if let current { marks[current]?.isCurrent = true }
+    }
+  }
+  @ObservationIgnored private var marks: [PageItem.ID: Mark] = [:]
+  /// Counts how often everything has come to rest after a change.
+  fileprivate var rests = 0
+  @ObservationIgnored private var changes = 0
+  /// The pages that are shown, each in a row of its own, and all pages as they were then.
+  @ObservationIgnored private var shown: [PageItem.ID: Int] = [:]
+  @ObservationIgnored private var known: [PageItem.ID] = []
+  @ObservationIgnored private var made = 0
+  /// Pages can only be others in another edition of the strip.
+  @ObservationIgnored private weak var edition: AnyObject?
+  /// Pages that were shown before the last change. They are seen going to their places, however far those are.
+  @ObservationIgnored private var leaving: Set<PageItem.ID> = []
+
+  func mark(of id: PageItem.ID) -> Mark {
+    if let known = marks[id] { return known }
+    let mark = Mark()
+    mark.isCurrent = id == current
+    marks[id] = mark
+    return mark
+  }
+
+  /// The rows that there have to be: what is seen, one more on both sides, and what is on its way out of sight.
+  ///
+  /// While somebody scrolls, a page that comes into sight takes the row of one that has gone. That is far quicker than
+  /// making a new one. When the pages themselves change, each keeps its own, so that it can be seen moving.
+  fileprivate func rows(of pages: [PageItem], in edition: AnyObject) -> [(row: Int, index: Int, page: PageItem)] {
+    var isScrolled = true
+    let end = min(max(seen.upperBound, 4) + 1, pages.count)
+    let near = min(max(seen.lowerBound - 1, 0), end)..<end
+    if edition !== self.edition, known.count != pages.count || !zip(known, pages).allSatisfy({ $0 == $1.id }) {
+      known = pages.map(\.id)
+      isScrolled = false
+      leaving = Set(shown.keys)
+      changes += 1
+      DispatchQueue.main.asyncAfter(deadline: .now() + Motion.travel.seconds) { [weak self, changes] in
+        guard let self, self.changes == changes, !leaving.isEmpty else { return }
+        leaving = []
+        rests += 1
+      }
+    }
+    self.edition = edition
+    var indices = near.isEmpty ? [] : Array(near)
+    if !leaving.isEmpty { indices = pages.indices.filter { near.contains($0) || leaving.contains(pages[$0].id) } }
+    let before = shown
+    let ids = Set(indices.map { pages[$0].id })
+    shown = before.filter { ids.contains($0.key) }
+    marks = marks.filter { ids.contains($0.key) }
+    var free = isScrolled ? before.filter { !ids.contains($0.key) }.map(\.value) : []
+    return indices.map { index in
+      let page = pages[index]
+      if let row = shown[page.id] { return (row, index, page) }
+      made += 1
+      let row = free.popLast() ?? made
+      shown[page.id] = row
+      return (row, index, page)
+    }
+  }
+}
+
+/// The pages of the strip, each at its place. Only the rows near what is seen exist: a list that keeps every row it has
+/// ever made gets slower the further somebody scrolls. All heights are known, so where a page lies is arithmetic.
+private struct StripRows<Row: View>: View {
+  let pages: [PageItem]
+  let tops: [CGFloat]
+  let sight: StripSight
+  @ViewBuilder let row: (Int, PageItem) -> Row
+  /// Another one each time the strip is worked out. As long as it is the same, a row that is there is as it should be.
+  private let edition = Edition()
+
+  private final class Edition {}
+
+  init(pages: [PageItem], tops: [CGFloat], sight: StripSight, @ViewBuilder row: @escaping (Int, PageItem) -> Row) {
+    (self.pages, self.tops, self.sight, self.row) = (pages, tops, sight, row)
+  }
+
+  var body: some View {
+    _ = sight.rests
+    return ZStack(alignment: .top) {
+      ForEach(sight.rows(of: pages, in: edition), id: \.row) { _, index, page in
+        Still(index: index, page: page, edition: edition, row: row)
+          .equatable()
+          // A page moves as one, with its number.
+          .geometryGroup()
+          .offset(y: tops[index])
+          // New pages slide out from under the first of them.
+          .zIndex(-Double(index))
+          // Another page in the same row has nothing to do with the one before.
+          .transaction(value: page.id) { ($0.animation, $0.disablesAnimations) = (nil, true) }
+      }
+    }
+  }
+
+  private struct Still: View, Equatable {
+    let index: Int
+    let page: PageItem
+    let edition: Edition
+    let row: (Int, PageItem) -> Row
+
+    nonisolated static func == (a: Still, b: Still) -> Bool {
+      MainActor.assumeIsolated { a.edition === b.edition && a.index == b.index && a.page.id == b.page.id }
+    }
+    var body: some View { row(index, page) }
+  }
 }
 
 /// One page in the strip, which knows by itself whether it is the one that is open.
@@ -641,8 +862,8 @@ private struct StripThumb: View {
 
   let page: PageItem
   let size: PagesSize
-  let now: @MainActor () -> PageItem.ID?
-  let picture: @MainActor (PageItem.ID) -> Image?
+  let mark: StripSight.Mark
+  let picture: @MainActor (PageItem.ID) -> PageImages
   let selection: Set<PageItem.ID>
   let hasFocus: Bool
   let isKeyed: Bool
@@ -653,17 +874,19 @@ private struct StripThumb: View {
   let onOpen: () -> Void
   let signs: () -> [PageSigns.Sign]
 
-  @State private var isHovered = false
+  /// The page that the pointer is on. The row may have another one by now.
+  @State private var hovered: PageItem.ID?
 
   var body: some View {
     let words = Words.current.pages
-    let isCurrent = page.id == now()
+    let isHovered = hovered == page.id
+    let isCurrent = mark.isCurrent
     let isSelected = selection.contains(page.id)
-    let page = page.image == nil ? page.with(picture(page.id)) : page
+    let images = page.image.map { PageImages(sharp: $0) } ?? picture(page.id)
     let isShown = !isCarrying && (isHovered || hasFocus && isKeyed && isCurrent)
     let signs = isShown ? signs() : []
     PageThumb(
-      page: page, width: size.thumb, isCurrent: isCurrent, isSelected: isSelected,
+      page: page, images: images, width: size.thumb, isCurrent: isCurrent, isSelected: isSelected,
       isHovered: isHovered && !isCarrying,
       hasFocus: hasFocus && isCurrent, numberHeight: numberHeight
     )
@@ -672,14 +895,30 @@ private struct StripThumb: View {
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(words.page(page.number))
     .accessibilityValue(
-      [isCurrent ? words.current : nil, page.image == nil ? words.drawing : nil].compactMap { $0 }
+      [isCurrent ? words.current : nil, images.sharp == nil ? words.drawing : nil].compactMap { $0 }
         .joined(separator: ", ")
     )
     .accessibilityAddTraits(isSelected || isCurrent ? [.isButton, .isSelected] : .isButton)
     .accessibilityAction(.default, onOpen)
-    .accessibilityActions { ForEach(actions, id: \.name) { Button($0.name, action: $0.perform) } }
+    .modifier(Spoken(actions: actions))
     .signs(!signs.isEmpty, on: CGSize(width: size.thumb, height: page.height(at: size.thumb)), size: size) { signs }
-    .onHover { isHovered = $0 }
+    .onHover { hovered = $0 ? page.id : nil }
+  }
+}
+
+/// What VoiceOver offers. Each is an action by itself: a list of buttons takes longer to make than the rest of the row.
+private struct Spoken: ViewModifier {
+  let actions: [StripThumb.Action]
+
+  func body(content: Content) -> some View {
+    let moves = content.action(actions[0]).action(actions[1])
+    if actions.count == 5 { moves.action(actions[2]).action(actions[3]).action(actions[4]) } else { moves }
+  }
+}
+
+extension View {
+  fileprivate func action(_ action: StripThumb.Action) -> some View {
+    accessibilityAction(named: Text(action.name), action.perform)
   }
 }
 
@@ -704,12 +943,15 @@ private struct CurrentPage: View {
   }
 
   let now: @MainActor () -> PageItem.ID?
-  let order: [PageItem.ID]
+  let pages: [PageItem]
   let onChange: (Place, Place) -> Void
 
   var body: some View {
     let id = now()
-    Color.clear.onChange(of: Place(id: id, index: id.flatMap { order.firstIndex(of: $0) })) { onChange($0, $1) }
+    Color.clear
+      .onChange(of: Place(id: id, index: id.flatMap { id in pages.firstIndex { $0.id == id } }), initial: true) {
+        onChange($0, $1)
+      }
   }
 }
 
@@ -728,16 +970,14 @@ private struct GapPlace: View {
 
 /// The pages in hand: the held one on top, and the edges of up to two more.
 package struct CarriedPages: View {
-  private let image: Image?
-  private let aspect: CGFloat
+  private let images: PageImages
   private let size: CGSize
   private let count: Int
   private let isLanding: Bool
   @Themed private var theme
 
-  /// - Parameter aspect: Of all that is on the picture, which is seen from its top left corner.
-  package init(image: Image?, aspect: CGFloat, size: CGSize, count: Int, isLanding: Bool) {
-    (self.image, self.aspect, self.size, self.count, self.isLanding) = (image, aspect, size, count, isLanding)
+  package init(images: PageImages, size: CGSize, count: Int, isLanding: Bool) {
+    (self.images, self.size, self.count, self.isLanding) = (images, size, count, isLanding)
   }
 
   package var body: some View {
@@ -748,7 +988,7 @@ package struct CarriedPages: View {
           .casting(CastShadow.thumb)
           .offset(x: isLanding ? 0 : CGFloat(depth) * 4, y: isLanding ? 0 : CGFloat(depth) * 4)
       }
-      PagePicture(image: image, whole: PageShape.whole(aspect, filling: size))
+      ThumbPaper(images: images)
         .casting(isLanding ? CastShadow.thumb : CastShadow.lifted)
     }
     .frame(width: size.width, height: size.height)
@@ -770,20 +1010,36 @@ package struct CarriedPages: View {
   }
 }
 
+/// Whether files were let go of already. SwiftUI says once more where they are after it has handed them over, and nobody
+/// would take back what opens for them then.
+@MainActor
+package final class DropHold {
+  package var isOver = false
+  package init() {}
+}
+
 private struct StripDrop: DropDelegate {
   let accepts: [UTType]
+  let hold: DropHold
   /// The pointer's place in the list, or nil when it has left.
   let move: (CGFloat?) -> Void
   let drop: ([NSItemProvider]) -> Bool
 
   func validateDrop(info: DropInfo) -> Bool { !accepts.isEmpty && info.hasItemsConforming(to: accepts) }
-  func dropEntered(info: DropInfo) { move(info.location.y) }
+  func dropEntered(info: DropInfo) {
+    hold.isOver = false
+    move(info.location.y)
+  }
+
   func dropExited(info: DropInfo) { move(nil) }
 
   func dropUpdated(info: DropInfo) -> DropProposal? {
-    move(info.location.y)
+    if !hold.isOver { move(info.location.y) }
     return DropProposal(operation: .copy)
   }
 
-  func performDrop(info: DropInfo) -> Bool { drop(info.itemProviders(for: accepts)) }
+  func performDrop(info: DropInfo) -> Bool {
+    hold.isOver = true
+    return drop(info.itemProviders(for: accepts))
+  }
 }

@@ -12,6 +12,7 @@ struct StripPart: View {
   var body: some View {
     let size = model.pagesSize
     PagesPlace(size: size, foot: foot, onGlance: { model.toggleGrid() }) { strip(size) }
+      .onChange(of: model.pagesAreSeen, initial: true) { pictures.show(.strip, $1) }
   }
 
   private func strip(_ size: PagesSize) -> some View {
@@ -29,13 +30,15 @@ struct StripPart: View {
           id: page.id.uuidString, name: model.title(ofHeld: page.id), aspect: page.size.height / page.size.width)
       },
       size: size,
-      current: { model.currentPage?.uuidString },
+      // While the strip is closed it follows nothing.
+      current: { model.pagesAreSeen ? model.currentPage?.uuidString : nil },
       selection: Binding {
         Set(model.selectedPages.map(\.uuidString))
       } set: {
         model.select(pages: Set($0.compactMap { ids[$0] }))
       },
-      picture: { id in ids[id].flatMap { pictures.strip[$0] } }, accepts: DroppedFiles.kinds,
+      picture: { id in ids[id].map { pictures.images(of: $0) } ?? PageImages() }, accepts: DroppedFiles.kinds,
+      onSee: { pictures.see($0, in: .strip) },
       onGo: {
         model.endTyping()
         if let id = ids[$0] { model.go(to: id) }
@@ -44,10 +47,10 @@ struct StripPart: View {
         // Under one of our sheets the document stays as it is.
         if model.sheet == nil { model.movePages(chosen.compactMap { ids[$0] }, to: gap) }
       },
-      onInsert: { providers, index in
+      onInsert: { providers, index, isOver in
         model.sheet == nil
           && DroppedFiles.read(providers) {
-            model.insert(dropped: $0, at: index, goesThere: true)
+            model.insert(dropped: $0, at: index, goesThere: true, then: isOver)
           }
       },
       actions: PageActions(
@@ -62,7 +65,7 @@ struct StripPart: View {
         return carrier.stage?.carryOut(ids, to: CGPoint(x: place.x, y: place.y + PagesSize.head)) ?? false
       }
     ) { chosen in
-      StripMenu(model: model, pages: pages.map(\.id).filter { chosen.contains($0.uuidString) })
+      StripMenu(model: model) { pages.map(\.id).filter { chosen.contains($0.uuidString) } }
     }
   }
 
@@ -73,19 +76,19 @@ struct StripPart: View {
   }
 }
 
-/// What is done with the chosen pages, or with the one in view. It asks for that page by itself, so that the pages
-/// over it aren't worked out again whenever another one comes into view.
+/// What is done with the chosen pages, or with the one in view. Which one that is it asks when something is done, so that
+/// it isn't worked out again whenever another one comes into view.
 private struct StripFoot: View {
   let model: DocumentModel
   let onAddFiles: () -> Void
 
   var body: some View {
-    let pages = model.chosenPages
+    let count = max(model.selectedPages.count, 1)
     PagesFoot(
-      size: model.pagesSize, count: pages.count, canGo: !pages.isEmpty && pages.count < model.faces.count,
-      onTurn: { if model.sheet == nil { model.turnPages(pages) } },
-      onDelete: { if model.sheet == nil { model.delete(pages: pages) } },
-      onLeaveOut: { if model.sheet == nil { model.holdBack(pages) } }, more: { more(pages) })
+      size: model.pagesSize, count: count, canGo: count < model.faces.count,
+      onTurn: { if model.sheet == nil { model.turnPages(model.chosenPages) } },
+      onDelete: { if model.sheet == nil { model.delete(pages: model.chosenPages) } },
+      onLeaveOut: { if model.sheet == nil { model.holdBack(model.chosenPages) } }, more: { more(model.chosenPages) })
   }
 
   /// What can't be done now isn't there.
@@ -116,9 +119,11 @@ private struct StripFoot: View {
 
 struct StripMenu: View {
   let model: DocumentModel
-  let pages: [Page.ID]
+  /// Asked only once the menu opens. There is one for each of thousands of pages.
+  let chosen: () -> [Page.ID]
 
   var body: some View {
+    let pages = chosen()
     let words = Words.current.menus
     Button(words.turnRight(pages.count)) { model.turnPages(pages) }
     Button(words.turnLeft(pages.count)) { model.turnPages(pages, by: QuarterTurn(3)) }
@@ -173,7 +178,7 @@ struct MarginPart: View {
     MarginSheet(width: place.marginWidth, paperTop: -scroll, above: stands ? place.paperTop : nil) {
       ZStack(alignment: .topLeading) {
         if let hiding = model.hiding {
-          list(hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
+          HidingPart(model: model, hiding: hiding).padding(.leading, Measure.arrowReach).transition(.opacity)
         } else if model.labels != nil {
           labels.padding(.leading, Measure.arrowReach).transition(.opacity)
         } else if let tab = model.shownIndex {
@@ -292,10 +297,15 @@ struct MarginPart: View {
     )
     .id(model.labels?.kind)
   }
+}
 
-  /// What was found, kind by kind, in the order of the pages.
-  private func list(_ hiding: Hiding) -> some View {
-    let numbers = Dictionary(uniqueKeysWithValues: model.faces.enumerated().map { ($0.element.id, $0.offset + 1) })
+/// What was found to be private, kind by kind, in the order of the pages. There can be thousands of places, and they
+/// aren't listed again for every step of scrolling, because nothing here says how far that has come.
+private struct HidingPart: View {
+  let model: DocumentModel
+  let hiding: Hiding
+
+  var body: some View {
     let found = Dictionary(grouping: hiding.found.indices) { hiding.found[$0].kind }
     return PrivateList(
       kinds: PrivateKind.allCases.compactMap { kind in
@@ -305,9 +315,11 @@ struct MarginPart: View {
           places: places.map { index in
             let place = hiding.found[index].place
             return PrivateList.Place(
-              id: index, words: place.text, page: numbers[place.page] ?? 0, isCovered: hiding.isCovered(index))
+              id: index, words: place.text, page: model.packet.index(of: place.page).map { $0 + 1 } ?? 0,
+              isCovered: hiding.isCovered(index))
           })
-      }, covered: hiding.covered.areaCount, progress: hiding.progress, current: hiding.inHand,
+      }, covered: hiding.covered.areaCount, progress: hiding.progress, soFar: hiding.soFar,
+      current: hiding.inHand,
       onKind: { model.toggleHiding($0) }, onPlace: { model.toggleHiding(at: $0) },
       onShow: { model.goToPrivatePlace($0) }, onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
   }

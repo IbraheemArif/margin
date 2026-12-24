@@ -373,3 +373,119 @@ extension WindowTests {
     }
   }
 }
+
+// MARK: Files between the small pages
+
+extension WindowTests {
+  /// Whether the pages lie in the strip as they do when nothing goes on: one under the other, and nothing between them.
+  @MainActor
+  private func isClosed(_ desk: Desk) throws -> Bool {
+    let numbers = 1...min(desk.pages.count, 5)
+    let frames = numbers.map { desk.hand.frame(of: "Page \($0)") }
+    let first = try #require(frames[0])
+    guard first.minY == 198, zip(numbers, frames).allSatisfy({ $1?.minY == 198 + 155 * CGFloat($0 - 1) }) else {
+      return false
+    }
+    // Where a gap would be seen beside the numbers there is only the ground.
+    let picture = try Snapshot().picture(of: desk.hand.window, scale: 1)
+    let ground = try #require(picture.colour(x: 10, y: 640))
+    func isGround(_ x: Int, _ y: Int) -> Bool {
+      picture.colour(x: x, y: y).map { abs($0.green - ground.green) < 6 } ?? false
+    }
+    // Under three pages there is the place for more, and under that nothing.
+    if desk.pages.count == 3, !isGround(66, 716) { return false }
+    return numbers.dropLast().allSatisfy { number in
+      stride(from: 14.0, to: 24, by: 3).allSatisfy {
+        isGround(24, Int(202 + 119 + 155 * CGFloat(number - 1) + $0))
+      }
+    }
+  }
+
+  @Test("Files dropped between the small pages go where the gap is, and the strip closes round them", arguments: 0...3)
+  func droppingOnTheStrip(at gap: Int) async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      let before = desk.pages.map(\.id)
+      let report = try desk.files.add(Papers.report(5), named: "Five.pdf")
+      let photo = try desk.files.add(try #require(Papers.photo()), named: "Photo.jpg")
+      let place = CGPoint(x: 66, y: 215 + 155 * CGFloat(gap))
+      #expect(hand.hold([report, photo], over: place))
+      hand.settle(0.5)
+      #expect(try !self.isClosed(desk), "there is a gap")
+      #expect(hand.hold([report, photo], over: place, drops: true))
+      #expect(hand.wait { desk.pages.count == 9 })
+      #expect(desk.pages.map(\.id).filter(before.contains) == before)
+      #expect(desk.pages[gap].source?.file.url.lastPathComponent == "Five.pdf" && desk.pages[gap + 5].picture != nil)
+      hand.settle(1)
+      hand.scroll(-3_000, at: CGPoint(x: 66, y: 400))
+      hand.settle(0.3)
+      #expect(try self.isClosed(desk))
+      hand.command("z")
+      hand.settle(1)
+      #expect(desk.pages.map(\.id) == before && !desk.model.packet.canUndo)
+      #expect(try self.isClosed(desk))
+    }
+  }
+
+  @Test("The gap for files closes when they leave, and when nothing can be read from them")
+  func noPagesForTheGap() async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      let words = try desk.files.add(Data("Only words".utf8), named: "Words.pdf")
+      let place = CGPoint(x: 66, y: 370)
+      #expect(hand.hold([words], over: place))
+      hand.settle(0.5)
+      #expect(try !self.isClosed(desk))
+      hand.takeAway([words], from: place)
+      hand.settle(0.6)
+      #expect(try self.isClosed(desk), "they left")
+      #expect(hand.hold([words], over: place, drops: true))
+      #expect(hand.wait { desk.model.message != nil })
+      hand.settle(0.6)
+      #expect(try self.isClosed(desk) && desk.pages.count == 3)
+    }
+  }
+
+  @Test("More files can be dropped while the strip still opens for the ones before")
+  func droppingTwice() async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      let report = try desk.files.add(Papers.report(5), named: "Five.pdf")
+      let place = CGPoint(x: 66, y: 370)
+      #expect(hand.hold([report], over: place, drops: true))
+      #expect(hand.wait { desk.pages.count == 8 })
+      #expect(hand.hold([desk.files.form], over: place, drops: true))
+      #expect(hand.wait { desk.pages.count == 9 })
+      hand.command("z")
+      hand.command("z")
+      hand.settle(1)
+      #expect(try desk.pages.count == 3 && self.isClosed(desk))
+    }
+  }
+}
+
+extension WindowTests {
+  @Test("The line between all pages goes when files are dropped there")
+  func droppingAmongAllPages() async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      desk.model.toggleGrid()
+      hand.settle(0.6)
+      let (first, second) = (try #require(hand.frame(of: "Page 1")), try #require(hand.frame(of: "Page 2")))
+      let middle = CGPoint(x: (first.maxX + second.minX) / 2, y: first.midY)
+      @MainActor func hasLine() throws -> Bool {
+        let picture = try Snapshot().picture(of: hand.window, scale: 1)
+        let line = try #require(picture.colour(x: Int(middle.x), y: Int(middle.y)))
+        let ground = try #require(picture.colour(x: 14, y: Int(middle.y)))
+        return abs(line.green - ground.green) > 40
+      }
+      #expect(hand.hold([desk.files.form], over: middle))
+      #expect(try hasLine())
+      #expect(hand.hold([desk.files.form], over: middle, drops: true))
+      #expect(
+        hand.wait { desk.pages.count == 4 } && desk.pages[1].source?.file.url.lastPathComponent == "New patient.pdf")
+      hand.settle(0.6)
+      #expect(try !hasLine())
+    }
+  }
+}

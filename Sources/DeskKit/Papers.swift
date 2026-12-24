@@ -343,7 +343,7 @@ public enum Papers {
     }
   }
 
-  private static func pdf(
+  static func pdf(
     _ count: Int, size: CGSize = Papers.size, _ draw: (Paper, Int) -> Void
   ) -> Data {
     let data = NSMutableData()

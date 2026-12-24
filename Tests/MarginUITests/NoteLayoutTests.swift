@@ -91,8 +91,8 @@ struct NoteLayoutTests {
   func hidden() {
     let places = NoteLayout.places(for: items([50, 150, 250, 350, 450]), active: nil)
     let hidden = NoteLayout.hidden(places, visible: 200...300)
-    #expect(hidden.above == ["1", "0"])
-    #expect(hidden.below == ["3", "4"])
+    #expect(hidden.above.map(\.id) == ["1", "0"])
+    #expect(hidden.below.map(\.id) == ["3", "4"])
     let all = NoteLayout.hidden(places, visible: 0...1000)
     #expect(all.above.isEmpty && all.below.isEmpty)
   }

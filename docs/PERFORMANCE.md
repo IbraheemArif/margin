@@ -1,4 +1,40 @@
-# Large and strange documents
+# What it costs
+
+How quick the app is and how much memory it needs, first with ordinary documents and then with large and strange ones. What is known to be slow is at the end.
+
+## Ordinary documents
+
+Measured with `swift run -c release export-check --measure <folder>` on an M3 Pro, with made-up documents and one line blacked out:
+
+| Document | Export | Last look | Size |
+| --- | --- | --- | --- |
+| Letter, 2 full pages | 0.1 s | 0.1 s | 0.6 MB |
+| The same, scanned with grain | 0.3 s | 0.1 s | 0.8 MB |
+| 200 full pages | 2.1 s | 3.9 s | 61 MB |
+| 200 full pages, nothing blacked out | 0.4 s | 0.8 s | 0.8 MB |
+
+These are without the words of the pictures, which macOS recognizes one after another. Drawing a page as a picture takes about 35 MB while it lasts, and up to eight pages are worked on at once. The run with 200 pages took 600 MB on top at its highest. More pages don't take more, but for the finished copy, which is held in memory.
+
+The window, measured with `swift run -c release desk-check measure` on the same Mac, with a document of 500 full pages. A frame is the work of the main thread. At 120 frames a second there are 8.3 ms for it.
+
+| What | Middle | 95% | Longest |
+| --- | --- | --- | --- |
+| Scrolling as one reads, 1,200 frames | 1.1 ms | 3.9 ms | 9.0 ms |
+| Flicking through, 12 pages a second, 1,200 frames | 1.5 ms | 5.5 ms | 9.4 ms |
+| Zooming | 2.8 ms | 4.9 ms | 22 ms |
+| Ink, from a report of the pointer until the line is handed to the compositor | 0.1 ms | 0.3 ms | 0.6 ms, the very first 13 ms |
+| Moving a mark | 3.6 ms | 8.6 ms | 19 ms |
+| Typing a letter in a blank | 2.3 ms | | 7.3 ms |
+
+Each of the first two was late twice. From opening the file to a sharp first page it takes 53 ms. At 400% a page is sharp again 107 ms after it came to rest, and 90 of those are for seeing whether it has. The app uses 86 MB after opening, 202 MB after going through all pages in three ways, and 275 MB at the end, after magnifying to 400%. Going through the pages again and again adds nothing.
+
+All of that is with the store at work. Earlier work with 20,000 marks on those 500 pages makes it 0.4 s from opening the file to a sharp first page. To save it, the main thread collects it in 1.4 ms, and the rest takes half a second elsewhere.
+
+These numbers end where the compositor begins. How it feels in front of a real screen can't be measured this way.
+
+What documents of thousands of pages, very large pages and broken files cost comes next.
+
+## Large and strange documents
 
 What the app does with documents far longer, larger or stranger than usual, and what that costs. The documents are made up on the spot by `Tests/MarginAppTests/StrangeFiles.swift`, with Core Graphics and PDFKit, and nobody in them exists. The tests that measure them run only when asked, because they take up to an hour and a few gigabytes:
 
@@ -6,13 +42,13 @@ What the app does with documents far longer, larger or stranger than usual, and 
 MARGIN_STRESS=full MARGIN_STRESS_DIR=<folder> swift test --filter stress
 ```
 
-`MARGIN_STRESS=small` makes every document a few dozen pages long, to see that the tests themselves work. `MARGIN_STRESS_PAGES=1000,5000` chooses the long documents. The documents are kept in the folder, so a second run doesn't make them again, and each result is a row of `results.md` there. Delete the folder afterwards: the largest documents are 300 MB.
+`MARGIN_STRESS=small` makes every document short, none longer than 240 pages, to see that the tests themselves work. `MARGIN_STRESS_PAGES=1000,5000` chooses the long documents. The documents are kept in the folder, so a second run doesn't make them again, and each result is a row of `results.md` there. Delete the folder afterwards: the largest documents are 300 MB.
 
-The cheap ones of what these tests found are guarded in the usual suite: `LargeTests.swift`, and the first test of `HistoryTests`.
+The cheap ones of what these tests found are guarded in the usual suite: `LargeTests.swift`, `PageListTests`, and the first test of `HistoryTests`.
 
 ## How they were measured
 
-On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the table in [ARCHITECTURE.md](ARCHITECTURE.md). The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
+On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the tables above. Copies and *Find private* were measured again in a release build, below, and are much quicker since. The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
 
 ## What was found and fixed
 
@@ -27,7 +63,7 @@ On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 202
 | The numbers and the name of 5,000 picked pages | 0.73 s each | under 0.4 s |
 | Saying that a copy with something blacked out would have too many pages, 1,000 pages | 13 s | 2 ms |
 | Blacking out 3,000 places that Find private found on 1,000 pages, in one step | more than 5 minutes, stopped | 9.5 s, after the first of the two changes to undo steps |
-| Blacking out 15,000 such places on 5,000 pages | more than 4 minutes, stopped | 124 s: see what is still slow |
+| Blacking out 15,000 such places on 5,000 pages | more than 4 minutes, stopped | 124 s, and far less since: see below |
 | Gliding through 5,000 pages, a frame | middle 94 ms | middle 83 ms, by passing over pages without blanks |
 | 1,500 black areas on 500 pages with one gesture, in the core | 39 s | 4 s |
 | The small picture of a page of 1 by 400 points | 73,600 pixels high, 54 MB | 736 pixels high |
@@ -95,7 +131,7 @@ The 5,000 pages and everything under them come from one run on the finished bran
 | A copy with something blacked out | 301 pages | refused before it begins |
 | | 300 pages, the most there may be | made and checked in 154 s, 87 MB, at most 132 MB more memory meanwhile |
 | Eight windows of 1,000 pages each | Opening all of them | 2.0 s, held 400 ms; 444 MB |
-| | When all their small pages are drawn | 664 MB; 545 MB after seven were closed |
+| | After seven were closed | 545 MB |
 | The same file twice | Opening it again | the window that has it comes to the front |
 | | A copy of it under another name | opens in a window of its own |
 | A file written over, and then emptied, while it is open | Its 1,000 pages | stay as they were opened: gliding, finding and a copy of 30 pages work, and nothing is said |
@@ -119,7 +155,106 @@ Since 0.9.2 every copy knows what is blacked out in the whole document. Measured
 
 A name that stands twice on every page is offered to be covered everywhere after 3.1 s with 1,000 pages, and after 33 s with 5,000. Meanwhile the window goes on: it is held for 0.2 s at most.
 
-Nearly all of a copy with something black in it goes into reading its pictures, so that it can be searched.
+Nearly all of a copy with something black in it goes into reading its pictures, so that it can be searched. What made that quicker since comes next.
+
+## Copies and Find private in a release build
+
+Measured by themselves, one after another, on a Mac with an M4 and 16 GB with macOS 26.6.1 that did little else, on 24 December 2026. A page of text has about 560 words. *A copy* is made and read back, all of it. Memory is the most it took on top meanwhile, with the copy itself.
+
+| What | Before | After |
+| --- | --- | --- |
+| A copy of 20 pages of text, out of 1,000 or 5,000 | 0.18 s | 0.13 s |
+| A copy of 1,000 pages of text | 9.0 s, 0.5 GB | 5.0 s, 0.3 GB |
+| A copy of 5,000 pages of text | 65 s, 2.3 GB | 26 s, 0.3 GB |
+| A copy of 20 pages of text with something blacked out | 19 s | 6.9 s |
+| A copy of 300 such pages | 253 s | 96 s, 0.5 GB |
+| Finding where 900 details that are blacked out on 300 pages stand elsewhere | 3.4 s | 0.2 s |
+| Reading that copy back | 18 s | 5.1 s |
+| A copy of 300 scanned pages, 354 MB | 15 s | 11 s |
+| The same with something blacked out | 96 s | 39 s |
+| The window held at the end of a copy of 20 pages with something blacked out, out of 5,000 | 56 ms, in a debug build 1.2 s | 63 ms, in a debug build 0.11 s |
+| Find private on 1,000 pages, 3,000 places | 15 s | 2.6 s |
+| Find private on 5,000 pages, 15,000 places | 68 s | 14 s |
+
+What was slow:
+
+- **One page after another.** Pages that become pictures are made several at once now, and more of them are read back at once: see [COPIES.md](architecture/COPIES.md#several-pages-at-once).
+- **How the letters look** was found out for every word that was only looked for. That took 6 of the 8 ms that reading a page takes.
+- **Guessing by the words of a language.** Recognition did that for every page that became a picture, and it took more than half of the time. Print doesn't need it: of 3,998 words of our made-up papers 21 weren't read without it, and 17 with it. Scans still have it.
+- **Hundreds of details** were each made ready anew for every page, and every part of the copy was decompressed again for each of them.
+- **The copy was kept open** with every page that had been looked at. It is opened again every 48 pages.
+- **The window was held** at the end of a copy with something blacked out, because for each page that still said it, every page of the document was asked whether the word is a name there. No page is asked for that now. Whether something is a name is decided once for each word, by the word alone. A quick Mac didn't show it in a release build. What was left was the margin, which went through all pages. That is what comes next.
+
+A copy of pages with something blacked out can't be much quicker than this. macOS recognizes the words in one picture after another, whoever asks and on whichever part of the chip: 0.28 s for a full page of print and 0.7 s with guessing, with one thread as with eleven. Everything else takes 0.02 s a page. Without the words it would be a copy nobody can search.
+
+*Cancel* closes the last look at once. Behind it at most the two pages that are being recognized are broken off, and nothing was written.
+
+## A change looks only at the pages it touches
+
+What the margin, the toolbar and the menus know about the pages is kept for each page, see [WINDOW.md](architecture/WINDOW.md#what-is-known-of-the-pages). `StressKnownTests` measures what that is for. Both columns are **a release build** on the same Mac mini with an M4 and 16 GB, with macOS 26.6.1 and no screen, on 24 December 2026. The left one is version 0.9.1. *Held* counts a wait that isn't over yet as well, which it didn't in the tables above.
+
+| What | 1,000 pages before | after | 5,000 pages before | after |
+| --- | --- | --- | --- | --- |
+| Gliding right after opening, 900 points a frame: middle, 95%, worst | 2.5, 19, 58 ms | 1.7, 9.7, 46 ms | 26, 44, 62 ms | 1.2, 11, 40 ms |
+| Until all pages are looked through for blanks, after 1,200 such frames | at once | at once | 45 s | at once |
+| Gliding later, 120 points a frame: middle, 95%, worst | 1.0, 12, 32 ms | 1.1, 10, 24 ms | 0.7, 39, 47 ms | 0.8, 30, 44 ms |
+| Moving a box, a step: middle, 95%, worst | 12, 21, 48 ms | 3.4, 4.0, 14 ms | 45, 93, 110 ms | 3.3, 4.2, 11 ms |
+| Typing a letter, held: middle, 95%, worst | 14, 24, 36 ms | 13, 16, 33 ms | 39, 86, 89 ms | 8.7, 46, 53 ms |
+| *Pick pages*, held, opened at the last page | 112 ms | 69 ms | 738 ms | 97 ms |
+| Blacking out three places on each page in one step | 1.2 s, all held | 82 ms, held 45 ms | 24 s, all held | 226 ms, held 84 ms |
+| Undoing that | 276 ms, all held | 41 ms, held 23 ms | 7.8 s, all held | 104 ms, held 65 ms |
+
+| 100 pages with 54,500 marks | Before | After |
+| --- | --- | --- |
+| Opening it with its work, held | 276 ms | 76 ms |
+| Putting all the marks on the pages, in the core | 38 s | 2.0 s |
+| Deleting the 5,000 marks of the first page, and undoing that, held | 1.1 s and 587 ms | 21 ms and 57 ms |
+| Gliding through it, 300 points a frame: middle, 95%, worst | 2.4, 60, 90 ms | 1.6, 12, 20 ms |
+
+After blacking out everything, version 0.9.1 went on being busy: with 1,000 pages single frames took up to 17 s on the MacBook Pro. Each black area with a number in it had its page read to see whether it was a date of birth, and each page that was read had all notes made again. What was found as something else is no date, and no page is read only for that.
+
+## Small pages, in a release build
+
+Pictures of pages follow what is seen, and so do the rows of the strip: see [WINDOW.md](architecture/WINDOW.md#the-desk). `stressSmallPages` measures both at 1,000, 5,000 and 10,000 pages of text: scrolling the strip to the end and back at 900 points a frame, gliding over the paper, all pages at a glance, and closing. These are from a MacBook Pro with an M3 Pro and 18 GB, on 24 December 2026, while other builds ran on it. *Before* is 0.9.1 on the same Mac.
+
+| | 1,000 pages | 5,000 pages | 10,000 pages |
+| --- | --- | --- | --- |
+| Until all pictures are drawn that are asked for after opening | 1.8 s → 13 ms | 16 s → 26 ms | 42 s → 12 ms |
+| The longest that this held the window | 11 → 1.7 ms | 145 → 4.4 ms | 988 → 10 ms |
+| Memory after the strip was scrolled to the end and back | 403 → 131 MB | 1,985 → 176 MB | 3,798 → 184 MB |
+| Memory after gliding through all pages at a glance | 924 → 236 MB | 2,649 → 253 MB | not measured → 407 MB |
+
+Of these, the sharp pictures of all windows together take at most 100 MB, and the tiny ones that stay 6 KB for each page that was seen. After a document of 5,000 pages was opened, gone through and closed, the process holds as much as before, 159 MB against 170. In 0.9.1 it was 1,456 MB, and 2,859 MB after the second time: the list of small pages kept the document and its pictures.
+
+**Pages of 72 by 14,400 points.** Gliding through a file with pages of many sizes had one frame of 0.6 s on the way down and one of 1.3 to 1.9 s on the way up, in each of 24 runs, also with the strip closed. So it wasn't the other work on the Mac. It is gone since the strip works out by itself where its rows lie, and no longer leaves that to a list of SwiftUI: the longest frame in the same runs is 25 ms.
+
+## All of it together
+
+What the sections above are about was made side by side, and then measured once more in one app, in a **release build** on the Mac mini with an M4 and 16 GB, on 24 December 2026, with now and then other tests beside it. Those for 0.9.1 are from the same Mac, and where there are none it was only measured on another one. Three times are the middle, 95% and the worst.
+
+| What | 1,000 pages in 0.9.1 | now | 5,000 pages in 0.9.1 | now |
+| --- | --- | --- | --- | --- |
+| Opening, until the first page is sharp | 207 ms | 114 ms | | 467 ms |
+| Gliding right after opening, 900 points a frame, with the small pages open | 2.5, 19, 58 ms | 1.6, 5.9, 22 ms | 26, 44, 62 ms | 0.9, 4.5, 20 ms |
+| Gliding to the end, with the small pages open | | 2.2, 15, 22 ms | | 2.4, 16, 25 ms |
+| The same with them closed | | 1.7, 5.0, 18 ms | | 1.7, 5.2, 12 ms |
+| Scrolling the small pages, 900 points a frame | | 1.7, 5.3, 11 ms | | 1.7, 5.2, 12 ms |
+| Typing a letter, held | 14, 24, 36 ms | 13, 18, 43 ms | 39, 86, 89 ms | 13, 17, 30 ms |
+| Moving a box, a step | 12, 21, 48 ms | 2.8, 5.4, 29 ms | 45, 93, 110 ms | 2.8, 5.9, 31 ms |
+| The same while the same words are offered to be covered on every page | | 3.3, 4.5, 29 ms | | 3.6, 4.6, 11 ms |
+| Blacking out three places on each page in one step | 1.2 s, all held | 93 ms, held 51 ms | 24 s, all held | 263 ms, held 82 ms |
+| Undoing that | 276 ms, all held | 32 ms, held 19 ms | 7.8 s, all held | 83 ms, held 30 ms |
+| Until a name that stands twice on every page is offered to be covered everywhere | | 1.4 s | | 11 s |
+| *Find private*, three places on each page | 15 s | 3.1 s | 68 s | 14 s |
+| A copy of 20 pages | 0.18 s | 0.15 s | 0.18 s | 0.15 s |
+| The same with something black on them | 19 s | 6.2 s | 19 s | 6.2 s |
+| The same with three black areas on every page of the document | | 12 s | | 36 s |
+| A copy of 300 pages with something black on them | 253 s | 88 s | 253 s | |
+| A copy of all pages | 9.0 s | 5.2 s | 65 s | 26 s |
+| Memory after going through all pages and back, over that of the app without a document | | 90 MB | | 73 MB |
+| The same after closing it | | 64 MB | | 67 MB |
+
+Two things were slower together than each change by itself, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
 
 ## Strange files
 
@@ -135,16 +270,15 @@ Nearly all of a copy with something black in it goes into reading its pictures, 
 | Pages from 1 by 1 point to 14,400 by 72, turned by the file | Open and copy |
 | 2,000 fields on 40 pages, 10,000 comments on one page, 50,000 in a file, 1,000 links and contents 200 deep | Open in 0.1 s and copy. The page with 10,000 comments is sharp after 235 ms |
 | The form of 2,000 fields with Fill | All 2,000 are blanks, read in 8.7 s, held 59 ms. Going to the last one 408 ms, held 143 ms; a letter typed there middle 48 ms |
+| A line for a tenant and one for a landlord on each page, in a release build on a Mac mini with M4 | Whose line is whose takes 3 ms to work out with 1,000 pages and 9 ms with 5,000, once after a signature, a date or the pages are different. The first signature, which takes 5,000 notes out of the margin, holds the window for 56 ms, and a letter typed there for 13 ms |
 
 ## Still slow or limited
 
-- **Thousands of black areas.** With three on each of 1,000 pages, a copy of 20 pages takes more than two minutes, and the window stands still for about 30 s of it, in 0.9.1 as in 0.9.2. Most of that is the list of notes in the margin, which is worked out again and again.
-- **Each change looks at every page.** After every change the packet makes its list of the pages that are sent again, and the margin, the bar and the head of the margin each go through all pages, a few times a frame. With 5,000 pages that is most of a frame while gliding, 213 ms for each step of moving a box, and 124 s for blacking out 15,000 places at once, all of it on the main thread. Each step should be told what changed, and what is worked out from all pages kept until then. That is the next thing to do.
-- **Small pictures of every page are kept,** 175 KB each: 875 MB for 5,000 pages and 1.75 GB for 10,000. Keeping only those near what is seen, or fewer pixels in long documents, would change how the strip looks while it scrolls. That is a choice of design.
+- **Thousands of black areas that all say something else.** Everything that is black anywhere in a document is looked for in every part of a copy. With 15,000 different details, that takes 30 s of the 36 s for a copy of 20 pages. It can be stopped, and the window goes on meanwhile.
+- **With the small pages open** about one frame in sixteen takes 10 to 25 ms while the paper glides past at 900 points a frame, whenever another page comes into view.
+- **Covering thousands of places that are offered** at once holds the window: for 80 ms with 2,000 places, and for 0.2 s with 10,000.
+- **Memory after closing.** After 1,000 pages were worked through and 300 of them copied with something black on them, the process held 700 MB more than before the document was opened, although its window was gone. It gave them back while the next document was open. What holds them isn't known yet.
+- **Page numbers and a watermark** are worked out for all pages while they are chosen, on the main thread.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
-- **Opening a long piece of work held the window for 1.2 s** with 54,500 marks, and a copy of 20 pages with something blacked out held it for 1.2 s in a document of 5,000 pages. Where was not looked into.
-- **Pick pages** held the window for 305 ms with 5,000 pages, while the grid of all of them was made.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.
 - **A picture that can't be read** stops a copy of its page. That is safe, but the person can only leave the page out.
-- **Memory after closing.** After a long document was closed the process held up to a few hundred MB more than before it was opened, although nothing of the document was left, and opening and closing it again didn't add to it.
-- **A frame of 0.5 to 2 s** came now and then while gliding past a page of 72 by 14,400 points with the small pages open, and not without them. It could not be told apart from the other work on the Mac, and needs a run on a quiet Mac with Instruments.

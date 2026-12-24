@@ -96,6 +96,9 @@ public struct PageNotRead: Error {
 public protocol PageReading: Sendable {
   /// In reading order. Throws if the page couldn't be read, and only returns none if there are none.
   func words(on page: Page) async throws -> [PageWord]
+  /// The same without saying how they are printed. Finding that out takes most of the time, and whoever looks for something
+  /// on hundreds of pages has no use for it.
+  func bareWords(on page: Page) async throws -> [PageWord]
   /// Also finds words that go on in the next line.
   func search(for text: String, in pages: [Page]) async throws -> FoundWords
   /// Where a page says something that is hidden, without what was typed on it. Throws if the page couldn't be read.
@@ -115,8 +118,9 @@ public protocol PageReading: Sendable {
 }
 
 extension PageReading {
+  public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page) }
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
-    hidden.places(on: page.id, among: try await words(on: page).map { FoundWord($0.text, in: $0.area) })
+    hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
   }
   public func lean(of page: Page) -> Double? { nil }
   public func isScan(_ page: Page) -> Bool { false }
@@ -142,5 +146,59 @@ public struct Engines: Sendable {
   @MainActor
   public static func real(_ keeper: Keeper? = nil, practice: PracticeForm = PracticeForm()) -> Engines {
     Engines(forms: FormFinder(), pages: PDFKitReader(), keeper: keeper ?? Keeper(), practice: practice)
+  }
+}
+
+extension PageReading {
+  /// Reads the words of pages, a few at once, and hands over what is made of them in the order of the pages. It holds
+  /// what comes of a few pages at a time and throws `CancellationError` when its task is cancelled.
+  ///
+  /// - Parameters:
+  ///   - make: Called on other threads. It gets nil for a page that couldn't be read, which is something else than a page
+  ///     without words, and has to be said to whoever counts on it.
+  ///   - take: Called with each result in turn.
+  func eachPage<Made: Sendable>(
+    of pages: [Page], _ make: @escaping @Sendable (Page, [PageWord]?) throws -> Made, take: (Int, Made) -> Void
+  ) async throws {
+    try await InTurn.each(of: pages.count, atOnce: SeveralPages.threads) { index in
+      let read: [PageWord]?
+      do { read = try await bareWords(on: pages[index]) } catch {
+        // Nobody reads on for somebody who has gone.
+        try Task.checkCancellation()
+        read = nil
+      }
+      return try make(pages[index], read)
+    } take: {
+      take($0, $1)
+    }
+  }
+}
+
+/// Several tasks at once, whose results are taken in their order.
+enum InTurn {
+  /// No more than twice `atOnce` results wait for their turn.
+  static func each<Made: Sendable>(
+    of count: Int, atOnce: Int, _ make: @escaping @Sendable (Int) async throws -> Made, take: (Int, Made) -> Void
+  ) async throws {
+    try await withThrowingTaskGroup(of: (Int, Made).self) { group in
+      var (begun, taken) = (0, 0)
+      var made: [Int: Made] = [:]
+      while taken < count {
+        while begun < count, begun < taken + atOnce * 2, begun - taken - made.count < atOnce {
+          let index = begun
+          group.addTask {
+            try Task.checkCancellation()
+            return (index, try await make(index))
+          }
+          begun += 1
+        }
+        guard let (index, result) = try await group.next() else { break }
+        made[index] = result
+        while let next = made.removeValue(forKey: taken) {
+          take(taken, next)
+          taken += 1
+        }
+      }
+    }
   }
 }

@@ -9,6 +9,10 @@ public struct VisionReader: WordReader {
   public func words(in picture: FinishedPicture) throws -> [FoundWord] {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
+    // It guesses at letters that are hard to make out by the words of a language, and that takes most of the time. Print
+    // has none of those, and names and numbers aren't in a dictionary.
+    request.usesLanguageCorrection = !picture.isPrint
+    request.progressHandler = { request, _, _ in if !picture.isWanted() { request.cancel() } }
     try VNImageRequestHandler(cgImage: picture.image).perform([request])
     return (request.results ?? []).flatMap { line -> [FoundWord] in
       guard let best = line.topCandidates(1).first else { return [] }

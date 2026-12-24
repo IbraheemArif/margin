@@ -82,8 +82,13 @@ public enum FormReader {
     let sure = finder.candidates.filter { $0.sureness.share >= options.minimumConfidence }
     let places = ReadingOrder.order(
       sure.map { .init(rect: $0.rect, extent: $0.extent) }, walls: finder.partingWalls)
+    let signers = finder.signers(at: sure)
     return Reading(
-      blanks: places.enumerated().map { place, index in Blank(sure[index], order: place, in: space) },
+      blanks: places.enumerated().map { place, index in
+        var blank = Blank(sure[index], order: place, in: space)
+        blank.signer = signers[index]
+        return blank
+      },
       formLikelihood: finder.formLikelihood)
   }
 

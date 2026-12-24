@@ -26,6 +26,9 @@ let package = Package(
     .target(name: "DeskKit", dependencies: ["MarginApp", "MarginCore", "MarginUI", "PrivateStore"]),
     // Uses that hand to do whole jobs, to measure and to make pictures of the window.
     .executableTarget(name: "desk-check", dependencies: ["DeskKit", "PrivateStore"]),
+    // A room in which one person after another works the app by looking at pictures of the screen and having one hand.
+    .executableTarget(
+      name: "desk-room", dependencies: ["DeskKit", "MarginApp", "MarginCore", "MarginUI", "PrivateStore"]),
     // The process that the tests of the store kill half way through a save, and its measurements.
     .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
@@ -41,6 +44,8 @@ let package = Package(
       name: "MarginAppTests",
       dependencies: ["DeskKit", "FirstFont", "MarginApp", "PrivateStore", "TestSupport", "desk-check"],
       exclude: ["Fixtures"]),
+    // They open rooms as processes of their own, and talk to them as the people in them do.
+    .testTarget(name: "DeskRoomTests", dependencies: ["DeskKit", "FirstFont", "desk-room"]),
     .testTarget(
       name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],
       exclude: ["Fixtures"]),

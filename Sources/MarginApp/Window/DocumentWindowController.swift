@@ -125,7 +125,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         },
         onDrop: { [weak self] providers in
           DroppedFiles.read(providers) { urls in
-            guard let self else { return }
+            guard let self, !urls.isEmpty else { return }
             self.onOpen(urls, self)
           }
         }, onCancel: { [weak self] in self?.cancelOpening() }), onEscape: { [weak self] in self?.escapeEmpty() })
@@ -415,7 +415,12 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       do {
         let document = try await open()
         guard !Task.isCancelled, let self else { return }
-        if document.found.offer.isEmpty { show(document) } else { await offer(document) }
+        guard document.found.offer.isEmpty else { return await offer(document) }
+        // First everything that lies round the pages, out of sight, and then the pages with all that is on them. Both in
+        // one go would keep the window from answering for longer than somebody notices.
+        let shown = prepare(document)
+        try? await Task.sleep(for: .milliseconds(1))
+        if Task.isCancelled { await discard(shown) } else { show(shown) }
       } catch {
         guard !Task.isCancelled else { return }
         self?.couldNotOpen(url, error)
@@ -572,8 +577,31 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     leaveEmpty()
   }
 
-  public func show(_ document: OpenedDocument) {
+  public func show(_ document: OpenedDocument) { show(prepare(document)) }
+
+  /// A document with the views that show it, which nobody can see yet.
+  private struct Prepared {
+    let document: OpenedDocument
+    let model: DocumentModel
+    let stage: DocumentStage
+  }
+
+  private func prepare(_ document: OpenedDocument) -> Prepared {
     let model = DocumentModel(document, engines: engines, person: person, outbox: Outbox())
+    let stage = DocumentStage(model, state)
+    root.prepare(content: stage)
+    return Prepared(document: document, model: model, stage: stage)
+  }
+
+  /// Somebody has called it off in the last moment.
+  private func discard(_ prepared: Prepared) async {
+    prepared.stage.removeFromSuperview()
+    prepared.stage.desk.end()
+    await prepared.model.close()
+  }
+
+  private func show(_ prepared: Prepared) {
+    let (document, model, stage) = (prepared.document, prepared.model, prepared.stage)
     model.onPrint = { [weak self] in self?.showPrintPanel(for: $0, named: $1) }
     model.onOpenElsewhere = { [weak self] in self?.onOpenElsewhere($0) ?? false }
     model.onChoosePlace = { [weak self] in self?.chooseWhereToSaveSoon() }
@@ -587,7 +615,6 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     (wanted, offered) = (nil, nil)
     onGiveUp = nil
     state.model = model
-    let stage = DocumentStage(model, state)
     self.stage = stage
     (stage.bar, stage.toolbar) = (bar, toolbar)
     root.set(content: stage)
@@ -643,7 +670,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     guard closing == nil else { return false }
     if model.hasInk, !Asking.mayLoseInk(isQuitting: false) { return false }
     // What was asked for is done, also if nobody watches it being written.
-    if model.isWalking { model.hurry() }
+    if model.isWalking { model.hurry() } else { model.finishLargeStep() }
     guard !model.saver.isSettled || model.isWriting else { return true }
     closing = Task {
       if model.isWriting {
@@ -756,9 +783,17 @@ final class WindowRoot: NSView {
   /// The window can be moved by its bar, also while a sheet lies over it.
   var grip: NSView { handle }
 
+  /// Lays out what will be shown next, under what is shown now, and as large as it will be.
+  func prepare(content new: NSView) {
+    let bars = top + state.toolbarOfDocuments.height
+    new.frame = CGRect(x: 0, y: bars, width: bounds.width, height: max(bounds.height - bars, 1))
+    addSubview(new, positioned: .above, relativeTo: ground)
+    new.layoutSubtreeIfNeeded()
+  }
+
   func set(content new: NSView) {
     guard let old = content, old !== new else { return }
-    addSubview(new, positioned: .above, relativeTo: ground)
+    if new.superview !== self { addSubview(new, positioned: .above, relativeTo: ground) }
     old.removeFromSuperview()
     content = new
     needsLayout = true

@@ -16,6 +16,13 @@ public enum Motion: CaseIterable, Sendable {
     }
   }
 
+  /// How much of the way is done, for what isn't moved by SwiftUI. It is the same spring as there.
+  func progress(after time: Double) -> Double {
+    guard time < seconds * 1.6 else { return 1 }
+    let way = 2 * Double.pi * time / seconds
+    return 1 - (1 + way) * exp(-way)
+  }
+
   /// Things fade for this long instead of moving when Reduce Motion is on.
   public static let fade = 0.12
 

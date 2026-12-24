@@ -231,16 +231,15 @@ extension ToolOptionsRow {
     // Longer than there is room for.
     options.text.font = "The longest name that any font on this Mac can have"
     options.text.size = TextOptions.sizes.upperBound
-    let kinds = PrivateKind.allCases.map { HidingBar.Kind($0, count: 88, isOn: true) }
     let most =
-      [
+      ([
+
         width(ToolOptionsRow(tool: .text, options: .constant(options))),
         width(ToolOptionsRow(tool: .fill, options: .constant(options), swatches: Swatch.forAnswers)),
         width(ToolOptionsRow(tool: .shapes, options: .constant(options))),
         width(ToolOptionsRow(tool: .stamp, options: .constant(options))),
         width(CropBar(pages: 888, onCrop: { _ in }, onCancel: {})),
-        width(HidingBar(kinds: kinds, covered: 888, progress: nil, onKind: { _ in }, onHide: {}, onCancel: {})),
-      ].max() ?? 0
+      ] + HidingBar.widest.map { width($0) }).max() ?? 0
     known[scale] = most
     return most
   }

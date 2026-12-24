@@ -103,7 +103,9 @@ public final class Snapshot {
   }
 
   /// Adds the three buttons where the window has its real ones, and its round corners.
-  public static func framed(_ image: CGImage, _ window: NSWindow, scale: CGFloat = 2) -> CGImage {
+  ///
+  /// - Parameter corner: How round they are, in points. With 0 all of the picture is there, for whoever cuts it.
+  public static func framed(_ image: CGImage, _ window: NSWindow, scale: CGFloat = 2, corner: CGFloat = 12) -> CGImage {
     guard
       let context = CGContext(
         data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
@@ -111,7 +113,7 @@ public final class Snapshot {
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { return image }
     let whole = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-    let corner = 12 * scale
+    let corner = corner * scale
     context.addPath(
       CGPath(roundedRect: whole, cornerWidth: corner, cornerHeight: corner, transform: nil))
     context.clip()
