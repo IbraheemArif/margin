@@ -30,6 +30,8 @@ struct CoveredPiece {
     return !raw.contains(where: \.isLowercase)
       || raw.first?.isLetter == true && raw.signs > 5 && raw.wholeMatch(of: /\p{L}+-(19|20)\d\d/) == nil
   }
+  /// *2nd* of *2nd Street* and *2e* of *2e Avenue*, which name a street and don't count anything.
+  var isOrdinal: Bool { raw.wholeMatch(of: /\d{1,3}(st|nd|rd|th|er|e|re|ère|eme|ème)/.ignoresCase()) != nil }
   /// After a point a capital says nothing.
   var isAfterPoint: Bool { gap.contains { ".:!?".contains($0) } }
 
