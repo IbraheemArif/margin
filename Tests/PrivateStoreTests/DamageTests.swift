@@ -581,6 +581,79 @@ struct DamageTests {
     #expect(reports.all.isEmpty, "\(reports.all)")
   }
 
+  /// Files are attached before a new document is saved for the first time. If the app ends in between, nothing refers to
+  /// them, and the next start deletes them. On a full disk it can't write that down, and must not take them for deleted
+  /// by somebody else the time after that.
+  @Test func deletesTheFilesOfADocumentThatWasNeverSavedWithoutAWord() async throws {
+    let file = try folder.pdf("one")
+    let work = try await reopened().begin(opened(file), as: Work.self)
+    _ = try await work.attach(Data("added".utf8), named: "added")
+    #expect(try inside.records(.attachment).count == 1)
+    // The app ends here.
+    for id in inside.names("claims") { unlink(folder.store.appending(path: "claims/\(id)").path()) }
+    _ = try await PrivateStore.manual(folder, keys, reports: reports) {
+      $0.step = { kind, _ in if kind == .ledger { throw DiskError(code: ENOSPC) } }
+    }
+    #expect(try inside.records(.attachment).isEmpty)
+    _ = try await reopened()
+    #expect(reports.all.isEmpty, "\(reports.all)")
+    #expect(try await reopened().documents().isEmpty)
+    withExtendedLifetime(work) {}
+  }
+
+  enum Saved: CaseIterable { case once, often, beforeTheListHeardOfIt }
+
+  /// The other way round: once a document was saved, a file of it that is missing was taken by somebody else. Also if the
+  /// app ended just after the first save, when the list still says that there was none.
+  @Test(arguments: Saved.allCases) func saysThatAFileOfASavedDocumentIsMissing(_ saved: Saved) async throws {
+    let file = try folder.pdf("one")
+    let isListLost = Guarded(false)
+    let store = try await PrivateStore.manual(folder, keys, reports: reports) {
+      $0.step = { kind, step in
+        if saved == .beforeTheListHeardOfIt, kind == .document, step == .renamed { isListLost.use { $0 = true } }
+        if kind == .ledger, isListLost.use({ $0 }) { throw DiskError(code: ENOSPC) }
+      }
+    }
+    let work = try await store.begin(opened(file), as: Work.self)
+    _ = try await work.attach(Data("added".utf8), named: "added")
+    for number in 1...(saved == .often ? 5 : 1) {
+      work.update(Work(text: "mine", number: Double(number)))
+      if saved == .beforeTheListHeardOfIt {
+        await #expect(throws: StoreProblem.diskFull) { try await work.flush() }
+      } else {
+        try await work.flush()
+      }
+    }
+    // The app ends here, and something deletes the file.
+    for id in inside.names("claims") { unlink(folder.store.appending(path: "claims/\(id)").path()) }
+    let added = try #require(try inside.records(.attachment).first)
+    try files.removeItem(at: added)
+    let again = try await reopened()
+    #expect(reports.all == [Report(what: .attachment, why: .missing, isSetAside: false)])
+    #expect(try await again.text(on: file) == "mine", "the document itself is still there")
+    // It is said once, and not at every start.
+    _ = try await reopened()
+    #expect(reports.all.count == 1)
+    withExtendedLifetime(work) {}
+  }
+
+  /// A document that is gone stands in a list that was made again as if it had never been saved. It was, and its files
+  /// still count.
+  @Test func saysThatAFileOfALostDocumentIsMissing() async throws {
+    let file = try folder.pdf("one")
+    let work = try await reopened().begin(opened(file), as: Work.self)
+    _ = try await work.attach(Data("added".utf8), named: "added")
+    work.update(Work(text: "mine"))
+    try await work.close()
+    try files.removeItem(at: inside.record(work.document.value.uuidString))
+    try files.removeItem(at: inside.index)
+    _ = try await reopened()
+    reports.forget()
+    try files.removeItem(at: try #require(try inside.records(.attachment).first))
+    _ = try await reopened()
+    #expect(reports.all == [Report(what: .attachment, why: .missing, isSetAside: false)])
+  }
+
   /// The record can be written and the list can't, twice in a row. The second try must not leave a record
   /// that the list on disk wouldn't recognise.
   @Test func twoSavesWithoutAListStillBelongToTheStore() async throws {
