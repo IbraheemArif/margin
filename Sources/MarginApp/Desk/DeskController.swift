@@ -243,7 +243,11 @@ public final class DeskController: NSObject, DeskShowing {
   // MARK: What the model says
 
   public func documentChanged(_ changes: PageChanges, moves: Bool) {
-    if faces == model.faces, !layout.sheets.isEmpty { return marksChanged(on: changes.pages, moves: moves) }
+    if faces == model.faces, !layout.sheets.isEmpty {
+      // Of the pages that stay here one may have come or gone, and they have small pictures as well.
+      if changes.isOtherOrder { drawPictures() }
+      return marksChanged(on: changes.pages, moves: moves)
+    }
     let pages = model.packet.pages
     let facesBefore = faces
     faces = model.faces
@@ -289,7 +293,10 @@ public final class DeskController: NSObject, DeskShowing {
   /// The pages are the same, and only something on them is different. While someone drags a mark
   /// this happens with every report of the pointer.
   private func marksChanged(on pages: Set<Page.ID>, moves: Bool) {
-    for page in pages.compactMap({ model.page($0) }) {
+    let sent = pages.compactMap { model.page($0) }
+    // The others stay here, or were deleted.
+    let held = sent.count == pages.count ? [] : model.heldPages.filter { pages.contains($0.id) }
+    for page in sent + held {
       if let layer = pageLayers[page.id], layer.page.drawn != page.drawn { showMarks(of: page, moves: moves) }
       pictures.markSoon(page)
     }

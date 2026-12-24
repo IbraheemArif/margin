@@ -192,3 +192,28 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test(
+    "A page that was left out, deleted and brought back has its small picture, also if something was done in between")
+  func leftOutPageComesBack() async throws {
+    try await Desk.report(3) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let pictures = desk.desk.pictures
+      let ids = desk.pages.map(\.id)
+      @MainActor func isShown() -> Bool { pictures.images(of: ids[1]).sharp != nil }
+      model.holdBack([ids[1]])
+      #expect(hand.wait { pictures.isComplete && isShown() })
+      model.delete(pages: [ids[1]])
+      model.turnPages([ids[0]])
+      hand.settle(0.5)
+      hand.command("z")
+      hand.command("z")
+      #expect(model.heldPages.map(\.id) == [ids[1]])
+      #expect(hand.wait(5) { pictures.isComplete && isShown() })
+      // Among all pages as well.
+      model.beginPicking()
+      #expect(hand.wait(5) { pictures.isComplete && isShown() })
+    }
+  }
+}
