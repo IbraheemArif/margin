@@ -563,7 +563,7 @@ private final class KnownWords {
 
 extension [PageWord] {
   /// Turns them so that most lines run from left to right.
-  fileprivate var upright: CGAffineTransform {
+  var upright: CGAffineTransform {
     var ways = [0, 0, 0, 0]
     for (a, b) in zip(self, dropFirst()) where a.line == b.line {
       let (across, up) = (b.area.midX - a.area.midX, b.area.midY - a.area.midY)
@@ -577,10 +577,11 @@ extension [PageWord] {
     }
   }
 
-  fileprivate func applying(_ turn: CGAffineTransform) -> [PageWord] {
+  func applying(_ turn: CGAffineTransform) -> [PageWord] {
     map { word in
       var word = word
       word.area = word.area.applying(turn)
+      word.more = word.more.map { $0.applying(turn) }
       return word
     }
   }

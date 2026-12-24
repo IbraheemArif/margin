@@ -12,6 +12,9 @@ What you blacked out was always gone from its own place in the copy. But the sam
 - **A name, a number, a date or an address that was covered together with something else**, such as its label or the rest of a row, was only looked for as that whole line. So *Account number 4417 1234 5678* under black said nothing about *4417 1234 5678* on the next page.
 - **Something you typed in margin. itself** wasn't known when you blacked it out, so nobody looked for it on the other pages.
 - **A drag over something you typed beside print** could cover too little: over a number in a row of boxes only the printed dashes between them, while the digits stayed readable. It showed on the page, but nothing pointed it out.
+- **A drag from one label of a form to the next** covered the answer between them, and the app didn't know it, so nobody looked for it.
+- **The searchable text of a copy** left out every word that repeats a short answer you covered, such as *Yes*. Whoever noticed that knew the answer.
+- **Something you blacked out while a document was being split** could still be read in its files.
 - **A page you dragged out of the window** was only checked for what is black on that page, and not for what is black on the others.
 - ***Copy All Notes*** put the words under a highlight on the clipboard, also if you had blacked them out since.
 - **The name of the file** could say what is black in it, and nothing pointed that out.
@@ -25,6 +28,7 @@ What is so now:
 
 - All of these are found, said and asked about, at every way out: sending, saving, printing, splitting, picked pages and dragging.
 - What you typed counts as words of its line. A drag over an answer covers all of it, with *Black out* and with *White out*, and so does a click.
+- A long word that you typed, and that goes on in the next line, is covered on both. A drag goes along lines that run up or down the page.
 - A copy can be made if an answer or a signature was whited out. Before, the last look took it for lost and stopped every copy.
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.

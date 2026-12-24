@@ -257,24 +257,27 @@ struct SearchableTests {
     #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
   }
 
-  /// A blacked-out digit is also in every date. It can't be told apart there, so it is left out of
-  /// what can be found, and the last look has nothing to object to.
-  @Test func leavesOutRepeatsOfAVeryShortSecret() throws {
-    var packet = Packet(try folder.open(RawPDF.pages(["5"]).data, as: "short.pdf"))
-    try packet.add(.blackout(Self.secret, text: "5"), to: packet.firstPage)
-    try packet.add(
-      .text("5 May 1995", at: CGPoint(x: 72, y: 414), on: packet.pages[0]), to: packet.firstPage)
-    let reader = Reader { _ in
-      [
-        Self.word("5", 74, 398, width: 6), Self.word("May", 84, 398, width: 22),
-        Self.word("1995", 108, 398, width: 26),
-      ]
+  /// Whoever gets a questionnaire in which every *Yes* can be copied but no *No* knows what is under the black.
+  @Test func theWordsSayNothingOfAShortSecret() throws {
+    func copied(_ secret: String) throws -> String? {
+      var packet = Packet(try folder.open(RawPDF.pages([secret]).data, as: "short-\(secret).pdf"))
+      try packet.add(.blackout(Self.secret, text: secret), to: packet.firstPage)
+      try packet.add(
+        .text("Yes No 5 1995", at: CGPoint(x: 72, y: 414), on: packet.pages[0]), to: packet.firstPage)
+      let reader = Reader { _ in
+        [
+          Self.word("Yes", 74, 398, width: 18), Self.word("No", 96, 398, width: 14),
+          Self.word("5", 114, 398, width: 6), Self.word("1995", 124, 398, width: 26),
+        ]
+      }
+      let copy = try Export.data(for: packet.pages, searchableWith: reader)
+      let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
+      #expect(try LastLook.report(on: copy, for: request).searchablePages == [1])
+      return try text(of: copy)
     }
-    let copy = try Export.data(for: packet.pages, searchableWith: reader)
-    let found = HeldText.words(of: try text(of: copy))
-    #expect(found == ["may", "1995"])
-    let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
-    #expect(try LastLook.report(on: copy, for: request).searchablePages == [1])
+    let all = try copied("Yes")
+    #expect(try ["No", "5", "19"].allSatisfy { try copied($0) == all })
+    #expect(all.map(HeldText.words) == ["yes", "no", "5", "1995"])
   }
 
   @Test func aReaderThatFailsMakesNoCopy() {

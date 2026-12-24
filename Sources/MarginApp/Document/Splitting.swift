@@ -62,6 +62,24 @@ extension DocumentModel {
     guard splitting == nil else { return }
     endTyping()
     labels = nil
+    splitInQuestion = nil
+    say(Words.current.splitting.working, kind: .lasting, id: Self.splitMessage)
+    splitting = Task { [weak self] in
+      defer { self?.splitting = nil }
+      do {
+        // Somebody can black something out in the meantime. Then none of the files may be the one from before, and it begins
+        // again by itself.
+        while let made = try await self?.partsMade(by: way) {
+          guard let self, made.isStill(in: packet) else { continue }
+          if !made.open.isEmpty { return ask(about: made, to: folder) }
+          if try await write(made, to: folder) { return }
+        }
+      } catch is CancellationError {} catch { self?.couldNotSplit(error) }
+    }
+  }
+
+  /// A file for each part, made and looked at, and nothing is written yet.
+  private func partsMade(by way: SplitWay) async throws -> SplitInQuestion {
     let (pages, packet) = (packet.pages, packet)
     let parts = parts(by: way).map { part in
       Part(
@@ -69,51 +87,40 @@ extension DocumentModel {
         numbers: part.pages.compactMap { packet.index(of: $0) }.map { $0 + 1 })
     }
     let (words, nameless) = (Words.current.splitting, Words.current.look.nameless)
-    splitInQuestion = nil
-    say(words.working, kind: .lasting, id: Self.splitMessage)
-    splitting = Task { [weak self, engines] in
-      defer { self?.splitting = nil }
-      do {
-        let hidden = try await engines.pages.hidden(in: packet, leaving: pages)
-        var (made, open): ([PartToWrite], [Int]) = ([], [])
-        var bytes = 0
-        for (number, part) in parts.enumerated() {
-          _ = self?.resay(Self.splitMessage, words.workingOn(number + 1, parts.count), nil, button: nil)
-          let (copy, new) = try await aside { () -> (CheckedCopy, PartToWrite) in
-            let part = PartToWrite(part, hidden, orElse: nameless)
-            return (try part.copy(), part)
-          }
-          var ready = new
-          guard !Task.isCancelled else { return }
-          // As in the last look of a copy: a word that everybody uses is no reason to stop.
-          if !copy.stillSays.isEmpty { open.append(number + 1) }
-          bytes += copy.data.count
-          if bytes <= Self.mostHeld { ready.data = copy.data }
-          made.append(ready)
-        }
-        if open.isEmpty {
-          await self?.write(made, to: folder)
-        } else {
-          self?.ask(about: open, in: made, of: hidden, to: folder)
-        }
-      } catch is CancellationError {} catch { self?.couldNotSplit(error) }
+    let hidden = try await engines.pages.hidden(in: packet, leaving: pages)
+    var made = SplitInQuestion(way: way, pages: pages, hidden: hidden)
+    var bytes = 0
+    for (number, part) in parts.enumerated() {
+      _ = resay(Self.splitMessage, words.workingOn(number + 1, parts.count), nil, button: nil)
+      let (copy, new) = try await aside { () -> (CheckedCopy, PartToWrite) in
+        let part = PartToWrite(part, hidden, orElse: nameless)
+        return (try part.copy(), part)
+      }
+      try Task.checkCancellation()
+      var ready = new
+      if !copy.stillSays.isEmpty { made.open.append(number + 1) }
+      bytes += copy.data.count
+      if bytes <= Self.mostHeld { ready.data = copy.data }
+      made.parts.append(ready)
     }
+    return made
   }
 
-  private func ask(about open: [Int], in parts: [PartToWrite], of hidden: Hidden, to folder: URL) {
+  private func ask(about made: SplitInQuestion, to folder: URL) {
     let words = Words.current.splitting
-    let asked = SplitInQuestion(pages: parts.flatMap(\.pages), hidden: hidden)
-    splitInQuestion = asked
-    // Something was changed while they were made, and nobody would expect files of how it was before.
-    let isOld = !asked.isStill(in: packet)
+    splitInQuestion = made
     say(
-      words.stillSays(open), words.nothingYet, kind: .problem, id: Self.splitMessage,
-      button: isOld ? nil : words.splitAnyway, isDanger: true
+      words.stillSays(made.open), words.nothingYet, kind: .problem, id: Self.splitMessage, button: words.splitAnyway,
+      isDanger: true
     ) { [weak self] in
       self?.splitInQuestion = nil
       self?.splitting = Task {
-        await self?.write(parts, to: folder)
+        var isWritten = true
+        do { isWritten = try await self?.write(made, to: folder) ?? true } catch is CancellationError {} catch {
+          self?.couldNotSplit(error)
+        }
         self?.splitting = nil
+        if !isWritten { self?.split(made.way, to: folder) }
       }
     }
   }
@@ -125,22 +132,30 @@ extension DocumentModel {
     unsay(Self.splitMessage)
   }
 
-  private func write(_ parts: [PartToWrite], to folder: URL) async {
+  /// False if something was blacked out before they had their names. Then there are no files.
+  private func write(_ made: SplitInQuestion, to folder: URL) async throws -> Bool {
+    let new = try await aside { try Self.files(of: made.parts, in: folder) }
+    guard !Task.isCancelled, made.isStill(in: packet) else {
+      new.giveUp()
+      try Task.checkCancellation()
+      return false
+    }
+    try await aside {
+      defer { new.giveUp() }
+      try new.finish(ifTaken: .counts)
+    }
+    unsay(Self.splitMessage)
     let words = Words.current.splitting
-    do {
-      try await aside { try Self.write(parts, to: folder) }
-      unsay(Self.splitMessage)
-      let details = [words.inFolder(folder.lastPathComponent), notes(on: parts)].compactMap { $0 }
-      say(words.done(parts.count), details.joined(separator: " "), id: "splitDone")
-    } catch is CancellationError {} catch { couldNotSplit(error) }
+    let details = [words.inFolder(folder.lastPathComponent), notes(on: made)].compactMap { $0 }
+    say(words.done(made.parts.count), details.joined(separator: " "), id: "splitDone")
+    return true
   }
 
   /// What nobody was asked about, and has to hear all the same: pages that couldn't be looked through, and names that
   /// aren't what somebody expects in the folder.
-  private func notes(on parts: [PartToWrite]) -> String? {
-    guard let hidden = parts.first?.hidden else { return nil }
-    let unread = hidden.unread(in: parts.flatMap(\.pages))
-    let isRenamed = parts.contains(where: \.isRenamed)
+  private func notes(on made: SplitInQuestion) -> String? {
+    let unread = made.hidden.unread(in: made.parts.flatMap(\.pages))
+    let isRenamed = made.parts.contains(where: \.isRenamed)
     let notes = [unread.isEmpty ? nil : notRead(unread), isRenamed ? Words.current.splitting.renamed : nil]
     let said = notes.compactMap { $0 }.joined(separator: " ")
     return said.isEmpty ? nil : said
@@ -152,23 +167,37 @@ extension DocumentModel {
     say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: "splitDone", isDanger: true)
   }
 
-  /// All of them or none, and nothing that is there already is written over.
-  nonisolated private static func write(_ parts: [PartToWrite], to folder: URL) throws {
+  /// All of them in the folder, and without their names nobody sees them. All will get one or none, and nothing that is
+  /// there already is written over.
+  nonisolated private static func files(of parts: [PartToWrite], in folder: URL) throws -> NewFiles {
     var new = try NewFiles(in: folder)
-    defer { new.giveUp() }
-    for part in parts {
-      let data = try part.data ?? autoreleasepool { try part.copy().data }
-      try Task.checkCancellation()
-      try new.add(data, named: Outbox.fileName(for: part.name.text))
+    do {
+      for part in parts {
+        let data = try part.data ?? autoreleasepool { try part.copy().data }
+        try Task.checkCancellation()
+        try new.add(data, named: Outbox.fileName(for: part.name.text))
+      }
+      return new
+    } catch {
+      new.giveUp()
+      throw error
     }
-    try new.finish(ifTaken: .counts)
   }
 }
 
-/// The parts that somebody decides about, because one of them still says something that is blacked out.
+/// The parts of a document as they were made. If one of them still says something that is blacked out, somebody decides
+/// about them.
 struct SplitInQuestion {
+  let way: SplitWay
   let pages: [Page]
   let hidden: Hidden
+  fileprivate var parts: [PartToWrite] = []
+  /// The numbers of those that still say something.
+  fileprivate var open: [Int] = []
+
+  fileprivate init(way: SplitWay, pages: [Page], hidden: Hidden) {
+    (self.way, self.pages, self.hidden) = (way, pages, hidden)
+  }
 
   @MainActor
   func isStill(in packet: Packet) -> Bool { packet.pages.showTheSame(as: pages) && hidden.isStill(in: packet) }

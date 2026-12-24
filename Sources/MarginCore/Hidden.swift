@@ -279,7 +279,7 @@ public struct Hidden: Sendable {
   /// The same for whoever has to measure where a word stands, and is only asked about those that matter. Nil if one of
   /// these has no place.
   public func places(on page: Page.ID, among words: [String], area: (Int) -> CGRect?) -> [LastLook.Place]? {
-    LastLook.places(of: sought, on: page, among: words, area: area)
+    LastLook.places(of: sought, on: page, among: words) { area($0).map { [$0] } }
   }
 
   /// Takes what a page that is about to leave says, with what was typed on it.

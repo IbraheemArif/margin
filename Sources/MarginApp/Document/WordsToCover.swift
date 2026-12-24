@@ -18,40 +18,83 @@ enum WordRange {
 
   /// The word at a point, or the nearest one if it is that near.
   static func word(at point: CGPoint, in words: [PageWord], within distance: CGFloat) -> Int? {
-    let nearest = words.indices.min {
-      words[$0].area.distance(to: point) < words[$1].area.distance(to: point)
+    func far(_ index: Int) -> CGFloat {
+      words[index].more.reduce(words[index].area.distance(to: point)) { min($0, $1.distance(to: point)) }
     }
-    return nearest.flatMap { words[$0].area.distance(to: point) <= distance ? $0 : nil }
+    let nearest = words.indices.min { far($0) < far($1) }
+    return nearest.flatMap { far($0) <= distance ? $0 : nil }
   }
 
   /// Everything from one word to the one nearest to `end`, the way a text is selected. `start` is where the drag began.
+  ///
+  /// What an area covers is always read from what lies under it. The words between two others in a file needn't be the ones
+  /// between them on the page: the answers of a form are often written after all of its labels.
   static func covers(from first: Int, on start: CGPoint, to end: CGPoint, in words: [PageWord]) -> [Cover] {
     guard words.indices.contains(first) else { return [] }
-    // The line is chosen first. Otherwise a longer line above or below would draw the end to it.
-    // Of two lines at the same height, in two columns, it is the one the pointer is in.
-    let lines = Dictionary(grouping: words.indices, by: { words[$0].line }).values.map { line in
-      (line: line, area: line.reduce(CGRect.null) { $0.union(words[$1].area) })
+    // A line can run up or down the page. It is looked at as if it ran from left to right.
+    let upright = words.filter { $0.line == words[first].line }.upright
+    guard upright.isIdentity else {
+      return covers(
+        from: first, on: start.applying(upright), to: end.applying(upright), in: words.applying(upright)
+      ).map { Cover(area: $0.area.applying(upright.inverted()), text: $0.text) }
     }
-    let line = lines.min { a, b in
-      let (up, down) = (height(a.area, end.y), height(b.area, end.y))
-      return up == down ? across(a.area, end.x) < across(b.area, end.x) : up < down
-    }
-    guard let line = line?.line,
-      let last = line.min(by: { across(words[$0].area, end.x) < across(words[$1].area, end.x) })
-    else { return [] }
-    let range = min(first, last)...max(first, last)
+    guard let last = last(at: end, in: words) else { return [] }
+    var chosen = lines(from: first, to: last, in: words)
     // Something typed can stand between two lines. Whatever the drag went across is meant.
-    let chosen = words.indices.filter {
-      range.contains($0) || words[$0].isTyped && words[$0].area.isCrossed(from: start, to: end)
+    let taken = Set(chosen.joined())
+    let crossed = words.indices.filter { index in
+      words[index].isTyped && !taken.contains(index)
+        && ([words[index].area] + words[index].more).contains { $0.isCrossed(from: start, to: end) }
     }
-    return Dictionary(grouping: chosen.map { words[$0] }, by: \.line).sorted { $0.key < $1.key }.map { _, line in
-      let area = line.reduce(CGRect.null) { $0.union($1.area) }
-      guard words.contains(where: \.isTyped) else {
-        return Cover.over(area, text: line.map { FoundWord($0.text, in: $0.area) }.inCells)
-      }
+    chosen += Dictionary(grouping: crossed, by: { words[$0].line }).sorted { $0.key < $1.key }.map(\.value)
+    var areas = chosen.map { line in line.reduce(CGRect.null) { $0.union(words[$1].area) } }
+    // The rest of a long typed word, on the next line.
+    for rest in chosen.joined().flatMap({ words[$0].more }) {
+      let index = areas.firstIndex { $0.isLevel(with: rest) && $0.gap(to: rest) < rest.height }
+      if let index { areas[index] = areas[index].union(rest) } else { areas.append(rest) }
+    }
+    return areas.map { area in
       let whole = whole(area, in: words)
       return Cover.over(whole, text: text(under: whole, in: words))
     }
+  }
+
+  /// The word that a drag ends on.
+  private static func last(at end: CGPoint, in words: [PageWord]) -> Int? {
+    var pieces: [(word: Int, area: CGRect, line: Int)] = []
+    for (index, word) in words.enumerated() {
+      pieces.append((index, word.area, word.line))
+      for rest in word.more { pieces.append((index, rest, -pieces.count - 1)) }
+    }
+    // The line is chosen first. Otherwise a longer line above or below would draw the end to it. Of those at the same
+    // height, in columns or in a form, it is the one with a word next to the pointer.
+    func far(_ line: [(word: Int, area: CGRect, line: Int)]) -> (CGFloat, CGFloat, Int) {
+      let area = line.reduce(CGRect.null) { $0.union($1.area) }
+      return (height(area, end.y), line.map { $0.area.distance(to: end) }.min() ?? 0, line[0].word)
+    }
+    return Dictionary(grouping: pieces, by: \.line).values.min { far($0) < far($1) }?
+      .min { across($0.area, end.x) < across($1.area, end.x) }?.word
+  }
+
+  /// The words between two others, line by line. On one line these are the ones that stand there, in whatever order the
+  /// file has them, and on several the ones that a reader comes to between them.
+  private static func lines(from first: Int, to last: Int, in words: [PageWord]) -> [[Int]] {
+    let (one, other) = (words[first].area, words[last].area)
+    guard words[first].line == words[last].line || one.isLevel(with: other) else {
+      return Dictionary(grouping: min(first, last)...max(first, last), by: { words[$0].line })
+        .sorted { $0.key < $1.key }.map(\.value)
+    }
+    let (left, right) = one.midX <= other.midX ? (one, other) : (other, one)
+    return [
+      words.indices.filter { index in
+        let area = words[index].area
+        guard index != first, index != last else { return true }
+        guard area.midX > left.midX, area.midX < right.midX else { return false }
+        // On a page that was scanned crooked a line climbs.
+        let height = left.midY + (right.midY - left.midY) * (area.midX - left.midX) / (right.midX - left.midX)
+        return words[index].line == words[first].line || abs(area.midY - height) < area.height * 0.4
+      }
+    ]
   }
 
   /// Large enough that no part of something typed looks out from under it.
@@ -94,7 +137,9 @@ extension Page {
     for (mark, words) in typed {
       let turn = self[mark]?.turn ?? .none
       for word in words {
-        lines.place(PageWord(word.text, in: word.area, line: -1, isTyped: true), lying: turn)
+        var typed = PageWord(word.text, in: word.area, line: -1, isTyped: true)
+        typed.more = word.more
+        lines.place(typed, lying: turn)
       }
     }
     return lines.enumerated().flatMap { index, line in
@@ -110,7 +155,7 @@ extension Page {
   func isTyped(at point: CGPoint, within distance: CGFloat) -> Bool {
     marks.contains { mark in
       mark.frame.distance(to: point) <= distance * 2
-        && mark.typedWords.contains { $0.area.distance(to: point) <= distance }
+        && mark.typedWords.contains { $0.areas.contains { $0.distance(to: point) <= distance } }
     }
   }
 }
@@ -168,6 +213,11 @@ extension [WrittenLine] {
 extension CGRect {
   /// How far apart two things on one line are.
   fileprivate func gap(to other: CGRect) -> CGFloat { Swift.max(minX - other.maxX, other.minX - maxX, 0) }
+
+  /// Whether two things stand on one line.
+  fileprivate func isLevel(with other: CGRect) -> Bool {
+    Swift.min(maxY, other.maxY) - Swift.max(minY, other.minY) >= Swift.min(height, other.height) / 2
+  }
 
   /// Whether a straight line goes through it.
   fileprivate func isCrossed(from start: CGPoint, to end: CGPoint) -> Bool {

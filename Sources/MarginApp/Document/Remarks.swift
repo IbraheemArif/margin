@@ -142,8 +142,11 @@ extension DocumentModel {
     guard let words = mark.highlight else {
       guard let note = mark.note else { return nothing }
       let typed = page.typed.first { $0.mark == mark.id }?.words ?? []
-      let isCovered = typed.contains { word in covers.contains { word.area.isTouched(by: $0.area) } }
-      return isCovered ? Self.quote(typed.map { ($0.text, $0.area) }, except: covers) : note.text
+      let words = typed.map { word in
+        (word.text, word.areas.first { area in covers.contains { area.isTouched(by: $0.area) } })
+      }
+      guard words.contains(where: { $0.1 != nil }) else { return note.text }
+      return Self.quote(zip(words, typed).map { ($0.0, $0.1 ?? $1.area) }, except: covers)
     }
     if let known = quotes[mark.id], known.areas == words.areas, known.covers == covers { return known.text }
     guard texts.text(on: page) != nil else { return nothing }

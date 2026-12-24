@@ -33,10 +33,10 @@ extension LastLook {
   /// Every place among the words of a page that says something of it. It looks in the same
   /// way as the last look does, so it misses none that would stop a copy.
   ///
-  /// - Parameter area: Where a word stands. It is only asked for the words that matter, because measuring takes the time.
+  /// - Parameter areas: Where a word stands. It is only asked for the words that matter, because measuring takes the time.
   /// - Returns: Nil if one of them has no place.
   static func places(
-    of held: [HeldText], on page: Page.ID, among words: [String], area: (Int) -> CGRect?
+    of held: [HeldText], on page: Page.ID, among words: [String], areas: (Int) -> [CGRect]?
   ) -> [Place]? {
     // *front-door* is one word on the page and two to look for.
     var said = HeldText.Said()
@@ -49,11 +49,12 @@ extension LastLook {
     for held in held {
       for found in held.places(among: said) {
         let whole = Set(pieces[found.words]).sorted()
-        let areas = whole.compactMap(area)
-        guard areas.count == whole.count else { return nil }
+        let all = whole.compactMap(areas)
+        guard all.count == whole.count else { return nil }
         places.append(
           Place(
-            page: page, areas: areas, text: held.original, said: whole.map { words[$0] }.joined(separator: " "),
+            page: page, areas: all.flatMap(\.self), text: held.original,
+            said: whole.map { words[$0] }.joined(separator: " "),
             isWhole: found.isWhole))
       }
     }
@@ -61,7 +62,7 @@ extension LastLook {
   }
 
   static func places(of held: [HeldText], on page: Page.ID, among words: [FoundWord]) -> [Place] {
-    places(of: held, on: page, among: words.map(\.text)) { words[$0].area } ?? []
+    places(of: held, on: page, among: words.map(\.text)) { words[$0].areas } ?? []
   }
 }
 

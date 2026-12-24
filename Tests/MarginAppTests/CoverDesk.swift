@@ -4,6 +4,7 @@ import Foundation
 import PDFKit
 import PrivateStore
 import Testing
+import os
 
 @testable import MarginApp
 @testable import MarginCore
@@ -130,7 +131,7 @@ final class CoverDesk {
   }
 
   func until(_ what: String, _ isSo: @escaping () -> Bool) async throws {
-    for _ in 0..<1_500 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
+    for _ in 0..<6_000 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
     try #require(isSo(), "waited for: \(what)")
   }
 
@@ -152,4 +153,41 @@ final class CoverDesk {
       return nil
     }
   }
+}
+
+/// The PDF reader of the app, and a page that it can't read or that takes its time, as a scan does.
+struct SlowReader: PageReading {
+  final class Gate: Sendable {
+    private struct State {
+      var closed: Set<Int> = []
+      var fails: Set<Int> = []
+    }
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    /// Whoever wants to read the page waits.
+    func close(_ page: Int) { state.withLock { _ = $0.closed.insert(page) } }
+    func open() { state.withLock { $0.closed = [] } }
+    func fail(_ page: Int) { state.withLock { _ = $0.fails.insert(page) } }
+
+    fileprivate func pass(_ page: Int?) async throws {
+      guard let page else { return }
+      while state.withLock({ $0.closed.contains(page) }) { try await Task.sleep(for: .milliseconds(4)) }
+      if state.withLock({ $0.fails.contains(page) }) { throw PageNotRead() }
+    }
+  }
+
+  let gate: Gate
+  private let real = PDFKitReader()
+
+  init(_ gate: Gate) { self.gate = gate }
+
+  var canStraighten: Bool { false }
+  func words(on page: Page) async throws -> [PageWord] {
+    try await gate.pass(page.source?.index)
+    return try await real.words(on: page)
+  }
+  func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
+  func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
+  func name(for text: String) -> String { real.name(for: text) }
+  func straightened(_ page: Page) async throws -> StraightPage? { nil }
 }

@@ -61,7 +61,7 @@ It is a second pair of eyes and not a proof. These things it can't notice:
 
 ## Searchable copies
 
-A copy made of pictures has no text. So the app lets macOS recognize the words in the finished pictures, with the black already in them, and adds those. This happens on your Mac. Whoever reads the pictures is never shown the original, and words that touch a black area are left out.
+A copy made of pictures has no text. So the app lets macOS recognize the words in the finished pictures, with the black already in them, and adds those. This happens on your Mac. Whoever reads the pictures is never shown the original, and words that touch a black area are left out. No other word is, or a questionnaire in which every *No* can be copied but no *Yes* would say what is under the black.
 
 ## Files on their way
 

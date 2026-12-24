@@ -17,7 +17,6 @@ struct PrintedPage {
   let black: [CGRect]
   /// Whether the format may blur things a little, as JPEG does.
   let isLossy: Bool
-  private let heldBack: [String]
 
   init(_ page: Page, number: Int) throws {
     let shown = Self.shown(of: page)
@@ -25,7 +24,6 @@ struct PrintedPage {
       throw Problem.tooLargeToBlackOut(number)
     }
     size = shown.size
-    heldBack = page.marks.compactMap { $0.blackout?.text }
 
     let bitmap = try Self.bitmap(of: page, shown: shown, pixelsPerPoint: sharpest, number)
     if let exact = FewColours.picture(of: bitmap.context, black: bitmap.black) {
@@ -190,12 +188,10 @@ struct PrintedPage {
   /// The words that may be written over this picture.
   ///
   /// None may touch the black. A reader only guesses where a word begins, and a word half under a
-  /// black area is one nobody meant to send. Words that repeat a very short piece of what is held
-  /// back, such as a single digit, are left out as well: they say nothing, but `LastLook` would
-  /// have to stop the copy because of them.
+  /// black area is one nobody meant to send. And no other is left out because of what is black: whoever
+  /// gets the copy would see that a *Yes* can't be copied, and know what is under the black.
   func searchable(_ words: [FoundWord]) -> [FoundWord] {
     let page = CGRect(origin: .zero, size: size)
-    let short = heldBack.map(HeldText.init).filter(\.isShort)
     return words.prefix(Limits.wordsPerPage).compactMap { word in
       let text = String(
         word.text.prefix(Limits.wordLength).unicodeScalars.map { scalar in
@@ -205,8 +201,7 @@ struct PrintedPage {
       let area = word.area.standardized
       guard !text.isEmpty, [area.minX, area.minY, area.maxX, area.maxY].allSatisfy(\.isFinite),
         area.width > 0, area.height > 0, page.contains(area),
-        !black.contains(where: { $0.insetBy(dx: -0.5, dy: -0.5).intersects(area) }),
-        !short.contains(where: { $0.isFound(in: text) })
+        !black.contains(where: { $0.insetBy(dx: -0.5, dy: -0.5).intersects(area) })
       else { return nil }
       return FoundWord(text, in: area)
     }

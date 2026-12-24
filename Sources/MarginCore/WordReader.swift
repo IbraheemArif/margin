@@ -20,9 +20,14 @@ public struct FinishedPicture: Sendable {
 public struct FoundWord: Equatable, Sendable {
   public let text: String
   public let area: CGRect
+  /// The other lines that a long word goes on in.
+  public let more: [CGRect]
 
-  public init(_ text: String, in area: CGRect) {
+  public init(_ text: String, in area: CGRect, and more: [CGRect] = []) {
     self.text = text
     self.area = area
+    self.more = more
   }
+
+  public var areas: [CGRect] { [area] + more }
 }
