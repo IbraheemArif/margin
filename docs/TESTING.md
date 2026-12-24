@@ -49,9 +49,9 @@ Two groups only run when they are asked for: the stress tests, and those that us
 A test says the same on every Mac, whatever its settings are:
 
 - **Something that moves** is tested twice, with `arguments: Movement.allCases`: with one it moves, and with the other, which is *Reduce Motion*, the end is right at once. `Desk.work` and `Desk.onRunLoop` are told which one it is.
-- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others.
+- **A limit of time** goes through `Pace.limit`, which gives a slower Mac more. `Pace.work` counts only what the thread itself did, and not what other tests did meanwhile. How long something takes to stop is asked of `timeToStop`, because a test that waits for a thread itself only measures the others.
 - **Without a printer** the tests of printing test what they can, and say what they didn't.
-- **Waiting** is for something that happens, with `hand.wait`, and not for a number of seconds.
+- **Waiting** is for something that happens, with `hand.wait` or `isSoon`, and not for a number of seconds.
 
 ### A test of the window
 
@@ -96,7 +96,7 @@ extension WindowTests {
 
 A test says in `ReduceMotion` which of the two it is about, with that setting or without. `Glide` and `Theme` go by it, so it never depends on the Mac. The `Hand` has settings of its own, `SettingsInMemory`, so nothing is left on the Mac.
 
-If a dozen threads ask macOS for their first font at the same moment, it may never answer any of them. So the app asks for one in `Theme.prepare`, alone and before the first window, and the tests do the same as they are loaded, in `Tests/FirstFont`. `Tests/InShort` says what a mark or a page is in a few words when a test fails.
+If a dozen threads ask macOS for their first font at the same moment, it may never answer any of them. So the app asks for one in `Theme.prepare`, alone and before the first window, and the tests do the same as they are loaded, in `Tests/FirstFont`. `Tests/TestSupport` says what a mark or a page is in a few words when a test fails, and how quick the Mac is that they run on.
 
 ### Documents
 

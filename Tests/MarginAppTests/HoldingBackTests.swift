@@ -27,7 +27,8 @@ extension WindowTests {
       let made = desk.marks().compactMap(\.blackout)
       #expect(made.count == 1 && preview.count == 1)
       #expect(zip(made, preview).allSatisfy { $0.area.isNear($1.area, within: 0.001) })
-      #expect(made.map(\.text) == ["5550104728 Born 9"])
+      // They stand apart, as in two cells.
+      #expect(made.map(\.text) == ["5550104728\tBorn 9"])
       #expect(desk.model.packet.undoName == "Black Out")
     }
   }
@@ -79,7 +80,7 @@ extension WindowTests {
       desk.hand.drag(from: desk.hand.onPage(0, 70, 120), to: desk.hand.onPage(0, 140, 200))
       #expect(desk.marks().count == 1)
       #expect(desk.marks()[0].frame.isNear(CGRect(x: 70, y: 592, width: 70, height: 80)))
-      #expect(desk.marks()[0].blackout?.text == nil)
+      #expect(desk.marks()[0].blackout?.text == "", "somebody has looked, and there is nothing")
       // Away from the foot of the window, where the paper would scroll under what is drawn.
       desk.scroll(0, 660, to: 500)
       desk.hand.drag(

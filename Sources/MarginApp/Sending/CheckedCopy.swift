@@ -22,9 +22,8 @@ public struct CheckedCopy: Identifiable, Sendable {
     self.hidden = hidden
   }
 
-  /// What is blacked out in the document, gives something away, and can still be read in this copy. Whoever lets it out
-  /// has to ask first.
-  var stillSays: [CopyReport.Words] { report.alsoWritten.filter { hidden.tells($0.text) } }
+  /// What is blacked out in the document and can still be read in this copy. Whoever lets it out has to ask first.
+  var stillSays: [CopyReport.Words] { report.alsoWritten }
 
   /// Whether this is what somebody would get who asked for the same pages now.
   func isStill(in packet: Packet, as pages: [Page]) -> Bool {

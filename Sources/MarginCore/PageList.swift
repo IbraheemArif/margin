@@ -9,6 +9,15 @@ public struct PageChanges: Equatable, Sendable {
   public internal(set) var isOtherOrder = false
 
   public var isEmpty: Bool { pages.isEmpty && !isOtherOrder }
+
+  public init(pages: Set<Page.ID> = [], isOtherOrder: Bool = false) {
+    (self.pages, self.isOtherOrder) = (pages, isOtherOrder)
+  }
+
+  /// Both of them, as if they had been one.
+  public func and(_ others: PageChanges) -> PageChanges {
+    PageChanges(pages: pages.union(others.pages), isOtherOrder: isOtherOrder || others.isOtherOrder)
+  }
 }
 
 /// The pages of a packet in their order, with what is asked of all of them together all the time: which ones are sent,
@@ -35,6 +44,8 @@ struct PageList: Sendable {
   private var sentPlaces: [Page.ID: Int] = [:]
   /// The page that each mark is on, also if nobody can see it there.
   private var homes: [Mark.ID: Page.ID] = [:]
+  /// The pages with black that says nothing yet, also if they are left out.
+  private var blind: Set<Page.ID> = []
   /// The numbers and watermarks that were worked out before.
   private var made: [Page.ID: PageLabels.Made] = [:]
 
@@ -46,6 +57,7 @@ struct PageList: Sendable {
   init(_ every: [Page], labels: PageLabels) {
     self.every = every
     for page in every { for mark in page.everyMark { homes[mark.id] = page.id } }
+    blind = Set(every.filter(\.waitsForWords).map(\.id))
     rearrange()
     settle(labels)
     changes = PageChanges()
@@ -145,6 +157,21 @@ struct PageList: Sendable {
     return turns.map { Turn(id: $0.id, mark: nil, index: $0.index) }
   }
 
+  /// The pages with black that says nothing yet, in their order.
+  var pagesWithBlind: [Page] { blind.compactMap { places[$0] }.sorted().map { every[$0] } }
+
+  /// Writes down what is under some marks. `settle` comes after it, as after every change.
+  mutating func learn(_ texts: [Mark.ID: String], _ learn: (Mark, String) -> Mark) {
+    for id in Set(texts.keys.compactMap { homes[$0] }) {
+      guard let place = places[id] else { continue }
+      let before = every[place].everyMark
+      let after = before.map { mark in texts[mark.id].map { learn(mark, $0) } ?? mark }
+      guard after != before else { continue }
+      every[place].everyMark = after
+      touched.insert(id)
+    }
+  }
+
   /// Another sheet of paper under a page, with every mark that is on it from now on. Returns the page as it was.
   mutating func change(_ id: Page.ID, to sheet: Sheet, original: Sheet?, marks: [Mark]) -> Page? {
     guard let place = places[id] else { return nil }
@@ -231,6 +258,9 @@ struct PageList: Sendable {
         sent[index] = page
       }
     }
+    for id in touched {
+      if self[id]?.waitsForWords == true { blind.insert(id) } else { blind.remove(id) }
+    }
     changes.pages.formUnion(touched)
     if isRearranged { changes.isOtherOrder = true }
     (touched, isRearranged, isResized) = ([], false, false)
@@ -262,4 +292,9 @@ struct PageList: Sendable {
       }
     }
   }
+}
+
+extension Page {
+  /// Whether it has black that says nothing yet. Nobody asks that of a page that was deleted.
+  fileprivate var waitsForWords: Bool { !isGone && hasBlind }
 }

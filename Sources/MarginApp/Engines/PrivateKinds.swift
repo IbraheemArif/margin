@@ -520,7 +520,7 @@ struct PrivateKinds: Sendable {
     for parts in all.map(parts(ofName:)) {
       let text = parts.joined(separator: " ")
       if Telling.isName(text) { names.insert(text) }
-      if parts.count > 1, let last = parts.last, Telling.isEveryday(last, isWrittenLarge: true) {
+      if parts.count > 1, let last = parts.last, last.count > 3, EverydayWords.has(last) {
         everydayWords.insert(last)
       }
       guard start.duration(to: .now) > .milliseconds(4) else { continue }
@@ -678,7 +678,7 @@ private final class KnownWords: @unchecked Sendable {
 
 extension [PageWord] {
   /// Turns them so that most lines run from left to right.
-  fileprivate var upright: CGAffineTransform {
+  var upright: CGAffineTransform {
     var ways = [0, 0, 0, 0]
     for (a, b) in zip(self, dropFirst()) where a.line == b.line {
       let (across, up) = (b.area.midX - a.area.midX, b.area.midY - a.area.midY)
@@ -692,10 +692,11 @@ extension [PageWord] {
     }
   }
 
-  fileprivate func applying(_ turn: CGAffineTransform) -> [PageWord] {
+  func applying(_ turn: CGAffineTransform) -> [PageWord] {
     map { word in
       var word = word
       word.area = word.area.applying(turn)
+      word.more = word.more.map { $0.applying(turn) }
       return word
     }
   }

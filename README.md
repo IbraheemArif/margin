@@ -34,7 +34,7 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 ![The margin. window: a rental agreement with a circled date, two blacked-out details, and the margin saying that one signature is still missing](docs/window.png)
 
 > [!IMPORTANT]
-> **This is an early version.** It does whole jobs from start to finish, but it has only been tried on made-up documents, and nobody independent has reviewed it yet. Please don't rely on it yet to remove sensitive information from a real document.
+> **An early version.** Nobody independent has reviewed it yet, so read a blacked-out copy through before you rely on it.
 
 ## Why margin.
 
@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 
 | Before anything leaves | |
 | :-- | :-- |
-| **Black out** | Words or areas. *Find private* lists names, numbers and addresses before it covers them. |
+| **Black out** | Words or areas. *Find private* lists names, numbers and addresses it recognises, and misses some. |
 | **One last look** | Every copy is opened again and read back to you, beside the pages that go out. |
 | **Finished PDFs** | One folder and one press. Nothing is ever replaced. Smaller, locked or as pictures, if you like. |
 

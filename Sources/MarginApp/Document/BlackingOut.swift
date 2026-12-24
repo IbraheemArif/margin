@@ -29,6 +29,8 @@ struct SameElsewhere {
     let place: FoundPlace
     /// What it is called: the name as it was covered, also if it stands there in the other order.
     let text: String
+    /// What stands there, if that is only a part of it.
+    let part: String?
     /// How its page looked when it was read.
     let look: Page.Look
   }
@@ -89,10 +91,7 @@ extension DocumentModel {
         }
       }
       // On a page whose words are still being read they are looked at once they are there.
-      let blind = made.filter { id in
-        guard let page = packet.page(with: id) else { return false }
-        return page[id]?.blackout?.text == nil && texts.text(on: page) == nil
-      }
+      let blind = made.filter { packet.page(with: $0)?[$0]?.blackout?.text == nil }
       try lookUnder(Array(blind), in: &packet, during: gesture)
     }
     guard isDone, !made.isEmpty else { return }
@@ -118,34 +117,57 @@ extension DocumentModel {
   /// Says what is printed under black areas where they are now. A page that nobody has read yet is read
   /// first. What was typed there isn't written down: `Page.words(under:)` knows it as it is at any moment.
   func lookUnder(
-    _ marks: [Mark.ID], in packet: inout Packet, during gesture: Packet.Gesture
+    _ marks: [Mark.ID], in packet: inout Packet, during gesture: Packet.Gesture, before known: [Mark.ID: String] = [:]
   ) throws {
     for id in marks {
       guard let page = packet.page(with: id), var mark = page[id], var blackout = mark.blackout
       else { continue }
-      guard texts.text(on: page) != nil else {
-        unread[id] = gesture
-        texts.read(page)
-        continue
-      }
-      let text = WordRange.text(under: blackout.area, in: texts.words(on: page))
+      // What was cropped off can only be read on the whole page, as it is for every copy.
+      let sheet = CGRect(origin: .zero, size: page.size).insetBy(dx: -2, dy: -2)
+      let isBeyond = page.isTrimmed && !sheet.contains(blackout.area)
+      let isRead = !isBeyond && texts.isRead(page)
+      let isBeingRead = !isRead && !isBeyond && !texts.couldNotRead(page)
+      if isBeingRead { texts.read(page) }
+      // Until then it says nothing, and never what it covered elsewhere. `learnWhatIsCovered` says it once it is there.
+      let text = isRead ? WordRange.text(under: blackout.area, in: texts.words(on: page)) : nil
+      let before = blackout.text ?? known[id] ?? ""
       // Over other words it is no longer what it was found as.
-      let isOther = blackout.text?.withoutLoosePunctuation != text?.withoutLoosePunctuation
-      if blackout.kind != nil, isOther || text == nil && page.typed(under: blackout).isEmpty { blackout.reason = nil }
-      blackout.text = text
+      let isOther = before.withoutLoosePunctuation != (text ?? "").withoutLoosePunctuation
+      let isEmpty = text == nil && page.typed(under: blackout).isEmpty
+      if blackout.kind != nil, isBeingRead || isRead && (isOther || isEmpty) { blackout.reason = nil }
+      // Empty is something else than nothing: somebody has looked, and only what was typed there is under it, or nothing.
+      blackout.text = isRead ? text ?? "" : nil
       mark.kind = .blackout(blackout)
       try packet.replace(mark, during: gesture)
     }
   }
 
-  /// The words on a page are known now.
-  func lookUnderUnread(on page: Page.ID) {
-    let waiting = unread.filter { packet.page(with: $0.key)?.id == page }
-    guard !waiting.isEmpty else { return }
-    for id in waiting.keys { unread[id] = nil }
-    change { packet in
-      for (id, gesture) in waiting { try lookUnder([id], in: &packet, during: gesture) }
+  /// What some black areas say now, before they are changed.
+  func said(under marks: [Mark.ID]) -> [Mark.ID: String] {
+    marks.reduce(into: [:]) { $0[$1] = packet.page(with: $1)?[$1]?.blackout?.text }
+  }
+
+  /// Writes down what is printed under black that says nothing yet, on every page whose words are known by now. However it
+  /// came there: it was drawn before its page was read, brought along or back, undone, or done again.
+  ///
+  /// Nobody did anything with that. So it is no step for undo, whatever is held in the hand stays there, nothing is saved
+  /// or sent because of it, and no copy is made again. No page is read for it either.
+  ///
+  /// - Returns: The pages that have such black.
+  func learnWhatIsCovered() -> PageChanges {
+    var texts: [Mark.ID: String] = [:]
+    for page in packet.pagesWithBlind where self.texts.isRead(page) {
+      let words = self.texts.words(on: page)
+      for mark in page.blind { texts[mark.id] = WordRange.text(under: mark.frame, in: words) ?? "" }
     }
+    guard !texts.isEmpty else { return PageChanges() }
+    return learn { $0.learn(texts) }
+  }
+
+  /// The same with what was read on the way to a copy.
+  func learn(from hidden: Hidden) {
+    let changes = learn { $0.learn(from: hidden) }
+    if !changes.isEmpty { showChange(changes, moves: false) }
   }
 
   // MARK: The same elsewhere
@@ -155,8 +177,7 @@ extension DocumentModel {
     let pages = packet.pages
     Task { [engines, packet, weak self] in
       guard let hidden = try? await engines.pages.hidden(in: packet, leaving: pages, under: marks) else { return }
-      let words = hidden.words.filter { $0.kind != .ordinary && $0.turnedFrom == nil }
-      self?.offer(Self.elsewhere(words.map(\.text), in: hidden, on: pages))
+      self?.offer(Self.elsewhere(hidden.words.map(\.text), in: hidden, on: pages))
     }
   }
 
@@ -164,19 +185,21 @@ extension DocumentModel {
   private static func elsewhere(_ texts: [String], in hidden: Hidden, on pages: [Page]) -> [SameElsewhere] {
     let places = pages.flatMap { page -> [(place: MarginCore.LastLook.Place, offer: SameElsewhere.Place)] in
       let look = page.look
-      return hidden.places(on: [page]).map { found in
+      return hidden.places(on: [page]).withoutPartsOfOthers.map { found in
         // What was typed there is known from itself.
         let mark = page.typed.first { $0.words.contains { $0.area == found.areas.first } }?.mark
-        let place = FoundPlace(
-          page: page.id, areas: found.areas.joinedOnLines, text: found.said.withoutLoosePunctuation, mark: mark)
-        return (found, SameElsewhere.Place(place: place, text: hidden.name(for: found.text), look: look))
+        let said = found.said.withoutLoosePunctuation
+        let place = FoundPlace(page: page.id, areas: found.areas.joinedOnLines, text: said, mark: mark)
+        return (
+          found, SameElsewhere.Place(place: place, text: found.text, part: found.isWhole ? nil : said, look: look)
+        )
       }
     }
     guard !places.isEmpty else { return [] }
     return texts.map { text in
       SameElsewhere(
         marks: hidden.black(over: text),
-        places: places.filter { hidden.isSaid($0.place, because: text) }.map(\.offer))
+        places: places.filter { $0.place.text == text }.map(\.offer))
     }
   }
 
@@ -194,17 +217,17 @@ extension DocumentModel {
 
   /// Everything there is an offer for, and what it is called. The same can be found as a name, as a part of a longer text
   /// and as an address, and places that lie on each other are one.
-  private var offered: [(place: FoundPlace, texts: Set<String>)] {
-    var all: [(place: FoundPlace, texts: Set<String>)] = []
+  private var offered: [(place: FoundPlace, says: [SameElsewhere.Place])] {
+    var all: [(place: FoundPlace, says: [SameElsewhere.Place])] = []
     var byPage: [Page.ID: [Int]] = [:]
     for offered in offers.filter({ !$0.isDeclined && isBlack($0) }).flatMap({ open($0.places) }) {
       let page = offered.place.page
       if let index = byPage[page]?.first(where: { all[$0].place.lies(on: offered.place) }) {
         all[index].place.take(offered.place)
-        all[index].texts.insert(offered.text)
+        all[index].says.append(offered)
       } else {
         byPage[page, default: []].append(all.count)
-        all.append((offered.place, [offered.text]))
+        all.append((offered.place, [offered]))
       }
     }
     return all
@@ -216,18 +239,29 @@ extension DocumentModel {
     let open = offered
     guard let first = open.first, let number = packet.index(of: first.place.page) else { return nil }
     let words = Words.current.elsewhere
+    let says = open.flatMap(\.says)
+    // Each thing that was covered, by its name, or by the part of it that is left.
+    let names = Dictionary(grouping: says, by: \.text).map { text, places in
+      places.contains { $0.part == nil } ? text : Self.onlyOne(of: Set(places.compactMap(\.part))) ?? text
+    }
     return (
       open.count == 1 ? words.onPage(number + 1) : words.inPlaces(open.count),
-      words.wouldStay(Self.onlyOne(of: open.reduce(into: []) { $0.formUnion($1.texts) })),
+      words.wouldStay(Self.different(Set(names))),
       open.count == 1 ? words.coverIt : words.coverThem
     )
   }
 
-  /// What some words are about, if that is one thing: a name in a longer text that says it as well isn't another one.
+  /// What some words are about, if that is one thing.
   static func onlyOne(of texts: Set<String>) -> String? {
+    let all = different(texts)
+    return all.count == 1 ? all.first : nil
+  }
+
+  /// The things that some words are about, the longest first. A name in a longer text that says it as well isn't another one.
+  static func different(_ texts: Set<String>) -> [String] {
     let all = Set(texts.map(\.withoutLoosePunctuation))
-    let longest = all.filter { text in !all.contains { $0 != text && $0.contains(text) } }
-    return longest.count == 1 ? longest.first : nil
+    return all.filter { text in !all.contains { $0 != text && $0.contains(text) } }
+      .sorted { ($1.count, $0) < ($0.count, $1) }
   }
 
   private func offer(_ all: [SameElsewhere]) {
@@ -276,7 +310,7 @@ extension DocumentModel {
   /// Someone went back from a last look that says what is still written somewhere. All of that is offered
   /// again, whatever became of it before, also if it was never offered in this window.
   func offerAgain(after copy: CheckedCopy) {
-    let left = Set(copy.report.alsoWritten.map(\.text).filter(copy.hidden.tells))
+    let left = Set(copy.stillSays.map(\.text))
     guard !left.isEmpty else { return }
     for index in offers.indices { offers[index].isDeclined = false }
     // Also what is black on a page that isn't in this copy.
@@ -313,14 +347,17 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     let open = offered.map(\.place)
     change { packet in
+      var made: [Mark.ID] = []
       for place in open {
         for area in place.areas {
-          _ = try black(
-            // What was typed is known from itself, also when it is changed.
-            .over(area, text: place.mark == nil ? place.text : nil), reason: "The same as elsewhere", on: place.page,
-            in: &packet, during: gesture)
+          let cover = Cover.over(area, text: place.mark == nil ? place.text : nil)
+          let mark = try black(
+            cover, reason: "The same as elsewhere", on: place.page, in: &packet, during: gesture)
+          // What was typed is known from itself, also when it is changed.
+          if let mark, place.mark != nil { made.append(mark) }
         }
       }
+      try lookUnder(made, in: &packet, during: gesture)
     }
   }
 }

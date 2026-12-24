@@ -1,3 +1,5 @@
+import MarginCore
+
 /// Names that are words of the language as well. A dictionary finds nothing wrong with them, so whoever looks for names has
 /// to know them.
 enum EverydayNames {
@@ -39,9 +41,6 @@ enum EverydayNames {
     virginia vishal wade wally walt warren wayne wendell wendi wendy wes will willie willow wolf woody wren zinnia
     """)
 
-  /// They are months too.
-  static let months = words("april august jan jun june may")
-
   /// They stand between the parts of a name, and are written small.
   static let particles = words(
     """
@@ -49,46 +48,29 @@ enum EverydayNames {
     ‘t ’t
     """)
 
-  /// They join the words of a sentence, and with a capital they can be the last part of a name: *Nguyen Van To*.
-  static let alsoJoining = words(
-    """
-    an do ha he her in me my on so to you
-    """)
+  /// First names that say when more often than who.
+  static let months: Set = ["april", "may", "june", "august"]
 
-  /// Somebody comes after them more often than something.
+  /// Somebody comes after them, and they aren't a part of the name: *Tenant Grace*.
   static let beforePeople = words(
     """
-    and between by for from of to with
+    agent applicant attention beneficiary borrower buyer by child client contact customer debtor doctor driver
+    employee guarantor guardian landlord lawyer lender lessee lessor name occupant owner parent partner patient
+    payee physician signed spouse student surname tenant trustee witness
     """)
 
-  /// Somebody's name follows.
-  static let titles = words(
-    """
-    dame dr frau herr madame miss mlle mme monsieur mr mrs ms mx prof professor señor señora signor signora sir
-    """)
+  /// On a form a name comes after them, *Last name: Hill*, in the languages that `LabelWords` knows.
+  static let asking = words(
+    "apellido apellidos familienname forename nachname name names nom nombre prenom surname vorname")
+  /// Which of the two it is. *First* and *last* stand before *name*.
+  static let beforeFirst = words("first forename given nombre prenom vorname")
+  static let beforeFamily = words("apellido apellidos familienname family last nachname nom surname")
 
-  /// Between two people.
-  static let and = words("and et und y e")
-
-  /// They follow somebody's name.
-  static let suffixes = words(
-    """
-    ba bsc cbe cga cma cpa dds dmd dvm esq esquire ii iii iv jd jr kc llb llm ma mba mbe md mp msc obe phd qc rn sr
-    """)
-
-  /// After a comma they say something about somebody: *Miller, born 9 June 1994*.
-  static let besidePeople = words(
-    """
-    aged born called deceased living of residing who
-    """)
-
-  /// Whoever is called one of these on a form is named right after it: *Tenant Miller*.
-  static let roles = words(
-    """
-    agent applicant attention beneficiary borrower buyer child client contact customer debtor doctor driver employee father
-    guarantor guardian landlord lawyer lender lessee lessor mother name occupant owner parent partner patient payee physician
-    signed spouse student surname tenant trustee witness
-    """)
+  /// They stand before a name or after it.
+  static let titles = Hidden.titles.union(
+    [
+      "ceo", "cfo", "cpa", "cto", "dds", "dvm", "esq", "ii", "iii", "iv", "jr", "mba", "md", "phd", "rn", "sr",
+    ])
 
   private static func words(_ list: String) -> Set<String> {
     Set(list.split(whereSeparator: \.isWhitespace).map(String.init))

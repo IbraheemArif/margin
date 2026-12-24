@@ -46,7 +46,7 @@ struct LeftPlacesTests {
   }
 
   private func places(_ pages: [Page]) throws -> [LastLook.Place] {
-    let held = LastLook.heldWords(in: pages.flatMap(\.coveredWords)).map(HeldText.init)
+    let held = Set(pages.flatMap(\.coveredWords)).map { HeldText($0) }
     return try pages.flatMap {
       try LastLook.places(of: held, on: $0.id, among: words(on: $0))
     }
@@ -135,16 +135,19 @@ struct LeftPlacesTests {
     var packet = packet
     try packet.add(.blackout(Self.whole, text: "Let under 4417-9901"), to: packet.firstPage)
     try packet.add(.blackout(Self.whole, text: "at"), to: packet.firstPage)
-    #expect(LastLook.heldWords(in: packet.pages.flatMap(\.coveredWords)) == ["Let under 4417-9901", "4417-9901"])
+    let hidden = Hidden(in: packet)
+    #expect(hidden.isLookedFor && hidden.places(on: page, among: words).map(\.isWhole) == [false])
   }
 
   // MARK: What still stops a copy
 
-  /// The area says what it covers and lies beside it. That isn't a choice, it is a mistake.
+  /// The area says what it covers and lies beside it, as 0.9.1 could leave one that was moved. That isn't a choice, it is a
+  /// mistake.
   @Test func stopsWhenTheBlackMissedTheWords() throws {
     var packet = try covering(Self.held)
-    let area = try #require(packet.pages[0].marks.first)
-    try packet.move(mark: area.id, by: CGSize(width: 0, height: -60))
+    let area = try #require(packet.pages[0].marks.first).frame
+    packet.delete(marks: packet.pages[0].marks.map(\.id))
+    try packet.add(.blackout(area.offsetBy(dx: 0, dy: -60), text: Self.held), to: packet.firstPage)
     let found = try findings(export(packet), packet)
     #expect(found.contains(.heldText(Self.held, page: 1)))
     #expect(found.contains(.heldText(Self.held, page: 2)))

@@ -216,7 +216,8 @@ extension Page {
 
 extension DocumentModel {
   func wordsWereRead(on id: Page.ID) {
-    lookUnderUnread(on: id)
+    let learned = learnWhatIsCovered()
+    if !learned.isEmpty { showChange(learned, moves: false) }
     noteLean(of: id)
     // What its notes and its blanks are called may have waited for that.
     let (blanks, notes) = (known.blanksChange, known.notesChange)

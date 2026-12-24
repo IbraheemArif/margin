@@ -60,7 +60,7 @@ extension WindowTests {
       let third = desk.pages[2]
       words.read(third)
       #expect(desk.hand.wait { words.text(on: third) != nil })
-      model.add(.blackout(CGRect(x: 300, y: 20, width: 40, height: 14), text: "My notes"), to: third.id)
+      model.add(.blackout(CGRect(x: 300, y: 20, width: 40, height: 14), text: "2,100"), to: third.id)
       model.split(.every(1), to: folder)
       #expect(desk.hand.wait(60) { model.message?.title == "It wasn’t split." }, "\(model.message as Any)")
       #expect(model.message?.detail?.contains("page 3") == true, "\(model.message?.detail as Any)")

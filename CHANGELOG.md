@@ -18,23 +18,24 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
-- **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
-- **Escape works right after a note in the margin.** With *Reduce Motion* on, the keys went nowhere once a note was done: Escape didn't put the tool away, and the letters of the tools did nothing until the next click.
-- **A command right after *Fit the Page* is about the page you see.** With *Reduce Motion* on, one that came within a tenth of a second could be about another page.
 
 **Find private**
 
 - **Social security, social insurance and tax numbers** have a line of their own in *Find private*, also where each digit has a box to itself. They were listed as phone numbers.
 
-## [0.9.2]
+## [0.9.2] - 2026-12-24
 
 **Blacking out, repaired. Please update, and look again at copies you made before in which something was blacked out.**
 
 What you blacked out was always gone from its own place in the copy. But the same words could still stand somewhere else, and in some cases the app didn't tell you:
 
 - **A name made of everyday words**, such as *Grace Young* or *Wood, Mark*, wasn't taken for a name. It wasn't offered on the other pages, and the last look didn't stop to ask.
+- **A name, a number, a date or an address that was covered together with something else**, such as its label or the rest of a row, was only looked for as that whole line. So *Account number 4417 1234 5678* under black said nothing about *4417 1234 5678* on the next page.
 - **Something you typed in margin. itself** wasn't known when you blacked it out, so nobody looked for it on the other pages.
 - **A drag over something you typed beside print** could cover too little: over a number in a row of boxes only the printed dashes between them, while the digits stayed readable. It showed on the page, but nothing pointed it out.
+- **A drag from one label of a form to the next** covered the answer between them, and the app didn't know it, so nobody looked for it.
+- **The searchable text of a copy** left out every word that repeats a short answer you covered, such as *Yes*. Whoever noticed that knew the answer.
+- **Something you blacked out while a document was being split** could still be read in its files.
 - **A page you dragged out of the window** was only checked for what is black on that page, and not for what is black on the others.
 - ***Copy All Notes*** put the words under a highlight on the clipboard, also if you had blacked them out since.
 - **The name of the file** could say what is black in it, and nothing pointed that out.
@@ -42,23 +43,37 @@ What you blacked out was always gone from its own place in the copy. But the sam
 - **All**, while you pick pages for a new PDF, took the pages along that you had left out of the copy.
 - **The words of your last watermark** and of page numbers were kept in the app's settings without encryption, and shown in the next document.
 
-**What to do with copies from before:** open each one in which something was blacked out, and look for the same name or number on its other pages, and in the name of the file. If it is there, whoever got the copy can read it. A new copy from this version tells you. Look also for the same name written in another way, because the app only knows the name you covered, in both orders: with *Nora Ellis* blacked out, it doesn't tell you about *Ms Ellis* or *n.ellis@…*. The same goes for a date written in another way, and for the end of a number.
+**What to do with copies from before:** open each one in which something was blacked out, and look for the same name or number on its other pages, and in the name of the file. If it is there, whoever got the copy can read it. A new copy from this version tells you.
 
 What is so now:
 
 - All of these are found, said and asked about, at every way out: sending, saving, printing, splitting, picked pages and dragging.
 - What you typed counts as words of its line. A drag over an answer covers all of it, with *Black out* and with *White out*, and so does a click.
+- A long word that you typed, and that goes on in the next line, is covered on both. A drag goes along lines that run up or down the page.
 - A copy can be made if an answer or a signature was whited out. Before, the last look took it for lost and stopped every copy.
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.
-- If a page couldn't be read, the last look names it.
-- The offer to cover the same elsewhere finds exactly what the last look finds, also *Young, Grace* for *Grace Young* and a name in an email address. While the last look is open it waits, and is there again when you go back.
+- If a page couldn't be read, the last look names it, and so does a message after a page was dragged out or a document was split.
+- Black that you move, make larger, duplicate or bring to a new version of a PDF knows what lies under it now, and no longer what it covered before.
+- What you black out in the moment after Command-P isn't printed. The copy is made again.
+- Whatever you cover is looked for piece by piece: every name, number, date and address in it, also by itself. With *Nora Ellis* blacked out the app tells you about *Ms Ellis*, with *Grace Young* about *Young, Grace*, and with *9 June 1994* about *June 9, 1994*. Labels such as *Date of birth* are left alone.
+- The offer to cover the same elsewhere finds exactly what the last look finds. While the last look is open it waits, and is there again when you go back.
 - Lines to write on, made of underscores, no longer count as hidden text.
 - A page you left out only goes into a new PDF if you pick it itself, and then the line under the pages says so.
 - *Copy All Notes* writes *[blacked out]*.
+- *Find private* now says that it misses some. In SECURITY.md stands how many, and what else the app doesn't notice yet.
 - The settings keep how a watermark looked, and never what it said. What 0.9.1 left there is deleted at the first start.
 - If a copy is stopped, the message says on which page and doesn't repeat the words, and *Show* goes there.
 - *Look for a Newer Version* and *Report a Security Problem* are in the Help menu, and *About* says when your version was released.
+
+### Also repaired
+
+- **Two pages may look the same.** With two blank pages in a document, or the same sheet in it twice, every copy with something blacked out was stopped as a mistake of the app.
+- **Half a name is told as well.** If you covered only *Nora* of *Nora Ellis* on another page, nothing said that *Ellis* can still be read beside it.
+- **A document can't get stuck waiting for its fonts.** If many pages asked for a font at the same moment, macOS could leave all of them without an answer. The app now asks once by itself when it starts, which takes a few thousandths of a second.
+- **Escape works right after a note in the margin.** With *Reduce Motion* on, the keys went nowhere once a note was done: Escape didn't put the tool away, and the letters of the tools did nothing until the next click.
+- **A command right after *Fit the Page* is about the page you see.** With *Reduce Motion* on, one that came within a tenth of a second could be about another page.
+- **No false alarm after a full disk.** If the app ended before a document with an added photo or file was saved for the first time, and the disk was full at the next start, it later said that something else had deleted that file. It had tidied up itself, and nothing you had saved was missing.
 
 ## [0.9.1] - 2026-12-21
 

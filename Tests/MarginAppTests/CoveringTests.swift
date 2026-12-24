@@ -93,13 +93,13 @@ extension WindowTests {
       #expect(desk.desk.margin.notes.contains { $0.detail == "5550104728" })
       desk.hand.command("z")
       for _ in 0..<3 { desk.hand.press(.down, flags: .shift) }
-      #expect(texts(desk) == [nil], "\(texts(desk))")
+      #expect(texts(desk) == [""], "\(texts(desk))")
       desk.hand.command("z")
       #expect(texts(desk) == ["Passport 5550104728"] && desk.marks()[0].frame == before)
       desk.hand.command("d")
       desk.hand.drag(
         from: desk.hand.onPage(0, 140, 688), to: desk.hand.onPage(0, 140, 730))
-      #expect(desk.marks().count == 2 && texts(desk).last == .some(nil))
+      #expect(desk.marks().count == 2 && texts(desk).last == "")
     }
   }
 
@@ -178,9 +178,10 @@ extension WindowTests {
       cover(desk, names.owner, 526)
       #expect(texts(desk).contains("Edith Whitlock"))
       #expect(
-        desk.hand.wait { desk.model.message?.title == "The same is written in 2 more places." })
+        desk.hand.wait { desk.model.message?.title == "The same is written in 7 more places." })
       #expect(desk.hand.press("Cover them too"))
-      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock"])
+      // Her name stands over both pages as well: *Whitlock & Daughter*.
+      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock", "E. Whitlock", "Whitlock"])
       #expect(desk.model.message == nil)
       for _ in 0..<2 { desk.hand.command("z") }
       #expect(desk.marks(0).count == 1 && desk.marks(1).isEmpty)
@@ -204,10 +205,10 @@ extension WindowTests {
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(40) { desk.model.copyToSend != nil })
       #expect(desk.hand.press("Go back"))
-      #expect(desk.model.message?.title == "The same is written in 2 more places.")
+      #expect(desk.model.message?.title == "The same is written in 7 more places.")
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Cover them too"))
-      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock"])
+      #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock", "E. Whitlock", "Whitlock"])
     }
   }
 

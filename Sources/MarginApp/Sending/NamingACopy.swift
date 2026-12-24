@@ -47,7 +47,8 @@ extension DocumentModel {
   }
 
   /// What a copy may be called, for whoever can't wait until pages were read: a page that is being dragged out, or the
-  /// Mac's window for a new folder. It knows every word but those under black that nobody has read yet.
+  /// Mac's window for a new folder. While nobody has read what is under some black it is *Document*, because it may be the
+  /// name.
   func cleaned(_ name: String) -> CopyName {
     Hidden.cleaned(name, in: packet, orElse: Words.current.look.nameless, sorted: Telling.wordsNow)
   }

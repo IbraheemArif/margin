@@ -36,6 +36,7 @@ struct PageListTests {
     #expect(packet.pageCount == every.count { !$0.isGone }, "\(what)")
     #expect(packet.heldPageCount == every.count { $0.isHeld && !$0.isGone }, "\(what)")
     #expect(packet.heldPages.map(\.id) == every.filter { $0.isHeld && !$0.isGone }.map(\.id), "\(what)")
+    #expect(packet.pagesWithBlind.map(\.id) == every.filter { !$0.isGone && $0.hasBlind }.map(\.id), "\(what)")
     for (place, page) in every.enumerated() {
       #expect(packet.place(of: page.id) == place, "\(what)")
       #expect(packet.index(of: page.id) == sent.firstIndex { $0.id == page.id }, "\(what)")
@@ -124,9 +125,37 @@ struct PageListTests {
       packet.trial = chance(0...1) == 0 ? nil : PageLabels(numbers: PageNumbers(words: "Page {n}"))
       return "trial"
     case 20 where chance(0...3) == 0: packet.revert(to: original)
+    case 21:
+      learnSome(&packet, &random)
+      return "learn"
     default: return "nothing"
     }
     return "pages"
+  }
+
+  /// Learns what is under some of the black, also under some that is known already, and holds it against going through all
+  /// marks of all pages.
+  private func learnSome(_ packet: inout Packet, _ random: inout SeededRandom) {
+    let black = packet.everyPage.flatMap(\.everyMark).filter(\.isBlackout)
+    var texts: [Mark.ID: String] = [:]
+    for mark in black where Bool.random(using: &random) {
+      texts[mark.id] = ["Nora Ellis", "", String(repeating: "x", count: Limits.coveredTextLength + 1)]
+        .randomElement(using: &random)
+    }
+    let wanted = packet.everyPage.map { page in
+      page.everyMark.map { mark in
+        guard var cover = mark.blackout, cover.text == nil, let text = texts[mark.id],
+          text.utf8.count <= Limits.coveredTextLength
+        else { return mark }
+        cover.text = text
+        var mark = mark
+        mark.kind = .blackout(cover)
+        return mark
+      }
+    }
+    let (undo, redo) = (packet.canUndo, packet.canRedo)
+    packet.learn(texts)
+    #expect(packet.everyPage.map(\.everyMark) == wanted && packet.canUndo == undo && packet.canRedo == redo)
   }
 
   @Test(arguments: 1...12) func whatIsKnownIsWhatAFreshCountSays(_ seed: UInt64) throws {

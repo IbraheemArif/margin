@@ -159,17 +159,19 @@ struct CroppedMarksTests {
   @Test mutating func theWordsUnderThemAreStillLookedFor() throws {
     try packet.add(Self.black, to: packet.firstPage)
     try packet.crop([packet.firstPage: Self.kept])
-    #expect(LastLook.heldWords(in: packet.pages.flatMap(\.coveredWords)) == ["Passport \(Self.number)", Self.number])
+    let text = "Passport \(Self.number)"
+    #expect(Hidden(in: packet).words.map(\.text) == [text])
     let copy = try Export.data(for: packet.pages)
     let found = file.withPage(2) { page -> CGRect? in
       let text = (page.string ?? "") as NSString
       return page.selection(for: text.range(of: Self.number))?.bounds(for: page)
     }
-    let there = LastLook.Place(page: packet.pages[2].id, areas: [try #require(found ?? nil)], text: Self.number)
+    let there = LastLook.Place(
+      page: packet.pages[2].id, areas: [try #require(found ?? nil)], text: text, said: Self.number, isWhole: false)
     for places in [[], [there]] {
       let report = try LastLook.report(
         on: copy, for: .init(pages: packet.pages, hidden: .on(packet.pages, knowing: places)))
-      #expect(report.alsoWritten == [.init(page: 3, text: "Passport \(Self.number)")])
+      #expect(report.alsoWritten == [.init(page: 3, text: text, part: places.isEmpty ? nil : Self.number)])
     }
   }
 
@@ -192,6 +194,31 @@ struct CroppedMarksTests {
     // One that was deleted for good has no say any more.
     #expect(try report(packet).alsoWritten == (page == "deleted" ? [] : [.init(page: 1, text: Self.number)]))
     #expect(try report(self.packet).alsoWritten.isEmpty)
+  }
+
+  /// The straight picture only has what was left of the page, so nobody can read there what was cut off.
+  @Test(arguments: ["cut off", "cut through", "inside"], [false, true])
+  func theWordsAreKnownOnceThePageWasLaidStraight(_ place: String, isOld: Bool) throws {
+    var packet = packet
+    let id = packet.firstPage
+    try packet.add(Self.black, to: id)
+    let top: CGFloat = ["cut off": 600, "cut through": 705, "inside": 780][place] ?? 0
+    try packet.crop([id: CGRect(x: 0, y: 0, width: 612, height: top)])
+    let picture = try PagePicture(PagesTests.picture(400, 500))
+    try packet.replace(id, with: picture, size: packet.pages[0].size) { $0.applying(.init(rotationAngle: 0.01)) }
+    let text = place == "inside" ? nil : Self.black.blackout?.text
+    func texts(_ packet: Packet) -> [String?] {
+      (packet.pages[0].marks + packet.pages[0].cutOff).map { $0.blackout?.text }
+    }
+    #expect(texts(packet) == [text] && packet.pages[0].marks.isEmpty == (place == "cut off"))
+    // Also in another sitting, and if 0.9.1 has read it: that is better than nothing.
+    var kept = try #require(JSONSerialization.jsonObject(with: packet.savedWork.data()) as? [String: Any])
+    if isOld { kept["reader"] = nil }
+    let back = try Packet(
+      restoring: SavedWork(reading: JSONSerialization.data(withJSONObject: kept)), files: packet.sources,
+      pictures: [picture.digest: picture.data])
+    #expect(texts(back) == [text])
+    #expect(Hidden(in: back).pagesToRead.isEmpty == (text != nil))
   }
 
   // MARK: Saved work
@@ -271,7 +298,9 @@ struct CroppedMarksTests {
     var (new, work) = try fitted(["Cover", line, "Nobody at all"])
     #expect(work.left == 0 && work.doubtfulBlack.isEmpty && work.lostBlack == 0)
     let index = try #require(new.index(of: id))
-    #expect(new.pages[index].source?.index == 1 && new.pages[index].cutOff == packet.pages[0].cutOff)
+    #expect(
+      new.pages[index].source?.index == 1 && new.pages[index].cutOff.map(\.frame) == packet.pages[0].cutOff.map(\.frame)
+    )
     new.uncrop([id])
     try saysNothing(new.pages[index])
 

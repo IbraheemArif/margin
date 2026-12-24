@@ -43,7 +43,7 @@ extension Mark {
   func typed(under black: CGRect) -> String? {
     guard let typedText, frame.intersects(black) else { return nil }
     let words = typedWords
-    let covered = words.filter { black.hidesPart(of: $0.area) }
+    let covered = words.filter { $0.areas.contains(where: black.hidesPart) }
     guard !covered.isEmpty else { return nil }
     // In a row of squares nobody sees where one word ends, and the answer knows it.
     return covered.count == words.count ? typedText : covered.map(\.text).joined(separator: " ")
@@ -64,10 +64,8 @@ extension TextNote {
     let places = letterPlaces
     return text.split(whereSeparator: \.isWhitespace).compactMap { word in
       let letters = NSRange(word.startIndex..<word.endIndex, in: text)
-      guard let area = places.areas(of: letters.lowerBound..<letters.upperBound).first else {
-        return nil
-      }
-      return FoundWord(String(word), in: area)
+      let areas = places.areas(of: letters.lowerBound..<letters.upperBound)
+      return areas.first.map { FoundWord(String(word), in: $0, and: Array(areas.dropFirst())) }
     }
   }
 }

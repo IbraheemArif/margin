@@ -241,8 +241,12 @@ extension Words {
     elsewhere: Elsewhere(
       onPage: { "The same is written on page \($0)." },
       inPlaces: { "The same is written in \($0) more places." },
-      wouldStay: { text in
-        "\(text.map { "“\($0.count > 60 ? $0.prefix(57) + "…" : $0)”" } ?? "It") would still be in the copy."
+      wouldStay: { texts in
+        let named = texts.prefix(2).map { "“\(shortened($0, to: texts.count == 1 ? 60 : 30))”" }
+        let what =
+          texts.count > 2
+          ? named.joined(separator: ", ") + " and \(texts.count - 2) more" : named.joined(separator: " and ")
+        return "\(what) would still be in the copy."
       },
       coverIt: "Cover it too",
       coverThem: "Cover them too"),
@@ -293,6 +297,12 @@ extension Words {
         let what = text.map { "“\($0)” is blacked out" } ?? "Some things are blacked out"
         let (says, it) = (pages.count == 1 ? "says" : "say", text == nil ? "them" : "it")
         return "\(what), but \(list(pages)) still \(says) \(it). Go back to cover \(it) there too, or leave \(it)."
+      },
+      alsoWrittenPart: { part, pages in
+        let (where_, says) = (list(pages), pages.count == 1 ? "says" : "say")
+        return
+          "\(where_.prefix(1).uppercased() + where_.dropFirst()) still \(says) “\(part)”, a part of what you blacked out. "
+          + "Go back to cover it there too, or leave it."
       },
       behind: Behind(
         row: "Stays behind",
@@ -386,7 +396,7 @@ extension Words {
         }
       },
       looking: "Looking through all pages",
-      question: "Is this private?", questionDetail: "Found on the pages. Read them yourself too.",
+      question: "Is this private?", questionDetail: "Some are missed. Read the pages yourself too.",
       show: { "Show \($0) on page \($1)" },
       ready: { ($0 == 1 ? "One place is marked." : "\($0) places are marked.") + " Tab goes from one to the next." },
       goes: "will be blacked out", stays: "stays as it is",
@@ -479,8 +489,11 @@ extension Words {
       split: "Split…", button: "Split", byChapter: { "By chapter (\($0) files)" },
       every: { $0 == 1 ? "Every page (\($1) files)" : "Every \($0) pages (\($1) files)" },
       working: "Splitting", workingOn: { "Making file \($0) of \($1)" },
+      workingAgain: { "Making the files again: \($0) of \($1)" }, blackedOut: "Something was blacked out.",
+      pagesChanged: "The pages were changed.",
       done: { "Split into \($0) files." }, inFolder: { "They are in the folder “\($0)”." },
-      failed: "It wasn’t split.", renamed: "Their names leave out what is blacked out.",
+      failed: "It wasn’t split.", onlyOneFile: "What is left would be only one file.",
+      renamed: "Their names leave out what is blacked out.",
       someAreThere: { "\(names($0)) \($0.count == 1 ? "is" : "are") in the folder “\($1)” all the same." },
       stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
       nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split anyway",
@@ -752,6 +765,13 @@ extension Words {
   }
 
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
+  /// What is too long loses its middle, as names of files do.
+  private static func shortened(_ text: String, to most: Int) -> String {
+    text.count > most
+      ? "\(text.prefix(most / 2).trimmingCharacters(in: .whitespaces))…\(text.suffix(most / 2 - 1).trimmingCharacters(in: .whitespaces))"
+      : text
+  }
+
   private static func list(_ pages: [Int], of name: String = "page") -> String {
     guard let first = pages.first, let last = pages.last else { return "" }
     if pages.count == 1 { return "\(name) \(first)" }

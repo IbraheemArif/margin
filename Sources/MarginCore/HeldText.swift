@@ -1,225 +1,148 @@
 import Foundation
 
-/// Words that were blacked out, made ready for looking for them.
+/// One thing that was blacked out, made ready for looking for it on a page.
 ///
 /// The same number can be written with spaces, dashes or neither, and someone who reads a picture
 /// gets capitals and accents wrong. So only letters and digits count, and small differences between
-/// them don't.
+/// them don't. Of a name each part counts, see `Hidden.Word`.
 struct HeldText: Sendable {
+  /// What it is called.
   let original: String
-  /// What it is called, which is the name as it was covered if this is that name in the other order.
-  let name: String
-  private let words: [String]
-  private let joined: String
-  /// Pieces without a space in them that have digits and are long enough to be someone's.
-  let tellingParts: [String]
-  /// Everything that is looked for: all of it, and those pieces, without what parts their letters.
-  private let sought: [Sought]
-  /// Those of its words that are written small, such as *de la*. The others have to have a capital, because *Smith will
-  /// pay* isn't Will Smith. Nil if it makes no difference.
-  private let smallWords: Set<String>?
+  private let ways: [String]
+  private let others: [String]
+  private let parts: [(letters: String, kind: Hidden.Word.Part.Kind)]
+  /// *de*, *la*
+  private let between: Set<String>
+  let isName: Bool
 
-  init(_ text: String) { self.init(text, turnedFrom: nil) }
+  init(_ text: String) { self.init(Hidden.Word(text)) }
 
-  init(_ word: Hidden.Word) { self.init(word.text, turnedFrom: word.turnedFrom) }
-
-  private init(_ text: String, turnedFrom name: String?) {
-    original = text
-    self.name = name ?? text
-    words = Self.words(of: text)
-    let joined = words.joined()
-    self.joined = joined
-    var sought = joined.isEmpty ? [] : [Sought(joined)]
-    tellingParts = text.split(whereSeparator: \.isWhitespace).map(String.init).filter { part in
-      let plain = Self.words(of: part).joined()
-      guard plain.count >= 6, plain != joined, plain.contains(where: \.isNumber) else { return false }
-      sought.append(Sought(plain))
-      return true
-    }
-    self.sought = sought
-    smallWords = name.map { _ in
-      Set(
-        text.split { !$0.isLetter && !$0.isNumber }.filter { $0.first?.isLowercase == true }
-          .flatMap { Self.words(of: String($0)) })
-    }
-  }
-
-  private struct Sought: Sendable {
-    let text: String
-    let isLong: Bool
-    let bytes: Bytes
-
-    init(_ text: String) {
-      self.text = text
-      // Long enough that finding it inside something else is no coincidence.
-      isLong = text.count >= 6
-      bytes = Bytes(text)
-    }
-  }
-
-  /// Letters as bytes, among which something is found a hundred times sooner.
-  fileprivate struct Bytes: Sendable {
-    private(set) var all: [UInt8] = []
-    /// Then a byte is a letter, and looking for bytes finds the same as looking for letters.
-    private(set) var isPlain = true
-
-    init(_ text: String) { add(text) }
-
-    mutating func add(_ text: String) {
-      all += text.utf8
-      isPlain = isPlain && text.utf8.allSatisfy { $0 < 0x80 }
-    }
+  init(_ word: Hidden.Word) {
+    original = word.text
+    isName = !word.parts.isEmpty
+    // *Young, Grace Young* has two parts and not three.
+    var seen: Set<String> = []
+    parts = word.parts.filter { $0.kind != .between }.map { (Self.joined($0.text), $0.kind) }
+      .filter { seen.insert($0.0).inserted }
+    between = Set(word.parts.filter { $0.kind == .between }.map { Self.joined($0.text) })
+    ways = isName ? [Self.joined(word.text)] : word.ways.map(Self.joined).filter { !$0.isEmpty }
+    others = word.others.map(Self.joined)
+    tellingParts = isName || ways.isEmpty ? [] : Self.tellingParts(of: word.text, ways)
   }
 
   /// Nothing in it can be looked for, such as a lone dash.
-  var isEmpty: Bool { joined.isEmpty }
-  /// A word without a digit, which others can begin with.
-  private var isOneWord: Bool { words.count == 1 && !joined.contains(where: \.isNumber) }
-  /// Too short to mean anything elsewhere.
-  var isShort: Bool { joined.count < 4 }
+  var isEmpty: Bool { (ways + others).allSatisfy(\.isEmpty) }
+  /// Too short to mean anything elsewhere. A name can have three letters, because it has a capital too.
+  var isShort: Bool { !isName && !(ways + others).contains { $0.count >= 4 } }
 
   /// Says enough to be looked for in the bytes of a file. A single word such as *Page* or *Version*
-  /// is part of how every PDF is written.
+  /// is part of how every PDF is written, and so is *Length 12*.
   var isDistinct: Bool {
-    joined.count >= 6 && (words.count > 1 || joined.contains(where: \.isNumber))
+    let words = Self.words(of: original)
+    if ways.isEmpty, words.count < 3, original.contains(where: \.isNumber) { return false }
+    return words.joined().count >= 6 && (words.count > 1 || original.contains(where: \.isNumber))
   }
+
+  // MARK: Letters
 
   static func words(of text: String) -> [String] {
     plain(text).split { !$0.isLetter && !$0.isNumber }.map(String.init)
   }
 
+  private static func joined(_ text: String) -> String { words(of: text).joined() }
+
+  /// The same letter has many numbers: in one piece or in two, wide, joined with the next one, or with an accent that isn't
+  /// one for the Mac.
   static func plain(_ text: String) -> String {
-    text.folding(
+    if text.utf8.allSatisfy({ $0 < 0x80 }) { return text.lowercased() }
+    let folded = text.precomposedStringWithCompatibilityMapping.folding(
       options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    return String(String.UnicodeScalarView(folded.unicodeScalars.compactMap(plain)))
   }
 
-  /// The words of a page or of a name, made ready once for everything that is looked for among them.
-  struct Said: Sendable {
-    /// As they are compared.
-    private(set) var words: [String] = []
-    /// All of them, as if they had no spaces between them.
-    fileprivate private(set) var bytes = Bytes("")
-    /// Where each word ends among all of them, in UTF-16 units.
-    fileprivate private(set) var ends: [Int] = []
-    /// After how many letters of each word something else begins, as in *Cooper2027* and *CooperJane*.
-    private var breaks: [[Int]] = []
-    private var areInAddress: [Bool] = []
-    private var areSmall: [Bool] = []
-
-    init(_ text: String) {
-      for part in Self.parts(of: text) { add(part.word, isInAddress: part.isInAddress) }
-    }
-
-    init() {}
-
-    /// - Parameter word: Only letters and digits, as they are written.
-    mutating func add(_ word: Substring, isInAddress: Bool) {
-      let (plain, breaks) = Self.simple(word) ?? Self.any(word)
-      guard !plain.isEmpty else { return }
-      words.append(plain)
-      bytes.add(plain)
-      ends.append((ends.last ?? 0) + plain.utf16.count)
-      self.breaks.append(breaks)
-      areInAddress.append(isInAddress)
-      areSmall.append(word.first?.isLowercase == true)
-    }
-
-    private static func any(_ word: Substring) -> (plain: String, breaks: [Int]) {
-      var plain = ""
-      var breaks: [Int] = []
-      var last: Character?
-      for letter in word {
-        if let last, last.isNumber != letter.isNumber || last.isLowercase && letter.isUppercase {
-          breaks.append(plain.count)
-        }
-        plain += HeldText.words(of: String(letter)).joined()
-        last = letter
-      }
-      return (plain, breaks)
-    }
-
-    /// The same for a word of plain letters and digits, as nearly all are, in one go. Nil for any other. Every word of a
-    /// page comes by here a few times for each copy.
-    private static func simple(_ word: Substring) -> (plain: String, breaks: [Int])? {
-      enum Kind { case small, capital, digit }
-      var plain: [UInt8] = []
-      var breaks: [Int] = []
-      var last: Kind?
-      for byte in word.utf8 {
-        let kind: Kind
-        switch byte {
-        case 0x61...0x7A: kind = .small
-        case 0x41...0x5A: kind = .capital
-        case 0x30...0x39: kind = .digit
-        default: return nil
-        }
-        if let last, (last == .digit) != (kind == .digit) || last == .small && kind == .capital {
-          breaks.append(plain.count)
-        }
-        plain.append(kind == .capital ? byte + 0x20 : byte)
-        last = kind
-      }
-      return (String(decoding: plain, as: UTF8.self), breaks)
-    }
-
-    /// Letters and digits that stand together, and whether that is in an address of a mail or of the web.
-    static func parts(of text: String) -> [(word: Substring, isInAddress: Bool)] {
-      text.split(whereSeparator: \.isWhitespace).flatMap { word in
-        let mayBeAddress = word.utf8.contains {
-          $0 == UInt8(ascii: "@") || $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: ":")
-        }
-        let isInAddress =
-          mayBeAddress
-          && (word.contains("@") || word.contains("://") || word.lowercased().hasPrefix("www.")
-            || word.range(of: #"\p{L}\.\p{L}{2,}(/|$)"#, options: .regularExpression) != nil)
-        return word.split { !$0.isLetter && !$0.isNumber }.map { ($0, isInAddress) }
-      }
-    }
-
-    /// Whether some words are written as a name is, and are nothing more than that. In an address nobody writes capitals.
-    fileprivate func isName(_ range: Range<Int>, _ name: String, small: Set<String>) -> Bool {
-      if range.allSatisfy({ areInAddress[$0] }) { return true }
-      let letters = words[range].joined()
-      return (letters == name || letters == name + "s")
-        && range.allSatisfy { !areSmall[$0] || small.contains(words[$0]) }
-    }
-
-    /// Whether what stands after some letters of a word doesn't belong to them. Small letters that go on do: *Cooper* isn't
-    /// in *cooperate*. A digit or a capital doesn't, and in an address nothing says where a name ends.
-    fileprivate func mayEnd(_ word: Int, after count: Int) -> Bool {
-      count >= words[word].count || areInAddress[word] || breaks[word].contains(count)
-        || words[word].dropFirst(count) == "s"
+  /// Nil for what only says how a letter is read or joined: joiners, soft hyphens, the vowels of Arabic and Hebrew, the
+  /// raised letters of phonetic script, among them the apostrophes of some languages.
+  private static func plain(_ letter: Unicode.Scalar) -> Unicode.Scalar? {
+    switch letter.value {
+    case 0..<0x80: return letter
+    case 0x0131: return "i"
+    case 0x0142: return "l"
+    case 0x00F8: return "o"
+    case 0x0111: return "d"
+    case 0x02B0...0x02FF, 0x0591...0x05C7, 0x0610...0x061A, 0x064B...0x065F, 0x0670: return nil
+    default: return letter.properties.isDefaultIgnorableCodePoint ? nil : letter
     }
   }
 
-  /// Whether `text` says it: all of it, or a part of it that gives something away by itself, such
-  /// as the number in *Account 4417 1234 5678*.
+  // MARK: Looking for it
+
+  /// Some words of a page that say it.
+  struct Found: Equatable {
+    var words: Range<Int>
+    /// All of it, and not only the family name or one long number out of it.
+    var isWhole: Bool
+  }
+
   func isFound(in text: String) -> Bool { isFound(among: Said(text)) }
 
   func isFound(among said: Said) -> Bool { !places(among: said).isEmpty }
 
-  /// Which of the words of a page say it, each time they do.
-  func places(among said: Said) -> [Range<Int>] {
-    let all = sought.flatMap { $0.isLong ? Self.inside(said, $0) : Self.whole(said.words, $0.text) }
-    if let smallWords { return all.filter { said.isName($0, joined, small: smallWords) } }
-    guard isOneWord else { return all }
-    return all.filter { range in
-      let words = said.words[range]
-      let before = words.dropLast().reduce(0) { $0 + $1.count }
-      let letters = words.joined()
-      return letters.ranges(of: joined).contains { found in
-        said.mayEnd(
-          range.upperBound - 1, after: letters.distance(from: letters.startIndex, to: found.upperBound) - before)
+  /// Each time some words of a page say it.
+  func places(among said: Said) -> [Found] { isName ? names(among: said) : numbers(among: said) }
+
+  // MARK: Numbers, and all that is looked for as it is
+
+  private func numbers(among said: Said) -> [Found] {
+    var found: [Range<Int>: Bool] = [:]
+    for way in ways where said.has(way) { for range in Self.ranges(of: way, in: said) { found[range] = true } }
+    // *12 High Street* is all there is to look for, and counts beside a bracket or a slash as well.
+    for way in others where said.has(way) {
+      for range in Self.whole(way, in: said) where ways.isEmpty || said.isApart(range) { found[range] = true }
+    }
+    for part in tellingParts where said.has(part) {
+      for range in Self.ranges(of: part, in: said) where !found.keys.contains(where: { $0.overlaps(range) }) {
+        found[range] = false
       }
     }
+    // *AB 123 456* is one place, and not *123 456* in it as well.
+    let all = found.keys
+    return found.filter { one in
+      !all.contains { $0 != one.key && $0.lowerBound <= one.key.lowerBound && $0.upperBound >= one.key.upperBound }
+    }
+    .map { Found(words: $0, isWhole: $1) }.sorted { $0.words.lowerBound < $1.words.lowerBound }
   }
 
-  /// It has to be whole words, or 1234 would be found in 512345.
-  private static func whole(_ words: [String], _ wanted: String) -> [Range<Int>] {
-    words.indices.compactMap { start in
-      guard wanted.hasPrefix(words[start]) else { return nil }
+  /// What can be a number by itself, the longest first: each piece without a space in it that has digits and is long enough
+  /// to be someone's, and a few of them together. Two numbers can stand beside each other, *4417 1234 5678 9113 04/28*, and
+  /// nothing says where one ends.
+  let tellingParts: [String]
+
+  private static func tellingParts(of original: String, _ ways: [String]) -> [String] {
+    let pieces = original.split(whereSeparator: \.isWhitespace).map { joined(String($0)) }
+    let digits = pieces.map { $0.count(where: \.isNumber) }
+    let rows = pieces.indices.flatMap { start in
+      // No number has more than eight groups.
+      (start..<min(start + 8, pieces.count)).filter { end in
+        if start == end { return pieces[start].count >= 6 && digits[start] > 0 }
+        // How a number begins says little: *020 7946* is each phone of that part of the town.
+        return digits[start...end].reduce(0, +) >= (end == pieces.count - 1 ? 7 : 9)
+      }
+      .map { pieces[start...$0].joined() }
+    }
+    return Set(rows).subtracting(ways).sorted { ($0.count, $0) > ($1.count, $1) }
+  }
+
+  private static func ranges(of wanted: String, in said: Said) -> [Range<Int>] {
+    // Long enough that finding it inside something else is no coincidence.
+    if wanted.count >= 6 { return inside(said, wanted) }
+    // Otherwise it has to be whole words, or 1234 would be found in 512345.
+    return whole(wanted, in: said)
+  }
+
+  private static func whole(_ wanted: String, in said: Said) -> [Range<Int>] {
+    said.words.indices.compactMap { start in
       var candidate = ""
-      for (index, word) in words[start...].enumerated() {
+      for (index, word) in said.words[start...].enumerated() {
         candidate += word
         if candidate == wanted { return start..<start + index + 1 }
         if !wanted.hasPrefix(candidate) { break }
@@ -229,36 +152,142 @@ struct HeldText: Sendable {
   }
 
   /// As if the words had no spaces between them, because the same number can be written in groups.
-  private static func inside(_ said: Said, _ wanted: Sought) -> [Range<Int>] {
-    var found: [Range<Int>] = []
-    if wanted.bytes.isPlain {
-      found = places(of: wanted.bytes.all, in: said.bytes.all)
-      // Letters can only be there if their bytes are.
-      if found.isEmpty { return [] }
-    }
-    if !wanted.bytes.isPlain || !said.bytes.isPlain {
-      let all = String(decoding: said.bytes.all, as: UTF8.self)
-      found = all.ranges(of: wanted.text).map {
-        $0.lowerBound.utf16Offset(in: all)..<$0.upperBound.utf16Offset(in: all)
+  private static func inside(_ said: Said, _ wanted: String) -> [Range<Int>] {
+    let all = said.joined
+    return all.ranges(of: wanted).compactMap { range in
+      let (from, to) = (range.lowerBound.utf16Offset(in: all), range.upperBound.utf16Offset(in: all))
+      let first = said.word(at: from)
+      // *9 June 1994* isn't in *19 June 1994*.
+      guard from == said.begins(first) || wanted.allSatisfy(\.isNumber) || wanted.first?.isNumber == false else {
+        return nil
       }
-    }
-    let ends = said.ends
-    return found.map { range in
-      let first = ends.firstIndex { $0 > range.lowerBound } ?? 0
-      return first..<(ends.firstIndex { $0 >= range.upperBound } ?? said.words.count - 1) + 1
+      return first..<said.word(at: to - 1) + 1
     }
   }
 
-  private static func places(of wanted: [UInt8], in all: [UInt8]) -> [Range<Int>] {
-    all.withUnsafeBytes { all in
-      var (found, from): ([Range<Int>], Int) = ([], 0)
-      guard let start = all.baseAddress else { return found }
-      while let place = memmem(start + from, all.count - from, wanted, wanted.count) {
-        let first = UnsafeRawPointer(place) - start
-        found.append(first..<first + wanted.count)
-        from = first + wanted.count
+  // MARK: Names
+
+  private typealias Hit = (part: Int, end: Int)
+
+  /// Every part of a name that says who it is: by itself, or together with another one beside it, in either order and
+  /// also with an initial or a second name between them.
+  private func names(among said: Said) -> [Found] {
+    let there = parts.indices.filter { said.has(parts[$0].letters) }
+    guard there.contains(where: { parts[$0].letters.count > 1 }) else { return [] }
+    let hits = said.words.indices.map { index -> [Hit] in
+      there.compactMap { part in said.length(at: index, of: parts[part].letters).map { (part, index + $0) } }
+    }
+    /// Whether a part says it by itself there.
+    func isAlone(_ part: Int, at index: Int) -> Bool {
+      switch parts[part].kind {
+      case .anywhere: true
+      case .alone: said.isLarge(index)
+      case .paired, .between: said.isLarge(index) && said.hasTitle(index)
       }
-      return found
+    }
+    /// With capitals, or two that no dictionary has: *smith will* is nobody. Nor are two initials.
+    func isPair(_ first: Hit, at start: Int, _ second: Hit, at next: Int) -> Bool {
+      let (one, other) = (parts[first.part], parts[second.part])
+      return first.part != second.part && abs(first.part - second.part) <= 2
+        && max(one.letters.count, other.letters.count) > 1
+        && (said.isLarge(start) && said.isLarge(next) || one.kind != .paired && other.kind != .paired)
+    }
+    /// All of it as it was covered, also without a capital: *grace young*.
+    func whole(from index: Int) -> Int? {
+      guard parts.count > 1 else { return nil }
+      var next = index
+      for part in parts.indices {
+        if part > 0 { next = said.words[next...].firstIndex { !between.contains($0) } ?? said.words.count }
+        guard next < said.words.count, let length = said.length(at: next, of: parts[part].letters) else { return nil }
+        next += length
+      }
+      return next
+    }
+    // *N O R A  E L L I S*, and names of scripts that have no spaces.
+    var found = Self.inside(said, ways[0]).filter { ways[0].count > 2 && said.words[$0].allSatisfy(Self.isUnspaced) }
+    for index in said.words.indices where !hits[index].isEmpty {
+      // *GraceYoung*, *grace.young@…*
+      let isWhole = parts.count > 1 && said.says(ways[0], at: index) || hits[index].count > 1 && said.isLarge(index)
+      if isWhole { found.append(index..<index + 1) }
+      for hit in hits[index] where isAlone(hit.part, at: index) { found.append(index..<hit.end) }
+    }
+    found += together(hits, in: said) { isPair($0, at: $1, $2, at: $3) }
+    // *Whitlock, Edith Whitlock* are two places, and not one that is said in both orders.
+    let whole = said.words.indices.compactMap { index in whole(from: index).map { index..<$0 } }
+    return joined(found.filter { range in !whole.contains { $0.overlaps(range) } } + whole, in: said)
+  }
+
+  /// The parts of one person, joined: first those that stand as they were covered, then those in the other order. Each time
+  /// first what is beside each other, then what has an initial between it, and then two that have nobody else beside them
+  /// and a second name between them. *Tenant* between two signatures is none, and nobody has a part twice.
+  private func together(_ hits: [[Hit]], in said: Said, isPair: (Hit, Int, Hit, Int) -> Bool) -> [Range<Int>] {
+    typealias Person = (words: Range<Int>, first: Hit, last: Hit, start: Int, parts: Set<Int>)
+    var people: [Person] = hits.indices.compactMap { index in
+      hits[index].first.map { (index..<$0.end, $0, $0, index, Set(hits[index].map(\.part))) }
+    }
+    for step in 0..<6 {
+      var index = 0
+      while index + 1 < people.count {
+        let (one, next) = (people[index], people[index + 1])
+        var beside = one.words.upperBound
+        while beside < next.words.lowerBound, between.contains(said.words[beside]) { beside += 1 }
+        let gap = next.words.lowerBound - beside
+        let isAllowed =
+          switch step % 3 {
+          case 0: gap == 0
+          case 1: gap == 1 && said.mayStandBetween(beside) && said.words[beside].count == 1
+          default:
+            gap == 1 && said.mayStandBetween(beside) && said.words[beside].count > 1
+              && one.parts.count == 1 && next.parts.count == 1
+          }
+        if isAllowed, (one.last.part < next.first.part) == (step < 3), one.parts.isDisjoint(with: next.parts),
+          isPair(one.last, one.start, next.first, next.words.lowerBound)
+        {
+          people[index] = (
+            one.words.lowerBound..<next.words.upperBound, one.first, next.last, next.start, one.parts.union(next.parts)
+          )
+          people.remove(at: index + 1)
+        } else {
+          index += 1
+        }
+      }
+    }
+    return people.filter { $0.parts.count > 1 }.map(\.words)
+  }
+
+  /// Whether nothing says where a word ends: one letter of a line that is spread out, or Chinese, Japanese, Korean, Thai.
+  private static func isUnspaced(_ word: String) -> Bool {
+    word.count == 1
+      || word.unicodeScalars.contains { (0x0E00..<0x0F00).contains($0.value) || (0x2E80..<0xD7B0).contains($0.value) }
+  }
+
+  /// Those that lie on each other are one, with an initial that belongs to it.
+  private func joined(_ found: [Range<Int>], in said: Said) -> [Found] {
+    var ranges: [Range<Int>] = []
+    for range in found.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+      if let last = ranges.last, range.lowerBound < last.upperBound {
+        ranges[ranges.count - 1] = last.lowerBound..<max(last.upperBound, range.upperBound)
+      } else {
+        ranges.append(range)
+      }
+    }
+    return ranges.map { range in
+      let isAll = said.says(ways[0], at: range.lowerBound) || said.words[range].joined().contains(ways[0])
+      let named = parts.indices.filter { part in
+        isAll || range.contains { said.length(at: $0, of: parts[part].letters) != nil }
+      }
+      let rest = parts.indices.filter { !named.contains($0) }.compactMap { parts[$0].letters.first }
+      func isInitial(_ index: Int) -> Bool {
+        said.words.indices.contains(index) && said.words[index].count == 1 && said.isLarge(index)
+          && rest.contains { said.words[index].first == $0 }
+      }
+      var (start, end) = (range.lowerBound, range.upperBound)
+      while start > 0, between.contains(said.words[start - 1]) { start -= 1 }
+      if isInitial(start - 1) { start -= 1 }
+      if isInitial(end) { end += 1 }
+      return Found(
+        words: start..<end,
+        isWhole: parts.indices.allSatisfy { named.contains($0) || parts[$0].letters.count < 2 })
     }
   }
 }

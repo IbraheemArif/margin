@@ -102,8 +102,8 @@ extension WindowTests {
         "born", "9", "June", "1994", "in", "Ottawa", "Phone", "555-0104", "Email", "Nora", "Signature",
       ])
     #expect(words.map(\.line) == [0, 0, 0, 0, 0, 1, 2, 2, 3, 4, 5] && words.filter(\.isTyped).count == 5)
-    // What black covers is written down as print only, because what was typed can change.
-    #expect(WordRange.text(under: CGRect(x: 60, y: 490, width: 200, height: 24), in: words) == "born in")
+    // What black covers is written down as print only, because what was typed can change. Far apart, as in cells.
+    #expect(WordRange.text(under: CGRect(x: 60, y: 490, width: 200, height: 24), in: words) == "born\tin")
     #expect(packet.pages[0].words(among: []).map(\.text) == ["9", "June", "1994", "555-0104", "Nora"])
   }
 

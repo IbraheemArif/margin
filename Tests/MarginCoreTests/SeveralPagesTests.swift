@@ -58,6 +58,23 @@ struct SeveralPagesTests {
     }
   }
 
+  @Test("Many words are looked for in the bytes by several threads, and what is found is the same as by one")
+  func manyWords() throws {
+    let pages = try pages(isBlack: false)
+    let file = CopyFile(try Export.data(for: pages))
+    let words =
+      (0..<400).map { $0 % 7 == 0 ? "PAGE \($0 / 7)" : "Word number \($0)" } + ["Nora Ellis", "Ellis of Nora"]
+    // Those of the first three pages may be there once, because somebody left them.
+    let contents = file.contentsOfPages
+    let known = Dictionary(uniqueKeysWithValues: (1...3).map { ("PAGE \($0)", [contents[$0 - 1][0]: 1]) })
+    let sought = words.map { SoughtWords($0, besides: known[$0] ?? [:]) }
+    let one = file.says(sought)
+    #expect(one.contains("PAGE 4") && one.contains("Nora Ellis") && !one.contains("PAGE 3") && !one.contains("PAGE 40"))
+    for threads in [2, 5, 8] { #expect(try file.says(sought, threads: threads) == one, "\(threads) threads") }
+    // One by one, as if there were no others.
+    #expect(Set(sought.filter { !file.says([$0]).isEmpty }.map(\.words)) == one)
+  }
+
   @Test func whatIsWrongIsSaidInTheOrderOfThePages() throws {
     let pages = try pages(isBlack: false)
     let other = Array(pages.reversed())

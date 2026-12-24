@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import Foundation
 import MarginUI
+import TestSupport
 import Testing
 
 @testable import MarginApp
@@ -224,25 +225,49 @@ extension WindowTests {
       let offer = { model.isSaid(SameElsewhere.id) ? model.offers.first.map { $0.places.count } : nil }
       #expect(desk.hand.wait(20) { offer() != nil })
       let all = try #require(model.message?.title)
+      /// What it says now, and whether going through all of it says the same.
+      @MainActor func said() -> String? {
+        let said = model.isSaid(SameElsewhere.id) ? model.message?.title : nil
+        model.updateOffer()
+        #expect(said == (model.isSaid(SameElsewhere.id) ? model.message?.title : nil))
+        return said
+      }
       let box = Mark.box(CGRect(x: 100, y: 300, width: 50, height: 50))
       model.add(box, to: pages[2])
       let gesture = Packet.Gesture()
       for step in 1...3 { model.move([box.id], by: CGSize(width: step, height: 0), during: gesture) }
       #expect(model.readable.count == 1 && !model.canReadOtherWords(after: PageChanges(pages: [pages[2]])))
-      #expect(model.message?.title == all)
+      #expect(said() == all)
       // Covered there by hand, on a page that is turned, and all of it taken back.
       model.blackOut([Cover(area: line, text: "Nora Ellis")], on: pages[2])
-      let covered = model.message?.title
+      let covered = said()
       #expect(covered != all)
       model.turnPages([pages[3]])
-      let turned = model.message?.title
+      let turned = said()
       #expect(turned != covered && turned != all)
       model.undo()
-      #expect(model.message?.title == covered)
+      #expect(said() == covered)
+      // Other black in the same place, and then the page left out and put back.
+      let black = try #require(model.packet.page(pages[2])?.marks.last)
+      _ = model.change {
+        $0.delete(marks: [black.id])
+        try $0.add(black.twin, to: pages[2])
+      }
+      #expect(said() == covered)
+      // That were two steps. The name stands twice on each page, and one of the two is still open there.
       model.undo()
-      #expect(model.message?.title == all)
+      #expect(said() == all)
+      model.undo()
+      #expect(said() == covered)
+      model.holdBack([pages[2]])
+      let without = said()
+      #expect(without != covered && without != all)
+      model.undo()
+      #expect(said() == covered)
+      model.undo()
+      #expect(said() == all)
       while model.packet.canUndo { model.undo() }
-      #expect(!model.isSaid(SameElsewhere.id) && model.offers.isEmpty)
+      #expect(said() == nil && model.offers.isEmpty)
     }
   }
 

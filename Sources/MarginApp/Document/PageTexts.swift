@@ -39,6 +39,7 @@ final class PageTexts {
   func text(on page: Page) -> PrintedText? { use(page)?.text }
 
   /// Whether somebody tried to read the page, and couldn't.
+  func isRead(_ page: Page) -> Bool { text(on: page) != nil && !couldNotRead(page) }
   func couldNotRead(_ page: Page) -> Bool { known[page.id].map { $0.look == page.look && !$0.isRead } ?? false }
 
   /// Lets a page that couldn't be read be read once more, for somebody who covers something on it now.

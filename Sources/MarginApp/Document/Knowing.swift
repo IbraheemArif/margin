@@ -69,12 +69,17 @@ extension DocumentModel {
 
   // MARK: What can be read
 
-  /// What decides which words of a page can be read: how it lies, and what is black on it.
+  /// What decides which words of a page can be read: how it lies, and what covers it and where.
   struct Readable: Equatable {
     let look: Page.Look
-    let black: [CGRect]
+    let covers: [Mark.ID]
+    let areas: [CGRect]
 
-    init(_ page: Page) { (look, black) = (page.look, page.blackAreas) }
+    init(_ page: Page) {
+      look = page.look
+      covers = page.marks.filter { $0.cover != nil }.map(\.id)
+      areas = page.blackAreas
+    }
   }
 
   /// Whether other words can be read after a change. The offer to cover the same elsewhere follows from that alone, and

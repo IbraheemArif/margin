@@ -29,6 +29,10 @@ enum HiddenCase: String, CaseIterable, Sendable {
   /// The first report: *Black out the same elsewhere and by kind doesn't work correctly*. Each of its words is in
   /// the dictionary.
   case nameOfEverydayWords
+  /// The black goes over the whole line, on which the number stands behind its label, in groups.
+  case numberWithItsLabel
+  /// It goes over a row of a table, with a name of everyday words in the first cell.
+  case rowOfATable
   /// Black over the second half of it only.
   case partlyCovered
   /// The page with the black was left out afterwards.
@@ -50,7 +54,8 @@ enum HiddenCase: String, CaseIterable, Sendable {
   var secret: String {
     switch self {
     case .typedNumber, .typedOnBoth, .partlyCovered: "5550104728"
-    case .nameOfEverydayWords: "Grace Young"
+    case .numberWithItsLabel: "4417 1234 5678 9113"
+    case .nameOfEverydayWords, .rowOfATable: "Grace Young"
     case .commonWord: "Address"
     case .heading: "RENTAL AGREEMENT"
     default: "Nora Ellis"
@@ -62,11 +67,21 @@ enum HiddenCase: String, CaseIterable, Sendable {
 
   var told: Told {
     switch self {
-    case .printedName, .typedNumber, .typedOnBoth, .nameOfEverydayWords, .partlyCovered, .leftOutPage, .croppedOff:
+    case .printedName, .typedNumber, .typedOnBoth, .nameOfEverydayWords, .partlyCovered, .leftOutPage, .croppedOff,
+      .numberWithItsLabel, .rowOfATable:
       .stillWritten
     case .blackOnUnreadPage, .unreadPage: .unread
     case .fileName: .name
     case .commonWord, .heading: .nothing
+    }
+  }
+
+  /// What the first line of page 1 says.
+  var line: String {
+    switch self {
+    case .numberWithItsLabel: "Account number: \(secret)"
+    case .rowOfATable: "\(secret)               Mathematics               Excellent"
+    default: "Let to \(secret) from May"
     }
   }
 
@@ -106,7 +121,7 @@ final class HiddenDesk {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let open = [.fileName, .unreadPage].contains(what) ? "nobody" : what.secret
     let lines = [
-      [what.isTyped ? "Number:" : "Let to \(what.secret) from May", "The home is kept in good repair"],
+      [what.isTyped ? "Number:" : what.line, "The home is kept in good repair"],
       [what == .typedOnBoth ? "Number:" : "Signed for \(open) in spring", "On the first of the month"],
       [what == .heading || what == .commonWord ? "Here is \(what.secret) once more" : "Nothing else is written here"],
     ]
@@ -182,6 +197,9 @@ final class HiddenDesk {
   /// Blacks it out on page 1, and does with the page what the case says.
   func hide() async throws {
     var area = try await area(on: 0)
+    if [.numberWithItsLabel, .rowOfATable].contains(what) {
+      area = CGRect(x: 60, y: area.minY, width: 500, height: area.height)
+    }
     if what == .partlyCovered { area = CGRect(x: area.midX, y: area.minY, width: area.width / 2, height: area.height) }
     model.blackOut([Cover(area: area.insetBy(dx: -1, dy: -1))], on: page(0).id)
     #expect(page(0).marks.contains { $0.isBlackout })
@@ -192,7 +210,7 @@ final class HiddenDesk {
       _ = model.change { try $0.crop([id: CGRect(x: 0, y: 0, width: 612, height: 660)]) }
       #expect(page(0).marks.isEmpty && page(0).cutOff.count == 1)
     case .fileName, .printedName, .typedNumber, .typedOnBoth, .nameOfEverydayWords, .partlyCovered, .blackOnUnreadPage,
-      .unreadPage, .commonWord, .heading:
+      .unreadPage, .commonWord, .heading, .numberWithItsLabel, .rowOfATable:
       break
     }
     try await settle()
@@ -207,9 +225,7 @@ final class HiddenDesk {
 
   /// Until every page that can be seen was read. One that was left out or cropped meanwhile is read for the copy.
   private func settle() async throws {
-    try await until("nothing is read any more") {
-      !self.model.unread.keys.contains { self.model.packet.page(with: $0) != nil }
-    }
+    try await until("nothing is read any more") { self.model.unread.isEmpty }
   }
 
   func until(_ what: String, _ isSo: @escaping () -> Bool) async throws {

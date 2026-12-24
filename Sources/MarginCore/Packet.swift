@@ -263,7 +263,11 @@ extension Packet {
     _ move: ((CGPoint) -> CGPoint)?, during gesture: Gesture? = nil
   ) throws {
     guard page.everyMark.isEmpty || move != nil else { throw Problem.marksWouldShift }
-    let marks = move.map { move in page.everyMark.map { $0.followed(move) } } ?? []
+    // The new picture only has what was left of a cropped page. What was cut off can't be read there any more.
+    let marks =
+      move.map { move in
+        page.everyMark.map { ($0.blackout.map(page.reachesOverCrop) == true ? $0 : $0.elsewhere).followed(move) }
+      } ?? []
     let cutOff = Set(page.cutOff.map(\.id))
     guard
       marks.allSatisfy({
@@ -563,7 +567,7 @@ extension Packet {
     for id in ids {
       try change(
         id, "Move", named: ids.count > 1 ? "Move Marks" : nil, to: page, during: gesture
-      ) { mark, size in mark.moved(by: way.width, way.height).whole(on: size) }
+      ) { mark, size in mark.elsewhere.moved(by: way.width, way.height).whole(on: size) }
     }
     return way
   }
@@ -582,7 +586,7 @@ extension Packet {
     during gesture: Gesture? = nil
   ) throws {
     try change(id, "Resize", during: gesture) { mark, size in
-      mark.resized(handle, to: point, keepingShape: keepingShape, on: size)
+      mark.elsewhere.resized(handle, to: point, keepingShape: keepingShape, on: size)
     }
   }
 
@@ -672,7 +676,7 @@ extension Packet {
     let marks = try ids.map { try find($0, goingTo: nil) }
     let way = Mark.way(CGSize(width: 12, height: -12), for: marks.map { ($0.0, $0.1.size) })
     return try marks.map { mark, page, _ in
-      let twin = mark.twin.moved(by: way.width, way.height).whole(on: page.size)
+      let twin = mark.twin.elsewhere.moved(by: way.width, way.height).whole(on: page.size)
       try put(twin, on: page.id, named: "Duplicate " + mark.menuName.noun, during: gesture)
       return twin.id
     }
@@ -760,6 +764,34 @@ extension Mark {
     case .place: remark == nil ? ("Bookmark", "Add Bookmark") : ("Note", "Write Note")
     }
   }
+}
+
+// MARK: - What is under black
+
+extension Packet {
+  /// Those with black that says nothing yet, in their order, also if they are left out.
+  public var pagesWithBlind: [Page] { list.pagesWithBlind }
+
+  /// Writes down what is printed under black that says nothing yet. Nobody has done anything to the document with that: it
+  /// is no step for undo, and what was undone can still be done again.
+  ///
+  /// - Parameter texts: Empty where nothing is printed, so that nobody has to look there again.
+  public mutating func learn(_ texts: [Mark.ID: String]) {
+    list.learn(texts) { mark, text in
+      // One with more words than can be kept is read for each copy.
+      guard var cover = mark.blackout, cover.text == nil, text.utf8.count <= Limits.coveredTextLength else {
+        return mark
+      }
+      cover.text = text
+      var mark = mark
+      mark.kind = .blackout(cover)
+      return mark
+    }
+    list.settle(shownLabels)
+  }
+
+  /// The same with what was read to find out what is hidden, which can be on a part that was cropped off.
+  public mutating func learn(from hidden: Hidden) { learn(hidden.read(in: self)) }
 }
 
 // MARK: - Changing the list

@@ -99,7 +99,8 @@ extension SavedWork {
         guard let whole else { return mark }
         let there = mark.moved(by: corner.x, corner.y)
         guard there.isUsable(on: sheet.turn.size(whole)) else { return nil }
-        return isWhole ? there : mark
+        // Something else may be printed there now.
+        return (isWhole ? there : mark).elsewhere
       }
       if isWhole { cutOff = [] }
       left += every.count - marks.count
@@ -133,8 +134,8 @@ extension SavedWork {
     guard all.count <= Limits.pages else { throw Problem.tooManyPages }
     guard all.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
     return FittedWork(
-      work: SavedWork(sources: sources, pages: all, labels: labels), left: left, doubtfulHeld: held.sorted(),
-      doubtfulBlack: black,
+      work: SavedWork(sources: sources, pages: all, labels: labels, reader: reader), left: left,
+      doubtfulHeld: held.sorted(), doubtfulBlack: black,
       lostHeld: lostHeld, lostBlack: lostBlack)
   }
 
@@ -158,7 +159,8 @@ extension SavedWork {
       }
     }
     guard left.contains(where: { !$0.isHeld }) else { throw Problem.workDoesNotFit }
-    return (SavedWork(sources: kept, pages: left, labels: labels), pages.count - left.count)
+    let work = SavedWork(sources: kept, pages: left, labels: labels, reader: reader)
+    return (work, pages.count - left.count)
   }
 }
 

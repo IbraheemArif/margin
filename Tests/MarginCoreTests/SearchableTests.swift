@@ -259,24 +259,27 @@ struct SearchableTests {
     #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
   }
 
-  /// A blacked-out digit is also in every date. It can't be told apart there, so it is left out of
-  /// what can be found, and the last look has nothing to object to.
-  @Test func leavesOutRepeatsOfAVeryShortSecret() throws {
-    var packet = Packet(try folder.open(RawPDF.pages(["5"]).data, as: "short.pdf"))
-    try packet.add(.blackout(Self.secret, text: "5"), to: packet.firstPage)
-    try packet.add(
-      .text("5 May 1995", at: CGPoint(x: 72, y: 414), on: packet.pages[0]), to: packet.firstPage)
-    let reader = Reader { _ in
-      [
-        Self.word("5", 74, 398, width: 6), Self.word("May", 84, 398, width: 22),
-        Self.word("1995", 108, 398, width: 26),
-      ]
+  /// Whoever gets a questionnaire in which every *Yes* can be copied but no *No* knows what is under the black.
+  @Test func theWordsSayNothingOfAShortSecret() throws {
+    func copied(_ secret: String) throws -> String? {
+      var packet = Packet(try folder.open(RawPDF.pages([secret]).data, as: "short-\(secret).pdf"))
+      try packet.add(.blackout(Self.secret, text: secret), to: packet.firstPage)
+      try packet.add(
+        .text("Yes No 5 1995", at: CGPoint(x: 72, y: 414), on: packet.pages[0]), to: packet.firstPage)
+      let reader = Reader { _ in
+        [
+          Self.word("Yes", 74, 398, width: 18), Self.word("No", 96, 398, width: 14),
+          Self.word("5", 114, 398, width: 6), Self.word("1995", 124, 398, width: 26),
+        ]
+      }
+      let copy = try Export.data(for: packet.pages, searchableWith: reader)
+      let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
+      #expect(try LastLook.report(on: copy, for: request).searchablePages == [1])
+      return try text(of: copy)
     }
-    let copy = try Export.data(for: packet.pages, searchableWith: reader)
-    let found = HeldText.words(of: try text(of: copy))
-    #expect(found == ["may", "1995"])
-    let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
-    #expect(try LastLook.report(on: copy, for: request).searchablePages == [1])
+    let all = try copied("Yes")
+    #expect(try ["No", "5", "19"].allSatisfy { try copied($0) == all })
+    #expect(all.map(HeldText.words) == ["yes", "no", "5", "1995"])
   }
 
   @Test func aReaderThatFailsMakesNoCopy() {
@@ -299,13 +302,7 @@ struct HeldTextTests {
     ("Dispatch at MARGIN-PRIVATE-7319", "nothing but margin private 7319 here", true),
     ("Dispatch at MARGIN-PRIVATE-7319", "dispatch at noon", false),
     ("12 Elm Street", "12 Elm\nStreet", true), ("ﬁnal offer", "FINAL OFFER", true),
-    // A name of one word: what goes on after it decides whether it is still that name.
-    ("Cooper", "cooper1984@mail.ca", true), ("Cooper", "Cooper2027", true), ("Cooper", "CooperJane", true),
-    ("Cooper", "cooperj@mail.ca", true), ("Cooper", "www.cooperandsons.ca", true),
-    ("Cooper", "https://a.ca/cooperj", true),
-    ("Cooper", "The Coopers", true), ("Cooper", "Cooper’s", true), ("Cooper", "MsCooper", true),
-    ("Cooper", "they cooperate", false), ("Cooper", "COOPERATE", false), ("Cooper", "Cooperation 5", false),
-    ("Hunter", "hunters and gatherers", true), ("Turner", "Turnerstown", false),
+    ("cooper@mail.ca", "Write to cooper@mail.ca.", true), ("9 June 1994", "19 June 1994", false),
     // Letters beyond ASCII on one side, on the other, and on both.
     ("Kestrel 55501", "for \u{212A}estrel 55501 ß", true), ("\u{212A}estrel 55501", "kestrel 55501", true),
     ("Müller 55501", "Straße, muller 55501", true), ("Straße 55501", "in der Straße 55501", true),
@@ -313,16 +310,72 @@ struct HeldTextTests {
   ])
   func findsItHoweverItIsWritten(_ held: String, _ text: String, _ isFound: Bool) {
     #expect(HeldText(held).isFound(in: text) == isFound)
-    // Plain letters go a shorter way than others, and one that isn't plain makes no difference.
-    if text.allSatisfy(\.isASCII), !text.contains("@"), !text.contains("/") {
-      #expect(HeldText(held).isFound(in: text.replacing("e", with: "é").replacing("o", with: "ö")) == isFound)
-    }
+    isTheSameWithAccents(HeldText(held), text, isFound)
+  }
+
+  /// Plain letters go a shorter way than others, and one that isn't plain makes no difference.
+  private func isTheSameWithAccents(_ held: HeldText, _ text: String, _ isFound: Bool) {
+    guard text.allSatisfy(\.isASCII), !text.contains("@"), !text.contains("/") else { return }
+    #expect(held.isFound(in: text.replacing("e", with: "é").replacing("o", with: "ö")) == isFound)
+  }
+
+  @Test(
+    "What goes on after a name decides whether it is still that name",
+    arguments: [
+      ("Cooper", "cooper1984@mail.ca", true), ("Cooper", "Cooper2027", true), ("Cooper", "CooperJane", true),
+      ("Cooper", "cooperj@mail.ca", true), ("Cooper", "www.cooperandsons.ca", true),
+      ("Cooper", "https://a.ca/cooperj", true),
+      ("Cooper", "The Coopers", true), ("Cooper", "Cooper’s", true), ("Cooper", "MsCooper", true),
+      ("Cooper", "they cooperate", false), ("Cooper", "COOPERATE", false), ("Cooper", "Cooperation 5", false),
+      ("Hunter", "hunters and gatherers", false), ("Turner", "Turnerstown", false), ("Smith", "The Smiths", true),
+      ("O’Brien", "Sean O'Brien", true), ("O'Brien", "OBRIEN", true), ("Ellermann", "Eller- mann", true),
+      ("Ellermann", "Eller mann", false),
+    ])
+  func findsANameOfOneWord(_ name: String, _ text: String, _ isFound: Bool) {
+    let held = HeldText(Hidden.Word(name: name, [.init(name, .alone)]))
+    #expect(held.isFound(in: text) == isFound)
+    isTheSameWithAccents(held, text, isFound)
+  }
+
+  @Test func aLabelBetweenTwoSignaturesIsNoSecondName() {
+    let held = HeldText(Hidden.Word(name: "Daniel O'Rourke", [.init("Daniel", .alone), .init("O'Rourke", .alone)]))
+    let places = held.places(among: .init("Daniel O'Rourke Tenant DANIEL P. O'ROURKE"))
+    #expect(places.map(\.words) == [0..<2, 3..<6] && places.allSatisfy(\.isWhole))
+    let mark = HeldText(Hidden.Word(name: "Grace Young", [.init("Grace", .paired), .init("Young", .paired)]))
+    #expect(mark.places(among: .init("Grace Young, Mark Young, Grace Anne Young")).map(\.words) == [0..<2, 4..<7])
+  }
+
+  @Test func aPartThatNeedsCompanyCountsAfterATitle() {
+    let held = HeldText(
+      Hidden.Word(name: "Mei-Ling Ng", [.init("Mei", .alone), .init("Ling", .alone), .init("Ng", .paired)]))
+    #expect(["Ms Ng", "Dr. Ng’s", "NG, MEI-LING", "Mei-Ling"].allSatisfy { held.isFound(in: $0) })
+    #expect(!["Ng", "5 ng/mL", "ms ng", "the NG tube"].contains { held.isFound(in: $0) })
+    let small = HeldText(Hidden.Word(name: "whitlock", [.init("whitlock", .anywhere)]))
+    #expect(small.isFound(in: "Whitlock") && small.isFound(in: "for whitlock") && !small.isFound(in: "white lock"))
+  }
+
+  @Test(
+    "The same letters are the same, however a file writes them",
+    arguments: [
+      ("Ayşe Yılmaz", "AYŞE YILMAZ"), ("Łukasz Nowak", "Lukasz Nowak"), ("Søren Holm", "Soren Holm"),
+      ("Đorđe Petrović", "Dorde Petrovic"), ("Jörg Weiß", "JÖRG WEISS"), ("Sofia Griffin", "So\u{FB01}a Gri\u{FB03}n"),
+      ("山田太郎", "\u{2F2D}\u{2F65}太郎"), ("葛城太郎", "葛\u{E0100}城太郎"), ("محمد علي", "محمّد عليّ"),
+      ("محمد علي", "\u{FEE3}\u{FEA4}\u{FEE4}\u{FEAA} \u{FECB}\u{FEE0}\u{FEF2}"),
+      ("Nora Ellis", "Nora El\u{200D}lis"), ("Nora Ellis", "Nora El\u{200B}lis"), ("Nora Ellis", "Nora El\u{AD}lis"),
+      ("Sean O'Brien", "Sean O\u{2BC}Brien"), ("Kaʻiulani Kealoha", "Ka'iulani Kealoha"),
+      ("555 010 4728", "\u{FF15}\u{FF15}\u{FF15}\u{FF10}\u{FF11}\u{FF10}\u{FF14}\u{FF17}\u{FF12}\u{FF18}"),
+    ])
+  func sameLetters(_ held: String, _ text: String) {
+    // Not only a part of it, which could be enough for a name.
+    #expect(HeldText(held).places(among: .init("Signed for \(text) today")).map(\.isWhole) == [true])
+    #expect(HeldText(text).places(among: .init("Signed for \(held) today")).map(\.isWhole) == [true])
   }
 
   @Test func wordsAreTheSameOnBothWays() {
     let text = "The 2nd WATER bill of CooperJane2027, no. 12-345B: O'Neil & Sons (Ottawa) x1Y2 a.b.c"
-    #expect(HeldText.Said(text).words == HeldText.words(of: text))
+    // An apostrophe is within a word there.
+    #expect(HeldText.Said(text).words == HeldText.words(of: text.replacing("'", with: "")))
     let other = text.replacing("e", with: "é").replacing("a", with: "Å")
-    #expect(HeldText.Said(other).words == HeldText.words(of: other))
+    #expect(HeldText.Said(other).words == HeldText.words(of: other.replacing("'", with: "")))
   }
 }

@@ -177,13 +177,6 @@ extension Hidden {
   }
 }
 
-extension CopyFile {
-  /// Whether something is anywhere in the bytes, also where they are compressed.
-  func contains(_ words: String) -> Bool {
-    (try? contained([(words: words, known: [:])], threads: 1)).map { !$0.isEmpty } ?? true
-  }
-}
-
 extension PageReading {
   /// Everywhere the same number or name is written, as the last look finds it.
   @MainActor func places(sameAs text: String, in pages: [Page]) async throws -> [MarginCore.LastLook.Place] {
@@ -197,12 +190,7 @@ extension PageReading {
 
 extension Telling {
   /// Words of a language and nothing else, or a label. A name or a number is never among them.
-  static func isOrdinary(_ text: String) -> Bool { !words(in: text).contains { $0.kind != .ordinary } }
-
-  /// The parts of it to look for elsewhere: all of it, long numbers, and names in the middle of other words.
-  static func parts(of text: String, isTyped: Bool = false) -> [String] {
-    MarginCore.LastLook.heldWords(in: words(in: text, isTyped: isTyped).filter { $0.kind != .ordinary }.map(\.text))
-  }
+  static func isOrdinary(_ text: String) -> Bool { words(in: text).isEmpty }
 }
 
 extension CopyName {

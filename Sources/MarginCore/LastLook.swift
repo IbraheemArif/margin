@@ -71,10 +71,8 @@ public enum LastLook {
     report.isPictures = Export.isPicturesOnly(request.pages)
     let (ids, asked) = (Set(request.pages.map(\.id)), LeftPlaces.Asked(request))
     // Black that is cut off, or on a page that isn't in this copy, was meant to hide its words here as well.
-    let all = request.hidden.words.map { (word: $0, held: HeldText($0)) }.filter { !$0.held.isEmpty }.map {
-      word, held in
-      // The other order of a name doesn't stand under the black.
-      let isElsewhere = word.turnedFrom != nil || !request.hidden.isBlack(held.original, on: ids)
+    let all = request.hidden.words.map(HeldText.init).filter { !$0.isEmpty }.map { held in
+      let isElsewhere = !request.hidden.isBlack(held.original, on: ids)
       return (held: held, places: LeftPlaces(held, in: asked, isElsewhere: isElsewhere))
     }
     let held = all.map(\.held)
@@ -104,11 +102,11 @@ public enum LastLook {
       progress?(Double(index + 1) / Double(request.pages.count))
     }
     // Whatever it says in the text of the pages was looked at there. This is for everywhere else.
-    let distinct = held.filter(\.isDistinct)
+    let distinct = held.filter(\.isDistinct).map(\.original)
     let contents = distinct.isEmpty ? [] : file.contentsOfPages
-    let said = try file.contained(
-      distinct.map { ($0.original, known($0.original, spelled, contents)) }, threads: threads)
-    findings += distinct.indices.filter(said.contains).map { .heldText(distinct[$0].name, page: nil) }
+    let said = try file.says(
+      distinct.map { SoughtWords($0, besides: known($0, spelled, on: contents)) }, threads: threads)
+    findings += distinct.filter(said.contains).map { .heldText($0, page: nil) }
     findings += pageFindings
     guard findings.isEmpty else {
       throw CopyMismatch(
@@ -116,7 +114,7 @@ public enum LastLook {
         held: Dictionary(
           uniqueKeysWithValues: request.hidden.words.map { word in
             let page = request.pages.firstIndex { request.hidden.isBlack(word.text, on: [$0.id]) }
-            return (word.text, CopyMismatch.Held(page: page.map { $0 + 1 }, isName: word.kind == .name))
+            return (word.text, CopyMismatch.Held(page: page.map { $0 + 1 }, isName: !word.parts.isEmpty))
           }))
     }
     return report
@@ -124,8 +122,9 @@ public enum LastLook {
 
   /// How often the instructions of each page may say something, by the number of their object.
   private static func known(
-    _ text: String, _ spelled: [[String: Int]], _ contents: [[Int]]
+    _ text: String, _ spelled: [[String: Int]], on contents: [[Int]]
   ) -> [Int: Int] {
+    guard spelled.contains(where: { $0[text] ?? 0 > 0 }) else { return [:] }
     let pages = zip(contents, spelled).compactMap { contents, spelled -> (Int, Int)? in
       guard contents.count == 1, let count = spelled[text], count > 0 else { return nil }
       return (contents[0], count)
@@ -138,7 +137,7 @@ public enum LastLook {
   private static func look(
     atFile file: CopyFile, _ report: inout CopyReport
   ) -> [CopyMismatch.Finding] {
-    var (bookmarks, forms, others, pictures) = (0, 0, 0, 0)
+    var (bookmarks, forms, others) = (0, 0, 0)
     file.forEachDictionary { entries in
       let keys = Set(entries.keys)
       let kind = entries["Subtype"]?.name
@@ -156,10 +155,7 @@ public enum LastLook {
       if !keys.isDisjoint(with: ["Metadata", "PieceInfo", "OCProperties", "Alternates"]) {
         others += 1
       }
-      if kind == "Image" {
-        pictures += 1
-        if report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
-      }
+      if kind == "Image", report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
     }
     for object in file.objects where object.value["Producer"] != nil {
       guard case .dictionary(let entries) = object.value else { continue }
@@ -175,7 +171,7 @@ public enum LastLook {
     let usual: Set = ["CreationDate", "ModDate", "Producer"]
     if others > 0 || !Set(report.details).isSubset(of: usual) { findings.append(.details) }
     if file.hasLaterVersion { findings.append(.otherVersion) }
-    if !file.leftovers.isEmpty || (report.isPictures && pictures != report.pages) {
+    if !file.leftovers.isEmpty || (report.isPictures && !file.picturesOfNoPage.isEmpty) {
       findings.append(.leftovers)
     }
     return findings
@@ -277,6 +273,12 @@ public struct CopyReport: Equatable, Sendable {
   public struct Words: Equatable, Sendable {
     public let page: Int
     public let text: String
+    /// What the page says of a text that was blacked out, if that isn't all of it.
+    public let part: String?
+
+    public init(page: Int, text: String, part: String? = nil) {
+      (self.page, self.text, self.part) = (page, text, part)
+    }
   }
 }
 

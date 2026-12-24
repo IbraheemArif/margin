@@ -361,6 +361,16 @@ extension Mark {
     return mark
   }
 
+  /// The same mark over a place where it hasn't lain before. Nobody has read yet what is under it there, and what was under
+  /// it elsewhere would be wrong. Black that says nothing is read whenever something is about to leave.
+  var elsewhere: Mark {
+    guard case .blackout(var cover) = kind, cover.text != nil else { return self }
+    cover.text = nil
+    var mark = self
+    mark.kind = .blackout(cover)
+    return mark
+  }
+
   /// The same mark, moved back so far that all of it lies on the page, if it fits there. A text that
   /// is as wide as its words ends its lines where this paper ends.
   public func whole(on size: CGSize) -> Mark { set(on: size).kept(on: size, isWhole: true) }

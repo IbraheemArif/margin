@@ -261,7 +261,8 @@ public struct Words: Sendable {
     public var onPage: @Sendable (_ number: Int) -> String
     public var inPlaces: @Sendable (_ count: Int) -> String
     /// - Parameter text: Nil if it is about several.
-    public var wouldStay: @Sendable (_ text: String?) -> String
+    /// - Parameter texts: The longest first. There is always one.
+    public var wouldStay: @Sendable (_ texts: [String]) -> String
     public var coverIt: String
     public var coverThem: String
   }
@@ -549,9 +550,15 @@ public struct Words: Sendable {
     public var every: @Sendable (_ pages: Int, _ files: Int) -> String
     public var working: String
     public var workingOn: @Sendable (_ number: Int, _ count: Int) -> String
+    /// The same if something was changed meanwhile that has to be in all of them, and what that was.
+    public var workingAgain: @Sendable (_ number: Int, _ count: Int) -> String
+    public var blackedOut: String
+    public var pagesChanged: String
     public var done: @Sendable (_ files: Int) -> String
     public var inFolder: @Sendable (_ name: String) -> String
     public var failed: String
+    /// Why it failed if the pages or chapters that would be the others were left out meanwhile.
+    public var onlyOneFile: String
     /// The names of the files leave out what is blacked out.
     public var renamed: String
     /// Some of the files are there all the same, because they couldn't be taken away again.
@@ -762,6 +769,8 @@ public struct Words: Sendable {
     public var alsoWritten: String
     /// - Parameter text: Nil if it is about several.
     public var alsoWrittenMessage: @Sendable (_ text: String?, _ pages: [Int]) -> String
+    /// Only a part of what was blacked out is left, such as a family name.
+    public var alsoWrittenPart: @Sendable (_ part: String, _ pages: [Int]) -> String
     public var behind: Behind
     /// The name of a copy that has only these pages.
     public var part: @Sendable (_ name: String, _ pages: [Int]) -> String

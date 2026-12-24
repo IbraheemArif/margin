@@ -124,6 +124,8 @@ public final class DocumentModel {
   @ObservationIgnored var pageOfProblem: Page.ID?
   /// Pages that were dragged out and weren't written, as the message says it.
   @ObservationIgnored var staying: [Page.ID] = []
+  /// Pages that a file was made of, and that nobody could read.
+  @ObservationIgnored var unlooked: [Page.ID] = []
   public internal(set) var sentAt: Date?
 
   /// Keeps all of this, and says how much of it is safe.
@@ -294,8 +296,6 @@ public final class DocumentModel {
   @ObservationIgnored var readable: [Page.ID: Readable] = [:]
   /// Why no copy can have what is blacked out here, as it was said last.
   @ObservationIgnored var limit: Problem?
-  /// Black areas that lie on words nobody has read yet, and what they were drawn with.
-  @ObservationIgnored var unread: [Mark.ID: Packet.Gesture] = [:]
   /// Whether it was said once what to do with Sign in hand.
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
@@ -373,6 +373,15 @@ public final class DocumentModel {
     showChange(edit(work).changes, moves: false)
   }
 
+  /// What was read under black is written down. That is no change that anybody made.
+  func learn(_ work: (inout Packet) -> Void) -> PageChanges {
+    func both(_ packet: inout Packet) -> PageChanges {
+      work(&packet)
+      return packet.takeChanges()
+    }
+    return both(&packet)
+  }
+
   /// Puts other pages in the place of all of these, as when earlier work comes back. Nothing that was known is true then
   /// until the changes are shown.
   func replacePages(with new: Packet) -> PageChanges {
@@ -394,6 +403,7 @@ public final class DocumentModel {
 
   /// Everything that goes along with the pages follows them, and looks only at those that are different.
   func showChange(_ changes: PageChanges, moves: Bool) {
+    let changes = changes.and(learnWhatIsCovered())
     let before = changes.isOtherOrder ? faces.map(\.id) : nil
     let isOtherPages = followFaces(changes)
     // What was selected may lie somewhere else now, or say something else.
