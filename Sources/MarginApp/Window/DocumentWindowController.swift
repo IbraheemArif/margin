@@ -597,6 +597,12 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   private func discard(_ prepared: Prepared) async {
     prepared.stage.removeFromSuperview()
     prepared.stage.desk.end()
+    // Work that was only copied, because a file of it is lost, is kept once the window shows it and says what is missing.
+    // Kept now, it would come without a word the next time, and the work it was copied from wouldn't come at all.
+    if let restored = prepared.document.found.work, restored.isCopy {
+      await prepared.model.saver.giveUp()
+      try? await engines.keeper.work.forget([restored.work.document])
+    }
     await prepared.model.close()
   }
 
