@@ -33,8 +33,7 @@ public final class Hand {
   public init(_ controller: DocumentWindowController, size: CGSize = Hand.usualSize) {
     self.controller = controller
     // What a test opens or closes isn't remembered by anything else.
-    Settled.store = UserDefaults(suiteName: "hand-\(ProcessInfo.processInfo.processIdentifier)") ?? .standard
-    Settled.store.removePersistentDomain(forName: "hand-\(ProcessInfo.processInfo.processIdentifier)")
+    Settled.store = SettingsInMemory(suiteName: nil) ?? Settled.store
     // Whoever opens a file here again has come to go on. What is asked of everybody else has tests of its own.
     Settled.asksAboutWork = false
     // Nor does anything look into their Documents.
