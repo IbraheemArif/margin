@@ -201,8 +201,9 @@ public struct PageStrip<Menu: View>: View {
             .opacity(lifted.contains(index) || flying.contains(page.id) || isFolded ? 0 : 1)
             .animation(theme.animation(.press), value: isFolded)
             .accessibilityHidden(flying.contains(page.id))
+            .frame(width: size.thumb, height: layout.heights[index], alignment: .top)
         }
-        .frame(maxWidth: .infinity, minHeight: places.height, maxHeight: places.height, alignment: .top)
+        .frame(width: size.strip, height: places.height, alignment: .top)
         .background(alignment: .top) {
           if let place = gap ?? folded?.lowerBound {
             GapPlace(size: CGSize(width: size.thumb, height: room - PagesSize.overNumber - numberHeight))
@@ -296,6 +297,7 @@ public struct PageStrip<Menu: View>: View {
   /// What VoiceOver offers for a page.
   private func spoken(_ page: PageItem) -> [StripThumb.Action] {
     let words = Words.current.pages
+    // `Spoken` counts on two, or on five.
     let moves = [
       StripThumb.Action(name: words.moveUp) { nudge([page.id], by: -1) },
       StripThumb.Action(name: words.moveDown) { nudge([page.id], by: 1) },
@@ -745,10 +747,10 @@ private final class StripSight {
   /// Pages that were shown before the last change. They are seen going to their places, however far those are.
   @ObservationIgnored fileprivate var leaving: Set<PageItem.ID> = []
 
-  /// The rows that there have to be: what is seen, a screen on both sides, and what is on its way out of sight.
+  /// The rows that there have to be: what is seen, two more on both sides, and what is on its way out of sight.
   fileprivate func rows(of pages: [PageItem]) -> [(index: Int, page: PageItem)] {
-    let screen = max(seen.count, 4)
-    let near = max(seen.lowerBound - screen, 0)..<max(min(seen.upperBound + screen, pages.count), 0)
+    let end = min(max(seen.upperBound, 4) + 2, pages.count)
+    let near = min(max(seen.lowerBound - 2, 0), end)..<end
     if known.count != pages.count || !zip(known, pages).allSatisfy({ $0 == $1.id }) {
       known = pages.map(\.id)
       leaving = shown
@@ -855,9 +857,25 @@ private struct StripThumb: View {
     )
     .accessibilityAddTraits(isSelected || isCurrent ? [.isButton, .isSelected] : .isButton)
     .accessibilityAction(.default, onOpen)
-    .accessibilityActions { ForEach(actions, id: \.name) { Button($0.name, action: $0.perform) } }
+    .modifier(Spoken(actions: actions))
     .signs(!signs.isEmpty, on: CGSize(width: size.thumb, height: page.height(at: size.thumb)), size: size) { signs }
     .onHover { isHovered = $0 }
+  }
+}
+
+/// What VoiceOver offers. Each is an action by itself: a list of buttons takes longer to make than the rest of the row.
+private struct Spoken: ViewModifier {
+  let actions: [StripThumb.Action]
+
+  func body(content: Content) -> some View {
+    let moves = content.action(actions[0]).action(actions[1])
+    if actions.count == 5 { moves.action(actions[2]).action(actions[3]).action(actions[4]) } else { moves }
+  }
+}
+
+extension View {
+  fileprivate func action(_ action: StripThumb.Action) -> some View {
+    accessibilityAction(named: Text(action.name), action.perform)
   }
 }
 

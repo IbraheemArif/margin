@@ -129,7 +129,7 @@ struct PageThumb: View, Equatable {
       let room = CGSize(width: width, height: page.height(at: width))
       ThumbPaper(images: images)
         .frame(width: room.width, height: room.height)
-        .casting(CastShadow.thumb)
+        .castingUnderPaper(CastShadow.thumb)
         .overlay {
           Rectangle()
             .inset(by: -(Measure.focusDistance + ringWidth))

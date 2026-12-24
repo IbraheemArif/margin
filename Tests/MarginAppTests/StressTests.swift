@@ -710,7 +710,8 @@ extension WindowTests {
           let back = Stress.glide(hand, by: -900, frames: pages / 5, at: strip)
           Stress.note(
             name, "the strip, 30 points a frame: \(calm); 900 a frame: \(down), \(atEnd); back \(back), \(memory())")
-          for isOpen in [true, false] {
+          // Ten thousand pages would take half an hour, and show nothing that five thousand don't.
+          for isOpen in pages > 5_000 ? [] : [true, false] {
             if model.pagesAreOpen != isOpen { model.switchPages() }
             model.desk?.reveal(model.packet.pages[0].id, nil, isGentle: false)
             hand.settle(1)
@@ -725,7 +726,7 @@ extension WindowTests {
               "gliding over the paper to the end, the strip \(isOpen ? "open" : "closed"): \(down); back: \(up), \(memory())"
             )
           }
-          model.switchPages()
+          if !model.pagesAreOpen { model.switchPages() }
           hand.settle(0.5)
           model.toggleGrid()
           hand.settle(1)

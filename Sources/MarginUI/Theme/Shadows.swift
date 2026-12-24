@@ -43,6 +43,22 @@ public struct CastShadow: Hashable, Sendable {
 }
 
 extension View {
+  /// The same under a sheet of paper that lies on whole points and is never seen through. It hides the casters by itself,
+  /// and without their masks a list of pages is made in half the time.
+  func castingUnderPaper(_ shadows: [CastShadow]) -> some View {
+    background {
+      ForEach(shadows, id: \.self) { shadow in
+        Rectangle()
+          .inset(by: -shadow.spread)
+          .fill(Palette.shade.color)
+          .shadow(
+            color: Palette.shade.opacity(shadow.strength).color, radius: shadow.blur / 2, x: shadow.x, y: shadow.y)
+      }
+      .accessibilityHidden(true)
+      .allowsHitTesting(false)
+    }
+  }
+
   /// Lays the shadows under an opaque shape. The shape must cover its own area, because the casters hide behind it.
   public func casting(_ shadows: [CastShadow], from shape: some InsettableShape = Rectangle()) -> some View {
     background {
