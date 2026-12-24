@@ -46,6 +46,7 @@ public struct PrivateList: View {
   private let kinds: [Kind]
   private let covered: Int
   private let progress: Double?
+  private let soFar: [PrivateKind: Int]?
   private let current: Place.ID?
   private let onKind: (PrivateKind) -> Void
   private let onPlace: (Place.ID) -> Void
@@ -62,17 +63,19 @@ public struct PrivateList: View {
   /// - Parameters:
   ///   - covered: How many areas will be blacked out.
   ///   - progress: How much was looked through so far, or nil when that is done.
+  ///   - soFar: How many of each kind were found while it still looks. Nil until it has taken long enough to say so.
   ///   - current: The place that has the frame on its page.
   ///   - onPlace: Leaves a place as it is, or takes it again.
   ///   - onShow: Brings a place into view.
   public init(
-    kinds: [Kind], covered: Int, progress: Double?, current: Place.ID? = nil,
+    kinds: [Kind], covered: Int, progress: Double?, soFar: [PrivateKind: Int]? = nil, current: Place.ID? = nil,
     onKind: @escaping (PrivateKind) -> Void, onPlace: @escaping (Place.ID) -> Void,
     onShow: @escaping (Place.ID) -> Void, onHide: @escaping () -> Void, onCancel: @escaping () -> Void
   ) {
     self.kinds = kinds
     self.covered = covered
     self.progress = progress
+    self.soFar = soFar
     self.current = current
     self.onKind = onKind
     self.onPlace = onPlace
@@ -90,10 +93,13 @@ public struct PrivateList: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
       if let progress {
-        ProgressLine(part: progress)
-          .padding(.leading, Measure.noteLeading)
-          .padding(.trailing, Measure.noteTrailing + 2)
-          .padding(.top, 16)
+        counts
+          .overlay(alignment: .top) {
+            MarginProgress(part: progress, name: words.looking)
+              .padding(.leading, Measure.noteLeading)
+              .padding(.trailing, Measure.noteTrailing + 2)
+              .padding(.top, 8)
+          }
         Spacer(minLength: 0)
       } else {
         list
@@ -117,6 +123,35 @@ public struct PrivateList: View {
     .clipShape(.roundedAtRight(Corner.margin))
     .accessibilityElement(children: .contain)
     .accessibilityLabel(words.title)
+  }
+
+  // MARK: While it looks
+
+  /// Every kind has its line from the beginning, where the list will have the first of them. So the numbers grow, and
+  /// nothing moves.
+  private var counts: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      ForEach(PrivateKind.allCases, id: \.self) { kind in
+        let count = soFar?[kind] ?? 0
+        Text(PrivateList.title(kind, count))
+          .font(SystemFont.font(size: 12.5 * theme.textScale, weight: 600).monospacedDigit())
+          .foregroundStyle((count > 0 ? theme.margin.text : theme.margin.soft).color)
+          .padding(.leading, Measure.noteLeading)
+          .frame(height: theme.line(36))
+          .padding(.top, 6)
+      }
+    }
+    .padding(.top, 4)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .opacity(soFar == nil ? 0 : 1)
+    .animation(theme.animation(.hover), value: soFar == nil)
+    .accessibilityHidden(soFar == nil)
+  }
+
+  /// *Names, 12*, and only *Names* as long as there are none.
+  fileprivate static func title(_ kind: PrivateKind, _ count: Int) -> String {
+    let name = Words.current.hiding.kinds(kind)
+    return count > 0 ? "\(name), \(count)" : name
   }
 
   // MARK: The list
@@ -216,10 +251,10 @@ private struct KindLine: View {
   @Themed private var theme
 
   var body: some View {
-    let name = Words.current.hiding.kinds(kind.kind)
+    let title = PrivateList.title(kind.kind, kind.count)
     Button(action: onToggle) {
       HStack(spacing: 8) {
-        Text("\(name), \(kind.count)")
+        Text(title)
           .font(SystemFont.font(size: 12.5 * theme.textScale, weight: 600).monospacedDigit())
           .foregroundStyle((kind.isOn ? theme.margin.text : theme.margin.soft).color)
         Spacer(minLength: 0)
@@ -235,7 +270,7 @@ private struct KindLine: View {
     .padding(.top, 6)
     .accessibilityRepresentation {
       Toggle(
-        "\(name), \(kind.count)",
+        title,
         isOn: Binding {
           kind.isOn
         } set: { _ in
@@ -377,23 +412,5 @@ private struct MarginSwitch: View {
           .padding(2)
       }
       .animation(theme.animation(.hover), value: isOn)
-  }
-}
-
-/// How far something is, as a thin line.
-private struct ProgressLine: View {
-  let part: Double
-  @Themed private var theme
-
-  var body: some View {
-    Capsule().fill(theme.margin.hairline.color)
-      .overlay(alignment: .leading) {
-        GeometryReader { room in
-          Capsule().fill(Palette.find.color).frame(width: max(room.size.width * min(max(part, 0.04), 1), 4))
-        }
-      }
-      .frame(height: 4)
-      .animation(theme.animation(.hover), value: part)
-      .accessibilityHidden(true)
   }
 }

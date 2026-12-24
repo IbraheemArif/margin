@@ -72,6 +72,15 @@ public final class SourceFile: Sendable {
     readers = PDFReaders(document, of: data, password: password)
   }
 
+  /// The same file with documents of its own, which nobody else draws from.
+  func twin() -> SourceFile { SourceFile(twinOf: self) }
+
+  private init(twinOf file: SourceFile) {
+    (url, digest, original, faces) = (file.url, file.digest, file.original, file.faces)
+    (leftBehind, leftOnPages) = (file.leftBehind, file.leftOnPages)
+    readers = PDFReaders(twinOf: file.readers)
+  }
+
   /// Its pages, unmarked, each with an identity of its own: the same file can be added twice.
   var pages: [Page] { faces.indices.map { Page(Sheet(self, page: $0)) } }
 
@@ -137,6 +146,9 @@ private final class PDFReaders: @unchecked Sendable {
   private let lock = NSLock()
   private var idle: [Reader]
   private var spent = 0
+  /// How many are lent out now, and the most that were at once since nobody had any.
+  private var (lent, mostLent) = (0, 0)
+  /// So many are kept while nobody asks. As long as more threads take turns, there is one for each of them.
   private static let mostIdle = 3
   /// A document remembers every page it was asked about, and the text of one page alone can take
   /// half a megabyte. Opening the bytes again takes about a millisecond, so after this many uses it
@@ -149,6 +161,9 @@ private final class PDFReaders: @unchecked Sendable {
     idle = [Reader(document: document)]
   }
 
+  /// It opens the bytes when they are first needed.
+  init(twinOf readers: PDFReaders) { (data, password, idle) = (readers.data, readers.password, []) }
+
   /// How many documents had to be thrown away because PDFKit failed on them.
   var failures: Int { lock.withLock { spent } }
 
@@ -157,18 +172,37 @@ private final class PDFReaders: @unchecked Sendable {
   /// `work` sets `isSpent` if the document mustn't be used again. It is let go on this thread then, and the next one
   /// who comes gets a new one.
   func use<Result>(_ work: (PDFDocument, _ isSpent: inout Bool) throws -> Result) rethrows -> Result? {
-    let free = lock.withLock { idle.popLast() }
-    guard var reader = free ?? another().map({ Reader(document: $0) }) else { return nil }
+    let free = lock.withLock {
+      lent += 1
+      mostLent = max(mostLent, lent)
+      return idle.popLast()
+    }
+    guard var reader = free ?? another().map({ Reader(document: $0) }) else {
+      takeBack(nil)
+      return nil
+    }
     var isSpent = false
     defer {
       reader.uses += 1
-      if isSpent {
-        lock.withLock { spent += 1 }
-      } else if reader.uses < Self.mostUses {
-        lock.withLock { if idle.count < Self.mostIdle { idle.append(reader) } }
-      }
+      if isSpent { lock.withLock { spent += 1 } }
+      takeBack(isSpent || reader.uses >= Self.mostUses ? nil : reader)
     }
     return try autoreleasepool { try work(reader.document, &isSpent) }
+  }
+
+  /// - Parameter reader: Nil if that one can't be used again.
+  private func takeBack(_ reader: Reader?) {
+    let gone = lock.withLock {
+      lent -= 1
+      if let reader, idle.count < max(mostLent, Self.mostIdle) { idle.append(reader) }
+      guard lent == 0 else { return ArraySlice<Reader>() }
+      mostLent = 0
+      let gone = idle.dropFirst(Self.mostIdle)
+      idle.removeLast(gone.count)
+      return gone
+    }
+    // Letting go of a document takes a while, and nobody should wait for the lock that long.
+    withExtendedLifetime(gone) {}
   }
 
   private func another() -> PDFDocument? {

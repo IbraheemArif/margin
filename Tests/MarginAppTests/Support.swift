@@ -159,6 +159,13 @@ extension Hidden {
   }
 }
 
+extension CopyFile {
+  /// Whether something is anywhere in the bytes, also where they are compressed.
+  func contains(_ words: String) -> Bool {
+    (try? contained([(words: words, known: [:])], threads: 1)).map { !$0.isEmpty } ?? true
+  }
+}
+
 extension Telling {
   /// Words of a language and nothing else, or a label. A name or a number is never among them.
   static func isOrdinary(_ text: String) -> Bool { !words(in: text).contains { $0.kind != .ordinary } }

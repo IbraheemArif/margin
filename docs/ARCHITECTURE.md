@@ -89,7 +89,7 @@ flowchart TD
 | The notes in the margin | `Sources/MarginApp/Document/Notes.swift` for what they say, `Sources/MarginUI/Margin` for how they look |
 | Which blanks are found on a form | `Sources/FormReading/BlankFinder.swift`, and `Sources/MarginApp/Engines/FormFinder.swift` for which of them are shown |
 | What is proposed for a blank | `Sources/MarginApp/Document/Filling.swift` |
-| What *Find private* finds | `Sources/MarginApp/Engines/PrivateKinds.swift` |
+| What *Find private* finds | `Sources/MarginApp/Engines/PrivateKinds.swift`, and `TaxNumbers.swift` beside it |
 | How words on a scan are read | `Sources/MarginApp/Engines/ScanWords.swift` |
 | What is in a copy | `Sources/MarginCore/Export.swift`, and `PrintedPage.swift` beside it if something is blacked out. Read [COPIES.md](architecture/COPIES.md) first |
 | What stops a copy | `Sources/MarginCore/LastLook.swift` |

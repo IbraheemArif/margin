@@ -28,8 +28,8 @@ struct PrivateKindsTests {
   @Test func kinds() {
     #expect(found(.email) == ["nora.ellis@example.com"])
     #expect(found(.phone).count == 2 && found(.phone).allSatisfy { $0.contains("555") }, "\(found(.phone))")
-    #expect(
-      found(.number) == ["219-09-9999", "4471 0093 2258 1106", "GB29 NWBK 6016 1331 9268 19"], "\(found(.number))")
+    #expect(found(.number) == ["4471 0093 2258 1106", "GB29 NWBK 6016 1331 9268 19"], "\(found(.number))")
+    #expect(found(.tax) == ["219-09-9999"], "\(found(.tax))")
     #expect(found(.amount) == ["$1,250.00", "300 EUR"], "\(found(.amount))")
     #expect(found(.date) == ["14 March 2027"], "\(found(.date))")
     #expect(found(.name).count == 1 && found(.name)[0].contains("Nora Ellis"), "\(found(.name))")

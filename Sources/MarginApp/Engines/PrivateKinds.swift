@@ -2,15 +2,16 @@ import AppKit
 import MarginCore
 import MarginUI
 import NaturalLanguage
+import os
 
 /// Something that people often have to hold back, where it stands.
 struct PrivatePlace: Equatable, Sendable {
   var kind: PrivateKind
   var place: FoundPlace
 
-  /// Whether another one of the same kind is a part of it.
+  /// Whether another one of the same kind is a part of it. In the boxes of a tax number nothing else is.
   func has(_ other: PrivatePlace) -> Bool {
-    kind == other.kind
+    (kind == other.kind || kind == .tax)
       && other.place.areas.allSatisfy { area in place.areas.contains { $0.insetBy(dx: -1, dy: -1).contains(area) } }
   }
 }
@@ -19,7 +20,7 @@ struct PrivatePlace: Equatable, Sendable {
 ///
 /// It is a guess, and somebody looks at it before anything is covered. So in doubt it finds too much rather than too
 /// little.
-struct PrivateKinds {
+struct PrivateKinds: Sendable {
   /// Something that is known to be of a kind, because it was saved or typed as that.
   struct Known: Sendable {
     var kind: PrivateKind
@@ -34,64 +35,84 @@ struct PrivateKinds {
     var area: CGRect
     /// What the blank asked for, if it is one of these.
     var kind: PrivateKind?
+    /// What the blank is called, if it was written in one.
+    var asked: String?
   }
 
   private var known: [Known] { didSet { index = KnownWords(known) } }
   private var index: KnownWords
   private var usesMoney = false
 
+  /// What was read on a page, before anything is known about the others.
+  private struct Read: Sendable {
+    var page: Page.ID
+    /// As if the page stood upright.
+    var pieces: [Piece] = []
+    var up = CGAffineTransform.identity
+    /// What is a name on this page by itself, and what a label or an address says is one.
+    var names: Set<String> = []
+    var labelled: [String] = []
+    var overAddresses: [String] = []
+    var usesMoney = false
+    var isUnread = false
+    /// How many of each kind there are, as far as that can be said before the other pages are read.
+    var soFar: [PrivateKind: Int] = [:]
+  }
+
+  /// - Parameters:
+  ///   - onPart: Called a few times a second with the part that is done, from 0 to 1, and how many of each kind there are
+  ///     by then. Nothing is counted in the first half of a second, which is all that a short document takes.
+  ///   - onUnread: Called for each page that couldn't be read.
   static func places(
     in pages: [Page], typed: [Typed] = [], known: [Known] = [], with reader: any PageReading,
-    onPage: @Sendable (Int) -> Void = { _ in }, onUnread: @Sendable (Page.ID) -> Void = { _ in }
+    onPart: @Sendable (Double, [PrivateKind: Int]?) -> Void = { _, _ in },
+    onUnread: @Sendable (Page.ID) -> Void = { _ in }
   ) async throws -> [PrivatePlace] {
-    var read: [(page: Page.ID, pieces: [Piece])] = []
-    var turns: [Page.ID: CGAffineTransform] = [:]
-    for (number, page) in pages.enumerated() {
-      try Task.checkCancellation()
-      onPage(number)
-      var words: [PageWord] = []
-      do { words = try await reader.words(on: page) } catch {
-        try Task.checkCancellation()
-        onUnread(page.id)
-      }
-      // On a page that lies on its side lines run up or down. They are looked through as if it stood upright.
-      let upright = words.upright
-      if !upright.isIdentity { turns[page.id] = upright.inverted() }
-      read.append((page.id, Piece.pieces(of: upright.isIdentity ? words : words.applying(upright))))
+    // The part of the time that reading takes. Then every page is looked through once more, with the names of all others.
+    let reading = 0.8
+    var read: [Read] = []
+    let begun = ContinuousClock.now
+    var saidAt = begun
+    var soFar: [PrivateKind: Int] = [:]
+    func say(_ part: Double) {
+      guard saidAt.duration(to: .now) > .milliseconds(120) else { return }
+      saidAt = .now
+      onPart(part, begun.duration(to: .now) > .milliseconds(500) ? soFar : nil)
     }
-    try Task.checkCancellation()
     let typedKnown = typed.compactMap { item in item.kind.map { Known(kind: $0, text: item.text) } }
     var finder = PrivateKinds(known: known + typedKnown)
-    let texts = read.flatMap { $0.pieces.map(\.text) } + typed.map(\.text)
-    finder.usesMoney = texts.contains { $0.contains(where: "$€£¥".contains) || !matches(Self.currency, in: $0).isEmpty }
+    try await reader.eachPage(of: pages) { [finder] page, words in
+      var read = try Self.read(words, on: page)
+      read.soFar = Dictionary(grouping: try finder.places(on: read), by: \.kind).mapValues(\.areaCount)
+      read.soFar[.name, default: 0] += read.names.count
+      return read
+    } take: { index, page in
+      read.append(page)
+      if page.isUnread { onUnread(page.page) }
+      soFar.merge(page.soFar) { $0 + $1 }
+      say(Double(index + 1) / Double(pages.count) * reading)
+    }
     try Task.checkCancellation()
+    finder.usesMoney = read.contains(where: \.usesMoney) || typed.contains { isAboutMoney($0.text) }
     // Who was named once is found everywhere, also where nothing says that it is a name.
-    // Alone on its line a name looks like any two words, and within its page like a name.
-    let whole = read.map { $0.pieces.map(\.text).joined(separator: "\n") }
+    let tagger = NLTagger(tagSchemes: [.nameType])
+    let typedNames = typed.flatMap { names($0.text, with: tagger) }
     finder.known += try await finder.names(
-      among: texts + whole, labelled: read.flatMap { try Piece.labelled($0.pieces, as: .name) },
-      overAddresses: read.flatMap { try Piece.overAddresses($0.pieces) })
+      among: read.reduce(into: Set(typedNames)) { $0.formUnion($1.names) }, labelled: read.flatMap(\.labelled),
+      overAddresses: read.flatMap(\.overAddresses))
 
     var found: [PrivatePlace] = []
-    for (page, pieces) in read {
-      try Task.checkCancellation()
-      let numbers = Set(try Piece.labelled(pieces, as: .number).map(\.id))
-      let across = try finder.acrossLines(pieces, on: page)
-      for piece in pieces {
-        try Task.checkCancellation()
-        let ranges = finder.ranges(in: piece.text, isNumber: numbers.contains(piece.id))
-        // The first line of an address is one by itself as well, and would be covered twice.
-        found += piece.words.privatePlaces(ranges, on: page).filter { place in !across.contains { $0.has(place) } }
-      }
-      found += across
+    let (all, looking) = (read, finder)
+    try await InTurn.each(of: all.count, atOnce: SeveralPages.threads) { index in
+      try looking.places(on: all[index])
+    } take: { index, places in
+      found += places
+      say(reading + Double(index + 1) / Double(all.count) * (1 - reading))
     }
-    for index in found.indices {
-      guard let back = turns[found[index].place.page] else { continue }
-      found[index].place.areas = found[index].place.areas.map { $0.applying(back) }
-    }
-    for item in typed {
+    let numbers = taxNumbers(typed, on: read)
+    for (index, item) in typed.enumerated() {
       try Task.checkCancellation()
-      let kinds = item.kind.map { [$0] } ?? finder.ranges(in: item.text).map(\.1)
+      let kinds = item.kind.map { [$0] } ?? (numbers.contains(index) ? [.tax] : finder.ranges(in: item.text).map(\.1))
       // All of it goes. Whoever wrote something beside it can cover that by hand.
       guard let kind = kinds.first else { continue }
       found.append(
@@ -102,6 +123,79 @@ struct PrivateKinds {
     return found
   }
 
+  private static func read(_ words: [PageWord]?, on page: Page) throws -> Read {
+    var read = Read(page: page.id)
+    guard let words else {
+      read.isUnread = true
+      return read
+    }
+    // On a page that lies on its side lines run up or down. They are looked through as if it stood upright.
+    read.up = words.upright
+    read.pieces = Piece.pieces(of: read.up.isIdentity ? words : words.applying(read.up))
+    let texts = read.pieces.map(\.text)
+    read.usesMoney = texts.contains(where: isAboutMoney)
+    // Alone on its line a name looks like any two words, and within its page like a name.
+    let tagger = NLTagger(tagSchemes: [.nameType])
+    for text in Set(texts + [texts.joined(separator: "\n")]) {
+      try Task.checkCancellation()
+      read.names.formUnion(names(text, with: tagger))
+    }
+    read.labelled = try Piece.labelled(read.pieces, as: .name).map(\.text)
+    read.overAddresses = try Piece.overAddresses(read.pieces).map(\.text)
+    return read
+  }
+
+  private static func isAboutMoney(_ text: String) -> Bool {
+    text.contains(where: "$€£¥".contains) || !matches(currency, in: text).isEmpty
+  }
+
+  /// What is private on one page, now that the names of the whole document are known.
+  private func places(on read: Read) throws -> [PrivatePlace] {
+    let (page, pieces) = (read.page, read.pieces)
+    let numbers = Set(try Piece.labelled(pieces, as: .number).map(\.id))
+    // What was found over several boxes or lines isn't found once more in one of them.
+    let whole = try acrossLines(pieces, on: page) + Self.taxNumbers(among: pieces, on: page)
+    var found: [PrivatePlace] = []
+    for piece in pieces {
+      try Task.checkCancellation()
+      let ranges = ranges(in: piece.text, isNumber: numbers.contains(piece.id))
+      // The first line of an address is one by itself as well, and would be covered twice.
+      found += piece.words.privatePlaces(ranges, on: page).filter { place in !whole.contains { $0.has(place) } }
+    }
+    found += whole
+    guard !read.up.isIdentity else { return found }
+    let back = read.up.inverted()
+    for index in found.indices { found[index].place.areas = found[index].place.areas.map { $0.applying(back) } }
+    return found
+  }
+
+  // MARK: Numbers in boxes
+
+  private static func taxNumbers(among pieces: [Piece], on page: Page.ID) -> [PrivatePlace] {
+    let around = pieces.filter { $0.words.count <= 8 }.map { ($0.text, $0.area) }
+    guard around.contains(where: { TaxNumbers.isLabel($0.0) }) else { return [] }
+    return TaxNumbers.rows(among: pieces.map { ($0.text, $0.area, nil) }, beside: around).compactMap { row in
+      let words = row.flatMap { pieces[$0].words }
+      // Digits that each have a box are one number.
+      let isInBoxes = words.allSatisfy { $0.text.count == 1 }
+      let text = words.map(\.text).joined(separator: isInBoxes ? "" : " ")
+      return PrivatePlace(kind: .tax, place: FoundPlace(page: page, areas: words.areasByLine, text: text))
+    }
+  }
+
+  /// The same for what was typed on the pages, by its place in the list.
+  private static func taxNumbers(_ typed: [Typed], on read: [Read]) -> Set<Int> {
+    let pages = Dictionary(read.map { ($0.page, $0) }, uniquingKeysWith: { first, _ in first })
+    let open = Dictionary(grouping: typed.indices.filter { typed[$0].kind == nil }) { typed[$0].page }
+    return open.reduce(into: []) { found, item in
+      let (page, indices) = (pages[item.key], item.value)
+      let up = page?.up ?? .identity
+      let around = (page?.pieces ?? []).filter { $0.words.count <= 8 }.map { ($0.text, $0.area) }
+      let parts = indices.map { (typed[$0].text, typed[$0].area.applying(up), typed[$0].asked) }
+      for row in TaxNumbers.rows(among: parts, beside: around) { found.formUnion(row.map { indices[$0] }) }
+    }
+  }
+
   init(known: [Known] = []) {
     self.known = known.filter { $0.text.count > 2 }
     index = KnownWords(self.known)
@@ -110,7 +204,7 @@ struct PrivateKinds {
   // MARK: Words that belong together
 
   /// Words that stand next to each other on one line. In a table each column has pieces of its own.
-  struct Piece: Identifiable {
+  struct Piece: Identifiable, Sendable {
     let id: Int
     let words: [PageWord]
     let text: String
@@ -222,6 +316,7 @@ struct PrivateKinds {
     guard Self.hasNumber(text) else { return found.all }
     let dates = Self.dates(in: text)
     let long = Self.long(in: text)
+    found.add(TaxNumbers.ranges(in: text, except: dates), .tax)
     found.add(Self.named(in: text), .number)
     found.add(Self.amounts(in: text, isBare: usesMoney), .amount)
     found.add(Self.phones(in: text).filter { phone in !dates.contains { Self.meet($0, phone) } }, .phone)
@@ -383,47 +478,66 @@ struct PrivateKinds {
   // MARK: Names
 
   /// Everyone who is named in a document, as it is written there.
-  private func names(among texts: [String], labelled: [Piece], overAddresses: [Piece]) async throws -> [Known] {
-    var found: Set<String> = []
-    let tagger = NLTagger(tagSchemes: [.nameType])
-    for text in Set(texts) {
-      try Task.checkCancellation()
-      for range in Self.names(in: text, with: tagger) {
-        let name = (text as NSString).substring(with: range)
-        if !name.contains(where: \.isNewline) { found.insert(name) }
-      }
-    }
-    for piece in labelled + overAddresses {
-      let words = piece.text.split(separator: " ")
+  private func names(among names: Set<String>, labelled: [String], overAddresses: [String]) async throws -> [Known] {
+    var found = names
+    for text in labelled + overAddresses {
+      let words = text.split(separator: " ")
       let isName =
         (2...4).contains(words.count)
         && words.allSatisfy { $0.first?.isUppercase == true && !$0.contains(where: \.isNumber) }
-      if isName { found.insert(piece.text) }
+      if isName { found.insert(text) }
     }
     let all = found.union(known.filter { $0.kind == .name }.map(\.text))
     var names: [Known] = []
-    let certain = Set(labelled.map(\.text) + known.filter { $0.kind == .name }.map(\.text))
+    let certain = Set(labelled + known.filter { $0.kind == .name }.map(\.text))
+    let people = try await Self.people(among: all)
     for name in all.sorted(by: { ($0.count, $1) > ($1.count, $0) }) {
-      try Task.checkCancellation()
-      let parts = name.split(separator: " ").map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter {
-        !$0.isEmpty
-      }
+      let parts = Self.parts(ofName: name)
       let text = parts.joined(separator: " ")
       // *Animal Clinic* begins with capitals too.
-      let isName = await Telling.isName(text)
-      guard certain.contains(name) || isName, parts.count < 5 else { continue }
+      guard certain.contains(name) || people.names.contains(text), parts.count < 5 else { continue }
       names.append(Known(kind: .name, text: text))
       guard parts.count > 1 else { continue }
       // The family name by itself is the same person, if it isn't a word that everybody uses.
-      if let last = parts.last, last.count > 3, await !Telling.isEveryday(last, isWrittenLarge: true) {
+      if let last = parts.last, last.count > 3, !people.everydayWords.contains(last) {
         names.append(Known(kind: .name, text: last))
       }
     }
     return names
   }
 
+  private static func parts(ofName name: String) -> [String] {
+    name.split(separator: " ").map { $0.trimmingCharacters(in: .punctuationCharacters) }.filter { !$0.isEmpty }
+  }
+
+  /// Which of these are somebody's name, and at the end of which of them stands a word that everybody uses.
+  ///
+  /// The Mac's dictionary is only there for the main thread, which gets some air in between.
+  @MainActor
+  private static func people(among all: Set<String>) async throws -> (names: Set<String>, everydayWords: Set<String>) {
+    var (names, everydayWords): (Set<String>, Set<String>) = ([], [])
+    var start = ContinuousClock.now
+    for parts in all.map(parts(ofName:)) {
+      let text = parts.joined(separator: " ")
+      if Telling.isName(text) { names.insert(text) }
+      if parts.count > 1, let last = parts.last, Telling.isEveryday(last, isWrittenLarge: true) {
+        everydayWords.insert(last)
+      }
+      guard start.duration(to: .now) > .milliseconds(4) else { continue }
+      try await Task.sleep(for: .milliseconds(1))
+      start = .now
+    }
+    return (names, everydayWords)
+  }
+
   private static let titledName = finder(
     #"\b(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof|Sir|Dame)\b\.?\s+[A-ZÀ-Ý][\w’'\-]+(?:\s+[A-ZÀ-Ý][\w’'\-]+)?"#)
+
+  /// Everyone who is named in a text, as it is written there.
+  private static func names(_ text: String, with tagger: NLTagger) -> [String] {
+    names(in: text, with: tagger).map { (text as NSString).substring(with: $0) }
+      .filter { !$0.contains(where: \.isNewline) }
+  }
 
   private static func names(in text: String, with tagger: NLTagger) -> [NSRange] {
     // Every name begins with a capital, and looking for one takes a while.
@@ -455,11 +569,11 @@ struct PrivateKinds {
     (text as NSString).substring(with: range).count(where: \.isNumber)
   }
 
-  fileprivate static func finder(_ pattern: String) -> NSRegularExpression? {
+  static func finder(_ pattern: String) -> NSRegularExpression? {
     try? NSRegularExpression(pattern: pattern)
   }
 
-  fileprivate static func matches(_ finder: NSRegularExpression?, in text: String) -> [NSRange] {
+  static func matches(_ finder: NSRegularExpression?, in text: String) -> [NSRange] {
     finder?.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range) ?? []
   }
 }
@@ -493,7 +607,7 @@ extension [PageWord] {
 ///
 /// There can be hundreds of names, and looking for each of them in each line takes minutes. So only those are looked for
 /// that have their rarest word in the line.
-private final class KnownWords {
+private final class KnownWords: @unchecked Sendable {
   private struct Item {
     let kind: PrivateKind
     let text: String
@@ -505,7 +619,8 @@ private final class KnownWords {
   private var byWord: [String: [Int]] = [:]
   /// Those without a word that could be looked up.
   private var others: [Int] = []
-  private var finders: [Int: NSRegularExpression] = [:]
+  /// Made when they are first needed. Everything else stays as it is, so several threads can look at once.
+  private let finders = OSAllocatedUnfairLock(initialState: [Int: NSRegularExpression]())
 
   init(_ known: [PrivateKinds.Known]) {
     var seen: Set<String> = []
@@ -537,12 +652,12 @@ private final class KnownWords {
   }
 
   private func finder(for number: Int) -> NSRegularExpression? {
-    if let finder = finders[number] { return finder }
+    if let finder = finders.withLock({ $0[number] }) { return finder }
     let parts = items[number].text.split(whereSeparator: \.isWhitespace)
       .map { NSRegularExpression.escapedPattern(for: String($0)) }
     let finder = PrivateKinds.finder(
       #"(?i)(?<![\p{L}\p{N}])"# + parts.joined(separator: #"\s+"#) + #"(?![\p{L}\p{N}])"#)
-    finders[number] = finder
+    finders.withLock { $0[number] = finder }
     return finder
   }
 

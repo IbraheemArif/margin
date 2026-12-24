@@ -53,6 +53,10 @@ Words you blacked out in one place may still stand in another, because you want 
 
 This is also so for words whose black area was cut off with a part of the page, or lies on a page that isn't in the copy. If you split a document into files, what is blacked out anywhere in it is looked for in every one of them. If one still says it, no file is written before you have decided. A page that is dragged out of the window can't be asked about in the middle of the drag. If it says something that is blacked out anywhere in the document, no file is written, and a message leads you to the last look for it. A page that you deleted from the document has no say in any of this.
 
+To know where else the words you blacked out are written, the app reads the pages of the copy before it is made. A page that nobody could read isn't one without words, so the last look names it.
+
+Several pages are made and read back at once, to save time. That changes nothing about the copy or about what is checked: every page is looked at, and the copy goes out only when all of them were.
+
 It is a second pair of eyes and not a proof. These things it can't notice:
 
 - Something you meant to black out and didn't. It knows what was under a black area only if whoever made the area said so, and in pictures and scans it finds the same words elsewhere only as far as your Mac could read them.

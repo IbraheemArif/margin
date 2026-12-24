@@ -160,8 +160,10 @@ public enum BlackOutMode: String, CaseIterable, Identifiable, Sendable {
   public var id: Self { self }
 }
 
-/// What people often have to hold back, all over a document.
+/// What people often have to hold back, all over a document. First comes what does the most harm in other hands.
 public enum PrivateKind: String, CaseIterable, Sendable {
+  /// What a state knows somebody by: a social security, social insurance or tax number.
+  case tax
   case name, phone, email, address, number, date, amount
 
   /// What nearly always has to be held back. A date or an amount rarely says who somebody is.

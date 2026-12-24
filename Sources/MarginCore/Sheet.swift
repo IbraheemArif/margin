@@ -27,7 +27,7 @@ struct Sheet: Equatable, Sendable {
     let fromFile: CGAffineTransform
   }
 
-  let content: Content
+  private(set) var content: Content
   private let face: Face
   /// Turns made here, on top of what the file says.
   var turn = QuarterTurn.none
@@ -43,6 +43,14 @@ struct Sheet: Equatable, Sendable {
   init(_ picture: PagePicture, size: CGSize) {
     content = .picture(picture)
     face = Face(size: size, crop: nil, fromFile: .identity)
+  }
+
+  /// The same page, drawn from another opening of its file.
+  func drawn(from file: SourceFile) -> Sheet {
+    guard case .file(_, let page) = content else { return self }
+    var sheet = self
+    sheet.content = .file(file, page: page)
+    return sheet
   }
 
   /// Upright, before any turn made here.

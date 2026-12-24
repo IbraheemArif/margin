@@ -107,6 +107,11 @@ public struct Hidden: Sendable {
     return hidden.cleaned(name, orElse: other)
   }
 
+  /// Whether anything is black in a document. Otherwise nothing has to be looked for.
+  public static func isAnything(in packet: Packet) -> Bool {
+    packet.everyPage.contains { !$0.isGone && $0.everyMark.contains(where: \.isBlackout) }
+  }
+
   /// What lies under the black of a document as far as it is known without reading anything, each once.
   public static func texts(in packet: Packet) -> [Text] { Hidden(unsortedIn: packet).texts }
 
@@ -237,15 +242,28 @@ public struct Hidden: Sendable {
   /// Whether there is anything to look for on the pages that leave.
   public var isLookedFor: Bool { !sought.isEmpty }
 
-  /// Looks through a page that is about to leave, for what is printed on it and what was typed.
+  /// What somebody found who looked through one page that is about to leave.
+  public struct Look: Sendable {
+    fileprivate let page: Page.ID
+    fileprivate let places: [LastLook.Place]
+    fileprivate let isRead: Bool
+  }
+
+  /// Looks through a page that is about to leave, for what is printed on it and what was typed. Several can be looked
+  /// through at once. A page counts as looked through once somebody hands over what came of it.
   ///
   /// - Parameter printed: Nil if it couldn't be read.
-  public mutating func look(at page: Page, printed: [FoundWord]?) {
-    guard isLookedFor else { return }
-    for words in page.typed.map(\.words) + [printed ?? []] {
-      add(LastLook.places(of: sought, on: page.id, among: words))
+  public func look(at page: Page, printed: [FoundWord]?) -> Look {
+    let places = (page.typed.map(\.words) + [printed ?? []]).flatMap {
+      LastLook.places(of: sought, on: page.id, among: $0)
     }
-    if printed != nil { lookedThrough.insert(page.id) }
+    return Look(page: page.id, places: places, isRead: printed != nil)
+  }
+
+  public mutating func take(_ look: Look) {
+    guard isLookedFor else { return }
+    add(look.places)
+    if look.isRead { lookedThrough.insert(look.page) }
   }
 
   /// Takes places that somebody found in another way.

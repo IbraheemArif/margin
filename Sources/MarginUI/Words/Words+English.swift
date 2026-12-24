@@ -256,7 +256,11 @@ extension Words {
       working: "Making the copy and reading it back.",
       progress: { progress in
         let page = "page \(progress.page) of \(progress.count)"
-        return progress.isReading ? "Reading \(page) back." : "Making \(page)."
+        return switch progress.step {
+        case .finding: "Checking \(page)."
+        case .making: "Making \(page)."
+        case .reading: "Reading \(page) back."
+        }
       },
       canStill: { aim, left in
         let can =
@@ -367,19 +371,11 @@ extension Words {
       }),
     hiding: Hiding(
       title: "Private details",
-      kinds: {
-        switch $0 {
-        case .name: "Names"
-        case .phone: "Phone"
-        case .email: "Email"
-        case .address: "Addresses"
-        case .number: "Account and ID"
-        case .date: "Dates"
-        case .amount: "Amounts"
-        }
-      },
+      kinds: privateKinds,
+      kindsInShort: { $0 == .tax ? "Social security" : privateKinds($0) },
       kind: {
         switch $0 {
+        case .tax: "Social security or tax number"
         case .name: "Name"
         case .phone: "Phone"
         case .email: "Email"
@@ -741,6 +737,19 @@ extension Words {
       message: "Message",
       problem: "Problem",
       question: "Question"))
+
+  @Sendable private static func privateKinds(_ kind: PrivateKind) -> String {
+    switch kind {
+    case .tax: "Social security and tax"
+    case .name: "Names"
+    case .phone: "Phone"
+    case .email: "Email"
+    case .address: "Addresses"
+    case .number: "Account and ID"
+    case .date: "Dates"
+    case .amount: "Amounts"
+    }
+  }
 
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
   private static func list(_ pages: [Int], of name: String = "page") -> String {

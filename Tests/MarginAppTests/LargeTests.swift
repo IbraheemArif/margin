@@ -65,6 +65,9 @@ extension WindowTests {
       #expect(desk.hand.wait(20) { desk.desk.margin.notes.count == 5_000 })
       let change = clock.measure { desk.desk.handChanged() }
       #expect(change < .milliseconds(150), "\(change)")
+      // Whether a word is a name here, which is asked for all that a copy still says before it can go.
+      let names = clock.measure { for _ in 0..<20 { _ = Telling.words(in: "Grace") } }
+      #expect(names < .milliseconds(100), "\(names)")
       // All of them picked for a new PDF, with the numbers and the name that say which.
       desk.model.beginPicking()
       desk.model.pickAll()
@@ -122,6 +125,63 @@ extension WindowTests {
       desk.model.setFind(FindState(isOpen: true, text: "premises"))
       #expect(desk.hand.wait(20) { if case .found = desk.model.find.result { true } else { false } })
       #expect(desk.model.find.result == .found(current: 1, total: 2_000) && desk.model.find.hasMore)
+    }
+  }
+}
+
+extension WindowTests {
+  @Test("A long copy says how far it is within a second, Cancel ends it at once, and nothing goes on or is written")
+  func cancellingALongCopy() async throws {
+    try await Desk.work(.nothing) { desk in
+      let file = try desk.files.add(StrangeFiles.text(120), named: "Long.pdf")
+      try #require(desk.hand.open(file))
+      let model = desk.model
+      model.add(.blackout(CGRect(x: 66, y: 690, width: 150, height: 40), text: "Part 1"), to: desk.pages[0].id)
+      model.send(aim: .save)
+      let making = model.sending
+      let start = ContinuousClock.now
+      #expect(desk.hand.wait(20) { model.lookProgress != nil })
+      #expect(ContinuousClock.now - start > .milliseconds(290), "a short one never says it")
+      let progress = try #require(model.lookProgress)
+      #expect(progress.count == 120 && (0...1).contains(progress.part))
+      desk.hand.settle(0.2)
+      #expect(desk.hand.frame(of: Words.current.margin.cancel) != nil)
+      desk.hand.press(.escape)
+      #expect(model.sheet == nil && model.lookProgress == nil && model.sending?.isCancelled != false)
+      var isOver = false
+      Task {
+        await making?.value
+        isOver = true
+      }
+      // At most the pages that were begun are finished.
+      #expect(desk.hand.wait(6) { isOver })
+      #expect(model.sheet == nil && model.checked == nil && model.lookProgress == nil && model.message == nil)
+      #expect(!model.outbox.hasFiles && !model.isWriting)
+    }
+  }
+
+  @Test("While Find private reads a long document it counts what it has found, and then the list has it all")
+  func privateDetailsSoFar() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "long-\(UUID().uuidString).pdf")
+      try StrangeFiles.text(400).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      #expect(hand.open(file))
+      let model = hand.model
+      model.beginHiding()
+      #expect(model.hiding?.progress == 0 && model.hiding?.soFar == nil)
+      var parts: [Double] = []
+      var counts: [Int] = []
+      hand.wait(120) {
+        if let part = model.hiding?.progress { parts.append(part) }
+        if let soFar = model.hiding?.soFar { counts.append(soFar[.email] ?? 0) }
+        return model.hiding?.progress == nil
+      }
+      #expect(parts == parts.sorted() && counts == counts.sorted())
+      #expect((counts.first ?? 0) > 0 && (counts.last ?? 0) <= 400)
+      #expect(model.hiding?.soFar == nil && model.hiding?.found.count { $0.kind == .email } == 400)
     }
   }
 }

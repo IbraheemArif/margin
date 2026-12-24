@@ -80,6 +80,8 @@ public final class DocumentModel {
   public internal(set) var aim = LastLook.Aim.send
   /// How far it is, if it takes a while.
   public internal(set) var lookProgress: LookProgress?
+  /// How many rows the last look will have. It is worked out once, when the copy is begun.
+  public internal(set) var lookLines = 6
   /// Over the last look it is asked where finished PDFs go.
   var asksForFolder = false { didSet { if !asksForFolder { asksOnlyForFolder = false } } }
   /// It was asked from the quiet line under the buttons, and the answer doesn't save the copy.

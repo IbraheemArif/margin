@@ -51,6 +51,13 @@ public enum LastLook {
   public static func report(
     on copy: Data, for request: Request, progress: ((Double) -> Void)? = nil
   ) throws -> CopyReport {
+    try report(on: copy, for: request, threads: SeveralPages.threads, progress: progress)
+  }
+
+  /// - Parameter threads: What it says is the same with any number of them.
+  static func report(
+    on copy: Data, for request: Request, threads: Int, progress: ((Double) -> Void)? = nil
+  ) throws -> CopyReport {
     guard let provider = CGDataProvider(data: copy as CFData),
       let drawing = CGPDFDocument(provider), !drawing.isEncrypted,
       let document = PDFDocument(data: copy), !document.isEncrypted
@@ -62,11 +69,11 @@ public enum LastLook {
 
     var report = CopyReport(pages: document.pageCount, bytes: copy.count)
     report.isPictures = Export.isPicturesOnly(request.pages)
-    let (ids, places) = (Set(request.pages.map(\.id)), request.hidden.places(on: request.pages))
+    let (ids, asked) = (Set(request.pages.map(\.id)), LeftPlaces.Asked(request))
     // Black that is cut off, or on a page that isn't in this copy, was meant to hide its words here as well.
     let all = request.hidden.words.map { HeldText($0.text) }.filter { !$0.isEmpty }.map { held in
       let isElsewhere = !request.hidden.isBlack(held.original, on: ids)
-      return (held: held, places: LeftPlaces(held, at: places, in: request, isElsewhere: isElsewhere))
+      return (held: held, places: LeftPlaces(held, in: asked, isElsewhere: isElsewhere))
     }
     let held = all.map(\.held)
     let left = all.filter { !$0.places.isEmpty }
@@ -82,34 +89,23 @@ public enum LastLook {
     // PDFKit doesn't tell about words that are cropped off, but they are in the file all the same.
     // By another name, nobody heeds the crop.
     let uncropped = copy.renaming("/CropBox", to: "/NoLimit")
-    let lookers = (0..<min(4, request.pages.count)).map { _ in
-      Looker(copy, uncropped: uncropped)
-    }
-    for start in stride(from: 0, to: request.pages.count, by: lookers.count) {
-      try Task.checkCancellation()
-      let group = request.pages[start..<min(start + lookers.count, request.pages.count)]
-      let base = report
-      DispatchQueue.concurrentPerform(iterations: group.count) { place in
-        autoreleasepool {
-          lookers[place].look(
-            at: start + place, for: request, held: held, left: left, missed: missed,
-            isPictures: base.isPictures || request.pages[start + place].isPictureInCopy)
-        }
-      }
-      for looker in lookers.prefix(group.count) {
-        pageFindings += looker.findings
-        spelled.append(looker.spelled)
-        report.add(looker.report)
-      }
-      progress?(Double(start + group.count) / Double(request.pages.count))
+    let lookers = (0..<threads).map { _ in Looker(copy, uncropped: uncropped) }
+    let isPictures = report.isPictures
+    try SeveralPages.each(of: request.pages.count, threads: threads) { thread, index, _ in
+      lookers[thread].look(
+        at: index, for: request, held: held, left: left, missed: missed,
+        isPictures: isPictures || request.pages[index].isPictureInCopy)
+    } take: { index, seen in
+      pageFindings += seen.findings
+      spelled.append(seen.spelled)
+      report.add(seen.report)
+      progress?(Double(index + 1) / Double(request.pages.count))
     }
     // Whatever it says in the text of the pages was looked at there. This is for everywhere else.
-    for text in held where text.isDistinct {
-      let known = known(text.original, spelled, in: file)
-      if file.contains(text.original, besides: known) {
-        findings.append(.heldText(text.original, page: nil))
-      }
-    }
+    let distinct = held.filter(\.isDistinct).map(\.original)
+    let contents = distinct.isEmpty ? [] : file.contentsOfPages
+    let said = try file.contained(distinct.map { ($0, known($0, spelled, contents)) }, threads: threads)
+    findings += distinct.indices.filter(said.contains).map { .heldText(distinct[$0], page: nil) }
     findings += pageFindings
     guard findings.isEmpty else {
       throw CopyMismatch(
@@ -125,10 +121,9 @@ public enum LastLook {
 
   /// How often the instructions of each page may say something, by the number of their object.
   private static func known(
-    _ text: String, _ spelled: [[String: Int]], in file: CopyFile
+    _ text: String, _ spelled: [[String: Int]], _ contents: [[Int]]
   ) -> [Int: Int] {
-    guard spelled.contains(where: { $0[text] ?? 0 > 0 }) else { return [:] }
-    let pages = zip(file.contentsOfPages, spelled).compactMap { contents, spelled -> (Int, Int)? in
+    let pages = zip(contents, spelled).compactMap { contents, spelled -> (Int, Int)? in
       guard contents.count == 1, let count = spelled[text], count > 0 else { return nil }
       return (contents[0], count)
     }
@@ -186,41 +181,55 @@ public enum LastLook {
 
 /// Looks at one page after another on a thread of its own.
 private final class Looker: @unchecked Sendable {
-  // Only one thread uses it at a time: `LastLook.report` waits for all of them in between.
-  private let drawing: CGPDFDocument?
-  private let document: PDFDocument?
-  private let uncropped: PDFDocument?
-  private(set) var findings: [CopyMismatch.Finding] = []
-  /// Only about the page it looked at last.
-  private(set) var report = CopyReport(pages: 0, bytes: 0)
-  private(set) var spelled: [String: Int] = [:]
+  /// What it found on one page.
+  struct Seen {
+    var findings: [CopyMismatch.Finding] = []
+    var report = CopyReport(pages: 0, bytes: 0)
+    /// How often it may spell out what was left on it. What isn't there isn't in here.
+    var spelled: [String: Int] = [:]
+  }
+
+  // Only one thread uses it.
+  private let copy: Data
+  private let uncroppedCopy: Data?
+  private var drawing: CGPDFDocument?
+  private var document: PDFDocument?
+  private var uncropped: PDFDocument?
+  private var looks = 0
+  /// PDFKit remembers every page it was asked about, with its text. After so many the copy is opened again, and the
+  /// memory doesn't grow with the pages.
+  private static let mostLooks = 48
 
   /// `uncropped` is the copy without its crops, if it has any.
-  init(_ copy: Data, uncropped bytes: Data?) {
+  init(_ copy: Data, uncropped bytes: Data?) { (self.copy, uncroppedCopy) = (copy, bytes) }
+
+  private func open() {
+    defer { looks += 1 }
+    guard looks % Self.mostLooks == 0 else { return }
     drawing = CGDataProvider(data: copy as CFData).flatMap(CGPDFDocument.init)
     document = PDFDocument(data: copy)
-    uncropped = bytes.map(PDFDocument.init(data:)) ?? document
+    uncropped = uncroppedCopy.map(PDFDocument.init(data:)) ?? document
   }
 
   func look(
     at index: Int, for request: LastLook.Request, held: [HeldText],
     left: [(held: HeldText, places: LeftPlaces)], missed: Set<String>, isPictures: Bool
-  ) {
-    report = CopyReport(pages: 0, bytes: 0)
-    spelled = [:]
+  ) -> Seen {
+    open()
     let page = request.pages[index]
     guard let copied = document?.page(at: index), let uncut = uncropped?.page(at: index),
       let content = drawing?.page(at: index + 1),
       let look = PageLook(
         copied, uncropped: uncut, content, of: page, number: index + 1, isPictures: isPictures,
         isSearchable: request.isSearchable, left: left)
-    else {
-      findings = [.unreadable]
-      return
+    else { return Seen(findings: [.unreadable]) }
+    var seen = Seen(findings: look.findings(held: held, missed: missed))
+    for held in held where held.isDistinct {
+      let count = look.spelled(held)
+      if count > 0 { seen.spelled[held.original] = count }
     }
-    findings = look.findings(held: held, missed: missed)
-    for held in held where held.isDistinct { spelled[held.original] = look.spelled(held) }
-    look.describe(&report, blanks: request.blanks.filter { $0.page == page.id }, held: held)
+    look.describe(&seen.report, blanks: request.blanks.filter { $0.page == page.id }, held: held)
+    return seen
   }
 }
 

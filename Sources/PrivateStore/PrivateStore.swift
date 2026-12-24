@@ -349,7 +349,8 @@ public actor PrivateStore {
         place: session.file.place, contents: session.file.contents, byteCount: session.file.byteCount,
         savedAt: options.now())
       let revision = try records.write(
-        .document, session.id, front: encode(card), body: state, isRepeated: isRepeated, &ledger)
+        .document, session.id, front: encode(card), body: state, isRepeated: isRepeated, &ledger,
+        isWanted: session.isStillOpen)
       session.isKnown = true
       cards[session.id] = Document(
         id: DocumentID(session.id), card: card, revision: revision,
@@ -435,7 +436,7 @@ public actor PrivateStore {
   private func commit(_ place: Records.Reserved, _ session: Session) throws {
     try locked { ledger in
       try check(session, ledger)
-      try records.commit(place, &ledger)
+      try records.commit(place, &ledger, isWanted: session.isStillOpen)
     }
   }
 
@@ -467,7 +468,7 @@ public actor PrivateStore {
   /// Throws if the document was forgotten, here or by another process, since it was opened, or if it is
   /// open somewhere else. Nothing of a document may be written before this.
   private func check(_ session: Session, _ ledger: Ledger) throws {
-    if let ended = session.ended { throw ended }
+    try session.isStillOpen()
     let entry = ledger.entries[session.id]
     if entry == nil && session.isKnown || entry?.state == .forgotten {
       session.end(.forgotten)

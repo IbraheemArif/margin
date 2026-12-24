@@ -28,7 +28,11 @@ public struct PDFKitReader: PageReading {
   }
   public func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
 
-  public func words(on page: Page) async throws -> [PageWord] {
+  public func words(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: true) }
+
+  public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: false) }
+
+  private func words(on page: Page, areStyled: Bool) async throws -> [PageWord] {
     if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
@@ -56,9 +60,11 @@ public struct PDFKitReader: PageReading {
           words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
           starts.append(range.location)
         }
-        var styles = PrintedStyles(lent, read: styled)
-        for (index, start) in starts.enumerated() {
-          words[index].style = styles.style(at: start, height: words[index].area.height)
+        if areStyled {
+          var styles = PrintedStyles(lent, read: styled)
+          for (index, start) in starts.enumerated() {
+            words[index].style = styles.style(at: start, height: words[index].area.height)
+          }
         }
         // There are words, and nobody can say where a single one of them stands.
         return isPlaced ? words : nil

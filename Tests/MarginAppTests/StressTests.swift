@@ -190,6 +190,8 @@ extension WindowTests {
         + "\(Stress.ms(covering.held))")
     Stress.note(name, "a copy of all with it: \(copy(hand, only: nil))")
     Stress.note(name, "a copy of the last 20 pages with it: \(copy(hand, only: part))")
+    let most = Array(pages.suffix(Limits.blackoutPages).map(\.id))
+    Stress.note(name, "a copy of the last \(most.count) pages with it: \(copy(hand, only: most, most: 1_200))")
     model.undo()
     hand.settle(0.2)
     Stress.note(name, "a copy of all without it: \(copy(hand, only: nil))")
@@ -278,7 +280,7 @@ extension WindowTests {
         sending.isDone
           ? String(describing: model.sheet)
           : "still working on page \(progress?.page ?? 0) of \(progress?.count ?? 0)"
-            + (progress?.isReading == true ? ", reading it back," : "")
+            + (progress?.step == .reading ? ", reading it back," : "")
       }
     model.leaveSheet()
     hand.settle(0.2)

@@ -60,6 +60,10 @@ final class Session: Sendable {
 
   var ended: StoreProblem? { box.use { $0.ended } }
 
+  /// Throws why it ended. A save asks before it begins and again when only taking its place is left, because somebody can
+  /// agree to lose the changes while they are being written.
+  func isStillOpen() throws { if let ended { throw ended } }
+
   /// True once the store's list has this document. If it is missing there later, it was forgotten,
   /// unless that list is another one by then.
   var isKnown: Bool {
@@ -197,8 +201,9 @@ final class Session: Sendable {
         return false
       }
       if isOver { end(.closed) }
-      // Why it ended matters more than what the last save ran into.
-      report(.failed(ended ?? problem))
+      // Why it ended matters more than what the last save ran into. Whoever let go of it doesn't wait for this one.
+      let why = ended ?? problem
+      if why != .closed { report(.failed(why)) }
       throw problem
     }
   }

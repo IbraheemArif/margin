@@ -303,7 +303,8 @@ struct MarginPart: View {
             return PrivateList.Place(
               id: index, words: place.text, page: numbers[place.page] ?? 0, isCovered: hiding.isCovered(index))
           })
-      }, covered: hiding.covered.areaCount, progress: hiding.progress, current: hiding.inHand,
+      }, covered: hiding.covered.areaCount, progress: hiding.progress, soFar: hiding.soFar,
+      current: hiding.inHand,
       onKind: { model.toggleHiding($0) }, onPlace: { model.toggleHiding(at: $0) },
       onShow: { model.goToPrivatePlace($0) }, onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
   }

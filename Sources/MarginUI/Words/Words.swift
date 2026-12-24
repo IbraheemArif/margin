@@ -584,6 +584,8 @@ public struct Words: Sendable {
     public var title: String
     /// What was found of a kind, as several.
     public var kinds: @Sendable (PrivateKind) -> String
+    /// The same in the bar, where there is room for a word or two.
+    public var kindsInShort: @Sendable (PrivateKind) -> String
     /// What one of them is called beside its black area.
     public var kind: @Sendable (PrivateKind) -> String
     public var looking: String

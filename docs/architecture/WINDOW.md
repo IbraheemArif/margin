@@ -52,7 +52,7 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 
 A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
 
-`PrivateKinds` finds what people often have to black out. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
+`PrivateKinds` finds what people often have to black out. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `TaxNumbers` knows social security, social insurance and tax numbers: by their form if that can't be anything else, and otherwise by the words before them or by the label beside, over or under their boxes, where each digit may have a box of its own. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
 
 ## The bars
 

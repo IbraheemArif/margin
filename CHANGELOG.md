@@ -2,6 +2,13 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+- **Copies are ready much sooner**, above all those with something blacked out. A long one says how far it is, and *Cancel* stops it at once.
+- **Find private is several times as quick** in long documents, and counts what it has found while it reads on.
+- **Social security, social insurance and tax numbers** have a line of their own in *Find private*, also where each digit has a box to itself. They were listed as phone numbers.
+- If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
+
 ## [0.9.2]
 
 **Blacking out, repaired. Please update, and look again at copies you made before in which something was blacked out.**
