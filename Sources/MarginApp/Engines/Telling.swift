@@ -95,7 +95,17 @@ enum Telling {
     let whole = SaidDate.places(in: cell.map { String($0.raw) }) + wideNames(in: cell)
     var rest = cell
     for index in whole.flatMap(\.range) { rest[index] = CoveredPiece(raw: "", gap: "", kind: .sign) }
-    return whole + addresses(in: rest) + numbers(in: rest, isOnly: isOnly) + names(in: rest, isOnly: isOnly)
+    let streets = streets(in: rest)
+    let names = names(in: rest, isOnly: isOnly, streets: streets)
+    // *48 Ridge Road* is found as a name already, and *Ridge Road* by itself too.
+    let standing = streets.filter { street in
+      !names.contains { $0.range.count > 1 && $0.range.contains(street.number) && street.range.contains($0.range) }
+    }
+    return whole + addresses(in: rest) + numbers(in: rest, isOnly: isOnly) + names
+      + standing.map { street in
+        let ways = street.ways.map { text(of: $0, in: rest) }
+        return (street.range, Hidden.Word(ways[0], ways: [], others: ways))
+      }
   }
 
   // MARK: As it stands
@@ -139,6 +149,57 @@ enum Telling {
     // *(555) 010-4728* is one.
     pieces[index].gap.contains {
       ",;:(".contains($0) || $0.isNewline || $0 == ")" && !pieces[index - 1].gap.hasSuffix("(")
+    }
+  }
+
+  // MARK: Streets
+
+  /// A house number with its street, which is looked for as it stands whatever else was covered with it.
+  ///
+  /// Nobody can say where the street ends and the town begins, *12 High Street Leeds*, so every way that has a number and
+  /// enough of a street counts, the longest first.
+  private typealias Street = (range: Range<Int>, number: Int, ways: [Range<Int>])
+
+  /// *12 High Street* has two words with capitals, and *Hauptstraße 12* one that is no label. Labels are words of a street
+  /// here, but *Room 12* is none, nor is *14 December*.
+  private static func streets(in pieces: [CoveredPiece]) -> [Street] {
+    func isLarge(_ index: Int) -> Bool { pieces[index].word?.isLarge == true }
+    func belongs(_ index: Int) -> Bool {
+      isLarge(index)
+        || pieces[index].word.map { $0.small == "of" || EverydayNames.particles.contains($0.plain) } == true
+    }
+    func isMonth(_ index: Int) -> Bool { !SaidDate.places(in: ["1", String(pieces[index].raw), "2000"]).isEmpty }
+    func isNumber(_ index: Int) -> Bool { pieces.indices.contains(index) && pieces[index].isNumber }
+    return pieces.indices.flatMap { number -> [Street] in
+      guard pieces[number].raw.wholeMatch(of: /\d{1,4}\p{L}?([-\/]\d{1,3}\p{L}?)?/) != nil,
+        !isNumber(number - 1) || isParted(number, in: pieces),
+        !isNumber(number + 1) || isParted(number + 1, in: pieces)
+      else { return [] }
+      var (start, end) = (number, number + 1)
+      // No street has more than eight words, but in a page of capitals each of them would belong to it.
+      while end < min(pieces.count, number + 9), belongs(end), !isParted(end, in: pieces) { end += 1 }
+      while start > max(0, number - 8), belongs(start - 1), !isParted(start, in: pieces),
+        start == number || !pieces[start].isAfterPoint
+      {
+        start -= 1
+      }
+      var streets: [Street] = []
+      // *2. Security Deposit* is a heading.
+      if end > number + 1, pieces[number + 1].gap.allSatisfy(\.isWhitespace), !isMonth(number + 1) {
+        let ways = (number + 1..<end).filter { isLarge($0) && (number + 1...$0).count(where: isLarge) > 1 }
+        if let last = ways.last { streets.append((number..<last + 1, number, ways.reversed().map { number..<$0 + 1 })) }
+      }
+      // *Bahnhofstr. 3*
+      let isBeside =
+        pieces[number].gap.allSatisfy(\.isWhitespace) || number > 0 && pieces[number - 1].raw.hasSuffix("str")
+      if start < number, isBeside, isLarge(number - 1), !isMonth(number - 1) {
+        let ways = (start..<number).filter { first in
+          isLarge(first)
+            && pieces[first..<number].contains { $0.word.map { $0.isLarge && !$0.mayBeLabel && !$0.isJoining } == true }
+        }
+        if let first = ways.first { streets.append((first..<number + 1, number, ways.map { $0..<number + 1 })) }
+      }
+      return streets
     }
   }
 
@@ -198,21 +259,36 @@ enum Telling {
 
   /// Words with capitals that stand together, without labels and what joins the words of a sentence. Small ones are
   /// somebody if no dictionary has them.
-  private static func names(in pieces: [CoveredPiece], isOnly: Bool) -> [Piece] {
+  private static func names(in pieces: [CoveredPiece], isOnly: Bool, streets: [Street]) -> [Piece] {
     // *Linh Do* and *Priya Das* are two words with capitals and nothing else, and the first is somebody.
     let isPair = pieces.count == 2 && pieces[0].word?.isSomebody == true && pieces[1].word?.isLarge == true
-    var runs = runs(in: pieces) { $0.word?.mayBeInName == true || isPair && $0.word?.isJoining == true }
+    // *12 High Street, Leeds* has no *Street Leeds* in it.
+    let ends = Set(streets.map(\.range.upperBound))
+    var runs = runs(in: pieces, partedAt: { ends.contains($0) && isParted($0, in: pieces) }) {
+      $0.word?.mayBeInName == true || isPair && $0.word?.isJoining == true
+    }
+    // Nor has *12 High Street Leeds*: what goes on after a label there is the street.
+    runs = runs.compactMap { run in
+      guard streets.contains(where: { $0.number + 1 < run.lowerBound && $0.range.contains(run.lowerBound) }) else {
+        return run
+      }
+      let first = run.first { pieces[$0].word.map { !$0.mayBeLabel || $0.isGivenName } == true }
+      return first.map { $0..<run.upperBound }
+    }
     // *Maria de la Cruz* is one.
     for index in runs.indices.dropFirst().reversed() {
       let between = pieces[runs[index - 1].upperBound..<runs[index].lowerBound]
-      guard between.allSatisfy({ $0.word.map { EverydayNames.particles.contains($0.plain) } == true }) else { continue }
+      guard !between.isEmpty, between.allSatisfy({ $0.word.map { EverydayNames.particles.contains($0.plain) } == true })
+      else { continue }
       runs[index - 1] = runs[index - 1].lowerBound..<runs.remove(at: index).upperBound
     }
     runs += self.runs(in: pieces) { $0.word.map { $0.isSmallName || isOnly && $0.isNew } == true }
-    return runs.compactMap { name($0, in: pieces, isOnly: isOnly) }
+    return runs.compactMap { name($0, in: pieces, isOnly: isOnly, streets: streets) }
   }
 
-  private static func name(_ run: Range<Int>, in pieces: [CoveredPiece], isOnly: Bool) -> Piece? {
+  private static func name(
+    _ run: Range<Int>, in pieces: [CoveredPiece], isOnly: Bool, streets: [Street]
+  ) -> Piece? {
     let words = pieces[run].compactMap(\.word)
     let before = run.lowerBound > 0 ? pieces[run.lowerBound - 1].word : nil
     // As if nothing else had been covered.
@@ -253,7 +329,10 @@ enum Telling {
     else { return nil }
     var place = run
     // *48 Ridge Road*, *Lindenallee 9*, but not *4 Exemptions*.
-    if isSure || words.count > 1, !words.allSatisfy(\.mayBeLabel), let number = numberBeside(run, in: pieces) {
+    if isSure || words.count > 1, !words.allSatisfy(\.mayBeLabel),
+      let number = streets.map(\.number).first(where: { $0 + 1 == run.lowerBound || $0 == run.upperBound })
+        ?? numberBeside(run, in: pieces)
+    {
       parts.insert(.init(String(pieces[number].raw), .paired), at: number < run.lowerBound ? 0 : parts.count)
       place = min(number, run.lowerBound)..<max(number + 1, run.upperBound)
     }

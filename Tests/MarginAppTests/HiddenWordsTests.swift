@@ -30,6 +30,14 @@ extension HiddenTests {
         "Property: 12 High Street", "lives at 12 High Street now",
         "“12 High Street” is blacked out, but page 2 still says"
       ),
+      (
+        "12 Main Street, Springfield, IL 62704", "Write to 12 Main Street or call",
+        "“12 Main Street” is blacked out, but page 2 still says it."
+      ),
+      (
+        "Calle Mayor 5, 28013 Madrid", "Write to Calle Mayor 5 or call",
+        "“Calle Mayor 5” is blacked out, but page 2 still says it."
+      ),
       ("dismissed for theft", "was dismissed for theft", "“dismissed for theft” is blacked out, but page 2 still says"),
       (
         "Visa 4417 1234 5678 9113 04/28", "from 4417123456789113",

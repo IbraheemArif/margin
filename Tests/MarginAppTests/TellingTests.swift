@@ -207,6 +207,17 @@ struct TellingTests {
     #expect(isTold(covered, page), "\(Telling.words(in: covered))")
   }
 
+  @Test("A town is no part of the name of its street, and a street is one thing with its number")
+  func namesOfStreets() {
+    #expect(Telling.words(in: "12 High Street, Leeds").map(\.text) == ["Leeds", "12 High Street"])
+    #expect(Telling.words(in: "12 High Street Leeds").map(\.text) == ["Leeds", "12 High Street Leeds"])
+    #expect(Telling.words(in: "48 Ridge Road, Ottawa").map(\.text) == ["48 Ridge Road", "Ottawa"])
+    #expect(Telling.words(in: "2210 Bathurst Street").map(\.text).contains("2210 Bathurst Street"))
+    // In a page of capitals not every word is one of the street.
+    let page = Telling.words(in: "12 HIGH STREET " + Array(repeating: "LANE", count: 400).joined(separator: " "))
+    #expect(page.allSatisfy { $0.others.count < 9 } && isTold("12 HIGH STREET LANE LANE", "at 12 High Street"))
+  }
+
   @Test("A number is called with the letters that belong to it, and what is written in two cells isn't one number")
   func namesOfNumbers() {
     #expect(Telling.words(in: "Passport AB 123 456, checked").map(\.text) == ["AB 123 456"])
@@ -396,6 +407,26 @@ struct TellingTests {
     ("Priya Das", ["for Priya Das"], ["Das Amt zahlt die Fahrt."]),
     // An initial or a title without a space.
     ("Signed: N.Ellis", ["Ms Ellis has paid", "Nora Ellis"], ["Signed"]), ("Dr.Ellis", ["Nora Ellis"], ["Dr. Hart"]),
+    // A house number with its street, whatever else is covered with it.
+    (
+      "12 Main Street, Springfield, IL 62704", ["Write to 12 Main Street or call", "IL 62704", "in Springfield"],
+      ["the main street", "Main Street", "112 Main Street"]
+    ),
+    ("12 High Street, Leeds LS1 4AB", ["to 12 High Street in", "LS1 4AB"], ["the high street", "High Street"]),
+    ("12 High Street Leeds LS1 4AB", ["to 12 High Street in", "12 High Street Leeds"], ["High Street"]),
+    ("Address: 12 Main Street, Springfield", ["at 12 Main Street"], ["Address"]),
+    ("lives at 12 Main Street in Springfield", ["at 12 Main Street"], ["Main Street"]),
+    ("Unit 7, 2210 Bathurst Street, Toronto", ["2210 Bathurst Street", "Bathurst Street"], ["Unit 7"]),
+    ("100 Main St, Dayton", ["at 100 Main St."], ["Main St."]),
+    ("Flat 2, 9 Queens Road", ["9 Queens Road"], ["the queens"]),
+    ("Hauptstraße 12, 10115 Berlin", ["wohnt Hauptstraße 12 in"], ["Hauptstraße 120", "an der Hauptstraße"]),
+    ("Kerkstraat 9\n3511 AB Utrecht", ["adres is Kerkstraat 9 in", "Utrecht"], ["9 rooms"]),
+    ("Frau Weber Hauptstraße 12", ["wohnt Hauptstraße 12 in", "Herr Weber"], ["an der Hauptstraße"]),
+    ("Bahnhofstr. 3, 80335 München", ["Bahnhofstr. 3"], ["3 Zimmer"]),
+    ("Calle Mayor 5, 28013 Madrid", ["en Calle Mayor 5"], ["5 personas"]),
+    ("Nora Ellis 12 High Street", ["at 12 High Street", "Ms Ellis"], ["High Street"]),
+    ("Nora Ellis, 14 December", ["Ms Ellis"], ["on 14 December"]), ("Nora Ellis, Room 12", ["Ms Ellis"], ["Room 12"]),
+    ("Nora Ellis\n2. Security Deposit", ["Ms Ellis"], ["2. Security Deposit", "Security Deposit"]),
   ]
 
   @Test("What was covered is told in every way it can be written, and nothing else is", arguments: table.indices)
