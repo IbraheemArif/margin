@@ -47,6 +47,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 | White out, Black out | Covers the word under the pointer, if it is set to words | Covers words, or an area |
 
 - A mark that is selected can be moved by pressing inside it, in every tool. A click there takes what lies there, or lets go. Its dots resize it and lie outside it, so that a small mark can be moved as well.
+- A double click in a text that is being typed selects a word, and a triple click the paragraph. That is so from the click that opened it on: a triple click with Edit text takes the whole line, and what is typed takes its place.
 - What has just been placed is selected, and one drag moves it. After a signature, Sign is put down. What was drawn, written or covered isn't selected, so that the next one can begin anywhere. For the same reason a click on a note about a black area selects it only if nothing is in hand that draws or covers. While the pointer is on the note, a frame shows where the area is.
 - Ticking, signing and making a blank take a click. Whoever slides away before letting go has thought better of it, and a drag that begins there selects words as anywhere else.
 - Several marks that are selected move together and go on lying as they do. Where the first of them reaches the edge of the paper, all of them stop.
