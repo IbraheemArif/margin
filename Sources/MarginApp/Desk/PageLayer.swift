@@ -24,8 +24,12 @@ final class PageLayer {
   let live = StillLayer()
 
   private let painter: PagePainter
-  private var page: Page
+  /// As it was shown last.
+  private(set) var page: Page
   private var markLayers: [Mark.ID: MarkLayer] = [:]
+  /// The page with the marks that are shown, and whether only a part of some is drawn.
+  private var marked: (page: Page, pixels: CGFloat)?
+  private var hasLargeMarks = false
   private var blankLayers: [FormBlank.ID: BlankLayer] = [:]
 
   private var grid: TileGrid?
@@ -278,7 +282,11 @@ final class PageLayer {
 
   /// - Parameter moves: Shows how marks get from where they were to where they are.
   func showMarks(of page: Page, pixels: CGFloat, visible: CGRect, moves: Bool) {
+    let isSame = marked.map { $0.pixels == pixels && page.hasTheSameMarks(as: $0.page) } ?? false
     self.page = page
+    // Asked with every step of scrolling. Only of very large marks does it matter which part can be seen.
+    if isSame, !hasLargeMarks { return }
+    marked = (page, pixels)
     let shown = page.drawn
     let ids = Set(shown.map(\.id))
     for (id, old) in markLayers where !ids.contains(id) {
@@ -289,6 +297,8 @@ final class PageLayer {
     let visible = CGRect(
       x: visible.minX, y: page.size.height - visible.maxY, width: visible.width,
       height: visible.height)
+    let new = shown.filter { markLayers[$0.id] == nil }
+    var made = MarkLayer.layers(of: new, on: page.size, pixels: pixels, visible: visible)[...]
     for (index, mark) in shown.enumerated() {
       if let layer = markLayers[mark.id] {
         layer.show(
@@ -297,13 +307,13 @@ final class PageLayer {
         layer.layer.zPosition = CGFloat(index)
         continue
       }
-      let layer = MarkLayer(mark)
-      layer.show(mark, on: page.size, pixels: pixels, visible: visible)
+      let layer = made.removeFirst()
       layer.layer.zPosition = CGFloat(index)
       marks.addSublayer(layer.layer)
       markLayers[mark.id] = layer
       if moves { Glide.fadeIn(layer.layer) }
     }
+    hasLargeMarks = markLayers.values.contains { !$0.isWhole }
   }
 
   // MARK: Blanks
@@ -320,5 +330,13 @@ final class PageLayer {
       blankLayers[look.blank.id] = layer
       layer.show(look, on: page.size)
     }
+  }
+}
+
+extension Page {
+  /// Whether all that is drawn on it is the same, and on paper of the same size. Nearly always these are the same lists,
+  /// and then nothing in them is compared.
+  fileprivate func hasTheSameMarks(as other: Page) -> Bool {
+    size == other.size && marks == other.marks && number == other.number && watermark == other.watermark
   }
 }
