@@ -11,8 +11,9 @@ extension Hand {
       place = frame(of: name)
       return place != nil
     }
-    // It may still be on its way to where it stays.
-    settle(0.4)
+    // It may still be on its way to where it stays. And macOS counts the clicks only of a real mouse: of these the app
+    // knows no more than the time, and takes a quick one on something else for the second half of a double click.
+    settle(max(0.4, clicked + NSEvent.doubleClickInterval * 1.1 - ProcessInfo.processInfo.systemUptime))
     guard let button = frame(of: name) ?? place else { return false }
     click(CGPoint(x: button.midX, y: button.midY))
     return true

@@ -24,6 +24,8 @@ public final class Hand {
   package private(set) var shared: [(picker: SharePicker, button: CGRect)] = []
   private let unsafeWindow: NSWindow
   private var time = ProcessInfo.processInfo.systemUptime
+  /// When it clicked last.
+  private(set) var clicked: TimeInterval = 0
 
   public convenience init(_ windows: Windows, size: CGSize = Hand.usualSize) {
     self.init(windows.make(), size: size)
@@ -182,6 +184,7 @@ public final class Hand {
       mouse(.leftMouseDown, place, clicks: count, flags: flags)
       mouse(.leftMouseUp, place, clicks: count, flags: flags)
     }
+    clicked = ProcessInfo.processInfo.systemUptime
     settle()
   }
 
