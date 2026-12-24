@@ -5,7 +5,7 @@ import Foundation
 /// The same number can be written with spaces, dashes or neither, and someone who reads a picture
 /// gets capitals and accents wrong. So only letters and digits count, and small differences between
 /// them don't. Of a name each part counts, see `Hidden.Word`.
-struct HeldText {
+struct HeldText: Sendable {
   /// What it is called.
   let original: String
   private let ways: [String]

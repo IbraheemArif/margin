@@ -7,7 +7,7 @@ struct StayingPlace: View {
   let width: CGFloat
   let layout: StayingLayout
   let words: StayingWords
-  let picture: @MainActor (PageItem.ID) -> Image?
+  let picture: @MainActor (PageItem.ID) -> PageImages
   /// Pages in hand would be left out if they were let go of.
   let isOver: Bool
   /// Those that are in the hand or on their way. Their place is kept free.
@@ -44,7 +44,7 @@ struct StayingPlace: View {
       .padding(.top, StayingLayout.edge)
       ForEach(Array(zip(pages, layout.tops)), id: \.0.id) { page, top in
         StayingSheet(
-          page: page, size: size, image: picture(page.id), isAway: away.contains(page.id), isOpened: opened == page.id,
+          page: page, size: size, images: picture(page.id), isAway: away.contains(page.id), isOpened: opened == page.id,
           press: press, onPress: { opened = opened == page.id ? nil : page.id }, onPutBack: { onPutBack(page.id) },
           onDelete: { onDelete(page.id) }
         )
@@ -71,7 +71,7 @@ struct StayingPlace: View {
 private struct StayingSheet: View {
   let page: StayingPage
   let size: PagesSize
-  let image: Image?
+  let images: PageImages
   let isAway: Bool
   let isOpened: Bool
   let press: DoublePress
@@ -85,7 +85,7 @@ private struct StayingSheet: View {
   var body: some View {
     let words = Words.current
     let room = CGSize(width: size.thumb, height: PageShape.height(page.aspect, at: size.thumb))
-    TiltedPage(image: image, aspect: page.aspect, room: room)
+    TiltedPage(images: images, room: room)
       .opacity(isAway ? 0 : 1)
       .focusRing(isFocused, corner: 0, on: .green)
       .contentShape(Rectangle())
@@ -127,15 +127,14 @@ private struct StayingSheet: View {
 struct TiltedPage: View {
   static let tilt = Angle.degrees(-1.6)
 
-  let image: Image?
-  let aspect: CGFloat
+  let images: PageImages
   let room: CGSize
   /// From 0, straight, to 1.
   var progress: Double = 1
   var shadow = CastShadow.staying
 
   var body: some View {
-    PagePicture(image: image, whole: PageShape.whole(aspect, filling: room))
+    ThumbPaper(images: images)
       .frame(width: room.width, height: room.height)
       .casting(shadow)
       .rotationEffect(Self.tilt * progress)
@@ -154,7 +153,7 @@ struct PageFlight: Identifiable, Equatable {
 
 struct FlyingPage: View {
   let flight: PageFlight
-  let image: Image?
+  let images: PageImages
   let width: CGFloat
   let onLanding: () -> Void
 
@@ -164,7 +163,7 @@ struct FlyingPage: View {
   @State private var turns = 0
 
   var body: some View {
-    PageInTheAir(flight: flight, image: image, width: width, progress: progress ?? (flight.goesAway ? 0 : 1))
+    PageInTheAir(flight: flight, images: images, width: width, progress: progress ?? (flight.goesAway ? 0 : 1))
       .allowsHitTesting(false)
       .accessibilityHidden(true)
       .onAppear { go() }
@@ -187,7 +186,7 @@ struct FlyingPage: View {
 /// It is worked out again for every step, because where it goes may move meanwhile.
 private struct PageInTheAir: View, Animatable {
   let flight: PageFlight
-  let image: Image?
+  let images: PageImages
   let width: CGFloat
   var progress: Double
 
@@ -198,7 +197,7 @@ private struct PageInTheAir: View, Animatable {
 
   var body: some View {
     TiltedPage(
-      image: image, aspect: flight.aspect,
+      images: images,
       room: CGSize(width: width, height: PageShape.height(flight.aspect, at: width)), progress: progress,
       shadow: CastShadow.lifted
     )

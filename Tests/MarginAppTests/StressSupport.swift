@@ -9,7 +9,7 @@ import Testing
 /// Large and strange documents, measured. They take minutes and gigabytes, so they only run when
 /// somebody asks for them, and the results go into a table in a folder:
 ///
-///     MARGIN_STRESS=small|full MARGIN_STRESS_DIR=<folder> w6.sh stress "stress"
+///     MARGIN_STRESS=small|full MARGIN_STRESS_DIR=<folder> swift test --filter stress
 ///
 /// `small` makes every document a few dozen pages long, to see that the tests work.
 enum Stress {
@@ -125,7 +125,9 @@ enum Stress {
   /// The frames of gliding through a document, as `desk-check measure` counts them: everything the
   /// main thread does between two pictures on the screen.
   @MainActor
-  static func glide(_ hand: Hand, by distance: CGFloat, frames: Int, until isEnd: () -> Bool = { false }) -> Frames {
+  static func glide(
+    _ hand: Hand, by distance: CGFloat, frames: Int, at place: CGPoint? = nil, until isEnd: () -> Bool = { false }
+  ) -> Frames {
     var times: [Double] = []
     var next = Date()
     var slowest: (time: Double, at: String)?
@@ -138,7 +140,7 @@ enum Stress {
           parts.append(milliseconds(ContinuousClock.now - last))
           last = .now
         }
-        hand.scroll(distance)
+        hand.scroll(distance, at: place)
         lap()
         for _ in 0..<3 { CFRunLoopRunInMode(.defaultMode, 0, true) }
         lap()
@@ -191,25 +193,32 @@ final class MainWatch: @unchecked Sendable {
   private let lock = NSLock()
   private var worst: Double = 0
   private var isOn = true
+  /// Since when it owes an answer.
+  private var asked: ContinuousClock.Instant?
 
   init() {
     Thread.detachNewThread { [self] in
       while lock.withLock({ isOn }) {
-        let sent = ContinuousClock.now
+        lock.withLock { asked = .now }
         let answered = DispatchSemaphore(value: 0)
         DispatchQueue.main.async { answered.signal() }
         answered.wait()
-        let held = Stress.milliseconds(ContinuousClock.now - sent)
-        lock.withLock { worst = max(worst, held) }
+        lock.withLock { answer() }
         usleep(3_000)
       }
     }
   }
 
-  /// The longest wait, in milliseconds.
+  private func answer() {
+    if let asked { worst = max(worst, Stress.milliseconds(ContinuousClock.now - asked)) }
+    asked = nil
+  }
+
+  /// The longest wait, in milliseconds. One that isn't over yet counts as well.
   func stop() -> Double {
     lock.withLock {
       isOn = false
+      answer()
       return worst
     }
   }

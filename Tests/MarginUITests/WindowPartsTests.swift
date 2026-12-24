@@ -59,7 +59,6 @@ struct WindowPartsTests {
 
   @Test("What takes the place of the options fits as well, with everything in it that can be")
   func placeOfTheOptions() throws {
-    let kinds = PrivateKind.allCases.map { HidingBar.Kind($0, count: 24, isOn: true) }
     for window in [Measure.smallestWindow, Measure.openingWindow, CGSize(width: 2505, height: 1303)] {
       let measure = ToolbarMeasure(window: window)
       @MainActor func check(_ name: String, _ view: some View) throws {
@@ -68,8 +67,8 @@ struct WindowPartsTests {
         let place = try #require(found.max { $0.maxX < $1.maxX })
         #expect(found.count == 2 && place.maxX <= window.width - measure.side, "\(name): \(found) in \(window)")
       }
-      try check(
-        "private", HidingBar(kinds: kinds, covered: 168, progress: nil, onKind: { _ in }, onHide: {}, onCancel: {}))
+      #expect(measure.optionScale == 1, "nothing is written smaller because of the widest")
+      for bar in HidingBar.widest { try check("private", bar) }
       try check("crop", CropBar(pages: 240, onCrop: { _ in }, onCancel: {}))
     }
   }

@@ -297,9 +297,12 @@ final class Records {
 
   /// Replaces a record, or makes it. The old one is there until the new one is whole.
   ///
-  /// - Parameter isRepeated: It holds only what was there before. So if that may be an older version, this one may too.
+  /// - Parameters:
+  ///   - isRepeated: It holds only what was there before. So if that may be an older version, this one may too.
+  ///   - isWanted: See `Incoming.finish`. If it throws, the old one stays.
   func write(
-    _ kind: Kind, _ id: UUID, front: Data, body: Data, isRepeated: Bool = false, _ ledger: inout Ledger
+    _ kind: Kind, _ id: UUID, front: Data, body: Data, isRepeated: Bool = false, _ ledger: inout Ledger,
+    isWanted: () throws -> Void = {}
   ) throws -> UInt64 {
     guard front.count <= StoreLimits.frontBytes, body.count <= kind.bodyLimit else { throw StoreProblem.tooLarge }
     try makeWay(kind, id, &ledger)
@@ -317,7 +320,8 @@ final class Records {
       kind, id, revision, ledger, frontCount: front.count, bodyCount: body.count, ticket: entry.next)
     // The list is written next and waits until everything has reached the disk, so here it is enough
     // that the order is kept.
-    try replace(folder.record(id), in: folder.records, header, front: front, body: body, key, sync: .ordered)
+    try replace(
+      folder.record(id), in: folder.records, header, front: front, body: body, key, sync: .ordered, isWanted: isWanted)
     ledger.counter = revision
     entry = entry.saved(header)
     if !isRepeated { entry.mayBeOlder = nil }
@@ -349,13 +353,14 @@ final class Records {
 
   private func replace(
     _ path: String, in parent: String, _ header: Header, front: Data, body: Data, _ key: StoreKey,
-    sync: Descriptor.Sync
+    sync: Descriptor.Sync, isWanted: () throws -> Void = {}
   ) throws {
     do {
       let incoming = try Incoming(in: folder.incoming)
       do {
         try incoming.write(header, front: front, body: body, key: key) { try options.step(header.kind, $0) }
-        try incoming.finish(as: path, in: parent, sync: sync) { try options.step(header.kind, $0) }
+        try incoming.finish(
+          as: path, in: parent, sync: sync, step: { try options.step(header.kind, $0) }, isWanted: isWanted)
       } catch {
         incoming.discard()
         throw error
@@ -423,11 +428,11 @@ final class Records {
     return Reserved(header: header, entry: entry, key: key, incoming: try Incoming(in: folder.incoming))
   }
 
-  func commit(_ reserved: Reserved, _ ledger: inout Ledger) throws {
+  func commit(_ reserved: Reserved, _ ledger: inout Ledger, isWanted: () throws -> Void) throws {
     let id = reserved.header.id
-    try reserved.incoming.finish(as: folder.record(id), in: folder.records, sync: .ordered) {
-      try options.step(.attachment, $0)
-    }
+    try reserved.incoming.finish(
+      as: folder.record(id), in: folder.records, sync: .ordered, step: { try options.step(.attachment, $0) },
+      isWanted: isWanted)
     // Not the entry from the list, which may have been made again while the file was written.
     ledger.entries[id] = reserved.entry.saved(reserved.header)
     try save(&ledger)

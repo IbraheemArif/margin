@@ -37,8 +37,10 @@ public final class Sitting {
   public var windows: Windows { app.windows }
   public var keeper: Keeper { app.engines.keeper }
 
-  public init(at place: StorePlace, size: CGSize = Hand.usualSize) {
-    var engines = Engines.standIns(Keeper(at: place.folder, keys: place.keys, options: place.options))
+  /// - Parameter readsForms: Finds the blanks of any page, as the app does. Otherwise only those of the samples are known.
+  public init(at place: StorePlace, size: CGSize = Hand.usualSize, readsForms: Bool = false) {
+    let keeper = Keeper(at: place.folder, keys: place.keys, options: place.options)
+    var engines = readsForms ? Engines.real(keeper) : .standIns(keeper)
     // Beside the store, as in the app.
     engines.practice = PracticeForm(in: place.folder.deletingLastPathComponent().appending(path: "Practice"))
     app = AppDelegate(engines: engines)
@@ -46,7 +48,6 @@ public final class Sitting {
     windows.onMake = { if let window = $0.window { Hand.putOutOfSight(window, size: size) } }
     app.engines.keeper.start()
     hand = Hand(windows, size: size)
-    let keeper = app.engines.keeper
     var isReady = false
     Task {
       await keeper.isReady()

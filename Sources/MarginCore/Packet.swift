@@ -10,17 +10,12 @@ import Foundation
 /// It is a plain value: keep the one you change on the main thread, and hand a copy of it, or of
 /// its pages, to whatever draws or exports in the background.
 public struct Packet: Sendable {
-  /// The pages that will be sent.
-  public private(set) var pages: [Page]
-  /// Those and the ones that were taken out. A page that was taken out keeps its place among its
-  /// neighbours, so it goes back where it was however the others were moved meanwhile.
-  private(set) var everyPage: [Page] { didSet { relabel() } }
+  private var list: PageList
   /// The page numbers and the watermark. Each page that is sent has its own from these, whatever is done to the pages.
-  public internal(set) var labels = PageLabels() { didSet { if labels != oldValue { relabel() } } }
+  public internal(set) var labels = PageLabels() { didSet { if labels != oldValue { list.gather(shownLabels) } } }
   /// Shown in the place of `labels` while somebody chooses how they look. It is no step of undo and isn't kept, and
   /// whoever makes a copy takes it away first.
-  public var trial: PageLabels? { didSet { if trial != oldValue { relabel() } } }
-  private var madeLabels: [Page.ID: PageLabels.Made] = [:]
+  public var trial: PageLabels? { didSet { if trial != oldValue { list.gather(shownLabels) } } }
   /// Every file that has been opened or added, including ones whose pages were taken out since.
   public private(set) var sources: [SourceFile]
   /// Other files that are never written to: the photos among the pages, and what was added before the
@@ -28,21 +23,25 @@ public struct Packet: Sendable {
   private(set) var protected: [Original] = []
   var history = History()
 
+  /// The pages that will be sent.
+  public var pages: [Page] { list.sent }
+  /// Those and the ones that were taken out. A page that was taken out keeps its place among its
+  /// neighbours, so it goes back where it was however the others were moved meanwhile.
+  var everyPage: [Page] { list.every }
+
   /// The pages of the document in their order, also the ones that were taken out of what is sent. Those that were deleted
   /// aren't among them.
   public var pagesInOrder: [Page] {
-    let all = everyPage.filter { !$0.isGone }
-    guard !shownLabels.isEmpty else { return all }
-    // Those that are sent with their numbers and watermark.
-    let sent = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
-    return all.map { sent[$0.id] ?? $0 }
+    // Those that are sent have their numbers and watermark. Nearly always they are all there are.
+    heldPageCount == 0 ? pages : list.every.filter { !$0.isGone }.map { page($0.id) ?? $0 }
   }
+  /// How many those are, and how many of them were taken out.
+  public var pageCount: Int { list.count }
+  public var heldPageCount: Int { list.heldCount }
+  /// The ones that were taken out.
+  public var heldPages: [Page] { list.heldCount == 0 ? [] : list.every.filter { $0.isHeld && !$0.isGone } }
 
-  public init(_ source: SourceFile) {
-    everyPage = source.pages
-    pages = everyPage
-    sources = [source]
-  }
+  public init(_ source: SourceFile) { self.init(everyPage: source.pages, sources: [source]) }
 
   /// Photos or scans that are to be the pages, such as a form someone photographed.
   public init(_ pictures: [PagePicture]) throws {
@@ -70,46 +69,48 @@ public struct Packet: Sendable {
       || protected.contains { $0.isSameFile(as: file) }
   }
 
-  init(everyPage: [Page], sources: [SourceFile]) {
-    self.everyPage = everyPage
-    pages = everyPage.filter(\.isSent)
+  init(everyPage: [Page], sources: [SourceFile], labels: PageLabels = PageLabels()) {
+    list = PageList(everyPage, labels: labels)
     self.sources = sources
+    self.labels = labels
   }
 
   /// The labels that are seen: those that are tried, or else those that are there.
   public var shownLabels: PageLabels { trial ?? labels }
 
-  /// Gives each page that is sent its number and watermark. Called by itself, except in an initialiser.
-  mutating func relabel() {
-    var sent = everyPage.filter(\.isSent)
-    let shown = shownLabels
-    guard !shown.isEmpty else {
-      madeLabels = [:]
-      return pages = sent
-    }
-    let all = everyPage.filter { !$0.isGone }
-    let labelled = shown.onPages(sent, among: all, made: &madeLabels)
-    for index in sent.indices {
-      let here = labelled[sent[index].id]
-      (sent[index].number, sent[index].watermark) = (here?.number, here?.watermark)
-    }
-    pages = sent
-  }
+  /// Which pages are different since this was asked last. A copy of the packet goes on from there by itself.
+  public mutating func takeChanges() -> PageChanges { list.takeChanges() }
+  var looks: Int { list.looks }
+  /// All of them, for whoever hasn't seen any of it.
+  public var everything: PageChanges { PageChanges(pages: Set(list.every.map(\.id)), isOtherOrder: true) }
 
   /// Puts page numbers or a watermark on the pages, changes them, or takes them away, in one step of undo.
   public mutating func setLabels(_ new: PageLabels, named name: String, during gesture: Gesture? = nil) {
     guard new != labels, new.isUsable else { return }
     perform(name, on: nil, [.labels(new)], during: gesture)
   }
-  public func index(of id: Page.ID) -> Int? { pages.firstIndex { $0.id == id } }
+
+  // None of these goes through the pages, because the window asks them for every blank, mark and note.
+
+  /// The place of a page among those that will be sent.
+  public func index(of id: Page.ID) -> Int? { list.index(of: id) }
+
+  /// A page that will be sent.
+  public func page(_ id: Page.ID) -> Page? { list.index(of: id).map { list.sent[$0] } }
+
+  /// The place of a page among all of them, also those that were taken out or deleted.
+  public func place(of id: Page.ID) -> Int? { list.place(of: id) }
+
+  /// The place of the page that a mark is on, also if nobody can see it there. Nil if that page isn't sent.
+  public func index(ofPageWith mark: Mark.ID) -> Int? { list.home(of: mark).flatMap { index(of: $0) } }
 
   /// The page a mark is on, if that page will be sent. Nil for one that is cut off.
-  public func page(with mark: Mark.ID) -> Page? { pages.first { $0[mark] != nil } }
-
-  /// Whether a mark is on a page that will be sent, also where that was cut off.
-  public func keeps(_ mark: Mark.ID) -> Bool {
-    pages.contains { page in page[mark] != nil || page.cutOff.contains { $0.id == mark } }
+  public func page(with mark: Mark.ID) -> Page? {
+    list.home(of: mark).flatMap { page($0) }.flatMap { $0[mark] == nil ? nil : $0 }
   }
+
+  /// Whether a mark is on a page of the document, also on one that was taken out, or where a page was cut off.
+  public func keeps(_ mark: Mark.ID) -> Bool { list.home(of: mark).flatMap { list[$0] }?.isGone == false }
 }
 
 // MARK: - Pages
@@ -152,8 +153,8 @@ extension Packet {
   private mutating func insert(
     _ new: [Page], at index: Int, named name: String, during gesture: Gesture?
   ) throws {
-    guard everyPage.count + new.count <= Limits.pages else { throw Problem.tooManyPages }
-    let place = place(for: index, among: pages)
+    guard list.every.count + new.count <= Limits.pages else { throw Problem.tooManyPages }
+    let place = place(for: index)
     perform(
       name, on: new.count == 1 ? new[0].id : nil,
       [
@@ -186,7 +187,7 @@ extension Packet {
 
   /// Turns pages clockwise by quarter turns, with everything on them.
   public mutating func turn(_ ids: [Page.ID], by turn: QuarterTurn = QuarterTurn(1)) {
-    let edits = pages.filter { ids.contains($0.id) }.map { page in
+    let edits = pages.filter(Set(ids).contains).map { page in
       var sheet = page.sheet
       sheet.turn = sheet.turn + turn
       var original = page.original
@@ -209,11 +210,11 @@ extension Packet {
     _ id: Page.ID, with picture: PagePicture, size: CGSize,
     movingMarksBy move: ((CGPoint) -> CGPoint)? = nil, during gesture: Gesture? = nil
   ) throws {
-    guard let index = index(of: id) else { return }
+    guard let page = page(id) else { return }
     guard Sheet.isUsable(size) else { throw Problem.pictureTooLarge }
     try show(
-      Sheet(picture, size: size), on: pages[index],
-      original: pages[index].original ?? pages[index].sheet, named: "Straighten Page", move, during: gesture)
+      Sheet(picture, size: size), on: page, original: page.original ?? page.sheet, named: "Straighten Page", move,
+      during: gesture)
   }
 
   /// Keeps a part of each page and cuts off the rest. Marks move with the page. Those on what is cut off go out of
@@ -239,7 +240,7 @@ extension Packet {
 
   /// Shows all of a page again that was cropped, with the marks where they belong on it.
   public mutating func uncrop(_ ids: [Page.ID]) {
-    let edits = pages.filter { ids.contains($0.id) && $0.isTrimmed }.map { page -> History.Edit in
+    let edits = pages.filter(Set(ids).contains).filter(\.isTrimmed).map { page -> History.Edit in
       var sheet = page.sheet
       sheet.trim = nil
       let corner = CGPoint.zero.applying(page.sheet.fromFile.inverted()).applying(sheet.fromFile)
@@ -253,8 +254,8 @@ extension Packet {
   public mutating func restoreOriginal(
     of id: Page.ID, movingMarksBy move: ((CGPoint) -> CGPoint)? = nil
   ) throws {
-    guard let index = index(of: id), let original = pages[index].original else { return }
-    try show(original, on: pages[index], original: nil, named: "Use Original Page", move)
+    guard let page = page(id), let original = page.original else { return }
+    try show(original, on: page, original: nil, named: "Use Original Page", move)
   }
 
   private mutating func show(
@@ -277,12 +278,11 @@ extension Packet {
   }
 
   /// Where a page has to go in `everyPage` to become number `index` of the ones that are sent.
-  private func place(for index: Int, among seen: [Page]) -> Int {
-    if seen.indices.contains(index) {
-      return everyPage.firstIndex { $0.id == seen[index].id } ?? everyPage.count
-    }
-    guard index > 0, let last = seen.last else { return 0 }
-    return (everyPage.firstIndex { $0.id == last.id } ?? everyPage.count - 1) + 1
+  private func place(for index: Int) -> Int {
+    let (sent, end) = (list.sent, list.every.count)
+    if sent.indices.contains(index) { return list.place(of: sent[index].id) ?? end }
+    guard index > 0, let last = sent.last else { return 0 }
+    return (list.place(of: last.id) ?? end - 1) + 1
   }
 }
 
@@ -321,11 +321,17 @@ extension Packet {
     return items
   }
 
+  /// What of that is on a page, or the page itself.
+  public func heldBack(on id: Page.ID) -> [HeldItem.ID] {
+    guard let page = list[id], !page.isGone else { return [] }
+    return page.isHeld ? [page.id] : page.marks.filter(\.isBlackout).map(\.id)
+  }
+
   public mutating func takeOut(_ id: Page.ID) throws { try takeOut([id]) }
 
   /// Takes pages out of what is sent. They stay in `heldBack`, with their marks.
   public mutating func takeOut(_ ids: [Page.ID]) throws {
-    let chosen = pages.map(\.id).filter(ids.contains)
+    let chosen = pages.filter(Set(ids).contains).map(\.id)
     guard !chosen.isEmpty else { return }
     guard chosen.count < pages.count else { throw Problem.lastPage }
     perform(
@@ -336,19 +342,19 @@ extension Packet {
   /// Deletes pages for good, also some that were held back. Only undo brings them back. The file they came from still
   /// has them, because it is never changed.
   public mutating func delete(pages ids: [Page.ID], during gesture: Gesture? = nil) throws {
-    let chosen = everyPage.filter { ids.contains($0.id) && !$0.isGone }.map(\.id)
+    let chosen = everyPage.filter(Set(ids).contains).filter { !$0.isGone }
     guard !chosen.isEmpty else { return }
-    guard pages.contains(where: { !chosen.contains($0.id) }) else { throw Problem.lastPage }
+    guard chosen.count(where: \.isSent) < pages.count else { throw Problem.lastPage }
     perform(
-      chosen.count == 1 ? "Delete Page" : "Delete Pages", on: chosen.count == 1 ? chosen[0] : nil,
-      [.gone(chosen, true)], during: gesture)
+      chosen.count == 1 ? "Delete Page" : "Delete Pages", on: chosen.count == 1 ? chosen[0].id : nil,
+      [.gone(chosen.map(\.id), true)], during: gesture)
   }
 
   /// Puts back a page between others than the ones it was taken from.
   ///
   /// - Parameter gap: How many of the pages that are sent lie before it then.
   public mutating func putBack(_ id: Page.ID, at gap: Int) {
-    guard let page = everyPage.first(where: { $0.id == id }), page.isHeld, !page.isGone,
+    guard let page = list[id], page.isHeld, !page.isGone,
       (0...pages.count).contains(gap)
     else { return }
     let before = everyPage.map(\.id)
@@ -364,7 +370,7 @@ extension Packet {
   /// Puts back a page or uncovers an area, whichever has this identity. A page comes back where it
   /// was among its neighbours, with everything that was on it.
   public mutating func putBack(_ id: HeldItem.ID) {
-    if let page = everyPage.first(where: { $0.id == id }) {
+    if let page = list[id] {
       guard page.isHeld, !page.isGone else { return }
       perform("Put Back Page", on: id, [.held([id], false)])
     } else if let page = page(with: id), let mark = page[id], mark.isBlackout {
@@ -412,20 +418,17 @@ extension Packet {
     return joined
   }
 
-  /// Whether a page shows one of the pages of `original`, however it was turned, cropped or straightened since.
-  private func isFrom(_ original: Packet, _ page: Page) -> Bool {
-    original.everyPage.contains { $0.shows(sameAs: page) }
-  }
-
   /// What would go with `revert(to:)`.
   public func departures(from original: Packet) -> Departures {
     var departures = Departures()
     departures.made = WorkTally(savedWork)
+    // Their own are those that show one of the pages of `original`, however they were turned, cropped or straightened since.
+    let roots = Set(original.everyPage.map(\.root))
     let now = pagesInOrder
     let names = Dictionary(
       originals.compactMap { file in file.picture.map { ($0, file.url.lastPathComponent) } },
       uniquingKeysWith: { first, _ in first })
-    for page in now where !isFrom(original, page) {
+    for page in now where !roots.contains(page.root) {
       let name: String? =
         switch (page.original ?? page.sheet).content {
         case .file(let file, _): file.isBlank ? nil : file.url.lastPathComponent
@@ -437,7 +440,7 @@ extension Packet {
         departures.added.append((name, 1))
       }
     }
-    let own = now.filter { isFrom(original, $0) }
+    let own = now.filter { roots.contains($0.root) }
     departures.isRearranged = own.map(\.look) != original.pagesInOrder.map(\.look)
     departures.labels = labels
     return departures
@@ -467,7 +470,7 @@ extension Packet {
       .insert(fresh.enumerated().map { History.Placed(page: $0.element, index: $0.offset) }),
     ]
     if !labels.isEmpty { edits.append(.labels(PageLabels())) }
-    let reverse = edits.map { apply($0) }
+    let reverse = apply(edits)
     history.record(
       Change(name: "Revert to Original", page: nil, area: nil, aside: aside), reverse, during: nil,
       startingFrom: nil
@@ -483,14 +486,22 @@ extension Page {
     return sheet
   }
 
-  /// Whether both show the same page of the same file, or the same picture, before anything was done to them.
-  fileprivate func shows(sameAs other: Page) -> Bool {
-    switch ((original ?? sheet).content, (other.original ?? other.sheet).content) {
-    case (.file(let file, let page), .file(let otherFile, let otherPage)): file === otherFile && page == otherPage
-    case (.picture(let picture), .picture(let otherPicture)): picture.digest == otherPicture.digest
-    default: false
+  /// The page of a file or the picture that it showed then.
+  fileprivate enum Root: Hashable {
+    case file(ObjectIdentifier, page: Int)
+    case picture(ContentDigest)
+  }
+
+  fileprivate var root: Root {
+    switch (original ?? sheet).content {
+    case .file(let file, let page): .file(ObjectIdentifier(file), page: page)
+    case .picture(let picture): .picture(picture.digest)
     }
   }
+}
+
+extension Set<Page.ID> {
+  fileprivate func contains(_ page: Page) -> Bool { contains(page.id) }
 }
 
 // MARK: - Marks
@@ -563,8 +574,7 @@ extension Packet {
 
   /// A mark, the page it is on and the one it goes to.
   private func find(_ id: Mark.ID, goingTo target: Page.ID?) throws -> (Mark, Page, Page) {
-    guard let page = page(with: id), let mark = page[id],
-      let target = target.map({ id in pages.first { $0.id == id } }) ?? page
+    guard let page = page(with: id), let mark = page[id], let target = target.map({ self.page($0) }) ?? page
     else { throw Problem.unusableMark }
     return (mark, page, target)
   }
@@ -647,15 +657,13 @@ extension Packet {
   /// Deletes marks, all on pages that will be sent. Uncovering a black area is `putBack`, and this
   /// does the same.
   public mutating func delete(marks ids: [Mark.ID], during gesture: Gesture? = nil) {
-    var edits: [History.Edit] = []
-    var found: [(page: Page.ID, mark: Mark)] = []
-    for page in pages {
-      for mark in page.marks where ids.contains(mark.id) {
-        found.append((page.id, mark))
-        edits.append(.mark(mark.id, on: page.id, nil, index: 0))
-      }
+    let ids = Set(ids)
+    let places = Set(ids.compactMap { list.home(of: $0).flatMap { index(of: $0) } }).sorted()
+    let found = places.flatMap { place in
+      pages[place].marks.filter { ids.contains($0.id) }.map { (page: pages[place].id, mark: $0) }
     }
     guard let first = found.first else { return }
+    let edits = found.map { History.Edit.mark($0.mark.id, on: $0.page, nil, index: 0) }
     let verb = first.mark.answer == nil ? "Delete " : "Clear "
     perform(
       found.count == 1 ? verb + first.mark.menuName.noun : "Delete",
@@ -690,7 +698,10 @@ extension Packet {
     _ mark: Mark, on id: Page.ID, from before: Page.ID? = nil, named name: String,
     during gesture: Gesture?, startingFrom start: Mark? = nil
   ) throws {
-    guard let page = pages.first(where: { $0.id == id }) else { throw Problem.unusableMark }
+    // A mark is on one page only, whatever became of that. Work that says something else couldn't be brought back.
+    guard let page = page(id), list.home(of: mark.id).map({ $0 == id || $0 == before }) ?? true else {
+      throw Problem.unusableMark
+    }
     var mark = mark
     if var blackout = mark.cover {
       let edges = [blackout.area.minX, blackout.area.minY, blackout.area.maxX, blackout.area.maxY]
@@ -759,28 +770,24 @@ extension Mark {
 
 extension Packet {
   /// Those with black that says nothing yet, in their order, also if they are left out.
-  public var pagesWithBlind: [Page] { everyPage.filter { !$0.isGone && $0.hasBlind } }
+  public var pagesWithBlind: [Page] { list.pagesWithBlind }
 
   /// Writes down what is printed under black that says nothing yet. Nobody has done anything to the document with that: it
   /// is no step for undo, and what was undone can still be done again.
   ///
   /// - Parameter texts: Empty where nothing is printed, so that nobody has to look there again.
   public mutating func learn(_ texts: [Mark.ID: String]) {
-    guard !texts.isEmpty else { return }
-    var all = everyPage
-    for place in all.indices where all[place].everyMark.contains(where: { texts[$0.id] != nil }) {
-      all[place].everyMark = all[place].everyMark.map { mark in
-        // One with more words than can be kept is read for each copy.
-        guard var cover = mark.blackout, cover.text == nil, let text = texts[mark.id],
-          text.utf8.count <= Limits.coveredTextLength
-        else { return mark }
-        cover.text = text
-        var mark = mark
-        mark.kind = .blackout(cover)
+    list.learn(texts) { mark, text in
+      // One with more words than can be kept is read for each copy.
+      guard var cover = mark.blackout, cover.text == nil, text.utf8.count <= Limits.coveredTextLength else {
         return mark
       }
+      cover.text = text
+      var mark = mark
+      mark.kind = .blackout(cover)
+      return mark
     }
-    everyPage = all
+    list.settle(shownLabels)
   }
 
   /// The same with what was read to find out what is hidden, which can be on a part that was cropped off.
@@ -794,69 +801,65 @@ extension Packet {
     _ name: String, on page: Page.ID?, at area: CGRect? = nil, _ edits: [History.Edit],
     during gesture: Gesture? = nil, startingFrom start: Mark? = nil
   ) {
-    let reverse = edits.map { apply($0) }
+    let reverse = apply(edits)
     history.record(
       Change(name: name, page: page, area: area), reverse, during: gesture, startingFrom: start
     ) { id, page in
-      everyPage.first { $0.id == page }?.everyMark.first { $0.id == id }
+      list[page]?.everyMark.first { $0.id == id }
     }
   }
 
-  /// Carries out one edit and returns the one that takes it back.
-  mutating func apply(_ edit: History.Edit) -> History.Edit {
-    switch edit {
-    case .mark(let id, let page, let mark, let index):
-      guard let place = everyPage.firstIndex(where: { $0.id == page }) else { return edit }
-      let marks = everyPage[place].everyMark
-      let existing = marks.firstIndex { $0.id == id }
-      switch (existing, mark) {
-      case (let existing?, let mark?): everyPage[place].everyMark[existing] = mark
-      case (let existing?, nil): everyPage[place].everyMark.remove(at: existing)
-      case (nil, let mark?): everyPage[place].everyMark.insert(mark, at: min(index, marks.count))
-      case (nil, nil): break
+  /// Carries out some edits one after another and returns the ones that take them back, each for its own.
+  mutating func apply(_ edits: some Sequence<History.Edit>) -> [History.Edit] {
+    var reverse: [History.Edit] = []
+    // Those about the marks of one page are done together.
+    var (page, turns): (Page.ID?, [PageList.Turn]) = (nil, [])
+    func turnBack(_ list: inout PageList) {
+      guard let id = page else { return }
+      reverse += (list.change(turns, on: id) ?? turns).map { .mark($0.id, on: id, $0.mark, index: $0.index) }
+      (page, turns) = (nil, [])
+    }
+    for edit in edits {
+      if case .mark(let id, let place, let mark, let index) = edit {
+        if place != page { turnBack(&list) }
+        page = place
+        turns.append(PageList.Turn(id: id, mark: mark, index: index))
+      } else {
+        turnBack(&list)
+        reverse.append(apply(edit))
       }
-      return .mark(id, on: page, existing.map { marks[$0] }, index: existing ?? index)
+    }
+    turnBack(&list)
+    list.settle(shownLabels)
+    return reverse
+  }
+
+  private mutating func apply(_ edit: History.Edit) -> History.Edit {
+    switch edit {
+    // Done by the page, above.
+    case .mark: return edit
 
     case .sheet(let id, let sheet, let original, let marks):
-      guard let place = everyPage.firstIndex(where: { $0.id == id }) else { return edit }
-      let before = everyPage[place]
-      var page = before
-      (page.sheet, page.original) = (sheet, original)
-      page.everyMark = marks
-      everyPage[place] = page
+      guard let before = list.change(id, to: sheet, original: original, marks: marks) else { return edit }
       return .sheet(id, before.sheet, original: before.original, marks: before.everyMark)
 
     case .order(let ids):
-      let before = everyPage.map(\.id)
-      let byID = Dictionary(uniqueKeysWithValues: everyPage.map { ($0.id, $0) })
-      let ordered = ids.compactMap { byID[$0] }
-      guard ordered.count == everyPage.count else { return edit }
-      everyPage = ordered
-      return .order(before)
+      let before = list.every.map(\.id)
+      return list.arrange(ids) ? .order(before) : edit
 
     case .held(let ids, let isHeld):
-      var all = everyPage
-      for index in all.indices where ids.contains(all[index].id) { all[index].isHeld = isHeld }
-      everyPage = all
+      list.change(ids) { $0.isHeld = isHeld }
       return .held(ids, !isHeld)
 
     case .gone(let ids, let isGone):
-      var all = everyPage
-      for index in all.indices where ids.contains(all[index].id) { all[index].isGone = isGone }
-      everyPage = all
+      list.change(ids) { $0.isGone = isGone }
       return .gone(ids, !isGone)
 
     case .insert(let placed):
-      var all = everyPage
-      for item in placed { all.insert(item.page, at: min(item.index, all.count)) }
-      everyPage = all
+      list.insert(placed)
       return .remove(placed.map(\.page.id))
 
-    case .remove(let ids):
-      let gone = everyPage.enumerated().filter { ids.contains($0.element.id) }
-        .map { History.Placed(page: $0.element, index: $0.offset) }
-      everyPage = everyPage.filter { !ids.contains($0.id) }
-      return .insert(gone)
+    case .remove(let ids): return .insert(list.remove(ids))
 
     case .labels(let new):
       let before = labels

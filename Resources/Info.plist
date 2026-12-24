@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- The app's name, for people. Nothing else in the project spells it out. -->
+	<!-- The app's name, for people. The menus, the help and the disk image take it from here. -->
 	<key>CFBundleDisplayName</key>
 	<string>margin.</string>
 	<key>CFBundleName</key>

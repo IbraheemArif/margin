@@ -11,45 +11,55 @@ extension DeskController {
     model.followMargin(hasRoom: !layout.marginStands || closeUp != nil)
     // Nobody sees it then, and it is made again at the end.
     guard closeUp?.isReturning != false || layout.marginStands else { return }
-    var targets: [MarginNote.ID: NoteTarget] = [:]
-    let notes = model.noteFacts.map { fact -> MarginNote in
-      let id = fact.target.id
-      targets[id] = fact.target
-      var anchor = CGFloat.zero
-      var place: String?
-      switch fact.beside {
-      case .area(let area, let page):
-        if let index = layout.index(of: page) {
-          anchor = layout.sheets[index].onDesk(CGPoint(x: 0, y: area.midY)).y
-          place = Words.current.pages.page(index + 1).lowercased()
-        }
-      }
-      let kind: MarginNote.Kind =
-        switch fact.target {
-        case .mark, .chosenWords, .comment, .crooked: fact.own ?? .waiting
-        case .blank:
-          fact.suggestion.map { value in
-            fact.progress.map { .proposal(value, $0) }
-              ?? (fact.isToday ? .today(TodaysDate.spoken()) : .suggestion(value))
-          } ?? (fact.isSavable ? .savable : .waiting)
-        case .held: .heldDetail
-        }
-      return MarginNote(
-        id: id, kind: kind, title: fact.title, detail: fact.detail,
-        anchor: anchor - layout.paperTop, place: place, others: fact.others)
-    }
-    margin.targets = targets
-    if let pointed = model.pointedNote, targets[pointed.id] == nil { model.pointedNote = nil }
-    if margin.notes != notes { margin.notes = notes }
+    showNotes(model.notes)
+    if let pointed = model.pointedNote, margin.targets[pointed.id] == nil { model.pointedNote = nil }
     let active = model.activeBlank.map { NoteTarget.blank($0).id }
     if margin.active != active { margin.active = active }
-    let chosen = Set(model.chosenNotes.map { NoteTarget.blank($0).id }).intersection(targets.keys)
+    let chosen = Set(model.chosenNotes.map { NoteTarget.blank($0).id }.filter { margin.targets[$0] != nil })
     if margin.chosen != chosen { margin.chosen = chosen }
     updateHead()
+  }
+
+  /// Nearly always they are the same, and the pages lie where they did.
+  private func showNotes(_ pages: [PageNotes]) {
+    if let levelNotes, levelNotes.layout == layoutChange, levelNotes.notes.elementsEqual(pages, by: ===) { return }
+    levelNotes = (pages, layoutChange)
+    var notes: [MarginNote] = []
+    notes.reserveCapacity(pages.reduce(0) { $0 + $1.facts.count })
+    for page in pages {
+      let sheet = layout.index(of: page.page).map { (layout.sheets[$0], Words.current.pages.page($0 + 1).lowercased()) }
+      for (fact, note) in zip(page.facts, page.shown) {
+        var note = note
+        if let (sheet, place) = sheet {
+          note.anchor = sheet.onDesk(CGPoint(x: 0, y: fact.beside.area.midY)).y
+          note.place = place
+        }
+        note.anchor -= layout.paperTop
+        notes.append(note)
+      }
+    }
+    margin.pages = pages
+    if margin.notes != notes { margin.notes = notes }
   }
 
   func updateHead() {
     let head = model.head
     if margin.head != head { margin.head = head }
+  }
+}
+
+extension NoteFact {
+  /// How it looks in the margin, wherever that is.
+  var note: MarginNote {
+    let kind: MarginNote.Kind =
+      switch target {
+      case .mark, .chosenWords, .comment, .crooked: own ?? .waiting
+      case .blank:
+        suggestion.map { value in
+          progress.map { .proposal(value, $0) } ?? (isToday ? .today(TodaysDate.spoken()) : .suggestion(value))
+        } ?? (isSavable ? .savable : .waiting)
+      case .held: .heldDetail
+      }
+    return MarginNote(id: target.id, kind: kind, title: title, detail: detail, anchor: 0, others: others)
   }
 }

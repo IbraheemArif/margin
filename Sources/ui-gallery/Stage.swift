@@ -36,7 +36,8 @@ struct Stage: View {
     _ pages: [PageItem], staying: [StayingPage], current: String?, selection: Set<String>, notes: Image?
   ) -> PageStrip<EmptyView> {
     PageStrip(
-      pages: pages, staying: staying, current: current, selection: .constant(selection), picture: { _ in notes },
+      pages: pages, staying: staying, current: current, selection: .constant(selection),
+      picture: { _ in PageImages(sharp: notes) },
       onGo: { _ in }, onMove: { _, _ in },
       actions: PageActions(onTurn: { _ in }, onHoldBack: { _ in false }, onDelete: { _ in }, onPutBack: { _, _ in }),
       onAddBlank: {}

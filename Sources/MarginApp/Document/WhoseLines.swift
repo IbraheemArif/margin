@@ -6,32 +6,61 @@ import MarginUI
 // What it means for the document whose line is whose: what is signed all at once, what is left to do, and what is said.
 
 extension DocumentModel {
-  /// See `Signers`. It is worked out when somebody asks for the first time after a page or a blank has changed.
-  var signers: Signers {
-    // Whoever shows it has to hear of those changes, also while it is kept.
-    _ = (packet.pages.count, blanks.count, blankChanges.added.count, clearForms.count)
-    let names = person.wholeNames
-    if let kept = keptSigners, kept.names == names { return kept.signers }
+  /// See `Signers`.
+  var signers: Signers { currentSigners.signers }
+
+  /// What decides whose line is whose. As long as it is the same, so is the answer.
+  var signersKey: KeptSigners.Key {
+    KeptSigners.Key(
+      signing: known.signingChange, names: person.wholeNames, isWhole: lookedThrough.isEmpty && unreadForms.isEmpty)
+  }
+
+  /// The answer from before if it is still right, and otherwise a new one.
+  var currentSigners: KeptSigners {
+    let key = signersKey
+    if let kept = keptSigners, kept.key == key { return kept }
     var lines: [Signers.Line] = []
     var dates: [Signers.DateLine] = []
-    // Most pages of a long document have nothing on them, and nobody has to look for a signature there.
-    let bare = Set(packet.pages.lazy.filter { $0.marks.isEmpty }.map(\.id))
-    for (place, blank) in allBlanks {
-      if blank.kind == .signature {
-        let isSigned = !bare.contains(place.page) && !isEmpty(blank, at: place)
+    let pages = blankPages.compactMap { id in known[id].map { (id, $0.signing) } }.filter { !$0.1.isEmpty }
+    for (page, places) in pages {
+      for spot in places {
+        let (blank, place) = (spot.blank, BlankPlace(page: page, blank: spot.blank.id))
+        guard blank.kind == .signature else {
+          dates.append(Signers.DateLine(place: place, area: blank.area))
+          continue
+        }
         // A name alone under some line is often only a caption.
-        guard !blank.isOptional || isSigned || blank.signer?.role != nil else { continue }
+        guard !blank.isOptional || !spot.isEmpty || blank.signer?.role != nil else { continue }
         lines.append(
           Signers.Line(
-            place: place, signer: blank.signer, area: blank.area, isSigned: isSigned, isOptional: blank.isOptional))
-      } else if blank.date?.isPlain == true {
-        dates.append(Signers.DateLine(place: place, area: blank.area))
+            place: place, signer: blank.signer, area: blank.area, isSigned: !spot.isEmpty, isOptional: blank.isOptional)
+        )
       }
     }
-    let signers = Signers(
-      lines, dates: dates, names: names, isWhole: lookedThrough.isEmpty && unreadForms.isEmpty)
-    keptSigners = (names, signers)
-    return signers
+    var new = KeptSigners(key: key, signers: Signers(lines, dates: dates, names: key.names, isWhole: key.isWhole))
+    if !new.signers.others.isEmpty {
+      for (page, places) in pages {
+        let others = places.filter(\.isUnfilled).map(\.blank.id).filter {
+          new.signers.others.contains(BlankPlace(page: page, blank: $0))
+        }
+        guard !others.isEmpty else { continue }
+        new.notWaiting[page] = Set(others)
+        new.notWaitingCount += others.count
+      }
+    }
+    keptSigners = new
+    return new
+  }
+
+  /// The blanks of a page that wait for this person: those that are to be filled in, without the lines of others.
+  func waiting(on page: Page.ID, _ facts: PageFacts) -> Set<FormBlank.ID> {
+    guard let others = currentSigners.notWaiting[page] else { return facts.unfilled }
+    return facts.unfilled.subtracting(others)
+  }
+
+  /// How many notes that makes.
+  func waitingNotes(on page: Page.ID, _ facts: PageFacts) -> Int {
+    facts.unfilledNotes - (currentSigners.notWaiting[page]?.count ?? 0)
   }
 
   /// Whether a line is for somebody else, or a date beside it. It isn't left to do then. Whoever clicks it anyway signs
@@ -62,7 +91,7 @@ extension DocumentModel {
 
   /// *Landlord and Witness stay empty.*
   func noteOnSigners(_ words: Words.Margin) -> String? {
-    let names = signers.leavingEmpty()
+    let names = signers.leavingEmpty
     return names.isEmpty ? nil : words.stayEmpty(names)
   }
 
@@ -78,8 +107,7 @@ extension DocumentModel {
 
   /// Nobody signs a form that is still empty.
   private func isOnlySigningLeft(_ left: Int) -> Bool {
-    let dates = datesWithLines.count { place in blank(at: place).map { waits($0, at: place) } ?? false }
-    return left <= signers.waiting.count + dates
+    left <= signers.waiting.count + offered(skipping: goingThrough?.decided ?? []).datesWithLines
   }
 
   /// Somebody else signs here too, and nobody knows whose line is whose. The first line is shown, and the person clicks
@@ -89,6 +117,26 @@ extension DocumentModel {
     choose(.sign, opensPad: false)
     goToBlank(first)
   }
+}
+
+/// Whose line is whose, and for as long as what.
+struct KeptSigners {
+  struct Key: Equatable {
+    /// See `KnownPages.signingChange`.
+    var signing: Int
+    /// The names in *Yours*.
+    var names: [String]
+    /// No page is still to be looked through.
+    var isWhole: Bool
+  }
+
+  let key: Key
+  let signers: Signers
+  /// The lines and dates of others that are still empty, page by page. They wait, but not for this person.
+  fileprivate(set) var notWaiting: [Page.ID: Set<FormBlank.ID>] = [:]
+  fileprivate(set) var notWaitingCount = 0
+
+  init(key: Key, signers: Signers) { (self.key, self.signers) = (key, signers) }
 }
 
 extension Person {

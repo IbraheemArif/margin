@@ -39,6 +39,8 @@ struct Signers {
   private(set) var hasBegun = false
   /// Everybody who signs, if there are several.
   private(set) var everybody: [String] = []
+  /// Those who leave their lines empty, as they are called: *Landlord*, or *another Tenant*.
+  private(set) var leavingEmpty: [String] = []
   /// The same person is meant at every line, or nobody is named at any.
   private(set) var isOnePerson = true
 
@@ -70,6 +72,7 @@ struct Signers {
       // Where only tenants sign, it is good to know that there are two.
       everybody = roles.count > 1 ? roles : self.names(of: seen)
       findOwn()
+      leavingEmpty = leavingEmpty(on: { _ in true })
     }
     if !isWhole { (own, name) = ([], nil) }
     let signed = Set(lines.filter(\.isSigned).map(\.place))
@@ -86,11 +89,12 @@ struct Signers {
   /// Several people sign, and nobody knows yet which of them this one is.
   var asksWhose: Bool { !isOnePerson && mine.isEmpty && !waiting.isEmpty }
 
-  /// Those of some pages who leave their lines empty, as they are called: *Landlord*, or *another Tenant*.
-  func leavingEmpty(on pages: Set<Page.ID>? = nil) -> [String] {
+  /// The same for some of the pages.
+  func leavingEmpty(on isMeant: (Page.ID) -> Bool) -> [String] {
     let empty = lines.indices.filter {
-      others.contains(lines[$0].place) && !lines[$0].isOptional && pages?.contains(lines[$0].place.page) != false
+      others.contains(lines[$0].place) && !lines[$0].isOptional && isMeant(lines[$0].place.page)
     }
+    guard !empty.isEmpty else { return [] }
     let own = lines.indices.filter { index in mine.contains { Self.sameness($0, people[index], rules) == .same } }
     return names(of: empty, besides: own + lines.indices.filter { lines[$0].isSigned })
   }
@@ -177,17 +181,18 @@ struct Signers {
     return people.dropFirst().allSatisfy { Self.sameness(first, $0, rules) == .same }
   }
 
+  /// Whether two people are the same to every rule, so that one of them speaks for both.
+  private func isAlike(_ a: Somebody, _ b: Somebody) -> Bool {
+    a.role == b.role && a.name == b.name && (a.spot == b.spot || a.role.map(rules.shared.contains) != true)
+  }
+
   /// The people that this one is: those the signatures tell, or else the one whose name is kept.
   private func known(_ names: [SignerName]) -> [Somebody] {
     var signed: [Somebody] = []
     for index in lines.indices where lines[index].isSigned {
       let one = people[index]
       guard one.role != nil || one.name != nil else { continue }
-      let isKnown = signed.contains { known in
-        known.role == one.role && known.name == one.name
-          && (known.spot == one.spot || one.role.map(rules.shared.contains) != true)
-      }
-      if !isKnown { signed.append(one) }
+      if !signed.contains(where: { isAlike($0, one) }) { signed.append(one) }
     }
     guard signed.isEmpty else { return signed }
     let kept = people.filter { one in
@@ -243,7 +248,12 @@ struct Signers {
   ///   - countsTwo: Whether a second one with the same role is named as well.
   private func names(of indices: [Int], besides known: [Int] = [], countsTwo: Bool = true) -> [String] {
     var heard: [String: [Somebody]] = [:]
-    for index in known { if let name = called(index) { heard[name.lowercased(), default: []].append(people[index]) } }
+    for index in known {
+      guard let key = called(index)?.lowercased() else { continue }
+      if heard[key]?.contains(where: { isAlike($0, people[index]) }) != true {
+        heard[key, default: []].append(people[index])
+      }
+    }
     var found: [String] = []
     var others: Set<String> = []
     for index in indices {

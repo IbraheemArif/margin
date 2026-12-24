@@ -57,16 +57,42 @@ struct DoublePressTests {
     #expect(!DoublePress { 1 }.isSecond())
   }
 
-  @Test("Without a mouse the time between them decides")
+  @Test("With a key or VoiceOver every press is meant, however soon it comes after the last one")
   func keys() {
-    let clock = Clock()
-    let press = DoublePress(time: { clock.now }) { nil }
-    #expect(!press.isSecond(on: "draw"))
-    #expect(press.isSecond(on: "draw"))
-    #expect(!press.isSecond(on: "draw"))
-    #expect(press.isLeftOver(on: "text"))
-    clock.now += NSEvent.doubleClickInterval * 1.2
-    #expect(!press.isLeftOver(on: "draw"))
+    let (mouse, clock) = (Mouse(), Clock())
+    let press = DoublePress(time: { clock.now }) { mouse.clicks }
+    mouse.clicks = nil
+    for thing in ["draw", "draw", "text", "draw"] {
+      #expect(!press.isSecond(on: thing) && !press.isLeftOver(on: thing + " note"))
+      clock.now += 0.05
+    }
+    // Also right after a click, and before the next one, which is no second half because of that.
+    mouse.clicks = 1
+    #expect(!press.isLeftOver(on: "name"))
+    mouse.clicks = nil
+    #expect(!press.isLeftOver(on: "telephone"))
+  }
+
+  @Test("Only what is pressed while a window hands on a click was pressed with the mouse")
+  func handing() throws {
+    func event(_ type: NSEvent.EventType, _ clicks: Int) throws -> NSEvent {
+      try #require(
+        NSEvent.mouseEvent(
+          with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0,
+          clickCount: clicks, pressure: 0))
+    }
+    let press = DoublePress()
+    var isIgnored: Bool?
+    func onNote(_ note: String) { isIgnored = press.isLeftOver(on: note) }
+    DoublePress.handing(on: try event(.leftMouseUp, 1)) { onNote("name") }
+    #expect(isIgnored == false)
+    // The same place at once, where the next note has moved up.
+    DoublePress.handing(on: try event(.leftMouseUp, 2)) { onNote("telephone") }
+    #expect(isIgnored == true)
+    onNote("date")
+    DoublePress.handing(on: try event(.leftMouseUp, 2)) {}
+    onNote("postcode")
+    #expect(isIgnored == false, "the double click was over when VoiceOver pressed this")
   }
 
   @Test("A second press that is held for a while is still the second half")

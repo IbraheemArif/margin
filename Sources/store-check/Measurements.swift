@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import PrivateStore
 
-/// Prints the table in docs/MEASUREMENTS.md. The targets were set before anything was measured.
+/// Prints the table in docs/storage/MEASUREMENTS.md. The targets were set before anything was measured.
 struct Measurements {
   /// About what the app will keep for a page that was drawn on: strokes, and answers typed into blanks.
   struct State: Codable, Equatable, Sendable {

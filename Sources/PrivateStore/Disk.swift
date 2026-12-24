@@ -258,11 +258,15 @@ struct Incoming: Sendable {
     try step(.written)
   }
 
+  /// - Parameter isWanted: Throws if nobody wants it any more. It is asked last, right before the record takes its place:
+  ///   until then nothing has changed, and after that it is saved.
   func finish(
-    as destination: String, in folder: String, sync: Descriptor.Sync, step: (WriteStep) throws -> Void
+    as destination: String, in folder: String, sync: Descriptor.Sync, step: (WriteStep) throws -> Void,
+    isWanted: () throws -> Void = {}
   ) throws {
     try file.sync(sync)
     try step(.synced)
+    try isWanted()
     try Disk.move(path, to: destination, replacing: true)
     try step(.renamed)
     try Disk.syncFolder(folder)

@@ -117,7 +117,7 @@ Drawing a black box over text in a PDF normally leaves the text in the file. Whe
 
 <br>
 
-You need Xcode 26. The app is made for macOS 14 or newer.
+You need Xcode 26 and nothing else.
 
 ```sh
 Scripts/build-app.sh
@@ -132,7 +132,7 @@ The build is signed only for your own Mac. Your work is locked with a key in you
 Scripts/check-export.sh
 ```
 
-`Scripts/test.sh` runs the app's own tests. Some of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen. `swift run desk-check jobs` shows two whole jobs done that way, step by step.
+`Scripts/test.sh` runs the app's own tests. Most of them work the real window with a pointer and a keyboard of their own, in a window that can't be seen, so all of them take about 40 minutes. [TESTING.md](docs/TESTING.md) says which to run and how we know that it works. `swift run desk-check jobs` does two whole jobs that way, step by step.
 
 </details>
 
@@ -146,11 +146,12 @@ Scripts/check-export.sh
 | `Sources/MarginCore` | Pages, marks, undo and exporting |
 | `Sources/MarginUI` | The views, which know nothing about PDFs |
 | `Sources/MarginApp` | The app: windows, the desk the pages lie on, tools and menus |
+| `Sources/FormReading` | Finds the places to write on a form |
 | `Sources/PrivateStore` | Keeps your work, details and signatures, encrypted |
 | `Tests` | Tests for all of them |
 | `Scripts` | Building, checking exports, making releases |
 
-[ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [storage](docs/storage/README.md) how your work is saved, [DESIGN.md](docs/DESIGN.md) how it should look, and [PERFORMANCE.md](docs/PERFORMANCE.md) what large documents cost.
+[ARCHITECTURE.md](docs/ARCHITECTURE.md) explains how it fits together, [decisions](docs/decisions/README.md) why it is done this way, [storage](docs/storage/README.md) how your work is saved, [DESIGN.md](docs/DESIGN.md) and [BEHAVIOUR.md](docs/BEHAVIOUR.md) how it looks and behaves, and [PERFORMANCE.md](docs/PERFORMANCE.md) what it costs.
 
 </details>
 

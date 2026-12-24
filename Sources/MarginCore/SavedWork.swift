@@ -163,7 +163,7 @@ public struct SavedWork: Codable, Equatable, Sendable {
       return SavedPage(
         id: page.id, sheet: saved(page.sheet), original: page.original.map(saved),
         isHeld: !page.isSent, isGone: page.isGone ? true : nil, trim: trim == SavedTrim() ? nil : trim,
-        all: page.everyMark, cutOff: Set(page.cutOff.map(\.id)))
+        all: page.everyMark, cutOff: page.cutOff.isEmpty ? [] : Set(page.cutOff.map(\.id)))
     }
     self.sources = sources
     labels = packet.labels.isEmpty ? nil : packet.labels
@@ -180,6 +180,12 @@ extension SavedWork.SavedPage {
     id: UUID, sheet: SavedWork.SavedSheet, original: SavedWork.SavedSheet?, isHeld: Bool, isGone: Bool?,
     trim: SavedWork.SavedTrim?, all: [Mark], cutOff: Set<Mark.ID>
   ) {
+    // Nearly always none is. Then it only takes what is there, however much that is.
+    guard !cutOff.isEmpty else {
+      self.init(
+        id: id, sheet: sheet, original: original, isHeld: isHeld, isGone: isGone, trim: trim, marks: all, cutOff: nil)
+      return
+    }
     let cut = all.enumerated().filter { cutOff.contains($0.element.id) }
       .map { SavedWork.SavedCutOff(mark: $0.element, place: $0.offset) }
     self.init(
@@ -206,10 +212,15 @@ extension Packet {
   /// The pictures among the pages, also of pages that were taken out.
   public var pictures: [PagePicture] {
     var seen: Set<ContentDigest> = []
-    return everyPage.flatMap { [$0.sheet, $0.original] }.compactMap { sheet -> PagePicture? in
-      guard case .picture(let picture) = sheet?.content else { return nil }
-      return seen.insert(picture.digest).inserted ? picture : nil
+    var pictures: [PagePicture] = []
+    func take(_ sheet: Sheet?) {
+      if case .picture(let picture) = sheet?.content, seen.insert(picture.digest).inserted { pictures.append(picture) }
     }
+    for page in everyPage {
+      take(page.sheet)
+      take(page.original)
+    }
+    return pictures
   }
 
   /// Brings work back, with the files and pictures it was about, or throws. It never brings back
@@ -298,9 +309,7 @@ extension Packet {
         pages[index].everyMark = pages[index].everyMark.map(\.refitted)
       }
     }
-    self.init(everyPage: everyPage, sources: found)
-    labels = work.labels ?? PageLabels()
-    relabel()
+    self.init(everyPage: everyPage, sources: found, labels: work.labels ?? PageLabels())
   }
 }
 

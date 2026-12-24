@@ -28,7 +28,11 @@ public struct PDFKitReader: PageReading {
   }
   public func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
 
-  public func words(on page: Page) async throws -> [PageWord] {
+  public func words(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: true) }
+
+  public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: false) }
+
+  private func words(on page: Page, areStyled: Bool) async throws -> [PageWord] {
     if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
     let place = page.fromFile
@@ -56,9 +60,11 @@ public struct PDFKitReader: PageReading {
           words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
           starts.append(range.location)
         }
-        var styles = PrintedStyles(lent, read: styled)
-        for (index, start) in starts.enumerated() {
-          words[index].style = styles.style(at: start, height: words[index].area.height)
+        if areStyled {
+          var styles = PrintedStyles(lent, read: styled)
+          for (index, start) in starts.enumerated() {
+            words[index].style = styles.style(at: start, height: words[index].area.height)
+          }
         }
         // There are words, and nobody can say where a single one of them stands.
         return isPlaced ? words : nil
@@ -156,7 +162,7 @@ public struct PDFKitReader: PageReading {
       }
     }
     // Scans, and a page where such a word is partly cropped off: word by word.
-    return hidden.places(on: page.id, among: try await words(on: page).map { FoundWord($0.text, in: $0.area) })
+    return hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
   }
 
   /// Up to a few words on both sides, in one line.
@@ -180,11 +186,14 @@ public struct PDFKitReader: PageReading {
     .filter { $0.isLetter || $0.isNumber }
   }
 
+  /// Making one takes far longer than asking it.
+  private static let kinds = try? NSDataDetector(
+    types: NSTextCheckingResult.CheckingType.date.rawValue
+      | NSTextCheckingResult.CheckingType.phoneNumber.rawValue
+      | NSTextCheckingResult.CheckingType.link.rawValue)
+
   public func name(for text: String) -> String {
-    let finder = try? NSDataDetector(
-      types: NSTextCheckingResult.CheckingType.date.rawValue
-        | NSTextCheckingResult.CheckingType.phoneNumber.rawValue
-        | NSTextCheckingResult.CheckingType.link.rawValue)
+    let finder = Self.kinds
     let range = NSRange(text.startIndex..., in: text)
     // A number often has its name before it, as in *Passport 5550104728*.
     let before = text.prefix { !$0.isNumber }.split(whereSeparator: \.isWhitespace)

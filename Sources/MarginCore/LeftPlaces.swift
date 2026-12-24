@@ -67,14 +67,36 @@ extension LastLook {
 }
 
 /// The places where the words of one black area may be left, for each page.
-struct LeftPlaces {
-  struct OnPage {
+struct LeftPlaces: Sendable {
+  struct OnPage: Sendable {
     /// Where someone found them beforehand.
     var found: [LastLook.Place] = []
     /// A name is also read in a signature, which nobody can say before it is drawn.
     var signatures: [CGRect] = []
 
     var isEmpty: Bool { found.isEmpty && signatures.isEmpty }
+  }
+
+  /// What the request says about all of its pages, for looking up. There can be thousands of words to look for.
+  struct Asked {
+    /// Where the pages of the copy say any of the words that are hidden, by what was looked for.
+    let places: [String: [LastLook.Place]]
+    let black: [Page.ID: [CGRect]]
+    /// The ones that no black touches.
+    let signatures: [Page.ID: [CGRect]]
+
+    init(_ request: LastLook.Request) {
+      places = Dictionary(
+        grouping: request.hidden.places(on: request.pages).filter { !$0.areas.isEmpty }, by: \.text)
+      let black = Dictionary(
+        request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) }, uniquingKeysWith: { $1 })
+      self.black = black
+      signatures = request.pages.reduce(into: [:]) { all, page in
+        let open = page.marks.filter(\.isSignature).map(\.frame)
+          .filter { !LeftPlaces.touches(black[page.id] ?? [], $0) }
+        if !open.isEmpty { all[page.id] = open }
+      }
+    }
   }
 
   /// How much further than the words a black area reaches, because it was drawn with some room.
@@ -87,15 +109,11 @@ struct LeftPlaces {
   /// Only if the words really are under black somewhere. An area that says what it covers and lies
   /// beside it was a mistake, and no reason to let the words pass.
   ///
-  /// - Parameters:
-  ///   - places: Where the pages of the copy say any of the words that are hidden.
-  ///   - isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in this copy.
-  ///     Nobody can look there whether it lies on the words.
-  init(_ held: HeldText, at places: [LastLook.Place], in request: LastLook.Request, isElsewhere: Bool) {
-    let black = Dictionary(
-      request.pages.map { ($0.id, $0.marks.compactMap { $0.blackout?.area }) },
-      uniquingKeysWith: { $1 })
-    let all = places.filter { $0.text == held.original && !$0.areas.isEmpty }
+  /// - Parameter isElsewhere: The black area isn't on what is copied: it was cut off, or is on a page that isn't in this
+  ///   copy. Nobody can look there whether it lies on the words.
+  init(_ held: HeldText, in asked: Asked, isElsewhere: Bool) {
+    let black = asked.black
+    let all = asked.places[held.original] ?? []
     let isCovered =
       isElsewhere
       || all.contains { place in
@@ -109,10 +127,8 @@ struct LeftPlaces {
       pages[place.page, default: OnPage()].found.append(left)
     }
     // Nobody signs with a number.
-    for page in request.pages where !held.original.contains(where: \.isNumber) {
-      let signatures = page.marks.filter(\.isSignature).map(\.frame)
-        .filter { !Self.touches(black[page.id] ?? [], $0) }
-      if !signatures.isEmpty { pages[page.id, default: OnPage()].signatures = signatures }
+    if !held.original.contains(where: \.isNumber) {
+      for (page, signatures) in asked.signatures { pages[page, default: OnPage()].signatures = signatures }
     }
   }
 

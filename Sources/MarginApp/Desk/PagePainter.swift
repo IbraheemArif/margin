@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import IOSurface
 import MarginCore
+import MarginUI
 
 /// A finished picture of a part of a page, in memory the screen can read without another copy.
 struct PaintedTile: @unchecked Sendable {
@@ -95,6 +96,79 @@ final class PagePainter: Sendable {
     context.interpolationQuality = .high
     draw(page, in: context, pixels: (width, height))
     return context.makeImage()
+  }
+
+  /// What is seen of a page among the small ones, and all of it, without its marks. They are the same picture unless the
+  /// page is so long or so wide that only its beginning is seen there.
+  static func sheet(of page: Page, width: Int) -> SmallPicture.Sheet? {
+    let size = size(of: page, width: width)
+    guard let context = small(size.width, size.height) else { return nil }
+    context.interpolationQuality = .high
+    context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height))
+    let isWhole = lay(page, on: context)
+    page.drawSheet(in: context)
+    guard let shown = context.makeImage(), let whole = isWhole ? shown : picture(of: page, width: width) else {
+      return nil
+    }
+    return SmallPicture.Sheet(shown: shown, whole: whole)
+  }
+
+  /// Draws the marks of a page over what is seen of it among the small ones.
+  static func marked(_ shown: CGImage, with page: Page) -> CGImage {
+    guard !page.drawn.isEmpty, let context = small(shown.width, shown.height, isTiny: shown.bitsPerPixel == 16) else {
+      return shown
+    }
+    context.draw(shown, in: CGRect(x: 0, y: 0, width: shown.width, height: shown.height))
+    _ = lay(page, on: context)
+    page.drawMarks(in: context)
+    return context.makeImage() ?? shown
+  }
+
+  /// How wide the pictures are that stay of pages that were seen.
+  static let tinyWidth = 48
+
+  /// The same picture with so few pixels, and so few colours, that thousands of them take little.
+  static func tiny(_ picture: CGImage) -> CGImage? {
+    let width = min(tinyWidth, picture.width)
+    let height = max((picture.height * width + picture.width / 2) / picture.width, 1)
+    guard let context = small(width, height, isTiny: true) else { return nil }
+    context.interpolationQuality = .high
+    context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+    return context.makeImage()
+  }
+
+  /// How much memory the small picture of a page takes, about.
+  static func bytes(of page: Page, width: Int) -> Int {
+    let size = size(of: page, width: width)
+    return size.width * size.height * (page.drawn.isEmpty ? 4 : 8)
+  }
+
+  /// In pixels. It fits the paper that is shown, which is a whole number of points high.
+  private static func size(of page: Page, width: Int) -> (width: Int, height: Int) {
+    (width, max(Int(PageShape.height(page.size.height / max(page.size.width, 1), at: CGFloat(width) / 2)) * 2, 1))
+  }
+
+  /// Lays a page on a small picture from its top left corner, as it is read. Returns whether all of it is seen.
+  private static func lay(_ page: Page, on context: CGContext) -> Bool {
+    let room = CGSize(width: context.width, height: context.height)
+    let whole = PageShape.whole(page.size.height / max(page.size.width, 1), filling: room)
+    context.translateBy(x: 0, y: room.height - whole.height)
+    context.scaleBy(x: whole.width / max(page.size.width, 1), y: whole.height / max(page.size.height, 1))
+    return whole == room
+  }
+
+  static func small(_ width: Int, _ height: Int, isTiny: Bool = false) -> CGContext? {
+    let kind =
+      isTiny
+      ? CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder16Little.rawValue
+      : CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+    let context = CGContext(
+      data: nil, width: width, height: height, bitsPerComponent: isTiny ? 5 : 8, bytesPerRow: width * (isTiny ? 2 : 4),
+      space: colours,
+      bitmapInfo: kind)
+    context.map(prepare)
+    return context
   }
 
   /// How wide the small picture of a page is when it is asked for at `width`. One of a page far taller than wide, such

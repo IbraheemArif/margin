@@ -102,6 +102,34 @@ struct StayingLayout: Equatable {
   var height: CGFloat { (tops.last ?? 0) + (heights.last ?? 0) + Self.foot }
 }
 
+/// Which pages can be seen, counted through those that are left out after the others. Whoever scrolls asks for it with every
+/// step, so everything is worked out beforehand.
+struct InSight: Sendable {
+  private let places: [(top: CGFloat, bottom: CGFloat)]
+
+  /// - Parameter below: Where the place of those that are left out begins.
+  init(_ pages: PageStripLayout, _ staying: StayingLayout, _ below: CGFloat) {
+    places =
+      zip(pages.tops, pages.heights).map { ($0, $0 + $1) }
+      + zip(staying.tops, staying.heights).map { (below + $0, below + $0 + $1) }
+  }
+
+  func pages(from top: CGFloat, to bottom: CGFloat) -> Range<Int> {
+    let first = first { $0.bottom > top }
+    return first..<max(first, self.first { $0.top >= bottom })
+  }
+
+  /// They lie one under the other, so half of them can be ruled out with each look.
+  private func first(where isPast: ((top: CGFloat, bottom: CGFloat)) -> Bool) -> Int {
+    var (low, high) = (0, places.count)
+    while low < high {
+      let middle = (low + high) / 2
+      if isPast(places[middle]) { high = middle } else { low = middle + 1 }
+    }
+    return low
+  }
+}
+
 /// The name of that place and the words under it. Where the first page lies depends on how many lines they take, so they
 /// are measured before they are drawn.
 struct StayingWords: Equatable {

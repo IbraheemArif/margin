@@ -40,7 +40,9 @@ final class WindowState {
   /// How large the person has text on their Mac, as the toolbar heard it.
   var textScale: CGFloat = 1
   /// How large everything in the toolbar is. Nil while there is none: without a document nothing could be done with it.
-  var toolbar: ToolbarMeasure? { model == nil ? nil : ToolbarMeasure(window: size, textScale: textScale) }
+  var toolbar: ToolbarMeasure? { model == nil ? nil : toolbarOfDocuments }
+  /// How large it is as soon as there is one.
+  var toolbarOfDocuments: ToolbarMeasure { ToolbarMeasure(window: size, textScale: textScale) }
   /// What Undo and Redo would do now, as the menu says it.
   var undo = BarStep(Words.current.bar.undo)
   var redo = BarStep(Words.current.bar.redo)

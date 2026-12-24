@@ -14,8 +14,8 @@ final class MarkLayer {
   /// The part of the page that is drawn, from its bottom left. Of a very large mark, or on a page
   /// shown very large, that is only what can be seen and a little more.
   private var drawn = CGRect.null
-  private var isWhole = true
-  private static let largest: CGFloat = 2600
+  private(set) var isWhole = true
+  private nonisolated static let largest: CGFloat = 2600
 
   init(_ mark: Mark) { self.mark = mark }
 
@@ -28,7 +28,7 @@ final class MarkLayer {
   ) {
     let old = mark
     let isSame = new == old && pixels == self.pixels && !drawn.isNull
-    if isSame, isWhole || drawn.contains(visible.intersection(area(of: new, on: page))) { return }
+    if isSame, isWhole || drawn.contains(visible.intersection(Self.area(of: new, on: page))) { return }
     let before = (layer.presentation() ?? layer).frame
     mark = new
     if !isSame, !drawn.isNull, isWhole, pixels == self.pixels, let way = shift(from: old, to: new),
@@ -55,23 +55,58 @@ final class MarkLayer {
   }
 
   /// What it can draw on, with room for soft edges.
-  private func area(of mark: Mark, on page: CGSize) -> CGRect {
+  private nonisolated static func area(of mark: Mark, on page: CGSize) -> CGRect {
     mark.frame.insetBy(dx: -2, dy: -2).intersection(CGRect(origin: .zero, size: page))
   }
 
   private func draw(on page: CGSize, pixels: CGFloat, visible: CGRect) {
+    take(Self.drawing(of: mark, on: page, pixels: pixels, visible: visible), pixels: pixels)
+  }
+
+  /// A mark as it is seen on the desk, and the part of the page that this shows.
+  private struct Drawing: @unchecked Sendable {
+    var picture: CGImage?
+    var area = CGRect.null
+    var isWhole = true
+  }
+
+  private func take(_ drawing: Drawing, pixels: CGFloat) {
     self.pixels = pixels
+    (drawn, isWhole) = (drawing.area, drawing.isWhole)
+    layer.contents = drawing.picture
+  }
+
+  /// The layers of many marks that come at once, such as all that are on a page when it comes into view. A page can have
+  /// thousands, so they are drawn beside each other. They are there together with their page, and never after it.
+  static func layers(of marks: [Mark], on page: CGSize, pixels: CGFloat, visible: CGRect) -> [MarkLayer] {
+    var drawings = Array(repeating: Drawing(), count: marks.count)
+    drawings.withUnsafeMutableBufferPointer { drawings in
+      nonisolated(unsafe) let drawings = drawings
+      let parts = marks.count < 32 ? 1 : 16
+      DispatchQueue.concurrentPerform(iterations: parts) { part in
+        for index in stride(from: part, to: marks.count, by: parts) {
+          drawings[index] = drawing(of: marks[index], on: page, pixels: pixels, visible: visible)
+        }
+      }
+    }
+    return zip(marks, drawings).map { mark, drawing in
+      let layer = MarkLayer(mark)
+      layer.take(drawing, pixels: pixels)
+      layer.place(on: page, from: .zero, nil)
+      return layer
+    }
+  }
+
+  private nonisolated static func drawing(
+    of mark: Mark, on page: CGSize, pixels: CGFloat, visible: CGRect
+  ) -> Drawing {
     var area = area(of: mark, on: page)
-    isWhole = max(area.width, area.height) * pixels <= Self.largest
+    let isWhole = max(area.width, area.height) * pixels <= largest
     if !isWhole {
       area = area.intersection(
         visible.insetBy(dx: -visible.width * 0.3, dy: -visible.height * 0.3))
     }
-    guard !area.isNull, area.width > 0, area.height > 0 else {
-      drawn = .null
-      layer.contents = nil
-      return
-    }
+    guard !area.isNull, area.width > 0, area.height > 0 else { return Drawing(isWhole: isWhole) }
     // Begins and ends on whole pixels of the page, counted from its top left as the tiles are.
     let left = (area.minX * pixels).rounded(.down)
     let top = ((page.height - area.maxY) * pixels).rounded(.down)
@@ -83,16 +118,16 @@ final class MarkLayer {
         space: PagePainter.colours,
         bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
           | CGBitmapInfo.byteOrder32Little.rawValue)
-    else { return }
+    else { return Drawing(isWhole: isWhole) }
     PagePainter.prepare(context)
     context.translateBy(x: -left, y: top + height - page.height * pixels)
     context.scaleBy(x: pixels, y: pixels)
     context.clip(to: CGRect(origin: .zero, size: page))
     mark.draw(in: context)
-    layer.contents = context.makeImage()
-    drawn = CGRect(
+    let drawn = CGRect(
       x: left / pixels, y: page.height - (top + height) / pixels, width: width / pixels,
       height: height / pixels)
+    return Drawing(picture: context.makeImage(), area: drawn, isWhole: isWhole)
   }
 
   private func place(on page: CGSize, from before: CGRect, _ seconds: Double?) {

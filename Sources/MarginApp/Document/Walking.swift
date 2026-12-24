@@ -60,6 +60,7 @@ extension DocumentModel {
 
   /// Does at once whatever is left of it, also if that is only the way back.
   func hurry() {
+    finishLargeStep()
     let (left, done) = (stepsLeft, walkDone)
     walking?.cancel()
     (stepsLeft, walkDone, walking) = ([], nil, nil)

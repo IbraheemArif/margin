@@ -53,19 +53,29 @@ extension DocumentModel {
     }
   }
 
-  /// Those on the pages that are here, level with what they are about. What lies under black isn't told.
-  var commentFacts: [NoteFact] {
-    guard comments.values.contains(where: { !$0.isEmpty }) else { return [] }
-    return packet.pages.flatMap { page -> [NoteFact] in
-      guard let (file, index) = page.source, let all = comments[ObjectIdentifier(file)]?[index] else { return [] }
-      let black = page.blackAreas
-      return all.enumerated().compactMap { number, comment in
-        let area = comment.area.applying(page.fromFile)
-        guard page.shows(area), !black.contains(where: { $0.intersects(area) }) else { return nil }
-        return NoteFact(
-          target: .comment(page.id, number, area), title: comment.author, beside: .area(area, page: page.id),
-          isCounted: false, own: .comment(comment.text))
+  /// The pages beside which something else was written before.
+  func pages(withOtherCommentsThan before: [ObjectIdentifier: [Int: [PageComment]]]) -> [Page.ID] {
+    // Nearly always a file has none, and there can be hundreds of files.
+    let files = Set(comments.keys).union(before.keys).filter { comments[$0] ?? [:] != before[$0] ?? [:] }
+    guard !files.isEmpty else { return [] }
+    return packet.pages.filter { page in
+      guard let (file, index) = page.source, case let id = ObjectIdentifier(file), files.contains(id) else {
+        return false
       }
+      return comments[id]?[index] != before[id]?[index]
+    }.map(\.id)
+  }
+
+  /// Those on a page, level with what they are about. What lies under black isn't told.
+  func commentFacts(on page: Page) -> [NoteFact] {
+    guard let (file, index) = page.source, let all = comments[ObjectIdentifier(file)]?[index] else { return [] }
+    let black = page.blackAreas
+    return all.enumerated().compactMap { number, comment in
+      let area = comment.area.applying(page.fromFile)
+      guard page.shows(area), !black.contains(where: { $0.intersects(area) }) else { return nil }
+      return NoteFact(
+        target: .comment(page.id, number, area), title: comment.author, beside: .area(area, page: page.id),
+        isCounted: false, own: .comment(comment.text))
     }
   }
 }

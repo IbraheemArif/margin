@@ -11,6 +11,7 @@ extension DocumentModel {
   ///
   /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
   public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
+    finishLargeStep()
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
     // Numbers that are only tried never leave.
     labels = nil
@@ -20,8 +21,9 @@ extension DocumentModel {
     (checked, lookProblem, lookProgress, naming) = (nil, nil, nil, nil)
     unsay(Self.noCopy)
     let isSilent = self.aim == .print && sheet == nil
-    if !isSilent { sheet = .lastLook(.working) }
     let pages = outgoingPages
+    lookLines = lines(for: pages)
+    if !isSilent { sheet = .lastLook(.working) }
     let ids = Set(pages.map(\.id))
     let numbers = numbers(of: pages.map(\.id))
     // What can't be made is said at once, and not after the words on thousands of pages were read.
@@ -40,14 +42,15 @@ extension DocumentModel {
     }
     // What is hidden on one page is meant to be hidden on the others as well, also if those go by themselves, or if
     // the page itself is left out.
+    let pace = CopyPace(pages, looksFirst: Hidden.isAnything(in: packet)) { [weak self] progress in
+      Task { @MainActor in self?.show(progress) }
+    }
     sending = Task { [weak self, engines, packet] in
       if isSilent { self?.showSlipIfItTakesLonger() }
       do {
-        let hidden = try await engines.pages.hidden(in: packet, leaving: pages)
-        let work = Task.detached(priority: .userInitiated) { [weak self] in
-          try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, hidden: hidden) { progress in
-            Task { @MainActor in self?.show(progress) }
-          }
+        let hidden = try await engines.pages.hidden(in: packet, leaving: pages) { pace.reached(.finding, $0) }
+        let work = Task.detached(priority: .userInitiated) {
+          try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, hidden: hidden, progress: pace.reached)
         }
         let copy = try await withTaskCancellationHandler {
           try await work.value
@@ -75,7 +78,9 @@ extension DocumentModel {
   }
 
   private func show(_ progress: LookProgress) {
-    if sheet == .lastLook(.working) { lookProgress = progress }
+    // What a copy that was called off still had to say comes too late, and nothing goes backwards.
+    guard sheet == .lastLook(.working), progress.part >= lookProgress?.part ?? 0 else { return }
+    lookProgress = progress
   }
 
   /// Whether the same pages may work the next time. What is wrong with them stays wrong, and the last look
@@ -98,11 +103,12 @@ extension DocumentModel {
 
   private func finish(_ copy: CheckedCopy) {
     sending = nil
+    finishLargeStep()
     // Something was blacked out while it was made, or the words under some black are known only now. Nobody would expect
     // the copy from before, and it is made again by itself.
     guard copy.isStill(in: packet, as: outgoingPages) else { return send() }
     // What was read for this one needn't be read for the next.
-    packet.learn(from: copy.hidden)
+    learn(from: copy.hidden)
     let state = state(of: copy)
     let isUnread = !copy.hidden.unread(in: copy.pages).isEmpty
     if aim == .print, !isUnread, case .ready = state {
@@ -349,6 +355,8 @@ extension DocumentModel {
   }
 
   private func saveAgain(_ job: CopyToSave) {
+    // What was asked to be black meanwhile is black first.
+    finishLargeStep()
     if job.copy.isStill(in: packet, as: pages(only: job.only)) {
       save(job)
     } else {
@@ -376,9 +384,8 @@ extension DocumentModel {
 
   /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about pages left out or what stays
   /// behind if there is nothing of the kind.
-  var lookLines: Int {
-    let pages = outgoingPages
-    return 5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
+  private func lines(for pages: [Page]) -> Int {
+    5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
       + (numbersLeftOut.isEmpty ? 0 : 1) + (Self.staysBehind(pages) == nil ? 0 : 1)
   }
 
@@ -424,7 +431,7 @@ extension DocumentModel {
     let ids = Set(copy.pages.map(\.id))
     let waiting = waitingCount(on: ids)
     let unsigned = signers.waiting.count { ids.contains($0.page) }
-    let others = signers.leavingEmpty(on: ids)
+    let others = signers.leavingEmpty(on: ids.contains)
     let isShared = !others.isEmpty && !report.signedPages.isEmpty
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()

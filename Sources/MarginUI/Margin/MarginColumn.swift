@@ -101,15 +101,10 @@ public struct MarginColumn: View {
   public var body: some View {
     GeometryReader { proxy in
       let size = proxy.size
-      let items = notes.map {
-        NoteLayout.Item(
-          id: $0.id, anchor: $0.anchor,
-          height: measure.height(of: $0, isActive: $0.id == active, scale: theme.textScale, width: width))
-      }
       let highest = Self.highest(under: head, theme, width)
-      let places = NoteLayout.places(for: items, active: active, top: highest)
+      let placed = measure.placed(notes, active: active, scale: theme.textScale, width: width, under: highest)
       let free = max(size.height, 1)
-      let hidden = hidden(places, height: free)
+      let hidden = hidden(placed.places, height: free)
 
       ZStack(alignment: .topLeading) {
         Color.clear
@@ -117,7 +112,7 @@ public struct MarginColumn: View {
           // Nothing lies there, so it is a place to write.
           .onTapGesture(coordinateSpace: .local) { remarks.onGround($0.y + scroll) }
           .accessibilityHidden(true)
-        visibleNotes(places, highest, height: free)
+        visibleNotes(placed, highest, height: free)
           .mask(alignment: .topLeading) {
             NotesWindow(
               head: headHeight, foot: hidden.above.isEmpty && hidden.below.isEmpty ? 0 : footHeight,
@@ -130,8 +125,8 @@ public struct MarginColumn: View {
           .frame(height: headHeight)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
-          onAbove: { if let id = hidden.above.first { act(onGo, id) } },
-          onBelow: { if let id = hidden.below.first { act(onGo, id) } },
+          onAbove: { if let first = hidden.above.first { act(onGo, notes[first.id].id) } },
+          onBelow: { if let first = hidden.below.first { act(onGo, notes[first.id].id) } },
           onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }
         )
         .frame(height: footHeight)
@@ -159,17 +154,28 @@ public struct MarginColumn: View {
     var highest: CGFloat
   }
 
-  private func visibleNotes(
-    _ places: [NoteLayout.Place<MarginNote.ID>], _ highest: CGFloat, height: CGFloat
-  ) -> some View {
-    let byID = Dictionary(notes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    // A long form has hundreds of notes. Only those near the window are made.
-    let near = (scroll - 400)...(scroll + height + 400)
+  private struct NearNote: Identifiable {
+    let note: MarginNote
+    let place: NoteLayout.Place<Int>
+    var id: MarginNote.ID { note.id }
+  }
+
+  private func visibleNotes(_ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat) -> some View {
+    // A long form has hundreds of notes. Only those near the window are made, and the one in hand.
+    let seen = NoteLayout.seen(placed.places, from: scroll - 400, to: scroll + height + 400)
+    var near = placed.places[seen].map { NearNote(note: notes[$0.id], place: $0) }
+    if let active = placed.active, !near.contains(where: { $0.place.id == active }),
+      let index = placed.places.firstIndex(where: { $0.id == active })
+    {
+      near.insert(
+        NearNote(note: notes[active], place: placed.places[index]), at: index < seen.lowerBound ? 0 : near.count)
+    }
     // The arrow leads to what is being filled in, or to what comes next.
-    let next = active ?? notes.first { $0.waits }?.id
+    let next = active ?? placed.waiting
     return ZStack(alignment: .topLeading) {
-      ForEach(places.filter { near.contains($0.middle) || $0.id == active }, id: \.id) { place in
-        if let note = byID[place.id], note.isOwn {
+      ForEach(near) { item in
+        let (note, place) = (item.note, item.place)
+        if note.isOwn {
           RemarkRow(
             note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
             onWrite: { remarks.onWrite(note.id) }, onType: { remarks.onType($0) }, onDone: remarks.onDone,
@@ -179,7 +185,7 @@ public struct MarginColumn: View {
           .equatable()
           .offset(y: place.top)
           .transition(.opacity)
-        } else if let note = byID[place.id] {
+        } else {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
             hasArrow: isLevel && note.id == next && place.isLevel(with: note.anchor),
@@ -199,14 +205,16 @@ public struct MarginColumn: View {
     }
     .frame(width: width, height: height, alignment: .topLeading)
     .animation(
-      theme.movement(.note), value: Arrangement(notes: notes.map(\.id), active: active, highest: highest)
+      theme.movement(.note), value: Arrangement(notes: placed.ids, active: active, highest: highest)
     )
     .offset(y: -scroll)
   }
 
-  private func hidden(
-    _ places: [NoteLayout.Place<MarginNote.ID>], height: CGFloat
-  ) -> (above: [String], below: [String]) {
+  private typealias Hidden = (
+    above: ReversedCollection<ArraySlice<NoteLayout.Place<Int>>>, below: ArraySlice<NoteLayout.Place<Int>>
+  )
+
+  private func hidden(_ places: [NoteLayout.Place<Int>], height: CGFloat) -> Hidden {
     let top = scroll + headHeight
     let bottom = scroll + height - 16
     let first = NoteLayout.hidden(places, visible: top...max(top, bottom))
@@ -216,9 +224,9 @@ public struct MarginColumn: View {
   }
 
   /// A single note further down is worth naming. More are counted.
-  private func next(_ hidden: (above: [String], below: [String])) -> MarginNote? {
+  private func next(_ hidden: Hidden) -> MarginNote? {
     guard hidden.below.count == 1, hidden.above.isEmpty else { return nil }
-    return notes.first { $0.id == hidden.below.first }
+    return hidden.below.first.map { notes[$0.id] }
   }
 
   private var headHeight: CGFloat { HeadView.height(of: head, theme, width) }

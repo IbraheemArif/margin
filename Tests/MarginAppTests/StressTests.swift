@@ -191,6 +191,8 @@ extension WindowTests {
         + "\(Stress.ms(covering.held))")
     Stress.note(name, "a copy of all with it: \(copy(hand, only: nil))")
     Stress.note(name, "a copy of the last 20 pages with it: \(copy(hand, only: part))")
+    let most = Array(pages.suffix(Limits.blackoutPages).map(\.id))
+    Stress.note(name, "a copy of the last \(most.count) pages with it: \(copy(hand, only: most, most: 1_200))")
     model.undo()
     hand.settle(0.2)
     Stress.note(name, "a copy of all without it: \(copy(hand, only: nil))")
@@ -279,7 +281,7 @@ extension WindowTests {
         sending.isDone
           ? String(describing: model.sheet)
           : "still working on page \(progress?.page ?? 0) of \(progress?.count ?? 0)"
-            + (progress?.isReading == true ? ", reading it back," : "")
+            + (progress?.step == .reading ? ", reading it back," : "")
       }
     model.leaveSheet()
     hand.settle(0.2)
@@ -510,14 +512,12 @@ extension WindowTests {
       defer { hand.close() }
       guard hand.tryOpen(file) == nil else { return Stress.note(name, "it didn't open") }
       let model = hand.model
-      // Only this is measured, and not how long the margin takes with as many notes.
-      model.reading?.cancel()
+      #expect(hand.wait(600) { model.lookedThrough.isEmpty })
       let desk = model.desk
       model.desk = nil
-      defer { model.desk = desk }
-      var blanks: [Page.ID: [FormBlank]] = [:]
+      model.blanksAreAsked = true
       for page in model.packet.pages {
-        blanks[page.id] = ["Tenant", "Landlord"].enumerated().map { place, role in
+        model.blanks[page.id] = ["Tenant", "Landlord"].enumerated().map { place, role in
           var line = FormBlank(
             id: role, kind: .signature, area: CGRect(x: 72 + 250 * CGFloat(place), y: 60, width: 200, height: 24),
             name: role)
@@ -525,8 +525,6 @@ extension WindowTests {
           return line
         }
       }
-      model.blanksAreAsked = true
-      model.blanks = blanks
       let clock = ContinuousClock()
       let first = clock.measure { _ = model.signers }
       let again = clock.measure { for _ in 0..<1_000 { _ = model.signers } }
@@ -535,7 +533,29 @@ extension WindowTests {
         name,
         "whose line is whose takes \(Stress.ms(Stress.milliseconds(first))), and 1,000 more questions "
           + "\(Stress.ms(Stress.milliseconds(again)))")
-      model.blanks = [:]
+      model.desk = desk
+      model.desk?.handChanged()
+      hand.settle(1)
+      // Before the first signature, with it, after it is taken back, and something that has nothing to do with it.
+      let id = model.packet.pages[0].id
+      let steps: [(String, () -> Void)] = [
+        ("the first signature", { model.sign(.blank(BlankPlace(page: id, blank: "Tenant"))) }),
+        ("taking it back", { model.undo() }),
+        ("a box on the page", { model.add(.box(CGRect(x: 100, y: 300, width: 80, height: 40)), to: id) }),
+        ("a text begins", { model.beginText(at: CGPoint(x: 100, y: 500), on: model.packet.pages[0]) }),
+        ("a letter in it", { model.type("T") }), ("another one", { model.type("Th") }),
+        ("the end of it", { model.endTyping() }),
+        (
+          "moving everything",
+          { model.move(model.packet.pages[0].marks.map(\.id), by: CGSize(width: 5, height: 5), during: .init()) }
+        ),
+      ]
+      let clockAfter = clock.measure {
+        model.keptSigners = nil; _ = model.signers
+      }
+      Stress.note(name, "asked again from the beginning \(Stress.ms(Stress.milliseconds(clockAfter)))")
+      let times = steps.map { what, step in "\(what) \(Stress.ms(Stress.step(hand, step)))" }
+      Stress.note(name, "holds the main thread for: " + times.joined(separator: ", "))
     }
   }
 
@@ -723,6 +743,67 @@ extension WindowTests {
       Stress.note(
         "\(pages.formatted()) pages opened, gone through and closed four times",
         "after each: " + after.joined(separator: ", "))
+    }
+  }
+}
+
+extension WindowTests {
+  @Test(
+    "The small pages of a long document: what they take, and how they scroll", .enabled(if: Stress.isAsked),
+    arguments: Stress.pages ?? (Stress.isFull ? [1_000, 5_000, 10_000] : [60]))
+  func stressSmallPages(pages: Int) async throws {
+    let file = Stress.file("Text \(pages).pdf") { StrangeFiles.text(pages) }
+    try await Desk.onRunLoop {
+      let name = "Small pages, \(pages.formatted())"
+      let base = Stress.megabytes()
+      let strip = CGPoint(x: 66, y: 400)
+      for round in 1...2 {
+        let isLeft = Stress.closing { hand in
+          guard hand.tryOpen(file) == nil else { return }
+          let model = hand.model
+          func memory() -> String { "\(Stress.megabytes() - base) MB" }
+          let drawing = Stress.measure(hand, most: 600, {}, until: { hand.desk.finishPictures() })
+          Stress.note(name, "at rest after \(Stress.ms(drawing.time)), held \(Stress.ms(drawing.held)): \(memory())")
+          guard round == 1 else { return }
+          let calm = Stress.glide(hand, by: 30, frames: 400, at: strip)
+          let down = Stress.glide(hand, by: 900, frames: pages / 5, at: strip)
+          let atEnd = memory()
+          let back = Stress.glide(hand, by: -900, frames: pages / 5, at: strip)
+          Stress.note(
+            name, "the strip, 30 points a frame: \(calm); 900 a frame: \(down), \(atEnd); back \(back), \(memory())")
+          // Ten thousand pages would take half an hour, and show nothing that five thousand don't.
+          for isOpen in pages > 5_000 ? [] : [true, false] {
+            if model.pagesAreOpen != isOpen { model.switchPages() }
+            model.desk?.reveal(model.packet.pages[0].id, nil, isGentle: false)
+            hand.settle(1)
+            let down = Stress.glide(hand, by: 900, frames: pages * 2) {
+              model.currentPage == model.packet.pages.last?.id
+            }
+            let up = Stress.glide(hand, by: -900, frames: pages * 2) {
+              model.currentPage == model.packet.pages.first?.id
+            }
+            Stress.note(
+              name,
+              "gliding over the paper to the end, the strip \(isOpen ? "open" : "closed"): \(down); back: \(up), \(memory())"
+            )
+          }
+          if !model.pagesAreOpen { model.switchPages() }
+          hand.settle(0.5)
+          model.toggleGrid()
+          hand.settle(1)
+          let opened = memory()
+          let grid = Stress.glide(hand, by: -300, frames: 600)
+          let after = memory()
+          model.leaveGrid()
+          hand.settle(1)
+          Stress.note(name, "all pages at a glance: \(opened), gliding \(grid), \(after); closed again \(memory())")
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        Stress.note(
+          name,
+          "after closing it \(round == 1 ? "once" : "twice"): \(Stress.megabytes() - base) MB more than before"
+            + (isLeft ? ", the document is still in memory" : ""))
+      }
     }
   }
 }

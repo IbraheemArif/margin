@@ -46,8 +46,8 @@ extension DocumentModel {
       return
     }
     if let labels, labels.matchesPage, matched(labels) != labels { return self.labels = matched(labels) }
-    packet.trial = labels.map(tried)
-    showChange(moves: false)
+    let trial = labels.map(tried)
+    adjust { $0.trial = trial }
   }
 
   /// They are on the pages already, and are being changed.
@@ -108,8 +108,9 @@ extension DocumentModel {
   }
 
   func pagesAsAdded(_ ids: [Page.ID]) -> [Page] {
-    let pages = Dictionary(uniqueKeysWithValues: packetAsAdded.pages.map { ($0.id, $0) })
-    return ids.compactMap { pages[$0] }
+    finishLargeStep()
+    let added = packetAsAdded
+    return ids.compactMap { added.page($0) }
   }
 
   /// The labels of the pages with what is chosen in the place of the one kind.

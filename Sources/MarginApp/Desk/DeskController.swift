@@ -21,7 +21,9 @@ public final class DeskController: NSObject, DeskShowing {
   /// Escape was pressed with nothing in hand.
   var onLastEscape: () -> Void = {}
 
-  private(set) var layout: DeskLayout
+  private(set) var layout: DeskLayout { didSet { layoutChange += 1 } }
+  /// Goes up whenever the pages may lie elsewhere.
+  private(set) var layoutChange = 0
   /// How large the pages are. Someone who chooses one that goes with the window means the window as it is
   /// then.
   var rule = ZoomRule.comfortable { didSet { fittedRoom = nil } }
@@ -32,9 +34,11 @@ public final class DeskController: NSObject, DeskShowing {
   let painter = PagePainter()
   private(set) var pageLayers: [Page.ID: PageLayer] = [:]
   var shadows: [Page.ID: CALayer] = [:]
-  /// The pages as they were shown last, to see what changed.
-  private var shown: [Page] = []
+  /// The pages as they were laid out last.
   private var faces: [PageFace] = []
+  private var made: (plan: LayoutPlan, layout: DeskLayout)?
+  /// The notes that the margin shows, and how the pages lay when they were put level with them.
+  var levelNotes: (notes: [PageNotes], layout: Int)?
 
   let glider = ScrollGlider()
   /// How the pages were before the last change to them, where the paper was then, and where it was afterwards.
@@ -112,7 +116,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// Puts the document on the desk for the first time.
   public func begin() {
     openedPage = usualPage?.size
-    documentChanged(moves: false)
+    documentChanged(model.packet.everything, moves: false)
     if let place = model.keptPlace { goBack(to: place) }
     model.readNewPages()
     model.readTitles()
@@ -121,7 +125,8 @@ public final class DeskController: NSObject, DeskShowing {
     followDetails()
   }
 
-  /// What is written down in the settings is offered at once.
+  /// What is written down in the settings is offered at once. A name there can also say whose lines are whose, and so
+  /// which of them are lit.
   private func followDetails() {
     withObservationTracking {
       _ = model.person.details
@@ -129,7 +134,7 @@ public final class DeskController: NSObject, DeskShowing {
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
           self?.followDetails()
-          self?.updateMargin()
+          self?.handChanged()
         }
       }
     }
@@ -205,10 +210,31 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   func makeLayout(zoom: CGFloat) -> DeskLayout {
-    DeskLayout(
-      pages: model.packet.pages.map { ($0.id, $0.size) }, usual: model.usualWidth, columns: model.columns, zoom: zoom,
-      viewport: wholeRoom, margin: marginRoom, look: lookRoom, isPaged: model.isPaged, isFitted: rule == .page,
-      pixels: pixels)
+    let plan = LayoutPlan(
+      pages: model.faces, usual: model.usualWidth, columns: model.columns, zoom: zoom, viewport: wholeRoom,
+      margin: marginRoom, look: lookRoom, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels)
+    if let made, made.plan == plan { return made.layout }
+    let layout = DeskLayout(
+      pages: plan.pages.map { ($0.id, $0.size) }, usual: plan.usual, columns: plan.columns, zoom: plan.zoom,
+      viewport: plan.viewport, margin: plan.margin, look: plan.look, isPaged: plan.isPaged, isFitted: plan.isFitted,
+      pixels: plan.pixels)
+    made = (plan, layout)
+    return layout
+  }
+
+  /// Everything that decides where the pages lie. The scroll view asks with every letter that is typed, and nearly always
+  /// nothing of it is different.
+  private struct LayoutPlan: Equatable {
+    var pages: [PageFace]
+    var usual: CGFloat
+    var columns: Int
+    var zoom: CGFloat
+    var viewport: CGSize
+    var margin: CGFloat
+    var look: CGFloat
+    var isPaged: Bool
+    var isFitted: Bool
+    var pixels: CGFloat
   }
 
   /// Whether a part of the paper is out of sight at its side.
@@ -216,15 +242,16 @@ public final class DeskController: NSObject, DeskShowing {
 
   // MARK: What the model says
 
-  public func documentChanged(moves: Bool) {
+  public func documentChanged(_ changes: PageChanges, moves: Bool) {
+    if faces == model.faces, !layout.sheets.isEmpty { return marksChanged(on: changes.pages, moves: moves) }
     let pages = model.packet.pages
-    if faces == model.faces, !shown.isEmpty { return marksChanged(pages, moves: moves) }
     let facesBefore = faces
     faces = model.faces
-    let known = Set(shown.map(\.id))
     // Someone who goes on at once still means the same page, or the one that took its place, although
     // another may lie in the middle now. New pages may lie there instead of it.
-    if pages.allSatisfy({ known.contains($0.id) }) { chosenPage = model.currentPage }
+    if !changes.pages.contains(where: { model.page($0) != nil && layout.index(of: $0) == nil }) {
+      chosenPage = model.currentPage
+    }
     // Turned or added pages are as large as the others were, unless the paper would be wider than its room.
     let next = makeLayout(zoom: layout.sheets.isEmpty || rule.goesWithWidth ? zoom(by: rule) : zoomGoal)
     if next != layout {
@@ -237,13 +264,12 @@ public final class DeskController: NSObject, DeskShowing {
       if let wasHere { scroll(to: wasHere) }
       placeBefore = (facesBefore, came: resting, left: origin)
     }
-    for page in pages {
-      guard let layer = pageLayers[page.id], let old = shown.first(where: { $0.id == page.id })
-      else { continue }
+    for layer in pageLayers.values {
+      guard let page = model.page(layer.id) else { continue }
+      let old = layer.page
       if old.look != page.look { turn(layer, from: old, to: page, moves: moves) }
       if old.drawn != page.drawn { showMarks(of: page, moves: moves) }
     }
-    shown = pages
     drawPictures()
     Task { [pictures] in await pictures.updateCover(pages.first) }
     showVisible()
@@ -252,24 +278,21 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// The small ones, also of pages that stay here.
   private func drawPictures() {
-    pictures.update(
-      model.packet.pages + model.heldPages, near: model.currentPage.flatMap { layout.index(of: $0) } ?? 0)
+    pictures.update(model.packet.pages + model.heldPages)
   }
 
   /// The small pages are shown larger or smaller from now on.
   func pagesSizeChanged() {
     pictures.width = Int(model.pagesSize.thumb * 2)
-    drawPictures()
   }
 
   /// The pages are the same, and only something on them is different. While someone drags a mark
   /// this happens with every report of the pointer.
-  private func marksChanged(_ pages: [Page], moves: Bool) {
-    for (old, page) in zip(shown, pages) where old.drawn != page.drawn {
-      showMarks(of: page, moves: moves)
+  private func marksChanged(on pages: Set<Page.ID>, moves: Bool) {
+    for page in pages.compactMap({ model.page($0) }) {
+      if let layer = pageLayers[page.id], layer.page.drawn != page.drawn { showMarks(of: page, moves: moves) }
       pictures.markSoon(page)
     }
-    shown = pages
     handChanged()
   }
 
@@ -657,6 +680,7 @@ public final class DeskController: NSObject, DeskShowing {
       layout.pages(
         from: visible.minY - reach * (isGoingDown ? 0.6 : 1.2),
         to: visible.maxY + reach * (isGoingDown ? 1.2 : 0.6)))
+    pictures.see(layout.pages(from: visible.minY, to: visible.maxY), in: .desk)
     let nearIDs = Set(near.map { layout.sheets[$0].id })
     Glide.still {
       for (id, layer) in pageLayers where !nearIDs.contains(id) {

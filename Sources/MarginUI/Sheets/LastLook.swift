@@ -63,15 +63,25 @@ public enum LookState: Equatable, Sendable {
 
 /// How far a copy is that takes a while.
 public struct LookProgress: Equatable, Sendable {
+  public enum Step: Sendable {
+    /// Looking on the pages for the words that are blacked out.
+    case finding
+    case making
+    /// The copy is finished, and is being read back.
+    case reading
+  }
+
+  public var step: Step
   public var page: Int
   public var count: Int
-  /// The copy is finished, and is being read back.
-  public var isReading: Bool
+  /// Of all that has to be done, from 0 to 1.
+  public var part: Double
 
-  public init(page: Int, of count: Int, isReading: Bool) {
+  public init(_ step: Step, page: Int, of count: Int, part: Double) {
+    self.step = step
     self.page = page
     self.count = count
-    self.isReading = isReading
+    self.part = part
   }
 }
 
@@ -224,7 +234,16 @@ public struct LastLook: View {
 
   @ViewBuilder private var rows: some View {
     VStack(spacing: 0) {
+      // The line over the list says how far it is, once that takes a while.
       theme.margin.hairline.color.frame(height: 1)
+        .overlay {
+          if state == .working, let progress {
+            MarginProgress(part: progress.part, name: Words.current.look.workingTitle)
+              .frame(height: MarginProgress.height)
+              .transition(.opacity)
+          }
+        }
+        .animation(theme.animation(.hover), value: progress == nil)
       switch state {
       case .ready(let rows), .attention(let rows, _, _):
         // It asks for something, so it is in sight in the smallest window too. The other rows only say what is so.
@@ -243,11 +262,11 @@ public struct LastLook: View {
     return VStack(spacing: 8) {
       switch state {
       case .working, .ready:
-        ways(hasMain: true).disabled(state == .working || isSaving)
+        ways(hasMain: true)
         if asksEachTime, folder == nil, aim != .print { folderLine.disabled(isSaving) }
       case .attention(_, _, let canSend):
         goBack(isMain: true)
-        if canSend { ways(hasMain: false).disabled(isSaving) }
+        if canSend { ways(hasMain: false) }
       case .failed(_, let canRetry, let hasPlace):
         HStack(spacing: 8) {
           if canRetry {
@@ -272,16 +291,28 @@ extension LastLook {
     }
   }
 
+  /// Nothing can go out before the copy is there, nor while it is being saved.
+  private var isBusy: Bool { state == .working || isSaving }
+
   /// The ways out, first the one that the person came for. With a folder there are two for saving, beside each other.
+  /// While the copy is made, *Cancel* stands where the last of them will be.
   @ViewBuilder private func ways(hasMain: Bool) -> some View {
     if let folder, aim != .print {
       if aim == .save { savingWays(folder, hasMain: hasMain) }
-      button(for: .send, isMain: hasMain && aim == .send, isAnyway: !hasMain, fillsWidth: true)
+      if aim == .save, state == .working {
+        cancel(fillsWidth: true)
+      } else {
+        button(for: .send, isMain: hasMain && aim == .send, isAnyway: !hasMain, fillsWidth: true).disabled(isBusy)
+      }
       if aim == .send { savingWays(folder, hasMain: false) }
     } else {
       HStack(spacing: 8) {
-        button(for: aim, isMain: hasMain, isAnyway: !hasMain, fillsWidth: true)
-        if let otherAim { button(for: otherAim, isAnyway: !hasMain, fillsWidth: !hasMain) }
+        button(for: aim, isMain: hasMain, isAnyway: !hasMain, fillsWidth: true).disabled(isBusy)
+        if state == .working {
+          cancel(fillsWidth: false)
+        } else if let otherAim {
+          button(for: otherAim, isAnyway: !hasMain, fillsWidth: !hasMain).disabled(isBusy)
+        }
       }
     }
   }
@@ -290,11 +321,20 @@ extension LastLook {
     let words = Words.current.finished
     return HStack(spacing: 8) {
       LookButton(name: words.saveIn(folder), isMain: hasMain, fillsWidth: true) { _ in onSaveInFolder() }
+        .disabled(isBusy)
         // A long name is cut off.
         .help(words.saveIn(folder))
       // However long that is, this one is always whole.
-      LookButton(name: words.saveAs, isMain: false, fillsWidth: false) { _ in onSave() }.fixedSize()
+      if aim == .send, state == .working {
+        cancel(fillsWidth: false).fixedSize()
+      } else {
+        LookButton(name: words.saveAs, isMain: false, fillsWidth: false) { _ in onSave() }.disabled(isBusy).fixedSize()
+      }
     }
+  }
+
+  private func cancel(fillsWidth: Bool) -> some View {
+    LookButton(name: Words.current.margin.cancel, isMain: false, fillsWidth: fillsWidth) { _ in onClose() }
   }
 
   /// Quiet, because it isn't what the person came for.

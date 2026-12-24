@@ -148,12 +148,12 @@ import Testing
     let after = signers(lines)
     #expect(after.own == [lines[0].place, lines[2].place] && after.name == "Tenant" && after.hasBegun)
     #expect(after.waiting == after.own && after.others == [lines[3].place, lines[4].place])
-    #expect(after.leavingEmpty() == ["Landlord", "Witness"])
+    #expect(after.leavingEmpty == ["Landlord", "Witness"])
 
     for index in [0, 2] { lines[index].isSigned = true }
     let done = signers(lines)
     #expect(
-      done.own.isEmpty && done.waiting.isEmpty && !done.asksWhose && done.leavingEmpty() == ["Landlord", "Witness"])
+      done.own.isEmpty && done.waiting.isEmpty && !done.asksWhose && done.leavingEmpty == ["Landlord", "Witness"])
   }
 
   @Test("A line that nobody is named at is never signed along, and still waits")
@@ -181,7 +181,7 @@ import Testing
     let lines = [line("Tenant"), line("Tenant", "Nora Ellis", page: 1), line("Landlord", "Edith Whitlock", page: 1)]
     let known = signers(lines, names: ["Nora May Ellis"])
     #expect(known.own == [lines[0].place, lines[1].place] && known.name == "Tenant" && !known.hasBegun)
-    #expect(known.leavingEmpty() == ["Landlord"])
+    #expect(known.leavingEmpty == ["Landlord"])
     #expect(signers(lines, names: ["Sam Reed"]).own.isEmpty)
     #expect(signers(lines, names: ["Nora Ellis", "Edith Whitlock"]).own.isEmpty, "only they know which of them it is")
     // Whoever signs somebody else's line first has said who they are.
@@ -203,7 +203,7 @@ import Testing
     var named = [line("Tenant", "Nora Ellis"), line("Tenant", "Sam Reed"), line("Tenant", page: 1)]
     named[0].isSigned = true
     #expect(signers(named).own.isEmpty && signers(named).waiting == [named[2].place])
-    #expect(signers(named).leavingEmpty() == ["Sam Reed"])
+    #expect(signers(named).leavingEmpty == ["Sam Reed"])
 
     var bare = [line("Tenant", y: 1), line("Tenant", y: 2), line("Landlord"), line("Tenant", page: 1)]
     #expect(signers(bare).everybody == ["Tenant", "Landlord"])
@@ -211,7 +211,7 @@ import Testing
     bare[0].isSigned = true
     let after = signers(bare)
     #expect(after.own.isEmpty && after.waiting == [bare[3].place])
-    #expect(after.leavingEmpty() == ["another Tenant", "Landlord"])
+    #expect(after.leavingEmpty == ["another Tenant", "Landlord"])
   }
 
   @Test("Whoever signs for two goes on with one of them after the other")

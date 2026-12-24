@@ -31,6 +31,8 @@ extension DocumentWindowController {
   /// One document becomes several files, in a folder.
   func chooseHowToSplit() {
     guard let model, model.packet.pages.count > 1 else { return }
+    // The name that is proposed goes by everything that is black.
+    model.finishLargeStep()
     let words = Words.current.splitting
     let ways = model.splitWays
     let list = NSPopUpButton(frame: CGRect(x: 0, y: 0, width: 300, height: 26), pullsDown: false)

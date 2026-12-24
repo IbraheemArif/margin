@@ -81,7 +81,7 @@ struct LeftPlacesTests {
 
   private func export(_ packet: Packet) throws -> Data {
     try Export.data(
-      for: packet.pages, searchableWith: Reader(pages: packet.pages.map { try words(on: $0) }))
+      for: packet.pages, searchableWith: Reader(pages: packet.pages.map { try words(on: $0) }), threads: 1)
   }
 
   private func look(
