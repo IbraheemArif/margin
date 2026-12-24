@@ -17,6 +17,12 @@ struct CopyFile {
       if case .dictionary(let entries) = self { entries[key] } else { nil }
     }
     var name: String? { if case .name(let name) = self { name } else { nil } }
+    /// Of the object that it refers to.
+    var number: Int? { if case .reference(let number) = self { number } else { nil } }
+
+    fileprivate func found(in objects: [Int: Value]) -> Value? {
+      if let number { objects[number] } else { self }
+    }
   }
 
   struct Object {
@@ -77,15 +83,21 @@ struct CopyFile {
 
   /// Every key and what it belongs to, in all objects, whether or not anything refers to them.
   func forEachDictionary(_ work: ([String: Value]) -> Void) {
+    forEachValue { if case .dictionary(let entries) = $0 { work(entries) } }
+  }
+
+  private func forEachValue(_ work: (Value) -> Void) {
     // The entries of these are named by whoever made them, so their keys mean nothing.
     let free: Set = [
       "Font", "XObject", "ExtGState", "ColorSpace", "Pattern", "Shading", "Properties", "CharProcs",
     ]
     func visit(_ value: Value, areKeysFree: Bool) {
       switch value {
-      case .array(let items): for item in items { visit(item, areKeysFree: false) }
+      case .array(let items):
+        work(value)
+        for item in items { visit(item, areKeysFree: false) }
       case .dictionary(let entries):
-        if !areKeysFree { work(entries) }
+        if !areKeysFree { work(value) }
         for (key, entry) in entries {
           visit(entry, areKeysFree: !areKeysFree && free.contains(key))
         }
@@ -98,7 +110,7 @@ struct CopyFile {
   /// Objects that can't be reached from the pages or the document's own details.
   var leftovers: [Int] {
     guard !isPacked, let trailer = trailers.first else { return [] }
-    let byNumber = Dictionary(objects.map { ($0.number, $0.value) }, uniquingKeysWith: { $1 })
+    let byNumber = byNumber
     var reached: Set<Int> = []
     var waiting = [trailer]
     while let value = waiting.popLast() {
@@ -113,47 +125,91 @@ struct CopyFile {
     return objects.map(\.number).filter { !reached.contains($0) }
   }
 
-  /// Whether the words are anywhere in the bytes: as they are, in the usual encodings, as hex
+  /// Whether the words are anywhere in the bytes, see `says`.
+  func contains(_ words: String) -> Bool { !says([SoughtWords(words)]).isEmpty }
+
+  /// Which of the words are anywhere in the bytes: as they are, in the usual encodings, as hex
   /// digits, or in any part that can be decompressed. Pictures are left out, since words in them
-  /// are pixels.
-  ///
-  /// - Parameter known: How often each of these objects may say them, because they are the words of
-  ///   a page that someone left where they are.
-  func contains(_ words: String, besides known: [Int: Int] = [:]) -> Bool {
-    let hex = words.utf8.map { String($0, radix: 16) }.joined()
-    let forms = [
-      Data(words.utf8), words.data(using: .utf16BigEndian), words.data(using: .utf16LittleEndian),
-      Data(hex.utf8), Data(hex.uppercased().utf8),
-    ].compactMap { $0 }.filter { !$0.isEmpty }
-    func isIn(_ part: Data) -> Bool { forms.contains(where: part.holds) }
-    if isIn(plain) { return true }
-    return objects.contains { object in
-      guard let body = object.body, !object.isPicture else { return false }
-      let parts = [body, Self.inflated(body)]
-      guard let most = known[object.number] else { return parts.contains(where: isIn) }
-      return parts.reduce(0) { count, part in forms.reduce(count) { $0 + part.count(of: $1) } }
-        > most
+  /// are pixels, and so is what the file only says of itself, see `CopyPart`.
+  func says(_ sought: [SoughtWords]) -> Set<String> {
+    var said: Set<String> = []
+    guard !sought.isEmpty else { return said }
+    func look(in parts: [CopyPart], of object: Int?) {
+      for one in sought where !said.contains(one.words) {
+        let least = (object.flatMap { one.known[$0] } ?? 0) + 1
+        let count = parts.reduce(0) { $0 + $1.count(of: one, most: least - $0) }
+        if count >= least { said.insert(one.words) }
+      }
     }
+    look(in: [CopyPart(plain, isWritten: true)], of: nil)
+    let (written, silent) = (instructions, streamsWithoutWords)
+    for object in objects where !object.isPicture && !silent.contains(object.number) {
+      guard let body = object.body else { continue }
+      // Only one at a time, because together they can be larger than the memory.
+      autoreleasepool {
+        let parts = [body, Self.inflated(body)].map {
+          CopyPart($0.namesOfProfile ?? $0, isWritten: written.contains(object.number))
+        }
+        look(in: parts, of: object.number)
+      }
+    }
+    return said
   }
+
+  /// The streams that are written like the file itself: what draws on a page, and what says which letters a font has.
+  private var instructions: Set<Int> {
+    let byNumber = byNumber
+    var numbers = Set(contentsOfPages.joined())
+    for object in objects where object.value["Subtype"]?.name == "Form" || object.value["PatternType"] != nil {
+      numbers.insert(object.number)
+    }
+    forEachDictionary { entries in
+      var parts = ["ToUnicode", "Encoding"].compactMap { entries[$0] }
+      if case .dictionary(let letters) = entries["CharProcs"]?.found(in: byNumber) { parts += letters.values }
+      numbers.formUnion(parts.compactMap(\.number))
+    }
+    return numbers
+  }
+
+  /// The shapes of letters, lists of colours and the steps between two of them. They are numbers like the pixels of a
+  /// picture, and some of them look like digits.
+  private var streamsWithoutWords: Set<Int> {
+    var numbers = Set(
+      objects.filter { $0.value["FunctionType"] != nil || $0.value["ShadingType"] != nil }.map(\.number))
+    forEachValue { value in
+      if case .array(let items) = value, items.first?.name == "Indexed", let number = items.last?.number {
+        numbers.insert(number)
+      }
+      numbers.formUnion(["FontFile", "FontFile2", "FontFile3"].compactMap { value[$0]?.number })
+    }
+    return numbers
+  }
+
+  private var byNumber: [Int: Value] { Dictionary(objects.map { ($0.number, $0.value) }, uniquingKeysWith: { $1 }) }
 
   /// The objects with the drawing instructions of each page, in the order of the pages, found the
   /// way a reader finds them.
   var contentsOfPages: [[Int]] {
-    let byNumber = Dictionary(objects.map { ($0.number, $0.value) }, uniquingKeysWith: { $1 })
-    func at(_ value: Value?) -> Value? {
-      if case .reference(let number) = value { byNumber[number] } else { value }
-    }
-    var (pages, seen): ([[Int]], Set<Int>) = ([], [])
-    func visit(_ value: Value?) {
-      if case .reference(let number) = value, !seen.insert(number).inserted { return }
-      guard let node = at(value) else { return }
-      if case .array(let kids) = at(node["Kids"]) { return kids.forEach(visit) }
-      let contents = node["Contents"]
+    let byNumber = byNumber
+    return pages.map { page in
+      let contents = page["Contents"]
       let parts: [Value] =
-        if case .array(let parts) = at(contents) { parts } else { [contents].compactMap { $0 } }
-      pages.append(parts.compactMap { if case .reference(let number) = $0 { number } else { nil } })
+        if case .array(let parts) = contents?.found(in: byNumber) { parts } else { [contents].compactMap { $0 } }
+      return parts.compactMap(\.number)
     }
-    visit(at(trailers.first?["Root"])?["Pages"])
+  }
+
+  /// In their order.
+  private var pages: [Value] {
+    let byNumber = byNumber
+    var (pages, seen): ([Value], Set<Int>) = ([], [])
+    func visit(_ value: Value?) {
+      if let number = value?.number, !seen.insert(number).inserted { return }
+      guard let node = value?.found(in: byNumber) else { return }
+      if case .array(let kids) = node["Kids"]?.found(in: byNumber) { return kids.forEach(visit) }
+      pages.append(node)
+    }
+    visit(trailers.first?["Root"]?.found(in: byNumber)?["Pages"])
     return pages
   }
 
@@ -181,8 +237,6 @@ struct CopyFile {
 }
 
 extension Data {
-  fileprivate func holds(_ wanted: Data) -> Bool { offset(of: wanted, from: 0) != nil }
-
   func count(of wanted: Data) -> Int {
     var (count, from) = (0, 0)
     while let place = offset(of: wanted, from: from) {
@@ -190,18 +244,6 @@ extension Data {
       from = place + 1
     }
     return count
-  }
-
-  /// Foundation's own search takes seconds for a page of pixels, and this a few milliseconds.
-  private func offset(of wanted: Data, from first: Int) -> Int? {
-    withUnsafeBytes { all in
-      wanted.withUnsafeBytes { wanted in
-        guard let start = all.baseAddress, let sought = wanted.baseAddress, first < all.count
-        else { return nil }
-        return memmem(start + first, all.count - first, sought, wanted.count)
-          .map { UnsafeRawPointer($0) - start }
-      }
-    }
   }
 
   /// The same bytes with every `name` exchanged for another of the same length, or nil if there are
