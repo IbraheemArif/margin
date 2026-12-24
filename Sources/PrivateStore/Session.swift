@@ -43,17 +43,20 @@ final class Session: Sendable {
   let file: OpenedFile
   private let store: PrivateStore
   private let delay: Duration
+  private let wait: @Sendable (Duration) async -> Void
   private let onStatus: @Sendable (SaveStatus) -> Void
   private let box: Guarded<Box>
 
   init(
     id: UUID, file: OpenedFile, store: PrivateStore, claim: FileLock?, isKnown: Bool, delay: Duration,
+    wait: @escaping @Sendable (Duration) async -> Void = PrivateStore.Options().wait,
     onStatus: @escaping @Sendable (SaveStatus) -> Void
   ) {
     self.id = id
     self.file = file
     self.store = store
     self.delay = delay
+    self.wait = wait
     self.onStatus = onStatus
     box = Guarded(Box(claim: claim, isKnown: isKnown))
   }
@@ -205,7 +208,7 @@ final class Session: Sendable {
 
   private func timer(after delay: Duration) -> Task<Void, Never> {
     Task.detached { [self] in
-      try? await Task.sleep(for: delay)
+      await wait(delay)
       box.use { $0.timer = nil }
       try? await saveNow()
     }
