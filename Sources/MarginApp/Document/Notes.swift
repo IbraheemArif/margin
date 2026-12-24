@@ -89,7 +89,7 @@ extension DocumentModel {
         guard let choice = blank.choice else {
           let isActive = activeBlank == place
           let isEmpty = isEmpty(blank, at: place)
-          guard isActive || (isEmpty && !blank.isOptional) else { return nil }
+          guard isActive || (isEmpty && !blank.isOptional && !isSomebodyElses(blank, at: place)) else { return nil }
           // While something is typed, what goes on with it is offered.
           let suggestion =
             inHand?.place == place ? inHand?.value : isEmpty ? proposed[place] : suggestion(for: blank, at: place)
@@ -159,11 +159,13 @@ extension DocumentModel {
         title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")
     }
     let offers = headOffers
+    let note = goingThrough == nil ? noteOnSigners(words) : nil
     return MarginHead(
       title: words.leftToFill(count),
       // What was found has to be read again, whatever else there is to do. Otherwise the reason fits what stands under it.
       detail: (hasFoundDetails ? held : nil) ?? whyNext(offers.first?.id, count) ?? held
-        ?? (count == 0 ? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: offers)
+        ?? (count == 0 ? note ?? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: offers,
+      note: offers.contains { $0.id == .sign } ? note : nil)
   }
 
   // MARK: What the notes do

@@ -1,5 +1,6 @@
 import AppKit
 import DeskKit
+import FormReading
 import Foundation
 import MarginCore
 import MarginUI
@@ -498,6 +499,46 @@ extension WindowTests {
 }
 
 extension WindowTests {
+  @Test(
+    "A tenant and a landlord who sign on each page of a long document", .enabled(if: Stress.isAsked),
+    arguments: Stress.pages ?? (Stress.isFull ? [1_000, 5_000] : [240]))
+  func stressSigners(pages: Int) async throws {
+    let file = Stress.file("Text \(pages).pdf") { StrangeFiles.text(pages) }
+    try await Desk.onRunLoop {
+      let name = "\(pages.formatted()) pages that two people sign"
+      let hand = Hand(engines: .samples(hasSignature: true))
+      defer { hand.close() }
+      guard hand.tryOpen(file) == nil else { return Stress.note(name, "it didn't open") }
+      let model = hand.model
+      // Only this is measured, and not how long the margin takes with as many notes.
+      model.reading?.cancel()
+      let desk = model.desk
+      model.desk = nil
+      defer { model.desk = desk }
+      var blanks: [Page.ID: [FormBlank]] = [:]
+      for page in model.packet.pages {
+        blanks[page.id] = ["Tenant", "Landlord"].enumerated().map { place, role in
+          var line = FormBlank(
+            id: role, kind: .signature, area: CGRect(x: 72 + 250 * CGFloat(place), y: 60, width: 200, height: 24),
+            name: role)
+          line.signer = Blank.Signer(role: role)
+          return line
+        }
+      }
+      model.blanksAreAsked = true
+      model.blanks = blanks
+      let clock = ContinuousClock()
+      let first = clock.measure { _ = model.signers }
+      let again = clock.measure { for _ in 0..<1_000 { _ = model.signers } }
+      #expect(model.signers.waiting.count == pages * 2 && model.signers.everybody == ["Tenant", "Landlord"])
+      Stress.note(
+        name,
+        "whose line is whose takes \(Stress.ms(Stress.milliseconds(first))), and 1,000 more questions "
+          + "\(Stress.ms(Stress.milliseconds(again)))")
+      model.blanks = [:]
+    }
+  }
+
   @Test("The most a copy with something blacked out may have, and one page more", .enabled(if: Stress.isAsked))
   func stressBlackoutLimit() async throws {
     let pages = Stress.isFull ? Limits.blackoutPages : 12

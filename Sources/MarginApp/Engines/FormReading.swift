@@ -1,4 +1,5 @@
 import CoreGraphics
+import FormReading
 import MarginCore
 
 /// A place on a page where the person is meant to write, tick or sign.
@@ -47,6 +48,8 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   public var choice: Choice?
   /// It asks for a date, and not for the day someone was born.
   public var date: DateAsked?
+  /// Who is named at a line to sign. Nil if nobody is.
+  public var signer: Blank.Signer?
   /// Nobody has to fill it in, so it isn't counted.
   public var isOptional: Bool
   /// How writing goes in it, if the page itself says so.

@@ -342,6 +342,7 @@ public final class DeskController: NSObject, DeskShowing {
         isPointed || (blank.kind == .signature ? tool == .sign : tool == .fill) || model.takesCarried(blank)
       else { return nil }
       if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
+      if !isPointed, !model.takesCarried(blank), model.isSomebodyElses(blank, at: place) { return nil }
       return .init(blank: blank, state: isPointed ? .pointed : .waiting)
     }
   }

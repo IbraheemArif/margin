@@ -34,7 +34,7 @@ extension DocumentModel {
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
-        && $0.blank.kind != .signature
+        && $0.blank.kind != .signature && !isSomebodyElses($0.blank, at: $0.place)
     }.map {
       MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
     }
@@ -423,7 +423,9 @@ extension DocumentModel {
     let report = copy.report
     let ids = Set(copy.pages.map(\.id))
     let waiting = waitingCount(on: ids)
-    let unsigned = unsigned(on: ids)
+    let unsigned = signers.waiting.count { ids.contains($0.page) }
+    let others = signers.leavingEmpty(on: ids)
+    let isShared = !others.isEmpty && !report.signedPages.isEmpty
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
     let also = Set(copy.stillSays.map(\.page)).sorted()
@@ -431,7 +433,9 @@ extension DocumentModel {
     var rows = [
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
       LookRow(
-        "Signed", Self.pages(report.signedPages) ?? "No", needsLook: unsigned > 0),
+        "Signed",
+        Self.pages(report.signedPages).map { words.signedAs($0, isShared ? signers.signed(on: ids) : []) } ?? "No",
+        second: isShared ? words.notSigned(others) : nil, needsLook: unsigned > 0),
     ]
     // Where nobody found any, that says nothing about the document.
     if knowsBlanks(on: ids) {
@@ -466,14 +470,6 @@ extension DocumentModel {
       ? words.canStill(aim, Words.current.margin.leftToFill(waiting))
       : "There are words on it that nobody can see. They are in your PDF too."
     return .attention(rows, message: message, canSend: true)
-  }
-
-  /// Lines that are still to be signed.
-  private func unsigned(on pages: Set<Page.ID>) -> Int {
-    allBlanks.count {
-      pages.contains($0.place.page) && $0.blank.kind == .signature && !$0.blank.isOptional
-        && isEmpty($0.blank, at: $0.place)
-    }
   }
 
   static let fitsInAnEmail = 20_000_000

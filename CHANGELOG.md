@@ -4,6 +4,8 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+- **Nobody signs for somebody else any more.** On a paper that several people sign, *Sign and date all* signed the lines of the others too. Now you click the line that is yours, and from then on only your other lines are offered: *Sign and date the other 2 as Tenant*. The lines of the landlord and the witness stay empty, don't count as something left, and the last look says so. If your name in *Yours* is printed at a line, your lines are offered from the beginning.
+- Today's date is only written beside your own signatures, and only where it is clear which line it belongs to.
 - With *Edit text*, a double click on printed words takes the word and a triple click takes the line, and what you type takes its place. Before, it could end up on top of the old words.
 
 ## [0.9.2] - 2026-12-24

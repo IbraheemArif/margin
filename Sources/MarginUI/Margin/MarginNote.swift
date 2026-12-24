@@ -7,6 +7,8 @@ public struct MarginHead: Equatable, Sendable {
   public var detail: String
   /// What can be done at once, under the two lines.
   public var offers: [Offer]
+  /// What is good to know about them, under them: *Landlord stays empty.*
+  public var note: String?
 
   public struct Offer: Identifiable, Equatable, Sendable {
     public enum ID: Sendable { case fillIn, useTheRest, stop, sign, notNeeded, chooseMore, chooseNone }
@@ -15,11 +17,22 @@ public struct MarginHead: Equatable, Sendable {
     /// It stands as a quiet line, and not as the wide button: there is something to do before it, as nobody signs a
     /// form that is still empty, or something is being done already, such as going through the blanks.
     public var isQuiet: Bool
+    /// What it says where the title has no room.
+    public var shorter: Shorter?
 
-    public init(id: ID, title: String, isQuiet: Bool = false) {
+    /// Fewer words, and the ones that are missing in the note under them.
+    public struct Shorter: Equatable, Sendable {
+      public var title: String
+      public var note: String
+
+      public init(title: String, note: String) { (self.title, self.note) = (title, note) }
+    }
+
+    public init(id: ID, title: String, isQuiet: Bool = false, shorter: Shorter? = nil) {
       self.id = id
       self.title = title
       self.isQuiet = isQuiet
+      self.shorter = shorter
     }
   }
 
@@ -27,10 +40,11 @@ public struct MarginHead: Equatable, Sendable {
   public var next: Offer? { offers.first.flatMap { $0.isQuiet ? nil : $0 } }
   public var others: [Offer] { next == nil ? offers : Array(offers.dropFirst()) }
 
-  public init(title: String, detail: String, offers: [Offer] = []) {
+  public init(title: String, detail: String, offers: [Offer] = [], note: String? = nil) {
     self.title = title
     self.detail = detail
     self.offers = offers
+    self.note = note
   }
 }
 

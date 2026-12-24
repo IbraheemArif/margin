@@ -105,7 +105,9 @@ struct ToolbarPart: View {
     switch model.labels?.kind {
     case .numbers: return Words.current.labels.numbersHint
     case .watermark: return Words.current.labels.watermarkHint
-    case nil: return Words.current.tools.hints(model.litTool)
+    case nil:
+      if model.litTool == .sign, model.signers.asksWhose { return Words.current.tools.whoseLine }
+      return Words.current.tools.hints(model.litTool)
     }
   }
 

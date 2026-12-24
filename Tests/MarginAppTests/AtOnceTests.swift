@@ -144,33 +144,33 @@ extension WindowTests {
     }
   }
 
-  @Test("Every line is signed and dated at once")
+  @Test("Every line of one person is signed and dated at once")
   func signAll() async throws {
     try await Desk.onRunLoop {
       let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora, signatures: [Writing.signature]))))
       defer { hand.close() }
-      let file = FileManager.default.temporaryDirectory.appending(path: "two-\(UUID().uuidString).pdf")
-      try Papers.twoToSign().write(to: file)
+      let file = FileManager.default.temporaryDirectory.appending(path: "three-\(UUID().uuidString).pdf")
+      try Papers.unnamed().write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
       #expect(hand.open(file))
       let model = hand.model
       model.choose(.sign)
-      #expect(hand.wait(20) { model.linesToSign.count == 2 })
-      #expect(model.datesToSign.count == 2)
-      #expect(model.headOffers.contains { $0.title == "Sign and date all 2" })
+      #expect(hand.wait(20) { model.linesToSign.count == 3 })
+      #expect(model.datesToSign.count == 3)
+      #expect(model.headOffers.contains { $0.title == "Sign and date all 3" })
       model.take(.sign)
       #expect(model.isWalking && model.packet.pages[0].marks.isEmpty)
       // Whoever doesn't want to wait presses anything.
       hand.press(.escape)
       #expect(!model.isWalking)
-      let marks = model.packet.pages[0].marks
+      let marks = model.packet.pages.flatMap(\.marks)
       let names = marks.count {
         if case .signature = $0.kind { true } else { false }
       }
-      #expect(names == 2 && marks.count == 4)
+      #expect(names == 3 && marks.count == 6)
       #expect(model.message == nil && model.linesToSign.isEmpty)
       model.undo()
-      #expect(model.packet.pages[0].marks.isEmpty)
+      #expect(model.packet.pages.allSatisfy { $0.marks.isEmpty })
     }
   }
 }

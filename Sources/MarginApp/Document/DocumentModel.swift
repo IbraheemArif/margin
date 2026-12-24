@@ -13,7 +13,7 @@ import PrivateStore
 public final class DocumentModel {
   public let name: String
   public var url: URL { file.url }
-  public internal(set) var packet: Packet
+  public internal(set) var packet: Packet { didSet { keptSigners = nil } }
   /// The pages without what is on them. It changes far less often than `packet`, so whoever only
   /// shows which pages there are isn't disturbed by every stroke.
   public private(set) var faces: [PageFace] = []
@@ -50,8 +50,10 @@ public final class DocumentModel {
 
   // MARK: Read from the pages
 
-  public internal(set) var blanks: [Page.ID: [FormBlank]] = [:]
-  public internal(set) var blankChanges = WorkState.Blanks()
+  public internal(set) var blanks: [Page.ID: [FormBlank]] = [:] { didSet { keptSigners = nil } }
+  public internal(set) var blankChanges = WorkState.Blanks() { didSet { keptSigners = nil } }
+  /// Whose line is whose, until one of these is different. See `signers`.
+  @ObservationIgnored var keptSigners: (names: [String], signers: Signers)?
   /// What each step of undo about blanks says, see `count`.
   @ObservationIgnored var blankSteps: [UUID: BlankStep] = [:]
   public internal(set) var find = FindState() { didSet { findChanged(from: oldValue) } }
@@ -154,7 +156,7 @@ public final class DocumentModel {
   /// Where each page that is sent was, the last time one was looked for. See `page(_:)`.
   @ObservationIgnored var pageIndex: [Page.ID: Int] = [:]
   /// Someone picked up Fill in or Sign, or something was filled in before.
-  @ObservationIgnored var blanksAreAsked = false
+  @ObservationIgnored var blanksAreAsked = false { didSet { keptSigners = nil } }
   /// Somebody wants to fill something in, and looking for the places takes longer than anyone would notice.
   var looksForBlanks = false
   /// The pad is open because every line is to be signed.
@@ -244,11 +246,11 @@ public final class DocumentModel {
   /// One that is being dragged.
   @ObservationIgnored var dragged: SavedThing.ID?
   /// Pages that are so clearly forms that nobody has to ask first.
-  var clearForms: Set<Page.ID> = []
+  var clearForms: Set<Page.ID> = [] { didSet { keptSigners = nil } }
   /// Pages whose blanks nobody looked for yet, because that takes a moment.
-  @ObservationIgnored var unreadForms: Set<Page.ID> = []
+  @ObservationIgnored var unreadForms: Set<Page.ID> = [] { didSet { keptSigners = nil } }
   /// Pages that are being looked through for blanks, or will be.
-  @ObservationIgnored var lookedThrough: Set<Page.ID> = []
+  @ObservationIgnored var lookedThrough: Set<Page.ID> = [] { didSet { keptSigners = nil } }
   @ObservationIgnored var finding: Task<Void, Never>?
   /// What was found in print. `foundPlaces` also has what was written on the pages.
   @ObservationIgnored var foundPrinted = FoundWords()

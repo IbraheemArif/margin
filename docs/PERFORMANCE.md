@@ -135,6 +135,7 @@ Nearly all of a copy with something black in it goes into reading its pictures, 
 | Pages from 1 by 1 point to 14,400 by 72, turned by the file | Open and copy |
 | 2,000 fields on 40 pages, 10,000 comments on one page, 50,000 in a file, 1,000 links and contents 200 deep | Open in 0.1 s and copy. The page with 10,000 comments is sharp after 235 ms |
 | The form of 2,000 fields with Fill | All 2,000 are blanks, read in 8.7 s, held 59 ms. Going to the last one 408 ms, held 143 ms; a letter typed there middle 48 ms |
+| A line for a tenant and one for a landlord on each page | Whose line is whose takes 10 ms with 1,000 pages and 50 ms with 5,000, once after each change, in a debug build on a Mac mini with M4. Asking again takes a microsecond |
 
 ## Still slow or limited
 

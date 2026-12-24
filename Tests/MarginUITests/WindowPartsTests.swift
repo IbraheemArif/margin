@@ -121,6 +121,30 @@ struct WindowPartsTests {
     #expect(places[0].top >= low && places[1].top >= places[0].top + places[0].height)
   }
 
+  @Test("Where the button has no room for who signs, the line under it says so, and long names take a second line")
+  func signersInTheHead() {
+    func fit(_ name: String, detail: String = "", width: CGFloat = Measure.margin, textScale: CGFloat = 1) -> HeadFit {
+      let offer = MarginHead.Offer(
+        id: .sign, title: "Sign the other 2 as \(name)",
+        shorter: .init(title: "Sign the other 2", note: "As \(name). Landlord stays empty."))
+      let head = MarginHead(title: "", detail: detail, offers: [offer], note: "Landlord stays empty.")
+      return HeadFit(head, Theme(textScale: textScale), width)
+    }
+    let offer = MarginHead.Offer(id: .sign, title: "Sign")
+    #expect(fit("Tenant").note == "Landlord stays empty." && fit("Tenant").noteLines == 1)
+    #expect(fit("Parent or guardian").note == "As Parent or guardian. Landlord stays empty.")
+    #expect(fit("Parent or guardian").noteLines == 2)
+    #expect(fit("Tenant", textScale: 1.45).note?.hasPrefix("As Tenant.") == true)
+    #expect(fit("Parent or guardian", width: 400).note == "Landlord stays empty.")
+    #expect(fit("Tenant").title(of: offer) == "Sign")
+    #expect(fit("Tenant", detail: "Tenant, Landlord and Witness sign here.").detailLines == 1)
+    #expect(fit("Tenant", detail: "Authorised representative, Landlord and Witness sign here.").detailLines == 2)
+    var head = MarginHead(title: "Two left", detail: "", offers: [offer])
+    let without = MarginColumn.highest(under: head)
+    head.note = "Landlord stays empty."
+    #expect(MarginColumn.highest(under: head) > without + 18, "the notes begin under it")
+  }
+
   @Test("The bar answers where its controls are, and leaves the rest for moving the window")
   func barAreas() throws {
     for width in [900.0, 1100, 1440, 2505] {
