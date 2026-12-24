@@ -29,9 +29,11 @@ let package = Package(
     // The process that the tests of the store kill half way through a save, and its measurements.
     .executableTarget(name: "store-check", dependencies: ["PrivateStore"]),
 
-    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "MarginCore"]),
+    .testTarget(name: "MarginCoreTests", dependencies: ["ExceptionGuard", "MarginCore"], exclude: ["Fixtures"]),
     .testTarget(name: "MarginUITests", dependencies: ["MarginUI"]),
-    .testTarget(name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp", "PrivateStore", "desk-check"]),
+    .testTarget(
+      name: "MarginAppTests", dependencies: ["DeskKit", "MarginApp", "PrivateStore", "desk-check"],
+      exclude: ["Fixtures"]),
     .testTarget(
       name: "PrivateStoreTests", dependencies: ["PrivateStore", "store-check"],
       exclude: ["Fixtures"]),
