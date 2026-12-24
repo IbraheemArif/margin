@@ -25,6 +25,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Check the links and paths in the docs
+        run: python3 Scripts/check_docs.py
       - name: Lint
         run: xcrun swift-format lint --strict --recursive Package.swift Sources Tests
       - name: Build
