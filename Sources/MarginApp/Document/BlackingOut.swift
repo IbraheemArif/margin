@@ -233,19 +233,28 @@ extension DocumentModel {
     guard let first = open.first, let number = packet.index(of: first.place.page) else { return nil }
     let words = Words.current.elsewhere
     let says = open.flatMap(\.says)
-    let part = says.allSatisfy { $0.part != nil } ? Self.onlyOne(of: Set(says.compactMap(\.part))) : nil
+    // Each thing that was covered, by its name, or by the part of it that is left.
+    let names = Dictionary(grouping: says, by: \.text).map { text, places in
+      places.contains { $0.part == nil } ? text : Self.onlyOne(of: Set(places.compactMap(\.part))) ?? text
+    }
     return (
       open.count == 1 ? words.onPage(number + 1) : words.inPlaces(open.count),
-      words.wouldStay(part ?? Self.onlyOne(of: Set(says.map(\.text)))),
+      words.wouldStay(Self.different(Set(names))),
       open.count == 1 ? words.coverIt : words.coverThem
     )
   }
 
-  /// What some words are about, if that is one thing: a name in a longer text that says it as well isn't another one.
+  /// What some words are about, if that is one thing.
   static func onlyOne(of texts: Set<String>) -> String? {
+    let all = different(texts)
+    return all.count == 1 ? all.first : nil
+  }
+
+  /// The things that some words are about, the longest first. A name in a longer text that says it as well isn't another one.
+  static func different(_ texts: Set<String>) -> [String] {
     let all = Set(texts.map(\.withoutLoosePunctuation))
-    let longest = all.filter { text in !all.contains { $0 != text && $0.contains(text) } }
-    return longest.count == 1 ? longest.first : nil
+    return all.filter { text in !all.contains { $0 != text && $0.contains(text) } }
+      .sorted { ($1.count, $0) < ($0.count, $1) }
   }
 
   private func offer(_ all: [SameElsewhere]) {
