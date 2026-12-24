@@ -11,6 +11,8 @@ final class MarkLayer {
   let layer = StillLayer()
   private(set) var mark: Mark
   private var pixels: CGFloat = 0
+  /// How large the page was. Marks are measured from its foot and layers from its top, and what lies outside isn't drawn.
+  private var page = CGSize.zero
   /// The part of the page that is drawn, from its bottom left. Of a very large mark, or on a page
   /// shown very large, that is only what can be seen and a little more.
   private var drawn = CGRect.null
@@ -27,11 +29,12 @@ final class MarkLayer {
     _ new: Mark, on page: CGSize, pixels: CGFloat, visible: CGRect, moving seconds: Double? = nil
   ) {
     let old = mark
-    let isSame = new == old && pixels == self.pixels && !drawn.isNull
+    let isSamePage = page == self.page
+    let isSame = new == old && isSamePage && pixels == self.pixels && !drawn.isNull
     if isSame, isWhole || drawn.contains(visible.intersection(Self.area(of: new, on: page))) { return }
     let before = (layer.presentation() ?? layer).frame
     mark = new
-    if !isSame, !drawn.isNull, isWhole, pixels == self.pixels, let way = shift(from: old, to: new),
+    if !isSame, isSamePage, !drawn.isNull, isWhole, pixels == self.pixels, let way = shift(from: old, to: new),
       isOnPixels(way)
     {
       drawn = drawn.offsetBy(dx: way.width, dy: way.height)
@@ -131,6 +134,7 @@ final class MarkLayer {
   }
 
   private func place(on page: CGSize, from before: CGRect, _ seconds: Double?) {
+    self.page = page
     let frame = CGRect(
       x: drawn.minX, y: page.height - drawn.maxY, width: drawn.width, height: drawn.height)
     guard let seconds, !before.isEmpty else {

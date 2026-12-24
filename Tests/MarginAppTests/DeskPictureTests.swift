@@ -98,4 +98,47 @@ extension WindowTests {
       #expect(count > 12, "most of it was seen")
     }
   }
+
+  /// What is left of the page, measured from its bottom left.
+  @Test(
+    "Black lies where it was put when something is cut off a page, and when that is shown again",
+    arguments: [
+      CGRect(x: 0, y: 0, width: 612, height: 592), CGRect(x: 0, y: 0, width: 500, height: 792),
+      CGRect(x: 0, y: 0, width: 500, height: 592), CGRect(x: 60, y: 90, width: 500, height: 520),
+    ])
+  func blackAfterACrop(_ part: CGRect) async throws {
+    let blank: (CGContext) -> Void = { $0.fill(CGRect(x: 300, y: 20, width: 2, height: 2)) }
+    let file = try CoverDesk.drawn([blank, blank])
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      try #require(hand.open(try desk.files.add(file, named: "Blank.pdf")))
+      let page = desk.pages[0].id
+      // One in the middle, and one that is cut in two at the top.
+      desk.model.blackOut([Cover(area: CGRect(x: 100, y: 400, width: 200, height: 40), text: nil)], on: page)
+      desk.model.blackOut([Cover(area: CGRect(x: 350, y: 500, width: 100, height: 200), text: nil)], on: page)
+      #expect(desk.marks().count == 2)
+      // Inside each, right over and right under each of them, from the bottom left of the whole page.
+      let places: [(CGPoint, Ink)] = [
+        (CGPoint(x: 200, y: 420), .black), (CGPoint(x: 200, y: 450), .white), (CGPoint(x: 200, y: 390), .white),
+        (CGPoint(x: 400, y: 510), .black), (CGPoint(x: 400, y: 490), .white), (CGPoint(x: 400, y: 580), .black),
+        (CGPoint(x: 400, y: 690), .black), (CGPoint(x: 400, y: 710), .white),
+      ]
+      @MainActor func check(_ part: CGRect, _ when: String) throws {
+        let left = places.filter { part.contains($0.0) }
+        let shown = try inks(
+          desk, page: 0, at: left.map { CGPoint(x: $0.0.x - part.minX, y: part.maxY - $0.0.y) })
+        #expect(shown.count { $0 != nil } > 3)
+        for (ink, (place, right)) in zip(shown, left) where ink != nil {
+          #expect(ink == right, "\(when), at \(place)")
+        }
+      }
+      let whole = CGRect(x: 0, y: 0, width: 612, height: 792)
+      try check(whole, "before")
+      desk.model.cropping = CropFrame(page: page, box: .box(part))
+      desk.model.crop(isEverywhere: false)
+      try check(part, "cropped")
+      hand.command("z")
+      try check(whole, "shown again")
+    }
+  }
 }

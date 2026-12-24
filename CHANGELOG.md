@@ -23,6 +23,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - With *Edit text*, a double click on printed words takes the word and a triple click takes the line, and what you type takes its place. Before, it could end up on top of the old words.
 - **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - **A page that you turn or crop is shown like that at once.** Before, it could stay as it was, and squeezed, if the window began further down on it.
+- What you blacked out stays in its place when you crop the top of a page. Before, the window showed it too low. Copies were right.
 - With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
 
