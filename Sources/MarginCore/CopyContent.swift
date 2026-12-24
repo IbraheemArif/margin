@@ -6,15 +6,16 @@ private func content(_ info: UnsafeMutableRawPointer?) -> CopyContent? {
   info.map { Unmanaged<CopyContent>.fromOpaque($0).takeUnretainedValue() }
 }
 
-private func number(_ scanner: CGPDFScannerRef) -> CGFloat? {
+/// The number that is next, which is the last of those before the instruction.
+func pdfNumber(_ scanner: CGPDFScannerRef) -> CGFloat? {
   var value: CGPDFReal = 0
   return CGPDFScannerPopNumber(scanner, &value) ? value : nil
 }
 
-private func transform(_ scanner: CGPDFScannerRef) -> CGAffineTransform? {
+func pdfTransform(_ scanner: CGPDFScannerRef) -> CGAffineTransform? {
   // The last one comes first.
-  guard let ty = number(scanner), let tx = number(scanner), let d = number(scanner),
-    let c = number(scanner), let b = number(scanner), let a = number(scanner)
+  guard let ty = pdfNumber(scanner), let tx = pdfNumber(scanner), let d = pdfNumber(scanner),
+    let c = pdfNumber(scanner), let b = pdfNumber(scanner), let a = pdfNumber(scanner)
   else { return nil }
   return CGAffineTransform(a: a, b: b, c: c, d: d, tx: tx, ty: ty)
 }
@@ -158,7 +159,7 @@ final class CopyContent {
       it.state = state
     }
     CGPDFOperatorTableSetCallback(table, "cm") { scanner, info in
-      guard let it = content(info), let change = transform(scanner) else { return }
+      guard let it = content(info), let change = pdfTransform(scanner) else { return }
       it.state.place = change.concatenating(it.state.place)
     }
     CGPDFOperatorTableSetCallback(table, "Tr") { scanner, info in
@@ -168,31 +169,31 @@ final class CopyContent {
       it.state.isTextInvisible = mode == 3 || mode == 7
     }
     CGPDFOperatorTableSetCallback(table, "Tf") { scanner, info in
-      guard let it = content(info), let size = number(scanner) else { return }
+      guard let it = content(info), let size = pdfNumber(scanner) else { return }
       it.state.size = size
       it.state.font = it.font(scanner)
     }
-    CGPDFOperatorTableSetCallback(table, "Tc") { content($1)?.state.letterGap = number($0) ?? 0 }
-    CGPDFOperatorTableSetCallback(table, "Tw") { content($1)?.state.wordGap = number($0) ?? 0 }
-    CGPDFOperatorTableSetCallback(table, "TL") { content($1)?.state.leading = number($0) ?? 0 }
-    CGPDFOperatorTableSetCallback(table, "Ts") { content($1)?.state.rise = number($0) ?? 0 }
+    CGPDFOperatorTableSetCallback(table, "Tc") { content($1)?.state.letterGap = pdfNumber($0) ?? 0 }
+    CGPDFOperatorTableSetCallback(table, "Tw") { content($1)?.state.wordGap = pdfNumber($0) ?? 0 }
+    CGPDFOperatorTableSetCallback(table, "TL") { content($1)?.state.leading = pdfNumber($0) ?? 0 }
+    CGPDFOperatorTableSetCallback(table, "Ts") { content($1)?.state.rise = pdfNumber($0) ?? 0 }
     CGPDFOperatorTableSetCallback(table, "Tz") {
-      content($1)?.state.stretch = (number($0) ?? 100) / 100
+      content($1)?.state.stretch = (pdfNumber($0) ?? 100) / 100
     }
     CGPDFOperatorTableSetCallback(table, "BT") { _, info in
       guard let it = content(info) else { return }
       (it.letter, it.line) = (.identity, .identity)
     }
     CGPDFOperatorTableSetCallback(table, "Tm") { scanner, info in
-      guard let it = content(info), let place = transform(scanner) else { return }
+      guard let it = content(info), let place = pdfTransform(scanner) else { return }
       (it.letter, it.line) = (place, place)
     }
     CGPDFOperatorTableSetCallback(table, "Td") { scanner, info in
-      guard let up = number(scanner), let across = number(scanner) else { return }
+      guard let up = pdfNumber(scanner), let across = pdfNumber(scanner) else { return }
       content(info)?.nextLine(across, up)
     }
     CGPDFOperatorTableSetCallback(table, "TD") { scanner, info in
-      guard let it = content(info), let up = number(scanner), let across = number(scanner) else {
+      guard let it = content(info), let up = pdfNumber(scanner), let across = pdfNumber(scanner) else {
         return
       }
       it.state.leading = -up

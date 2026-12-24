@@ -180,7 +180,7 @@ What was slow:
 
 - **One page after another.** Pages that become pictures are made several at once now, and more of them are read back at once: see [COPIES.md](architecture/COPIES.md#several-pages-at-once).
 - **How the letters look** was found out for every word that was only looked for. That took 6 of the 8 ms that reading a page takes.
-- **Guessing by the words of a language.** Recognition did that for every page that became a picture, and it took more than half of the time. Print doesn't need it: of 3,998 words of our made-up papers 21 weren't read without it, and 17 with it. Scans still have it.
+- **Guessing by the words of a language.** Recognition did that for every page that became a picture, and it took more than half of the time. Print doesn't need it: of 3,998 words of our made-up papers 21 weren't read without it, and 17 with it. Scans still have it, and so has every page with anything on it that isn't a letter of a font, a long rule or a frame.
 - **Hundreds of details** were each made ready anew for every page, and every part of the copy was decompressed again for each of them.
 - **The copy was kept open** with every page that had been looked at. It is opened again every 48 pages.
 - **The window was held** at the end of a copy with something blacked out, because for each page that still said it, every page of the document was asked whether the word is a name there. No page is asked for that now. Whether something is a name is decided once for each word, by the word alone. A quick Mac didn't show it in a release build. What was left was the margin, which went through all pages. That is what comes next.
