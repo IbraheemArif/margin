@@ -55,12 +55,22 @@ extension Hand {
     held.draggingLocation = NSPoint(x: place.x, y: window.frame.height - place.y)
     defer { held.draggingPasteboard.releaseGlobally() }
     // As macOS does, the innermost view that takes files is asked.
-    var view = window.contentView?.superview?.hitTest(held.draggingLocation)
+    let hit = window.contentView?.superview?.hitTest(held.draggingLocation)
+    var view = hit
     while let here = view, here.registeredDraggedTypes.isEmpty { view = here.superview }
+    // SwiftUI has a view of its own for it, which no press ever finds.
+    if view == nil, let hit { view = Self.taker(at: held.draggingLocation, in: hit) }
     guard let view, view.draggingEntered(held) == .copy, view.draggingUpdated(held) == .copy else {
       return false
     }
     settle()
     return !drops || view.prepareForDragOperation(held) && view.performDragOperation(held)
+  }
+
+  /// The innermost view inside of another one that files can be dropped on.
+  private static func taker(at place: NSPoint, in view: NSView) -> NSView? {
+    guard !view.isHidden, view.convert(view.bounds, to: nil).contains(place) else { return nil }
+    for part in view.subviews.reversed() { if let found = taker(at: place, in: part) { return found } }
+    return view.registeredDraggedTypes.isEmpty ? nil : view
   }
 }

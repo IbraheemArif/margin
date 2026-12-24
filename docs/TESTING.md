@@ -148,6 +148,12 @@ MARGIN_STRESS=small MARGIN_STRESS_DIR=<folder> swift test --filter stress
 
 The first measures the window with 500 pages. In a window that nobody can see, SwiftUI goes through its animations as often as it can, so there it is let do so once a frame. The second tries the stress tests on short documents, in about a quarter of an hour. With `full` instead of `small` they take up to an hour and a few gigabytes. [PERFORMANCE.md](PERFORMANCE.md) has the results, and says how to choose the number of pages. A change that does something for every page belongs in `StressTests.swift`, at 1,000 and 5,000 pages. If it can be guarded cheaply, add a test to `LargeTests.swift` as well.
 
+## With people who have never seen it
+
+`desk-room` uses the hand of the window tests for somebody who only gets pictures: blurred at a glance, sharp where they look closely, with small print as grey lines. What macOS would open, such as a menu, an alert or a panel, is taken over in `PlainMac` and said in words, and the app waits for the answer as always. Each room is a process with a store, settings, clipboard and temporary folder of its own. `Fence` starts it inside a sandbox that lets it write nowhere else and keeps it from the Keychain, so nothing of whoever owns the Mac is touched, also where the room forgot something. Start it with `swift run -c release desk-room --port 4400 --person <people.json> <id> --papers <folder> --into <folder> --behind <folder>`, and send it what the person does as a list of words, such as `["ada", "tap", "300", "200"]`.
+
+`DeskRoomTests` open such rooms and talk to them as the people in them do. They aren't among the tests that run on GitHub.
+
 ## On GitHub
 
 | When | What |
