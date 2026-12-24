@@ -84,6 +84,21 @@ struct FreshCount {
     return found
   }
 
+  /// The bookmarks and the chapters, page by page.
+  private var contents: [String] {
+    pages.enumerated().flatMap { index, page -> [String] in
+      let isBookmarked = page.marks.contains { $0.isPlace && $0.remark == nil }
+      let title = model.pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 }
+      let chapters = page.source.map { file, number in
+        // A page that is there twice has its chapters where it comes last.
+        let isLast = pages.last { $0.source.map { $0.file === file && $0.index == number } ?? false }?.id == page.id
+        return isLast ? (model.chapters[ObjectIdentifier(file)] ?? []).filter { $0.page == number } : []
+      }
+      return (isBookmarked ? ["\(index + 1) \(title ?? Words.current.pages.page(index + 1))"] : [])
+        + (chapters ?? []).map { "\(index + 1) \($0.title)" }
+    }
+  }
+
   func compare(_ what: String) {
     let known = model.known
     #expect(known.totals == totals, "\(what)")
@@ -114,10 +129,8 @@ struct FreshCount {
     if knowsWhatCameLast {
       #expect(Set(model.heldInOrder) == Set(held) && model.heldInOrder.count == held.count, "\(what)")
     }
-    let bookmarks = pages.enumerated().filter { $0.element.marks.contains { $0.isPlace && $0.remark == nil } }
-    #expect(
-      model.contents.filter { $0.item.kind == .bookmark }.map(\.item.page) == bookmarks.map { $0.offset + 1 }, "\(what)"
-    )
+    #expect(model.contents.map { "\($0.item.page) \($0.item.title)" } == contents, "\(what)")
+    #expect(model.contents.map(\.page) == model.contents.map { pages[$0.item.page - 1].id }, "\(what)")
     // And the margin says so, level with what it is about.
     guard let desk = model.desk as? DeskController else { return }
     #expect(desk.margin.notes.map(\.id) == notes.map(\.target.id), "\(what)")
@@ -132,6 +145,59 @@ struct FreshCount {
 }
 
 extension WindowTests {
+  /// Something else is found on a page, or in a file, or said about all of them: everything that the margin follows and
+  /// that isn't the pages themselves. Nothing but the desk is told of it here.
+  private static func findSomething(_ desk: Desk, _ random: inout SeededNumbers) -> String {
+    let model = desk.model
+    func chance(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &random) }
+    guard let page = desk.pages.randomElement(using: &random) else { return "nothing" }
+    let area = CGRect(x: chance(40...400), y: chance(60...600), width: 120, height: 20)
+    defer { model.desk?.handChanged() }
+    switch chance(0...9) {
+    case 0:
+      let kinds: [FormBlank.Kind] = [.line, .tick, .signature]
+      let blank = FormBlank(id: "found \(chance(0...9_999))", kind: kinds[chance(0...2)], area: area, name: "Email")
+      model.blanks[page.id] = (model.blanks[page.id] ?? []) + [blank]
+      return "a blank is found"
+    case 1:
+      model.blanks[page.id] = chance(0...1) == 0 ? [] : nil
+      return "no blanks are found"
+    case 2:
+      model.crooked[page.id] = model.crooked[page.id] == nil ? page.look : nil
+      return "a scan leans"
+    case 3:
+      guard let (file, index) = page.source else { return "nothing" }
+      let some = (0..<chance(0...2)).map { PageComment(area: area, author: "Olive \($0)", text: "Is this so?") }
+      model.comments[ObjectIdentifier(file), default: [:]][index] = some
+      return "comments are read"
+    case 4:
+      guard let (file, index) = page.source else { return "nothing" }
+      model.chapters[ObjectIdentifier(file)] = (0..<chance(0...3)).map {
+        Chapter(title: "Chapter \($0)", level: 0, page: max(index - $0, 0))
+      }
+      return "chapters are read"
+    case 5:
+      model.pageTitles[page.id] = ["", "The first line"][chance(0...1)]
+      return "a title is read"
+    case 6:
+      if !model.clearForms.insert(page.id).inserted { model.clearForms.remove(page.id) }
+      return "it is clearly a form, or isn't"
+    case 7:
+      model.blanksAreAsked.toggle()
+      return "somebody asks for blanks, or doesn't"
+    case 8:
+      model.formLook.size = [nil, 9, 14][chance(0...2)]
+      model.formLook.matches.toggle()
+      return "answers look different"
+    default:
+      // Turned, it is another page to whoever reads it, so its words come once more.
+      model.turnPages([page.id])
+      model.texts.read(desk.pages.first { $0.id == page.id } ?? page)
+      desk.hand.wait(5) { model.page(page.id).map { model.texts.text(on: $0) != nil } ?? true }
+      return "its words are read"
+    }
+  }
+
   /// Does something that a person could do, and says what.
   private static func doSomething(_ desk: Desk, _ random: inout SeededNumbers, _ gesture: Packet.Gesture?) -> String {
     let model = desk.model
@@ -141,7 +207,34 @@ extension WindowTests {
     let mark = page.marks.randomElement(using: &random)
     let area = CGRect(x: chance(40...400), y: chance(60...600), width: chance(30...120), height: chance(10...30))
     let blank = model.allBlanks.randomElement(using: &random)
-    switch chance(0...27) {
+    switch chance(0...32) {
+    case 28:
+      model.beginRemark(beside: CGFloat(chance(60...700)), on: page.id)
+      model.typeRemark("Ask about this")
+      model.endRemark()
+      return "a note is written"
+    case 29:
+      if let remark = page.marks.first(where: { $0.remark != nil }) { model.write(beside: remark.id) }
+      model.typeRemark(["", "Something else"][chance(0...1)])
+      model.endRemark()
+      return "a note is changed"
+    case 30:
+      model.highlight([(page.id, Highlight([area]))], .yellow)
+      return "highlighted"
+    case 31:
+      var other = model.answerOptions
+      let before = other
+      other.size = chance(8...16)
+      model.setAnswerOptions(other, from: before)
+      return "the look of answers"
+    case 32:
+      // As many at once that it is worked out aside, and what comes next has it done first.
+      let ids = desk.pages.map(\.id)
+      model.change(many: DocumentModel.mostAtOnce + 1) { packet in
+        for id in ids { try packet.add(.blackout(area, text: "555-0104", reason: PrivateKind.phone.rawValue), to: id) }
+      } then: { _ in
+      }
+      return "a large step begins"
     case 0: model.add(.box(area), to: page.id, during: gesture)
     case 1:
       let kinds: [String?] = [nil, PrivateKind.name.rawValue, PrivateKind.date.rawValue, PrivateKind.number.rawValue]
@@ -222,6 +315,10 @@ extension WindowTests {
         // What was read meanwhile, and nothing that would take a moment to be seen.
         desk.hand.settle(0.002)
         count.compare("\(seed), \(step): \(what)")
+        if Int.random(in: 0..<3, using: &random) == 0 {
+          let found = Self.findSomething(desk, &random)
+          count.compare("\(seed), \(step): \(what), \(found)")
+        }
         if Int.random(in: 0..<4, using: &random) == 0 { gesture = Bool.random(using: &random) ? .init() : nil }
         guard Int.random(in: 0..<5, using: &random) == 0 else { continue }
         let steps = Int.random(in: 1...5, using: &random)

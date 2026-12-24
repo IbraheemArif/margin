@@ -119,7 +119,8 @@ extension DocumentModel {
     let wanted = sendingOnly?.count
     (selectedMarks, selectedPages, question) = ([], [], nil)
     (wordSelection, toldPlaces, sendingOnly) = (nil, [], nil)
-    (readLooks, blanks, pageTitles) = ([:], [:], [:])
+    blanks.removeAll()
+    (readLooks, pageTitles) = ([:], [:])
     (clearForms, unreadForms, heldBefore) = ([], [], [:])
     origin = state.document
     blankChanges = state.blanks
@@ -133,12 +134,11 @@ extension DocumentModel {
     unanswered = state.unanswered
     if likenesses.isEmpty { likenesses = state.glance.pages }
     typingPace.rest()
-    packet = restored.packet
-    known.forget()
+    let changes = replacePages(with: restored.packet)
     (beginning, reverts) = (restored.beginning, [:])
     currentPage = packet.pages.first?.id
     saver.take(restored)
-    showChange(packet.everything, moves: false)
+    showChange(changes, moves: false)
     // Their order isn't known any more.
     heldInOrder = []
     if let notice = Notice.brought(restored, to: packet, isApart: isApart) { show(notice) }

@@ -47,7 +47,7 @@ extension DocumentModel {
     }
     if let labels, labels.matchesPage, matched(labels) != labels { return self.labels = matched(labels) }
     let trial = labels.map(tried)
-    showChange(edit { $0.trial = trial }.changes, moves: false)
+    adjust { $0.trial = trial }
   }
 
   /// They are on the pages already, and are being changed.

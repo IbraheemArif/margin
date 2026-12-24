@@ -80,7 +80,7 @@ extension WindowTests {
       let first = line.area
       line = FormBlank(
         id: "owner", kind: .signature, area: first.offsetBy(dx: 0, dy: 42), name: "Another")
-      desk.model.setBlanks([line] + (desk.model.blanks[lower.page] ?? []), on: lower.page)
+      desk.model.blanks[lower.page] = [line] + (desk.model.blanks[lower.page] ?? [])
       let upper = BlankPlace(page: lower.page, blank: "owner")
       #expect(desk.model.waitingCount == 2)
 

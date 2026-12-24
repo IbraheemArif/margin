@@ -2,8 +2,9 @@ import Foundation
 import MarginCore
 import MarginUI
 
-// Working out what there is to know about a page, and what follows from all of them together. Whoever changes a page, or
-// something that was read or said about it, calls `know` with that page, and there is no other way.
+// Working out what there is to know about a page, and what follows from all of them together. What it depends on tells by
+// itself when it is different: the pages in `change`, the words of a page in `wordsWereRead`, and whatever else was found
+// or said in `DocumentModel`, under *Read from the pages*. Nobody else has to think of it.
 
 extension DocumentModel {
   /// Something about these pages is different.

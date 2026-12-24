@@ -80,24 +80,16 @@ extension DocumentModel {
     if read.isClearlyForm != clearForms.contains(page) {
       if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
     }
-    setBlanks(read.blanks, on: page)
+    blanks[page] = read.blanks
     // Most pages have none, and saying so for each of five hundred would take a while.
     if known.blanksChange != before { desk?.handChanged() }
-  }
-
-  /// These are the blanks of a page from now on, as they were found there.
-  func setBlanks(_ found: [FormBlank], on page: Page.ID) {
-    guard blanks[page] != found else { return }
-    blanks[page] = found
-    formStyles[page] = nil
-    know([page])
   }
 
   /// Blanks that were found are shown from now on, or aren't any more. That is about every page that has some.
   func followShowing() {
     guard showsBlanks != showedBlanks else { return }
     showedBlanks = showsBlanks
-    know(blanks.filter { !$0.value.isEmpty }.keys)
+    know(blanks.pages { !$0.isEmpty })
   }
 
   /// Filling is what a form is for, so its tool is picked up without being asked.

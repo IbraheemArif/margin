@@ -220,7 +220,7 @@ extension DocumentModel {
     noteLean(of: id)
     // What its notes and its blanks are called may have waited for that.
     let (blanks, notes) = (known.blanksChange, known.notesChange)
-    if known[id]?.isMarked == true || self.blanks[id]?.isEmpty == false || blankChanges.added[id] != nil { know([id]) }
+    know([id])
     guard wordSelection != nil || known.blanksChange != blanks || known.notesChange != notes else { return }
     desk?.handChanged()
   }

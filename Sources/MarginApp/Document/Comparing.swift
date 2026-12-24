@@ -48,8 +48,9 @@ extension DocumentModel {
 
   /// No copy may be saved over the other version either, also after this document was closed and opened again.
   private func protect(_ files: [Original]) {
-    finishLargeStep()
-    for file in files { packet.protect(file) }
+    adjust { packet in
+      for file in files { packet.protect(file) }
+    }
     if saver.document != nil { saver.changed() }
   }
 

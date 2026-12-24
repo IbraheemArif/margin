@@ -10,10 +10,9 @@ extension DocumentModel {
   func noteLean(of id: Page.ID) {
     guard engines.pages.canStraighten, let page = page(id) else { return }
     let lean = engines.pages.lean(of: page) ?? 0
-    let isCrooked = abs(lean) >= Straightening.least
-    guard crooked[id] != (isCrooked ? page.look : nil) else { return }
-    crooked[id] = isCrooked ? page.look : nil
-    know([id])
+    let look = abs(lean) >= Straightening.least ? page.look : nil
+    guard crooked[id] != look else { return }
+    crooked[id] = look
     desk?.handChanged()
   }
 
@@ -33,7 +32,6 @@ extension DocumentModel {
 
   func leaveCrooked(_ id: Page.ID) {
     crooked[id] = nil
-    know([id])
     desk?.handChanged()
   }
 

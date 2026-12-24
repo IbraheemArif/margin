@@ -101,23 +101,24 @@ extension DocumentModel {
   /// Every answer in the document gets the look that was chosen, as one step.
   func setAnswerOptions(_ new: TextOptions, from old: TextOptions) {
     let before = formLook
+    var chosen = formLook
     if new.matches != old.matches {
-      formLook = FormLook()
-      formLook.matches = new.matches
+      chosen = FormLook()
+      chosen.matches = new.matches
     } else {
       let choices = new.choices(since: old)
-      if choices.contains(.size) { formLook.size = CGFloat(new.size) }
+      if choices.contains(.size) { chosen.size = CGFloat(new.size) }
       if !choices.isDisjoint(with: [.font, .bold, .italic, .colour]) {
-        var look = new.applied(choices.subtracting([.colour]), to: formLook.look) ?? PrintLook()
+        var look = new.applied(choices.subtracting([.colour]), to: chosen.look) ?? PrintLook()
         if choices.contains(.colour) { look.colour = new.colour?.paper }
-        formLook.look = look
+        chosen.look = look
       }
     }
+    formLook = chosen
     guard dressAnswers() else {
       formLook = before
       return sayThereIsNoRoom(in: activeBlank.map(Typing.Target.blank) ?? .text)
     }
-    know(blankPages)
     keepSoon()
     desk?.typedTextChanged()
     desk?.handChanged()

@@ -5,6 +5,35 @@ import Observation
 // What the margin, its head, the toolbar and the menus have to know about the pages. It is kept for each page and worked
 // out again only for those that something has changed, because a document can have thousands.
 
+/// Something that was found on single pages, such as the blanks of each. Notes and numbers follow from it, so nobody can
+/// change it without it being told which page that is about.
+@MainActor
+final class FoundOnPages<Value: Equatable> {
+  private var values: [Page.ID: Value] = [:]
+  private let tell: ([Page.ID]) -> Void
+
+  init(_ tell: @escaping ([Page.ID]) -> Void) { self.tell = tell }
+
+  subscript(page: Page.ID) -> Value? {
+    get { values[page] }
+    set {
+      guard values[page] != newValue else { return }
+      values[page] = newValue
+      tell([page])
+    }
+  }
+
+  var count: Int { values.count }
+
+  func pages(where isWanted: (Value) -> Bool) -> [Page.ID] { values.filter { isWanted($0.value) }.map(\.key) }
+
+  func removeAll() {
+    let pages = Array(values.keys)
+    values = [:]
+    tell(pages)
+  }
+}
+
 /// What there is to know about one page. It follows from the page and from what was read and said about it, and from
 /// nothing else: what is in hand, and what the other pages say, comes on top of it wherever it is asked for.
 struct PageFacts {

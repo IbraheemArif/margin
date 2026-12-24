@@ -13,7 +13,8 @@ import PrivateStore
 public final class DocumentModel {
   public let name: String
   public var url: URL { file.url }
-  public internal(set) var packet: Packet
+  /// Only `change` and `adjust` change it, because everything else that is known has to follow.
+  public private(set) var packet: Packet
   /// The pages without what is on them. It changes far less often than `packet`, so whoever only
   /// shows which pages there are isn't disturbed by every stroke.
   public private(set) var faces: [PageFace] = []
@@ -50,11 +51,26 @@ public final class DocumentModel {
 
   // MARK: Read from the pages
 
-  /// As they were found on each page. `setBlanks` changes them, and whoever shows them asks `blanks(on:)`.
-  @ObservationIgnored public internal(set) var blanks: [Page.ID: [FormBlank]] = [:]
+  // The margin and the toolbar say what follows from these. Each tells by itself which pages it is about once it is
+  // different, so none can be changed and forgotten. Something new that `facts(of:)` looks at has to do the same.
+
+  /// As they were found on each page. Whoever shows them asks `blanks(on:)`.
+  @ObservationIgnored private(set) lazy var blanks = FoundOnPages<[FormBlank]> { [weak self] pages in
+    for page in pages { self?.formStyles[page] = nil }
+    self?.know(pages)
+  }
+  /// Pages that lean, as they looked when that was seen.
+  @ObservationIgnored private(set) lazy var crooked = FoundOnPages<Page.Look> { [weak self] in self?.know($0) }
   public internal(set) var blankChanges = WorkState.Blanks() {
     didSet { know(blankChanges.pages(otherThanIn: oldValue)) }
   }
+  /// How answers look, if somebody chose that.
+  var formLook = FormLook() { didSet { if formLook != oldValue { know(blankPages) } } }
+  /// What others wrote in each file.
+  var comments: [ObjectIdentifier: [Int: [PageComment]]] = [:] {
+    didSet { know(pages(withOtherCommentsThan: oldValue)) }
+  }
+  var chapters: [ObjectIdentifier: [Chapter]] = [:] { didSet { known.contentsAreOther() } }
   /// What each step of undo about blanks says, see `count`.
   @ObservationIgnored var blankSteps: [UUID: BlankStep] = [:]
   public internal(set) var find = FindState() { didSet { findChanged(from: oldValue) } }
@@ -208,10 +224,6 @@ public final class DocumentModel {
   public internal(set) var indexTab: IndexTab?
   /// Someone closed the list of what was found, and only wants the arrows.
   var foundListIsClosed = false
-  var chapters: [ObjectIdentifier: [Chapter]] = [:]
-  var comments: [ObjectIdentifier: [Int: [PageComment]]] = [:]
-  /// Pages that lean, as they looked when that was seen.
-  var crooked: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
   /// Copies that are being written into a file, also after their last look was closed.
@@ -239,8 +251,7 @@ public final class DocumentModel {
   var marginRule = MarginRule()
   /// What someone chose for new texts. In everything else they look like the print beside them.
   @ObservationIgnored var textIsOwn: Set<TextChoice> = []
-  /// How answers look, if somebody chose that.
-  var formLook = FormLook()
+  /// The print beside the blanks of each page, for as long as it looks the same.
   @ObservationIgnored var formStyles: [Page.ID: (look: Page.Look, style: PrintedStyle?)] = [:]
   /// Blanks whose notes are chosen, to say something of all of them at once.
   var chosenNotes: Set<BlankPlace> = []
@@ -352,8 +363,22 @@ public final class DocumentModel {
     return problem == nil
   }
 
+  /// The same for what isn't something that the person did, such as page numbers that are only tried. Nothing is said about
+  /// it, and it isn't kept because of that.
+  func adjust(_ work: (inout Packet) -> Void) {
+    showChange(edit(work).changes, moves: false)
+  }
+
+  /// Puts other pages in the place of all of these, as when earlier work comes back. Nothing that was known is true then
+  /// until the changes are shown.
+  func replacePages(with new: Packet) -> PageChanges {
+    packet = new
+    known.forget()
+    return packet.everything
+  }
+
   /// Changes the pages and says which ones are different then. Whoever watches the packet hears of it once.
-  func edit(_ work: (inout Packet) throws -> Void) -> (changes: PageChanges, problem: (any Error)?) {
+  private func edit(_ work: (inout Packet) throws -> Void) -> (changes: PageChanges, problem: (any Error)?) {
     finishLargeStep()
     func both(_ packet: inout Packet) -> (PageChanges, (any Error)?) {
       var problem: (any Error)?

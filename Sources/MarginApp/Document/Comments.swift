@@ -48,12 +48,22 @@ extension DocumentModel {
       Task { [weak self] in
         guard let found = try? await aside(at: .utility, { file.comments() }), !found.isEmpty, let self else { return }
         comments[ObjectIdentifier(file)] = found
-        know(
-          packet.pages.filter { page in page.source.map { $0.file === file && found[$0.index] != nil } ?? false }
-            .map(\.id))
         desk?.handChanged()
       }
     }
+  }
+
+  /// The pages beside which something else was written before.
+  func pages(withOtherCommentsThan before: [ObjectIdentifier: [Int: [PageComment]]]) -> [Page.ID] {
+    // Nearly always a file has none, and there can be hundreds of files.
+    let files = Set(comments.keys).union(before.keys).filter { comments[$0] ?? [:] != before[$0] ?? [:] }
+    guard !files.isEmpty else { return [] }
+    return packet.pages.filter { page in
+      guard let (file, index) = page.source, case let id = ObjectIdentifier(file), files.contains(id) else {
+        return false
+      }
+      return comments[id]?[index] != before[id]?[index]
+    }.map(\.id)
   }
 
   /// Those on a page, level with what they are about. What lies under black isn't told.

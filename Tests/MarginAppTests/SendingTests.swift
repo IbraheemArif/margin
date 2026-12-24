@@ -314,7 +314,7 @@ extension WindowTests {
       // The second lock: whatever puts other work there, what is in the last look isn't it any more.
       second.model.send(aim: .save)
       #expect(second.hand.wait(40) { second.model.copyToSend != nil })
-      second.model.packet = second.model.file.packet
+      _ = second.model.replacePages(with: second.model.file.packet)
       #expect(second.model.copyToSend == nil)
     }
   }

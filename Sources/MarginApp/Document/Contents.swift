@@ -57,7 +57,6 @@ extension DocumentModel {
       Task { [weak self] in
         guard let found = try? await aside(at: .utility, { file.chapters() }), !found.isEmpty, let self else { return }
         chapters[ObjectIdentifier(file)] = found
-        known.contentsAreOther()
         desk?.handChanged()
       }
     }
