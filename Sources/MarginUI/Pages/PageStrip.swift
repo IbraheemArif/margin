@@ -187,6 +187,7 @@ public struct PageStrip<Menu: View>: View {
     let folded = foldedPages
     let gap = if let carry { carry.place.gap } else { incoming ?? (folded == nil ? arrival?.index : nil) }
     let layout = layout
+    let tops = layout.tops
     let lifted = carry.map(indices) ?? []
     let room = room
     let places = places(
@@ -258,12 +259,16 @@ public struct PageStrip<Menu: View>: View {
         sight.current = new.id
         guard new.id != nil, carry == nil else { return }
         // Whoever has scrolled away from the page stays there when only its place changes.
-        if old.id == new.id, !isInView(old.index) { return }
+        if old.id == new.id, old.index.map({ isInView(layout, tops, $0) }) != true { return }
         // Over a long way, or while one page follows the other quickly, gliding would only be a blur, so then it goes
         // there at once.
         let glides = follow.isCalm() && isNear(old, new) && !theme.reducesMotion
         // Pages that have just come have to have their room first.
-        DispatchQueue.main.async { reveal(new.index, glides: glides) }
+        DispatchQueue.main.async {
+          guard let index = new.index else { return }
+          let top = tops[index] + PagesSize.top
+          scroller.reveal(from: top, to: top + layout.heights[index], glides: glides)
+        }
       }
     }
     .frame(width: size.strip)
@@ -343,18 +348,10 @@ public struct PageStrip<Menu: View>: View {
     return abs(from - to) < 4
   }
 
-  private func isInView(_ index: Int?) -> Bool {
-    let layout = layout
-    guard let index, layout.heights.indices.contains(index) else { return false }
-    let top = layout.tops[index] + PagesSize.top - scroller.offset
+  private func isInView(_ layout: PageStripLayout, _ tops: [CGFloat], _ index: Int) -> Bool {
+    guard tops.indices.contains(index) else { return false }
+    let top = tops[index] + PagesSize.top - scroller.offset
     return top + layout.heights[index] > 0 && top < viewport
-  }
-
-  private func reveal(_ index: Int?, glides: Bool) {
-    let layout = layout
-    guard let index, layout.heights.indices.contains(index) else { return }
-    let top = layout.tops[index] + PagesSize.top
-    scroller.reveal(from: top, to: top + layout.heights[index], glides: glides)
   }
 
   // MARK: Pages that arrive
@@ -755,11 +752,14 @@ private final class StripSight {
   /// Counts how often everything has come to rest after a change.
   fileprivate var rests = 0
   @ObservationIgnored private var changes = 0
-  /// The pages that were shown last, among which others.
-  @ObservationIgnored fileprivate var shown: Set<PageItem.ID> = []
-  @ObservationIgnored fileprivate var known: [PageItem.ID] = []
+  /// The pages that are shown, each in a row of its own, and all pages as they were then.
+  @ObservationIgnored private var shown: [PageItem.ID: Int] = [:]
+  @ObservationIgnored private var known: [PageItem.ID] = []
+  @ObservationIgnored private var made = 0
+  /// Pages can only be others in another edition of the strip.
+  @ObservationIgnored private weak var edition: AnyObject?
   /// Pages that were shown before the last change. They are seen going to their places, however far those are.
-  @ObservationIgnored fileprivate var leaving: Set<PageItem.ID> = []
+  @ObservationIgnored private var leaving: Set<PageItem.ID> = []
 
   func mark(of id: PageItem.ID) -> Mark {
     if let known = marks[id] { return known }
@@ -770,12 +770,17 @@ private final class StripSight {
   }
 
   /// The rows that there have to be: what is seen, one more on both sides, and what is on its way out of sight.
-  fileprivate func rows(of pages: [PageItem]) -> [(index: Int, page: PageItem)] {
+  ///
+  /// While somebody scrolls, a page that comes into sight takes the row of one that has gone. That is far quicker than
+  /// making a new one. When the pages themselves change, each keeps its own, so that it can be seen moving.
+  fileprivate func rows(of pages: [PageItem], in edition: AnyObject) -> [(row: Int, index: Int, page: PageItem)] {
+    var isScrolled = true
     let end = min(max(seen.upperBound, 4) + 1, pages.count)
     let near = min(max(seen.lowerBound - 1, 0), end)..<end
-    if known.count != pages.count || !zip(known, pages).allSatisfy({ $0 == $1.id }) {
+    if edition !== self.edition, known.count != pages.count || !zip(known, pages).allSatisfy({ $0 == $1.id }) {
       known = pages.map(\.id)
-      leaving = shown
+      isScrolled = false
+      leaving = Set(shown.keys)
       changes += 1
       DispatchQueue.main.asyncAfter(deadline: .now() + Motion.travel.seconds) { [weak self, changes] in
         guard let self, self.changes == changes, !leaving.isEmpty else { return }
@@ -783,11 +788,22 @@ private final class StripSight {
         rests += 1
       }
     }
+    self.edition = edition
     var indices = near.isEmpty ? [] : Array(near)
     if !leaving.isEmpty { indices = pages.indices.filter { near.contains($0) || leaving.contains(pages[$0].id) } }
-    shown = Set(indices.map { pages[$0].id })
-    marks = marks.filter { shown.contains($0.key) }
-    return indices.map { ($0, pages[$0]) }
+    let before = shown
+    let ids = Set(indices.map { pages[$0].id })
+    shown = before.filter { ids.contains($0.key) }
+    marks = marks.filter { ids.contains($0.key) }
+    var free = isScrolled ? before.filter { !ids.contains($0.key) }.map(\.value) : []
+    return indices.map { index in
+      let page = pages[index]
+      if let row = shown[page.id] { return (row, index, page) }
+      made += 1
+      let row = free.popLast() ?? made
+      shown[page.id] = row
+      return (row, index, page)
+    }
   }
 }
 
@@ -810,7 +826,7 @@ private struct StripRows<Row: View>: View {
   var body: some View {
     _ = sight.rests
     return ZStack(alignment: .top) {
-      ForEach(sight.rows(of: pages), id: \.page.id) { index, page in
+      ForEach(sight.rows(of: pages, in: edition), id: \.row) { _, index, page in
         Still(index: index, page: page, edition: edition, row: row)
           .equatable()
           // A page moves as one, with its number.
@@ -818,6 +834,8 @@ private struct StripRows<Row: View>: View {
           .offset(y: tops[index])
           // New pages slide out from under the first of them.
           .zIndex(-Double(index))
+          // Another page in the same row has nothing to do with the one before.
+          .transaction(value: page.id) { ($0.animation, $0.disablesAnimations) = (nil, true) }
       }
     }
   }
@@ -829,7 +847,7 @@ private struct StripRows<Row: View>: View {
     let row: (Int, PageItem) -> Row
 
     nonisolated static func == (a: Still, b: Still) -> Bool {
-      MainActor.assumeIsolated { a.edition === b.edition && a.index == b.index }
+      MainActor.assumeIsolated { a.edition === b.edition && a.index == b.index && a.page.id == b.page.id }
     }
     var body: some View { row(index, page) }
   }
@@ -856,10 +874,12 @@ private struct StripThumb: View {
   let onOpen: () -> Void
   let signs: () -> [PageSigns.Sign]
 
-  @State private var isHovered = false
+  /// The page that the pointer is on. The row may have another one by now.
+  @State private var hovered: PageItem.ID?
 
   var body: some View {
     let words = Words.current.pages
+    let isHovered = hovered == page.id
     let isCurrent = mark.isCurrent
     let isSelected = selection.contains(page.id)
     let images = page.image.map { PageImages(sharp: $0) } ?? picture(page.id)
@@ -882,7 +902,7 @@ private struct StripThumb: View {
     .accessibilityAction(.default, onOpen)
     .modifier(Spoken(actions: actions))
     .signs(!signs.isEmpty, on: CGSize(width: size.thumb, height: page.height(at: size.thumb)), size: size) { signs }
-    .onHover { isHovered = $0 }
+    .onHover { hovered = $0 ? page.id : nil }
   }
 }
 

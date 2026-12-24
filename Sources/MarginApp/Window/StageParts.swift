@@ -76,19 +76,19 @@ struct StripPart: View {
   }
 }
 
-/// What is done with the chosen pages, or with the one in view. It asks for that page by itself, so that the pages
-/// over it aren't worked out again whenever another one comes into view.
+/// What is done with the chosen pages, or with the one in view. Which one that is it asks when something is done, so that
+/// it isn't worked out again whenever another one comes into view.
 private struct StripFoot: View {
   let model: DocumentModel
   let onAddFiles: () -> Void
 
   var body: some View {
-    let pages = model.pagesAreSeen ? model.chosenPages : []
+    let count = max(model.selectedPages.count, 1)
     PagesFoot(
-      size: model.pagesSize, count: pages.count, canGo: !pages.isEmpty && pages.count < model.faces.count,
-      onTurn: { if model.sheet == nil { model.turnPages(pages) } },
-      onDelete: { if model.sheet == nil { model.delete(pages: pages) } },
-      onLeaveOut: { if model.sheet == nil { model.holdBack(pages) } }, more: { more(pages) })
+      size: model.pagesSize, count: count, canGo: count < model.faces.count,
+      onTurn: { if model.sheet == nil { model.turnPages(model.chosenPages) } },
+      onDelete: { if model.sheet == nil { model.delete(pages: model.chosenPages) } },
+      onLeaveOut: { if model.sheet == nil { model.holdBack(model.chosenPages) } }, more: { more(model.chosenPages) })
   }
 
   /// What can't be done now isn't there.
