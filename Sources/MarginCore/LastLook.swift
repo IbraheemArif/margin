@@ -138,7 +138,7 @@ public enum LastLook {
   private static func look(
     atFile file: CopyFile, _ report: inout CopyReport
   ) -> [CopyMismatch.Finding] {
-    var (bookmarks, forms, others, pictures) = (0, 0, 0, 0)
+    var (bookmarks, forms, others) = (0, 0, 0)
     file.forEachDictionary { entries in
       let keys = Set(entries.keys)
       let kind = entries["Subtype"]?.name
@@ -156,10 +156,7 @@ public enum LastLook {
       if !keys.isDisjoint(with: ["Metadata", "PieceInfo", "OCProperties", "Alternates"]) {
         others += 1
       }
-      if kind == "Image" {
-        pictures += 1
-        if report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
-      }
+      if kind == "Image", report.isPictures, !keys.isDisjoint(with: ["SMask", "Mask"]) { others += 1 }
     }
     for object in file.objects where object.value["Producer"] != nil {
       guard case .dictionary(let entries) = object.value else { continue }
@@ -175,7 +172,7 @@ public enum LastLook {
     let usual: Set = ["CreationDate", "ModDate", "Producer"]
     if others > 0 || !Set(report.details).isSubset(of: usual) { findings.append(.details) }
     if file.hasLaterVersion { findings.append(.otherVersion) }
-    if !file.leftovers.isEmpty || (report.isPictures && pictures != report.pages) {
+    if !file.leftovers.isEmpty || (report.isPictures && !file.picturesOfNoPage.isEmpty) {
       findings.append(.leftovers)
     }
     return findings

@@ -505,6 +505,20 @@ struct LastLookTests {
     }
   }
 
+  /// macOS stores a picture once, however many pages look like that. Two blank pages are enough.
+  @Test(arguments: [["SECRET", "", "", "PLAIN"], ["SECRET", "SAME", "SAME", "SAME"]])
+  func knowsPagesThatLookTheSame(_ lines: [String]) throws {
+    var packet = try packet(lines)
+    try packet.add(.blackout(Self.secret, text: "SECRET"), to: packet.firstPage)
+    let copy = try Export.data(for: packet.pages)
+    #expect(CopyFile(copy).objects.count(where: \.isPicture) < lines.count)
+    #expect(findings(copy, packet.pages) == [])
+    // One that belongs to no page, although there are no more pictures than pages now.
+    let picture =
+      "<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray /Length 1 >>\nstream\n0\nendstream"
+    #expect(try findings(adding([picture], catalogue: "/Extra 900 0 R", to: copy), packet.pages) == [.leftovers])
+  }
+
   @Test func findsALinkAddedWithPDFKit() throws {
     let packet = try packet()
     let document = try #require(PDFDocument(data: Export.data(for: packet.pages)))

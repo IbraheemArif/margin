@@ -199,6 +199,17 @@ struct CopyFile {
     }
   }
 
+  /// Pictures that no page has. Two pages that look the same share one, so counting them says nothing.
+  var picturesOfNoPage: [Int] {
+    let byNumber = byNumber
+    let onPages = pages.flatMap { page -> [Int] in
+      let list = page["Resources"]?.found(in: byNumber)?["XObject"]?.found(in: byNumber)
+      guard case .dictionary(let drawn) = list else { return [] }
+      return drawn.values.compactMap(\.number)
+    }
+    return Set(objects.filter(\.isPicture).map(\.number)).subtracting(onPages).sorted()
+  }
+
   /// In their order.
   private var pages: [Value] {
     let byNumber = byNumber
