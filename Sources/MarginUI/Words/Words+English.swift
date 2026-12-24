@@ -200,20 +200,22 @@ extension Words {
             ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
       },
       signatureIsMissing: { $0 == 1 ? "Your signature is missing." : "Your signatures are missing." },
-      signAll: { count, hasDates, hasBegun, name in
+      signAll: { count, hasDates, hasBegun, names in
         (hasDates ? "Sign and date" : "Sign")
           + (hasBegun ? " the other \(count == 1 ? "one" : "\(count)")" : count == 1 ? "" : " all \(count)")
-          + (name.map { " as \($0)" } ?? "")
+          + (names.isEmpty ? "" : " as \(all(names))")
       },
       sign: "Sign",
       signHere: { "\(people($0)) sign\u{a0}here." },
       notAllNamed: "Not every line says who signs.",
-      asSigner: { name in
-        let short = shortened(role: name)
+      linesFor: { count, party, hasBegun in
+        hasBegun ? "\(count) more for \(shortened(role: party))." : "All \(count) are for \(shortened(role: party))."
+      },
+      asSigner: { names in
+        let short = all(names.map { shortened(role: $0) })
         return "As \(short)\(short.hasSuffix("…") ? "" : ".")"
       },
       stayEmpty: { "\(people($0)) \($0.count == 1 ? "stays" : "stay")\u{a0}empty." },
-      anotherSigner: { "another \($0)" },
       leftToFill: { count in
         switch count {
         case ...0: "Ready to send"
@@ -281,9 +283,13 @@ extension Words {
         }
       },
       signedAs: { pages, names in names.isEmpty ? pages : keepingLastTwo("\(pages), as \(all(names))") },
-      notSigned: { names in
-        let named = names.count > 3 ? names.prefix(2) + ["\(names.count - 2) more"] : names
-        return keepingLastTwo("Not signed: " + named.joined(separator: ", "))
+      notSigned: { names, more in
+        let open = more.map { party, count in "\(count) more" + (party.map { " for \($0)" } ?? "") }
+        let everything = names + open
+        guard everything.count > 3 else { return keepingLastTwo("Not signed: " + everything.joined(separator: ", ")) }
+        // The rest is counted by its lines, one for each party that is somebody else.
+        let rest = max(names.count - 2, 0) + more.dropFirst(max(2 - names.count, 0)).reduce(0) { $0 + $1.count }
+        return keepingLastTwo("Not signed: \(everything[0]), \(everything[1]), \(rest) more")
       },
       canStill: { aim, left in
         let can =

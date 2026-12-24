@@ -6,7 +6,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Your own lines**
 
-- **Nobody signs for somebody else any more.** On a paper that several people sign, *Sign and date all* signed the lines of the others too. Now you click the line that is yours, and from then on only your other lines are offered: *Sign and date the other 2 as Tenant*. The lines of the landlord and the witness stay empty, don't count as something left, and the last look says so. If your name in *Yours* is printed at a line, your lines are offered from the beginning.
+- **Nobody signs for somebody else any more.** On a paper that several people sign, *Sign and date all* signed the lines of the others too. Now you click the line that is yours, and from then on *Sign and date the other 2 as Tenant* signs only your lines on other pages. The lines of the landlord and the witness stay empty and don't count as something left. Whatever can't be told, such as a second line for a tenant on the same page, is never signed along: it stays on the list, and you decide. If your name in *Yours* is printed at a line, that line is offered from the beginning.
 - Today's date is only written beside your own signatures, and only where it is clear which line it belongs to.
 
 **Long documents stay quick**

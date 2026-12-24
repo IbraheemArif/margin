@@ -88,6 +88,24 @@ extension Papers {
     }
   }
 
+  /// The last page of a lease of an office, with a line for everybody and the date under each: a witness, the landlord and
+  /// three tenants.
+  public static func threeTenants() -> Data {
+    pdf(1) { paper, _ in
+      paper.write("Signatures", .display(26), at: (54, 80))
+      paper.paragraph(
+        "By signing below, everybody agrees to this lease and to what was added to it.", .serif(12),
+        in: CGRect(x: 54, y: 100, width: 500, height: 30), leading: 18)
+      for (row, name) in ["Witness (if required)", "Landlord", "Tenant", "Tenant", "Tenant"].enumerated() {
+        let y = 190 + CGFloat(row) * 76
+        paper.line(54, y, 440)
+        paper.write(name, .plain(10), at: (54, y + 12))
+        paper.line(54, y + 38, 440)
+        paper.write("Date (mm/dd/yyyy)", .plain(10), at: (54, y + 50))
+      }
+    }
+  }
+
   /// Three lines that only ask for a signature.
   public static func unnamed() -> Data {
     pdf(3) { paper, number in

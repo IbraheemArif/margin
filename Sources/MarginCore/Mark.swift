@@ -158,6 +158,10 @@ extension Mark {
     if case .answer(let answer) = kind { answer } else { nil }
   }
 
+  /// The signature itself, if it is one.
+  public var nameWritten: Signature? {
+    if case .signature(let placed) = kind { placed.signature } else { nil }
+  }
   public var isSignature: Bool {
     if case .signature = kind { true } else { false }
   }

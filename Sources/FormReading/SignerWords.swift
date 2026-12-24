@@ -1,34 +1,28 @@
 import Foundation
 
-// Who signs, in words: what is left of *Signature of tenant* without the signature, and whether two such names can be the
-// same person. Signing for somebody else can make a paper worthless, so whatever isn't certain is `unclear`.
+// Who signs, in words. Signing for somebody else can make a paper worthless, so only words that are known to name a party
+// say whose line it is. Everything else that may say it only keeps the line from being signed along.
 
 extension Blank {
-  /// Who signs at a place, as far as the page says it.
-  ///
-  /// With neither a role nor a name the page does say whose place it is, but in a way that can be read as two people.
+  /// What the page says about who signs at a place. With no party in it, something stands there that may say it and that
+  /// nobody can be sure of: a heading in capitals, the name of a company, `Director`.
   public struct Signer: Sendable, Hashable, Codable {
-    /// `Tenant 1` or `Parent or guardian`, as it is printed, without the words that only ask for a signature.
-    public var role: String?
-    /// The name that is printed there: `Nora Ellis`.
-    public var name: String?
-    /// Places with the same number are signed together on their page: one beside or below the other, with nothing to
-    /// read in between. Nobody signs twice there.
-    public var group: Int
+    /// `Tenant 2` or `Parent or guardian`, as it is printed, without the words that only ask for a signature.
+    public var party: String?
+    /// What may be the names of people there: `Nora Ellis`. Whether it is one says only a name that is known.
+    public var names: [String]
 
-    public init(role: String? = nil, name: String? = nil, group: Int = 0) {
-      (self.role, self.name, self.group) = (role, name, group)
-    }
+    public init(party: String? = nil, names: [String] = []) { (self.party, self.names) = (party, names) }
   }
 
-  /// Whether two people are one.
+  /// Whether two parties are one.
   public enum Sameness: Sendable {
     case same, different, unclear
   }
 }
 
-/// What someone is, for comparing: `Tenant`, `Tenant's signature` and `TENANT:` are the same.
-public struct SignerRole: Hashable, Sendable {
+/// A party, for comparing: `Tenant`, `Tenant's signature` and `TENANT:` are the same.
+public struct SignerParty: Hashable, Sendable {
   /// `Parent or guardian` can be one or the other.
   let ways: Set<Way>
 
@@ -41,29 +35,20 @@ public struct SignerRole: Hashable, Sendable {
 
   /// Nil if there is nothing in it to compare.
   public init?(_ text: String) {
-    let pieces = Signatory.pieces(of: text)
-    let ways = pieces.split { $0.isChoice }.compactMap { Way($0.map(\.plain)) }
+    let ways = Signatory.pieces(of: text).split { $0.isChoice }.compactMap { Way($0.map(\.plain)) }
     guard !ways.isEmpty else { return nil }
     self.ways = Set(ways)
   }
 
-  /// The roles that are counted from one, as in `Tenant 1`. A bare `Tenant` beside those can be any of them.
-  public static func counted(among roles: some Sequence<SignerRole>) -> Set<[String]> {
-    Set(roles.flatMap(\.ways).filter { $0.number == 1 }.map(\.words))
-  }
-
-  public func isSame(as other: SignerRole, counted: Set<[String]>) -> Blank.Sameness {
-    func isAnyOfThem(_ way: Way) -> Bool { way.number == nil && counted.contains(way.words) }
-    if ways == other.ways { return ways.contains(where: isAnyOfThem) ? .unclear : .same }
-    if !ways.isDisjoint(with: other.ways) { return .unclear }
-    let isMaybe = ways.contains { way in
-      other.ways.contains { $0.words == way.words && (isAnyOfThem($0) || isAnyOfThem(way)) }
-    }
+  /// `Tenant` and `Tenant 2`, or `Guardian` and `Legal guardian`, can be one person or two.
+  public func isSame(as other: SignerParty) -> Blank.Sameness {
+    if ways == other.ways { return .same }
+    let isMaybe = ways.contains { way in other.ways.contains { way.canBe($0) } }
     return isMaybe ? .unclear : .different
   }
 }
 
-extension SignerRole.Way {
+extension SignerParty.Way {
   fileprivate init?(_ all: [String]) {
     var (words, number): ([String], Int?) = ([], nil)
     for word in all.flatMap({ $0.split(separator: "-").map(String.init) }) {
@@ -76,6 +61,14 @@ extension SignerRole.Way {
     guard !words.isEmpty else { return nil }
     (self.words, self.number) = (words, number)
   }
+
+  fileprivate func canBe(_ other: Self) -> Bool {
+    if let number, let another = other.number, number != another { return false }
+    // `Co-applicant` and `Applicant's parent` are somebody else than the applicant. `New` or `legal` don't say so.
+    let more = Set(words).symmetricDifference(other.words)
+    return more.allSatisfy { !Signatory.isAnother.contains($0) && !Signatory.parties.contains($0) }
+      && !Set(words).isDisjoint(with: other.words)
+  }
 }
 
 /// A name of somebody, for comparing.
@@ -87,24 +80,18 @@ public struct SignerName: Hashable, Sendable {
     guard words.count > 1 else { return nil }
   }
 
-  /// `Nora Ellis` and `Nora May Ellis` are taken for one, `John Smith` and `John Smith Jr.` are not. `N. Ellis` can be
-  /// anybody of that family.
-  public func isSame(as other: SignerName) -> Blank.Sameness {
-    if words == other.words || Set(words) == Set(other.words) { return .same }
-    guard let first = words.first, let last = words.last, let otherFirst = other.words.first,
-      last == other.words.last
-    else { return .different }
-    guard first == otherFirst else {
-      return first.count == 1 && otherFirst.hasPrefix(first) || otherFirst.count == 1 && first.hasPrefix(otherFirst)
-        ? .unclear : .different
-    }
+  /// `Nora Ellis` and `Nora May Ellis` are taken for one. `N. Ellis` can be anybody of that family, and `John Smith Jr.`
+  /// is somebody else than `John Smith`.
+  public func isSame(as other: SignerName) -> Bool {
+    if words.sorted() == other.words.sorted() { return true }
+    guard words.first == other.words.first, words.last == other.words.last else { return false }
     let middles = zip(words.dropFirst().dropLast(), other.words.dropFirst().dropLast())
-    return middles.allSatisfy { $0.hasPrefix($1) || $1.hasPrefix($0) } ? .same : .different
+    return middles.allSatisfy { $0.hasPrefix($1) || $1.hasPrefix($0) }
   }
 }
 
 extension Signatory {
-  /// One word of a role, as it is printed and for comparing.
+  /// One word, as it is printed and for comparing.
   struct Piece {
     var printed: String
     var plain: String
@@ -114,42 +101,51 @@ extension Signatory {
 
   /// Where words stand that may say who signs.
   enum Beside {
-    /// They name the place itself. Whatever stands there beside *Signature* says whose it is, also if nobody ever put it
-    /// on a list.
+    /// They name the place itself, so everything there beside *Signature* may say whose it is.
     case label
     /// Right under the line.
     case caption
-    /// Over it, or further to the left. Only what names nothing but somebody counts there.
+    /// Further to the left in the same row.
+    case row
+    /// Over it.
     case heading
   }
 
-  /// Who is meant by some words at a place to sign. Nil if they don't say.
-  static func whoSigns(_ text: String, _ beside: Beside) -> (role: String?, name: String?)? {
-    var (role, name, isCounted): (String?, String?, Bool) = (nil, nil, false)
+  /// What some words at a place to sign say about who does. Nil if they say nothing.
+  static func whoSigns(_ text: String, _ beside: Beside) -> Blank.Signer? {
+    var (parties, names, isGuess): ([String], [String], Bool) = ([], [], false)
     let text = text.replacingOccurrences(of: " - ", with: ",")
     for part in text.split(whereSeparator: { ":;,()[]–—|".contains($0) }).map(String.init) {
       let pieces = pieces(of: part)
-      guard !pieces.isEmpty, pieces.count <= 8 else { continue }
+      guard !pieces.isEmpty else { continue }
       if pieces.count == 1, let number = numbering(pieces[0].plain, after: [""]) {
         // `Tenant (2)`. Of `Signature 2` one only knows that it isn't everybody's.
-        if let known = role { role = "\(known) \(number)" } else { isCounted = true }
+        if let last = parties.indices.last { parties[last] += " \(number)" } else { isGuess = true }
         continue
       }
       let said = said(pieces)
-      if isParty(pieces) || isFirm(said) || isRole(said, beside) {
-        role = role ?? said
-      } else if isPerson(said) {
-        name = name ?? self.name(said)
+      if isParty(pieces) {
+        parties.append(said)
+      } else {
+        if isPerson(said) { names.append(bare(said)) }
+        isGuess = isGuess || maySay(part, said, beside)
       }
     }
-    return role == nil && name == nil && !isCounted ? nil : (role, name)
+    // `Lessee (Tenant)` is both of them.
+    let party = parties.isEmpty ? nil : parties.joined(separator: " or ")
+    return party == nil && names.isEmpty && !isGuess ? nil : Blank.Signer(party: party, names: names)
   }
 
-  private static func isRole(_ said: String, _ beside: Beside) -> Bool {
-    switch beside {
-    case .label: isRole(said) || !isPerson(said) && Blank.Purpose(label: said) == nil
-    case .caption: isRole(said)
-    case .heading: false
+  /// Whether words that name no party may still say who signs: a company, a post, or in a heading whatever is set in
+  /// capitals.
+  private static func maySay(_ part: String, _ said: String, _ beside: Beside) -> Bool {
+    if isPerson(said) || isFirm(said) || isRole(said) { return true }
+    return switch beside {
+    case .label: Blank.Purpose(label: said) == nil
+    case .heading:
+      part == part.uppercased() && part.count(where: \.isLetter) > 2 && !isPaper(part)
+        && Blank.Purpose(label: part) == nil
+    case .caption, .row: false
     }
   }
 
@@ -166,31 +162,25 @@ extension Signatory {
     func isIdle(_ piece: Piece) -> Bool { piece.isChoice || fillers.contains(piece.plain) }
     while let last = pieces.last, isIdle(last) { pieces.removeLast() }
     while let first = pieces.first, isIdle(first) { pieces.removeFirst() }
-    // `Authorised signature` names nobody, and `Authorised representative` does.
+    // `Authorised signature` names nobody.
     return pieces.allSatisfy { $0.plain.hasPrefix("authori") } ? [] : pieces
   }
 
   private static func said(_ pieces: [Piece]) -> String {
     let text = pieces.map(\.printed).joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ". "))
-    let isLoud = text.count > 3 && text == text.uppercased() && !isPerson(text) && !isFirm(text)
+    let isLoud = text.count > 3 && text == text.uppercased() && !isPerson(text)
     let quiet = isLoud ? text.lowercased() : text
     return quiet.prefix(1).uppercased() + quiet.dropFirst()
   }
 
-  private static func name(_ said: String) -> String {
-    let name = bare(said)
-    return name == name.uppercased() ? name.capitalized : name
-  }
-
-  /// Whether some words name nothing but somebody: `Tenant 2`, `Co-applicant`, `Parent or legal guardian`, and not
+  /// Whether some words name nothing but parties: `Tenant 2`, `Co-applicant`, `Parent or legal guardian`, and not
   /// `Agreement between landlord and tenant`.
   private static func isParty(_ pieces: [Piece]) -> Bool {
     let words = pieces.flatMap { $0.plain.split(separator: "-").map(String.init) }
-    func isSomebody(_ word: String) -> Bool { roles.contains(singular(word)) || parties.contains(singular(word)) }
-    return words.contains(where: isSomebody)
+    return words.count <= 8 && words.contains { parties.contains(singular($0)) }
       && words.enumerated().allSatisfy { place, word in
-        isSomebody(word) || qualifiers.contains(word) || links.contains(word) || articles.contains(word)
-          || numbering(word, after: Array(words[..<place])) != nil
+        parties.contains(singular(word)) || qualifiers.contains(word) || isAnother.contains(word)
+          || links.contains(word) || articles.contains(word) || numbering(word, after: Array(words[..<place])) != nil
       }
   }
 
@@ -212,10 +202,10 @@ extension Signatory {
 
   /// The s of *Tenants* and of *Mieters*. `Mieterin` is somebody else than `Mieter`.
   static func singular(_ word: String) -> String {
-    guard !roles.contains(word), !parties.contains(word) else { return word }
+    guard !parties.contains(word) else { return word }
     for ending in ["s", "es", "n", "en"] where word.hasSuffix(ending) {
       let stem = String(word.dropLast(ending.count))
-      if roles.contains(stem) || parties.contains(stem) { return stem }
+      if parties.contains(stem) { return stem }
     }
     return word
   }
@@ -224,7 +214,7 @@ extension Signatory {
     "first": 1, "1st": 1, "one": 1, "second": 2, "2nd": 2, "two": 2, "third": 3, "3rd": 3, "three": 3, "fourth": 4,
     "4th": 4, "four": 4, "fifth": 5, "5th": 5, "five": 5, "erster": 1, "zweiter": 2, "premier": 1, "deuxieme": 2,
   ]
-  static let articles = list("the der die das den des le la les el il lo de het het l")
+  static let articles = list("the der die das den des le la les el il lo de het l")
   fileprivate static let links = list("or and oder und ou et y e o of")
   private static let signing = list(
     """
@@ -236,25 +226,40 @@ extension Signatory {
     """
     the of by for from to on in at behalf your my our please print printed name full legal required optional original
     handwritten electronic digital only here below above inside within border box line date dated
-    day time place and or x s no nr number page if applicable any der die das des dem den fur von vom im du de des le la
-    les pour par del della dello do da dos das el il lo por para per van voor het ink blue black mandatory
+    ort datum lieu fecha lugar luogo data plaats dato sted day time place and or x s no nr number page if applicable any
+    der die das des dem den fur von vom im du de des le la les pour par del della dello do da dos das el il lo por para
+    per van voor het ink blue black mandatory
     """)
-  /// What can stand beside a role and belongs to it.
+  /// What can stand beside a party without making it somebody else for certain.
   private static let qualifiers = list(
     """
-    co joint primary secondary main other additional legal authorised authorized registered lead senior junior new outgoing
-    incoming named disclosing receiving personal public property independent sub responsible treating attending
+    primary main legal authorised authorized registered lead senior junior new outgoing incoming named personal
+    responsible first
     """)
-  /// People who sign, and who aren't among the roles that a place to sign is recognised by.
-  private static let parties = list(
+  /// What makes somebody else of a party.
+  fileprivate static let isAnother = list("co joint sub secondary other additional alternate second")
+  /// The words that are known to name a party. What somebody is in a firm or a club, such as `Director`, isn't one: it
+  /// can stand under the lines of both sides.
+  fileprivate static let parties = list(
     """
-    spouse husband wife guarantor cosigner signer taxpayer beneficiary assignor assignee resident occupant renter grantor
-    grantee affiant declarant homeowner subscriber consumer interviewer translator interpreter company child staff nurse
-    clinician surgeon provider investigator researcher volunteer candidate licensor licensee franchisor franchisee insurer
-    holder cardholder passenger traveller traveler adopter breeder organiser organizer artist author publisher producer
-    photographer model consultant freelancer subcontractor developer architect surveyor broker realtor coborrower
-    coapplicant cotenant subtenant sublandlord caregiver relative ehepartner ehegatte burge arzt mutter vater hauptmieter
-    untermieter eigentumer patientin medecin garant paciente medico padre madre tutor fiador
+    tenant landlord landlady lessor lessee owner buyer seller purchaser vendor lender borrower employer employee
+    contractor subcontractor client customer supplier witness guest host member parent guardian carer caregiver student
+    pupil apprentice trainee intern applicant participant patient driver sender recipient receiver donor claimant insured
+    insurer mother father child spouse husband wife guarantor cosigner coapplicant coborrower cotenant beneficiary
+    assignor assignee resident occupant renter lodger hirer grantor grantee affiant declarant homeowner subscriber
+    consumer volunteer candidate licensor licensee franchisor franchisee cardholder passenger adopter breeder debtor
+    creditor subtenant sublandlord mortgagor mortgagee pledgor
+    mieter mieterin vermieter vermieterin hauptmieter untermieter kaufer verkaufer arbeitgeber arbeitnehmer
+    arbeitnehmerin auftraggeber auftragnehmer zeuge zeugin vollmachtgeber bevollmachtigte darlehensgeber darlehensnehmer
+    kunde kundin erziehungsberechtigte eltern mutter vater teilnehmer teilnehmerin antragsteller antragstellerin patientin
+    ehepartner eigentumer burge
+    bailleur locataire vendeur acheteur employeur salarie preteur emprunteur temoin proprietaire mandant mandataire garant
+    propietario arrendador arrendatario vendedor comprador trabajador empleador testigo cliente prestamista prestatario
+    paciente padre madre tutor fiador
+    proprietario locatore conduttore venditore acquirente compratore lavoratore testimone
+    huurder verhuurder koper verkoper werkgever werknemer getuige opdrachtgever
+    najemca wynajmujacy sprzedajacy kupujacy pracodawca pracownik swiadek inquilino senhorio testemunha
+    hyresvard hyresgast udlejer lejer
     """)
 
   private static func list(_ text: String) -> Set<String> {

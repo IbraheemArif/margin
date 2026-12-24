@@ -27,9 +27,9 @@ Someone who clicks where nothing was found means that there is a blank, and gets
 
 ## Who signs
 
-`BlankFinder.signers(at:)` reads who is named at each line to sign: in its label, under it, at the start of its row or in a heading over it. `Signatory.whoSigns` takes the role and the name out of those words, and `SignerRole` and `SignerName` say of two of them whether they are the same, different or unclear.
+`BlankFinder.signers(at:)` reads what is said at each line to sign: in its label, under it, in its row or in a heading over it. `Signatory.whoSigns` finds the party in those words, and what may be names of people. Only words from the list `parties` in `SignerWords.swift` name a party. Everything else that may say who signs leaves a `Blank.Signer` without one.
 
-`Signers` in the app puts the lines of the whole document together with the signatures on them and says whose is whose. Whatever is unclear is never signed along. The words are in `SignerWords.swift`: a missing one means that a line is unclear, and never that it is signed for somebody else.
+`Signers` in the app puts the lines of the whole document together with the signatures on them. It signs along only what is certain, and takes for somebody else's only a line of another known party. So a word that is missing on the list costs a click, and never a signature in the wrong place. `PapersFromLifeTests` is the table of papers it has to be right about: add yours there before changing a word or a rule.
 
 ## Changing a rule
 

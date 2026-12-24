@@ -57,7 +57,8 @@ struct PageFacts {
 
   struct SigningPlace: Equatable {
     let blank: FormBlank
-    let isEmpty: Bool
+    /// On a line that is signed.
+    let signature: Signature?
     let isUnfilled: Bool
   }
   /// What is written in the others.

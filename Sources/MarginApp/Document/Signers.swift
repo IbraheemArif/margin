@@ -4,18 +4,29 @@ import Foundation
 import MarginCore
 import MarginUI
 
-/// Whose line is whose in a document. Nobody is asked: the first signature says who somebody is, or the name at a line that
-/// is also kept in *Yours*. It is worked out from the lines and the signatures on them, and nothing of it is kept.
+/// Whose line is whose in a document. Nobody is asked: it follows each time from the lines and the signatures on them, and
+/// nothing of it is kept.
+///
+/// Only what is certain is signed along: the line of the same party on another page, a line with the name that is kept in
+/// *Yours*, and every line where nothing says who signs. Everything else is offered one by one.
 struct Signers {
   /// A line to sign.
   struct Line {
     var place: BlankPlace
-    /// Who is named there. Nil if nobody is.
+    /// What is said there about who signs. Nil if nothing is.
     var signer: Blank.Signer?
     var area: CGRect
-    var isSigned = false
+    var state = State.empty
     /// Nobody can tell that somebody has to sign there.
     var isOptional = false
+
+    enum State {
+      case empty
+      /// With the signature that is in use.
+      case signed
+      /// With another one, so by somebody else.
+      case signedByAnother
+    }
   }
 
   /// A place for a date and nothing else.
@@ -24,32 +35,31 @@ struct Signers {
     var area: CGRect
   }
 
-  /// The lines to sign all at once, and the dates that belong to them. Empty as long as nobody knows whose they are.
+  /// The lines to sign all at once, and the dates that belong to them.
   private(set) var own: [BlankPlace] = []
   private(set) var ownDates: [BlankPlace] = []
-  /// Every line that still waits, from the first to the last.
+  /// Every line that can still be the person's, from the first to the last.
   private(set) var waiting: [BlankPlace] = []
   /// Dates beside lines that aren't signed. They are written with the signature and not before.
   private(set) var datesOfWaiting: Set<BlankPlace> = []
-  /// Lines and dates that are somebody else's. They aren't left to do.
+  /// Lines and dates of a party that is certainly somebody else. They aren't left to do.
   private(set) var others: Set<BlankPlace> = []
-  /// `Tenant`. Nil if there is only one person to sign, or nobody knows who it is.
-  private(set) var name: String?
-  /// Something is signed as that person already.
+  /// Who signs `own`: `Tenant`. Empty where only one person signs.
+  private(set) var names: [String] = []
+  /// The same person has signed another line before.
   private(set) var hasBegun = false
-  /// Everybody who signs, if there are several.
-  private(set) var everybody: [String] = []
-  /// Those who leave their lines empty, as they are called: *Landlord*, or *another Tenant*.
-  private(set) var leavingEmpty: [String] = []
-  /// The same person is meant at every line, or nobody is named at any.
+  /// Every party that is named at a line.
+  private(set) var parties: [String] = []
+  /// What stays empty, apart from what is certainly the person's own.
+  private(set) var left = Left()
+  /// Nothing says that more than one person signs.
   private(set) var isOnePerson = true
 
   private var lines: [Line] = []
-  private var people: [Somebody] = []
-  private var mine: [Somebody] = []
-  private var rules = Rules()
-  /// The one of them whose lines are to be signed now.
-  private var current: Somebody?
+  private var known: [SignerParty?] = []
+  private var printed: [[SignerName]] = []
+  /// The parties that this person signs for.
+  private var mine: Set<SignerParty> = []
 
   /// - Parameters:
   ///   - lines: In the order of reading.
@@ -59,239 +69,201 @@ struct Signers {
   init(_ lines: [Line], dates: [DateLine], names: [String], isWhole: Bool = true) {
     guard !lines.isEmpty else { return }
     self.lines = lines
-    (people, rules) = Self.people(at: lines)
-    waiting = lines.filter { !$0.isSigned && !$0.isOptional }.map(\.place)
-    let owners = Self.owners(of: dates, among: lines)
-    isOnePerson = lines.count == 1 || !people.contains(where: \.isNamed) || areAllOne
-    if isOnePerson {
-      own = waiting
-    } else {
-      mine = known(names.compactMap(SignerName.init))
-      let seen = lines.indices.filter { !lines[$0].isOptional || lines[$0].isSigned }
-      let roles = self.names(of: seen, countsTwo: false)
-      // Where only tenants sign, it is good to know that there are two.
-      everybody = roles.count > 1 ? roles : self.names(of: seen)
-      findOwn()
-      leavingEmpty = leavingEmpty(on: { _ in true })
-    }
-    if !isWhole { (own, name) = ([], nil) }
-    let signed = Set(lines.filter(\.isSigned).map(\.place))
-    // The date beside the first signature is still empty when the others are signed.
-    let dated = own.isEmpty ? [] : Set(own).union(lines.indices.filter(isOfCurrent).map { lines[$0].place })
-    for date in dates {
-      guard let owner = owners[date.place] else { continue }
-      if others.contains(owner) { others.insert(date.place) }
-      if !signed.contains(owner) { datesOfWaiting.insert(date.place) }
-      if dated.contains(owner) { ownDates.append(date.place) }
-    }
+    known = Self.parties(at: lines)
+    printed = lines.map { ($0.signer?.names ?? []).compactMap(SignerName.init) }
+    parties = called(lines.indices.filter { !lines[$0].isOptional || lines[$0].state != .empty })
+    waiting = lines.filter { $0.state == .empty && !$0.isOptional }.map(\.place)
+    // Where somebody has signed with another signature, more than one person signs after all.
+    isOnePerson =
+      !lines.contains { $0.state == .signedByAnother }
+      && (lines.count == 1 || lines.allSatisfy { $0.signer == nil } || isOneParty)
+    let own =
+      isOnePerson
+      ? lines.indices.filter { lines[$0].state == .empty && !lines[$0].isOptional }
+      : ownAmongOthers(names.compactMap(SignerName.init))
+    if isWhole { self.own = own.map { lines[$0].place } } else { self.names = [] }
+    findDates(dates, besides: own)
+    left = left { _ in true }
   }
 
-  /// Several people sign, and nobody knows yet which of them this one is.
-  var asksWhose: Bool { !isOnePerson && mine.isEmpty && !waiting.isEmpty }
+  /// Several people sign, and which of them this is or which line is theirs has to be said by a click.
+  var asksWhose: Bool { !isOnePerson && own.isEmpty && !waiting.isEmpty }
+  /// Nobody has signed anything yet.
+  var isUntouched: Bool { lines.allSatisfy { $0.state == .empty } }
+  /// A signature or a name has said which party this is.
+  var knowsParty: Bool { !mine.isEmpty }
 
-  /// The same for some of the pages.
-  func leavingEmpty(on isMeant: (Page.ID) -> Bool) -> [String] {
-    let empty = lines.indices.filter {
-      others.contains(lines[$0].place) && !lines[$0].isOptional && isMeant(lines[$0].place.page)
-    }
-    guard !empty.isEmpty else { return [] }
-    let own = lines.indices.filter { index in mine.contains { Self.sameness($0, people[index], rules) == .same } }
-    return names(of: empty, besides: own + lines.indices.filter { lines[$0].isSigned })
-  }
+  // MARK: What is certain
 
-  /// Who has signed on some pages, as they are called.
-  func signed(on pages: Set<Page.ID>) -> [String] {
-    names(of: lines.indices.filter { lines[$0].isSigned && pages.contains(lines[$0].place.page) })
-  }
-
-  // MARK: Who is who
-
-  /// Who is meant at a line, with everything the other lines tell about them.
-  private struct Somebody {
-    var role: SignerRole?
-    var name: SignerName?
-    var isNamed: Bool
-    var spot: Spot
-  }
-
-  /// Where some lines are signed together. Nobody signs twice there.
-  private struct Spot: Hashable {
-    var page: Page.ID
-    var group: Int
-  }
-
-  private struct Rules {
-    /// The roles that are counted from one.
-    var counted: Set<[String]> = []
-    /// Two people have this role, so a line that only names the role can be either's.
-    var shared: Set<SignerRole> = []
-  }
-
-  private static func people(at lines: [Line]) -> ([Somebody], Rules) {
+  private static func parties(at lines: [Line]) -> [SignerParty?] {
     // A long document says the same few words at every line.
-    var rolesByText: [String: SignerRole?] = [:]
-    var people = lines.map { line in
-      let role = line.signer?.role.flatMap { text in
-        if let known = rolesByText[text] { return known }
-        let role = SignerRole(text)
-        rolesByText[text] = .some(role)
-        return role
+    var byText: [String: SignerParty?] = [:]
+    return lines.map { line in
+      guard let text = line.signer?.party else { return nil }
+      if let known = byText[text] { return known }
+      let party = SignerParty(text)
+      byText[text] = .some(party)
+      return party
+    }
+  }
+
+  private struct Spot: Hashable {
+    let page: Page.ID
+    let party: SignerParty
+  }
+
+  /// The lines of a party that has only one on its page. A second one there can be the flatmate's, or the same person's
+  /// once more, and nobody can tell.
+  private var alone: Set<Int> {
+    var spots: [Spot: [Int]] = [:]
+    for index in lines.indices {
+      if let party = known[index] {
+        spots[Spot(page: lines[index].place.page, party: party), default: []].append(index)
       }
-      return Somebody(
-        role: role, name: line.signer?.name.flatMap(SignerName.init),
-        isNamed: line.signer != nil, spot: Spot(page: line.place.page, group: line.signer?.group ?? 0))
     }
-    // `Nora Ellis` at one line and `Nora Ellis, Tenant` at another.
-    var roles: [SignerName: Set<SignerRole>] = [:]
-    for one in people { if let name = one.name, let role = one.role { roles[name, default: []].insert(role) } }
-    for index in people.indices where people[index].role == nil {
-      if let name = people[index].name, let known = roles[name], known.count == 1 { people[index].role = known.first }
-    }
-    var names: [SignerRole: Set<SignerName>] = [:]
-    var spots: [SignerRole: [Spot: [SignerName?]]] = [:]
-    for one in people {
-      guard let role = one.role else { continue }
-      if let name = one.name { names[role, default: []].insert(name) }
-      spots[role, default: [:]][one.spot, default: []].append(one.name)
-    }
-    var rules = Rules(counted: SignerRole.counted(among: spots.keys))
-    for (role, spots) in spots {
-      let isTwice = spots.values.contains { $0.count > 1 && $0.contains(nil) }
-      let all = names[role] ?? []
-      let isTwo = all.first.map { first in !all.allSatisfy { $0.isSame(as: first) == .same } } ?? false
-      if isTwice || isTwo { rules.shared.insert(role) }
-    }
-    // One name for a role is the name at every line of it.
-    for index in people.indices where people[index].name == nil {
-      if let role = people[index].role, !rules.shared.contains(role) { people[index].name = names[role]?.first }
-    }
-    return (people, rules)
+    return Set(spots.values.filter { $0.count == 1 }.joined())
   }
 
-  private static func sameness(_ a: Somebody, _ b: Somebody, _ rules: Rules) -> Blank.Sameness {
-    if let name = a.name, let other = b.name { return name.isSame(as: other) }
-    guard let role = a.role, let other = b.role else { return .unclear }
-    let sameness = role.isSame(as: other, counted: rules.counted)
-    guard sameness == .same, rules.shared.contains(role) else { return sameness }
-    return a.spot == b.spot ? .different : .unclear
+  /// One and the same party at every line, never twice on a page, and nowhere with another name.
+  private var isOneParty: Bool {
+    guard known.first.flatMap(\.self) != nil, Set(known).count == 1, alone.count == lines.count else { return false }
+    let names = printed.joined()
+    return names.allSatisfy { name in names.first?.isSame(as: name) == true }
   }
 
-  private var areAllOne: Bool {
-    guard let first = people.first, first.isNamed else { return false }
-    return people.dropFirst().allSatisfy { Self.sameness(first, $0, rules) == .same }
+  /// Whether one of some names is printed at a line, or none at all.
+  private func isNamed(_ names: [SignerName], at index: Int) -> Bool {
+    printed[index].isEmpty || printed[index].contains { name in names.contains { $0.isSame(as: name) } }
   }
 
-  /// Whether two people are the same to every rule, so that one of them speaks for both.
-  private func isAlike(_ a: Somebody, _ b: Somebody) -> Bool {
-    a.role == b.role && a.name == b.name && (a.spot == b.spot || a.role.map(rules.shared.contains) != true)
-  }
-
-  /// The people that this one is: those the signatures tell, or else the one whose name is kept.
-  private func known(_ names: [SignerName]) -> [Somebody] {
-    var signed: [Somebody] = []
-    for index in lines.indices where lines[index].isSigned {
-      let one = people[index]
-      guard one.role != nil || one.name != nil else { continue }
-      if !signed.contains(where: { isAlike($0, one) }) { signed.append(one) }
-    }
-    guard signed.isEmpty else { return signed }
-    let kept = people.filter { one in
-      one.name.map { name in names.contains { $0.isSame(as: name) == .same } } == true
-    }
-    // Two of the names that are kept sign here, and only the person knows which of them it is.
-    guard let first = kept.first, kept.allSatisfy({ Self.sameness(first, $0, rules) == .same }) else { return [] }
-    var each: [Somebody] = []
-    for one in kept where !each.contains(where: { $0.role == one.role }) { each.append(one) }
-    return each
-  }
-
-  // MARK: What is whose
-
-  private mutating func findOwn() {
-    guard !mine.isEmpty else { return }
-    var ownLines: [Int] = []
-    for index in lines.indices where !lines[index].isSigned {
-      let all = mine.map { Self.sameness($0, people[index], rules) }
-      if all.contains(.same) {
-        if !lines[index].isOptional { ownLines.append(index) }
-      } else if all.allSatisfy({ $0 == .different }) {
-        others.insert(lines[index].place)
-      }
+  private mutating func ownAmongOthers(_ names: [SignerName]) -> [Int] {
+    let signed = lines.indices.filter { lines[$0].state == .signed }
+    let taken = Set(lines.indices.filter { lines[$0].state == .signedByAnother }.compactMap { known[$0] })
+    let named = linesNaming(names, besides: signed)
+    mine = Set((signed + named).compactMap { known[$0] })
+    let (alone, byName) = (alone, Set(named))
+    let called = (signed + named).flatMap { printed[$0] }
+    let own = lines.indices.filter { index in
+      guard lines[index].state == .empty else { return false }
+      if byName.contains(index) { return !lines[index].isOptional }
+      guard let party = known[index] else { return false }
+      if !mine.isEmpty, mine.allSatisfy({ $0.isSame(as: party) == .different }) { others.insert(lines[index].place) }
+      return !lines[index].isOptional && mine.contains(party) && !taken.contains(party) && alone.contains(index)
+        && isNamed(called, at: index)
     }
     waiting.removeAll(where: others.contains)
-    // Somebody may have signed for two. Then it goes on with one of them after the other, each by their name.
-    guard let first = ownLines.first else { return }
-    current = people[first]
-    own = ownLines.filter(isOfCurrent).map { lines[$0].place }
-    name = called(first)
-    hasBegun = lines.indices.contains { lines[$0].isSigned && isOfCurrent($0) }
-  }
-
-  private func isOfCurrent(_ index: Int) -> Bool {
-    guard let current else { return isOnePerson }
-    return people[index].role == current.role && Self.sameness(current, people[index], rules) == .same
-  }
-
-  // MARK: What they are called
-
-  /// What stands at a line, or the name alone where two people have the same role.
-  private func called(_ index: Int) -> String? {
-    guard let signer = lines[index].signer else { return nil }
-    if let role = people[index].role, rules.shared.contains(role), let name = signer.name { return name }
-    return signer.role ?? signer.name
-  }
-
-  /// The people at some lines, each once.
-  ///
-  /// - Parameters:
-  ///   - known: Lines of people who were named before. Somebody else with the same role is *another* one.
-  ///   - countsTwo: Whether a second one with the same role is named as well.
-  private func names(of indices: [Int], besides known: [Int] = [], countsTwo: Bool = true) -> [String] {
-    var heard: [String: [Somebody]] = [:]
-    for index in known {
-      guard let key = called(index)?.lowercased() else { continue }
-      if heard[key]?.contains(where: { isAlike($0, people[index]) }) != true {
-        heard[key, default: []].append(people[index])
-      }
+    self.names = self.called(own)
+    if self.names.isEmpty, let first = own.first {
+      // Beside the name there can be others, such as the company.
+      let isKept = { (text: String) in SignerName(text).map { name in names.contains { $0.isSame(as: name) } } == true }
+      self.names = lines[first].signer?.names.first(where: isKept).map { [$0] } ?? []
     }
-    var found: [String] = []
-    var others: Set<String> = []
-    for index in indices {
-      guard let name = called(index) else { continue }
-      let key = name.lowercased()
-      let all = heard[key, default: []].map { Self.sameness($0, people[index], rules) }
-      if all.isEmpty {
-        heard[key] = [people[index]]
-        found.append(name)
-      } else if countsTwo, !all.contains(.same), all.contains(.different), others.insert(key).inserted {
-        found.append(Words.current.margin.anotherSigner(name))
-      }
-    }
-    return found
+    let theirs = Set(own.compactMap { known[$0] })
+    hasBegun = signed.contains { known[$0].map(theirs.contains) == true || byName.contains($0) }
+    return own
   }
-}
 
-// MARK: - Dates
+  /// The lines at which the name that is kept is printed. None if two people are kept who both sign here, or if the
+  /// signature that is in use stands at the line of somebody else, or another one at these: then it isn't theirs.
+  private func linesNaming(_ names: [SignerName], besides signed: [Int]) -> [Int] {
+    let found = lines.indices.filter { !printed[$0].isEmpty && isNamed(names, at: $0) }
+    let people = names.filter { name in found.contains { isNamed([name], at: $0) } }
+    guard let first = people.first, people.allSatisfy({ $0.isSame(as: first) }),
+      !found.contains(where: { lines[$0].state == .signedByAnother })
+    else { return [] }
+    let theirs = found.compactMap { known[$0] }
+    let isElsewhere = signed.contains { index in
+      guard !found.contains(index) else { return false }
+      guard let party = known[index], !theirs.isEmpty else { return !printed[index].isEmpty }
+      return theirs.allSatisfy { $0.isSame(as: party) == .different }
+    }
+    return isElsewhere ? [] : found
+  }
 
-extension Signers {
-  /// The line that each date belongs to: the one it stands beside, or right under. Where that isn't clear it belongs to
-  /// none, and is asked for like anything else.
+  // MARK: What is said
+
+  /// The parties at some lines, each once.
+  private func called(_ indices: [Int]) -> [String] {
+    var heard: Set<SignerParty> = []
+    return indices.compactMap { index in
+      guard let party = known[index], heard.insert(party).inserted else { return nil }
+      return lines[index].signer?.party
+    }
+  }
+
+  /// Who has signed on some pages, whoever that was.
+  func signed(on isMeant: (Page.ID) -> Bool) -> [String] {
+    called(lines.indices.filter { lines[$0].state != .empty && isMeant(lines[$0].place.page) })
+  }
+
+  /// Lines that stay empty on some pages.
+  struct Left: Equatable {
+    /// The parties that are certainly somebody else.
+    var others: [String] = []
+    /// How many more there are for a party that has signed, or of which nobody knows.
+    var more: [(party: String?, count: Int)] = []
+    var isEmpty: Bool { others.isEmpty && more.isEmpty }
+
+    static func == (a: Self, b: Self) -> Bool {
+      a.others == b.others && a.more.elementsEqual(b.more, by: ==)
+    }
+  }
+
+  /// The same for some of the pages.
+  func left(on isMeant: (Page.ID) -> Bool) -> Left {
+    let own = Set(own)
+    let empty = lines.indices.filter { index in
+      lines[index].state == .empty && !lines[index].isOptional && isMeant(lines[index].place.page)
+        && !own.contains(lines[index].place)
+    }
+    var left = Left(others: called(empty.filter { others.contains(lines[$0].place) }))
+    let open = Dictionary(grouping: empty.filter { !others.contains(lines[$0].place) }) { known[$0] }
+    for party in called(empty) where !left.others.contains(party) {
+      if let lines = open[SignerParty(party)] { left.more.append((party, lines.count)) }
+    }
+    if let unnamed = open[nil] { left.more.append((nil, unnamed.count)) }
+    return left
+  }
+
+  // MARK: Dates
+
+  /// - Parameter own: The lines that are signed all at once, or would be if every page was read.
+  private mutating func findDates(_ dates: [DateLine], besides own: [Int]) {
+    let owners = Self.owners(of: dates, among: lines)
+    let index = Dictionary(lines.indices.map { (lines[$0].place, $0) }, uniquingKeysWith: { first, _ in first })
+    let (ownLines, theirs) = (Set(self.own), Set(own.compactMap { known[$0] }))
+    for date in dates {
+      guard let owner = owners[date.place], let line = index[owner] else { continue }
+      if others.contains(owner) { others.insert(date.place) }
+      if lines[line].state == .empty { datesOfWaiting.insert(date.place) }
+      // The date beside the first signature is still empty when the others are signed.
+      let isBesideOwn = lines[line].state == .signed && (isOnePerson || known[line].map(theirs.contains) == true)
+      if ownLines.contains(owner) || !ownLines.isEmpty && isBesideOwn { ownDates.append(date.place) }
+    }
+  }
+
+  /// The line that each date belongs to: the one in its row, or else the one right over it, which has none in its own
+  /// row. Where that isn't clear it belongs to none, and is asked for like anything else.
   static func owners(of dates: [DateLine], among lines: [Line]) -> [BlankPlace: BlankPlace] {
     let onPages = Dictionary(grouping: lines, by: \.place.page)
     var owners: [BlankPlace: BlankPlace] = [:]
     for (page, dates) in Dictionary(grouping: dates, by: \.place.page) {
       guard let lines = onPages[page] else { continue }
-      for date in dates { owners[date.place] = owner(of: date, dates, lines) }
+      let found = dates.map { ($0.place, owner(of: $0, dates, lines)) }
+      // One line has one date. Which of two it is can't be told.
+      let count = Dictionary(grouping: found.compactMap(\.1)) { $0 }.mapValues(\.count)
+      for (date, line) in found { owners[date] = line.flatMap { count[$0] == 1 ? $0 : nil } }
     }
     return owners
   }
 
+  private static func isInRow(_ a: CGRect, _ b: CGRect) -> Bool {
+    abs(a.minY - b.minY) <= 6 || abs(a.midY - b.midY) <= 6
+  }
+
   private static func owner(of date: DateLine, _ dates: [DateLine], _ lines: [Line]) -> BlankPlace? {
-    func isInRow(_ area: CGRect) -> Bool {
-      abs(area.minY - date.area.minY) <= 6 || abs(area.midY - date.area.midY) <= 6
-    }
-    let row = lines.filter { isInRow($0.area) }.sorted { $0.area.minX < $1.area.minX }
-    let datesInRow = dates.filter { isInRow($0.area) }.sorted { $0.area.minX < $1.area.minX }
+    let row = lines.filter { isInRow($0.area, date.area) }.sorted { $0.area.minX < $1.area.minX }
+    let datesInRow = dates.filter { isInRow($0.area, date.area) }.sorted { $0.area.minX < $1.area.minX }
     guard !row.isEmpty else { return lineOver(date, dates, lines) }
     if row.count == 1 {
       let after = datesInRow.first { $0.area.minX > row[0].area.minX } ?? datesInRow.last
@@ -327,11 +299,12 @@ extension Signers {
     let isTaken = dates.contains {
       $0.place != date.place && isInColumn($0.area) && $0.area.minY > date.area.minY && $0.area.minY < line.area.minY
     }
+    let hasItsOwn = dates.contains { isInRow($0.area, line.area) }
     // A date over the first line stands over all the others as well.
     let isOver = dates.contains { other in
       isInColumn(other.area) && other.area.minY > line.area.minY
         && !column.contains { $0.area.minY > other.area.minY }
     }
-    return isNearerToNext || isTaken || isOver ? nil : line.place
+    return isNearerToNext || isTaken || hasItsOwn || isOver ? nil : line.place
   }
 }

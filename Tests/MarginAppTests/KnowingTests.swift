@@ -34,11 +34,14 @@ struct FreshCount {
     for page in pages {
       for blank in model.blanks(on: page) {
         let place = BlankPlace(page: page.id, blank: blank.id)
-        let isSigned = blank.kind == .signature && model.signature(on: place) != nil
-        if blank.kind == .signature, !blank.isOptional || isSigned || blank.signer?.role != nil {
+        let inUse = model.person.signatures.first.flatMap { Signature($0) }
+        let name: Signature? =
+          if case .signature(let placed)? = model.signature(on: place)?.kind { placed.signature } else { nil }
+        let state: Signers.Line.State = name.map { $0 == inUse ? .signed : .signedByAnother } ?? .empty
+        if blank.kind == .signature, !blank.isOptional || name != nil || blank.signer?.party != nil {
           lines.append(
             Signers.Line(
-              place: place, signer: blank.signer, area: blank.area, isSigned: isSigned, isOptional: blank.isOptional))
+              place: place, signer: blank.signer, area: blank.area, state: state, isOptional: blank.isOptional))
         } else if blank.kind != .signature, blank.date?.isPlain == true {
           dates.append(Signers.DateLine(place: place, area: blank.area))
         }
@@ -53,7 +56,9 @@ struct FreshCount {
   private func compareSigners(_ signers: Signers, _ what: String) {
     #expect(model.linesToSign == signers.own, "\(what)")
     #expect(model.signers.others == signers.others && model.signers.waiting == signers.waiting, "\(what)")
-    #expect(model.signers.name == signers.name && model.signers.asksWhose == signers.asksWhose, "\(what)")
+    #expect(
+      model.signers.names == signers.names && model.signers.left == signers.left
+        && model.signers.asksWhose == signers.asksWhose, "\(what)")
     let dates = signers.ownDates.filter { place in
       model.blank(at: place).map { model.isEmpty($0, at: place) && model.suggestion(for: $0, at: place) != nil } == true
     }
@@ -400,9 +405,10 @@ extension WindowTests {
   /// Lines for some of several people on a page, each with a date beside it.
   private static func putLines(on page: Page.ID, _ model: DocumentModel, _ random: inout SeededNumbers) {
     let people = [
-      nil, Blank.Signer(role: "Tenant"), Blank.Signer(role: "Tenant"), Blank.Signer(role: "Landlord"),
-      Blank.Signer(role: "Tenant", name: "Nora Ellis"), Blank.Signer(role: "Landlord", name: "Olive Penn"),
-      Blank.Signer(role: "Tenant 1"), Blank.Signer(role: "Tenant 2"), Blank.Signer(),
+      nil, nil, Blank.Signer(party: "Tenant"), Blank.Signer(party: "Tenant"), Blank.Signer(party: "Landlord"),
+      Blank.Signer(party: "Tenant", names: ["Nora Ellis"]), Blank.Signer(party: "Landlord", names: ["Olive Penn"]),
+      Blank.Signer(party: "Tenant 1"), Blank.Signer(party: "Tenant 2"), Blank.Signer(names: ["Sam Reed"]),
+      Blank.Signer(),
     ]
     model.blanks[page] = (0..<Int.random(in: 0...3, using: &random)).flatMap { row -> [FormBlank] in
       let y = 500 - CGFloat(row) * 120
@@ -422,7 +428,7 @@ extension WindowTests {
     let lines = model.allBlanks.filter { $0.blank.kind == .signature }.map(\.place)
     let pages = desk.pages.map(\.id)
     guard let page = pages.randomElement(using: &random) else { return "nothing" }
-    switch Int.random(in: 0...12, using: &random) {
+    switch Int.random(in: 0...13, using: &random) {
     case 0, 1, 2:
       guard let line = lines.randomElement(using: &random) else { return "nothing to sign" }
       model.sign(.blank(line))
@@ -461,6 +467,12 @@ extension WindowTests {
     case 11:
       if pages.count > 1 { model.holdBack([page]) }
       return "a page is left out"
+    case 12:
+      // The first of those that are kept is the one in use.
+      if let other = model.person.signatures.last { model.person.prefer(other.id) }
+      desk.hand.wait(2) { desk.desk.margin.head == model.head }
+      desk.hand.settle(0.02)
+      return "another signature is taken"
     default:
       model.person.set([.name: ["Nora Ellis", "Olive Penn", "Sam Reed"][Int.random(in: 0...2, using: &random)]])
       // The window hears of it a moment later, and then all of it says so.
@@ -478,6 +490,8 @@ extension WindowTests {
       let model = desk.model
       model.choose(.fill)
       #expect(desk.hand.wait(20) { model.lookedThrough.isEmpty })
+      let strokes = Writing.signature.strokes
+      #expect(model.person.add([strokes[0], strokes[1]]), "somebody else has one here as well")
       var random = SeededNumbers(seed: seed)
       for page in desk.pages { Self.putLines(on: page.id, model, &random) }
       model.desk?.handChanged()

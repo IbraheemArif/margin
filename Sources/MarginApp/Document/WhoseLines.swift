@@ -12,13 +12,15 @@ extension DocumentModel {
   /// What decides whose line is whose. As long as it is the same, so is the answer.
   var signersKey: KeptSigners.Key {
     KeptSigners.Key(
-      signing: known.signingChange, names: person.wholeNames, isWhole: lookedThrough.isEmpty && unreadForms.isEmpty)
+      signing: known.signingChange, names: person.wholeNames, signature: person.signatures.first?.id,
+      isWhole: lookedThrough.isEmpty && unreadForms.isEmpty)
   }
 
   /// The answer from before if it is still right, and otherwise a new one.
   var currentSigners: KeptSigners {
     let key = signersKey
     if let kept = keptSigners, kept.key == key { return kept }
+    let inUse = person.signatures.first.flatMap { Signature($0) }
     var lines: [Signers.Line] = []
     var dates: [Signers.DateLine] = []
     let pages = blankPages.compactMap { id in known[id].map { (id, $0.signing) } }.filter { !$0.1.isEmpty }
@@ -29,11 +31,13 @@ extension DocumentModel {
           dates.append(Signers.DateLine(place: place, area: blank.area))
           continue
         }
+        let state: Signers.Line.State =
+          spot.signature.map { inUse?.isSame(as: $0) == false ? .signedByAnother : .signed } ?? .empty
         // A name alone under some line is often only a caption.
-        guard !blank.isOptional || !spot.isEmpty || blank.signer?.role != nil else { continue }
+        guard !blank.isOptional || state != .empty || blank.signer?.party != nil else { continue }
         lines.append(
           Signers.Line(
-            place: place, signer: blank.signer, area: blank.area, isSigned: !spot.isEmpty, isOptional: blank.isOptional)
+            place: place, signer: blank.signer, area: blank.area, state: state, isOptional: blank.isOptional)
         )
       }
     }
@@ -72,6 +76,20 @@ extension DocumentModel {
   /// The dates that are written with a signature, and so aren't proposed before.
   var datesWithLines: Set<BlankPlace> { signers.datesOfWaiting.union(signers.ownDates) }
 
+  /// The lines that are for somebody else, or may be, with their dates. The last look only says that they are empty, and
+  /// nobody is held up because of them. As long as nothing is signed, that is only what is certain.
+  func signedByOthers(on pages: [Page]) -> Set<BlankPlace> {
+    let signers = signers
+    guard pages.contains(where: { $0.marks.contains(where: \.isSignature) }) else { return signers.others }
+    return signers.others.union(signers.waiting).union(signers.datesOfWaiting)
+      .subtracting(signers.own).subtracting(signers.ownDates)
+  }
+
+  /// Whether a blank is left to do for this person.
+  func isWaiting(_ place: BlankPlace) -> Bool {
+    known[place.page].map { waiting(on: place.page, $0).contains(place.blank) } ?? false
+  }
+
   /// What the margin offers about signing, if a line waits.
   func offerToSign(_ words: Words.Margin) -> MarginHead.Offer? {
     let signers = signers
@@ -79,19 +97,19 @@ extension DocumentModel {
     let isQuiet = !isOnlySigningLeft(waitingCount)
     guard !signers.own.isEmpty else { return MarginHead.Offer(id: .sign, title: words.sign, isQuiet: isQuiet) }
     let (count, hasDates) = (signers.own.count, !datesToSign.isEmpty)
-    func title(as name: String?) -> String { words.signAll(count, hasDates, signers.hasBegun, name) }
+    func title(as names: [String]) -> String { words.signAll(count, hasDates, signers.hasBegun, names) }
     return MarginHead.Offer(
-      id: .sign, title: title(as: signers.name), isQuiet: isQuiet,
-      shorter: signers.name.map { name in
-        MarginHead.Offer.Shorter(
-          title: title(as: nil),
-          note: [words.asSigner(name), noteOnSigners(words)].compactMap(\.self).joined(separator: " "))
-      })
+      id: .sign, title: title(as: signers.names), isQuiet: isQuiet,
+      shorter: signers.names.isEmpty
+        ? nil
+        : MarginHead.Offer.Shorter(
+          title: title(as: []),
+          note: [words.asSigner(signers.names), noteOnSigners(words)].compactMap(\.self).joined(separator: " ")))
   }
 
   /// *Landlord and Witness stay empty.*
   func noteOnSigners(_ words: Words.Margin) -> String? {
-    let names = signers.leavingEmpty
+    let names = signers.left.others
     return names.isEmpty ? nil : words.stayEmpty(names)
   }
 
@@ -99,7 +117,13 @@ extension DocumentModel {
   func whySign(_ left: Int, _ words: Words.Margin) -> String? {
     let signers = signers
     if signers.asksWhose, isOnlySigningLeft(left) {
-      return signers.everybody.count > 1 ? words.signHere(signers.everybody) : words.notAllNamed
+      // Several lines on a page for one party: only the person knows how many of them are theirs.
+      if signers.left.more.count == 1, case let (party?, count) = signers.left.more[0],
+        signers.knowsParty || signers.parties.count == 1
+      {
+        return words.linesFor(count, party, !signers.isUntouched)
+      }
+      return signers.parties.count > 1 && !signers.knowsParty ? words.signHere(signers.parties) : words.notAllNamed
     }
     return signers.own.isEmpty == signers.waiting.isEmpty && signers.waiting.count == left
       ? words.signatureIsMissing(left) : nil
@@ -124,8 +148,9 @@ struct KeptSigners {
   struct Key: Equatable {
     /// See `KnownPages.signingChange`.
     var signing: Int
-    /// The names in *Yours*.
+    /// The names in *Yours*, and the signature that is in use.
     var names: [String]
+    var signature: StoredSignature.ID?
     /// No page is still to be looked through.
     var isWhole: Bool
   }

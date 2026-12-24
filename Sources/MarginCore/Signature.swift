@@ -49,6 +49,14 @@ public struct Signature: Equatable, Sendable, Codable {
     guard isUsable else { return nil }
   }
 
+  /// Whether it is the same one, also after it was written down and read again.
+  public func isSame(as other: Signature) -> Bool {
+    guard strokes.map(\.count) == other.strokes.map(\.count) else { return false }
+    return zip(strokes.joined(), other.strokes.joined()).allSatisfy { point, another in
+      point.place.distance(to: another.place) < 0.001
+    }
+  }
+
   var isUsable: Bool {
     let points = strokes.reduce(0) { $0 + $1.count }
     return (1...Limits.pointsPerMark).contains(points) && strokes.allSatisfy { !$0.isEmpty }

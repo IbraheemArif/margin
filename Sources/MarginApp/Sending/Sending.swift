@@ -33,10 +33,11 @@ extension DocumentModel {
         .failed(message: problem.localizedDescription, canRetry: Self.mayPass(problem), hasPlace: false))
       return
     }
+    let quiet = signedByOthers(on: pages)
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
-        && $0.blank.kind != .signature && !isSomebodyElses($0.blank, at: $0.place)
+        && $0.blank.kind != .signature && !quiet.contains($0.place)
     }.map {
       MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
     }
@@ -433,10 +434,10 @@ extension DocumentModel {
     let words = Words.current.look
     let report = copy.report
     let ids = Set(copy.pages.map(\.id))
-    let waiting = waitingCount(on: ids)
-    let unsigned = signers.waiting.count { ids.contains($0.page) }
-    let others = signers.leavingEmpty(on: ids.contains)
-    let isShared = !others.isEmpty && !report.signedPages.isEmpty
+    let quiet = signedByOthers(on: copy.pages)
+    let waiting = waitingCount(on: ids) - quiet.count { ids.contains($0.page) && isWaiting($0) }
+    let left = report.signedPages.isEmpty ? Signers.Left() : signers.left(on: ids.contains)
+    let unsigned = signers.waiting.count { ids.contains($0.page) && !quiet.contains($0) }
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
     let also = Set(copy.stillSays.map(\.page)).sorted()
@@ -445,8 +446,8 @@ extension DocumentModel {
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
       LookRow(
         "Signed",
-        Self.pages(report.signedPages).map { words.signedAs($0, isShared ? signers.signed(on: ids) : []) } ?? "No",
-        second: isShared ? words.notSigned(others) : nil, needsLook: unsigned > 0),
+        Self.pages(report.signedPages).map { words.signedAs($0, left.isEmpty ? [] : signers.signed(on: ids.contains)) }
+          ?? "No", second: left.isEmpty ? nil : words.notSigned(left.others, left.more), needsLook: unsigned > 0),
     ]
     // Where nobody found any, that says nothing about the document.
     if knowsBlanks(on: ids) {

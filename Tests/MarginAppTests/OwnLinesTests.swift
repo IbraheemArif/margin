@@ -33,7 +33,7 @@ extension WindowTests {
   /// The role at each line that is signed, page by page.
   private func signed(_ model: DocumentModel) -> [String?] {
     model.allBlanks.filter { $0.blank.kind == .signature && !model.isEmpty($0.blank, at: $0.place) }
-      .map { $0.blank.signer?.role }
+      .map { $0.blank.signer?.party }
   }
 
   @Test("In a lease the first signature says who somebody is, and one press signs and dates only the rest of theirs")
@@ -58,7 +58,7 @@ extension WindowTests {
       #expect(model.waitingCount == 5, "two lines, and the dates of all three")
       model.choose(.sign)
       let lit = model.packet.pages[4].id
-      #expect(hand.desk.litBlanks(on: lit).map(\.blank.signer?.role) == ["Tenant"])
+      #expect(hand.desk.litBlanks(on: lit).map(\.blank.signer?.party) == ["Tenant"])
       #expect(ToolbarPart.hint(for: model) == "Click where your name should go.")
 
       model.take(.sign)
@@ -100,7 +100,7 @@ extension WindowTests {
       hand.desk.reveal(lines[3].page, nil, isGentle: false)
       hand.waitUntilSharp()
       let line = try #require(model.blank(at: lines[3]))
-      #expect(line.signer?.role == "Landlord")
+      #expect(line.signer?.party == "Landlord")
       model.choose(.sign)
       hand.click(hand.onPage(4, line.area.midX, 792 - line.area.midY))
       #expect(signed(model) == ["Tenant", "Landlord"])
@@ -149,6 +149,30 @@ extension WindowTests {
     }
   }
 
+  @Test("A lease with three lines for tenants: one is signed, and the others are only said")
+  func governmentLease() async throws {
+    try await toSign(Papers.threeTenants()) { hand in
+      let model = hand.model
+      let lines = model.signers.waiting
+      #expect(lines.count == 5)
+      model.sign(.blank(lines[2]))
+      model.write("24 December 2026", in: try #require(model.fillable.first).place)
+      model.endTyping()
+      #expect(model.linesToSign.isEmpty && model.waitingCount == 4, "two lines and their dates")
+      #expect(model.head.next?.title == "Sign" && plain(model.head.detail) == "2 more for Tenant.")
+      #expect(plain(model.head.note) == "Witness and Landlord stay empty.")
+      model.send(aim: .send)
+      #expect(hand.wait(20) { if case .lastLook(.working) = model.sheet { false } else { model.sheet != nil } })
+      guard case .lastLook(.ready(let rows)) = model.sheet else {
+        return #expect(Bool(false), "nobody is held up: \(String(describing: model.sheet))")
+      }
+      #expect(!rows.contains { $0.needsLook })
+      let row = try #require(rows.first { $0.label == "Signed" })
+      #expect(plain(row.value) == "Page 1, as Tenant")
+      #expect(plain(row.second) == "Not signed: Witness, Landlord, 2 more for Tenant")
+    }
+  }
+
   @Test("Patient and guardian, and two tenants side by side, are different people")
   func twoPeople() async throws {
     try await toSign(Papers.consent()) { hand in
@@ -160,15 +184,18 @@ extension WindowTests {
       let model = hand.model
       let lines = model.signers.waiting
       model.sign(.blank(lines[1]))
-      #expect(model.linesToSign == [lines[3]] && model.signers.name == "Tenant 2")
+      #expect(model.linesToSign == [lines[3]] && model.signers.names == ["Tenant 2"])
       #expect(plain(model.head.note) == "Tenant 1 and Landlord stay empty.")
     }
     try await toSign(Papers.shared(["Tenant", "Tenant"])) { hand in
       let model = hand.model
       let lines = model.signers.waiting
       model.sign(.blank(lines[0]))
-      #expect(model.linesToSign.isEmpty, "nobody can tell which of them signs where on the next page")
-      #expect(!model.signers.waiting.contains(lines[1]) && model.signers.waiting == [lines[2], lines[3]])
+      #expect(model.linesToSign.isEmpty, "nobody can tell which of them signs where")
+      #expect(model.signers.waiting == [lines[1], lines[2], lines[3]] && model.head.title == "Three left to fill")
+      #expect(ToolbarPart.hint(for: model) != nil && model.head.next?.title == "Sign")
+      model.choose(.sign)
+      #expect(ToolbarPart.hint(for: model) == "Click the line that is yours.")
     }
   }
 
