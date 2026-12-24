@@ -699,7 +699,9 @@ public final class DeskController: NSObject, DeskShowing {
         let sheet = layout.sheets[index]
         let page = model.packet.pages[index]
         let layer = pageLayers[sheet.id] ?? add(page, sheet)
-        guard isResting else { continue }
+        // While the paper is laid out again, a page can still be waiting to be turned. Drawn now, it would be taken for
+        // one that has been turned already. All of them are drawn once that is done.
+        guard isResting, layer.page.look == page.look else { continue }
         model.texts.read(page)
         let seen = seen(of: sheet)
         let isPinned = pinned.contains(index)
