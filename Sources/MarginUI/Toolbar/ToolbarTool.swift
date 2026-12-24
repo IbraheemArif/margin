@@ -83,7 +83,7 @@ public enum ToolbarPlace: Hashable, Sendable {
   /// The only ones that can be in the list, the last of them first. All others are always in sight.
   static let lastGroup: [ToolbarPlace] = [.pickPages, .numbers, .watermark]
 
-  var name: String {
+  package var name: String {
     switch self {
     case .tool(let tool): tool.name
     case .yours: Words.current.shelf.title
@@ -116,7 +116,7 @@ public enum ToolbarPlace: Hashable, Sendable {
     }
   }
 
-  var icon: IconArt {
+  package var icon: IconArt {
     switch self {
     case .tool(let tool): tool.icon
     case .yours: .yours

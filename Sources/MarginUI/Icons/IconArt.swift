@@ -12,19 +12,19 @@ public enum IconArt: String, CaseIterable, Sendable {
   case line, star, hexagon, bubble, more
 
   /// One line of an icon, and how it is drawn.
-  struct Line: Sendable {
-    var data: [String] = []
-    var ellipse: CGRect?
-    var rect: CGRect?
-    var width: CGFloat = IconArt.lineWidth
-    var isCutSquare = false
-    var opacity = 1.0
+  package struct Line: Sendable {
+    package var data: [String] = []
+    package var ellipse: CGRect?
+    package var rect: CGRect?
+    package var width: CGFloat = IconArt.lineWidth
+    package var isCutSquare = false
+    package var opacity = 1.0
   }
 
   static let side: CGFloat = 24
   static let lineWidth: CGFloat = 1.8
 
-  var lines: [Line] {
+  package var lines: [Line] {
     switch self {
     case .select: [Line(data: ["m6 3.5 12.5 8.7-5.7 1.1 3.2 6-2.3 1.2-3.2-6.1-4.1 4z"])]
     case .date:
@@ -149,7 +149,7 @@ public enum IconArt: String, CaseIterable, Sendable {
   }
 
   /// The square, or for the note's arrow the box, that the lines are drawn in.
-  var canvas: CGSize {
+  package var canvas: CGSize {
     self == .intoPage ? CGSize(width: 30, height: 14) : CGSize(width: Self.side, height: Self.side)
   }
 }

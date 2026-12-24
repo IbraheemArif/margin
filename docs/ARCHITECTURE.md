@@ -43,7 +43,7 @@ These are for developers and are never put in the app:
 | Part | What it does |
 | --- | --- |
 | `Sources/DeskKit` | Made-up documents, and a hand that works the real window with events of its own. |
-| `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `measure` says how quick it is. The tests kill it in the middle of its work. |
+| `Sources/desk-check` | Uses them: `jobs` does whole jobs, `pictures <folder>` draws the window, `site <documents> <folder>` makes everything the website shows of the app, `measure` says how quick it is. The tests kill it in the middle of its work. |
 | `Sources/ui-gallery` | Draws every view of `MarginUI` by itself. It needs a folder of drawings, given with `--art`, that isn't in this repository. `desk-check pictures` needs nothing. |
 | `Sources/store-check` | The process that the tests of the store kill half way through a save, and the store's measurements. |
 | `Sources/export-check` | Makes the copies that `Scripts/verify_export.py` takes apart, measures exports and tries them on a folder of PDFs. |
