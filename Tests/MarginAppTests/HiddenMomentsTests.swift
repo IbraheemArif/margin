@@ -149,6 +149,182 @@ extension HiddenTests {
     await desk.close()
   }
 
+  /// Two lines of a scan that leans, *Nora Ellis* and *5550104728*, under one black area. The upper one or both are
+  /// cropped off, and then the page is laid straight.
+  @Test(
+    "What was blacked out and cropped off is still known once the page was laid straight", arguments: [true, false],
+    [true, false])
+  func croppedAndLaidStraight(_ isCutThrough: Bool, isRead: Bool) async throws {
+    let lines =
+      ["Let to Nora Ellis from May", "Passport 5550104728", "", ""]
+      + [
+        "The rent is due on the first day of each month", "The home and the garden are kept in good repair",
+        "The keys were handed over on the first of the month", "The garden is watered by whoever lives there",
+        "Nobody keeps animals in the home without asking first", "The heating is paid by whoever lives in the rooms",
+      ]
+    let desk = try CoverDesk(Scans.file([lines, ["Signed for Nora Ellis in spring"]], leaning: [1, 0]))
+    let id = desk.page(0).id
+    let covered = try await desk.words().filter { ["Nora", "Ellis", "5550104728"].contains($0.text) }.map(\.area)
+    let number = try #require(covered.last)
+    #expect(covered.count == 3)
+    let area = covered.reduce(CGRect.null) { $0.union($1) }.insetBy(dx: -1, dy: -1)
+    // Nobody has read it if it was drawn just now, or by 0.9.1.
+    desk.model.add(.blackout(area, text: isRead ? "Nora Ellis\n5550104728" : nil), to: id)
+    let top = isCutThrough ? number.maxY + 3 : area.minY - 4
+    desk.model.change { try $0.crop([id: CGRect(x: 0, y: 0, width: 612, height: top)]) }
+    #expect(desk.page(0).marks.count == (isCutThrough ? 1 : 0))
+    desk.model.straighten([id])
+    try await desk.until("it is straight") { desk.page(0).hasOriginal }
+    let hidden = try await PDFKitReader().hidden(in: desk.model.packet, leaving: [desk.page(1)])
+    #expect(hidden.places(on: [desk.page(1)]).contains { $0.text == "Nora Ellis" }, "\(hidden.texts)")
+    await desk.close()
+  }
+
+  // MARK: What only a copy has read
+
+  enum Before: String, CaseIterable { case rowOfATable, fromLabelToLabel, twoNumbers }
+
+  /// The bytes of its work, with the words as it wrote them down.
+  @Test("What 0.9.1 covered is looked for as if it was covered now", arguments: Before.allCases)
+  func coveredBefore(_ what: Before) async throws {
+    let (row, right, text, other): ([CoverDesk.Print], CGFloat, String, String) =
+      switch what {
+      case .rowOfATable:
+        (
+          [("4417 1234 5678", 72, 700), ("2310.50", 260, 700)], 320, "4417 1234 5678 2310.50",
+          "Paid from 4417 1234 5678"
+        )
+      // The answer stands after both labels in the file.
+      case .fromLabelToLabel:
+        (
+          [("Tenant:", 72, 700), ("Date:", 260, 700), ("The home is let", 72, 640), ("Nora Ellis", 122, 700)], 300,
+          "Tenant: Date:", "Signed for Nora Ellis in spring"
+        )
+      case .twoNumbers:
+        ([("10482", 72, 700), ("4417 1234 5678", 160, 700)], 260, "10482 4417 1234 5678", "Paid from 4417 1234 5678")
+      }
+    let file = try SourceFile(contents: CoverDesk.pdf([row, [(other, 72, 700)]]), from: URL(filePath: "/old.pdf"))
+    var packet = Packet(file)
+    try packet.add(
+      .blackout(CGRect(x: 70, y: 696, width: right - 70, height: 16), text: text), to: packet.pages[0].id)
+    var kept = try #require(JSONSerialization.jsonObject(with: packet.savedWork.data()) as? [String: Any])
+    kept["reader"] = nil
+    let work = try SavedWork(reading: JSONSerialization.data(withJSONObject: kept))
+    let pages = try Packet(restoring: work, files: [file])
+    let hidden = try await PDFKitReader().hidden(in: pages, leaving: pages.pages)
+    #expect(!hidden.places(on: [pages.pages[1]]).isEmpty, "looked for \(hidden.texts)")
+  }
+
+  @Test("A date that goes on in the next line is known whole, also if nobody has read its page before the copy")
+  func overTwoLines() async throws {
+    let desk = try CoverDesk(
+      CoverDesk.pdf([
+        [("The tenant was born on 9 June", 72, 700), ("1994 in the house of his parents", 72, 684)],
+        [("Date of birth: 9 June 1994", 72, 700)],
+      ]))
+    for y in [684, 700] {
+      let line = CGRect(x: 70, y: CGFloat(y) - 3, width: 200, height: 14)
+      desk.model.add(.blackout(line), to: desk.page(0).id)
+    }
+    let hidden = try await PDFKitReader().hidden(in: desk.model.packet, leaving: [desk.page(1)])
+    #expect(hidden.places(on: [desk.page(1)]).contains { $0.text.contains("9 June 1994") }, "\(hidden.texts)")
+    await desk.close()
+  }
+
+  // MARK: Words that are read by themselves
+
+  @Test(
+    "Black says what it covers as soon as its page was read, however it came there, and no file is called by it",
+    arguments: ["brought to a new version", "undone and done again", "only read for a copy"])
+  func learnsOnceRead(_ how: String) async throws {
+    let (desk, gate) = try waiting(named: "Nora Ellis lease")
+    let (model, id) = (desk.model, desk.page(0).id)
+    try await cover("Nora Ellis", of: desk)
+    switch how {
+    case "undone and done again":
+      model.undo()
+      gate.open()
+      _ = await model.texts.text(of: desk.page(0))
+      model.redo()
+    case "only read for a copy":
+      // It is out of sight, so nobody reads it for the window.
+      model.change { try $0.crop([id: CGRect(x: 0, y: 0, width: 612, height: 660)]) }
+      #expect(model.order(for: desk.page(2)).name.text == "Document")
+      gate.open()
+      model.send(aim: .save)
+      try await desk.until("the last look") { model.copyToSend != nil }
+    default:
+      let new = try SourceFile(contents: HiddenDesk.pdf(Self.lease + [["Nor here"]]), from: URL(filePath: "/new.pdf"))
+      let old = model.packet.savedWork
+      let work = try old.fitted(to: Packet(new), insteadOf: old.sources[0].digest).work
+      let brought = try Packet(restoring: work, files: [new])
+      model.change { $0 = brought }
+      #expect(model.order(for: desk.page(2)).name.text == "Document")
+      gate.open()
+      _ = await model.texts.text(of: desk.page(0))
+    }
+    try await desk.settle()
+    let black = try #require((desk.page(0).marks + desk.page(0).cutOff).last?.blackout)
+    #expect(model.text(under: black, on: id) == "Nora Ellis", "the margin says it")
+    #expect(model.order(for: desk.page(2)).name.text == "Lease, page 3")
+    #expect(Hidden(in: model.packet).pagesToRead.isEmpty, "every copy reads it again")
+    await desk.close()
+  }
+
+  @Test("Whatever is held stays in the hand when a page is read, and Escape brings it back", arguments: [true, false])
+  func readWhileHeld(_ isBlack: Bool) async throws {
+    let (desk, gate) = try waiting()
+    let model = desk.model
+    let box = Mark.box(CGRect(x: 60, y: 200, width: 80, height: 40))
+    model.add(box, to: desk.page(2).id)
+    try await cover("5550104728", of: desk)
+    let held = isBlack ? try #require(desk.page(0).marks.last) : box
+    try await cover("Nora Ellis", of: desk)
+    func way() throws -> CGFloat {
+      try #require(model.packet.page(with: held.id)?[held.id]).frame.minX - held.frame.minX
+    }
+    let gesture = Packet.Gesture()
+    for step in 1...20 { model.move([held.id], by: CGSize(width: step, height: 0), during: gesture) }
+    gate.open()
+    try await desk.settle()
+    #expect(try way() == 20)
+    for step in 21...30 { model.move([held.id], by: CGSize(width: step, height: 0), during: gesture) }
+    #expect(try abs(way() - 30) < 0.01)
+    model.cancel(gesture)
+    #expect(try way() == 0)
+    #expect(desk.black.contains("Nora Ellis") && desk.black.contains("5550104728"), "\(desk.black)")
+    await desk.close()
+  }
+
+  @Test("Words that are read by themselves are nothing that somebody did")
+  func readingIsNoChange() async throws {
+    let (desk, gate) = try waiting()
+    let model = desk.model
+    try await cover("Nora Ellis", of: desk)
+    model.add(.box(CGRect(x: 60, y: 200, width: 80, height: 40)), to: desk.page(2).id)
+    model.undo()
+    model.sentAt = .now
+    try await model.saver.settle()
+    let (before, changed, saved) = (model.packet, model.changedAt, model.saver.savedAt)
+    // One that was made meanwhile has read the page itself.
+    let hidden = try await PDFKitReader().hidden(in: before, leaving: [])
+    gate.open()
+    try await desk.settle()
+    #expect(
+      desk.page(0).marks.last?.blackout?.text == "Nora Ellis" && before.pages[0].marks.last?.blackout?.text == nil)
+    #expect(model.packet.undoName == "Black Out" && model.packet.redoName == "Draw Box")
+    #expect(model.sentAt != nil && model.changedAt == changed)
+    #expect(model.saver.isSettled && model.saver.savedAt == saved, "it is saved again")
+    #expect(
+      hidden.isStill(in: model.packet) && model.packet.pages.showTheSame(as: before.pages), "a copy is made again")
+    model.redo()
+    #expect(desk.page(2).marks.count == 1)
+    // Black that is moved is something else.
+    model.move([try #require(desk.page(0).marks.last).id], by: CGSize(width: 9, height: 0), during: Packet.Gesture())
+    #expect(!hidden.isStill(in: model.packet) && !model.packet.pages.showTheSame(as: before.pages))
+    await desk.close()
+  }
+
   // MARK: Names of files that nobody sees
 
   @Test(

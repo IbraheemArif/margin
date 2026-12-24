@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import MarginUI
 import Testing
@@ -64,14 +65,113 @@ extension HiddenTests {
     }
   }
 
-  @Test("A name in letters that stand far apart is found where they don't", arguments: [1.5, 2, 4, 9] as [CGFloat])
+  @Test(
+    "A name in letters that stand far apart is found where they don't", arguments: [1.5, 2, 3, 4, 6, 9] as [CGFloat])
   func spreadLetters(_ spacing: CGFloat) async throws {
-    for name in ["NORA ELLIS", "GRACE YOUNG"] {
+    for name in ["NORA ELLIS", "GRACE YOUNG", "Nora Whitlock", "Mark Wood"] {
       let desk = try CoverDesk(name, "Signed for \(name.capitalized) in spring", spacing: spacing)
       try await desk.dragLine()
       #expect(try await desk.question() != nil, "\(desk.black)")
       await desk.close()
     }
+  }
+
+  @Test("If black lies on one half of a name, the other half is told, and nothing more once both are covered")
+  func besideTheBlack() async throws {
+    let desk = try CoverDesk("Let to Nora Ellis from May", "Signed for Nora Ellis in spring")
+    try await desk.drag(from: CGPoint(x: 114, y: 704), to: CGPoint(x: 154, y: 704))
+    #expect(desk.black == ["Nora Ellis"])
+    try await desk.click("Nora", on: 1)
+    let question = try await desk.question(only: nil)
+    #expect(question?.hasPrefix("Page 2 still says “Ellis”, a part of what") == true, "\(question ?? "nothing")")
+    #expect(try await desk.question() != nil, "also if page 2 leaves by itself")
+    try await desk.click("Ellis", on: 1)
+    #expect(try await desk.question(only: nil) == nil)
+    await desk.close()
+  }
+
+  /// - Parameter pitch: How wide a box is.
+  private static func boxes(_ text: String, size: CGFloat, pitch: CGFloat, isCentred: Bool) throws -> CoverDesk {
+    let page = "Signed by \(text) in spring"
+    return try CoverDesk(
+      CoverDesk.drawn([
+        { context in
+          for (index, letter) in text.enumerated() {
+            let x = 72 + CGFloat(index) * pitch
+            context.stroke(CGRect(x: x, y: 694, width: pitch, height: size * 1.6))
+            let line = Self.line(String(letter), size: size)
+            let room = isCentred ? (pitch - CTLineGetTypographicBounds(line, nil, nil, nil)) / 2 : 2
+            context.textPosition = CGPoint(x: x + room, y: 700)
+            CTLineDraw(line, context)
+          }
+        },
+        { context in
+          context.textPosition = CGPoint(x: 72, y: 700)
+          CTLineDraw(Self.line(page, size: 12), context)
+        },
+      ]))
+  }
+
+  private static func line(_ text: String, size: CGFloat) -> CTLine {
+    let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+    return CTLineCreateWithAttributedString(
+      NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font]))
+  }
+
+  @Test(
+    "What a form has in boxes, one letter in each, is found where it is written as a word",
+    arguments: ["Nora Whitlock", "NORA WHITLOCK", "Ellis", "5550104728", "4417123456789113"],
+    [(12, 14.2), (10, 14.2), (10, 18), (9, 18), (12, 22), (14, 28), (8, 17)] as [(CGFloat, CGFloat)])
+  func inBoxes(_ text: String, _ form: (size: CGFloat, pitch: CGFloat)) async throws {
+    for isCentred in [true, false] {
+      let pitch = min(form.pitch, 520 / CGFloat(text.count))
+      let desk = try Self.boxes(text, size: form.size, pitch: pitch, isCentred: isCentred)
+      try await desk.dragLine()
+      #expect(try await desk.question() != nil, "\(desk.black)")
+      await desk.close()
+    }
+  }
+
+  @Test(
+    "Single digits in the cells of a table are no number", arguments: [28, 36, 60] as [CGFloat],
+    [9, 10, 11] as [CGFloat])
+  func digitsInCells(_ column: CGFloat, _ size: CGFloat) async throws {
+    let desk = try Self.boxes("31425", size: size, pitch: column, isCentred: true)
+    try await desk.dragLine()
+    #expect(try await desk.question() == nil, "\(desk.black)")
+    #expect(desk.black.first?.split(whereSeparator: \.isWhitespace).count == 5)
+    await desk.close()
+  }
+
+  @Test("Letters of a line belong together if they stand in boxes, and in no other case")
+  func cellsAndBoxes() {
+    func text(_ words: [(String, CGFloat, CGFloat)], upright: Bool = false) -> String {
+      words.map { word, x, y in
+        let area = CGRect(x: x, y: y, width: CGFloat(word.count) * 6, height: 12)
+        return FoundWord(word, in: upright ? CGRect(x: -area.maxY, y: area.minX, width: 12, height: area.width) : area)
+      }.inCells
+    }
+    func row(_ letters: String, every pitch: CGFloat, y: CGFloat = 0) -> [(String, CGFloat, CGFloat)] {
+      letters.enumerated().filter { $1 != " " }.map { (String($1), CGFloat($0) * pitch, y) }
+    }
+    #expect(
+      text(row("5550104728", every: 18)) == "5550104728"
+        && text(row("5550104728", every: 18), upright: true) == "5550104728")
+    #expect(text(row("Mark Wood", every: 20)) == "Mark Wood")
+    #expect(text(row("55501", every: 18) + row("04728", every: 18, y: -20)) == "55501\n04728")
+    // Two letters that were read as one word.
+    #expect(text([("N", 0, 0), ("or", 24, 0), ("a", 54, 0), ("h", 72, 0), ("s", 90, 0)]) == "Norahs")
+    // A few marks beside each other, the columns of a table, and amounts of which some have one digit.
+    #expect(text(row("314", every: 18)) == "3 1 4")
+    #expect(text(row("2132", every: 20)) == "2\t1\t3\t2" && text(row("213212", every: 30)) == "2\t1\t3\t2\t1\t2")
+    #expect(text([("3", 0, 0), ("1", 22, 0), ("4", 57, 0), ("1", 75, 0), ("5", 110, 0)]).contains("\t"))
+    #expect(
+      text([("12", 0, 0), ("3", 22, 0), ("40", 44, 0), ("1", 66, 0), ("5", 88, 0)]).split(
+        whereSeparator: \.isWhitespace
+      ).count == 5)
+    // The groups of a date.
+    let date = zip("09061994", [0, 18, 44, 62, 88, 106, 124, 142] as [CGFloat]).map { (String($0), $1, CGFloat(0)) }
+    #expect(text(date) == "09 06 1994")
   }
 
   @Test("A name in two lines of a cell is found, whichever of the pages has it so", arguments: [false, true])

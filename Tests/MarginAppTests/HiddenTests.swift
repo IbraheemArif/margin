@@ -235,7 +235,7 @@ struct HiddenTests {
     #expect(hidden.name(name).text == name, "what somebody chose is theirs")
     // The same for whoever can't wait.
     #expect(
-      Hidden.cleaned(name, in: packet, orElse: "Document", isRead: { _ in true }, sorted: Telling.wordsNow).text
+      Hidden.cleaned(name, in: packet, orElse: "Document", sorted: Telling.wordsNow).text
         == clean)
   }
 

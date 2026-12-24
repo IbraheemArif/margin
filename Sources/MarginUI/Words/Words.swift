@@ -550,9 +550,15 @@ public struct Words: Sendable {
     public var every: @Sendable (_ pages: Int, _ files: Int) -> String
     public var working: String
     public var workingOn: @Sendable (_ number: Int, _ count: Int) -> String
+    /// The same if something was changed meanwhile that has to be in all of them, and what that was.
+    public var workingAgain: @Sendable (_ number: Int, _ count: Int) -> String
+    public var blackedOut: String
+    public var pagesChanged: String
     public var done: @Sendable (_ files: Int) -> String
     public var inFolder: @Sendable (_ name: String) -> String
     public var failed: String
+    /// Why it failed if the pages or chapters that would be the others were left out meanwhile.
+    public var onlyOneFile: String
     /// The names of the files leave out what is blacked out.
     public var renamed: String
     /// Some of the files are there all the same, because they couldn't be taken away again.

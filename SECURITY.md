@@ -28,7 +28,7 @@ It is early software. One person is responsible for it, and nobody independent h
 
 In an ordinary copy, with nothing blacked out:
 
-- Whatever is hidden on a page you keep stays in the file: text under a drawn shape, invisible text, and parts that another program had cropped off. The last look tells you about words nobody can see. Only **Black out**, white out and cropping remove things.
+- Whatever is hidden on a page you keep stays in the file: text under a drawn shape, invisible text, and parts that another program had cropped off. The last look tells you about words nobody can see. A page you drag out, a document you split and what you print don't. Only **Black out**, white out and cropping remove things.
 - Photos that are already in a PDF keep their own details. That can include where and when they were taken.
 - If a kept page and a removed page share a font, the copy may hold the shapes of letters that only the removed page used. Someone could learn which letters those were, and sometimes the order they first appeared in, but not the text.
 
@@ -43,8 +43,9 @@ In every copy:
 - On a page with printed words, words that are only in a picture, such as a logo or a photo of a card, are read only if the copy is one of pictures. A page by itself with nothing blacked out on it isn't, and there nobody looks into its pictures.
 - Words that everybody uses need company, or it would ask on every page. *Young* by itself isn't found if you covered *Grace Young*, and labels such as *Address* never are. Nor is an everyday word written small: *depression*, covered by itself, is not looked for.
 - Some places the app doesn't look at yet: words that lie beside the paper of a page or are drawn as a pattern, and what a camera wrote into a photo. Nor does it find a name of two characters in the middle of a line of Chinese, Japanese or Korean, or a number that goes on in the next line of a table.
-- Several thin bars over one line can hide a name from you and not from the app: it doesn't know then that the name is covered, and looks for it nowhere. Use one bar. In a few fonts an accent or the end of a letter looks out from under the black by a hair. You see it on the page.
-- The name of the file goes along. If it says something you blacked out, the last look says so and proposes a name without it. What you then type is up to you.
+- It doesn't always know what you covered, and then it looks for it nowhere else. That is so for a line hidden by several thin bars, a number covered group by group, the words of a digital signature and of some notes that other programs put into a PDF, and your own words in a page number or a watermark. In a scan it goes by what your Mac could read: a name that was read wrongly is looked for as it was read. Use one bar over the whole thing.
+- In a few fonts an accent or the end of a letter looks out from under the black by a hair. You see it on the page.
+- The name of the file goes along. If it says something you blacked out, the last look says so and proposes a name without it. It doesn't recognize short forms, such as *nellis* for *Nora Ellis*. What you then type is up to you.
 - The file says when it was exported and with which version of macOS.
 - The original still has everything. Send the copy.
 
@@ -52,7 +53,7 @@ In every copy:
 
 Before a copy goes out, the app reads it back and compares what is in it with what was asked for. It looks for anything that isn't a page, for text under or instead of black areas, for pictures that were only covered, and for missing pages, signatures and answers. If something is wrong you see what it was, and nothing is sent, saved or printed.
 
-Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they can plainly be seen in the copy, also if nobody had found them there before, or where your own signature says them, and only if no black touches them. It names every page where they are, and every page that it couldn't read. Anywhere else they still stop the copy: under a black area, where nothing can be seen, or in the details of the file. They also stop it if the black missed the words it was meant for. Words of three letters or fewer are found everywhere, so it doesn't say where else those can be read. If it stops a copy it says on which page, and not which words: people send pictures of such a message.
+Words you blacked out in one place may still stand in another, because you want them there: a name is covered in a letter and stays under the signature. The last look then says where, and you can send the copy all the same. It lets such words pass only where they can plainly be seen in the copy, also if nobody had found them there before, or where your own signature says them, and only if no black touches them. It names every page where they are, and every page that it couldn't read. Anywhere else they still stop the copy: under a black area, where nothing can be seen, or in the details of the file. They also stop it if the black missed the words it was meant for. What is very short, such as a number of two digits, is found everywhere, so it isn't looked for. If it stops a copy it says on which page, and not which words: people send pictures of such a message.
 
 This is also so for words whose black area was cut off with a part of the page, or lies on a page that isn't in the copy. If you split a document into files, what is blacked out anywhere in it is looked for in every one of them. If one still says it, no file is written before you have decided. A page that is dragged out of the window can't be asked about in the middle of the drag. If it says something that is blacked out anywhere in the document, no file is written, and a message leads you to the last look for it. A page that you deleted from the document has no say in any of this.
 
@@ -90,7 +91,7 @@ The print panel belongs to macOS. It can save a PDF by itself, and what it saves
 
 ## Words and marks you copy
 
-What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices, also if you copy it while you type, from the find field or from your details in the settings. Words under a black area are never selected or copied, also not with your notes: a highlight quotes *[blacked out]* there. A black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
+What you copy lies on the clipboard, where every app on your Mac can read it. It is not passed on to your other devices, also if you copy it while you type, from the find field or from your details in the settings. Words under a black area are never selected or copied, also not with your notes: a highlight quotes *[blacked out]* there. One thing can be: an answer you typed and then blacked out, if you go back into its blank and copy it there yourself. A black area that you copy doesn't take along what was under it. What you paste here is checked as if a stranger had written it.
 
 **Look Up** and **Services** in the menus hand the words you selected to macOS or to another app. That only happens when you choose them. Look Up is part of macOS, and may ask Apple about the words over the internet, depending on your settings.
 

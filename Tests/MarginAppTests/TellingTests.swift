@@ -166,6 +166,8 @@ struct TellingTests {
   func wideLetters() {
     #expect(isTold("N O R A E L L I S", "Signed for Nora Ellis in spring"))
     #expect(isTold("Nora Ellis", "N O R A  E L L I S") && isTold("Grace Young", "G R A C E Y O U N G"))
+    #expect(isTold("N o r a E l l i s", "Signed for Nora Ellis in spring"))
+    #expect(Telling.words(in: "I N V O I C E").isEmpty && Telling.words(in: "a b c d e").isEmpty)
     #expect(!isTold("Justin", "just in case") && !isTold("Weston", "west on Main Street"))
   }
 

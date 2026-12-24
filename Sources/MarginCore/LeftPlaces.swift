@@ -105,8 +105,8 @@ struct LeftPlaces {
     guard isCovered else { return }
     for place in all {
       let near = black[place.page] ?? []
-      guard !place.areas.contains(where: { Self.touches(near, $0) }) else { continue }
-      pages[place.page, default: OnPage()].found.append(place)
+      guard let left = place.without({ Self.touches(near, $0) }, of: held) else { continue }
+      pages[place.page, default: OnPage()].found.append(left)
     }
     // Nobody signs with a number.
     for page in request.pages where !held.original.contains(where: \.isNumber) {
@@ -123,6 +123,21 @@ struct LeftPlaces {
     let words = area.insetBy(
       dx: min(room.across, area.width * 0.2), dy: area.height * room.up)
     return black.contains { $0.intersects(words) }
+  }
+}
+
+extension LastLook.Place {
+  /// What can be read beside the black: *Ellis*, if somebody has covered only *Nora* of it. Nil if that says nothing.
+  fileprivate func without(_ isCovered: (CGRect) -> Bool, of held: HeldText) -> LastLook.Place? {
+    let left = areas.indices.filter { !isCovered(areas[$0]) }
+    guard left.count < areas.count else { return self }
+    let words = said.split(separator: " ")
+    // Otherwise nobody can say which area belongs to which word.
+    guard words.count == areas.count else { return nil }
+    var place = self
+    (place.areas, place.said) = (left.map { areas[$0] }, left.map { String(words[$0]) }.joined(separator: " "))
+    place.isWhole = false
+    return held.isFound(in: place.said) ? place : nil
   }
 }
 

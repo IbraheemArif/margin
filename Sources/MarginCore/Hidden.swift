@@ -100,6 +100,8 @@ public struct Hidden: Sendable {
     var across: Text?
     /// Nobody has said what is printed under it. There may be nothing.
     let isBlind: Bool
+
+    var printed: String? { texts.first { !$0.isTyped }?.text }
   }
 
   private var black: [Black]
@@ -111,6 +113,8 @@ public struct Hidden: Sendable {
   private var blind: [Page.ID: [Int]] = [:]
   /// Pages with black on them that nobody has read, as they are without a crop.
   public private(set) var pagesToRead: [Page]
+  /// What was printed under those, once they were read. Empty where there was nothing.
+  private var read: [Mark.ID: String] = [:]
 
   private var known: [String: Word] = [:]
   private var order: [String] = []
@@ -149,16 +153,14 @@ public struct Hidden: Sendable {
   /// A name for whoever can't wait until pages were read, such as while a page is being dragged. It is asked on the main
   /// thread, so of thousands of words only those are looked at that may be in it.
   ///
-  /// - Parameters:
-  ///   - isRead: Whether the words of a page are known. While they aren't, nobody can say whether the name says what is
-  ///     under the black there, and it is called `other`.
-  ///   - sorted: What `sort(_:)` takes, for these texts.
+  /// While some black says nothing, nobody can tell whether the name says what is under it, and it is called `other`.
+  ///
+  /// - Parameter sorted: What `sort(_:)` takes, for these texts.
   public static func cleaned(
-    _ name: String, in packet: Packet, orElse other: String, isRead: (Page.ID) -> Bool,
-    sorted: ([Text]) -> [Text: [Word]]
+    _ name: String, in packet: Packet, orElse other: String, sorted: ([Text]) -> [Text: [Word]]
   ) -> CopyName {
     var hidden = Hidden(unsortedIn: packet)
-    guard hidden.black.allSatisfy({ !$0.isBlind || isRead($0.page) }) else { return .neutral(other) }
+    guard !hidden.black.contains(where: \.isBlind) else { return .neutral(other) }
     let letters = HeldText.words(of: name).joined()
     for index in hidden.black.indices {
       hidden.black[index].texts.removeAll { !HeldText.words(of: $0.text).contains(where: letters.contains) }
@@ -175,39 +177,37 @@ public struct Hidden: Sendable {
     return hidden.texts
   }
 
-  private static func black(in packet: Packet) -> [Black] {
+  private static func black(in packet: Packet, asIfUnread read: [Mark.ID: String] = [:]) -> [Black] {
     packet.everyPage.filter { !$0.isGone }.flatMap { page -> [Black] in
-      let areas = page.everyMark.filter(\.isBlackout)
+      let areas = page.everyMark.filter(\.isBlackout).map { read[$0.id] == nil ? $0 : $0.elsewhere }
       guard !areas.isEmpty else { return [] }
       let shift = page.shiftWithoutCrop
       let typed = page.everyMark.filter(\.isTyped)
-      let above = linesAbove(areas)
-      return areas.compactMap { mark in
+      var black = areas.compactMap { mark -> Black? in
         guard let blackout = mark.blackout else { return nil }
-        // A name can end on the next line, and each line has an area of its own.
-        let across = above[mark.id].flatMap { first in
-          blackout.text.flatMap(saying).map { Text(first + " " + $0, isTyped: false) }
-        }
         return Black(
           mark: mark.id, page: page.id, area: blackout.area.offsetBy(dx: shift.x, dy: shift.y),
-          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, among: typed), across: across,
+          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, among: typed),
           isBlind: blackout.text == nil)
       }
+      let across = across(black)
+      for index in black.indices { black[index].across = across[black[index].mark] }
+      return black
     }
   }
 
-  /// What is printed under the black over the line above each area, in whatever order somebody has drawn them.
-  private static func linesAbove(_ areas: [Mark]) -> [Mark.ID: String] {
-    let lines = areas.compactMap { mark in
-      mark.blackout.flatMap { black in black.text.flatMap(saying).map { (mark.id, black.area, $0) } }
-    }
-    .sorted { $0.1.maxY > $1.1.maxY }
-    var above: [Mark.ID: String] = [:]
+  /// What each area of a page says with the one over the line above it, in whatever order somebody has drawn them. A name
+  /// can end on the next line, and each line has an area of its own.
+  private static func across(_ black: [Black]) -> [Mark.ID: Text] {
+    let lines = black.compactMap { black in black.printed.map { (black.mark, black.area, $0) } }
+      .sorted { $0.1.maxY > $1.1.maxY }
+    var across: [Mark.ID: Text] = [:]
     for (index, line) in lines.enumerated() {
       // Those before it lie higher. There can be a few beside each other, in columns.
-      above[line.0] = lines[max(index - 12, 0)..<index].last { line.1.follows($0.1) }?.2
+      let above = lines[max(index - 12, 0)..<index].last { line.1.follows($0.1) }
+      across[line.0] = above.map { Text($0.2 + " " + line.2, isTyped: false) }
     }
-    return above
+    return across
   }
 
   /// The words without what stands around them and has no letter and no digit, such as the dashes between the boxes for a
@@ -219,8 +219,17 @@ public struct Hidden: Sendable {
     return String(text[first.startIndex..<last.endIndex])
   }
 
-  /// Whether the same is hidden in the document as when this was made.
-  public func isStill(in packet: Packet) -> Bool { found == Self.black(in: packet) }
+  /// What was read under black that said nothing, as far as it still lies where it did.
+  func read(in packet: Packet) -> [Mark.ID: String] {
+    guard !read.isEmpty else { return [:] }
+    let areas = Dictionary(black.map { ($0.mark, $0.area) }, uniquingKeysWith: { first, _ in first })
+    let still = Set(Self.black(in: packet).filter { $0.isBlind && areas[$0.mark] == $0.area }.map(\.mark))
+    return read.filter { still.contains($0.key) }
+  }
+
+  /// Whether the same is hidden in the document as when this was made. Words that this one has read itself make no
+  /// difference, if somebody else has read them by now.
+  public func isStill(in packet: Packet) -> Bool { found == Self.black(in: packet, asIfUnread: read) }
 
   // MARK: What is under the black
 
@@ -248,12 +257,19 @@ public struct Hidden: Sendable {
     guard let printed, let blind = blind.removeValue(forKey: page) else { return }
     pagesToRead.removeAll { $0.id == page }
     for index in blind {
-      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }
-      guard let text = Self.saying(covered.inCells) else { continue }
+      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }.inCells
+      read[black[index].mark] = covered
+      guard let text = Self.saying(covered) else { continue }
       black[index].texts.append(Text(text, isTyped: false))
-      take([Word(text)], of: black[index])
+      let word = Word(text)
+      // Only added to the others. Making all of it ready again after each page would take far longer than reading them,
+      // and `sort(_:)` does it once, without what is only a part of something else.
+      if known[text] == nil, case let held = HeldText(word), !held.isShort { sought.append(held) }
+      take([word], of: black[index])
     }
-    seek(beside: [])
+    // What goes on in the next line is known only now, also beside black that said something before.
+    let across = Self.across(black.filter { $0.page == page } + besides.filter { $0.page == page })
+    for index in black.indices where black[index].page == page { black[index].across = across[black[index].mark] }
   }
 
   /// Takes what has to be looked for because of each of the `texts`. One that isn't among them is looked for as it is.
@@ -410,6 +426,35 @@ extension Page {
   /// is written.
   public var coveredWords: [String] { everyMark.compactMap(\.blackout).flatMap(words(under:)) }
 
+  /// Whether there is black that says nothing yet, over words that can be read on the page as it is seen. What was cropped
+  /// off can only be read on the whole page.
+  public var hasBlind: Bool { marks.contains(where: isBlind) }
+  public var blind: [Mark] { marks.filter(isBlind) }
+
+  private func isBlind(_ mark: Mark) -> Bool {
+    guard let blackout = mark.blackout, blackout.text == nil else { return false }
+    return !isTrimmed || !reachesOverCrop(blackout)
+  }
+
+  /// Whether a black area reaches over something that was cropped off, now or before the page was laid straight.
+  func reachesOverCrop(_ blackout: Blackout) -> Bool {
+    mayHaveCutOff && !CGRect(origin: .zero, size: size).insetBy(dx: -2, dy: -2).contains(blackout.area)
+  }
+
+  /// The black over such a part that says nothing yet.
+  public var blindOverCrop: Set<Mark.ID> {
+    Set(everyMark.filter { $0.blackout.map { $0.text == nil && reachesOverCrop($0) } ?? false }.map(\.id))
+  }
+
+  /// Black says nothing again, and is read anew. Only what was cropped off before the page was laid straight can't be read
+  /// any more, because the picture of it only has what was left. There it goes on saying what is known.
+  mutating func forgetWhatWasRead() {
+    let isAllThere = picture == nil || original?.trim == nil && (isTrimmed || cutOff.isEmpty)
+    everyMark = everyMark.map { mark in
+      !isAllThere && mark.blackout.map(reachesOverCrop) == true ? mark : mark.elsewhere
+    }
+  }
+
   /// From where something lies on what is left of the page to where it lies on all of it.
   fileprivate var shiftWithoutCrop: CGPoint {
     guard isTrimmed else { return .zero }
@@ -422,6 +467,11 @@ extension Page {
     page.sheet.trim = nil
     return page
   }
+}
+
+extension Mark {
+  /// Whether both look the same. What somebody has read under black by now can't be seen.
+  public func looksLike(_ other: Mark) -> Bool { self == other || isBlackout && elsewhere == other.elsewhere }
 }
 
 extension CGRect {
@@ -445,13 +495,104 @@ extension CGRect {
 extension [FoundWord] {
   /// All of them as one text. Words that stand further apart on a line than a letter is high are in cells of their own,
   /// such as the names over two lines to sign on, or the columns of a table. A tab parts these, and a new line the lines.
+  /// Letters that a form has in boxes, one in each, are written as the word that they are.
   public var inCells: String {
+    let boxes = signsInBoxes
     var text = ""
     for (index, word) in enumerated() {
-      if index > 0 { text += self[index - 1].area.sign(before: word.area) }
+      if index > 0 { text += boxes[index] ?? self[index - 1].area.sign(before: word.area) }
       text += word.text
     }
     return text
+  }
+
+  /// What comes before each letter that stands in a box behind another one: nothing, or a space if the box between them is
+  /// empty or the boxes stand in groups.
+  private var signsInBoxes: [Int: String] {
+    var signs: [Int: String] = [:]
+    var row: [(index: Int, step: CGRect.Step)] = []
+    for index in indices.dropFirst() {
+      let isLetter = self[index - 1].mayBeInBoxes && self[index].mayBeInBoxes
+      if isLetter, let step = self[index - 1].area.step(to: self[index].area) {
+        row.append((index, step))
+      } else {
+        signs.merge(signsInBoxes(of: row)) { $1 }
+        row = []
+      }
+    }
+    return signs.merging(signsInBoxes(of: row)) { $1 }
+  }
+
+  /// The boxes of a form are as wide as each other, and about twice as wide as a letter is high at the most. The columns
+  /// of a table are wider, and can have a single digit in each cell as well: *3 | 1 | 4* is no number.
+  private func signsInBoxes(of row: [(index: Int, step: CGRect.Step)]) -> [Int: String] {
+    // Now and then two letters are read as one word.
+    let single = row.filter { self[$0.index - 1].text.count == 1 && self[$0.index].text.count == 1 }.map(\.step)
+    guard single.count > 1, let height = row.map(\.step.height).max() else { return [:] }
+    let box = single.map(\.middle).median
+    guard box > height * 0.9, box < height * 2.3 else { return [:] }
+    // In a heading with room between its letters it is the room that is always the same, and not the way from one to the
+    // next.
+    func unevenness(_ far: KeyPath<CGRect.Step, CGFloat>) -> CGFloat {
+      let usual = single.map { $0[keyPath: far] }.median
+      return single.reduce(0) { $0 + Swift.min(abs($1[keyPath: far] - usual), height * 0.5) }
+    }
+    guard Swift.min(unevenness(\.middle), unevenness(\.start)) <= unevenness(\.gap) + 0.1 else { return [:] }
+    var (signs, run): ([Int: String], [Int: String]) = ([:], [:])
+    func end() {
+      let letters = run.keys.min().map { self[$0 - 1].text + run.keys.map { self[$0].text }.joined() } ?? ""
+      // A few digits beside each other say nothing, and are more often points or marks.
+      if letters.count > (letters.contains(where: \.isLetter) ? 3 : 4) { signs.merge(run) { $1 } }
+      run = [:]
+    }
+    for (index, step) in row {
+      let usual = CGFloat(self[index - 1].text.count + self[index].text.count) / 2 * box
+      // Letters stand in the middle of their boxes, or all begin at the same place in them.
+      if Swift.min(abs(step.middle - usual), abs(step.start - usual)) < height * 0.25 {
+        run[index] = ""
+      } else if step.middle > usual, step.middle < usual + box + height * 0.25 {
+        run[index] = " "
+      } else {
+        end()
+      }
+    }
+    end()
+    return signs
+  }
+}
+
+extension [CGFloat] {
+  fileprivate var median: CGFloat { isEmpty ? 0 : sorted()[count / 2] }
+}
+
+extension FoundWord {
+  fileprivate var mayBeInBoxes: Bool { text.count < 3 && text.allSatisfy { $0.isLetter || $0.isNumber } }
+}
+
+extension CGRect {
+  /// How far it is from one letter to the next on a line.
+  fileprivate struct Step {
+    var middle: CGFloat
+    var start: CGFloat
+    var gap: CGFloat
+    /// Of the line.
+    var height: CGFloat
+  }
+
+  /// Nil if the other one isn't further along on the same line. That can run up or down, and then letters are wide.
+  fileprivate func step(to next: CGRect) -> Step? {
+    if Swift.min(maxY, next.maxY) - Swift.max(minY, next.minY) >= Swift.min(height, next.height) / 2 {
+      guard next.midX > midX else { return nil }
+      return Step(
+        middle: next.midX - midX, start: next.minX - minX, gap: next.minX - maxX,
+        height: Swift.max(height, next.height))
+    }
+    guard width > height, next.width > next.height,
+      Swift.min(maxX, next.maxX) - Swift.max(minX, next.minX) >= Swift.min(width, next.width) / 2
+    else { return nil }
+    return Step(
+      middle: abs(next.midY - midY), start: next.midY > midY ? next.minY - minY : maxY - next.maxY,
+      gap: next.midY > midY ? next.minY - maxY : minY - next.maxY, height: Swift.max(width, next.width))
   }
 }
 

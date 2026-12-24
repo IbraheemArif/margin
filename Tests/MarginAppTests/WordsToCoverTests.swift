@@ -55,6 +55,68 @@ struct WordsToCoverTests {
     await desk.close()
   }
 
+  // MARK: Rows and frames
+
+  @Test("A drag along a row of a table covers both lines of the cell between its ends, and page 2 is asked about them")
+  func cellOfTwoLines() async throws {
+    for (from, to) in [(56, 540), (540, 56), (36, 590)] as [(CGFloat, CGFloat)] {
+      // As a browser sets it: the day and the sum stand in the middle beside the two lines.
+      let desk = try CoverDesk(
+        CoverDesk.pdf([
+          [
+            ("02.06.", 48, 740), ("Card payment", 130, 749), ("Bakery at the harbour", 130, 731), ("-4.20", 520, 740),
+            ("03.06.", 48, 690), ("Transfer to Whitlock Ellis", 130, 699), ("DE89 3704 0044 0532 0130 00", 130, 681),
+            ("-950.00", 520, 690), ("05.06.", 48, 640), ("Standing order", 130, 649), ("Electricity", 130, 631),
+          ], [("The flat is let to Whitlock Ellis, DE89 3704 0044 0532 0130 00", 72, 700)],
+        ]))
+      try await desk.drag(from: CGPoint(x: from, y: 694), to: CGPoint(x: to, y: 694))
+      #expect(
+        desk.black.sorted() == ["03.06. -950.00", "DE89 3704 0044 0532 0130 00", "Transfer to Whitlock Ellis"])
+      #expect(try await desk.question() != nil)
+      await desk.close()
+    }
+  }
+
+  @Test(
+    "A frame around a text that was typed here covers all of its lines, however they stand",
+    arguments: TextAlignment.allCases,
+    [130, 190, 250] as [CGFloat])
+  func frameAroundTyped(_ alignment: TextAlignment, _ width: CGFloat) async throws {
+    for text in [
+      "Whitlock Ellis\n14 Alder Lane, Flat 9 near the old harbour\nOttawa",
+      "Please write to whitlock.ellis-moreno@harbour-housing.example or call 555 0104 after six",
+    ] {
+      let desk = try CoverDesk("Dear neighbours", "Mail:")
+      var note = TextNote(text, topLeft: CGPoint(x: 130, y: 512), width: width, size: 12)
+      note.look = PrintLook(font: "Helvetica")
+      note.alignment = alignment
+      desk.model.add(Mark(.text(note)), to: desk.page(0).id)
+      let (box, words) = (note.frame, try #require(desk.page(0).typed.first).words)
+      let corners = [CGPoint(x: box.minX - 5, y: box.maxY + 1), CGPoint(x: box.maxX + 2, y: box.minY - 1)]
+      try await desk.drag(from: corners[0], to: corners[1])
+      #expect(isBlack(words.flatMap(\.areas), on: desk.page(0)), "\(desk.black)")
+      await desk.close()
+    }
+  }
+
+  @Test("A frame around the rows of a form covers the answers, whoever filled them in", arguments: [true, false])
+  func frameAroundRows(_ isTyped: Bool) async throws {
+    let (labels, answers) = (["Name", "Address", "Phone"], ["Whitlock Ellis", "14 Alder Lane, Ottawa", "555 0104"])
+    func rows(_ texts: [String], _ x: CGFloat) -> [CoverDesk.Print] {
+      texts.enumerated().map { ($1, x, 700 - CGFloat($0) * 26) }
+    }
+    let rent: [CoverDesk.Print] = [("The rent is due on the first of the month.", 72, 590)]
+    let desk = try CoverDesk(CoverDesk.pdf([rows(labels, 72) + rent + (isTyped ? [] : rows(answers, 260))]))
+    for (text, x, y) in isTyped ? rows(answers, 260) : [] {
+      desk.model.add(.text(text, at: CGPoint(x: x, y: y + 12), on: desk.page(0), size: 12), to: desk.page(0).id)
+    }
+    try await desk.drag(from: CGPoint(x: 62, y: 716), to: CGPoint(x: 420, y: 642))
+    let words = try await desk.words().filter { $0.area.minY > 620 }
+    #expect(words.count == 11 && isBlack(words.map(\.area), on: desk.page(0)), "\(desk.black)")
+    #expect(!desk.black.joined().contains("rent"))
+    await desk.close()
+  }
+
   // MARK: Long words
 
   nonisolated static let longWords = [
