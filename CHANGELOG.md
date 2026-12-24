@@ -32,12 +32,15 @@ What is so now:
 - A copy can be made if an answer or a signature was whited out. Before, the last look took it for lost and stopped every copy.
 - A page that still says something you blacked out stays here when you drag it out. *Look…* shows you where it is.
 - If the name of the file says something you blacked out, the last look proposes one without it, and you can change it right there.
-- If a page couldn't be read, the last look names it.
+- If a page couldn't be read, the last look names it, and so does a message after a page was dragged out or a document was split.
+- Black that you move, make larger, duplicate or bring to a new version of a PDF knows what lies under it now, and no longer what it covered before.
+- What you black out in the moment after Command-P isn't printed. The copy is made again.
 - Whatever you cover is looked for piece by piece: every name, number, date and address in it, also by itself. With *Nora Ellis* blacked out the app tells you about *Ms Ellis*, with *Grace Young* about *Young, Grace*, and with *9 June 1994* about *June 9, 1994*. Labels such as *Date of birth* are left alone.
 - The offer to cover the same elsewhere finds exactly what the last look finds. While the last look is open it waits, and is there again when you go back.
 - Lines to write on, made of underscores, no longer count as hidden text.
 - A page you left out only goes into a new PDF if you pick it itself, and then the line under the pages says so.
 - *Copy All Notes* writes *[blacked out]*.
+- *Find private* now says that it misses some. In SECURITY.md stands how many, and what else the app doesn't notice yet.
 - The settings keep how a watermark looked, and never what it said. What 0.9.1 left there is deleted at the first start.
 - If a copy is stopped, the message says on which page and doesn't repeat the words, and *Show* goes there.
 - *Look for a Newer Version* and *Report a Security Problem* are in the Help menu, and *About* says when your version was released.

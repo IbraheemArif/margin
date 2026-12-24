@@ -37,10 +37,13 @@ A copy with something blacked out has none of these problems. If they matter to 
 In every copy:
 
 - The size of a black box can hint at what was under it.
+- *Find private* is a help and not a check. On twenty made-up papers, such as a lease, a payslip and a passport page, it left nearly half of what was private readable, at least in part. It doesn't list dates of birth unless you switch dates on. Read every page yourself before you send it.
 - The same thing may be written somewhere else in the document. The app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. That counts for print and for what you typed here, and wherever the black is: on another page, on one you left out, or on a part you cropped off. Whether it may stay there is for you to decide. In a picture or a scan your Mac has to read the words first, and it may miss some. If it can't read a page at all, the last look says which one.
 - The app looks for every name, number, date and address in what you covered, also by itself: *Ms Ellis* where you covered *Nora Ellis*. It can't know other names for the same person, such as *Nell* or *the tenant in flat 9*, or that the end of a number belongs to it.
 - On a page with printed words, words that are only in a picture, such as a logo or a photo of a card, are read only if the copy is one of pictures. A page by itself with nothing blacked out on it isn't, and there nobody looks into its pictures.
 - Words that everybody uses need company, or it would ask on every page. *Young* by itself isn't found if you covered *Grace Young*, and labels such as *Address* never are. Nor is an everyday word written small: *depression*, covered by itself, is not looked for.
+- Some places the app doesn't look at yet: words that lie beside the paper of a page or are drawn as a pattern, and what a camera wrote into a photo. Nor does it find a name of two characters in the middle of a line of Chinese, Japanese or Korean, or a number that goes on in the next line of a table.
+- Several thin bars over one line can hide a name from you and not from the app: it doesn't know then that the name is covered, and looks for it nowhere. Use one bar. In a few fonts an accent or the end of a letter looks out from under the black by a hair. You see it on the page.
 - The name of the file goes along. If it says something you blacked out, the last look says so and proposes a name without it. What you then type is up to you.
 - The file says when it was exported and with which version of macOS.
 - The original still has everything. Send the copy.

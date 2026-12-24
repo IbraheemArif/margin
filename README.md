@@ -62,7 +62,7 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 
 | Before anything leaves | |
 | :-- | :-- |
-| **Black out** | Words or areas. *Find private* lists names, numbers and addresses before it covers them. |
+| **Black out** | Words or areas. *Find private* lists names, numbers and addresses it recognises, and misses some. |
 | **One last look** | Every copy is opened again and read back to you, beside the pages that go out. |
 | **Finished PDFs** | One folder and one press. Nothing is ever replaced. Smaller, locked or as pictures, if you like. |
 
