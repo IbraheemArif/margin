@@ -17,7 +17,11 @@ extension DocumentModel {
     for page in new { readLooks[page.id] = page.look }
     lookedThrough.formUnion(new.map(\.id))
     // What was filled in before is gone on with.
-    if packet.pages.contains(where: { $0.marks.contains { $0.answer != nil } }) { blanksAreAsked = true }
+    if known.totals.withAnswers > 0, !blanksAreAsked {
+      blanksAreAsked = true
+      // It has heard of the pages already, and reading them all can take a while.
+      desk?.handChanged()
+    }
     let isAsked = blanksAreAsked
     let before = reading
     if isAsked { sayIfLookingTakesLong() }
@@ -51,8 +55,7 @@ extension DocumentModel {
     guard tool == .fill else { return nil }
     if looksForBlanks { return Words.current.margin.looksForBlanks }
     let isSure =
-      blanksAreAsked && lookedThrough.isEmpty && unreadForms.isEmpty
-      && packet.pages.allSatisfy { blanks[$0.id]?.isEmpty == true && blankChanges.added[$0.id] == nil }
+      blanksAreAsked && lookedThrough.isEmpty && unreadForms.isEmpty && known.totals.bare == known.totals.pages
     return isSure ? Words.current.margin.noBlanks : nil
   }
 
@@ -76,15 +79,21 @@ extension DocumentModel {
   private var showsBlanks: Bool { blanksAreAsked || !clearForms.isEmpty }
 
   private func take(_ read: FormPage, on page: Page.ID) {
+    let before = known.blanksChange
     if read.isLeftOut { unreadForms.insert(page) } else { unreadForms.remove(page) }
-    if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
-    let found = read.blanks
-    let before = blanks[page]
-    guard before != found else { return }
-    blanks[page] = found
-    formStyles[page] = nil
+    if read.isClearlyForm != clearForms.contains(page) {
+      if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
+    }
+    blanks[page] = read.blanks
     // Most pages have none, and saying so for each of five hundred would take a while.
-    if before?.isEmpty == false || !found.isEmpty { desk?.handChanged() }
+    if known.blanksChange != before { desk?.handChanged() }
+  }
+
+  /// Blanks that were found are shown from now on, or aren't any more. That is about every page that has some.
+  func followShowing() {
+    guard showsBlanks != showedBlanks else { return }
+    showedBlanks = showsBlanks
+    know(blanks.pages { !$0.isEmpty })
   }
 
   /// Filling is what a form is for, so its tool is picked up without being asked.
@@ -95,20 +104,13 @@ extension DocumentModel {
     // Someone may have asked while pages were being read that nobody had asked for.
     readWhatWasLeftOut()
     guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
-      allBlanks.contains(where: { $0.blank.kind != .signature && !$0.blank.isOptional })
+      firstBlank(where: { $0.kind != .signature && !$0.isOptional }) != nil
     else { return }
     tool = .fill
   }
 
-  /// Whether there is anything to fill in, or was before it was filled in. It is asked with every change, and stops at
-  /// the first one.
-  var hasBlanks: Bool {
-    packet.pages.contains { page in
-      if blankChanges.added[page.id]?.isEmpty == false { return true }
-      let ignored = blankChanges.ignored[page.id] ?? []
-      return showsBlanks && (blanks[page.id] ?? []).contains { !$0.isOptional && !ignored.contains($0.id) }
-    }
-  }
+  /// Whether there is anything to fill in, or was before it was filled in.
+  var hasBlanks: Bool { known.signs.hasBlanks }
 
   /// The blanks on a page with what the person said about them.
   public func blanks(on page: Page.ID) -> [FormBlank] {
@@ -117,6 +119,8 @@ extension DocumentModel {
 
   /// The same for a page at hand, so that going through all of them doesn't look for each one among the others.
   func blanks(on shown: Page) -> [FormBlank] {
+    // Whoever shows them has to hear when there are others.
+    _ = known.blanksChange
     let page = shown.id
     let ignored = blankChanges.ignored[page] ?? []
     let found =
@@ -138,23 +142,20 @@ extension DocumentModel {
   }
 
   var allBlanks: [(place: BlankPlace, blank: FormBlank)] {
-    packet.pages.flatMap { page in
-      blanks(on: page).map { (BlankPlace(page: page.id, blank: $0.id), $0) }
+    blankPages.flatMap { page in (known[page]?.blanks ?? []).map { (BlankPlace(page: page, blank: $0.id), $0) } }
+  }
+
+  func firstBlank(where isWanted: (FormBlank) -> Bool) -> BlankPlace? {
+    for page in blankPages {
+      if let blank = known[page]?.blanks.first(where: isWanted) { return BlankPlace(page: page, blank: blank.id) }
     }
+    return nil
   }
 
   // MARK: What is in them
 
-  /// A page that is sent. It is looked up and not searched for, because the margin asks for each page and each blank, and
-  /// with thousands of pages searching held the window for seconds.
-  func page(_ id: Page.ID) -> Page? {
-    let pages = packet.pages
-    if let index = pageIndex[id], pages.indices.contains(index), pages[index].id == id { return pages[index] }
-    guard let index = pages.firstIndex(where: { $0.id == id }) else { return nil }
-    // The pages are others now, or in another order.
-    pageIndex = Dictionary(pages.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
-    return pages[index]
-  }
+  /// A page that is sent.
+  func page(_ id: Page.ID) -> Page? { packet.page(id) }
 
   /// The answer in a blank, if something was filled in.
   public func answer(in place: BlankPlace) -> Mark? {
@@ -164,8 +165,13 @@ extension DocumentModel {
   /// Whether nothing was done about a blank yet. A signature on its line fills it, and so do words
   /// that were written there with Text.
   func isEmpty(_ blank: FormBlank, at place: BlankPlace) -> Bool {
-    guard let page = page(place.page) else { return false }
-    if blank.kind == .signature { return signature(on: place) == nil }
+    page(place.page).map { isEmpty(blank, on: $0, among: blanks(on: $0)) } ?? false
+  }
+
+  /// - Parameter all: The blanks of the page. A signature stands on the one that it is nearest to.
+  func isEmpty(_ blank: FormBlank, on page: Page, among all: @autoclosure () -> [FormBlank]) -> Bool {
+    if page.marks.isEmpty { return true }
+    if blank.kind == .signature { return signature(on: blank.id, of: page, among: all()) == nil }
     return !page.marks.contains {
       $0.answer?.blank == blank.id || $0.note?.stands(in: blank.area) == true || $0.isDrawn(in: blank.area)
     }
@@ -359,10 +365,14 @@ extension DocumentModel {
 
   /// One of the person's details that would fit, or today's date, unless something else was typed.
   public func suggestion(for blank: FormBlank, at place: BlankPlace) -> String? {
+    suggestion(for: blank, at: place, isInHand: activeBlank == place)
+  }
+
+  func suggestion(for blank: FormBlank, at place: BlankPlace, isInHand: Bool) -> String? {
     let value: String
     if let date = blank.date {
       // Beside a signature it is nearly always today. Any other date is offered today only once someone is at it.
-      guard date.isPlain || activeBlank == place, let today = today(in: blank, at: place) else { return nil }
+      guard date.isPlain || isInHand, let today = today(in: blank, at: place) else { return nil }
       value = today
     } else {
       return suggestions(for: blank, at: place).first
@@ -414,27 +424,12 @@ extension DocumentModel {
   /// - Parameter skipping: Those that were decided while going through. Whatever was left empty there may be proposed
   ///   further on.
   func proposals(skipping decided: Set<BlankPlace> = []) -> [(place: BlankPlace, value: String)] {
-    let all = allBlanks
-    var given: [String: [(place: BlankPlace, blank: FormBlank)]] = [:]
-    for (place, blank) in all where blank.kind != .tick && blank.kind != .signature {
-      guard let value = answer(in: place)?.answer?.value, !value.isEmpty else { continue }
-      given[value.lowercased(), default: []].append((place, blank))
-    }
-    var found: [(place: BlankPlace, value: String)] = []
-    for (place, blank) in all
-    where blank.kind != .signature && blank.kind != .tick && !decided.contains(place) && waits(blank, at: place) {
-      guard let value = suggestion(for: blank, at: place) else { continue }
-      let key = value.lowercased()
-      guard given[key]?.allSatisfy({ isAlike(blank, at: place, $0.blank, at: $0.place) }) != false else { continue }
-      given[key, default: []].append((place, blank))
-      found.append((place, value))
-    }
-    return found
+    offered(skipping: decided).proposals
   }
 
   /// Whether two blanks ask for the same, so that the same may go in both: *Your name* and *Print name*, but not one
   /// row of a table and the next.
-  private func isAlike(_ one: FormBlank, at place: BlankPlace, _ other: FormBlank, at otherPlace: BlankPlace) -> Bool {
+  func isAlike(_ one: FormBlank, at place: BlankPlace, _ other: FormBlank, at otherPlace: BlankPlace) -> Bool {
     guard one.detail == other.detail, Blank.Purpose.telling(one.name) == Blank.Purpose.telling(other.name) else {
       return false
     }
@@ -450,8 +445,7 @@ extension DocumentModel {
   var fillable: [(place: BlankPlace, value: String)] { fillable(skipping: goingThrough?.decided ?? []) }
 
   private func fillable(skipping decided: Set<BlankPlace>) -> [(place: BlankPlace, value: String)] {
-    let dates = Set(datesToSign.map(\.place))
-    return proposals(skipping: decided).filter { !dates.contains($0.place) }
+    offered(skipping: decided).fillable
   }
 
   /// What stands pale in the blank in hand while going through, until it is used or something is typed there.

@@ -58,7 +58,7 @@ extension DocumentModel {
     let gesture = Packet.Gesture()
     change { packet in
       for (id, covers) in parts {
-        guard let page = packet.pages.first(where: { $0.id == id }) else { continue }
+        guard let page = packet.page(id) else { continue }
         for cover in covers {
           let mark = Mark.whiteOut(cover.area, paper: page.paperColour(around: cover.area))
           try packet.add(mark, to: id, during: gesture)
@@ -74,7 +74,7 @@ extension DocumentModel {
     let isDone = change { packet in
       for (page, covers) in parts {
         // Whoever covers something on a page that couldn't be read has it read once more.
-        if let page = packet.pages.first(where: { $0.id == page }) { texts.forgetFailure(on: page) }
+        if let page = packet.page(page) { texts.forgetFailure(on: page) }
         for cover in covers {
           if let mark = try black(cover, on: page, in: &packet, during: gesture) {
             made.insert(mark)
@@ -105,7 +105,7 @@ extension DocumentModel {
     _ cover: Cover, reason: String? = nil, on id: Page.ID, in packet: inout Packet,
     during gesture: Packet.Gesture
   ) throws -> Mark.ID? {
-    guard let page = packet.pages.first(where: { $0.id == id }) else { return nil }
+    guard let page = packet.page(id) else { return nil }
     let black = page.marks.filter(\.isBlackout)
     guard !black.contains(where: { $0.frame.holds(cover.area) }) else { return nil }
     let mark = Mark.blackout(cover.area, text: cover.text, reason: reason)
@@ -148,7 +148,7 @@ extension DocumentModel {
     }
     let new = unreadAndNew.intersection(waiting.keys)
     unreadAndNew.subtract(new)
-    let words = packet.pages.first { $0.id == page }?.marks.filter { new.contains($0.id) }
+    let words = packet.page(page)?.marks.filter { new.contains($0.id) }
       .compactMap { $0.blackout?.text }
     // What was typed there has been looked for already.
     if let words, !words.isEmpty { offerTheSameElsewhere(words, typed: [], as: new) }
@@ -195,10 +195,7 @@ extension DocumentModel {
 
   /// Whether something is still blacked out that an offer is about. What was cut off with its black is still meant to
   /// be hidden, and so is what is black on a page that is held back.
-  private func isBlack(_ offer: SameElsewhere) -> Bool {
-    offer.marks.contains(where: packet.keeps)
-      || heldPages.contains { page in (page.marks + page.cutOff).contains { offer.marks.contains($0.id) } }
-  }
+  private func isBlack(_ offer: SameElsewhere) -> Bool { offer.marks.contains(where: packet.keeps) }
 
   /// Everything there is an offer for, each place once.
   private var offered: [FoundPlace] {
@@ -295,7 +292,8 @@ extension DocumentModel {
   /// Says at once that there can be no copy with something blacked out, and takes it back when there
   /// can.
   func followLimits() {
-    let now = Export.problem(with: packet.pages)
+    // Without anything black there is none, and that needn't be looked for.
+    let now = known.totals.blackouts == 0 ? nil : Export.problem(with: packet.pages)
     guard now != limit else { return }
     let before = limit
     limit = now

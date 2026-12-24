@@ -32,16 +32,27 @@ extension DocumentModel {
   /// What is shown among all pages at a glance. Pages that were left out can be picked as well.
   var gridPages: [Page] { picking == nil ? packet.pages : packet.pagesInOrder }
 
+  /// The pages by their names, also those that were left out.
+  private var orderedPages: [Page.ID] {
+    packet.heldPageCount == 0 ? faces.map(\.id) : packet.pagesInOrder.map(\.id)
+  }
+
+  /// One of them, and its place there. Nearly always no page is left out, and nobody has to go through all of them.
+  func gridPage(_ id: Page.ID) -> Page? { packet.page(id) ?? gridIndex(of: id).map { gridPages[$0] } }
+  func gridIndex(of id: Page.ID) -> Int? {
+    guard picking != nil, packet.heldPageCount > 0 else { return packet.index(of: id) }
+    return gridPages.firstIndex { $0.id == id }
+  }
+
   // MARK: Which pages
 
   /// - Parameter isRow: Everything from the last one to here, and not only this one.
   func pickPage(_ id: Page.ID, isRow: Bool = false) {
     guard let picking else { return }
     var pages = picking.pages
-    let order = packet.pagesInOrder.map(\.id)
+    let order = orderedPages
     if isRow, let start = picking.last.flatMap(order.firstIndex(of:)), let end = order.firstIndex(of: id) {
-      let going = Set(packet.pages.map(\.id))
-      pages.formUnion(order[min(start, end)...max(start, end)].filter { going.contains($0) || $0 == id })
+      pages.formUnion(order[min(start, end)...max(start, end)].filter { packet.index(of: $0) != nil || $0 == id })
     } else {
       pages.formSymmetricDifference([id])
     }
@@ -59,25 +70,22 @@ extension DocumentModel {
 
   /// All that would go into a copy. A page that somebody left out is only picked by itself: by a click, by a drag over it
   /// or by its own number.
-  func pickAll() { pickPages(Set(packet.pages.map(\.id))) }
+  func pickAll() { pickPages(Set(faces.map(\.id))) }
 
   /// The numbers of those that are picked although they are left out otherwise.
   var leftOutButPicked: [Int] {
-    let going = Set(packet.pages.map(\.id))
-    return numbers(of: pickedPages.filter { !going.contains($0) })
+    guard packet.heldPageCount > 0 else { return [] }
+    return numbers(of: pickedPages.filter { packet.index(of: $0) == nil })
   }
 
-  private var leftOutNumbers: Set<Int> {
-    let going = Set(packet.pages.map(\.id))
-    return Set(numbers(of: packet.pagesInOrder.map(\.id).filter { !going.contains($0) }))
-  }
+  private var leftOutNumbers: Set<Int> { Set(numbers(of: packet.heldPages.map(\.id))) }
 
   /// The numbers in the field go along with the clicks, and the other way round.
   var pickedNumbers: String {
     get { picking?.typed ?? PickedNumbers.text(of: numbers(of: pickedPages), leftOut: leftOutNumbers) }
     set {
       guard newValue != pickedNumbers else { return }
-      let order = packet.pagesInOrder.map(\.id)
+      let order = orderedPages
       let pages = read(newValue).numbers.map { order[$0 - 1] }
       pickPages(Set(pages))
       picking?.typed = newValue
@@ -91,13 +99,13 @@ extension DocumentModel {
   func endTypingNumbers() { if pickProblem == nil { picking?.typed = nil } }
 
   private func read(_ text: String) -> PickedNumbers {
-    PickedNumbers(text, of: packet.pagesInOrder.count, leftOut: leftOutNumbers, all: Words.current.picking.all)
+    PickedNumbers(text, of: packet.pageCount, leftOut: leftOutNumbers, all: Words.current.picking.all)
   }
 
   /// In the order of the document.
   private var pickedPages: [Page.ID] {
-    guard let picking else { return [] }
-    return packet.pagesInOrder.map(\.id).filter(picking.pages.contains)
+    guard let picking, !picking.pages.isEmpty else { return [] }
+    return orderedPages.filter(picking.pages.contains)
   }
 
   /// The picked pages, for everything that makes a copy while they are on the screen. Nil if it is about the document.
@@ -106,10 +114,10 @@ extension DocumentModel {
     return pages.isEmpty ? nil : pages
   }
 
-  /// Pages may go while they are picked, such as with Undo.
+  /// Pages have come or gone. They may while they are picked, such as with Undo.
   func followPicking() {
     guard let picking else { return }
-    let left = picking.pages.intersection(packet.pagesInOrder.map(\.id))
+    let left = picking.pages.intersection(orderedPages)
     if left != picking.pages { pickPages(left) }
   }
 
@@ -141,12 +149,12 @@ extension DocumentModel {
   /// What pages are called by in a copy of some of them: the numbers under them in the window. Those that were left out
   /// have one only where all pages are seen together.
   func numbers(of pages: [Page.ID]) -> [Int] {
-    let sent = packet.pages.map(\.id)
-    let isSent = Set(sent)
-    let isTogether = picking != nil || pages.contains { !isSent.contains($0) }
-    let order = isTogether ? packet.pagesInOrder.map(\.id) : sent
+    let isTogether = picking != nil || pages.contains { packet.index(of: $0) == nil }
+    guard isTogether, packet.heldPageCount > 0, !pages.isEmpty else {
+      return pages.compactMap { packet.index(of: $0) }.map { $0 + 1 }
+    }
     // Looked up, because all of thousands of pages may be picked.
-    let numbers = Dictionary(order.enumerated().map { ($1, $0 + 1) }, uniquingKeysWith: { first, _ in first })
+    let numbers = Dictionary(orderedPages.enumerated().map { ($1, $0 + 1) }, uniquingKeysWith: { first, _ in first })
     return pages.compactMap { numbers[$0] }
   }
 }

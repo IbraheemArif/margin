@@ -5,6 +5,13 @@ extension DocumentModel {
   /// How wide most pages of this document are. What was added to it since doesn't count, as long as a page of its own is
   /// there.
   var usualWidth: CGFloat {
+    if let keptWidth { return keptWidth }
+    let width = countWidths()
+    keptWidth = width
+    return width
+  }
+
+  private func countWidths() -> CGFloat {
     let pages = packet.pages
     let own = pages.filter { $0.source?.file === packet.sources.first }
     var counts: [Int: (count: Int, width: CGFloat)] = [:]

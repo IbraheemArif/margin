@@ -91,7 +91,7 @@ public final class DocumentWindow: NSWindow {
     // Among the small pages.
     if event.isHeldDelete, controller?.stage?.isAmongPages == true { return }
     isPressing = event.type == .leftMouseDown
-    super.sendEvent(event)
+    DoublePress.handing(on: event) { super.sendEvent(event) }
     isPressing = false
   }
 

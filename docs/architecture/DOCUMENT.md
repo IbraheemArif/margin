@@ -6,6 +6,8 @@ A `SourceFile` is a PDF read into memory once, checked against `Limits` and neve
 
 These are plain values. Pages are measured the way they are seen: upright, in points, from the bottom left. `Page.fromFile` turns the coordinates PDFKit uses into those. `Page.drawSheet` and `Mark.draw` are the only code that draws one. The window, the small pages beside it and both kinds of export use them, so what you see is what you send.
 
+A packet keeps its pages in a `PageList`, and nothing else changes them. It knows where each page is and which page each mark is on, so nobody has to go through thousands of pages to find one. Every change ends with `settle`, which brings that up to date for the pages it touched, and `Packet.takeChanges` says which those were. Only when pages come, go or change places are all of them looked at.
+
 ## Marks
 
 A `Mark` has an identity that never changes and a kind: pen, highlighter, highlighted words, line, arrow, box, circle, star, hexagon, speech bubble, stamp, text, answer, signature, black area, or only a place that a remark in the margin is about. It can tell how far it is from a click, where its handles are and what it looks like after a drag. `Packet` puts it on a page and remembers that. `Mark.way` says how far several can go together, for moving, duplicating and pasting them.

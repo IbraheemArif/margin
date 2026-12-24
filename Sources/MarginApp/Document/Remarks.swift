@@ -28,7 +28,7 @@ extension DocumentModel {
 
   /// Highlights some words, and writes beside the first of them.
   func remark(on parts: [(page: Page.ID, words: Highlight)]) {
-    let before = Set(packet.pages.flatMap(\.marks).map(\.id))
+    let before = Set(parts.first.flatMap { page($0.page) }?.marks.map(\.id) ?? [])
     endRemark()
     highlight(parts, .yellow)
     // The words may have been highlighted before, and then it is about that highlight.
@@ -101,34 +101,46 @@ extension DocumentModel {
 
   // MARK: In the margin
 
-  /// Highlights, remarks, and what can be done with the words that are selected.
-  var ownFacts: [NoteFact] {
-    var facts = packet.pages.flatMap { page in
-      page.marks.compactMap { mark -> NoteFact? in
-        guard mark.highlight != nil || mark.remark != nil else { return nil }
-        let isWriting = remark?.mark.id == mark.id
-        let quote = mark.isPlace ? nil : quote(of: mark, on: page)
+  /// The highlights and remarks on a page.
+  ///
+  /// - Parameter written: The one that is being written, with what it says so far.
+  func ownFacts(on page: Page, writing written: RemarkInHand? = nil) -> [NoteFact] {
+    page.marks.compactMap { mark -> NoteFact? in
+      guard mark.highlight != nil || mark.remark != nil else { return nil }
+      let quote = mark.isPlace ? nil : quote(of: mark, on: page)
+      if let written, written.mark.id == mark.id {
         return NoteFact(
-          target: .mark(mark.id), title: isWriting ? remark?.draft ?? "" : "",
-          beside: .area(mark.frame, page: page.id), isCounted: false,
-          own: isWriting ? .writing(quote: quote) : .marked(quote: quote, remark: mark.remark))
+          target: .mark(mark.id), title: written.draft, beside: .area(mark.frame, page: page.id), isCounted: false,
+          own: .writing(quote: quote))
       }
+      return NoteFact(
+        target: .mark(mark.id), title: "", beside: .area(mark.frame, page: page.id), isCounted: false,
+        own: .marked(quote: quote, remark: mark.remark))
     }
-    if let remark, remark.isNew {
-      facts.append(
-        NoteFact(
+  }
+
+  /// All of them, with the one that is being written, and what can be done with the words that are selected.
+  func ownNotes(_ known: [PageNotes]) -> [PageNotes] {
+    var notes = known
+    if let remark {
+      if remark.isNew {
+        let fact = NoteFact(
           target: .mark(remark.mark.id), title: remark.draft, beside: .area(remark.mark.frame, page: remark.page),
-          isCounted: false, own: .writing(quote: nil)))
-    }
-    if remark == nil, tool == nil || tool == .fill, typing == nil, let (page, letters) = selectedLetters.first,
+          isCounted: false, own: .writing(quote: nil))
+        notes += [same(PageNotes([fact], on: remark.page), .newRemark)].compactMap(\.self)
+      } else if let page = page(remark.page) {
+        let written = same(PageNotes(ownFacts(on: page, writing: remark), on: page.id), .writing)
+        if let written, let index = notes.firstIndex(where: { $0.page == page.id }) { notes[index] = written }
+      }
+    } else if tool == nil || tool == .fill, typing == nil, let (page, letters) = selectedLetters.first,
       let area = texts.text(on: page)?.areas(of: letters, except: page.blackAreas).first
     {
-      facts.append(
-        NoteFact(
-          target: .chosenWords, title: "", beside: .area(area, page: page.id), isCounted: false,
-          own: .chosen(canEdit: canRewrite)))
+      let fact = NoteFact(
+        target: .chosenWords, title: "", beside: .area(area, page: page.id), isCounted: false,
+        own: .chosen(canEdit: canRewrite))
+      notes += [same(PageNotes([fact], on: page.id), .chosenWords)].compactMap(\.self)
     }
-    return facts
+    return notes
   }
 
   /// The words a highlight lies on, or those of a text. They are looked up once, as soon as the page was read, and again

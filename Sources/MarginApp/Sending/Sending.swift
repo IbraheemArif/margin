@@ -11,6 +11,7 @@ extension DocumentModel {
   ///
   /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
   public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
+    finishLargeStep()
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
     // Numbers that are only tried never leave.
     labels = nil

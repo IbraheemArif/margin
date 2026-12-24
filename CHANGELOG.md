@@ -4,10 +4,22 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**Long documents stay quick**
+
+- Moving something, typing and scrolling are far quicker in documents with thousands of pages. The margin and the toolbar only look at the page you change.
+- **Black out everything that was found at once**, thousands of places in a book, and undo it as quickly. All of it goes, or nothing does.
+- *Pick pages* opens at once in a long document, and earlier work with tens of thousands of marks no longer holds up the window.
 - **Copies are ready much sooner**, above all those with something blacked out. A long one says how far it is, and *Cancel* stops it at once.
 - **Find private is several times as quick** in long documents, and counts what it has found while it reads on.
-- **Social security, social insurance and tax numbers** have a line of their own in *Find private*, also where each digit has a box to itself. They were listed as phone numbers.
+
+**Nothing gets lost, and nothing stays that should go**
+
+- With the keyboard and with VoiceOver, two quick presses on two notes both count. Before, the second one could get lost.
 - If you close a document without the changes that couldn't be saved, they really are gone, also if they were being saved at that moment.
+
+**Find private**
+
+- **Social security, social insurance and tax numbers** have a line of their own in *Find private*, also where each digit has a box to itself. They were listed as phone numbers.
 
 ## [0.9.2]
 

@@ -11,6 +11,7 @@ extension DocumentWindowController {
   private static let mostBytes = 50_000_000
 
   @objc func copyAllMarks(_ sender: Any?) {
+    model?.finishLargeStep()
     guard let model, !model.marksAsText.isEmpty else { return }
     clipboard.emptyForThisMac()
     clipboard.setString(model.marksAsText, forType: .string)
@@ -19,6 +20,8 @@ extension DocumentWindowController {
 
   @objc func copy(_ sender: Any?) {
     guard let model else { return }
+    // What was asked to be black is black before anything gets out.
+    model.finishLargeStep()
     if model.hasSelectedWords {
       model.withSelectedText { [clipboard] text in
         guard !text.isEmpty else { return }
@@ -36,6 +39,7 @@ extension DocumentWindowController {
   /// The words under the selection, in rows and columns. Numbers and Excel make a table of it.
   @objc func copyAsTable(_ sender: Any?) {
     guard let model else { return }
+    model.finishLargeStep()
     let parts = model.selectedLetters
     guard !parts.isEmpty else { return }
     Task { [clipboard] in
@@ -58,6 +62,7 @@ extension DocumentWindowController {
   }
 
   @objc func cut(_ sender: Any?) {
+    model?.finishLargeStep()
     guard let model, !model.hasSelectedWords, !model.marksToCopy.isEmpty else { return }
     let marks = model.marksToCopy.map(\.id)
     copy(sender)

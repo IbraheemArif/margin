@@ -235,11 +235,14 @@ public struct PDFKitReader: PageReading {
     .filter { $0.isLetter || $0.isNumber }
   }
 
+  /// Making one takes far longer than asking it.
+  private static let kinds = try? NSDataDetector(
+    types: NSTextCheckingResult.CheckingType.date.rawValue
+      | NSTextCheckingResult.CheckingType.phoneNumber.rawValue
+      | NSTextCheckingResult.CheckingType.link.rawValue)
+
   public func name(for text: String) -> String {
-    let finder = try? NSDataDetector(
-      types: NSTextCheckingResult.CheckingType.date.rawValue
-        | NSTextCheckingResult.CheckingType.phoneNumber.rawValue
-        | NSTextCheckingResult.CheckingType.link.rawValue)
+    let finder = Self.kinds
     let range = NSRange(text.startIndex..., in: text)
     // A number often has its name before it, as in *Passport 5550104728*.
     let before = text.prefix { !$0.isNumber }.split(whereSeparator: \.isWhitespace)

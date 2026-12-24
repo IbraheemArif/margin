@@ -162,7 +162,7 @@ extension DocumentModel {
     change { packet in
       for (id, words) in parts {
         let mark = Mark(.highlight(words), ink: ink)
-        guard let page = packet.pages.first(where: { $0.id == id }),
+        guard let page = packet.page(id),
           !page.marks.contains(where: { $0.ink == ink && $0.isOver(mark) })
         else { continue }
         try packet.add(mark, to: id, during: gesture)
@@ -218,7 +218,10 @@ extension DocumentModel {
   func wordsWereRead(on id: Page.ID) {
     lookUnderUnread(on: id)
     noteLean(of: id)
-    guard wordSelection != nil || page(id)?.hasBlackout == true else { return }
+    // What its notes and its blanks are called may have waited for that.
+    let (blanks, notes) = (known.blanksChange, known.notesChange)
+    know([id])
+    guard wordSelection != nil || known.blanksChange != blanks || known.notesChange != notes else { return }
     desk?.handChanged()
   }
 }

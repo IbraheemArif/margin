@@ -62,7 +62,7 @@ extension DocumentModel {
     // Tab goes from place to place now, wherever the keyboard was.
     desk?.takeKeyboard()
     let pages = packet.pages
-    hidingPages = pages
+    hidingPages = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
     let (typed, known) = (typedPrivately, savedPrivately)
     hidingKind = Task { [engines, weak self] in
       let unread = OSAllocatedUnfairLock(initialState: [Page.ID]())
@@ -82,10 +82,9 @@ extension DocumentModel {
   }
 
   private func show(_ found: [PrivatePlace], of pages: [Page]) {
+    let looks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
     let open = found.filter { item in
-      guard let page = page(item.place.page), pages.contains(where: { $0.id == page.id && $0.look == page.look }) else {
-        return false
-      }
+      guard let page = page(item.place.page), looks[page.id] == page.look else { return false }
       return !item.place.isHidden(under: page.blackAreas)
     }
     guard !open.isEmpty else {
@@ -110,22 +109,31 @@ extension DocumentModel {
 
   func endHiding() {
     guard hiding != nil else { return }
+    forgetHiding()
+    desk?.handChanged()
+  }
+
+  private func forgetHiding() {
     hidingKind?.cancel()
     hiding = nil
-    hidingPages = []
-    desk?.handChanged()
+    hidingPages = [:]
   }
 
   /// The places that were found belong to the pages as they were. On one that was turned or cropped since they would
   /// cover something else, so whoever wants to go on looks for them again. Only their order may change.
-  var hidingIsOutdated: Bool {
+  ///
+  /// - Parameter changed: Those that something was done to. The others are as they were.
+  func hidingIsOutdated(by changed: Set<Page.ID>) -> Bool {
     guard hiding != nil else { return false }
-    let now = Dictionary(uniqueKeysWithValues: packet.pages.map { ($0.id, $0) })
-    return now.count != hidingPages.count
-      || !hidingPages.allSatisfy { page in now[page.id].map { [$0].showTheSame(as: [page]) } ?? false }
+    return packet.pages.count != hidingPages.count
+      || changed.contains { id in
+        guard let before = hidingPages[id], let now = page(id) else { return true }
+        return ![now].showTheSame(as: [before])
+      }
   }
 
   func toggleHiding(_ kind: PrivateKind) {
+    finishLargeStep()
     guard var now = hiding else { return }
     if now.kinds.remove(kind) == nil {
       now.kinds.insert(kind)
@@ -137,6 +145,7 @@ extension DocumentModel {
   }
 
   func toggleHiding(at index: Int) {
+    finishLargeStep()
     guard hiding?.found.indices.contains(index) == true else { return }
     if hiding?.spared.remove(index) == nil { hiding?.spared.insert(index) }
     // Whoever goes round with the keys goes on from what was pressed last.
@@ -174,25 +183,39 @@ extension DocumentModel {
 
   /// Covers everything that was chosen, in one step. Each has its note in the margin then, where it can be put back.
   func hideWhatWasFound() {
+    // Pressed twice, it is done once.
+    finishLargeStep()
     guard let places = hiding?.covered, !places.isEmpty else { return }
     let unread = unreadPages
-    endHiding()
+    // The places stay marked until all of them are black. Whoever closes the list before that wants none of it.
+    change(many: places.areaCount) { [weak self] in
+      guard let self, hiding != nil else { return false }
+      forgetHiding()
+      return true
+    } _: { packet in
+      try Self.cover(places, in: &packet)
+    } then: { [weak self] in
+      if $0 != nil { self?.didHide(places, besides: unread) }
+    }
+  }
+
+  nonisolated private static func cover(_ places: [PrivatePlace], in packet: inout Packet) throws {
     let gesture = Packet.Gesture()
-    let isDone = change { packet in
-      for (kind, place) in places.map({ ($0.kind, $0.place) }) {
-        for (index, area) in place.areas.enumerated() {
-          // Each has its own note, and is looked for by itself wherever else it may be written.
-          let text = place.text(inArea: index)
-          // What was typed has a frame of its own, and is known from itself. Print needs some room for the tails of its
-          // letters.
-          let cover = place.mark == nil ? Cover.over(area, text: text) : Cover(area: area)
-          try packet.add(
-            .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
-        }
+    for (kind, place) in places.map({ ($0.kind, $0.place) }) {
+      for (index, area) in place.areas.enumerated() {
+        // Each has its own note, and is looked for by itself wherever else it may be written.
+        let text = place.text(inArea: index)
+        // What was typed has a frame of its own, and is known from itself. Print needs some room for the tails of its
+        // letters.
+        let cover = place.mark == nil ? Cover.over(area, text: text) : Cover(area: area)
+        try packet.add(
+          .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
       }
     }
-    guard isDone else { return }
-    desk?.handChanged()
+  }
+
+  /// - Parameter unread: The pages that nobody could look through.
+  private func didHide(_ places: [PrivatePlace], besides unread: [Int]) {
     let words = Words.current.hiding
     // The black can be seen, and the margin says to read the pages once more.
     if let left = words.unread(unread) {
@@ -208,7 +231,7 @@ extension DocumentModel {
   /// What was written on the pages, also in blanks. A blank says what it asked for.
   private var typedPrivately: [PrivateKinds.Typed] {
     packet.pages.flatMap { page -> [PrivateKinds.Typed] in
-      let blanks = blanks(on: page)
+      let blanks = known[page.id]?.blanks ?? []
       return page.marks.compactMap { mark in
         switch mark.kind {
         case .text(let note):

@@ -9,7 +9,7 @@ margin. stays fast and light, also with a document of thousands of pages. Every 
 ## First: keep the promises there are
 
 - **0.9.2** repairs the cases in which words that are blacked out on one page weren't pointed out on another. Nothing new goes before it.
-- **Long documents:** after a change, only the pages it touched are looked at again. Small pictures of pages are kept only around what is in view. Copies and *Find private* show how far they are and can be stopped.
+- **Long documents:** small pictures of pages are kept only around what is in view.
 - **Checks that can be trusted:** the tests of the window run with and without movement, and a failed one says in a line what broke.
 
 ## Then: small versions, in the order in which people need them

@@ -64,58 +64,87 @@ extension DocumentModel {
 
   /// The chapters where their pages are now, and the bookmarks among them.
   var contents: [(item: IndexItem, page: Page.ID)] {
+    var all = orderedContents
+    if let current = currentChapter(among: all) { all[current].item.isCurrent = true }
+    return all.map { ($0.item, packet.pages[$0.number].id) }
+  }
+
+  /// The last chapter that begins on the page in view or before it.
+  private func currentChapter(among all: [ContentsLine]) -> Int? {
+    let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
+    var (low, high) = (0, all.count)
+    while low < high {
+      let middle = (low + high) / 2
+      if all[middle].number <= here { low = middle + 1 } else { high = middle }
+    }
+    return all[..<low].lastIndex { !$0.isBookmark }
+  }
+
+  struct ContentsLine {
+    /// Of its page, from 0.
+    let number: Int
+    let isBookmark: Bool
+    var item: IndexItem
+  }
+
+  /// All of them in their order. It is asked for each page that comes into view, and made again only when a page, a
+  /// chapter or a bookmark has come, gone or moved.
+  private var orderedContents: [ContentsLine] {
+    let change = known.contentsChange
+    if let keptContents, keptContents.change == change { return keptContents.lines }
+    let lines = makeContents()
+    keptContents = (change, lines)
+    return lines
+  }
+
+  private func makeContents() -> [ContentsLine] {
     var places: [ObjectIdentifier: [Int: Int]] = [:]
     for (number, page) in packet.pages.enumerated() {
       guard let (file, index) = page.source else { continue }
       places[ObjectIdentifier(file), default: [:]][index] = number
     }
-    var all: [(number: Int, isBookmark: Bool, item: IndexItem)] = []
+    var all: [ContentsLine] = []
     for file in packet.sources {
       let key = ObjectIdentifier(file)
       for (count, chapter) in (chapters[key] ?? []).enumerated() {
         guard let number = places[key]?[chapter.page] else { continue }
         all.append(
-          (
-            number, false,
-            IndexItem(
+          ContentsLine(
+            number: number, isBookmark: false,
+            item: IndexItem(
               id: "\(key.hashValue) \(count)", kind: .chapter(level: chapter.level), title: chapter.title,
-              page: number + 1)
-          ))
+              page: number + 1)))
       }
     }
     for (number, page) in packet.pages.enumerated() where bookmark(on: page) != nil {
       all.append(
-        (
-          number, true,
-          IndexItem(
+        ContentsLine(
+          number: number, isBookmark: true,
+          item: IndexItem(
             id: "bookmark \(page.id)", kind: .bookmark,
             title: pageTitles[page.id].flatMap { $0.isEmpty ? nil : $0 } ?? Words.current.pages.page(number + 1),
-            page: number + 1)
-        ))
+            page: number + 1)))
     }
     // As they come in the document. A bookmark stands before the chapter that begins on its page.
-    all = all.enumerated().sorted {
+    return all.enumerated().sorted {
       ($0.element.number, $0.element.isBookmark ? 0 : 1, $0.offset) < (
         $1.element.number, $1.element.isBookmark ? 0 : 1, $1.offset
       )
     }.map(\.element)
-    let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
-    if let current = all.lastIndex(where: { !$0.isBookmark && $0.number <= here }) {
-      all[current].item.isCurrent = true
-    }
-    return all.map { ($0.item, packet.pages[$0.number].id) }
   }
 
   /// The chapter that is being read, for the line under the number of the page.
   var chapterInView: String? {
     guard chapters.values.contains(where: { !$0.isEmpty }) else { return nil }
-    return contents.first { $0.item.isCurrent }?.item.title
+    let all = orderedContents
+    return currentChapter(among: all).map { all[$0].item.title }
   }
 
   /// All highlights and remarks, from the first page to the last and from the top of each to its foot.
   var markedItems: [(item: IndexItem, mark: Mark.ID)] {
-    packet.pages.enumerated().flatMap { number, page in
-      page.marks.filter { $0.highlight != nil || $0.remark != nil }
+    known.notes { packet.index(of: $0) }.own.compactMap { packet.index(of: $0.page) }.flatMap { number in
+      let page = packet.pages[number]
+      return page.marks.filter { $0.highlight != nil || $0.remark != nil }
         .sorted { ($0.frame.maxY, -$0.frame.minX) > ($1.frame.maxY, -$1.frame.minX) }
         .map { mark in
           let quote = mark.isPlace ? nil : quote(of: mark, on: page)
@@ -150,12 +179,11 @@ extension DocumentModel {
   }
 
   var foundItems: [IndexItem] {
-    let numbers = Dictionary(uniqueKeysWithValues: packet.pages.enumerated().map { ($0.element.id, $0.offset + 1) })
     let current = if case .found(let current, _) = find.result { current - 1 } else { -1 }
     return foundPlaces.enumerated().map { index, place in
       IndexItem(
         id: "found \(index)", kind: .found(before: place.before, after: place.after), title: place.text,
-        page: numbers[place.page] ?? 0, isCurrent: index == current)
+        page: packet.index(of: place.page).map { $0 + 1 } ?? 0, isCurrent: index == current)
     }
   }
 

@@ -13,7 +13,8 @@ import PrivateStore
 public final class DocumentModel {
   public let name: String
   public var url: URL { file.url }
-  public internal(set) var packet: Packet
+  /// Only `change` and `adjust` change it, because everything else that is known has to follow.
+  public private(set) var packet: Packet
   /// The pages without what is on them. It changes far less often than `packet`, so whoever only
   /// shows which pages there are isn't disturbed by every stroke.
   public private(set) var faces: [PageFace] = []
@@ -50,14 +51,42 @@ public final class DocumentModel {
 
   // MARK: Read from the pages
 
-  public internal(set) var blanks: [Page.ID: [FormBlank]] = [:]
-  public internal(set) var blankChanges = WorkState.Blanks()
+  // The margin and the toolbar say what follows from these. Each tells by itself which pages it is about once it is
+  // different, so none can be changed and forgotten. Something new that `facts(of:)` looks at has to do the same.
+
+  /// As they were found on each page. Whoever shows them asks `blanks(on:)`.
+  @ObservationIgnored private(set) lazy var blanks = FoundOnPages<[FormBlank]> { [weak self] pages in
+    for page in pages { self?.formStyles[page] = nil }
+    self?.know(pages)
+  }
+  /// Pages that lean, as they looked when that was seen.
+  @ObservationIgnored private(set) lazy var crooked = FoundOnPages<Page.Look> { [weak self] in self?.know($0) }
+  public internal(set) var blankChanges = WorkState.Blanks() {
+    didSet { know(blankChanges.pages(otherThanIn: oldValue)) }
+  }
+  /// How answers look, if somebody chose that.
+  var formLook = FormLook() { didSet { if formLook != oldValue { know(blankPages) } } }
+  /// What others wrote in each file.
+  var comments: [ObjectIdentifier: [Int: [PageComment]]] = [:] {
+    didSet { know(pages(withOtherCommentsThan: oldValue)) }
+  }
+  var chapters: [ObjectIdentifier: [Chapter]] = [:] { didSet { known.contentsAreOther() } }
   /// What each step of undo about blanks says, see `count`.
   @ObservationIgnored var blankSteps: [UUID: BlankStep] = [:]
   public internal(set) var find = FindState() { didSet { findChanged(from: oldValue) } }
   public internal(set) var foundPlaces: [FoundPlace] = []
   /// The first line on pages that are held back.
-  public internal(set) var pageTitles: [Page.ID: String] = [:]
+  public internal(set) var pageTitles: [Page.ID: String] = [:] { didSet { known.contentsAreOther() } }
+
+  // MARK: Known of the pages
+
+  /// What the margin, the toolbar and the menus have to know about each page. See `know`.
+  @ObservationIgnored let known = KnownPages()
+  /// What was made of that last, for as long as it stays the same.
+  @ObservationIgnored var keptOffer = Offered()
+  @ObservationIgnored var looseNotes: [LooseNotes: PageNotes] = [:]
+  @ObservationIgnored var keptContents: (change: Int, lines: [ContentsLine])?
+  @ObservationIgnored var keptWidth: CGFloat?
 
   // MARK: Said to the person
 
@@ -150,10 +179,8 @@ public final class DocumentModel {
   @ObservationIgnored let links = PageLinks()
   @ObservationIgnored var readLooks: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var reading: Task<Void, Never>?
-  /// Where each page that is sent was, the last time one was looked for. See `page(_:)`.
-  @ObservationIgnored var pageIndex: [Page.ID: Int] = [:]
   /// Someone picked up Fill in or Sign, or something was filled in before.
-  @ObservationIgnored var blanksAreAsked = false
+  @ObservationIgnored var blanksAreAsked = false { didSet { followShowing() } }
   /// Somebody wants to fill something in, and looking for the places takes longer than anyone would notice.
   var looksForBlanks = false
   /// The pad is open because every line is to be signed.
@@ -162,6 +189,8 @@ public final class DocumentModel {
   @ObservationIgnored var stepsLeft: [WalkStep] = []
   @ObservationIgnored var walking: Task<Void, Never>?
   @ObservationIgnored var walkDone: (@MainActor () -> Void)?
+  /// One step about thousands of places, while it is worked out. See `change(many:)`.
+  @ObservationIgnored var largeStep: LargeStep?
   /// One of the saved things, until someone clicks where it should go.
   public internal(set) var carried: SavedThing.ID?
   @ObservationIgnored var toolBeforeCarrying: HandTool?
@@ -181,7 +210,7 @@ public final class DocumentModel {
   /// What was found to be private, while somebody looks at it.
   var hiding: Hiding?
   /// The pages it was found on, as they were then.
-  @ObservationIgnored var hidingPages: [Page] = []
+  @ObservationIgnored var hidingPages: [Page.ID: Page] = [:]
   /// From another version, while the two are compared.
   var differences: [Difference] = []
   @ObservationIgnored var comparing: Task<Void, Never>?
@@ -203,10 +232,6 @@ public final class DocumentModel {
   public internal(set) var indexTab: IndexTab?
   /// Someone closed the list of what was found, and only wants the arrows.
   var foundListIsClosed = false
-  var chapters: [ObjectIdentifier: [Chapter]] = [:]
-  var comments: [ObjectIdentifier: [Int: [PageComment]]] = [:]
-  /// Pages that lean, as they looked when that was seen.
-  var crooked: [Page.ID: Page.Look] = [:]
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
   /// Copies that are being written into a file, also after their last look was closed.
@@ -234,8 +259,7 @@ public final class DocumentModel {
   var marginRule = MarginRule()
   /// What someone chose for new texts. In everything else they look like the print beside them.
   @ObservationIgnored var textIsOwn: Set<TextChoice> = []
-  /// How answers look, if somebody chose that.
-  var formLook = FormLook()
+  /// The print beside the blanks of each page, for as long as it looks the same.
   @ObservationIgnored var formStyles: [Page.ID: (look: Page.Look, style: PrintedStyle?)] = [:]
   /// Blanks whose notes are chosen, to say something of all of them at once.
   var chosenNotes: Set<BlankPlace> = []
@@ -243,7 +267,9 @@ public final class DocumentModel {
   /// One that is being dragged.
   @ObservationIgnored var dragged: SavedThing.ID?
   /// Pages that are so clearly forms that nobody has to ask first.
-  var clearForms: Set<Page.ID> = []
+  @ObservationIgnored var clearForms: Set<Page.ID> = [] { didSet { followShowing() } }
+  /// Whether the blanks that were found were shown, the last time that was looked at.
+  @ObservationIgnored var showedBlanks = false
   /// Pages whose blanks nobody looked for yet, because that takes a moment.
   @ObservationIgnored var unreadForms: Set<Page.ID> = []
   /// Pages that are being looked through for blanks, or will be.
@@ -280,7 +306,7 @@ public final class DocumentModel {
   @ObservationIgnored var heldNames: [String: String] = [:]
   /// What was held back since the document was opened, the last one at the end.
   @ObservationIgnored var heldInOrder: [HeldItem.ID] = []
-  @ObservationIgnored var heldBefore: [HeldItem.ID] = []
+  @ObservationIgnored var heldBefore: [Page.ID: [HeldItem.ID]] = [:]
   @ObservationIgnored var typingPace = TypingPace()
   @ObservationIgnored var stylePace = TypingPace()
   @ObservationIgnored var restyling: Restyling?
@@ -315,6 +341,8 @@ public final class DocumentModel {
     use(document.found)
     faces = packet.pages.map(PageFace.init)
     stayingFaces = heldPages.map(PageFace.init)
+    // Unless it was looked at already with the work that came back.
+    if known.totals.pages == 0 { know(faces.map(\.id), isOther: true) }
     texts.onRead = { [weak self] in self?.wordsWereRead(on: $0) }
     if let problem = document.problem { couldNotRestore(problem) }
     engines.keeper.add(self)
@@ -329,45 +357,61 @@ public final class DocumentModel {
   func change(moves: Bool = false, _ work: (inout Packet) throws -> Void) -> Bool {
     messages.goOn()
     let sent = sentAt == nil ? nil : packet.pages
-    var problem: (any Error)?
-    do { try work(&packet) } catch { problem = error }
+    let (changes, problem) = edit(work)
     // What was sent is no longer what is here.
     if let sent, !packet.pages.showTheSame(as: sent) { sentAt = nil }
     // What couldn't be done is of no interest any more once something else was. Nor is a copy that
     // failed: the next one is of other pages.
     if let problem { show(problem) } else { [Self.changing, Self.noCopy].forEach(unsay) }
     // A part may have been done. The desk shows the packet, whatever is in it now.
-    settle(moves: moves)
+    showChange(changes, moves: moves)
+    keepSoon()
     return problem == nil
   }
 
-  private func settle(moves: Bool) {
-    showChange(moves: moves)
-    keepSoon()
+  /// The same for what isn't something that the person did, such as page numbers that are only tried. Nothing is said about
+  /// it, and it isn't kept because of that.
+  func adjust(_ work: (inout Packet) -> Void) {
+    showChange(edit(work).changes, moves: false)
   }
 
-  func showChange(moves: Bool) {
-    let now = packet.pages.map(PageFace.init)
-    let before = faces
-    let staying = heldPages.map(PageFace.init)
-    if stayingFaces != staying { stayingFaces = staying }
-    let isOtherPages = now != before
-    if isOtherPages {
-      faces = now
-      // What was selected may lie somewhere else now, or say something else.
-      wordSelection = nil
+  /// Puts other pages in the place of all of these, as when earlier work comes back. Nothing that was known is true then
+  /// until the changes are shown.
+  func replacePages(with new: Packet) -> PageChanges {
+    packet = new
+    known.forget()
+    return packet.everything
+  }
+
+  /// Changes the pages and says which ones are different then. Whoever watches the packet hears of it once.
+  private func edit(_ work: (inout Packet) throws -> Void) -> (changes: PageChanges, problem: (any Error)?) {
+    finishLargeStep()
+    func both(_ packet: inout Packet) -> (PageChanges, (any Error)?) {
+      var problem: (any Error)?
+      do { try work(&packet) } catch { problem = error }
+      return (packet.takeChanges(), problem)
     }
-    dropWhatIsGone(from: before.map(\.id))
+    return both(&packet)
+  }
+
+  /// Everything that goes along with the pages follows them, and looks only at those that are different.
+  func showChange(_ changes: PageChanges, moves: Bool) {
+    let before = changes.isOtherOrder ? faces.map(\.id) : nil
+    let isOtherPages = followFaces(changes)
+    // What was selected may lie somewhere else now, or say something else.
+    if isOtherPages { wordSelection = nil }
+    know(changes.pages, isOther: changes.isOtherOrder)
+    dropWhatIsGone(from: before)
     if let typedMark { draft = typedMark }
-    followHeldBack()
-    followPicking()
+    followHeldBack(changes.pages)
+    if changes.isOtherOrder { followPicking() }
     updateOffer()
     followLimits()
-    followFound(isOtherPages: isOtherPages)
+    followFound(isOtherPages: isOtherPages, changes.pages)
     followSplitting()
-    followComparing()
-    desk?.documentChanged(moves: moves)
-    if hidingIsOutdated {
+    followComparing(changes.pages)
+    desk?.documentChanged(changes, moves: moves)
+    if hidingIsOutdated(by: changes.pages) {
       endHiding()
       let words = Words.current.hiding
       say(words.outdated, words.outdatedMeans, id: "hiding")
@@ -380,34 +424,74 @@ public final class DocumentModel {
     }
   }
 
-  /// Nothing may stay selected that isn't there any more.
-  private func dropWhatIsGone(from before: [Page.ID]) {
-    let pages = Set(faces.map(\.id))
-    if selectedMarks.contains(where: { packet.page(with: $0) == nil }) {
-      selectedMarks = selectedMarks.filter { packet.page(with: $0) != nil }
+  /// Returns whether there are other pages now, or any of them looks different.
+  private func followFaces(_ changes: PageChanges) -> Bool {
+    if changes.isOtherOrder {
+      let staying = heldPages.map(PageFace.init)
+      if stayingFaces != staying { stayingFaces = staying }
+      let now = packet.pages.map(PageFace.init)
+      guard now != faces else { return false }
+      faces = now
+    } else {
+      let other = changes.pages.compactMap { id -> (Int, PageFace)? in
+        guard let index = packet.index(of: id), case let face = PageFace(packet.pages[index]), face != faces[index]
+        else { return nil }
+        return (index, face)
+      }
+      guard !other.isEmpty else { return false }
+      var now = faces
+      for (index, face) in other { now[index] = face }
+      faces = now
     }
-    if let place = activeBlank, !pages.contains(place.page) { activeBlank = nil }
-    if let typed = typing, !pages.contains(typed.page) { typing = nil }
-    if !selectedPages.isSubset(of: pages) { selectedPages.formIntersection(pages) }
+    keptWidth = nil
+    return true
+  }
+
+  /// Nothing may stay selected that isn't there any more.
+  ///
+  /// - Parameter before: The pages as they were, if any have come or gone.
+  private func dropWhatIsGone(from before: [Page.ID]? = nil) {
+    if !selectedMarks.isEmpty {
+      let pages = Set(selectedMarks.compactMap { packet.index(ofPageWith: $0) })
+      let left = pages.reduce(into: Set<Mark.ID>()) { left, index in
+        for mark in packet.pages[index].marks where selectedMarks.contains(mark.id) { left.insert(mark.id) }
+      }
+      if left != selectedMarks { selectedMarks = left }
+    }
+    guard let before else { return }
+    func isThere(_ page: Page.ID) -> Bool { packet.index(of: page) != nil }
+    if let place = activeBlank, !isThere(place.page) { activeBlank = nil }
+    if let typed = typing, !isThere(typed.page) { typing = nil }
+    if !selectedPages.allSatisfy(isThere) { selectedPages = selectedPages.filter(isThere) }
     /// The one that takes its place: the page after it, or else the one before it.
     func next(to page: Page.ID) -> Page.ID? {
       let place = before.firstIndex(of: page) ?? 0
-      return before[place...].first(where: pages.contains) ?? before[..<place].last(where: pages.contains)
+      return before[place...].first(where: isThere) ?? before[..<place].last(where: isThere)
         ?? packet.pages.first?.id
     }
-    if let page = currentPage, !pages.contains(page) { currentPage = next(to: page) }
+    if let page = currentPage, !isThere(page) { currentPage = next(to: page) }
     if let page = gridHand.page, !gridPages.contains(where: { $0.id == page }) { gridHand.page = next(to: page) }
   }
 
-  public func undo() { goThere(isBack: true) { $0.undo() } }
-  public func redo() { goThere(isBack: false) { $0.redo() } }
+  public func undo() { goThere(isBack: true) }
+  public func redo() { goThere(isBack: false) }
 
   /// Takes a step back or forward, and shows where that was.
-  private func goThere(isBack: Bool, _ step: (inout Packet) -> Packet.Change?) {
+  private func goThere(isBack: Bool) {
     // Half of what is done at once is no step.
-    if isWalking { hurry() }
-    let before = Set(faces.map(\.id))
-    let change = stepping(step)
+    if isWalking { hurry() } else { finishLargeStep() }
+    typingPace.rest()
+    let page = isBack ? packet.undoPage : packet.redoPage
+    let wasThere = page.map { packet.index(of: $0) != nil } ?? false
+    change(many: isBack ? packet.undoSize : packet.redoSize, moves: true) {
+      isBack ? $0.undo() : $0.redo()
+    } then: { [weak self] change in
+      self?.went(change ?? nil, isBack: isBack, pageWasThere: wasThere)
+    }
+  }
+
+  /// - Parameter pageWasThere: Whether the page it was about was among the others before.
+  private func went(_ change: Packet.Change?, isBack: Bool, pageWasThere: Bool) {
     if let aside = change?.aside {
       blankStep(aside, isBack: isBack)
       revertStep(aside, isBack: isBack)
@@ -415,15 +499,8 @@ public final class DocumentModel {
     desk?.typedTextChanged()
     guard let change, let page = change.page else { return }
     // Something about all of a page, which was there and can be seen: that is where they are looking.
-    if change.area == nil, before.contains(page), desk?.sees(page) == true { return }
+    if change.area == nil, pageWasThere, desk?.sees(page) == true { return }
     look(at: page, change.area)
-  }
-
-  private func stepping(_ step: (inout Packet) -> Packet.Change?) -> Packet.Change? {
-    typingPace.rest()
-    var change: Packet.Change?
-    self.change(moves: true) { change = step(&$0) }
-    return change
   }
 
   /// Brings a place on a page into view if it isn't, or else where the page begins.
@@ -493,7 +570,7 @@ public final class DocumentModel {
   func select(again marks: Set<Mark.ID>, _ words: WordSelection?) {
     guard selectedMarks != marks || wordSelection != words else { return }
     (selectedMarks, wordSelection) = (marks, words)
-    dropWhatIsGone(from: faces.map(\.id))
+    dropWhatIsGone()
     desk?.handChanged()
   }
 
@@ -572,6 +649,8 @@ public final class DocumentModel {
   /// Stops everything in the background. The document is about to close.
   public func close() async {
     engines.keeper.remove(self)
+    largeStep?.task.cancel()
+    largeStep = nil
     reading?.cancel()
     finding?.cancel()
     texts.stop()
@@ -599,7 +678,7 @@ public final class DocumentModel {
 @MainActor
 public protocol DeskShowing: AnyObject {
   /// The pages or the marks on them are different now.
-  func documentChanged(moves: Bool)
+  func documentChanged(_ changes: PageChanges, moves: Bool)
   /// Another tool, selection or blank.
   func handChanged()
   /// The text being typed was changed by something else than typing.

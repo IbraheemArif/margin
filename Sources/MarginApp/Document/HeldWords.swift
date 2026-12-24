@@ -7,13 +7,17 @@ import MarginUI
 
 extension DocumentModel {
   /// What some covered words are: *Passport*, *Date of birth*. Nil if nobody knows what they say.
-  func name(of blackout: Blackout, on id: Page.ID) -> String? {
-    guard let text = text(under: blackout, on: id) else { return nil }
-    if isBirthday(text, at: blackout.area, on: id) { return Words.current.details.birthDate }
-    let name = heldName(of: text)
-    guard let kind = blackout.kind else { return name }
+  func name(of blackout: Blackout, _ mark: Mark.ID, on page: Page) -> String? {
+    guard let text = text(under: blackout, on: page.id) else { return nil }
+    // What was found as something else is no date, and there can be thousands of them.
+    if blackout.kind == nil || blackout.kind == .date, isBirthday(text, blackout, mark, on: page) {
+      return Words.current.details.birthDate
+    }
     // What is printed before a number, such as *Passport*, says more than that it is one.
-    return kind == .number && text.hasPrefix(name) ? name : Words.current.hiding.kind(kind)
+    guard let kind = blackout.kind, kind != .number || !text.hasPrefix(heldName(of: text)) else {
+      return heldName(of: text)
+    }
+    return Words.current.hiding.kind(kind)
   }
 
   /// What a black area covers, printed or typed, for showing it in the margin.
@@ -23,23 +27,27 @@ extension DocumentModel {
   }
 
   /// Pages that stay here. Nobody who blacked something out on one meant it to be read on the others.
-  var heldPages: [Page] {
-    packet.heldBack.compactMap { if case .page(let page, _) = $0.kind { page } else { nil } }
-  }
+  var heldPages: [Page] { packet.heldPages }
 
-  /// A date, if the words with it say *born* or *birth*.
-  private func isBirthday(_ text: String, at area: CGRect, on id: Page.ID) -> Bool {
+  /// A date, if the words with it say *born* or *birth*. Nobody reads a page only for this: it is asked again as soon as
+  /// a page near the window was read, and until then it is what it was before.
+  private func isBirthday(_ text: String, _ blackout: Blackout, _ mark: Mark.ID, on page: Page) -> Bool {
     guard text.contains(where: \.isNumber) else { return false }
     if !Self.saysBirth(text) {
-      guard let page = page(id) else { return false }
-      texts.read(page)
-      guard texts.words(on: page).beside(area).contains(where: { Self.saysBirth($0.text) }) else {
+      guard texts.text(on: page) != nil else {
+        return known[page.id]?.held?.facts.contains {
+          $0.target == .held(mark) && $0.title == Words.current.details.birthDate && $0.detail == text
+            && $0.beside == .area(blackout.area, page: page.id)
+        } ?? false
+      }
+      guard texts.words(on: page).beside(blackout.area).contains(where: { Self.saysBirth($0.text) }) else {
         return false
       }
     }
-    let finder = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
-    return finder?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+    return Self.dates?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
   }
+
+  private static let dates = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue)
 
   private static func saysBirth(_ text: String) -> Bool {
     let text = text.lowercased()
@@ -77,8 +85,12 @@ extension String {
   /// Without the comma or the full stop of the sentence it stood in. Only for showing it: what is
   /// covered is covered with its comma.
   var withoutLoosePunctuation: String {
-    let loose = CharacterSet(charactersIn: ",.;:!?…\"'“”‘’«»").union(.whitespacesAndNewlines)
-    var text = trimmingCharacters(in: loose)
+    let loose = Self.loose
+    var text = self
+    // Nearly always there is none, and thousands of black areas are asked for it at once.
+    if unicodeScalars.first.map(loose.contains) == true || unicodeScalars.last.map(loose.contains) == true {
+      text = trimmingCharacters(in: loose)
+    }
     // A bracket stays with its other half, as in *(555) 0104*.
     for (open, close) in [("(", ")"), ("[", "]")] as [(Character, Character)] {
       if text.first == open,
@@ -92,6 +104,10 @@ extension String {
     }
     return text.isEmpty ? self : text.trimmingCharacters(in: loose)
   }
+}
+
+extension String {
+  private static let loose = CharacterSet(charactersIn: ",.;:!?…\"'“”‘’«»").union(.whitespacesAndNewlines)
 }
 
 extension FoundPlace {

@@ -1,11 +1,11 @@
 import AppKit
 import DeskKit
 import Foundation
-import MarginCore
 import MarginUI
 import Testing
 
 @testable import MarginApp
+@testable import MarginCore
 
 // Quick guards against what the stress tests found once. The stress tests themselves only run when
 // asked: see `Stress`.
@@ -80,6 +80,175 @@ extension WindowTests {
 }
 
 extension WindowTests {
+  /// A book in which nobody is still looking for blanks.
+  private static func openBook(_ desk: Desk, pages: Int = 5_000) throws -> [Page.ID] {
+    try #require(desk.hand.open(desk.files.add(StrangeFiles.rawPages(pages).data, named: "Book.pdf")))
+    #expect(desk.hand.wait(60) { desk.model.lookedThrough.isEmpty })
+    return desk.pages.map(\.id)
+  }
+
+  /// How many pages were looked at for something that was done, in the core and for the margin and the toolbar.
+  private static func looks(_ desk: Desk, during work: () throws -> Void) rethrows -> (core: Int, known: Int) {
+    let before = (desk.model.packet.looks, desk.model.known.looks)
+    try work()
+    return (desk.model.packet.looks - before.0, desk.model.known.looks - before.1)
+  }
+
+  // These count pages and not milliseconds, so that they mean the same on any Mac.
+
+  @Test("Moving a box and typing in five thousand pages look at the page in hand, and scrolling looks at none")
+  func onlyThePageInHand() async throws {
+    try await Desk.work(.nothing) { desk in
+      let pages = try Self.openBook(desk)
+      let last = pages.count - 1
+      desk.desk.reveal(pages[last], nil, isGentle: false)
+      desk.hand.waitUntilSharp()
+      let adding = Self.looks(desk) {
+        desk.model.add(.box(CGRect(x: 100, y: 300, width: 200, height: 120)), to: pages[last])
+      }
+      #expect(adding == (1, 1), "\(adding)")
+      let moving = Self.looks(desk) {
+        desk.hand.mouse(.leftMouseDown, desk.hand.onPage(last, 100, 450))
+        for step in 1...20 { desk.hand.mouse(.leftMouseDragged, desk.hand.onPage(last, 100 + Double(step) * 3, 450)) }
+        desk.hand.mouse(.leftMouseUp, desk.hand.onPage(last, 160, 450))
+      }
+      #expect(desk.marks(last)[0].frame.minX == 160 && moving.core <= 22 && moving.known <= 22, "\(moving)")
+      let typing = Self.looks(desk) {
+        desk.model.beginText(at: CGPoint(x: 100, y: 600), on: desk.pages[last])
+        desk.hand.type("The rent is due")
+        desk.model.endTyping()
+      }
+      #expect(desk.marks(last).count == 2 && typing.core <= 16 && typing.known <= 17, "\(typing)")
+      let back = Self.looks(desk) {
+        while desk.model.packet.canUndo { desk.model.undo() }
+      }
+      #expect(back.core <= 8 && back.known <= 8, "\(back)")
+      let scrolling = Self.looks(desk) {
+        for _ in 0..<60 { desk.hand.scroll(-900) }
+        desk.hand.settle(0.3)
+      }
+      #expect(scrolling.core == 0 && scrolling.known <= 12, "only those whose words were read: \(scrolling)")
+    }
+  }
+
+  @Test("Fifteen thousand places are blacked out in one step that looks at each page once, and undone in another")
+  func blackingOutEverything() async throws {
+    try await Desk.work(.nothing) { desk in
+      let pages = try Self.openBook(desk)
+      let (model, hand) = (desk.model, desk.hand)
+      var hiding = Hiding()
+      for (number, page) in pages.enumerated() {
+        for (index, kind) in [PrivateKind.name, .phone, .email].enumerated() {
+          let area = CGRect(x: 72 + CGFloat(index) * 110, y: 46, width: 90, height: 12)
+          hiding.found.append(
+            PrivatePlace(kind: kind, place: FoundPlace(page: page, areas: [area], text: "\(kind) \(number)")))
+        }
+      }
+      hiding.progress = nil
+      (model.hiding, model.hidingPages) = (hiding, Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) }))
+      let hidingAll = Self.looks(desk) {
+        model.hideWhatWasFound()
+        #expect(model.largeStep != nil && model.heldDetailCount == 0 && model.hiding != nil, "all or nothing")
+        #expect(hand.wait(60) { model.largeStep == nil })
+      }
+      #expect(model.heldDetailCount == 15_000 && model.hiding == nil && desk.pages.allSatisfy { $0.blackoutCount == 3 })
+      #expect(hidingAll.known <= 5_010 && desk.desk.margin.notes.count == 15_000, "\(hidingAll)")
+      let undoing = Self.looks(desk) {
+        model.undo()
+        #expect(hand.wait(60) { model.largeStep == nil })
+      }
+      #expect(model.heldDetailCount == 0 && !model.packet.canUndo && desk.pages.allSatisfy(\.marks.isEmpty))
+      #expect(undoing.core <= 5_000 && undoing.known <= 5_010, "\(undoing)")
+      model.redo()
+      #expect(hand.wait(60) { model.largeStep == nil } && model.heldDetailCount == 15_000)
+      // Whoever goes on at once has all of it first.
+      model.undo()
+      model.add(.box(CGRect(x: 100, y: 300, width: 200, height: 120)), to: pages[0])
+      #expect(model.heldDetailCount == 0 && desk.marks(0).count == 1 && !model.packet.canRedo)
+    }
+  }
+
+  @Test("A large step that is broken off is nowhere, and a copy that is asked for meanwhile has all of it")
+  func largeStepsAreWhole() async throws {
+    try await Desk.work(.nothing) { desk in
+      let pages = try Self.openBook(desk, pages: 200)
+      let model = desk.model
+      @MainActor func lookAtPlaces() {
+        let found = pages.flatMap { page in
+          (0..<4).map { row in
+            PrivatePlace(
+              kind: .phone,
+              place: FoundPlace(
+                page: page, areas: [CGRect(x: 72, y: 100 + row * 30, width: 90, height: 12)], text: "555-0104"))
+          }
+        }
+        model.hidingPages = Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) })
+        model.hiding = Hiding(found: found, progress: nil)
+      }
+      // Cancel comes before it is done.
+      lookAtPlaces()
+      model.hideWhatWasFound()
+      #expect(model.largeStep != nil)
+      model.endHiding()
+      desk.hand.wait(20) { model.largeStep == nil }
+      #expect(model.heldDetailCount == 0 && !model.packet.canUndo && model.message == nil)
+      // Pressed twice, it is there once.
+      lookAtPlaces()
+      model.hideWhatWasFound()
+      model.hideWhatWasFound()
+      #expect(model.heldDetailCount == 800 && model.largeStep == nil)
+      model.undo()
+      #expect(model.heldDetailCount == 800 && model.contentToKeep.state.glance.heldDetails == 800, "nothing half done")
+      desk.hand.wait(20) { model.largeStep == nil }
+      #expect(model.heldDetailCount == 0 && model.contentToKeep.state.glance.heldDetails == 0)
+      // Nobody who asked for black areas gets a copy without them.
+      lookAtPlaces()
+      model.hideWhatWasFound()
+      model.send(aim: .save, only: [pages[7]])
+      #expect(model.heldDetailCount == 800)
+      #expect(desk.hand.wait(60) { model.sheet != .lastLook(.working) })
+      #expect(model.checked?.pages.map(\.blackoutCount) == [4])
+      model.leaveSheet()
+    }
+  }
+}
+
+extension WindowTests {
+  @Test("What goes to the clipboard while a large step is worked out comes after all of it")
+  func largeStepsComeBeforeCopying() async throws {
+    try await Desk.work(.nothing) { desk in
+      let pages = try Self.openBook(desk, pages: 200)
+      let (model, hand) = (desk.model, desk.hand)
+      var note = Mark.text("Nora Ellis", at: CGPoint(x: 100, y: 300), on: desk.pages[0], size: 12)
+      note.remark = "Ask her"
+      model.add(note, to: pages[0])
+      let area = try #require(desk.marks(0).first?.frame)
+      let found = pages.flatMap { page in
+        (0..<4).map { row in
+          let areas = [area.offsetBy(dx: 0, dy: CGFloat(row) * 40)]
+          return PrivatePlace(kind: .name, place: FoundPlace(page: page, areas: areas, text: "Nora Ellis"))
+        }
+      }
+      for command in [
+        #selector(DocumentWindowController.copy(_:)), #selector(DocumentWindowController.copyAllMarks(_:)),
+      ] {
+        model.selectedMarks = [note.id]
+        hand.clipboard.clearContents()
+        model.hidingPages = Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) })
+        model.hiding = Hiding(found: found, progress: nil)
+        model.hideWhatWasFound()
+        #expect(model.largeStep != nil)
+        hand.controller.perform(command, with: nil)
+        #expect(model.largeStep == nil && model.heldDetailCount == 800)
+        let copied = (hand.clipboard.pasteboardItems ?? []).flatMap { item in item.types.compactMap(item.data(forType:))
+        }
+        #expect(!copied.contains { $0.range(of: Data("Nora".utf8)) != nil }, "\(command)")
+        model.undo()
+        #expect(hand.wait(20) { model.largeStep == nil } && model.heldDetailCount == 0)
+      }
+    }
+  }
+
   @Test("A copy with something blacked out that would have too many pages says so at once, before any page is read")
   func tooManyToBlackOutAtOnce() async throws {
     try await Desk.work(.nothing) { desk in
@@ -182,6 +351,32 @@ extension WindowTests {
       #expect(parts == parts.sorted() && counts == counts.sorted())
       #expect((counts.first ?? 0) > 0 && (counts.last ?? 0) <= 400)
       #expect(model.hiding?.soFar == nil && model.hiding?.found.count { $0.kind == .email } == 400)
+    }
+  }
+}
+
+extension WindowTests {
+  /// The views of documents in a window, also one that nobody can see yet.
+  private static func stages(in view: NSView?) -> Int {
+    (view?.subviews ?? []).reduce(view is DocumentStage ? 1 : 0) { $0 + stages(in: $1) }
+  }
+
+  @Test("Calling an opening off between laying it out and showing it leaves an empty window, and nothing behind")
+  func callingOffInTheLastMoment() async throws {
+    try await Desk.work(.nothing) { desk in
+      let (hand, controller) = (desk.hand, desk.hand.controller)
+      controller.open(desk.files.agreement)
+      let end = Date().addingTimeInterval(10)
+      while Self.stages(in: hand.window.contentView) == 0, Date() < end {
+        CFRunLoopRunInMode(.defaultMode, 0.001, true)
+      }
+      #expect(Self.stages(in: hand.window.contentView) == 1 && controller.model == nil && controller.state.isOpening)
+      controller.escapeEmpty()
+      hand.settle(0.3)
+      #expect(Self.stages(in: hand.window.contentView) == 0 && controller.model == nil && controller.stage == nil)
+      #expect(controller.state.phase == .empty)
+      #expect(hand.open(desk.files.agreement) && Self.stages(in: hand.window.contentView) == 1)
+      #expect(controller.state.phase == .document && hand.desk.isSharp)
     }
   }
 }

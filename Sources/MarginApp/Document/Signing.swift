@@ -47,18 +47,10 @@ extension DocumentModel {
   // MARK: Everywhere at once
 
   /// The lines that wait for a signature.
-  var linesToSign: [BlankPlace] {
-    allBlanks.filter { $0.blank.kind == .signature && waits($0.blank, at: $0.place) }.map(\.place)
-  }
+  var linesToSign: [BlankPlace] { offered(skipping: goingThrough?.decided ?? []).lines }
 
   /// The dates that belong to them: those on the same pages that ask for nothing but the date.
-  var datesToSign: [(place: BlankPlace, value: String)] {
-    let pages = Set(linesToSign.map(\.page))
-    return allBlanks.compactMap { place, blank in
-      guard pages.contains(place.page), blank.date?.isPlain == true, isEmpty(blank, at: place) else { return nil }
-      return suggestion(for: blank, at: place).map { (place, $0) }
-    }
-  }
+  var datesToSign: [(place: BlankPlace, value: String)] { offered(skipping: goingThrough?.decided ?? []).dates }
 
   /// Signs every line and writes today's date beside them, in one step for undo. Some of the lines may be somebody
   /// else's, so it says to look.
@@ -99,16 +91,18 @@ extension DocumentModel {
 
   /// The signature that stands on a line.
   func signature(on place: BlankPlace) -> Mark? {
-    page(place.page).flatMap { page in
-      page.marks.first { line(under: $0, on: page)?.id == place.blank }
-    }
+    page(place.page).flatMap { signature(on: place.blank, of: $0, among: blanks(on: $0)) }
+  }
+
+  func signature(on line: FormBlank.ID, of page: Page, among blanks: [FormBlank]) -> Mark? {
+    page.marks.first { self.line(under: $0, on: page, among: blanks)?.id == line }
   }
 
   /// The line that a signature was put on. Lines can be closer together than a name is high, so it is
   /// the one that it stands nearest to.
-  private func line(under mark: Mark, on page: Page) -> FormBlank? {
+  private func line(under mark: Mark, on page: Page, among blanks: [FormBlank]) -> FormBlank? {
     guard case .signature(let name) = mark.kind else { return nil }
-    return blanks(on: page.id).filter {
+    return blanks.filter {
       $0.kind == .signature && name.frame.intersects($0.area.insetBy(dx: -4, dy: -12))
     }.min {
       name.distance(toFootOf: $0.area, lying: page.turn)

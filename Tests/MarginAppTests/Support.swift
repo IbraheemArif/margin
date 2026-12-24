@@ -175,3 +175,9 @@ extension CopyName {
   /// For a document with nothing blacked out in it.
   static func plain(_ text: String) -> CopyName { Hidden(in: Packet(everyPage: [], sources: [])).name(text) }
 }
+
+extension DocumentModel {
+  /// The notes about what somebody else wrote, and those about pages that lie crooked.
+  var commentFacts: [NoteFact] { noteFacts.filter { if case .comment = $0.target { true } else { false } } }
+  var crookedFacts: [NoteFact] { noteFacts.filter { if case .crooked = $0.target { true } else { false } } }
+}

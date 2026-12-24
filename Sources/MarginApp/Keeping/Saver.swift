@@ -225,12 +225,15 @@ public final class Saver {
       if !attached.isEmpty, let there = try await work?.attachments() {
         attached = attached.filter { there.contains($0.value) }
       }
-      while let next = content()?.added.first(where: { attached[$0.digest] == nil }) {
+      var collected = content()
+      while let next = collected?.added.first(where: { attached[$0.digest] == nil }) {
         let id = try await work?.attach(next.contents, named: next.name)
         guard stay == self.stay else { return }
         attached[next.digest] = id
+        // Something may have been done meanwhile.
+        collected = content()
       }
-      guard let work, var content = content() else {
+      guard let work, var content = collected else {
         // Whoever worked on it is gone, without closing it.
         if stay == self.stay { isEnded = true }
         return

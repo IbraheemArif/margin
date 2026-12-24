@@ -11,7 +11,7 @@ extension DocumentModel {
   public var chosenPages: [Page.ID] {
     let open = gridIsOpen ? gridHand.page ?? currentPage : currentPage
     let chosen = selectedPages.isEmpty ? Set([open].compactMap { $0 }) : selectedPages
-    return packet.pages.map(\.id).filter(chosen.contains)
+    return chosen.compactMap { id in packet.index(of: id).map { ($0, id) } }.sorted { $0.0 < $1.0 }.map(\.1)
   }
 
   public func select(pages: Set<Page.ID>) {
@@ -68,12 +68,23 @@ extension DocumentModel {
   var lastHeldBack: HeldItem.ID? { heldInOrder.last }
 
   /// Follows what is held back, whichever way it came about.
-  func followHeldBack() {
-    let held = packet.heldBack.map(\.id)
-    guard held != heldBefore else { return }
-    let (now, before) = (Set(held), Set(heldBefore))
-    heldBefore = held
-    heldInOrder = heldInOrder.filter(now.contains) + held.filter { !before.contains($0) }
+  func followHeldBack(_ changed: Set<Page.ID>) {
+    var (before, now): ([HeldItem.ID], [(place: Int, held: [HeldItem.ID])]) = ([], [])
+    for page in changed {
+      let (old, new) = (heldBefore[page] ?? [], packet.heldBack(on: page))
+      guard old != new else { continue }
+      heldBefore[page] = new.isEmpty ? nil : new
+      before += old
+      if !new.isEmpty { now.append((packet.place(of: page) ?? 0, new)) }
+    }
+    // Of several at once the last one is the one furthest down.
+    var held = now.sorted { $0.place < $1.place }.flatMap(\.held)
+    if !before.isEmpty {
+      let (old, new) = (Set(before), Set(held))
+      heldInOrder.removeAll { old.contains($0) && !new.contains($0) }
+      held.removeAll(where: old.contains)
+    }
+    heldInOrder += held
   }
 
   /// Adds PDFs and photos so that the first page of them becomes number `index`. All of them are one

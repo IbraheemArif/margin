@@ -48,7 +48,9 @@ extension DocumentModel {
 
   /// No copy may be saved over the other version either, also after this document was closed and opened again.
   private func protect(_ files: [Original]) {
-    for file in files { packet.protect(file) }
+    adjust { packet in
+      for file in files { packet.protect(file) }
+    }
     if saver.document != nil { saver.changed() }
   }
 
@@ -61,8 +63,11 @@ extension DocumentModel {
   }
 
   /// On a page that was turned, cropped or straightened since, they would lie beside what they are about.
-  func followComparing() {
-    let isOutdated = packet.pages.contains { page in comparedLooks[page.id].map { $0 != page.look } ?? false }
+  func followComparing(_ changed: Set<Page.ID>) {
+    guard !comparedLooks.isEmpty else { return }
+    let isOutdated = changed.contains { id in
+      if let look = comparedLooks[id], let page = page(id) { page.look != look } else { false }
+    }
     guard isOutdated else { return }
     comparedLooks = [:]
     endComparing()
@@ -70,7 +75,14 @@ extension DocumentModel {
 
   private static let comparison = "comparison"
 
-  var differenceFacts: [NoteFact] {
+  var differenceNotes: [PageNotes] {
+    differenceFacts.enumerated().compactMap { number, fact in
+      guard case .comment(let page, _, _) = fact.target else { return nil }
+      return same(PageNotes([fact], on: page), .difference(number))
+    }
+  }
+
+  private var differenceFacts: [NoteFact] {
     let words = Words.current.comparing
     var last: (page: Page.ID, area: CGRect)?
     return differences.enumerated().compactMap { number, change in
