@@ -2,6 +2,12 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+**Smaller things**
+
+- Every thing has one name now, in the window, in the menus and in the help. *Go through 5 blanks* says what it counts, *This page is crooked* says it as anybody would, and documents and folders stand in quotation marks. What can't be undone, such as *Forget*, has a button that looks different from the one for going on, and the words on a button that can't be pressed yet can be read.
+
 ## [0.9.4] - 2026-12-25
 
 **A disk that doesn't answer holds up nothing else**

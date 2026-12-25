@@ -57,7 +57,7 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 | Forms | |
 | :-- | :-- |
 | **Fill in** | Finds the blanks printed on the page, also where the PDF has no fields. One letter per square. |
-| **Go through** | Shows your saved details in each blank they fit. Return uses them, Delete leaves it empty. |
+| **Go through** | Shows your details in each blank they fit. Return uses them, Delete leaves it empty. |
 | **Sign and date** | Draw your name once. After that, one click puts it on a line. |
 
 | Before anything leaves | |

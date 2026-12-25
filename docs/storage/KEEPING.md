@@ -14,7 +14,7 @@ Each document that has anything to keep has a `Saver`, and only that writes it. 
 - **A record that gets lost** while its document is open, or is exchanged for an older one, is written again from the window, which has the last state. Every window does so when the store reports something of the kind, because the report doesn't say which document it was.
 - **Agreeing to lose something** is the only way to let go of work that isn't safe. Then another window can open the document at once, as it was saved last.
 
-The bar only repeats what the saver of that document knows. *Saved* is said of work that lies in the store, and *Not saved on this Mac* of work that is only in memory.
+The bar only repeats what the saver of that document knows. *Saved* is said of work that lies in the store, and *Only until you quit* of work that is only in memory.
 
 ## Which PDF is this?
 
@@ -37,7 +37,7 @@ What is left out of every question:
 - A document that was only looked at. Someone who read a PDF is never asked about their work on it. What can't be read counts as work, because it would otherwise vanish in silence.
 - Work that a newer one in the same place was begun with, because that has everything from it.
 
-A question that someone closes, or works past, isn't answered. Its works are noted in the state (`unanswered`), and the next time it is asked again beside what was done since. *Start fresh* and forgetting are answers, and so is *Carry on* once the work is there: if the app ends before that, it is asked again.
+A question that someone closes, or works past, isn't answered. Its works are noted in the state (`unanswered`), and the next time it is asked again beside what was done since. *Start fresh* and forgetting are answers, and so is *Continue* once the work is there: if the app ends before that, it is asked again.
 
 Starting fresh begins another work on the same file, as if there were none, and only once something is done. `WorkKeeping.earlier` finds the others, and going back to one is like carrying on: what is open is saved and closed first, and deleted only if nothing was done in it.
 
