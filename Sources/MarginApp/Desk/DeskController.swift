@@ -55,6 +55,8 @@ public final class DeskController: NSObject, DeskShowing {
   /// While what is seen still comes to where the desk is laid out.
   var flight: Flight?
   let flightBeat = FrameBeat()
+  /// The paper has begun to come from elsewhere. What lies beside it comes from this far at its left, in this time.
+  var onFlight: (_ margin: CGFloat, _ middle: CGFloat, _ seconds: Double) -> Void = { _, _, _ in }
   /// The same by laying the desk out for each picture, while both ways are measured.
   var layoutFlight: LayoutFlight?
   /// The margin isn't level with anything while the paper is seen from close by.
@@ -582,19 +584,18 @@ public final class DeskController: NSObject, DeskShowing {
     showLens()
   }
 
-  /// Says where the paper is to what lies over it. While the paper is still on its way, that is where it is seen.
+  /// Says where the paper is to what lies over it. While the paper is still on its way, the notes of the margin are
+  /// scrolled to where it is seen.
   func updatePlace() {
-    let behind = behind
-    // The number in the bar runs along in whole percent, and is exact once the paper is there.
-    let zoom = flight == nil ? Double(layout.zoom) : (Double(layout.zoom * (1 + behind.scale)) * 100).rounded() / 100
-    if place.zoom != zoom { place.zoom = zoom }
+    if place.zoom != Double(layout.zoom) { place.zoom = Double(layout.zoom) }
+    // The notes of the margin go along with the paper as it is seen.
     let scroll = origin.y - layout.paperTop + behind.scroll
     if place.scroll != scroll { place.scroll = scroll }
     if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
     if place.marginStands != layout.marginStands { place.marginStands = layout.marginStands }
     if place.aside != layout.aside { place.aside = layout.aside }
-    let left = marginLeft(in: layout, scrolled: origin.x) + behind.marginLeft
-    let middle = layout.paperMiddle(scrolled: origin.x) + behind.paperMiddle
+    let left = marginLeft(in: layout, scrolled: origin.x)
+    let middle = layout.paperMiddle(scrolled: origin.x)
     if place.marginLeft != left || place.paperMiddle != middle {
       place.marginLeft = left
       place.paperMiddle = middle

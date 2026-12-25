@@ -9,18 +9,12 @@ struct Behind: Equatable {
   var scale: CGFloat = 0
   /// Where the top left of the desk is seen, on the desk as it is laid out.
   var shift = CGVector.zero
-  /// The same for what lies over the desk and isn't moved with it: how far the notes of the margin are scrolled, where
-  /// the margin begins, and the middle of the paper.
+  /// The same for the notes of the margin, which lie over the desk and aren't moved with it: how far they are scrolled.
   var scroll: CGFloat = 0
-  var marginLeft: CGFloat = 0
-  var paperMiddle: CGFloat = 0
 
   fileprivate var numbers: [CGFloat] {
-    get { [scale, shift.dx, shift.dy, scroll, marginLeft, paperMiddle] }
-    set {
-      (scale, shift, scroll) = (newValue[0], CGVector(dx: newValue[1], dy: newValue[2]), newValue[3])
-      (marginLeft, paperMiddle) = (newValue[4], newValue[5])
-    }
+    get { [scale, shift.dx, shift.dy, scroll] }
+    set { (scale, shift, scroll) = (newValue[0], CGVector(dx: newValue[1], dy: newValue[2]), newValue[3]) }
   }
 
   /// Nobody could see that it isn't there yet.
@@ -199,9 +193,13 @@ extension DeskController {
       a.onDesk(CGPoint(x: 0, y: height)).y - old.paperTop, b.onDesk(CGPoint(x: 0, y: height)).y - next.paperTop
     )
     from.scroll = before.y - old.paperTop + was.scroll + levels.1 - levels.0 - (end.y - next.paperTop)
-    from.marginLeft = marginLeft(in: old, scrolled: before.x) + was.marginLeft - marginLeft(in: next, scrolled: end.x)
-    from.paperMiddle = old.paperMiddle(scrolled: before.x) + was.paperMiddle - next.paperMiddle(scrolled: end.x)
-    (first.scroll, first.marginLeft, first.paperMiddle) = (pace.scroll, pace.marginLeft, pace.paperMiddle)
+    first.scroll = pace.scroll
+    // The margin and the messages are views beside the paper. They come from where they were as well, moved by the
+    // window server like the paper, so that they never wait for the app.
+    let beside = (
+      margin: marginLeft(in: old, scrolled: before.x) - marginLeft(in: next, scrolled: end.x),
+      middle: old.paperMiddle(scrolled: before.x) - next.paperMiddle(scrolled: end.x)
+    )
 
     endFlight()
     guard !from.isNothing || !first.isNothing else {
@@ -226,8 +224,7 @@ extension DeskController {
     if abs(away.dx) > room.width * Self.farthest || abs(away.dy) > room.height * Self.farthest {
       let length = max(hypot(away.dx, away.dy), 1)
       let short = CGVector(dx: away.dx / length * Self.shortWay, dy: away.dy / length * Self.shortWay)
-      // The margin is as far from its place as it was: it may stand where it lay before.
-      (from.scale, from.shift, from.scroll, first, isFar) = (0, short, -short.dy, Behind(), true)
+      (from, first, isFar) = (Behind(shift: short, scroll: -short.dy), Behind(), true)
     }
     let larger0 = 1 + from.scale
     let reach = CGRect(
@@ -246,6 +243,7 @@ extension DeskController {
       flight = Flight(from: from, pace: first, start: CACurrentMediaTime(), reach: reach, settles: seen != nil)
     }
     showFlight(fadesIn: isFar)
+    onFlight(beside.margin, beside.middle, Flight.seconds)
     flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
   }
 
@@ -345,5 +343,12 @@ extension DeskController {
     glide(
       to: next, at: CGPoint(x: there.x - middle.x, y: there.y - middle.y), around: sheet.id, level: onPage.y,
       seen: (seen, Behind()))
+  }
+}
+
+extension Behind {
+  fileprivate init(shift: CGVector, scroll: CGFloat) {
+    self.init()
+    (self.shift, self.scroll) = (shift, scroll)
   }
 }

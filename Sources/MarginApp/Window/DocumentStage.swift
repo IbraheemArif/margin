@@ -61,6 +61,12 @@ final class DocumentStage: NSView {
         self.margin.animator().alphaValue = isClose && !self.desk.place.marginStands ? 0 : 1
       }
     }
+    // While the paper comes close, the margin and the messages have their new places at once and are seen coming.
+    desk.onFlight = { [weak self] margin, middle, seconds in
+      guard let self else { return }
+      self.margin.layer.map { Glide.slide($0, from: margin, seconds: seconds) }
+      self.messages.layer.map { Glide.slide($0, from: middle, seconds: seconds) }
+    }
     // What opens the margin may come while a button is held on the paper, which must not go aside then.
     desk.onLetGo = { [weak self] in self?.needsLayout = true }
     desk.onLeave = { [weak self] backwards in

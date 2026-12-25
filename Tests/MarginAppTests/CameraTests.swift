@@ -316,31 +316,29 @@ extension WindowTests {
   func marginOnTheWay() async throws {
     try await dense { hand in
       let desk = hand.desk
+      let margin = try #require(desk.scrollView.subviews.first { $0 is OverlayHost<MarginPart> })
+      /// Where the margin is seen at this moment, which the window server moves.
+      @MainActor func seen() -> CGFloat { margin.layer?.presentation()?.frame.minX ?? margin.frame.minX }
       #expect(!desk.place.marginStands)
-      var left = desk.place.marginLeft
-      var most: CGFloat = 0
-      @MainActor func watch() {
-        most = max(most, abs(desk.place.marginLeft - left))
-        left = desk.place.marginLeft
+      let lying = margin.frame.minX
+      for (key, stands) in [(Hand.Key.enter, true), (.escape, false)] {
+        let before = seen()
+        hand.press(key, rest: 0)
+        #expect(desk.place.marginStands == stands && desk.isMoving, "it has its form from the first moment")
+        let goal = margin.frame.minX
+        #expect(abs(goal - before) > 20, "it has another place: \(before) \(goal)")
+        var last = seen()
+        #expect(abs(last - before) < 6, "and is seen where it was: \(before) \(last)")
+        while desk.isMoving {
+          hand.settle(0.008)
+          #expect(desk.place.marginStands == stands)
+          let now = seen()
+          #expect((now - last) * (goal - before) >= -0.5, "it never goes back: \(last) \(now)")
+          last = now
+        }
+        #expect(hand.wait { abs(seen() - goal) < 0.5 })
       }
-      hand.press(.enter)
-      #expect(desk.place.marginStands && desk.isMoving)
-      watch()
-      while desk.isMoving {
-        hand.settle(0.008)
-        #expect(desk.place.marginStands)
-        watch()
-      }
-      #expect(desk.place.marginLeft == desk.scrollView.bounds.width - desk.place.marginWidth)
-      hand.press(.escape)
-      #expect(!desk.place.marginStands && desk.isMoving)
-      watch()
-      while desk.isMoving {
-        hand.settle(0.008)
-        #expect(!desk.place.marginStands)
-        watch()
-      }
-      #expect(most < 60, "it went \(most) points between two looks")
+      #expect(margin.frame.minX == lying)
     }
   }
 
