@@ -38,10 +38,13 @@ extension DocumentModel {
     }
   }
 
-  /// Further than this from its blank, in points of the page, the same words are another label.
-  private static let nearest: CGFloat = 90
+  /// A label stands beside its blank in the same row, as far away as the column of labels is from that of the blanks, or
+  /// right over or under it.
+  private static let beside: CGFloat = 240
+  private static let overOrUnder: CGFloat = 30
 
-  /// Where the name of a blank is printed: the nearest place where its words stand one after another in a line.
+  /// Where the name of a blank is printed: the nearest place where its words stand one after another in a line, and
+  /// nothing else stands right before or after them.
   private static func label(
     _ name: String, near blank: CGRect, among words: [PrintedWord]
   ) -> (area: CGRect, print: CGFloat)? {
@@ -49,12 +52,22 @@ extension DocumentModel {
     guard let first = asked.first, words.count >= asked.count else { return nil }
     var best: (area: CGRect, print: CGFloat, away: CGFloat)?
     for start in 0...(words.count - asked.count) where words[start].said == first {
-      let run = words[start..<start + asked.count]
+      let end = start + asked.count
+      let run = words[start..<end]
       guard zip(run, asked).allSatisfy({ $0.said == $1 && $0.line == words[start].line }) else { continue }
+      // *Postcode* isn't the end of *City and postcode*.
+      func goesOn(_ before: Int, _ after: Int) -> Bool {
+        guard words.indices.contains(before), words.indices.contains(after), words[before].line == words[after].line
+        else { return false }
+        return words[after].area.minX - words[before].area.maxX < words[after].area.height
+      }
+      if goesOn(start - 1, start) || goesOn(end - 1, end) { continue }
       let area = run.dropFirst().reduce(words[start].area) { $0.union($1.area) }
-      let away = hypot(
-        max(area.minX - blank.maxX, blank.minX - area.maxX, 0), max(area.minY - blank.maxY, blank.minY - area.maxY, 0))
-      if away <= nearest, away < best?.away ?? .infinity { best = (area, words[start].print, away) }
+      let across = max(area.minX - blank.maxX, blank.minX - area.maxX, 0)
+      let down = max(area.minY - blank.maxY, blank.minY - area.maxY, 0)
+      guard down < 1 ? across <= beside : across < 1 && down <= overOrUnder else { continue }
+      let away = across + down * 4
+      if away < best?.away ?? .infinity { best = (area, words[start].print, away) }
     }
     return best.map { ($0.area, $0.print) }
   }
