@@ -95,12 +95,15 @@ public struct MarginNote: Identifiable, Equatable {
   public var anchor: CGFloat
   /// Where that is, in words: *page 2*. It is said when the note is out of view.
   public var place: String?
+  /// From the top to the foot of its page, measured as `anchor` is, if it stays in view for as long as that page does. It
+  /// is about all of the page then, and not about a place on it.
+  public var stays: ClosedRange<CGFloat>?
   /// Other things that were saved and would fit as well.
   public var others: [String]
 
   public init(
     id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
-    others: [String] = []
+    stays: ClosedRange<CGFloat>? = nil, others: [String] = []
   ) {
     self.id = id
     self.kind = kind
@@ -108,6 +111,7 @@ public struct MarginNote: Identifiable, Equatable {
     self.detail = detail
     self.anchor = anchor
     self.place = place
+    self.stays = stays
     self.others = others
   }
 
@@ -188,6 +192,8 @@ final class NoteMeasure {
   /// The notes in their places, by their numbers among all notes.
   struct Placed {
     var places: [NoteLayout.Place<Int>] = []
+    /// Those that stay in view with their page. They aren't among `places`.
+    var staying: [NoteLayout.Staying<Int>] = []
     var ids: [MarginNote.ID] = []
     /// The first one that waits for the person.
     var waiting: MarginNote.ID?
@@ -207,8 +213,12 @@ final class NoteMeasure {
       NoteLayout.Item(
         id: index, anchor: note.anchor, height: height(of: note, isActive: index == number, scale: scale, width: width))
     }
+    var places = NoteLayout.places(for: items, active: number, top: highest)
+    // They have a place among the others, so none of these moves when one of them is taken along.
+    let staying = places.compactMap { place in notes[place.id].stays.map { (place, $0) } }
+    if !staying.isEmpty { places.removeAll { notes[$0.id].stays != nil } }
     let placed = Placed(
-      places: NoteLayout.places(for: items, active: number, top: highest), ids: notes.map(\.id),
+      places: places, staying: NoteLayout.staying(staying, under: highest), ids: notes.map(\.id),
       waiting: notes.first(where: \.waits)?.id, active: number)
     kept = (now, placed)
     return placed

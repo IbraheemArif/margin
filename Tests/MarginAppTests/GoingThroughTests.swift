@@ -132,11 +132,17 @@ extension WindowTests {
   }
 
   @Test(
-    "The whole note of each blank lies under the head of the margin, however high the window is",
-    arguments: [600, 720, 900])
-  func allOfTheNoteIsSeen(height: CGFloat) async throws {
+    "The whole note of each blank lies under the head of the margin, however high the window is, and under that of a crooked page",
+    arguments: [600, 720, 900], [false, true])
+  func allOfTheNoteIsSeen(height: CGFloat, isCrooked: Bool) async throws {
     try await given(GivenForm.long(3), size: CGSize(width: 1_280, height: height)) { hand in
       let model = hand.model
+      if isCrooked {
+        for page in model.packet.pages { model.texts.read(page) }
+        try #require(hand.wait(30) { model.packet.pages.allSatisfy(model.texts.isRead) })
+        for page in model.packet.pages { model.crooked[page.id] = page.look }
+      }
+      let crooked = isCrooked ? 30 + Measure.noteSpacing : 0
       model.take(.fillIn)
       for index in 0..<30 {
         guard let place = model.activeBlank else {
@@ -147,7 +153,7 @@ extension WindowTests {
         let note = try self.noteUnderTheHead(NoteTarget.blank(place).id, hand)
         // Beside the very top of the document it lies a little lower than its blank instead.
         if hand.desk.place.scroll + hand.desk.place.paperTop > 0.5 {
-          #expect(note.top >= note.head - 1, "\(index): \(note)")
+          #expect(note.top >= note.head + crooked - 1, "\(index): \(note)")
         }
         #expect(note.top + note.height < hand.desk.viewport.height, "\(index): \(note)")
         hand.press(.enter)

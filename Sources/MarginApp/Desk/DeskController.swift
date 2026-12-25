@@ -355,7 +355,12 @@ public final class DeskController: NSObject, DeskShowing {
       MarginColumn.height(
         of: $0, isActive: $0.id == margin.active, width: self.place.marginWidth, textScale: margin.textScale)
     }
-    let head = MarginColumn.highest(under: margin.head, width: self.place.marginWidth, textScale: margin.textScale)
+    let highest = MarginColumn.highest(under: margin.head, width: self.place.marginWidth, textScale: margin.textScale)
+    let head =
+      highest
+      + MarginColumn.held(
+        among: margin.notes, at: place.midY - layout.paperTop, besides: note.id, under: highest,
+        width: self.place.marginWidth, textScale: margin.textScale)
     // Scrolled further than this, the note would go under the head.
     let furthest = place.midY - (height ?? 0) / 2 - layout.paperTop - head
     let top = min(place.minY - 110, furthest + 16)

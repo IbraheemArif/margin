@@ -455,6 +455,35 @@ struct AccessibilityTests {
     #expect(found.contains { $0.label == "Your signature, Further down, page 2" })
   }
 
+  @Test("A note that stays with its page is read in its turn, and is there while the page is scrolled")
+  func stayingNote() throws {
+    let notes = [
+      MarginNote(id: "a", kind: .comment("Above it"), title: "Ada", anchor: 160),
+      MarginNote(id: "b", kind: .offer("Straighten"), title: "Lies crooked", anchor: 260, stays: 210...1_100),
+      MarginNote(id: "c", kind: .comment("Under it"), title: "Ben", anchor: 330),
+      MarginNote(id: "d", kind: .comment("Further down"), title: "Cleo", anchor: 700),
+    ]
+    func labels(scrolled scroll: CGFloat) -> [String] {
+      elements(
+        of: MarginColumn(
+          head: MarginHead(title: "Page 1 of 3", detail: ""), notes: notes, scroll: scroll, onGo: { _ in },
+          onUse: { _ in }, onPutBack: { _ in }
+        ).frame(width: 312, height: 600)
+      ).map(\.words)
+    }
+    func order(_ names: [String], _ labels: [String]) -> [Int] {
+      names.compactMap { name in labels.firstIndex { $0.contains(name) } }
+    }
+    let atRest = labels(scrolled: 0)
+    let turns = order(["Page 1 of 3", "Above it", "Straighten", "Under it"], atRest)
+    #expect(turns.count == 4 && turns == turns.sorted(), "\(atRest)")
+    let further = labels(scrolled: 400)
+    #expect(further.contains("Straighten"), "\(further)")
+    let above = Words.current.margin.above(2)
+    #expect(
+      further.contains(above) && !further.contains(Words.current.margin.above(3)), "only the two comments: \(further)")
+  }
+
   @Test("The last look reads each line with its answer")
   func look() {
     let rows = [

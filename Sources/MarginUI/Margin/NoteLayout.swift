@@ -69,6 +69,67 @@ public enum NoteLayout {
     return places
   }
 
+  /// A note that stays in view for as long as its page does, like the heading of a list.
+  struct Staying<ID: Hashable & Sendable>: Equatable, Sendable {
+    /// Where it goes among the others.
+    var place: Place<ID>
+    /// The furthest down that its top is taken along.
+    var last: CGFloat
+  }
+
+  /// - Parameters:
+  ///   - notes: From the highest to the lowest, each with where its page goes from and to.
+  ///   - highest: The highest place a note may have before anybody scrolls, which is where these are held then.
+  static func staying<ID: Hashable & Sendable>(
+    _ notes: [(place: Place<ID>, page: ClosedRange<CGFloat>)], under highest: CGFloat,
+    spacing: CGFloat = Measure.noteSpacing
+  ) -> [Staying<ID>] {
+    var above = -CGFloat.infinity
+    return notes.map { place, page in
+      // The next one pushes it on, and never lies on it.
+      let last = max(place.top, end(of: page, height: place.height, under: highest) - place.height, above + spacing)
+      above = last + place.height
+      return Staying(place: place, last: last)
+    }
+  }
+
+  /// How far down a note is taken along with its page: to the foot of that. The head can be higher than what is left of a
+  /// small page, and then it goes on until the upper half of the page is out of view.
+  static func end(of page: ClosedRange<CGFloat>, height: CGFloat, under highest: CGFloat) -> CGFloat {
+    max(page.upperBound, (page.lowerBound + page.upperBound) / 2 + highest + height)
+  }
+
+  /// Where those that stay are now, and how many have gone under the head before them.
+  ///
+  /// - Parameters:
+  ///   - edge: The highest place a note may have now, from the top of the document.
+  ///   - bottom: Nobody asks for those that begin below that.
+  static func held<ID: Hashable & Sendable>(
+    _ notes: [Staying<ID>], under edge: CGFloat, to bottom: CGFloat, spacing: CGFloat = Measure.noteSpacing
+  ) -> Held<ID> {
+    // As in `first(of:where:)`: with every step of scrolling only those near the window are looked at.
+    let start = first(of: notes) { $0.last + $0.place.height > edge - underHead }
+    var held = Held<ID>(gone: start)
+    var above = start > 0 ? notes[start - 1].last + notes[start - 1].place.height : -CGFloat.infinity
+    for note in notes[start...] {
+      var place = note.place
+      place.top = max(place.top, min(edge, note.last), above + spacing)
+      if place.top > bottom { break }
+      above = place.bottom
+      if place != note.place { held.foot = place.bottom }
+      held.places.append(place)
+    }
+    return held
+  }
+
+  struct Held<ID: Hashable & Sendable>: Equatable, Sendable {
+    /// How many are further up.
+    var gone: Int
+    var places: [Place<ID>] = []
+    /// Where the lowest one ends that isn't in its own place. Other notes go under them there, as under the head.
+    var foot: CGFloat?
+  }
+
   /// How much of a note is seen where it goes under an edge, from 0 to 1. Words that are cut in half can't be read and only
   /// look like a mistake, so a note goes as a whole, within a few points. One that is higher than a few lines first goes
   /// under it line by line, or nobody could read its end.
@@ -100,7 +161,7 @@ public enum NoteLayout {
   }
 
   /// It is asked with every step of scrolling, and there can be thousands, so half of them are ruled out with each look.
-  private static func first<ID>(of places: [Place<ID>], where isPast: (Place<ID>) -> Bool) -> Int {
+  private static func first<Note>(of places: [Note], where isPast: (Note) -> Bool) -> Int {
     var (low, high) = (0, places.count)
     while low < high {
       let middle = (low + high) / 2

@@ -104,30 +104,31 @@ public struct MarginColumn: View {
       let highest = Self.highest(under: head, theme, width)
       let placed = measure.placed(notes, active: active, scale: theme.textScale, width: width, under: highest)
       let free = max(size.height, 1)
-      let hidden = hidden(placed.places, height: free)
+      let held = NoteLayout.held(placed.staying, under: scroll + highest, to: scroll + free + 400)
+      let hidden = hidden(placed, held, height: free)
+      // What is held under the head hides the others as the head does.
+      let edge = max(headHeight, (held.foot ?? scroll) - scroll)
+      let foot = hidden.above.count + hidden.below.count > 0 ? footHeight : 0
 
       ZStack(alignment: .topLeading) {
         Color.clear
           .contentShape(Rectangle())
           // Nothing lies there, so it is a place to write.
-          .onTapGesture(coordinateSpace: .local) { remarks.onGround(max($0.y, firstPlaceToWrite) + scroll) }
-          .accessibilityHidden(true)
-        visibleNotes(placed, highest, height: free)
-          .mask(alignment: .topLeading) {
-            NotesWindow(
-              head: headHeight, foot: hidden.above.isEmpty && hidden.below.isEmpty ? 0 : footHeight,
-              isSoft: !theme.reducesTransparency
-            )
-            .frame(width: width + Measure.arrowReach, height: free)
-            .offset(x: -Measure.arrowReach)
+          .onTapGesture(coordinateSpace: .local) {
+            remarks.onGround(max($0.y, firstPlaceToWrite(under: edge)) + scroll)
           }
+          .accessibilityHidden(true)
+        visibleNotes(placed, highest, under: edge, height: free)
+          .mask(alignment: .topLeading) { window(head: edge, foot: foot, height: free) }
+        heldNotes(held, placed, highest, height: free)
+          .mask(alignment: .topLeading) { window(head: headHeight, foot: foot, height: free) }
         // What it offers can be pressed down to where the first note may lie.
         HeadView(head: head, onOpen: onHead, onOffer: onOffer)
           .frame(height: headHeight + NotesWindow.softness)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
-          onAbove: { if let first = hidden.above.first { act(onGo, notes[first.id].id) } },
-          onBelow: { if let first = hidden.below.first { act(onGo, notes[first.id].id) } },
+          onAbove: { if let first = hidden.above.nearest { act(onGo, notes[first.id].id) } },
+          onBelow: { if let first = hidden.below.nearest { act(onGo, notes[first.id].id) } },
           onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }
         )
         .frame(height: footHeight)
@@ -161,7 +162,16 @@ public struct MarginColumn: View {
     var id: MarginNote.ID { note.id }
   }
 
-  private func visibleNotes(_ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat) -> some View {
+  private func window(head: CGFloat, foot: CGFloat, height: CGFloat) -> some View {
+    NotesWindow(head: head, foot: foot, isSoft: !theme.reducesTransparency)
+      .frame(width: width + Measure.arrowReach, height: height)
+      .offset(x: -Measure.arrowReach)
+  }
+
+  /// - Parameter edge: What they go under, from the top of this view.
+  private func visibleNotes(
+    _ placed: NoteMeasure.Placed, _ highest: CGFloat, under edge: CGFloat, height: CGFloat
+  ) -> some View {
     // A long form has hundreds of notes. Only those near the window are made, and the one in hand.
     let seen = NoteLayout.seen(placed.places, from: scroll - 400, to: scroll + height + 400)
     var near = placed.places[seen].map { NearNote(note: notes[$0.id], place: $0) }
@@ -173,21 +183,12 @@ public struct MarginColumn: View {
     }
     // The arrow leads to what is being filled in, or to what comes next.
     let next = active ?? placed.waiting
-    let edge = scroll + headHeight
+    let edge = scroll + edge
     return ZStack(alignment: .topLeading) {
       ForEach(near) { item in
         let (note, place) = (item.note, item.place)
         if note.isOwn {
-          RemarkRow(
-            note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
-            onWrite: { remarks.onWrite(note.id) }, onType: { remarks.onType($0) }, onDone: remarks.onDone,
-            onDelete: { act(remarks.onDelete, note.id) }, onHighlight: remarks.onHighlight, onEdit: remarks.onEdit,
-            onPoint: { onPoint($0 ? note.id : nil) }
-          )
-          .equatable()
-          .goesUnder(NoteLayout.share(of: place, under: edge))
-          .offset(y: place.top)
-          .transition(.opacity)
+          remark(note, place, under: edge, turn: turn(of: place, placed))
         } else {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
@@ -203,34 +204,108 @@ public struct MarginColumn: View {
           .equatable()
           .goesUnder(NoteLayout.share(of: place, under: edge))
           .offset(y: place.top)
+          .accessibilitySortPriority(turn(of: place, placed))
           .transition(theme.arrival(x: -18))
         }
       }
     }
-    .frame(width: width, height: height, alignment: .topLeading)
-    .animation(
-      theme.movement(.note), value: Arrangement(notes: placed.ids, active: active, highest: highest)
-    )
-    .offset(y: -scroll)
+    .modifier(goingAlong(placed, highest, height: height))
   }
 
-  private typealias Hidden = (
-    above: ReversedCollection<ArraySlice<NoteLayout.Place<Int>>>, below: ArraySlice<NoteLayout.Place<Int>>
-  )
+  /// Those that stay in view with their page. They lie over the others, which go under them.
+  private func heldNotes(
+    _ held: NoteLayout.Held<Int>, _ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat
+  ) -> some View {
+    ZStack(alignment: .topLeading) {
+      ForEach(held.places.map { NearNote(note: notes[$0.id], place: $0) }) { item in
+        remark(item.note, item.place, under: scroll + headHeight, turn: turn(of: item.place, placed))
+      }
+    }
+    .modifier(goingAlong(placed, highest, height: height))
+  }
 
-  private func hidden(_ places: [NoteLayout.Place<Int>], height: CGFloat) -> Hidden {
-    let top = scroll + headHeight
-    let bottom = scroll + height - 16
-    let first = NoteLayout.hidden(places, visible: top...max(top, bottom))
-    guard !first.below.isEmpty || !first.above.isEmpty else { return first }
+  private func remark(
+    _ note: MarginNote, _ place: NoteLayout.Place<Int>, under edge: CGFloat, turn: Double
+  ) -> some View {
+    RemarkRow(
+      note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
+      onWrite: { remarks.onWrite(note.id) }, onType: { remarks.onType($0) }, onDone: remarks.onDone,
+      onDelete: { act(remarks.onDelete, note.id) }, onHighlight: remarks.onHighlight, onEdit: remarks.onEdit,
+      onPoint: { onPoint($0 ? note.id : nil) }
+    )
+    .equatable()
+    .goesUnder(NoteLayout.share(of: place, under: edge))
+    .offset(y: place.top)
+    .accessibilitySortPriority(turn)
+    .transition(.opacity)
+  }
+
+  private func goingAlong(_ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat) -> GoingAlong {
+    GoingAlong(
+      size: CGSize(width: width, height: height), scroll: scroll,
+      arrangement: Arrangement(notes: placed.ids, active: active, highest: highest))
+  }
+
+  /// Follows the paper at once, and moves by spring when the notes are others.
+  private struct GoingAlong: ViewModifier {
+    let size: CGSize
+    let scroll: CGFloat
+    let arrangement: Arrangement
+    @Themed private var theme
+
+    func body(content: Content) -> some View {
+      content
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .animation(theme.movement(.note), value: arrangement)
+        .offset(y: -scroll)
+    }
+  }
+
+  /// VoiceOver reads from the head down to the foot, also where some of the notes lie over the others.
+  private func turn(of place: NoteLayout.Place<Int>, _ placed: NoteMeasure.Placed) -> Double {
+    placed.staying.isEmpty ? 0 : 0.5 - place.top / 100_000_000
+  }
+
+  /// How many are out of view on one side, and the one of them that is reached first.
+  private struct OutOfView {
+    var count = 0
+    var nearest: NoteLayout.Place<Int>?
+  }
+  private typealias Hidden = (above: OutOfView, below: OutOfView)
+
+  private func hidden(_ placed: NoteMeasure.Placed, _ held: NoteLayout.Held<Int>, height: CGFloat) -> Hidden {
+    let first = hidden(placed, held, to: scroll + height - 16)
+    guard first.below.count + first.above.count > 0 else { return first }
     // The foot covers some of the margin itself.
-    return NoteLayout.hidden(places, visible: top...max(top, scroll + height - footHeight * 0.75))
+    return hidden(placed, held, to: scroll + height - footHeight * 0.75)
+  }
+
+  private func hidden(_ placed: NoteMeasure.Placed, _ held: NoteLayout.Held<Int>, to bottom: CGFloat) -> Hidden {
+    let top = scroll + headHeight
+    let edge = max(top, held.foot ?? top)
+    let others = NoteLayout.hidden(placed.places, visible: edge...max(edge, bottom))
+    let staying = NoteLayout.hidden(held.places, visible: top...max(top, bottom))
+    let last = held.gone + held.places.count
+    let above = [
+      others.above.first, staying.above.first ?? (held.gone > 0 ? placed.staying[held.gone - 1].place : nil),
+    ]
+    let below = [
+      others.below.first, staying.below.first ?? (last < placed.staying.count ? placed.staying[last].place : nil),
+    ]
+    return (
+      OutOfView(
+        count: others.above.count + held.gone + staying.above.count,
+        nearest: above.compactMap { $0 }.max { $0.top < $1.top }),
+      OutOfView(
+        count: others.below.count + placed.staying.count - last + staying.below.count,
+        nearest: below.compactMap { $0 }.min { $0.top < $1.top })
+    )
   }
 
   /// A single note further down is worth naming. More are counted.
   private func next(_ hidden: Hidden) -> MarginNote? {
-    guard hidden.below.count == 1, hidden.above.isEmpty else { return nil }
-    return hidden.below.first.map { notes[$0.id] }
+    guard hidden.below.count == 1, hidden.above.count == 0 else { return nil }
+    return hidden.below.nearest.map { notes[$0.id] }
   }
 
   private var headHeight: CGFloat { HeadView.height(of: head, theme, width) }
@@ -244,6 +319,25 @@ public struct MarginColumn: View {
     highest(under: head, Theme(textScale: textScale * Theme.marginScale(width)), width)
   }
 
+  /// How much of the margin is taken under its head while somebody is at a place on the paper, by notes that stay in view
+  /// with their pages. Whoever brings the note of that place into view needs room under those as well.
+  ///
+  /// - Parameters:
+  ///   - anchor: Where that is, from the top of the first page.
+  ///   - id: Its own note.
+  public static func held(
+    among notes: [MarginNote], at anchor: CGFloat, besides id: MarginNote.ID, under highest: CGFloat,
+    width: CGFloat = Measure.margin, textScale: CGFloat = 1
+  ) -> CGFloat {
+    let (measure, scale) = (NoteMeasure(), Theme(textScale: textScale * Theme.marginScale(width)).textScale)
+    return notes.reduce(0) { room, note in
+      guard let page = note.stays, note.id != id, page.lowerBound <= anchor else { return room }
+      let height = measure.height(of: note, isActive: false, scale: scale, width: width)
+      return NoteLayout.end(of: page, height: height, under: highest) > anchor
+        ? room + height + Measure.noteSpacing : room
+    }
+  }
+
   private static func highest(under head: MarginHead, _ theme: Theme, _ width: CGFloat) -> CGFloat {
     (HeadView.height(of: head, theme, width) + NotesWindow.softness).rounded()
   }
@@ -251,9 +345,9 @@ public struct MarginColumn: View {
   private var footHeight: CGFloat { 48 + theme.line(34) }
 
   /// How high the middle of a new note can be, so that all of it has room under the head.
-  private var firstPlaceToWrite: CGFloat {
+  private func firstPlaceToWrite(under edge: CGFloat) -> CGFloat {
     let new = MarginNote(id: "", kind: .writing(quote: nil), title: "", anchor: 0)
-    return headHeight + NotesWindow.softness + measure.height(
+    return edge + NotesWindow.softness + measure.height(
       of: new, isActive: false, scale: theme.textScale, width: width) / 2
   }
 

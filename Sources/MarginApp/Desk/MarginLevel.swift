@@ -33,6 +33,7 @@ extension DeskController {
         if let (sheet, place) = sheet {
           note.anchor = sheet.onDesk(CGPoint(x: 0, y: fact.beside.area.midY)).y
           note.place = place
+          if case .crooked = fact.target { note.stay(on: sheet.frame, under: layout.paperTop) }
         }
         note.anchor -= layout.paperTop
         notes.append(note)
@@ -46,6 +47,17 @@ extension DeskController {
     let head = model.head
     if margin.head != head { margin.head = head }
   }
+}
+
+extension MarginNote {
+  /// It is about all of its page, so it is there for as long as that is looked at.
+  fileprivate mutating func stay(on page: CGRect, under paperTop: CGFloat) {
+    stays = (page.minY - paperTop)...(page.maxY - paperTop)
+    // From close by, the place that it stands beside can be further down than the window goes.
+    anchor = min(anchor, page.minY + Self.mostUnderTheTop)
+  }
+
+  private static let mostUnderTheTop: CGFloat = 60
 }
 
 extension NoteFact {

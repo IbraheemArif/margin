@@ -114,4 +114,41 @@ struct NoteLayoutTests {
       #expect(Set(hidden.map(\.id)) == Set([row, high].filter { share($0, edge) < 0.5 }.map(\.id)))
     }
   }
+
+  @Test(
+    "A note that stays with its page is under the head for as long as the upper half of that is in view, and never jumps",
+    arguments: [198.0, 446, 893, 6_336], [90.0, 170, 330])
+  func staysWithItsPage(page: CGFloat, head: CGFloat) {
+    let pages = (0..<40).map { number in
+      let top = CGFloat(number) * (page + 14)
+      return top...(top + page)
+    }
+    // Two of three lie crooked, so that some have the next one right behind them.
+    let crooked = pages.indices.filter { $0 % 3 != 1 }
+    let own = NoteLayout.places(
+      for: crooked.map { Item(id: "\($0)", anchor: pages[$0].lowerBound + min(page * 0.063, 60), height: 30) },
+      active: nil, top: head)
+    let staying = NoteLayout.staying(own.map { ($0, pages[Int($0.id)!]) }, under: head)
+    var before: [String: CGFloat] = [:]
+    for step in 0..<3_000 {
+      let scroll = CGFloat(step)
+      let held = NoteLayout.held(staying, under: scroll + head, to: scroll + 700)
+      #expect(gaps(held.places).allSatisfy { $0 >= Measure.noteSpacing }, "at \(scroll)")
+      var now: [String: CGFloat] = [:]
+      for place in held.places {
+        now[place.id] = place.top - scroll
+        // The paper goes by one point, so nothing goes by more than that, and never down again.
+        if let last = before[place.id] { #expect((-1...0).contains(now[place.id]! - last), "\(place.id) at \(scroll)") }
+      }
+      before = now
+      for number in crooked where pages[number].lowerBound < scroll && scroll < (pages[number].lowerBound + page / 2) {
+        #expect((now["\(number)"] ?? 0) >= head, "\(number) at \(scroll)")
+      }
+      // Whatever isn't among them is further up or further down, and is counted there.
+      let first = held.places.first.flatMap { place in staying.firstIndex { $0.place.id == place.id } }
+      #expect(first == nil || first == held.gone)
+      #expect(
+        held.places.allSatisfy { place in place == own.first { $0.id == place.id } || held.foot! >= place.bottom })
+    }
+  }
 }

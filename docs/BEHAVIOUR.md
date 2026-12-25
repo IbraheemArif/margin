@@ -193,7 +193,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 
 ## Scans
 
-- A scan that lies crooked has *Straighten* beside its top, once. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later, as long as nothing was put on the page. A page that couldn't be straightened is never called straight: the message names it and says why. Marks and black areas go with what they are on.
+- A scan that lies crooked has *Straighten* beside its top, once. The note stays under the head of the margin for as long as that page is there, like the heading of a list, and isn't counted at the foot meanwhile. Other notes stay in their places and go under it. If others do as well, the message offers them too. Undo brings everything back as one step, and *Use Original* does so later, as long as nothing was put on the page. A page that couldn't be straightened is never called straight: the message names it and says why. Marks and black areas go with what they are on.
 - Straightening cuts nothing off. If something would stick out at a corner, the page is made a little smaller.
 - The words of a scanned page can be selected, copied, highlighted and blacked out like any others. macOS reads them on this Mac, the page in view first, and they are forgotten when the document is closed.
 - A page with a line by the program that scanned it is a scan all the same. One that was already read by such a program isn't read again.
@@ -331,7 +331,7 @@ A form can ask for more than concerns one person. A press on the circle before a
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 
-No note begins under the head of the margin, which lies beside the top of the first page. The notes begin below it and stay there, however the document is scrolled. What is scrolled under it goes as a whole and is counted at the foot, *1 more above*, and only a note of many lines goes line by line. Whoever goes to a place sees all of its note.
+No note begins under the head of the margin, which lies beside the top of the first page. The notes begin below it and stay there, however the document is scrolled. Only the one about a page that lies crooked goes along with its page. What is scrolled under it goes as a whole and is counted at the foot, *1 more above*, and only a note of many lines goes line by line. Whoever goes to a place sees all of its note.
 
 It never asks for attention with the last two. They are soft, without an arrow or a button.
 
