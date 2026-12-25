@@ -236,11 +236,16 @@ extension DeskController {
     ).union(CGRect(origin: end, size: room)).insetBy(dx: -40, dy: -40)
     flight = Flight(from: from, pace: first, start: time, reach: reach, settles: seen != nil)
     settle(in: next, at: end)
-    showFlight(fadesIn: isFar)
     showVisible()
     overlay.update(self)
     typing.place()
     showLens()
+    // From rest it begins once everything is in its place, so the work before it is never seen as a jump. What was
+    // moving goes on from the moment it was looked at.
+    if was == Behind(), pace == Behind() {
+      flight = Flight(from: from, pace: first, start: CACurrentMediaTime(), reach: reach, settles: seen != nil)
+    }
+    showFlight(fadesIn: isFar)
     flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
   }
 
