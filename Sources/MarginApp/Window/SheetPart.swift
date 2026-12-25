@@ -1,5 +1,4 @@
 import AppKit
-import MarginCore
 import MarginUI
 import SwiftUI
 
@@ -41,7 +40,7 @@ struct SheetPart: View {
         .transition(theme.arrival(y: 8))
       }
       if let model = state.model, let sheet = model.sheet {
-        Veil(isClear: sheet.isLook) { if !model.hasInk { model.leaveSheet() } }
+        Veil(isClear: sheet.isLook) { if !model.hasInkInSight { model.leaveSheet() } }
           .transition(.opacity)
         card(sheet, model)
           .disabled(model.asksForFolder)
@@ -88,19 +87,9 @@ struct SheetPart: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       // It comes from the paper, as the margin does.
       .transition(theme.arrival(x: -8))
-    case .signature(let place):
-      SignaturePad(
-        ink: model.padInk,
-        kept: person.signatures.map { KeptSignature(id: $0.id.uuidString, strokes: $0.strokes) },
-        goal: goal(of: place, in: model), lasts: model.engines.keeper.lasts,
-        most: person.isFull ? Person.mostSignatures : nil,
-        onInk: { model.padInk = $0 },
-        onKeep: { model.keepSignature($0) },
-        onUse: { if let id = UUID(uuidString: $0) { model.useSignature(id) } },
-        onDelete: { if let id = UUID(uuidString: $0) { person.delete(id) } },
-        onClose: { model.closeSheet() }
-      )
-      .transition(theme.arrival(y: 8))
+    case .signature, .whoSigns:
+      SignatureSheet(question: question(sheet, model), pad: pad(sheet, model))
+        .transition(theme.arrival(y: 8))
     case .forget:
       ForgetSheet(
         request: .document(name: model.name, isOpen: true, otherWork: model.otherWork), onForget: onForget
@@ -126,14 +115,29 @@ struct SheetPart: View {
 }
 
 extension SheetPart {
-  /// What becomes of a name on the pad. It is only said that it goes on a line if it does so at once.
-  private func goal(of place: SignPlace?, in model: DocumentModel) -> SignatureGoal {
-    func number(_ page: Page.ID) -> Int { (model.packet.index(of: page) ?? 0) + 1 }
-    return switch place {
-    case .blank(let place): .line(page: number(place.page))
-    case .point(_, let page): .page(number(page))
-    case nil: .keep
-    }
+  /// Nil for the pad, and as well if nothing is kept any more that could be chosen.
+  private func question(_ sheet: DocumentSheet, _ model: DocumentModel) -> WhoSignsQuestion? {
+    guard case .whoSigns(let question) = sheet, !person.signatures.isEmpty else { return nil }
+    return WhoSignsQuestion(
+      id: question.id, reason: model.words(for: question.reason), choices: model.signaturesToChoose(question),
+      isSomebodyNew: model.isSomebodyNew(question),
+      onChoose: { if let id = UUID(uuidString: $0) { model.signHere(with: id) } },
+      onDraw: { model.drawForQuestion() }, onClose: { model.closeSheet() })
+  }
+
+  private func pad(_ sheet: DocumentSheet, _ model: DocumentModel) -> SignaturePad {
+    // Whoever comes from the question has seen those that are kept, and none of them was right.
+    let isForLine = if case .signature(nil) = sheet { false } else { true }
+    let kept = person.signatures.map { KeptSignature(id: $0.id.uuidString, strokes: $0.strokes) }
+    return SignaturePad(
+      ink: model.padInk, kept: isForLine && !person.isFull ? [] : kept, isAnother: !kept.isEmpty,
+      goal: model.goalOfPad, lasts: model.engines.keeper.lasts,
+      most: person.isFull ? Person.mostSignatures : nil,
+      onInk: { model.padInk = $0 },
+      onKeep: { model.keepSignature($0) },
+      onUse: { if let id = UUID(uuidString: $0) { model.useSignature(id) } },
+      onDelete: { if let id = UUID(uuidString: $0) { person.delete(id) } },
+      onClose: { model.closeSheet() })
   }
 }
 
@@ -190,7 +194,8 @@ extension DocumentSheet {
   fileprivate var kind: Int {
     switch self {
     case .lastLook: 0
-    case .signature: 1
+    // The question turns into the pad without closing.
+    case .signature, .whoSigns: 1
     case .forget: 2
     case .goToPage: 3
     case .revert: 4

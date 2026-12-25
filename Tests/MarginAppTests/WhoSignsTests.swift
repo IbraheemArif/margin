@@ -1,0 +1,410 @@
+import DeskKit
+import Foundation
+import MarginCore
+import MarginUI
+import Testing
+
+@testable import MarginApp
+
+/// Names of two and three strokes, which nobody takes for the first one.
+@MainActor private func made(_ strokes: Int) -> StoredSignature {
+  StoredSignature(strokes: Array(Writing.signature.strokes.prefix(strokes)))
+}
+
+/// Whoever comes second doesn't sign with the first one's name: two people at one Mac, with the pointer and the keys.
+@MainActor
+private struct Lease {
+  let hand: Hand
+  var model: DocumentModel { hand.model }
+  var lines: [(place: BlankPlace, blank: FormBlank)] { model.allBlanks.filter { $0.blank.kind == .signature } }
+
+  enum Names { case printed, typed }
+
+  /// Nora and Lena rent together, and both sign on each of two pages. Their names are printed at the lines, or go in
+  /// blanks under them.
+  static func paper(_ names: Names) -> Data {
+    if names == .printed { return Papers.flatmates() }
+    return printed(
+      (0..<2).map { number in
+        { page in
+          page.write(number == 0 ? "House rules" : "Lease", 54, 80, 22)
+          page.text(110)
+          for y in [CGFloat(300), 420] {
+            page.row("Signature", y)
+            page.row("Print name", y + 34)
+          }
+        }
+      })
+  }
+
+  /// Every page has one line that names nobody.
+  static func bare() -> Data { Papers.unnamed() }
+
+  static func open(
+    _ paper: Data, details: [DetailKind: String] = [:], signatures: [StoredSignature] = [Writing.signature],
+    size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Lease) throws -> Void
+  ) async throws {
+    try await Desk.onRunLoop {
+      let hand = Hand(
+        engines: .real(Keeper(WorkInMemory(details: details, signatures: signatures))), size: size)
+      defer { hand.close() }
+      let file = FileManager.default.temporaryDirectory.appending(path: "who-\(UUID().uuidString).pdf")
+      try paper.write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file))
+      hand.model.askForBlanks()
+      #expect(hand.wait(20) { hand.model.lookedThrough.isEmpty && !hand.model.allBlanks.isEmpty })
+      hand.settle(0.1)
+      try work(Lease(hand: hand))
+    }
+  }
+
+  var asks: Bool { hand.frame(of: "Draw another") != nil }
+  /// Asks for the first moment too, when the sheet is still on its way.
+  func isAsked() -> Bool { hand.wait(2) { asks } }
+
+  /// How many strokes the name on a line has: 7 is Nora, 2 is Lena, 3 is Sam. 0 is nobody.
+  func who(_ line: Int) -> Int { model.signature(on: lines[line].place)?.nameWritten?.strokes.count ?? 0 }
+  var everybody: [Int] { lines.indices.map(who) }
+
+  /// Clicks right on a line, with nothing in hand that would choose something.
+  func click(_ line: Int) {
+    let (place, blank) = lines[line]
+    hand.press(.escape)
+    model.choose(nil)
+    hand.desk.reveal(place.page, blank.area, isGentle: false)
+    hand.waitUntilSharp()
+    let page = model.packet.index(of: place.page) ?? 0
+    hand.click(hand.onPage(page, blank.area.midX, 792 - blank.area.midY))
+    hand.settle(0.1)
+  }
+
+  func undo() {
+    hand.command("z")
+    hand.settle(0.1)
+  }
+  func redo() {
+    hand.command("z", .shift)
+    hand.settle(0.1)
+  }
+}
+
+private let lenas = [CGPoint(x: 160, y: 176), CGPoint(x: 220, y: 90), CGPoint(x: 300, y: 178), CGPoint(x: 420, y: 150)]
+private let lenasName = [
+  (0...40).map { step -> CGPoint in
+    let (part, t) = (min(step / 14, 2), CGFloat(step % 14) / 14)
+    return CGPoint(
+      x: lenas[part].x + (lenas[part + 1].x - lenas[part].x) * t,
+      y: lenas[part].y + (lenas[part + 1].y - lenas[part].y) * t)
+  },
+  (0...12).map { CGPoint(x: 430 + CGFloat($0) * 6, y: 160 - CGFloat($0 % 3) * 5) },
+]
+
+extension WindowTests {
+  @Test(
+    "Two flatmates take turns: Lena is asked once, draws her name, and from then on each click signs with the right one"
+  )
+  func takingTurns() async throws {
+    try await Lease.open(Lease.paper(.printed)) { lease in
+      let hand = lease.hand
+      try #require(lease.lines.count == 4 && lease.lines[1].blank.signer?.names == ["Lena Novak"])
+      lease.click(0)
+      #expect(lease.everybody == [7, 0, 0, 0] && !lease.asks, "with one signature and no doubt a click signs")
+
+      lease.click(1)
+      #expect(lease.isAsked() && lease.everybody == [7, 0, 0, 0], "nobody signs for Lena")
+      #expect(hand.frame(of: "Signature, at Nora Ellis, page 1") != nil)
+      #expect(hand.press("Draw another"))
+      hand.write(lenasName)
+      #expect(hand.press("Sign with this"))
+      #expect(hand.wait { lease.who(1) == 2 } && lease.model.sheet == nil)
+      #expect(lease.model.signatureCount == 2)
+
+      // They take turns, and nobody is asked again.
+      lease.click(2)
+      #expect(!lease.asks && lease.everybody == [7, 2, 7, 0])
+      lease.click(3)
+      #expect(!lease.asks && lease.everybody == [7, 2, 7, 2])
+    }
+  }
+
+  @Test("The same with names that were typed into the form")
+  func takingTurnsWithTypedNames() async throws {
+    try await Lease.open(Lease.paper(.typed), signatures: [made(2), Writing.signature]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      let names = model.allBlanks.filter { $0.blank.kind != .signature }
+      try #require(lease.lines.count == 4 && names.count == 4)
+      for (index, name) in ["Nora Ellis", "Lena Novak", "Nora Ellis", "Lena Novak"].enumerated() {
+        model.goToBlank(names[index].place)
+        hand.type(name)
+      }
+      hand.press(.escape)
+      #expect(model.linesToSign.isEmpty, "two people have typed their names")
+      model.person.prefer(model.person.signatures.first { $0.strokes.count == 7 }!.id)
+      lease.click(0)
+      #expect(lease.everybody == [7, 0, 0, 0])
+      lease.click(1)
+      #expect(lease.isAsked() && lease.everybody == [7, 0, 0, 0])
+      #expect(hand.frame(of: "Signature, at Nora Ellis, page 1") != nil)
+      #expect(hand.press("Signature, not in this document yet"))
+      #expect(hand.wait { lease.who(1) == 2 } && model.sheet == nil)
+      lease.click(2)
+      lease.click(3)
+      #expect(lease.everybody == [7, 2, 7, 2] && !lease.asks)
+    }
+  }
+
+  @Test("The name in Yours that isn't the one at the line is a reason to ask, before anybody has signed")
+  func nameInYoursIsAnother() async throws {
+    try await Lease.open(Lease.paper(.printed), details: [.name: "Ms N. Ellis"]) { lease in
+      lease.click(1)
+      #expect(lease.isAsked() && lease.everybody == [0, 0, 0, 0])
+      #expect(lease.hand.press("Cancel"))
+      lease.click(0)
+      #expect(lease.everybody == [7, 0, 0, 0] && !lease.asks, "Ellis is one word in common")
+    }
+  }
+
+  @Test("Somebody alone with one signature is never asked on a paper that names nobody")
+  func aloneOnABarePaper() async throws {
+    try await Lease.open(Lease.bare(), details: [.name: "Nora Ellis"]) { lease in
+      try #require(lease.lines.count == 3)
+      for line in 0..<3 {
+        lease.click(line)
+        #expect(!lease.asks && lease.who(line) == 7)
+      }
+    }
+  }
+
+  @Test("One person with two signatures of their own is asked at most once for a name")
+  func twoSignaturesOfOnePerson() async throws {
+    try await Lease.open(Lease.paper(.printed), signatures: [Writing.signature, made(3)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      hand.press(.escape)
+      // She takes the other one from now on.
+      hand.command("3")
+      hand.settle(0.4)
+      #expect(hand.press("Another…"))
+      hand.settle(0.4)
+      #expect(hand.press("Signature 2") && model.sheet == nil)
+      lease.click(2)
+      #expect(!lease.asks && lease.who(2) == 3, "it is the one she has just taken, and her name")
+      // For Lena, whom she signs for, she is asked once.
+      lease.click(1)
+      #expect(lease.isAsked() && hand.press("Signature, at Nora Ellis, page 2"))
+      #expect(hand.wait { lease.who(1) == 3 })
+      lease.click(3)
+      #expect(!lease.asks && lease.who(3) == 3)
+    }
+  }
+
+  @Test("In the question Return does nothing until a row is lit, and Escape signs nothing", arguments: [false, true])
+  func returnInTheQuestion(isHeld: Bool) async throws {
+    try await Lease.open(Lease.paper(.printed), signatures: [Writing.signature, made(2)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked())
+      hand.settle(0.4)
+      for _ in 0..<6 { hand.press(.enter, isHeld: isHeld) }
+      hand.key(" ", code: 49)
+      #expect(lease.asks && lease.everybody == [7, 0, 0, 0], "nobody signs by pressing on")
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil } && lease.everybody == [7, 0, 0, 0])
+
+      lease.click(1)
+      #expect(lease.isAsked())
+      hand.settle(0.4)
+      hand.press(.down)
+      hand.press(.down)
+      hand.press(.down)
+      hand.press(.up)
+      hand.press(.down)
+      hand.press(.enter)
+      #expect(hand.wait { lease.who(1) == 2 } && model.sheet == nil, "the second row was lit")
+    }
+  }
+
+  @Test("The second press of the double click that opened the question chooses nothing")
+  func doubleClickOnTheLine() async throws {
+    try await Lease.open(Lease.paper(.printed)) { lease in
+      lease.click(0)
+      let (hand, line) = (lease.hand, lease.lines[1])
+      hand.press(.escape)
+      hand.settle(0.6)
+      // Where the row will be.
+      hand.scroll(hand.onPage(0, 0, 792 - line.blank.area.midY).y - hand.window.frame.height / 2)
+      hand.waitUntilSharp()
+      hand.click(hand.onPage(0, line.blank.area.midX, 792 - line.blank.area.midY), clicks: 2)
+      #expect(lease.isAsked() && lease.everybody == [7, 0, 0, 0])
+    }
+  }
+
+  @Test("Undo takes back the signature and what was chosen for it in one step, and Redo brings both back")
+  func undoOfAnAnswer() async throws {
+    try await Lease.open(Lease.paper(.printed), signatures: [Writing.signature, made(2)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked() && hand.press("Signature, not in this document yet"))
+      #expect(hand.wait { lease.who(1) == 2 } && model.nextSignature?.count == 2)
+      hand.settle(0.3)
+      lease.undo()
+      #expect(lease.everybody == [7, 0, 0, 0] && model.nextSignature?.count == 7)
+      lease.click(3)
+      #expect(lease.isAsked(), "nothing is left of the answer")
+      #expect(hand.press("Cancel"))
+      lease.redo()
+      #expect(lease.everybody == [7, 2, 0, 0] && model.nextSignature?.count == 2)
+      lease.click(3)
+      #expect(!lease.asks && lease.who(3) == 2)
+    }
+  }
+
+  @Test("Sign all signs with the name that stands there already, and asks if it can only be somebody else's")
+  func signingAllAfterwards() async throws {
+    let paper = printed(
+      (0..<3).map { number in
+        { page in
+          page.write("Part \(number + 1)", 54, 80, 22)
+          page.text(110)
+          for (x, name) in [(CGFloat(54), "Nora Ellis"), (330, "Lena Novak")] where number == 0 || x < 100 {
+            page.line(x, 300, 220)
+            page.write("Signature of tenant", x, 312, 9)
+            page.write(name, x, 325, 9)
+          }
+        }
+      })
+    try await Lease.open(paper, details: [.name: "Nora Ellis"], signatures: [Writing.signature, made(2)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      try #require(lease.lines.count == 4)
+      // Lena is first. Then the button offers Nora's lines, and Lena's signature is the one in use.
+      lease.click(1)
+      #expect(lease.isAsked())
+      hand.settle(0.3)
+      hand.press(.down)
+      hand.press(.down)
+      hand.press(.enter)
+      #expect(hand.wait { lease.everybody == [0, 2, 0, 0] })
+      hand.press(.escape)
+      #expect(model.linesToSign.count == 3)
+      model.take(.sign)
+      model.hurry()
+      #expect(lease.isAsked() && lease.everybody == [0, 2, 0, 0], "never simply the one in use")
+      #expect(hand.press("Signature, not in this document yet"))
+      model.hurry()
+      #expect(hand.wait { lease.everybody == [7, 2, 7, 7] })
+      hand.settle(0.3)
+      lease.undo()
+      #expect(lease.everybody == [0, 2, 0, 0] && model.nextSignature?.count == 2)
+    }
+  }
+
+  @Test("In the lease with three tenants the landlord is asked, and the reason says whose line it is")
+  func threeTenants() async throws {
+    try await Lease.open(Papers.threeTenants(), signatures: [Writing.signature, made(2)]) { lease in
+      let hand = lease.hand
+      try #require(lease.lines.count == 5)
+      lease.click(2)
+      #expect(lease.everybody == [0, 0, 7, 0, 0] && !lease.asks)
+      lease.click(1)
+      #expect(lease.isAsked() && lease.everybody == [0, 0, 7, 0, 0])
+      #expect(hand.press("Signature, not in this document yet"))
+      #expect(hand.wait { lease.everybody == [0, 2, 7, 0, 0] })
+      // Another tenant, with the landlord's signature in use. The first one can have signed only for herself.
+      lease.click(3)
+      #expect(lease.isAsked() && lease.everybody == [0, 2, 7, 0, 0])
+    }
+  }
+
+  @Test("A line is asked about however it is signed: with Space, from Yours, and with Sign in hand")
+  func everyWayToSign() async throws {
+    try await Lease.open(Lease.paper(.printed)) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      hand.press(.escape)
+      model.goToBlank(lease.lines[1].place)
+      hand.key(" ", code: 49)
+      #expect(lease.isAsked())
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil })
+      let thing = try #require(model.savedThings.first { $0.isSignature })
+      model.takeSaved(thing.id)
+      if model.sheet == nil { #expect(model.putDownCarried(in: lease.lines[1].place)) }
+      #expect(lease.isAsked())
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil })
+      model.goToBlank(lease.lines[1].place)
+      hand.command("3")
+      let area = lease.lines[1].blank.area
+      hand.click(hand.onPage(0, area.midX, 792 - area.midY))
+      #expect(lease.isAsked() && lease.everybody == [7, 0, 0, 0])
+    }
+  }
+
+  @Test("The pointer lights a row once it moves, and not because the sheet opened under it")
+  func pointerInTheQuestion() async throws {
+    try await Lease.open(Lease.paper(.printed), signatures: [Writing.signature, made(2)]) { lease in
+      let hand = lease.hand
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked())
+      hand.settle(0.5)
+      let row = try #require(hand.frame(of: "Signature, not in this document yet"))
+      #expect(row.width > 600 && row.height > 71)
+      hand.point(at: CGPoint(x: row.midX, y: row.midY))
+      hand.press(.enter)
+      #expect(lease.asks && lease.who(1) == 0, "it has only come to rest there")
+      hand.point(at: CGPoint(x: row.midX + 40, y: row.midY + 4))
+      hand.press(.enter)
+      #expect(hand.wait { lease.everybody == [7, 2, 0, 0] }, "now it was moved, and the row is lit")
+    }
+  }
+
+  @Test("Another… and Draw another lead to the same pad, which says what its button does", arguments: [false, true])
+  func wordsOnThePad(isSmall: Bool) async throws {
+    try await Lease.open(Lease.paper(.printed), size: isSmall ? Measure.smallestWindow : Hand.usualSize) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked() && hand.press("Draw another"))
+      #expect(hand.wait { hand.frame(of: "Sign with this") != nil } && hand.frame(of: "Draw another") == nil)
+      hand.settle(0.5)
+      #expect(hand.frame(of: "Signature 1") == nil, "none of those that are kept was right")
+      #expect(hand.frame(of: "Clear") == nil && hand.frame(of: "Eraser") == nil)
+      hand.write(lenasName)
+      #expect(hand.frame(of: "Clear") != nil && hand.frame(of: "Eraser") != nil)
+      let room = CGRect(origin: .zero, size: hand.window.frame.size)
+      for name in ["Cancel", "Sign with this", "Write with a finger", "Pen", "Eraser", "Undo", "Clear"] {
+        let button = try #require(hand.frame(of: name), "\(name)")
+        #expect(room.contains(button) && button.height >= 28, "\(name): \(button)")
+      }
+      // Nothing is signed or kept by Escape, and what was written stays on the pad.
+      hand.press(.escape)
+      #expect(hand.wait { model.sheet == nil } && lease.who(1) == 0 && model.signatureCount == 1 && model.hasInk)
+      hand.settle(0.4)
+      model.askForSignature()
+      hand.settle(0.5)
+      #expect(hand.frame(of: "Keep") != nil && hand.frame(of: "Signature 1") != nil)
+      let bin = try #require(hand.frame(of: "Delete, Signature 1"))
+      #expect(bin.width >= 28 && bin.height >= 28 && room.contains(bin))
+    }
+  }
+
+  @Test("On a rule that no word names a signature stands on it, under the sentence over it")
+  func onALoneRule() async throws {
+    try await Lease.open(Papers.loneRule()) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      hand.command("3")
+      hand.click(hand.onPage(0, 120, 266))
+      let page = model.packet.pages[0]
+      guard case .signature(let placed)? = page.marks.first?.kind else {
+        return #expect(Bool(false), "nothing was signed")
+      }
+      let foot = placed.frame.minY + placed.signature.baseline * placed.frame.width / placed.signature.size.width
+      #expect(abs(foot - (792 - 274)) < 1, "on the rule")
+      #expect(placed.frame.maxY < 792 - 246 && placed.frame.height >= 18, "\(placed.frame)")
+    }
+  }
+}

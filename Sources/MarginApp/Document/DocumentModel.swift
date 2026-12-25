@@ -192,6 +192,10 @@ public final class DocumentModel {
   var looksForBlanks = false
   /// The pad is open because every line is to be signed.
   @ObservationIgnored var signsAll = false
+  /// The signature that was only just taken in hand, from the pad or from *Yours*, and not used yet.
+  @ObservationIgnored var takenSignature: StoredSignature.ID?
+  /// Those that took the place of another one when a line was signed. They are forgotten with the window.
+  @ObservationIgnored var chosenSignatures: [ChosenSignature] = []
   /// What is being put on the pages one after another, see `walk`.
   @ObservationIgnored var stepsLeft: [WalkStep] = []
   @ObservationIgnored var walking: Task<Void, Never>?
@@ -527,9 +531,11 @@ public final class DocumentModel {
     typingPace.rest()
     let page = isBack ? packet.undoPage : packet.redoPage
     let wasThere = page.map { packet.index(of: $0) != nil } ?? false
+    let chosen = chosenThatStand
     change(many: isBack ? packet.undoSize : packet.redoSize, moves: true) {
       isBack ? $0.undo() : $0.redo()
     } then: { [weak self] change in
+      self?.followChosen(from: chosen)
       self?.went(change ?? nil, isBack: isBack, pageWasThere: wasThere)
     }
   }
@@ -812,6 +818,8 @@ public enum DocumentSheet: Equatable {
   case lastLook(LookState)
   /// For a place to sign, or only to have a signature.
   case signature(SignPlace?)
+  /// Asks who signs a line, if something speaks against the signature in use.
+  case whoSigns(WhoSigns)
   case forget
   case goToPage
   /// Asks before the document goes back to its original.

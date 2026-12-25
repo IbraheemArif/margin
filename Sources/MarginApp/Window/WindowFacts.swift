@@ -27,6 +27,7 @@ extension DocumentWindowController {
       case .failed(let message, _, _): return "last look, failed: \(message)"
       }
     case .signature: return "signature pad"
+    case .whoSigns: return "who signs here"
     case .forget: return "forget"
     case .goToPage: return "go to page"
     case .revert: return "revert"

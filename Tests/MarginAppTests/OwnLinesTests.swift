@@ -90,7 +90,7 @@ extension WindowTests {
     }
   }
 
-  @Test("A click on somebody else's line signs it all the same")
+  @Test("A click on somebody else's line asks who signs there, and whoever says so signs it all the same")
   func somebodyElsesLine() async throws {
     try await toSign(Papers.lease()) { hand in
       let model = hand.model
@@ -103,6 +103,9 @@ extension WindowTests {
       #expect(line.signer?.party == "Landlord")
       model.choose(.sign)
       hand.click(hand.onPage(4, line.area.midX, 792 - line.area.midY))
+      #expect(signed(model) == ["Tenant"], "nobody signs for the landlord by a click alone")
+      #expect(hand.press("Signature, at Tenant, page 2"))
+      #expect(hand.wait { model.sheet == nil })
       #expect(signed(model) == ["Tenant", "Landlord"])
       #expect(model.linesToSign == [lines[1], lines[2]] && model.signers.others.contains(lines[4]))
     }

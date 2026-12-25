@@ -1,0 +1,288 @@
+import FormReading
+import Foundation
+import MarginCore
+import MarginUI
+
+// Whoever comes second doesn't sign with the first one's name. A click signs at once, unless something is known that
+// speaks against the signature in use. Then somebody is asked, once for each name.
+//
+// It follows from the document each time: from the signatures on it, and the names at their lines. What it makes of who
+// somebody is stays in memory and is never written down.
+
+/// The question *Who signs here?*
+public struct WhoSigns: Equatable, Sendable {
+  /// Each time it is asked it is another question, also if the last one is still on its way out.
+  let id = UUID()
+  /// The line in hand.
+  public let place: BlankPlace
+  let reason: Reason
+  /// Every line of this person is to be signed with the answer, and not only this one.
+  var isForAll = false
+
+  /// What speaks against the signature in use.
+  enum Reason: Equatable, Sendable {
+    /// Another name stands at the line.
+    case name(String)
+    /// The line is for one party, and the signature stands at the line of another.
+    case party(String, signedLast: String)
+  }
+}
+
+/// What is said at a line about who signs there.
+struct SignedLine {
+  let place: BlankPlace
+  /// What is printed there and what somebody typed.
+  let names: [NameSaid]
+  /// As it is printed, and for comparing.
+  let role: String?
+  let party: SignerParty?
+
+  init(_ blank: FormBlank, typed: [String], at place: BlankPlace) {
+    self.place = place
+    names = ((blank.signer?.names ?? []) + typed).compactMap(NameSaid.init)
+    role = blank.signer?.party
+    party = role.flatMap(SignerParty.init)
+  }
+
+  func hasName(of other: SignedLine) -> Bool {
+    names.contains { name in other.names.contains { $0.canBe(name) } }
+  }
+
+  func hasParty(of other: SignedLine) -> Bool {
+    if let party, let theirs = other.party { party.isSame(as: theirs) == .same } else { false }
+  }
+
+  /// Whether a line is certainly for somebody else: it has another name, or is for another party.
+  func isForSomebodyElse(than other: SignedLine) -> Bool {
+    if !names.isEmpty, !other.names.isEmpty { return !hasName(of: other) }
+    return if let party, let theirs = other.party { party.isSame(as: theirs) == .different } else { false }
+  }
+}
+
+/// Where each kept signature stands in a document.
+struct Standing {
+  /// A place where one stands: a line, or anywhere on a page.
+  struct Spot {
+    let page: Page.ID
+    let line: SignedLine?
+  }
+
+  private(set) var spots: [StoredSignature.ID: [Spot]] = [:]
+
+  func lines(of id: StoredSignature.ID) -> [SignedLine] { spots[id]?.compactMap(\.line) ?? [] }
+
+  mutating func add(_ spot: Spot, of id: StoredSignature.ID) { spots[id, default: []].append(spot) }
+}
+
+/// A signature that wasn't the one in use before somebody signed with it. If that is undone, the one from before is in use
+/// again.
+struct ChosenSignature {
+  let page: Page.ID
+  let mark: Mark.ID
+  let before: StoredSignature.ID
+  let after: StoredSignature.ID
+}
+
+extension DocumentModel {
+  /// Which signature a line is signed with.
+  enum Hand: Equatable {
+    case signature(StoredSignature.ID)
+    case ask(WhoSigns.Reason)
+  }
+
+  /// Nil if there is no signature yet, or no such line.
+  func hand(for place: BlankPlace, _ standing: Standing) -> Hand? {
+    guard let line = signedLine(at: place), let inUse = person.signatures.first?.id else { return nil }
+    let own = standing.lines(of: inUse)
+    let others = person.signatures.dropFirst().map(\.id)
+    if line.names.isEmpty {
+      guard own.contains(where: line.isForSomebodyElse), !own.contains(where: line.hasParty) else {
+        return .signature(inUse)
+      }
+      // The same party on another page is certain. On the same page it can be somebody else, as for `Signers`.
+      let before = others.filter { standing.lines(of: $0).contains(where: line.hasParty) }
+      if before.count == 1, isAlone(line),
+        standing.lines(of: before[0]).allSatisfy({ !$0.hasParty(of: line) || $0.place.page != place.page })
+      {
+        return .signature(before[0])
+      }
+    } else {
+      if own.contains(where: line.hasName) { return .signature(inUse) }
+      // Whoever has signed at this name does so again, also if somebody else has signed since. But a signature that was
+      // only just taken in hand, and stands nowhere yet, is meant.
+      if !own.isEmpty || takenSignature != inUse,
+        let before = others.first(where: { standing.lines(of: $0).contains(where: line.hasName) })
+      {
+        return .signature(before)
+      }
+      let kept = person.namesOfAnyKind
+      guard own.contains(where: line.isForSomebodyElse) || !kept.isEmpty && !line.isNamed(anyOf: kept) else {
+        return .signature(inUse)
+      }
+    }
+    if let name = line.names.first { return .ask(.name(name.text)) }
+    let last = own.last { line.isForSomebodyElse(than: $0) }?.role
+    return .ask(.party(line.role ?? "", signedLast: last ?? ""))
+  }
+
+  /// Nobody else of its party signs on the page of a line.
+  private func isAlone(_ line: SignedLine) -> Bool {
+    let same = known[line.place.page]?.signing.filter {
+      $0.blank.kind == .signature
+        && line.hasParty(of: SignedLine($0.blank, typed: [], at: BlankPlace(page: line.place.page, blank: $0.blank.id)))
+    }
+    return same?.count == 1
+  }
+
+  private func signedLine(at place: BlankPlace) -> SignedLine? {
+    guard let blank = blank(at: place), blank.kind == .signature else { return nil }
+    let typed = known[place.page]?.signing.first { $0.blank.id == place.blank }?.typed
+    return SignedLine(blank, typed: typed ?? [], at: place)
+  }
+
+  /// Where every signature stands that is still kept, from the first page to the last.
+  func standing() -> Standing {
+    let kept = person.signatures.compactMap { stored in Signature(stored).map { (id: stored.id, name: $0) } }
+    var standing = Standing()
+    guard !kept.isEmpty else { return standing }
+    for page in packet.pages {
+      let placed = page.marks.filter(\.isSignature)
+      guard !placed.isEmpty else { continue }
+      let blanks = known[page.id]?.blanks ?? []
+      let typed = Dictionary(
+        (known[page.id]?.signing ?? []).map { ($0.blank.id, $0.typed) }, uniquingKeysWith: { first, _ in first })
+      for mark in placed {
+        guard let name = mark.nameWritten, let id = kept.first(where: { $0.name.isSame(as: name) })?.id else {
+          continue
+        }
+        let line = line(under: mark, on: page, among: blanks).map {
+          SignedLine($0, typed: typed[$0.id] ?? [], at: BlankPlace(page: page.id, blank: $0.id))
+        }
+        standing.add(Standing.Spot(page: page.id, line: line), of: id)
+      }
+    }
+    return standing
+  }
+
+  // MARK: Asking
+
+  /// Opens the question over the line it is about.
+  func ask(_ reason: WhoSigns.Reason, at place: BlankPlace, isForAll: Bool = false) {
+    if activeBlank != place, goingThrough == nil { goToBlank(place, isInView: true) }
+    sheet = .whoSigns(WhoSigns(place: place, reason: reason, isForAll: isForAll))
+  }
+
+  /// Somebody has answered with one of the kept signatures.
+  public func signHere(with id: StoredSignature.ID) {
+    guard case .whoSigns(let question) = sheet, person.signatures.contains(where: { $0.id == id }) else { return }
+    sheet = nil
+    if question.isForAll { signAll(with: id) } else { sign(question.place, with: id) }
+  }
+
+  /// Somebody new is here, or the right one isn't among those that are kept.
+  func drawForQuestion() {
+    guard case .whoSigns(let question) = sheet else { return }
+    signsAll = question.isForAll
+    sheet = .signature(.blank(question.place))
+  }
+
+  /// What becomes of a name on the pad: it is only said that it goes on a line if it does so at once.
+  var goalOfPad: SignatureGoal {
+    func line(_ place: BlankPlace) -> SignatureGoal {
+      packet.index(of: place.page).map { .line(page: $0 + 1) } ?? .keep
+    }
+    guard case .signature(let place) = sheet else { return .keep }
+    if signsAll, let first = linesToSign.first {
+      return linesToSign.count == 1 ? line(first) : .lines(linesToSign.count)
+    }
+    return switch place {
+    case .blank(let place): line(place)
+    case .point(_, let page): packet.index(of: page).map { .page($0 + 1) } ?? .keep
+    case nil: .keep
+    }
+  }
+
+  /// There is something on the pad, and the pad is what is seen. A press beside it doesn't close it then.
+  var hasInkInSight: Bool { if case .signature = sheet { hasInk } else { false } }
+
+  /// The kept signatures and where each stands, the one used last first.
+  func signaturesToChoose(_ question: WhoSigns) -> [SignatureChoice] {
+    let standing = standing()
+    return person.signatures.map { stored in
+      SignatureChoice(
+        signature: KeptSignature(id: stored.id.uuidString, strokes: stored.strokes),
+        places: places(of: standing.spots[stored.id] ?? []))
+    }
+  }
+
+  /// *Nora Ellis, page 2*. Where nobody is named it is the party, and elsewhere only the page.
+  private func places(of spots: [Standing.Spot]) -> [Words.SignedPlace] {
+    var places: [Words.SignedPlace] = []
+    for spot in spots {
+      guard let number = packet.index(of: spot.page).map({ $0 + 1 }) else { continue }
+      let name = spot.line?.names.first?.text ?? spot.line?.role
+      if let index = places.firstIndex(where: { $0.name == name }) {
+        if places[index].pages.last != number { places[index].pages.append(number) }
+      } else {
+        places.append(Words.SignedPlace(name: name, pages: [number]))
+      }
+    }
+    // Where somebody is named says more than the number of a page.
+    return places.filter { $0.name != nil } + places.filter { $0.name == nil }
+  }
+
+  /// Every kept signature stands at the line of somebody else, so whoever is here now has none yet.
+  func isSomebodyNew(_ question: WhoSigns) -> Bool {
+    guard let line = signedLine(at: question.place) else { return false }
+    let standing = standing()
+    return person.signatures.allSatisfy { stored in
+      standing.lines(of: stored.id).contains(where: line.isForSomebodyElse)
+    }
+  }
+
+  func words(for reason: WhoSigns.Reason) -> String {
+    let words = Words.current.signature
+    return switch reason {
+    case .name(let name): words.lineSays(name)
+    case .party(let party, let last): words.lineIsFor(party, last)
+    }
+  }
+
+  // MARK: Undo
+
+  /// Which of the signatures that were chosen for a line stand there now.
+  var chosenThatStand: Set<Mark.ID> {
+    Set(chosenSignatures.filter { chosen in page(chosen.page)?[chosen.mark] != nil }.map(\.mark))
+  }
+
+  /// Undo took a signature away that was chosen for its line, or Redo brought it back. What was in use before is so again.
+  func followChosen(from before: Set<Mark.ID>) {
+    let now = chosenThatStand
+    guard now != before else { return }
+    // The last one first, so that the oldest of several has the last word.
+    if let gone = chosenSignatures.first(where: { before.contains($0.mark) && !now.contains($0.mark) }),
+      let last = chosenSignatures.last(where: { before.contains($0.mark) && !now.contains($0.mark) }),
+      person.signatures.first?.id == last.after
+    {
+      person.prefer(gone.before)
+    }
+    if let back = chosenSignatures.last(where: { now.contains($0.mark) && !before.contains($0.mark) }),
+      person.signatures.first?.id == back.before
+    {
+      person.prefer(back.after)
+    }
+  }
+}
+
+extension SignedLine {
+  fileprivate func isNamed(anyOf kept: [NameSaid]) -> Bool {
+    names.contains { name in kept.contains { $0.canBe(name) } }
+  }
+}
+
+extension Person {
+  /// Every name that is kept in *Yours*, whole or in parts.
+  var namesOfAnyKind: [NameSaid] {
+    [DetailKind.name, .givenName, .familyName].flatMap { every[$0] ?? [] }.compactMap(NameSaid.init)
+  }
+}

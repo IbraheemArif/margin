@@ -6,15 +6,43 @@ import MarginUI
 // Putting a name on a line.
 
 extension DocumentModel {
-  /// Signs a place, or asks for a signature first if there is none yet. A line that is signed isn't
-  /// signed again.
+  /// Signs a place. Without a signature it asks for one first, and if something speaks against the one in use, who signs
+  /// here: see `WhoSigns`. Every way of signing one line comes through here. A line that is signed isn't signed again.
   public func sign(_ place: SignPlace) {
-    if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
-    guard let name = person.signatures.first.flatMap({ Signature($0) }) else {
+    guard let inUse = person.signatures.first?.id else {
+      if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
       sheet = .signature(place)
       return
     }
-    put(name, on: place)
+    guard case .blank(let line) = place, signature(on: line) == nil else { return sign(place, with: inUse) }
+    switch hand(for: line, standing()) {
+    case .ask(let reason): ask(reason, at: line)
+    case .signature(let id): sign(place, with: id)
+    case nil: sign(place, with: inUse)
+    }
+  }
+
+  /// The same with one signature, which is in use from then on.
+  ///
+  /// - Parameter before: The one that was in use, if it isn't any more.
+  private func sign(_ place: SignPlace, with id: StoredSignature.ID, insteadOf before: StoredSignature.ID? = nil) {
+    if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
+    guard let name = person.signatures.first(where: { $0.id == id }).flatMap({ Signature($0) }) else { return }
+    let before = before ?? person.signatures.first?.id
+    person.prefer(id)
+    guard let mark = put(name, on: place) else { return }
+    remember(id, insteadOf: before, on: mark.page, mark.id)
+  }
+
+  func sign(_ line: BlankPlace, with id: StoredSignature.ID) { sign(.blank(line), with: id) }
+
+  /// So that undo brings back the signature that was in use before.
+  private func remember(
+    _ id: StoredSignature.ID, insteadOf before: StoredSignature.ID?, on page: Page.ID, _ mark: Mark.ID
+  ) {
+    takenSignature = nil
+    guard let before, before != id else { return }
+    chosenSignatures.append(ChosenSignature(page: page, mark: mark, before: before, after: id))
   }
 
   /// To draw a signature, or to choose another one of those that are kept.
@@ -25,21 +53,22 @@ extension DocumentModel {
 
   /// The signature was drawn. It is kept, and goes where it was wanted.
   public func keepSignature(_ strokes: [InkStroke]) {
+    let before = person.signatures.first?.id
     guard Signature(StoredSignature(strokes: strokes)) != nil, person.add(strokes) else { return }
     padInk = []
-    useNextSignature()
+    if let new = person.signatures.first?.id { use(new, insteadOf: before) }
   }
 
-  public func useSignature(_ id: StoredSignature.ID) {
-    person.prefer(id)
-    useNextSignature()
-  }
+  public func useSignature(_ id: StoredSignature.ID) { use(id, insteadOf: person.signatures.first?.id) }
 
-  private func useNextSignature() {
+  /// Somebody has said on the pad which signature it is, so nobody is asked again.
+  private func use(_ id: StoredSignature.ID, insteadOf before: StoredSignature.ID?) {
     guard case .signature(let place) = sheet else { return }
     sheet = nil
-    if let place { return sign(place) }
-    if signsAll { return signAll() }
+    if signsAll { return signAll(with: id, insteadOf: before) }
+    if let place { return sign(place, with: id, insteadOf: before) }
+    person.prefer(id)
+    takenSignature = id
     // Nobody has said yet where it goes.
     choose(.sign)
   }
@@ -54,24 +83,51 @@ extension DocumentModel {
 
   /// Signs those lines and writes today's date beside them, in one step for undo. Where several people sign and nobody
   /// knows yet which of them this is, it only leads to the lines.
-  public func signAll() {
+  ///
+  /// Each line is signed with the signature that stands at that name already, and not simply with the one in use. If
+  /// something speaks against that one, somebody is asked first.
+  ///
+  /// - Parameters:
+  ///   - chosen: What somebody has answered to that, or just drawn for it.
+  ///   - before: The one that was in use, if it isn't any more.
+  public func signAll(with chosen: StoredSignature.ID? = nil, insteadOf before: StoredSignature.ID? = nil) {
     endTyping()
-    guard let name = person.signatures.first.flatMap({ Signature($0) }) else {
+    guard !person.signatures.isEmpty else {
       signsAll = true
       sheet = .signature(nil)
       return
     }
     signsAll = false
     guard !linesToSign.isEmpty else { return goToLines() }
-    let (lines, dates) = (linesToSign, datesToSign)
+    let (lines, dates, standing) = (linesToSign, datesToSign, standing())
+    var hands: [(line: BlankPlace, id: StoredSignature.ID)] = []
+    for line in lines {
+      switch hand(for: line, standing) {
+      case .signature(let id): hands.append((line, id))
+      case .ask(let reason):
+        guard let chosen else { return ask(reason, at: line, isForAll: true) }
+        hands.append((line, chosen))
+      case nil: continue
+      }
+    }
+    let ids = Set(hands.map(\.id))
+    let names = Dictionary(
+      person.signatures.compactMap { stored in
+        ids.contains(stored.id) ? Signature(stored).map { (stored.id, $0) } : nil
+      }, uniquingKeysWith: { first, _ in first })
     let gesture = Packet.Gesture()
-    var steps = lines.compactMap { line -> (area: CGRect, step: WalkStep)? in
-      guard let blank = blank(at: line), let page = page(line.page) else { return nil }
+    var steps = hands.compactMap { line, id -> (area: CGRect, step: WalkStep)? in
+      guard let name = names[id], let blank = blank(at: line), let page = page(line.page) else { return nil }
       let mark = Mark.signature(name, along: blank).whole(on: page.size)
       let step = WalkStep(page: page.id, mark: mark) { [weak self] in
         self?.change { try $0.add(mark, to: page.id, during: gesture) }
       }
       return (blank.area, step)
+    }
+    if ids.count == 1, let id = ids.first, let first = steps.first?.step {
+      let before = before ?? person.signatures.first?.id
+      person.prefer(id)
+      remember(id, insteadOf: before, on: first.page, first.mark.id)
     }
     steps += dates.compactMap { place, value in
       guard let area = blank(at: place)?.area else { return nil }
@@ -101,7 +157,7 @@ extension DocumentModel {
 
   /// The line that a signature was put on. Lines can be closer together than a name is high, so it is
   /// the one that it stands nearest to.
-  private func line(under mark: Mark, on page: Page, among blanks: [FormBlank]) -> FormBlank? {
+  func line(under mark: Mark, on page: Page, among blanks: [FormBlank]) -> FormBlank? {
     guard case .signature(let name) = mark.kind else { return nil }
     return blanks.filter {
       $0.kind == .signature && name.frame.intersects($0.area.insetBy(dx: -4, dy: -12))
@@ -111,25 +167,27 @@ extension DocumentModel {
     }
   }
 
-  private func put(_ name: Signature, on place: SignPlace) {
+  /// Returns the mark, or nil if it couldn't be put there.
+  private func put(_ name: Signature, on place: SignPlace) -> (page: Page.ID, id: Mark.ID)? {
     let mark: Mark
     let id: Page.ID
     switch place {
     case .blank(let place):
-      guard let blank = blank(at: place) else { return }
+      guard let blank = blank(at: place) else { return nil }
       mark = Mark.signature(name, along: blank)
       id = place.page
     case .point(let point, let page):
-      guard let room = self.page(page)?.roomToSign(name, at: point) else { return }
+      guard let room = self.page(page)?.roomToSign(name, at: point) else { return nil }
       mark = Mark.signature(name, on: room.start, height: room.height)
       id = page
     }
     guard let page = page(id), change({ try $0.add(mark.whole(on: page.size), to: id) }) else {
-      return
+      return nil
     }
     // It may have to go a little further, so it is selected, and the next click lets go of it.
     if tool == .sign { tool = nil }
     select(mark.id)
+    return (id, mark.id)
   }
 }
 
@@ -163,4 +221,7 @@ extension Signature {
 
 extension DocumentModel {
   package var signatureCount: Int { person.signatures.count }
+  /// Every line to sign, whoever's it is and whether it is signed or not.
+  package var placesToSign: [BlankPlace] { allBlanks.filter { $0.blank.kind == .signature }.map(\.place) }
+  package var signatureInUse: Signature? { person.signatures.first.flatMap { Signature($0) } }
 }
