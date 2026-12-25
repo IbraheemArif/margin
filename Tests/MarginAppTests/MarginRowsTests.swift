@@ -62,6 +62,8 @@ extension WindowTests {
   func crookedPageFurtherDown() async throws {
     try await Desk.report(3) { desk in
       let (hand, model) = (desk.hand, desk.model)
+      // The app measures itself how far a page leans once its words are read, and this page doesn't.
+      try #require(hand.wait(30) { model.texts.isRead(desk.pages[1]) })
       model.crooked[desk.pages[1].id] = desk.pages[1].look
       hand.settle(0.6)
       let foot = Words.current.pages.liesCrooked + ", " + Words.current.margin.further("page 2")
