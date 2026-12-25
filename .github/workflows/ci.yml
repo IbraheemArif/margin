@@ -19,7 +19,7 @@ concurrency:
 jobs:
   check:
     runs-on: macos-26
-    timeout-minutes: 50
+    timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
@@ -32,16 +32,32 @@ jobs:
         run: python3 Scripts/check_numbers.py
       - name: Lint
         run: xcrun swift-format lint --strict --recursive Package.swift Sources Tests
-      - name: Build
-        run: swift build --build-tests -Xswiftc -warnings-as-errors
-      - name: Test everything but the window
-        run: Scripts/test.sh quick -Xswiftc -warnings-as-errors
       - name: Build the app
         run: Scripts/build-app.sh
       - name: Check what the app may do
         run: Scripts/check-app.sh Margin.app
       - name: Check exports with two other PDF readers
         run: Scripts/check-export.sh
+
+  test:
+    # Everything but the window. On one of these Macs it takes three quarters of an hour, so three of them share it.
+    name: test ${{ matrix.part }} of 3
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    runs-on: macos-26
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - name: Test
+        run: Scripts/test.sh quick ${{ matrix.part }} -Xswiftc -warnings-as-errors
 
   window:
     # Every window, menu and key, in a real window. It takes over half an hour, so it runs every night and on demand, and

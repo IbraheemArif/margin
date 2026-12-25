@@ -4,11 +4,16 @@
 #
 #   Scripts/test.sh          both
 #   Scripts/test.sh quick    everything but the window
+#   Scripts/test.sh quick 1  a third of that, for three Macs side by side: 1, 2 or 3
 #   Scripts/test.sh window   the window
 #
 # Anything after that goes to `swift test`. What failed is said again at the end, in a few lines.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+
+# Otherwise more than a thousand begin at once. On a Mac with three cores, those with a clock then run out of time while
+# they wait for their turn.
+export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="${SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:-$(($(sysctl -n hw.ncpu) * 2))}"
 
 window='^MarginAppTests\.WindowTests/'
 part="${1:-all}"
@@ -50,7 +55,16 @@ run() {
 }
 
 case "$part" in
-quick) run "all but the window" --skip "$window" "$@" ;;
+quick)
+  first='^MarginAppTests\.[A-K]'
+  case "${1:-}" in
+  1) shift && run "the app, A to K" --filter "$first" "$@" ;;
+  2) shift && run "the app, the others" --filter '^MarginAppTests\.' --skip "$first" --skip "$window" "$@" ;;
+  # Whatever isn't in the first two, so that nothing is left out when a target or a suite is added.
+  3) shift && run "all but the app" --skip '^MarginAppTests\.' "$@" ;;
+  *) run "all but the window" --skip "$window" "$@" ;;
+  esac
+  ;;
 window) run "the window" --filter "$window" "$@" ;;
 all)
   failed=0
@@ -59,7 +73,7 @@ all)
   exit "$failed"
   ;;
 *)
-  echo "Usage: Scripts/test.sh [quick|window] [what swift test understands]" >&2
+  echo "Usage: Scripts/test.sh [quick [1|2|3]|window] [what swift test understands]" >&2
   exit 64
   ;;
 esac
