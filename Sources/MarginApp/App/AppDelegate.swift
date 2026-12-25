@@ -72,7 +72,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     let problem = await unsaved(within: limit) { [windows] in try await windows.saveAll() }
     if !engines.keeper.lasts {
-      if await engines.keeper.wouldLoseWork, !Asking.mayQuitAndLoseAll() { return false }
+      // Whoever doesn't know it by then is asked.
+      let losesWork = await finished(within: limit) { [engines] in await engines.keeper.wouldLoseWork } ?? true
+      if losesWork, !Asking.mayQuitAndLoseAll() { return false }
     } else if let problem, !Asking.mayQuitUnsaved(problem) {
       return false
     }

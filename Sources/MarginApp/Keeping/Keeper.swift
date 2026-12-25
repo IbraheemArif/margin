@@ -323,6 +323,9 @@ extension KeeperListening {
 }
 
 /// Waits for something, but not for ever. Returns nil if it took too long, and lets it go on.
+///
+/// The clock is that of the main thread. A task that sleeps needs one of the threads that tasks run on to wake up, and
+/// this is for the moment in which something holds them.
 @MainActor
 @discardableResult
 func finished<Result: Sendable>(
@@ -336,9 +339,6 @@ func finished<Result: Sendable>(
       done.resume(returning: result)
     }
     Task { finish(await work()) }
-    Task {
-      try? await Task.sleep(for: limit)
-      finish(nil)
-    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + limit / .seconds(1)) { MainActor.assumeIsolated { finish(nil) } }
   }
 }
