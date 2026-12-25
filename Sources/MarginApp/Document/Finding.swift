@@ -288,7 +288,5 @@ extension DocumentModel {
 
 extension FoundPlace {
   /// Whether nothing of it can be read any more.
-  func isHidden(under black: [CGRect]) -> Bool {
-    areas.allSatisfy { area in black.contains { $0.hides(area) } }
-  }
+  func isHidden(under black: [CGRect]) -> Bool { areas.allSatisfy(black.hide) }
 }

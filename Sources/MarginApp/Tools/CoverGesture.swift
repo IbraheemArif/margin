@@ -17,12 +17,17 @@ final class CoverGesture: PointerGesture {
   private let snaps: Bool
   /// The word it began on.
   private let first: Int?
+  /// The drag over words from the one that it began on or has reached first.
+  private var drag: (first: Int, words: CoveringDrag)?
   private let layer = StillLayer()
-  private(set) var covers: [Cover] = []
+  /// Where the hand is.
+  private var place: CGPoint
+  /// Where the black is while the hand is there.
+  private var areas: [CGRect] = []
 
   init(_ desk: DeskController, at start: DeskPoint) {
     self.desk = desk
-    self.start = start.point
+    (self.start, place) = (start.point, start.point)
     page = start.page
     words = page.words(among: desk.model.texts.words(on: page))
     snaps = desk.coversWords(start)
@@ -34,19 +39,19 @@ final class CoverGesture: PointerGesture {
 
   func move(to point: DeskPoint) {
     let end = point.on(page)
+    place = end
     let area = CGRect(
       x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x),
       height: abs(end.y - start.y))
     // People begin beside a line as often as on its first word. As soon as the drag reaches words,
     // it is about words.
-    let first = first ?? (snaps ? WordRange.first(in: area, from: start, of: words) : nil)
-    if let first {
-      covers = WordRange.covers(from: first, on: start, to: end, in: words)
+    if let first = first ?? (snaps ? WordRange.first(in: area, from: start, of: words) : nil) {
+      if drag?.first != first { drag = CoveringDrag(from: first, on: start, among: words).map { (first, $0) } }
+      areas = drag?.words.black(to: end) ?? []
     } else {
+      drag = nil
       let free = area.intersection(CGRect(origin: .zero, size: page.size))
-      covers =
-        Self.isMeant(free, near: point.near)
-        ? [Cover(area: free, text: WordRange.text(under: free, in: words))] : []
+      areas = Self.isMeant(free, near: point.near) ? [free] : []
     }
     show()
   }
@@ -60,17 +65,24 @@ final class CoverGesture: PointerGesture {
 
   private func show() {
     layer.sublayers?.forEach { $0.removeFromSuperlayer() }
-    for cover in covers {
+    for area in areas {
       let black = StillLayer()
       let isWhite = desk.model.inHand.cover == .paper
       black.backgroundColor = CGColor(gray: isWhite ? 1 : 0, alpha: 0.8)
       black.borderColor = CGColor(gray: 0.5, alpha: 0.7)
       black.borderWidth = isWhite ? 0.5 : 0
       black.frame = CGRect(
-        x: cover.area.minX, y: page.size.height - cover.area.maxY, width: cover.area.width,
-        height: cover.area.height)
+        x: area.minX, y: page.size.height - area.maxY, width: area.width, height: area.height)
       layer.addSublayer(black)
     }
+  }
+
+  /// What goes if the hand lets go now, with the words that are under it. While it moves nobody asks for these.
+  var covers: [Cover] {
+    drag?.words.covers(to: place)
+      ?? areas.map { area in
+        Cover(area: area, text: WordRange.text(under: area, with: page.blackoutAreas, in: words))
+      }
   }
 
   func end() {

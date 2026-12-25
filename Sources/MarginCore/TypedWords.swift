@@ -30,7 +30,7 @@ extension Mark {
 
   var isTyped: Bool { typedText != nil }
 
-  /// Its words and where they stand on the page.
+  /// Its words and where they stand on the page, as high as their line and with all that their letters reach beyond it.
   public var typedWords: [FoundWord] {
     switch kind {
     case .text(let note): note.words
@@ -40,10 +40,12 @@ extension Mark {
   }
 
   /// What was typed under a black area. A word counts as a whole, also if only a part of it is covered.
-  func typed(under black: CGRect) -> String? {
+  ///
+  /// - Parameter all: The other black of the page.
+  func typed(under black: CGRect, with all: [CGRect]) -> String? {
     guard let typedText, frame.intersects(black) else { return nil }
     let words = typedWords
-    let covered = words.filter { $0.areas.contains(where: black.hidesPart) }
+    let covered = words.filter { $0.isHidden(under: black, with: all) }
     guard !covered.isEmpty else { return nil }
     // In a row of squares nobody sees where one word ends, and the answer knows it.
     return covered.count == words.count ? typedText : covered.map(\.text).joined(separator: " ")
@@ -62,9 +64,20 @@ extension Mark {
 extension TextNote {
   fileprivate var words: [FoundWord] {
     let places = letterPlaces
+    let font = Lettering.font(ofSize: size, look)
+    // Set once more line by line, because how far a letter reaches depends on those beside it.
+    let lines = places.lines.map { line in
+      CTLineCreateWithAttributedString(
+        Lettering.attributed(
+          (text as NSString).substring(with: NSRange(line.letters)), size: size, look, colour: nil))
+    }
     return text.split(whereSeparator: \.isWhitespace).compactMap { word in
       let letters = NSRange(word.startIndex..<word.endIndex, in: text)
-      let areas = places.areas(of: letters.lowerBound..<letters.upperBound)
+      let areas = places.areas(of: letters.lowerBound..<letters.upperBound) { index, part in
+        let (line, start) = (places.lines[index], places.lines[index].letters.lowerBound)
+        return Lettering.reach(of: part.lowerBound - start..<part.upperBound - start, in: lines[index])
+          .offsetBy(dx: line.area.minX, dy: line.area.minY + CTFontGetDescent(font))
+      }
       return areas.first.map { FoundWord(String(word), in: $0, and: Array(areas.dropFirst())) }
     }
   }
@@ -84,6 +97,7 @@ extension Answer {
         let from = CTLineGetOffsetForStringIndex(line, letters.lowerBound, nil)
         let to = CTLineGetOffsetForStringIndex(line, letters.upperBound, nil)
         let area = CGRect(x: from, y: -size * 0.25, width: to - from, height: size * 1.2)
+          .union(Lettering.reach(of: letters.lowerBound..<letters.upperBound, in: line))
           .applying(CGAffineTransform(rotationAngle: angle)).applying(turn.aboutOrigin).offsetBy(
             dx: run.origin.x, dy: run.origin.y)
         if isSingle, isOfSingles, let last = words.popLast() {

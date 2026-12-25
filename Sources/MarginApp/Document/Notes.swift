@@ -213,7 +213,7 @@ extension DocumentModel {
     for page in packet.heldPages where pageTitles[page.id] == nil {
       pageTitles[page.id] = ""
       Task { [engines, weak self] in
-        let words = (try? await engines.pages.words(on: page)) ?? []
+        let words = (try? await engines.pages.bareWords(on: page)) ?? []
         let line = words.filter { $0.line == words.first?.line }.map(\.text)
         self?.pageTitles[page.id] = line.joined(separator: " ")
       }

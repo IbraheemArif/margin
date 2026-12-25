@@ -108,7 +108,8 @@ final class CoverDesk {
       x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
     let first = try #require(
       WordRange.word(at: start, in: words, within: WordRange.near) ?? WordRange.first(in: area, from: start, of: words))
-    model.blackOut(WordRange.covers(from: first, on: start, to: end, in: words), on: page(index).id)
+    let drag = try #require(CoveringDrag(from: first, on: start, among: words))
+    model.blackOut(drag.covers(to: end), on: page(index).id)
     try await settle()
   }
 

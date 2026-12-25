@@ -83,6 +83,11 @@ struct HeldText: Sendable {
     var isWhole: Bool
   }
 
+  /// Whether the letters of it are there at all, in one piece or in several, whatever words they belong to.
+  func mayBeFound(among said: Said) -> Bool {
+    telling.contains(where: said.has)
+  }
+
   func isFound(in text: String) -> Bool { isFound(among: Said(text)) }
 
   func isFound(among said: Said) -> Bool { !places(among: said).isEmpty }

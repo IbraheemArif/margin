@@ -6,6 +6,14 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **If you used *Sign all* or *Sign and date all* before, look at those copies again.** Up to 0.9.2 it signed every line for a signature, also those of the landlord, the witness or anybody else. If your name stands on a line that isn't yours, make a new copy, and tell whoever has the old one.
 
+**Blacking out takes what you drag over**
+
+- In a PDF form, a drag from a label over the answer covers both, also over several rows, and the print under them stays. It makes no difference who filled the form in: this app, another one, or whoever printed it.
+- A drag along a row of a table covers all lines of the cells between its ends, however the file has them.
+- Nothing of a covered word looks out from under the black any more: accents, slanted ends and long tails go with it, whichever way the page lies.
+- The black is never larger than it has to be. Beside a large name or heading it is as high as the words it covers, and the small print under them stays.
+- Several thin bars over one line count together. Before, the app didn't know what they hid, and didn't tell you where else it is written.
+
 **Your own lines**
 
 - **On a paper that says who signs where, one press signs only your own lines.** *Sign and date all* used to sign the lines of the others too. Now you click the line that is yours, and from then on *Sign and date the other 2 as Tenant* signs your lines on other pages. The lines of the landlord and the witness stay empty and don't count as something left. If your name in *Yours* is printed at a line, that line is offered from the beginning.

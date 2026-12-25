@@ -51,7 +51,11 @@ enum FieldWords {
       let whole =
         field.text.isEmpty ? inside : joined(inside, to: field.text) ?? [PageWord(field.text, in: field.area, line: 0)]
       for group in Dictionary(grouping: whole, by: \.line).sorted(by: { $0.key < $1.key }) {
-        found += group.value.map { PageWord($0.text, in: $0.area, line: line) }
+        found += group.value.map { word in
+          var word = word
+          (word.line, word.isInField) = (line, true)
+          return word
+        }
         line += 1
       }
     }
@@ -69,6 +73,7 @@ enum FieldWords {
         guard word.hasPrefix(whole.text), let next = rest.popFirst() else { return nil }
         whole.text += next.text
         whole.area = whole.area.union(next.area)
+        whole.letters = whole.letters.map { $0.union(next.letters ?? .null) } ?? next.letters
       }
       words.append(whole)
     }
@@ -115,13 +120,19 @@ enum FieldWords {
 
   private static func words(of content: PDFPage, _ place: CGAffineTransform) -> [PageWord] {
     let text = (content.string ?? "") as NSString
-    var (words, line, last): ([PageWord], Int, CGRect?) = ([], 0, nil)
+    var (boxes, line, last): ([(letters: NSRange, box: CGRect, line: Int)], Int, CGRect?) = ([], 0, nil)
     for range in PDFKitReader.words(in: text) {
       guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else { continue }
       if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX { line += 1 }
       last = box
-      words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
+      boxes.append((range, box, line))
     }
-    return words
+    var letters = LetterShapes(content, saying: text, boxes)
+    return boxes.map { range, box, line in
+      var word = PageWord(text.substring(with: range), in: box.applying(place), line: line)
+      var sizes: ClosedRange<CGFloat>?
+      word.letters = letters.reach(of: range, in: box, sizes: &sizes)?.applying(place)
+      return word
+    }
   }
 }

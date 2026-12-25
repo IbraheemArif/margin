@@ -32,45 +32,87 @@ public struct PDFKitReader: PageReading {
 
   public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page, areStyled: false) }
 
-  private func words(on page: Page, areStyled: Bool) async throws -> [PageWord] {
+  /// The one way in which the words of a page are cut and measured. Whoever covers some, looks what is under black, or looks
+  /// where else the same is written has to get the same ones, or a word could be covered and never be looked for.
+  ///
+  /// - Parameters:
+  ///   - areStyled: Whether they say how they are printed. It makes no other difference.
+  ///   - isWanted: Whether anybody wants the words of a page with this text. To measure them takes most of the time.
+  private func words(
+    on page: Page, areStyled: Bool, if isWanted: (String) -> Bool = { _ in true }
+  ) async throws -> [PageWord] {
     if ScanWords.shared.isScan(page) { return try await ScanWords.shared.words(on: page) }
     guard let (file, index) = page.source else { return [] }
-    let place = page.fromFile
-    let printed =
-      file.withLentPage(index) { lent -> [PageWord]? in
-        let content = lent.page
-        let text = (content.string ?? "") as NSString
-        var words: [PageWord] = []
-        var starts: [Int] = []
-        var last: CGRect?
-        var line = 0
-        let ranges = Self.words(in: text)
-        var isPlaced = ranges.isEmpty
-        for range in ranges {
-          guard let box = content.selection(for: range)?.bounds(for: content), !box.isEmpty else {
-            continue
-          }
-          isPlaced = true
-          guard page.shows(box.applying(place)) else { continue }
-          // Measured before the page is turned, because lines run across it there.
-          if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX {
-            line += 1
-          }
-          last = box
-          words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
-          starts.append(range.location)
-        }
-        if areStyled {
-          var styles = PrintedStyles(lent, read: styled)
-          for (index, start) in starts.enumerated() {
-            words[index].style = styles.style(at: start, height: words[index].area.height)
-          }
-        }
-        // There are words, and nobody can say where a single one of them stands.
-        return isPlaced ? words : nil
-      } ?? nil
-    guard let printed else { throw PageNotRead() }
+    var result = PageRead()
+    // Now and then PDFKit can't say how the letters look, only because another thread asks for a font at that moment.
+    for _ in 0..<3 where !result.isWhole {
+      result =
+        file.withLentPage(index) { read(page, lent: $0, areStyled: areStyled, if: isWanted) } ?? PageRead(isWhole: true)
+    }
+    guard let printed = result.words else { throw PageNotRead() }
     return printed + FieldWords.on(page)
+  }
+
+  private struct PageRead {
+    /// Nil if there are some, and nobody can say where a single one of them stands.
+    var words: [PageWord]?
+    /// Whether nothing is missing that was asked for and could be there another time.
+    var isWhole = false
+  }
+
+  private func read(_ page: Page, lent: LentPage, areStyled: Bool, if isWanted: (String) -> Bool) -> PageRead {
+    let (content, place) = (lent.page, page.fromFile)
+    let string = content.string ?? ""
+    let text = string as NSString
+    let ranges = Self.words(in: text)
+    func box(_ range: NSRange) -> CGRect? {
+      content.selection(for: range).map { $0.bounds(for: content) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+    guard isWanted(string) else {
+      let isPlaced = ranges.isEmpty || ranges.contains { box($0) != nil }
+      return PageRead(words: isPlaced ? [] : nil, isWhole: true)
+    }
+    var boxes: [(letters: NSRange, box: CGRect, line: Int)] = []
+    var last: CGRect?
+    var line = 0
+    var isPlaced = ranges.isEmpty
+    for range in ranges {
+      guard let box = box(range) else { continue }
+      isPlaced = true
+      guard page.shows(box.applying(place)) else { continue }
+      // Measured before the page is turned, because lines run across it there.
+      if let last, box.midY > last.maxY || box.midY < last.minY || box.minX < last.minX { line += 1 }
+      last = box
+      boxes.append((range, box, line))
+    }
+    guard isPlaced else { return PageRead(words: nil, isWhole: true) }
+    var letters = LetterShapes(content, saying: text, boxes)
+    var words: [PageWord] = []
+    var places: [OwnHeights.Word] = []
+    for (range, box, line) in boxes {
+      var sizes: ClosedRange<CGFloat>?
+      words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
+      words[words.count - 1].letters = letters.reach(of: range, in: box, sizes: &sizes)?.applying(place)
+      places.append(OwnHeights.Word(letters: range, box: box, line: line, sizes: sizes))
+    }
+    // Only the fonts say how high the words on such a line are, and where one of them ends.
+    let isUneven = OwnHeights.areUneven(places)
+    guard areStyled || isUneven else { return PageRead(words: words, isWhole: true) }
+    var styles = PrintedStyles(lent, read: styled)
+    if areStyled {
+      for (index, word) in places.enumerated() {
+        words[index].style = styles.style(at: word.letters.location, height: words[index].area.height)
+      }
+    }
+    if isUneven, case let own = OwnHeights(places, styles.fonts).corrected(letters), !own.isEmpty {
+      words = words.enumerated().flatMap { index, word -> [PageWord] in
+        guard let parts = own[index] else { return [word] }
+        return word.standing(parts, saying: text, on: place) {
+          areStyled ? styles.style(at: $0.location, height: $1.height) : nil
+        }
+      }
+    }
+    return PageRead(words: words, isWhole: !isUneven || styles.areKnown || styles.areGivenUp)
   }
 
   static func words(in text: NSString) -> [NSRange] {
@@ -179,31 +221,10 @@ public struct PDFKitReader: PageReading {
     return found
   }
 
-  /// It measures only the words that say it. A name on every page of a long document would take ten times as long
-  /// otherwise.
+  /// Most pages say nothing of it, and those are not measured.
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
-    if !ScanWords.shared.isScan(page), let (file, index) = page.source {
-      let place = page.fromFile
-      let printed =
-        file.withLentPage(index) { lent -> [MarginCore.LastLook.Place]? in
-          let text = (lent.page.string ?? "") as NSString
-          let ranges = Self.words(in: text)
-          func area(_ index: Int) -> CGRect? {
-            lent.page.selection(for: ranges[index]).map { $0.bounds(for: lent.page) }.flatMap { box in
-              box.isEmpty || !page.shows(box.applying(place)) ? nil : box.applying(place)
-            }
-          }
-          // If there are words and none of them has a place, it is no page that could be read.
-          guard ranges.isEmpty || ranges.indices.contains(where: { area($0) != nil }) else { return nil }
-          return hidden.places(on: page.id, among: ranges.map(text.substring(with:)), area: area)
-        } ?? nil
-      if let printed {
-        let fields = FieldWords.on(page).map { FoundWord($0.text, in: $0.area) }
-        return printed + hidden.places(on: page.id, among: fields)
-      }
-    }
-    // Scans, and a page where such a word is partly cropped off: word by word.
-    return hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
+    let words = try await words(on: page, areStyled: false) { hidden.mayBeSaid(in: $0) }
+    return hidden.places(on: page.id, among: words.map(\.whole))
   }
 
   /// Up to a few words on both sides, in one line.
@@ -258,6 +279,39 @@ public struct PDFKitReader: PageReading {
       ?? (text.filter(\.isNumber).count >= 4 && !text.contains(where: \.isLetter)
         ? "number" : "words")
     return name.prefix(1).uppercased() + name.dropFirst()
+  }
+}
+
+extension PageWord {
+  /// The same word as high as its letters. PDFKit takes two words for one if the second is of another size, however far
+  /// behind the first one it stands: the end of a name and the beginning of the small print beside it.
+  fileprivate func standing(
+    _ own: [LetterShapes.Own], saying text: NSString, on page: CGAffineTransform,
+    style: (NSRange, CGRect) -> PrintedStyle?
+  ) -> [PageWord] {
+    let apart = own.reduce(into: [[LetterShapes.Own]]()) { words, next in
+      let room = -min(words.last?.last?.size ?? 0, next.size) / 2
+      if let last = words.last?.last, last.ink.insetBy(dx: room, dy: room).intersects(next.ink) {
+        words[words.count - 1].append(next)
+      } else {
+        words.append([next])
+      }
+    }
+    return apart.map { parts in
+      var word = self
+      word.area = parts.reduce(CGRect.null) { $0.union($1.area) }.applying(page)
+      let ink = parts.reduce(CGRect.null) { $0.union($1.ink) }.applying(page)
+      word.letters = apart.count == 1 ? letters?.union(ink) ?? ink : ink
+      if parts.count > 1 {
+        word.sizes = parts.map { WordPart(area: $0.area.applying(page), letters: $0.ink.applying(page)) }
+      }
+      if apart.count > 1 {
+        let letters = parts.dropFirst().reduce(parts[0].letters) { NSUnionRange($0, $1.letters) }
+        word.text = text.substring(with: letters)
+        word.style = style(letters, word.area)
+      }
+      return word
+    }
   }
 }
 

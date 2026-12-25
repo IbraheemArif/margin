@@ -259,15 +259,19 @@ struct PageReasonsTests {
       CTLineDraw(
         CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font])), context)
     }
-    // Every word of a line gets a box as high as the largest of them, which reaches over the small print above it.
+    // PDFKit gives every word of a line a box as high as the largest of them, which reaches over the small print above it.
     draw("we wrote to several others", 9, 72, 712)
     draw("Tenant: Qvarn Zelbrod", 9, 72, 700)
     draw("Garden", 24, 300, 700)
     context.endPDFPage()
     context.closePDF()
     let pages = Packet(try SourceFile(opening: file)).pages
+    let paper = try #require(PDFDocument(url: file)?.page(at: 0))
+    let said = ((paper.string ?? "") as NSString).range(of: "Qvarn")
+    let asItSays = try #require(paper.selection(for: said)).bounds(for: paper)
+    #expect(asItSays.maxY > 716, "the box of the word reaches over the line above")
     let word = try #require(try await PDFKitReader().words(on: pages[0]).first { $0.text == "Qvarn" })
-    #expect(word.area.maxY > 716, "the box of the word reaches over the line above")
+    #expect(word.area.maxY < 711, "and whoever reads the page puts that right")
     let places = try await PrivateFinder.details(in: pages, with: PDFKitReader()).places(on: pages.map(\.id))
     let name = try #require(places.first { $0.kind == .name }?.place)
     #expect(name.areas.count == 1 && name.text == "Qvarn Zelbrod")

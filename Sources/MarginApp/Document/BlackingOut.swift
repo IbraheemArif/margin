@@ -54,9 +54,14 @@ extension DocumentModel {
       self.blackOut(
         parts.map { page, text, letters in
           let words = page.words(among: self.texts.words(on: page))
-          let areas = text.areas(of: text.wholeWords(around: letters), except: page.blackAreas)
+          let areas = text.wordAreas(of: text.wholeWords(around: letters), except: page.blackAreas)
             .map { WordRange.whole($0, in: words) }
-          return (page.id, areas.map { .over($0, text: WordRange.text(under: $0, in: words)) })
+          let covers = areas.map { area in
+            let letters = words.filter { area.hidesPart(of: $0.area) }.compactMap(\.letters)
+            return Cover(
+              area: WordRange.black(over: area, letters: letters), text: WordRange.text(under: area, in: words))
+          }
+          return (page.id, covers)
         })
     }
   }
@@ -129,7 +134,10 @@ extension DocumentModel {
       let isBeingRead = !isRead && !isBeyond && !texts.couldNotRead(page)
       if isBeingRead { texts.read(page) }
       // Until then it says nothing, and never what it covered elsewhere. `learnWhatIsCovered` says it once it is there.
-      let text = isRead ? WordRange.text(under: blackout.area, in: texts.words(on: page)) : nil
+      let text =
+        isRead
+        ? WordRange.text(
+          under: blackout.area, with: page.blackoutAreas, in: texts.words(on: page).inOrder) : nil
       let before = blackout.text ?? known[id] ?? ""
       // Over other words it is no longer what it was found as.
       let isOther = before.withoutLoosePunctuation != (text ?? "").withoutLoosePunctuation
@@ -157,11 +165,45 @@ extension DocumentModel {
   func learnWhatIsCovered() -> PageChanges {
     var texts: [Mark.ID: String] = [:]
     for page in packet.pagesWithBlind where self.texts.isRead(page) {
-      let words = self.texts.words(on: page)
-      for mark in page.blind { texts[mark.id] = WordRange.text(under: mark.frame, in: words) ?? "" }
+      let words = self.texts.words(on: page).inOrder
+      let black = page.blackoutAreas
+      for mark in page.blind { texts[mark.id] = WordRange.text(under: mark.frame, with: black, in: words) ?? "" }
     }
     guard !texts.isEmpty else { return PageChanges() }
     return learn { $0.learn(texts) }
+  }
+
+  /// Looks once more under the black that lies beside some that was drawn, moved, taken away or brought back. Three thin
+  /// bars over one line hide it together, and without one of them they may not. It is no step either.
+  ///
+  /// - Parameter pages: Those that were changed. What is known of them still says where their black was before.
+  func lookBesideBlack(on pages: Set<Page.ID>) -> PageChanges {
+    var texts: [Mark.ID: String?] = [:]
+    for id in pages {
+      guard let before = known[id]?.black, !before.isEmpty, let page = packet.page(id) else { continue }
+      let marks = page.marks.compactMap { mark in mark.blackout.map { (id: mark.id, area: $0.area, text: $0.text) } }
+      let now = Dictionary(marks.map { ($0.id, $0.area) }, uniquingKeysWith: { $1 })
+      guard now != before else { continue }
+      let gone = before.filter { now[$0.key] != $0.value }.map(\.value)
+      let new = now.filter { before[$0.key] != $0.value }.map(\.value)
+      let words = self.texts.isRead(page) ? self.texts.words(on: page).inOrder : nil
+      for mark in marks where mark.text != nil && before[mark.id] == mark.area {
+        let hasGone = gone.contains { $0.mayHideWords(with: mark.area) }
+        guard hasGone || new.contains(where: { $0.mayHideWords(with: mark.area) }) else { continue }
+        if let words {
+          let said = WordRange.text(under: mark.area, with: Array(before.values), in: words)
+          let says = WordRange.text(under: mark.area, with: Array(now.values), in: words)
+          if said != says { texts[mark.id] = .some(says ?? "") }
+        } else if hasGone || mark.text == "" {
+          // Nobody can tell here, so it says nothing until its page was read. A large step can be about thousands of them,
+          // and those are read once somebody comes there. A copy reads them for itself.
+          texts[mark.id] = .some(nil)
+          if pages.count <= 20, !self.texts.couldNotRead(page) { self.texts.read(page) }
+        }
+      }
+    }
+    guard !texts.isEmpty else { return PageChanges() }
+    return learn { $0.learnAnew(texts) }
   }
 
   /// The same with what was read on the way to a copy.
@@ -397,8 +439,18 @@ extension [CGRect] {
 }
 
 extension CGRect {
-  /// Whether another word follows on the same line, also on a page where lines run up or down.
+  /// Whether two black areas can lie on the same word: over each other, with no more between them than a large letter is
+  /// high, or the same beside each other on a page that lies on its side.
+  fileprivate func mayHideWords(with other: CGRect) -> Bool {
+    let (across, up) = (min(maxX, other.maxX) - max(minX, other.minX), min(maxY, other.maxY) - max(minY, other.minY))
+    return min(across, up) > -40 && max(across, up) > 0
+  }
+
+  /// Whether another word follows on the same line, also on a page where lines run up or down. A large first letter and what
+  /// follows it don't, because one area over both would cover the lines beside the letter.
   fileprivate func stands(beside other: CGRect) -> Bool {
+    let (low, high) = (min(width, height), min(other.width, other.height))
+    guard max(low, high) < min(low, high) * 1.8 else { return false }
     let (across, up) = (min(maxX, other.maxX) - max(minX, other.minX), min(maxY, other.maxY) - max(minY, other.minY))
     let isLevel = up >= min(height, other.height) / 2 && -across <= max(height, other.height) * 1.5
     let isUpright =
@@ -410,11 +462,4 @@ extension CGRect {
   /// Whether all of another area lies in this one. Only what arithmetic leaves over may stick out:
   /// nothing that was black may be seen again because of this.
   func holds(_ other: CGRect) -> Bool { insetBy(dx: -0.01, dy: -0.01).contains(other) }
-
-  /// Whether nothing of a word could be read under this. A PDF says that words are a good deal
-  /// higher than their letters.
-  func hides(_ word: CGRect) -> Bool {
-    let part = intersection(word)
-    return !part.isNull && part.width >= word.width * 0.9 && part.height >= word.height * 0.5
-  }
 }

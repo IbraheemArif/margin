@@ -790,6 +790,13 @@ extension Packet {
     list.settle(shownLabels)
   }
 
+  /// The same for black that said something, or nothing, together with other black that has come or gone since. Nil if it has
+  /// to be read anew.
+  public mutating func learnAnew(_ texts: [Mark.ID: String?]) {
+    list.learn(texts.mapValues { $0 ?? "" }) { mark, _ in mark.elsewhere }
+    learn(texts.compactMapValues(\.self))
+  }
+
   /// The same with what was read to find out what is hidden, which can be on a part that was cropped off.
   public mutating func learn(from hidden: Hidden) { learn(hidden.read(in: self)) }
 }

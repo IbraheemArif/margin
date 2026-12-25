@@ -9,7 +9,7 @@ package enum OwnBlank {
     // People click on the line or a little above it. Nothing is known about how long it is, but it
     // ends before the next word and before the edge of the paper.
     let line = CGRect(x: point.x, y: point.y - 4, width: page.size.width - edge - point.x, height: 20)
-    let end = try await PDFKitReader().words(on: page).map(\.area).filter {
+    let end = try await PDFKitReader().bareWords(on: page).map(\.area).filter {
       $0.minX > point.x && $0.midY > line.minY && $0.midY < line.maxY
     }.map { $0.minX - 4 }.min()
     let longest = min(line.maxX, end ?? line.maxX) - point.x

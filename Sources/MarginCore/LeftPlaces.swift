@@ -32,37 +32,25 @@ extension LastLook {
 
   /// Every place among the words of a page that says something of it. It looks in the same
   /// way as the last look does, so it misses none that would stop a copy.
-  ///
-  /// - Parameter areas: Where a word stands. It is only asked for the words that matter, because measuring takes the time.
-  /// - Returns: Nil if one of them has no place.
-  static func places(
-    of held: [HeldText], on page: Page.ID, among words: [String], areas: (Int) -> [CGRect]?
-  ) -> [Place]? {
+  static func places(of held: [HeldText], on page: Page.ID, among words: [FoundWord]) -> [Place] {
     // *front-door* is one word on the page and two to look for.
     var said = HeldText.Said()
     var pieces: [Int] = []
     for (index, word) in words.enumerated() {
-      for part in HeldText.Said.parts(of: word) { said.add(part) }
+      for part in HeldText.Said.parts(of: word.text) { said.add(part) }
       pieces += Array(repeating: index, count: said.words.count - pieces.count)
     }
     var places: [Place] = []
     for held in held {
       for found in held.places(among: said) {
-        let whole = Set(pieces[found.words]).sorted()
-        let all = whole.compactMap(areas)
-        guard all.count == whole.count else { return nil }
+        let whole = Set(pieces[found.words]).sorted().map { words[$0] }
         places.append(
           Place(
-            page: page, areas: all.flatMap(\.self), text: held.original,
-            said: whole.map { words[$0] }.joined(separator: " "),
-            isWhole: found.isWhole))
+            page: page, areas: whole.flatMap(\.areas), text: held.original,
+            said: whole.map(\.text).joined(separator: " "), isWhole: found.isWhole))
       }
     }
     return places
-  }
-
-  static func places(of held: [HeldText], on page: Page.ID, among words: [FoundWord]) -> [Place] {
-    places(of: held, on: page, among: words.map(\.text)) { words[$0].areas } ?? []
   }
 }
 
@@ -117,7 +105,7 @@ struct LeftPlaces: Sendable {
     let isCovered =
       isElsewhere
       || all.contains { place in
-        place.areas.allSatisfy { area in (black[place.page] ?? []).contains { $0.hidesPart(of: area) } }
+        place.areas.allSatisfy((black[place.page] ?? []).hidePart)
       }
     isMissed = !all.isEmpty && !isCovered
     guard isCovered else { return }

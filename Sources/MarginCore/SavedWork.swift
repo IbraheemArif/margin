@@ -60,10 +60,11 @@ public struct SavedWork: Codable, Equatable, Sendable {
   /// Nil if there are none.
   var labels: PageLabels?
   /// Who read the words under the black areas. Nil for 0.9.1 and older ones, which ran the cells of a row together and
-  /// left out words that were covered only in part. These read past this field and still open the work.
+  /// left out words that were covered only in part. These read past this field and still open the work. 2 is 0.9.2, which
+  /// looked at each black area by itself, and took the end of a heading and the small print beside it for one word.
   private(set) var reader: Int?
   /// The one that reads now. Whoever reads better one day counts on, and then what this one read is read anew.
-  static let currentReader = 2
+  static let currentReader = 3
 
   /// The pictures that are needed to restore it.
   public var pictures: Set<ContentDigest> {

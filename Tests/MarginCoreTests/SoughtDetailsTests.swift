@@ -72,7 +72,7 @@ struct SoughtDetailsTests {
     var count = 0
     for page in Self.pages {
       let words = words(page)
-      let held = LastLook.places(of: [HeldText(word)], on: Page.ID(), among: words) { _ in [.zero] } ?? []
+      let held = LastLook.places(of: [HeldText(word)], on: Page.ID(), among: words.map { FoundWord($0, in: .zero) })
       let found = SoughtDetails([word]).places(among: [words])[0]
       #expect(found.count == held.count, "\(word.text) on: \(page)")
       #expect(found.map { words[$0.words].joined(separator: " ") } == held.map(\.said))

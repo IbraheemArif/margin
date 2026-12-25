@@ -1,4 +1,5 @@
 import CoreGraphics
+import MarginCore
 
 extension [PageWord] {
   /// Turns them so that most lines run from left to right.
@@ -16,12 +17,18 @@ extension [PageWord] {
     }
   }
 
-  func applying(_ turn: CGAffineTransform) -> [PageWord] {
-    map { word in
-      var word = word
-      word.area = word.area.applying(turn)
-      word.more = word.more.map { $0.applying(turn) }
-      return word
-    }
+  func applying(_ move: CGAffineTransform) -> [PageWord] { map { $0.applying(move) } }
+}
+
+extension PageWord {
+  /// The same word somewhere else: turned, laid upright or moved. How far its letters reach goes along, or the black over
+  /// it would lie where they were. This is the only way to move a word.
+  func applying(_ move: CGAffineTransform) -> PageWord {
+    var word = self
+    word.area = area.applying(move)
+    word.more = more.map { $0.applying(move) }
+    word.sizes = sizes.map { WordPart(area: $0.area.applying(move), letters: $0.letters?.applying(move)) }
+    word.letters = letters?.applying(move)
+    return word
   }
 }

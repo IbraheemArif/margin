@@ -69,6 +69,31 @@ extension WindowTests {
     }
   }
 
+  @Test("A drag with Black out over a crowded page", .enabled(if: Stress.isAsked))
+  func stressDragOverWords() async throws {
+    let lines = Stress.isFull ? 360 : 60
+    let line = "The flat at the harbour is let to Whitlock Ellis from June on"
+    let desk = try CoverDesk(CoverDesk.pdf([(0..<lines).map { (line, 20, 780 - CGFloat($0) * 760 / CGFloat(lines)) }]))
+    var reading: [Double] = []
+    for _ in 0..<5 {
+      let start = ContinuousClock.now
+      _ = try await PDFKitReader().words(on: desk.page(0))
+      reading.append(Stress.milliseconds(ContinuousClock.now - start))
+    }
+    let words = try await desk.words()
+    let clock = ContinuousClock()
+    let from = CGPoint(x: words[0].area.midX, y: words[0].area.midY)
+    let drag = try #require(CoveringDrag(from: 0, on: from, among: words))
+    let moves = (1...20).map { step in
+      Stress.milliseconds(clock.measure { _ = drag.black(to: CGPoint(x: 380, y: 780 - CGFloat(step) * 38)) })
+    }.sorted()
+    Stress.note(
+      "Black out over a page of \(words.count.formatted()) words",
+      "read in \(Stress.ms(reading.sorted()[2])); a move of the hand \(Stress.ms(moves[10])), at most \(Stress.ms(moves[19]))"
+    )
+    await desk.close()
+  }
+
   @Test(
     "Three black areas on every page of a long document, and a copy of a few pages", .enabled(if: Stress.isAsked),
     arguments: Stress.pages ?? (Stress.isFull ? [1_000] : [60]))

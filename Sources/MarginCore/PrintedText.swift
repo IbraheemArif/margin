@@ -139,6 +139,18 @@ public struct PrintedText: Sendable {
     }.filter { $0.width > 0.1 && $0.height > 0.1 }
   }
 
+  /// The places of the words that some letters are in, one for each line, and each as high as its words. Those of a line can
+  /// be much higher, if there is a heading on it as well.
+  public func wordAreas(of letters: Range<Int>, except black: [CGRect]) -> [CGRect] {
+    visible(letters, except: black).flatMap { part in
+      let words = words.filter { $0.letters.overlaps(part) }
+      return lines(touching: part).compactMap { line in
+        let area = words.filter { $0.letters.overlaps(line) }.reduce(CGRect.null) { $0.union($1.area) }
+        return area.isNull ? nil : area
+      }
+    }
+  }
+
   // MARK: Words and lines
 
   /// All of the words that some letters are in.

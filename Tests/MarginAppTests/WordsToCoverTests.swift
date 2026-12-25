@@ -57,21 +57,26 @@ struct WordsToCoverTests {
 
   // MARK: Rows and frames
 
-  @Test("A drag along a row of a table covers both lines of the cell between its ends, and page 2 is asked about them")
-  func cellOfTwoLines() async throws {
+  @Test(
+    "A drag along a row of a table covers both lines of the cell between its ends, and page 2 is asked about them",
+    arguments: [false, true])
+  func cellOfTwoLines(isFromTheTop: Bool) async throws {
     for (from, to) in [(56, 540), (540, 56), (36, 590)] as [(CGFloat, CGFloat)] {
-      // As a browser sets it: the day and the sum stand in the middle beside the two lines.
+      // As a browser sets it: the day and the sum stand in the middle beside the two lines, or beside the upper one if
+      // somebody asked for that. Then they are read after everything else.
+      let up: CGFloat = isFromTheTop ? 9 : 0
       let desk = try CoverDesk(
         CoverDesk.pdf([
           [
-            ("02.06.", 48, 740), ("Card payment", 130, 749), ("Bakery at the harbour", 130, 731), ("-4.20", 520, 740),
-            ("03.06.", 48, 690), ("Transfer to Whitlock Ellis", 130, 699), ("DE89 3704 0044 0532 0130 00", 130, 681),
-            ("-950.00", 520, 690), ("05.06.", 48, 640), ("Standing order", 130, 649), ("Electricity", 130, 631),
+            ("02.06.", 48, 740 + up), ("Card payment", 130, 749), ("Bakery at the harbour", 130, 731),
+            ("-4.20", 520, 740 + up), ("03.06.", 48, 690 + up), ("Transfer to Whitlock Ellis", 130, 699),
+            ("DE89 3704 0044 0532 0130 00", 130, 681), ("-950.00", 520, 690 + up), ("05.06.", 48, 640 + up),
+            ("Standing order", 130, 649), ("Electricity", 130, 631),
           ], [("The flat is let to Whitlock Ellis, DE89 3704 0044 0532 0130 00", 72, 700)],
         ]))
-      try await desk.drag(from: CGPoint(x: from, y: 694), to: CGPoint(x: to, y: 694))
-      #expect(
-        desk.black.sorted() == ["03.06. -950.00", "DE89 3704 0044 0532 0130 00", "Transfer to Whitlock Ellis"])
+      try await desk.drag(from: CGPoint(x: from, y: 694 + up), to: CGPoint(x: to, y: 694 + up))
+      let row = ["03.06.", "Transfer to Whitlock Ellis", "DE89 3704 0044 0532 0130 00", "-950.00"]
+      #expect(try await covered(desk) == row.flatMap { $0.split(separator: " ").map(String.init) }.sorted())
       #expect(try await desk.question() != nil)
       await desk.close()
     }
@@ -114,6 +119,76 @@ struct WordsToCoverTests {
     let words = try await desk.words().filter { $0.area.minY > 620 }
     #expect(words.count == 11 && isBlack(words.map(\.area), on: desk.page(0)), "\(desk.black)")
     #expect(!desk.black.joined().contains("rent"))
+    await desk.close()
+  }
+
+  // MARK: One order
+
+  /// Who filled in the form: its fields, whoever printed it, or somebody with this app.
+  nonisolated static let hands = ["fields", "print after everything else", "typed here"]
+
+  private nonisolated static let rows = [
+    ("Name", "Whitlock Ellis"), ("Address", "14 Alder Lane"), ("Phone", "555 0104"), ("Signature", ""),
+  ]
+
+  /// Labels and answers with 26 points from one row to the next, and a sentence under them.
+  private func filledForm(by hand: String) throws -> CoverDesk {
+    func rows(_ texts: [String], _ x: CGFloat) -> [CoverDesk.Print] {
+      texts.enumerated().filter { !$1.isEmpty }.map { ($1, x, 700 - CGFloat($0) * 26) }
+    }
+    let answers = rows(Self.rows.map(\.1), 160)
+    let labels = rows(Self.rows.map(\.0), 72) + [("The rent is due on the first of the month.", 72, 590)]
+    guard hand == "fields" else {
+      let desk = try CoverDesk(CoverDesk.pdf([labels + (hand == "typed here" ? [] : answers)]))
+      for (text, x, y) in hand == "typed here" ? answers : [] {
+        desk.model.add(.text(text, at: CGPoint(x: x, y: y + 12), on: desk.page(0), size: 12), to: desk.page(0).id)
+      }
+      return desk
+    }
+    let paper = try #require(PDFDocument(data: CoverDesk.pdf([labels])))
+    for (index, answer) in answers.enumerated() {
+      let field = PDFAnnotation(
+        bounds: CGRect(x: answer.x - 2, y: answer.y - 5, width: 200, height: 20), forType: .widget, withProperties: nil)
+      (field.widgetFieldType, field.fieldName, field.widgetStringValue) = (.text, "answer \(index)", answer.text)
+      field.font = NSFont(name: "Helvetica", size: 12)
+      try #require(paper.page(at: 0)).addAnnotation(field)
+    }
+    return try CoverDesk(try #require(paper.dataRepresentation()))
+  }
+
+  /// The words that are all black, in no order.
+  private func covered(_ desk: CoverDesk) async throws -> [String] {
+    try await desk.words().filter { isBlack([$0.area], on: desk.page(0)) }.map(\.text).sorted()
+  }
+
+  @Test("In a filled form a drag over two rows covers these rows and no other, whoever filled it in", arguments: hands)
+  func twoRows(_ hand: String) async throws {
+    let (label, answer) = (CGPoint(x: 80, y: 704), CGPoint(x: 205, y: 678))
+    let first = ["Name", "Whitlock", "Ellis", "Address", "14", "Alder"]
+    let second = ["Address", "14", "Alder", "Lane", "Phone", "555"]
+    for (from, to, words) in [
+      (label, answer, first), (answer, label, first),
+      // From a row to the next, where the answers have to be looked for in the other order.
+      (CGPoint(x: 80, y: 678), CGPoint(x: 170, y: 652), second),
+      (CGPoint(x: 170, y: 652), CGPoint(x: 80, y: 678), second),
+    ] {
+      let desk = try filledForm(by: hand)
+      try await desk.drag(from: from, to: to)
+      #expect(try await covered(desk) == words.sorted(), "\(from) \(to)")
+      await desk.close()
+    }
+  }
+
+  @Test(
+    "The words of fields stand where a reader comes to them, as what was typed here does",
+    arguments: ["fields", "typed here"])
+  func order(_ hand: String) async throws {
+    let desk = try filledForm(by: hand)
+    let words = try await desk.words().map(\.text)
+    #expect(
+      words.prefix(11) == [
+        "Name", "Whitlock", "Ellis", "Address", "14", "Alder", "Lane", "Phone", "555", "0104", "Signature",
+      ])
     await desk.close()
   }
 
@@ -221,8 +296,9 @@ struct WordsToCoverTests {
     let words = [0, 1, 2].flatMap { line in (0..<6).map { word(line, $0) } }
     for line in 0..<3 {
       let (first, last) = (words[line * 6].area, words[line * 6 + 5].area)
-      let covers = WordRange.covers(
-        from: line * 6, on: CGPoint(x: first.midX, y: first.midY), to: CGPoint(x: last.midX, y: last.midY), in: words)
+      let covers = try #require(
+        CoveringDrag(from: line * 6, on: CGPoint(x: first.midX, y: first.midY), among: words)
+      ).covers(to: CGPoint(x: last.midX, y: last.midY))
       #expect(covers.count == 1 && (0..<6).allSatisfy { covers[0].area.contains(words[line * 6 + $0].area) })
       // The black of a line that climbs is higher than the line, and what else lies under it is known.
       let under: [String] = words.filter { covers[0].area.hidesPart(of: $0.area) }.map(\.text)

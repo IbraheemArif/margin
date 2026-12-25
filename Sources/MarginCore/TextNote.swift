@@ -134,6 +134,30 @@ public enum Lettering {
     return ceil(fitted.height) + 4
   }
 
+  /// How far some letters of a line reach from where it begins: with the ring of an *Å* and the end of a slanted *f*.
+  static func reach(of letters: Range<Int>, in line: CTLine) -> CGRect {
+    let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
+    return runs.reduce(CGRect.null) { reach, run in
+      let count = CTRunGetGlyphCount(run)
+      let attributes = CTRunGetAttributes(run) as? [CFString: AnyObject] ?? [:]
+      // Another one than was asked for where that one has no such letter.
+      guard count > 0, let font = attributes[kCTFontAttributeName], CFGetTypeID(font) == CTFontGetTypeID() else {
+        return reach
+      }
+      var glyphs = [CGGlyph](repeating: 0, count: count)
+      var places = [CGPoint](repeating: .zero, count: count)
+      var indices = [CFIndex](repeating: 0, count: count)
+      var shapes = [CGRect](repeating: .null, count: count)
+      CTRunGetGlyphs(run, CFRange(), &glyphs)
+      CTRunGetPositions(run, CFRange(), &places)
+      CTRunGetStringIndices(run, CFRange(), &indices)
+      CTFontGetBoundingRectsForGlyphs(unsafeDowncast(font, to: CTFont.self), .horizontal, glyphs, &shapes, count)
+      return (0..<count).filter { letters.contains(indices[$0]) && !shapes[$0].isEmpty }.reduce(reach) {
+        $0.union(shapes[$1].offsetBy(dx: places[$1].x, dy: places[$1].y))
+      }
+    }
+  }
+
   /// The width of the longest line, if none is broken.
   static func width(of text: String, size: CGFloat, _ look: PrintLook? = nil) -> CGFloat {
     let longest = text.split(whereSeparator: \.isNewline).map { line in

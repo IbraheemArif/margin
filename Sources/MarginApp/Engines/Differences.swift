@@ -42,9 +42,9 @@ enum Differences {
     for page in pages {
       try Task.checkCancellation()
       let black = page.blackAreas
-      words += ((try? await reader.words(on: page)) ?? []).filter { word in !black.contains { $0.intersects(word.area) }
-      }
-      .map { Word(text: $0.text, page: page.id, area: $0.area, line: $0.line) }
+      let read = (try? await reader.bareWords(on: page)) ?? []
+      words += read.filter { word in !black.contains { $0.intersects(word.area) } }
+        .map { Word(text: $0.text, page: page.id, area: $0.area, line: $0.line) }
     }
     return words
   }

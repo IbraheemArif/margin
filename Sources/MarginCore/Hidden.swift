@@ -188,11 +188,12 @@ public struct Hidden: Sendable {
       guard !areas.isEmpty else { return [] }
       let shift = page.shiftWithoutCrop
       let typed = page.everyMark.filter(\.isTyped)
+      let all = areas.compactMap { $0.blackout?.area }
       var black = areas.compactMap { mark -> Black? in
         guard let blackout = mark.blackout else { return nil }
         return Black(
           mark: mark.id, page: page.id, area: blackout.area.offsetBy(dx: shift.x, dy: shift.y),
-          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, among: typed),
+          isInSight: mark.touches(page.size), texts: Page.texts(under: blackout, with: all, among: typed),
           isBlind: blackout.text == nil)
       }
       let across = across(black)
@@ -261,8 +262,9 @@ public struct Hidden: Sendable {
   public mutating func learn(_ printed: [FoundWord]?, on page: Page.ID) {
     guard let printed, let blind = blind.removeValue(forKey: page) else { return }
     pagesToRead.removeAll { $0.id == page }
+    let all = (black + besides).filter { $0.page == page }.map(\.area)
     for index in blind {
-      let covered = printed.filter { black[index].area.hidesPart(of: $0.area) }.inCells
+      let covered = printed.filter { $0.isHidden(under: black[index].area, with: all) }.inCells
       read[black[index].mark] = covered
       guard let text = Self.saying(covered) else { continue }
       black[index].texts.append(Text(text, isTyped: false))
@@ -364,15 +366,16 @@ public struct Hidden: Sendable {
   /// Whether there is anything to look for on the pages that leave.
   public var isLookedFor: Bool { !sought.isEmpty }
 
+  /// Whether a text can say any of it, wherever its words begin and end. Whoever has to measure them asks this first.
+  public func mayBeSaid(in text: String) -> Bool {
+    guard isLookedFor else { return false }
+    let said = HeldText.Said(text)
+    return sought.contains { $0.mayBeFound(among: said) }
+  }
+
   /// Where some words of a page say it. This is the one way of looking for it, before a copy is made and in it.
   public func places(on page: Page.ID, among words: [FoundWord]) -> [LastLook.Place] {
     LastLook.places(of: sought, on: page, among: words)
-  }
-
-  /// The same for whoever has to measure where a word stands, and is only asked about those that matter. Nil if one of
-  /// these has no place.
-  public func places(on page: Page.ID, among words: [String], area: (Int) -> CGRect?) -> [LastLook.Place]? {
-    LastLook.places(of: sought, on: page, among: words) { area($0).map { [$0] } }
   }
 
   /// Takes what a page that is about to leave says, with what was typed on it.
@@ -404,15 +407,20 @@ public struct Hidden: Sendable {
 extension Page {
   /// What lies under a black area: the print, as somebody read it, and what was typed here, as it is now. Each by itself,
   /// because a label and the answer beside it are two things to look for.
-  fileprivate static func texts(under blackout: Blackout, among typed: [Mark]) -> [Hidden.Text] {
+  ///
+  /// - Parameter all: All black of the page. Several thin bars can hide together what none of them hides by itself.
+  fileprivate static func texts(under blackout: Blackout, with all: [CGRect], among typed: [Mark]) -> [Hidden.Text] {
     let printed = blackout.text.flatMap(Hidden.saying).map { [Hidden.Text($0, isTyped: false)] } ?? []
     return printed
-      + typed.compactMap { mark in mark.typed(under: blackout.area).map { Hidden.Text($0, isTyped: true) } }
+      + typed.compactMap { mark in
+        mark.typed(under: blackout.area, with: all).map { Hidden.Text($0, isTyped: true) }
+      }
       .filter { typed in blackout.text.map { !HeldText(typed.text).isFound(in: $0) } ?? true }
   }
 
   private func texts(under blackout: Blackout) -> [Hidden.Text] {
-    Self.texts(under: blackout, among: everyMark.filter(\.isTyped))
+    Self.texts(
+      under: blackout, with: everyMark.compactMap { $0.blackout?.area }, among: everyMark.filter(\.isTyped))
   }
 
   public func words(under blackout: Blackout) -> [String] {
@@ -423,18 +431,23 @@ extension Page {
   /// of a page.
   public var covered: [(mark: Mark.ID, blackout: Blackout, words: [String])] {
     let typed = everyMark.filter(\.isTyped)
+    let black = everyMark.compactMap { $0.blackout?.area }
     return marks.compactMap { mark in
-      mark.blackout.map { (mark.id, $0, Self.texts(under: $0, among: typed).map(\.inOneLine)) }
+      mark.blackout.map { (mark.id, $0, Self.texts(under: $0, with: black, among: typed).map(\.inOneLine)) }
     }
   }
 
   /// Whether black lies on something that was typed, also if only on a part of it.
   public func isCovered(_ typed: Mark) -> Bool {
-    marks.contains { mark in mark.blackout.map { typed.typed(under: $0.area) != nil } ?? false }
+    let black = blackoutAreas
+    return black.contains { typed.typed(under: $0, with: black) != nil }
   }
 
   /// Only what was typed there.
   public func typed(under blackout: Blackout) -> [String] { texts(under: blackout).filter(\.isTyped).map(\.text) }
+
+  /// All that is blacked out on what can be seen of it. What was whited out is no secret and isn't among it.
+  public var blackoutAreas: [CGRect] { marks.compactMap { $0.blackout?.area } }
 
   /// What is under all of its black areas, also under those that are cut off. Somebody meant to hide it, wherever else it
   /// is written.
@@ -492,17 +505,6 @@ extension CGRect {
   /// Whether it covers the line right under another one.
   fileprivate func follows(_ line: CGRect) -> Bool {
     midY < line.minY && line.minY - maxY < line.height && minX < line.maxX && maxX > line.minX
-  }
-
-  /// Whether nobody can read all of a word that lies under this, because the whole of it or at least a letter is gone. A
-  /// line above or below that it only grazes isn't meant.
-  public func hidesPart(of word: CGRect) -> Bool {
-    let part = intersection(word)
-    guard !part.isNull, word.width > 0, word.height > 0 else { return false }
-    let isLevel = word.width >= word.height
-    let (along, across) = isLevel ? (part.width, part.height) : (part.height, part.width)
-    let (length, height) = isLevel ? (word.width, word.height) : (word.height, word.width)
-    return across > height * 0.4 && along > min(length * 0.4, height * 0.5)
   }
 }
 

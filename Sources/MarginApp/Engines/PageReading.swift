@@ -12,8 +12,29 @@ public struct PageWord: Equatable, Sendable {
   public var style: PrintedStyle?
   /// Somebody wrote it here, and it isn't in the file.
   public var isTyped: Bool
+  /// It stands in a field of the PDF or was typed over the print in another program. Whoever reads the page finds these
+  /// behind all that is printed.
+  var isInField = false
   /// The other lines that a long typed word goes on in.
   var more: [CGRect] = []
+  /// Its letters where they are of several sizes, such as a large first letter and the rest. All of them together are
+  /// `area`.
+  var sizes: [WordPart] = []
+  /// How far its letters reach, if the page is no scan: the ring of an *Å* can lie above `area`, and the end of a slanted
+  /// *f* behind it. What covers the word has to cover this too.
+  var letters: CGRect?
+
+  /// The letters on its line, for most words all of them together.
+  var parts: [WordPart] { sizes.isEmpty ? [WordPart(area: area, letters: letters)] : sizes }
+  /// Everywhere that it stands.
+  var places: [CGRect] { parts.map(\.area) + more }
+
+  var found: FoundWord { FoundWord(text, in: area, and: more, letters: letters, sizes: sizes) }
+  /// The same as places to cover, with all that its letters reach. What stands beside a large first letter isn't among them.
+  var whole: FoundWord {
+    let places = parts.map { part in part.letters.map(part.area.union) ?? part.area }
+    return FoundWord(text, in: places[0], and: places.dropFirst() + more)
+  }
 
   public init(_ text: String, in area: CGRect, line: Int, style: PrintedStyle? = nil, isTyped: Bool = false) {
     self.text = text
@@ -105,8 +126,8 @@ public struct PageNotRead: Error {
 public protocol PageReading: Sendable {
   /// In reading order. Throws if the page couldn't be read, and only returns none if there are none.
   func words(on page: Page) async throws -> [PageWord]
-  /// The same without saying how they are printed. Finding that out takes most of the time, and whoever looks for something
-  /// on hundreds of pages has no use for it.
+  /// The same words, cut and measured in the same way, without saying how they are printed. Finding that out takes most of
+  /// the time, and whoever looks for something on hundreds of pages has no use for it.
   func bareWords(on page: Page) async throws -> [PageWord]
   /// Also finds words that go on in the next line.
   func search(for text: String, in pages: [Page]) async throws -> FoundWords
@@ -133,7 +154,7 @@ extension PageReading {
   public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page) }
   public func ink(of words: [PageWord], on page: Page) async -> [CGRect?] { words.map { _ in nil } }
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
-    hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
+    hidden.places(on: page.id, among: try await bareWords(on: page).map(\.whole))
   }
   public func lean(of page: Page) -> Double? { nil }
   public func isScan(_ page: Page) -> Bool { false }

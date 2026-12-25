@@ -285,6 +285,27 @@ What isn't in the table was measured before 0.9.2 was joined to it, against 0.9.
 
 Two things were slower together than each change by itself, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
 
+## Blacking out by hand
+
+A drag over a crowded page, in a release build on a Mac with an M4 and 16 GB, on 24 December 2026. The hand reports up to a hundred and twenty times a second, and there are 16 ms for everything that follows from it.
+
+| Words on the page | | 0.9.2 | Now |
+| --- | --- | --- | --- |
+| 5,000 | When the drag begins | nothing | 0.3 ms |
+| | One move of the hand | middle 2.0 ms, at most 9.1 ms | middle 1.5 ms, at most 2.2 ms |
+| 30,000 | One move of the hand | middle 97 ms | middle 101 ms |
+
+Reading the words of a page also measures how far each letter reaches, for whoever covers some and for whoever looks where else they stand, because both have to find the same words. Here the old way and the new one took turns in one release build, on the same Mac, which had other work beside it. So only the two columns can be compared, and not these times with those above. The best of several runs:
+
+| What | Before | Now |
+| --- | --- | --- |
+| The words of a page of text without their style | 2.9 ms | 5.7 ms |
+| The same with small print beside a large name, where the fonts are needed too | 2.9 ms | 15 ms |
+| Where 950 other pages say a number that stands on 450 of them | 0.8 s | 1.7 s |
+| The same for a name that stands on every page | 0.7 s | 2.3 s |
+
+Most of it is one thing: the first time somebody asks about a letter of a page, PDFKit works for 1.8 ms, and all others are nearly free then. A page that can't say what is looked for isn't measured, and takes as long as before. *Find private* reads the same words of every page, so it takes about 3 ms of work longer for each page than where its times stand here. The copy itself takes as long as before: 8.8 s for these 950 pages, and 91 s for 300 pages with something blacked out on 50 of them, against 95 s.
+
 ## Strange files
 
 | File | What happens |

@@ -413,7 +413,7 @@ public final class DocumentModel {
 
   /// Everything that goes along with the pages follows them, and looks only at those that are different.
   func showChange(_ changes: PageChanges, moves: Bool) {
-    let changes = changes.and(learnWhatIsCovered())
+    let changes = changes.and(lookBesideBlack(on: changes.pages)).and(learnWhatIsCovered())
     let before = changes.isOtherOrder ? faces.map(\.id) : nil
     let isOtherPages = followFaces(changes)
     // What was selected may lie somewhere else now, or say something else.

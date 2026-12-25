@@ -22,16 +22,34 @@ public struct FinishedPicture: Sendable {
   public let isWanted: @Sendable () -> Bool
 }
 
+/// Some letters of a word that are of one size.
+public struct WordPart: Equatable, Sendable {
+  /// As high as their font.
+  public var area: CGRect
+  /// How far they reach, if somebody has measured that.
+  public var letters: CGRect?
+
+  public init(area: CGRect, letters: CGRect?) { (self.area, self.letters) = (area, letters) }
+}
+
 public struct FoundWord: Equatable, Sendable {
   public let text: String
   public let area: CGRect
   /// The other lines that a long word goes on in.
   public let more: [CGRect]
+  /// How far its letters reach, if somebody has measured that. A file can say that a word is much higher than it is.
+  public let letters: CGRect?
+  /// Its letters where they are of several sizes. All of them together are `area`, and much in that isn't the word.
+  public let sizes: [WordPart]
 
-  public init(_ text: String, in area: CGRect, and more: [CGRect] = []) {
+  public init(
+    _ text: String, in area: CGRect, and more: [CGRect] = [], letters: CGRect? = nil, sizes: [WordPart] = []
+  ) {
     self.text = text
     self.area = area
     self.more = more
+    self.letters = letters
+    self.sizes = sizes
   }
 
   public var areas: [CGRect] { [area] + more }

@@ -156,7 +156,8 @@ struct SavedWorkTests {
     let black = { (packet: Packet) in packet.everyPage.flatMap(\.marks).compactMap(\.blackout) }
     let covered = black(packet)
     #expect(covered.compactMap(\.text) == ["B"])
-    let old = try restored(SavedWork(reading: tampered { #expect($0.removeValue(forKey: "reader") as? Int == 2) }))
+    let old = try restored(
+      SavedWork(reading: tampered { #expect($0.removeValue(forKey: "reader") as? Int == SavedWork.currentReader) }))
     #expect(black(old).map(\.area) == covered.map(\.area) && black(old).map(\.reason) == covered.map(\.reason))
     #expect(black(old).allSatisfy { $0.text == nil } && Hidden(in: old).pagesToRead.count == 2)
     // Nothing else is different, and what this version keeps from now on is believed again.

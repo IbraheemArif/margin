@@ -10,7 +10,8 @@ import Testing
 /// - A word is wholly black afterwards or wholly free, above all one that the hand's box covers by more than a fifth of its
 ///   height. Half a name can be read, and the app would take it for one that isn't covered. Only the black of a drag along
 ///   one line can lie on parts of others, if the file says that this line is as high as three.
-/// - Nothing that 0.9.1 covered with the same drag stays open, unless the drag went along one line and meant only that.
+/// - Nothing that 0.9.1 covered with the same drag stays open, unless the drag went along one line and meant only that, or
+///   it stands above or below both ends of the drag. A file can have it between them all the same, and nobody went there.
 /// - Whoever draws a frame finds all that is in it black.
 @MainActor
 @Suite("Drags of words", .serialized)
@@ -85,6 +86,12 @@ struct DragPrincipleTests {
       ("The rent is due on the first of the month.", 72, 600, 12), ("Whitlock Ellis", 150, 700, 12),
       ("14 Alder Lane, Ottawa", 150, 680, 12), ("555 0104", 150, 660, 12),
     ],
+    // Nobody has answered the last label of the second column, and it stands close under the others.
+    "a label without an answer": [
+      ("Name:", 72, 700, 12), ("Address:", 72, 680, 12), ("Date:", 300, 700, 12), ("Phone:", 300, 680, 12),
+      ("Place:", 300, 660, 12), ("Whitlock Ellis", 140, 700, 12), ("14 Alder Lane", 140, 680, 12),
+      ("9 June 1994", 360, 700, 12), ("555 0104", 360, 680, 12),
+    ],
     "centred": [
       ("Whitlock Ellis", 268, 700, 12), ("14 Alder Lane, Flat 9 near the old harbour", 192, 685, 12),
       ("Ottawa", 290, 670, 12),
@@ -106,6 +113,10 @@ struct DragPrincipleTests {
     }(),
     "a cell of three lines": bookings(18, ["Transfer to", "Whitlock Ellis", "DE89 3704 0044"]),
     "cells from the top": bookings(18, ["Transfer to Whitlock Ellis", "DE89 3704 0044"], isTop: true),
+    "cells from the top, sums at the end": {
+      let rows = bookings(18, ["Transfer to Whitlock Ellis", "DE89 3704 0044"], isTop: true)
+      return rows.filter { !$0.text.hasPrefix("-") } + rows.filter { $0.text.hasPrefix("-") }
+    }(),
   ]
 
   /// How much of a word is black, looked at in small steps. A PDF says that words are higher than their letters, so it is
@@ -130,7 +141,9 @@ struct DragPrincipleTests {
     let box = box(from, to)
     let first =
       WordRange.word(at: from, in: words, within: WordRange.near) ?? WordRange.first(in: box, from: from, of: words)
-    return first.map { ($0, WordRange.covers(from: $0, on: from, to: to, in: words)) }
+    return first.flatMap { first in
+      CoveringDrag(from: first, on: from, among: words).map { (first, $0.covers(to: to)) }
+    }
   }
 
   /// By quarters, and exactly.
@@ -178,9 +191,12 @@ struct DragPrincipleTests {
         let now = Self.share(word.area, black)
         let shared = min(box.maxY, word.area.maxY) - max(box.minY, word.area.minY)
         let isInBox = shared > word.area.height * 0.2 && box.minX < word.area.midX && box.maxX > word.area.midX
-        let way = "\(Int(from.x)),\(Int(from.y))→\(Int(to.x)),\(Int(to.y)): \(word.text)"
+        let way =
+          "\(Int(from.x)),\(Int(from.y))→\(Int(to.x)),\(Int(to.y)): \(word.text) at \(Int(word.area.minX)),\(Int(word.area.minY))"
+        // In columns of text it goes on to the end of the first one.
+        let isBeyond = name != "columns" && Self.isBeyond(word, Self.reach(from, to, first, words))
         if now > 0.05, now < 0.95, isInBox || before.count > 1 { cut.insert(way + " \(Int(now * 100))%") }
-        if !isAlong, Self.share(word.area, before) > 0.95, now < 0.95 { less.insert(way) }
+        if !isAlong, !isBeyond, Self.share(word.area, before) > 0.95, now < 0.95 { less.insert(way) }
         // Whoever draws a frame means all that is in it.
         if box.contains(CGPoint(x: word.area.midX, y: word.area.midY)), !Self.isOnWord(words, from), now < 0.95 {
           open.insert(way)
@@ -190,6 +206,34 @@ struct DragPrincipleTests {
     #expect(cut.isEmpty, "cut \(cut.count): \(cut.sorted().prefix(6))")
     #expect(less.isEmpty, "less than before \(less.count): \(less.sorted().prefix(6))")
     #expect(open.isEmpty, "left in the frame \(open.count): \(open.sorted().prefix(6))")
+  }
+
+  /// The hand's box, with the word that it began on and the line it ended on, which is the one nearest to it.
+  static func reach(_ from: CGPoint, _ to: CGPoint, _ first: Int, _ words: [PageWord]) -> CGRect {
+    func far(_ word: PageWord) -> CGFloat { max(word.area.minY - to.y, to.y - word.area.maxY, 0) }
+    let least = words.map(far).min() ?? 0
+    return words.filter { far($0) == least }.reduce(box(from, to).union(words[first].area)) { $0.union($1.area) }
+  }
+
+  static func isBeyond(_ word: PageWord, _ reach: CGRect) -> Bool {
+    min(reach.maxY, word.area.maxY) - max(reach.minY, word.area.minY) <= word.area.height * 0.2
+  }
+
+  @Test(
+    "Nothing goes black that stands above both ends of a drag or below them",
+    arguments: [
+      "answers after their labels", "two forms side by side", "a label without an answer", "centred", "footnotes",
+    ], 0..<4)
+  func nothingBeyond(_ name: String, _ turn: Int) throws {
+    let words = Self.words(try #require(Self.papers[name]))
+    let way = Self.turn(turn)
+    let lying = words.applying(way)
+    for (from, to) in Self.ways(words) {
+      guard let (first, covers) = Self.drag(lying, from.applying(way), to.applying(way)) else { continue }
+      let (reach, black) = (Self.reach(from, to, first, words), covers.map { $0.area.applying(way.inverted()) })
+      let beyond = words.filter { Self.isBeyond($0, reach) && Self.share($0.area, black) > 0.05 }.map(\.text)
+      #expect(beyond.isEmpty, "\(from) → \(to)")
+    }
   }
 
   static func isOnWord(_ words: [PageWord], _ point: CGPoint) -> Bool {
@@ -237,12 +281,15 @@ struct DragPrincipleTests {
     let words = Self.words(try #require(Self.papers[name]))
     let day = try #require(words.firstIndex { $0.text == "03.06." })
     let sum = try #require(words.firstIndex { $0.text == "-910.00" })
+    // Everything of the second booking, wherever the file has its sum.
+    let next = try #require(words.firstIndex { $0.text == "04.06." })
+    let row = words[day..<next].map(\.text) + (sum > next ? ["-910.00"] : [])
     let (one, other) = (words[day].area, words[sum].area)
     let (left, right) = (CGPoint(x: one.midX, y: one.midY), CGPoint(x: other.midX, y: other.midY))
     for (from, to) in [(left, right), (right, left), (CGPoint(x: 38, y: left.y), CGPoint(x: 590, y: right.y - 2))] {
       let covers = try #require(Self.drag(words, from, to)).covers
       let black = words.filter { Self.share($0.area, covers.map(\.area)) > 0.95 }.map(\.text)
-      #expect(black == words[day...sum].map(\.text), "\(covers.map(\.area))")
+      #expect(black == row, "\(covers.map(\.area))")
       // The app knows all of it.
       let known = covers.compactMap(\.text).joined(separator: " ").split(whereSeparator: \.isWhitespace).map(
         String.init)

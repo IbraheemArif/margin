@@ -27,6 +27,8 @@ public struct PrintedStyle: Equatable, Sendable {
 /// Finds out how the letters of a page look.
 struct PrintedStyles {
   private let text: NSAttributedString?
+  /// It failed with this file so often that nobody asks any more.
+  let areGivenUp: Bool
   private let others: String
   private var known: [NSFont: (font: String, regular: String)] = [:]
 
@@ -43,8 +45,11 @@ struct PrintedStyles {
   /// - Parameter read: Something else only in the tests.
   init(_ lent: LentPage, read: (PDFPage) -> NSAttributedString?) {
     others = Self.standIn(for: Self.names(in: lent.page))
-    text = lent.earlierFailures < Self.mostFailures ? lent.attempt(read) ?? nil : nil
+    areGivenUp = lent.earlierFailures >= Self.mostFailures
+    text = areGivenUp ? nil : lent.attempt(read) ?? nil
   }
+
+  var areKnown: Bool { text != nil }
 
   /// - Parameters:
   ///   - place: In the text of the page, in UTF-16 units.
@@ -66,6 +71,16 @@ struct PrintedStyles {
       font: names.font, regular: names.regular, size: font.pointSize,
       colour: PaperColour(
         red: byte(colour?.redComponent), green: byte(colour?.greenComponent), blue: byte(colour?.blueComponent)))
+  }
+
+  /// The fonts of all letters, from the first one on. Empty if PDFKit couldn't say how they look.
+  var fonts: [OwnHeights.Run] {
+    var fonts: [OwnHeights.Run] = []
+    text?.enumerateAttribute(.font, in: NSRange(location: 0, length: text?.length ?? 0)) { font, letters, _ in
+      guard let font = font as? NSFont, font.pointSize > 0 else { return }
+      fonts.append((letters, font.fontName, font.pointSize))
+    }
+    return fonts
   }
 
   private func resolve(_ font: NSFont) -> (font: String, regular: String) {

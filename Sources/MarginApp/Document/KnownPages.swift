@@ -1,3 +1,4 @@
+import CoreGraphics
 import MarginCore
 import MarginUI
 import Observation
@@ -67,6 +68,8 @@ struct PageFacts {
   var hasBlanks = false
 
   var blackouts = 0
+  /// Where they lie, for telling after a change which of them is new there or has gone.
+  var black: [Mark.ID: CGRect] = [:]
   /// Something is black because the app found it, and not only because somebody saw it.
   var hasFound = false
   /// Anything was put on it, also on a part that was cut off.

@@ -35,7 +35,7 @@ extension PageReading {
     var hidden = Hidden(in: packet, under: marks)
     let black = hidden.pagesToRead
     try await eachPage(of: black) { _, words in
-      words?.map { FoundWord($0.text, in: $0.area) }
+      words?.inOrder.map(\.found)
     } take: {
       hidden.learn($1, on: black[$0].id)
     }

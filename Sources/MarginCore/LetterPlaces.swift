@@ -91,8 +91,11 @@ public struct LetterPlaces: Sendable {
   }
 
   /// What a selection covers, one area for each line.
-  public func areas(of letters: Range<Int>) -> [CGRect] {
-    lines.compactMap { line in
+  public func areas(of letters: Range<Int>) -> [CGRect] { areas(of: letters) { _, _ in .null } }
+
+  /// - Parameter reach: How far some letters of a line reach beyond that, before any turn.
+  func areas(of letters: Range<Int>, reach: (Int, Range<Int>) -> CGRect) -> [CGRect] {
+    lines.enumerated().compactMap { index, line in
       let part = letters.clamped(to: line.letters)
       guard !part.isEmpty else { return nil }
       let from = line.offsets[part.lowerBound - line.letters.lowerBound]
@@ -100,7 +103,7 @@ public struct LetterPlaces: Sendable {
       return CGRect(
         x: line.area.minX + min(from, to), y: line.area.minY, width: abs(to - from),
         height: line.area.height
-      ).applying(placing)
+      ).union(reach(index, part)).applying(placing)
     }
   }
 
