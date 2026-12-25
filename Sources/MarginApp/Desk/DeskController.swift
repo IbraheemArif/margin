@@ -806,7 +806,8 @@ public final class DeskController: NSObject, DeskShowing {
   /// Whether everything that can be seen is as sharp as it gets.
   public var isSharp: Bool {
     layout.pages(from: visible.minY, to: visible.maxY).allSatisfy {
-      pageLayers[layout.sheets[$0].id]?.isSharp == true
+      // Of two pages side by side, one can be out of sight beside the window.
+      !layout.sheets[$0].frame.intersects(visible) || pageLayers[layout.sheets[$0].id]?.isSharp == true
     }
   }
 
