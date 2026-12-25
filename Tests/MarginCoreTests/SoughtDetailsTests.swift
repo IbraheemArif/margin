@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import MarginCore
@@ -112,14 +113,15 @@ struct SoughtDetailsTests {
   func manyNumbers() {
     let numbers = (0..<50_000).map { String(1_000_000_000 + $0 * 104_729) }
     let sought = SoughtDetails(numbers.map { Hidden.Word($0) })
-    let begun = ContinuousClock.now
     var found = 0
-    for page in 0..<100 {
-      let line = (0..<50).map { numbers[page * 500 + $0] }
-      found += sought.places(among: line.map { [$0, "bracket", "for", "a", "shelf"] }).joined().count
+    let time = Pace.work {
+      for page in 0..<100 {
+        let line = (0..<50).map { numbers[page * 500 + $0] }
+        found += sought.places(among: line.map { [$0, "bracket", "for", "a", "shelf"] }).joined().count
+      }
     }
     #expect(found == 5_000)
     // Asking each page for each of them takes half a minute.
-    #expect(begun.duration(to: .now) < .seconds(5))
+    #expect(time < Pace.limit(.seconds(5)), "\(time)")
   }
 }

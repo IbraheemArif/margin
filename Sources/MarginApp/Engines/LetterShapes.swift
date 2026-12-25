@@ -12,7 +12,7 @@ import PDFKit
 struct LetterShapes {
   /// How PDFKit counts the letters and lays them. It leaves out the breaks between lines, now and then something else, and
   /// says of a line that runs up the page where its letters would be if it lay flat.
-  private struct Way: Equatable {
+  struct Way: Equatable {
     var shift = 0
     var turn = 0
   }
@@ -24,12 +24,14 @@ struct LetterShapes {
   private var way = Way()
   /// The letters of words that stand at an angle.
   private var slanted = IndexSet()
+  private let jumps: LineJumps
 
   /// - Parameter words: All words of the page with their boxes, in the order of the text. Those with the same number stand on
   ///   one line.
   init(_ page: PDFPage, saying text: NSString, _ words: [(letters: NSRange, box: CGRect, line: Int)]) {
     (self.page, self.text) = (page, text)
     breaks = (0..<text.length).filter { [10, 13].contains(text.character(at: $0)) }
+    jumps = LineJumps((0..<max(page.numberOfCharacters, 0)).map(page.characterBounds(at:)))
     slanted = slanted(words)
   }
 
@@ -62,34 +64,60 @@ struct LetterShapes {
     return slanted
   }
 
-  /// How far the letters of a word reach. Nil if nobody can say it: for letters at an angle, or if PDFKit says something
-  /// that can't be.
-  ///
-  /// - Parameters:
-  ///   - box: Where the word stands.
-  ///   - sizes: Takes about how large its letters are, from the smallest to the largest one.
-  mutating func reach(of word: NSRange, in box: CGRect, sizes: inout ClosedRange<CGFloat>?) -> CGRect? {
-    guard let way = isEven(word, in: box) ? way : way(of: word) else { return nil }
+  /// What can be said about a word by its letters.
+  struct Measured {
+    /// Where it stands, as high as PDFKit says.
+    var box: CGRect
+    /// How far its letters reach. Nil if nobody can say it: for letters at an angle, or if PDFKit says something that can't
+    /// be.
+    var letters: CGRect?
+    /// About how large its letters are, from the smallest to the largest one.
+    var sizes: ClosedRange<CGFloat>?
+    /// A line begins with it that PDFKit has added to the one above.
+    var isAfterJump = false
+    /// How its letters are counted. Whoever asks about them again has to know that.
+    fileprivate(set) var way: Way?
+  }
+
+  /// - Parameter box: Where PDFKit says that the word stands.
+  mutating func measure(_ word: NSRange, in box: CGRect) -> Measured {
+    var measured = Measured(box: box)
+    guard let way = isEven(word, in: box) ? way : way(of: word) else { return measured }
     self.way = way
-    let room = min(box.width, box.height)
-    let flat = Self.turned(box, 4 - way.turn)
+    measured.way = way
+    var flat = Self.turned(box, 4 - way.turn)
+    let isMisplaced = (word.location..<word.upperBound).contains { jumps.places[place(of: $0, way)] != nil }
+    if isMisplaced {
+      measured.isAfterJump = jumps.starts.contains(place(of: word.location, way))
+      let ink = shapes(of: word, way).reduce(CGRect.null) { $0.union($1.1) }
+      guard !ink.isNull else { return measured }
+      flat = CGRect(x: ink.minX, y: flat.minY, width: ink.width, height: flat.height)
+      measured.box = Self.turned(flat, way.turn)
+    }
+    let room = min(flat.width, flat.height)
     let near = flat.insetBy(dx: -room, dy: -room)
     let shapes = (word.location..<word.upperBound).compactMap { index -> CGRect? in
       guard let shape = flatShape(of: index, way), near.contains(shape) else { return nil }
       if let size = Self.size(of: text.character(at: index), as: shape) {
-        sizes = min(sizes?.lowerBound ?? size, size)...max(sizes?.upperBound ?? size, size)
+        measured.sizes =
+          min(measured.sizes?.lowerBound ?? size, size)...max(measured.sizes?.upperBound ?? size, size)
       }
       return shape
     }
-    guard let first = shapes.first, let last = shapes.last else { return nil }
+    guard let first = shapes.first, let last = shapes.last else { return measured }
     var reach = shapes.reduce(CGRect.null) { $0.union($1) }
-    // From right to left the last letter isn't the one at the right end.
-    let end = first.minX <= last.minX ? flat : cell(of: word.upperBound - 1, way)
-    reach.size.width = max(reach.maxX, last.maxX + swing(behind: word.upperBound - 1, last, in: end, way)) - reach.minX
-    if isUnderAnother(word.location, first, way) || isUnderAnother(word.upperBound - 1, last, way) {
-      reach = reach.insetBy(dx: -flat.height * 0.15, dy: 0)
+    // Where the letters after a jump end is known exactly, and what PDFKit says of the room they have isn't.
+    if !isMisplaced {
+      // From right to left the last letter isn't the one at the right end.
+      let end = first.minX <= last.minX ? flat : cell(of: word.upperBound - 1, way)
+      reach.size.width =
+        max(reach.maxX, last.maxX + swing(behind: word.upperBound - 1, last, in: end, way)) - reach.minX
+      if isUnderAnother(word.location, first, way) || isUnderAnother(word.upperBound - 1, last, way) {
+        reach = reach.insetBy(dx: -flat.height * 0.15, dy: 0)
+      }
     }
-    return Self.turned(reach, way.turn)
+    measured.letters = Self.turned(reach, way.turn)
+    return measured
   }
 
   /// Whether the swing of the next letter goes over this one, as in handwriting. Then it can go beyond the word, and nobody
@@ -122,8 +150,8 @@ struct LetterShapes {
   /// Whether the letters lie the way they did in the last word: the first one begins where the word does, and the last one
   /// ends there. If they were counted wrongly, one of the two would be the next letter or a space. Nearly every word is.
   private func isEven(_ word: NSRange, in box: CGRect) -> Bool {
-    guard !slanted.contains(word.location), let first = flatShape(of: word.location, way),
-      let last = flatShape(of: word.upperBound - 1, way)
+    guard !slanted.contains(word.location), let first = asSaid(word.location, way),
+      let last = asSaid(word.upperBound - 1, way)
     else {
       return false
     }
@@ -152,14 +180,11 @@ struct LetterShapes {
   }
 
   private func fits(_ way: Way, _ letter: Int) -> Bool {
+    // Both as PDFKit says it, wrong or not.
     guard let place = page.selection(for: NSRange(location: letter, length: 1))?.bounds(for: page), !place.isEmpty,
-      let shape = shape(of: letter, way)
+      let shape = asSaid(letter, way).map({ Self.turned($0, way.turn) })
     else { return false }
     return abs(shape.midX - place.midX) < place.width * 0.6 + 0.2 && abs(shape.midY - place.midY) < place.height * 0.6
-  }
-
-  private func shape(of letter: Int, _ way: Way) -> CGRect? {
-    flatShape(of: letter, way).map { Self.turned($0, way.turn) }
   }
 
   /// How PDFKit counts it.
@@ -169,6 +194,11 @@ struct LetterShapes {
 
   /// Where it would be if its line lay flat.
   private func flatShape(of letter: Int, _ way: Way) -> CGRect? {
+    if let place = jumps.places[place(of: letter, way)] { return place.isEmpty ? nil : place }
+    return asSaid(letter, way)
+  }
+
+  private func asSaid(_ letter: Int, _ way: Way) -> CGRect? {
     let place = place(of: letter, way)
     guard (0..<text.length).contains(place) else { return nil }
     let shape = page.characterBounds(at: place)
@@ -198,8 +228,8 @@ extension LetterShapes {
   }
 
   /// Where the letters of a line stand, for telling how high its font is.
-  func rise(of word: NSRange, in box: CGRect, size: CGFloat) -> Rise? {
-    guard let way = way(of: word), let foot = foot(of: word, way) else { return nil }
+  func rise(of word: NSRange, _ way: Way?, in box: CGRect, size: CGFloat) -> Rise? {
+    guard let way, let foot = foot(of: word, way, size: size) else { return nil }
     let flat = Self.turned(box, 4 - way.turn)
     return Rise(low: (flat.minY - foot) / size, high: (flat.maxY - foot) / size)
   }
@@ -215,15 +245,19 @@ extension LetterShapes {
 
   /// Where some letters stand by themselves. PDFKit says of every word that it is as high as its line, and a line is as high
   /// as the heading or the large first letter on it, or as a cell in the middle beside two others. Nil if nobody can say it.
-  func own(_ letters: NSRange, size: CGFloat, _ rise: Rise, font: String? = nil) -> Own? {
-    guard let way = way(of: letters), let foot = foot(of: letters, way) else { return nil }
-    let shapes = shapes(of: letters, way)
-    // Where lines touch each other PDFKit takes them for one, and lets the first letters of each reach far into the others.
-    guard shapes.dropFirst().dropLast().allSatisfy({ $0.1.width < size * 1.5 }) else { return nil }
+  ///
+  /// - Parameter box: Where the word stands that they belong to.
+  func own(
+    _ letters: NSRange, _ way: Way?, size: CGFloat, _ rise: Rise, font: String, in box: CGRect
+  ) -> Own? {
+    guard let way, let foot = foot(of: letters, way, size: size) else { return nil }
+    // A letter with an accent can count for two, and then the last one is the first of the next line.
+    let near = Self.turned(box, 4 - way.turn).insetBy(dx: -size, dy: -size)
+    let shapes = shapes(of: letters, way).filter { near.intersects($0.1) }
     var ink = shapes.reduce(CGRect.null) { $0.union($1.1) }
     // If something else stands on the line behind a gap, PDFKit parts the gap between the letters on its two sides. The font
     // may be another one than that of the file, so there is some room for a wider letter.
-    if let first = shapes.first, let last = shapes.last, let font {
+    if let first = shapes.first, let last = shapes.last {
       func most(_ letter: Character) -> CGFloat { max(Self.width(of: letter, font, size) * 1.3, size * 0.7) }
       let end = letters.upperBound - 1
       let left = first.1.width > size ? max(first.1.maxX - most(first.0), ink.minX) : ink.minX
@@ -250,6 +284,15 @@ extension LetterShapes {
     }
   }
 
+  /// Whether no part of a letter hangs below its line, in any usual font. In some *3*, *4*, *5*, *7* and *9* do.
+  private static func standsOnLine(_ letter: unichar) -> Bool {
+    switch letter {
+    case 0x41...0x49, 0x4B...0x50, 0x52...0x5A, 0x30...0x32, 0x36, 0x38: true
+    case 0x61...0x65, 0x68, 0x69, 0x6B...0x6F, 0x72...0x78, 0x7A: true
+    default: false
+    }
+  }
+
   private static func width(of letter: Character, _ font: String, _ size: CGFloat) -> CGFloat {
     let font = CTFontCreateWithName(font as CFString, size, nil)
     var (letters, glyphs, advance) = (Array(String(letter).utf16), [CGGlyph](repeating: 0, count: 2), CGSize.zero)
@@ -258,20 +301,36 @@ extension LetterShapes {
     return advance.width
   }
 
-  /// The line that the letters stand on, wherever that is said to be. Nil if none of them stands on it.
-  private func foot(of word: NSRange, _ way: Way) -> CGFloat? {
-    let feet = (word.location..<word.upperBound).compactMap { index -> CGFloat? in
-      guard let shape = flatShape(of: index, way), Self.size(of: text.character(at: index), as: shape) != nil else {
-        return nil
-      }
+  /// The line that the letters stand on, wherever that is said to be. Nil if nobody can say it.
+  private func foot(of word: NSRange, _ way: Way, size: CGFloat) -> CGFloat? {
+    func foot(_ index: Int, isOwn: Bool = false) -> CGFloat? {
+      let letter = text.character(at: index)
+      guard Self.standsOnLine(letter), let shape = flatShape(of: index, way) else { return nil }
+      // Beside a heading small print can stand higher than it.
+      guard isOwn || Self.size(of: letter, as: shape).map({ abs($0 - size) < size * 0.25 }) == true else { return nil }
       return shape.minY
-    }.sorted()
-    return feet.isEmpty ? nil : feet[feet.count / 2]
+    }
+    let feet = (word.location..<word.upperBound).compactMap { foot($0, isOwn: true) }.sorted()
+    if !feet.isEmpty { return feet[feet.count / 2] }
+    // *gyp* and a dash don't say it, but what stands beside them on their line does.
+    func isLineEnd(_ index: Int) -> Bool { [10, 13].contains(text.character(at: index)) }
+    for index in (max(word.location - 40, 0)..<word.location).reversed() {
+      if isLineEnd(index) || jumps.starts.contains(place(of: index + 1, way)) { break }
+      if let foot = foot(index) { return foot }
+    }
+    for index in word.upperBound..<max(min(word.upperBound + 40, text.length), word.upperBound) {
+      if isLineEnd(index) || jumps.starts.contains(place(of: index, way)) { break }
+      if let foot = foot(index) { return foot }
+    }
+    // In most fonts a tail is as long as this.
+    return shapes(of: word, way).filter { "gjpqy".contains($0.0) }.map { $0.1.minY + size * 0.21 }.min()
   }
 
-  /// The letters with the flat shape of each.
+  /// The letters with the flat shape of each, up to where another line begins.
   private func shapes(of word: NSRange, _ way: Way) -> [(Character, CGRect)] {
-    (word.location..<word.upperBound).compactMap { index in
+    let range = word.location..<word.upperBound
+    let next = range.dropFirst().first { jumps.starts.contains(place(of: $0, way)) } ?? word.upperBound
+    return (word.location..<next).compactMap { index in
       guard let scalar = Unicode.Scalar(text.character(at: index)), let shape = flatShape(of: index, way) else {
         return nil
       }

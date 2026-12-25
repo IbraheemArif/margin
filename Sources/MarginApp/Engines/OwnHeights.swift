@@ -11,6 +11,9 @@ struct OwnHeights {
     let line: Int
     /// About how large its letters are, if anybody can say it.
     let sizes: ClosedRange<CGFloat>?
+    let way: LetterShapes.Way?
+    /// Its line is one of several that PDFKit takes for one. How high that is says nothing about a font.
+    var isJoined = false
   }
 
   /// Letters of one font and size that follow each other.
@@ -40,7 +43,7 @@ struct OwnHeights {
       }
     }
     heights = Self.heights(words)
-    for (index, runs) in runs.enumerated() where runs.count == 1 {
+    for (index, runs) in runs.enumerated() where runs.count == 1 && !words[index].isJoined {
       let ratio = heights[index] / runs[0].size
       if ratio < lowest[runs[0].font]?.ratio ?? .infinity { lowest[runs[0].font] = (index, ratio) }
     }
@@ -49,6 +52,7 @@ struct OwnHeights {
   /// Whether there is such a line on a page. It goes by the letters alone, because what their fonts are takes long to find
   /// out, and nearly no page needs it.
   static func areUneven(_ words: [Word]) -> Bool {
+    if words.contains(where: \.isJoined) { return true }
     var largest: [Int: CGFloat] = [:]
     for word in words {
       if let sizes = word.sizes { largest[word.line] = max(largest[word.line] ?? 0, sizes.upperBound) }
@@ -56,6 +60,25 @@ struct OwnHeights {
     return zip(words, heights(words)).contains { word, height in
       guard let least = word.sizes?.lowerBound, let most = largest[word.line] else { return false }
       return height > least * 1.5 || height > least * 1.3 && most > least * 1.25
+    }
+  }
+
+  /// Marks the words of lines that PDFKit takes for one. It says of all of them that they stand equally high.
+  ///
+  /// - Parameter jumps: The words with which a line begins that it has added to the one above.
+  static func markJoined(_ words: inout [Word], after jumps: Set<Int>) {
+    guard !jumps.isEmpty else { return }
+    func isBeside(_ one: CGRect, _ other: CGRect) -> Bool {
+      abs(one.minY - other.minY) < 0.01 && abs(one.maxY - other.maxY) < 0.01
+        || abs(one.minX - other.minX) < 0.01 && abs(one.maxX - other.maxX) < 0.01
+    }
+    var start = 0
+    while start < words.count {
+      let end = words[start...].firstIndex { !isBeside($0.box, words[start].box) } ?? words.count
+      if (start..<end).contains(where: jumps.contains) {
+        for index in start..<end { words[index].isJoined = true }
+      }
+      start = max(end, start + 1)
     }
   }
 
@@ -81,12 +104,12 @@ struct OwnHeights {
       guard let most = runs.map(\.size).max(), let least = runs.map(\.size).min(), least > 0 else { continue }
       let isMixed = most > least * 1.25
       let ratio = min(lowest[runs[0].font]?.ratio ?? 1, Self.most)
-      guard isMixed || heights[index] > most * ratio * Self.usual else { continue }
+      guard isMixed || words[index].isJoined || heights[index] > most * ratio * Self.usual else { continue }
       let parts = isMixed ? runs : [(words[index].letters, runs[0].font, most)]
       let own = parts.compactMap { part -> LetterShapes.Own? in
         let rise = rises[part.font] ?? rise(of: part.font, letters)
         rises[part.font] = rise
-        return letters.own(part.letters, size: part.size, rise, font: part.font)
+        return letters.own(part.letters, words[index].way, size: part.size, rise, font: part.font, in: words[index].box)
       }
       // However high PDFKit says that it is, a word stands where it says. Otherwise the black would lie somewhere else, and
       // then it is better as high as all of the line.
@@ -98,6 +121,7 @@ struct OwnHeights {
 
   private func rise(of font: String, _ letters: LetterShapes) -> LetterShapes.Rise {
     guard let lowest = lowest[font], lowest.ratio <= Self.most, let run = runs[lowest.word].first else { return .usual }
-    return letters.rise(of: run.letters, in: words[lowest.word].box, size: run.size) ?? .usual
+    let word = words[lowest.word]
+    return letters.rise(of: run.letters, word.way, in: word.box, size: run.size) ?? .usual
   }
 }

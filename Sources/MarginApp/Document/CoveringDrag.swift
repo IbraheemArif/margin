@@ -76,15 +76,16 @@ struct CoveringDrag {
   /// The black if the hand lets go here, with the print under it.
   func covers(to end: CGPoint) -> [Cover] {
     let bars = bars(to: end)
-    return bars.map { bar in
+    let black = bars.map(\.black)
+    return zip(bars, black).map { bar, own in
       // A word that one area covers wholly and another one in part is told once.
-      let under = byHeight.words(at: bar.area) { index, word in
-        words[index].found.isHidden(under: bar.area)
+      let under = byHeight.words(at: own) { index, word in
+        words[index].found.isHidden(under: own, with: black)
           && (bar.area.contains(word) || !bars.contains { $0.area.contains(word) })
       }
       return Cover(
-        area: bar.black.applying(upright.inverted()),
-        text: WordRange.text(under: bar.area, in: under.map { words[$0] }))
+        area: own.applying(upright.inverted()),
+        text: WordRange.text(under: own, with: black, in: under.map { words[$0] }))
     }
   }
 
@@ -165,7 +166,7 @@ struct CoveringDrag {
       let plain = Bar(area: own.area)
       let tails = own.letters.filter { !plain.black.contains($0) }.map { Bar(area: $0, isTight: true) }
       guard touches(plain, besides: chosen), own.letters.count == run.count else { return [plain] + tails }
-      return [Bar(area: own.letters.reduce(.null) { $0.union($1) }, isTight: true)]
+      return [Bar(area: own.letters.reduce(.null) { $0.union($1) }, letters: own.letters, isTight: true)]
     }
   }
 
@@ -184,9 +185,25 @@ struct CoveringDrag {
 
   /// Whether black covers more than a fifth of the height of a word, or one of its ends. Its neighbour on the line is only
   /// touched, and lines that a file calls so high that they lie on each other are apart if their letters are.
-  private func isCut(_ word: Int, by black: CGRect) -> Bool {
-    words[word].parts.map { $0.letters ?? $0.area }.contains { letters in
-      letters.insetBy(dx: min(letters.width / 4, 2), dy: 0).isHeld(by: black)
+  ///
+  /// Where lines are so close that they really do, the words that are meant can't be covered without a part of those right
+  /// under or over them. These stay as long as they can be read.
+  private func isCut(_ word: Int, by bar: Bar) -> Bool {
+    let black = bar.black
+    return words[word].parts.map { $0.letters ?? $0.area }.contains { letters in
+      let middle = letters.insetBy(dx: min(letters.width / 4, 2), dy: 0)
+      guard middle.isHeld(by: black) else { return false }
+      guard middle.shared(with: black) <= middle.height * 0.4 else { return true }
+      // Between two words that are meant there is a space, and in a wider gap something else can stand.
+      let space = black.height * 0.35
+      var (free, reach) = (min(black.maxX, middle.maxX) - max(black.minX, middle.minX), middle.minX)
+      for meant in bar.letters.sorted(by: { $0.minX < $1.minX }) {
+        let (from, to) = (max(meant.minX - space, reach), min(meant.maxX + space, middle.maxX))
+        guard from < to else { continue }
+        free -= to - from
+        reach = to
+      }
+      return free > 0.5
     }
   }
 
@@ -225,20 +242,23 @@ struct CoveringDrag {
   /// Words that the black would cover in part, by more than a fifth of their height or at one end. Such are the lines of a
   /// cell beside a row that stands in the middle of it. Half a name can be read, so these are covered too.
   private func cut(by bars: [Bar], besides chosen: Set<Int>) -> [Bar] {
-    var (all, new) = (bars, bars)
+    var (all, new, taken) = (bars, bars, chosen)
     // What is added can cut something in its turn, but only print of another size counts then. A file can say that its lines
-    // lie a little on each other, and it would go on over the whole page.
+    // lie a little on each other, and it would go on over the whole page. No word is added twice, so there is an end to it:
+    // the black over one can be smaller than what the file calls its height, and would never cover that.
     while !new.isEmpty {
       let isFirst = all.count == bars.count
-      let half = new.map(\.black).flatMap { black in
-        byHeight.words(at: black) { index, word in
-          !chosen.contains(index) && isCut(index, by: black)
+      let half = new.flatMap { bar in
+        let black = bar.black
+        return byHeight.words(at: black) { index, word in
+          !taken.contains(index) && isCut(index, by: bar)
             && (isFirst || min(word.height, black.height) < max(word.height, black.height) * 0.6)
             && !all.contains { $0.area.insetBy(dx: -1, dy: -1).contains(word) }
         }
       }
-      let covered = chosen.union(half)
-      new = Dictionary(grouping: half, by: { lineOfWord[$0] }).values.flatMap { self.bars(over: $0, besides: covered) }
+      taken.formUnion(half)
+      new = Dictionary(grouping: Set(half).sorted(), by: { lineOfWord[$0] }).sorted { $0.key < $1.key }
+        .flatMap { self.bars(over: $0.value, besides: taken) }
       all += new
     }
     return Array(all.dropFirst(bars.count))

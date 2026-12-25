@@ -102,6 +102,14 @@ If a dozen threads ask macOS for their first font at the same moment, it may nev
 
 `Papers`, in `Sources/DeskKit`, draws documents that look like everyday ones: a form, a rental agreement, a bank statement, an invoice, a photo of a page. `StrangeFiles.swift` has the broken and the enormous ones, and `RawPDF`, in `Tests/MarginCoreTests`, writes a PDF by hand, for whatever Apple's libraries would never write. Nobody in any of them exists.
 
+### Where the black lies
+
+`DrawnInkTests` prints lines that are 0.6 to 1.1 font sizes apart, two sizes on a line, small print under a heading and tight tables, covers every word by itself and by drags, and looks on the drawn page whether all ink of the words is under the black. It never asks PDFKit where a word stands, because that is where the mistakes come from. The usual run takes three fonts, and one with `MARGIN_STRESS` eight.
+
+```sh
+MARGIN_STRESS=small swift test --filter DrawnInkTests
+```
+
 ### What Find private misses
 
 `Tests/Papers` has twenty invented papers, two of them again as scans, and beside each its right answers, written down before the code. `PrivatePapersTests` opens them, looks for what is private as the window does, and compares by the area on the page: whatever isn't under the black can still be read.

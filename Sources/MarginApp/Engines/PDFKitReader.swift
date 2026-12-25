@@ -91,13 +91,23 @@ public struct PDFKitReader: PageReading {
     var letters = LetterShapes(content, saying: text, boxes)
     var words: [PageWord] = []
     var places: [OwnHeights.Word] = []
-    for (range, box, line) in boxes {
-      var sizes: ClosedRange<CGFloat>?
-      words.append(PageWord(text.substring(with: range), in: page.withEnds(box.applying(place)), line: line))
-      words[words.count - 1].letters =
-        letters.reach(of: range, in: box, sizes: &sizes).map { page.withEnds($0.applying(place)) }
-      places.append(OwnHeights.Word(letters: range, box: box, line: line, sizes: sizes))
+    var jumps: Set<Int> = []
+    var added = 0
+    for (index, (range, box, number)) in boxes.enumerated() {
+      let measured = letters.measure(range, in: box)
+      if measured.isAfterJump {
+        jumps.insert(index)
+        // The box that PDFKit gives such a word needn't begin before the last one.
+        if words.last?.line == number + added { added += 1 }
+      }
+      let line = number + added
+      words.append(
+        PageWord(text.substring(with: range), in: page.withEnds(measured.box.applying(place)), line: line))
+      words[index].letters = measured.letters.map { page.withEnds($0.applying(place)) }
+      places.append(
+        OwnHeights.Word(letters: range, box: measured.box, line: line, sizes: measured.sizes, way: measured.way))
     }
+    OwnHeights.markJoined(&places, after: jumps)
     // Only the fonts say how high the words on such a line are, and where one of them ends.
     let isUneven = OwnHeights.areUneven(places)
     var placed = boxes.map(\.letters)
@@ -109,6 +119,17 @@ public struct PDFKitReader: PageReading {
       }
     }
     if isUneven, case let own = OwnHeights(places, styles.fonts).corrected(letters), !own.isEmpty {
+      // Only now it can be seen that a word of lines that PDFKit took for one stands on another one than the word before it.
+      var more = 0
+      for index in words.indices.dropFirst() {
+        if places[index].isJoined, words[index].line == words[index - 1].line - more,
+          let last = own[index - 1]?.last?.area,
+          let next = own[index]?.first?.area, next.midY > last.maxY || next.midY < last.minY || next.minX < last.minX
+        {
+          more += 1
+        }
+        words[index].line += more
+      }
       let standing = words.enumerated().flatMap { index, word -> [(word: PageWord, letters: NSRange)] in
         guard let parts = own[index] else { return [(word, placed[index])] }
         return word.standing(parts, saying: text, on: place) {
@@ -188,7 +209,7 @@ public struct PDFKitReader: PageReading {
   /// Most pages say nothing of it, and those are not measured.
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
     let words = try await words(on: page, areStyled: false) { hidden.mayBeSaid(in: $0) }
-    return hidden.places(on: page.id, among: words.map(\.whole))
+    return hidden.places(on: page.id, in: words)
   }
 
   /// Up to a few words on both sides, in one line.

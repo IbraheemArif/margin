@@ -131,9 +131,9 @@ enum FieldWords {
     }
     var letters = LetterShapes(content, saying: text, boxes)
     return boxes.map { range, box, line in
-      var word = PageWord(text.substring(with: range), in: box.applying(place), line: line)
-      var sizes: ClosedRange<CGFloat>?
-      word.letters = letters.reach(of: range, in: box, sizes: &sizes)?.applying(place)
+      let measured = letters.measure(range, in: box)
+      var word = PageWord(text.substring(with: range), in: measured.box.applying(place), line: line)
+      word.letters = measured.letters?.applying(place)
       return word
     }
   }

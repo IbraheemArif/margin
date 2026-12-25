@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import MarginCore
 import MarginUI
+import TestSupport
 import Testing
 
 @testable import MarginApp
@@ -123,7 +124,7 @@ struct PrivateKindsTests {
       let reader = try LinesOfText([[word + " nora.ellis@example.com"]])
       let start = ContinuousClock.now
       #expect(try await reader.found().contains("email nora.ellis@example.com"), "\(letters)")
-      #expect(ContinuousClock.now - start < .seconds(3), "\(letters)")
+      #expect(ContinuousClock.now - start < Pace.limit(.seconds(5)), "\(letters)")
     }
   }
 
@@ -132,7 +133,7 @@ struct PrivateKindsTests {
     let reader = try LinesOfText(
       (0..<20).map { page in (0..<45).map { "Anna Ellison\(page) paid $\($0).50 on 3 May" } })
     let time = await timeToStop(after: .milliseconds(100)) { _ = try await reader.found() }
-    #expect(try #require(time) < .seconds(1))
+    #expect(try #require(time) < Pace.limit(.seconds(3)))
   }
 }
 

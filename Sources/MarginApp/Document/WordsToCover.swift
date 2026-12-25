@@ -53,6 +53,42 @@ enum WordRange {
   }
 }
 
+extension Hidden {
+  /// Where some words of a page say it, each place as large as the black over it can be: as high as the line, or only as high
+  /// as the letters if more than that would hide a part of others, such as the small print under a heading.
+  func places(on page: Page.ID, in words: [PageWord]) -> [MarginCore.LastLook.Place] {
+    let places = places(on: page, among: words.map(\.whole))
+    guard !places.isEmpty else { return [] }
+    let byHeight = WordsByHeight(words)
+    // The words again that the areas are of. There can be hundreds of places among thousands of words.
+    var parts: [CGFloat: [(word: Int, area: CGRect, letters: CGRect)]] = [:]
+    for (index, word) in words.enumerated() {
+      for part in word.parts {
+        guard let letters = part.letters, case let area = part.area.union(letters) else { continue }
+        parts[area.minX, default: []].append((index, area, letters))
+      }
+    }
+    return places.map { place in
+      var place = place
+      let found = place.areas.map { area in parts[area.minX]?.first { $0.area == area } }
+      let own = Set(found.compactMap { $0?.word })
+      place.areas = zip(place.areas, found).map { area, part in
+        guard let letters = part?.letters else { return area }
+        let black = Cover.over(area, text: nil).area.insetBy(dx: 0, dy: 0.5)
+        let isOverOthers = byHeight.hasWord(at: black) { index, _ in
+          !own.contains(index)
+            && words[index].parts.contains { part in
+              let other = part.letters ?? part.area.insetBy(dx: 0, dy: part.area.height * 0.2)
+              return other.insetBy(dx: min(other.width / 4, 2), dy: 0).intersects(black)
+            }
+        }
+        return isOverOthers ? letters : area
+      }
+      return place
+    }
+  }
+}
+
 extension CGRect {
   /// How far apart two things on one line are.
   func gap(to other: CGRect) -> CGFloat { Swift.max(minX - other.maxX, other.minX - maxX, 0) }

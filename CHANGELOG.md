@@ -2,7 +2,7 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
-## [Unreleased]
+## [0.9.3] - 2026-12-25
 
 **If you used *Sign all* or *Sign and date all* before, look at those copies again.** Up to 0.9.2 it signed every line for a signature, also those of the landlord, the witness or anybody else. If your name stands on a line that isn't yours, make a new copy, and tell whoever has the old one.
 
@@ -11,6 +11,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - In a PDF form, a drag from a label over the answer covers both, also over several rows, and the print under them stays. It makes no difference who filled the form in: this app, another one, or whoever printed it.
 - A drag along a row of a table covers all lines of the cells between its ends, however the file has them.
 - Nothing of a covered word looks out from under the black any more: accents, slanted ends and long tails go with it, whichever way the page lies.
+- **On pages whose lines nearly touch, such as tight tables, the black could lie beside the word that was meant.** It could be seen on the page, and it is put right. If you blacked something out on such a page before, look at that copy again.
 - The black is never larger than it has to be. Beside a large name or heading it is as high as the words it covers, and the small print under them stays.
 - Several thin bars over one line count together. Before, the app didn't know what they hid, and didn't tell you where else it is written.
 
@@ -55,7 +56,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - A press on a detail goes from one of its places to the next. A press on a place on the page leaves only that one as it is.
 - Companies, dates and amounts begin off, and are one closed line each. The phone number of an office begins off as well, and so does the address of an authority.
 - **What is printed on every copy of a form is nobody's**: its number and its edition, the laws it goes by, and words such as *Tenant(s)*. In an empty form nothing is ticked.
-- **It finds far more.** On our twenty test papers it missed nearly half of what is private, and now almost nothing. On made-up papers it had never been tried on it still missed 68 of 632 places, one in nine, and on the hardest of them 51 of 339, one in seven. So read every page before you send it. It knows names in forms, tables, lists and capitals, and addresses and numbers of many countries, and marks less for nothing.
+- **It finds far more.** On our twenty test papers it missed nearly half of what is private, and now almost nothing. On twenty made-up papers that nobody who built it had seen, it still missed 60 of 632 places, about one in ten, and on the hardest of them 44 of 339, about one in eight. So read every page before you send it. It knows names in forms, tables, lists and capitals, and addresses and numbers of many countries, and marks less for nothing.
 - **People whose names are made of words**, such as *Olive Hart* or *Mark Wood*, are found beside somebody else, in a list and where they sign.
 - **Shops on a bank statement**, such as *Bramble #0412*, a web address or a firm called by its street, are companies and stay readable unless you tick them.
 - **What it finds once, it looks for everywhere**, however it is written there: *Anna Miller*, *A. Miller* and *MILLER, ANNA*.

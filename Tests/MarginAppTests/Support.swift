@@ -145,8 +145,11 @@ final class Desk {
 
   /// Scrolls until a place on a page is this far from the top of the window.
   func scroll(_ page: Int, _ y: CGFloat, to height: CGFloat) {
-    hand.scroll(hand.onPage(page, 0, y).y - height)
+    let (distance, before) = (hand.onPage(page, 0, y).y - height, hand.desk.scrolledTo)
+    hand.scroll(distance)
     hand.settle(0.2)
+    // If much else runs, the window gets to it later, and then the page would move away under the next press.
+    if abs(distance) >= 1 { hand.wait(4) { self.hand.desk.scrolledTo != before && !self.hand.desk.isMoving } }
   }
 
   func readWords() { hand.wait { !self.desk.wordsAreMissing } }

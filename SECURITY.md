@@ -4,7 +4,7 @@ People trust this app with private documents, so here is what it protects, what 
 
 It is early software. One person is responsible for it, and nobody independent has reviewed it yet. Before you send something sensitive, open the exported copy and check it.
 
-**If you have 0.9.1 or 0.9.0, please update.** They didn't always point out words that are blacked out on one page and also stand on another. 0.9.2 does, however a page leaves. [The changelog](CHANGELOG.md) says what to do with copies from before. What the app still can't find for you stands below, under [What isn't](#what-isnt).
+**If you have 0.9.2 or an older version, please update.** On pages whose lines nearly touch, the black could lie beside the word that was meant, which can be seen on the page, and *Sign all* signed the lines of others as well. Versions before 0.9.2 also didn't always point out words that are blacked out on one page and stand on another. [The changelog](CHANGELOG.md) says what to do with copies from before. What the app still can't find for you stands below, under [What isn't](#what-isnt).
 
 ## What is protected
 
@@ -37,7 +37,7 @@ A copy with something blacked out has none of these problems. If they matter to 
 In every copy:
 
 - The size of a black box can hint at what was under it.
-- *Find private* is a help and not a check. On made-up papers that it had never been tried on, such as leases, lists and letters, it left 68 of 632 private places readable, at least in part: one in nine. On the hardest of them it was one in seven, 51 of 339. What it misses are above all rare names, first names by themselves, and names made of everyday words that stand alone on a line, such as *Rob Hunter*. Read every page yourself before you send it.
+- *Find private* is a help and not a check. On twenty made-up papers that nobody who built it had seen, such as leases, lists and letters, it left 60 of 632 private places readable, at least in part: about one in ten. On the hardest of them it was about one in eight, 44 of 339. What it misses are above all rare names, first names by themselves, and names made of everyday words that stand alone on a line, such as *Rob Hunter*. Read every page yourself before you send it.
 - *Find private* looks through the pages that go into the copy at that moment. One that was left out then and is put back later wasn't looked through. The head of the margin says so, but not any more once the document was closed and opened again.
 - The same thing may be written somewhere else in the document. The app finds it and offers to cover it as well, and the last look tells you on which pages a copy still says it. That counts for print and for what you typed here, and wherever the black is: on another page, on one you left out, or on a part you cropped off. Whether it may stay there is for you to decide. In a picture or a scan your Mac has to read the words first, and it may miss some. If it can't read a page at all, the last look says which one.
 - The app looks for every name, number, date and address in what you covered, also by itself: *Ms Ellis* where you covered *Nora Ellis*. A sum or a share by itself, such as *£950* or *7.2 %*, is too short to be looked for. It can't know other names for the same person, such as *Nell* or *the tenant in flat 9*, or that the end of a number belongs to it.

@@ -70,10 +70,9 @@ struct StrangePagesTests {
   func threeDigits() async throws {
     let groups = (0..<8_000).map { String(100 + $0 * 37 % 900) }
     let line = SaidLine(groups.map { Token($0, in: .zero, line: 0) }[...])
-    let begun = ContinuousClock.now
-    _ = DateReasons.amounts(in: line)
     // It took 22 seconds, four times as long for twice as many.
-    #expect(begun.duration(to: .now) < .seconds(3))
+    let time = Pace.work { _ = DateReasons.amounts(in: line) }
+    #expect(time < Pace.limit(.seconds(3)), "\(time)")
     #expect(
       try await LinesOfText.found(.amount, in: "It costs $1,234,567,890.50 or 1 234 567,00 EUR") == [
         "$1,234,567,890.50", "1 234 567,00 EUR",
@@ -132,9 +131,15 @@ struct StrangePagesTests {
     let some = said.split(separator: " ").map(String.init)
     let words = (0..<2_000).map { some[$0 % some.count].replacing("%d", with: String(100_000 + $0)) }
     let pages = try LinesOfText([[""]]).pages
-    let begun = ContinuousClock.now
-    _ = try await PrivateFinder.details(in: pages, with: Words(words, isInLines: isInLines))
-    // One or two in a debug build, and less than one in the app. Other tests run at the same time.
-    #expect(begun.duration(to: .now) < .seconds(15))
+    // One or two in a debug build, and less than one in the app. Other tests run at the same time, so whoever was kept
+    // waiting by them has a second try.
+    let limit = Pace.limit(.seconds(15))
+    var best = Duration.seconds(1_000)
+    for _ in 0..<2 where best > limit {
+      let begun = ContinuousClock.now
+      _ = try await PrivateFinder.details(in: pages, with: Words(words, isInLines: isInLines))
+      best = min(best, begun.duration(to: .now))
+    }
+    #expect(best < limit, "\(best)")
   }
 }

@@ -167,7 +167,7 @@ extension PageReading {
   public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page) }
   public func places(of parts: [PartOfWord], on page: Page) async -> [WordPart?] { parts.map { _ in nil } }
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
-    hidden.places(on: page.id, among: try await bareWords(on: page).map(\.whole))
+    hidden.places(on: page.id, in: try await bareWords(on: page))
   }
   public func lean(of page: Page) -> Double? { nil }
   public func isScan(_ page: Page) -> Bool { false }

@@ -43,11 +43,9 @@ extension PDFKitReader {
     )
     func piece(_ from: Int, _ to: Int) -> (box: CGRect, ink: CGRect)? {
       let some = NSRange(location: range.location + from, length: to - from)
-      var sizes: ClosedRange<CGFloat>?
-      guard let box = page.selection(for: some)?.bounds(for: page), !box.isEmpty,
-        let ink = letters.reach(of: some, in: box, sizes: &sizes)
-      else { return nil }
-      return (box.applying(place), ink.applying(place))
+      guard let box = page.selection(for: some)?.bounds(for: page), !box.isEmpty else { return nil }
+      let measured = letters.measure(some, in: box)
+      return measured.letters.map { (measured.box.applying(place), $0.applying(place)) }
     }
     guard let here = piece(from, to) else { return nil }
     for (from, to) in [(0, from), (to, range.length)] where to > from {
