@@ -162,10 +162,11 @@ extension DeskController {
   // MARK: With the trackpad
 
   func magnify(_ event: NSEvent) {
+    // Fingers that only lie on the trackpad stop what moves by itself. Once they move, the size is theirs.
+    if event.phase == .began || event.magnification != 0 { takeOver(size: true) } else { stopFlight() }
     switch event.phase {
     case .began, .mayBegin:
       // The fingers have it now, at whatever size it is.
-      takeOver(size: true)
       if isZooming { rule = .fixed(layout.zoom) }
       glider.stop()
       pinch = Pinch(zoom: layout.zoom, anchor: anchor(at: seen(event)))

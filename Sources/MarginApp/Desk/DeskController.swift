@@ -633,9 +633,12 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   /// The person scrolls, so nothing else may.
-  func userScrolls() {
+  ///
+  /// - Parameter moves: False for fingers that only lie on the trackpad. They stop what moves by itself, and decide
+  ///   nothing else.
+  func userScrolls(moves: Bool = true) {
     forgetPlace()
-    takeOver()
+    if moves { takeOver() }
     breakOff()
   }
 

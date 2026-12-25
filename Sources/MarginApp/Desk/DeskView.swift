@@ -182,7 +182,7 @@ public final class DeskScrollView: NSScrollView {
       controller?.turnWheel(event)
       return
     }
-    controller?.userScrolls()
+    controller?.userScrolls(moves: event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0)
     super.scrollWheel(with: event)
   }
 
