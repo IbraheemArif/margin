@@ -114,7 +114,7 @@ extension WindowTests {
     try await Desk.work(.statement) { desk in
       let (hand, model, mac) = (desk.hand, desk.model, try Mac(desk))
       self.lastLook(desk)
-      #expect(hand.press("Save…") && hand.press("Choose each time"))
+      #expect(hand.press("Save…") && hand.press("Ask me each time"))
       #expect(Settled.finished.place == .eachTime && !model.asksForFolder && mac.panels.count == 1)
       #expect(mac.panels.first?.nameFieldStringValue == "\(model.name) copy.pdf" && hand.controller.saveChoices != nil)
       mac.giveUp()
@@ -376,7 +376,7 @@ extension WindowTests {
       Settled.finished.chooseEachTime()
       self.lastLook(desk)
       #expect(hand.press(line) && model.asksForFolder && mac.panels.isEmpty)
-      #expect(hand.press("Choose each time") && !model.asksForFolder && mac.panels.isEmpty, "nothing to save yet")
+      #expect(hand.press("Ask me each time") && !model.asksForFolder && mac.panels.isEmpty, "nothing to save yet")
       #expect(hand.press(line) && hand.press(self.question) && hand.wait { mac.panels.count == 1 })
       mac.choose(mac.folder)
       #expect(hand.wait { Settled.finished.folder?.name == "margin" })

@@ -86,7 +86,7 @@ extension Words.Finished {
     question: "Where should finished PDFs go?",
     explanation: "One folder for all of them makes them easy to find. Only copies you finish go there.",
     useFolder: "Use Documents/margin",
-    eachTime: "Choose each time",
+    eachTime: "Ask me each time",
     createMessage: "This app may then write into this one folder, and into nothing beside it.",
     folderLabel: "Folder:",
     create: "Create Folder",
@@ -121,7 +121,7 @@ extension Words.Finished {
     intoFolder: "Save into this folder",
     askEachTime: "Ask me each time",
     intoFolderMeans: { "Straight into “\($0)”" },
-    askMeans: "You choose each time",
+    askMeans: "You choose the place",
     notAskedShort: "Asked the first time",
     goes: "Which folder your finished PDFs go to",
     stays: { "The folder “\($0)” stays too, with everything in it." })

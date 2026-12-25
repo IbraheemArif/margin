@@ -42,7 +42,7 @@ struct EveryWordTests {
       "(?i)\\bcover (it|them)\\b", "(?i)\\b(hold|held|holding)\\b.*\\bback\\b", "(?i)edit words", "(?i)saved things",
       "\"Choose Pages", "(?i)use original", "(?i)show whole page", "(?i)the same is written", "\"Put it back\"",
       "(?i)saved (details|signatures)\\b", "(?i)highlights and comments", "\"Further down, ", "(?i)\\bslip\\b",
-      "(?i)\\btray\\b", "(?i)things are different",
+      "(?i)\\btray\\b", "(?i)things are different", "(?i)choose each time",
     ]
     for (place, line) in try Self.lines() {
       // Only between quotation marks. The names in the code are no words that anybody reads.

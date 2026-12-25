@@ -108,7 +108,7 @@ struct RoomTests {
     for _ in 0..<10 where !answer.contains("for saving") {
       // The last look has *Save…*, and the first time it is asked about a folder.
       let sheet = try room.last("sheet") as? String ?? ""
-      answer = try await press(sheet.hasPrefix("folder") ? "Choose each time" : "Save…", in: room)
+      answer = try await press(sheet.hasPrefix("folder") ? "Ask me each time" : "Save…", in: room)
     }
     #expect(answer.contains("for saving"))
     answer = try await room.say("save", "Mine")

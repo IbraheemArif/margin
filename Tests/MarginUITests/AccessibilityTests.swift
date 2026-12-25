@@ -109,7 +109,7 @@ struct AccessibilityTests {
   func folder() {
     let question = elements(of: FolderSheet(onUse: {}, onEachTime: {}, onClose: {}))
     expectNames(question, atLeast: 2)
-    for name in ["Use Documents/margin", "Choose each time"] { #expect(question.contains { $0.label == name }) }
+    for name in ["Use Documents/margin", "Ask me each time"] { #expect(question.contains { $0.label == name }) }
     for aim in [LastLook.Aim.save, .send] {
       let look = elements(
         of: LastLook(
