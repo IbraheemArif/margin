@@ -130,14 +130,14 @@ extension DocumentModel {
       unsay(Self.straightened)
       // One that was taken out meanwhile is of no interest any more.
       let numbers = failed.compactMap { packet.index(of: $0.page) }.map { $0 + 1 }
-      if !numbers.isEmpty {
+      let isOnlyUnclear = failed.allSatisfy { $0.why as? NotStraightened == .noLines }
+      if !numbers.isEmpty, !(isEveryPage && isOnlyUnclear) {
         // For several it is nearly always the same, and one is enough to know what to do.
         sayNotStraightened(numbers, failed[0].why, beside: done)
-      } else if done.isEmpty {
-        if !isOther, failed.isEmpty { sayNothingWasCrooked(of: ids) }
       } else if isEveryPage {
-        // Nobody has seen most of them, so it is said how many there were.
-        say(words.straightened(done.count), id: Self.straightened)
+        sayAllStraightened(done, unclear: numbers, isOther: isOther || numbers.count < failed.count)
+      } else if done.isEmpty {
+        if !isOther, failed.isEmpty { say(words.isStraight(ids.count), id: Self.straightened) }
       } else {
         await sayStraightened(done)
       }
@@ -215,10 +215,17 @@ extension DocumentModel {
       id: Self.straightened)
   }
 
-  private func sayNothingWasCrooked(of ids: [Page.ID]) {
-    // One that somebody wants to have as it is isn't straight because of that.
-    guard !ids.compactMap(page).contains(where: leansSeen.isLeft) else { return }
-    say(Words.current.pages.isStraight(ids.count), id: Self.straightened)
+  /// Nobody has seen most of these pages, so it is said how many were done. A cover or a photo has too few lines to tell how
+  /// it lies, and nearly every scan has one. Nobody asked for it, so that is no problem, and comes after what was done.
+  private func sayAllStraightened(_ done: [Page.ID], unclear: [Int], isOther: Bool) {
+    let words = Words.current.pages
+    let detail = unclear.isEmpty ? nil : words.tooFewLines(unclear)
+    if !done.isEmpty { return say(words.straightened(done.count), detail, id: Self.straightened) }
+    guard !isOther else { return }
+    if detail != nil { return say(words.noOtherCrooked, detail, id: Self.straightened) }
+    // One that somebody wants to have as it is still lies crooked.
+    guard !packet.pages.contains(where: leansSeen.isLeft) else { return }
+    say(words.nothingElseCrooked, id: Self.straightened)
   }
 
   /// That a page is straight can be seen. That others aren't can't.

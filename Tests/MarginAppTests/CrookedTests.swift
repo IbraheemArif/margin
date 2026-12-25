@@ -230,10 +230,14 @@ extension WindowTests {
       // Somebody who chooses it means it.
       model.straighten([pages[3].id])
       #expect(hand.wait { model.packet.pages[3].hasOriginal })
+      hand.settle(0.3)
+      model.straightenAll()
+      let isNone = hand.wait { model.message?.title == "Nothing else lies crooked." }
+      #expect(isNone && model.message?.detail == nil, "\(model.message as Any)")
     }
   }
 
-  @Test("A page that nobody can tell anything of isn't called straight, and closing the message ends it")
+  @Test("A page with too few lines to tell isn't called straight and is no problem, and closing the message ends it")
   func unclearPagesAndCallingOff() async throws {
     let reader = Leaning(degrees: { $0 == 20 ? nil : $0 % 2 == 0 ? 2 : 0 }, pace: .milliseconds(60))
     try await atPages(40, reader) { hand in
@@ -246,10 +250,46 @@ extension WindowTests {
       hand.settle(0.5)
       #expect(!model.isSaid("straightened") && !model.packet.pages[36].hasOriginal && model.packet.pages[2].hasOriginal)
       model.straightenAll()
-      #expect(hand.wait(20) { model.message?.kind == .problem })
-      #expect(model.message?.title == "Page 21 couldn’t be straightened.")
-      #expect(model.message?.detail?.hasPrefix("There aren’t enough lines of text on it") == true)
+      // Nobody asked for the one with too few lines, so what was done comes first.
+      let isDone = hand.wait(20) { model.message?.title.hasSuffix("pages are straight now.") == true }
+      #expect(isDone, "\(model.message as Any)")
+      #expect(model.message?.kind == .notice && model.message?.detail == "Page 21 has too few lines to tell.")
       #expect(model.packet.pages[36].hasOriginal && !model.packet.pages[20].hasOriginal)
+      model.unsay("straightened")
+      model.straightenAll()
+      let isNone = hand.wait(20) { model.message?.title == "No other crooked pages were found." }
+      #expect(isNone, "\(model.message as Any)")
+      #expect(model.message?.kind == .notice && model.message?.detail == "Page 21 has too few lines to tell.")
+      // Whoever chooses it hears why nothing happens.
+      model.unsay("straightened")
+      model.straighten([model.packet.pages[20].id])
+      let isProblem = hand.wait(20) { model.message?.kind == .problem }
+      #expect(isProblem && model.message?.title == "Page 21 couldn’t be straightened.", "\(model.message as Any)")
+      #expect(model.message?.detail?.hasPrefix("There aren’t enough lines of text on it") == true)
+    }
+  }
+
+  @Test(
+    "Several pages with too few lines are named, many are counted, and one that couldn't be drawn is still a problem")
+  func manyUnclearPages() async throws {
+    for (unclear, detail) in [
+      ([4, 9], "Pages 5 and 10 have too few lines to tell."), ([4, 6, 8, 10], "4 pages have too few lines to tell."),
+    ] {
+      try await atPages(12, Leaning(degrees: { unclear.contains($0) ? nil : $0 == 0 ? 2 : 0 })) { hand in
+        let model = hand.model
+        model.straightenAll()
+        let isDone = hand.wait(20) { model.message?.kind == .notice }
+        #expect(isDone && model.message?.title == "The page is straight now.", "\(model.message as Any)")
+        #expect(model.message?.detail == detail)
+      }
+    }
+    let reader = Leaning(degrees: { $0 == 4 ? nil : 2 }, cantBeDrawn: [7])
+    try await atPages(12, reader) { hand in
+      let model = hand.model
+      model.straightenAll()
+      let isProblem = hand.wait(20) { model.message?.kind == .problem }
+      #expect(isProblem && model.message?.title == "Pages 5 and 8 couldn’t be straightened.", "\(model.message as Any)")
+      #expect(model.message?.detail?.hasSuffix("10 pages are straight now.") == true)
     }
   }
 }

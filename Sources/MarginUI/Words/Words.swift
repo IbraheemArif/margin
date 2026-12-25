@@ -423,6 +423,12 @@ public struct Words: Sendable {
     public var moreCrooked: @Sendable (_ count: Int) -> String
     /// The same if nobody has looked at all pages, so that a number could be too small.
     public var othersCrooked: String
+    /// Pages of which nobody can say whether they lie crooked, after all others were straightened.
+    public var tooFewLines: @Sendable (_ pages: [Int]) -> String
+    /// Nothing was left to straighten, and there are such pages.
+    public var noOtherCrooked: String
+    /// The same without any.
+    public var nothingElseCrooked: String
     public var straightenThem: String
     public var crop: String
     public var cropThis: String

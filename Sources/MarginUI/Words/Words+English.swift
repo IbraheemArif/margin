@@ -150,6 +150,13 @@ extension Words {
       notDrawn: "macOS couldn’t draw it.",
       moreCrooked: { $0 == 1 ? "One more page lies crooked." : "\($0) more pages lie crooked." },
       othersCrooked: "Other pages lie crooked too.",
+      tooFewLines: { pages in
+        let some = pages.count > 3 ? "\(pages.count) pages" : list(pages)
+        return some.prefix(1).uppercased() + some.dropFirst()
+          + (pages.count == 1 ? " has too few lines to tell." : " have too few lines to tell.")
+      },
+      noOtherCrooked: "No other crooked pages were found.",
+      nothingElseCrooked: "Nothing else lies crooked.",
       straightenThem: "Straighten them",
       crop: "Crop…",
       cropThis: "Crop this page",
