@@ -42,12 +42,13 @@ struct CameraPictures {
     let name = "\(Int(size.width))x\(Int(size.height))"
     try row("\(name) in", hand) { hand.press(.enter) }
     hand.type("Nora Ellis")
-    hand.settle(0.4)
-    try row("\(name) between", hand) { hand.press(.enter) }
-    hand.settle(0.4)
-    for _ in 0..<3 { hand.press(.enter) }
+    // Further down the page, where the paper has room to move.
+    for _ in 0..<5 { hand.press(.enter) }
     hand.waitUntilSharp()
-    hand.settle(0.4)
+    hand.settle(0.5)
+    try row("\(name) between", hand) { hand.press(.enter) }
+    hand.waitUntilSharp()
+    hand.settle(0.5)
     try row("\(name) back", hand) { hand.press(.escape) }
   }
 
