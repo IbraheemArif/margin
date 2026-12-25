@@ -70,7 +70,7 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 
 ## Install
 
-1. [Download `Margin.dmg`](https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg) (about 14 MB).
+1. [Download `Margin.dmg`](https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg) (about 15 MB).
 2. Open it and drag **margin.** to Applications.
 
 It needs macOS 14 or later, on an Apple silicon or Intel Mac. Each release lists the checksum of its disk image.
