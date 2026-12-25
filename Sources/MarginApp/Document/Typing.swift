@@ -108,8 +108,14 @@ extension DocumentModel {
     return true
   }
 
-  public func endTyping() {
+  /// - Parameter goesOn: The walk through the blanks goes on in another one.
+  public func endTyping(goesOn: Bool = false) {
     endRemark()
+    // The paper takes back the size it had, with the blank that was in hand still in view. That comes first: as long as
+    // the margin stands alone, it would go with the last blank.
+    if goingThrough != nil, !goesOn {
+      desk?.endComingClose(activeBlank.flatMap(closeStop).map(CloseEnd.keeping) ?? .whereItWas)
+    }
     // Whoever leaves the blanks has stopped going through them. What was done stays done.
     goingThrough = nil
     guard typing != nil || activeBlank != nil else { return }

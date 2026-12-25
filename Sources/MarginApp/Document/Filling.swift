@@ -202,7 +202,7 @@ extension DocumentModel {
   public func goToBlank(_ place: BlankPlace, isInView: Bool = false) {
     // Going through goes on from wherever the person goes.
     let through = goingThrough
-    if typing != nil { endTyping() }
+    if typing != nil { endTyping(goesOn: through != nil) }
     letGo()
     // Nobody could see what is typed under all the pages.
     leaveGrid()
@@ -230,7 +230,9 @@ extension DocumentModel {
     // Space ticks or signs now, wherever the keyboard was.
     desk?.takeKeyboard()
     if goingThrough != nil {
-      desk?.revealWithNote(place.page, blank.area, .blank(place))
+      // Each stop comes close. The letters go there from this moment, also while the paper is still on its way.
+      let stop = closeStop(at: place) ?? CloseStop(page: place.page, blank: blank.area)
+      desk?.comeClose(to: stop, note: .blank(place), noteHeight: nil)
     } else if !isInView {
       desk?.reveal(place.page, blank.area, isGentle: true)
     }
@@ -469,8 +471,10 @@ extension DocumentModel {
   public func goThrough() {
     hurry()
     endTyping()
-    guard let first = fillable.first else { return }
+    let stops = fillable
+    guard let first = stops.first else { return }
     goingThrough = GoingThrough()
+    desk?.beginComingClose(to: closeStops(at: stops.map(\.place)))
     goToBlank(first.place)
   }
 
