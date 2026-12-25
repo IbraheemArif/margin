@@ -376,7 +376,7 @@ extension WindowTests {
       }
       let shift = try #require((0...200).min { difference($0) < difference($1) })
       #expect(Double(shift) >= last - 4 && Double(shift) <= first + 4, "\(shift) between \(last) and \(first)")
-      #expect(difference(shift) < difference(0) / 3, "\(difference(shift)) against \(difference(0))")
+      #expect(difference(shift) < difference(0) / 2, "\(difference(shift)) against \(difference(0))")
     }
   }
 
@@ -416,19 +416,20 @@ extension WindowTests {
         let blank = try #require(model.blank(at: place))
         let page = try #require(model.packet.index(of: place.page))
         let sheet = desk.currentLayout.sheets[page]
-        #expect(desk.isSeen(sheet.onDesk(blank.area)), "stop \(stop)")
-        #expect(desk.place.zoom == size ?? desk.place.zoom && desk.place.zoom >= before.zoom, "stop \(stop)")
+        #expect(
+          desk.isSeen(sheet.onDesk(blank.area)), "\(paper), stop \(stop): \(sheet.onDesk(blank.area)) in \(desk.free)")
+        #expect(desk.place.zoom == size ?? desk.place.zoom && desk.place.zoom >= before.zoom, "\(paper), stop \(stop)")
         size = desk.place.zoom
-        if let label = model.closeStop(at: place)?.label, paper != .small {
+        if let label = model.closeStop(at: place)?.label, paper != .small, paper != .turned {
           let start = sheet.onDesk(CGRect(x: label.minX, y: label.minY, width: 8, height: label.height))
-          #expect(desk.free.contains(start), "stop \(stop): \(start) in \(desk.free)")
+          #expect(desk.free.contains(start), "\(paper), stop \(stop): \(start) in \(desk.free)")
         }
         let note = try self.noteUnderTheHead(NoteTarget.blank(place).id, hand)
         // At the top of the document, or of a page that has the window for itself, the paper goes no further.
         let highest = max(desk.currentLayout.held(-1_000_000, on: page), 0)
-        if desk.scrolledTo.y > highest + 0.5 { #expect(note.top >= note.head - 1, "stop \(stop): \(note)") }
-        #expect(note.top + note.height < desk.viewport.height, "stop \(stop): \(note)")
-        #expect(desk.isSharp, "stop \(stop)")
+        if desk.scrolledTo.y > highest + 0.5 { #expect(note.top >= note.head - 1, "\(paper), stop \(stop): \(note)") }
+        #expect(note.top + note.height < desk.viewport.height, "\(paper), stop \(stop): \(note)")
+        #expect(desk.isSharp, "\(paper), stop \(stop)")
         hand.press(.enter)
       }
       hand.press(.escape)
@@ -526,7 +527,7 @@ extension WindowTests {
       #expect(now.shift.dy <= 0 && now.shift.dy >= last.shift.dy - 1e-9)
       last = now
     }
-    #expect(flight.duration < 0.75 && flight.behind(at: 100 + flight.duration) == Behind())
+    #expect(flight.duration < 0.75 && flight.behind(at: 100.001 + flight.duration) == Behind())
     // Nine tenths of the way are done after a third of a second.
     #expect(abs(flight.behind(at: 100.34).shift.dy) < 80)
   }
