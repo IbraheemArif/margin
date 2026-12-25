@@ -188,7 +188,7 @@ public struct MarginColumn: View {
       ForEach(near) { item in
         let (note, place) = (item.note, item.place)
         if note.isOwn {
-          remark(note, place, under: edge, turn: turn(of: place, placed))
+          remark(note, place, at: place.top, under: edge, turn: turn(of: note, placed))
         } else {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
@@ -204,28 +204,31 @@ public struct MarginColumn: View {
           .equatable()
           .goesUnder(NoteLayout.share(of: place, under: edge))
           .offset(y: place.top)
-          .accessibilitySortPriority(turn(of: place, placed))
+          .accessibilitySortPriority(turn(of: note, placed))
           .transition(theme.arrival(x: -18))
         }
       }
     }
-    .modifier(goingAlong(placed, highest, height: height))
+    .modifier(goingAlong(placed, highest, scrolled: scroll, height: height))
   }
 
-  /// Those that stay in view with their page. They lie over the others, which go under them.
+  /// Those that stay in view with their page. They lie over the others, which go under them. Their places are measured from
+  /// the top of this view, so that nothing has to be done for one that stays where it is while the document is scrolled.
   private func heldNotes(
     _ held: NoteLayout.Held<Int>, _ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat
   ) -> some View {
     ZStack(alignment: .topLeading) {
       ForEach(held.places.map { NearNote(note: notes[$0.id], place: $0) }) { item in
-        remark(item.note, item.place, under: scroll + headHeight, turn: turn(of: item.place, placed))
+        remark(
+          item.note, item.place, at: item.place.top - scroll, under: scroll + headHeight,
+          turn: turn(of: item.note, placed))
       }
     }
-    .modifier(goingAlong(placed, highest, height: height))
+    .modifier(goingAlong(placed, highest, scrolled: 0, height: height))
   }
 
   private func remark(
-    _ note: MarginNote, _ place: NoteLayout.Place<Int>, under edge: CGFloat, turn: Double
+    _ note: MarginNote, _ place: NoteLayout.Place<Int>, at top: CGFloat, under edge: CGFloat, turn: Double
   ) -> some View {
     RemarkRow(
       note: note, isActive: note.id == active, height: place.height, onGo: { act(onGo, note.id) },
@@ -235,12 +238,14 @@ public struct MarginColumn: View {
     )
     .equatable()
     .goesUnder(NoteLayout.share(of: place, under: edge))
-    .offset(y: place.top)
+    .offset(y: top)
     .accessibilitySortPriority(turn)
     .transition(.opacity)
   }
 
-  private func goingAlong(_ placed: NoteMeasure.Placed, _ highest: CGFloat, height: CGFloat) -> GoingAlong {
+  private func goingAlong(
+    _ placed: NoteMeasure.Placed, _ highest: CGFloat, scrolled scroll: CGFloat, height: CGFloat
+  ) -> GoingAlong {
     GoingAlong(
       size: CGSize(width: width, height: height), scroll: scroll,
       arrangement: Arrangement(notes: placed.ids, active: active, highest: highest))
@@ -262,8 +267,8 @@ public struct MarginColumn: View {
   }
 
   /// VoiceOver reads from the head down to the foot, also where some of the notes lie over the others.
-  private func turn(of place: NoteLayout.Place<Int>, _ placed: NoteMeasure.Placed) -> Double {
-    placed.staying.isEmpty ? 0 : 0.5 - place.top / 100_000_000
+  private func turn(of note: MarginNote, _ placed: NoteMeasure.Placed) -> Double {
+    placed.staying.isEmpty ? 0 : 0.5 - note.anchor / 100_000_000
   }
 
   /// How many are out of view on one side, and the one of them that is reached first.
