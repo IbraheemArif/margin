@@ -296,12 +296,12 @@ extension WindowTests {
       sitting.model.add(
         .blackout(CGRect(x: 60, y: 60, width: 90, height: 20)),
         to: sitting.model.packet.pages[0].id)
-      #expect(sitting.hand.wait { status() == "One detail blacked out" })
+      #expect(sitting.hand.wait { status() == "One area blacked out" })
 
       // This is what the Mac says when one clicks the window.
       #expect(settings.state.documents.isEmpty)
       NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-      #expect(sitting.hand.wait { settings.state.documents.map(\.detail) == ["One detail blacked out"] })
+      #expect(sitting.hand.wait { settings.state.documents.map(\.detail) == ["One area blacked out"] })
       #expect(settings.state.documents.map(\.isOpen) == [true])
     }
   }

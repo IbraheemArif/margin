@@ -507,11 +507,11 @@ public struct Words: Sendable {
     /// The same, when there is only one.
     public var oneHint: String
     /// What is blacked out and how many pages are left out, as a sentence. Nil if nothing is.
-    public var held: @Sendable (_ details: Int, _ pages: Int) -> String?
+    public var held: @Sendable (_ areas: Int, _ pages: Int) -> String?
     /// The same as a label, in a list of documents.
-    public var heldInShort: @Sendable (_ details: Int, _ pages: Int) -> String?
-    /// The same while some of the details were found by the app. It stays for as long as they are covered.
-    public var heldAndFound: @Sendable (_ details: Int, _ pages: Int) -> String
+    public var heldInShort: @Sendable (_ areas: Int, _ pages: Int) -> String?
+    /// The same while some of the areas are black because of what the app found. It stays for as long as they are.
+    public var heldAndFound: @Sendable (_ areas: Int, _ pages: Int) -> String
     /// A page that is left out and has no words to call it by.
     public var heldPage: String
     public var ready: String
@@ -751,7 +751,7 @@ public struct Words: Sendable {
     public var needsLook: String
     /// The rows about what isn't in the copy.
     public var blackedOut: String
-    public var details: @Sendable (_ count: Int) -> String
+    public var areas: @Sendable (_ count: Int) -> String
     public var leftOut: String
     /// The name of the row for words that are blacked out in one place and stand in another.
     public var alsoWritten: String

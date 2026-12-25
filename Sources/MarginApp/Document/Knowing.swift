@@ -28,7 +28,7 @@ extension DocumentModel {
         if let blackout = mark.blackout {
           facts.blackouts += 1
           facts.black[mark.id] = blackout.area
-          if blackout.kind != nil { facts.hasFound = true }
+          if blackout.kind != nil { facts.found += 1 }
         }
         if mark.answer != nil { facts.hasAnswers = true }
         if mark.remark != nil { facts.hasRemark = true } else if mark.isPlace { facts.hasBookmark = true }

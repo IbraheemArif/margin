@@ -111,6 +111,7 @@ struct FreshCount {
     }
     totals.blackouts = marks.count(where: \.isBlackout)
     totals.withFound = pages.count { $0.marks.contains { $0.blackout?.kind != nil } }
+    totals.found = marks.count { $0.blackout?.kind != nil }
     totals.marked = pages.count { !$0.marks.isEmpty || !$0.cutOff.isEmpty }
     totals.withAnswers = pages.count { $0.marks.contains { $0.answer != nil } }
     totals.withRemark = pages.count { $0.marks.contains { $0.remark != nil } }

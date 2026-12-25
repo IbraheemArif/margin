@@ -28,7 +28,10 @@ struct NamePlaces {
   /// Where the titles begin that stand before a name: *Dr. med. Renate Vollmer*, *M. ou Mme Vasseur*, *Mr & Mrs D. Miller*.
   func beginning(of name: Int, in passage: Range<Int>) -> Int {
     var (start, best) = (name, name)
-    while start > passage.lowerBound, text.isJoined(start), start > name - 5 {
+    // The title of *ELLIS/NORA MRS* is hers, and not that of what stands behind it.
+    while start > passage.lowerBound, text.isJoined(start), start > name - 5,
+      ticket(around: start - 1..<start, in: passage) == nil
+    {
       let before = text.tokens[start - 1]
       let isPart = WordKinds.titleParts.contains(before.small) || ["&", "+", "/"].contains(before.text)
       guard isTitle(start - 1) || isPart else { break }
@@ -40,17 +43,13 @@ struct NamePlaces {
 
   /// With the titles before it and the degrees behind it: *Mr & Mrs D. Miller*, *Miller, Anna, MD*.
   func whole(_ tokens: Range<Int>, in passage: Range<Int>) -> Range<Int> {
+    if let ticket = ticket(around: tokens, in: passage) {
+      return min(ticket.lowerBound, tokens.lowerBound)..<max(ticket.upperBound, tokens.upperBound)
+    }
     let start = beginning(of: tokens.lowerBound, in: passage)
     var end = tokens.upperBound
     while end < passage.upperBound, text.isJoined(end) {
       let token = text.tokens[end]
-      // *MILLER/ANNA MRS* on a ticket
-      if text.tokens[tokens].contains(where: { $0.back == "/" }), token.isLoud,
-        WordKinds.titles.contains(token.small) || ["mstr", "chd"].contains(token.small)
-      {
-        end += 1
-        break
-      }
       // *Rosa Miller MRCVS*
       let isDegree =
         token.isLoud && token.plain.count > 2 && !text.tokens[tokens.lowerBound].isLoud

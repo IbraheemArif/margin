@@ -79,11 +79,13 @@ extension AddressReasons {
     return AddressWords.stateNames.contains(one + " " + text.tokens[index + 1].small) ? index + 2 : nil
   }
 
-  func code(at index: Int, in passage: Range<Int>) -> Piece? {
+  /// - Parameter isNamed: The word before said that it is one. That is said once, and a page that says it a thousand times in
+  ///   a row must not lead from each of them to the next.
+  func code(at index: Int, in passage: Range<Int>, isNamed: Bool = false) -> Piece? {
     let token = text.tokens[index]
     // *CEP 80999-000*, *C.P. 46001*
-    if ["cep", "cp", "c.p", "plz"].contains(token.small), index + 1 < passage.upperBound,
-      let next = code(at: index + 1, in: passage)
+    if !isNamed, ["cep", "cp", "c.p", "plz"].contains(token.small), index + 1 < passage.upperBound,
+      let next = code(at: index + 1, in: passage, isNamed: true)
     {
       return Piece(
         kind: .code, tokens: index..<next.tokens.upperBound, weight: next.weight, isBeforeTown: next.isBeforeTown)

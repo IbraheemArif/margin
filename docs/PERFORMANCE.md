@@ -204,6 +204,8 @@ A copy of pages with something blacked out can't be much quicker than this. macO
 
 *Cancel* closes the last look at once. Behind it at most the two pages that are being recognized are broken off, and nothing was written.
 
+**A page may say what it likes.** No page of 2,000 words may hold the search for longer than a few seconds, and twice as many pages take twice as long. `StrangePagesTests` holds the first and `SoughtDetailsTests` the second. Measured on 24 December 2026 in a release build on the M3 Pro, with the words given and not read from a PDF: of 120 pages that say two to four odd things again and again, none took longer than 0.6 s. The dearest page has 2,000 different mail addresses, 1.5 s. A list with 50 numbers of its own on each page takes 0.7 s for 250 pages and 3 s for 1,000, with 50,000 details. A table of random digits takes 1.2 s for 50 pages and 4.4 s for 200.
+
 ## A change looks only at the pages it touches
 
 What the margin, the toolbar and the menus know about the pages is kept for each page, see [WINDOW.md](architecture/WINDOW.md#what-is-known-of-the-pages). `StressKnownTests` measures what that is for. Both columns are **a release build** on the same Mac mini with an M4 and 16 GB, with macOS 26.6.1 and no screen, on 24 December 2026. The left one is version 0.9.1. *Held* counts a wait that isn't over yet as well, which it didn't in the tables above.
@@ -304,7 +306,7 @@ Reading the words of a page also measures how far each letter reaches, for whoev
 | Where 950 other pages say a number that stands on 450 of them | 0.8 s | 1.7 s |
 | The same for a name that stands on every page | 0.7 s | 2.3 s |
 
-Most of it is one thing: the first time somebody asks about a letter of a page, PDFKit works for 1.8 ms, and all others are nearly free then. A page that can't say what is looked for isn't measured, and takes as long as before. *Find private* reads the same words of every page, so it takes about 3 ms of work longer for each page than where its times stand here. The copy itself takes as long as before: 8.8 s for these 950 pages, and 91 s for 300 pages with something blacked out on 50 of them, against 95 s.
+Most of it is one thing: the first time somebody asks about a letter of a page, PDFKit works for 1.8 ms, and all others are nearly free then. A page that can't say what is looked for isn't measured, and takes as long as before. *Find private* reads the same words of every page, so it takes longer than where its times stand above: 3.7 s for 1,000 pages of text, 7.8 s for 1,000 pages of papers and 39 s for 5,000, with 675 MB at the most. More than half of that is the reading: 1.9, 4.8 and 24 s. Other builds ran on the same Mac meanwhile. The copy itself takes as long as before: 8.8 s for these 950 pages, and 91 s for 300 pages with something blacked out on 50 of them, against 95 s.
 
 ## Strange files
 

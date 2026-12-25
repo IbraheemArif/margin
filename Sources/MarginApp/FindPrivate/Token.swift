@@ -28,6 +28,10 @@ struct Token: Sendable {
   let line: Int
   /// Somebody typed it here.
   let mark: Mark.ID?
+  /// The printed word that it is, or was cut out of, as `area` says where that is.
+  private(set) var word: PageWord?
+  /// Which letters of that word it is, if it isn't all of them. Where they begin was only reckoned for `area`.
+  var cut: Range<Int>?
   /// What stands between it and the one before.
   var gap = Gap.space
   /// What it is in the two or three lines at the foot of a passport.
@@ -41,6 +45,14 @@ struct Token: Sendable {
     case line
     /// Another passage begins.
     case passage
+  }
+
+  /// A printed word, or some letters of one.
+  ///
+  /// - Parameter area: Where these are, as far as that can be reckoned.
+  init(_ text: String, of word: PageWord, in area: CGRect? = nil, letters: Range<Int>? = nil) {
+    self.init(text, in: area ?? word.area, line: word.line)
+    (self.word, cut) = (word, letters)
   }
 
   init(_ text: String, in area: CGRect, line: Int, mark: Mark.ID? = nil) {
@@ -94,8 +106,14 @@ struct Token: Sendable {
       .replacing("’", with: "'").replacing("ß", with: "ss").replacing("ı", with: "i")
   }
 
-  /// Where it is.
-  var place: CGRect { lift == 0 ? area : area.offsetBy(dx: 0, dy: lift) }
+  /// Where it is, and what is covered with it: all of the printed word, also if it is only a part of that. The letters of
+  /// a label are narrower than digits, so nobody can say by counting where the number of *Client:4471093* begins. See
+  /// `PlaceOnPage` for asking.
+  var parts: [WordPart] { printed?.parts ?? [WordPart(area: place, letters: nil)] }
+  /// The printed word where it really stands.
+  var printed: PageWord? { word?.applying(CGAffineTransform(translationX: 0, y: lift)) }
+  /// The same as one area.
+  var place: CGRect { (word?.area ?? area).offsetBy(dx: 0, dy: lift) }
 
   /// *P.*, *P*, *J.-P.*
   var isInitial: Bool { isLarge && !hasDigit && plain.count(where: \.isLetter) == 1 }
@@ -118,8 +136,10 @@ struct Token: Sendable {
   /// *II*, *XIV*, *(C)(iii)*: a part of a law or a list.
   var isRoman: Bool {
     if text.contains(")(") { return true }
-    return plain.count > 1 && plain.count < 6 && isLoud && plain.allSatisfy { "IVXLC".contains($0) }
+    return plain.count > 1 && isLoud && Self.roman.isIn(plain)
   }
+  /// Up to 39. *LLC* and *CD* are something else.
+  private static let roman = Finder("^X{0,3}(?:IX|IV|V?I{0,3})$")
 
   /// Nothing but digits and what groups them.
   var isDigits: Bool { hasDigit && !hasLetter }

@@ -307,9 +307,11 @@ extension WindowTests {
       model.hideWhatWasFound()
       for place in places {
         let marks = try #require(model.page(place.page)).marks.filter(\.isBlackout).map(\.frame)
-        for area in place.areas {
-          let wanted = place.mark == nil ? Cover.over(area, text: nil).area : area
+        for (index, area) in place.areas.enumerated() {
+          // The same as under a drag: the room round the words, and all that their letters reach beyond it.
+          let wanted = place.mark == nil ? WordRange.black(over: area, letters: [place.letters[index]]) : area
           #expect(marks.contains { $0.isNear(wanted, within: 0.001) }, "\(place.text)")
+          #expect(place.mark != nil || wanted.holds(Cover.over(area, text: nil).area) && !place.letters[index].isNull)
         }
       }
     }

@@ -80,4 +80,46 @@ struct SoughtDetailsTests {
     }
     #expect(count > 0, "\(word.text) stands on none of the pages, so this says nothing")
   }
+
+  // MARK: Many at once
+
+  private struct Seeded: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+      state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+      return state ^ (state >> 31)
+    }
+  }
+
+  @Test("The table finds the same as asking for each by itself, also for few letters and for many", arguments: 1...20)
+  func table(seed: UInt64) {
+    var random = Seeded(state: seed &* 7_919)
+    // So few letters that much of it begins alike.
+    func letters(_ count: ClosedRange<Int>) -> String {
+      String((0..<Int.random(in: count, using: &random)).map { _ in "ab1ж".randomElement(using: &random) ?? "a" })
+    }
+    let wanted = (0..<60).map { _ in (0..<Int.random(in: 0...3, using: &random)).map { _ in letters(1...14) } }
+    let table = SoughtTable(wanted)
+    for _ in 0..<60 {
+      let text = letters(0...40)
+      let said = HeldText.Said(text)
+      #expect(said.joined == text)
+      #expect(table.here(in: text) == wanted.indices.filter { wanted[$0].contains(where: said.has) }, "\(text)")
+    }
+  }
+
+  @Test("Fifty thousand numbers are looked for on a hundred pages at once")
+  func manyNumbers() {
+    let numbers = (0..<50_000).map { String(1_000_000_000 + $0 * 104_729) }
+    let sought = SoughtDetails(numbers.map { Hidden.Word($0) })
+    let begun = ContinuousClock.now
+    var found = 0
+    for page in 0..<100 {
+      let line = (0..<50).map { numbers[page * 500 + $0] }
+      found += sought.places(among: line.map { [$0, "bracket", "for", "a", "shelf"] }).joined().count
+    }
+    #expect(found == 5_000)
+    // Asking each page for each of them takes half a minute.
+    #expect(begun.duration(to: .now) < .seconds(5))
+  }
 }

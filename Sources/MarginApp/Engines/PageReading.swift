@@ -45,6 +45,15 @@ public struct PageWord: Equatable, Sendable {
   }
 }
 
+/// Some letters of a printed word.
+public struct PartOfWord: Sendable {
+  public var word: PageWord
+  /// Which of its characters.
+  public var letters: Range<Int>
+
+  public init(word: PageWord, letters: Range<Int>) { (self.word, self.letters) = (word, letters) }
+}
+
 /// Something that was looked for, where it was found.
 public struct FoundPlace: Equatable, Sendable {
   public var page: Page.ID
@@ -60,6 +69,10 @@ public struct FoundPlace: Equatable, Sendable {
   public var after = ""
   /// Where it comes among the others on its page. Only whoever looks for private details says it.
   var order = 0
+  /// How far the letters in each of the areas reach. Null for one where nobody knows that, and empty if it wasn't asked.
+  var letters: [CGRect] = []
+  /// On a page that lies on its side: its lines run up or down there.
+  var runsUp = false
   /// How far the next words are from each of the areas, on the same line. Only said by them as well.
   var gaps: [Gap] = []
 
@@ -131,9 +144,9 @@ public protocol PageReading: Sendable {
   func bareWords(on page: Page) async throws -> [PageWord]
   /// Also finds words that go on in the next line.
   func search(for text: String, in pages: [Page]) async throws -> FoundWords
-  /// Where the letters of some words really are. PDF says that all words of a line are as high as the highest of them, so
-  /// that small print beside a heading seems to reach into the next line. Nil for one that it can't say for certain.
-  func ink(of words: [PageWord], on page: Page) async -> [CGRect?]
+  /// Where some letters of printed words stand, such as the number of *Client:4471093*. Nil if that isn't certain, and then
+  /// whoever covers them covers all of the word.
+  func places(of parts: [PartOfWord], on page: Page) async -> [WordPart?]
   /// Where a page says something that is hidden, without what was typed on it. Throws if the page couldn't be read.
   func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place]
   func suggestions(in pages: [Page]) async throws -> [HidingSuggestion]
@@ -152,7 +165,7 @@ public protocol PageReading: Sendable {
 
 extension PageReading {
   public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page) }
-  public func ink(of words: [PageWord], on page: Page) async -> [CGRect?] { words.map { _ in nil } }
+  public func places(of parts: [PartOfWord], on page: Page) async -> [WordPart?] { parts.map { _ in nil } }
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
     hidden.places(on: page.id, among: try await bareWords(on: page).map(\.whole))
   }

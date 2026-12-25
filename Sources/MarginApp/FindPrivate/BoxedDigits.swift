@@ -14,23 +14,34 @@ enum BoxedDigits {
 
     fileprivate var digits: Int { text.count(where: \.isNumber) }
     fileprivate var isBox: Bool {
-      !area.isEmpty && text.allSatisfy { ("0"..."9").contains($0) || "-‐‑‒–—−. ".contains($0) }
+      !area.isEmpty && area.height < tallest && text.allSatisfy { ("0"..."9").contains($0) || "-‐‑‒–—−. ".contains($0) }
     }
   }
+
+  /// No box for a digit is higher.
+  private static let tallest: CGFloat = 60
 
   /// Which parts belong together, from left to right.
   static func rows(among parts: [Part]) -> [[Int]] {
     let boxes = parts.indices.filter { parts[$0].isBox }
     guard boxes.count > 1 else { return [] }
     var rows: [[Int]] = []
+    // A page can have thousands of them, so only the rows at about the same height are looked through.
+    var near: [CGFloat: [Int]] = [:]
     for index in boxes.sorted(by: { (parts[$0].area.minX, $0) < (parts[$1].area.minX, $1) }) {
       let area = parts[index].area
-      let row = rows.firstIndex { row in
-        let last = parts[row[row.count - 1]].area
+      let level = (area.midY / tallest).rounded()
+      let row = [level - 1, level, level + 1].flatMap { near[$0] ?? [] }.filter { row in
+        let last = parts[rows[row][rows[row].count - 1]].area
         let height = max(last.height, area.height)
         return abs(last.midY - area.midY) < height * 0.5 && area.minX - last.maxX < height * 3.5
+      }.min()
+      if let row {
+        rows[row].append(index)
+      } else {
+        near[level, default: []].append(rows.count)
+        rows.append([index])
       }
-      if let row { rows[row].append(index) } else { rows.append([index]) }
     }
     // Only the usual nine. Anything else in a row could be the columns of a table.
     rows = rows.filter { row in row.count > 1 && row.reduce(0) { $0 + parts[$1].digits } == 9 }

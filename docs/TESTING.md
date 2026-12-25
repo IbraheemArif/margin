@@ -122,9 +122,9 @@ To add a paper, write its `.html` with the private words marked and its answers 
 
 `OtherPapersTests` has more than eighty short ones, written line by line with what is private in braces: a payslip from India, a birth certificate, a chat, a list of members, a contract in which hardly anything is private. They say whether something that helps on the twenty holds elsewhere too. Write a few new ones before you change a rule, and look at what they say the first time: that is what papers cost which nobody has tried.
 
-`EmptyFormsTests` has what is printed on every copy of a form, and a few empty forms in which nothing may be ticked. With `MARGIN_FORMS=<folder>` it looks at real ones as well, which aren't ours to hand on. An empty form of a tax office or a housing department is the quickest way to see what is found for nothing.
+`EmptyFormsTests` has what is printed on every copy of a form, and a few empty forms in which nothing may be ticked. With `MARGIN_FORMS=<folder>` it looks at real ones as well, which aren't ours to hand on. We use two public forms of the United States: the model lease HUD-90105-A, which the Department of Housing and Urban Development has among its forms on hud.gov, and the W-9 of the Internal Revenue Service on irs.gov. An empty form of a tax office or a housing department is the quickest way to see what is found for nothing.
 
-Before you add a rule, ask on which hundred other papers it holds. No name, street or company of a test belongs in the code. `Reason.$leftOut` leaves out one source while something is measured. If nothing gets worse without it, it goes.
+Before you add a rule, ask on which hundred other papers it holds. No rare name, street or company of a test belongs in the code. Common first names do: the list in `FirstNames` is there for people and not for our numbers, and the twenty papers know some of the names in it. So these papers show whether something gets worse, and not how good it is. How good it is was measured on papers that nobody who builds it has seen. `Reason.$leftOut` leaves out one source while something is measured. If nothing gets worse without it, it goes.
 
 ### Seeing it
 

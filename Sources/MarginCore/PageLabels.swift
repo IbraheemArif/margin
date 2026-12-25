@@ -217,6 +217,11 @@ public struct PageNumbers: Codable, Equatable, Sendable {
       .replacingOccurrences(of: Self.number, with: numerals.write(number))
   }
 
+  /// What stands beside the numbers, the same on every page.
+  public var wordsWithoutNumbers: String {
+    words.replacingOccurrences(of: Self.total, with: "").replacingOccurrences(of: Self.number, with: "")
+  }
+
   public var saysSomething: Bool { words.contains { !$0.isWhitespace } }
 
   var isUsable: Bool {

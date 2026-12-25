@@ -29,6 +29,8 @@ struct PrivateFinder: Sendable {
     var kind: PrivateKind?
     /// What the blank is called, if it was written in one.
     var asked: String?
+    /// It lies across the page, and nobody covers all of that because of a name in it.
+    var isWatermark = false
   }
 
   /// What is kept of a page until all others were looked at.
@@ -174,6 +176,10 @@ extension PrivateFinder.Typed {
 struct KeptWords: Sendable {
   private let text: String
   private let areas: [SIMD4<Float>]
+  /// How far the letters of each word reach. Nothing in it is a number where nobody knows that, as on a scan.
+  private let letters: [SIMD4<Float>]
+  /// The few words that have letters of several sizes.
+  private let sizes: [Int: [WordPart]]
   private let lines: [Int32]
   /// On a page that lies on its side lines run up or down. It is looked through as if it stood upright.
   let up: CGAffineTransform
@@ -182,22 +188,28 @@ struct KeptWords: Sendable {
 
   init(_ words: [PageWord]) {
     up = words.upright
-    text = words.map(\.text).joined(separator: "\n")
-    areas = words.map { [up] word in
-      let area = up.isIdentity ? word.area : word.area.applying(up)
-      return SIMD4(Float(area.minX), Float(area.minY), Float(area.width), Float(area.height))
+    let words = up.isIdentity ? words : words.applying(up)
+    func small(_ area: CGRect) -> SIMD4<Float> {
+      SIMD4(Float(area.minX), Float(area.minY), Float(area.width), Float(area.height))
     }
+    text = words.map(\.text).joined(separator: "\n")
+    areas = words.map { small($0.area) }
+    letters = words.map { $0.letters.map(small) ?? SIMD4(repeating: .nan) }
+    sizes = Dictionary(uniqueKeysWithValues: words.enumerated().filter { !$1.sizes.isEmpty }.map { ($0, $1.sizes) })
     lines = words.map { Int32(truncatingIfNeeded: $0.line) }
     height = CGFloat(areas.map { $0.y + $0.w }.max() ?? 0)
   }
 
   var words: [PageWord] {
-    zip(text.split(separator: "\n", omittingEmptySubsequences: false), zip(areas, lines)).map { text, place in
-      let area = place.0
-      return PageWord(
-        String(text),
-        in: CGRect(x: CGFloat(area.x), y: CGFloat(area.y), width: CGFloat(area.z), height: CGFloat(area.w)),
-        line: Int(place.1))
+    func area(_ small: SIMD4<Float>) -> CGRect {
+      CGRect(x: CGFloat(small.x), y: CGFloat(small.y), width: CGFloat(small.z), height: CGFloat(small.w))
+    }
+    return text.split(separator: "\n", omittingEmptySubsequences: false).prefix(areas.count).enumerated().map {
+      index, text in
+      var word = PageWord(String(text), in: area(areas[index]), line: Int(lines[index]))
+      word.letters = letters[index].x.isNaN ? nil : area(letters[index])
+      word.sizes = sizes[index] ?? []
+      return word
     }
   }
 }

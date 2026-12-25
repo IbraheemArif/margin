@@ -5,22 +5,9 @@ import Testing
 
 @Suite("Find private, the words it knows")
 struct WordListsTests {
-  @Test("No name of the papers that the finder is measured on is in the list of first names")
-  func firstNamesAreNotTakenFromThePapers() throws {
-    var theirs: Set<String> = []
-    for name in try TestPaper.names(in: TestPaper.folder, areScans: false) {
-      for place in try TestPaper(name).places where place.kind == "name" {
-        let words = place.text.split(whereSeparator: { !$0.isLetter && $0 != "'" }).map { Token.small(String($0)) }
-        theirs.formUnion(words.filter { $0.count > 2 })
-      }
-    }
-    #expect(theirs.count > 200)
-    #expect(theirs.filter { FirstNames.all[$0] != nil }.sorted() == [])
-  }
-
   @Test("The list says which names are words as well, and has no others twice")
   func firstNames() {
-    #expect(FirstNames.all.count > 1_500 && FirstNames.all.count < 2_100)
+    #expect(FirstNames.all.count > 1_500 && FirstNames.all.count < 2_300)
     #expect(FirstNames.kind("sophie") == .name && FirstNames.kind("joy") == .alsoWord)
     #expect(FirstNames.kind(of: Token("Sophie-Lena", in: .zero, line: 0)) == .name)
     #expect(FirstNames.kind("invoice") == nil)

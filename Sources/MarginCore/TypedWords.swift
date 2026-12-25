@@ -51,8 +51,8 @@ extension Mark {
     return covered.count == words.count ? typedText : covered.map(\.text).joined(separator: " ")
   }
 
-  /// What one of `Page.stamped` says.
-  var stampedText: String? {
+  /// What a stamp, a watermark or a page number says.
+  public var stampedText: String? {
     switch kind {
     case .stamp(let stamp): stamp.text
     case .text(let note): note.text

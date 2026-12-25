@@ -88,7 +88,10 @@ struct OwnHeights {
         rises[part.font] = rise
         return letters.own(part.letters, size: part.size, rise, font: part.font)
       }
-      if own.count == parts.count { corrected[index] = own }
+      // However high PDFKit says that it is, a word stands where it says. Otherwise the black would lie somewhere else, and
+      // then it is better as high as all of the line.
+      let box = words[index].box.insetBy(dx: -most * 0.5, dy: -most * 0.5)
+      if own.count == parts.count, own.allSatisfy({ box.contains($0.ink) }) { corrected[index] = own }
     }
     return corrected
   }

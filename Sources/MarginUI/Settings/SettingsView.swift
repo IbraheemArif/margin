@@ -4,7 +4,7 @@ import SwiftUI
 public struct KeptDocument: Identifiable, Equatable, Sendable {
   public let id: String
   public var name: String
-  /// When and how much: *Sent on Tuesday, two details blacked out*.
+  /// When and how much: *Sent on Tuesday, two areas blacked out*.
   public var detail: String
   /// A window shows it, and would close it if it were forgotten.
   public var isOpen: Bool

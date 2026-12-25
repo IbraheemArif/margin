@@ -23,12 +23,19 @@ struct AddressReasons {
     var found: [Sighting] = []
     var index = passage.lowerBound
     while index < passage.upperBound {
-      guard mayBegin(index, in: passage), let address = address(from: index, in: passage) else {
+      guard mayBegin(index, in: passage), var address = address(from: index, in: passage) else {
         index += 1
         continue
       }
+      let end = address.tokens.upperBound
+      // *Address: Nora Ellis, 14 Alder Lane*: whoever lives there is a detail of their own.
+      if let home = endOfName(at: index, before: end), let rest = self.address(from: home, in: passage),
+        rest.reasons.contains(where: { $0.source == .street })
+      {
+        address = rest
+      }
       found.append(address)
-      index = address.tokens.upperBound
+      index = max(address.tokens.upperBound, end)
     }
     return found
   }
@@ -52,9 +59,28 @@ struct AddressReasons {
     end == passage.upperBound || isStart(end, in: passage)
   }
 
+  private static let checks: Set<String> = ["check", "cheque", "chq", "ck"]
+
+  /// Where the line or the part before a comma ends that says who lives there: a title or a first name, and one more word at
+  /// least. Nil if it says something else.
+  private func endOfName(at start: Int, before last: Int) -> Int? {
+    let first = text.tokens[start]
+    guard WordKinds.titles.contains(first.small) || words.firstName(first) != nil else { return nil }
+    let end = (start + 1..<last).first { text.tokens[$0].gap == .line || text.tokens[$0 - 1].back == "," }
+    guard let end, (2...6).contains(end - start) else { return nil }
+    let isName = text.tokens[start..<end].allSatisfy { token in
+      (token.isLarge || WordKinds.particles.contains(token.small)) && !token.hasDigit
+        && !AddressWords.houses.contains(token.small) && !AddressWords.streets.contains(token.small)
+        && !WordKinds.places.contains(token.small)
+    }
+    return isName ? end : nil
+  }
+
   // MARK: From its beginning to its end
 
   private func address(from start: Int, in passage: Range<Int>) -> Sighting? {
+    // *Check 1041 Ludlow Street Apartments LLC*: the number is that of the check.
+    if start > passage.lowerBound, Self.checks.contains(text.tokens[start - 1].small), isJoined(start) { return nil }
     var pieces: [Piece] = []
     var index = start
     let all = labels.asking(at: start, reach: 3)
@@ -69,7 +95,8 @@ struct AddressReasons {
       $0.answer == .kind(.name) || $0.answer == .somebody || $0.answer == .kind(.company)
     }
     let asked = isForNames ? [] : all.filter { $0.answer == .kind(.address) && !$0.isLater }
-    while index < passage.upperBound, index == start || !labels.isOwnAnswer(index) {
+    // Nobody lives behind more than a dozen of these.
+    while index < passage.upperBound, pieces.count < 12, index == start || !labels.isOwnAnswer(index) {
       guard let piece = piece(at: index, after: pieces, in: passage) else {
         // *Am Neuen Tor 3 in 99999 Musterstadt*
         if let last = pieces.last, last.kind == .street, ["in", "a", "en"].contains(text.tokens[index].small),
@@ -84,6 +111,12 @@ struct AddressReasons {
       }
       pieces.append(piece)
       index = piece.tokens.upperBound
+      // *Alder Lane Homes Ltd* is called by its street.
+      if piece.kind == .street, index < passage.upperBound, isJoined(index), !text.tokens[index - 1].isEnd,
+        WordKinds.legalForms.contains(text.tokens[index].small)
+      {
+        return nil
+      }
       // Behind a point a new sentence begins, but for *St.* at the end of a line.
       if index < passage.upperBound, text.tokens[index - 1].back == ".", text.tokens[index].gap != .line,
         text.tokens[index].isLarge
@@ -197,7 +230,15 @@ struct AddressReasons {
 
   /// *Generally* and *The IRS* begin a sentence behind *Address change.*, and *Prov./Terr./State* is what a form asks for.
   private func looksLikeAddress(_ tokens: Range<Int>) -> Bool {
-    text.tokens[tokens].contains { token in
+    let (all, last) = (text.tokens[tokens], text.tokens[tokens.upperBound - 1])
+    // *Netflix.com*, *Kroger #0412*, *Columbia Gas*
+    let isShop =
+      all.contains(where: \.isWeb)
+      || last.text.hasPrefix("#") && !AddressWords.units.contains(all[tokens.lowerBound].small)
+      || WordKinds.isOfCompany(last) && !AddressWords.houses.contains(last.small)
+        && !AddressWords.streets.contains(last.small)
+    if isShop, !all.contains(where: { AddressWords.streets.contains($0.small) }) { return false }
+    return all.contains { token in
       if token.hasDigit { return true }
       let parts = token.small.split(whereSeparator: { "/.".contains($0) })
       if parts.count > 1, parts.allSatisfy({ LabelWords.certain.contains(String($0)) || $0.count < 5 }) { return false }

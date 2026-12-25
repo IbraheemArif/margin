@@ -17,6 +17,8 @@ extension HeldText {
     /// All words without the spaces between them, and where each begins, in UTF-16.
     private(set) var joined = ""
     private var starts: [Int] = []
+    /// It has nothing but the letters of English, and digits.
+    private var isPlain = true
 
     init(_ text: String) {
       for part in Self.parts(of: text) { add(part) }
@@ -47,6 +49,7 @@ extension HeldText {
       areLast.append(part.isLast)
       starts.append(joined.utf16.count)
       joined += plain
+      isPlain = isPlain && plain.utf8.allSatisfy { $0 < 0x80 }
     }
 
     private static func any(_ word: Substring) -> (plain: String, breaks: [Int]) {
@@ -128,6 +131,30 @@ extension HeldText {
         wanted.withUTF8 { wanted in
           guard let from = all.baseAddress, let what = wanted.baseAddress, !wanted.isEmpty else { return false }
           return memmem(from, all.count, what, wanted.count) != nil
+        }
+      }
+    }
+
+    /// Where some letters begin and end in `joined`, each time. A page can have thousands of numbers, each of which is looked
+    /// for on all of it.
+    func places(of letters: String) -> [(from: Int, to: Int)] {
+      // Of plain letters each is one byte, and then the Mac finds them a good deal quicker.
+      guard isPlain else {
+        return joined.ranges(of: letters).map {
+          ($0.lowerBound.utf16Offset(in: joined), $0.upperBound.utf16Offset(in: joined))
+        }
+      }
+      var (all, wanted) = (joined, letters)
+      return all.withUTF8 { all in
+        wanted.withUTF8 { wanted in
+          guard let from = all.baseAddress, let what = wanted.baseAddress, !wanted.isEmpty else { return [] }
+          var (places, start): ([(from: Int, to: Int)], Int) = ([], 0)
+          while start < all.count, let next = memmem(from + start, all.count - start, what, wanted.count) {
+            let place = UnsafeRawPointer(from).distance(to: UnsafeRawPointer(next))
+            start = place + wanted.count
+            places.append((place, start))
+          }
+          return places
         }
       }
     }

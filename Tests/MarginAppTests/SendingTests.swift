@@ -490,7 +490,7 @@ extension WindowTests {
     #expect(DocumentModel.pages([2]) == "Page 2")
     #expect(DocumentModel.pages([1, 2, 5]) == "Pages 1, 2 and 5")
     #expect(DocumentModel.pages([1, 2, 3, 4, 5]) == "5 pages")
-    #expect([0, 1, 2].map(Words.english.look.details) == ["Nothing", "1 detail", "2 details"])
+    #expect([0, 1, 2, 1_200].map(Words.english.look.areas) == ["Nothing", "1 area", "2 areas", "1,200 areas"])
   }
 
   @Test("The last look lies beside the first page, in the place of the margin, and a press on the paper leaves it")

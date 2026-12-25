@@ -56,11 +56,15 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - Companies, dates and amounts begin off, and are one closed line each. The phone number of an office begins off as well, and so does the address of an authority.
 - **What is printed on every copy of a form is nobody's**: its number and its edition, the laws it goes by, and words such as *Tenant(s)*. In an empty form nothing is ticked.
 - **It finds far more.** On our twenty test papers it missed nearly half of what is private, and now almost nothing. On made-up papers it had never been tried on it still missed 68 of 632 places, one in nine, and on the hardest of them 51 of 339, one in seven. So read every page before you send it. It knows names in forms, tables, lists and capitals, and addresses and numbers of many countries, and marks less for nothing.
+- **People whose names are made of words**, such as *Olive Hart* or *Mark Wood*, are found beside somebody else, in a list and where they sign.
+- **Shops on a bank statement**, such as *Bramble #0412*, a web address or a firm called by its street, are companies and stay readable unless you tick them.
 - **What it finds once, it looks for everywhere**, however it is written there: *Anna Miller*, *A. Miller* and *MILLER, ANNA*.
 - **Identity numbers, account numbers, dates of birth and companies** are kinds of their own. Digits that each have a box to themselves are one number. They were listed as phone numbers.
 - **Of two numbers beside each other nothing stays readable** once a part of them is found, whatever it is taken for.
-- The black lies on the words, and no longer on the line above or below them.
+- The black lies on the words, and no longer on the line above or below them, unless the lines touch each other.
 - On a page that was scanned a little crooked, a name, an account or an address that goes on in the next line is found as well.
+- What is stamped on a page or stands beside its number is found as well. A watermark isn't covered, and the list says what can be read in it.
+- A second look ticks nothing that you left readable the first time. If you put a page back into the copy that wasn't looked through, the margin says so.
 - The list stays open, with its ticks, if you delete a page that isn't in the copy.
 - In a document with thousands of details the window answers at once when the list comes.
 

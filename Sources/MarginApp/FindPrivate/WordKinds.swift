@@ -132,7 +132,7 @@ enum WordKinds {
     consulting consultants logistics industries industrial manufacturing products enterprises ventures properties
     property realty lettings estates homes housing management development construction builders joinery cabinetry plumbing
     klinikum spital kantonsspital hopital ospedale ziekenhuis sjukhus
-    electric electrical electronics energy power water gas utilities telecom communications wireless media press
+    electric electrical electronics energy power water gas oil depot utilities telecom communications wireless media press
     publishing studio studios design designs agency referencing foundation trust charity society association institute
     federation union council committee club league centre center clinic hospital hospice care surgery practice pharmacy dental
     medical medicine health healthcare laboratories laboratory labs lab university college academy school nursery
@@ -154,6 +154,11 @@ enum WordKinds {
     banco seguros ayuntamiento colegio escuela hospital clinica farmacia panaderia tienda universidad empresa
     """)
 
+  /// What the law calls a company. It stands behind its name, whatever that is made of.
+  static let legalForms = words(
+    "inc llc ltd limited corp corporation plc llp lp pty gmbh ag kg ohg ug sarl sas eurl sci srl spa sl bv nv ab oy aps lda ltda"
+  )
+
   /// Behind an *&*: *Miller & Sons*.
   static let partners = words(
     "son sons daughter daughters co cie sohn sohne tochter fils figli hijos filhos zonen zn partner partners associates"
@@ -171,7 +176,7 @@ enum WordKinds {
   /// Families are called like these as well: *Ms Bell*, *Mr Church*. Somebody's title or first name can say more.
   static let eitherCompany = words(
     """
-    banks farm farms chapel church court inn grocer market partners banks power waters gas barber
+    banks farm farms chapel church court inn grocer market partners banks power waters gas oil depot barber
     diner nails books plants cycles windows homes temple trust union press parish storage taxi office
     """)
 

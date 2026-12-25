@@ -83,14 +83,29 @@ struct Offices {
 
   // MARK: Mail
 
-  /// Nobody reads what comes there, or everybody. *hello@…* and *hr@…* can be one person's.
-  private static let shared = WordKinds.words(
+  /// Nobody reads what comes there. *hello@…* and *hr@…* can be one person's.
+  private static let nobodys = WordKinds.words(
     "noreply no-reply donotreply do-not-reply postmaster webmaster abuse spam phishing mailer-daemon")
-  private static let authority = Finder(#"(?i)[@.](?:gov|mil|gouv|gob|govt|bund|europa)(?:\.[a-z]{2})?$"#)
 
-  /// *spam@…*, and what an authority has.
+  private static let authority = Finder(
+    #"(?i)[@.](?:(?:gov|mil|gob|gouv|govt)(?:\.[a-z]{2})?|gc\.ca|bund\.de|gv\.at|admin\.ch|overheid\.nl|europa\.eu)$"#)
+  /// What a mailbox of an authority is called. None of them is anybody's name.
+  private static let desks = WordKinds.words(
+    "info information contact office mail email help helpdesk support service services customer customers care admin"
+      + " administration enquiries inquiries enquiry inquiry reception press media news newsletter privacy foia legal complaints"
+      + " feedback comments comment public affairs forms form publications records registry licensing permits taxes tax payments"
+      + " accounts billing benefits claims appeals jobs careers recruitment hr team hotline general questions web site"
+      + " kontakt poststelle auskunft buergerservice burgerservice presse datenschutz accueil renseignements courrier"
+      + " contacto informacion atencion ciudadano informatie")
+
+  /// *no-reply@…* anywhere, and *info@…* of an authority. Whoever works there has a mailbox too, *nora.ellis@…* or
+  /// *nellis@…*, so everything else is somebody's: a tick too many is one press, and a name too few can't be taken back.
   static func isShared(_ mail: String) -> Bool {
-    shared.contains(String(mail.prefix { $0 != "@" })) || authority.isIn(mail)
+    let name = mail.prefix { $0 != "@" }.lowercased()
+    if nobodys.contains(name) { return true }
+    guard authority.isIn(mail) else { return false }
+    let words = name.split(whereSeparator: { !$0.isLetter }).map(String.init)
+    return !words.isEmpty && words.allSatisfy { desks.contains($0) || nobodys.contains($0) }
   }
 
   // MARK: Phones

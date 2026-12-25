@@ -7,10 +7,14 @@ import MarginUI
 final class PrivateFindings: Sendable, Equatable {
   /// Kind by kind, and in each what stands there most often first.
   let details: [PrivateDetail]
+  /// Whether something that begins on was found: in the list, or black already, so that it isn't there any more.
+  let hasPrivate: Bool
   /// Which of them are of a kind.
   let kinds: [PrivateKind: Range<Int>]
   /// All places of all of them in the order of the pages, each once.
   let places: [PrivatePlace]
+  /// What a watermark says of it, kind by kind. It isn't covered, and only named.
+  let inWatermark: [Words.Staying]
   /// Those that go on in another line.
   let longPlaces: [Int]
   /// Where those of a page are among them.
@@ -26,7 +30,10 @@ final class PrivateFindings: Sendable, Equatable {
   /// - Parameters:
   ///   - pages: All pages in their order.
   ///   - black: What is black on them already. Nobody has to look at that once more.
-  init(_ found: [PrivateDetail], on pages: [Page.ID], black: [Page.ID: [CGRect]] = [:]) {
+  ///   - watermarks: The marks that lie across the pages.
+  init(
+    _ found: [PrivateDetail], on pages: [Page.ID], black: [Page.ID: [CGRect]] = [:], watermarks: Set<Mark.ID> = []
+  ) {
     let numbers = Dictionary(pages.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
     let ranks = Dictionary(uniqueKeysWithValues: PrivateKind.allCases.enumerated().map { ($1, $0) })
     struct Entry {
@@ -35,12 +42,21 @@ final class PrivateFindings: Sendable, Equatable {
       var page: Int
     }
     var open: [Entry] = []
+    var watermarked: [PrivateKind: Set<Int>] = [:]
+    hasPrivate = found.contains { detail in detail.beginsOn && detail.places.contains { numbers[$0.page] != nil } }
     for (index, detail) in found.enumerated() {
       for place in detail.places {
         guard let page = numbers[place.page] else { continue }
+        if let mark = place.mark, watermarks.contains(mark) {
+          if detail.beginsOn { watermarked[detail.kind, default: []].insert(index) }
+          continue
+        }
         if let black = black[place.page], place.isHidden(under: black) { continue }
         open.append(Entry(detail: index, place: place, page: page))
       }
+    }
+    inWatermark = PrivateKind.allCases.compactMap { kind in
+      watermarked[kind].map { Words.Staying(kind, count: $0.count) }
     }
     open.sort { ($0.page, $0.place.order, $0.detail) < ($1.page, $1.place.order, $1.detail) }
 
@@ -112,16 +128,29 @@ struct PrivateChoice: Equatable {
   /// Whether a detail takes one of its places, by the entry.
   private var takes: [Bool]
   /// How many of its places each detail takes, and of each place how many take it.
-  private(set) var taken: [Int]
+  private var taken: [Int]
   private var takers: [Int]
+  /// How many places of each detail go, also those that only another one takes: all of what was typed in one box goes, with
+  /// the date beside the name.
+  private(set) var going: [Int]
+  /// The same for all details of a kind together. Every mark on a page asks for it, and a kind can have thousands.
+  private var ofKind: [PrivateKind: (taken: Int, going: Int)] = [:]
   private(set) var coveredCount = 0
+  /// Who had a place when it was left out, so that a second press gives it back to them and to nobody else.
+  private var leftOut: [Int: [Int]] = [:]
 
-  /// - Parameter all: Also what usually begins off, because nothing else was found.
+  static func == (a: PrivateChoice, b: PrivateChoice) -> Bool {
+    a.findings == b.findings && a.takes == b.takes && a.leftOut == b.leftOut
+  }
+
+  /// - Parameter all: Also what usually begins off, because nothing else was ever found. What is black already was: whoever
+  ///   looks a second time has left the rest on purpose.
   init(_ findings: PrivateFindings, all: Bool? = nil) {
     self.findings = findings
-    let all = all ?? !findings.details.contains { $0.beginsOn }
+    let all = all ?? !findings.hasPrivate
     takes = Array(repeating: false, count: findings.entryCount)
     taken = Array(repeating: 0, count: findings.details.count)
+    going = taken
     takers = Array(repeating: 0, count: findings.places.count)
     for (index, detail) in findings.details.enumerated() where all || detail.beginsOn { set(index, true) }
   }
@@ -136,16 +165,17 @@ struct PrivateChoice: Equatable {
       + findings.longPlaces.reduce(0) { $0 + (isCovered($1) ? findings.places[$1].place.areas.count - 1 : 0) }
   }
 
+  /// All if it takes all of its places, and a dash if any of them goes, also because of another detail.
   func tick(of detail: Int) -> PrivateList.Tick {
-    taken[detail] == 0 ? .none : taken[detail] == findings.entries(of: detail).count ? .all : .some
+    taken[detail] == findings.entries(of: detail).count ? .all : going[detail] > 0 ? .some : .none
   }
 
   func tick(of kind: PrivateKind) -> PrivateList.Tick {
-    let count = takenCount(of: kind)
-    return count == 0 ? .none : count == findings.entries(of: kind).count ? .all : .some
+    guard let sum = ofKind[kind] else { return .none }
+    return sum.taken == findings.entries(of: kind).count ? .all : sum.going > 0 ? .some : .none
   }
 
-  func takenCount(of kind: PrivateKind) -> Int { (findings.kinds[kind] ?? 0..<0).reduce(0) { $0 + taken[$1] } }
+  func goingCount(of kind: PrivateKind) -> Int { ofKind[kind]?.going ?? 0 }
 
   /// Whether it is marked on its page: what will be black, and what was left out of something that is. Of a kind of which
   /// nothing is wanted there is nothing to see, but for what somebody looks at.
@@ -153,7 +183,7 @@ struct PrivateChoice: Equatable {
     isCovered(place)
       || findings.owners[place].contains { owner in
         owner.detail == detail || taken[owner.detail] > 0
-          || findings.details[owner.detail].beginsOn && takenCount(of: findings.details[owner.detail].kind) > 0
+          || findings.details[owner.detail].beginsOn && (ofKind[findings.details[owner.detail].kind]?.taken ?? 0) > 0
       }
   }
 
@@ -165,12 +195,14 @@ struct PrivateChoice: Equatable {
       let ticks = range.map(tick)
       details += ticks.count { $0 != .none }
       if ticks.contains(.some) { isWhole = false }
-      let left = ticks.count { $0 != .all }
+      // What goes with another one doesn't stay, whether it is ticked or not.
+      let left = range.count { going[$0] < findings.entries(of: $0).count }
       guard left > 0 else { continue }
-      let isAll = ticks.allSatisfy { $0 == .none } && (!kind.isUsuallyPrivate || left > 1)
+      let isAll = left == range.count && ticks.allSatisfy { $0 == .none } && (!kind.isUsuallyPrivate || left > 1)
       staying.append(Words.Staying(kind, count: isAll ? nil : left))
     }
-    return PrivateList.Chosen(details: details, places: coveredCount, isWhole: isWhole, staying: staying)
+    return PrivateList.Chosen(
+      details: details, places: coveredCount, isWhole: isWhole, staying: staying, inWatermark: findings.inWatermark)
   }
 
   // MARK: Choosing
@@ -183,9 +215,18 @@ struct PrivateChoice: Equatable {
     guard takes[entry] != isTaken else { return }
     let place = findings.place(entry)
     takes[entry] = isTaken
-    taken[detail] += isTaken ? 1 : -1
-    takers[place] += isTaken ? 1 : -1
-    if takers[place] == (isTaken ? 1 : 0) { coveredCount += isTaken ? 1 : -1 }
+    let way = isTaken ? 1 : -1
+    taken[detail] += way
+    ofKind[findings.details[detail].kind, default: (0, 0)].taken += way
+    takers[place] += way
+    // Only the first one covers it, and only the last one leaves it.
+    guard takers[place] == (isTaken ? 1 : 0) else { return }
+    coveredCount += way
+    if isTaken { leftOut[place] = nil }
+    for owner in findings.owners[place] {
+      going[owner.detail] += way
+      ofKind[findings.details[owner.detail].kind, default: (0, 0)].going += way
+    }
   }
 
   /// All of it goes, or if all of it goes already, none.
@@ -196,9 +237,21 @@ struct PrivateChoice: Equatable {
     for detail in findings.kinds[kind] ?? 0..<0 { set(detail, isTaken) }
   }
 
-  /// Only this one place, for everybody whose it is.
+  /// Only this one place. It is left out for everybody who has it, and a second press gives it back to them.
   mutating func toggle(place: Int) {
-    let isTaken = !isCovered(place)
-    for owner in findings.owners[place] { set(entry: owner.entry, of: owner.detail, isTaken) }
+    let owners = findings.owners[place]
+    guard !isCovered(place) else {
+      let had = owners.filter { takes[$0.entry] }
+      for owner in had { set(entry: owner.entry, of: owner.detail, false) }
+      leftOut[place] = had.map(\.detail)
+      return
+    }
+    let before = leftOut[place] ?? []
+    // Whoever had it, or else somebody who goes elsewhere, or who usually does.
+    let ways = [
+      owners.filter { before.contains($0.detail) }, owners.filter { taken[$0.detail] > 0 },
+      owners.filter { findings.details[$0.detail].beginsOn }, owners,
+    ]
+    for owner in ways.first(where: { !$0.isEmpty }) ?? [] { set(entry: owner.entry, of: owner.detail, true) }
   }
 }

@@ -59,9 +59,14 @@ public struct PrivateList: View {
     /// No detail is only taken in part.
     public var isWhole: Bool
     public var staying: [Words.Staying]
+    /// What a watermark says of it. That stays whatever is ticked.
+    public var inWatermark: [Words.Staying]
 
-    public init(details: Int, places: Int, isWhole: Bool, staying: [Words.Staying]) {
-      (self.details, self.places, self.isWhole, self.staying) = (details, places, isWhole, staying)
+    public init(
+      details: Int, places: Int, isWhole: Bool, staying: [Words.Staying], inWatermark: [Words.Staying] = []
+    ) {
+      (self.details, self.places, self.isWhole) = (details, places, isWhole)
+      (self.staying, self.inWatermark) = (staying, inWatermark)
     }
   }
 
@@ -183,7 +188,7 @@ public struct PrivateList: View {
       if stage == .found {
         // Room for two lines, so that the button stays where it is.
         ViewThatFits(in: .vertical) {
-          ForEach(words.stays(chosen.staying), id: \.self) { text in
+          ForEach(words.stays(chosen.staying, chosen.inWatermark), id: \.self) { text in
             Text(text).fixedSize(horizontal: false, vertical: true)
           }
         }

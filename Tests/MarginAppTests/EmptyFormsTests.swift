@@ -107,6 +107,25 @@ struct EmptyFormsTests {
     }
   }
 
+  @Test("A mailbox of an authority begins off, and whoever works there is somebody, in every country")
+  func mail() async throws {
+    for domain in [
+      "example.gov", "dmv.example.gov", "example.gov.uk", "example.gc.ca", "example.gouv.fr", "example.bund.de",
+    ] {
+      for desk in ["info", "help", "phishing", "public.affairs", "tax-forms", "no-reply"] {
+        let ticked = try await Self.ticked("Write to \(desk)@\(domain) today")
+        #expect(ticked.isEmpty, "\(ticked)")
+      }
+      for person in ["nora.ellis", "nellis", "n.ellis", "ellis", "nora", "ellisn2", "qvarn-info"] {
+        let ticked = try await Self.ticked("Write to \(person)@\(domain) today")
+        #expect(ticked == ["email \(person)@\(domain)"], "\(ticked)")
+      }
+    }
+    // Elsewhere the same words can be one person's.
+    #expect(try await Self.ticked("hello@example.com", "info@example.com").count == 2)
+    #expect(try await Self.ticked("no-reply@example.com").isEmpty)
+  }
+
   @Test("In the empty forms that we have nothing is ticked")
   func ours() async throws {
     // The practice form has a card number on it, for trying out how something is blacked out.

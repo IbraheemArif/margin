@@ -78,16 +78,20 @@ struct NameReasons {
     var candidates: [Candidate] = []
     var companies: [Range<Int>] = []
     for passage in text.passages {
-      var here: [Candidate] = []
-      for run in runs(in: passage) {
+      var here = tickets(in: passage)
+      let known = Set(here.flatMap { $0.tokens })
+      for run in runs(in: passage).flatMap({ $0.split(whereSeparator: known.contains) }) {
         let (people, company) = look(at: run, in: passage)
         here += people
         companies += company
       }
+      if !known.isEmpty { here.sort { $0.tokens.lowerBound < $1.tokens.lowerBound } }
       addGivenNameBeforeFamily(&here)
       addNeighbours(&here)
+      addThoseInSentences(&here)
       candidates += here
     }
+    addThoseInRows(&candidates)
     for index in candidates.indices where hasNumberBeside(candidates[index].tokens) {
       candidates[index].reasons.append(reason(.contact, .fair))
     }
@@ -95,6 +99,9 @@ struct NameReasons {
     for index in candidates.indices where alike.contains(candidates[index].tokens.lowerBound) {
       // A single word that everybody uses is a heading there.
       let isHeading = candidates[index].reasons.contains { $0.kind == nil } && !candidates[index].name.isWhole
+      // *EMPTY* and *none* are nobody, whoever stands over and under them.
+      if candidates[index].reasons.contains(where: { $0.kind == nil && $0.weight == .certain }) { continue }
+      if isShapedLikeName(candidates[index]) { overrule(&candidates[index]) }
       guard candidates[index].weight > 0 || candidates[index].weight == 0 && !isHeading else { continue }
       candidates[index].reasons.append(reason(.alike, .strong))
     }
@@ -132,7 +139,10 @@ struct NameReasons {
       bare.lowerBound > passage.lowerBound && places.isDealing(bare.lowerBound - 1, isTaken: isTaken, in: passage)
       || bare.contains { WordKinds.beforeTo.contains(text.tokens[$0].small) && text.tokens[$0].isLoud }
     if titles == 0, isWithPartners(bare.upperBound, in: passage) { return ([], [bare]) }
-    if titles == 0, !isPaid, let end = endOfCompany(in: bare) {
+    // *Check 1041 Alder Lane Homes LLC* is one all the same.
+    let isFirm =
+      WordKinds.legalForms.contains(text.tokens[bare.upperBound - 1].small) && !text.tokens[bare.lowerBound].isLoud
+    if titles == 0, !isPaid || isFirm, let end = endOfCompany(in: bare) {
       companies = [bare.lowerBound..<end]
       rest = end..<bare.upperBound
       // *Miller Homes Ltd* is no person, also if a label asks for one.
@@ -172,7 +182,8 @@ struct NameReasons {
       }
     } else {
       // *Rosa Miller MRCVS*, *Miller MSA*
-      if !isSure, let end = abbreviation(in: part) {
+      // Nobody has more words in their name, and a page can be nothing but names.
+      if !isSure, let end = abbreviation(in: part.prefix(16)) {
         tokens = part.lowerBound..<end
         // *Roth IRA*: with one word before it, it is what something is called.
         if tokens.count == 1, !WordKinds.suffixes.contains(text.tokens[end].small) {
@@ -245,7 +256,13 @@ struct NameReasons {
     }
     var end = first + 1
     while end < part.upperBound, text.tokens[end].isInitial || isBetween(end) { end += 1 }
-    if end < part.upperBound, !words.isLabel(text.tokens[end]), words.canBeSaid(text.tokens[end]) { end += 1 }
+    // *RASHID POL 4417*
+    let isBeforeNumber =
+      end + 1 < text.tokens.count && text.tokens[end].plain.count < 4 && text.isJoined(end + 1)
+      && text.tokens[end + 1].hasDigit
+    if end < part.upperBound, !words.isLabel(text.tokens[end]), words.canBeSaid(text.tokens[end]), !isBeforeNumber {
+      end += 1
+    }
     // Another one that no dictionary has belongs to it as well, where the dictionary knows the language.
     while words.isEnglish, end < part.upperBound, words.isUnknown(text.tokens[end]), end - first < 4 { end += 1 }
     while end > first + 1, isBetween(end - 1) { end -= 1 }
@@ -320,7 +337,8 @@ struct NameReasons {
     {
       return nil
     }
-    let isTicket = text.tokens[last].back == "/" && text.tokens[last].isLoud
+    let isTicket =
+      text.tokens[last].isLoud && places.ticket(at: last, in: passage) != nil
     guard text.tokens[last].back == "," || isTicket, part.count(where: { !isBetween($0) }) < 4,
       last + 1 < passage.upperBound,
       text.tokens[last + 1].gap != .line, isLarge(last + 1), !isTitle(last + 1), text.tokens[last + 1].front == nil
@@ -372,46 +390,5 @@ struct NameReasons {
     }
     let name = PersonName(given: given.map { text.tokens[$0].plain }, family: part.map { text.tokens[$0].plain })
     return (part.lowerBound..<end, name, isKnown)
-  }
-  // MARK: Several people
-
-  /// *Anna and Peter Miller* are two of one family.
-  private func addGivenNameBeforeFamily(_ all: inout [Candidate]) {
-    for index in all.indices.dropLast() {
-      let (one, other) = (all[index], all[index + 1])
-      let (end, start) = (one.tokens.upperBound, other.tokens.lowerBound)
-      guard one.name.saying.count == 1, let family = other.name.family,
-        other.name.parts[family...].contains(where: { !$0.isBetween && !$0.isInitial }), start == end + 1,
-        WordKinds.and.contains(text.tokens[end].small), other.weight >= [Reason].enough,
-        words.firstName(text.tokens[end - 1]) != nil || words.isUnknown(text.tokens[end - 1])
-      else { continue }
-      all[index].name = PersonName(
-        given: [one.name.parts[0].written], family: other.name.parts[family...].map(\.written))
-      all[index].reasons.append(reason(.list, .strong))
-    }
-  }
-
-  /// In a row of people everybody is somebody: *Anna Miller (chair), Rosa Baker, Grace Wood*.
-  private func addNeighbours(_ all: inout [Candidate]) {
-    func isBeside(_ one: Candidate, _ other: Candidate) -> Bool {
-      let between = one.tokens.upperBound..<max(other.tokens.lowerBound, one.tokens.upperBound)
-      let isRow =
-        one.tokens.last.map { text.tokens[$0].back == "," } == true
-        || between.count > 0
-          && between.allSatisfy { index in
-            let token = text.tokens[index]
-            return WordKinds.and.contains(token.small) || !token.hasLetter && !token.hasDigit || token.front == "("
-              || token.back == ")"
-              || token.text.hasSuffix("),")
-          }
-      return between.count < 3 && isRow && !between.contains { [.passage].contains(text.tokens[$0].gap) }
-    }
-    for _ in 0..<2 {
-      for index in all.indices where all[index].weight < [Reason].enough && all[index].weight > 1 {
-        let neighbours = [index - 1, index + 1].filter { all.indices.contains($0) && all[$0].weight >= [Reason].enough }
-        let isOne = neighbours.contains { $0 < index ? isBeside(all[$0], all[index]) : isBeside(all[index], all[$0]) }
-        if isOne { all[index].reasons.append(reason(.list, .fair)) }
-      }
-    }
   }
 }

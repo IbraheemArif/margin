@@ -7,8 +7,8 @@
     },
     "club-minutes" : {
       "foundForNothing" : 2,
-      "missed" : 1,
-      "missedFirstNames" : 1
+      "missed" : 0,
+      "missedFirstNames" : 0
     },
     "credit-card-statement" : {
       "foundForNothing" : 3,
@@ -47,7 +47,7 @@
     },
     "invoice" : {
       "foundForNothing" : 0,
-      "missed" : 1,
+      "missed" : 0,
       "missedFirstNames" : 1
     },
     "lab-result" : {
@@ -119,8 +119,8 @@
     },
     "club-minutes" : {
       "foundForNothing" : 2,
-      "missed" : 1,
-      "missedFirstNames" : 1
+      "missed" : 0,
+      "missedFirstNames" : 0
     },
     "credit-card-statement" : {
       "foundForNothing" : 3,
@@ -154,7 +154,7 @@
     },
     "invoice" : {
       "foundForNothing" : 0,
-      "missed" : 1,
+      "missed" : 0,
       "missedFirstNames" : 1
     },
     "lab-result" : {

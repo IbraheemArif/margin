@@ -53,14 +53,16 @@ public struct PDFKitReader: PageReading {
     return printed + FieldWords.on(page)
   }
 
-  private struct PageRead {
+  struct PageRead {
     /// Nil if there are some, and nobody can say where a single one of them stands.
     var words: [PageWord]?
+    /// Which letters of the page each of them is.
+    var ranges: [NSRange] = []
     /// Whether nothing is missing that was asked for and could be there another time.
     var isWhole = false
   }
 
-  private func read(_ page: Page, lent: LentPage, areStyled: Bool, if isWanted: (String) -> Bool) -> PageRead {
+  func read(_ page: Page, lent: LentPage, areStyled: Bool, if isWanted: (String) -> Bool) -> PageRead {
     let (content, place) = (lent.page, page.fromFile)
     let string = content.string ?? ""
     let text = string as NSString
@@ -91,13 +93,15 @@ public struct PDFKitReader: PageReading {
     var places: [OwnHeights.Word] = []
     for (range, box, line) in boxes {
       var sizes: ClosedRange<CGFloat>?
-      words.append(PageWord(text.substring(with: range), in: box.applying(place), line: line))
-      words[words.count - 1].letters = letters.reach(of: range, in: box, sizes: &sizes)?.applying(place)
+      words.append(PageWord(text.substring(with: range), in: page.withEnds(box.applying(place)), line: line))
+      words[words.count - 1].letters =
+        letters.reach(of: range, in: box, sizes: &sizes).map { page.withEnds($0.applying(place)) }
       places.append(OwnHeights.Word(letters: range, box: box, line: line, sizes: sizes))
     }
     // Only the fonts say how high the words on such a line are, and where one of them ends.
     let isUneven = OwnHeights.areUneven(places)
-    guard areStyled || isUneven else { return PageRead(words: words, isWhole: true) }
+    var placed = boxes.map(\.letters)
+    guard areStyled || isUneven else { return PageRead(words: words, ranges: placed, isWhole: true) }
     var styles = PrintedStyles(lent, read: styled)
     if areStyled {
       for (index, word) in places.enumerated() {
@@ -105,14 +109,15 @@ public struct PDFKitReader: PageReading {
       }
     }
     if isUneven, case let own = OwnHeights(places, styles.fonts).corrected(letters), !own.isEmpty {
-      words = words.enumerated().flatMap { index, word -> [PageWord] in
-        guard let parts = own[index] else { return [word] }
+      let standing = words.enumerated().flatMap { index, word -> [(word: PageWord, letters: NSRange)] in
+        guard let parts = own[index] else { return [(word, placed[index])] }
         return word.standing(parts, saying: text, on: place) {
           areStyled ? styles.style(at: $0.location, height: $1.height) : nil
         }
       }
+      (words, placed) = (standing.map(\.word), standing.map(\.letters))
     }
-    return PageRead(words: words, isWhole: !isUneven || styles.areKnown || styles.areGivenUp)
+    return PageRead(words: words, ranges: placed, isWhole: !isUneven || styles.areKnown || styles.areGivenUp)
   }
 
   static func words(in text: NSString) -> [NSRange] {
@@ -127,47 +132,6 @@ public struct PDFKitReader: PageReading {
       start = end + max(space.length, 1)
     }
     return ranges
-  }
-
-  public func ink(of words: [PageWord], on page: Page) async -> [CGRect?] {
-    let unknown = words.map { _ in CGRect?.none }
-    guard !ScanWords.shared.isScan(page), let (file, index) = page.source else { return unknown }
-    let place = page.fromFile
-    return file.withLentPage(index) { lent in
-      let content = lent.page
-      let text = (content.string ?? "") as NSString
-      let ranges = Self.words(in: text)
-      return words.map { word in
-        let range = ranges.first { range in
-          text.substring(with: range) == word.text
-            && content.selection(for: range)?.bounds(for: content).applying(place).isAbout(word.area) == true
-        }
-        return range.flatMap { Self.ink(of: $0, in: text, on: content) }?.applying(place)
-      }
-    } ?? unknown
-  }
-
-  /// All letters and digits of a word, as they are drawn. Nil if one of them can't be found, because whoever covers only
-  /// the others would leave it in sight.
-  private static func ink(of range: NSRange, in text: NSString, on page: PDFPage) -> CGRect? {
-    // PDFKit counts what is drawn by itself, without the ends of lines.
-    var skipped = (0..<range.location).count { [10, 13].contains(text.character(at: $0)) }
-    var ink = CGRect.null
-    for letter in range.location..<range.upperBound {
-      guard let sign = Unicode.Scalar(text.character(at: letter)), CharacterSet.alphanumerics.contains(sign) else {
-        continue
-      }
-      guard let box = page.selection(for: NSRange(location: letter, length: 1))?.bounds(for: page) else { return nil }
-      let step = [0, 1, -1, 2, -2, 3, -3].first { step in
-        let drawn = page.characterBounds(at: letter - skipped - step)
-        return drawn.width > 0.3 && drawn.height > 0.3 && box.minY < drawn.midY && drawn.midY < box.maxY
-          && abs(drawn.midX - box.midX) < max(box.width * 0.2, 0.8)
-      }
-      guard let step else { return nil }
-      skipped += step
-      ink = ink.union(page.characterBounds(at: letter - skipped))
-    }
-    return ink.isNull ? nil : ink
   }
 
   public func search(for text: String, in pages: [Page]) async throws -> FoundWords {
@@ -288,7 +252,7 @@ extension PageWord {
   fileprivate func standing(
     _ own: [LetterShapes.Own], saying text: NSString, on page: CGAffineTransform,
     style: (NSRange, CGRect) -> PrintedStyle?
-  ) -> [PageWord] {
+  ) -> [(word: PageWord, letters: NSRange)] {
     let apart = own.reduce(into: [[LetterShapes.Own]]()) { words, next in
       let room = -min(words.last?.last?.size ?? 0, next.size) / 2
       if let last = words.last?.last, last.ink.insetBy(dx: room, dy: room).intersects(next.ink) {
@@ -301,24 +265,26 @@ extension PageWord {
       var word = self
       word.area = parts.reduce(CGRect.null) { $0.union($1.area) }.applying(page)
       let ink = parts.reduce(CGRect.null) { $0.union($1.ink) }.applying(page)
-      word.letters = apart.count == 1 ? letters?.union(ink) ?? ink : ink
+      word.letters = apart.count == 1 ? self.letters?.union(ink) ?? ink : ink
       if parts.count > 1 {
         word.sizes = parts.map { WordPart(area: $0.area.applying(page), letters: $0.ink.applying(page)) }
       }
+      let letters = parts.dropFirst().reduce(parts[0].letters) { NSUnionRange($0, $1.letters) }
       if apart.count > 1 {
-        let letters = parts.dropFirst().reduce(parts[0].letters) { NSUnionRange($0, $1.letters) }
         word.text = text.substring(with: letters)
         word.style = style(letters, word.area)
       }
-      return word
+      return (word, letters)
     }
   }
 }
 
-extension CGRect {
-  fileprivate func isAbout(_ other: CGRect) -> Bool {
-    abs(minX - other.minX) < 0.5 && abs(minY - other.minY) < 0.5 && abs(width - other.width) < 0.5
-      && abs(height - other.height) < 0.5
+extension Page {
+  /// An area on the page, or the part of it that something here can have. A broken file has frames that reach to the end of
+  /// all numbers, and no sum with one of these is right any more.
+  func withEnds(_ area: CGRect) -> CGRect {
+    let reach = CGRect(origin: .zero, size: size).insetBy(dx: -Limits.pageSide / 2, dy: -Limits.pageSide / 2)
+    return reach.contains(area) ? area : reach.intersection(area)
   }
 }
 

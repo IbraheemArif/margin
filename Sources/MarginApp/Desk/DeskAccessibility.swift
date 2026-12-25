@@ -45,7 +45,12 @@ final class DeskAccessibility {
     let hiding = model.hiding
     if wasLooking, let choice = hiding?.choice {
       let (words, chosen) = (Words.current.hiding, choice.chosen)
-      say(choice.findings.isEmpty ? words.none + ". " + words.noneMeans : words.ready(chosen.details, chosen.places))
+      // Whoever only hears it has to hear of a page that couldn't be read as well.
+      let left = words.unread(model.unreadPages)
+      say(
+        choice.findings.isEmpty
+          ? words.none + ". " + (left ?? words.noneMeans)
+          : words.ready(chosen.details, chosen.places) + (left.map { " " + $0 } ?? ""))
     }
     wasLooking = hiding?.progress != nil
   }

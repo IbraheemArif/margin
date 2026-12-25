@@ -37,7 +37,9 @@ struct PageText: Sendable {
   init(_ words: [PageWord], typed: [Typed] = []) {
     let lean = Self.lean(of: words)
     var words = words
-    if lean != 0 { for index in words.indices { words[index].area.origin.y -= lean * words[index].area.midX } }
+    if lean != 0 {
+      words = words.map { $0.applying(CGAffineTransform(translationX: 0, y: -lean * $0.area.midX)) }
+    }
     var rough = Self.cells(of: words).map { Rough(tokens: Self.tokens(of: $0)) }
     for (index, item) in typed.enumerated() {
       let area = item.area.offsetBy(dx: 0, dy: -lean * item.area.midX)
@@ -135,8 +137,22 @@ struct PageText: Sendable {
   /// Whether some words don't belong together, because another passage begins among them.
   func isApart(_ words: Range<Int>) -> Bool { words.dropFirst().contains { tokens[$0].gap == .passage } }
 
-  func said(_ words: Range<Int>) -> String {
-    tokens[words].map(\.text).joined(separator: " ").withoutLoosePunctuation
+  func said(_ words: Range<Int>) -> String { written(words).withoutLoosePunctuation }
+
+  /// As it is printed: what was cut out of one word has no space between it.
+  func written(_ words: Range<Int>) -> String {
+    words.reduce(into: "") { said, index in
+      if index > words.lowerBound, !isCut(index) { said += " " }
+      said += tokens[index].text
+    }
+  }
+
+  /// Whether a token and the one before it are one printed word: *ELLIS/* and *NORA*.
+  func isCut(_ index: Int) -> Bool {
+    guard index > 0, let word = tokens[index].word, tokens[index].cut != nil, tokens[index - 1].cut != nil else {
+      return false
+    }
+    return tokens[index].gap == .space && tokens[index - 1].word == word
   }
 
   // MARK: Cells
@@ -187,7 +203,9 @@ struct PageText: Sendable {
       if let last = tokens.last, word.text.allSatisfy({ ".,;:’'”)".contains($0) }),
         word.area.minX - last.area.maxX < word.area.height * 0.4
       {
-        tokens[tokens.count - 1] = Token(last.text + word.text, in: last.area.union(word.area), line: word.line)
+        var printed = last.word ?? word
+        printed.join(word)
+        tokens[tokens.count - 1] = Token(last.text + word.text, of: printed, in: last.area.union(word.area))
         continue
       }
       tokens += MachineLine.tokens(of: word) ?? parts(of: word)
@@ -198,25 +216,31 @@ struct PageText: Sendable {
   /// An email address has at most 254 letters, and nothing else that is looked for is as long.
   private static let longest = 300
 
-  /// *Name:Miller* and *Miller—Director* are two words, *姓名0104* as well, and an endless one is cut. Nobody knows better
-  /// where the second begins than by counting letters.
+  /// *Name:Miller* and *Miller—Director* are two words, *姓名0104* as well, and an endless one is cut. Where the second
+  /// begins is reckoned by counting letters, which is enough for reading them and not for covering one, see `Token.place`.
   private static func parts(of word: PageWord) -> [Token] {
     let letters = Array(word.text)
     let cuts = cuts(in: letters)
-    guard !cuts.isEmpty else { return [Token(word.text, in: word.area, line: word.line)] }
+    guard !cuts.isEmpty else { return [Token(word.text, of: word)] }
     return zip([0] + cuts, cuts + [letters.count]).map { from, to in
       let width = word.area.width / CGFloat(letters.count)
       let area = CGRect(
         x: word.area.minX + width * CGFloat(from), y: word.area.minY, width: width * CGFloat(to - from),
         height: word.area.height)
-      return Token(String(letters[from..<to]), in: area, line: word.line)
+      return Token(String(letters[from..<to]), of: word, in: area, letters: from..<to)
     }
   }
 
-  /// *MILLER/ANNA*, as an airline writes it.
+  /// *MILLER/ANNA*, *ELLIS-HART/NORA* and *PENN/T*, as an airline writes it, also with a comma or a bracket.
   private static func isTicketName(_ letters: [Character]) -> Bool {
+    let isSign: (Character) -> Bool = { "(),.;:".contains($0) }
+    let letters = letters.drop(while: isSign).reversed().drop(while: isSign).reversed()
     let parts = letters.split(separator: "/", omittingEmptySubsequences: false)
-    return parts.count == 2 && parts.allSatisfy { $0.count > 1 && $0.allSatisfy { $0.isLetter && !$0.isLowercase } }
+    guard parts.count == 2, parts[0].count > (parts[1].count > 1 ? 1 : 2), !parts[1].isEmpty else { return false }
+    return parts.allSatisfy { part in
+      part.first?.isLetter == true && part.last?.isLetter == true
+        && part.allSatisfy { $0.isLetter && !$0.isLowercase || "-'’".contains($0) }
+    }
   }
 
   private static func cuts(in letters: [Character]) -> [Int] {
@@ -269,7 +293,7 @@ struct PageText: Sendable {
         let isNew = index > 0 && !isNumber && gaps[index - 1] > usual + max(word.area.height * 0.2, 1)
         if index > 0, !isNew, var last = all.popLast() {
           last.text += word.text
-          last.area = last.area.union(word.area)
+          last.join(word)
           all.append(last)
         } else {
           all.append(word)

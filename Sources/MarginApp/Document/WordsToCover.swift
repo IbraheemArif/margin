@@ -36,9 +36,11 @@ enum WordRange {
 
   /// The black over some words: as high as the line that they stand on, and over all that their letters reach beyond it.
   ///
-  /// - Parameter letters: How far those reach. Their edges are soft, and the black goes a hair further.
-  static func black(over area: CGRect, letters: some Sequence<CGRect>) -> CGRect {
-    letters.reduce(Cover.over(area, text: nil).area) { $0.union($1.insetBy(dx: -0.75, dy: -0.75)) }
+  /// - Parameters:
+  ///   - letters: How far those reach. Their edges are soft, and the black goes a hair further.
+  ///   - runsUp: The line runs up or down the page.
+  static func black(over area: CGRect, letters: some Sequence<CGRect>, runsUp: Bool = false) -> CGRect {
+    letters.reduce(Cover.over(area, text: nil, runsUp: runsUp).area) { $0.union($1.insetBy(dx: -0.75, dy: -0.75)) }
   }
 
   /// The printed words that nobody can read as a whole any more under an area. What was typed there isn't among them,

@@ -6,6 +6,8 @@ extension NameReasons {
   func isLarge(_ index: Int) -> Bool {
     let token = text.tokens[index]
     if token.isWeb || token.isRoman || token.small.hasSuffix("n't") || isBrokenWord(index) { return false }
+    // *KM/H*, *N/A*
+    if token.plain.count < 5, token.plain.contains("/") { return false }
     return token.hasLetter && !token.hasDigit && token.isLarge && !isTaken(index) && token.plain.count < 40
       && !token.text.contains(where: { "@_=".contains($0) })
       && (token.isInitial || !AskedFor.numberWords.contains(token.small))
@@ -45,8 +47,12 @@ extension NameReasons {
           if isTitle(end), !isTitle(end - 1) { break }
           // Two whole names under each other in a column are two people.
           if token.gap == .broken, end - index > 1, isNextEntry(end, in: passage) { break }
-          // In a list of names each line is another one.
-          if token.gap == .broken, before.text.last != "-", entries.heads.contains(text.cellOfToken[end - 1]) { break }
+          // In a list of names each line is another one. In a narrow cell *Rosa* can stand over *Miller*.
+          if token.gap == .broken, before.text.last != "-", entries.heads.contains(text.cellOfToken[end - 1]),
+            text.cells[text.cellOfToken[end - 1]].tokens.count > 1 || words.firstName(token) != nil
+          {
+            break
+          }
           end += 1
           continue
         }

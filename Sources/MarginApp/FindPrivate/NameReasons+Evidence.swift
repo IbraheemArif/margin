@@ -228,7 +228,7 @@ extension NameReasons {
   // MARK: What speaks against it
 
   private static let noAnswers = WordKinds.words(
-    "yes no none n/a na unknown same various cash other others nobody nil tbd tbc see as ja nein oui non si aucun keine"
+    "yes no none n/a na unknown same various cash other others nobody nil tbd tbc see as empty vacant ja nein leer frei oui non vide libre si aucun keine"
   )
 
   func against(

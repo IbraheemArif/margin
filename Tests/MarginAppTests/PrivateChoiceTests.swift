@@ -56,6 +56,8 @@ struct PrivateChoiceTests {
     let findings: PrivateFindings
     /// The places that each detail takes.
     var taken: [Set<Int>]
+    /// Who had a place when it was left out.
+    var leftOut: [Int: [Int]] = [:]
 
     init(_ findings: PrivateFindings, _ choice: PrivateChoice) {
       self.findings = findings
@@ -74,11 +76,20 @@ struct PrivateChoiceTests {
     mutating func toggle(_ details: [Int]) {
       let isAll = details.allSatisfy { taken[$0] == places(of: $0) }
       for detail in details { taken[detail] = isAll ? [] : places(of: detail) }
+      for place in black { leftOut[place] = nil }
     }
     mutating func toggle(place: Int) {
-      let isBlack = black.contains(place)
-      for detail in taken.indices where places(of: detail).contains(place) {
-        if isBlack { taken[detail].remove(place) } else { taken[detail].insert(place) }
+      let owners = taken.indices.filter { places(of: $0).contains(place) }
+      if black.contains(place) {
+        leftOut[place] = owners.filter { taken[$0].contains(place) }
+        for detail in owners { taken[detail].remove(place) }
+      } else {
+        let had = owners.filter { leftOut[place]?.contains($0) == true }
+        let elsewhere = owners.filter { !taken[$0].isEmpty }
+        let usual = owners.filter { findings.details[$0].beginsOn }
+        let now = !had.isEmpty ? had : !elsewhere.isEmpty ? elsewhere : !usual.isEmpty ? usual : owners
+        for detail in now { taken[detail].insert(place) }
+        leftOut[place] = nil
       }
     }
   }
@@ -95,19 +106,22 @@ struct PrivateChoiceTests {
       guard let details = findings.kinds[kind] else { continue }
       for detail in details {
         let (taken, all) = (fresh.taken[detail], fresh.places(of: detail))
-        #expect(choice.taken[detail] == taken.count)
-        #expect(choice.tick(of: detail) == (taken.isEmpty ? .none : taken == all ? .all : .some))
+        let going = all.intersection(black)
+        #expect(choice.going[detail] == going.count)
+        #expect(choice.tick(of: detail) == (taken == all ? .all : going.isEmpty ? .none : .some))
       }
       let ticks = Set(details.map(choice.tick))
       #expect(choice.tick(of: kind) == (ticks == [.none] ? .none : ticks == [.all] ? .all : .some))
-      let left = details.count { fresh.taken[$0] != fresh.places(of: $0) }
+      let going = details.map { fresh.places(of: $0).intersection(black).count }
+      #expect(choice.goingCount(of: kind) == going.reduce(0, +))
+      let left = zip(details, going).count { $1 < fresh.places(of: $0).count }
       if left > 0 {
-        let isAll = details.allSatisfy { fresh.taken[$0].isEmpty } && (left > 1 || !kind.isUsuallyPrivate)
+        let isAll = going.allSatisfy { $0 == 0 } && (left > 1 || !kind.isUsuallyPrivate)
         staying.append(.init(kind, count: isAll ? nil : left))
       }
     }
     // The head and the button.
-    let ticked = findings.details.indices.filter { !fresh.taken[$0].isEmpty }
+    let ticked = findings.details.indices.filter { !fresh.places(of: $0).isDisjoint(with: black) }
     let isWhole = ticked.allSatisfy { fresh.taken[$0] == fresh.places(of: $0) }
     #expect(chosen.details == ticked.count && chosen.places == black.count && chosen.isWhole == isWhole)
     #expect(chosen.staying == staying)
@@ -115,11 +129,11 @@ struct PrivateChoiceTests {
     #expect(said.compactMap { Int($0) } == (ticked.isEmpty ? [] : [ticked.count, black.count]))
     let button = isWhole ? words.hide(chosen.details) : words.hidePlaces(chosen.places)
     #expect(Int(button.filter(\.isNumber)) ?? 0 == (isWhole ? ticked.count : black.count))
-    // The sentence is only empty of kinds if really nothing of what was found stays.
+    // The sentence is empty of kinds if really nothing of what was found stays, and only then.
     let isAllBlack = black.count == findings.places.count
-    let sentence = words.stays(chosen.staying)[0]
+    let sentence = words.stays(chosen.staying, [])[0]
     #expect((sentence == "Nothing that was found stays readable.") == staying.isEmpty)
-    #expect(!staying.isEmpty || isAllBlack)
+    #expect(staying.isEmpty == isAllBlack)
   }
 
   @Test(
@@ -169,25 +183,143 @@ struct PrivateChoiceTests {
     #expect(findings.onPage[Self.pages[0]] == 0..<3 && findings.onPage[Self.pages[1]] == 3..<4)
   }
 
-  @Test("What is black already isn't found once more, and if only dates were found they are ticked")
+  @Test("What is black already isn't found once more, and a second look ticks nothing that was left on purpose")
   func blackAndDates() {
     let date = PrivateDetail(kind: .date, text: "3 May", places: [Self.place(0, 1, "3 May")], beginsOn: false)
     let name = PrivateDetail(kind: .name, text: "Nora", places: [Self.place(0, 2, "Nora")], beginsOn: true)
     let black = [Self.pages[0]: [CGRect(x: 60, y: 40, width: 120, height: 25)]]
     let findings = PrivateFindings([date, name], on: Self.pages, black: black)
     #expect(findings.details.map(\.text) == ["3 May"])
-    #expect(PrivateChoice(findings).chosen.details == 1)
+    #expect(PrivateChoice(findings).chosen.details == 0)
+    // If nothing but dates was ever found, they are what somebody came for.
+    #expect(PrivateChoice(PrivateFindings([date], on: Self.pages, black: black)).chosen.details == 1)
   }
 
   @Test("What stays readable is said as a sentence, and gets shorter before it would be cut off")
   func staying() {
     let words = Words.current.hiding
     #expect(
-      words.stays([.init(.company, count: nil), .init(.date, count: nil), .init(.amount, count: nil)])[0]
+      words.stays([.init(.company, count: nil), .init(.date, count: nil), .init(.amount, count: nil)], [])[0]
         == "Companies, dates and amounts stay readable.")
-    #expect(words.stays([.init(.name, count: 1), .init(.date, count: nil)])[0] == "1 name and dates stay readable.")
-    #expect(words.stays([.init(.phone, count: 1)]) == ["1 phone number stays readable."])
-    let all = words.stays(PrivateKind.allCases.map { Words.Staying($0, count: 2) })
+    #expect(
+      words.stays([.init(.name, count: 1), .init(.date, count: nil)], [])[0] == "1 name and dates stay readable.")
+    #expect(words.stays([.init(.phone, count: 1)], []) == ["1 phone number stays readable."])
+    #expect(words.stays([], [.init(.name, count: 1)]) == ["1 name in the watermark stays readable."])
+    #expect(
+      words.stays([.init(.date, count: nil)], [.init(.name, count: 1), .init(.phone, count: 2)])[0]
+        == "Dates stay readable, and 1 name and 2 phone numbers in the watermark.")
+    let all = words.stays(PrivateKind.allCases.map { Words.Staying($0, count: 2) }, [])
     #expect(all.contains("2 identity numbers, 2 account numbers and 8 more kinds stay readable."), "\(all)")
+  }
+
+  @MainActor
+  @Test("What goes with something else in one box has a dash, and isn't said to stay")
+  func oneBox() async throws {
+    func look(_ text: String) async throws -> (CoverDesk, PrivateChoice) {
+      let desk = try CoverDesk(
+        CoverDesk.pdf([[("Dear Ms Nora Ellis,", 72, 700), ("The heating was mended.", 72, 660)]]))
+      let page = desk.page(0)
+      desk.model.add(.text(text, at: CGPoint(x: 220, y: 300), on: page, size: 14), to: page.id)
+      desk.model.beginHiding()
+      try await desk.until("the list") { desk.model.hiding?.choice != nil }
+      return (desk, try #require(desk.model.hiding?.choice))
+    }
+    let (desk, choice) = try await look("Nora Ellis, 12 March 2026")
+    let date = try #require(choice.findings.details.indices.first { choice.findings.details[$0].kind == .date })
+    #expect(choice.tick(of: date) == .some && choice.tick(of: .date) == .some)
+    #expect(choice.chosen.staying == [])
+    // Two presses on the box lead back to where they began.
+    let box = try #require(choice.findings.places.indices.first { choice.findings.places[$0].place.mark != nil })
+    desk.model.toggleHiding(at: box)
+    #expect(desk.model.hiding?.choice?.tick(of: date) == PrivateList.Tick.none)
+    desk.model.toggleHiding(at: box)
+    #expect(desk.model.hiding?.choice == choice)
+    await desk.close()
+
+    // Without the tick of a name she still goes with her address.
+    let (other, all) = try await look("Nora Ellis, 14 Alder Lane, Toronto ON M4C 1B5")
+    let name = try #require(all.findings.details.indices.first { all.findings.details[$0].kind == .name })
+    other.model.toggleHiding(detail: name)
+    let now = try #require(other.model.hiding?.choice)
+    #expect(now.tick(of: name) == .some && now.going[name] == 1)
+    #expect(now.chosen.staying == [.init(.name, count: 1)])
+    #expect(now.chosen.isWhole == false && now.chosen.places == 1)
+    await other.close()
+  }
+
+  @Test("A family name that two have goes back to the one who had it")
+  func sharedPlace() {
+    let shared = Self.place(1, 1, "Ellis")
+    let findings = PrivateFindings(
+      [
+        PrivateDetail(
+          kind: .name, text: "Nora Ellis", places: [Self.place(0, 1, "Nora Ellis"), shared], beginsOn: true),
+        PrivateDetail(kind: .name, text: "Tom Ellis", places: [Self.place(0, 2, "Tom Ellis"), shared], beginsOn: true),
+      ], on: Self.pages)
+    var choice = PrivateChoice(findings)
+    let nora = findings.details.firstIndex { $0.text == "Nora Ellis" } ?? 0
+    let tom = 1 - nora
+    choice.toggle(detail: nora)
+    #expect(choice.tick(of: nora) == .some && choice.tick(of: tom) == .all, "the family name goes with Tom")
+    let before = choice
+    let place = findings.places.indices.first { findings.places[$0].place.text == "Ellis" } ?? 0
+    choice.toggle(place: place)
+    #expect(!choice.isCovered(place))
+    choice.toggle(place: place)
+    #expect(choice == before && choice.chosen == before.chosen)
+    choice.toggle(detail: tom)
+    #expect(!choice.isCovered(place), "nobody who has a tick has it")
+  }
+
+  @MainActor
+  @Test("The head says how many details are black only as long as that is so, and otherwise how many areas")
+  func countsAfterBlackOut() async throws {
+    let words = Words.current.hiding
+    let lines = [
+      ("Ottilie Qvarn", 700), ("22 Quill Street", 686), ("Port Ellery", 672),
+      ("My account number is 8835 2210 4471", 600),
+      ("Write to ottilie.qvarn@example.com", 560),
+    ]
+    let desk = try CoverDesk(CoverDesk.pdf([lines.map { ($0.0, 72, CGFloat($0.1)) }]))
+    let model = desk.model
+    func blackOut(without text: String? = nil) async throws {
+      model.beginHiding()
+      try await desk.until("the list") { model.hiding?.choice != nil }
+      let details = try #require(model.hiding?.choice?.findings.details)
+      if let index = details.indices.first(where: { index in text.map { details[index].text.contains($0) } == true }) {
+        model.toggleHiding(detail: index)
+      }
+      model.hideWhatWasFound()
+      try await desk.settle()
+    }
+    try await blackOut(without: "example.com")
+    #expect(model.head.detail == "3 details blacked out in 3 places. Some can be missed.")
+    #expect(model.heldDetailCount == 4, "an address over two lines")
+    // One is put back, and something else is blacked out by hand, so that there are as many as before.
+    let name = try #require(desk.page(0).marks.first { $0.blackout?.kind == .name })
+    _ = model.change { $0.delete(marks: [name.id]) }
+    #expect(model.head.detail == "3 areas are black. Some can be missed.")
+    model.blackOut([Cover(area: CGRect(x: 300, y: 300, width: 60, height: 20))], on: desk.page(0).id)
+    #expect(model.head.detail == words.areBlack(4))
+    model.undo()
+    model.undo()
+    #expect(model.head.detail == words.doneMeans(3, 3), "all of it is as it was")
+    // A second look finds one more. What is black belongs to four details now, and nobody counts that.
+    try await blackOut()
+    #expect(model.head.detail == "5 areas are black. Some can be missed.")
+    model.send(aim: .save)
+    try await desk.until("the last look") { model.sheet != nil && model.sheet != .lastLook(.working) }
+    guard case .lastLook(let state) = model.sheet else {
+      Issue.record("no last look")
+      return
+    }
+    let rows: [LookRow] =
+      switch state {
+      case .attention(let rows, _, _), .ready(let rows): rows
+      default: []
+      }
+    #expect(rows.first { $0.label == "Blacked out" }?.value == "5 areas", "\(rows)")
+    model.leaveSheet()
+    await desk.close()
   }
 }

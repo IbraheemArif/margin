@@ -112,8 +112,10 @@ struct Hiding: Equatable {
 struct BlackedOut: Equatable {
   var details: Int
   var places: Int
-  /// How many black areas there were then. With more or less it isn't true any more.
+  /// How many black areas there were then, and how many of them because of the list. With more or less of either it isn't
+  /// true any more.
   var areas: Int
+  var found: Int
 }
 
 extension [PrivatePlace] {
@@ -139,10 +141,11 @@ extension DocumentModel {
     let pages = packet.pages
     hidingPages = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
     let (typed, known) = (typedPrivately, savedPrivately)
+    let watermarks = Set(typed.filter(\.isWatermark).map(\.mark))
     hidingKind = Task { [engines, weak self] in
       let unread = OSAllocatedUnfairLock(initialState: [Page.ID]())
       let choice = await Self.lookFor(
-        pages, typed: typed, known: known, with: engines.pages,
+        pages, typed: typed, watermarks: watermarks, known: known, with: engines.pages,
         onPart: { part, read, soFar in
           Task { @MainActor in
             guard let done = self?.hiding?.progress, done < part else { return }
@@ -159,14 +162,15 @@ extension DocumentModel {
 
   /// Away from the main thread, also the putting in order: a long document can have a hundred thousand places.
   nonisolated private static func lookFor(
-    _ pages: [Page], typed: [PrivateFinder.Typed], known: [PrivateFinder.Known], with reader: any PageReading,
+    _ pages: [Page], typed: [PrivateFinder.Typed], watermarks: Set<Mark.ID>, known: [PrivateFinder.Known],
+    with reader: any PageReading,
     onPart: @escaping @Sendable (Double, Int, [PrivateKind: Int]?) -> Void,
     onUnread: @escaping @Sendable (Page.ID) -> Void
   ) async -> PrivateChoice {
     let found = try? await PrivateFinder.details(
       in: pages, typed: typed, known: known, with: reader, onPart: onPart, onUnread: onUnread)
     let black = Dictionary(uniqueKeysWithValues: pages.filter { !$0.blackAreas.isEmpty }.map { ($0.id, $0.blackAreas) })
-    return PrivateChoice(PrivateFindings(found ?? [], on: pages.map(\.id), black: black))
+    return PrivateChoice(PrivateFindings(found ?? [], on: pages.map(\.id), black: black, watermarks: watermarks))
   }
 
   private func show(_ choice: PrivateChoice) {
@@ -182,7 +186,7 @@ extension DocumentModel {
     }
     hiding?.choice = choice
     // If nothing is found but dates, they are what somebody came for.
-    if !choice.findings.details.contains(where: \.beginsOn) { hiding?.open = Set(PrivateKind.allCases) }
+    if !choice.findings.hasPrivate { hiding?.open = Set(PrivateKind.allCases) }
     hiding?.progress = nil
     hiding?.soFar = nil
     desk?.handChanged()
@@ -284,36 +288,70 @@ extension DocumentModel {
     guard let choice = hiding?.choice, choice.coveredCount > 0 else { return }
     let chosen = choice.chosen
     let unread = unreadPages
+    let before = (hiding: hiding, pages: hidingPages, blackedOut: blackedOut, searchedPages: searchedPages)
+    // Thousands take a moment, and nobody should wonder whether the press was taken.
+    hiding?.isGoing = true
     // The places stay marked until all of them are black. Whoever closes the list before that has pressed the button all
     // the same, and what takes it back is Undo.
     change(many: choice.coveredCount) { [weak self] in
       guard let self else { return }
       forgetHiding()
       // The head of the margin says it as soon as the pages are black.
-      blackedOut = BlackedOut(
-        details: chosen.details, places: chosen.places, areas: heldDetailCount + choice.coveredAreaCount)
+      let areas = choice.coveredAreaCount
+      // What is black from an earlier look belongs to other details, and nobody knows to how many.
+      blackedOut =
+        known.totals.found > 0
+        ? nil
+        : BlackedOut(details: chosen.details, places: chosen.places, areas: heldDetailCount + areas, found: areas)
+      searchedPages = Set(before.pages.keys)
     } _: { packet in
-      try Self.cover(choice.covered, in: &packet)
-    } then: { [weak self] in
-      if $0 != nil { self?.didHide(chosen, besides: unread) }
+      Self.cover(choice.covered, in: &packet)
+    } then: { [weak self] failed in
+      guard let self, let failed else { return }
+      if failed.isEmpty { return didHide(chosen, besides: unread) }
+      // Nothing is black, so the list is there again as it was, with its ticks.
+      (hiding, hidingPages) = (before.hiding, before.pages)
+      (blackedOut, searchedPages) = (before.blackedOut, before.searchedPages)
+      desk?.handChanged()
+      let words = Words.current.hiding
+      let pages = failed.keys.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted()
+      say(
+        words.failed,
+        failed.values.allSatisfy { $0 == .tooManyMarks } ? words.areFull(pages) : words.cannotCover(pages),
+        kind: .problem, id: "hiding", isDanger: true)
     }
-    // Thousands take a moment, and nobody should wonder whether the press was taken.
-    hiding?.isGoing = true
   }
 
-  nonisolated private static func cover(_ places: [PrivatePlace], in packet: inout Packet) throws {
-    let gesture = Packet.Gesture()
+  /// Covers all of them, or nothing: whoever has pressed the button believes that all of it is black.
+  ///
+  /// - Returns: The pages on which something couldn't be covered, and why.
+  nonisolated private static func cover(_ places: [PrivatePlace], in packet: inout Packet) -> [Page.ID: Problem] {
+    let (before, gesture) = (packet, Packet.Gesture())
+    var failed: [Page.ID: Problem] = [:]
     for (kind, place) in places.map({ ($0.kind, $0.place) }) {
       for (index, area) in place.areas.enumerated() {
         // Each has its own note, and is looked for by itself wherever else it may be written.
         let text = place.text(inArea: index)
         // What was typed has a frame of its own, and is known from itself. Print needs some room for the tails of its
         // letters.
-        let cover = place.mark == nil ? Cover.over(area, text: text) : Cover(area: area)
-        try packet.add(
-          .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
+        let mark = place.mark.flatMap { packet.page(place.page)?[$0] }
+        // A stamp and the words beside a page number are found under their black as print is.
+        let isTyped = mark?.note != nil || mark?.answer != nil
+        let letters = place.letters.indices.contains(index) ? [place.letters[index]].filter { !$0.isNull } : []
+        let cover =
+          place.mark == nil
+          ? Cover(area: WordRange.black(over: area, letters: letters, runsUp: place.runsUp), text: text)
+          : Cover(area: area, text: isTyped ? nil : text)
+        do {
+          try packet.add(
+            .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
+        } catch {
+          failed[place.page] = error as? Problem ?? .unusableMark
+        }
       }
     }
+    if !failed.isEmpty { packet = before }
+    return failed
   }
 
   /// - Parameter unread: The pages that nobody could look through.
@@ -330,23 +368,46 @@ extension DocumentModel {
   /// The pages that couldn't be looked through, by the numbers they have now.
   var unreadPages: [Int] { (hiding?.unread ?? []).compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted() }
 
-  /// What was written on the pages, also in blanks. A blank says what it asked for.
+  /// The pages that are in the copy now and weren't when private details were looked for, by the numbers they have now. One
+  /// that was left out then may say everything that is black on the others.
+  var pagesNotLookedThrough: [Int] {
+    guard let searchedPages else { return [] }
+    return packet.pages.enumerated().filter { !searchedPages.contains($0.element.id) }.map { $0.offset + 1 }
+  }
+
+  /// What was written on the pages, also in blanks, on stamps and beside the page numbers. A blank says what it asked for.
   private var typedPrivately: [PrivateFinder.Typed] {
-    packet.pages.flatMap { page -> [PrivateFinder.Typed] in
+    // Without the numbers themselves, which aren't anybody's.
+    let numbers = packet.labels.numbers?.wordsWithoutNumbers ?? ""
+    var watermark: String?
+    return packet.pages.flatMap { page -> [PrivateFinder.Typed] in
       let blanks = known[page.id]?.blanks ?? []
-      return page.marks.compactMap { mark in
-        switch mark.kind {
-        case .text(let note):
-          return PrivateFinder.Typed(page: page.id, mark: mark.id, text: note.text, area: mark.frame)
-        case .answer(let answer):
-          guard case .letters = answer.place else { return nil }
-          let blank = blanks.first { $0.id == answer.blank }
-          let kind = blank?.detail.map(Self.kind) ?? (blank?.date != nil ? .date : nil)
-          return PrivateFinder.Typed(
-            page: page.id, mark: mark.id, text: answer.value, area: mark.frame, kind: kind, asked: blank?.name)
-        default: return nil
-        }
+      var labels: [PrivateFinder.Typed] = []
+      if let mark = page.number, numbers.contains(where: { $0.isLetter || $0.isNumber }) {
+        labels.append(PrivateFinder.Typed(page: page.id, mark: mark.id, text: numbers, area: mark.frame))
       }
+      // It says the same everywhere, so it is looked at once.
+      if let mark = page.watermark, let text = mark.stampedText, watermark == nil {
+        watermark = text
+        labels.append(
+          PrivateFinder.Typed(page: page.id, mark: mark.id, text: text, area: mark.frame, isWatermark: true))
+      }
+      return labels
+        + page.marks.compactMap { mark in
+          switch mark.kind {
+          case .text(let note):
+            return PrivateFinder.Typed(page: page.id, mark: mark.id, text: note.text, area: mark.frame)
+          case .stamp(let stamp):
+            return PrivateFinder.Typed(page: page.id, mark: mark.id, text: stamp.text, area: mark.frame)
+          case .answer(let answer):
+            guard case .letters = answer.place else { return nil }
+            let blank = blanks.first { $0.id == answer.blank }
+            let kind = blank?.detail.map(Self.kind) ?? (blank?.date != nil ? .date : nil)
+            return PrivateFinder.Typed(
+              page: page.id, mark: mark.id, text: answer.value, area: mark.frame, kind: kind, asked: blank?.name)
+          default: return nil
+          }
+        }
     }
   }
 

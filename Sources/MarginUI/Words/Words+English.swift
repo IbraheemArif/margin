@@ -225,14 +225,14 @@ extension Words {
       },
       nextHint: "Press Tab to go to the next one.",
       oneHint: "Press Tab to go to it.",
-      held: { details, pages in
+      held: { areas, pages in
         // Both together have one line, with no room for verbs.
-        held(details, pages, saysAre: details == 0 || pages == 0).map { $0 + "." }
+        held(areas, pages, saysAre: areas == 0 || pages == 0).map { $0 + "." }
       },
-      heldInShort: { details, pages in held(details, pages, saysAre: false) },
-      heldAndFound: { places, pages in
+      heldInShort: { areas, pages in held(areas, pages, saysAre: false) },
+      heldAndFound: { areas, pages in
         let left = pages > 0 ? ", \(pages) \(pages == 1 ? "page" : "pages") left out" : ""
-        return "\(places) \(places == 1 ? "place" : "places") blacked out\(left). Read it again."
+        return Hiding.areBlack(areas) + left + ". Read it again."
       },
       heldPage: "A page",
       ready: "Nothing is waiting for you.",
@@ -314,7 +314,7 @@ extension Words {
       goBack: "Go back",
       needsLook: "needs a look",
       blackedOut: "Blacked out",
-      details: { $0 == 0 ? "Nothing" : $0 == 1 ? "1 detail" : "\($0) details" },
+      areas: { $0 == 0 ? "Nothing" : Hiding.areas($0) },
       leftOut: "Left out",
       alsoWritten: "Also written",
       alsoWrittenMessage: { text, pages in
@@ -802,13 +802,13 @@ extension Words {
   }
 
   /// What is blacked out, and how many pages are left out. Nil if nothing is.
-  private static func held(_ details: Int, _ pages: Int, saysAre: Bool) -> String? {
+  private static func held(_ areas: Int, _ pages: Int, saysAre: Bool) -> String? {
     func part(_ count: Int, _ one: String, _ name: String, _ what: String) -> String? {
       guard count > 0 else { return nil }
       let verb = saysAre ? (count == 1 ? " is" : " are") : ""
       return (count == 1 ? one : spelled(count, capital: false)) + " \(name)\(count == 1 ? "" : "s")\(verb) \(what)"
     }
-    let parts = [part(details, "one", "detail", "blacked out"), part(pages, "a", "page", "left out")].compactMap { $0 }
+    let parts = [part(areas, "one", "area", "blacked out"), part(pages, "a", "page", "left out")].compactMap { $0 }
     guard !parts.isEmpty else { return nil }
     let all = parts.joined(separator: ", ")
     return all.prefix(1).uppercased() + all.dropFirst()

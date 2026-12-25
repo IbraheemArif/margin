@@ -148,17 +148,21 @@ extension DocumentModel {
     let words = Words.current.margin
     let count = waitingCount
     // The message about what was found is soon gone, and nobody may take that for all there is.
+    let notLooked = hasFoundDetails ? Words.current.hiding.notLooked(pagesNotLookedThrough) : nil
     let held =
       hasFoundDetails
-      ? words.heldAndFound(heldDetailCount, heldPageCount) : words.held(heldDetailCount, heldPageCount)
+      ? notLooked ?? words.heldAndFound(heldDetailCount, heldPageCount) : words.held(heldDetailCount, heldPageCount)
     // Only a form that is filled in is ready. Of a letter nobody knows that, nor of what wasn't read.
     guard count > 0 || knowsAllBlanks else {
       let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
       if hasFoundDetails {
-        let known = blackedOut.flatMap { $0.areas == heldDetailCount ? $0 : nil }
+        let words = Words.current.hiding
+        // Once anything was put back, or something else is black too, nobody knows any more how many details that is.
+        let isSo = blackedOut.map { $0.areas == heldDetailCount && $0.found == known.totals.found } == true
         return MarginHead(
-          title: Words.current.hiding.again,
-          detail: Words.current.hiding.doneMeans(known?.details, known?.places ?? heldDetailCount))
+          title: words.again,
+          detail: notLooked ?? blackedOut.flatMap { isSo ? words.doneMeans($0.details, $0.places) : nil }
+            ?? words.areBlack(heldDetailCount))
       }
       return MarginHead(
         title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")

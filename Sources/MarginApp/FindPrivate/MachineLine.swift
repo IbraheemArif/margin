@@ -52,7 +52,11 @@ enum MachineLine {
       let area = CGRect(
         x: word.area.minX + width * CGFloat(first), y: word.area.minY, width: width * CGFloat(last + 1 - first),
         height: word.area.height)
-      var token = Token(String(letters[first...last]).replacing("<", with: "-"), in: area, line: word.line)
+      let said = String(letters[first...last]).replacing("<", with: "-")
+      // On a scan nobody can say more than that all of them are equally wide.
+      var token =
+        word.letters == nil
+        ? Token(said, in: area, line: word.line) : Token(said, of: word, in: area, letters: first..<last + 1)
       token.field = field
       return token
     }

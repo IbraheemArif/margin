@@ -148,7 +148,7 @@ struct Stages {
   var recents: [RecentDocument] {
     [
       RecentDocument(id: "lease", name: "Rental agreement", status: "One thing left", image: leaseRecent),
-      RecentDocument(id: "statement", name: "Statement", status: "Two details blacked out", image: statement),
+      RecentDocument(id: "statement", name: "Statement", status: "Two areas blacked out", image: statement),
       RecentDocument(id: "invoice", name: "Invoice", status: "Sent on Tuesday", image: invoice),
     ]
   }
@@ -197,7 +197,7 @@ struct Stages {
       name: "Application for a residential tenancy at 14 Alder Lane, Apartment 3, with both references and the annex "
         + "on heating, second signed version.pdf")
     stage.head = MarginHead(
-      title: Words.current.margin.leftToFill(27), detail: "Two details blacked out, fourteen pages left out.")
+      title: Words.current.margin.leftToFill(27), detail: "Two areas blacked out, fourteen pages left out.")
     stage.notes = [
       note(
         "city", .suggestion("Newcastle upon Tyne and Wear, Northumberland"),
@@ -234,7 +234,7 @@ struct Stages {
     var recents = self.recents
     recents[0].name = "Application for a residential tenancy, second signed version"
     recents[1].name = "Statement of account, January to December"
-    recents[1].status = "Twelve details blacked out, two pages left out"
+    recents[1].status = "Twelve areas blacked out, two pages left out"
     recents[2].name = "Invoice for strings and the recital on 30 December"
     recents[2].aspect = 612.0 / 792
     return recents

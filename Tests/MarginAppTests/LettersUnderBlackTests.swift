@@ -80,6 +80,26 @@ struct LettersUnderBlackTests {
     }
   }
 
+  @Test(
+    "Nor does anything look out from under what Find private has covered, whichever way the page lies",
+    arguments: fonts,
+    0..<4)
+  func foundPrivately(_ font: String, _ turn: Int) async throws {
+    for size in [12, 30] as [CGFloat] {
+      let desk = try CoverDesk(
+        paper([("Ms Ågot Žofiej", 72, 500), ("Mr Jeff Ågypj", 72, 400)], font: font, size: size))
+      desk.model.change { $0.turn([$0.pages[0].id], by: QuarterTurn(turn)) }
+      desk.model.beginHiding()
+      try await desk.until("the list") { desk.model.hiding == nil || desk.model.hiding?.choice != nil }
+      #expect(desk.model.hiding?.covered.count == 2, "\(desk.model.hiding?.covered.map(\.place.text) ?? [])")
+      desk.model.hideWhatWasFound()
+      try await desk.settle()
+      let left = try lookingOut(on: desk.page(0), near: CGRect(origin: .zero, size: desk.page(0).size))
+      #expect(left == 0, "\(font) of \(size) points, turned \(turn) times, looks out by \(left)")
+      await desk.close()
+    }
+  }
+
   /// A word in the middle of a line at an angle. What looks out is measured on a page that has only this word, in the same
   /// place.
   private func lookingOut(of part: String, in text: String, _ font: String, _ size: CGFloat, at degrees: CGFloat)

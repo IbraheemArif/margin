@@ -464,7 +464,7 @@ extension DocumentModel {
     }
     rows += [
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
-      LookRow(words.blackedOut, words.details(report.blackAreas)),
+      LookRow(words.blackedOut, words.areas(report.blackAreas)),
     ]
     if let left = Self.pages(numbersLeftOut) { rows.append(LookRow(words.leftOut, left)) }
     let white = copy.pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }

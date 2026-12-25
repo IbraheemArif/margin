@@ -16,8 +16,14 @@ public struct Cover: Equatable, Sendable {
 
   /// All of some words, with a little room. What a PDF says about the height of its letters is often
   /// a hair too low, and then the tail of a *p* would look out from under the black.
-  static func over(_ words: CGRect, text: String?) -> Cover {
-    Cover(area: words.insetBy(dx: -1, dy: -max(words.height * 0.08, 1)), text: text)
+  ///
+  /// - Parameter runsUp: Their line runs up or down the page, so that the tails are at its sides. More room at both ends of
+  ///   it would cover the words beside them.
+  static func over(_ words: CGRect, text: String?, runsUp: Bool = false) -> Cover {
+    let area =
+      runsUp
+      ? words.insetBy(dx: -max(words.width * 0.08, 1), dy: -1) : words.insetBy(dx: -1, dy: -max(words.height * 0.08, 1))
+    return Cover(area: area, text: text)
   }
 }
 

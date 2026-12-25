@@ -148,7 +148,16 @@ struct NumberReasons {
     if isAnswer || isSimple(text.tokens[start]) || isAreaCode(text.tokens[start])
       || text.tokens[start].text.hasPrefix("+")
     {
-      while let next = next(after: end - 1, isAsked: isAnswer, in: passage) { end = next + 1 }
+      // No number has more than eight groups or 34 signs, but one with a sign in each. What goes on is another one, and a
+      // page full of digits isn't one number.
+      var (groups, signs) = (1, text.tokens[start].plain.count)
+      while signs < 34, groups < 8 || signs <= groups * 2,
+        let next = next(after: end - 1, isAsked: isAnswer, in: passage)
+      {
+        end = next + 1
+        groups += 1
+        signs += text.tokens[next].plain.count
+      }
     }
     var number = Number(tokens: start..<end, digits: start..<end)
     // Letters that belong to it: *QQ 12 34 56 C*, *AB 1234567*.
@@ -170,8 +179,10 @@ struct NumberReasons {
       return number
     }
     // A label asks for all of it, or it is an abbreviation of one or two letters: *AB 123-45678*.
-    let isSentence = passage.count > 5 && text.tokens[passage].allSatisfy { $0.isLoud || !$0.isLarge }
-    if let front, isAsked(at: front) && !isSentence || text.tokens[front].plain.count < 3 || isNumbered(front) {
+    func isSentence() -> Bool {
+      passage.count > 5 && text.tokens[passage.prefix(200)].allSatisfy { $0.isLoud || !$0.isLarge }
+    }
+    if let front, isAsked(at: front) && !isSentence() || text.tokens[front].plain.count < 3 || isNumbered(front) {
       number.tokens = front..<end
     }
     if let back, isAsked(at: start) || number.tokens.lowerBound < start {
@@ -294,7 +305,7 @@ struct NumberReasons {
     guard parts.count == 2, parts[0].count > 2, parts[0].count == parts[1].count, let from = Int(parts[0]),
       let to = Int(parts[1])
     else { return false }
-    return from < to && (to - from) * 10 < from
+    return from < to && to - from < from / 10
   }
 
   /// *DC 20410-5000*: where a letter goes, and nobody's number.

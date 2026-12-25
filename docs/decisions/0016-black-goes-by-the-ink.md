@@ -19,6 +19,7 @@ Three things went wrong because the height of the font was trusted. The ring of 
 ## What follows
 
 - `PDFPage.characterBounds(at:)` is relied on. It counts the letters without the breaks between lines, lays a line that runs up the page flat, and says only the middle between two letters that lie over each other. `LetterShapes` knows all of that, and tests hold it against Core Text for seven fonts.
+- *Find private* covers by the same rule. Where only a part of a printed word is private, such as the number of *Client:4471093* or the birthday at the foot of a passport, `PartsOfWords` says where these letters stand. If it can't say that of every letter of the word, all of the word goes.
 - Of a line at an angle it says where the letters would be if it lay flat, which is wrong by some points already at one degree. Such lines are told from level ones by the boxes of their words, and there the black goes by the box alone. [SECURITY.md](../../SECURITY.md) says what can look out.
 - On a page with a line that isn't even, the fonts have to be looked up also for whoever only wants the words. That takes five times as long as before, and twice as long on any other page. [PERFORMANCE.md](../PERFORMANCE.md#blacking-out-by-hand) has the numbers. The other way was words that are cut in two ways, and then something could be covered and not be looked for.
 - What earlier versions read under black is read anew once.

@@ -217,6 +217,8 @@ public final class DocumentModel {
   var hiding: Hiding?
   /// What was blacked out from its list last.
   var blackedOut: BlackedOut?
+  /// The pages among which that was looked for. Nil if nobody knows it any more.
+  var searchedPages: Set<Page.ID>?
   /// The pages it was found on, as they were then.
   @ObservationIgnored var hidingPages: [Page.ID: Page] = [:]
   /// From another version, while the two are compared.

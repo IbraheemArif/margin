@@ -58,7 +58,20 @@ struct LabelsOnPage: Sendable {
 
   func labels(in cell: Int) -> [AskedFor.Label] {
     let cell = text.cells[cell]
-    return labels[cell.passage].filter { cell.tokens.contains($0.tokens.lowerBound) }
+    let all = labels[cell.passage]
+    let first = firstLabel(in: all) { $0.tokens.lowerBound >= cell.tokens.lowerBound }
+    return Array(all[first...].prefix { $0.tokens.lowerBound < cell.tokens.upperBound })
+  }
+
+  /// The first one that something is true of, and of all behind it. A paragraph can have thousands of them, and each of its
+  /// words asks.
+  private func firstLabel(in all: [AskedFor.Label], _ isBehind: (AskedFor.Label) -> Bool) -> Int {
+    var (low, high) = (0, all.count)
+    while low < high {
+      let middle = (low + high) / 2
+      if isBehind(all[middle]) { high = middle } else { low = middle + 1 }
+    }
+    return low
   }
 
   /// Short, begins with what it asks for, and has no answer in it.
@@ -71,6 +84,12 @@ struct LabelsOnPage: Sendable {
     // A line of a paragraph can begin with *Tenant* too.
     let isBroken = end < text.tokens.count && text.tokens[end].gap == .broken && cell.area.width > cell.height * 20
     guard text.tokens[cell.tokens.lowerBound].gap != .broken, !isBroken else { return false }
+    // *City Water Dept* sends a bill, and asks nobody for their town.
+    let isOffice =
+      first.answer == .kind(.address) && cell.tokens.count > 1
+      && text.tokens[cell.tokens].allSatisfy { $0.isLarge && $0.back == nil }
+      && text.tokens[cell.tokens].contains(where: WordKinds.isOfCompany)
+    if isOffice { return false }
     // *Name of the person. An entry is required.*
     if cell.tokens.count > 14 {
       return cell.tokens.count < 45 && first.tokens.lowerBound == cell.tokens.lowerBound
@@ -137,12 +156,12 @@ struct LabelsOnPage: Sendable {
         let area = text.cells[other].area
         // The answer is right under it, and what comes below that is something else.
         if let answer, answer.midY - area.midY > area.height * 0.5 { break }
+        if label.area.minY - area.maxY > max(label.height * 1.6, 18) { break }
         if text.cells[other].passage == label.passage,
           !text.tokens[text.cells[other].tokens].contains(where: { $0.isLarge || $0.hasDigit })
         {
           continue
         }
-        if label.area.minY - area.maxY > max(label.height * 1.6, 18) { break }
         if !areAnswered.contains(index), label.area.minY - area.maxY > -4, isUnder(area, label.area),
           !asked[other].contains(where: { $0.place == .beside })
         {
@@ -236,7 +255,9 @@ struct LabelsOnPage: Sendable {
   /// - Parameter reach: How many words may stand between.
   func asking(at index: Int, reach: Int) -> [Asking] {
     let cell = text.cells[text.cellOfToken[index]]
-    let near = labels[cell.passage].last { $0.tokens.upperBound <= index }
+    let all = labels[cell.passage]
+    let behind = firstLabel(in: all) { $0.tokens.upperBound > index }
+    let near = behind > 0 ? all[behind - 1] : nil
     let isAnswered = near.map { near in
       let label = text.cellOfToken[near.tokens.lowerBound]
       let here = text.cellOfToken[index]
@@ -245,7 +266,11 @@ struct LabelsOnPage: Sendable {
       return label != here && (areAnswered.contains(label) || isLabel[here] || isOther)
     }
     // What stands in brackets says nothing about what comes behind them: *(home mortgage interest), 1098-E*.
-    if let near, isAnswered == false, isOutOfBrackets(near.tokens.lowerBound..<index) { return [] }
+    if let near, isAnswered == false, index - near.tokens.upperBound < 40,
+      isOutOfBrackets(near.tokens.lowerBound..<index)
+    {
+      return []
+    }
     // *Invoice 20418* is an invoice, and *invoice for the account 20418* isn't.
     if let near, isAnswered == false,
       index - near.tokens.upperBound <= (near.answer.isNobodys ? isBehindTown(index) ? 1 : 0 : reach),
@@ -282,25 +307,29 @@ struct LabelsOnPage: Sendable {
 
   /// Whether a word is a part of a label.
   func isLabelled(_ index: Int) -> Bool {
-    labels[text.cells[text.cellOfToken[index]].passage].contains { $0.tokens.contains(index) }
+    let all = labels[text.cells[text.cellOfToken[index]].passage]
+    let next = firstLabel(in: all) { $0.tokens.upperBound > index }
+    return next < all.count && all[next].tokens.contains(index)
   }
 
   /// Whether something begins here that asks for this.
   func asks(_ answer: AskedFor.Answer, at index: Int) -> Bool {
-    labels[text.cells[text.cellOfToken[index]].passage].contains {
-      $0.tokens.lowerBound == index && $0.answer == answer
-    }
+    let all = labels[text.cells[text.cellOfToken[index]].passage]
+    let here = firstLabel(in: all) { $0.tokens.lowerBound >= index }
+    return here < all.count && all[here].tokens.lowerBound == index && all[here].answer == answer
   }
 
   /// Whether the label right before a word is the first thing on its line, also on the line above.
   func beginsLine(before index: Int) -> Bool {
-    labels[text.cells[text.cellOfToken[index]].passage].contains { label in
-      // *7. Maiden surname*
-      let first = text.cells[text.cellOfToken[label.tokens.lowerBound]].tokens.lowerBound
-      let isNumbered = label.tokens.lowerBound == first + 1 && text.tokens[first].isDigits
-      let isAllOfCell = isLabel[text.cellOfToken[label.tokens.lowerBound]] && text.tokens[index].gap == .line
-      return label.tokens.upperBound == index && (label.tokens.lowerBound == first || isNumbered || isAllOfCell)
-        && text.tokens[label.tokens.lowerBound].gap != .broken
-    }
+    let all = labels[text.cells[text.cellOfToken[index]].passage]
+    let before = firstLabel(in: all) { $0.tokens.upperBound >= index }
+    guard before < all.count, all[before].tokens.upperBound == index else { return false }
+    let label = all[before]
+    // *7. Maiden surname*
+    let first = text.cells[text.cellOfToken[label.tokens.lowerBound]].tokens.lowerBound
+    let isNumbered = label.tokens.lowerBound == first + 1 && text.tokens[first].isDigits
+    let isAllOfCell = isLabel[text.cellOfToken[label.tokens.lowerBound]] && text.tokens[index].gap == .line
+    return (label.tokens.lowerBound == first || isNumbered || isAllOfCell)
+      && text.tokens[label.tokens.lowerBound].gap != .broken
   }
 }

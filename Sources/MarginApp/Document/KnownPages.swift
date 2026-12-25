@@ -70,8 +70,8 @@ struct PageFacts {
   var blackouts = 0
   /// Where they lie, for telling after a change which of them is new there or has gone.
   var black: [Mark.ID: CGRect] = [:]
-  /// Something is black because the app found it, and not only because somebody saw it.
-  var hasFound = false
+  /// How many of them are black because the app found something there, and not because somebody saw it.
+  var found = 0
   /// Anything was put on it, also on a part that was cut off.
   var isMarked = false
   var hasAnswers = false
@@ -121,6 +121,7 @@ final class KnownPages {
     var namingSigners = 0
     var blackouts = 0
     var withFound = 0
+    var found = 0
     var marked = 0
     var withAnswers = 0
     var withRemark = 0
@@ -139,7 +140,8 @@ final class KnownPages {
       unfilledNotes += way * facts.unfilledNotes
       namingSigners += one(facts.namesSigners)
       blackouts += way * facts.blackouts
-      withFound += one(facts.hasFound)
+      withFound += one(facts.found > 0)
+      found += way * facts.found
       marked += one(facts.isMarked)
       withAnswers += one(facts.hasAnswers)
       withRemark += one(facts.hasRemark)

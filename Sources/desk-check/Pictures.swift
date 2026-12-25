@@ -86,7 +86,7 @@ struct Pictures {
     hand.close()
   }
 
-  /// A date circled, an arrow to it with a few words, two details blacked out, and a page of notes
+  /// A date circled, an arrow to it with a few words, two areas blacked out, and a page of notes
   /// held back.
   func workedOn(_ hand: Hand) -> Hand {
     hand.open(files.agreement)

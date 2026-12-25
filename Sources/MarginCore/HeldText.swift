@@ -162,9 +162,7 @@ struct HeldText: Sendable {
 
   /// As if the words had no spaces between them, because the same number can be written in groups.
   private static func inside(_ said: Said, _ wanted: String) -> [Range<Int>] {
-    let all = said.joined
-    return all.ranges(of: wanted).compactMap { range in
-      let (from, to) = (range.lowerBound.utf16Offset(in: all), range.upperBound.utf16Offset(in: all))
+    said.places(of: wanted).compactMap { from, to in
       let first = said.word(at: from)
       // *9 June 1994* isn't in *19 June 1994*.
       guard from == said.begins(first) || wanted.allSatisfy(\.isNumber) || wanted.first?.isNumber == false else {

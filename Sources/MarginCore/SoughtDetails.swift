@@ -15,12 +15,12 @@ public struct SoughtDetails: Sendable {
   }
 
   private let held: [HeldText]
-  /// Of each, the letters of which some are there wherever it stands.
-  private let telling: [[String]]
+  /// Knows of each the letters of which some are there wherever it stands.
+  private let table: SoughtTable
 
   public init(_ words: [Hidden.Word]) {
     held = words.map(HeldText.init)
-    telling = held.map { $0.isShort ? [] : $0.telling }
+    table = SoughtTable(held.map { $0.isShort ? [] : $0.telling })
   }
 
   public var isEmpty: Bool { held.isEmpty }
@@ -30,15 +30,10 @@ public struct SoughtDetails: Sendable {
   /// - Parameter passages: What goes on over the ends of lines, such as a paragraph or a cell of a table, each with its
   ///   words as they are written, in reading order.
   public func places(among passages: [[String]]) -> [[Found]] {
-    // Hundreds of details are looked for, and few of them are on any one page.
-    var page = HeldText.Said()
-    for word in passages.joined() { for part in HeldText.Said.parts(of: word) { page.add(part) } }
-    let here = held.indices.filter { index in telling[index].contains { page.has($0) } }
-    guard !here.isEmpty else { return passages.map { _ in [] } }
-    return passages.map { places(of: here, among: $0) }
+    held.isEmpty ? passages.map { _ in [] } : passages.map(places)
   }
 
-  private func places(of wanted: [Int], among words: [String]) -> [Found] {
+  private func places(among words: [String]) -> [Found] {
     // *front-door* is one word on the page and two to look for.
     var said = HeldText.Said()
     var pieces: [Int] = []
@@ -46,7 +41,8 @@ public struct SoughtDetails: Sendable {
       for part in HeldText.Said.parts(of: word) { said.add(part) }
       pieces += Array(repeating: index, count: said.words.count - pieces.count)
     }
-    return wanted.flatMap { index in
+    // Thousands of details can be looked for, and few of them are in any one passage.
+    return table.here(in: said.joined).flatMap { index in
       held[index].places(among: said).map { found in
         Found(
           word: index, words: pieces[found.words.lowerBound]..<pieces[found.words.upperBound - 1] + 1,

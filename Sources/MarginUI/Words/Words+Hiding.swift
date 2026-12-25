@@ -27,8 +27,9 @@ extension Words {
     public var chosen: @Sendable (_ details: Int, _ places: Int) -> String
     /// Of a line that somebody is at, or of which only a part is ticked: *3 of 24*.
     public var part: @Sendable (_ number: Int, _ count: Int) -> String
-    /// Over the button: what somebody can still read. The first one says all of it, and the others less and less.
-    public var stays: @Sendable ([Staying]) -> [String]
+    /// Over the button: what somebody can still read, also in a watermark, which isn't covered. The first one says all of
+    /// it, and the others less and less.
+    public var stays: @Sendable (_ staying: [Staying], _ inWatermark: [Staying]) -> [String]
     public var hide: @Sendable (_ details: Int) -> String
     /// The same if some of them are only taken in part.
     public var hidePlaces: @Sendable (_ places: Int) -> String
@@ -54,12 +55,21 @@ extension Words {
     public var done: @Sendable (_ details: Int, _ places: Int) -> String
     public var readAgain: String
     public var again: String
-    /// - details: Nil if nobody knows that any more, because some was put back or the document was closed meanwhile.
-    public var doneMeans: @Sendable (_ details: Int?, _ places: Int) -> String
+    public var doneMeans: @Sendable (_ details: Int, _ places: Int) -> String
+    /// The same if nobody knows any more how many details that is, because some was put back, more was blacked out, or the
+    /// document was closed meanwhile. An address over two lines is two black areas.
+    public var areBlack: @Sendable (_ areas: Int) -> String
+    /// About pages that came into the copy after the others were looked through. Nil if there are none.
+    public var notLooked: @Sendable (_ pages: [Int]) -> String?
     /// Nil if all of them could be looked through.
     public var unread: @Sendable (_ pages: [Int]) -> String?
     public var none: String
     public var noneMeans: String
+    /// Something couldn't be covered, and so nothing was: what is said, and on which pages it was. These are full, or it is
+    /// something else.
+    public var failed: String
+    public var areFull: @Sendable (_ pages: [Int]) -> String
+    public var cannotCover: @Sendable (_ pages: [Int]) -> String
     /// Something was done on the pages while somebody looked at what was found.
     public var outdated: String
     public var outdatedMeans: String
@@ -116,8 +126,16 @@ extension Words {
       details == 0 ? "Nothing is ticked. Read the pages too." : "\(inPlaces(details, places)). Read the pages too."
     },
     part: { "\(counted($0)) of \(counted($1))" },
-    stays: { staying in
-      guard !staying.isEmpty else { return ["Nothing that was found stays readable."] }
+    stays: { staying, inWatermark in
+      let marked = inWatermark.map { one in "\(counted(one.count ?? 0)) \(small(one.kind, isOne: one.count == 1))" }
+      let isOneMarked = inWatermark.count == 1 && inWatermark[0].count == 1
+      let across = marked.isEmpty ? nil : and(marked) + " in the watermark"
+      guard !staying.isEmpty else {
+        return [
+          across.map { $0 + (isOneMarked ? " stays readable." : " stay readable.") }
+            ?? "Nothing that was found stays readable."
+        ]
+      }
       let parts = staying.map { one in
         one.count.map { "\(counted($0)) \(small(one.kind, isOne: $0 == 1))" } ?? small(one.kind)
       }
@@ -127,8 +145,9 @@ extension Words {
         let kinds = left.count == 1 ? "1 more kind" : "\(left.count) more kinds"
         let said = Array(parts.prefix(count)) + (left.isEmpty ? [] : [kinds])
         let isOne = said.count == 1 && staying[0].count == 1
-        let text = (said.count > 1 ? said.dropLast().joined(separator: ", ") + " and " : "") + said[said.count - 1]
-        return text.prefix(1).uppercased() + text.dropFirst() + (isOne ? " stays readable." : " stay readable.")
+        let text = and(said)
+        return text.prefix(1).uppercased() + text.dropFirst() + (isOne ? " stays readable" : " stay readable")
+          + (across.map { ", and " + $0 } ?? "") + "."
       }
     },
     hide: { $0 == 0 ? "Black out" : "Black out \(counted($0)) \($0 == 1 ? "detail" : "details")" },
@@ -142,8 +161,13 @@ extension Words {
     done: { "\(inPlaces($0, $1, " blacked out"))." },
     readAgain: "Read the pages once more. Not everything is recognised.",
     again: "Read it once more",
-    doneMeans: { details, count in
-      (details.map { inPlaces($0, count, " blacked out") } ?? "\(places(count)) blacked out") + ". Some can be missed."
+    doneMeans: { inPlaces($0, $1, " blacked out") + ". Some can be missed." },
+    areBlack: { Hiding.areBlack($0) + ". Some can be missed." },
+    notLooked: { pages in
+      guard !pages.isEmpty else { return nil }
+      let (list, isOne) = (list(pages), pages.count == 1)
+      return
+        "\(list.prefix(1).uppercased() + list.dropFirst()) \(isOne ? "wasn’t" : "weren’t") looked through. Read \(isOne ? "it" : "them") yourself, or look again."
     },
     unread: { pages in
       guard !pages.isEmpty else { return nil }
@@ -153,6 +177,15 @@ extension Words {
     },
     none: "Nothing recognised",
     noneMeans: "No names, numbers or addresses. Read the pages yourself before you send them.",
+    failed: "Nothing was blacked out.",
+    areFull: { pages in
+      let (list, isOne) = (list(pages), pages.count == 1)
+      return
+        "\(list.prefix(1).uppercased() + list.dropFirst()) \(isOne ? "has" : "have") no room for so many marks. Untick some details on \(isOne ? "it" : "them"), or remove some marks."
+    },
+    cannotCover: { pages in
+      "Something on \(list(pages)) can’t be covered. Untick what is on \(pages.count == 1 ? "that page" : "those pages"), and black it out by hand."
+    },
     outdated: "The pages have changed.",
     outdatedMeans: "Look for private details again. Nothing was blacked out.")
 
@@ -163,6 +196,11 @@ extension Words {
   /// *6 details in 72 places*
   private static func inPlaces(_ details: Int, _ count: Int, _ done: String = "") -> String {
     "\(counted(details)) \(details == 1 ? "detail" : "details")\(done) in \(places(count))"
+  }
+
+  /// *names, dates and amounts*
+  private static func and(_ parts: [String]) -> String {
+    parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts.joined()
   }
 
   /// In the middle of a sentence.
@@ -180,4 +218,12 @@ extension Words {
     case .amount: isOne ? "amount" : "amounts"
     }
   }
+}
+
+extension Words.Hiding {
+  /// What counts black areas calls them that, everywhere.
+  static func areas(_ count: Int) -> String {
+    "\(count.formatted(.number.locale(Locale(identifier: "en_CA")))) \(count == 1 ? "area" : "areas")"
+  }
+  static func areBlack(_ count: Int) -> String { areas(count) + (count == 1 ? " is black" : " are black") }
 }

@@ -354,8 +354,8 @@ extension Gallery {
     ])
     let documents = [
       KeptDocument(
-        id: "1", name: "Rental agreement", detail: "Open now. Two details blacked out, a page left out"),
-      KeptDocument(id: "2", name: "Statement", detail: "Yesterday. Two details blacked out"),
+        id: "1", name: "Rental agreement", detail: "Open now. Two areas blacked out, a page left out"),
+      KeptDocument(id: "2", name: "Statement", detail: "Yesterday. Two areas blacked out"),
       KeptDocument(id: "3", name: "Invoice", detail: "Sent on Tuesday"),
       KeptDocument(id: "4", name: "New patient", detail: "12 December. Five left to fill"),
     ]

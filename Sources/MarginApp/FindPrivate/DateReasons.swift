@@ -80,13 +80,14 @@ enum DateReasons {
     #"(?:(?:US|CA|C|A)?[$€£¥]|\b(?:USD|CAD|EUR|GBP|CHF|AUD|INR|JPY|CNY|SEK|NOK|DKK|PLN|TRY|BRL|MXN|ZAR|AED|Rs\.?|RS\.?|R\$|kr|₹|₺))"#
   private static let after =
     #"(?:USD|CAD|EUR|GBP|CHF|AUD|INR|JPY|CNY|SEK|NOK|DKK|PLN|TRY|TL|BRL|MXN|ZAR|AED|kr|zł|Kč|Ft|lei|dollars|euros|pounds|€|£|₺|₹)(?![A-Za-z])"#
-  private static let number = #"\d{1,3}(?:,\d{2})*(?:[,. ’']\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"#
+  // A page can be full of small groups. Without an end to them it would be gone through once for each.
+  private static let number = #"\d{1,3}(?:,\d{2})*(?:[,. ’']\d{3}){1,5}(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?"#
   private static let amounts = [
     Finder(#"(?:[-−(]\s?)?"# + sign + #"\s?[-−]?(?:"# + number + #")(?![\d])\)?"#),
     Finder(#"(?<![\d.,])(?:"# + number + #")\s?"# + after),
   ]
   private static let bareAmount = Finder(
-    #"(?<![\d.,\-/])[-−+(]?(?:\d{1,3}(?:[, ’']\d{3})+|\d+)[.,]\d{2}(?![\d%]|[.,\-/]\d|\s?%)\)?"#)
+    #"(?<![\d.,\-/])[-−+(]?(?:\d{1,3}(?:[, ’']\d{3}){1,5}|\d+)[.,]\d{2}(?![\d%]|[.,\-/]\d|\s?%)\)?"#)
   private static let currency = Finder(#"[$€£¥]|\b(?:USD|CAD|EUR|GBP|CHF|AUD|dollars|euros|pounds)\b"#)
 
   /// Many statements never name a currency, and only have these over their columns.

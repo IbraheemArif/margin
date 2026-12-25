@@ -6,7 +6,7 @@ extension Words {
     public var title: String
     /// *Today at 14:32*, with the seconds if the minutes are the same.
     public var moment: @Sendable (_ date: Date, _ now: Date, _ isExact: Bool) -> String
-    /// *12 answers, a signature, two details blacked out*.
+    /// *12 answers, a signature, two areas blacked out*.
     public var made: @Sendable (_ made: Made) -> String
     public var isKept: String
     public var goOn: String
@@ -66,7 +66,7 @@ extension Words.Again {
     let parts = [
       some(made.answers, "one answer", "answers"), some(made.signatures, "a signature", "signatures"),
       some(made.others, "one mark", "marks"), some(made.heldPages, "one page left out", "pages left out"),
-      some(made.blackouts, "one detail blacked out", "details blacked out"),
+      some(made.blackouts, "one area blacked out", "areas blacked out"),
     ].compactMap { $0 }
     let line = parts.isEmpty ? "only its pages were changed" : parts.joined(separator: ", ")
     return line.prefix(1).uppercased() + line.dropFirst()

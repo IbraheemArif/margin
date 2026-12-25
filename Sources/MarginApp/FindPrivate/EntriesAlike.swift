@@ -63,9 +63,12 @@ struct EntriesAlike {
     }
   }
 
-  /// A few words with capitals and nothing else, none of which stands on forms.
+  /// A few words with capitals and nothing else, none of which stands on forms. *Alder Homes Ltd, Rosa* is a firm with
+  /// somebody whose name goes on in the next line.
   private static func canBeName(_ tokens: ArraySlice<Token>, _ words: WordSense) -> Bool {
-    guard (1...6).contains(tokens.count), tokens.last?.back != ":" else { return false }
+    guard (1...6).contains(tokens.count), tokens.last?.back != ":",
+      !tokens.contains(where: { WordKinds.legalForms.contains($0.small) })
+    else { return false }
     return tokens.allSatisfy { token in
       token.hasLetter && !token.hasDigit && token.mark == nil && token.back != ":"
         && (token.isLarge || WordKinds.particles.contains(token.small))
@@ -112,7 +115,7 @@ struct EntriesAlike {
     let columns = Dictionary(grouping: entries) { (text.tokens[$0.tokens.lowerBound].area.minX / 3).rounded() }
     for (_, entries) in columns {
       // Each on a line of its own.
-      let lines = Set(entries.map { Int(text.tokens[$0.tokens.lowerBound].area.midY.rounded()) })
+      let lines = Set(entries.map { text.tokens[$0.tokens.lowerBound].area.midY.rounded() })
       guard lines.count > 2, lines.count == entries.count else { continue }
       // *Anna: …*, *Peter: …*, *Anna: …* is a talk.
       let speakers = entries.filter { text.tokens[$0.tokens.upperBound - 1].back == ":" }.map { text.said($0.tokens) }

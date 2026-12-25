@@ -21,14 +21,29 @@ extension [PageWord] {
 }
 
 extension PageWord {
+  /// Takes another word into this one, without its text: letters that are spread out, or a comma that a font sets apart.
+  mutating func join(_ other: PageWord) {
+    if !sizes.isEmpty || !other.sizes.isEmpty { sizes = parts + other.parts }
+    // Of one of them nobody knows it, so nobody knows it of both.
+    letters = letters.flatMap { mine in other.letters.map(mine.union) }
+    area = area.union(other.area)
+    more += other.more
+  }
+
   /// The same word somewhere else: turned, laid upright or moved. How far its letters reach goes along, or the black over
   /// it would lie where they were. This is the only way to move a word.
   func applying(_ move: CGAffineTransform) -> PageWord {
     var word = self
     word.area = area.applying(move)
     word.more = more.map { $0.applying(move) }
-    word.sizes = sizes.map { WordPart(area: $0.area.applying(move), letters: $0.letters?.applying(move)) }
+    word.sizes = sizes.map { $0.applying(move) }
     word.letters = letters?.applying(move)
     return word
+  }
+}
+
+extension WordPart {
+  func applying(_ move: CGAffineTransform) -> WordPart {
+    WordPart(area: area.applying(move), letters: letters?.applying(move))
   }
 }

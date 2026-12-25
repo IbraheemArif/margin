@@ -66,7 +66,7 @@ extension WindowTests {
       self.fromFinder(file, second)
       let offer = try #require(self.offers(second).first)
       #expect(self.offers(second).count == 1 && second.hand.controller.model == nil, "nothing is on the pages")
-      #expect(offer.moment.hasPrefix("Today at ") && offer.made == "One mark, two details blacked out")
+      #expect(offer.moment.hasPrefix("Today at ") && offer.made == "One mark, two areas blacked out")
       #expect(offer.image != nil)
       #expect(self.records(shelf) == before, "asking changes nothing")
       for name in ["Continue", "Start fresh", "Close", "Always continue, and don’t ask"] {
@@ -369,9 +369,9 @@ extension WindowTests {
   func offerWords() throws {
     let words = Words.current.again
     func made(_ made: Words.Made) -> String { words.made(made) }
-    #expect(made(.init(answers: 12, signatures: 1, blackouts: 2)) == "12 answers, a signature, two details blacked out")
+    #expect(made(.init(answers: 12, signatures: 1, blackouts: 2)) == "12 answers, a signature, two areas blacked out")
     #expect(
-      made(.init(blackouts: 1, others: 3, heldPages: 1)) == "Three marks, one page left out, one detail blacked out")
+      made(.init(blackouts: 1, others: 3, heldPages: 1)) == "Three marks, one page left out, one area blacked out")
     #expect(made(.init()) == "Only its pages were changed")
     let now = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 14)))
     #expect(words.moment(now, now, false) == "Today at " + now.formatted(date: .omitted, time: .shortened))

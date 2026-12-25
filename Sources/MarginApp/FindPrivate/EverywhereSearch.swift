@@ -40,6 +40,8 @@ struct EverywhereSearch: Sendable {
   private struct Claim {
     var detail: Int
     var tokens: Range<Int>
+    /// It goes over the other side of *ELLIS/NORA* only because that is the rest of one name, whoever has it.
+    var isWidened = false
   }
 
   /// Everything that is private on one page, in reading order.
@@ -63,11 +65,13 @@ struct EverywhereSearch: Sendable {
       for one in found {
         let detail = details[one.word]
         guard let tokens = verdicts[detail].kind == .name ? names.place(of: one.words) : one.words else { continue }
-        claims.append(Claim(detail: detail, tokens: tokens))
+        claims.append(Claim(detail: detail, tokens: tokens, isWidened: isWidened(one.words, to: tokens, in: text)))
       }
       for (index, token) in text.tokens.enumerated() {
-        guard let people = everyday[token.small], names.isSomebody(index) else { continue }
-        claims += people.map { Claim(detail: $0, tokens: index..<index + 1) }
+        guard let people = everyday[token.small] else { continue }
+        let ticket = names.ticket(ofFamily: index)
+        guard ticket != nil || names.isSomebody(index) else { continue }
+        claims += people.map { Claim(detail: $0, tokens: ticket ?? index..<index + 1, isWidened: ticket != nil) }
       }
     }
     let others = plain.filter { !$0.isBare || isAboutMoney }
@@ -76,6 +80,10 @@ struct EverywhereSearch: Sendable {
     let details = claimed.flatMap { claim in placer.places(claim.tokens).map { (claim.detail, $0) } }
     let left = others.filter { !$0.tokens.contains(where: taken.contains) }
     return (details, left.flatMap { one in placer.places(one.tokens).map { (one.kind, $0) } })
+  }
+
+  private func isWidened(_ words: Range<Int>, to all: Range<Int>, in text: PageText) -> Bool {
+    all.contains { text.tokens[$0].back == "/" && text.isCut($0 + 1) && words.contains($0) != words.contains($0 + 1) }
   }
 
   /// Digits that stand in a row are one number, or two of which nobody can say where one ends. So nothing of the row stays
@@ -112,6 +120,31 @@ struct EverywhereSearch: Sendable {
     return (claims, taken)
   }
 
+  /// Whoever stands by themselves in an address, between commas or on a line, keeps their own words, and the address has what
+  /// is before and after them. Otherwise a name would stay readable without a word if somebody leaves the address as it is.
+  private func withoutNames(_ claims: [Claim], in text: PageText) -> [Claim] {
+    let names = claims.filter { claim in
+      let (tokens, last) = (claim.tokens, text.tokens[claim.tokens.upperBound - 1])
+      return verdicts[claim.detail].kind == .name && tokens.count > 1
+        && (text.tokens[tokens.lowerBound].gap != .space || text.tokens[max(tokens.lowerBound - 1, 0)].isEnd)
+        && (last.isEnd || tokens.upperBound == text.tokens.count || text.tokens[tokens.upperBound].gap != .space)
+    }.map(\.tokens)
+    guard !names.isEmpty else { return claims }
+    return claims.flatMap { claim -> [Claim] in
+      guard verdicts[claim.detail].kind == .address else { return [claim] }
+      var (pieces, start): ([Claim], Int) = ([], claim.tokens.lowerBound)
+      for name in Set(names).sorted(by: { $0.lowerBound < $1.lowerBound })
+      where name.lowerBound >= start && name.upperBound <= claim.tokens.upperBound && name != claim.tokens {
+        if name.lowerBound > start { pieces.append(Claim(detail: claim.detail, tokens: start..<name.lowerBound)) }
+        start = name.upperBound
+      }
+      if start < claim.tokens.upperBound {
+        pieces.append(Claim(detail: claim.detail, tokens: start..<claim.tokens.upperBound))
+      }
+      return pieces
+    }
+  }
+
   /// Each word is a part of one detail only: the one that is taken, and then the one that goes over more words. Only a
   /// family name stays with everybody who has it.
   private func apart(_ claims: [Claim], in text: PageText, _ words: WordSense) -> (claims: [Claim], taken: Set<Int>) {
@@ -123,14 +156,19 @@ struct EverywhereSearch: Sendable {
         case .address, .name: 1
         default: 2
         }
-      return [verdict.beginsOn ? 0 : 1, kind, -claim.tokens.count, claim.tokens.lowerBound, claim.detail]
+      return [
+        verdict.beginsOn ? 0 : 1, kind, claim.isWidened ? 1 : 0, -claim.tokens.count, claim.tokens.lowerBound,
+        claim.detail,
+      ]
     }
     var (kept, owner): ([Claim], [Int: Int]) = ([], [:])
-    for claim in claims.map({ ($0, rank($0)) }).sorted(by: { $0.1.lexicographicallyPrecedes($1.1) }).map(\.0) {
+    for claim in withoutNames(claims, in: text).map({ ($0, rank($0)) }).sorted(by: {
+      $0.1.lexicographicallyPrecedes($1.1)
+    }).map(\.0) {
       let free = claim.tokens.filter { owner[$0] == nil }
       if free.isEmpty {
         // The same words, for another one of the family.
-        guard let index = owner[claim.tokens.lowerBound], kept[index].tokens == claim.tokens,
+        guard !claim.isWidened, let index = owner[claim.tokens.lowerBound], kept[index].tokens == claim.tokens,
           kept[index].detail != claim.detail,
           verdicts[claim.detail].kind == .name, verdicts[kept[index].detail].kind == .name,
           !kept.contains(where: { $0.detail == claim.detail && $0.tokens == claim.tokens })

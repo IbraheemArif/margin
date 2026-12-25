@@ -333,7 +333,7 @@ private struct HidingPart: View {
     guard let details = choice.findings.kinds[kind] else { return nil }
     return PrivateList.Kind(
       kind, tick: choice.tick(of: kind), places: choice.findings.entries(of: kind).count,
-      covered: choice.takenCount(of: kind), isOpen: kind.isUsuallyPrivate || hiding.open.contains(kind),
+      covered: choice.goingCount(of: kind), isOpen: kind.isUsuallyPrivate || hiding.open.contains(kind),
       details: details)
   }
 
@@ -343,7 +343,7 @@ private struct HidingPart: View {
     }
     return PrivateList.Detail(
       choice.findings.words(of: index), kind: choice.findings.details[index].kind, tick: choice.tick(of: index),
-      places: choice.findings.entries(of: index).count, covered: choice.taken[index],
+      places: choice.findings.entries(of: index).count, covered: choice.going[index],
       current: hiding.position(of: index), isCurrent: hiding.detailInHand == index)
   }
 }

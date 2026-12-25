@@ -59,7 +59,9 @@ enum FieldWords {
         line += 1
       }
     }
-    return found.filter { page.shows($0.area) }
+    // A field can lie beside its page. Nobody can read it there or cover it, and no copy has it.
+    let sheet = CGRect(origin: .zero, size: page.size)
+    return found.filter { page.shows($0.area) && sheet.intersects($0.area) }
   }
 
   /// The words as the field has them. In a narrow one a word can be broken, and is drawn in several pieces. Nil if
@@ -91,7 +93,7 @@ enum FieldWords {
         let said = kind == "Widget" ? note.widgetFieldType == .button ? nil : note.widgetStringValue : note.contents
         let text = (said ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         guard kind == "Stamp" || !text.isEmpty else { return nil }
-        let area = note.bounds.standardized.applying(page.fromFile)
+        let area = page.withEnds(note.bounds.standardized.applying(page.fromFile))
         guard !area.isEmpty, [area.minX, area.minY, area.maxX, area.maxY].allSatisfy(\.isFinite) else { return nil }
         // What a stamp has to say about itself isn't what is written on it.
         return Field(area: area, text: kind == "Stamp" ? "" : String(text.prefix(2_000)))

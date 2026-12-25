@@ -82,6 +82,12 @@ struct PageReasons: Sendable {
       recognised: Self.recognised(in: text), words: sense)
     let named = names.sightings()
     plain += named.companies.map { Plain(.company, $0) }
+    if isAboutMoney {
+      let known = Set(named.companies.joined()).union(named.people.flatMap(\.tokens))
+      let amounts = Set(plain.filter { $0.kind == .amount }.flatMap(\.tokens))
+      plain += Shops(text: text, labels: labels, words: sense) { [taken] in taken.contains($0) || known.contains($0) }
+        .places(besides: amounts).map { Plain(.company, $0) }
+    }
     let offices = Offices(
       text, labels, companies: named.companies,
       people: named.people.filter { $0.reasons.weight(for: .name) >= [Reason].enough }.map(\.tokens), height: height)

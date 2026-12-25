@@ -129,7 +129,7 @@ extension WindowTests {
     (glance.waiting, glance.heldDetails) = (1, 2)
     #expect(status(glance) == "One thing left")
     glance.waiting = 0
-    #expect(status(glance) == "Two details blacked out")
+    #expect(status(glance) == "Two areas blacked out")
     glance.heldDetails = 0
     #expect(status(glance) == "Opened today" && status(nil) == "Opened today")
     glance.sentAt = now.addingTimeInterval(-3 * 86_400)

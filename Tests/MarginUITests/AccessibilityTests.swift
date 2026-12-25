@@ -464,13 +464,13 @@ struct AccessibilityTests {
 
   @Test("The empty window names its documents and how they stand")
   func empty() {
-    let recents = [RecentDocument(id: "1", name: "Statement", status: "Two details blacked out", image: nil)]
+    let recents = [RecentDocument(id: "1", name: "Statement", status: "Two areas blacked out", image: nil)]
     let found = elements(
       of: EmptyWindow(
         recents: recents, accepts: [], onOpen: {}, onPractice: {}, onOpenRecent: { _ in }, onDrop: { _ in false }))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.label == "What needs doing?" })
-    #expect(found.contains { $0.label == "Statement" && $0.value == "Two details blacked out" })
+    #expect(found.contains { $0.label == "Statement" && $0.value == "Two areas blacked out" })
   }
 
   @Test("Settings and the question before forgetting are all named", arguments: SettingsSection.allCases)

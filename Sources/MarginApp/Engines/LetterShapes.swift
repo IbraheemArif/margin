@@ -218,6 +218,8 @@ extension LetterShapes {
   func own(_ letters: NSRange, size: CGFloat, _ rise: Rise, font: String? = nil) -> Own? {
     guard let way = way(of: letters), let foot = foot(of: letters, way) else { return nil }
     let shapes = shapes(of: letters, way)
+    // Where lines touch each other PDFKit takes them for one, and lets the first letters of each reach far into the others.
+    guard shapes.dropFirst().dropLast().allSatisfy({ $0.1.width < size * 1.5 }) else { return nil }
     var ink = shapes.reduce(CGRect.null) { $0.union($1.1) }
     // If something else stands on the line behind a gap, PDFKit parts the gap between the letters on its two sides. The font
     // may be another one than that of the file, so there is some room for a wider letter.
