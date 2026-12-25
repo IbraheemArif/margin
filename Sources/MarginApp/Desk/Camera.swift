@@ -44,6 +44,9 @@ struct Camera {
   let home: Home
   /// How large the pages are at every stop.
   let size: CGFloat
+  /// The margin stands at the right edge for the whole walk, because it has no room beside the paper at that size. It
+  /// takes that form at the beginning of the first way and keeps it wherever the paper is stopped.
+  var stands = false
   /// Every blank of the walk, in its order.
   var stops: [CloseStop]
   /// The person scrolled, pinched or chose a size. From then on the stops keep the size there is, and the paper only
@@ -109,7 +112,8 @@ extension DeskController {
     let home = Camera.Home(
       rule: rule, layout: layout, origin: place, room: room, anchor: anchorForChange(from: place),
       pages: Set(seen.map { layout.sheets[$0].id }))
-    let camera = Camera(home: home, size: closeSize(for: stops), stops: stops)
+    var camera = Camera(home: home, size: closeSize(for: stops), stops: stops)
+    camera.stands = makeLayout(zoom: camera.size).marginStands
     self.camera = camera
     // The pages as they are now are the pictures from far away.
     for (id, layer) in pageLayers {
@@ -217,7 +221,11 @@ extension DeskController {
   public func endComingClose(_ end: CloseEnd) {
     guard let camera else { return }
     self.camera = nil
-    guard !camera.sizeIsTheirs, closeUp == nil else { return showVisible() }
+    guard !camera.sizeIsTheirs, closeUp == nil else {
+      // Only the margin lies again where it has room, and what was kept for the way back goes.
+      lay(out: makeLayout(zoom: layout.zoom), keeping: anchorForChange(from: origin), moves: false)
+      return showVisible()
+    }
     if isZooming { glider.finish() }
     glider.stop()
     let home = camera.home

@@ -220,12 +220,13 @@ public final class DeskController: NSObject, DeskShowing {
   func makeLayout(zoom: CGFloat) -> DeskLayout {
     let plan = LayoutPlan(
       pages: model.faces, usual: model.usualWidth, columns: model.columns, zoom: zoom, viewport: wholeRoom,
-      margin: marginRoom, look: lookRoom, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels)
+      margin: marginRoom, look: lookRoom, isPaged: model.isPaged, isFitted: rule == .page, pixels: pixels,
+      stands: camera?.stands == true)
     if let made, made.plan == plan { return made.layout }
     let layout = DeskLayout(
       pages: plan.pages.map { ($0.id, $0.size) }, usual: plan.usual, columns: plan.columns, zoom: plan.zoom,
       viewport: plan.viewport, margin: plan.margin, look: plan.look, isPaged: plan.isPaged, isFitted: plan.isFitted,
-      pixels: plan.pixels)
+      pixels: plan.pixels, stands: plan.stands)
     made = (plan, layout)
     return layout
   }
@@ -243,6 +244,7 @@ public final class DeskController: NSObject, DeskShowing {
     var isPaged: Bool
     var isFitted: Bool
     var pixels: CGFloat
+    var stands: Bool
   }
 
   /// Whether a part of the paper is out of sight at its side.

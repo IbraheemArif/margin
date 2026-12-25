@@ -85,10 +85,12 @@ public struct DeskLayout: Equatable, Sendable {
   ///   - isPaged: One page is shown at a time, and has at least the whole window for itself.
   ///   - isFitted: Each of those pages is made small enough for the window.
   ///   - pixels: How many pixels of the screen make a point.
+  ///   - stands: The margin stands at the right edge also where it would fit beside the paper. While the paper comes
+  ///     close to one blank after another it has one form all the way.
   public init(
     pages: [(id: Page.ID, size: CGSize)], usual: CGFloat? = nil, columns: Int = 1, zoom: CGFloat, viewport: CGSize,
     margin: CGFloat = Measure.margin, look: CGFloat = 0, isPaged: Bool = false, isFitted: Bool = false,
-    pixels: CGFloat = 2
+    pixels: CGFloat = 2, stands: Bool = false
   ) {
     func whole(_ value: CGFloat) -> CGFloat { (value * pixels).rounded() / pixels }
     self.zoom = zoom
@@ -101,9 +103,9 @@ public struct DeskLayout: Equatable, Sendable {
 
     // The paper and the margin are centred together in what the small pages leave. When they don't fit, the margin stands
     // at the right, and the paper is scrolled in what is left.
-    marginStands = margin > 0 && paperWidth + margin > viewport.width
+    marginStands = margin > 0 && (stands || paperWidth + margin > viewport.width)
     let beside = max(margin, look)
-    aside = beside > 0 && paperWidth + beside > viewport.width ? beside : 0
+    aside = beside > 0 && (marginStands || paperWidth + beside > viewport.width) ? beside : 0
     let viewport = aside > 0 ? CGSize(width: max(viewport.width - aside, 1), height: viewport.height) : viewport
     let margin = aside > 0 ? 0 : beside
     (self.viewport, self.margin) = (viewport, margin)
