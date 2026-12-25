@@ -63,6 +63,7 @@ public final class DocumentModel {
   }
   /// Pages that lean, as they looked when that was seen.
   @ObservationIgnored private(set) lazy var crooked = FoundOnPages<Page.Look> { [weak self] in self?.know($0) }
+  @ObservationIgnored var leansSeen = LeansSeen()
   public internal(set) var blankChanges = WorkState.Blanks() {
     didSet { know(blankChanges.pages(otherThanIn: oldValue)) }
   }

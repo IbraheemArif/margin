@@ -14,6 +14,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 - What you looked for is what stays selected when you close Find, letter for letter. In tables, in headers with two columns and on scans it could be other words, or nothing at all.
 - *Lies crooked* stays in view beside its page, with *Straighten*, for as long as you look at that page. Before, it could lie hidden under the top of the margin.
+- *Straighten them* straightens every crooked page of a scan, also those you haven't been to yet, and says how many there were. A number of others is only named when margin. has looked at all of them.
 
 ## [0.9.3] - 2026-12-25
 

@@ -139,6 +139,7 @@ extension Words {
       straighten: "Straighten",
       liesCrooked: "Lies crooked",
       straightening: { "Straightening page \($0) of \($1)" },
+      lookingForCrooked: { "Looking for crooked pages, \($0) of \($1)" },
       straightened: { $0 == 1 ? "The page is straight now." : "\($0) pages are straight now." },
       isStraight: { $0 == 1 ? "This page is straight already." : "These pages are straight already." },
       notStraightened: { pages in
@@ -148,6 +149,7 @@ extension Words {
       hasNoLines: "There aren’t enough lines of text on it to tell which way is straight.",
       notDrawn: "macOS couldn’t draw it.",
       moreCrooked: { $0 == 1 ? "One more page lies crooked." : "\($0) more pages lie crooked." },
+      othersCrooked: "Other pages lie crooked too.",
       straightenThem: "Straighten them",
       crop: "Crop…",
       cropThis: "Crop this page",

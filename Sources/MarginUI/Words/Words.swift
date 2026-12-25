@@ -411,6 +411,8 @@ public struct Words: Sendable {
     /// Beside a scan that leans.
     public var liesCrooked: String
     public var straightening: @Sendable (_ number: Int, _ count: Int) -> String
+    /// The same while nobody knows yet which of all pages lie crooked.
+    public var lookingForCrooked: @Sendable (_ number: Int, _ count: Int) -> String
     public var straightened: @Sendable (_ count: Int) -> String
     public var isStraight: @Sendable (_ count: Int) -> String
     public var notStraightened: @Sendable (_ pages: [Int]) -> String
@@ -419,6 +421,8 @@ public struct Words: Sendable {
     /// The Mac couldn't draw it.
     public var notDrawn: String
     public var moreCrooked: @Sendable (_ count: Int) -> String
+    /// The same if nobody has looked at all pages, so that a number could be too small.
+    public var othersCrooked: String
     public var straightenThem: String
     public var crop: String
     public var cropThis: String

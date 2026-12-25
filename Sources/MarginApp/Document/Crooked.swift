@@ -5,16 +5,39 @@ import MarginUI
 
 // Scans that lie crooked, and laying them straight.
 
+/// Which pages were looked at for whether they lie crooked. `DocumentModel.crooked` has those that do.
+struct LeansSeen {
+  /// As each of them looked then.
+  fileprivate var looked: [Page.ID: Page.Look] = [:]
+  /// Those of them that have words, and too few to tell how they lie.
+  fileprivate var unclear: Set<Page.ID> = []
+  /// Those that somebody wants to have as they are.
+  fileprivate var left: [Page.ID: Page.Look] = [:]
+
+  fileprivate func isSeen(_ page: Page) -> Bool { looked[page.id] == page.look }
+  fileprivate func isLeft(_ page: Page) -> Bool { left[page.id] == page.look }
+
+  fileprivate mutating func look(at page: Page, isUnclear: Bool = false) {
+    looked[page.id] = page.look
+    if isUnclear { unclear.insert(page.id) } else { unclear.remove(page.id) }
+  }
+}
+
 extension DocumentModel {
   /// The words of a page are known now, and with them how far it leans.
   func noteLean(of id: Page.ID) {
-    guard engines.pages.canStraighten, let page = page(id) else { return }
-    let lean = engines.pages.lean(of: page) ?? 0
-    let look = abs(lean) >= Straightening.least ? page.look : nil
+    guard engines.pages.canStraighten, let page = page(id), !texts.couldNotRead(page) else { return }
+    let lean = engines.pages.lean(of: page)
+    let isUnclear = lean == nil && !texts.words(on: page).isEmpty && engines.pages.isScan(page)
+    leansSeen.look(at: page, isUnclear: isUnclear)
+    let isLeaning = Self.isCrooked(lean) && !leansSeen.isLeft(page)
+    let look = isLeaning ? page.look : nil
     guard crooked[id] != look else { return }
     crooked[id] = look
     desk?.handChanged()
   }
+
+  private nonisolated static func isCrooked(_ lean: Double?) -> Bool { abs(lean ?? 0) >= Straightening.least }
 
   /// Said once beside the top of a page that leans, and not again once it was waved away.
   func crookedFacts(on page: Page) -> [NoteFact] {
@@ -36,14 +59,22 @@ extension DocumentModel {
   private func isCrooked(_ page: Page) -> Bool { crooked[page.id] == page.look }
 
   func leaveCrooked(_ id: Page.ID) {
+    if let page = page(id) { leansSeen.left[id] = page.look }
     crooked[id] = nil
     desk?.handChanged()
   }
 
   /// Lays pages straight, all of them as one step for undo. One after another, because each is a large picture.
-  public func straighten(_ ids: [Page.ID]) {
+  public func straighten(_ ids: [Page.ID]) { straighten(ids, isEveryPage: false) }
+
+  /// The same for all pages that lie crooked, also those that nobody has read yet. Each is looked at when it is its turn.
+  func straightenAll() { straighten(packet.pages.map(\.id), isEveryPage: true) }
+
+  /// - Parameter isEveryPage: Nobody chose these pages one by one, so those that lie straight are left as they are.
+  private func straighten(_ ids: [Page.ID], isEveryPage: Bool) {
     endTyping()
     straightening?.cancel()
+    unsay(Self.straightened)
     let words = Words.current.pages
     let gesture = Packet.Gesture()
     straightening = Task { [engines, weak self] in
@@ -52,13 +83,19 @@ extension DocumentModel {
       var isOther = false
       for (number, id) in ids.enumerated() {
         guard let page = self?.page(id) else { continue }
-        if ids.count > 2 {
-          let title = words.straightening(number + 1, ids.count)
-          if self?.resay(Self.straightened, title, nil, button: nil) == false {
-            self?.say(title, kind: .lasting, id: Self.straightened)
-          }
-        }
         do {
+          if isEveryPage {
+            guard let self, await mayLieCrooked(page) else { continue }
+          }
+          guard !Task.isCancelled else { return }
+          if ids.count > 2 {
+            // How many of all pages lie crooked isn't known before the last one.
+            let progress = isEveryPage ? words.lookingForCrooked : words.straightening
+            self?.sayStraightening(progress(number + 1, ids.count))
+          }
+          if isEveryPage {
+            guard let self, try await liesCrooked(page) else { continue }
+          }
           let straight = try await engines.pages.straightened(page)
           let cropped = straight == nil ? nil : try await self?.readWhatWasCroppedOff(page)
           guard !Task.isCancelled, let self, await self.sheetIsClosed() else { return }
@@ -77,18 +114,89 @@ extension DocumentModel {
             } catch { problem = error }
           }
           if let page = self.page(id), page.hasBlind { texts.read(page) }
-          if let problem { failed.append((id, problem)) } else { done.append(id) }
-        } catch is CancellationError { return } catch { failed.append((id, error)) }
+          if let problem {
+            failed.append((id, problem))
+          } else {
+            done.append(id)
+            if let page = self.page(id) { leansSeen.look(at: page) }
+          }
+        } catch is CancellationError {
+          return
+        } catch {
+          failed.append((id, error is PageNotRead ? NotStraightened.notDrawn : error))
+        }
       }
-      guard let self else { return }
+      guard !Task.isCancelled, let self else { return }
       unsay(Self.straightened)
-      if !failed.isEmpty {
-        sayNotStraightened(failed, beside: done)
-      } else if !done.isEmpty || !isOther {
-        sayStraightened(done, of: ids)
+      // One that was taken out meanwhile is of no interest any more.
+      let numbers = failed.compactMap { packet.index(of: $0.page) }.map { $0 + 1 }
+      if !numbers.isEmpty {
+        // For several it is nearly always the same, and one is enough to know what to do.
+        sayNotStraightened(numbers, failed[0].why, beside: done)
+      } else if done.isEmpty {
+        if !isOther, failed.isEmpty { sayNothingWasCrooked(of: ids) }
+      } else if isEveryPage {
+        // Nobody has seen most of them, so it is said how many there were.
+        say(words.straightened(done.count), id: Self.straightened)
+      } else {
+        await sayStraightened(done)
       }
     }
   }
+
+  private func sayStraightening(_ title: String) {
+    guard !resay(Self.straightened, title, nil, button: nil) else { return }
+    var notice = Notice(Words.Saying(title, nil), .lasting, id: Self.straightened)
+    // With hundreds of pages it takes minutes, and whoever closes it doesn't want to wait for them. What is straight stays.
+    notice.onClose = { [weak self] in self?.straightening?.cancel() }
+    show(notice)
+  }
+
+  // MARK: Pages that nobody has read yet
+
+  /// False if it is known by now that there is nothing to do for a page, or if it has letters of its own, which lie as they
+  /// are meant to. Neither takes the time of reading it.
+  private func mayLieCrooked(_ page: Page) async -> Bool {
+    if isCrooked(page) { return true }
+    if leansSeen.isLeft(page) { return false }
+    if leansSeen.isSeen(page) { return leansSeen.unclear.contains(page.id) }
+    if await Self.isScan(page, engines.pages) { return true }
+    leansSeen.look(at: page)
+    return false
+  }
+
+  /// Reads a page if nobody has. Throws if it can't be told how it lies.
+  private func liesCrooked(_ page: Page) async throws -> Bool {
+    if isCrooked(page) { return true }
+    let words = try await engines.pages.words(on: page)
+    let lean = engines.pages.lean(of: page)
+    // The empty back of a sheet has nothing on it that could lie crooked. Words can, and nobody may take them for straight
+    // only because there are too few of them.
+    let isUnclear = lean == nil && !words.isEmpty
+    if Self.isCrooked(lean) { return true }
+    leansSeen.look(at: page, isUnclear: isUnclear)
+    if isUnclear { throw NotStraightened.noLines }
+    return false
+  }
+
+  /// Away from the main thread, because the text of a page has to be read for that.
+  private nonisolated static func isScan(_ page: Page, _ reader: any PageReading) async -> Bool { reader.isScan(page) }
+
+  /// Whether every page that could lie crooked was looked at, so that a number says something about the document.
+  private func knowsEveryLean() async -> Bool {
+    let unseen = packet.pages.filter { !leansSeen.isSeen($0) && !isCrooked($0) }
+    // Nobody waits longer than a moment for the number.
+    guard unseen.count <= Self.mostLookedAt else { return false }
+    for page in unseen {
+      if await Self.isScan(page, engines.pages) { return false }
+      leansSeen.look(at: page)
+    }
+    return true
+  }
+
+  private static let mostLookedAt = 200
+
+  // MARK: What is said
 
   /// What is under black that reaches over a crop, if nobody has read it yet. The straight page only has what was left, so
   /// this is the last time that anybody can. Nil if there is nothing to read.
@@ -99,27 +207,30 @@ extension DocumentModel {
   }
 
   /// Never that a page is straight when it only couldn't be done.
-  private func sayNotStraightened(_ failed: [(page: Page.ID, why: any Error)], beside done: [Page.ID]) {
+  private func sayNotStraightened(_ numbers: [Int], _ why: any Error, beside done: [Page.ID]) {
     let words = Words.current.pages
-    let numbers = failed.compactMap { packet.index(of: $0.page) }.map { $0 + 1 }
-    // One that was taken out meanwhile is of no interest any more.
-    guard !numbers.isEmpty else { return done.isEmpty ? () : sayStraightened(done, of: done) }
-    // For several it is nearly always the same, and one is enough to know what to do.
-    let why = failed[0].why.localizedDescription
+    let why = why.localizedDescription
     say(
       words.notStraightened(numbers), done.isEmpty ? why : why + " " + words.straightened(done.count), kind: .problem,
       id: Self.straightened)
   }
 
-  /// That a page is straight can be seen. That it was straight before, or that others aren't, can't.
-  private func sayStraightened(_ done: [Page.ID], of ids: [Page.ID]) {
+  private func sayNothingWasCrooked(of ids: [Page.ID]) {
+    // One that somebody wants to have as it is isn't straight because of that.
+    guard !ids.compactMap(page).contains(where: leansSeen.isLeft) else { return }
+    say(Words.current.pages.isStraight(ids.count), id: Self.straightened)
+  }
+
+  /// That a page is straight can be seen. That others aren't can't.
+  private func sayStraightened(_ done: [Page.ID]) async {
     let words = Words.current.pages
-    guard !done.isEmpty else { return say(words.isStraight(ids.count), id: Self.straightened) }
-    let left = packet.pages.filter(isCrooked).map(\.id)
-    guard !left.isEmpty else { return }
+    let knowsAll = await knowsEveryLean()
+    let left = packet.pages.count(where: isCrooked)
+    guard !Task.isCancelled, left > 0 else { return }
     say(
-      words.straightened(done.count), words.moreCrooked(left.count), id: Self.straightened, button: words.straightenThem
-    ) { [weak self] in self?.straighten(left) }
+      words.straightened(done.count), knowsAll ? words.moreCrooked(left) : words.othersCrooked, id: Self.straightened,
+      button: words.straightenThem
+    ) { [weak self] in self?.straightenAll() }
   }
 
   private static let straightened = "straightened"
