@@ -17,23 +17,28 @@ public struct HidingBar: View {
   }
 
   private let kinds: [Kind]
-  private let covered: Int
+  private let chosen: PrivateList.Chosen?
   private let progress: Double?
+  private let isGoing: Bool
   private let onKind: (PrivateKind) -> Void
   private let onHide: () -> Void
   private let onCancel: () -> Void
   @Themed private var theme
 
   /// - Parameters:
-  ///   - covered: How many places will be blacked out.
+  ///   - kinds: With how many details there are of each.
+  ///   - chosen: What will be blacked out.
   ///   - progress: How much was looked through so far, or nil when that is done.
+  ///   - isGoing: The button was pressed, and it is being blacked out.
   public init(
-    kinds: [Kind], covered: Int, progress: Double?, onKind: @escaping (PrivateKind) -> Void,
+    kinds: [Kind], chosen: PrivateList.Chosen?, progress: Double?, isGoing: Bool = false,
+    onKind: @escaping (PrivateKind) -> Void,
     onHide: @escaping () -> Void, onCancel: @escaping () -> Void
   ) {
     self.kinds = kinds
-    self.covered = covered
+    self.chosen = chosen
     self.progress = progress
+    self.isGoing = isGoing
     self.onKind = onKind
     self.onHide = onHide
     self.onCancel = onCancel
@@ -43,15 +48,21 @@ public struct HidingBar: View {
     let words = Words.current.hiding
     HStack(spacing: 8) {
       if let progress {
-        Text(words.looking).font(theme.font(.tool)).foregroundStyle(theme.toolText.color)
+        Text(words.reading).font(theme.font(.tool)).foregroundStyle(theme.toolText.color)
         ProgressLine(part: progress)
       } else {
         HStack(spacing: 2) {
           ForEach(kinds) { kind in Chip(kind: kind, hasCount: hasRoomForCounts) { onKind(kind.kind) } }
         }
-        MarginButton(words.hide(covered), kind: .raised, action: onHide).disabled(covered == 0)
+        let (details, places, isWhole) = (chosen?.details ?? 0, chosen?.places ?? 0, chosen?.isWhole ?? true)
+        // There is no room for a word more. It counts what the list in the margin counts.
+        MarginButton(
+          isGoing ? words.going : words.hideInShort(isWhole ? details : places), kind: .raised, action: onHide
+        )
+        .accessibilityLabel(isGoing ? words.going : isWhole ? words.hide(details) : words.hidePlaces(places))
+        .disabled(places == 0 || isGoing)
       }
-      MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel)
+      MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel).disabled(isGoing)
     }
     .animation(theme.animation(.hover), value: kinds)
     .accessibilityElement(children: .contain)
@@ -67,7 +78,9 @@ public struct HidingBar: View {
     let all = PrivateKind.allCases
     return [all, all.filter { $0 != .tax }, all.filter { $0 != .date && $0 != .phone }].map { kinds in
       HidingBar(
-        kinds: kinds.map { Kind($0, count: 88, isOn: true) }, covered: 888, progress: nil, onKind: { _ in },
+        kinds: kinds.map { Kind($0, count: 88, isOn: true) },
+        chosen: PrivateList.Chosen(details: 888, places: 888, isWhole: true, staying: []), progress: nil,
+        onKind: { _ in },
         onHide: {}, onCancel: {})
     }
   }

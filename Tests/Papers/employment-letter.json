@@ -1,0 +1,384 @@
+{
+ "paper": "employment-letter",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "123 456 782",
+   "written": [
+    "123 456 782",
+    "123456782"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "123 456 782"
+    },
+    {
+     "page": 2,
+     "text": "123456782"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "4471 0932 8",
+   "written": [
+    "4471 0932 8",
+    "447109328"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "4471 0932 8"
+    },
+    {
+     "page": 2,
+     "text": "447109328"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "SM 7730-1145",
+   "written": [
+    "SM 7730-1145"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "SM 7730-1145"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "29 February 1992",
+   "written": [
+    "29 February 1992"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "29 February 1992"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ms Nora Jane Ellis",
+   "written": [
+    "Ms Nora Ellis",
+    "Nora",
+    "Ellis, Nora Jane",
+    "Nonie Ellis",
+    "N. Ellis",
+    "Ms Ellis",
+    "ELLIS N J"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Ms Nora Ellis"
+    },
+    {
+     "page": 1,
+     "text": "Nora",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Ellis, Nora Jane"
+    },
+    {
+     "page": 2,
+     "text": "Nonie Ellis"
+    },
+    {
+     "page": 2,
+     "text": "N. Ellis"
+    },
+    {
+     "page": 2,
+     "text": "Ms Ellis"
+    },
+    {
+     "page": 2,
+     "text": "ELLIS N J"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Lachlan Murray",
+   "written": [
+    "Lachlan Murray",
+    "L. Murray",
+    "Mr Murray"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Lachlan Murray"
+    },
+    {
+     "page": 1,
+     "text": "L. Murray"
+    },
+    {
+     "page": 1,
+     "text": "Lachlan Murray"
+    },
+    {
+     "page": 2,
+     "text": "Mr Murray"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Chiara dell'Acqua",
+   "written": [
+    "Chiara dell'Acqua"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Chiara dell'Acqua"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Hamish Ellis",
+   "written": [
+    "Hamish Ellis"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Hamish Ellis"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "14/3 Wattle Grove, Brunswick East VIC 3057",
+   "town": [
+    "Brunswick",
+    "Grove"
+   ],
+   "written": [
+    "14/3 Wattle Grove Brunswick East VIC 3057"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "14/3 Wattle Grove Brunswick East VIC 3057",
+     "lines": [
+      "14/3 Wattle Grove",
+      "Brunswick East VIC 3057"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "0491 570 156",
+   "written": [
+    "0491 570 156"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0491 570 156"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "0491 570 006",
+   "written": [
+    "0491 570 006"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "0491 570 006"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "0491 570 157",
+   "written": [
+    "0491 570 157"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "0491 570 157"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "nonie@example.org",
+   "written": [
+    "nonie@example.org"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "nonie@example.org"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "chiara.dellacqua@example.com",
+   "written": [
+    "chiara.dellacqua@example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "chiara.dellacqua@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "(03) 5550 0100",
+   "why": "The office number in the letterhead of both pages",
+   "written": [
+    "(03) 5550 0100"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "(03) 5550 0100"
+    },
+    {
+     "page": 2,
+     "text": "(03) 5550 0100"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Quillfeather Software Pty Ltd",
+   "count": 2
+  },
+  {
+   "kind": "company",
+   "detail": "Southern Cross Mutual",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 5
+  },
+  {
+   "kind": "amount",
+   "count": 2
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Murray River",
+   "why": "a river; Mr Murray is a person"
+  },
+  {
+   "text": "ABN 00 000 000 019",
+   "why": "the company's number in a public register"
+  },
+  {
+   "text": "Fair Work Act 2009",
+   "why": "a law"
+  },
+  {
+   "text": "Copyright Act 1968",
+   "why": "a law"
+  },
+  {
+   "text": "HR-LOE 03",
+   "why": "number of the form"
+  },
+  {
+   "text": "Melbourne",
+   "why": "a town alone"
+  },
+  {
+   "text": "July",
+   "why": "a month"
+  },
+  {
+   "text": "Quillfeather",
+   "why": "the company's short name"
+  },
+  {
+   "text": "Ellis Street",
+   "why": "the street of the office; Ellis is the family name of the person",
+   "as": "name"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "email",
+   "detail": "hello@example.com",
+   "why": "The office's public email in the letterhead. An email is always private by its kind, but this is nobody's.",
+   "written": [
+    "hello@example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "hello@example.com"
+    },
+    {
+     "page": 2,
+     "text": "hello@example.com"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "000-417",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "000-417",
+    "000417"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "000-417"
+    },
+    {
+     "page": 2,
+     "text": "000417"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Level 9, 200 Ellis Street, Melbourne VIC 3000",
+   "why": "The address of a company or an office.",
+   "written": [
+    "Level 9, 200 Ellis Street, Melbourne VIC 3000"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Level 9, 200 Ellis Street, Melbourne VIC 3000"
+    },
+    {
+     "page": 2,
+     "text": "Level 9, 200 Ellis Street, Melbourne VIC 3000"
+    }
+   ]
+  }
+ ]
+}

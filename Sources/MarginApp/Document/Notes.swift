@@ -118,7 +118,7 @@ extension DocumentModel {
   }
 
   func heldFacts(on page: Page) -> [NoteFact] {
-    page.covered.map { mark, blackout, words in
+    (wordsAside?.covered(on: page) ?? page.covered).map { mark, blackout, words in
       NoteFact(
         target: .held(mark), title: name(of: blackout, over: words, on: page) ?? "Part of the page",
         detail: Self.shown(words), beside: .area(blackout.area, page: page.id))
@@ -154,6 +154,12 @@ extension DocumentModel {
     // Only a form that is filled in is ready. Of a letter nobody knows that, nor of what wasn't read.
     guard count > 0 || knowsAllBlanks else {
       let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
+      if hasFoundDetails {
+        let known = blackedOut.flatMap { $0.areas == heldDetailCount ? $0 : nil }
+        return MarginHead(
+          title: Words.current.hiding.again,
+          detail: Words.current.hiding.doneMeans(known?.details, known?.places ?? heldDetailCount))
+      }
       return MarginHead(
         title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")
     }

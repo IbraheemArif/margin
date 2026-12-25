@@ -1,0 +1,216 @@
+{
+  "macOS 26.4" : {
+    "bank-statement" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "club-minutes" : {
+      "foundForNothing" : 2,
+      "missed" : 1,
+      "missedFirstNames" : 1
+    },
+    "credit-card-statement" : {
+      "foundForNothing" : 3,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "cv" : {
+      "foundForNothing" : 0,
+      "missed" : 1,
+      "missedFirstNames" : 0
+    },
+    "employment-letter" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "french-letter" : {
+      "foundForNothing" : 2,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "german-letter" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 1
+    },
+    "german-letter-scan" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 1
+    },
+    "insurance-claim" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "invoice" : {
+      "foundForNothing" : 0,
+      "missed" : 1,
+      "missedFirstNames" : 1
+    },
+    "lab-result" : {
+      "foundForNothing" : 2,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "lab-result-scan" : {
+      "foundForNothing" : 2,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "lease" : {
+      "foundForNothing" : 1,
+      "missed" : 1,
+      "missedFirstNames" : 0
+    },
+    "passport" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "payslip" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "power-of-attorney" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "school-report" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "t4" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "tenancy-reference" : {
+      "foundForNothing" : 0,
+      "missed" : 1,
+      "missedFirstNames" : 0
+    },
+    "utility-bill" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "w9" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "will" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    }
+  },
+  "macOS 26.6" : {
+    "bank-statement" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "club-minutes" : {
+      "foundForNothing" : 2,
+      "missed" : 1,
+      "missedFirstNames" : 1
+    },
+    "credit-card-statement" : {
+      "foundForNothing" : 3,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "cv" : {
+      "foundForNothing" : 0,
+      "missed" : 1,
+      "missedFirstNames" : 0
+    },
+    "employment-letter" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "french-letter" : {
+      "foundForNothing" : 2,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "german-letter" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 1
+    },
+    "insurance-claim" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "invoice" : {
+      "foundForNothing" : 0,
+      "missed" : 1,
+      "missedFirstNames" : 1
+    },
+    "lab-result" : {
+      "foundForNothing" : 2,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "lease" : {
+      "foundForNothing" : 1,
+      "missed" : 1,
+      "missedFirstNames" : 0
+    },
+    "passport" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "payslip" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "power-of-attorney" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "school-report" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "t4" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "tenancy-reference" : {
+      "foundForNothing" : 0,
+      "missed" : 1,
+      "missedFirstNames" : 0
+    },
+    "utility-bill" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "w9" : {
+      "foundForNothing" : 0,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    },
+    "will" : {
+      "foundForNothing" : 1,
+      "missed" : 0,
+      "missedFirstNames" : 0
+    }
+  }
+}

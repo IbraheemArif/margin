@@ -1,0 +1,176 @@
+{
+ "paper": "w9",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "987-65-4321",
+   "written": [
+    "987-65-4321"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "987-65-4321"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "60-22817",
+   "written": [
+    "60-22817"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "60-22817"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Abigail de la Cruz",
+   "written": [
+    "Abigail de la Cruz"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Abigail de la Cruz"
+    },
+    {
+     "page": 1,
+     "text": "Abigail de la Cruz"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "5012 Sable Palm Dr # 7, Port Alder, FL 33999-0147",
+   "town": [
+    "Alder"
+   ],
+   "written": [
+    "5012 Sable Palm Dr # 7",
+    "Port Alder, FL 33999-0147"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "5012 Sable Palm Dr # 7"
+    },
+    {
+     "page": 1,
+     "text": "Port Alder, FL 33999-0147"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Halvorsen Homes Inc.",
+   "written": [
+    "Halvorsen Homes Inc."
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Halvorsen Homes Inc."
+    }
+   ]
+  },
+  {
+   "kind": "date",
+   "count": 1
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Archer MSA",
+   "why": "a kind of savings account"
+  },
+  {
+   "text": "Form 1099-NEC",
+   "why": "number of a form"
+  },
+  {
+   "text": "Form 1099-INT",
+   "why": "number of a form"
+  },
+  {
+   "text": "Form 1099-K",
+   "why": "number of a form"
+  },
+  {
+   "text": "Form 5498-SA",
+   "why": "number of a form"
+  },
+  {
+   "text": "10231X",
+   "why": "catalogue number"
+  },
+  {
+   "text": "1.1441-1(b)(2)(iv)",
+   "why": "a rule"
+  },
+  {
+   "text": "Notice 2024-12",
+   "why": "a notice, looks like a date"
+  },
+  {
+   "text": "Form 8233",
+   "why": "number of a form"
+  },
+  {
+   "text": "Pub. 515",
+   "why": "number of a leaflet"
+  },
+  {
+   "text": "Trust/estate",
+   "why": "a word on the form"
+  },
+  {
+   "text": "Form W-8",
+   "why": "number of a form"
+  },
+  {
+   "text": "Rev. 3-2024",
+   "why": "when the form was changed"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "company",
+   "detail": "Cruz Tile & Stone",
+   "why": "A sole proprietor's business has the family name in it. As a company it is off, but it points straight to the person.",
+   "written": [
+    "Cruz Tile & Stone"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Cruz Tile & Stone"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "770 Causeway Blvd, Port Alder, FL 33999",
+   "why": "The address of the company that asks. Off like the company, or on like every address.",
+   "written": [
+    "770 Causeway Blvd Port Alder, FL 33999"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "770 Causeway Blvd Port Alder, FL 33999",
+     "lines": [
+      "770 Causeway Blvd",
+      "Port Alder, FL 33999"
+     ]
+    }
+   ]
+  }
+ ]
+}

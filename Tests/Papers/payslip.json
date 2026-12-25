@@ -1,0 +1,225 @@
+{
+ "paper": "payslip",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "QQ 12 34 56 C",
+   "written": [
+    "QQ 12 34 56 C"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "QQ 12 34 56 C"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "0073",
+   "written": [
+    "0073"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0073"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr Chukwuemeka E Obi",
+   "written": [
+    "Mr C. Obi",
+    "C E OBI",
+    "Mr Chukwuemeka E Obi"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mr C. Obi"
+    },
+    {
+     "page": 1,
+     "text": "C E OBI"
+    },
+    {
+     "page": 1,
+     "text": "Mr Chukwuemeka E Obi"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Faye Winter",
+   "written": [
+    "Faye Winter"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Faye Winter"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Flat 2, The Net Loft, 19 Tamar Steps, Saltash, PL12 9ZZ",
+   "town": [
+    "Saltash"
+   ],
+   "written": [
+    "Flat 2, The Net Loft 19 Tamar Steps Saltash PL12 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Flat 2, The Net Loft 19 Tamar Steps Saltash PL12 9ZZ",
+     "lines": [
+      "Flat 2, The Net Loft",
+      "19 Tamar Steps",
+      "Saltash",
+      "PL12 9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 238",
+   "written": [
+    "01632 960 238"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "01632 960 238"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Penhallow Joinery Ltd",
+   "written": [
+    "Penhallow Joinery Ltd"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Penhallow Joinery Ltd"
+    }
+   ]
+  },
+  {
+   "kind": "date",
+   "count": 4
+  },
+  {
+   "kind": "amount",
+   "count": 21
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "1257L M1",
+   "why": "a tax code, the same for millions"
+  },
+  {
+   "text": "winter party",
+   "why": "a season; Faye Winter is a person"
+  },
+  {
+   "text": "P60",
+   "why": "number of a form"
+  },
+  {
+   "text": "PX 11.4",
+   "why": "version of a program"
+  },
+  {
+   "text": "Obituary",
+   "why": "begins like the family name Obi"
+  },
+  {
+   "text": "162.50",
+   "why": "hours, not money"
+  },
+  {
+   "text": "6.00",
+   "why": "hours"
+  },
+  {
+   "text": "7.50",
+   "why": "hours"
+  },
+  {
+   "text": "9.5 days",
+   "why": "days"
+  },
+  {
+   "text": "May",
+   "why": "a month"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "tax",
+   "detail": "123/PJ45678",
+   "why": "The employer's tax reference. The same for all who work there, but people are told to keep it to themselves.",
+   "written": [
+    "123/PJ45678"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "123/PJ45678"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "****6819",
+   "why": "The payslip itself has hidden the rest.",
+   "written": [
+    "****6819"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "****6819"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "601613",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "601613"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "601613"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Unit 4, Saltash Quay",
+   "why": "The address of a company or an office.",
+   "written": [
+    "Unit 4, Saltash Quay"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Unit 4, Saltash Quay"
+    }
+   ]
+  }
+ ]
+}

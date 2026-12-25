@@ -1,0 +1,442 @@
+{
+ "paper": "school-report",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "A123456789012",
+   "written": [
+    "A123456789012"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "A123456789012"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "9.9.2016",
+   "written": [
+    "9.9.2016"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "9.9.2016"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Anaïs Okonkwo-Bell",
+   "written": [
+    "OKONKWO-BELL Anaïs",
+    "Anaïs",
+    "Anaïs Okonkwo-Bell",
+    "Anais"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "OKONKWO-BELL Anaïs"
+    },
+    {
+     "page": 1,
+     "text": "Anaïs",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "Anaïs",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "Anaïs",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "Anaïs Okonkwo-Bell"
+    },
+    {
+     "page": 2,
+     "text": "Anais",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Anaïs Okonkwo-Bell"
+    },
+    {
+     "page": 2,
+     "text": "Anaïs Okonkwo-Bell"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Tobias Day",
+   "written": [
+    "Mr Day",
+    "Mr. T. Day",
+    "Tobias Day"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mr Day"
+    },
+    {
+     "page": 1,
+     "text": "Mr. T. Day"
+    },
+    {
+     "page": 1,
+     "text": "Tobias Day"
+    },
+    {
+     "page": 2,
+     "text": "Mr Day"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Miss Summer",
+   "written": [
+    "Miss Summer"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Miss Summer"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mme Lefèvre",
+   "written": [
+    "Mme Lefèvre"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mme Lefèvre"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr Abeo Little",
+   "written": [
+    "Mr Abeo Little"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mr Abeo Little",
+     "lines": [
+      "Mr",
+      "Abeo Little"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Yui",
+   "written": [
+    "Yui"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Yui",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Samir P.",
+   "written": [
+    "Samir P."
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Samir P."
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mrs Winifred Achebe",
+   "written": [
+    "Mrs Winifred Achebe"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Mrs Winifred Achebe"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Dr Chidi Okonkwo",
+   "written": [
+    "Dr Chidi Okonkwo",
+    "Dr Okonkwo / Ms Bell"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Dr Chidi Okonkwo"
+    },
+    {
+     "page": 2,
+     "text": "Dr Okonkwo / Ms Bell",
+     "sharedWith": [
+      "Josephine Bell"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Josephine Bell",
+   "written": [
+    "Josephine Bell",
+    "Dr Okonkwo / Ms Bell"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Josephine Bell"
+    },
+    {
+     "page": 2,
+     "text": "Dr Okonkwo / Ms Bell",
+     "sharedWith": [
+      "Dr Chidi Okonkwo"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Dr Singh",
+   "written": [
+    "Dr Singh"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Dr Singh"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Flat 11, Tanner's Yard, 6 Brook Street, Whitcombe WC9 9ZZ",
+   "town": [
+    "Whitcombe",
+    "Street"
+   ],
+   "written": [
+    "Flat 11, Tanner's Yard, 6 Brook Street, Whitcombe WC9 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Flat 11, Tanner's Yard, 6 Brook Street, Whitcombe WC9 9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 684",
+   "written": [
+    "07700 900 684"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 684"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 271",
+   "written": [
+    "07700 900 271"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 271"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "jo.bell@example.com",
+   "written": [
+    "jo.bell@example.com"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "jo.bell@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "020 7946 0321",
+   "why": "The school's public number in the letterhead of both pages",
+   "written": [
+    "020 7946 0321"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "020 7946 0321"
+    },
+    {
+     "page": 2,
+     "text": "020 7946 0321"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Edith Marlow Primary School",
+   "count": 2
+  },
+  {
+   "kind": "date",
+   "count": 5
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Julius Caesar",
+   "why": "a person of history"
+  },
+  {
+   "text": "Amazing Grace",
+   "why": "a song"
+  },
+  {
+   "text": "World Book Day",
+   "why": "a day; Mr Day is a person"
+  },
+  {
+   "text": "sports day",
+   "why": "the same"
+  },
+  {
+   "text": "Sports day",
+   "why": "the same"
+  },
+  {
+   "text": "First day of term",
+   "why": "the same"
+  },
+  {
+   "text": "bell circuit",
+   "why": "a thing; Bell is a family name here"
+  },
+  {
+   "text": "The bell rings",
+   "why": "the same"
+  },
+  {
+   "text": "summer term",
+   "why": "a season; Miss Summer is a person"
+  },
+  {
+   "text": "good summer",
+   "why": "the same"
+  },
+  {
+   "text": "Drake",
+   "why": "a house of the school"
+  },
+  {
+   "text": "Days at school",
+   "why": "a word"
+  },
+  {
+   "text": "Brook Street Surgery",
+   "why": "a surgery in the street where the child lives"
+  },
+  {
+   "text": "PR/4",
+   "why": "number of the form"
+  },
+  {
+   "text": "a little shy",
+   "why": "a word; Mr Little is a person"
+  },
+  {
+   "text": "8:50",
+   "why": "a time"
+  },
+  {
+   "text": "May walk home",
+   "why": "a verb"
+  },
+  {
+   "text": "£2.60 a day",
+   "why": "a word"
+  },
+  {
+   "text": "Bell Lane",
+   "why": "the school's street; Bell is a family name here",
+   "as": "name"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "phone",
+   "detail": "020 7946 0650",
+   "why": "A surgery's number is public, but it says which doctor the child goes to.",
+   "written": [
+    "020 7946 0650"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "020 7946 0650"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Bell Lane, Whitcombe",
+   "why": "The address of a company or an office.",
+   "written": [
+    "Bell Lane, Whitcombe"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Bell Lane, Whitcombe"
+    },
+    {
+     "page": 2,
+     "text": "Bell Lane, Whitcombe"
+    }
+   ]
+  }
+ ]
+}

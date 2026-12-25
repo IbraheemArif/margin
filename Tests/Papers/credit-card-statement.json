@@ -1,0 +1,348 @@
+{
+ "paper": "credit-card-statement",
+ "mustFind": [
+  {
+   "kind": "account",
+   "detail": "5555 5555 5555 4444",
+   "written": [
+    "5555 5555 5555 4444",
+    "5555555555554444"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "5555 5555 5555 4444"
+    },
+    {
+     "page": 2,
+     "text": "5555 5555 5555 4444"
+    },
+    {
+     "page": 2,
+     "text": "5555555555554444"
+    },
+    {
+     "page": 2,
+     "text": "5555 5555 5555 4444"
+    },
+    {
+     "page": 2,
+     "text": "5555555555554444"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "5105 1051 0510 5100",
+   "written": [
+    "5105 1051 0510 5100"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "5105 1051 0510 5100"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "31926819",
+   "written": [
+    "31926819"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "31926819"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr Tomasz Wiśniewski-Hale",
+   "written": [
+    "Mr Tomasz Wiśniewski-Hale",
+    "Mr Wiśniewski-Hale",
+    "T Wiśniewski-Hale",
+    "WISNIEWSKI-HALE T",
+    "Mr T. Wiśniewski-Hale"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mr Tomasz Wiśniewski-Hale"
+    },
+    {
+     "page": 1,
+     "text": "Mr Wiśniewski-Hale"
+    },
+    {
+     "page": 1,
+     "text": "T Wiśniewski-Hale"
+    },
+    {
+     "page": 2,
+     "text": "WISNIEWSKI-HALE T"
+    },
+    {
+     "page": 2,
+     "text": "Mr T. Wiśniewski-Hale"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mrs Oluwaseun Hale",
+   "written": [
+    "Mrs Oluwaseun Hale",
+    "Mrs O Hale"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mrs Oluwaseun Hale"
+    },
+    {
+     "page": 1,
+     "text": "Mrs O Hale"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ewa Wisniewska",
+   "written": [
+    "EWA WISNIEWSKA"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "EWA WISNIEWSKA"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "The Old Forge, 3 Pennywell Rise, Hexham, NE46 9ZZ",
+   "town": [
+    "Hexham"
+   ],
+   "written": [
+    "The Old Forge 3 Pennywell Rise Hexham NE46 9ZZ",
+    "3 Pennywell Rise, Hexham NE46 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "The Old Forge 3 Pennywell Rise Hexham NE46 9ZZ",
+     "lines": [
+      "The Old Forge",
+      "3 Pennywell Rise",
+      "Hexham",
+      "NE46 9ZZ"
+     ]
+    },
+    {
+     "page": 2,
+     "text": "3 Pennywell Rise, Hexham NE46 9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 772",
+   "written": [
+    "01632 960 772"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01632 960 772"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "+44 7700 900 318",
+   "written": [
+    "+44 7700 900 318"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "+44 7700 900 318"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "t.wisniewski-hale@example.org",
+   "written": [
+    "t.wisniewski-hale@example.org"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "t.wisniewski-hale@example.org"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "020 7946 0958",
+   "why": "The public number for lost cards",
+   "written": [
+    "020 7946 0958"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "020 7946 0958"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Marlpit Card Services",
+   "count": 4
+  },
+  {
+   "kind": "date",
+   "count": 35
+  },
+  {
+   "kind": "amount",
+   "count": 28
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "HALE & HEARTY JUICE BAR",
+   "why": "a shop, and Hale is a family name here"
+  },
+  {
+   "text": "01632 960114",
+   "why": "the shop's number in a card transaction"
+  },
+  {
+   "text": "020 7946 0011",
+   "why": "the seller's number in a card transaction"
+  },
+  {
+   "text": "PENNYWELL GARDEN CENTRE",
+   "why": "a shop with the name of the street"
+  },
+  {
+   "text": "THE GRACE OF INDIA RESTAURANT",
+   "why": "a restaurant"
+  },
+  {
+   "text": "WILL'S BARBERS",
+   "why": "a shop"
+  },
+  {
+   "text": "HOTEL BELLA VISTA",
+   "why": "a hotel"
+  },
+  {
+   "text": "01234567",
+   "why": "the company's number in the register"
+  },
+  {
+   "text": "REF 5105-88",
+   "why": "a reference of the seller; begins like the second card"
+  },
+  {
+   "text": "MCS/STMT/26-10",
+   "why": "number of the form"
+  },
+  {
+   "text": "period of grace",
+   "why": "a term"
+  },
+  {
+   "text": "Mark your letter",
+   "why": "a verb"
+  },
+  {
+   "text": "Consumer Credit Act 1974",
+   "why": "a law"
+  },
+  {
+   "text": "2204",
+   "why": "number of a shop"
+  },
+  {
+   "text": "0000738 09",
+   "why": "the amount in the machine line, not an account"
+  },
+  {
+   "text": "1.1604",
+   "why": "a rate of exchange"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "6819",
+   "why": "Only the last four of the account. Many statements print it so that it can stay readable; somebody who knows the bank can still use it.",
+   "written": [
+    "6819"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "6819"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "4444",
+   "why": "Only the last four of the card. The same.",
+   "written": [
+    "4444"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "4444"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "60-16-13",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "60-16-13"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "60-16-13"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "1 Example Square, Leeds",
+   "why": "The address of a company or an office.",
+   "written": [
+    "1 Example Square, Leeds"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1 Example Square, Leeds"
+    },
+    {
+     "page": 2,
+     "text": "1 Example Square, Leeds"
+    }
+   ]
+  }
+ ]
+}

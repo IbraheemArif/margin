@@ -14,7 +14,7 @@ The margin, its head, the toolbar and the menus ask all the time what waits in t
 - Something new that `facts(of:)` looks at has to tell in the same way, and gets a case in `findSomething` in `KnowingTests`, which changes every one of these sources in a random order.
 - Views read `KnownPages.signs`, such as whether anything waits at all. They are made again when the answer changes, and not with every number.
 
-A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. It was asked for, so nothing that is pressed next calls it off, not even closing the list it came from: Undo takes it back.
+A step about thousands of places goes through `change(many:)`: blacking out everything that was found, and undoing that. It is worked out aside on a copy of the packet and put in its place all at once, so half of it is never seen, kept or sent. The words under the black, which the notes in the margin say, come with it (`WordsAside`), and are only used for a page that is still the same. It was asked for, so nothing that is pressed next calls it off, not even closing the list it came from: Undo takes it back.
 
 Whatever somebody does next comes after it. That is true in one place: `DocumentWindow` finishes the step (`finishLargeStep`) before it hands on any key or press, before any command key, and before the Mac hears whether something in a menu can be done. So no command has to think of it, and each finds the document as it will be. What only looks, such as scrolling, zooming and moving the pointer, waits for nothing, and the button for Undo only asks (`canStep`). Something that comes another way, such as a drop, a file that was read, or VoiceOver, is held by these:
 
@@ -76,7 +76,16 @@ Keys with Command go to the window before the menu bar. `DocumentWindow` keeps t
 
 A blank is measured on the page as it is seen and has an identity that stays the same each time the page is read, because answers remember it. Blanks a person added are kept the way the file measures, so they turn with the page. They grow with what is written in them, up to the next word.
 
-`PrivateKinds` finds what people often have to black out. It reads line by line and column by column, so that two names under each other don't become one, and it learns from the whole document: whoever is named once is found everywhere. `TaxNumbers` knows social security, social insurance and tax numbers: by their form if that can't be anything else, and otherwise by the words before them or by the label beside, over or under their boxes, where each digit may have a box of its own. `Hiding` is what was found while somebody looks at it, and nothing is on the pages before they agree.
+`PrivateFinder`, in `Sources/MarginApp/FindPrivate`, finds what people often have to black out. What is seen on a page and what follows from it are kept apart:
+
+1. **The page as it is laid out.** `PageText` puts its words into cells and lines, so that two names under each other don't become one, and digits that each have a box become one number. `LabelsOnPage` says what a label asks for: beside it, under it, in its column, or over the line to sign on.
+2. **What is seen, and why.** `PageReasons` collects sightings: a number, a person, an address, each with its reasons. A reason has a source, such as a title, a label, a form or a list of words, and a weight of 1, 2, 4 or 8. Some speak against it. Every page is looked at by itself, several at once.
+3. **What it means for the document.** `Judgement` never looks at a page. It puts together what is the same number or the same person, counts each source once, and takes what reaches 4. A reason against it only counts where it was seen: *Miller Street* takes nobody away who signs as *Anna Miller* on the next page.
+4. **Everywhere it stands.** `EverywhereSearch` looks for each detail on every page with `SoughtDetails`, which is how blacked out words are looked for as well, and `PlaceOnPage` says which areas have to be covered.
+
+So a `PrivateDetail` is one number or one person in the whole document, with every place and with the reasons that it was found for. [0015](../decisions/0015-find-private-goes-by-reasons.md) says why.
+
+`PrivateFindings` puts the details in the order of the list and their places in that of the pages, once and away from the main thread, because a long document can have a hundred thousand. `PrivateChoice` is what of it will be black: each detail takes its places or leaves them. `Hiding` is both while somebody looks at it, with the place that was gone to, and nothing is on the pages before they agree. In the margin `PrivateList` has the head and the foot, and `PrivateLinesView` draws the lines: one view for all of them, because a view for each was too slow.
 
 ## Showing a document
 

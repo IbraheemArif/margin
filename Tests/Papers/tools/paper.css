@@ -1,0 +1,15 @@
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#fff;color:#1b1b1b;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{font:9.5pt/1.42 "Helvetica Neue",Helvetica,Arial,sans-serif}
+.page{width:8.5in;height:10.99in;padding:.6in .7in .55in;position:relative;overflow:hidden;break-after:page;display:flex;flex-direction:column}
+.a4 .page{width:210mm;height:296.8mm}
+.page:last-of-type{break-after:auto}
+.page>.foot{margin-top:auto;padding-top:8pt}
+.page>*{flex:none}
+u{text-decoration:none}
+p{margin:0 0 7pt}h1,h2,h3{margin:0;line-height:1.2}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;vertical-align:top;padding:2.6pt 5pt;font-variant-numeric:tabular-nums}
+th{font-weight:600}.r{text-align:right!important}
+.row{display:flex;justify-content:space-between;gap:20pt}.row>*{flex:1}
+.small{font-size:7.4pt;line-height:1.4;color:#444}.sig{font-family:"Snell Roundhand",cursive;font-size:19pt;line-height:1.1}
+pre{margin:0}

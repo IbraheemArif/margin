@@ -1,0 +1,583 @@
+{
+ "paper": "tenancy-reference",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "999 004 417",
+   "written": [
+    "999 004 417"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "999 004 417"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "ZZ X417 0093",
+   "written": [
+    "ZZ X417 0093"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "ZZ X417 0093"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "3192 6819",
+   "written": [
+    "3192 6819"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "3192 6819",
+     "lines": [
+      "3192",
+      "6819"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "71004 982",
+   "written": [
+    "71004 982"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "71004 982",
+     "lines": [
+      "71004",
+      "982"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "SB/20417",
+   "written": [
+    "SB/20417"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "SB/20417"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "17 Jan 1990",
+   "written": [
+    "17 Jan 1990"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "17 Jan 1990"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "02.08.1988",
+   "written": [
+    "02.08.1988"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "02.08.1988"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Marguerite Abernathy-Winterbourne",
+   "written": [
+    "Marguerite Abernathy-Winterbourne",
+    "Ms Abernathy-Winterbourne",
+    "M. Abernathy",
+    "Winterbourne M Abernathy",
+    "Ms Winterbourne",
+    "Abernathy-Winterbourne, Marguerite",
+    "Marguerite"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Marguerite Abernathy-Winterbourne",
+     "lines": [
+      "Marguerite Abernathy-",
+      "Winterbourne"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "Ms Abernathy-Winterbourne",
+     "lines": [
+      "Ms Abernathy-",
+      "Winterbourne"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "M. Abernathy"
+    },
+    {
+     "page": 1,
+     "text": "Winterbourne M Abernathy",
+     "lines": [
+      "Winterbourne M",
+      "Abernathy"
+     ]
+    },
+    {
+     "page": 2,
+     "text": "Ms Winterbourne"
+    },
+    {
+     "page": 2,
+     "text": "Abernathy-Winterbourne, Marguerite",
+     "lines": [
+      "Abernathy-Winterbourne,",
+      "Marguerite"
+     ]
+    },
+    {
+     "page": 2,
+     "text": "Marguerite",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Kofi Mensah",
+   "written": [
+    "Kofi Mensah",
+    "Mr Mensah",
+    "Mensah K",
+    "Mensah, Kofi",
+    "Kofi"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Kofi Mensah",
+     "lines": [
+      "Kofi",
+      "Mensah"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "Mr Mensah",
+     "lines": [
+      "Mr",
+      "Mensah"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "Mensah K"
+    },
+    {
+     "page": 2,
+     "text": "Mensah, Kofi"
+    },
+    {
+     "page": 2,
+     "text": "Kofi",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Theodora Papadimitriou",
+   "written": [
+    "Theodora Papadimitriou"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Theodora Papadimitriou",
+     "lines": [
+      "Theodora",
+      "Papadimitriou"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Wesley Church",
+   "written": [
+    "Wesley Church"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Wesley Church",
+     "lines": [
+      "Wesley",
+      "Church"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Shinobu Tanaka-O'Neill",
+   "written": [
+    "Shinobu Tanaka-O'Neill",
+    "Ms Tanaka-O'Neill"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Shinobu Tanaka-O'Neill"
+    },
+    {
+     "page": 2,
+     "text": "Ms Tanaka-O'Neill"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Alban Winterbourne",
+   "written": [
+    "Alban Winterbourne"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Alban Winterbourne"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ivana Horvat",
+   "written": [
+    "Ivana Horvat"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Ivana Horvat"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Apartment 34, Tannery Wharf, Bristol BS1 9ZZ",
+   "town": [
+    "Bristol",
+    "Apartment"
+   ],
+   "written": [
+    "Apartment 34, Tannery Wharf, Bristol BS1 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Apartment 34, Tannery Wharf, Bristol BS1 9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "22 Upper Quay Street, Exeter EX4 9ZZ",
+   "town": [
+    "Exeter",
+    "Street"
+   ],
+   "written": [
+    "22 Upper Quay Street, Exeter EX4 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "22 Upper Quay Street, Exeter EX4 9ZZ",
+     "lines": [
+      "22 Upper Quay",
+      "Street, Exeter EX4",
+      "9ZZ"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "22 Upper Quay Street, Exeter EX4 9ZZ",
+     "lines": [
+      "22 Upper Quay",
+      "Street, Exeter EX4",
+      "9ZZ"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "22 Upper Quay Street, Exeter EX4 9ZZ",
+     "lines": [
+      "22 Upper Quay Street,",
+      "Exeter EX4 9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Flat 5, 118 Magdalen Rise, Falmouth TR11 9ZZ",
+   "written": [
+    "Flat 5, 118 Magdalen Rise, Falmouth TR11 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Flat 5, 118 Magdalen Rise, Falmouth TR11 9ZZ",
+     "lines": [
+      "Flat 5, 118 Magdalen",
+      "Rise, Falmouth TR11",
+      "9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "7 Priory Court, Truro",
+   "town": [
+    "Court"
+   ],
+   "written": [
+    "7 Priory Court, Truro"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "7 Priory Court, Truro"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Glebe House, Church Lane, Crediton",
+   "town": [
+    "House",
+    "Church"
+   ],
+   "written": [
+    "Glebe House, Church Lane, Crediton"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Glebe House, Church Lane, Crediton"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 733",
+   "written": [
+    "07700 900 733"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07700 900 733",
+     "lines": [
+      "07700 900",
+      "733"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 815",
+   "written": [
+    "07700 900 815"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07700 900 815",
+     "lines": [
+      "07700 900",
+      "815"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 390",
+   "written": [
+    "01632 960 390"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "01632 960 390",
+     "lines": [
+      "01632",
+      "960 390"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 288",
+   "written": [
+    "07700 900 288"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 288"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "m.abernathy@example.com",
+   "written": [
+    "m.abernathy @example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "m.abernathy @example.com",
+     "lines": [
+      "m.abernathy",
+      "@example.com"
+     ]
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "020 7946 0888",
+   "why": "The firm's public number, at the head of every page",
+   "written": [
+    "020 7946 0888"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "020 7946 0888"
+    },
+    {
+     "page": 2,
+     "text": "020 7946 0888"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Three Rivers Referencing",
+   "count": 2
+  },
+  {
+   "kind": "company",
+   "detail": "Oakhanger Lettings",
+   "count": 1
+  },
+  {
+   "kind": "company",
+   "detail": "Penryn Homes Ltd",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 10
+  },
+  {
+   "kind": "amount",
+   "count": 8
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "St Brannock's Church",
+   "why": "a church; Wesley Church is a person"
+  },
+  {
+   "text": "St Brannock's Hospital",
+   "why": "a hospital"
+  },
+  {
+   "text": "612 of 999",
+   "why": "a score"
+  },
+  {
+   "text": "TR-6",
+   "why": "number of the form"
+  },
+  {
+   "text": "winter months",
+   "why": "a season; Winterbourne is a family name"
+  },
+  {
+   "text": "Consumer Rights Act 2015",
+   "why": "a law"
+  },
+  {
+   "text": "May we call",
+   "why": "a verb"
+  },
+  {
+   "text": "court judgment",
+   "why": "a word"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "9ZZ00417",
+   "why": "The number of a court case. It is public, and it says something bad about him.",
+   "written": [
+    "9ZZ00417"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "9ZZ00417"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "60-16-13",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "60-16-13"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "60-16-13"
+    },
+    {
+     "page": 1,
+     "text": "60-16-13"
+    }
+   ]
+  }
+ ]
+}

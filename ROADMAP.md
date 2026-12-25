@@ -8,12 +8,11 @@ margin. stays fast and light, also with a document of thousands of pages. Every 
 
 ## First: keep the promises there are
 
-- **0.9.2** repairs the cases in which words that are blacked out on one page weren't pointed out on another. Nothing new goes before it.
-- **Checks that can be trusted:** the tests of the window run with and without movement, and a failed one says in a line what broke.
+A case in which something private gets out or work is lost is repaired before anything new is built. What the app still can't find for you stands in [SECURITY.md](SECURITY.md#what-isnt), and what is still slow in [PERFORMANCE.md](docs/PERFORMANCE.md#still-slow-or-limited).
 
 ## Then: small versions, in the order in which people need them
 
-Each brings a few things that belong together, and is tried by people before the next one begins.
+Each brings a few things that belong together, and is used for a real job before the next one begins.
 
 1. **What they ask for:** a picture on a page, both sides of an ID card at real size, a copy that is small enough to send, initials on every page, and going through a form with each blank close up.
 2. **From paper:** your iPhone as the camera and the pen, sideways and empty pages found, a photo that looks scanned, a book scan in two, photos in the right order, every page the same size, pasting onto a page and starting from the clipboard.

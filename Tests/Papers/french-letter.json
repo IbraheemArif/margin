@@ -1,0 +1,436 @@
+{
+ "paper": "french-letter",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "1 88 07 99 999 999 35",
+   "written": [
+    "1 88 07 99 999 999 35",
+    "188079999999935"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1 88 07 99 999 999 35"
+    },
+    {
+     "page": 2,
+     "text": "188079999999935"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "0417 882 K",
+   "written": [
+    "0417 882 K"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0417 882 K"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "LOG-2026-04417",
+   "written": [
+    "LOG-2026-04417",
+    "LOG 2026 04417"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "LOG-2026-04417"
+    },
+    {
+     "page": 2,
+     "text": "LOG 2026 04417"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "FR14 2004 1010 0505 0001 3M02 606",
+   "written": [
+    "FR14 2004 1010 0505 0001 3M02 606"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "FR14 2004 1010 0505 0001 3M02 606"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "4 juillet 1988",
+   "written": [
+    "4 juillet 1988"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "4 juillet 1988"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "19/02/1990",
+   "written": [
+    "19/02/1990"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "19/02/1990"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Étienne Marie de la Rochette",
+   "written": [
+    "Monsieur Étienne de la Rochette",
+    "Monsieur de la Rochette",
+    "DE LA ROCHETTE Étienne, Marie",
+    "M. E. DE LA ROCHETTE",
+    "Étienne"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Monsieur Étienne de la Rochette"
+    },
+    {
+     "page": 1,
+     "text": "Monsieur de la Rochette"
+    },
+    {
+     "page": 1,
+     "text": "DE LA ROCHETTE Étienne, Marie"
+    },
+    {
+     "page": 2,
+     "text": "M. E. DE LA ROCHETTE"
+    },
+    {
+     "page": 2,
+     "text": "Étienne",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mme Blanche Petit",
+   "written": [
+    "Mme Blanche Petit",
+    "Mme Petit",
+    "B. Petit"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mme Blanche Petit"
+    },
+    {
+     "page": 2,
+     "text": "Mme Petit"
+    },
+    {
+     "page": 2,
+     "text": "B. Petit"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Camille N'Guyen-Leroy",
+   "written": [
+    "Mme Camille N'Guyen-Leroy",
+    "Mme N'Guyen-Leroy",
+    "Leroy"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mme Camille N'Guyen-Leroy"
+    },
+    {
+     "page": 2,
+     "text": "Mme N'Guyen-Leroy"
+    },
+    {
+     "page": 2,
+     "text": "Leroy"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Loïc",
+   "written": [
+    "Loïc"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Loïc",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "M. Bakary Diarra",
+   "written": [
+    "M. Bakary Diarra"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "M. Bakary Diarra"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Aïssatou Bâ",
+   "written": [
+    "Aïssatou Bâ"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Aïssatou Bâ"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "4 bis, rue des Petits-Champs, Bâtiment C, 3e étage, 49999 Saint-Aubry-sur-Loire",
+   "town": [
+    "Saint",
+    "Aubry",
+    "Loire"
+   ],
+   "written": [
+    "4 bis, rue des Petits-Champs Bâtiment C, 3e étage 49999 Saint-Aubry-sur-Loire"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "4 bis, rue des Petits-Champs Bâtiment C, 3e étage 49999 Saint-Aubry-sur-Loire",
+     "lines": [
+      "4 bis, rue des Petits-Champs",
+      "Bâtiment C, 3e étage",
+      "49999 Saint-Aubry-sur-Loire"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Résidence Les Lilas, 9, allée Blanche, 44999 Rezay",
+   "written": [
+    "Résidence Les Lilas, 9, allée Blanche, 44999 Rezay"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Résidence Les Lilas, 9, allée Blanche, 44999 Rezay",
+     "lines": [
+      "Résidence Les",
+      "Lilas, 9, allée Blanche, 44999 Rezay"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "31, quai de l'Écluse",
+   "written": [
+    "31, quai de l'Écluse"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "31, quai de l'Écluse"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "06 39 98 12 07",
+   "written": [
+    "06 39 98 12 07"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "06 39 98 12 07"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01 99 00 86 23",
+   "written": [
+    "01 99 00 86 23"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01 99 00 86 23"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "etienne.dlr@example.com",
+   "written": [
+    "etienne.dlr@example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "etienne.dlr@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "01 99 00 41 70",
+   "why": "The public number of the office, at the head of every page",
+   "written": [
+    "01 99 00 41 70"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "01 99 00 41 70"
+    },
+    {
+     "page": 2,
+     "text": "01 99 00 41 70"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Office municipal du logement",
+   "count": 2
+  },
+  {
+   "kind": "date",
+   "count": 4
+  },
+  {
+   "kind": "amount",
+   "count": 3
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "loi n° 89-462 du 6 juillet 1989",
+   "why": "a law with a date, near the birthday of 4 July"
+  },
+  {
+   "text": "article L. 441-1",
+   "why": "a law"
+  },
+  {
+   "text": "(UE) 2016/679",
+   "why": "a law"
+  },
+  {
+   "text": "petite maison",
+   "why": "words; Mme Petit is a person"
+  },
+  {
+   "text": "petit appartement",
+   "why": "the same"
+  },
+  {
+   "text": "OML 2041-B",
+   "why": "number of the form"
+  },
+  {
+   "text": "39 39",
+   "why": "a public number"
+  },
+  {
+   "text": "Dakar",
+   "why": "a town alone"
+  },
+  {
+   "text": "Saint-Aubry-sur-Loire, le",
+   "why": "a town alone"
+  },
+  {
+   "text": "9 h à 16 h 30",
+   "why": "times"
+  },
+  {
+   "text": "poste 312",
+   "why": "an extension"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "email",
+   "detail": "logement@example.org",
+   "why": "The public email of the office, at the head of every page.",
+   "written": [
+    "logement@example.org"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "logement@example.org"
+    },
+    {
+     "page": 2,
+     "text": "logement@example.org"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "EXMPFRPPXXX",
+   "why": "The code of a bank, the same for all its customers. Beside an IBAN most people would take both.",
+   "written": [
+    "EXMPFRPPXXX"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "EXMPFRPPXXX"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "12, place de la Mairie, Saint-Aubry-sur-Loire",
+   "why": "The address of a company or an office.",
+   "written": [
+    "12, place de la Mairie, Saint-Aubry-sur-Loire"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "12, place de la Mairie, Saint-Aubry-sur-Loire"
+    },
+    {
+     "page": 2,
+     "text": "12, place de la Mairie, Saint-Aubry-sur-Loire"
+    }
+   ]
+  }
+ ]
+}

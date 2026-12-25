@@ -1,0 +1,344 @@
+{
+ "paper": "invoice",
+ "mustFind": [
+  {
+   "kind": "account",
+   "detail": "GB29 NWBK 6016 1331 9268 19",
+   "written": [
+    "GB29 NWBK 6016 1331 9268 19"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "GB29 NWBK 6016 1331 9268 19"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "3192 6819",
+   "written": [
+    "3192 6819"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "3192 6819"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Piotr K Zieliński",
+   "written": [
+    "Piotr Zieliński",
+    "Piotr",
+    "P K ZIELINSKI",
+    "P. Zieliński"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Piotr Zieliński"
+    },
+    {
+     "page": 1,
+     "text": "Piotr",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "P K ZIELINSKI"
+    },
+    {
+     "page": 1,
+     "text": "Piotr",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "P. Zieliński"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mrs Hélène Baptiste-Moore",
+   "written": [
+    "Mrs H. Baptiste-Moore",
+    "Hélène",
+    "Mrs Moore",
+    "Mrs Baptiste-Moore"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mrs H. Baptiste-Moore"
+    },
+    {
+     "page": 1,
+     "text": "Hélène",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "Mrs Moore"
+    },
+    {
+     "page": 1,
+     "text": "Mrs Baptiste-Moore"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Rhys Day",
+   "written": [
+    "Rhys Day",
+    "Rhys"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Rhys Day"
+    },
+    {
+     "page": 1,
+     "text": "Rhys",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Rose Cottage, Back Lane, Ludlow SY8 9ZZ",
+   "town": [
+    "Ludlow"
+   ],
+   "written": [
+    "Rose Cottage, Back Lane Ludlow SY8 9ZZ",
+    "Rose Cottage, Back Lane, Ludlow SY8 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Rose Cottage, Back Lane Ludlow SY8 9ZZ",
+     "lines": [
+      "Rose Cottage, Back Lane",
+      "Ludlow SY8 9ZZ"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "Rose Cottage, Back Lane, Ludlow SY8 9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Larkfield House, 2 Castle Bank, Ludlow, SY8 9ZY",
+   "town": [
+    "Ludlow",
+    "House"
+   ],
+   "written": [
+    "Larkfield House 2 Castle Bank Ludlow SY8 9ZY"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Larkfield House 2 Castle Bank Ludlow SY8 9ZY",
+     "lines": [
+      "Larkfield House",
+      "2 Castle Bank",
+      "Ludlow",
+      "SY8 9ZY"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 507",
+   "written": [
+    "01632 960 507"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "01632 960 507"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 552",
+   "written": [
+    "07700 900 552"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07700 900 552"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 139",
+   "written": [
+    "07700 900 139"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07700 900 139"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "piotr@example.org",
+   "written": [
+    "piotr@example.org"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "piotr@example.org"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Ludlow Glazing",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 4
+  },
+  {
+   "kind": "amount",
+   "count": 16
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "rosewood",
+   "why": "a wood"
+  },
+  {
+   "text": "rose cuttings",
+   "why": "a plant"
+  },
+  {
+   "text": "young elm",
+   "why": "a wood"
+  },
+  {
+   "text": "moor oak",
+   "why": "a wood; the client is called Baptiste-Moore"
+  },
+  {
+   "text": "Mark II",
+   "why": "a model"
+  },
+  {
+   "text": "A-101",
+   "why": "number of an item"
+  },
+  {
+   "text": "C-001",
+   "why": "number of an item"
+  },
+  {
+   "text": "2,400 x 1,900 x 320 mm",
+   "why": "a size, not money"
+  },
+  {
+   "text": "Sale of Goods Act 1979",
+   "why": "a law"
+  },
+  {
+   "text": "Second day",
+   "why": "a word; Rhys Day is a person"
+  },
+  {
+   "text": "one day",
+   "why": "a word"
+  },
+  {
+   "text": "any day",
+   "why": "a word"
+  },
+  {
+   "text": "three days",
+   "why": "a word"
+  },
+  {
+   "text": "city and guilds",
+   "why": "a school certificate"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "2026-117",
+   "why": "The number of the invoice leads to the person only in the joiner's own books.",
+   "written": [
+    "2026-117"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "2026-117"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "GB 999 9999 73",
+   "why": "The VAT number of one man alone. It is in a public register, but it is his.",
+   "written": [
+    "GB 999 9999 73"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "GB 999 9999 73"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "EXMPGB2LXXX",
+   "why": "The code of a bank, the same for all its customers. Beside an IBAN most people would take both.",
+   "written": [
+    "EXMPGB2LXXX"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "EXMPGB2LXXX"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "60-16-13",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "60-16-13"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "60-16-13"
+    }
+   ]
+  }
+ ]
+}

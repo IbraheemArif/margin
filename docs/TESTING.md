@@ -44,7 +44,7 @@ Two groups only run when they are asked for: the stress tests, and those that us
 - **Take the lowest level that can show it.** If it can be said about a `Packet`, it needs no window.
 - **Call it what it proves,** as a sentence: *What was blacked out, cropped away and shown again is still black, and not in the copy*.
 - **Test the edges:** nothing, one, very many, cancelled halfway, twice in a row.
-- **Never use a real document,** or a real name, address or number.
+- **Never use a real document,** or a real name, address or number. Phone numbers come from a range that is kept for examples, and other numbers have a wrong check digit or are an example that an authority prints. `python3 Scripts/check_numbers.py` finds those that could be somebody's and says what to use instead. It knows the numbers of about twenty countries, and no names or streets.
 
 A test says the same on every Mac, whatever its settings are:
 
@@ -102,6 +102,30 @@ If a dozen threads ask macOS for their first font at the same moment, it may nev
 
 `Papers`, in `Sources/DeskKit`, draws documents that look like everyday ones: a form, a rental agreement, a bank statement, an invoice, a photo of a page. `StrangeFiles.swift` has the broken and the enormous ones, and `RawPDF`, in `Tests/MarginCoreTests`, writes a PDF by hand, for whatever Apple's libraries would never write. Nobody in any of them exists.
 
+### What Find private misses
+
+`Tests/Papers` has twenty invented papers, two of them again as scans, and beside each its right answers, written down before the code. `PrivatePapersTests` opens them, looks for what is private as the window does, and compares by the area on the page: whatever isn't under the black can still be read.
+
+```sh
+PAPERS_REPORT_DIR=<folder> swift test --filter PrivatePapersTests                      # a few seconds
+MARGIN_STRESS=small PAPERS_REPORT_DIR=<folder> swift test --filter PrivatePapersTests  # the scans as well
+WRITE_PAPER_SUMS=1 MARGIN_STRESS=small swift test --filter PrivatePapersTests          # writes the new sums
+```
+
+It prints a table by paper and one by kind, and writes every single mistake in words into the folder, one file for each paper. *Missed* is what can still be read of something that is private, also if it is only a part or a title. *For nothing* is what covers a trap, something that begins off, or a word that none of the lists names. A first name that stands alone is counted by itself.
+
+It fails if more is missed or found for nothing on any paper than `Tests/Papers/measured/sums.json` says. If you made it better, write the new sums and commit them with your change. Never write worse ones to make it pass. The Mac recognises other names from one version of macOS to the next, so each version has its own sums, and only yours are written. On one that isn't in the file, all papers together may be a tenth worse than on the others. Where the file can't be written, the sums are printed. A kind of the answers that the app doesn't have is judged by the closest one: see `PaperJudgement.kind(of:)`.
+
+`MARGIN_PAPERS=<folder>` measures papers that lie elsewhere, with the same table and files, and neither compares nor writes any sums.
+
+To add a paper, write its `.html` with the private words marked and its answers in it, as in the others, run `Tests/Papers/make.sh <name>`, and write the sums. The [README there](../Tests/Papers/README.md) says what the lists mean. Write the answers before you look at what the app finds.
+
+`OtherPapersTests` has more than eighty short ones, written line by line with what is private in braces: a payslip from India, a birth certificate, a chat, a list of members, a contract in which hardly anything is private. They say whether something that helps on the twenty holds elsewhere too. Write a few new ones before you change a rule, and look at what they say the first time: that is what papers cost which nobody has tried.
+
+`EmptyFormsTests` has what is printed on every copy of a form, and a few empty forms in which nothing may be ticked. With `MARGIN_FORMS=<folder>` it looks at real ones as well, which aren't ours to hand on. An empty form of a tax office or a housing department is the quickest way to see what is found for nothing.
+
+Before you add a rule, ask on which hundred other papers it holds. No name, street or company of a test belongs in the code. `Reason.$leftOut` leaves out one source while something is measured. If nothing gets worse without it, it goes.
+
 ### Seeing it
 
 If something looks different, draw it. This makes a picture of the window in each of its states, without showing it. `Snapshot` takes them with the compositor that also draws the screen.
@@ -157,7 +181,9 @@ MARGIN_STRESS=small MARGIN_STRESS_DIR=<folder> swift test --filter stress
 
 The first measures the window with 500 pages. In a window that nobody can see, SwiftUI goes through its animations as often as it can, so there it is let do so once a frame. The second tries the stress tests on short documents, in about a quarter of an hour. With `full` instead of `small` they take up to an hour and a few gigabytes. [PERFORMANCE.md](PERFORMANCE.md) has the results, and says how to choose the number of pages. A change that does something for every page belongs in `StressTests.swift`, at 1,000 and 5,000 pages. If it can be guarded cheaply, add a test to `LargeTests.swift` as well.
 
-## With people who have never seen it
+## With made-up people who have never seen it
+
+These people are simulated: how far the hand is off, how quickly they read and how long they stay are numbers in a file. It shows where the window is hard to use, and doesn't replace anybody who tries it.
 
 `desk-room` uses the hand of the window tests for somebody who only gets pictures: blurred at a glance, sharp where they look closely, with small print as grey lines. What macOS would open, such as a menu, an alert or a panel, is taken over in `PlainMac` and said in words, and the app waits for the answer as always. Each room is a process with a store, settings, clipboard and temporary folder of its own. `Fence` starts it inside a sandbox that lets it write nowhere else and keeps it from the Keychain, so nothing of whoever owns the Mac is touched, also where the room forgot something. Start it with `swift run -c release desk-room --port 4400 --person <people.json> <id> --papers <folder> --into <folder> --behind <folder>`, and send it what the person does as a list of words, such as `["ada", "tap", "300", "200"]`.
 
@@ -167,7 +193,7 @@ The first measures the window with 500 pages. In a window that nobody can see, S
 
 | When | What |
 | --- | --- |
-| Every pull request, and every push to `main` | The style of the code, the links in the docs, a build in which a warning is an error, the quick tests, the finished app and what it may do, and the copies with two other readers |
+| Every pull request, and every push to `main` | The style of the code, the links in the docs, the phone and identity numbers in the tests, a build in which a warning is an error, the quick tests, the finished app and what it may do, and the copies with two other readers |
 | Every night, and when it is started by hand | All of that, and beside it every test of the window |
 | Before a release, on the maintainer's Mac | All tests, the copies and the finished app. [RELEASING.md](RELEASING.md) says how |
 

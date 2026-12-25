@@ -77,16 +77,17 @@ private enum LongBook {
   /// As if *Find private* had just found them, and then the button is pressed.
   static func pressBlackOut(_ model: DocumentModel) {
     model.hidingPages = Dictionary(uniqueKeysWithValues: model.packet.pages.map { ($0.id, $0) })
-    model.hiding = Hiding(
-      found: model.packet.pages.enumerated().flatMap { index, page in
+    model.hiding = .showing(
+      model.packet.pages.enumerated().flatMap { index, page in
         (0..<4).map { row in
           let area = CGRect(x: 72, y: CGFloat(696 - row * 40), width: 190, height: 14)
           return PrivatePlace(
             kind: .email, place: FoundPlace(page: page.id, areas: [area], text: "person\(index)x\(row)@example.com"))
         }
-      }, progress: nil)
+      }, in: model)
     model.hideWhatWasFound()
-    #expect(model.largeStep != nil && model.heldDetailCount == 0, "it is being worked out")
+    #expect(
+      model.largeStep != nil && model.heldDetailCount == 0 && model.hiding?.isGoing == true, "it is being worked out")
   }
 }
 
@@ -152,6 +153,43 @@ extension LargeStepTests {
     #expect(model.heldDetailCount == LongBook.count && model.hidingPages[desk.page(3).id]?.blackoutCount == 4)
     try await desk.until("what is left") { model.hiding?.progress == nil }
     #expect(model.hiding?.found.contains { $0.kind == .email } != true)
+    await desk.close()
+  }
+
+  @Test("The notes say the same whether the words under black were worked out aside or not")
+  func wordsWorkedOutAside() async throws {
+    let blank: (CGContext) -> Void = { $0.fill(CGRect(x: 300, y: 20, width: 2, height: 2)) }
+    let desk = try CoverDesk(CoverDesk.drawn(Array(repeating: blank, count: 3)), name: "Typed")
+    let model = desk.model
+    let pages = (0..<3).map { desk.page($0).id }
+    let paper = desk.page(0)
+    // Something typed on each page, and something black there already.
+    model.change {
+      for page in pages {
+        try $0.add(.text("Nora Ellis", at: CGPoint(x: 100, y: 700), on: paper, size: 12), to: page)
+        try $0.add(
+          .blackout(CGRect(x: 20, y: 20, width: 40, height: 10), text: "12 May 1990", reason: "date"), to: page)
+      }
+    }
+    // Over what was typed, over words with a line break, a tab and loose signs in them, and over nothing that is known.
+    let texts: [String?] = ["Acme\u{0009}Ltd,\n Leeds", "QQ 12 34 56 C", nil, " - ", "Nora Ellis"]
+    model.change(many: 1_200) { packet in
+      let gesture = Packet.Gesture()
+      for index in 0..<1_200 {
+        let area = CGRect(x: 90 + index % 40 * 3, y: 640 + index / 40 % 10 * 8, width: 30, height: 7)
+        try packet.add(.blackout(area, text: texts[index % 5]), to: pages[index % 2], during: gesture)
+      }
+    } then: { _ in
+    }
+    #expect(model.largeStep != nil)
+    try await desk.until("the black") { model.largeStep == nil }
+    #expect(model.heldDetailCount == 1_203 && model.wordsAside == nil)
+    for page in try pages.map({ try #require(model.page($0)) }) {
+      let notes = try #require(model.known[page.id]?.held)
+      #expect(notes.facts == model.heldFacts(on: page))
+      #expect(notes.facts.count == page.blackoutCount)
+    }
+    #expect(model.known[pages[0]]?.held?.facts.contains { $0.detail?.contains("Nora Ellis") == true } == true)
     await desk.close()
   }
 

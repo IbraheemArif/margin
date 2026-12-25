@@ -1,0 +1,342 @@
+{
+ "paper": "lab-result",
+ "mustFind": [
+  {
+   "kind": "account",
+   "detail": "00318842",
+   "written": [
+    "00318842",
+    "318842"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "00318842"
+    },
+    {
+     "page": 2,
+     "text": "318842"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "XQZ 884 210 553",
+   "written": [
+    "XQZ 884 210 553"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "XQZ 884 210 553"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "03/14/1979",
+   "written": [
+    "03/14/1979"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "03/14/1979"
+    },
+    {
+     "page": 1,
+     "text": "03/14/1979"
+    },
+    {
+     "page": 2,
+     "text": "03/14/1979"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mei-Ling Ng",
+   "written": [
+    "NG, MEI-LING",
+    "Ng, Mei-Ling",
+    "Ms. Ng",
+    "Mei-Ling Ng"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "NG, MEI-LING"
+    },
+    {
+     "page": 1,
+     "text": "Ng, Mei-Ling"
+    },
+    {
+     "page": 1,
+     "text": "Ms. Ng"
+    },
+    {
+     "page": 2,
+     "text": "NG, MEI-LING"
+    },
+    {
+     "page": 2,
+     "text": "Mei-Ling Ng"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Dr. Amara Nwosu",
+   "written": [
+    "Dr. Amara Nwosu",
+    "Nwosu, Amara, MD"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Dr. Amara Nwosu"
+    },
+    {
+     "page": 2,
+     "text": "Nwosu, Amara, MD"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ruth Applebaum-Díaz, MD",
+   "written": [
+    "Ruth Applebaum-Díaz, MD"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Ruth Applebaum-Díaz, MD"
+    },
+    {
+     "page": 2,
+     "text": "Ruth Applebaum-Díaz, MD"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Jin Park",
+   "written": [
+    "Park, Jin",
+    "J. Park"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Park, Jin"
+    },
+    {
+     "page": 2,
+     "text": "J. Park"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Tom",
+   "written": [
+    "Tom"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Tom",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "640 NE Alder Terrace, Tarrow Falls, OR 97999",
+   "town": [
+    "Tarrow",
+    "Falls",
+    "Terrace"
+   ],
+   "written": [
+    "640 NE Alder Terrace, Tarrow Falls, OR 97999"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "640 NE Alder Terrace, Tarrow Falls, OR 97999"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(503) 555-0186",
+   "written": [
+    "(503) 555-0186",
+    "503-555-0186"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "(503) 555-0186"
+    },
+    {
+     "page": 2,
+     "text": "503-555-0186"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "1-800-155-0172",
+   "why": "The laboratory's public number, at the head of every page",
+   "written": [
+    "1-800-155-0172"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1-800-155-0172"
+    },
+    {
+     "page": 2,
+     "text": "1-800-155-0172"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Cobalt Ridge Laboratories",
+   "count": 3
+  },
+  {
+   "kind": "company",
+   "detail": "Hollis Creek Family Medicine",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 8
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "ng/mL",
+   "why": "a unit; Ng is the patient"
+  },
+  {
+   "text": "ng/dL",
+   "why": "a unit"
+  },
+  {
+   "text": "NG tube",
+   "why": "a medical term, written like the name in capitals"
+  },
+  {
+   "text": "Hashimoto disease",
+   "why": "an illness with a person's name"
+  },
+  {
+   "text": "Friedewald equation",
+   "why": "a formula with a person's name"
+  },
+  {
+   "text": "(Friedewald)",
+   "why": "the same"
+  },
+  {
+   "text": "Park Avenue entrance",
+   "why": "a street; Jin Park is a person"
+  },
+  {
+   "text": "parking",
+   "why": "begins like the name Park"
+  },
+  {
+   "text": "99D9999999",
+   "why": "number of the laboratory"
+  },
+  {
+   "text": "LR-7 v.12",
+   "why": "number of the form"
+  },
+  {
+   "text": "1972;18:499-502",
+   "why": "a place in a journal"
+  },
+  {
+   "text": "T4",
+   "why": "a hormone"
+  },
+  {
+   "text": "Hollis Creek",
+   "why": "a practice"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "S26-104477",
+   "why": "The number of the tube. Only the laboratory can lead it back to the patient.",
+   "written": [
+    "S26-104477"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "S26-104477"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "1999999980",
+   "why": "The doctor's number is in a public register.",
+   "written": [
+    "1999999980"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "1999999980"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(503) 555-0150",
+   "why": "The fax of a practice: public, but printed once and not in a letterhead.",
+   "written": [
+    "(503) 555-0150"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "(503) 555-0150"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "1 Research Loop, Tarrow Falls",
+   "why": "The address of a company or an office.",
+   "written": [
+    "1 Research Loop, Tarrow Falls"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1 Research Loop, Tarrow Falls"
+    },
+    {
+     "page": 2,
+     "text": "1 Research Loop, Tarrow Falls"
+    }
+   ]
+  }
+ ]
+}

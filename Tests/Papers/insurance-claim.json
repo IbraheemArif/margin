@@ -1,0 +1,525 @@
+{
+ "paper": "insurance-claim",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "K99-41-7008",
+   "written": [
+    "K99-41-7008"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "K99-41-7008"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "PA 7731 0052 6",
+   "written": [
+    "PA 7731 0052 6",
+    "PA773100526"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "PA 7731 0052 6"
+    },
+    {
+     "page": 2,
+     "text": "PA773100526"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "PLM-26-0088417",
+   "written": [
+    "PLM-26-0088417"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "PLM-26-0088417"
+    },
+    {
+     "page": 2,
+     "text": "PLM-26-0088417"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "GBC-440-1187-02",
+   "written": [
+    "GBC-440-1187-02"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "GBC-440-1187-02"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "55 0317 2290",
+   "written": [
+    "55 0317 2290"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "55 0317 2290"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "5-19-88",
+   "written": [
+    "5-19-88"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "5-19-88"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Rashid Al-Farouqi",
+   "written": [
+    "Rashid Al-Farouqi",
+    "R. Al-Farouqi",
+    "AL-FAROUQI R",
+    "ALFAROUQI, RASHID"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Rashid Al-Farouqi"
+    },
+    {
+     "page": 2,
+     "text": "R. Al-Farouqi"
+    },
+    {
+     "page": 2,
+     "text": "AL-FAROUQI R"
+    },
+    {
+     "page": 2,
+     "text": "ALFAROUQI, RASHID"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Leila Haddad",
+   "written": [
+    "Leila Haddad",
+    "Leila",
+    "Mrs. Haddad"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Leila Haddad"
+    },
+    {
+     "page": 1,
+     "text": "Leila",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Mrs. Haddad"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Hope Carter",
+   "written": [
+    "Ms. Carter",
+    "Hope Carter",
+    "CARTER, HOPE"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Ms. Carter"
+    },
+    {
+     "page": 2,
+     "text": "Hope Carter"
+    },
+    {
+     "page": 2,
+     "text": "CARTER, HOPE"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Omar",
+   "written": [
+    "Omar"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Omar",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Sgt. Dale Brooks",
+   "written": [
+    "Sgt. Dale Brooks"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Sgt. Dale Brooks"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Earl Carter",
+   "written": [
+    "Earl Carter"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Earl Carter"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Lou Reyes",
+   "written": [
+    "Lou Reyes"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Lou Reyes"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Bảo-Anh Ngô",
+   "written": [
+    "Bảo-Anh Ngô"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Bảo-Anh Ngô"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "M. Bianchi",
+   "written": [
+    "M. Bianchi"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "M. Bianchi"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "3318 W. Cottonwood St., Dunmore Flats, KS 67999",
+   "town": [
+    "Dunmore",
+    "Flats"
+   ],
+   "written": [
+    "3318 W. Cottonwood St.",
+    "Dunmore Flats, KS",
+    "67999"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "3318 W. Cottonwood St."
+    },
+    {
+     "page": 1,
+     "text": "Dunmore Flats, KS"
+    },
+    {
+     "page": 1,
+     "text": "67999"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "RR 2 Box 61, Dunmore Flats",
+   "town": [
+    "Dunmore",
+    "Flats"
+   ],
+   "written": [
+    "RR 2 Box 61, Dunmore Flats"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "RR 2 Box 61, Dunmore Flats"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "906 Main St., apt. 2",
+   "written": [
+    "906 Main St., apt. 2"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "906 Main St., apt. 2"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "785 555 0164",
+   "written": [
+    "785 555 0164",
+    "7855550164"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "785 555 0164"
+    },
+    {
+     "page": 2,
+     "text": "7855550164"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(785) 555-0109",
+   "written": [
+    "(785) 555-0109"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "(785) 555-0109"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "785.555.0131",
+   "written": [
+    "785.555.0131"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "785.555.0131"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "rashid.af@example.com",
+   "written": [
+    "rashid.af@example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "rashid.af@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "1-888-155-0123",
+   "why": "The insurer's public number, at the head of every page",
+   "written": [
+    "1-888-155-0123"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1-888-155-0123"
+    },
+    {
+     "page": 2,
+     "text": "1-888-155-0123"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Prairie Lantern Mutual",
+   "count": 3
+  },
+  {
+   "kind": "company",
+   "detail": "Great Bluestem Casualty",
+   "count": 1
+  },
+  {
+   "kind": "company",
+   "detail": "Sunflower C.U.",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 5
+  },
+  {
+   "kind": "amount",
+   "count": 5
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Meridian Carter",
+   "why": "a car; Hope Carter is the other driver"
+  },
+  {
+   "text": "we hope",
+   "why": "words; Hope is the other driver"
+  },
+  {
+   "text": "Will's Body Shop",
+   "why": "a shop"
+  },
+  {
+   "text": "Main St. at 9th, Dunmore Flats",
+   "why": "where it happened"
+  },
+  {
+   "text": "AC-1040-B",
+   "why": "number of the form"
+  },
+  {
+   "text": "K.S.A. 40-2,118",
+   "why": "a law"
+  },
+  {
+   "text": "Mark an X",
+   "why": "a verb"
+  },
+  {
+   "text": "x4417",
+   "why": "an extension"
+  },
+  {
+   "text": "48,210",
+   "why": "miles, not money"
+  },
+  {
+   "text": "ST KS",
+   "why": "a state"
+  },
+  {
+   "text": "CAT 000",
+   "why": "a code"
+  },
+  {
+   "text": "GBC",
+   "why": "letters of the company; the whole policy number is private"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "tax",
+   "detail": "000 KZX",
+   "why": "A license plate leads to the owner, but none of the kinds in the list says so.",
+   "written": [
+    "000 KZX"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "000 KZX"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "HOPE 70000",
+   "why": "The same, and it has her first name in it.",
+   "written": [
+    "HOPE 70000"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "HOPE 70000"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "1M8GDM9AXKP042788",
+   "why": "The number of the car. The same question as the plate.",
+   "written": [
+    "1M8GDM9AXKP042788"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1M8GDM9AXKP042788"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "26-10-02-0315",
+   "why": "The number of the police report. It begins with the date and leads to the people only at the police.",
+   "written": [
+    "26-10-02-0315"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "26-10-02-0315"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "110000000",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "110000000"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "110000000"
+    }
+   ]
+  }
+ ]
+}

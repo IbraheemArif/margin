@@ -70,15 +70,15 @@ extension WindowTests {
         + "closing \(Stress.ms(none.held))")
 
     // Three places on each page, as Find private finds them.
-    var hiding = Hiding()
+    var places: [PrivatePlace] = []
     for (number, page) in pages.enumerated() {
       for (index, kind) in [PrivateKind.name, .phone, .email].enumerated() {
         let area = CGRect(x: 72 + CGFloat(index) * 110, y: 46, width: 90, height: 12)
-        hiding.found.append(
+        places.append(
           PrivatePlace(kind: kind, place: FoundPlace(page: page.id, areas: [area], text: "\(kind) \(number)")))
       }
     }
-    hiding.progress = nil
+    let hiding = Hiding.showing(places, in: model)
     model.hidingPages = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
     model.hiding = hiding
     hand.settle(0.5)

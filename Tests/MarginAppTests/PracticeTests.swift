@@ -43,8 +43,8 @@ struct PracticeFormTests {
 
   @Test("The number in its panel is found as private, and nothing else is")
   func privateNumber() async throws {
-    let found = try await PrivateKinds.places(in: [page()], with: PDFKitReader())
-    #expect(found.map(\.kind) == [.number] && found.map(\.place.text) == ["4071 5520 8836"], "\(found)")
+    let found = try await PrivateFinder.details(in: [page()], with: PDFKitReader()).filter(\.beginsOn)
+    #expect(found.map(\.kind) == [.number] && found.map(\.text) == ["4071 5520 8836"], "\(found)")
   }
 
   @Test("It is written once, and what is there already is left as it is")

@@ -206,36 +206,41 @@ final class DeskOverlay {
     }
   }
 
-  /// What will be black is dark already, and can still be read. What was spared has only a line round it.
+  /// What will be black is dark already, and can still be read. What stays as it is has only a line round it. The one that
+  /// was gone to is green, like a blank that is being filled in.
   private func showPrivate(_ hiding: Hiding, _ desk: DeskController) {
-    for (index, item) in hiding.found.enumerated() where hiding.kinds.contains(item.kind) {
-      guard desk.pageLayers[item.place.page] != nil, let sheet = desk.sheet(of: item.place.page) else { continue }
-      for area in item.place.areas {
-        let layer = CAShapeLayer()
-        let frame = sheet.onDesk(area).insetBy(dx: -2.5, dy: -1.5)
-        layer.frame = frame
-        layer.path = RoundedRectangle.rounded(2.5).path(in: CGRect(origin: .zero, size: frame.size)).cgPath
-        let isCovered = hiding.isCovered(index)
-        layer.fillColor = isCovered ? Palette.shade.opacity(0.36).cgColor : nil
-        layer.strokeColor = Palette.shade.opacity(isCovered ? 0.95 : 0.55).cgColor
-        layer.lineWidth = isCovered ? 1.5 : 1
-        if !isCovered { layer.lineDashPattern = [4, 3] }
-        found.addSublayer(layer)
-        if hiding.inHand == index { showInHand(frame) }
+    // There can be a hundred thousand. Only those on pages near the window are asked for.
+    for page in desk.pageLayers.keys {
+      guard let sheet = desk.sheet(of: page) else { continue }
+      for index in hiding.places(on: page) where hiding.isMarked(index) {
+        let (item, isCovered, isInHand) = (hiding.found[index].place, hiding.isCovered(index), hiding.inHand == index)
+        for (number, area) in item.areas.enumerated() {
+          let place = sheet.onDesk(area)
+          let gap = item.gaps.indices.contains(number) ? item.gaps[number] : FoundPlace.Gap()
+          let layer = CAShapeLayer()
+          let frame = Self.frame(round: place, gap, scale: area.width > 0 ? place.width / area.width : 1)
+          layer.frame = frame
+          let line: CGFloat = isInHand ? 2 : isCovered ? 1.5 : 1
+          // The line lies inside, so that it never touches the next word.
+          let inside = CGRect(origin: .zero, size: frame.size).insetBy(dx: line / 2, dy: line / 2)
+          layer.path = RoundedRectangle.rounded(2.5).path(in: inside).cgPath
+          let colour = isInHand ? Palette.find : Palette.shade
+          layer.fillColor = isCovered ? colour.opacity(isInHand ? 0.3 : 0.36).cgColor : nil
+          layer.strokeColor = colour.opacity(isInHand ? 1 : isCovered ? 0.95 : 0.55).cgColor
+          layer.lineWidth = line
+          if !isCovered { layer.lineDashPattern = [4, 3] }
+          (isInHand ? self.place : found).addSublayer(layer)
+        }
       }
     }
   }
 
-  /// The green of a blank that is being filled in, round the place and not on it.
-  private func showInHand(_ area: CGRect) {
-    let layer = StillLayer()
-    layer.frame = area.insetBy(dx: -4.5, dy: -4.5)
-    layer.cornerRadius = 6
-    layer.cornerCurve = .continuous
-    layer.borderWidth = 2.2
-    layer.borderColor = Palette.find.cgColor
-    layer.backgroundColor = Palette.blank.opacity(0.15).cgColor
-    place.addSublayer(layer)
+  /// A little larger than the words, but only up to the middle of the gap to the next ones.
+  private static func frame(round place: CGRect, _ gap: FoundPlace.Gap, scale: CGFloat) -> CGRect {
+    func room(_ gap: CGFloat?) -> CGFloat { gap.map { min(max($0 * scale / 2 - 0.25, 0.5), 3) } ?? 3 }
+    let (before, after) = (room(gap.before), room(gap.after))
+    return CGRect(
+      x: place.minX - before, y: place.minY - 2, width: place.width + before + after, height: place.height + 4)
   }
 
   /// Where the keys are among the private places, on the desk.

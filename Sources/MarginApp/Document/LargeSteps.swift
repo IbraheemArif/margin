@@ -14,6 +14,28 @@ struct LargeStep {
   let atOnce: @MainActor () -> Void
 }
 
+/// What black covers on the pages that a large step has changed. It is worked out aside with the step, because with
+/// thousands of areas it takes longer than all else that has to be done when the pages come back.
+struct WordsAside: Sendable {
+  typealias Covered = [(mark: Mark.ID, blackout: Blackout, words: [String])]
+  private var pages: [Page.ID: (page: Page, covered: Covered)] = [:]
+
+  init(in packet: Packet, since before: Packet) {
+    for page in packet.pages where page.blackoutCount > 0 {
+      if let old = before.page(page.id), old.marks == page.marks, old.cutOff == page.cutOff { continue }
+      pages[page.id] = (page, page.covered)
+    }
+  }
+
+  /// Nil if it isn't known for the page as it is.
+  func covered(on page: Page) -> Covered? {
+    guard let known = pages[page.id], known.page.marks == page.marks, known.page.cutOff == page.cutOff else {
+      return nil
+    }
+    return known.covered
+  }
+}
+
 extension DocumentModel {
   /// As many changes as are done in much less than the time between two pictures on the screen.
   static let mostAtOnce = 500
@@ -41,12 +63,14 @@ extension DocumentModel {
       let after = await Task.detached(priority: .userInitiated) {
         var packet = before
         let result = Swift.Result { try work(&packet) }
-        return (packet: packet, result: result)
+        return (packet: packet, result: result, covered: WordsAside(in: packet, since: before))
       }.value
       // Whatever else changes the pages has this done first, see `edit`.
       guard let self, !Task.isCancelled else { return }
       largeStep = nil
       begins()
+      wordsAside = after.covered
+      defer { wordsAside = nil }
       var result: Result?
       change(moves: moves) {
         $0 = after.packet

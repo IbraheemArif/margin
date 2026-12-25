@@ -19,4 +19,4 @@ Nothing else is written down.
 - The SwiftUI views observe the model. The desk is told at once, through `DeskShowing`, because it must not be a frame late.
 - The model lives on the main thread. Whatever takes long gets a copy of the `Packet`, which is a plain value, and works in the background.
 - The type is large. It is spread over the files in `Sources/MarginApp/Document`, one for each thing a person does.
-- A change is a change of the whole model. After each one, the margin, the bar and the small pages go through all pages to see what is different. With 5,000 pages that is slow, and it is the first item of the [roadmap](../../ROADMAP.md). [PERFORMANCE.md](../PERFORMANCE.md) has the numbers.
+- Everything that shows the model has to hear what a change touched. A change is told with its pages, and only what is known of those is worked out again: see [WINDOW.md](../architecture/WINDOW.md#what-is-known-of-the-pages). [PERFORMANCE.md](../PERFORMANCE.md#a-change-looks-only-at-the-pages-it-touches) has the numbers.

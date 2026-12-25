@@ -176,6 +176,21 @@ Measured by themselves, one after another, on a Mac with an M4 and 16 GB with ma
 | Find private on 1,000 pages, 3,000 places | 15 s | 2.6 s |
 | Find private on 5,000 pages, 15,000 places | 68 s | 14 s |
 
+### Find private and its list
+
+The search goes by reasons now, and its list has a line for each detail. Measured on a MacBook Pro with an M3 Pro and 18 GB with macOS 26.4.1, in a release build, while others worked on the same Mac, on 24 December 2026. *Papers* are the pages of our twenty test papers again and again, with about 27 places on each. Of three rounds the first is on the left.
+
+| What | Before | After |
+| --- | --- | --- |
+| Text, 1,000 pages, 3,000 places | 4.0, 3.2, 2.9 s | 2.0, 1.8, 1.8 s |
+| Text, 5,000 pages, 15,000 places | 15, 16, 15 s | 9.2, 10, 10 s |
+| Papers, 1,000 pages, 27,600 places | 11, 10, 10 s | 4.2, 3.6, 3.7 s |
+| Papers, 5,000 pages, 138,000 places | 53, 56, 57 s | 19, 18, 18 s |
+| The most memory meanwhile, 5,000 pages of papers | 1,051 MB | 661 MB |
+| The window held when the list comes, for 138,000 places | 276 ms | 53 ms |
+
+The list is drawn by one view, and only what can be seen of it. With 3,000 lines and with 99,000, a frame of scrolling takes 1 ms in the middle and 5 ms in 95 of 100, and ticking a line, a whole kind, or opening one holds the window for 8 to 32 ms. Made of a view for each line it was 100 ms and more for a frame.
+
 What was slow:
 
 - **One page after another.** Pages that become pictures are made several at once now, and more of them are read back at once: see [COPIES.md](architecture/COPIES.md#several-pages-at-once).
@@ -230,7 +245,7 @@ Of these, the sharp pictures of all windows together take at most 100 MB, and th
 
 ## All of it together
 
-What the sections above are about was made side by side, and then measured in one app against the version that people have, 0.9.2, on 24 December 2026: a **release build** on a MacBook Pro with an M3 Pro and 18 GB and macOS 26.4.1, both in turn, with a document of text, while other work went on on the same Mac. `stressTableShort` and `stressTableLong` were run for this and aren't in the repository. With 1,000 pages each round is given, three of them, and with 5,000 pages two.
+What the sections above are about was made side by side, and then measured in one app against 0.9.2, on 24 December 2026: a **release build** on a MacBook Pro with an M3 Pro and 18 GB and macOS 26.4.1, both in turn, with a document of text, while other work went on on the same Mac. `stressTableShort` and `stressTableLong` were run for this and aren't in the repository. With 1,000 pages each round is given, three of them, and with 5,000 pages two.
 
 | What | 1,000 pages in 0.9.2 | now | 5,000 pages in 0.9.2 | now |
 | --- | --- | --- | --- | --- |
@@ -266,6 +281,8 @@ What isn't in the table was measured before 0.9.2 was joined to it, against 0.9.
 | A copy of 20 pages with three black areas on every page of the document | | 12 s | | 36 s |
 | A copy of 300 pages with something black on them | 253 s | 88 s | 253 s | |
 
+**When a large *Black out* comes back** from being worked out aside, the window has to do all that follows from it in one go, or the margin would say something else than the pages. With 15,000 places on 5,000 pages that held it for 157 ms on the M3 Pro, the middle of eight times. Now it is 100 ms, and 117 at worst: the words under the black are worked out aside as well, and where the notes stand is sorted without carrying all that is known of the pages around. Of what is left, 25 ms are the notes and the numbers of all pages, 21 the desk with its margin, 9 the order in which things were covered, and about 40 the views that show it.
+
 Two things were slower together than each change by itself, and were put right: what is offered to be covered as well was gone through for every step of a box that was moved, and what was typed on a page was looked up again for each of its black areas.
 
 ## Strange files
@@ -290,6 +307,7 @@ Two things were slower together than each change by itself, and were put right: 
 - **With the small pages open** about one frame in sixteen takes 10 to 25 ms while the paper glides past at 900 points a frame, whenever another page comes into view.
 - **Covering thousands of places that are offered** at once holds the window: for 80 ms with 2,000 places, and for 0.2 s with 10,000.
 - **Memory after closing.** After 1,000 pages were worked through and copied, macOS shows between 90 and 680 MB for the app, another number each time, in 0.9.2 as in this version. Only some 30 MB of its ordinary heap are in use then. The rest is empty heap that macOS hasn't taken back yet. Another 500 to 600 MB are set aside as memory that it may take at any time, and aren't in that number. Five documents one after another don't add to it. `malloc_zone_pressure_relief`, which is meant to ask for that, does nothing on macOS 26: it returns at once and gives back 0 bytes, also in a program of a few lines that has freed hundreds of megabytes.
+- ***Pick pages* and all pages at a glance** hold the window for 65 to 142 ms while they open, 90 to 100 as a rule, with 1,000 pages as with 5,000. That is SwiftUI putting up the thirty or so pages that are seen first, and not their pictures, which are drawn on other threads. It would take a grid that works out its places by itself and uses its rows again, as the strip at the left does.
 - **Page numbers and a watermark** are worked out for all pages while they are chosen, on the main thread.
 - **Find stops at 2,000 places.** It says so now, *3 of more than 2000*, so nobody takes them for all. It doesn't find more: whether it should is a choice of design. Blacking out doesn't depend on it: the last look reads every page.
 - **A page tree without branches.** macOS reads the pages of such a file in a time that grows with the square of their number: 4 s for 8,000 pages, against 1.3 s with branches, which most apps write.

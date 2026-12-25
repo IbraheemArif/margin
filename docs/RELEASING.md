@@ -19,7 +19,7 @@ None of these may ever be in the repository, in an issue or in a setting on GitH
 ## Every time
 
 1. Put the new number in `Resources/Info.plist` (`CFBundleShortVersionString`), and raise `CFBundleVersion` by one.
-2. Finish the part of `CHANGELOG.md` about it, with the date: `## [0.9.2] - 2026-12-24`. *About* shows it, because the app can't look for a newer version by itself, and the script stops if there is none.
+2. Finish the part of `CHANGELOG.md` about it, with the date: `## [0.9.2] - 2026-12-24`. *About* shows it, because the app can't look for a newer version by itself, and the script stops if there is none. Take out of `ROADMAP.md` what this version brings.
 3. Use the app for a real job: fill in a form, black something out, send the copy, quit, open it again.
 4. Commit, push and wait for the checks. They have to end with success for exactly this commit. A run that was called off or ran out of time hasn't passed: start it again, or repair it and push. `Scripts/check-github.sh` says how it stands.
 5. Make it:

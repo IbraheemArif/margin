@@ -181,11 +181,15 @@ struct SmallPagesTests {
       pictures.markSoon(packet.pages[0])
     }
     try await Self.finish(pictures)
-    packet.turn([id])
-    pictures.update(packet.pages)
-    // Its drawing has begun, and can't be called off any more.
-    try await Task.sleep(for: .milliseconds(20))
-    #expect(!pictures.isComplete)
+    // Its drawing has to have begun, so that it can't be called off any more, and not be over yet. On a busy Mac that moment
+    // can pass while this sleeps, so the page is turned until it is hit.
+    for _ in 0..<50 {
+      packet.turn([id])
+      pictures.update(packet.pages)
+      try await Task.sleep(for: .milliseconds(20))
+      if !pictures.isComplete { break }
+    }
+    try #require(!pictures.isComplete)
     try packet.delete(pages: [id])
     pictures.update(packet.pages)
     _ = packet.undo()

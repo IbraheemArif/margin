@@ -140,6 +140,16 @@ extension WindowTests {
   func onePartyAlone() async throws {
     try await toSign(Papers.unnamed()) { hand in
       #expect(hand.model.head.next?.title == "Sign and date all 3" && hand.model.head.note == nil)
+      hand.model.sign(.blank(try #require(hand.model.signers.waiting.first)))
+      #expect(hand.model.head.next?.title == "Sign and date all 2")
+      hand.model.send(aim: .send)
+      #expect(hand.wait(20) { if case .lastLook(.working) = hand.model.sheet { false } else { true } })
+      if case .lastLook(.attention(let rows, _, _)) = hand.model.sheet {
+        #expect(rows.first { $0.label == "Signed" }?.needsLook == true, "their own lines are missing")
+      } else {
+        #expect(Bool(false), "their own lines are missing: \(String(describing: hand.model.sheet))")
+      }
+      hand.model.leaveSheet()
       hand.model.take(.sign)
       hand.model.hurry()
       #expect(signed(hand.model).count == 3 && hand.model.waitingCount == 0)

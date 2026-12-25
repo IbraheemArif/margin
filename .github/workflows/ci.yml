@@ -28,6 +28,8 @@ jobs:
           persist-credentials: false
       - name: Check the links and paths in the docs
         run: python3 Scripts/check_docs.py
+      - name: Check that no phone or identity number can be somebody's
+        run: python3 Scripts/check_numbers.py
       - name: Lint
         run: xcrun swift-format lint --strict --recursive Package.swift Sources Tests
       - name: Build

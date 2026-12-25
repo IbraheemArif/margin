@@ -1,0 +1,317 @@
+{
+ "paper": "cv",
+ "mustFind": [
+  {
+   "kind": "account",
+   "detail": "41720",
+   "written": [
+    "41720"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "41720"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "0417733",
+   "written": [
+    "0417733"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0417733"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "30/11/1991",
+   "written": [
+    "30/11/1991"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "30/11/1991"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Matteo Rossetti-Lane",
+   "written": [
+    "MATTEO ROSSETTI-LANE",
+    "Rossetti-Lane, M.",
+    "Rossetti, M.",
+    "M. Rossetti-Lane"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "MATTEO ROSSETTI-LANE"
+    },
+    {
+     "page": 1,
+     "text": "Rossetti-Lane, M."
+    },
+    {
+     "page": 1,
+     "text": "Rossetti, M."
+    },
+    {
+     "page": 1,
+     "text": "M. Rossetti-Lane"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Imogen Achterhuis",
+   "written": [
+    "Imogen Achterhuis",
+    "Imogen"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Imogen Achterhuis"
+    },
+    {
+     "page": 1,
+     "text": "Imogen Achterhuis"
+    },
+    {
+     "page": 1,
+     "text": "Imogen",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Prof. Ngozi Umeh",
+   "written": [
+    "Prof. Ngozi Umeh"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Prof. Ngozi Umeh"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Wing Ho",
+   "written": [
+    "Wing Ho"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Wing Ho"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Garden Flat, 63 Orchard Lane, Edinburgh EH3 9ZZ",
+   "town": [
+    "Edinburgh",
+    "Garden"
+   ],
+   "written": [
+    "Garden Flat 63 Orchard Lane Edinburgh EH3 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Garden Flat 63 Orchard Lane Edinburgh EH3 9ZZ",
+     "lines": [
+      "Garden Flat",
+      "63 Orchard Lane",
+      "Edinburgh EH3 9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "+44 (0)7700 900 077",
+   "written": [
+    "+44 (0)7700 900 077"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "+44 (0)7700 900 077"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "0131 496 0418",
+   "written": [
+    "0131 496 0418"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0131 496 0418"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 604",
+   "written": [
+    "07700 900 604"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07700 900 604"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "hello@mrossettilane.example.com",
+   "written": [
+    "hello@mrossettilane.example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "hello@mrossettilane.example.com"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "imogen@example.com",
+   "written": [
+    "imogen@example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "imogen@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Fathom & Fell Studio",
+   "count": 2
+  },
+  {
+   "kind": "company",
+   "detail": "Baines Carr Partnership",
+   "count": 1
+  },
+  {
+   "kind": "company",
+   "detail": "Studio Verde Lane",
+   "count": 1
+  },
+  {
+   "kind": "amount",
+   "count": 2
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Rosa Barba Student Prize",
+   "why": "a prize"
+  },
+  {
+   "text": "Capability Brown Bursary",
+   "why": "a prize with the name of a man of history"
+  },
+  {
+   "text": "Grace Darling Academy",
+   "why": "a school"
+  },
+  {
+   "text": "Verdi",
+   "why": "a composer"
+  },
+  {
+   "text": "Leith Walk Gardens",
+   "why": "a park"
+  },
+  {
+   "text": "Landscape Institute",
+   "why": "a society"
+  },
+  {
+   "text": "BS 8545:2014",
+   "why": "a standard"
+  },
+  {
+   "text": "BS EN 1176",
+   "why": "a standard"
+  },
+  {
+   "text": "10.0000/gp.194.22",
+   "why": "number of an article"
+  },
+  {
+   "text": "108/110",
+   "why": "a mark"
+  },
+  {
+   "text": "Turin",
+   "why": "a town alone"
+  },
+  {
+   "text": "LANDSCAPE ARCHITECT",
+   "why": "a job in wide letters right under the name"
+  },
+  {
+   "text": "Rain gardens",
+   "why": "words"
+  },
+  {
+   "text": "QGIS 3.34",
+   "why": "a program"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "email",
+   "detail": "mrossettilane.example.com",
+   "why": "A website of one's own with the family name in it. None of the kinds covers it, but it leads straight to the person.",
+   "written": [
+    "mrossettilane.example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "mrossettilane.example.com"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ho, W.",
+   "why": "The author of a printed article, here the same Wing Ho as in the references. Whoever hides the friend wants this too; whoever reads it alone sees a source.",
+   "written": [
+    "Ho, W."
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Ho, W."
+    }
+   ]
+  }
+ ]
+}

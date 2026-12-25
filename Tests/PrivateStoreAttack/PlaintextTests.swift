@@ -52,16 +52,18 @@ struct PlaintextTests {
     work.update(Work(text: secret))
     try await work.close()
     let resumed = try await store.resume(work.document, in: opened(file), as: Work.self)
+    // So long that it isn't in the name of a thing or in an address by chance.
+    let digits = "84219731"
     let things: [(String, Any)] = [
       ("store", store), ("work", work), ("restored work", resumed), ("match", try await store.find(opened(file))),
       ("attachment", try await resumed.attachment(id)), ("file", try opened(file)),
-      ("signature", Signature(strokes: [[.init(x: 8421.5, y: 1)]])),
+      ("signature", Signature(strokes: [[.init(x: 84_219_731.5, y: 1)]])),
     ]
     for (name, thing) in things {
       var dumped = ""
       dump(thing, to: &dumped)
       let text = "\(thing) \(String(reflecting: thing)) \(dumped)"
-      #expect(!text.contains(secret) && !text.contains("8421"), "\(name)")
+      #expect(!text.contains(secret) && !text.contains(digits), "\(name)")
     }
   }
 }

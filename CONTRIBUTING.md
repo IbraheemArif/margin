@@ -51,9 +51,10 @@ Scripts/build-app.sh        # makes Margin.app and checks what it may do
 Scripts/check-export.sh     # if it touches copies; needs Python 3.11 or newer
 xcrun swift-format lint --strict --recursive Package.swift Sources Tests
 python3 Scripts/check_docs.py
+python3 Scripts/check_numbers.py    # no number in a test can be somebody's
 ```
 
-`xcrun swift-format format -i -r Package.swift Sources Tests` fixes most of what the last but one finds. GitHub runs them again for a pull request, but the tests of the window only at night, so run those that are about your change yourself.
+`xcrun swift-format format -i -r Package.swift Sources Tests` fixes most of what `swift-format lint` finds. GitHub runs them again for a pull request, but the tests of the window only at night, so run those that are about your change yourself.
 
 ## What a pull request needs
 

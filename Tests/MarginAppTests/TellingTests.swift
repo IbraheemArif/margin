@@ -107,7 +107,7 @@ struct TellingTests {
       ("Mark Wood", "the wood marks easily", false), ("Grace Young", "Young people like it", false),
       ("Grace Young", "Say grace to Young", false),
       ("Nora Ellis", "Ms Ellis has paid", true), ("Nora Ellis", "N. Ellis has paid", true),
-      ("Nora Ellis", "ELLIS", true), ("Nora Ellis", "ellis84@mail.ca", true), ("Nora Ellis", "Nora", true),
+      ("Nora Ellis", "ELLIS", true), ("Nora Ellis", "ellis84@mail.example", true), ("Nora Ellis", "Nora", true),
       ("Nora Ellis", "The trellis is new", false), ("Ellis", "The Ellises have paid", false),
     ])
   func piecesOfName(_ name: String, _ page: String, _ isTold: Bool) {
@@ -196,11 +196,13 @@ struct TellingTests {
       ("Date of birth: 09/06/1994", "Born 09.06.1994"), ("The tenant was born on 9 June 1994", "Born June 9, 1994"),
       ("9 June 1994", "1994-06-09"), ("June 9th, 1994", "09/06/1994"), ("9. Juni 1994", "9 June 1994"),
       ("9 Jun 1994", "6/9/1994"),
-      ("Email: nora.ellis@mail.ca", "Write to nora.ellis@mail.ca after six"),
-      ("grace.young@mail.com", "Write to grace.young@mail.com after six"), ("rose@hill.org", "rose@hill.org"),
-      ("Contact Nora Ellis, nora.ellis@mail.ca", "Write to nora.ellis@mail.ca after six"),
-      ("See www.woodworks.com for more", "www.woodworks.com"), ("woodworks.com", "Look at woodworks.com/tables"),
-      ("WOODWORKS.COM", "Look at woodworks.com"),
+      ("Email: nora.ellis@mail.example", "Write to nora.ellis@mail.example after six"),
+      ("grace.young@mail.example", "Write to grace.young@mail.example after six"),
+      ("rose@hill.example", "rose@hill.example"),
+      ("Contact Nora Ellis, nora.ellis@mail.example", "Write to nora.ellis@mail.example after six"),
+      ("See www.woodworks.example for more", "www.woodworks.example"),
+      ("woodworks.example", "Look at woodworks.example/tables"),
+      ("WOODWORKS.EXAMPLE", "Look at woodworks.example"),
       ("Address 12 Harbour Street", "She lives at 12 Harbour Street in spring"),
     ])
   func withItsLabel(_ covered: String, _ page: String) {
@@ -212,7 +214,7 @@ struct TellingTests {
     #expect(Telling.words(in: "12 High Street, Leeds").map(\.text) == ["Leeds", "12 High Street"])
     #expect(Telling.words(in: "12 High Street Leeds").map(\.text) == ["Leeds", "12 High Street Leeds"])
     #expect(Telling.words(in: "48 Ridge Road, Ottawa").map(\.text) == ["48 Ridge Road", "Ottawa"])
-    #expect(Telling.words(in: "2210 Bathurst Street").map(\.text).contains("2210 Bathurst Street"))
+    #expect(Telling.words(in: "2210 Bathgate Street").map(\.text).contains("2210 Bathgate Street"))
     // In a page of capitals not every word is one of the street.
     let page = Telling.words(in: "12 HIGH STREET " + Array(repeating: "LANE", count: 400).joined(separator: " "))
     #expect(page.allSatisfy { $0.others.count < 9 } && isTold("12 HIGH STREET LANE LANE", "at 12 High Street"))
@@ -242,23 +244,23 @@ struct TellingTests {
       "Date of birth 9 June 1994", ["born 9 June 1994", "June 9, 1994", "1994-06-09"],
       ["Date of birth", "19 June 1994", "in June"]
     ),
-    ("Email: nora.ellis@mail.ca", ["write to nora.ellis@mail.ca"], ["by Email"]),
+    ("Email: nora.ellis@mail.example", ["write to nora.ellis@mail.example"], ["by Email"]),
     ("Nora Ellis Olive Hart", ["Signed for Nora Ellis in spring", "Ms Hart", "Olive Hart"], ["an olive tree"]),
     ("Nora Ellis\tOttawa\tPaid", ["Nora Ellis", "Ms Ellis"], ["Paid in full"]),
     ("Grace Young\tMathematics\tExcellent", ["Grace Young", "Young, Grace"], ["young people", "Grace Period"]),
     (
       "Grace Young",
       [
-        "GRACE YOUNG", "Grace M. Young", "grace.young@mail.ca", "graceyoung84@mail.ca", "Young, Grace M.",
+        "GRACE YOUNG", "Grace M. Young", "grace.young@mail.example", "graceyoung84@mail.example", "Young, Grace M.",
         "Grace Young’s",
       ], ["a young girl", "Grace Period", "Young people", "The Young Vic", "with grace"]
     ),
-    ("grace.young@mail.com", ["Write to grace.young@mail.com after six"], ["mail", "young"]),
+    ("grace.young@mail.example", ["Write to grace.young@mail.example after six"], ["mail", "young"]),
     ("N O R A  E L L I S", ["Nora Ellis", "NORA ELLIS"], ["Nor a word"]),
-    ("AB12 CDE", ["the car AB12 CDE", "AB12CDE"], ["AB", "12 people"]),
-    ("Registration AB12 CDE", ["the car AB12 CDE", "AB12CDE"], ["Registration"]),
-    ("SW1A 1AA", ["London SW1A 1AA"], ["1AA"]),
-    ("14 Alder Lane, London SW1A 1AA", ["Alder Lane", "SW1A 1AA", "14 Alder Lane"], ["in the lane", "14 days"]),
+    ("AB12 QDE", ["the car AB12 QDE", "AB12QDE"], ["AB", "12 people"]),
+    ("Registration AB12 QDE", ["the car AB12 QDE", "AB12QDE"], ["Registration"]),
+    ("SW1A 9ZZ", ["London SW1A 9ZZ"], ["9ZZ"]),
+    ("14 Alder Lane, London SW1A 9ZZ", ["Alder Lane", "SW1A 9ZZ", "14 Alder Lane"], ["in the lane", "14 days"]),
     ("K1A 0B1", ["Ottawa K1A 0B1", "K1A0B1"], []),
     ("nellis_84", ["user nellis_84", "@nellis_84"], ["84 people"]),
     ("QQ 12 34 56 C", ["QQ123456C", "QQ 12 34 56 C"], []),
@@ -299,7 +301,7 @@ struct TellingTests {
     ("Weiß", ["WEISS", "Weiss"], []),
     ("$48,250.00", ["48,250.00"], ["48 people"]),
     ("48 Ridge Road, Apt 4B", ["48 Ridge Road", "Ridge Road"], ["the ridge", "Apt 4B", "48 people"]),
-    ("www.noraellis.ca", ["see www.noraellis.ca"], ["www"]),
+    ("www.noraellis.example", ["see www.noraellis.example"], ["www"]),
     ("Room 12", ["Room 12"], ["12 rooms", "Room 120", "Bathroom 12"]),
     ("Total $20.00", ["Total 20.00"], ["Total", "20.00"]),
     ("McDonald", ["MCDONALD", "Mr McDonald"], []),
@@ -360,15 +362,15 @@ struct TellingTests {
       "Visa 4417 1234 5678 9113 04/28", ["with 4417 1234 5678 9113", "4417123456789113", "4417 1234 5678 9113 05/29"],
       ["4417 1234", "in 04/28"]
     ),
-    ("London W1K 1AA 020 7946 0958", ["Call 020 7946 0958"], ["Call 020 7946 0332", "Call 7946 0332"]),
+    ("London W1K 9ZZ 020 7946 0958", ["Call 020 7946 0958"], ["Call 020 7946 0332", "Call 7946 0332"]),
     ("020 7946 0958 07700 900111", ["020 7946 0958", "07700 900111"], ["020 7946 0332"]),
     ("Flat 3 555 010 4728", ["5550104728"], ["555 010 4729"]),
-    ("20-45-17 7021 9945", ["account 7021 9945"], ["20-45-18"]),
-    ("2. 046 454 286", ["SIN 046 454 286"], ["2. Rent"]), ("BSB 062 000 1234 5678", ["account 1234 5678"], ["062 001"]),
+    ("60-16-13 3192 6819", ["account 3192 6819"], ["60-16-14"]),
+    ("2. 046 454 286", ["SIN 046 454 286"], ["2. Rent"]), ("BSB 000 417 1234 5678", ["account 1234 5678"], ["000 418"]),
     ("046 454 286\n123 456 782", ["SIN 046 454 286", "123456782"], ["286 123"]),
     ("980.00\n450.00\n75.50", ["Paid 980.00", "450.00"], ["in 1980"]),
     ("4417 1234 5678 9113\n4417 9999 5678 9114", ["from 4417 9999 5678 9114"], ["4417 9999 1111 2222"]),
-    ("SW1A 1AA\nEC1A 1BB", ["at SW1A 1AA", "EC1A 1BB"], ["SW1A 1BB"]),
+    ("SW1A 9ZZ\nEC1A 9ZY", ["at SW1A 9ZZ", "EC1A 9ZY"], ["SW1A 9ZY"]),
     ("555-0104 555-0163", ["Call 555-0104", "555-0163"], ["555-0199"]),
     (
       "DE89 3704 0044 0532 0130 00", ["DE89 3704 0044 0532 0130 00"], ["DE21 3704 0044 0999 1234 00", "BLZ 370 400 44"]
@@ -412,11 +414,11 @@ struct TellingTests {
       "12 Main Street, Springfield, IL 62704", ["Write to 12 Main Street or call", "IL 62704", "in Springfield"],
       ["the main street", "Main Street", "112 Main Street"]
     ),
-    ("12 High Street, Leeds LS1 4AB", ["to 12 High Street in", "LS1 4AB"], ["the high street", "High Street"]),
-    ("12 High Street Leeds LS1 4AB", ["to 12 High Street in", "12 High Street Leeds"], ["High Street"]),
+    ("12 High Street, Leeds LS1 9YZ", ["to 12 High Street in", "LS1 9YZ"], ["the high street", "High Street"]),
+    ("12 High Street Leeds LS1 9YZ", ["to 12 High Street in", "12 High Street Leeds"], ["High Street"]),
     ("Address: 12 Main Street, Springfield", ["at 12 Main Street"], ["Address"]),
     ("lives at 12 Main Street in Springfield", ["at 12 Main Street"], ["Main Street"]),
-    ("Unit 7, 2210 Bathurst Street, Toronto", ["2210 Bathurst Street", "Bathurst Street"], ["Unit 7"]),
+    ("Unit 7, 2210 Bathgate Street, Toronto", ["2210 Bathgate Street", "Bathgate Street"], ["Unit 7"]),
     ("100 Main St, Dayton", ["at 100 Main St."], ["Main St."]),
     ("Flat 2, 9 Queens Road", ["9 Queens Road"], ["the queens"]),
     // A street whose name is a number.
@@ -428,10 +430,10 @@ struct TellingTests {
     ("1e Helmersstraat 45, Amsterdam", ["op 1e Helmersstraat 45", "Helmersstraat 45"], ["45 kamers"]),
     ("Nora Ellis, Room 12, 2nd Floor", ["Ms Ellis"], ["Room 12", "on the 2nd Floor"]),
     ("Nora Ellis, May 2nd 12 rooms", ["Ms Ellis"], ["on May 2nd", "12 rooms"]),
-    ("Hauptstraße 12, 10115 Berlin", ["wohnt Hauptstraße 12 in"], ["Hauptstraße 120", "an der Hauptstraße"]),
+    ("Hauptstraße 12, 10000 Berlin", ["wohnt Hauptstraße 12 in"], ["Hauptstraße 120", "an der Hauptstraße"]),
     ("Kerkstraat 9\n3511 AB Utrecht", ["adres is Kerkstraat 9 in", "Utrecht"], ["9 rooms"]),
     ("Frau Weber Hauptstraße 12", ["wohnt Hauptstraße 12 in", "Herr Weber"], ["an der Hauptstraße"]),
-    ("Bahnhofstr. 3, 80335 München", ["Bahnhofstr. 3"], ["3 Zimmer"]),
+    ("Bahnhofstr. 3, 80000 München", ["Bahnhofstr. 3"], ["3 Zimmer"]),
     ("Calle Mayor 5, 28013 Madrid", ["en Calle Mayor 5"], ["5 personas"]),
     ("Nora Ellis 12 High Street", ["at 12 High Street", "Ms Ellis"], ["High Street"]),
     ("Nora Ellis, 14 December", ["Ms Ellis"], ["on 14 December"]), ("Nora Ellis, Room 12", ["Ms Ellis"], ["Room 12"]),

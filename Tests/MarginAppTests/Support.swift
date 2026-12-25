@@ -203,3 +203,15 @@ extension DocumentModel {
   var commentFacts: [NoteFact] { noteFacts.filter { if case .comment = $0.target { true } else { false } } }
   var crookedFacts: [NoteFact] { noteFacts.filter { if case .crooked = $0.target { true } else { false } } }
 }
+
+extension Hiding {
+  /// These places as if they had been found, each as a detail of its own.
+  @MainActor
+  static func showing(_ found: [PrivatePlace], in model: DocumentModel) -> Hiding {
+    let details = found.map { PrivateDetail(kind: $0.kind, text: $0.place.text, places: [$0.place], beginsOn: true) }
+    var hiding = Hiding()
+    hiding.choice = PrivateChoice(PrivateFindings(details, on: model.packet.pages.map(\.id)))
+    hiding.progress = nil
+    return hiding
+  }
+}

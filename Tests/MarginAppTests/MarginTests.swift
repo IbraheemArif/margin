@@ -209,7 +209,7 @@ extension WindowTests {
       model.beginHiding()
       #expect(hand.wait(20) { model.hiding.map { $0.progress == nil && !$0.found.isEmpty } == true })
       hand.settle(0.4)
-      let button = Words.current.hiding.hide(model.hiding?.covered.areaCount ?? 0)
+      let button = Words.current.hiding.hide(model.hiding?.choice?.chosen.details ?? 0)
       #expect(model.marginIsOpen && hand.frame(of: button).map { $0.minY > hand.underBar } == true)
       model.switchMargin()
       hand.settle(0.5)
@@ -279,65 +279,118 @@ extension WindowTests {
     }
   }
 
-  @Test("What was found to be private stands in the margin: each kind can be switched, each place ticked and shown")
+  /// A statement with an account that stands on it four times, somebody twice, and what begins off.
+  private static func statement() throws -> Data {
+    try Scans.file([
+      [
+        "Statement of Nora Ellis", "Account number 4471 0932 8", "Sort code 60-16-13",
+        "Balance $1,204.50 on 3 May 2026",
+      ],
+      ["Paid to 4471 0932 8", "Paid from 4471 0932 8 on 4 May 2026", "Nora Ellis"],
+      ["Total $88.10", "Account number 4471 0932 8"],
+    ])
+  }
+
+  private func withStatement(_ work: @escaping @MainActor (Hand) throws -> Void) async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "statement-\(UUID().uuidString).pdf")
+      try Self.statement().write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      try #require(hand.open(file))
+      hand.model.beginHiding()
+      #expect(hand.wait(20) { hand.model.hiding?.choice != nil })
+      hand.settle(0.5)
+      try work(hand)
+    }
+  }
+
+  @Test("The list has one line for each detail, and its head, its lines and its button say the same")
   func privateList() async throws {
-    try await Desk.work(.agreement) { desk in
-      let (hand, model) = (desk.hand, desk.model)
-      model.switchMargin()
-      #expect(!model.marginIsOpen)
-      model.beginHiding()
-      #expect(model.marginIsOpen && hand.wait(20) { model.hiding?.progress == nil })
-      let hiding = try #require(model.hiding)
-      let count = hiding.covered.areaCount
-      #expect(hand.wait { hand.frame(of: Words.current.hiding.hide(count)) != nil })
-      // A press on a place shows it on its page, also a second time.
-      let last = try #require(hiding.found.indices.last { hiding.kinds.contains(hiding.found[$0].kind) })
-      let place = hiding.found[last].place
-      let number = try #require(model.packet.index(of: place.page)) + 1
-      #expect(number > 1)
-      for _ in 1...2 {
-        hand.scroll(-5_000)
-        hand.settle(0.2)
-        #expect(!desk.desk.sees(place.page))
-        model.goToPrivatePlace(last)
-        #expect(hand.wait { desk.desk.sees(place.page) } && model.hiding?.inHand == last)
+    try await withStatement { hand in
+      let model = hand.model
+      @MainActor func chosen() throws -> PrivateList.Chosen { try #require(model.hiding?.choice?.chosen) }
+      let findings = try #require(model.hiding?.choice?.findings)
+      #expect(
+        findings.details.indices.map(findings.words).prefix(3) == ["4471 0932 8", "Sort code 60-16-13", "Nora Ellis"])
+      #expect(try chosen().details == 3 && chosen().places == 7 && chosen().isWhole)
+      #expect(hand.wait { hand.frame(of: "Black out 3 details") != nil })
+      #expect(try chosen().staying == [.init(.date, count: nil), .init(.amount, count: nil)])
+
+      // A press on the words goes to the first place, the next one to the next, and round again.
+      let line = "Show 4471 0932 8, 4 places"
+      var pages: [Int] = []
+      for _ in 1...5 {
+        #expect(hand.press(line))
+        hand.settle(0.1)
+        let place = try #require(model.hiding?.inHand.map { findings.places[$0].place })
+        pages.append(try #require(model.packet.index(of: place.page)) + 1)
+        #expect(hand.wait { hand.desk.sees(place.page) })
       }
-      let name = try #require(hiding.found.first { $0.kind == .name }).place.text
-      // Its box stands before its words, and only decides about it.
-      let line = try #require(hand.frame(of: "Show \(name) on page 1"))
-      hand.click(CGPoint(x: line.minX + Measure.noteLeading + 8, y: line.midY))
-      #expect(model.hiding?.covered.areaCount == count - 1)
-      #expect(hand.wait { hand.frame(of: Words.current.hiding.hide(count - 1)) != nil })
-      #expect(hand.press("Show \(name) on page 1") && hand.wait { model.hiding?.inHand == 0 })
-      let names = hiding.found.filter { $0.kind == .name }.areaCount
-      #expect(hand.press("Names, \(names)") && model.hiding?.kinds.contains(.name) == false)
-      #expect(hand.wait { hand.frame(of: "Show \(name) on page 1") == nil })
+      #expect(pages == [1, 2, 2, 3, 1] && model.hiding?.position(of: 0) == 1)
+
+      // Its box stands before its words, and only decides about it. Nothing moves for it.
+      let frame = try #require(hand.frame(of: line))
+      let button = try #require(hand.frame(of: "Black out 3 details"))
+      hand.click(CGPoint(x: frame.minX - 10, y: frame.midY))
+      #expect(try chosen().details == 2 && chosen().places == 3 && model.hiding?.position(of: 0) == nil)
+      #expect(try chosen().staying.first == .init(.number, count: 1))
+      #expect(hand.wait { hand.frame(of: "Black out 2 details") == button } && hand.frame(of: line) == frame)
+
+      // VoiceOver finds the boxes by their names. That of a detail is called like its places on the paper.
+      #expect(hand.pressUnseen("Account numbers") && hand.wait { model.hiding?.choice?.tick(of: .number) == .all })
+      #expect(
+        hand.pressUnseen("Account numbers")
+          && hand.wait { model.hiding?.choice?.tick(of: .number) == PrivateList.Tick.none })
+      #expect(hand.pressUnseen("Account numbers") && hand.wait { model.hiding?.choice?.tick(of: 0) == .all })
+
+      // A place on the page leaves only that one.
+      let place = try #require(findings.places.firstIndex { $0.place.text == "4471 0932 8" })
+      model.toggleHiding(at: place)
+      #expect(try !chosen().isWhole && chosen().details == 3 && chosen().places == 6)
+      #expect(model.hiding?.choice?.tick(of: 0) == .some && model.hiding?.choice?.tick(of: .number) == .some)
+      #expect(hand.wait { hand.frame(of: "Black out 6 places") == button })
+
+      // What begins off is one closed line. Opening it moves nothing over it, and ticking doesn't open it.
+      let dates = try #require(hand.frame(of: "Dates, 2 places"))
+      model.toggleHiding(.date)
+      hand.settle(0.3)
+      #expect(hand.frame(of: "Dates, 2 places") == dates && hand.frame(of: "Show 3 May 2026, 1 place") == nil)
+      model.toggleHiding(.date)
+      #expect(hand.press("Dates, 2 places"))
+      #expect(hand.wait { hand.frame(of: "Show 3 May 2026, 1 place") != nil })
+      #expect(hand.frame(of: "Dates, 2 places") == dates && hand.frame(of: "Black out 6 places") == button)
+      #expect(hand.press("Dates, 2 places") && hand.wait { hand.frame(of: "Show 3 May 2026, 1 place") == nil })
       #expect(hand.press("Cancel") && model.hiding == nil)
     }
   }
 
-  @Test("The keys go from line to line of the list, show each place, and switch it")
+  @Test("The keys go from line to line of the list, from place to place of a detail, tick it, and open a kind")
   func privateListByKeyboard() async throws {
-    try await Desk.work(.agreement) { desk in
-      let (hand, model) = (desk.hand, desk.model)
-      model.beginHiding()
-      #expect(hand.wait(20) { model.hiding?.progress == nil })
-      hand.settle(0.5)
-      let hiding = try #require(model.hiding)
+    try await withStatement { hand in
+      let model = hand.model
       let list = try #require(try marginView(hand).keyPlaces.first)
       #expect(hand.window.makeFirstResponder(list))
+      // The first line is a kind, and the next one the detail of it that stands there most often.
       hand.press(.down)
-      // The first line is a kind, and the next ones are its places.
-      let names = hiding.found.indices.filter { hiding.found[$0].kind == .name }
-      #expect(hand.wait { model.hiding?.inHand == names[0] })
-      hand.press(.down)
-      #expect(hand.wait { model.hiding?.inHand == names[1] })
+      hand.press(.right)
+      #expect(hand.wait { model.hiding?.position(of: 0) == 1 })
+      hand.press(.right)
+      #expect(hand.wait { model.hiding?.position(of: 0) == 2 })
+      hand.press(.left)
+      hand.press(.left)
+      #expect(hand.wait { model.hiding?.position(of: 0) == 4 }, "round again")
       hand.key(" ", code: 49)
-      #expect(hand.wait { model.hiding?.isCovered(names[1]) == false } && model.hiding?.isCovered(names[0]) == true)
-      hand.press(.up)
+      #expect(hand.wait { model.hiding?.choice?.tick(of: 0) == PrivateList.Tick.none })
       hand.press(.up)
       hand.key(" ", code: 49)
-      #expect(hand.wait { model.hiding?.kinds.contains(.name) == false })
+      #expect(hand.wait { model.hiding?.choice?.tick(of: .number) == .all })
+      hand.press(.end)
+      hand.press(.right)
+      #expect(hand.wait { model.hiding?.open == [.amount] })
+      hand.press(.left)
+      #expect(hand.wait { model.hiding?.open.isEmpty == true })
       hand.press(.escape)
       #expect(model.hiding == nil)
     }

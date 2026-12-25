@@ -7,8 +7,9 @@ import MarginUI
 /// Whose line is whose in a document. Nobody is asked: it follows each time from the lines and the signatures on them, and
 /// nothing of it is kept.
 ///
-/// Only what is certain is signed along: the line of the same party on another page, a line with the name that is kept in
-/// *Yours*, and every line where nothing says who signs. Everything else is offered one by one.
+/// Only what is certain is signed along: the line of the same party on another page, and a line with the name that is kept
+/// in *Yours*. Where nothing says who signs, that is one line on each page. Two lines on a page are never signed together
+/// unless that name stands at both. Everything else is offered one by one.
 struct Signers {
   /// A line to sign.
   struct Line {
@@ -76,11 +77,11 @@ struct Signers {
     // Where somebody has signed with another signature, more than one person signs after all.
     isOnePerson =
       !lines.contains { $0.state == .signedByAnother }
-      && (lines.count == 1 || lines.allSatisfy { $0.signer == nil } || isOneParty)
+      && (lines.count == 1 || isBare && onPages.values.allSatisfy { $0 == 1 } || isOneParty)
     let own =
       isOnePerson
       ? lines.indices.filter { lines[$0].state == .empty && !lines[$0].isOptional }
-      : ownAmongOthers(names.compactMap(SignerName.init))
+      : isBare ? ownAmongBare() : ownAmongOthers(names.compactMap(SignerName.init))
     if isWhole { self.own = own.map { lines[$0].place } } else { self.names = [] }
     findDates(dates, besides: own)
     left = left { _ in true }
@@ -105,6 +106,23 @@ struct Signers {
       byText[text] = .some(party)
       return party
     }
+  }
+
+  /// Nothing says anywhere who signs.
+  private var isBare: Bool { lines.allSatisfy { $0.signer == nil } }
+  /// How many lines there are on each page.
+  private var onPages: [Page.ID: Int] { Dictionary(lines.map { ($0.place.page, 1) }, uniquingKeysWith: +) }
+
+  /// Two bare lines on a page can be for two people. Whoever has signed one goes on with the other pages, if each of
+  /// those has only one.
+  private mutating func ownAmongBare() -> [Int] {
+    let signed = Set(lines.filter { $0.state == .signed }.map(\.place.page))
+    guard !signed.isEmpty, !lines.contains(where: { $0.state == .signedByAnother }) else { return [] }
+    let rest = lines.indices.filter { !signed.contains(lines[$0].place.page) && !lines[$0].isOptional }
+    let count = onPages
+    guard rest.allSatisfy({ count[lines[$0].place.page] == 1 }) else { return [] }
+    hasBegun = true
+    return rest
   }
 
   private struct Spot: Hashable {
@@ -143,7 +161,7 @@ struct Signers {
     mine = Set((signed + named).compactMap { known[$0] })
     let (alone, byName) = (alone, Set(named))
     let called = (signed + named).flatMap { printed[$0] }
-    let own = lines.indices.filter { index in
+    let certain = lines.indices.filter { index in
       guard lines[index].state == .empty else { return false }
       if byName.contains(index) { return !lines[index].isOptional }
       guard let party = known[index] else { return false }
@@ -151,6 +169,9 @@ struct Signers {
       return !lines[index].isOptional && mine.contains(party) && !taken.contains(party) && alone.contains(index)
         && isNamed(called, at: index)
     }
+    // Whoever has signed for two parties can't have two lines signed on one page either.
+    let count = Dictionary(certain.map { (lines[$0].place.page, 1) }, uniquingKeysWith: +)
+    let own = certain.filter { byName.contains($0) || count[lines[$0].place.page] == 1 }
     waiting.removeAll(where: others.contains)
     self.names = self.called(own)
     if self.names.isEmpty, let first = own.first {
@@ -237,7 +258,8 @@ struct Signers {
       if others.contains(owner) { others.insert(date.place) }
       if lines[line].state == .empty { datesOfWaiting.insert(date.place) }
       // The date beside the first signature is still empty when the others are signed.
-      let isBesideOwn = lines[line].state == .signed && (isOnePerson || known[line].map(theirs.contains) == true)
+      let isBesideOwn =
+        lines[line].state == .signed && (isOnePerson || isBare || known[line].map(theirs.contains) == true)
       if ownLines.contains(owner) || !ownLines.isEmpty && isBesideOwn { ownDates.append(date.place) }
     }
   }

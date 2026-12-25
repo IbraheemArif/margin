@@ -72,11 +72,34 @@ import Testing
   func onePerson() {
     for lines in [
       [line("Tenant"), line("Tenant", page: 1), line("Tenant", page: 2)],
-      [line(nil), line(nil, y: 1), line(nil, page: 2)], [line(nil, names: [])],
+      [line(nil), line(nil, page: 1), line(nil, page: 2)], [line(nil, names: [])],
     ] {
       let all = signers(lines)
       #expect(all.own == lines.map(\.place) && all.names.isEmpty && all.others.isEmpty && !all.asksWhose)
     }
+  }
+
+  @Test("Two bare lines on a page are never signed together, and after the first only pages with one line are")
+  func bareLines() {
+    var lines = [line(nil), line(nil, y: 1), line(nil, page: 1), line(nil, page: 2)]
+    #expect(signers(lines).own.isEmpty && signers(lines).asksWhose && signers(lines).waiting.count == 4)
+    lines[1].state = .signed
+    let after = signers(lines)
+    #expect(after.own == [lines[2].place, lines[3].place] && after.hasBegun && after.others.isEmpty)
+    #expect(after.waiting.contains(lines[0].place), "it is still counted")
+    lines.append(line(nil, page: 2, y: 1))
+    #expect(signers(lines).own.isEmpty && signers(lines).waiting.count == 4)
+  }
+
+  @Test("Whoever signs for two parties has their lines on another page one by one, unless their name is at both")
+  func twoPartiesOnAPage() {
+    var lines = [
+      line("Tenant", .signed), line("Witness", .signed), line("Tenant", page: 1), line("Witness", page: 1),
+      line("Tenant", page: 2), line("Landlord", page: 2),
+    ]
+    #expect(signers(lines).own == [lines[4].place] && signers(lines).others == [lines[5].place])
+    for index in [2, 3] { lines[index].signer?.names = ["Nora Ellis"] }
+    #expect(signers(lines, names: ["Nora Ellis"]).own == [2, 3, 4].map { lines[$0].place })
   }
 
   @Test("Of several parties none is signed for until one line is, and then only its lines on other pages")

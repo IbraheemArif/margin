@@ -1,0 +1,226 @@
+{
+ "paper": "t4",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "046 454 286",
+   "written": [
+    "046 454 286",
+    "046454286"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "046 454 286"
+    },
+    {
+     "page": 1,
+     "text": "046454286"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "NC-00482",
+   "written": [
+    "NC-00482"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "NC-00482"
+    },
+    {
+     "page": 1,
+     "text": "NC-00482"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Jean-François É. Tremblay-Roy",
+   "written": [
+    "TREMBLAY-ROY, Jean-François É."
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "TREMBLAY-ROY, Jean-François É."
+    },
+    {
+     "page": 1,
+     "text": "TREMBLAY-ROY, Jean-François É."
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Hoa Phạm",
+   "written": [
+    "Hoa Phạm"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Hoa Phạm"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "2207 ch. du Lac-Clair, app. 5, Chelmsford ON P0M 9Z9",
+   "town": [
+    "Chelmsford"
+   ],
+   "written": [
+    "2207 ch. du Lac-Clair, app. 5 Chelmsford ON P0M 9Z9"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "2207 ch. du Lac-Clair, app. 5 Chelmsford ON P0M 9Z9",
+     "lines": [
+      "2207 ch. du Lac-Clair, app. 5",
+      "Chelmsford ON P0M 9Z9"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "2207 ch. du Lac-Clair, app. 5 Chelmsford ON P0M 9Z9",
+     "lines": [
+      "2207 ch. du Lac-Clair, app. 5",
+      "Chelmsford ON P0M 9Z9"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "705-555-0129",
+   "written": [
+    "705-555-0129"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "705-555-0129",
+     "lines": [
+      "705-555-",
+      "0129"
+     ]
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "NORTHLAKE CABINETRY LTD.",
+   "written": [
+    "NORTHLAKE CABINETRY LTD."
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "NORTHLAKE CABINETRY LTD."
+    },
+    {
+     "page": 1,
+     "text": "NORTHLAKE CABINETRY LTD."
+    }
+   ]
+  },
+  {
+   "kind": "amount",
+   "count": 20
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "0999888",
+   "why": "number of the pension plan, the same for all who work there"
+  },
+  {
+   "text": "T4 (25)",
+   "why": "number of the form"
+  },
+  {
+   "text": "RC4120",
+   "why": "number of a guide"
+  },
+  {
+   "text": "CRA PPU 047",
+   "why": "number of a data bank; begins with 04 like the SIN"
+  },
+  {
+   "text": "line 10100",
+   "why": "a line of the tax return"
+  },
+  {
+   "text": "line 43700",
+   "why": "a line of the tax return"
+  },
+  {
+   "text": "line 20700",
+   "why": "a line of the tax return"
+  },
+  {
+   "text": "ligne 21200",
+   "why": "a line of the tax return"
+  },
+  {
+   "text": "Protected B",
+   "why": "a class of secrecy"
+  },
+  {
+   "text": "Privacy Act",
+   "why": "a law"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "12345 6789 RP0001",
+   "why": "The employer's payroll account. Not the person's number, but it stands in a box called account number, and some offices keep it to themselves.",
+   "written": [
+    "12345 6789 RP0001"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "12345 6789 RP0001"
+    },
+    {
+     "page": 1,
+     "text": "12345 6789 RP0001"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "118 Industrial Park Cres., Sudbury ON P3A 0A0",
+   "why": "The employer's address.",
+   "written": [
+    "118 Industrial Park Cres. Sudbury ON P3A 0A0"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "118 Industrial Park Cres. Sudbury ON P3A 0A0",
+     "lines": [
+      "118 Industrial Park Cres.",
+      "Sudbury ON P3A 0A0"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "118 Industrial Park Cres. Sudbury ON P3A 0A0",
+     "lines": [
+      "118 Industrial Park Cres.",
+      "Sudbury ON P3A 0A0"
+     ]
+    }
+   ]
+  }
+ ]
+}

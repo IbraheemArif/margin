@@ -1,0 +1,752 @@
+{
+ "paper": "lease",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "987-65-4323",
+   "written": [
+    "987-65-4323"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "987-65-4323"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "987-65-4324",
+   "written": [
+    "987-65-4324"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "987-65-4324"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "O7000 12345 99842",
+   "written": [
+    "O7000 12345 99842"
+   ],
+   "places": [
+    {
+     "page": 6,
+     "text": "O7000 12345 99842"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "99 999 217",
+   "written": [
+    "99 999 217"
+   ],
+   "places": [
+    {
+     "page": 6,
+     "text": "99 999 217"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "000123456789",
+   "written": [
+    "000123456789"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "000123456789"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "7720 0418 35",
+   "written": [
+    "7720 0418 35"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "7720 0418 35"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "07/22/1984",
+   "written": [
+    "07/22/1984"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07/22/1984"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "11/03/1986",
+   "written": [
+    "11/03/1986"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "11/03/1986"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Daniel Patrick O'Rourke",
+   "written": [
+    "Daniel Patrick O'Rourke",
+    "O'Rourke, Daniel P.",
+    "Daniel and Siobhán O'Rourke",
+    "Mr. O'Rourke",
+    "Daniel O'Rourke",
+    "DANIEL P. O'ROURKE",
+    "D. O'Rourke"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Daniel Patrick O'Rourke"
+    },
+    {
+     "page": 1,
+     "text": "O'Rourke, Daniel P."
+    },
+    {
+     "page": 4,
+     "text": "Daniel and Siobhán O'Rourke",
+     "sharedWith": [
+      "Siobhán O'Rourke"
+     ]
+    },
+    {
+     "page": 4,
+     "text": "Mr. O'Rourke"
+    },
+    {
+     "page": 6,
+     "text": "Daniel O'Rourke"
+    },
+    {
+     "page": 6,
+     "text": "DANIEL P. O'ROURKE"
+    },
+    {
+     "page": 6,
+     "text": "D. O'Rourke"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Siobhán O'Rourke",
+   "written": [
+    "Siobhán O'Rourke",
+    "O'Rourke, Siobhán",
+    "S. O'Rourke",
+    "Daniel and Siobhán O'Rourke",
+    "Mrs. O'Rourke",
+    "SIOBHAN O'ROURKE",
+    "Siobhan O'Rourke"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Siobhán O'Rourke"
+    },
+    {
+     "page": 1,
+     "text": "O'Rourke, Siobhán"
+    },
+    {
+     "page": 2,
+     "text": "S. O'Rourke"
+    },
+    {
+     "page": 4,
+     "text": "Daniel and Siobhán O'Rourke",
+     "sharedWith": [
+      "Daniel Patrick O'Rourke"
+     ]
+    },
+    {
+     "page": 4,
+     "text": "Mrs. O'Rourke"
+    },
+    {
+     "page": 5,
+     "text": "Siobhán O'Rourke"
+    },
+    {
+     "page": 6,
+     "text": "S. O'Rourke"
+    },
+    {
+     "page": 6,
+     "text": "SIOBHAN O'ROURKE"
+    },
+    {
+     "page": 6,
+     "text": "Siobhan O'Rourke"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Finn",
+   "written": [
+    "Finn"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Finn",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Maeve O'Rourke",
+   "written": [
+    "Maeve O'Rourke"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Maeve O'Rourke"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Priya Raghunathan",
+   "written": [
+    "Priya Raghunathan",
+    "P. Raghunathan",
+    "Ms. Raghunathan",
+    "PRIYA RAGHUNATHAN"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Priya Raghunathan"
+    },
+    {
+     "page": 4,
+     "text": "P. Raghunathan"
+    },
+    {
+     "page": 5,
+     "text": "Ms. Raghunathan"
+    },
+    {
+     "page": 6,
+     "text": "Priya Raghunathan"
+    },
+    {
+     "page": 6,
+     "text": "PRIYA RAGHUNATHAN"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr. Jesús Will",
+   "written": [
+    "Mr. Jesús Will",
+    "Mr. Will"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Mr. Jesús Will"
+    },
+    {
+     "page": 5,
+     "text": "Mr. Will"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Prof. Emmanuel Nkemelu",
+   "written": [
+    "Prof. Emmanuel Nkemelu",
+    "Prof. Nkemelu"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "Prof. Emmanuel Nkemelu"
+    },
+    {
+     "page": 3,
+     "text": "Prof. Nkemelu"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Kim Lee",
+   "written": [
+    "Kim Lee"
+   ],
+   "places": [
+    {
+     "page": 6,
+     "text": "Kim Lee"
+    },
+    {
+     "page": 6,
+     "text": "Kim Lee"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "27 Quarry Hill Road, Unit 3, Lambertville, NJ 08599",
+   "town": [
+    "Lambertville",
+    "Quarry"
+   ],
+   "written": [
+    "27 Quarry Hill Road, Unit 3, Lambertville, NJ 08599",
+    "27 Quarry Hill Road, Unit 3 Lambertville, NJ 08599"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "27 Quarry Hill Road, Unit 3, Lambertville, NJ 08599"
+    },
+    {
+     "page": 4,
+     "text": "27 Quarry Hill Road, Unit 3 Lambertville, NJ 08599",
+     "lines": [
+      "27 Quarry Hill Road, Unit 3",
+      "Lambertville, NJ 08599"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "9 Orchard Street, Princeton, NJ 08500",
+   "town": [
+    "Street"
+   ],
+   "written": [
+    "9 Orchard Street, Princeton, NJ 08500"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "9 Orchard Street, Princeton, NJ 08500"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "1650 South Dunmorrow Place, Apartment 12-C, Philadelphia, PA 19000",
+   "town": [
+    "South",
+    "Place",
+    "Apartment"
+   ],
+   "written": [
+    "1650 South Dunmorrow Place, Apartment 12-C, Philadelphia, PA 19000"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "1650 South Dunmorrow Place, Apartment 12-C, Philadelphia, PA 19000",
+     "lines": [
+      "1650 South Dunmorrow Place,",
+      "Apartment 12-C, Philadelphia, PA 19000"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "31 Quarry Hill Road, Lambertville",
+   "written": [
+    "31 Quarry Hill Road, Lambertville"
+   ],
+   "places": [
+    {
+     "page": 6,
+     "text": "31 Quarry Hill Road, Lambertville"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(609) 555-0118",
+   "written": [
+    "(609) 555-0118",
+    "609-555-0118"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "(609) 555-0118"
+    },
+    {
+     "page": 4,
+     "text": "609-555-0118"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(609) 555-0163",
+   "written": [
+    "(609) 555-0163"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "(609) 555-0163"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "609.555.0190",
+   "written": [
+    "609.555.0190"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "609.555.0190"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "dan.orourke@example.com",
+   "written": [
+    "dan.orourke@example.com"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "dan.orourke@example.com"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "siobhan.or@example.org",
+   "written": [
+    "siobhan.or@example.org"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "siobhan.or@example.org"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "p.raghunathan@example.com",
+   "written": [
+    "p.raghunathan@example.com"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "p.raghunathan@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Bellwether Property Holdings LLC",
+   "written": [
+    "Bellwether Property Holdings LLC"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Bellwether Property Holdings LLC"
+    },
+    {
+     "page": 4,
+     "text": "Bellwether Property Holdings LLC"
+    },
+    {
+     "page": 6,
+     "text": "Bellwether Property Holdings LLC",
+     "lines": [
+      "Bellwether Property Holdings",
+      "LLC"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Garden Gate Savings Bank",
+   "count": 1
+  },
+  {
+   "kind": "company",
+   "detail": "Delaware River Credit Union",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 11
+  },
+  {
+   "kind": "amount",
+   "count": 10
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "2502-0204",
+   "why": "number of the form on lead paint"
+  },
+  {
+   "text": "BPH-R 14",
+   "why": "number of the form"
+  },
+  {
+   "text": "Grace Period",
+   "why": "a term"
+  },
+  {
+   "text": "Grace White",
+   "why": "a colour of paint"
+  },
+  {
+   "text": "N.J.S.A. 2A:42-6.1",
+   "why": "a law"
+  },
+  {
+   "text": "N.J.S.A. 46:8-19",
+   "why": "a law"
+  },
+  {
+   "text": "N.J.S.A. 46:8-43 to -50",
+   "why": "a law, looks like a date or a number"
+  },
+  {
+   "text": "N.J.S.A. 46:8-9.4",
+   "why": "a law"
+  },
+  {
+   "text": "N.J.A.C. 5:70-2.3",
+   "why": "a rule"
+  },
+  {
+   "text": "50 U.S.C. 3955",
+   "why": "a law"
+  },
+  {
+   "text": "15 U.S.C. 7001",
+   "why": "a law"
+  },
+  {
+   "text": "908-555-0175",
+   "why": "number of a public office"
+  },
+  {
+   "text": "Murphy",
+   "why": "the dog"
+  },
+  {
+   "text": "Trenton",
+   "why": "a town alone"
+  },
+  {
+   "text": "Hunterdon County",
+   "why": "a county"
+  },
+  {
+   "text": "0098-7712",
+   "why": "number of a kitchen range"
+  },
+  {
+   "text": "will",
+   "why": "a verb; Mr. Will on pages 2 and 5 is a person"
+  },
+  {
+   "text": "10:00 p.m. to 7:00 a.m.",
+   "why": "times"
+  },
+  {
+   "text": "Mark your boxes",
+   "why": "a verb"
+  },
+  {
+   "text": "May the building",
+   "why": "a verb"
+  },
+  {
+   "text": "2207",
+   "why": "number of a check"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "name",
+   "detail": "D.O'R., S.O'R.",
+   "why": "Initials at the foot of each page. They point to the tenants, but nobody is found by them.",
+   "written": [
+    "D.O'R.",
+    "S.O'R."
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "D.O'R."
+    },
+    {
+     "page": 1,
+     "text": "S.O'R."
+    },
+    {
+     "page": 2,
+     "text": "D.O'R."
+    },
+    {
+     "page": 2,
+     "text": "S.O'R."
+    },
+    {
+     "page": 3,
+     "text": "D.O'R."
+    },
+    {
+     "page": 3,
+     "text": "S.O'R."
+    },
+    {
+     "page": 4,
+     "text": "D.O'R."
+    },
+    {
+     "page": 4,
+     "text": "S.O'R."
+    },
+    {
+     "page": 5,
+     "text": "D.O'R."
+    },
+    {
+     "page": 5,
+     "text": "S.O'R."
+    },
+    {
+     "page": 6,
+     "text": "D.O'R."
+    },
+    {
+     "page": 6,
+     "text": "S.O'R."
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "400 Commerce Plaza, Suite 1210, Trenton, NJ 08600",
+   "why": "The office of the landlord's company. Off like the company, or on like every address.",
+   "written": [
+    "400 Commerce Plaza, Suite 1210, Trenton, NJ 08600",
+    "400 Commerce Plaza, Suite 1210 Trenton, NJ 08600"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "400 Commerce Plaza, Suite 1210, Trenton, NJ 08600"
+    },
+    {
+     "page": 4,
+     "text": "400 Commerce Plaza, Suite 1210 Trenton, NJ 08600",
+     "lines": [
+      "400 Commerce Plaza, Suite 1210",
+      "Trenton, NJ 08600"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(609) 555-0100",
+   "why": "The office number of the landlord's company, printed once.",
+   "written": [
+    "(609) 555-0100"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "(609) 555-0100"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "E-4471903",
+   "why": "A meter number leads to the home only with the power company's list.",
+   "written": [
+    "E-4471903"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "E-4471903"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "110000000",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "110000000"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "110000000"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "011000015",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "011000015"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "011000015"
+    }
+   ]
+  }
+ ]
+}

@@ -108,8 +108,7 @@ struct HeadFit {
     // Beside the sign that opens the list.
     let besideSign = inside - Measure.press - 4
     let words = NSFont.systemFont(ofSize: MarginTitle.detailSize * theme.textScale)
-    let isLong = Self.width(of: head.detail, words) * MarginTitle.smallest > besideSign
-    detailLines = isLong ? Self.lines(of: head.detail, words, besideSign) : 1
+    detailLines = Self.detailLines(of: head.detail, theme, besideSign)
 
     let room = inside - Measure.noteTrailing
     let type = ControlType.largeButton
@@ -123,6 +122,12 @@ struct HeadFit {
     let note = head.offers.first { short.contains($0.id) }?.shorter?.note ?? head.note
     self.note = note
     noteLines = note.map { Self.lines(of: $0, words, room) } ?? 0
+  }
+
+  /// How many lines the soft words under a title take in this room.
+  static func detailLines(of detail: String, _ theme: Theme, _ room: CGFloat) -> Int {
+    let words = NSFont.systemFont(ofSize: MarginTitle.detailSize * theme.textScale)
+    return width(of: detail, words) * MarginTitle.smallest > room ? lines(of: detail, words, room) : 1
   }
 
   func title(of offer: MarginHead.Offer) -> String {

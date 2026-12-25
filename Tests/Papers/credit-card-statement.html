@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="en-GB"><meta charset="utf-8"><title>Your card statement</title>
+<link rel="stylesheet" href="tools/paper.css"><script src="tools/paper.js"></script>
+<style>@page{size:A4;margin:0}body{font-family:Avenir Next,Avenir,Arial,sans-serif;font-size:9pt}
+.head{display:flex;justify-content:space-between;margin-bottom:16pt}.logo{background:#5b2245;color:#fff;padding:9pt 14pt;font-weight:600;font-size:13pt}
+.foot{font-size:6.9pt;color:#555;border-top:.5pt solid #bbb;padding-top:5pt}.rows{font-size:8.2pt;margin:3pt 0 12pt}.rows td{border-bottom:.4pt dotted #aaa}.rows th{border-bottom:1pt solid #5b2245;color:#5b2245;font-size:7.6pt}
+h2{font-size:11pt;color:#5b2245;margin:8pt 0 3pt}.sum{background:#f5eef2;padding:10pt 13pt}.sum td{padding:2.2pt 0}</style>
+<body class="a4">
+<template id="head"><div class="logo">Marlpit Card Services</div><div style="text-align:right" class="small">Statement date 14 October 2026<br>Card number <u d="card">5555 5555 5555 4444</u><br>Page {p} of {n}</div></template>
+<template id="foot">Marlpit Card Services plc. Registered in England no. 01234567. Registered office: <u d="coaddr">1 Example Square, Leeds</u>. Authorised under firm reference 000000. MCS/STMT/26-10</template>
+<section class="page">
+<div class="row"><div style="padding-top:20pt;font-size:10pt"><u d="tomasz">Mr Tomasz Wiśniewski-Hale</u><br><u d="addr">The Old Forge<br>3 Pennywell Rise<br>Hexham<br>NE46 9ZZ</u></div>
+<div class="sum"><table><tr><td>Previous balance<td class="r">£612.40<tr><td>Payment received, thank you<td class="r">£612.40 CR<tr><td>New transactions<td class="r">£738.09<tr><td><b>New balance</b><td class="r"><b>£738.09</b><tr><td>Minimum payment<td class="r">£25.00<tr><td>Pay by<td class="r">8 November 2026<tr><td>Credit limit<td class="r">£4,500.00</table></div></div>
+<p style="margin-top:20pt">Dear <u d="tomasz">Mr Wiśniewski-Hale</u></p>
+<p>Your next Direct Debit of £738.09 will be taken from the account ending <u d="last4">6819</u> on or just after 8 November 2026. There is one additional cardholder on this account, <u d="olu">Mrs Oluwaseun Hale</u>.</p>
+<h2>Transactions of <u d="tomasz">T Wiśniewski-Hale</u>, card ending <u d="lastc">4444</u></h2>
+<pre class="rows" data-h="Date|Entered|Description|Amount £" data-c="11 11 * 15r">
+16 Sep|17 Sep|HALE & HEARTY JUICE BAR LONDON|6.80
+18 Sep|19 Sep|TYNE VALLEY CYCLES HEXHAM 01632 960114|84.00
+19 Sep|21 Sep|PENNYWELL GARDEN CENTRE|32.75
+22 Sep|22 Sep|DIRECT DEBIT PAYMENT, THANK YOU|612.40 CR
+23 Sep|24 Sep|RAIL TICKETS ONLINE 020 7946 0011|58.60
+25 Sep|26 Sep|HOTEL BELLA VISTA VERONA EUR 142.00 AT 1.1604|122.37
+25 Sep|26 Sep|NON-STERLING TRANSACTION FEE|3.66
+28 Sep|29 Sep|THE GRACE OF INDIA RESTAURANT|41.20
+01 Oct|02 Oct|WILL'S BARBERS HEXHAM|18.00
+05 Oct|06 Oct|STREAMING SUBSCRIPTION REF 5105-88|10.99
+</pre>
+<h2>Transactions of <u d="olu">Mrs O Hale</u>, card <u d="card2">5105 1051 0510 5100</u></h2>
+<pre class="rows" data-h="Date|Entered|Description|Amount £" data-c="11 11 * 15r">
+17 Sep|18 Sep|SUPERMARKET HEXHAM 2204|93.18
+24 Sep|25 Sep|SUPERMARKET HEXHAM 2204|76.44
+30 Sep|01 Oct|HEXHAM DENTAL PRACTICE|65.00
+02 Oct|03 Oct|PAYMENT TO <u d="ewa">EWA WISNIEWSKA</u> GIFT|50.00
+09 Oct|10 Oct|SUPERMARKET HEXHAM 2204|75.10
+</pre>
+<p class="small">CR means credit. Transactions in other currencies are converted by the card scheme on the day they are entered.</p>
+</section>
+<section class="page">
+<h2>How your interest is worked out</h2>
+<pre class="rows" data-h="Kind of balance|Yearly rate (simple)|Monthly rate|Interest £" data-c="* 20r 17r 15r">
+Purchases|22.94%|1.736%|0.00
+Balance transfers|19.90%|1.524%|0.00
+Cash|27.95%|2.075%|0.00
+</pre>
+<div style="columns:2;column-gap:20pt"><p>You have up to 56 days interest free on purchases if you pay the whole balance on time. This is sometimes called a period of grace. It doesn't apply to cash.</p><p>If you pay only the minimum each month, it will take you longer and cost you more to clear your balance. Section 86B of the Consumer Credit Act 1974 says when we have to tell you.</p><p>Lost or stolen card? Call us at any hour on <u d="lost">020 7946 0958</u>. From abroad dial +44 first. Never tell anyone your PIN.</p><p>If you are worried about money, independent help is free. Mark your letter for the attention of the Customer Support Team.</p></div>
+<h2>Your next Direct Debit</h2>
+<table class="rows"><tr><td style="width:36%">Account holder<td><u d="tomasz">WISNIEWSKI-HALE T</u><tr><td>Sort code<td><u d="sort">60-16-13</u><tr><td>Account number<td><u d="dd">31926819</u><tr><td>Reference<td><u d="card">5555555555554444</u></table>
+<h2>What we have on file</h2>
+<table class="rows"><tr><td style="width:36%">Home phone<td><u d="home">01632 960 772</u><tr><td>Mobile<td><u d="mob">+44 7700 900 318</u><tr><td>Email<td><u d="mail">t.wisniewski-hale@example.org</u><tr><td>Security word<td>set on 3 March 2021</table>
+<div style="border-top:1pt dashed #777;margin-top:22pt;padding-top:12pt"><div class="row"><div><h2 style="margin-top:0">Bank giro credit</h2><p>Please don't fold this slip or write below the line.</p><p>Paid in by<br><b><u d="tomasz">Mr T. Wiśniewski-Hale</u></b><br><u d="addr">3 Pennywell Rise, Hexham NE46 9ZZ</u></p></div><div class="sum"><table><tr><td>Card number<td class="r"><u d="card">5555 5555 5555 4444</u><tr><td>New balance<td class="r">£738.09<tr><td>Minimum payment<td class="r">£25.00<tr><td>Date<td class="r">____ / ____ / ____</table></div></div>
+<p style="font-family:Courier New,monospace;font-size:11pt;margin-top:16pt;letter-spacing:.5pt"><u d="card">5555555555554444</u>&lt; 0000738 09+ 74 X</p></div>
+</section>
+<script type="application/json" id="answers">{"companies":["Marlpit Card Services"],"amounts":"decimals","find":{"card":["account","5555 5555 5555 4444"],"card2":["account","5105 1051 0510 5100"],"dd":["account","31926819"],"tomasz":["name","Mr Tomasz Wiśniewski-Hale"],"olu":["name","Mrs Oluwaseun Hale"],"ewa":["name","Ewa Wisniewska"],"addr":["address","The Old Forge, 3 Pennywell Rise, Hexham, NE46 9ZZ",["Hexham"]],"home":["phone","01632 960 772"],"mob":["phone","+44 7700 900 318"],"mail":["email","t.wisniewski-hale@example.org"]},
+"off":{"lost":["phone","020 7946 0958","The public number for lost cards"]},
+"unclear":{"last4":["account","6819","Only the last four of the account. Many statements print it so that it can stay readable; somebody who knows the bank can still use it."],"lastc":["account","4444","Only the last four of the card. The same."],"sort":["account","60-16-13","Names a bank and not a person. Beside an account number most people would take both."],"coaddr":["address","1 Example Square, Leeds","The address of a company or an office."]},
+"not":[["HALE & HEARTY JUICE BAR","a shop, and Hale is a family name here"],["01632 960114","the shop's number in a card transaction"],["020 7946 0011","the seller's number in a card transaction"],["PENNYWELL GARDEN CENTRE","a shop with the name of the street"],["THE GRACE OF INDIA RESTAURANT","a restaurant"],["WILL'S BARBERS","a shop"],["HOTEL BELLA VISTA","a hotel"],["01234567","the company's number in the register"],["REF 5105-88","a reference of the seller; begins like the second card"],["MCS/STMT/26-10","number of the form"],["period of grace","a term"],["Mark your letter","a verb"],["Consumer Credit Act 1974","a law"],["2204","number of a shop"],["0000738 09","the amount in the machine line, not an account"],["1.1604","a rate of exchange"]]}</script></body></html>

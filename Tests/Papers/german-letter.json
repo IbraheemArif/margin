@@ -1,0 +1,393 @@
+{
+ "paper": "german-letter",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "000/417/00938",
+   "written": [
+    "000/417/00938"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "000/417/00938"
+    },
+    {
+     "page": 2,
+     "text": "000/417/00938"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "DE89 3704 0044 0532 0130 00",
+   "written": [
+    "DE89 3704 0044 0532 0130 00"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "DE89 3704 0044 0532 0130 00"
+    },
+    {
+     "page": 2,
+     "text": "DE89 3704 0044 0532 0130 00"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "DE02 1203 0000 0000 2020 51",
+   "written": [
+    "DE02 1203 0000 0000 2020 51"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "DE02 1203 0000 0000 2020 51",
+     "lines": [
+      "DE02 1203",
+      "0000 0000 2020 51"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "27-06-3",
+   "written": [
+    "27-06-3"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "27-06-3"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "24.12.1953",
+   "written": [
+    "24.12.1953"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "24.12.1953"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Wolfgang Kühn",
+   "written": [
+    "W. Kühn",
+    "Wolfgang Kühn"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "W. Kühn"
+    },
+    {
+     "page": 1,
+     "text": "Wolfgang Kühn"
+    },
+    {
+     "page": 2,
+     "text": "W. Kühn"
+    },
+    {
+     "page": 2,
+     "text": "Wolfgang Kühn"
+    },
+    {
+     "page": 2,
+     "text": "Wolfgang Kühn"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Yasemin Öztürk-Schäfer",
+   "written": [
+    "Frau Yasemin Öztürk-Schäfer",
+    "Frau Öztürk-Schäfer",
+    "Y. Öztürk-Schäfer"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Frau Yasemin Öztürk-Schäfer"
+    },
+    {
+     "page": 1,
+     "text": "Frau Öztürk-Schäfer"
+    },
+    {
+     "page": 2,
+     "text": "Y. Öztürk-Schäfer"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Jan Schäfer",
+   "written": [
+    "Herrn Jan Schäfer",
+    "Herr Schäfer"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Herrn Jan Schäfer"
+    },
+    {
+     "page": 1,
+     "text": "Herr Schäfer"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "H. Stark",
+   "written": [
+    "H. Stark",
+    "Herr Stark"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "H. Stark"
+    },
+    {
+     "page": 2,
+     "text": "Herr Stark"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Emine Öztürk",
+   "written": [
+    "Emine Öztürk"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Emine Öztürk"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mila",
+   "written": [
+    "Mila"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Mila",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Friedrich",
+   "written": [
+    "Friedrich"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Friedrich",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Lindentorallee 8, 50900 Köln",
+   "written": [
+    "Lindentorallee 8, 50900 Köln"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Lindentorallee 8, 50900 Köln"
+    },
+    {
+     "page": 1,
+     "text": "Lindentorallee 8, 50900 Köln"
+    },
+    {
+     "page": 2,
+     "text": "Lindentorallee 8, 50900 Köln"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Hinterm Kirchhof 27a, 2. OG links, 50900 Köln",
+   "town": [
+    "links"
+   ],
+   "written": [
+    "Hinterm Kirchhof 27a, 2. OG links 50900 Köln"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Hinterm Kirchhof 27a, 2. OG links 50900 Köln",
+     "lines": [
+      "Hinterm Kirchhof 27a, 2. OG links",
+      "50900 Köln"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Am Alten Markt 3 in 53999 Bonn",
+   "written": [
+    "Am Alten Markt 3 in 53999 Bonn"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Am Alten Markt 3 in 53999 Bonn",
+     "lines": [
+      "Am Alten Markt 3 in",
+      "53999 Bonn"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "0221 4710 368",
+   "written": [
+    "0221 4710 368"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0221 4710 368"
+    },
+    {
+     "page": 2,
+     "text": "0221 4710 368"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "0171 39200 47",
+   "written": [
+    "0171 39200 47"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "0171 39200 47"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "w.kuehn@example.org",
+   "written": [
+    "w.kuehn@example.org"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "w.kuehn@example.org"
+    },
+    {
+     "page": 2,
+     "text": "w.kuehn@example.org"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "date",
+   "count": 8
+  },
+  {
+   "kind": "amount",
+   "count": 17
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "§ 556 BGB",
+   "why": "a law"
+  },
+  {
+   "text": "§ 556 Abs. 3 Satz 5 BGB",
+   "why": "a law"
+  },
+  {
+   "text": "222 C 417/24",
+   "why": "number of a case of somebody else"
+  },
+  {
+   "text": "Köln, den",
+   "why": "a town alone"
+  },
+  {
+   "text": "Izmir",
+   "why": "a town alone"
+  },
+  {
+   "text": "kühlen Frühjahr",
+   "why": "a word; Kühn is the landlord"
+  },
+  {
+   "text": "starke Anstieg",
+   "why": "a word; Herr Stark is the caretaker"
+  },
+  {
+   "text": "0221 4710 100",
+   "why": "number of a public office"
+  },
+  {
+   "text": "78,40 m²",
+   "why": "a size, not money"
+  },
+  {
+   "text": "BK-12",
+   "why": "number of the form"
+  },
+  {
+   "text": "Betriebskostenabrechnung",
+   "why": "a word"
+  },
+  {
+   "text": "8 und 10 Uhr",
+   "why": "times"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "8 417 220",
+   "why": "The number of a meter.",
+   "written": [
+    "8 417 220"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "8 417 220"
+    }
+   ]
+  }
+ ]
+}

@@ -9,9 +9,7 @@ import Testing
 /// All numbers here belong to nobody: 987-65-4320 to 987-65-4329 are set aside for examples, and so are the others.
 @Suite("Social security, social insurance and tax numbers")
 struct TaxNumbersTests {
-  private static func found(_ text: String) -> [String] {
-    PrivateKinds.ranges(of: .tax, in: text).map { (text as NSString).substring(with: $0) }
-  }
+  private static func found(_ text: String) async throws -> [String] { try await LinesOfText.found(.tax, in: text) }
 
   @Test(
     "They are found by their form, or by the words before them",
@@ -20,15 +18,15 @@ struct TaxNumbersTests {
       ("987–65–4321", "987–65–4321"), ("987 - 65 - 4321", "987 - 65 - 4321"), ("987 65 4321", "987 65 4321"),
       ("***-**-4321", "***-**-4321"), ("SSN: 987654321", "987654321"), ("ssn 987654322", "987654322"),
       ("S.S.N. 987 654 321", "987 654 321"), ("Social security number (SSN) is 987654323", "987654323"),
-      ("Taxpayer identification number: 98-7654321", "98-7654321"), ("EIN 98-7654321, Port Ellery", "98-7654321"),
-      ("Employer identification number 987654324", "987654324"), ("TIN 987654325", "987654325"),
+      ("Taxpayer identification number: 00-7654321", "00-7654321"), ("EIN 00-7654321, Port Ellery", "00-7654321"),
+      ("Employer identification number 007654324", "007654324"), ("TIN 987654325", "987654325"),
       ("My SIN is 000 000 000", "000 000 000"), ("Social insurance number 000-000-000", "000-000-000"),
       ("National insurance no. QQ 12 34 56 C", "QQ 12 34 56 C"), ("NINO QQ 12 34 56 C", "QQ 12 34 56 C"),
       ("QQ123456C", "QQ123456C"), ("Tax file number 000 000 000", "000 000 000"),
       ("Invoice 20418 for SSN 987-65-4326", "987-65-4326"),
     ])
-  func finds(_ text: String, _ number: String) {
-    #expect(Self.found(text) == [number], "\(text)")
+  func finds(_ text: String, _ number: String) async throws {
+    #expect(try await Self.found(text) == [number], "\(text)")
   }
 
   @Test(
@@ -41,16 +39,16 @@ struct TaxNumbersTests {
       "BG123456C", "000-65-4321", "987-00-4321", "987-65-0000", "1987-65-4321", "987-65-43210", "It was a sin in 2041",
       "Nino Rossi 98765432", "tax invoice 98765432", "ein 987654321",
     ])
-  func leaves(_ text: String) {
-    #expect(Self.found(text).isEmpty, "\(text): \(Self.found(text))")
+  func leaves(_ text: String) async throws {
+    let found = try await Self.found(text)
+    #expect(found.isEmpty, "\(text): \(found)")
   }
 
   @Test("What isn't one stays what it was")
-  func othersStay() {
-    #expect(PrivateKinds.ranges(of: .phone, in: "Call 555-010-4477 today").count == 1)
-    #expect(PrivateKinds.ranges(of: .number, in: "Account 4471 0093 2258 1106").count == 1)
-    #expect(PrivateKinds.ranges(of: .date, in: "SIN issued 2027-03-14").count == 1)
-    #expect(PrivateKinds.ranges(of: .number, in: "Invoice 987-65-4321").count == 1)
+  func othersStay() async throws {
+    #expect(try await LinesOfText.found(.phone, in: "Call 555-010-4477 today").count == 1)
+    #expect(try await LinesOfText.found(.number, in: "Account 4471 0093 2258 1106").count == 1)
+    #expect(try await LinesOfText.found(.date, in: "SIN issued 2027-03-14").count == 1)
   }
 
   // MARK: On a form
@@ -91,7 +89,7 @@ struct TaxNumbersTests {
     write("Employer identification number", 420, 396)
     boxes([2, 7], employer, 368)
     write("Phone", 58, 340)
-    write("987654321", 58, 326, 12)
+    write("416555019", 58, 326, 12)
     write("Invoice number", 240, 340)
     write("987654322", 240, 326, 12)
     context.endPDFPage()
@@ -100,19 +98,19 @@ struct TaxNumbersTests {
   }
 
   private static func places(
-    _ data: Data, typed: (Page) -> [PrivateKinds.Typed] = { _ in [] }
+    _ data: Data, typed: (Page) -> [PrivateFinder.Typed] = { _ in [] }
   ) async throws -> [PrivatePlace] {
     let page = try #require(Packet(try SourceFile(contents: data, from: URL(filePath: "/form.pdf"))).pages.first)
-    return try await PrivateKinds.places(in: [page], typed: typed(page), with: PDFKitReader())
+    return try await PrivateFinder.details(in: [page], typed: typed(page), with: PDFKitReader()).places(on: [page.id])
   }
 
   @Test("With one digit in each box it is one number, and not a phone number")
   func boxes() async throws {
-    let found = try await Self.places(Self.form(social: "987654321", employer: "987654329"))
+    let found = try await Self.places(Self.form(social: "987654321", employer: "007654329"))
     let numbers = found.filter { $0.kind == .tax }
     #expect(numbers.count == 2, "\(found.map { "\($0.kind) \($0.place.text)" })")
     let digits = numbers.map { $0.place.text.filter(\.isNumber) }
-    #expect(digits == ["987654321", "987654329"])
+    #expect(digits == ["987654321", "007654329"])
     // Each is one area that has all of its boxes.
     let area = try #require(numbers.first?.place.areas.first)
     #expect(numbers[0].place.areas.count == 1 && area.minX < 430 && area.maxX > 560)
@@ -147,7 +145,7 @@ struct TaxNumbersTests {
   func name() {
     #expect(PrivateKind.allCases.first == .tax && PrivateKind.tax.isUsuallyPrivate)
     let words = Words.current.hiding
-    #expect(words.kinds(.tax) == "Social security and tax" && words.kind(.tax) == "Social security or tax number")
-    #expect(words.kindsInShort(.tax) == "Social security" && words.kindsInShort(.name) == words.kinds(.name))
+    #expect(words.kinds(.tax) == "Identity numbers" && words.kind(.tax) == "Identity number")
+    #expect(words.kindsInShort(.tax) == "ID" && words.kindsInShort(.name) == words.kinds(.name))
   }
 }

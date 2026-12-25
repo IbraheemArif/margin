@@ -87,6 +87,47 @@ public struct PDFKitReader: PageReading {
     return ranges
   }
 
+  public func ink(of words: [PageWord], on page: Page) async -> [CGRect?] {
+    let unknown = words.map { _ in CGRect?.none }
+    guard !ScanWords.shared.isScan(page), let (file, index) = page.source else { return unknown }
+    let place = page.fromFile
+    return file.withLentPage(index) { lent in
+      let content = lent.page
+      let text = (content.string ?? "") as NSString
+      let ranges = Self.words(in: text)
+      return words.map { word in
+        let range = ranges.first { range in
+          text.substring(with: range) == word.text
+            && content.selection(for: range)?.bounds(for: content).applying(place).isAbout(word.area) == true
+        }
+        return range.flatMap { Self.ink(of: $0, in: text, on: content) }?.applying(place)
+      }
+    } ?? unknown
+  }
+
+  /// All letters and digits of a word, as they are drawn. Nil if one of them can't be found, because whoever covers only
+  /// the others would leave it in sight.
+  private static func ink(of range: NSRange, in text: NSString, on page: PDFPage) -> CGRect? {
+    // PDFKit counts what is drawn by itself, without the ends of lines.
+    var skipped = (0..<range.location).count { [10, 13].contains(text.character(at: $0)) }
+    var ink = CGRect.null
+    for letter in range.location..<range.upperBound {
+      guard let sign = Unicode.Scalar(text.character(at: letter)), CharacterSet.alphanumerics.contains(sign) else {
+        continue
+      }
+      guard let box = page.selection(for: NSRange(location: letter, length: 1))?.bounds(for: page) else { return nil }
+      let step = [0, 1, -1, 2, -2, 3, -3].first { step in
+        let drawn = page.characterBounds(at: letter - skipped - step)
+        return drawn.width > 0.3 && drawn.height > 0.3 && box.minY < drawn.midY && drawn.midY < box.maxY
+          && abs(drawn.midX - box.midX) < max(box.width * 0.2, 0.8)
+      }
+      guard let step else { return nil }
+      skipped += step
+      ink = ink.union(page.characterBounds(at: letter - skipped))
+    }
+    return ink.isNull ? nil : ink
+  }
+
   public func search(for text: String, in pages: [Page]) async throws -> FoundWords {
     var found = FoundWords()
     guard let search = WordSearch(text) else { return found }
@@ -217,6 +258,13 @@ public struct PDFKitReader: PageReading {
       ?? (text.filter(\.isNumber).count >= 4 && !text.contains(where: \.isLetter)
         ? "number" : "words")
     return name.prefix(1).uppercased() + name.dropFirst()
+  }
+}
+
+extension CGRect {
+  fileprivate func isAbout(_ other: CGRect) -> Bool {
+    abs(minX - other.minX) < 0.5 && abs(minY - other.minY) < 0.5 && abs(width - other.width) < 0.5
+      && abs(height - other.height) < 0.5
   }
 }
 

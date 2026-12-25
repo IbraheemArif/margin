@@ -1,416 +1,280 @@
+import AppKit
 import SwiftUI
 
-/// What was found to be private, on the margin in the place of the notes, for as long as somebody looks at it. Nothing is
-/// covered before the button at its foot is pressed, which comes after the reading.
+/// What was found to be private, on the margin in the place of the notes, for as long as somebody looks at it: one line for
+/// each detail, however often it stands on the pages. Nothing is covered before the button at its foot is pressed, which
+/// comes after the reading.
 public struct PrivateList: View {
-  /// One kind, with the places it was found at.
+  /// How much of something will be blacked out.
+  public enum Tick: Sendable { case none, some, all }
+
+  /// One kind, with what was found of it.
   public struct Kind: Identifiable, Equatable, Sendable {
     public var kind: PrivateKind
-    /// How many black areas they would make.
-    public var count: Int
-    public var isOn: Bool
-    public var places: [Place]
+    public var tick: Tick
+    public var places: Int
+    /// How many of them will be blacked out.
+    public var covered: Int
+    /// Whether its details can be seen. One that is usually private is always open.
+    public var isOpen: Bool
+    /// The numbers of its details.
+    public var details: Range<Int>
 
     public var id: PrivateKind { kind }
 
-    public init(_ kind: PrivateKind, count: Int, isOn: Bool, places: [Place]) {
-      self.kind = kind
-      self.count = count
-      self.isOn = isOn
-      self.places = places
+    public init(_ kind: PrivateKind, tick: Tick, places: Int, covered: Int, isOpen: Bool, details: Range<Int>) {
+      (self.kind, self.tick, self.places, self.covered) = (kind, tick, places, covered)
+      (self.isOpen, self.details) = (isOpen, details)
     }
+
+    /// It begins closed, and off.
+    var canClose: Bool { !kind.isUsuallyPrivate }
   }
 
-  public struct Place: Identifiable, Equatable, Sendable {
-    public let id: Int
+  /// A number, or a person, with all the places where it stands.
+  public struct Detail: Equatable, Sendable {
     public var words: String
-    /// Counted from 1.
-    public var page: Int
-    /// Whether it will be blacked out.
-    public var isCovered: Bool
+    public var kind: PrivateKind
+    public var tick: Tick
+    public var places: Int
+    public var covered: Int
+    /// Which of its places was gone to last, counted from 1.
+    public var current: Int?
+    /// Its line is the one in hand.
+    public var isCurrent: Bool
 
-    public init(id: Int, words: String, page: Int, isCovered: Bool) {
-      self.id = id
-      self.words = words
-      self.page = page
-      self.isCovered = isCovered
+    public init(
+      _ words: String, kind: PrivateKind, tick: Tick, places: Int, covered: Int, current: Int? = nil,
+      isCurrent: Bool = false
+    ) {
+      (self.words, self.kind, self.tick, self.places) = (words, kind, tick, places)
+      (self.covered, self.current, self.isCurrent) = (covered, current, isCurrent)
     }
   }
 
-  /// A line that the keys can be at.
-  enum Line: Hashable {
-    case kind(PrivateKind)
-    case place(Int)
+  /// What the head, the button and the line over it say.
+  public struct Chosen: Equatable, Sendable {
+    public var details: Int
+    public var places: Int
+    /// No detail is only taken in part.
+    public var isWhole: Bool
+    public var staying: [Words.Staying]
+
+    public init(details: Int, places: Int, isWhole: Bool, staying: [Words.Staying]) {
+      (self.details, self.places, self.isWhole, self.staying) = (details, places, isWhole, staying)
+    }
   }
 
+  public enum Stage: Equatable, Sendable {
+    /// - soFar: How many of each kind were found, once it has taken long enough to say so.
+    case reading(page: Int, count: Int, part: Double, soFar: [PrivateKind: Int]?)
+    case found
+    /// - unread: What is said about pages that couldn't be read.
+    case nothing(unread: String?)
+  }
+
+  /// What can be done with it.
+  public struct Actions {
+    var tickKind: (PrivateKind) -> Void
+    var open: (PrivateKind) -> Void
+    var tick: (Int) -> Void
+    var show: (Int, _ backwards: Bool) -> Void
+    var hide: () -> Void
+    var cancel: () -> Void
+
+    /// - Parameters:
+    ///   - tick: Leaves all places of a detail as they are, or takes them.
+    ///   - show: Brings the next place of a detail into view, or the one before.
+    public init(
+      tickKind: @escaping (PrivateKind) -> Void, open: @escaping (PrivateKind) -> Void, tick: @escaping (Int) -> Void,
+      show: @escaping (Int, _ backwards: Bool) -> Void, hide: @escaping () -> Void, cancel: @escaping () -> Void
+    ) {
+      (self.tickKind, self.open, self.tick) = (tickKind, open, tick)
+      (self.show, self.hide, self.cancel) = (show, hide, cancel)
+    }
+  }
+
+  private let stage: Stage
   private let kinds: [Kind]
-  private let covered: Int
-  private let progress: Double?
-  private let soFar: [PrivateKind: Int]?
-  private let current: Place.ID?
-  private let onKind: (PrivateKind) -> Void
-  private let onPlace: (Place.ID) -> Void
-  private let onShow: (Place.ID) -> Void
-  private let onHide: () -> Void
-  private let onCancel: () -> Void
+  private let chosen: Chosen
+  private let current: Int?
+  private let isGoing: Bool
+  private let detail: (Int) -> Detail
+  private let actions: Actions
 
   @Themed private var theme
   @Environment(\.marginWidth) private var marginWidth
-  @FocusState private var isFocused: Bool
-  /// Where the keys are, while they are here.
-  @State private var line: Line?
 
   /// - Parameters:
-  ///   - covered: How many areas will be blacked out.
-  ///   - progress: How much was looked through so far, or nil when that is done.
-  ///   - soFar: How many of each kind were found while it still looks. Nil until it has taken long enough to say so.
-  ///   - current: The place that has the frame on its page.
-  ///   - onPlace: Leaves a place as it is, or takes it again.
-  ///   - onShow: Brings a place into view.
+  ///   - current: The detail of which a place was gone to.
+  ///   - isGoing: The button was pressed, and it is being blacked out. Thousands of places take a moment.
+  ///   - detail: What stands in a line. It is only asked for those that can be seen.
   public init(
-    kinds: [Kind], covered: Int, progress: Double?, soFar: [PrivateKind: Int]? = nil, current: Place.ID? = nil,
-    onKind: @escaping (PrivateKind) -> Void, onPlace: @escaping (Place.ID) -> Void,
-    onShow: @escaping (Place.ID) -> Void, onHide: @escaping () -> Void, onCancel: @escaping () -> Void
+    _ stage: Stage, kinds: [Kind] = [], chosen: Chosen, current: Int? = nil, isGoing: Bool = false,
+    detail: @escaping (Int) -> Detail, actions: Actions
   ) {
-    self.kinds = kinds
-    self.covered = covered
-    self.progress = progress
-    self.soFar = soFar
-    self.current = current
-    self.onKind = onKind
-    self.onPlace = onPlace
-    self.onShow = onShow
-    self.onHide = onHide
-    self.onCancel = onCancel
+    (self.stage, self.kinds, self.chosen) = (stage, kinds, chosen)
+    (self.current, self.isGoing, self.detail, self.actions) = (current, isGoing, detail, actions)
   }
 
   public var body: some View {
-    let words = Words.current.hiding
     VStack(alignment: .leading, spacing: 0) {
-      MarginTitle(title: words.question, detail: progress == nil ? words.questionDetail : words.looking)
-        .padding(.leading, Measure.noteLeading)
-        .padding(.trailing, Measure.noteTrailing)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-      if let progress {
-        counts
-          .overlay(alignment: .top) {
-            MarginProgress(part: progress, name: words.looking)
-              .padding(.leading, Measure.noteLeading)
-              .padding(.trailing, Measure.noteTrailing + 2)
-              .padding(.top, 8)
-          }
-        Spacer(minLength: 0)
-      } else {
-        list
+      head
+      switch stage {
+      case .reading(_, _, let part, let soFar):
+        MarginProgress(part: part, name: Words.current.hiding.reading)
+          .padding(.leading, Measure.noteLeading)
+          .padding(.trailing, Measure.noteTrailing + 2)
+          .padding(.top, 12)
+        // In a low window they don't all fit, and end as softly as the list.
+        ScrollView(.vertical) { KindsSoFar(soFar: soFar) }.softEdges()
+      case .found:
+        PrivateLines(kinds: kinds, canHide: chosen.places > 0, current: current, detail: detail, actions: actions)
+      case .nothing: Spacer(minLength: 0)
       }
-      VStack(spacing: 8) {
-        if progress == nil {
-          MarginButton(words.hide(covered), kind: .deep, size: .large, fillsWidth: true, casts: CastShadow.next) {
-            onHide()
-          }
-          .disabled(covered == 0)
-        }
-        MarginButton(Words.current.margin.cancel, kind: .outlineOnMargin, fillsWidth: true, action: onCancel)
-      }
-      .padding(.leading, Measure.noteLeading)
-      .padding(.trailing, Measure.noteTrailing + 2)
-      .padding(.top, 12)
-      .padding(.bottom, 20)
+      foot
     }
     .frame(width: marginWidth)
     .frame(maxHeight: .infinity, alignment: .top)
     .clipShape(.roundedAtRight(Corner.margin))
     .accessibilityElement(children: .contain)
-    .accessibilityLabel(words.title)
+    .accessibilityLabel(Words.current.hiding.title)
   }
 
-  // MARK: While it looks
+  private var head: some View {
+    let words = Words.current.hiding
+    return Group {
+      switch stage {
+      case .reading(let page, let count, _, _):
+        title(words.reading, words.readingPage(page, count), longest: words.readingPage(count, count))
+      case .found:
+        let all = (details: kinds.reduce(0) { $0 + $1.details.count }, places: kinds.reduce(0) { $0 + $1.places })
+        title(
+          words.question, words.chosen(chosen.details, chosen.places), longest: words.chosen(all.details, all.places))
+      case .nothing(let unread):
+        VStack(alignment: .leading, spacing: 5) {
+          MarginTitle(title: words.none, detail: "")
+          Text(unread ?? words.noneMeans)
+            .font(.system(size: 12.5 * theme.textScale))
+            .lineSpacing(3)
+            .foregroundStyle((unread == nil ? theme.margin.soft : theme.margin.rust).color)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+    }
+    .padding(.leading, Measure.noteLeading)
+    .padding(.trailing, Measure.noteTrailing)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isHeader)
+  }
 
-  /// Every kind has its line from the beginning, where the list will have the first of them. So the numbers grow, and
-  /// nothing moves.
-  private var counts: some View {
+  /// It has the lines that the longest of what it can say here needs, so that nothing under it moves for a larger number.
+  private func title(_ title: String, _ detail: String, longest: String) -> some View {
+    // A little less than there is, because words can be set wider than they measure.
+    let room = (marginWidth ?? Measure.margin) - Measure.noteLeading - Measure.noteTrailing - 8
+    return MarginTitle(
+      title: title, detail: detail,
+      lines: max(HeadFit.detailLines(of: longest, theme, room), HeadFit.detailLines(of: detail, theme, room)))
+  }
+
+  private var foot: some View {
+    let words = Words.current.hiding
+    return VStack(alignment: .leading, spacing: 8) {
+      if stage == .found {
+        // Room for two lines, so that the button stays where it is.
+        ViewThatFits(in: .vertical) {
+          ForEach(words.stays(chosen.staying), id: \.self) { text in
+            Text(text).fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .font(SystemFont.font(size: 12 * theme.textScale, weight: 400))
+        .lineSpacing(1)
+        .foregroundStyle(theme.margin.soft.color)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: theme.line(33), alignment: .bottomLeading)
+        .padding(.bottom, 2)
+        .accessibilityElement(children: .combine)
+      }
+      if case .nothing = stage {
+        MarginButton(Words.current.general.done, kind: .outlineOnMargin, fillsWidth: true, action: actions.cancel)
+      } else if isWide {
+        HStack(spacing: 8) { buttons }
+      } else {
+        VStack(spacing: 8) { buttons }
+      }
+    }
+    .padding(.leading, Measure.noteLeading)
+    .padding(.trailing, Measure.noteTrailing + 2)
+    .padding(.top, 10)
+    .padding(.bottom, 20)
+  }
+
+  /// As in the last look: what somebody came for is wide, and beside it is the way back. Both are there from the beginning,
+  /// so that nothing moves once the pages are read.
+  @ViewBuilder private var buttons: some View {
+    MarginButton(
+      title, kind: .deep, size: .large, fillsWidth: true, isClose: true, casts: CastShadow.next, action: actions.hide
+    )
+    .disabled(chosen.places == 0 || isGoing)
+    // What was pressed is always done, and what takes it back is Undo.
+    MarginButton(
+      Words.current.margin.cancel, kind: .outlineOnMargin, size: .large, fillsWidth: !isWide, isClose: true,
+      action: actions.cancel
+    )
+    .disabled(isGoing)
+  }
+
+  private var title: String {
+    let words = Words.current.hiding
+    return isGoing ? words.going : chosen.isWhole ? words.hide(chosen.details) : words.hidePlaces(chosen.places)
+  }
+
+  /// Whether the words of the button leave room for *Cancel* beside it. *Black out 12,345 places* doesn't.
+  private var isWide: Bool {
+    let type = ControlType.largeButton
+    let font = SystemFont.nsFont(size: type.size * theme.textScale, weight: type.weight)
+    func width(_ text: String) -> CGFloat { (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up) }
+    let room = (marginWidth ?? Measure.margin) - Measure.noteLeading - Measure.noteTrailing - 2 - 8
+    return width(title) + 16 + width(Words.current.margin.cancel) + MarginButton.closePadding * 2 <= room
+  }
+}
+
+/// While it looks every kind has its line from the beginning, where the list will have the first of them. So the numbers
+/// grow, and nothing moves.
+private struct KindsSoFar: View {
+  let soFar: [PrivateKind: Int]?
+  @Themed private var theme
+  /// A letter is read before this could be, and nobody wants to see it flash.
+  @State private var isShown = false
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(PrivateKind.allCases, id: \.self) { kind in
         let count = soFar?[kind] ?? 0
-        Text(PrivateList.title(kind, count))
-          .font(SystemFont.font(size: 12.5 * theme.textScale, weight: 600).monospacedDigit())
-          .foregroundStyle((count > 0 ? theme.margin.text : theme.margin.soft).color)
-          .padding(.leading, Measure.noteLeading)
-          .frame(height: theme.line(36))
-          .padding(.top, 6)
-      }
-    }
-    .padding(.top, 4)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .opacity(soFar == nil ? 0 : 1)
-    .animation(theme.animation(.hover), value: soFar == nil)
-    .accessibilityHidden(soFar == nil)
-  }
-
-  /// *Names, 12*, and only *Names* as long as there are none.
-  fileprivate static func title(_ kind: PrivateKind, _ count: Int) -> String {
-    let name = Words.current.hiding.kinds(kind)
-    return count > 0 ? "\(name), \(count)" : name
-  }
-
-  // MARK: The list
-
-  private var list: some View {
-    ScrollViewReader { proxy in
-      ScrollView(.vertical) {
-        // There can be hundreds, and only those that can be seen are made.
-        LazyVStack(alignment: .leading, spacing: 0) {
-          ForEach(kinds) { kind in
-            KindLine(kind: kind, hasFocus: isAt(.kind(kind.kind))) { onKind(kind.kind) }
-              .id(Line.kind(kind.kind))
-            if kind.isOn {
-              ForEach(kind.places) { place in
-                PlaceLine(
-                  place: place, kind: kind.kind, isCurrent: place.id == current, hasFocus: isAt(.place(place.id)),
-                  onToggle: { onPlace(place.id) }, onShow: { onShow(place.id) }
-                )
-                .equatable()
-                .id(Line.place(place.id))
-              }
-            }
+        HStack(spacing: 0) {
+          Text(Words.current.hiding.kinds(kind))
+            .font(SystemFont.font(size: 12.5 * theme.textScale, weight: kind.isUsuallyPrivate ? 600 : 500))
+          Spacer(minLength: 8)
+          if count > 0 {
+            Text(count.formatted()).font(theme.font(.second).monospacedDigit()).foregroundStyle(theme.margin.soft.color)
           }
         }
+        .foregroundStyle((count > 0 ? theme.margin.text : theme.margin.soft).color)
+        .frame(height: theme.line(PrivateLinesLayout.height))
+        .padding(.top, kind == .company ? 12 : 0)
+        .accessibilityElement(children: .combine)
       }
-      // A line that is gone to comes to rest above the soft edge.
-      .contentMargins(.bottom, 14, for: .scrollContent)
-      // A bar would push the switches aside on a Mac with a mouse. That it goes on is seen at the soft edge.
-      .scrollIndicators(.never)
-      .mask {
-        VStack(spacing: 0) {
-          LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 8)
-          Color.black
-          LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 12)
-        }
-      }
-      .padding(.top, 4)
-      // One stop for the keyboard, however many lines there are. The arrows go from line to line.
-      .focusable()
-      .focused($isFocused)
-      .focusEffectDisabled()
-      .onKeyPress(keys: [.upArrow, .downArrow, .home, .end], phases: [.down, .repeat]) { press in
-        go(press.key, proxy)
-        return .handled
-      }
-      .onKeyPress(.space) { toggle() }
-      .onKeyPress(.return) {
-        guard covered > 0 else { return .ignored }
-        onHide()
-        return .handled
-      }
-      .onChange(of: isFocused) { _, isHere in
-        if isHere, line == nil { line = current.map(Line.place) ?? lines.first }
-      }
-      // Whoever goes round on the paper sees it here as well.
-      .onChange(of: current) { _, place in if let place { proxy.scrollTo(Line.place(place)) } }
     }
-  }
-
-  private var lines: [Line] {
-    kinds.flatMap { kind in [.kind(kind.kind)] + (kind.isOn ? kind.places.map { .place($0.id) } : []) }
-  }
-
-  private func isAt(_ line: Line) -> Bool { isFocused && self.line == line }
-
-  private func go(_ key: KeyEquivalent, _ proxy: ScrollViewProxy) {
-    let lines = lines
-    guard !lines.isEmpty else { return }
-    let here = (line ?? current.map(Line.place)).flatMap { lines.firstIndex(of: $0) } ?? 0
-    let next =
-      switch key {
-      case .home: 0
-      case .end: lines.count - 1
-      case .upArrow: max(here - 1, 0)
-      default: min(here + 1, lines.count - 1)
-      }
-    line = lines[next]
-    proxy.scrollTo(lines[next])
-    if case .place(let id) = lines[next] { onShow(id) }
-  }
-
-  private func toggle() -> KeyPress.Result {
-    switch line {
-    case .kind(let kind): onKind(kind)
-    case .place(let id): onPlace(id)
-    case nil: return .ignored
-    }
-    return .handled
-  }
-}
-
-/// One kind, how often it was found, and the switch that decides about all of it.
-private struct KindLine: View {
-  let kind: PrivateList.Kind
-  let hasFocus: Bool
-  let onToggle: () -> Void
-  @Themed private var theme
-
-  var body: some View {
-    let title = PrivateList.title(kind.kind, kind.count)
-    Button(action: onToggle) {
-      HStack(spacing: 8) {
-        Text(title)
-          .font(SystemFont.font(size: 12.5 * theme.textScale, weight: 600).monospacedDigit())
-          .foregroundStyle((kind.isOn ? theme.margin.text : theme.margin.soft).color)
-        Spacer(minLength: 0)
-        MarginSwitch(isOn: kind.isOn)
-      }
-      .padding(.leading, Measure.noteLeading)
-      .padding(.trailing, Measure.noteTrailing + 2)
-      .frame(height: theme.line(36))
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(PrivateLineStyle(hasFocus: hasFocus))
-    .focusable(false)
+    .padding(.leading, Measure.noteLeading)
+    .padding(.trailing, Measure.noteTrailing + 2)
     .padding(.top, 6)
-    .accessibilityRepresentation {
-      Toggle(
-        title,
-        isOn: Binding {
-          kind.isOn
-        } set: { _ in
-          onToggle()
-        })
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .opacity(isShown ? 1 : 0)
+    .animation(theme.animation(.hover), value: isShown)
+    .accessibilityHidden(!isShown)
+    .task {
+      try? await Task.sleep(for: .milliseconds(300))
+      isShown = !Task.isCancelled
     }
-  }
-}
-
-/// A place, with the box that decides about it. A press on its words shows where it is.
-private struct PlaceLine: View, Equatable {
-  let place: PrivateList.Place
-  let kind: PrivateKind
-  let isCurrent: Bool
-  let hasFocus: Bool
-  let onToggle: () -> Void
-  let onShow: () -> Void
-  @Themed private var theme
-
-  /// The closures only carry its number.
-  nonisolated static func == (a: PlaceLine, b: PlaceLine) -> Bool {
-    MainActor.assumeIsolated { a.place == b.place && a.isCurrent == b.isCurrent && a.hasFocus == b.hasFocus }
-  }
-
-  var body: some View {
-    let words = Words.current.hiding
-    Button(action: onShow) {
-      HStack(spacing: 8) {
-        Text(place.words)
-          .font(theme.font(.body))
-          .foregroundStyle((place.isCovered || isCurrent ? theme.margin.text : theme.margin.soft).color)
-          .lineLimit(1)
-          .truncationMode(.middle)
-        Spacer(minLength: 0)
-      }
-      .padding(.leading, Measure.noteLeading + Self.box)
-      .padding(.trailing, Measure.noteTrailing)
-      .frame(height: theme.line(30))
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(PrivateLineStyle(isCurrent: isCurrent, hasFocus: hasFocus))
-    .focusable(false)
-    .help(place.words.count > 24 ? place.words : "")
-    .accessibilityLabel(words.show(place.words, place.page))
-    .overlay(alignment: .leading) {
-      Button(action: onToggle) {
-        MarginBox(isOn: place.isCovered)
-          .padding(.leading, Measure.noteLeading)
-          // All the room in front of the words answers.
-          .frame(width: Measure.noteLeading + Self.box, height: theme.line(30), alignment: .leading)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .focusable(false)
-      .accessibilityRepresentation {
-        Toggle(
-          [words.kind(kind), place.words].joined(separator: ", "),
-          isOn: Binding {
-            place.isCovered
-          } set: { _ in
-            onToggle()
-          }
-        )
-        .accessibilityHint(place.isCovered ? words.goes : words.stays)
-      }
-      .accessibilitySortPriority(1)
-    }
-    .accessibilityElement(children: .contain)
-  }
-
-  /// From the edge of the words over the list to those beside a box.
-  private static let box: CGFloat = 28
-}
-
-/// Lit under the pointer, dark again while it is pressed, and with the ring of the keyboard inside, because it reaches
-/// from one edge of the margin to the other.
-private struct PrivateLineStyle: ButtonStyle {
-  var isCurrent = false
-  let hasFocus: Bool
-
-  func makeBody(configuration: Configuration) -> some View {
-    PrivateLineFace(
-      label: configuration.label, isPressed: configuration.isPressed, isCurrent: isCurrent, hasFocus: hasFocus)
-  }
-}
-
-private struct PrivateLineFace<Label: View>: View {
-  let label: Label
-  let isPressed: Bool
-  let isCurrent: Bool
-  let hasFocus: Bool
-  @Themed private var theme
-  @State private var isHovered = false
-
-  var body: some View {
-    let shape = RoundedRectangle.rounded(Corner.small)
-    label
-      .background {
-        ZStack {
-          shape.fill(theme.wash(theme.margin.hovered, on: Palette.margin)).opacity(isHovered && !isPressed ? 1 : 0)
-          shape.fill(theme.wash(theme.margin.chosen, on: Palette.margin)).opacity(isCurrent ? 1 : 0)
-          shape.strokeBorder(Ground.warm.focus.color, lineWidth: Measure.focusWidth).opacity(hasFocus ? 1 : 0)
-        }
-        .padding(.leading, MarginLine.leading)
-        .padding(.trailing, MarginLine.trailing)
-      }
-      .onHover { isHovered = $0 }
-      .animation(theme.animation(.hover), value: isHovered)
-  }
-}
-
-/// A box that is ticked or not.
-struct MarginBox: View {
-  let isOn: Bool
-  @Themed private var theme
-
-  var body: some View {
-    let shape = RoundedRectangle.rounded(4.5)
-    ZStack {
-      shape.fill((isOn ? Palette.ink : Palette.paper.opacity(0.5)).color)
-      shape.strokeBorder(theme.margin.box.color, lineWidth: 1.5).opacity(isOn ? 0 : 1)
-      if isOn { Icon(.done, size: 12, weight: 2.4).foregroundStyle(Palette.cream.color) }
-    }
-    .frame(width: 17, height: 17)
-  }
-}
-
-private struct MarginSwitch: View {
-  let isOn: Bool
-  @Themed private var theme
-
-  var body: some View {
-    Capsule()
-      .fill((isOn ? Palette.find : theme.margin.off).color)
-      .frame(width: 34, height: 20)
-      .overlay(alignment: isOn ? .trailing : .leading) {
-        Circle().fill(Tint.white.color)
-          .shadow(color: Palette.shade.opacity(0.3).color, radius: 1, y: 1)
-          .padding(2)
-      }
-      .animation(theme.animation(.hover), value: isOn)
   }
 }

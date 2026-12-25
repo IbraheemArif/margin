@@ -37,6 +37,15 @@ public struct FoundPlace: Equatable, Sendable {
   /// A few words before and after it, for telling one place from another.
   public var before = ""
   public var after = ""
+  /// Where it comes among the others on its page. Only whoever looks for private details says it.
+  var order = 0
+  /// How far the next words are from each of the areas, on the same line. Only said by them as well.
+  var gaps: [Gap] = []
+
+  struct Gap: Equatable, Sendable {
+    var before: CGFloat?
+    var after: CGFloat?
+  }
 
   public init(page: Page.ID, areas: [CGRect], text: String, mark: Mark.ID? = nil) {
     self.page = page
@@ -101,6 +110,9 @@ public protocol PageReading: Sendable {
   func bareWords(on page: Page) async throws -> [PageWord]
   /// Also finds words that go on in the next line.
   func search(for text: String, in pages: [Page]) async throws -> FoundWords
+  /// Where the letters of some words really are. PDF says that all words of a line are as high as the highest of them, so
+  /// that small print beside a heading seems to reach into the next line. Nil for one that it can't say for certain.
+  func ink(of words: [PageWord], on page: Page) async -> [CGRect?]
   /// Where a page says something that is hidden, without what was typed on it. Throws if the page couldn't be read.
   func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place]
   func suggestions(in pages: [Page]) async throws -> [HidingSuggestion]
@@ -119,6 +131,7 @@ public protocol PageReading: Sendable {
 
 extension PageReading {
   public func bareWords(on page: Page) async throws -> [PageWord] { try await words(on: page) }
+  public func ink(of words: [PageWord], on page: Page) async -> [CGRect?] { words.map { _ in nil } }
   public func places(of hidden: Hidden, on page: Page) async throws -> [MarginCore.LastLook.Place] {
     hidden.places(on: page.id, among: try await bareWords(on: page).map { FoundWord($0.text, in: $0.area) })
   }

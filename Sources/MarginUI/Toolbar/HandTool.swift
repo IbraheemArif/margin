@@ -162,12 +162,17 @@ public enum BlackOutMode: String, CaseIterable, Identifiable, Sendable {
 
 /// What people often have to hold back, all over a document. First comes what does the most harm in other hands.
 public enum PrivateKind: String, CaseIterable, Sendable {
-  /// What a state knows somebody by: a social security, social insurance or tax number.
+  /// What a state knows somebody by: a social security, tax or health number, a passport, a driving licence.
   case tax
-  case name, phone, email, address, number, date, amount
+  /// What a bank or a company knows them by: an account, a card, a policy, a customer or a member.
+  case number
+  case birth, name, address, phone, email
+  /// It is often the one who gets the paper.
+  case company
+  case date, amount
 
   /// What nearly always has to be held back. A date or an amount rarely says who somebody is.
-  public var isUsuallyPrivate: Bool { self != .date && self != .amount }
+  public var isUsuallyPrivate: Bool { ![.company, .date, .amount].contains(self) }
 }
 
 /// What is seen in the place of something that was covered.

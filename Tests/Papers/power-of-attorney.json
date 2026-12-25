@@ -1,0 +1,448 @@
+{
+ "paper": "power-of-attorney",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "1EG4-TE5-MK73",
+   "written": [
+    "1EG4-TE5-MK73"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1EG4-TE5-MK73"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "D00004170",
+   "written": [
+    "D00004170"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "D00004170"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "8812-004-7719",
+   "written": [
+    "8812-004-7719"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "8812-004-7719"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "December 8, 1951",
+   "written": [
+    "December 8, 1951"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "December 8, 1951"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "María de la Luz Hernández Ortega",
+   "written": [
+    "María de la Luz Hernández Ortega",
+    "Maria L. Hernandez",
+    "Hernández Ortega, María de la Luz",
+    "Hernández Ortega",
+    "María Hernández Ortega",
+    "MARÍA DE LA LUZ HERNÁNDEZ ORTEGA"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "María de la Luz Hernández Ortega"
+    },
+    {
+     "page": 1,
+     "text": "Maria L. Hernandez"
+    },
+    {
+     "page": 1,
+     "text": "Hernández Ortega, María de la Luz"
+    },
+    {
+     "page": 1,
+     "text": "Hernández Ortega"
+    },
+    {
+     "page": 2,
+     "text": "María Hernández Ortega"
+    },
+    {
+     "page": 2,
+     "text": "MARÍA DE LA LUZ HERNÁNDEZ ORTEGA"
+    },
+    {
+     "page": 2,
+     "text": "Hernández Ortega"
+    },
+    {
+     "page": 3,
+     "text": "María de la Luz Hernández Ortega"
+    },
+    {
+     "page": 3,
+     "text": "Hernández Ortega"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Luz Hernández",
+   "written": [
+    "Luz Hernández",
+    "Luz",
+    "Ms. Hernández",
+    "LUZ HERNÁNDEZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Luz Hernández"
+    },
+    {
+     "page": 1,
+     "text": "Luz Hernández"
+    },
+    {
+     "page": 1,
+     "text": "Luz",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Ms. Hernández"
+    },
+    {
+     "page": 3,
+     "text": "Luz Hernández"
+    },
+    {
+     "page": 3,
+     "text": "LUZ HERNÁNDEZ"
+    },
+    {
+     "page": 3,
+     "text": "Luz Hernández"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "José Ángel Hernández",
+   "written": [
+    "José Ángel Hernández",
+    "José Ángel"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "José Ángel Hernández"
+    },
+    {
+     "page": 2,
+     "text": "José Ángel",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Grace Period-Lindqvist",
+   "written": [
+    "Grace Period-Lindqvist"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Grace Period-Lindqvist"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Faith Summers",
+   "written": [
+    "Faith Summers",
+    "FAITH SUMMERS",
+    "F. Summers"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "Faith Summers"
+    },
+    {
+     "page": 3,
+     "text": "FAITH SUMMERS"
+    },
+    {
+     "page": 3,
+     "text": "F. Summers"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "715 Olive Mill Ct., Santa Paloma, CA 93999",
+   "town": [
+    "Santa",
+    "Paloma",
+    "Olive",
+    "Court"
+   ],
+   "written": [
+    "715 Olive Mill Ct., Santa Paloma, CA 93999",
+    "715 Olive Mill Court"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "715 Olive Mill Ct., Santa Paloma, CA 93999",
+     "lines": [
+      "715 Olive Mill Ct., Santa Paloma,",
+      "CA 93999"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "715 Olive Mill Court"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "2290 Avenida del Sol, Unit 118, Santa Paloma, CA 93999",
+   "town": [
+    "Santa",
+    "Paloma"
+   ],
+   "written": [
+    "2290 Avenida del Sol, Unit 118 Santa Paloma, CA 93999"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "2290 Avenida del Sol, Unit 118 Santa Paloma, CA 93999",
+     "lines": [
+      "2290 Avenida del Sol, Unit 118",
+      "Santa Paloma, CA 93999"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(805) 555-0147",
+   "written": [
+    "(805) 555-0147"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "(805) 555-0147"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "805 555 0192",
+   "written": [
+    "805 555 0192"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "805 555 0192"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Pacific Orchard Bank",
+   "count": 1
+  },
+  {
+   "kind": "company",
+   "detail": "Olive Branch Legal Document Services",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 5
+  },
+  {
+   "kind": "amount",
+   "count": 4
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "good faith",
+   "why": "words; Faith Summers is the notary"
+  },
+  {
+   "text": "you have faith",
+   "why": "the same"
+  },
+  {
+   "text": "summers of recent years",
+   "why": "the same"
+  },
+  {
+   "text": "Form 2848",
+   "why": "number of a form"
+  },
+  {
+   "text": "Form 540",
+   "why": "number of a form"
+  },
+  {
+   "text": "DPA-4401",
+   "why": "number of the form"
+  },
+  {
+   "text": "sections 4300 to 4310",
+   "why": "a law"
+  },
+  {
+   "text": "section 4128",
+   "why": "a law"
+  },
+  {
+   "text": "805-555-0170",
+   "why": "number of a public office"
+  },
+  {
+   "text": "Santa Paloma, California",
+   "why": "a town alone"
+  },
+  {
+   "text": "Oaxaca",
+   "why": "a town alone"
+  },
+  {
+   "text": "County of San Marcial",
+   "why": "a county"
+  },
+  {
+   "text": "LDA no. 22",
+   "why": "number of a register"
+  },
+  {
+   "text": "my will",
+   "why": "the paper"
+  },
+  {
+   "text": "WITNESS my hand",
+   "why": "words"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "tax",
+   "detail": "4326",
+   "why": "Only the last four of the Social Security number. With the date of birth beside it many would take it.",
+   "written": [
+    "4326"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "4326"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "MH",
+   "why": "Initials of the principal in the blanks.",
+   "written": [
+    "MH"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "MH"
+    },
+    {
+     "page": 1,
+     "text": "MH"
+    },
+    {
+     "page": 1,
+     "text": "MH"
+    },
+    {
+     "page": 1,
+     "text": "MH"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "000-417-022",
+   "why": "The number of the piece of land, in a public register, where it leads to the owner.",
+   "written": [
+    "000-417-022"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "000-417-022"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "9900417",
+   "why": "A notary's commission is public, but it belongs to one person.",
+   "written": [
+    "9900417"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "9900417"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(805) 555-0101",
+   "why": "The phone of the office that wrote the paper, printed once.",
+   "written": [
+    "(805) 555-0101"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "(805) 555-0101",
+     "lines": [
+      "(805)",
+      "555-0101"
+     ]
+    }
+   ]
+  }
+ ]
+}

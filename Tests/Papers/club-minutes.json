@@ -1,0 +1,598 @@
+{
+ "paper": "club-minutes",
+ "mustFind": [
+  {
+   "kind": "account",
+   "detail": "31926819",
+   "written": [
+    "31926819"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "31926819"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Rose Gardner",
+   "written": [
+    "Rose Gardner",
+    "R. Gardner",
+    "Mrs Gardner",
+    "Rose",
+    "Gardner, Rose"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Rose Gardner"
+    },
+    {
+     "page": 1,
+     "text": "R. Gardner"
+    },
+    {
+     "page": 1,
+     "text": "Mrs Gardner"
+    },
+    {
+     "page": 2,
+     "text": "Rose",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Gardner, Rose"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Basil Thorne",
+   "written": [
+    "Basil Thorne",
+    "Mr Thorne",
+    "B. Thorne",
+    "Thorne, Basil"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Basil Thorne"
+    },
+    {
+     "page": 1,
+     "text": "Mr Thorne"
+    },
+    {
+     "page": 1,
+     "text": "B. Thorne"
+    },
+    {
+     "page": 2,
+     "text": "Thorne, Basil"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Kim Lee",
+   "written": [
+    "Kim Lee",
+    "Kim",
+    "K. Lee",
+    "Lee",
+    "Lee, Kim"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Kim Lee"
+    },
+    {
+     "page": 1,
+     "text": "Kim",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "K. Lee"
+    },
+    {
+     "page": 1,
+     "text": "Lee"
+    },
+    {
+     "page": 2,
+     "text": "Lee, Kim"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ivy Marsh",
+   "written": [
+    "Ivy Marsh",
+    "Ivy M.",
+    "Ms Marsh",
+    "Marsh, Ivy",
+    "Ivy"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Ivy Marsh"
+    },
+    {
+     "page": 1,
+     "text": "Ivy M."
+    },
+    {
+     "page": 1,
+     "text": "Ms Marsh"
+    },
+    {
+     "page": 2,
+     "text": "Marsh, Ivy"
+    },
+    {
+     "page": 2,
+     "text": "Ivy",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Abdulrahman El-Sayed",
+   "written": [
+    "Abdulrahman El-Sayed",
+    "Mr El-Sayed",
+    "Abdul",
+    "El-Sayed, Abdulrahman"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Abdulrahman El-Sayed",
+     "lines": [
+      "Abdulrahman El-",
+      "Sayed"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "Mr El-Sayed"
+    },
+    {
+     "page": 1,
+     "text": "Abdul",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "El-Sayed, Abdulrahman"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Heath Fields",
+   "written": [
+    "Heath Fields",
+    "Heath F.",
+    "Fields, Heath",
+    "H. Fields"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Heath Fields"
+    },
+    {
+     "page": 1,
+     "text": "Heath F."
+    },
+    {
+     "page": 2,
+     "text": "Fields, Heath"
+    },
+    {
+     "page": 2,
+     "text": "H. Fields"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Olive Branch",
+   "written": [
+    "Olive Branch",
+    "Olive B.",
+    "Branch, Olive",
+    "Mrs Branch"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Olive Branch"
+    },
+    {
+     "page": 1,
+     "text": "Olive B."
+    },
+    {
+     "page": 2,
+     "text": "Branch, Olive"
+    },
+    {
+     "page": 2,
+     "text": "Mrs Branch"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Jacinta da Silva Pereira",
+   "written": [
+    "Jacinta da Silva Pereira",
+    "J. da Silva Pereira",
+    "da Silva Pereira, Jacinta"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Jacinta da Silva Pereira"
+    },
+    {
+     "page": 1,
+     "text": "J. da Silva Pereira"
+    },
+    {
+     "page": 2,
+     "text": "da Silva Pereira, Jacinta"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Pip",
+   "written": [
+    "Pip"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Pip",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Zara El-Sayed",
+   "written": [
+    "Zara El-Sayed"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Zara El-Sayed"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr Frost",
+   "written": [
+    "Mr Frost"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Mr Frost"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "14 Pocket Lane",
+   "town": [
+    "Pocket"
+   ],
+   "written": [
+    "14 Pocket Lane"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "14 Pocket Lane"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "2 Pocket Lane Cottages, BN9 9ZZ",
+   "town": [
+    "Pocket"
+   ],
+   "written": [
+    "2 Pocket Lane Cottages, BN9 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "2 Pocket Lane Cottages, BN9 9ZZ",
+     "lines": [
+      "2 Pocket Lane Cottages, BN9",
+      "9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 681",
+   "written": [
+    "01632 960 681"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01632 960 681"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 402",
+   "written": [
+    "01632 960 402"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01632 960 402"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 350",
+   "written": [
+    "07700 900 350"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 350"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 368",
+   "written": [
+    "07700 900 368"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 368"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 419",
+   "written": [
+    "01632 960 419"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01632 960 419"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 533",
+   "written": [
+    "07700 900 533"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 533"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 584",
+   "written": [
+    "07700 900 584"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 584"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 437",
+   "written": [
+    "01632 960 437"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01632 960 437"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 617",
+   "written": [
+    "07700 900 617"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "07700 900 617"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "heath.fields@example.org",
+   "written": [
+    "heath.fields@example.org"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "heath.fields@example.org"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Pocket Lane Garden Club",
+   "count": 3
+  },
+  {
+   "kind": "date",
+   "count": 7
+  },
+  {
+   "kind": "amount",
+   "count": 4
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "One rose, any colour",
+   "why": "a flower"
+  },
+  {
+   "text": "roses in small gardens",
+   "why": "flowers"
+  },
+  {
+   "text": "Ivy and ferns",
+   "why": "plants, with a capital like the name"
+  },
+  {
+   "text": "the basil and",
+   "why": "a herb"
+  },
+  {
+   "text": "sweet peas",
+   "why": "flowers"
+  },
+  {
+   "text": "The heath bed at the gate",
+   "why": "a plant"
+  },
+  {
+   "text": "The heath has died",
+   "why": "the same"
+  },
+  {
+   "text": "heath",
+   "why": "the plant"
+  },
+  {
+   "text": "marsh marigolds",
+   "why": "a flower"
+  },
+  {
+   "text": "olive tree",
+   "why": "a tree"
+  },
+  {
+   "text": "olives",
+   "why": "food"
+  },
+  {
+   "text": "thorn hedge",
+   "why": "a hedge"
+  },
+  {
+   "text": "if the frost",
+   "why": "weather; Mr Frost is the neighbour"
+  },
+  {
+   "text": "The gardener of the parish",
+   "why": "a job; Mrs Gardner is the chair"
+  },
+  {
+   "text": "county branch",
+   "why": "a word; Olive Branch is a person"
+  },
+  {
+   "text": "020 7946 0200",
+   "why": "number of a public office"
+  },
+  {
+   "text": "Garden Society",
+   "why": "a society"
+  },
+  {
+   "text": "3/2026",
+   "why": "number of the minutes"
+  },
+  {
+   "text": "no. 14",
+   "why": "a house, without its street"
+  },
+  {
+   "text": "19:30",
+   "why": "a time"
+  },
+  {
+   "text": "Scout Hut",
+   "why": "where the club meets",
+   "as": "name"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "60-16-13",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "60-16-13"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "60-16-13"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Scout Hut, Pocket Lane",
+   "why": "Where the club meets.",
+   "written": [
+    "Scout Hut, Pocket Lane"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Scout Hut, Pocket Lane"
+    }
+   ]
+  }
+ ]
+}

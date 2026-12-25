@@ -102,9 +102,8 @@ extension WindowTests {
 
   /// Signs the first line and its date, and looks whether anything still asks for the other two.
   ///
-  /// - Parameter more: What the last look says of them. Nil if they are certainly the same person's, so that they are
-  ///   missing.
-  private func stillAsksForAll(_ hand: Hand, more: String?) throws {
+  /// - Parameter more: What the last look says of them, without a warning: nobody can tell whose they are.
+  private func stillAsksForAll(_ hand: Hand, more: String) throws {
     let model = hand.model
     try #require(lines(model).count == 3)
     signLine(0, hand)
@@ -114,10 +113,10 @@ extension WindowTests {
       hand.press(.escape)
     }
     #expect(toSign(model).count == 2, "the other two lines still wait")
-    #expect(model.linesToSign.isEmpty == (more != nil))
+    #expect(model.linesToSign.isEmpty)
     #expect(model.head.title != "Ready to send" && model.goToNextWaiting())
     let row = try lastLook(hand)
-    #expect(row.needsLook == (more == nil) && row.second.map(plain) == more.map { "Not signed: \($0)" })
+    #expect(!row.needsLook && plain(row.second) == "Not signed: \(more)")
   }
 
   @Test("One parent signs three parts with headings in capitals")
@@ -154,7 +153,7 @@ extension WindowTests {
   @Test("The same with only the first word of each heading in capitals")
   func oneParentSentences() async throws {
     try await open(parts(["Photo consent", "Medical treatment", "House rules"], Self.sentences)) {
-      try self.stillAsksForAll($0, more: nil)
+      try self.stillAsksForAll($0, more: "2 more")
     }
   }
 
@@ -169,14 +168,14 @@ extension WindowTests {
   func oneParentLarger() async throws {
     try await open(
       parts(["Photo Consent", "Medical Treatment", "House Rules"], Self.sentences, size: 14)
-    ) { try self.stillAsksForAll($0, more: nil) }
+    ) { try self.stillAsksForAll($0, more: "2 more") }
   }
 
   @Test("The same with a little more room")
   func oneParentRoom() async throws {
     try await open(
       parts(["Photo Consent", "Medical Treatment", "House Rules"], Self.sentences, gap: 118, drop: 70)
-    ) { try self.stillAsksForAll($0, more: nil) }
+    ) { try self.stillAsksForAll($0, more: "2 more") }
   }
 
   @Test("A training record: topic, date, signature", arguments: ["First Aid", "Food Hygiene"])
@@ -481,6 +480,75 @@ extension WindowTests {
     arguments: ["Authorised signatory", "Director"], Look.allCases)
   func twoCompaniesBehalf(words: String, look: Look) async throws {
     try await onlyOneCompany(words, look, lead: "Signed for and on behalf of")
+  }
+
+  // MARK: Two people, and nothing at their lines but Signature and Date
+
+  enum Agreement: CaseIterable { case besideEachOther, belowEachOther, titleInCapitals, headingOverBoth, twoPages }
+
+  private func agreement(_ layout: Agreement) -> Data {
+    func sign(_ page: Print, _ x: CGFloat, _ y: CGFloat) {
+      page.line(x, y, 220)
+      page.write("Signature", x, y + 12, 9)
+      page.line(x, y + 40, 120)
+      page.write("Date", x, y + 52, 9)
+    }
+    func start(_ page: Print) {
+      if layout == .titleInCapitals {
+        page.write("LOAN AGREEMENT", 54, 80, 14, bold: true)
+      } else {
+        page.write("Loan of a boat", 54, 80, 22)
+      }
+      page.write("Between Nora Ellis, 22 Quill Street, and Sam Reed, 4 Alder Lane.", 54, 130)
+      page.text(160)
+      if layout == .headingOverBoth { page.write("Signatures", 54, 340, 12, bold: true) }
+      sign(page, 54, 420)
+    }
+    return switch layout {
+    case .twoPages:
+      printed([
+        { start($0) },
+        { page in
+          page.text(100)
+          sign(page, 54, 420)
+        },
+      ])
+    case .belowEachOther:
+      printed([
+        { page in
+          start(page)
+          sign(page, 54, 540)
+        }
+      ])
+    case .besideEachOther, .titleInCapitals, .headingOverBoth:
+      printed([
+        { page in
+          start(page)
+          sign(page, 330, 420)
+        }
+      ])
+    }
+  }
+
+  @Test("An agreement of two people with two bare lines on a page is signed by a click", arguments: Agreement.allCases)
+  func bareAgreement(layout: Agreement) async throws {
+    try await open(agreement(layout)) { hand in
+      let model = hand.model
+      try #require(self.lines(model).count == 2)
+      guard layout != .twoPages else {
+        // With one on each page it looks like a form that one person signs twice. That is said in BEHAVIOUR.md.
+        return #expect(model.head.next?.title == "Sign and date all 2")
+      }
+      #expect(model.head.next?.title == "Sign" && model.linesToSign.isEmpty && model.datesToSign.isEmpty)
+      self.press(hand)
+      #expect(self.signed(model).isEmpty && model.tool == .sign, "it only leads there")
+      self.signLine(0, hand)
+      self.press(hand)
+      #expect(self.signed(model) == [0] && self.toSign(model).count == 1, "the other line is still counted")
+      #expect(self.dates(model).allSatisfy { model.isEmpty($0.blank, at: $0.place) })
+      let row = try self.lastLook(hand)
+      #expect(!row.needsLook && self.plain(row.second) == "Not signed: 1 more")
+    }
   }
 
   // MARK: 6. Two people at one Mac

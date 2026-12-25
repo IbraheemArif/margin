@@ -137,15 +137,15 @@ extension WindowTests {
     try await Desk.work(.nothing) { desk in
       let pages = try Self.openBook(desk)
       let (model, hand) = (desk.model, desk.hand)
-      var hiding = Hiding()
+      var places: [PrivatePlace] = []
       for (number, page) in pages.enumerated() {
         for (index, kind) in [PrivateKind.name, .phone, .email].enumerated() {
           let area = CGRect(x: 72 + CGFloat(index) * 110, y: 46, width: 90, height: 12)
-          hiding.found.append(
+          places.append(
             PrivatePlace(kind: kind, place: FoundPlace(page: page, areas: [area], text: "\(kind) \(number)")))
         }
       }
-      hiding.progress = nil
+      let hiding = Hiding.showing(places, in: model)
       (model.hiding, model.hidingPages) = (hiding, Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) }))
       let hidingAll = Self.looks(desk) {
         model.hideWhatWasFound()
@@ -184,7 +184,7 @@ extension WindowTests {
           }
         }
         model.hidingPages = Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) })
-        model.hiding = Hiding(found: found, progress: nil)
+        model.hiding = .showing(found, in: model)
       }
       // Cancel comes after the button was pressed and before it is done. What takes it back is Undo.
       lookAtPlaces()
@@ -296,7 +296,7 @@ extension WindowTests {
         model.selectedMarks = [note.id]
         hand.clipboard.clearContents()
         model.hidingPages = Dictionary(uniqueKeysWithValues: desk.pages.map { ($0.id, $0) })
-        model.hiding = Hiding(found: found, progress: nil)
+        model.hiding = .showing(found, in: model)
         model.hideWhatWasFound()
         #expect(model.largeStep != nil)
         hand.controller.perform(command, with: nil)

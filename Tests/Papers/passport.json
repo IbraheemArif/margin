@@ -1,0 +1,181 @@
+{
+ "paper": "passport",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "L898902C3",
+   "written": [
+    "L898902C3"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "L898902C3"
+    },
+    {
+     "page": 1,
+     "text": "L898902C3"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "ZE184226B",
+   "written": [
+    "ZE184226B"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "ZE184226B"
+    },
+    {
+     "page": 1,
+     "text": "ZE184226B"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "12 MAR 1985",
+   "written": [
+    "12 MAR 1985",
+    "850312"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "12 MAR 1985"
+    },
+    {
+     "page": 1,
+     "text": "850312"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr Mark Elliot Wood",
+   "written": [
+    "WOOD",
+    "MARK ELLIOT",
+    "WOOD<<MARK<ELLIOT",
+    "Mr Mark E. Wood"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "WOOD"
+    },
+    {
+     "page": 1,
+     "text": "MARK ELLIOT",
+     "firstNameAlone": true
+    },
+    {
+     "page": 1,
+     "text": "WOOD<<MARK<ELLIOT"
+    },
+    {
+     "page": 1,
+     "text": "Mr Mark E. Wood"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Beatriz Nogueira",
+   "written": [
+    "Beatriz Nogueira"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Beatriz Nogueira"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Woodside Cottage, Mill Lane, Elmswood",
+   "town": [
+    "Elmswood"
+   ],
+   "written": [
+    "Woodside Cottage, Mill Lane, Elmswood"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Woodside Cottage, Mill Lane, Elmswood"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "+44 7700 900 461",
+   "written": [
+    "+44 7700 900 461"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "+44 7700 900 461"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Hearthstone Lettings",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 4
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Mark the copy",
+   "why": "a verb; Mark is also his first name"
+  },
+  {
+   "text": "REPUBLIC OF UTOPIA",
+   "why": "a state"
+  },
+  {
+   "text": "PASSPORT OFFICE 02",
+   "why": "an office"
+  },
+  {
+   "text": "Immigration Act 2014",
+   "why": "a law"
+  },
+  {
+   "text": "26/0418",
+   "why": "number of the file, looks like a date"
+  },
+  {
+   "text": "ID-3",
+   "why": "number of the form"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "address",
+   "detail": "ELMSWOOD",
+   "why": "The place of birth. A town alone stays, but on a passport it says something about the person.",
+   "written": [
+    "ELMSWOOD"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "ELMSWOOD"
+    }
+   ]
+  }
+ ]
+}

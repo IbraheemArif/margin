@@ -16,7 +16,7 @@ Whether the keyboard comes back after a button, or a double click lands on what 
 
 ## What follows
 
-- The tests need a Mac with a window system, and run one after another, because they share one keyboard and one pointer. All of them take about half an hour, so on GitHub they run once a week and not on every push.
+- The tests need a Mac with a window system, and run one after another, because they share one keyboard and one pointer. All of them take about 40 minutes, so on GitHub they run every night and not on every push.
 - They work from the run loop, through `Desk.work`. From a task, the app's own tasks would have to wait for the test.
 - What macOS does outside the window is put in the place of the real thing: panels, the printer, the clipboard, the voice, the Keychain.
 - They can't say how it feels. That takes a person with a trackpad in front of a real screen. [TESTING.md](../TESTING.md) has the list.

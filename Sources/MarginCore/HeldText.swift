@@ -90,6 +90,10 @@ struct HeldText: Sendable {
   /// Each time some words of a page say it.
   func places(among said: Said) -> [Found] { isName ? names(among: said) : numbers(among: said) }
 
+  /// Wherever it stands the letters of one of these are there, one after another. So whoever looks for hundreds of things on
+  /// thousands of pages needn't look where none of them is. `SoughtDetailsTests` holds it against `places`.
+  var telling: [String] { isName ? parts.map(\.letters).filter { $0.count > 1 } : ways + others + tellingParts }
+
   // MARK: Numbers, and all that is looked for as it is
 
   private func numbers(among said: Said) -> [Found] {

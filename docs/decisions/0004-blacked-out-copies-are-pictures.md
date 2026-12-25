@@ -20,6 +20,6 @@ If anything in a copy is blacked out, every page of it becomes a picture. The bl
 
 - Two copies that differ only in what was blacked out are the same, byte for byte, apart from their date. A test checks that.
 - The words have to be read from the finished pictures to make the copy searchable. Whoever reads them is given a `FinishedPicture`, which has no way back to the page.
-- Such a copy is larger and takes longer: 61 MB and 8 s for 200 full pages, against 0.7 MB and 0.4 s.
+- Such a copy is larger and takes longer. 200 full pages are 61 MB and take about a minute, nearly all of it for reading the words from the pictures. An ordinary copy of them is 0.8 MB and takes about a second. With a logo on each page it is about three minutes.
 - There are limits: 300 pages, and no page so large that it would get less than 144 dpi.
 - Screen readers get the words that were recognised, without any structure.

@@ -43,7 +43,10 @@ final class DeskAccessibility {
 
   private func sayWhatWasFound() {
     let hiding = model.hiding
-    if wasLooking, let hiding, hiding.progress == nil { say(Words.current.hiding.ready(hiding.covered.areaCount)) }
+    if wasLooking, let choice = hiding?.choice {
+      let (words, chosen) = (Words.current.hiding, choice.chosen)
+      say(choice.findings.isEmpty ? words.none + ". " + words.noneMeans : words.ready(chosen.details, chosen.places))
+    }
     wasLooking = hiding?.progress != nil
   }
 
@@ -51,7 +54,7 @@ final class DeskAccessibility {
   func sayPlaceInHand() {
     guard let hiding = model.hiding, let index = hiding.inHand else { return }
     let words = Words.current.hiding
-    say(name(of: hiding.found[index]) + ", " + (hiding.isCovered(index) ? words.goes : words.stays))
+    say(name(of: hiding.found[index]) + ", " + (hiding.isCovered(index) ? words.goes : words.isLeft))
   }
 
   private func name(of item: PrivatePlace) -> String {
@@ -136,7 +139,7 @@ final class DeskAccessibility {
     let parent = pages[id]
     if let hiding = model.hiding {
       // Until somebody has decided about them there is nothing else to be done on a page.
-      let places = hiding.found.indices.filter { hiding.isMarked($0) && hiding.found[$0].place.page == id }
+      let places = hiding.places(on: id).filter(hiding.isMarked)
         .map { element(forPrivatePlace: $0, hiding.found[$0], in: parent) }
       children[id] = places
       return places

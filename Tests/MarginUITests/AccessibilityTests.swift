@@ -291,7 +291,8 @@ struct AccessibilityTests {
     func bar(_ covered: Int, _ progress: Double? = nil) -> [Element] {
       elements(
         of: HidingBar(
-          kinds: [.init(.name, count: 9, isOn: true), .init(.date, count: 2, isOn: false)], covered: covered,
+          kinds: [.init(.name, count: 9, isOn: true), .init(.date, count: 2, isOn: false)],
+          chosen: PrivateList.Chosen(details: covered, places: covered * 3, isWhole: covered != 8, staying: []),
           progress: progress, onKind: { _ in }, onHide: {}, onCancel: {}))
     }
     let found = bar(9)
@@ -299,10 +300,11 @@ struct AccessibilityTests {
     #expect(found.contains { $0.label == "Private details" })
     #expect(try #require(found.first { $0.label == "Names, 9" }).isSelected)
     #expect(try !#require(found.first { $0.label == "Dates, 2" }).isSelected)
-    #expect(try #require(found.first { $0.label == "Black out 9" }).isEnabled)
+    #expect(try #require(found.first { $0.label == "Black out 9 details" }).isEnabled)
+    #expect(bar(8).contains { $0.label == "Black out 24 places" }, "a part of one stays")
     #expect(try !#require(bar(0).first { $0.label == "Black out" }).isEnabled)
     let looking = bar(0, 0.5)
-    #expect(looking.contains { $0.words.contains("Looking through all pages") })
+    #expect(looking.contains { $0.words.contains("Reading the pages") })
     #expect(looking.contains { $0.label == "Cancel" } && !looking.contains { $0.label == "Names, 9" })
   }
 

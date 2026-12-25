@@ -24,7 +24,10 @@ extension HiddenTests {
         "“Nora Ellis” is blacked out, but page 2 still says it."
       ),
       ("Account number 4417 1234 5678", "from 441712345678", "“4417 1234 5678” is blacked out, but page 2 still says"),
-      ("Email: grace.young@mail.com", "to grace.young@mail.com", "“grace.young@mail.com” is blacked out, but page 2"),
+      (
+        "Email: grace.young@mail.example", "to grace.young@mail.example",
+        "“grace.young@mail.example” is blacked out, but page 2"
+      ),
       ("Passport AB 123 456", "AB 123 456 was checked", "“AB 123 456” is blacked out, but page 2 still says it."),
       (
         "Property: 12 High Street", "lives at 12 High Street now",
@@ -208,7 +211,7 @@ extension HiddenTests {
     "The name of a file says nothing of a number, an address or a person, however much was covered with it",
     arguments: [
       ("Account 4417 1234 5678", "Statement 441712345678", "Statement"),
-      ("Email grace.young@mail.com", "Letter to grace.young@mail.com", "Letter"),
+      ("Email grace.young@mail.example", "Letter to grace.young@mail.example", "Letter"),
       ("Date of birth 9 June 1994", "Born 9 June 1994", "Born"), ("N O R A   E L L I S", "Nora Ellis CV", "CV"),
       ("Nora Ellis          Toronto          Paid", "Nora Ellis lease", "Lease"),
       ("Smith", "The Smiths lease", "The lease"),
@@ -252,7 +255,7 @@ extension HiddenTests {
   @Test("Numbers under each other are told one by one, by their own names")
   func column() throws {
     var packet = Packet(try SourceFile(contents: HiddenDesk.pdf([["x"], ["x"]]), from: URL(filePath: "/x.pdf")))
-    for (index, text) in ["046 454 286", "123 456 782", "987 654 324"].enumerated() {
+    for (index, text) in ["046 454 286", "123 456 782", "012 345 674"].enumerated() {
       let area = CGRect(x: 50, y: 90 - CGFloat(index) * 20, width: 90, height: 18)
       try packet.add(.blackout(area, text: text), to: packet.pages[0].id)
     }
@@ -417,12 +420,12 @@ extension HiddenTests {
         "a letter with an address, and a form",
         [
           [
-            ("Mark Wood", 72, 700), ("Flat 9, 12 Harbour Street", 72, 684), ("London SW1A 1AA", 72, 668),
+            ("Mark Wood", 72, 700), ("Flat 9, 12 Harbour Street", 72, 684), ("London SW1A 9ZZ", 72, 668),
             ("Dear Mr Wood", 72, 620), ("the floor is made of wood from Harbour Mills", 72, 600),
           ],
           [
             ("Family name", 72, 700), ("Wood", 200, 700), ("First name", 72, 680), ("Mark", 200, 680),
-            ("Postcode", 72, 660), ("SW1A 1AA", 200, 660), ("Mark the box if you live in London", 72, 600),
+            ("Postcode", 72, 660), ("SW1A 9ZZ", 200, 660), ("Mark the box if you live in London", 72, 600),
             ("Harbour Street 12", 200, 640), ("Mr M. Wood", 72, 560),
           ],
         ], [(705, 66, 672)]

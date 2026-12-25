@@ -1,0 +1,526 @@
+{
+ "paper": "will",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "HOLLO 413037 IP9ZZ",
+   "written": [
+    "HOLLO 413037 IP9ZZ"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "HOLLO 413037 IP9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "tax",
+   "detail": "QQ123456C",
+   "written": [
+    "QQ123456C"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "QQ123456C"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "0719 220 4413",
+   "written": [
+    "0719 220 4413"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "0719 220 4413",
+     "lines": [
+      "0719",
+      "220 4413"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "999 000 0418",
+   "written": [
+    "999 000 0418"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "999 000 0418"
+    }
+   ]
+  },
+  {
+   "kind": "birth",
+   "detail": "the third of May 1947",
+   "written": [
+    "the third of May 1947"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "the third of May 1947",
+     "lines": [
+      "the third of May",
+      "1947"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ignatius Peregrine Holloway",
+   "written": [
+    "IGNATIUS PEREGRINE HOLLOWAY",
+    "Perry Holloway",
+    "I. P. Holloway",
+    "Ignatius Peregrine Holloway",
+    "Mr Holloway"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "IGNATIUS PEREGRINE HOLLOWAY"
+    },
+    {
+     "page": 1,
+     "text": "Perry Holloway"
+    },
+    {
+     "page": 1,
+     "text": "I. P. Holloway"
+    },
+    {
+     "page": 2,
+     "text": "I. P. Holloway"
+    },
+    {
+     "page": 3,
+     "text": "Ignatius Peregrine Holloway"
+    },
+    {
+     "page": 3,
+     "text": "I. P. Holloway"
+    },
+    {
+     "page": 3,
+     "text": "Mr Holloway"
+    },
+    {
+     "page": 3,
+     "text": "I. P. Holloway"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Rosalind",
+   "written": [
+    "Rosalind"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Rosalind",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Cordelia Holloway-Nakamura",
+   "written": [
+    "Cordelia Holloway-Nakamura",
+    "Cordelia",
+    "Mrs Holloway-Nakamura"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Cordelia Holloway-Nakamura"
+    },
+    {
+     "page": 2,
+     "text": "Cordelia",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Mrs Holloway-Nakamura"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Devendra Pillai",
+   "written": [
+    "Devendra Pillai",
+    "Mr Pillai"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Devendra Pillai",
+     "lines": [
+      "Devendra",
+      "Pillai"
+     ]
+    },
+    {
+     "page": 2,
+     "text": "Mr Pillai"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Kenji Nakamura",
+   "written": [
+    "Kenji Nakamura"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Kenji Nakamura"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Hope Merriweather",
+   "written": [
+    "Hope Merriweather"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Hope Merriweather"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Augustine",
+   "written": [
+    "Augustine"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Augustine",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Basil Holloway",
+   "written": [
+    "Basil Holloway",
+    "Basil"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Basil Holloway"
+    },
+    {
+     "page": 2,
+     "text": "Basil",
+     "firstNameAlone": true
+    },
+    {
+     "page": 2,
+     "text": "Basil",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "May Bright",
+   "written": [
+    "May Bright"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "May Bright"
+    },
+    {
+     "page": 3,
+     "text": "May Bright"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Ọlámidé Fagbemi",
+   "written": [
+    "O. Fagbemi",
+    "Ọlámidé Fagbemi",
+    "Ọlámidé"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "O. Fagbemi"
+    },
+    {
+     "page": 3,
+     "text": "Ọlámidé Fagbemi"
+    },
+    {
+     "page": 3,
+     "text": "Ọlámidé",
+     "firstNameAlone": true
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Dr Aled Rhys-Price",
+   "written": [
+    "Dr Aled Rhys-Price"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "Dr Aled Rhys-Price",
+     "lines": [
+      "Dr Aled",
+      "Rhys-Price"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "The Chantry, 41 Saddlers Row, Wells, Somerset BA5 9ZZ",
+   "town": [
+    "Wells"
+   ],
+   "written": [
+    "The Chantry, 41 Saddlers Row, Wells, Somerset BA5 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "The Chantry, 41 Saddlers Row, Wells, Somerset BA5 9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "8 Vicars' Mead, Glastonbury",
+   "written": [
+    "8 Vicars' Mead, Glastonbury"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "8 Vicars' Mead, Glastonbury"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Harbour Steps, Lyme Regis DT7 9ZZ",
+   "written": [
+    "Harbour Steps, Lyme Regis DT7 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Harbour Steps, Lyme Regis DT7 9ZZ",
+     "lines": [
+      "Harbour Steps, Lyme Regis",
+      "DT7 9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "17 Bishop's Barn Close, Shepton Mallet BA4 9ZZ",
+   "town": [
+    "Close"
+   ],
+   "written": [
+    "17 Bishop's Barn Close Shepton Mallet BA4 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "17 Bishop's Barn Close Shepton Mallet BA4 9ZZ",
+     "lines": [
+      "17 Bishop's Barn Close",
+      "Shepton Mallet BA4 9ZZ"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Flat C, 2300 Holloway Road, London N7 9ZZ",
+   "town": [
+    "London"
+   ],
+   "written": [
+    "Flat C, 2300 Holloway Road London N7 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "Flat C, 2300 Holloway Road London N7 9ZZ",
+     "lines": [
+      "Flat C, 2300 Holloway Road",
+      "London N7 9ZZ"
+     ]
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "company",
+   "detail": "Thornbury Marsh Solicitors LLP",
+   "count": 2
+  },
+  {
+   "kind": "company",
+   "detail": "Mendip Building Society",
+   "count": 1
+  },
+  {
+   "kind": "company",
+   "detail": "Friends of Wells Museum",
+   "count": 1
+  },
+  {
+   "kind": "date",
+   "count": 4
+  },
+  {
+   "kind": "amount",
+   "count": 5
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "last Will and Testament",
+   "why": "the paper, not a man called Will"
+  },
+  {
+   "text": "this Will",
+   "why": "the same"
+  },
+  {
+   "text": "Wills Act 1837",
+   "why": "a law"
+  },
+  {
+   "text": "Trustee Act 2000",
+   "why": "a law"
+  },
+  {
+   "text": "Trustee Act 1925",
+   "why": "a law"
+  },
+  {
+   "text": "Senior Courts Act 1981",
+   "why": "a law"
+  },
+  {
+   "text": "Abide with Me",
+   "why": "a hymn"
+  },
+  {
+   "text": "Duchess",
+   "why": "the cat"
+  },
+  {
+   "text": "The Net Shed",
+   "why": "the name of a house, without its street"
+  },
+  {
+   "text": "OF/HOL/2214-3",
+   "why": "number of the solicitor's file"
+  },
+  {
+   "text": "bright copy",
+   "why": "a word; May Bright is a person"
+  },
+  {
+   "text": "A will may be",
+   "why": "words; May and Will"
+  },
+  {
+   "text": "may charge",
+   "why": "a verb; May Bright is a witness"
+  },
+  {
+   "text": "Probate Registry",
+   "why": "an office"
+  },
+  {
+   "text": "VAT was paid",
+   "why": "a word"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "ZZ 104 882",
+   "why": "A title number is in a public register, and there it leads to the owner.",
+   "written": [
+    "ZZ 104 882"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "ZZ 104 882"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "020 7946 0777",
+   "why": "A solicitor's number at work: it belongs to a person here, and the office prints it everywhere.",
+   "written": [
+    "020 7946 0777"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "020 7946 0777"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "5 Malthouse Place, Wells",
+   "why": "The address of a company or an office.",
+   "written": [
+    "5 Malthouse Place, Wells"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "5 Malthouse Place, Wells",
+     "lines": [
+      "5 Malthouse Place,",
+      "Wells"
+     ]
+    }
+   ]
+  }
+ ]
+}

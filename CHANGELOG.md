@@ -4,9 +4,12 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**If you used *Sign all* or *Sign and date all* before, look at those copies again.** Up to 0.9.2 it signed every line for a signature, also those of the landlord, the witness or anybody else. If your name stands on a line that isn't yours, make a new copy, and tell whoever has the old one.
+
 **Your own lines**
 
-- **Nobody signs for somebody else any more.** On a paper that several people sign, *Sign and date all* signed the lines of the others too. Now you click the line that is yours, and from then on *Sign and date the other 2 as Tenant* signs only your lines on other pages. The lines of the landlord and the witness stay empty and don't count as something left. Whatever can't be told, such as a second line for a tenant on the same page, is never signed along: it stays on the list, and you decide. If your name in *Yours* is printed at a line, that line is offered from the beginning.
+- **On a paper that says who signs where, one press signs only your own lines.** *Sign and date all* used to sign the lines of the others too. Now you click the line that is yours, and from then on *Sign and date the other 2 as Tenant* signs your lines on other pages. The lines of the landlord and the witness stay empty and don't count as something left. If your name in *Yours* is printed at a line, that line is offered from the beginning.
+- **Two lines on one page are never signed together**, unless your name is printed at both. The second one stays on the list, and you decide. Where no line says who signs and each page has one, all of them are signed.
 - Today's date is only written beside your own signatures, and only where it is clear which line it belongs to.
 
 **Long documents stay quick**
@@ -14,12 +17,13 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - Moving something, typing and scrolling are far quicker in documents with thousands of pages. The margin and the toolbar only look at the page you change.
 - **Black out everything that was found at once**, thousands of places in a book, and undo it as quickly. All of it goes, or nothing does.
 - *Pick pages* opens at once in a long document, and earlier work with tens of thousands of marks no longer holds up the window.
-- **Copies are ready much sooner**, above all those with something blacked out. A long one says how far it is, and *Cancel* stops it at once.
-- **Find private is several times as quick** in long documents, and counts what it has found while it reads on.
+- **Copies are ready sooner.** One of 1,000 pages takes about a quarter less time than before. With something blacked out, pages of nothing but print take less than half as long, and so do scans. Pages with a logo, a drawing or a signature take nearly as long as before. A long copy says how far it is, and *Cancel* stops it at once.
+- **Find private is about five times as quick** in long documents: 1,000 pages took 15 seconds on a Mac with an M4 and take 3 now. It counts what it has found while it reads on.
 - **Long documents take far less memory.** The previews at the left and among all pages follow what you look at, however many pages there are.
 
 **Put right**
 
+- An address in a street whose name is a number, such as *12 2nd Street* or *1250 2e Avenue*, is found on the other pages as well if you black it out together with its town. In 0.9.2 it wasn't.
 - With *Edit text*, a double click on printed words takes the word and a triple click takes the line, and what you type takes its place. Before, it could end up on top of the old words.
 - **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - **A page that you turn or crop is shown like that at once.** Before, it could stay as it was, and squeezed, if the window began further down on it.
@@ -30,7 +34,18 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Find private**
 
-- **Social security, social insurance and tax numbers** have a line of their own in *Find private*, also where each digit has a box to itself. They were listed as phone numbers.
+- **One line for each detail**, and no longer one for each place: *4471 0932 8*, 24 times, is one line with one box. What does the most harm stands first. The button says how much will be black, and over it stands what stays readable.
+- A press on a detail goes from one of its places to the next. A press on a place on the page leaves only that one as it is.
+- Companies, dates and amounts begin off, and are one closed line each. The phone number of an office begins off as well, and so does the address of an authority.
+- **What is printed on every copy of a form is nobody's**: its number and its edition, the laws it goes by, and words such as *Tenant(s)*. In an empty form nothing is ticked.
+- **It finds far more.** On our twenty test papers it missed nearly half of what is private, and now almost nothing. On made-up papers it had never been tried on it still missed 68 of 632 places, one in nine, and on the hardest of them 51 of 339, one in seven. So read every page before you send it. It knows names in forms, tables, lists and capitals, and addresses and numbers of many countries, and marks less for nothing.
+- **What it finds once, it looks for everywhere**, however it is written there: *Anna Miller*, *A. Miller* and *MILLER, ANNA*.
+- **Identity numbers, account numbers, dates of birth and companies** are kinds of their own. Digits that each have a box to themselves are one number. They were listed as phone numbers.
+- **Of two numbers beside each other nothing stays readable** once a part of them is found, whatever it is taken for.
+- The black lies on the words, and no longer on the line above or below them.
+- On a page that was scanned a little crooked, a name, an account or an address that goes on in the next line is found as well.
+- The list stays open, with its ticks, if you delete a page that isn't in the copy.
+- In a document with thousands of details the window answers at once when the list comes.
 
 ## [0.9.2] - 2026-12-24
 

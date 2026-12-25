@@ -53,6 +53,8 @@ public struct MarginButton: View {
     var corner: CGFloat { self == .small ? Corner.small : Corner.large }
   }
 
+  static let closePadding: CGFloat = 12
+
   public enum Key: Sendable {
     /// Return.
     case main
@@ -65,18 +67,21 @@ public struct MarginButton: View {
   private let size: Size
   private let key: Key?
   private let fillsWidth: Bool
+  private let isClose: Bool
   private let casts: [CastShadow]
   private let action: () -> Void
 
+  /// - Parameter isClose: Two of them share the narrow margin, and their words come nearer to the edge.
   public init(
     _ title: String, kind: Kind, size: Size = .regular, key: Key? = nil, fillsWidth: Bool = false,
-    casts: [CastShadow] = [], action: @escaping () -> Void
+    isClose: Bool = false, casts: [CastShadow] = [], action: @escaping () -> Void
   ) {
     self.title = title
     self.kind = kind
     self.size = size
     self.key = key
     self.fillsWidth = fillsWidth
+    self.isClose = isClose
     self.casts = casts
     self.action = action
   }
@@ -85,7 +90,7 @@ public struct MarginButton: View {
     Button(action: action) {
       Text(title).lineLimit(1)
     }
-    .buttonStyle(MarginButtonStyle(kind: kind, size: size, fillsWidth: fillsWidth, casts: casts))
+    .buttonStyle(MarginButtonStyle(kind: kind, size: size, fillsWidth: fillsWidth, isClose: isClose, casts: casts))
     .keyboardShortcut(shortcut)
     .focusEffectDisabled()
   }
@@ -103,12 +108,13 @@ struct MarginButtonStyle: ButtonStyle {
   let kind: MarginButton.Kind
   let size: MarginButton.Size
   let fillsWidth: Bool
+  var isClose = false
   let casts: [CastShadow]
 
   func makeBody(configuration: Configuration) -> some View {
     MarginButtonFace(
       label: configuration.label, isPressed: configuration.isPressed, kind: kind, size: size, fillsWidth: fillsWidth,
-      casts: casts)
+      isClose: isClose, casts: casts)
   }
 }
 
@@ -118,6 +124,7 @@ private struct MarginButtonFace<Label: View>: View {
   let kind: MarginButton.Kind
   let size: MarginButton.Size
   let fillsWidth: Bool
+  let isClose: Bool
   let casts: [CastShadow]
 
   @Themed private var theme
@@ -135,7 +142,7 @@ private struct MarginButtonFace<Label: View>: View {
     label
       .font(theme.font(size == .large || size == .opening ? .largeButton : .button))
       .foregroundStyle(words.color)
-      .padding(.horizontal, size.padding)
+      .padding(.horizontal, isClose ? MarginButton.closePadding : size.padding)
       .frame(maxWidth: fillsWidth ? .infinity : nil)
       .frame(height: height)
       .background {

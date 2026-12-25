@@ -230,10 +230,9 @@ extension Words {
         held(details, pages, saysAre: details == 0 || pages == 0).map { $0 + "." }
       },
       heldInShort: { details, pages in held(details, pages, saysAre: false) },
-      heldAndFound: { details, pages in
-        let what = pages > 0 ? "" : details == 1 ? " detail" : " details"
+      heldAndFound: { places, pages in
         let left = pages > 0 ? ", \(pages) \(pages == 1 ? "page" : "pages") left out" : ""
-        return "\(details)\(what) blacked out\(left). Read it again."
+        return "\(places) \(places == 1 ? "place" : "places") blacked out\(left). Read it again."
       },
       heldPage: "A page",
       ready: "Nothing is waiting for you.",
@@ -404,42 +403,7 @@ extension Words {
         default: nil
         }
       }),
-    hiding: Hiding(
-      title: "Private details",
-      kinds: privateKinds,
-      kindsInShort: { $0 == .tax ? "Social security" : privateKinds($0) },
-      kind: {
-        switch $0 {
-        case .tax: "Social security or tax number"
-        case .name: "Name"
-        case .phone: "Phone"
-        case .email: "Email"
-        case .address: "Address"
-        case .number: "Account or ID"
-        case .date: "Date"
-        case .amount: "Amount"
-        }
-      },
-      looking: "Looking through all pages",
-      question: "Is this private?", questionDetail: "Some are missed. Read the pages yourself too.",
-      show: { "Show \($0) on page \($1)" },
-      ready: { ($0 == 1 ? "One place is marked." : "\($0) places are marked.") + " Tab goes from one to the next." },
-      goes: "will be blacked out", stays: "stays as it is",
-      hide: { $0 == 0 ? "Black out" : "Black out \($0)" },
-      done: {
-        $0 == 1 ? "One detail is blacked out." : "\(spelled($0, capital: true)) details are blacked out."
-      },
-      readAgain: "Read the pages once more. Not everything is recognised.",
-      unread: { pages in
-        guard !pages.isEmpty else { return nil }
-        let list = list(pages)
-        return
-          "\(list.prefix(1).uppercased() + list.dropFirst()) couldn’t be looked through. Read \(pages.count == 1 ? "it" : "them") yourself, and the others once more."
-      },
-      none: "Nothing was recognised as private.",
-      outdated: "The pages have changed.",
-      outdatedMeans: "Look for private details again. Nothing was blacked out.",
-      noneMeans: "That doesn’t mean that nothing is there. Read the pages yourself."),
+    hiding: hidingInEnglish,
     labels: Labels(
       numbers: "Page numbers", numbersTool: "Numbers", numbersHelp: "Put a number on every page",
       watermarkHelp: "Put a pale word across every page",
@@ -776,19 +740,6 @@ extension Words {
       problem: "Problem",
       question: "Question"))
 
-  @Sendable private static func privateKinds(_ kind: PrivateKind) -> String {
-    switch kind {
-    case .tax: "Social security and tax"
-    case .name: "Names"
-    case .phone: "Phone"
-    case .email: "Email"
-    case .address: "Addresses"
-    case .number: "Account and ID"
-    case .date: "Dates"
-    case .amount: "Amounts"
-    }
-  }
-
   /// *page 2*, *pages 2 and 3*, and pages that follow one another as *pages 2 to 9*.
   /// What is too long loses its middle, as names of files do.
   /// *Tenant, Landlord and Witness*. Of more than three only the first two are named.
@@ -827,7 +778,7 @@ extension Words {
       : text
   }
 
-  private static func list(_ pages: [Int], of name: String = "page") -> String {
+  static func list(_ pages: [Int], of name: String = "page") -> String {
     guard let first = pages.first, let last = pages.last else { return "" }
     if pages.count == 1 { return "\(name) \(first)" }
     if pages.count > 2, last - first == pages.count - 1 { return "\(name)s \(first) to \(last)" }

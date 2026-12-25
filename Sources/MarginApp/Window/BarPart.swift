@@ -102,6 +102,7 @@ struct ToolbarPart: View {
   static func hint(for model: DocumentModel) -> String? {
     if model.picking != nil { return Words.current.picking.hint }
     if model.cropping != nil || model.hiding?.progress != nil { return nil }
+    if model.hiding?.choice?.findings.isEmpty == true { return nil }
     switch model.labels?.kind {
     case .numbers: return Words.current.labels.numbersHint
     case .watermark: return Words.current.labels.watermarkHint
@@ -119,11 +120,15 @@ struct ToolbarPart: View {
         model.endCropping()
       }
     } else if let hiding = model.hiding, !model.marginIsOpen {
-      let counts = Dictionary(grouping: hiding.found, by: \.kind).mapValues(\.areaCount)
       HidingBar(
         kinds: PrivateKind.allCases.compactMap { kind in
-          counts[kind].map { HidingBar.Kind(kind, count: $0, isOn: hiding.kinds.contains(kind)) }
-        }, covered: hiding.covered.areaCount, progress: hiding.progress, onKind: { model.toggleHiding($0) },
+          hiding.choice.flatMap { choice in
+            choice.findings.kinds[kind].map {
+              HidingBar.Kind(kind, count: $0.count, isOn: choice.tick(of: kind) != .none)
+            }
+          }
+        }, chosen: hiding.choice?.chosen, progress: hiding.progress, isGoing: hiding.isGoing,
+        onKind: { model.toggleHiding($0) },
         onHide: { model.hideWhatWasFound() }, onCancel: { model.endHiding() })
     } else {
       ToolOptionsRow(

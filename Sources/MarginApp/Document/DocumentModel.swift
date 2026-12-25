@@ -213,6 +213,8 @@ public final class DocumentModel {
   var cropping: CropFrame?
   /// What was found to be private, while somebody looks at it.
   var hiding: Hiding?
+  /// What was blacked out from its list last.
+  var blackedOut: BlackedOut?
   /// The pages it was found on, as they were then.
   @ObservationIgnored var hidingPages: [Page.ID: Page] = [:]
   /// From another version, while the two are compared.
@@ -292,6 +294,8 @@ public final class DocumentModel {
   @ObservationIgnored var sending: Task<Void, Never>?
   /// Which copy that is.
   @ObservationIgnored var copyBegun: UUID?
+  /// Only while the pages of a large step come back.
+  @ObservationIgnored var wordsAside: WordsAside?
   @ObservationIgnored var checked: CheckedCopy?
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []

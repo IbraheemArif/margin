@@ -194,8 +194,8 @@ struct LayoutTests {
     #expect(words.held(0, 3) == "Three pages are left out.")
     #expect(words.held(0, 0) == nil && words.heldInShort(0, 0) == nil)
     #expect(words.heldInShort(1, 0) == "One detail blacked out" && words.heldInShort(0, 1) == "A page left out")
-    #expect(words.heldAndFound(1, 0) == "1 detail blacked out. Read it again.")
-    #expect(words.heldAndFound(3, 2) == "3 blacked out, 2 pages left out. Read it again.")
+    #expect(words.heldAndFound(1, 0) == "1 place blacked out. Read it again.")
+    #expect(words.heldAndFound(3, 2) == "3 places blacked out, 2 pages left out. Read it again.")
     #expect(words.below(3) == "3 more below")
     #expect(words.further("page 2") == "Further down, page 2")
   }
@@ -203,12 +203,16 @@ struct LayoutTests {
   @Test("What was blacked out is counted in words and called by its kind, and page numbers show how they count")
   func hidingWords() {
     let words = Words.english
-    #expect(words.hiding.done(13) == "Thirteen details are blacked out.")
-    #expect(words.hiding.done(1) == "One detail is blacked out.")
-    #expect(words.hiding.hide(13) == "Black out 13" && words.hiding.hide(0) == "Black out")
+    #expect(words.hiding.done(13, 1_200) == "13 details blacked out in 1,200 places.")
+    #expect(words.hiding.done(1, 1) == "1 detail blacked out in 1 place.")
+    #expect(words.hiding.hide(13) == "Black out 13 details" && words.hiding.hide(0) == "Black out")
+    #expect(words.hiding.hide(1) == "Black out 1 detail" && words.hiding.hidePlaces(71) == "Black out 71 places")
     #expect(
       PrivateKind.allCases.map(words.hiding.kind)
-        == ["Social security or tax number", "Name", "Phone", "Email", "Address", "Account or ID", "Date", "Amount"])
+        == [
+          "Identity number", "Account number", "Date of birth", "Name", "Address", "Phone number", "Email address",
+          "Company", "Date", "Amount",
+        ])
     #expect(
       LabelChoices.Format.allCases.map { words.labels.formats($0, 24) } == [
         "1, 2, 3", "Page 1", "1 of 24", "Page 1 of 24", "1/24", "– 1 –", "i, ii, iii", "I, II, III", "a, b, c",

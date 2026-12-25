@@ -1,0 +1,354 @@
+{
+ "paper": "utility-bill",
+ "mustFind": [
+  {
+   "kind": "account",
+   "detail": "850 4417 2093",
+   "written": [
+    "850 4417 2093",
+    "85044172093"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "850 4417 2093"
+    },
+    {
+     "page": 2,
+     "text": "850 4417 2093"
+    },
+    {
+     "page": 2,
+     "text": "85044172093"
+    },
+    {
+     "page": 2,
+     "text": "85044172093"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "31 92 68 19",
+   "written": [
+    "31 92 68 19"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "31 92 68 19"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mr D. Achterberg",
+   "written": [
+    "Mr & Mrs D. Achterberg",
+    "D ACHTERBERG"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mr & Mrs D. Achterberg",
+     "sharedWith": [
+      "Mrs Wilhelmina Achterberg"
+     ]
+    },
+    {
+     "page": 2,
+     "text": "D ACHTERBERG"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mrs Wilhelmina Achterberg",
+   "written": [
+    "Mr & Mrs D. Achterberg",
+    "Wilhelmina Achterberg",
+    "Mrs Achterberg"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Mr & Mrs D. Achterberg",
+     "sharedWith": [
+      "Mr D. Achterberg"
+     ]
+    },
+    {
+     "page": 1,
+     "text": "Wilhelmina Achterberg"
+    },
+    {
+     "page": 2,
+     "text": "Mrs Achterberg"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Pieter van den Berg",
+   "written": [
+    "Pieter van den Berg"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Pieter van den Berg"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Skye Field",
+   "written": [
+    "Skye Field"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "Skye Field"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "Moor End Farm, Thwaite Lane, Hawes, DL8 9ZZ",
+   "town": [
+    "Hawes"
+   ],
+   "written": [
+    "Moor End Farm Thwaite Lane Hawes DL8 9ZZ",
+    "Moor End Farm, Thwaite Lane, Hawes DL8 9ZZ"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "Moor End Farm Thwaite Lane Hawes DL8 9ZZ",
+     "lines": [
+      "Moor End Farm",
+      "Thwaite Lane",
+      "Hawes",
+      "DL8 9ZZ"
+     ]
+    },
+    {
+     "page": 2,
+     "text": "Moor End Farm, Thwaite Lane, Hawes DL8 9ZZ"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "01632 960 845",
+   "written": [
+    "01632 960 845"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "01632 960 845"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "07700 900 926",
+   "written": [
+    "07700 900 926"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "07700 900 926",
+     "lines": [
+      "07700 900",
+      "926"
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "achterberg.moorend@example.org",
+   "written": [
+    "achterberg.moorend@example.org"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "achterberg.moorend@example.org"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "020 7946 0555",
+   "why": "The company's public number, at the foot of every page",
+   "written": [
+    "020 7946 0555"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "020 7946 0555"
+    },
+    {
+     "page": 2,
+     "text": "020 7946 0555"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Kestrel Moor Energy",
+   "count": 4
+  },
+  {
+   "kind": "date",
+   "count": 7
+  },
+  {
+   "kind": "amount",
+   "count": 10
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Winter Young Saver v3",
+   "why": "a tariff"
+  },
+  {
+   "text": "Grace Fixed 18",
+   "why": "a tariff"
+  },
+  {
+   "text": "Call 105",
+   "why": "a public number"
+  },
+  {
+   "text": "26/09/118",
+   "why": "number of the bill, looks like a date"
+  },
+  {
+   "text": "KM-EB2",
+   "why": "number of the form"
+  },
+  {
+   "text": "field gate",
+   "why": "a thing; Skye Field is a person"
+  },
+  {
+   "text": "Moor Post Office",
+   "why": "a post office"
+  },
+  {
+   "text": "41,917",
+   "why": "a reading, not money"
+  },
+  {
+   "text": "26.40p",
+   "why": "a price for a unit"
+  },
+  {
+   "text": "Electricity Act 1989",
+   "why": "a law"
+  },
+  {
+   "text": "0000028473 5",
+   "why": "the amount in the machine line"
+  },
+  {
+   "text": "Power of attorney",
+   "why": "a word; Power isn't a name"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "13 0999 0417 881",
+   "why": "The number of the supply belongs to the house and not to the person. Whoever has it can change the supplier.",
+   "written": [
+    "13 0999 0417 881"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "13 0999 0417 881"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "E12Z 004417",
+   "why": "The number on the meter. The same question.",
+   "written": [
+    "E12Z 004417"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "E12Z 004417"
+    },
+    {
+     "page": 1,
+     "text": "E12Z 004417"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "help@example.com",
+   "why": "The company's public email at the foot of every page.",
+   "written": [
+    "help@example.com"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "help@example.com"
+    },
+    {
+     "page": 2,
+     "text": "help@example.com"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "601613",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "601613"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "601613"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "PO Box 100, York",
+   "why": "The address of a company or an office.",
+   "written": [
+    "PO Box 100, York"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "PO Box 100, York"
+    },
+    {
+     "page": 2,
+     "text": "PO Box 100, York"
+    }
+   ]
+  }
+ ]
+}

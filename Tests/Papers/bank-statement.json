@@ -1,0 +1,479 @@
+{
+ "paper": "bank-statement",
+ "mustFind": [
+  {
+   "kind": "tax",
+   "detail": "987654322",
+   "written": [
+    "987654322"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "987654322"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "0417 5529 86",
+   "written": [
+    "0417 5529 86",
+    "0417552986"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0417 5529 86"
+    },
+    {
+     "page": 1,
+     "text": "0417552986"
+    },
+    {
+     "page": 2,
+     "text": "0417 5529 86"
+    },
+    {
+     "page": 3,
+     "text": "0417 5529 86"
+    },
+    {
+     "page": 4,
+     "text": "0417 5529 86"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "0417 5530 02",
+   "written": [
+    "0417 5530 02",
+    "0417553002"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "0417 5530 02"
+    },
+    {
+     "page": 3,
+     "text": "0417553002"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "GB29 NWBK 6016 1331 9268 19",
+   "written": [
+    "GB29 NWBK 6016 1331 9268 19"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "GB29 NWBK 6016 1331 9268 19"
+    }
+   ]
+  },
+  {
+   "kind": "account",
+   "detail": "WA 220-91846",
+   "written": [
+    "WA 220-91846",
+    "WA 22091846"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "WA 220-91846"
+    },
+    {
+     "page": 3,
+     "text": "WA 22091846"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Grace Marie Young",
+   "written": [
+    "GRACE M YOUNG",
+    "Ms. Young",
+    "YOUNG GRACE",
+    "Grace Marie Young"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "GRACE M YOUNG"
+    },
+    {
+     "page": 1,
+     "text": "Ms. Young"
+    },
+    {
+     "page": 1,
+     "text": "YOUNG GRACE"
+    },
+    {
+     "page": 2,
+     "text": "YOUNG GRACE"
+    },
+    {
+     "page": 3,
+     "text": "YOUNG GRACE"
+    },
+    {
+     "page": 3,
+     "text": "YOUNG GRACE"
+    },
+    {
+     "page": 4,
+     "text": "Grace Marie Young"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Mark Wood",
+   "written": [
+    "MARK WOOD",
+    "M WOOD"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "MARK WOOD"
+    },
+    {
+     "page": 2,
+     "text": "M WOOD"
+    },
+    {
+     "page": 3,
+     "text": "MARK WOOD"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Kim Lee",
+   "written": [
+    "KIM LEE",
+    "LEE KIM"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "KIM LEE"
+    },
+    {
+     "page": 3,
+     "text": "LEE KIM"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "J de la Fuente",
+   "written": [
+    "J DE LA FUENTE"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "J DE LA FUENTE"
+    },
+    {
+     "page": 3,
+     "text": "J DE LA FUENTE"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "Aoife O'Brien",
+   "written": [
+    "AOIFE O'BRIEN"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "AOIFE O'BRIEN"
+    }
+   ]
+  },
+  {
+   "kind": "name",
+   "detail": "E Hartley-Young",
+   "written": [
+    "E HARTLEY-YOUNG"
+   ],
+   "places": [
+    {
+     "page": 3,
+     "text": "E HARTLEY-YOUNG"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "88 Juniper Court, Apt 4B, Maplewood, OH 43999",
+   "town": [
+    "Court",
+    "COURT",
+    "Maplewood",
+    "MAPLEWOOD"
+   ],
+   "written": [
+    "88 JUNIPER COURT APT 4B MAPLEWOOD OH 43999",
+    "88 Juniper Court, Apt 4B, Maplewood, OH 43999"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "88 JUNIPER COURT APT 4B MAPLEWOOD OH 43999",
+     "lines": [
+      "88 JUNIPER COURT APT 4B",
+      "MAPLEWOOD OH 43999"
+     ]
+    },
+    {
+     "page": 4,
+     "text": "88 Juniper Court, Apt 4B, Maplewood, OH 43999"
+    }
+   ]
+  },
+  {
+   "kind": "phone",
+   "detail": "(614) 555-0137",
+   "written": [
+    "(614) 555-0137",
+    "6145550137",
+    "614-555-0137"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "(614) 555-0137"
+    },
+    {
+     "page": 3,
+     "text": "6145550137"
+    },
+    {
+     "page": 4,
+     "text": "614-555-0137"
+    }
+   ]
+  },
+  {
+   "kind": "email",
+   "detail": "grace.young@example.com",
+   "written": [
+    "grace.young@example.com"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "grace.young@example.com"
+    }
+   ]
+  }
+ ],
+ "foundButOff": [
+  {
+   "kind": "phone",
+   "detail": "1-800-155-0144",
+   "why": "The bank's public number, at the foot of every page",
+   "written": [
+    "1-800-155-0144"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "1-800-155-0144"
+    },
+    {
+     "page": 2,
+     "text": "1-800-155-0144"
+    },
+    {
+     "page": 3,
+     "text": "1-800-155-0144"
+    },
+    {
+     "page": 4,
+     "text": "1-800-155-0144"
+    },
+    {
+     "page": 4,
+     "text": "1-800-155-0144"
+    }
+   ]
+  },
+  {
+   "kind": "company",
+   "detail": "Fernleigh Savings Bank",
+   "count": 9
+  },
+  {
+   "kind": "company",
+   "detail": "CORLISS DENTAL GROUP",
+   "count": 4
+  },
+  {
+   "kind": "date",
+   "count": 79
+  },
+  {
+   "kind": "amount",
+   "count": 147
+  }
+ ],
+ "mustNotFind": [
+  {
+   "text": "Grace Period",
+   "why": "a term of banking, not a person called Grace"
+  },
+  {
+   "text": "YOUNG'S BAKERY",
+   "why": "a shop"
+  },
+  {
+   "text": "WOOD STREET PARKING",
+   "why": "a car park"
+  },
+  {
+   "text": "KIM LEE NAILS 0417",
+   "why": "a shop with the first four of the account number and the name of a person in it; the friend Kim Lee is private two lines further down"
+  },
+  {
+   "text": "ARCHER MSA",
+   "why": "a kind of savings account for health costs"
+  },
+  {
+   "text": "GROCER, GORDON OH",
+   "why": "a shop and a town, written like Family name, First name"
+  },
+  {
+   "text": "MAY'S DINER",
+   "why": "a shop"
+  },
+  {
+   "text": "HOPE CHAPEL",
+   "why": "a chapel"
+  },
+  {
+   "text": "SUNNY DAY CARWASH",
+   "why": "a shop"
+  },
+  {
+   "text": "FSB-2210",
+   "why": "number of the form"
+  },
+  {
+   "text": "FSB-1040",
+   "why": "number of a form"
+  },
+  {
+   "text": "12 CFR 1005.13",
+   "why": "a law"
+  },
+  {
+   "text": "12 CFR Part 1005",
+   "why": "a law"
+  },
+  {
+   "text": "Young savers",
+   "why": "a word, not the family name"
+  },
+  {
+   "text": "Mark the box",
+   "why": "a verb"
+  },
+  {
+   "text": "We hope",
+   "why": "a verb"
+  },
+  {
+   "text": "8:00 to 18:00",
+   "why": "opening hours"
+  },
+  {
+   "text": "Lender",
+   "why": "a word"
+  },
+  {
+   "text": "LAKESHORE HARDWARE",
+   "why": "a shop"
+  },
+  {
+   "text": "0021",
+   "why": "number of a car park"
+  },
+  {
+   "text": "Gordon, OH",
+   "why": "a town, written like Family name, First name",
+   "as": "name"
+  }
+ ],
+ "unclear": [
+  {
+   "kind": "account",
+   "detail": "110000000",
+   "why": "Names a bank and not a person. Beside an account number most people would take both.",
+   "written": [
+    "110000000"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "110000000"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "PO Box 5000, Gordon, OH",
+   "why": "The address of a company or an office.",
+   "written": [
+    "PO Box 5000, Gordon, OH"
+   ],
+   "places": [
+    {
+     "page": 4,
+     "text": "PO Box 5000, Gordon, OH"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "88 MAIN ST MAPLEWOOD OH",
+   "why": "Where a cash machine stands.",
+   "written": [
+    "88 MAIN ST MAPLEWOOD OH"
+   ],
+   "places": [
+    {
+     "page": 1,
+     "text": "88 MAIN ST MAPLEWOOD OH"
+    }
+   ]
+  },
+  {
+   "kind": "address",
+   "detail": "1200 LAKE RD GORDON OH",
+   "why": "Where a cash machine stands.",
+   "written": [
+    "1200 LAKE RD GORDON OH"
+   ],
+   "places": [
+    {
+     "page": 2,
+     "text": "1200 LAKE RD GORDON OH"
+    }
+   ]
+  }
+ ]
+}

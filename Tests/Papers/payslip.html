@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="en-GB"><meta charset="utf-8"><title>Payslip</title>
+<link rel="stylesheet" href="tools/paper.css"><script src="tools/paper.js"></script>
+<style>@page{size:A4;margin:0}body{font:9pt/1.4 Arial,sans-serif}.hd{background:#2d4a3a;color:#fff;padding:11pt 14pt;display:flex;justify-content:space-between;font-size:13pt;font-weight:700;margin-bottom:12pt}
+.c{display:grid;grid-template-columns:1fr 1fr 1fr;border:.7pt solid #2d4a3a;margin-bottom:12pt}.c>div{padding:6pt 9pt;border-right:.5pt solid #9ab;border-bottom:.5pt solid #9ab}.c span{display:block;font-size:7pt;color:#456}
+.rows td{border-bottom:.4pt solid #cdd}.rows th{background:#e4ece7}.two{display:grid;grid-template-columns:1.25fr 1fr;gap:14pt;align-items:start}.net{background:#e4ece7;font-size:13pt;font-weight:700;display:flex;justify-content:space-between;padding:9pt 12pt;margin:14pt 0}.foot{font-size:7pt;color:#555}</style>
+<body class="a4"><template id="foot">Penhallow Joinery Ltd, <u d="coaddr">Unit 4, Saltash Quay</u>. Payroll software PX 11.4. Keep this payslip. P60 forms are sent in May. Payslip 1 of 1</template>
+<section class="page"><div class="hd"><span><u d="co">Penhallow Joinery Ltd</u></span><span>Payslip</span></div>
+<div class="c"><div><span>Employee</span><b><u d="obi">Mr C. Obi</u></b></div><div><span>Employee no.</span><u d="no">0073</u></div><div><span>Department</span>Workshop, wood machining</div><div><span>National Insurance no.</span><u d="ni">QQ 12 34 56 C</u></div><div><span>Tax code</span>1257L M1</div><div><span>Tax period</span>07 (October 2026)</div><div><span>Date of payment</span>30/10/2026</div><div><span>Paid by</span>BACS</div><div><span>PAYE reference</span><u d="paye">123/PJ45678</u></div></div>
+<div class="two"><pre class="rows" data-h="Payments|Hours|Rate|£" data-c="* 15r 17r 22r">
+Basic pay|162.50|15.20|2,470.00
+Overtime at 1.5|6.00|22.80|136.80
+Tool allowance|||25.00
+Holiday pay|7.50|15.20|114.00
+<b>Total</b>|||<b>2,745.80</b>
+</pre><pre class="rows" data-h="Deductions|£" data-c="* 32r">
+Income tax|339.60
+National Insurance|135.81
+Pension, 5%|137.29
+Cycle to work|41.66
+<b>Total</b>|<b>654.36</b>
+</pre></div>
+<div class="net"><span>Net pay</span><span>£2,091.44</span></div>
+<p>Paid to <u d="obi">C E OBI</u>, sort code <u d="sort">601613</u>, account <u d="last">****6819</u></p>
+<div class="two" style="margin-top:8pt"><pre class="rows" data-h="This year so far|£" data-c="* 32r">
+Gross pay|18,934.10
+Taxable pay|17,987.40
+Tax paid|2,340.20
+Employee NI|930.42
+Employee pension|946.70
+</pre><pre class="rows" data-h="Paid by us on top|£" data-c="* 32r">
+Employer NI|349.31
+Employer pension, 3%|82.37
+</pre></div>
+<div class="row" style="margin-top:46pt"><div style="font-size:10.5pt"><small>PRIVATE AND CONFIDENTIAL</small><br><u d="obi">Mr Chukwuemeka E Obi</u><br><u d="addr">Flat 2, The Net Loft<br>19 Tamar Steps<br>Saltash<br>PL12 9ZZ</u></div><div><b>A note from the office</b><p>Holiday left this year: 9.5 days. The workshop is closed from 24 December to 2 January. If your account or address changes, tell <u d="faye">Faye Winter</u> on <u d="fayeph">01632 960 238</u> by the 15th. The winter party is on 11 December, bring a friend. Obituary cards for our late founder are in the office.</p></div></div>
+</section><script type="application/json" id="answers">{"amounts":"decimals","find":{"ni":["tax","QQ 12 34 56 C"],"no":["account","0073"],"obi":["name","Mr Chukwuemeka E Obi"],"faye":["name","Faye Winter"],"addr":["address","Flat 2, The Net Loft, 19 Tamar Steps, Saltash, PL12 9ZZ",["Saltash"]],"fayeph":["phone","01632 960 238"]},
+"off":{"co":["company","Penhallow Joinery Ltd"]},
+"unclear":{"paye":["tax","123/PJ45678","The employer's tax reference. The same for all who work there, but people are told to keep it to themselves."],"last":["account","****6819","The payslip itself has hidden the rest."],"sort":["account","601613","Names a bank and not a person. Beside an account number most people would take both."],"coaddr":["address","Unit 4, Saltash Quay","The address of a company or an office."]},
+"not":[["1257L M1","a tax code, the same for millions"],["winter party","a season; Faye Winter is a person"],["P60","number of a form"],["PX 11.4","version of a program"],["Obituary","begins like the family name Obi"],["162.50","hours, not money"],["6.00","hours"],["7.50","hours"],["9.5 days","days"],["May","a month"]]}</script></body></html>

@@ -61,6 +61,18 @@ struct PaperFromLife: CustomTestStringConvertible {
       testDescription: "A form that asks for a signature on each page and says no more", paper: Papers.unnamed(),
       who: ["-", "-", "-"], before: [0, 1, 2], signs: 0, after: [1, 2], counted: [1, 2], others: []),
     PaperFromLife(
+      testDescription: "An agreement of two people, with two lines that say no more, and one on the page before",
+      paper: printed([
+        { $0.row("Signature", 300) },
+        { page in
+          page.text(110)
+          for x in [CGFloat(54), 330] {
+            page.line(x, 300, 220)
+            page.write("Signature", x, 312, 9)
+          }
+        },
+      ]), who: ["-", "-", "-"], before: [], signs: 1, after: [0], counted: [0, 2], others: []),
+    PaperFromLife(
       testDescription: "A camp that wants three consents of a parent on one page",
       paper: printed([
         { page in

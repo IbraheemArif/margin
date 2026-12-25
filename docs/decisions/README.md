@@ -18,8 +18,9 @@ Why margin. is built the way it is. Each record is half a page: what was decided
 | [0012](0012-the-app-proposes.md) | The app proposes, and the person decides |
 | [0013](0013-tests-work-the-real-window.md) | Tests work the real window |
 | [0014](0014-gpl-and-a-protected-name.md) | GPL-3.0, and a name that is protected |
+| [0015](0015-find-private-goes-by-reasons.md) | *Find private* goes by reasons that add up |
 
-These fourteen were written down on 23 December 2026, after they were made, from the code, the docs and the history. The dates in them are those of the commits. Where nobody wrote down a reason at the time, the record says so instead of guessing one.
+The first fourteen were written down on 23 December 2026, after they were made, from the code, the docs and the history. The dates in them are those of the commits. Where nobody wrote down a reason at the time, the record says so instead of guessing one.
 
 ## When to write one
 

@@ -304,8 +304,10 @@ final class KnownPages {
   private func inOrder(
     _ place: (Page.ID) -> Int?, _ isWanted: (PageFacts) -> Bool
   ) -> [(Page.ID, PageFacts)] {
-    facts.filter { isWanted($0.value) }.compactMap { page, facts in place(page).map { ($0, page, facts) } }
-      .sorted { $0.0 < $1.0 }.map { ($0.1, $0.2) }
+    // Only the places are sorted. What is known of a page is a lot to carry around.
+    var places: [(place: Int, page: Page.ID)] = []
+    for (page, facts) in facts where isWanted(facts) { if let place = place(page) { places.append((place, page)) } }
+    return places.sorted { $0.place < $1.place }.compactMap { _, page in facts[page].map { (page, $0) } }
   }
 }
 

@@ -6,45 +6,118 @@ import os
 
 // Finding what is private, looking at it, and only then blacking it out.
 
-/// What was found, and what of it will be covered.
+/// Looking at what was found, and what of it will be covered.
 struct Hiding: Equatable {
-  /// Page by page, in the order it is read.
-  var found: [PrivatePlace] = []
-  var kinds = Set(PrivateKind.allCases.filter(\.isUsuallyPrivate))
-  /// Places that stay as they are although their kind goes.
-  var spared: Set<Int> = []
+  /// All that was found, and what of it goes. Nil while the pages are read.
+  var choice: PrivateChoice?
   /// How much was looked through, or nil when all of it was.
   var progress: Double? = 0
-  /// How many of each kind there are on the pages that were read so far, once it has taken a while. A few more turn up
-  /// at the end, because then the names of the whole document are known.
+  /// How many pages were read so far.
+  var pagesRead = 0
+  /// How many of each kind there are on them, once it has taken a while. A few more turn up at the end, because then the
+  /// names of the whole document are known.
   var soFar: [PrivateKind: Int]?
   /// Pages that couldn't be looked through, although they may have words on them.
   var unread: [Page.ID] = []
-  /// Where the keys are, also if its kind is switched off meanwhile.
-  var reached: Int?
+  /// The button was pressed, and what was chosen is being blacked out.
+  var isGoing = false
+  /// Kinds that begin off and were opened.
+  var open: Set<PrivateKind> = []
+  /// The place that was gone to last, and for which detail. It keeps its place also if nothing of its kind is wanted.
+  private(set) var reached: Int?
+  private(set) var detail: Int?
+  /// Its line says which of its places that is, until something is ticked: then it says how many of them go.
+  private(set) var saysWhich = false
+
+  /// Each place once, in the order of the pages.
+  var found: [PrivatePlace] { choice?.findings.places ?? [] }
+  var covered: [PrivatePlace] { choice?.covered ?? [] }
 
   /// The place in hand, if it is marked on its page.
   var inHand: Int? { reached.flatMap { isMarked($0) ? $0 : nil } }
+  /// The detail whose line is in hand.
+  var detailInHand: Int? { inHand == nil ? nil : detail }
 
-  /// Whether it can be covered or spared. A kind that isn't wanted isn't shown.
-  func isMarked(_ index: Int) -> Bool { found.indices.contains(index) && kinds.contains(found[index].kind) }
+  /// Whether it can be covered or left as it is. A kind that isn't wanted isn't shown.
+  func isMarked(_ place: Int) -> Bool {
+    choice.map { $0.findings.places.indices.contains(place) && $0.isMarked(place, looking: saysWhich ? detail : nil) }
+      ?? false
+  }
 
-  func isCovered(_ index: Int) -> Bool { kinds.contains(found[index].kind) && !spared.contains(index) }
+  func isCovered(_ place: Int) -> Bool { choice?.isCovered(place) ?? false }
 
-  var covered: [PrivatePlace] { found.indices.filter(isCovered).map { found[$0] } }
+  /// Those on a page.
+  func places(on page: Page.ID) -> Range<Int> { choice?.findings.onPage[page] ?? 0..<0 }
 
-  /// One of the places on a page that can be covered or spared.
+  /// One of the places on a page that can be covered or left.
   func index(at point: CGPoint, on page: Page.ID) -> Int? {
-    found.indices.last { index in
-      let place = found[index].place
-      return place.page == page && kinds.contains(found[index].kind)
-        && place.areas.contains { $0.insetBy(dx: -3, dy: -2).contains(point) }
+    places(on: page).last { index in
+      isMarked(index) && found[index].place.areas.contains { $0.insetBy(dx: -3, dy: -2).contains(point) }
     }
+  }
+
+  // MARK: Going there
+
+  /// - Parameter detail: For whom. Without one it is the first who has it, or whoever was in hand.
+  mutating func reach(_ place: Int?, of detail: Int? = nil) {
+    reached = place
+    guard let place, let choice else { return (self.detail, saysWhich) = (nil, false) }
+    let owners = choice.findings.owners[place].map(\.detail)
+    self.detail = detail ?? (owners.contains { $0 == self.detail } ? self.detail : owners.first)
+    saysWhich = true
+  }
+
+  /// The next place of a detail, or the one before, and round again. The first time it is the first one.
+  func next(of detail: Int, backwards: Bool) -> Int? {
+    guard let findings = choice?.findings, findings.details.indices.contains(detail) else { return nil }
+    let entries = findings.entries(of: detail)
+    guard self.detail == detail, let here = entries.first(where: { findings.place($0) == reached }) else {
+      return entries.first.map(findings.place)
+    }
+    let next = backwards ? here - 1 : here + 1
+    return findings.place(entries.contains(next) ? next : backwards ? entries.upperBound - 1 : entries.lowerBound)
+  }
+
+  /// Which of its places was gone to, counted from 1.
+  func position(of detail: Int) -> Int? {
+    guard saysWhich, self.detail == detail, let findings = choice?.findings else { return nil }
+    let entries = findings.entries(of: detail)
+    return entries.first { findings.place($0) == reached }.map { $0 - entries.lowerBound + 1 }
+  }
+
+  // MARK: Choosing
+
+  /// In its place, because a copy of a hundred thousand ticks takes a while.
+  mutating func change(_ change: (inout Hiding) -> Void) { change(&self) }
+
+  mutating func toggle(_ kind: PrivateKind) {
+    saysWhich = false
+    choice?.toggle(kind: kind)
+  }
+
+  mutating func toggle(detail: Int) {
+    saysWhich = false
+    choice?.toggle(detail: detail)
+  }
+
+  mutating func toggle(place: Int) {
+    choice?.toggle(place: place)
+    // Whoever goes round with the keys goes on from what was pressed last.
+    if reached != nil { reach(place) }
+    saysWhich = false
   }
 }
 
+/// What was blacked out from the list last, for the head of the margin.
+struct BlackedOut: Equatable {
+  var details: Int
+  var places: Int
+  /// How many black areas there were then. With more or less it isn't true any more.
+  var areas: Int
+}
+
 extension [PrivatePlace] {
-  /// How many black areas they make. What goes on in the next line makes two, and the margin counts them like that.
+  /// How many black areas they make. What goes on in the next line makes two.
   var areaCount: Int { reduce(0) { $0 + $1.place.areas.count } }
 }
 
@@ -68,43 +141,56 @@ extension DocumentModel {
     let (typed, known) = (typedPrivately, savedPrivately)
     hidingKind = Task { [engines, weak self] in
       let unread = OSAllocatedUnfairLock(initialState: [Page.ID]())
-      let found = try? await PrivateKinds.places(
-        in: pages, typed: typed, known: known, with: engines.pages,
-        onPart: { part, soFar in
+      let choice = await Self.lookFor(
+        pages, typed: typed, known: known, with: engines.pages,
+        onPart: { part, read, soFar in
           Task { @MainActor in
             guard let done = self?.hiding?.progress, done < part else { return }
             self?.hiding?.progress = part
+            self?.hiding?.pagesRead = read
             self?.hiding?.soFar = soFar
           }
         }, onUnread: { id in unread.withLock { $0.append(id) } })
       guard !Task.isCancelled, let self, self.hiding != nil else { return }
       self.hiding?.unread = unread.withLock { $0 }
-      self.show(found ?? [], of: pages)
+      self.show(choice)
     }
   }
 
-  private func show(_ found: [PrivatePlace], of pages: [Page]) {
-    let looks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
-    let open = found.filter { item in
-      guard let page = page(item.place.page), looks[page.id] == page.look else { return false }
-      return !item.place.isHidden(under: page.blackAreas)
-    }
-    guard !open.isEmpty else {
+  /// Away from the main thread, also the putting in order: a long document can have a hundred thousand places.
+  nonisolated private static func lookFor(
+    _ pages: [Page], typed: [PrivateFinder.Typed], known: [PrivateFinder.Known], with reader: any PageReading,
+    onPart: @escaping @Sendable (Double, Int, [PrivateKind: Int]?) -> Void,
+    onUnread: @escaping @Sendable (Page.ID) -> Void
+  ) async -> PrivateChoice {
+    let found = try? await PrivateFinder.details(
+      in: pages, typed: typed, known: known, with: reader, onPart: onPart, onUnread: onUnread)
+    let black = Dictionary(uniqueKeysWithValues: pages.filter { !$0.blackAreas.isEmpty }.map { ($0.id, $0.blackAreas) })
+    return PrivateChoice(PrivateFindings(found ?? [], on: pages.map(\.id), black: black))
+  }
+
+  private func show(_ choice: PrivateChoice) {
+    guard !choice.findings.isEmpty || marginIsOpen else {
       let unread = unreadPages
       endHiding()
       let words = Words.current.hiding
       let left = words.unread(unread)
       return say(
-        words.none, left ?? words.noneMeans, kind: left == nil ? .notice : .problem, id: "hiding", isDanger: left != nil
+        words.none + ".", left ?? words.noneMeans, kind: left == nil ? .notice : .problem, id: "hiding",
+        isDanger: left != nil
       )
     }
-    hiding?.found = open
+    hiding?.choice = choice
+    // If nothing is found but dates, they are what somebody came for.
+    if !choice.findings.details.contains(where: \.beginsOn) { hiding?.open = Set(PrivateKind.allCases) }
     hiding?.progress = nil
     hiding?.soFar = nil
-    // If nothing is found but dates, they are what somebody came for.
-    if hiding?.covered.isEmpty == true { hiding?.kinds = Set(PrivateKind.allCases) }
     desk?.handChanged()
-    if let first = hiding?.covered.first?.place, desk?.sees(first.page) != true {
+    if let first = choice.findings.places.indices.first(where: choice.isCovered).map({
+      choice.findings.places[$0].place
+    }),
+      desk?.sees(first.page) != true
+    {
       desk?.reveal(first.page, first.areas.first, isGentle: true)
     }
   }
@@ -129,56 +215,64 @@ extension DocumentModel {
     guard hiding != nil else { return false }
     return packet.pages.count != hidingPages.count
       || changed.contains { id in
-        guard let before = hidingPages[id], let now = page(id) else { return true }
-        return ![now].showTheSame(as: [before])
+        // One that is left out of the copy, and was when the search began, is none of its business.
+        let now = packet.index(of: id).map { packet.pages[$0] }
+        guard let before = hidingPages[id] else { return now != nil }
+        return now.map { ![$0].showTheSame(as: [before]) } ?? true
       }
   }
 
-  func toggleHiding(_ kind: PrivateKind) {
+  func toggleHiding(_ kind: PrivateKind) { chooseHiding { $0.toggle(kind) } }
+  func toggleHiding(at place: Int) {
+    chooseHiding { if $0.found.indices.contains(place) { $0.toggle(place: place) } }
+  }
+  func toggleHiding(detail: Int) {
+    chooseHiding { if $0.choice?.findings.details.indices.contains(detail) == true { $0.toggle(detail: detail) } }
+  }
+
+  private func chooseHiding(_ change: (inout Hiding) -> Void) {
     finishLargeStep()
-    guard var now = hiding else { return }
-    if now.kinds.remove(kind) == nil {
-      now.kinds.insert(kind)
-      // Whoever asks for a kind again means all of it.
-      now.spared = now.spared.filter { now.found[$0].kind != kind }
-    }
-    hiding = now
+    guard hiding?.choice != nil else { return }
+    hiding?.change(change)
     desk?.handChanged()
   }
 
-  func toggleHiding(at index: Int) {
-    finishLargeStep()
-    guard hiding?.found.indices.contains(index) == true else { return }
-    if hiding?.spared.remove(index) == nil { hiding?.spared.insert(index) }
-    // Whoever goes round with the keys goes on from what was pressed last.
-    if hiding?.reached != nil { hiding?.reached = index }
-    desk?.handChanged()
+  /// Shows the details of a kind that begins off, or puts them away again.
+  func openHiding(_ kind: PrivateKind) {
+    guard hiding != nil else { return }
+    if hiding?.open.remove(kind) == nil { hiding?.open.insert(kind) }
   }
 
   /// Tab: goes to the next place that is marked, or back one. The first is on the page in view. Returns false if there
   /// is none any more.
   func goToPrivatePlace(backwards: Bool) -> Bool {
     guard let hiding else { return false }
-    let marked = hiding.found.indices.filter(hiding.isMarked)
+    let all = hiding.found.indices
     let next: Int?
     if let reached = hiding.reached {
-      next = backwards ? marked.last { $0 < reached } : marked.first { $0 > reached }
+      next =
+        backwards ? all[..<reached].last(where: hiding.isMarked) : all[(reached + 1)...].first(where: hiding.isMarked)
     } else if backwards {
       next = nil
     } else {
       let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
-      next = marked.first { (packet.index(of: hiding.found[$0].place.page) ?? 0) >= here } ?? marked.first
+      let below = packet.pages[here...].lazy.compactMap { hiding.places(on: $0.id).first(where: hiding.isMarked) }.first
+      next = below ?? all.first(where: hiding.isMarked)
     }
     goToPrivatePlace(next)
     return next != nil
   }
 
-  func goToPrivatePlace(_ index: Int?) {
+  /// The next place of a detail, from its line in the list.
+  func goToPrivatePlace(of detail: Int, backwards: Bool = false) {
+    guard let place = hiding?.next(of: detail, backwards: backwards) else { return }
+    goToPrivatePlace(place, of: detail)
+  }
+
+  func goToPrivatePlace(_ index: Int?, of detail: Int? = nil) {
     guard hiding != nil else { return }
-    if hiding?.reached != index {
-      hiding?.reached = index
-      desk?.handChanged()
-    }
+    hiding?.reach(index, of: detail)
+    desk?.handChanged()
     guard let index, let place = hiding?.found[index].place, let first = place.areas.first else { return }
     desk?.reveal(place.page, place.areas.dropFirst().reduce(first) { $0.union($1) }, isGentle: true)
   }
@@ -187,17 +281,24 @@ extension DocumentModel {
   func hideWhatWasFound() {
     // Pressed twice, it is done once.
     finishLargeStep()
-    guard let places = hiding?.covered, !places.isEmpty else { return }
+    guard let choice = hiding?.choice, choice.coveredCount > 0 else { return }
+    let chosen = choice.chosen
     let unread = unreadPages
     // The places stay marked until all of them are black. Whoever closes the list before that has pressed the button all
     // the same, and what takes it back is Undo.
-    change(many: places.areaCount) { [weak self] in
-      self?.forgetHiding()
+    change(many: choice.coveredCount) { [weak self] in
+      guard let self else { return }
+      forgetHiding()
+      // The head of the margin says it as soon as the pages are black.
+      blackedOut = BlackedOut(
+        details: chosen.details, places: chosen.places, areas: heldDetailCount + choice.coveredAreaCount)
     } _: { packet in
-      try Self.cover(places, in: &packet)
+      try Self.cover(choice.covered, in: &packet)
     } then: { [weak self] in
-      if $0 != nil { self?.didHide(places, besides: unread) }
+      if $0 != nil { self?.didHide(chosen, besides: unread) }
     }
+    // Thousands take a moment, and nobody should wonder whether the press was taken.
+    hiding?.isGoing = true
   }
 
   nonisolated private static func cover(_ places: [PrivatePlace], in packet: inout Packet) throws {
@@ -216,32 +317,32 @@ extension DocumentModel {
   }
 
   /// - Parameter unread: The pages that nobody could look through.
-  private func didHide(_ places: [PrivatePlace], besides unread: [Int]) {
+  private func didHide(_ chosen: PrivateList.Chosen, besides unread: [Int]) {
     let words = Words.current.hiding
     // The black can be seen, and the margin says to read the pages once more.
     if let left = words.unread(unread) {
-      say(words.done(places.areaCount), left, kind: .problem, id: "hiding", isDanger: true)
+      say(words.done(chosen.details, chosen.places), left, kind: .problem, id: "hiding", isDanger: true)
     } else if !marginIsOpen {
-      say(words.done(places.areaCount), words.readAgain, id: "hiding")
+      say(words.done(chosen.details, chosen.places), words.readAgain, id: "hiding")
     }
   }
 
   /// The pages that couldn't be looked through, by the numbers they have now.
-  private var unreadPages: [Int] { (hiding?.unread ?? []).compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted() }
+  var unreadPages: [Int] { (hiding?.unread ?? []).compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted() }
 
   /// What was written on the pages, also in blanks. A blank says what it asked for.
-  private var typedPrivately: [PrivateKinds.Typed] {
-    packet.pages.flatMap { page -> [PrivateKinds.Typed] in
+  private var typedPrivately: [PrivateFinder.Typed] {
+    packet.pages.flatMap { page -> [PrivateFinder.Typed] in
       let blanks = known[page.id]?.blanks ?? []
       return page.marks.compactMap { mark in
         switch mark.kind {
         case .text(let note):
-          return PrivateKinds.Typed(page: page.id, mark: mark.id, text: note.text, area: mark.frame)
+          return PrivateFinder.Typed(page: page.id, mark: mark.id, text: note.text, area: mark.frame)
         case .answer(let answer):
           guard case .letters = answer.place else { return nil }
           let blank = blanks.first { $0.id == answer.blank }
-          let kind = blank?.date != nil ? .date : blank?.detail.map(Self.kind)
-          return PrivateKinds.Typed(
+          let kind = blank?.detail.map(Self.kind) ?? (blank?.date != nil ? .date : nil)
+          return PrivateFinder.Typed(
             page: page.id, mark: mark.id, text: answer.value, area: mark.frame, kind: kind, asked: blank?.name)
         default: return nil
         }
@@ -250,9 +351,9 @@ extension DocumentModel {
   }
 
   /// What somebody saved about themselves is private wherever it stands.
-  private var savedPrivately: [PrivateKinds.Known] {
+  private var savedPrivately: [PrivateFinder.Known] {
     DetailKind.allCases.filter { $0 != .cityAndPostcode }.flatMap { kind in
-      person.values(for: kind).map { PrivateKinds.Known(kind: Self.kind(of: kind), text: $0) }
+      person.values(for: kind).map { PrivateFinder.Known(kind: Self.kind(of: kind), text: $0) }
     }
   }
 
@@ -262,7 +363,7 @@ extension DocumentModel {
     case .phone: .phone
     case .email: .email
     case .address, .city, .postcode, .cityAndPostcode: .address
-    case .birthDate: .date
+    case .birthDate: .birth
     }
   }
 }
