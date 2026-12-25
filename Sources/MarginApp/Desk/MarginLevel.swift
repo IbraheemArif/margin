@@ -7,8 +7,6 @@ import MarginUI
 extension DeskController {
   /// Works out the notes again, level with what they are about.
   func updateMargin() {
-    // On the way the notes aren't made again for every picture.
-    guard layoutFlight == nil else { return }
     // It doesn't go while the view still flies back from the last place.
     model.followMargin(hasRoom: !layout.marginStands || closeUp != nil)
     // Nobody sees it then, and it is made again at the end.

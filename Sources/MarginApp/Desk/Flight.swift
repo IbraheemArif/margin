@@ -164,7 +164,6 @@ extension DeskController {
   func glide(
     to next: DeskLayout, at point: CGPoint, around page: Page.ID, level: CGFloat? = nil, seen: (Behind, Behind)? = nil
   ) {
-    finishLayoutFlight()
     let time = CACurrentMediaTime()
     let (old, before) = (layout, origin)
     let (was, pace) = seen ?? (flight?.behind(at: time) ?? Behind(), flight?.pace(at: time) ?? Behind())
@@ -205,10 +204,6 @@ extension DeskController {
     guard !from.isNothing || !first.isNothing else {
       settle(in: next, at: end)
       return arrive()
-    }
-    if Self.fliesByLayouts, !Glide.reducesMotion {
-      return glideByLayouts(
-        Flight(from: from, pace: first, start: time, reach: .zero), to: next, at: end, around: page, level: height)
     }
     guard !Glide.reducesMotion else {
       // No movement: it is there at once, and fades in.
@@ -323,7 +318,6 @@ extension DeskController {
   /// Stops the paper where it is seen, without a jump: the desk is laid out as it is seen now. What can't lie like
   /// that, such as paper at the side of a window that it doesn't fill, comes to where it can lie.
   func stopFlight() {
-    finishLayoutFlight()
     guard let flight, !flight.settles else { return }
     let time = CACurrentMediaTime()
     let seen = flight.behind(at: time)

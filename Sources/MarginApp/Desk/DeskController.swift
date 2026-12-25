@@ -57,8 +57,6 @@ public final class DeskController: NSObject, DeskShowing {
   let flightBeat = FrameBeat()
   /// The paper has begun to come from elsewhere. What lies beside it comes from this far at its left, in this time.
   var onFlight: (_ margin: CGFloat, _ middle: CGFloat, _ seconds: Double) -> Void = { _, _, _ in }
-  /// The same by laying the desk out for each picture, while both ways are measured.
-  var layoutFlight: LayoutFlight?
   /// The margin isn't level with anything while the paper is seen from close by.
   var onCloseUp: (Bool) -> Void = { _ in }
   /// Whether the margin stands beside the paper, and takes its room.
@@ -577,7 +575,7 @@ public final class DeskController: NSObject, DeskShowing {
     lastTop = top
     updatePlace()
     // Past a window at a time nobody reads, and what comes to rest is drawn then.
-    showVisible(isResting: distance < viewport.height * 0.8 && layoutFlight == nil)
+    showVisible(isResting: distance < viewport.height * 0.8)
     // Something else lies under the pointer by then.
     if distance >= viewport.height * 0.8 || model.isPaged && !glider.isMoving || pointed != nil { settleSoon() }
     followPointer()
@@ -853,7 +851,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// - Parameter glides: Typing is followed at once. What moves by itself is seen moving.
   func keepInView(_ caret: CGRect, glides: Bool = false) {
     let target = caret.insetBy(dx: -2, dy: -2)
-    guard !isZooming, layoutFlight == nil, !isSeen(target) else { return }
+    guard !isZooming, !isSeen(target) else { return }
     let isNear = restingView.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
     go(to: place(toSee: target, isGentle: !isNear), isGentle: glides)
   }

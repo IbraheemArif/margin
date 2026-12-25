@@ -13,7 +13,7 @@ extension DeskController {
     return view.convert(point, to: nil)
   }
 
-  public var isMoving: Bool { glider.isMoving || flight != nil || layoutFlight != nil }
+  public var isMoving: Bool { glider.isMoving || flight != nil }
   package var currentLayout: DeskLayout { layout }
   package var scrolledTo: CGPoint { origin }
   package var typedCaret: CGRect? { overlay.caretFrame }
