@@ -33,7 +33,7 @@ struct LabelledRoom {
         id: "room \(Int(area.midX.rounded())) \(Int(area.midY.rounded()))", kind: .line, area: area,
         name: label.text.trimmingCharacters(in: CharacterSet(charactersIn: ": ")), detail: asks.detail)
       if asks.isDate { blank.date = DateAsked(label: label.text, printed: label.text) }
-      blank.writing = FormBlank.Writing(size: 13, foot: max((area.height - 13) / 2 + 2, 2))
+      blank.writing = FormBlank.Writing(inRoom: area.height)
       found.append(blank)
     }
     return found

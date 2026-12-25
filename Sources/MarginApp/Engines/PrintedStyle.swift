@@ -191,6 +191,7 @@ extension FormBlank {
     guard let style else { return }
     let isDark = Int(style.colour.red) + Int(style.colour.green) + Int(style.colour.blue) < 330
     look = PrintLook(font: style.regular, colour: isDark ? style.colour : PaperColour(red: 20, green: 20, blue: 22))
-    size = min(max((style.size * 2).rounded() / 2, 9), 12)
+    // In large print the answers are large as well, as far as there is room for them.
+    size = min(max((style.size * 2).rounded() / 2, 9), 16)
   }
 }

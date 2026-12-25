@@ -69,8 +69,8 @@ struct FormFinder: FormReading {
         blank.field.flatMap { field in field.isOneOfSeveral ? field.name.map { (id, $0) } : nil }
       }
       blanks = blanks.withQuestions(Dictionary(groups, uniquingKeysWith: { first, _ in first }), among: words)
-      let style = words.usualStyle
-      blanks = blanks.withOwnDetails(among: words, usual: style)
+      blanks = blanks.withOwnDetails(among: words, usual: words.usualStyle)
+      let style = words.style(labelling: blanks.filter { $0.kind != .tick }.map(\.area))
       for index in blanks.indices { blanks[index].take(style) }
       return FormPage(blanks, isClearlyForm: known.reading.canBeFilledIn)
     } catch FormReadingError.isScan {
@@ -84,18 +84,24 @@ struct FormFinder: FormReading {
   func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? {
     // Whoever clicks on a place knows better than any rule that it is one.
     let known = try? await known(page, withScans: true)
-    let near = known?.reading.blanks
-      .filter { $0.kind != .signature && $0.kind != .tick }
-      .map { blank(from: $0, on: page, atDates: known?.atDates ?? [:]) }
-      .filter { $0.area.insetBy(dx: -2, dy: -3).contains(point) }
-      .min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
-    let style = try? await PDFKitReader().words(on: page).usualStyle
-    guard var near else {
-      var own = try await OwnBlank.at(point, on: page)
-      own?.take(style)
-      return own
+    let all = known?.reading.blanks.filter { $0.kind != .signature && $0.kind != .tick } ?? []
+    let likely = all.filter { $0.confidence >= Self.shown }
+    /// The smallest one at that point.
+    func nearest(among found: [Blank]) -> FormBlank? {
+      found.map { blank(from: $0, on: page, atDates: known?.atDates ?? [:]) }
+        .filter { $0.area.insetBy(dx: -2, dy: -3).contains(point) }
+        .min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
     }
-    near.take(style)
+    // What is likely a blank comes before a smaller piece of it that was only considered.
+    let found = nearest(among: likely) ?? nearest(among: all)
+    let own = found == nil ? try await OwnBlank.at(point, on: page) : nil
+    guard var near = found ?? own else { return nil }
+    // It looks like all the others on the page, and like the words beside it where there are none. Most of the words of a
+    // form can be its small print.
+    let words = (try? await PDFKitReader().words(on: page)) ?? []
+    let places = likely.map { $0.rect.applying(page.fromFile) }
+    near.take(words.style(labelling: places.isEmpty ? [near.area] : places))
+    if own != nil { return near }
     near.id = "added " + near.id
     near.isOptional = true
     return near
@@ -158,6 +164,7 @@ struct FormFinder: FormReading {
     let isOnItsSide = Int((blank.angle / (.pi / 2)).rounded()) % 2 != 0
     let height = isOnItsSide ? blank.rect.width : blank.rect.height
     guard let first = blank.baselines.first, let last = blank.baselines.last else { return nil }
+    if blank.kind == .line, !blank.isRuled { return FormBlank.Writing(inRoom: height) }
     if blank.kind == .block, !blank.isRuled {
       // An open box is written in from the top, with as many lines as it takes.
       let size = min(blank.textSize, 13)
@@ -172,8 +179,10 @@ struct FormFinder: FormReading {
       return height / 2 - across * sin(blank.angle) + up * cos(blank.angle)
     }
     let rows = blank.baselines.count
+    // On a single line letters may be as large as the room over it allows.
+    let size = rows == 1 ? max(blank.textSize, FormBlank.Writing.largest(overLine: height)) : blank.textSize
     return FormBlank.Writing(
-      size: blank.textSize, rows: rows, pitch: rows > 1 ? (over(first) - over(last)) / CGFloat(rows - 1) : 0,
+      size: size, rows: rows, pitch: rows > 1 ? (over(first) - over(last)) / CGFloat(rows - 1) : 0,
       foot: max(over(last), 0) + (blank.isRuled ? 2.4 : 0))
   }
 

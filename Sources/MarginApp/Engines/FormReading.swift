@@ -66,6 +66,8 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
     public var pitch: CGFloat
     /// How far the last line is over the lower edge.
     public var foot: CGFloat
+    /// How high the box is, if nothing is printed in it to stand on. Letters of any size stand in its middle then.
+    var room: CGFloat?
 
     public init(size: CGFloat, rows: Int = 1, pitch: CGFloat = 0, foot: CGFloat) {
       self.size = size
@@ -73,6 +75,32 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
       self.pitch = pitch
       self.foot = foot
     }
+
+    /// One line of writing in an open box.
+    init(inRoom height: CGFloat) {
+      size = Self.largest(inRoom: height)
+      (rows, pitch, room) = (1, 0, height)
+      foot = Self.foot(of: size, inRoom: height)
+    }
+
+    /// Where letters of a size stand, which can be smaller than there is room for.
+    func foot(of size: CGFloat) -> CGFloat { room.map { Self.foot(of: size, inRoom: $0) } ?? foot }
+
+    // Capitals are 0.72 of the size of a font, one with an accent such as Ö is 0.92, and tails go 0.22 below the line.
+
+    /// The largest letters whose ends stay clear of the box above and below.
+    static func largest(inRoom height: CGFloat) -> CGFloat { min(max((height - 2 * clear) / 1.14, 5), most) }
+
+    /// The same over a printed line, which tails may touch as they do in handwriting.
+    static func largest(overLine height: CGFloat) -> CGFloat { min(max((height - 2.4 - clear) / 0.92, 5), most) }
+
+    /// Capitals stand in the middle, unless the tails need the room.
+    private static func foot(of size: CGFloat, inRoom height: CGFloat) -> CGFloat {
+      max(height / 2 - size * 0.36, clear + size * 0.22)
+    }
+
+    private static let clear: CGFloat = 0.8
+    private static let most: CGFloat = 16
   }
 
   public init(

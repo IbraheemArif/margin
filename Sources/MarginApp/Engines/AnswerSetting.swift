@@ -56,6 +56,7 @@ struct AnswerSetting {
       }
     }
 
+    let lowest = writing.map { $0.foot(of: size) } ?? 3.6
     var runs: [Answer.Run] = []
     var carets: [CGRect] = []
     var rest = Substring(text)
@@ -70,7 +71,7 @@ struct AnswerSetting {
       rest = rest.dropFirst(part.count)
       let height = box.size.height / CGFloat(count)
       // Just above the printed line, so that the tails of letters cross it as in handwriting.
-      let foot = CGPoint(x: 2, y: (writing?.pitch ?? height) * CGFloat(count - 1 - number) + (writing?.foot ?? 3.6))
+      let foot = CGPoint(x: 2, y: (writing?.pitch ?? height) * CGFloat(count - 1 - number) + lowest)
       let set = self.set(String(part), size)
       let from = isNewLine ? 0 : 1
       for index in from...max(part.utf16.count, from) where index <= part.utf16.count {
@@ -146,8 +147,9 @@ struct AnswerSetting {
   }
 
   private func comb(_ text: String, _ cells: [Upright], _ box: Upright) -> PlacedAnswer {
-    // A letter fills a good half of its square.
-    let size = min(size, (cells.first?.size.height ?? 20) * 0.62)
+    // A letter fills a good half of its square, and a large one isn't wider than that.
+    let square = cells.first?.size ?? CGSize(width: 20, height: 20)
+    let size = min(size, square.height * 0.62, max(square.width * 0.95, 12))
     let font = Lettering.font(ofSize: size, look)
     var runs: [Answer.Run] = []
     var carets: [CGRect] = []

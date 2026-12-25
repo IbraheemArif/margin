@@ -26,11 +26,14 @@ extension [PageWord] {
   /// in between, such as a page of terms, doesn't count.
   func style(labelling places: [CGRect]) -> PrintedStyle? {
     let labels = places.prefix(60).compactMap { place -> PageWord? in
-      self.filter { $0.style != nil }.map { word -> (PageWord, CGFloat) in
+      let words = self.filter { $0.style != nil }.map { word -> (word: PageWord, across: CGFloat, along: CGFloat) in
         let across = Swift.max(word.area.minX - place.maxX, place.minX - word.area.maxX, 0)
         let along = Swift.max(word.area.minY - place.maxY, place.minY - word.area.maxY, 0)
-        return (word, across + along * 1.5)
-      }.filter { $0.1 < 60 }.min { $0.1 < $1.1 }?.0
+        return (word, across, along * 1.5)
+      }
+      let near = words.filter { $0.across + $0.along < 60 }.min { $0.across + $0.along < $1.across + $1.along }
+      // Names that stand in a column of their own can be a good way off, on the same line.
+      return (near ?? words.filter { $0.along == 0 && $0.across < 260 }.min { $0.across < $1.across })?.word
     }
     return (labels.isEmpty ? self : labels).usualStyle
   }
@@ -42,7 +45,7 @@ extension DocumentModel {
     var blank = blank
     if !formLook.matches {
       (blank.look, blank.size) = (nil, nil)
-    } else if let style = formStyle(of: page) {
+    } else if let style = formStyle(of: page, beside: blank.area) {
       blank.take(style)
     }
     if let size = formLook.size {
@@ -61,7 +64,10 @@ extension DocumentModel {
   }
 
   /// The print beside the blanks of a page. On a scan it is as near as anybody can tell.
-  private func formStyle(of page: Page) -> PrintedStyle? {
+  ///
+  /// - Parameter area: A blank that somebody made before the others were found. Only the print beside it says anything
+  ///   then: most of the words of a form can be its small print.
+  private func formStyle(of page: Page, beside area: CGRect) -> PrintedStyle? {
     if let known = formStyles[page.id], known.look == page.look { return known.style }
     let words = texts.words(on: page)
     guard !words.isEmpty else {
@@ -69,6 +75,7 @@ extension DocumentModel {
       return nil
     }
     let places = (blanks[page.id] ?? []).filter { $0.kind != .tick }.map(\.area)
+    guard !places.isEmpty else { return words.style(labelling: [area]) }
     let style = words.style(labelling: places)
     formStyles[page.id] = (page.look, style)
     return style
