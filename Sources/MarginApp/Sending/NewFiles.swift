@@ -14,7 +14,7 @@ struct NewFiles {
     let why: any Error
 
     var errorDescription: String? {
-      let names = files.map(\.lastPathComponent)
+      let names = files.map(\.title)
       return Words.current.splitting.someAreThere(names, folder.lastPathComponent) + " " + why.localizedDescription
     }
   }

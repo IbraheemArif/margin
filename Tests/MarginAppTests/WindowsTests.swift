@@ -231,7 +231,7 @@ extension WindowTests {
       // They are opened at the same time, so either can be the first to say so.
       #expect(
         Set(first.state.messages.all.map(\.message.title))
-          == Set(["One.pdf", "Two.pdf"].map { "“\($0)” can’t be opened." }))
+          == Set(["One", "Two"].map { "“\($0)” can’t be opened." }))
 
       let locked = try files.add(Papers.locked(Papers.form(), password: "x"), named: "Locked.pdf")
       windows.open([locked])
@@ -270,7 +270,7 @@ extension WindowTests {
         let first = made[0]
         windows.open([files.agreement])
         first.settle(0.6)
-        #expect(first.controller.state.phase == .opening("Rental agreement.pdf"))
+        #expect(first.controller.state.phase == .opening("Rental agreement"))
         if isButton { #expect(first.press("Cancel")) } else { first.press(.escape) }
         #expect(first.controller.isFree && windows.all.count == 1)
         // Another one is opened meanwhile, and a window that is made for a second one goes again.
@@ -505,10 +505,10 @@ extension WindowTests {
       hand.open(shelf.files.agreement)
       let empty = sitting.window()
       windows.open([shelf.files.folder.appending(path: "Gone.pdf")], in: empty.controller)
-      #expect(empty.wait { empty.controller.state.shown?.title == "“Gone.pdf” can’t be opened." })
+      #expect(empty.wait { empty.controller.state.shown?.title == "“Gone” can’t be opened." })
       windows.open([shelf.files.agreement], in: empty.controller)
       #expect(hand.wait { windows.front === hand.controller && windows.all.count == 2 })
-      #expect(empty.controller.isFree && empty.controller.state.shown?.title == "“Gone.pdf” can’t be opened.")
+      #expect(empty.controller.isFree && empty.controller.state.shown?.title == "“Gone” can’t be opened.")
 
       windows.open([shelf.files.agreement, shelf.files.form])
       #expect(hand.wait { empty.controller.model?.name == "New patient" })

@@ -114,12 +114,12 @@ struct AccessibilityTests {
       let look = elements(
         of: LastLook(
           state: .ready([]), aim: aim, folder: "margin", onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {}))
-      for name in ["Save in margin", "Save as…", "Send"] { #expect(look.contains { $0.label == name }, "\(name)") }
+      for name in ["Save in “margin”", "Save as…", "Send"] { #expect(look.contains { $0.label == name }, "\(name)") }
     }
     let print = elements(
       of: LastLook(
         state: .ready([]), aim: .print, folder: "margin", onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {}))
-    #expect(!print.contains { $0.label == "Save in margin" })
+    #expect(!print.contains { $0.label == "Save in “margin”" })
   }
 
   @Test("While a copy is saved nothing can be pressed twice, and it is said only once that takes a while")
@@ -130,7 +130,7 @@ struct AccessibilityTests {
         of: LastLook(
           state: .ready([]), aim: .save, isSaving: true, saysSaving: saysSaving, folder: "margin", onSend: { _ in },
           onSave: {}, onRetry: {}, onClose: {}))
-      for name in ["Save in margin", "Save as…"] {
+      for name in ["Save in “margin”", "Save as…"] {
         #expect(look.contains { $0.label == name && !$0.isEnabled }, "\(name)")
       }
       for said in [words.savingTitle, words.saving] {
@@ -182,7 +182,7 @@ struct AccessibilityTests {
     }
     func isOn(_ name: String, _ elements: [Element]) -> Bool { elements.contains { $0.label == name && $0.isEnabled } }
     let folder = found(.folder(name: "margin", parent: "Documents"))
-    #expect(folder.contains { $0.words.contains("In Documents") })
+    #expect(folder.contains { $0.words.contains("In the folder “Documents”") })
     for name in ["Show in Finder", "Choose another folder…", "Save into this folder", "Ask me each time"] {
       #expect(isOn(name, folder), "\(name)")
     }

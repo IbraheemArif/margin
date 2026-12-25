@@ -115,8 +115,8 @@ extension Words {
             + "isn’t what you asked for, it isn’t sent, saved or printed."),
         Help.Part(
           name: "One folder for finished PDFs",
-          text: "The first time you save a copy, you’re asked where finished PDFs go. From then on Save in margin puts "
-            + "them there, and never in the place of another file. You can change the folder in the settings."),
+          text: "The first time you save a copy, you’re asked where finished PDFs go. From then on Save in “margin” "
+            + "puts them there, and never in the place of another file. You can change the folder in the settings."),
         Help.Part(
           name: "Under another name, or smaller",
           text: "With Save as… you choose the name and the place. The copy can also be made smaller, locked with a "

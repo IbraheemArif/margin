@@ -748,10 +748,10 @@ extension WindowTests {
       #expect(desk.pages.count == 5)
       #expect(
         desk.model.message?.title
-          == "“Broken.pdf”, “Letter.txt” and “Locked.pdf” can’t be added.")
+          == "“Broken”, “Letter” and “Locked” can’t be added.")
       let why = try #require(desk.model.message?.detail)
-      #expect(why.contains("“Broken.pdf” and “Letter.txt”: This file can't be read as a PDF or a picture."))
-      #expect(why.contains("“Locked.pdf”: Open it by itself"))
+      #expect(why.contains("“Broken” and “Letter”: It’s damaged, or it isn’t a PDF or a picture."))
+      #expect(why.contains("“Locked”: Open it by itself"))
       desk.hand.command("z")
       #expect(desk.pages.count == 3, "those that were are one step")
     }
@@ -769,7 +769,7 @@ extension WindowTests {
       #expect(mkfifo(pipe.path, 0o600) == 0)
       desk.model.insert([pipe], at: 1)
       #expect(desk.model.message == nil)
-      #expect(desk.hand.wait(5) { desk.model.message?.title == "Adding “Slow.pdf”" })
+      #expect(desk.hand.wait(5) { desk.model.message?.title == "Adding “Slow”" })
       Thread.detachNewThread {
         for _ in 0..<2 {
           let end = FileHandle(forWritingAtPath: pipe.path)
@@ -779,7 +779,7 @@ extension WindowTests {
           Thread.sleep(forTimeInterval: 0.3)
         }
       }
-      #expect(desk.hand.wait(10) { desk.model.message?.title == "“Slow.pdf” can’t be added." })
+      #expect(desk.hand.wait(10) { desk.model.message?.title == "“Slow” can’t be added." })
       desk.model.insert([desk.files.invoice], at: 1)
       #expect(desk.hand.wait(10) { desk.pages.count == 2 } && desk.model.message == nil)
     }

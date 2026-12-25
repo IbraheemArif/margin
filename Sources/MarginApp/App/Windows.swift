@@ -207,7 +207,7 @@ public final class Windows {
           return
         }
         guard let failure = window.failure, failure.file == first else { return }
-        refused.append((first.lastPathComponent, failure.why))
+        refused.append((first.title, failure.why))
       }
       guard refused.count > 1, let front else { return }
       front.state.unsayOpening()

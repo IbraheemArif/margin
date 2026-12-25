@@ -333,7 +333,7 @@ extension WindowTests {
       #expect(hand.wait(20) { hand.controller.model?.packet.pages.count == 5 })
       #expect(hand.model.name == "B")
       #expect(
-        hand.wait { hand.model.message?.title == "“A bad one.pdf” can’t be added." }, "\(hand.model.message as Any)")
+        hand.wait { hand.model.message?.title == "“A bad one” can’t be added." }, "\(hand.model.message as Any)")
 
       // A first file that nobody gives the password of takes nothing with it into what is opened next.
       let second = sitting.window()
@@ -359,9 +359,9 @@ extension WindowTests {
       #expect(
         third.wait {
           sitting.windows.all.contains {
-            $0.state.shown?.title == "“A bad one.pdf” and “Worse.pdf” can’t be added."
+            $0.state.shown?.title == "“A bad one” and “Worse” can’t be added."
               || $0.state.messages.all.contains {
-                $0.message.title == "“A bad one.pdf” and “Worse.pdf” can’t be added."
+                $0.message.title == "“A bad one” and “Worse” can’t be added."
               }
           }
         })

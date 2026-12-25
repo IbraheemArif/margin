@@ -136,5 +136,10 @@ final class Recents {
 
 extension Document {
   /// What the windows call it.
-  var title: String { URL(filePath: name).deletingPathExtension().lastPathComponent }
+  var title: String { URL(filePath: name).title }
+}
+
+extension URL {
+  /// What the windows call a file: its name without the ending. Whatever is said about a file calls it that.
+  var title: String { deletingPathExtension().lastPathComponent }
 }

@@ -74,7 +74,7 @@ struct NewFilesTests {
         }
       } catch { said = error.localizedDescription }
       try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
-      #expect(said.hasPrefix("“A.pdf” is in the folder “\(folder.lastPathComponent)” all the same. "), "\(said)")
+      #expect(said.hasPrefix("“A” is in the folder “\(folder.lastPathComponent)” all the same. "), "\(said)")
       #expect(!said.contains(".margin-"), "\(said)")
       new.giveUp()
       #expect(try names(in: folder) == ["A.pdf"])

@@ -281,7 +281,7 @@ extension WindowTests {
       #expect(windows.all.count == 3)
       let opening = try #require(windows.all.last)
       #expect(hand.wait(2) { opening.window?.isVisible == true }, "nobody waits for the disk to see it")
-      #expect(opening.state.phase == .opening("Link.pdf"))
+      #expect(opening.state.phase == .opening("Link"))
       hand.settle(0.3)
       #expect(sitting.drawBox() == hand.boxes().last && sitting.waitUntilKept())
 
@@ -473,7 +473,7 @@ extension WindowTests {
       Settled.finished.chooseEachTime()
       hand.press(.escape)
       disk.answer()
-      #expect(hand.wait { !model.isWriting && model.message?.title == "Saved in the folder Server." })
+      #expect(hand.wait { !model.isWriting && model.message?.title == "Saved in the folder “Server”." })
       #expect(Settled.finished.place == .eachTime)
       let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
       #expect(names == ["\(model.name).pdf"])

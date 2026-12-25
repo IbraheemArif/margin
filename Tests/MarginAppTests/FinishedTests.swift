@@ -58,7 +58,7 @@ extension WindowTests {
     try await Desk.work(.statement) { desk in
       let (hand, model, mac) = (desk.hand, desk.model, try Mac(desk))
       self.lastLook(desk)
-      #expect(hand.frame(of: "Save in margin") == nil && hand.frame(of: "Save as…") == nil)
+      #expect(hand.frame(of: "Save in “margin”") == nil && hand.frame(of: "Save as…") == nil)
       #expect(hand.press("Save…") && model.asksForFolder && mac.panels.isEmpty)
       let copy = try #require(model.copyToSend)
 
@@ -79,7 +79,7 @@ extension WindowTests {
 
       #expect(hand.press("Save…") && hand.press(self.question) && hand.wait { mac.panels.count == 2 })
       mac.choose(mac.folder)
-      #expect(hand.wait { model.message?.title == "Saved in the folder margin." })
+      #expect(hand.wait { model.message?.title == "Saved in the folder “margin”." })
       #expect(model.sheet == nil && model.message?.detail == nil && model.sentAt == nil)
       #expect(try mac.names == ["\(model.name).pdf"])
       let file = mac.folder.appending(path: "\(model.name).pdf")
@@ -138,8 +138,8 @@ extension WindowTests {
       let panel = try #require(mac.panels.first as? NSOpenPanel)
       #expect(panel.canChooseDirectories && !panel.canChooseFiles && panel.prompt == "Use This Folder")
       mac.choose(mac.folder)
-      #expect(hand.wait { model.message?.title == "Saved in the folder margin." })
-      #expect(model.message?.detail == "It is called “\(model.name) 2”.")
+      #expect(hand.wait { model.message?.title == "Saved in the folder “margin”." })
+      #expect(model.message?.detail == "It’s called “\(model.name) 2”.")
       #expect(try mac.names.count == 2 && Data(contentsOf: old) == Data("mine".utf8))
     }
   }
@@ -171,11 +171,11 @@ extension WindowTests {
       let (hand, model, mac) = (desk.hand, desk.model, try Mac(desk))
       try mac.makeFolder()
       let original = try Data(contentsOf: model.url)
-      for expected in [nil, "It is called “\(model.name) 2”."] {
+      for expected in [nil, "It’s called “\(model.name) 2”."] {
         self.lastLook(desk)
-        #expect(hand.press("Save in margin"))
+        #expect(hand.press("Save in “margin”"))
         #expect(
-          hand.wait { model.message?.title == "Saved in the folder margin." } && model.message?.detail == expected)
+          hand.wait { model.message?.title == "Saved in the folder “margin”." } && model.message?.detail == expected)
         #expect(model.sheet == nil && mac.panels.isEmpty)
       }
       #expect(try mac.names == ["\(model.name) 2.pdf", "\(model.name).pdf"])
@@ -193,10 +193,10 @@ extension WindowTests {
       // Whoever came to send one finds both ways too, and some of the pages have a name of their own.
       hand.command("s", .shift)
       #expect(hand.wait(20) { model.copyToSend != nil })
-      for name in ["Send", "Save in margin", "Save as…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
+      for name in ["Send", "Save in “margin”", "Save as…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
       hand.press(.escape)
       model.send(aim: .save, only: [desk.pages[0].id])
-      #expect(hand.wait(20) { model.copyToSend != nil } && hand.press("Save in margin"))
+      #expect(hand.wait(20) { model.copyToSend != nil } && hand.press("Save in “margin”"))
       #expect(hand.wait { (try? mac.names.contains("\(model.usualName).pdf")) == true })
     }
   }
@@ -236,7 +236,7 @@ extension WindowTests {
       case .readOnly: try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: mac.folder.path)
       }
       defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mac.folder.path) }
-      #expect(hand.press("Save in margin"))
+      #expect(hand.press("Save in “margin”"))
       #expect(hand.wait { mac.panels.count == 1 })
       let title = trouble == .readOnly ? "“margin” can’t be written to." : "“margin” can’t be found."
       #expect(model.lookProblem?.title == title && model.message == nil)
@@ -257,12 +257,12 @@ extension WindowTests {
         at: moved.deletingLastPathComponent(), withIntermediateDirectories: true)
       try FileManager.default.moveItem(at: mac.folder, to: moved)
       self.lastLook(desk)
-      #expect(hand.press("Save in margin"))
-      #expect(hand.wait { model.message?.title == "Saved in the folder Done." })
+      #expect(hand.press("Save in “margin”"))
+      #expect(hand.wait { model.message?.title == "Saved in the folder “Done”." })
       #expect(FileManager.default.fileExists(atPath: moved.appending(path: "\(model.name).pdf").path))
       #expect(Settled.finished.folder?.name == "Done" && Settled.finished.folder?.parent == "Papers")
       self.lastLook(desk)
-      #expect(hand.frame(of: "Save in Done") != nil)
+      #expect(hand.frame(of: "Save in “Done”") != nil)
       hand.press(.escape)
     }
   }
@@ -275,9 +275,9 @@ extension WindowTests {
       let disk = DispatchSemaphore(value: 0)
       model.waitForDisk = { disk.wait() }
       self.lastLook(desk)
-      #expect(hand.press("Save in margin") && model.isSaving)
+      #expect(hand.press("Save in “margin”") && model.isSaving)
       #expect(model.message == nil, "not before it was written")
-      hand.press("Save in margin")
+      hand.press("Save in “margin”")
       #expect(model.saves.count == 1, "not twice")
       hand.press(.escape)
       try FileManager.default.removeItem(at: mac.folder)
@@ -382,7 +382,7 @@ extension WindowTests {
       #expect(hand.wait { Settled.finished.folder?.name == "margin" })
       #expect(try mac.names.isEmpty && model.copyToSend != nil, "the copy waits for the person")
       hand.settle(0.3)
-      #expect(hand.frame(of: line) == nil && hand.frame(of: "Save in margin") != nil)
+      #expect(hand.frame(of: line) == nil && hand.frame(of: "Save in “margin”") != nil)
       hand.press(.escape)
     }
   }
@@ -424,7 +424,7 @@ extension WindowTests {
       let (hand, model, mac) = (desk.hand, desk.model, try Mac(desk))
       @MainActor func show() -> Bool {
         for line in hand.controller.standingLines() {
-          if case .command(let title, let action) = line, title == "Show margin Folder in Finder" {
+          if case .command(let title, let action) = line, title == "Show “margin” in Finder" {
             action()
             return true
           }

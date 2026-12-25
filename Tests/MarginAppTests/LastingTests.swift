@@ -172,7 +172,7 @@ extension WindowTests {
       let second = shelf.sit()
       second.hand.open(shelf.files.agreement)
       #expect(second.hand.boxes() == [box] && second.model.packet.pages.count == 3)
-      #expect(second.model.message?.title == "“Photo.jpg” can’t be brought back.")
+      #expect(second.model.message?.title == "“Photo” can’t be brought back.")
       #expect(second.waitUntilKept())
       #expect(try second.documents.count == 2, "what was kept is as it was")
       #expect(second.quit())

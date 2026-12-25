@@ -48,7 +48,7 @@ extension Notice {
   /// A file can't be shown, so there is nothing of it in any window.
   static func notOpened(_ file: URL, _ error: any Error) -> Notice {
     Notice(
-      Words.Saying("“\(file.lastPathComponent)” can’t be opened.", error.localizedDescription),
+      Words.Saying("“\(file.title)” can’t be opened.", error.localizedDescription),
       id: opening + file.path)
   }
 
@@ -113,7 +113,8 @@ extension Notice {
           : hasAny || fitted.lostHeld > 0 || fitted.lostBlack > 0 ? questions.brought(check) : questions.noMarks)
     }
     if !restored.lost.isEmpty {
-      sayings.append(questions.broughtWithoutFiles(restored.lost.filter { !$0.isEmpty }, restored.lost.count))
+      let names = restored.lost.filter { !$0.isEmpty }.map { URL(filePath: $0).title }
+      sayings.append(questions.broughtWithoutFiles(names, restored.lost.count))
     }
     guard var first = sayings.first else { return isApart ? Notice(questions.keptApart, .notice) : nil }
     // Only one message can be seen, so the others follow the first one.

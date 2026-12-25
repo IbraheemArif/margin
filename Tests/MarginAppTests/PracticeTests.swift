@@ -195,7 +195,7 @@ extension WindowTests {
       #expect(hand.wait { hand.frame(of: self.line) != nil })
       #expect(hand.press(self.line))
       let state = hand.controller.state
-      #expect(hand.wait { state.shown?.title == "“Practice form.pdf” can’t be opened." })
+      #expect(hand.wait { state.shown?.title == "“Practice form” can’t be opened." })
       #expect(state.shown?.detail?.isEmpty == false && hand.controller.isFree)
       #expect(hand.press(self.line))
       #expect(state.messages.all.count == 1)

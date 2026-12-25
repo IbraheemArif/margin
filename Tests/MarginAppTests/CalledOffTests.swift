@@ -46,7 +46,7 @@ extension WindowTests {
       let third = shelf.sit()
       third.hand.open(shelf.files.agreement)
       #expect(third.hand.boxes() == [box] && third.model.packet.pages.count == 3)
-      #expect(third.said.contains { $0.title == "“Photo.jpg” can’t be brought back." }, "\(third.said.map(\.title))")
+      #expect(third.said.contains { $0.title == "“Photo” can’t be brought back." }, "\(third.said.map(\.title))")
       #expect(third.quit())
     }
   }

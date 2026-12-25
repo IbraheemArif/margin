@@ -243,7 +243,7 @@ struct LayoutTests {
     #expect(some.goes == ["Your work on 1 document", "Your 2 signatures"])
     let more = ForgetRequest.everything(documents: 0, signatures: 0, details: 0, hasSetAside: true, isClosed: true)
     #expect(more.goes == ["Your saved work, which can’t be opened right now", "What was set aside"])
-    #expect(ForgetRequest.document(name: "Statement").question == "Forget Statement?")
+    #expect(ForgetRequest.document(name: "Statement").question == "Forget “Statement”?")
     #expect(ForgetRequest.document(name: "Statement").goes.count == 3)
   }
 

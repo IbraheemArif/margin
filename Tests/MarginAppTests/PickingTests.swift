@@ -95,10 +95,10 @@ extension WindowTests {
       #expect(first.lastPathComponent == "Report, pages 1–3.pdf")
 
       // Back among all pages, with nothing picked and ready for the next one.
-      #expect(model.sheet == nil && model.gridIsOpen && model.picking == Picking(said: "Saved: Report, pages 1–3"))
+      #expect(model.sheet == nil && model.gridIsOpen && model.picking == Picking(said: "Saved: “Report, pages 1–3”"))
       if hasFolder {
         // Where it went can't be seen there, and only the message says it, with the way to it.
-        #expect(model.message?.title == "Saved in the folder margin." && model.message?.detail == nil)
+        #expect(model.message?.title == "Saved in the folder “margin”." && model.message?.detail == nil)
         #expect(model.message?.action == Words.current.finished.show)
         // It lies under the question, and covers nothing there.
         hand.settle(0.4)
@@ -244,7 +244,7 @@ extension WindowTests {
       hand.click(try self.page(6, desk))
       #expect(model.nameOfPicked == "For Nora" && model.usualNameOfPicked == "Report, pages 5–6")
       let file = try self.save(desk) { _ = hand.press($0) }
-      #expect(file.lastPathComponent == "For Nora.pdf" && model.picking?.said == "Saved: For Nora")
+      #expect(file.lastPathComponent == "For Nora.pdf" && model.picking?.said == "Saved: “For Nora”")
       #expect(model.picking?.name == nil, "the next one is another one")
       hand.press(.escape)
       hand.settle(0.3)
@@ -324,7 +324,7 @@ extension WindowTests {
       #expect(picker.file.lastPathComponent == "Report, pages 2, 4.pdf")
       picker.sharingService(
         NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}, didShareItems: [])
-      #expect(model.picking == Picking(said: "Sent: Report, pages 2, 4") && model.sentAt == nil)
+      #expect(model.picking == Picking(said: "Sent: “Report, pages 2, 4”") && model.sentAt == nil)
     }
   }
 

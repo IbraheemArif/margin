@@ -28,7 +28,7 @@ struct SheetPart: View {
     ZStack {
       if case .locked(let url, let isWrong, let isOpening) = state.phase {
         PasswordSheet(
-          name: url.lastPathComponent, isWrong: isWrong, isOpening: isOpening,
+          name: url.title, isWrong: isWrong, isOpening: isOpening,
           onOpen: { onPassword(url, $0) }, onCancel: onCancelOpening
         )
         .transition(theme.arrival(y: 8))

@@ -10,6 +10,6 @@ extension Words {
     practiceLine: "This library card is made up. Fill it in, sign it and black something out.",
     practice: "Try it on a made-up form",
     drop: "Let go to open it.",
-    opening: { "Opening \($0)" },
-    recents: "Go on with")
+    opening: { "Opening “\($0)”" },
+    recents: "Continue with")
 }

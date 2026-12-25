@@ -28,13 +28,13 @@ extension Words {
     nothingKept: "Nothing is saved",
     nothingKeptDetail: "When you work on a PDF, it is listed here.",
     forget: "Forget",
-    forgetNamed: { "Forget \($0)" },
+    forgetNamed: { "Forget “\($0)”" },
     forgetEverything: "Forget everything…",
     everythingSummary: { documents, signatures, details in
       let parts = keptParts(documents: documents, signatures: signatures, details: details)
       return parts.isEmpty ? "Nothing is saved." : parts.joined(separator: ", ")
     },
-    forgetQuestion: { "Forget \($0)?" },
+    forgetQuestion: { "Forget “\($0)”?" },
     forgetDocumentGoes: [
       "What you filled in, drew and signed on it",
       "What you blacked out, and which pages you left out",

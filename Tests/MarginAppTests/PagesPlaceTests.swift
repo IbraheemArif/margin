@@ -470,7 +470,7 @@ extension WindowTests {
       #expect(mkfifo(pipe.path, 0o600) == 0)
       #expect(hand.hold([pipe], over: CGPoint(x: 66, y: 370), drops: true))
       hand.settle(1.2)
-      #expect(desk.model.message?.title == "Adding “Slow.pdf”")
+      #expect(desk.model.message?.title == "Adding “Slow”")
       @MainActor func tops() -> [CGFloat] { (1...5).map { hand.frame(of: "Page \($0)")?.minY ?? -1 } }
       let before = tops()
       #expect(before[1] - before[0] > 300 && before[2] - before[1] < 160, "the gap is between the first two")
@@ -499,7 +499,7 @@ extension WindowTests {
           Thread.sleep(forTimeInterval: 0.3)
         }
       }
-      #expect(hand.wait(10) { desk.model.message?.title == "“Slow.pdf” can’t be added." })
+      #expect(hand.wait(10) { desk.model.message?.title == "“Slow” can’t be added." })
       hand.settle(0.6)
       #expect(tops()[1] - tops()[0] < 160, "it has closed, \(tops())")
     }

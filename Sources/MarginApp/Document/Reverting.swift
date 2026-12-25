@@ -4,7 +4,7 @@ import MarginUI
 import PrivateStore
 
 // Going back to the original: the opened file as it is, or what a document joined from several files was right after
-// joining. Nothing outside the document changes: saved details, signatures, the folder, the settings and every file stay.
+// joining. Nothing outside the document changes: kept details, signatures, the folder, the settings and every file stay.
 
 extension DocumentModel {
   /// What *Revert to Original* goes back to.
@@ -19,7 +19,7 @@ extension DocumentModel {
     var gone = Words.Gone(
       answers: departures.made.answers, signatures: departures.made.signatures,
       blackouts: departures.made.blackouts, others: departures.made.others, heldPages: departures.made.heldPages)
-    gone.added = departures.added
+    gone.added = departures.added.map { ($0.name.map { URL(filePath: $0).title }, $0.count) }
     gone.isRearranged = departures.isRearranged
     (gone.numbers, gone.watermark) = (departures.labels.numbers != nil, departures.labels.watermark != nil)
     gone.blanks = blankChanges != WorkState.Blanks()

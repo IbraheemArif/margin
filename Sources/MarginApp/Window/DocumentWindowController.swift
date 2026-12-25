@@ -440,7 +440,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     }
     asking = question
     state.unsayOpening()
-    if password == nil { state.phase = .opening(url.lastPathComponent) }
+    if password == nil { state.phase = .opening(url.title) }
     let asks = asks && wanted == nil && Settled.asksAboutWork
     openSoon(url) { [engines, wanted] in
       if await question.value != nil { throw IsShownElsewhere() }

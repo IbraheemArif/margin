@@ -113,11 +113,11 @@ extension DocumentModel {
       let saying = Task { [weak self] in
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
-        self?.say(Words.current.pages.adding(files.map(\.lastPathComponent)), kind: .lasting, id: "adding")
+        self?.say(Words.current.pages.adding(files.map(\.title)), kind: .lasting, id: "adding")
       }
       defer { saying.cancel() }
       for file in files {
-        let name = file.lastPathComponent
+        let name = file.title
         do { read.append((name, try await AddedFile(reading: file))) } catch {
           refused.append((name, error))
         }

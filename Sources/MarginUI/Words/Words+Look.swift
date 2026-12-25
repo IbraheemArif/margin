@@ -129,8 +129,8 @@ extension Words {
         : leftOut.count == count
           ? "\(pages), which you left out" : "\(pages), with \(list(leftOut)) that you left out"
     },
-    name: "Name of the new PDF", save: "Save as PDF…", send: "Send…", saved: { "Saved: \($0)" },
-    sent: { "Sent: \($0)" }, leftOut: { "\($0), left out" }, picked: "picked")
+    name: "Name of the new PDF", save: "Save as PDF…", send: "Send…", saved: { "Saved: “\($0)”" },
+    sent: { "Sent: “\($0)”" }, leftOut: { "\($0), left out" }, picked: "picked")
 
   static let englishSplitting = Splitting(
     split: "Split…", button: "Split", byChapter: { "By chapter (\($0) files)" },

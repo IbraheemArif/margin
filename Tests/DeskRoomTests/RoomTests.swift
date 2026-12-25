@@ -147,7 +147,7 @@ struct RoomTests {
     #expect(try room.last("windows") as? [String] == ["New patient"])
     // What the app says about it is written down as well.
     try await room.say("drop", "Note.txt", "640", "400")
-    #expect((try room.last("message") as? String)?.contains("Note.txt") == true)
+    #expect((try room.last("message") as? String)?.contains("“Note”") == true)
     // A text only opens to be read.
     try await room.say("open", "Note.txt")
     #expect(try room.last("viewer") as? String == "Note.txt")
