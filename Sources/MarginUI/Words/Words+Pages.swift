@@ -1,0 +1,61 @@
+import Foundation
+
+extension Words {
+  static let englishPages = Pages(
+    pages: "Pages",
+    page: { "Page \($0)" },
+    current: "the page you are on",
+    chosen: "chosen",
+    choose: "Choose",
+    drawing: "not drawn yet",
+    moveUp: "Move up",
+    moveDown: "Move down",
+    carried: { $0 == 1 ? "1 page" : "\($0) pages" },
+    adding: { "Adding " + names($0) },
+    notAdded: { names($0) + " can’t be added." },
+    notAddedBecause: { "\(names($0)): \($1)" },
+    lockedDetail: "Open it by itself, and send yourself a copy without a password.",
+    add: "Add",
+    addHelp: "Add pages",
+    blank: "Blank page",
+    fromFile: "From a file…",
+    straighten: "Straighten",
+    liesCrooked: "Lies crooked",
+    straightening: { "Straightening page \($0) of \($1)" },
+    lookingForCrooked: { "Looking for crooked pages, \($0) of \($1)" },
+    straightened: { $0 == 1 ? "The page is straight now." : "\($0) pages are straight now." },
+    isStraight: { $0 == 1 ? "This page is straight already." : "These pages are straight already." },
+    notStraightened: { pages in
+      let some = list(pages)
+      return some.prefix(1).uppercased() + some.dropFirst() + " couldn’t be straightened."
+    },
+    hasNoLines: "There aren’t enough lines of text on it to tell which way is straight.",
+    notDrawn: "macOS couldn’t draw it.",
+    moreCrooked: { $0 == 1 ? "One more page lies crooked." : "\($0) more pages lie crooked." },
+    othersCrooked: "Other pages lie crooked too.",
+    tooFewLines: { pages in
+      let some = pages.count > 3 ? "\(pages.count) pages" : list(pages)
+      return some.prefix(1).uppercased() + some.dropFirst()
+        + (pages.count == 1 ? " has too few lines to tell." : " have too few lines to tell.")
+    },
+    noOtherCrooked: "No other crooked pages were found.",
+    nothingElseCrooked: "Nothing else lies crooked.",
+    straightenThem: "Straighten them",
+    crop: "Crop…",
+    cropThis: "Crop this page",
+    cropAll: { "Crop all \($0) pages" },
+    showWhole: "Show Whole Page",
+    glance: "All pages at a glance",
+    turn: "Turn",
+    delete: "Delete",
+    more: "More",
+    turnThese: { $0 > 1 ? "Turn \($0) pages" : "Turn" },
+    leaveOutThese: { $0 > 1 ? "Leave out \($0) pages" : "Leave out" },
+    leaveOutHelp: { $0 > 1 ? "Leave these \($0) pages out of the copy" : "Leave this page out of the copy" },
+    deleteThese: { $0 > 1 ? "Delete \($0) pages" : "Delete" },
+    onPage: { "\($0), page \($1)" },
+    leftOut: "Left out of the copy",
+    leftOutHint:
+      "Drag a page here, or press Leave out. It stays in your document, but not in the copy you send.",
+    leftOutNote: "Still in your document, not in the copy.")
+}

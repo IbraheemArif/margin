@@ -189,6 +189,26 @@ extension Words {
     outdated: "The pages have changed.",
     outdatedMeans: "Look for private details again. Nothing was blacked out.")
 
+  static let englishElsewhere = Elsewhere(
+    onPage: { "The same is written on page \($0)." },
+    inPlaces: { "The same is written in \($0) more places." },
+    wouldStay: { texts in
+      let named = texts.prefix(2).map { "“\(shortened($0, to: texts.count == 1 ? 60 : 30))”" }
+      let what =
+        texts.count > 2
+        ? named.joined(separator: ", ") + " and \(texts.count - 2) more" : named.joined(separator: " and ")
+      return "\(what) would still be in the copy."
+    },
+    coverIt: "Cover it too",
+    coverThem: "Cover them too")
+
+  /// What is too long loses its middle, as names of files do.
+  private static func shortened(_ text: String, to most: Int) -> String {
+    text.count > most
+      ? "\(text.prefix(most / 2).trimmingCharacters(in: .whitespaces))…\(text.suffix(most / 2 - 1).trimmingCharacters(in: .whitespaces))"
+      : text
+  }
+
   private static func counted(_ number: Int) -> String { number.formatted(.number.locale(Locale(identifier: "en_CA"))) }
 
   private static func places(_ count: Int) -> String { "\(counted(count)) \(count == 1 ? "place" : "places")" }
