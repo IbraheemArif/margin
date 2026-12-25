@@ -9,6 +9,8 @@ final class PrivateFindings: Sendable, Equatable {
   let details: [PrivateDetail]
   /// Whether something that begins on was found: in the list, or black already, so that it isn't there any more.
   let hasPrivate: Bool
+  /// The details of which a place is black already.
+  let partlyBlack: Set<Int>
   /// Which of them are of a kind.
   let kinds: [PrivateKind: Range<Int>]
   /// All places of all of them in the order of the pages, each once.
@@ -43,6 +45,7 @@ final class PrivateFindings: Sendable, Equatable {
     }
     var open: [Entry] = []
     var watermarked: [PrivateKind: Set<Int>] = [:]
+    var hidden: Set<Int> = []
     hasPrivate = found.contains { detail in detail.beginsOn && detail.places.contains { numbers[$0.page] != nil } }
     for (index, detail) in found.enumerated() {
       for place in detail.places {
@@ -51,7 +54,10 @@ final class PrivateFindings: Sendable, Equatable {
           if detail.beginsOn { watermarked[detail.kind, default: []].insert(index) }
           continue
         }
-        if let black = black[place.page], place.isHidden(under: black) { continue }
+        if let black = black[place.page], place.isHidden(under: black) {
+          hidden.insert(index)
+          continue
+        }
         open.append(Entry(detail: index, place: place, page: page))
       }
     }
@@ -99,6 +105,7 @@ final class PrivateFindings: Sendable, Equatable {
       kinds[found[index].kind] = (kinds[found[index].kind]?.lowerBound ?? detail)..<detail + 1
     }
     (details, self.places, onPage) = (order.map { found[$0] }, places, ranges)
+    partlyBlack = Set(order.indices.filter { hidden.contains(order[$0]) })
     longPlaces = places.indices.filter { places[$0].place.areas.count > 1 }
     (self.entries, self.starts, self.kinds, self.owners) = (entries, starts + [entries.count], kinds, owners)
   }
@@ -150,10 +157,10 @@ struct PrivateChoice: Equatable {
   /// - Parameters:
   ///   - all: Also what usually begins off, because nothing else was ever found. What is black already was: whoever
   ///   looks a second time has left the rest on purpose.
-  ///   - left: What was left readable before begins without a tick, whatever it is.
-  init(_ findings: PrivateFindings, all: Bool? = nil, left: LeftReadable = LeftReadable()) {
+  ///   - known: What was left readable before begins without a tick, whatever it is.
+  init(_ findings: PrivateFindings, all: Bool? = nil, known: LeftReadable.Known = LeftReadable.Known()) {
     self.findings = findings
-    (isAll, known) = (all ?? (!findings.hasPrivate && !left.isLater), left.known(in: findings))
+    (isAll, self.known) = (all ?? (!findings.hasPrivate && !known.isLater), known)
     takes = Array(repeating: false, count: findings.entryCount)
     taken = Array(repeating: 0, count: findings.details.count)
     going = taken

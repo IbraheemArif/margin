@@ -87,7 +87,7 @@ struct LeftReadableTests {
     await desk.close()
   }
 
-  @Test("On a page that is added it stays unticked as well, and everything else there begins as always")
+  @Test("What was left as a whole stays unticked on a page that is added, and everything else there begins as always")
   func newPage() async throws {
     let desk = try CoverDesk(CoverDesk.pdf(Self.statement))
     try await look(desk)
@@ -121,6 +121,68 @@ struct LeftReadableTests {
     #expect(
       again.map(\.ticked) == first.map { $0.text == name.text ? $0.places - 1 : $0.places }, "\(again)")
     #expect(desk.model.hiding?.isCovered(place) == false)
+    await desk.close()
+  }
+
+  @Test("If some of it is black, only the places that were left or put back stay unticked, and not one on another page")
+  func newPlace() async throws {
+    let desk = try CoverDesk(CoverDesk.pdf(Self.statement))
+    let model = desk.model
+    try await look(desk)
+    let there = try #require(model.hiding?.found)
+    let place = try #require(there.indices.first { there[$0].place.text.contains("Peder Zelbrod") })
+    model.toggleHiding(at: place)
+    try await blackOut(desk)
+    model.putBack(try black("8835 2210 4471", on: 1, in: desk))
+    try await add(["Dear Mr Peder Zelbrod,", "Account number: 8835 2210 4471"], to: desk)
+    let rows = try await look(desk)
+    #expect(rows.map { [$0.ticked, $0.places] } == [[1, 2], [1, 2]], "\(rows)")
+    let added = desk.page(2).id
+    #expect(model.hiding?.covered.map(\.place.page) == [added, added])
+    await desk.close()
+  }
+
+  @Test("What was put back altogether was left as a whole, also on a page that is added")
+  func putBackAltogether() async throws {
+    let desk = try CoverDesk(CoverDesk.pdf(Self.statement))
+    let model = desk.model
+    try await look(desk)
+    try await blackOut(desk)
+    for page in 0..<2 { model.putBack(try black("242076591", on: page, in: desk)) }
+    try await add(["Routing number: 242076591", "Ottilie Qvarn pays the rent."], to: desk)
+    let rows = try await look(desk)
+    #expect(rows.map { [$0.ticked, $0.places] } == [[0, 3], [1, 1]], "\(rows)")
+    await desk.close()
+  }
+
+  @Test(
+    "A place is known again after its page was turned or cropped, beside others that say the same",
+    arguments: [true, false])
+  func turnedAndCropped(_ isPutBack: Bool) async throws {
+    let lines = (0..<4).map { ("Ottilie Qvarn pays the rent.", 72, CGFloat(700 - $0 * 60)) as CoverDesk.Print }
+    let desk = try CoverDesk(CoverDesk.pdf([lines]))
+    let (model, id) = (desk.model, desk.page(0).id)
+    try await look(desk)
+    if !isPutBack { model.toggleHiding(at: 2) }
+    try await blackOut(desk)
+    if isPutBack {
+      model.putBack(try #require(desk.page(0).marks.first { abs($0.frame.midY - 584) < 8 }).id)
+    }
+    #expect(desk.page(0).blackoutCount == 3)
+    for turn in 0..<4 {
+      if turn > 0 { model.turnPages([id]) }
+      #expect(try await look(desk).map { [$0.ticked, $0.places] } == [[0, 1]], "turned \(turn) times")
+      model.endHiding()
+    }
+    model.turnPages([id])
+    // The first line is cut off, so that the third one is the second.
+    #expect(model.change { try $0.crop([id: CGRect(x: 40, y: 300, width: 500, height: 370)]) })
+    #expect(try await look(desk).map { [$0.ticked, $0.places] } == [[0, 1]], "cropped")
+    // One that can't be black any more and was to be is ticked beside it.
+    model.endHiding()
+    let mark = try #require(desk.page(0).marks.first)
+    _ = model.change { $0.delete(marks: [mark.id]) }
+    #expect(try await look(desk).map { [$0.ticked, $0.places] } == [[1, 2]])
     await desk.close()
   }
 
@@ -238,8 +300,9 @@ struct LeftReadableTests {
       choice.toggle(detail: index)
     }
     var memory = LeftReadable()
-    memory.follow(choice, on: Self.pages)
-    let next = PrivateChoice(PrivateFindings(then, on: Self.pages, black: black), left: memory)
+    memory.follow(choice, on: [:])
+    let findings = PrivateFindings(then, on: Self.pages, black: black)
+    let next = PrivateChoice(findings, known: memory.known(in: findings, on: [:]) { _ in false })
     return next.findings.details.indices.filter { next.takenCount(of: $0) > 0 }.map { next.findings.details[$0].text }
   }
 
