@@ -83,7 +83,7 @@ private final class Line<Made>: @unchecked Sendable {
     changed.lock()
     defer { changed.unlock() }
     while true {
-      try Task.checkCancellation()
+      try Stopping.check()
       if let result = made.removeValue(forKey: index) {
         taken = index + 1
         changed.broadcast()

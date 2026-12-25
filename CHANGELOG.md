@@ -33,6 +33,8 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Put right**
 
+- **Many pages dragged out at once all arrive.** If something was blacked out on each of them and there were as many as your Mac has cores, often eight or ten, margin. stood still for good: no file came, and what you did after that wasn't saved any more. This was so in 0.9.2 as well.
+- A document closes also while *Cover them too* still looks through a scan and a copy waits for that. Before, the app hung and had to be forced to quit.
 - **"Cover them too" covers all of them, also on a page that you turned or cropped in the meantime.** Before, that page was left as it was without a word, and only the last look said so. Pages that you add count as well.
 - **Page numbers and a watermark that the pages show are in the copy**, also if you send, save, print or split before you press *Add*. Before, they were on the pages and not in the copy. If you go on to something else, what you chose is kept, and Undo takes it back in one step.
 - An address in a street whose name is a number, such as *12 2nd Street* or *1250 2e Avenue*, is found on the other pages as well if you black it out together with its town. In 0.9.2 it wasn't.

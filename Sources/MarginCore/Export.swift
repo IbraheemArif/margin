@@ -81,7 +81,7 @@ public enum Export {
     } else {
       // Print goes into the copy as print, and only one thread can write that.
       for index in pages.indices {
-        try Task.checkCancellation()
+        try Stopping.check()
         try finish(index, nil)
       }
     }

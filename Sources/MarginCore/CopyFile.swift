@@ -153,7 +153,7 @@ struct CopyFile {
     look(in: [CopyPart(plain, isWritten: true)], of: nil)
     let (written, silent) = (instructions, streamsWithoutWords)
     for object in objects where !object.isPicture && !silent.contains(object.number) {
-      try Task.checkCancellation()
+      try Stopping.check()
       guard let body = object.body else { continue }
       // Only one at a time, because together they can be larger than the memory.
       autoreleasepool {

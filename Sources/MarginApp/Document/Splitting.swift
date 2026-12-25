@@ -114,7 +114,7 @@ extension DocumentModel {
     var bytes = 0
     for (number, part) in parts.enumerated() {
       sayWorking(on: number + 1)
-      let (copy, new) = try await aside { () -> (CheckedCopy, PartToWrite) in
+      let (copy, new) = try await CheckedCopy.apart { () -> (CheckedCopy, PartToWrite) in
         let part = PartToWrite(part, hidden, orElse: nameless)
         return (try part.copy(), part)
       }
@@ -163,7 +163,7 @@ extension DocumentModel {
 
   /// False if something was blacked out before they had their names. Then there are no files.
   private func write(_ made: SplitInQuestion, to folder: URL) async throws -> Bool {
-    let new = try await aside { try Self.files(of: made.parts, in: folder) }
+    let new = try await CheckedCopy.apart { try Self.files(of: made.parts, in: folder) }
     finishLargeStep()
     guard !Task.isCancelled, made.isStill(in: packetAsAdded) else {
       new.giveUp()
@@ -202,7 +202,7 @@ extension DocumentModel {
     do {
       for part in parts {
         let data = try part.data ?? autoreleasepool { try part.copy().data }
-        try Task.checkCancellation()
+        try Stopping.check()
         try new.add(data, named: Outbox.fileName(for: part.name.text))
       }
       return new

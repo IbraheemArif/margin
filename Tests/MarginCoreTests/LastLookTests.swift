@@ -669,4 +669,25 @@ struct LastLookTests {
     }
     #expect(try await task.value == 2)
   }
+
+  /// The app makes copies on threads that no task runs on, and there nobody is ever cancelled.
+  @Test func everyStepStopsOnAThreadOfItsOwn() throws {
+    let print = try packet(["P1", "P2", "P3"])
+    var black = print
+    for page in black.pages { try black.add(.blackout(CGRect(x: 60, y: 60, width: 80, height: 20)), to: page.id) }
+    let (pages, pictures) = (print.pages, black.pages)
+    let copy = try Export.data(for: pages)
+    let steps: [(name: String, work: () throws -> Void)] = [
+      ("a copy of print", { _ = try Export.data(for: pages) }),
+      ("a copy of pictures", { _ = try Export.data(for: pictures) }),
+      ("the last look", { _ = try LastLook.report(on: copy, for: .init(pages: pages, hidden: .on(pages))) }),
+      ("the words in the file", { _ = try CopyFile(copy).says([SoughtWords("Ellis")], threads: 1) }),
+    ]
+    for step in steps {
+      #expect(throws: CancellationError.self, "\(step.name)") { try Stopping.asking({ true }, step.work) }
+      #expect(throws: Never.self, "\(step.name)") { try Stopping.asking({ false }, step.work) }
+      // Nothing of that stays on the thread.
+      #expect(throws: Never.self, "\(step.name)") { try step.work() }
+    }
+  }
 }

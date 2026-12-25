@@ -60,13 +60,8 @@ extension DocumentModel {
       if isSilent { self?.showSlipIfItTakesLonger() }
       do {
         let hidden = try await engines.pages.hidden(in: packet, leaving: pages) { pace.reached(.finding, $0) }
-        let work = Task.detached(priority: .userInitiated) {
+        let copy = try await CheckedCopy.apart {
           try CheckedCopy.make(of: pages, numbered: numbers, blanks: blanks, hidden: hidden, progress: pace.reached)
-        }
-        let copy = try await withTaskCancellationHandler {
-          try await work.value
-        } onCancel: {
-          work.cancel()
         }
         guard !Task.isCancelled, let self else { return }
         self.finish(copy)

@@ -74,9 +74,9 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
   static func write(_ order: Order, to url: URL) async -> Outcome {
     do {
       let hidden = try await order.reader.hidden(in: order.packet, leaving: [order.page])
-      let copy = try await Task.detached(priority: .userInitiated) {
+      let copy = try await CheckedCopy.apart {
         try CheckedCopy.make(of: [order.page], numbered: [order.number], hidden: hidden)
-      }.value
+      }
       guard copy.stillSays.isEmpty else { return .stillSays }
       // Not over anything: Finder has already found a name that is free.
       try copy.data.write(to: url, options: .withoutOverwriting)

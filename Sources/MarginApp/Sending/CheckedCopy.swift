@@ -1,3 +1,4 @@
+import FormReading
 import Foundation
 import MarginCore
 import MarginUI
@@ -30,8 +31,17 @@ public struct CheckedCopy: Identifiable, Sendable {
     self.pages.showTheSame(as: pages) && hidden.isStill(in: packet)
   }
 
-  /// Makes the copy and looks at it, or throws. It belongs away from the main thread and stops when
-  /// its task is cancelled.
+  /// Not more: each of them has up to eight threads for its pages, and macOS gives no more than 64 to all queues of an app.
+  /// With five or six at once none was ever ready.
+  private static let threads = OwnThreads("Copies", atOnce: 3)
+
+  /// Does something in which copies are made, and stops when its task is cancelled. Whoever makes a copy waits for all of
+  /// its pages, so that belongs on threads of its own and never on those that tasks run on.
+  static func apart<Made: Sendable>(_ work: @escaping @Sendable () throws -> Made) async throws -> Made {
+    try await threads.run { isCancelled in try Stopping.asking(isCancelled, work) }
+  }
+
+  /// Makes the copy and looks at it, or throws. The app calls it in `apart`, and it stops when that is cancelled.
   ///
   /// - Parameters:
   ///   - numbers: What is written under the pages in the window, if these are only some of them.
