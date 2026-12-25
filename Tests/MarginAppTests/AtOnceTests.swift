@@ -49,7 +49,7 @@ extension WindowTests {
       hand.click(hand.onPage(0, 100, 208))
       hand.type("Port Ellery")
       model.save(at: try #require(model.activeBlank))
-      #expect(model.message?.title == "You have saved 12 of these. Delete one to save another.")
+      #expect(model.message?.title == "You have kept 12 of these. Delete one to keep another.")
       #expect(model.message?.action == "Edit your details…" && model.typing != nil)
       #expect(model.person.values(for: .city).count == 12 && !model.person.isSaved("Port Ellery", as: .city))
     }
@@ -109,7 +109,7 @@ extension WindowTests {
   func fillInAll() async throws {
     try await Desk.work(.form) { desk in
       let model = desk.model
-      #expect(model.headOffers.first?.title == "Go through 5")
+      #expect(model.headOffers.first?.title == "Go through 5 blanks")
       model.take(.fillIn)
       #expect(model.goingThrough != nil && desk.marks().isEmpty, "nothing is written before it is used")
       #expect(model.headOffers.map(\.id) == [.useTheRest, .stop] && model.head.next == nil)

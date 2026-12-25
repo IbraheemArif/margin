@@ -39,7 +39,7 @@ extension WindowTests {
     if let folder = Settled.finished.folder {
       let place = FinishedPDFs.documents.appending(path: folder.name)
       let before = Set(try FileManager.default.contentsOfDirectory(atPath: place.path))
-      click("Save in \(folder.name)")
+      click("Save in “\(folder.name)”")
       #expect(hand.wait(20) { model.sheet == nil && !model.isSaving })
       hand.settle(0.5)
       let after = Set(try FileManager.default.contentsOfDirectory(atPath: place.path))

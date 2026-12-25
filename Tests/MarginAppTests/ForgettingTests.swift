@@ -65,7 +65,7 @@ extension WindowTests {
       try Papers.report(4).write(to: file)
       let second = shelf.sit()
       second.hand.open(file)
-      #expect(second.hand.press("Bring my marks"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.heldDetailCount == 1 })
       second.waitUntilKept()
       #expect(second.hand.choose("Forget This Document…"))
@@ -78,7 +78,7 @@ extension WindowTests {
     }
   }
 
-  /// Two works on one file, because something was done before *Carry on* was pressed.
+  /// Two works on one file, because something was done before *Continue* was pressed.
   @Test("What is forgotten doesn't come back by itself, and work on a copy stays", arguments: [false, true])
   func forgetOneOfSeveral(inSettings: Bool) async throws {
     try await Shelf.work { shelf in
@@ -91,7 +91,7 @@ extension WindowTests {
       second.hand.open(copy)
       second.drawBox(300)
       second.waitUntilKept()
-      #expect(second.hand.press("Carry on"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.hand.boxes() == [box] })
       second.waitUntilKept()
       let document = try #require(second.model.saver.document)

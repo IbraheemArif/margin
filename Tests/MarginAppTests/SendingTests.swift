@@ -274,7 +274,7 @@ extension WindowTests {
   enum Arrival: CaseIterable, Sendable {
     /// The Keychain answers while the last look is open.
     case storeOpensLate
-    /// *Carry on* was pressed, and Command-S before the work was there.
+    /// *Continue* was pressed, and Command-S before the work was there.
     case carriedOn
   }
 

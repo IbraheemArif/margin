@@ -176,7 +176,7 @@ extension WindowTests {
         #expect(model.yoursIsOpen == isOpen && model.litTool == .draw)
         hand.settle(NSEvent.doubleClickInterval)
       }
-      #expect(hand.choose("Show Your Saved Things") && model.yoursIsOpen)
+      #expect(hand.choose("Show Yours") && model.yoursIsOpen)
     }
   }
 
@@ -358,7 +358,7 @@ extension WindowTests {
       for place in [hand.onPage(0, 205, 526), hand.onPage(0, 100, 526)] {
         #expect(desk.pointer(at: place) == .arrow && desk.desk.overlay.editableLine == nil)
         hand.click(place)
-        #expect(model.message?.title == "Something on this line is covered." && model.typing == nil)
+        #expect(model.message?.title == "Something on this line is blacked out or whited out." && model.typing == nil)
         model.messages.endShown(nil)
       }
       #expect(desk.marks().count == 1)

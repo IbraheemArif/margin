@@ -97,7 +97,7 @@ extension WindowTests {
       #expect(proposed(model) == ["1 Your name", "1 Phone", "1 Address", "1 City", "1 Postcode", "2 Name"])
       let address = try #require(model.fillable.first { model.blank(at: $0.place)?.name == "Address" })
       #expect(model.blank(at: address.place)?.area.midY ?? 0 > 600, "the one under About you")
-      #expect(model.datesWithLines.count == 2 && model.headOffers.first?.title == "Go through 6")
+      #expect(model.datesWithLines.count == 2 && model.headOffers.first?.title == "Go through 6 blanks")
       #expect(model.datesToSign.isEmpty, "nobody knows yet which of the two applicants this is")
     }
   }
@@ -165,7 +165,7 @@ extension WindowTests {
   func thirtyWithKeys() async throws {
     try await longForm { hand in
       let model = hand.model
-      #expect(model.head.next?.title == "Go through 30")
+      #expect(model.head.next?.title == "Go through 30 blanks")
       // The third, fourth and fifth on the second page are somebody else's.
       let wrong: Set<Int> = [15, 16, 17]
       var presses = 1
@@ -191,7 +191,7 @@ extension WindowTests {
       let words = Words.current.margin
       let wrong: Set<Int> = [15, 16, 17]
       var clicks = 1
-      #expect(hand.press("Go through 30"))
+      #expect(hand.press("Go through 30 blanks"))
       for index in 0..<30 {
         guard let place = model.activeBlank, let name = model.blank(at: place)?.name,
           let value = model.proposalInHand?.value
@@ -241,7 +241,7 @@ extension WindowTests {
       // Escape stops where it is, and what was done stays done.
       hand.press(.escape)
       #expect(model.goingThrough == nil && model.activeBlank == nil && model.packet.pages[0].marks.count == 2)
-      #expect(model.head.next?.title == "Go through 28", "what was left empty is proposed again")
+      #expect(model.head.next?.title == "Go through 28 blanks", "what was left empty is proposed again")
 
       // All the rest goes in at once, as one step.
       model.take(.fillIn)

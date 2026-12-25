@@ -94,11 +94,13 @@ extension DocumentModel {
       }
       last = (change.page, area)
       let title = change.before.isEmpty ? words.added : change.after.isEmpty ? words.removed : words.changed
-      let text = change.before.isEmpty ? change.after : change.before
+      let text =
+        change.before.isEmpty || change.after.isEmpty
+        ? "“" + change.before + change.after + "”" : words.wasAndIs(change.before, change.after)
       return NoteFact(
         target: .comment(change.page, 100_000 + number, area), title: title,
         beside: .area(area, page: change.page), isCounted: false,
-        own: .comment(change.before.isEmpty ? "“" + text + "”" : words.before(text)))
+        own: .comment(text))
     }
   }
 }

@@ -294,7 +294,7 @@ extension WindowTests {
     }
   }
 
-  @Test("The keyboard doesn't stay in pages that are closed, and Choose Pages opens them again")
+  @Test("The keyboard doesn't stay in pages that are closed, and Go to the Small Pages opens them again")
   func keyboardWhenClosing() async throws {
     try await Desk.report(4) { desk in
       let (hand, model) = (desk.hand, desk.model)
@@ -306,7 +306,7 @@ extension WindowTests {
       #expect(hand.wait { stage.left == 0 } && desk.isOnPaper)
       hand.press(.delete)
       #expect(desk.pages.count == 4)
-      #expect(hand.choose("Choose Pages"))
+      #expect(hand.choose("Go to the Small Pages"))
       #expect(desk.isInStrip && model.pagesAreOpen && stage.left == PagesSize.usual.strip)
       hand.press(.down)
       #expect(model.currentPage == desk.pages[2].id)

@@ -35,8 +35,8 @@ extension WindowTests {
       let model = hand.model
       let stage = try #require(hand.desk.scrollView.superview as? DocumentStage)
       #expect(stage.left == PagesSize.usual.strip)
-      #expect(hand.choose("Show Your Saved Things") && hand.wait { stage.left > PagesSize.usual.strip })
-      #expect(model.yoursIsOpen && !hand.choose("Show Your Saved Things"), "now it would close it")
+      #expect(hand.choose("Show Yours") && hand.wait { stage.left > PagesSize.usual.strip })
+      #expect(model.yoursIsOpen && !hand.choose("Show Yours"), "now it would close it")
       #expect(
         stage.left == PagesSize.usual.strip + SavedColumn.width && hand.desk.scrollView.frame.minX == stage.left)
       // The paper has room between the column and the margin.

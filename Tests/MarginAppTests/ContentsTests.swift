@@ -169,7 +169,7 @@ extension WindowTests {
       }
       #expect(choose("Side by side") == ["Scroll"] && model.columns == 2)
       #expect(choose("One at a time") == ["Side by side"] && model.isPaged && model.columns == 1)
-      #expect(choose("All") == ["One at a time"] && model.gridIsOpen)
+      #expect(choose("All pages") == ["One at a time"] && model.gridIsOpen)
       model.gridIsOpen = false
       #expect(choose("Scroll") == ["One at a time"] && !model.isPaged && !model.gridIsOpen)
       #expect(choose("Dark paper") == ["Scroll"] && DarkPaper.isOn)

@@ -383,7 +383,7 @@ extension WindowTests {
       desk.hand.press(.escape)
       desk.hand.click(desk.hand.onPage(0, 200, 460))
       #expect(desk.model.selectedMark == box.id)
-      #expect(desk.hand.choose("Choose Pages"))
+      #expect(desk.hand.choose("Go to the Small Pages"))
       #expect(desk.isInStrip && desk.model.selectedMarks.isEmpty)
       // The same with words.
       desk.readWords()

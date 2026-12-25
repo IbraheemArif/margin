@@ -2,8 +2,8 @@ import Foundation
 
 extension Words {
   static let englishCard = Card(
-    look: "Look", goTo: "Find your way",
-    scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All", isOn: "on",
+    look: "Easier to read", goTo: "Find your way",
+    scroll: "Scroll", onePage: "One at a time", twoPages: "Side by side", allPages: "All pages", isOn: "on",
     titles: {
       switch $0 {
       case "lens": "Magnifier"
@@ -21,7 +21,7 @@ extension Words {
       case "dark": "Easier on the eyes at night"
       case "width": "Pages as wide as the window"
       case "contents": "Chapters and bookmarks"
-      case "notes": "Highlights and comments"
+      case "notes": "Highlights and notes"
       case "bookmark": "To come back here later"
       case "goTo": "By its number"
       default: nil
@@ -31,8 +31,8 @@ extension Words {
   static let englishLabels = Labels(
     numbers: "Page numbers", numbersTool: "Numbers", numbersHelp: "Put a number on every page",
     watermarkHelp: "Put a pale word across every page",
-    numbersHint: "Choose how the numbers look in the margin. Click a number on a page to change them all.",
-    watermarkHint: "Choose how the watermark looks in the margin. Click it on a page to change it.",
+    numbersHint: "Choose at the right how the numbers look. Cancel leaves your pages as they were.",
+    watermarkHint: "Choose at the right how the watermark looks. Cancel leaves your pages as they were.",
     watermark: "Watermark", usualWord: "DRAFT",
     detail: "The pages show how it will look.", format: "Number",
     formats: { format, count in

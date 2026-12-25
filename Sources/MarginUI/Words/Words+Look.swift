@@ -56,7 +56,7 @@ extension Words {
     alsoWrittenMessage: { text, pages in
       let what = text.map { "“\($0)” is blacked out" } ?? "Some things are blacked out"
       let (says, it) = (pages.count == 1 ? "says" : "say", text == nil ? "them" : "it")
-      return "\(what), but \(list(pages)) still \(says) \(it). Go back to cover \(it) there too, or leave \(it)."
+      return "\(what), but \(list(pages)) still \(says) \(it). Go back to black \(it) out there too, or leave \(it)."
     },
     alsoWrittenPart: { part, pages in
       let (where_, says) = (list(pages), pages.count == 1 ? "says" : "say")
@@ -143,7 +143,7 @@ extension Words {
     renamed: "Their names leave out what is blacked out.",
     someAreThere: { "\(names($0)) \($0.count == 1 ? "is" : "are") in the folder “\($1)” all the same." },
     stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
-    nothingYet: "No file was made yet. Cover it there too, or leave it.", splitAnyway: "Split anyway",
+    nothingYet: "No file was made yet. Black it out there too, or leave it.", splitAnyway: "Split anyway",
     copyTable: "Copy as Table",
     tableCopied: "Copied as a table. Paste it into Numbers or Excel.")
 

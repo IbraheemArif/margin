@@ -213,7 +213,7 @@ extension WindowTests {
       #expect(model.canRewrite)
       model.switchMargin()
       hand.settle(0.3)
-      #expect(hand.press("Edit"))
+      #expect(hand.press("Edit text"))
       #expect(model.typedText == "The tenant pays the rent on the first day of month 2")
       let note = try #require(model.typedNote)
       #expect(note.look?.font == "Georgia" && abs(note.size - 11) < 0.1)

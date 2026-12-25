@@ -158,10 +158,10 @@ extension Words.Keeping {
       changedMeans: "Your marks may no longer be in the right place.",
       inItsPlace: "This isn’t the PDF you worked on here.",
       inItsPlaceMeans: "It may be a new version of it, or another document with the same name.",
-      carryOn: "Carry on",
-      carryOnWith: "Carry on with…",
+      carryOn: "Continue",
+      carryOnWith: "Continue with…",
       startFresh: "Start fresh",
-      bringMarks: "Bring my marks",
+      bringMarks: "Continue",
       brought: { check in
         Words.Saying(
           "Your marks are here.",
@@ -241,7 +241,7 @@ extension Words.Keeping {
       "What is open here is still saved, and so are your details and signatures. The rest can’t be brought back."),
     tryAgain: "Try again",
     startAgain: "Start again",
-    putKeyBack: "Put it back",
+    putKeyBack: "Put the key back",
     putKeyBackMeans: "Putting the right one back deletes the other.",
     report: { report($0, $1, count: $2, isSetAside: $3) },
     quitLoses: Words.Saying(
@@ -347,8 +347,8 @@ extension Words.Keeping {
     let (was, it) = isMany ? ("were", "they") : ("was", "it")
     let thing =
       switch part {
-      case .details: "Your saved details"
-      case .signatures: "Your saved signatures"
+      case .details: "The details you kept"
+      case .signatures: "The signatures you kept"
       case .document: count == 1 ? "The work on one document" : "\(count) documents you worked on"
       case .addedFile: count == 1 ? "A file you added to a document" : "\(count) files you added to documents"
       case .list: "The list of your saved work"

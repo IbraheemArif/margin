@@ -329,7 +329,7 @@ extension WindowTests {
       #expect(hand.open(new))
       let model = hand.model
       model.compare(with: old)
-      #expect(hand.wait(20) { model.message?.title == "3 things are different." }, "\(model.differences)")
+      #expect(hand.wait(20) { model.message?.title == "Three differences." }, "\(model.differences)")
       #expect(model.differences.map(\.before) == ["900", "Pets are not allowed here", ""])
       #expect(model.differences.map(\.after) == ["950", "", "and may be longer"])
       let notes = hand.desk.margin.notes.filter { if case .comment = $0.kind { true } else { false } }

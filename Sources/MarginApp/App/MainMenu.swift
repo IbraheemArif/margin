@@ -203,8 +203,8 @@ public enum MainMenu {
     menu.item(words.watermark, #selector(DocumentWindowController.addWatermark(_:)))
     menu.addItem(.separator())
     menu.item(Words.current.pages.crop, #selector(DocumentWindowController.cropPage(_:)), "k")
-    menu.item(Words.current.pages.showWhole, #selector(DocumentWindowController.showWholePage(_:)))
-    menu.item("Use Original", #selector(DocumentWindowController.useOriginal(_:)))
+    menu.item(Words.current.pages.removeCrop, #selector(DocumentWindowController.showWholePage(_:)))
+    menu.item(words.removeStraightening, #selector(DocumentWindowController.useOriginal(_:)))
     menu.addItem(.separator())
     menu.item(
       words.moveUp(1), #selector(DocumentWindowController.movePagesUp(_:)), up, [.command, .option])

@@ -5,7 +5,7 @@ extension Words {
   static let englishHelp = Help(
     help: "Help",
     tools: Help.Page(
-      name: "Tools", title: "The tools.",
+      name: "Tools", title: "The tools",
       explanation: "All of them stand over the page. Press one, or its letter, and Escape to put it down."),
     about: { tool in
       switch tool {
@@ -30,17 +30,17 @@ extension Words {
         "Click a printed line and type. It keeps its font and its size, and the old words are gone from the copy. On a "
           + "scan the new words are in a plain font."
       case .whiteOut:
-        "Covers anything in the colour of the paper, to write something else there. What was there isn’t in the copy."
+        "Whites anything out in the colour of the paper, to write something else there. What was there isn’t in the copy."
       case .blackOut:
         "Click a word, or drag over words or any part of a page. What is under the black isn’t in the copy."
       case .findPrivate:
         "Looks for names and numbers on all pages, and lists each one beside the page. Look through them, and then black "
           + "them out together."
-      case .select: "Nothing in hand. Click anything to move it, and drag over words to select them."
+      case .select: "Nothing in hand. Drag over words to select them, and drag anything you added to move it."
       }
     },
     aboutYours:
-      "Opens what you saved: your details, signatures, today’s date and stamps. Drag one onto the page, or click "
+      "Opens what you kept: your details, signatures, today’s date and stamps. Drag one onto the page, or click "
       + "it and then the place.",
     aboutPicking:
       "Shows all pages. Click the ones you want, and save or send them as a PDF of their own. Afterwards you can pick "
@@ -51,7 +51,7 @@ extension Words {
     aboutWatermark:
       "Puts a word such as DRAFT, or a name, pale across the pages or straight. Click it later to change it.",
     pages: Help.Page(
-      name: "Pages", title: "The pages.",
+      name: "Pages", title: "The pages",
       explanation: "They stand at the left. Click one to go there, and drag one to move it.",
       parts: [
         Help.Part(
@@ -75,23 +75,23 @@ extension Words {
           text: "The first sign in the title bar hides the pages, and the one beside Print hides the margin."),
       ]),
     margin: Help.Page(
-      name: "The margin", title: "The margin.",
+      name: "The margin", title: "The margin",
       explanation: "The sheet beside the page. It says how things stand, and is yours alone.",
       parts: [
         Help.Part(
           name: "What to do next",
           text:
-            "It stands at the top. Go through takes you to each blank your saved details fit and shows them there. "
+            "It stands at the top. Go through takes you to each blank your details fit and shows them there. "
             + "Return uses them, Delete leaves the blank empty. Sign puts your name on the lines."),
         Help.Part(
           name: "What still needs you",
-          text: "Each blank has a note level with it. Click one to go there. The small cross says that a blank isn’t "
-            + "needed."),
+          text: "Every blank that waits for you has a note in the margin. Click one to go there. The small cross says "
+            + "that a blank isn’t needed."),
         Help.Part(
           name: "Your details",
           text:
-            "When a blank asks for your name or address, its note offers it. Press Use. While you type something new, Save "
-            + "keeps it for the next form."),
+            "When a blank asks for your name or address, its note offers it. Press Use. While you type something new, "
+            + "press Keep, and the next form offers it."),
         Help.Part(
           name: "Your notes",
           text:
@@ -101,7 +101,7 @@ extension Words {
           text: "Every black area has a note with its words. Press Put back, and it is as it was."),
       ]),
     sending: Help.Page(
-      name: "Sending", title: "Saving and sending.",
+      name: "Sending", title: "Saving and sending",
       explanation: "Your PDF is never changed. What goes out is always a new copy.",
       parts: [
         Help.Part(
@@ -111,8 +111,9 @@ extension Words {
         Help.Part(
           name: "One last look",
           text:
-            "Press Send a copy, Save… or Print. The copy is opened again and read back to you beside the page. If it "
-            + "isn’t what you asked for, it isn’t sent, saved or printed."),
+            "Press Send a copy or Save…. The copy is opened again and read back to you beside the page. If it isn’t "
+            + "what you asked for, it isn’t sent or saved. Print checks the copy too, and stops only if something is "
+            + "wrong."),
         Help.Part(
           name: "One folder for finished PDFs",
           text: "The first time you save a copy, you’re asked where finished PDFs go. From then on Save in “margin” "
@@ -125,13 +126,13 @@ extension Words {
           name: "Blacked out means gone",
           text:
             "The copy is made of pictures then, with the black in them. Its words can still be found, except the ones "
-            + "you covered. If the same words stand somewhere else, you are told."),
+            + "you blacked out. If the same words stand somewhere else, you are told."),
         Help.Part(
           name: "Nothing leaves by itself",
           text: "This app has no permission to use the internet. A copy leaves your Mac when you send it."),
       ]),
     keys: Help.Page(
-      name: "Keys", title: "Every key.", explanation: "First the ones that no menu shows, and then the menu bar."),
+      name: "Keys", title: "Every key", explanation: "First the ones that no menu shows, and then the menu bar."),
     toolKeys: [
       HelpKey("Put it down, or let go", "Esc"), HelpKey("What waits next, or next part of the window", "⇥"),
       HelpKey("Next blank", "↩"), HelpKey("Previous blank", "⇧⇥"),
@@ -149,7 +150,7 @@ extension Words {
         [
           HelpKey("Pick several", "⌘ click"), HelpKey("Move by 1 point", "← → ↑ ↓"),
           HelpKey("Move by 10 points", "⇧ ← → ↑ ↓"), HelpKey("Delete", "⌫"),
-          HelpKey("Edit text", "↩"),
+          HelpKey("Edit", "↩"),
         ]),
       HelpKeyGroup(
         "Words on the page",

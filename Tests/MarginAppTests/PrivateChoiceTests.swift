@@ -298,7 +298,7 @@ struct PrivateChoiceTests {
     // One is put back, and something else is blacked out by hand, so that there are as many as before.
     let name = try #require(desk.page(0).marks.first { $0.blackout?.kind == .name })
     _ = model.change { $0.delete(marks: [name.id]) }
-    #expect(model.head.detail == "3 areas are black. Some can be missed.")
+    #expect(model.head.detail == "Three areas are black. Some can be missed.")
     model.blackOut([Cover(area: CGRect(x: 300, y: 300, width: 60, height: 20))], on: desk.page(0).id)
     #expect(model.head.detail == words.areBlack(4))
     model.undo()
@@ -307,7 +307,7 @@ struct PrivateChoiceTests {
     // A second look has the address that was left, and it is ticked by hand. What is black belongs to four details now, and
     // nobody counts that.
     try await blackOut(toggling: "example.com")
-    #expect(model.head.detail == "5 areas are black. Some can be missed.")
+    #expect(model.head.detail == "Five areas are black. Some can be missed.")
     model.send(aim: .save)
     try await desk.until("the last look") { model.sheet != nil && model.sheet != .lastLook(.working) }
     guard case .lastLook(let state) = model.sheet else {

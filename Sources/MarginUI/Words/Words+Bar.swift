@@ -5,7 +5,7 @@ extension Words {
     saved: "Saved",
     saving: "Saving…",
     notSaved: "Not saved",
-    notOnThisMac: "Not saved on this Mac",
+    notOnThisMac: "Only until you quit",
     send: "Send a copy",
     find: "Find",
     findInDocument: "Find in this document",
@@ -26,7 +26,7 @@ extension Words {
     smaller: "Smaller", larger: "Larger", undo: "Undo", redo: "Redo", pages: "Pages", margin: "Margin",
     sideHelp: { ($1 ? "Hide the " : "Show the ") + $0.lowercased() },
     view: "View", viewHelp: "How the pages are shown", print: "Print", save: "Save…",
-    saveHelp: "Save a copy. Your PDF stays as it is")
+    saveHelp: "Save a Copy…")
 
   static let englishTools = Tools(
     tools: "Tools",
@@ -51,20 +51,20 @@ extension Words {
     },
     hints: {
       switch $0 {
-      case .select: "Click anything to move it. Drag over words to select them."
+      case .select: "Drag over words to select them. Drag anything you added to move it."
       case .fill: "Click a blank, or press Tab."
       case .text: "Click on the page and type."
       case .sign: "Click where your name should go."
       case .date: "Click where today’s date should go."
-      case .highlight: "Drag over words."
+      case .highlight: "Drag over words. Where there are none, it draws."
       case .note: "Drag over words, or click beside them, and write. Only you see it."
-      case .draw: "Draw on the page."
-      case .shapes: "Drag a shape onto the page."
+      case .draw: "Draw on the page. Hold still at the end to tidy a shape."
+      case .shapes: "Drag on the page to draw it."
       case .stamp: "Click where it should go."
       case .editText: "Click printed words and change them."
       case .whiteOut: "Drag over what should look empty. It is taken out of the copy."
       case .blackOut: "Drag over what nobody should read. It is taken out of the copy."
-      case .findPrivate: "Click one on the page to leave it as it is."
+      case .findPrivate: "Click a marked place to leave it as it is."
       }
     },
     whoseLine: "Click the line that is yours.",
@@ -101,9 +101,9 @@ extension Words {
     larger: "Larger",
     points: { "\($0) pt" },
     wordsOnly: "Words",
-    wordsHelp: "Cover whole words",
+    wordsHelp: "Whole words",
     area: "Area",
-    areaHelp: "Cover any part of the page",
+    areaHelp: "Any part of the page",
     options: { "Options for \($0)" },
     matchPage: "Match the page",
     matchHelp: "Look like the print beside it: font, size and colour",

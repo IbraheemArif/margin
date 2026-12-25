@@ -194,8 +194,8 @@ struct LayoutTests {
     #expect(words.held(0, 3) == "Three pages are left out.")
     #expect(words.held(0, 0) == nil && words.heldInShort(0, 0) == nil)
     #expect(words.heldInShort(1, 0) == "One area blacked out" && words.heldInShort(0, 1) == "A page left out")
-    #expect(words.heldAndFound(1, 0) == "1 area is black. Read it again.")
-    #expect(words.heldAndFound(3, 2) == "3 areas are black, 2 pages left out. Read it again.")
+    #expect(words.heldAndFound(1, 0) == "One area is black. Read it again.")
+    #expect(words.heldAndFound(3, 2) == "Three areas are black, two pages left out. Read it again.")
     #expect(words.below(3) == "3 more below")
     #expect(words.further("page 2") == "On page 2")
   }

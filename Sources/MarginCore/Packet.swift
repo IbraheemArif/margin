@@ -249,7 +249,7 @@ extension Packet {
       let marks = page.everyMark.map { $0.moved(by: corner.x, corner.y) }
       return .sheet(page.id, sheet, original: page.original, marks: marks)
     }
-    if !edits.isEmpty { perform("Uncrop", on: ids.count == 1 ? ids.first : nil, edits) }
+    if !edits.isEmpty { perform("Remove Crop", on: ids.count == 1 ? ids.first : nil, edits) }
   }
 
   /// Shows again what was on the page before a picture took its place, also long after that.
@@ -257,7 +257,7 @@ extension Packet {
     of id: Page.ID, movingMarksBy move: ((CGPoint) -> CGPoint)? = nil
   ) throws {
     guard let page = page(id), let original = page.original else { return }
-    try show(original, on: page, original: nil, named: "Use Original Page", move)
+    try show(original, on: page, original: nil, named: "Remove Straightening", move)
   }
 
   private mutating func show(

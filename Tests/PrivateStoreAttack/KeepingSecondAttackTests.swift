@@ -70,7 +70,7 @@ struct KeepingSecondAttackTests {
     return try await PrivateStore.open(at: place.store, keys: keys, options: options)
   }
 
-  /// *Put it back* deletes the other key first. If the app ends just then, there is none at all.
+  /// *Put the key back* deletes the other key first. If the app ends just then, there is none at all.
   @Test("second: Stopped while the key is put back, the store can still be opened")
   func secondStoppedWhilePuttingTheKeyBack() async throws {
     let place = try Place()

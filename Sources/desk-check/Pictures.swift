@@ -261,7 +261,7 @@ struct Pictures {
     second.hand.open(file)
     second.hand.settle(0.8)
     try take(name, second.hand)
-    second.hand.press("Bring my marks")
+    second.hand.press("Continue")
     second.hand.settle(0.8)
     try take(name + "-after", second.hand)
     second.quit()

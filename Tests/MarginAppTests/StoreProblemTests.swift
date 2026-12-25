@@ -59,7 +59,7 @@ extension WindowTests {
       #expect(second.state.shown?.title == "Your saved work can’t be opened.")
       #expect(second.state.shown?.action == "Try again")
       second.hand.open(shelf.files.agreement)
-      #expect(second.bar == "Not saved on this Mac")
+      #expect(second.bar == "Only until you quit")
       #expect(second.hand.boxes().isEmpty)
       second.app.person.set([.city: "Port Ellery"])
       // One that was only looked at, one that was worked on, and one whose window is closed by now.
@@ -122,7 +122,7 @@ extension WindowTests {
       #expect(second.hand.wait { second.model.question != nil })
       #expect(second.model.question?.message().title == "You worked on this PDF today.")
       #expect(second.hand.boxes() == [own] && second.waitUntilKept())
-      #expect(second.hand.press("Carry on"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.hand.boxes() == [earlier] })
       let both = try second.documents
       #expect(both.count == 2)
@@ -197,7 +197,7 @@ extension WindowTests {
       let second = shelf.sit()
       second.hand.open(file)
       second.hand.settle(1)
-      #expect(second.bar == "Not saved on this Mac")
+      #expect(second.bar == "Only until you quit")
       keys.agree()
       #expect(second.hand.press("Try again"))
       #expect(second.hand.wait { second.keeper.lasts && second.model.message != nil })
@@ -349,7 +349,7 @@ extension WindowTests {
       sitting.app.person.set([.name: "Nora Ellis"])
       #expect(sitting.hand.wait { sitting.bar == "Not saved" && sitting.model.message != nil })
       let said = try #require(sitting.model.message)
-      #expect(said.title == "Your last changes aren’t saved yet." && said.action == "Put it back")
+      #expect(said.title == "Your last changes aren’t saved yet." && said.action == "Put the key back")
       #expect(said.detail?.contains("deletes the other") == true)
       var asked: [Words.Saying] = []
       Asking.answer = { saying in
@@ -359,7 +359,7 @@ extension WindowTests {
       #expect(!sitting.quit() && asked.map(\.title) == ["Quit without your last changes?"])
       #expect(asked.first?.detail?.contains("Start again") == false, "there is no such button")
 
-      #expect(sitting.hand.press("Put it back"))
+      #expect(sitting.hand.press("Put the key back"))
       #expect(sitting.waitUntilKept() && sitting.bar == "Saved")
       #expect(sitting.hand.wait { sitting.said.isEmpty })
       #expect(sitting.quit() && asked.count == 1)
@@ -452,7 +452,7 @@ extension WindowTests {
       second.hand.open(shelf.files.agreement)
       let own = second.drawBox(300)
       second.hand.settle(1)
-      #expect(second.bar == "Not saved on this Mac" && second.hand.boxes() == [own])
+      #expect(second.bar == "Only until you quit" && second.hand.boxes() == [own])
       #expect(
         try FileManager.default.contentsOfDirectory(atPath: records.path).sorted() == before)
 
@@ -485,7 +485,7 @@ extension WindowTests {
       second.hand.open(shelf.files.agreement)
       second.drawBox()
       second.hand.settle(1)
-      #expect(second.bar == "Not saved on this Mac")
+      #expect(second.bar == "Only until you quit")
       #expect(try Data(contentsOf: index) == before)
     }
   }

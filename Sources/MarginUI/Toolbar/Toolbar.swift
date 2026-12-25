@@ -67,22 +67,31 @@ public struct Toolbar<Options: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  /// The options, with the hint at the end if it fits.
+  /// The options, with the hint at the end if it fits, or as much of it as its first sentence.
   private var told: some View {
     ViewThatFits(in: .horizontal) {
+      told(hint)
+      told(hint.map(Self.firstSentence))
       HStack(spacing: 0) {
-        if hasOptions {
-          optionsAtTheirSize
-          if hint != nil { Spacer(minLength: 20) }
-        }
-        words
-        if !hasOptions || hint == nil { Spacer(minLength: 0) }
-      }
-      HStack(spacing: 0) {
-        if hasOptions { optionsAtTheirSize } else { words }
+        if hasOptions { optionsAtTheirSize } else { words(hint) }
         Spacer(minLength: 0)
       }
     }
+  }
+
+  private func told(_ hint: String?) -> some View {
+    HStack(spacing: 0) {
+      if hasOptions {
+        optionsAtTheirSize
+        if hint != nil { Spacer(minLength: 20) }
+      }
+      words(hint)
+      if !hasOptions || hint == nil { Spacer(minLength: 0) }
+    }
+  }
+
+  private static func firstSentence(of hint: String) -> String {
+    hint.range(of: ". ").map { String(hint[..<$0.lowerBound]) + "." } ?? hint
   }
 
   private var optionsAtTheirSize: some View {
@@ -92,7 +101,7 @@ public struct Toolbar<Options: View>: View {
       .answersToPointer()
   }
 
-  @ViewBuilder private var words: some View {
+  @ViewBuilder private func words(_ hint: String?) -> some View {
     if let hint {
       Text(hint)
         .font(scaled(measure.optionScale).font(.second))

@@ -2,7 +2,7 @@ import Foundation
 
 extension Words {
   static let englishDetails = Details(
-    title: "Your details.",
+    title: "Your details",
     explanation: "Offered when a blank asks for one. They stay on this Mac.",
     forNowExplanation: "Offered when a blank asks for one. Right now they are kept only until you quit.",
     name: "Your name",

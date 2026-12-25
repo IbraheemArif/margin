@@ -10,24 +10,25 @@ enum DeskMenu {
   static func menu(
     for model: DocumentModel, at point: DeskPoint, highlight: Mark.ID? = nil
   ) -> NSMenu {
+    let words = Words.current.menus
     let menu = NSMenu()
     if let highlight {
-      menu.add(Words.current.menus.deleteHighlight) { model.delete([highlight]) }
+      menu.add(words.deleteHighlight) { model.delete([highlight]) }
       menu.addItem(.separator())
     } else if let mark = model.selected?.mark {
       if case .text = mark.kind {
-        menu.add("Edit Text") { model.editText(mark.id) }
+        menu.add(words.edit) { model.editText(mark.id) }
       }
       if mark.isBlackout {
-        menu.add(Words.current.menus.putBack) { model.putBack(mark.id) }
+        menu.add(words.putBack) { model.putBack(mark.id) }
       } else {
-        if mark.canBeMoved { menu.add("Duplicate") { model.duplicateSelected() } }
-        menu.add("Delete") { model.deleteSelected() }
+        if mark.canBeMoved { menu.add(words.duplicate) { model.duplicateSelected() } }
+        menu.add(words.delete) { model.deleteSelected() }
       }
       menu.addItem(.separator())
     } else if model.selectedMarks.count > 1 {
-      if !model.movableMarks.isEmpty { menu.add("Duplicate") { model.duplicateSelected() } }
-      menu.add("Delete") { model.deleteSelected() }
+      if !model.movableMarks.isEmpty { menu.add(words.duplicate) { model.duplicateSelected() } }
+      menu.add(words.delete) { model.deleteSelected() }
       menu.addItem(.separator())
     }
     addPageItems(to: menu, model, [point.page.id])

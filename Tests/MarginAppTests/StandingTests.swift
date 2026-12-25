@@ -157,7 +157,7 @@ extension WindowTests {
       sitting.hand.open(shelf.files.agreement)
       sitting.drawBox()
       sitting.hand.settle(2)
-      #expect(sitting.bar == "Not saved on this Mac")
+      #expect(sitting.bar == "Only until you quit")
       #expect(self.titles(self.standingMenu(sitting.hand)).first == "(This Mac’s Keychain didn’t hand over its key.)")
       keys.agree()
       sitting.keeper.openStore(.explain)

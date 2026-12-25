@@ -211,7 +211,7 @@ extension WindowTests {
 
       let second = shelf.sit()
       second.hand.open(file)
-      #expect(second.hand.press("Bring my marks"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.message != nil })
       let sent = second.model.packet.pages.compactMap { $0.source?.index }
       let said = self.wholeMessage(second)
@@ -241,7 +241,7 @@ extension WindowTests {
 
       let second = shelf.sit()
       second.hand.open(file)
-      #expect(second.hand.press("Bring my marks"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.message != nil })
       let sent = second.model.packet.pages.compactMap { $0.source?.index }
       let said = self.wholeMessage(second)
@@ -309,7 +309,7 @@ extension WindowTests {
       let asked = try #require(second.model.question).message()
       print("SECOND \(what): asked \(asked.title) \(asked.action ?? "")")
       #expect(asked.title == "This isn’t the PDF you worked on here.")
-      #expect(second.hand.press("Bring my marks"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { !second.hand.boxes().isEmpty })
       second.waitUntilKept()
       #expect(second.hand.wait(3) { second.windows.recents.documents.count == 2 }, "the lease isn't listed any more")
@@ -334,7 +334,7 @@ extension WindowTests {
         #expect(sitting.windows.recents.documents.count == min(round, 1), "round \(round)")
         sitting.hand.open(file)
         if round > 0 {
-          #expect(sitting.hand.press("Carry on"))
+          #expect(sitting.hand.press("Continue"))
           #expect(sitting.hand.wait { sitting.hand.boxes().count == round })
         }
         sitting.drawBox(100 + CGFloat(round) * 60)
@@ -361,7 +361,7 @@ extension WindowTests {
       try blank.write(to: file)
       let second = shelf.sit()
       second.hand.open(file)
-      #expect(second.hand.press("Carry on"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.hand.boxes() == [noras] })
       second.model.change { $0.delete(marks: [noras]) }
       second.drawBox(300)
@@ -481,7 +481,7 @@ extension WindowTests {
       early.close()
       try Papers.report(4).write(to: file)
       sitting.hand.open(file)
-      #expect(sitting.hand.press("Bring my marks"))
+      #expect(sitting.hand.press("Continue"))
       #expect(sitting.hand.wait { sitting.model.heldDetailCount == 1 })
       sitting.hand.settle(1)
       keys.agree()
@@ -501,7 +501,7 @@ extension WindowTests {
 
   enum Leaving: CaseIterable, Sendable { case closing, quitting }
 
-  /// Someone has made a mark, presses *Bring my marks*, and is gone before the marks are there.
+  /// Someone has made a mark, presses *Continue*, and is gone before the marks are there.
   @Test(
     "second: Pressing the button and leaving at once isn't an answer",
     arguments: Leaving.allCases)
@@ -558,7 +558,7 @@ extension WindowTests {
         second.waitUntilKept()
       }
       moments.watch(true)
-      #expect(second.hand.press("Bring my marks"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.heldDetailCount == 1 })
       #expect(second.waitUntilKept())
       second.hand.settle(0.5)
@@ -591,7 +591,7 @@ extension WindowTests {
       let moments = shelf.moments()
       let second = shelf.sit()
       second.hand.open(file)
-      #expect(second.hand.press("Bring my marks"))
+      #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.heldDetailCount == 1 })
       #expect(second.waitUntilKept())
       second.hand.settle(0.5)
@@ -720,7 +720,7 @@ extension WindowTests {
       let third = shelf.sit()
       third.hand.open(file)
       third.hand.settle(0.3)
-      #expect(third.model.question != nil && third.hand.press("Bring my marks"))
+      #expect(third.model.question != nil && third.hand.press("Continue"))
       #expect(third.hand.wait { third.model.message != nil })
       let said = self.wholeMessage(third)
       print("SECOND from before: \(said)")

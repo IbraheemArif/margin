@@ -61,7 +61,7 @@ extension Words.Again {
   /// What is blacked out is always named, because whoever starts fresh has it in the open again.
   private static func made(_ made: Words.Made) -> String {
     func some(_ count: Int, _ one: String, _ many: String) -> String? {
-      count == 0 ? nil : count == 1 ? one : "\(spelled(count)) \(many)"
+      count == 0 ? nil : count == 1 ? one : "\(Words.spelled(count)) \(many)"
     }
     let parts = [
       some(made.answers, "one answer", "answers"), some(made.signatures, "a signature", "signatures"),
@@ -70,11 +70,5 @@ extension Words.Again {
     ].compactMap { $0 }
     let line = parts.isEmpty ? "only its pages were changed" : parts.joined(separator: ", ")
     return line.prefix(1).uppercased() + line.dropFirst()
-  }
-
-  /// Up to ten in words, as in a letter.
-  private static func spelled(_ count: Int) -> String {
-    let words = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
-    return words.indices.contains(count - 2) ? words[count - 2] : String(count)
   }
 }

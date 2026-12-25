@@ -152,7 +152,8 @@ extension Words {
     },
     hide: { $0 == 0 ? "Black out" : "Black out \(counted($0)) \($0 == 1 ? "detail" : "details")" },
     hidePlaces: { "Black out \(places($0))" },
-    hideInShort: { $0 == 0 ? "Black out" : "Black out \(counted($0))" }, going: "Blacking out…",
+    hideInShort: { $0 == 0 ? "Black out" : "Black out \(counted($0))" },
+    going: "Blacking out…",
     show: { "Show \($0), \(places($1))" },
     open: { "\($0), \(places($1))" },
     isOpen: "open", isClosed: "closed",
@@ -184,7 +185,7 @@ extension Words {
         "\(list.prefix(1).uppercased() + list.dropFirst()) \(isOne ? "has" : "have") no room for so many marks. Untick some details on \(isOne ? "it" : "them"), or remove some marks."
     },
     cannotCover: { pages in
-      "Something on \(list(pages)) can’t be covered. Untick what is on \(pages.count == 1 ? "that page" : "those pages"), and black it out by hand."
+      "Something on \(list(pages)) can’t be blacked out. Untick what is on \(pages.count == 1 ? "that page" : "those pages"), and black it out by hand."
     },
     outdated: "The pages have changed.",
     outdatedMeans: "Look for private details again. Nothing was blacked out.")
@@ -246,5 +247,8 @@ extension Words.Hiding {
   static func areas(_ count: Int) -> String {
     "\(count.formatted(.number.locale(Locale(identifier: "en_CA")))) \(count == 1 ? "area" : "areas")"
   }
-  static func areBlack(_ count: Int) -> String { areas(count) + (count == 1 ? " is black" : " are black") }
+  /// The same at the beginning of a sentence.
+  static func areBlack(_ count: Int) -> String {
+    Words.spelled(count, capital: true) + (count == 1 ? " area is black" : " areas are black")
+  }
 }

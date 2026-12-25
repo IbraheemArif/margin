@@ -197,7 +197,7 @@ extension WindowTests {
       cover(desk, names.owner, 526)
       #expect(
         desk.hand.wait {
-          desk.model.message?.detail == "“Edith Whitlock” would still be in the copy."
+          desk.model.message?.title.hasPrefix("“Edith Whitlock” is ") == true
         })
       desk.hand.settle(0.5)
       #expect(desk.hand.press("Close"))

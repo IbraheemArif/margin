@@ -132,7 +132,7 @@ struct StripMenu: View {
       }
     }
     if pages.contains(where: { model.page($0)?.isTrimmed == true }) {
-      Button(Words.current.pages.showWhole) { model.showWhole(pages) }
+      Button(Words.current.pages.removeCrop) { model.showWhole(pages) }
     }
     Divider()
     Button(words.addBlankPage) { model.insertBlankPage(after: pages.last) }

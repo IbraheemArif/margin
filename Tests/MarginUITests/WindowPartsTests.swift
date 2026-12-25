@@ -30,7 +30,7 @@ struct WindowPartsTests {
     -> some View
   {
     Toolbar(
-      ToolbarMeasure(window: window), lit: .tool(tool), hint: "Drag over words.",
+      ToolbarMeasure(window: window), lit: .tool(tool), hint: Words.english.tools.hints(tool),
       hasOptions: ToolOptionsRow.isFor(tool),
       onChoose: { _ in }
     ) {
@@ -104,7 +104,7 @@ struct WindowPartsTests {
     let quiet = MarginHead(title: "Page 1 of 3", detail: "")
     var busy = MarginHead(title: "Eight left to fill", detail: "Your details fit four of them.")
     let plain = MarginColumn.highest(under: busy)
-    busy.offers = [MarginHead.Offer(id: .fillIn, title: "Go through 4")]
+    busy.offers = [MarginHead.Offer(id: .fillIn, title: "Go through 4 blanks")]
     let low = MarginColumn.highest(under: busy)
     #expect(MarginColumn.highest(under: quiet) < plain && plain < low - Measure.press)
     let later = MarginHead(

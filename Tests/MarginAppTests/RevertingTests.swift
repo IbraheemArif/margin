@@ -57,11 +57,11 @@ extension WindowTests {
         return
       }
       #expect(self.isEnabled("Original", first.hand) && first.hand.choose("Original") && model.sheet == .revert)
-      let pages = added == 1 ? "the page" : "\(added) pages"
+      let pages = added == 1 ? "the page" : "\(Words.spelled(added)) pages"
       #expect(model.revertWords.title == "Back to the original?")
       #expect(
         model.revertWords.detail
-          == "Your 2 answers, the mark, the black area and \(pages) from “Invoice.pdf” go. "
+          == "Your two answers, the mark, the black area and \(pages) from “Invoice” go. "
           + "The blanks are as they were found. You can undo this.")
       #expect(first.hand.press("Cancel") && model.sheet == nil && model.packet.savedWork == before)
 
@@ -119,7 +119,7 @@ extension WindowTests {
       model.turnPages([model.packet.pages[1].id])
       let words = try #require(model.revertWords.detail)
       #expect(words.hasPrefix("It goes back to how it was right after the files were joined. "))
-      #expect(words.contains("from “Statement.pdf” go") && !words.contains("Invoice"))
+      #expect(words.contains("from “Statement” go") && !words.contains("Invoice"))
       #expect(words.contains("Every page is as it was, in its order."))
       #expect(first.waitUntilKept() && first.quit())
 

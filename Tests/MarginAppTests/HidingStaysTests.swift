@@ -232,7 +232,7 @@ struct HidingStaysTests {
     #expect(model.hiding?.choice?.findings.details.map(\.text) == ["Peder Zelbrod"])
     model.hideWhatWasFound()
     try await desk.settle()
-    #expect(model.head.detail == "2 areas are black. Some can be missed.")
+    #expect(model.head.detail == "Two areas are black. Some can be missed.")
     await desk.close()
   }
 }

@@ -7,17 +7,17 @@ extension Words {
     today: "Today",
     putBack: "Put back",
     useNamed: { "Use \($0) for \($1)" },
-    saveNamed: { "Save \($0) for other forms" },
-    othersNamed: { "Others you saved for \($0)" },
+    saveNamed: { "Keep \($0) for other forms" },
+    othersNamed: { "Others you kept for \($0)" },
     putBackNamed: { "Put back \($0)" },
     fromDetails: { "\($0), from your details" },
-    save: "Save",
-    saveForLater: "Save it for other forms?",
-    savedForLater: "Saved. You’ll be offered it on other forms.",
-    savedIsFull: { "You have saved \($0) of these. Delete one to save another." },
-    others: "Others you saved",
+    save: "Keep",
+    saveForLater: "Keep it for other forms?",
+    savedForLater: "Kept for other forms.",
+    savedIsFull: { "You have kept \($0) of these. Delete one to keep another." },
+    others: "Others you kept",
     editDetails: "Edit your details…",
-    goThrough: { "Go through \($0)" },
+    goThrough: { $0 == 1 ? "Go to it" : "Go through \($0) blanks" },
     useTheRest: "Use all the rest",
     stop: "Stop",
     goingThroughHint: "Return uses it, Delete leaves it empty.",
@@ -32,7 +32,7 @@ extension Words {
       left == 1
         ? "Your details fit it."
         : known < left
-          ? "Your details fit \(spelled(known, capital: false)) of them." : "Your details fit all of them."
+          ? "Your details fit \(spelled(known)) of them." : "Your details fit all of them."
     },
     signatureIsMissing: { $0 == 1 ? "Your signature is missing." : "Your signatures are missing." },
     signAll: { count, hasDates, hasBegun, names in
@@ -66,7 +66,7 @@ extension Words {
     },
     heldInShort: { areas, pages in held(areas, pages, saysAre: false) },
     heldAndFound: { areas, pages in
-      let left = pages > 0 ? ", \(pages) \(pages == 1 ? "page" : "pages") left out" : ""
+      let left = pages > 0 ? ", \(spelled(pages)) \(pages == 1 ? "page" : "pages") left out" : ""
       return Hiding.areBlack(areas) + left + ". Read it again."
     },
     heldPage: "A page",
@@ -114,21 +114,11 @@ extension Words {
     func part(_ count: Int, _ one: String, _ name: String, _ what: String) -> String? {
       guard count > 0 else { return nil }
       let verb = saysAre ? (count == 1 ? " is" : " are") : ""
-      return (count == 1 ? one : spelled(count, capital: false)) + " \(name)\(count == 1 ? "" : "s")\(verb) \(what)"
+      return (count == 1 ? one : spelled(count)) + " \(name)\(count == 1 ? "" : "s")\(verb) \(what)"
     }
     let parts = [part(areas, "one", "area", "blacked out"), part(pages, "a", "page", "left out")].compactMap { $0 }
     guard !parts.isEmpty else { return nil }
     let all = parts.joined(separator: ", ")
     return all.prefix(1).uppercased() + all.dropFirst()
-  }
-
-  /// Small numbers are words, as they would be in a letter.
-  private static func spelled(_ number: Int, capital: Bool) -> String {
-    guard (0...20).contains(number) else { return String(number) }
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_CA")
-    formatter.numberStyle = .spellOut
-    let word = formatter.string(from: NSNumber(value: number)) ?? String(number)
-    return capital ? word.prefix(1).uppercased() + word.dropFirst() : word
   }
 }

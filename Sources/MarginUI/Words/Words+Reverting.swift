@@ -62,19 +62,20 @@ extension Words.Reverting {
     revert: "Revert",
     notReverted: "Nothing was reverted.")
 
-  /// Only what there is, in the words of the sheet: *Your 12 answers, the signature and 2 pages from “Invoice.pdf” go.*
+  /// Only what there is, in the words of the sheet: *Your 12 answers, the signature and two pages from “Invoice” go.*
   private static func goes(_ gone: Words.Gone) -> String {
     func some(_ count: Int, _ one: String, _ many: String) -> String? {
-      count == 0 ? nil : count == 1 ? "the \(one)" : "\(count) \(many)"
+      count == 0 ? nil : count == 1 ? "the \(one)" : "\(Words.spelled(count)) \(many)"
     }
     func pages(_ count: Int, from name: String?) -> String {
-      let pages = count == 1 ? "the page" : "\(count) pages"
-      return name.map { "\(pages) from “\($0)”" } ?? (count == 1 ? "the blank page" : "\(count) pages you added")
+      let several = "\(Words.spelled(count)) pages"
+      return name.map { "\(count == 1 ? "the page" : several) from “\($0)”" }
+        ?? (count == 1 ? "the blank page" : several + " you added")
     }
     let named = gone.added.filter { $0.name != nil }
     var added = gone.added.filter { $0.name == nil }.map { pages($0.count, from: nil) }
     if named.count > 2 {
-      added.insert("\(named.reduce(0) { $0 + $1.count }) pages from other files", at: 0)
+      added.insert("\(Words.spelled(named.reduce(0) { $0 + $1.count })) pages from other files", at: 0)
     } else {
       added.insert(contentsOf: named.map { pages($0.count, from: $0.name) }, at: 0)
     }
@@ -95,7 +96,7 @@ extension Words.Reverting {
     if gone.heldPages > 0 {
       sentences.append(
         gone.heldPages == 1
-          ? "The page you left out comes back." : "The \(gone.heldPages) pages you left out come back.")
+          ? "The page you left out comes back." : "The \(Words.spelled(gone.heldPages)) pages you left out come back.")
     }
     if gone.isRearranged { sentences.append("Every page is as it was, in its order.") }
     if gone.blanks { sentences.append("The blanks are as they were found.") }

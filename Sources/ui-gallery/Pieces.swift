@@ -286,10 +286,10 @@ extension Gallery {
       action: "Go to page 4"),
     MarginMessage(
       id: "5", kind: .question, title: "You worked on a PDF just like this one on Tuesday.",
-      detail: "Starting fresh leaves that work as it is.", action: "Carry on", otherAction: "Start fresh"),
+      detail: "Starting fresh leaves that work as it is.", action: "Continue", otherAction: "Start fresh"),
     MarginMessage(
       id: "6", kind: .question, title: "You worked on this PDF more than once.",
-      detail: "Starting fresh leaves that work as it is.", action: "Carry on with…",
+      detail: "Starting fresh leaves that work as it is.", action: "Continue with…",
       choices: ["Today at 2:05 p.m.", "Tuesday at 9:40 a.m."], otherAction: "Start fresh"),
   ]
 

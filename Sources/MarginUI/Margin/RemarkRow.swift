@@ -114,10 +114,13 @@ struct RemarkRow: View, Equatable {
   @ViewBuilder private func content(_ words: Words.Remarks) -> some View {
     switch note.kind {
     case .chosen(let canEdit):
-      HStack(spacing: 8) {
-        MarginButton(words.highlight, kind: .outlineOnMargin, size: .small, action: onHighlight)
-        MarginButton(words.note, kind: .outlineOnMargin, size: .small, action: onWrite)
-        if canEdit { MarginButton(words.edit, kind: .outlineOnMargin, size: .small, action: onEdit) }
+      if canEdit {
+        ViewThatFits(in: .horizontal) {
+          chosen(words, edit: words.edit)
+          chosen(words, edit: words.editInShort)
+        }
+      } else {
+        chosen(words, edit: nil)
       }
     case .offer(let name):
       HStack(spacing: 8) {
@@ -176,6 +179,17 @@ struct RemarkRow: View, Equatable {
         RemarkField(text: note.title, hint: words.hint, onType: onType, onDone: onDone)
       }
     default: EmptyView()
+    }
+  }
+
+  /// What can be done with words that are selected.
+  private func chosen(_ words: Words.Remarks, edit: String?) -> some View {
+    HStack(spacing: 8) {
+      MarginButton(words.highlight, kind: .outlineOnMargin, size: .small, action: onHighlight)
+      MarginButton(words.note, kind: .outlineOnMargin, size: .small, action: onWrite)
+      if let edit {
+        MarginButton(edit, kind: .outlineOnMargin, size: .small, action: onEdit).accessibilityLabel(words.edit)
+      }
     }
   }
 

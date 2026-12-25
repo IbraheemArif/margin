@@ -55,11 +55,13 @@ public struct HidingBar: View {
           ForEach(kinds) { kind in Chip(kind: kind, hasCount: hasRoomForCounts) { onKind(kind.kind) } }
         }
         let (details, places, isWhole) = (chosen?.details ?? 0, chosen?.places ?? 0, chosen?.isWhole ?? true)
-        // There is no room for a word more. It counts what the list in the margin counts.
+        // It counts what the list in the margin counts.
+        let name = isGoing ? words.going : isWhole ? words.hide(details) : words.hidePlaces(places)
         MarginButton(
-          isGoing ? words.going : words.hideInShort(isWhole ? details : places), kind: .raised, action: onHide
+          isGoing || hasRoomForWhatItCounts ? name : words.hideInShort(isWhole ? details : places), kind: .raised,
+          action: onHide
         )
-        .accessibilityLabel(isGoing ? words.going : isWhole ? words.hide(details) : words.hidePlaces(places))
+        .accessibilityLabel(name)
         .disabled(places == 0 || isGoing)
       }
       MarginButton(Words.current.margin.cancel, kind: .outlineOnGreen, action: onCancel).disabled(isGoing)
@@ -73,10 +75,18 @@ public struct HidingBar: View {
   /// among them it is one fewer.
   private var hasRoomForCounts: Bool { kinds.count < (kinds.contains { $0.kind == .tax } ? 7 : 8) }
 
+  /// Whether the button can say of what it is a number. In the smallest window a word more takes the room of one kind.
+  private var hasRoomForWhatItCounts: Bool { kinds.count < (kinds.contains { $0.kind == .tax } ? 6 : 7) }
+
   /// The widest there are, for whoever keeps room for them.
   static var widest: [HidingBar] {
     let all = PrivateKind.allCases
-    return [all, all.filter { $0 != .tax }, all.filter { $0 != .date && $0 != .phone }].map { kinds in
+    let withCounts = all.filter { ![.tax, .date, .birth].contains($0) }
+    let withMore = withCounts.filter { $0 != .email }
+    return [
+      all, all.filter { $0 != .tax }, all.filter { $0 != .date && $0 != .phone }, withCounts, withMore,
+      [.tax] + withMore.filter { $0 != .name && $0 != .phone },
+    ].map { kinds in
       HidingBar(
         kinds: kinds.map { Kind($0, count: 88, isOn: true) },
         chosen: PrivateList.Chosen(details: 888, places: 888, isWhole: true, staying: []), progress: nil,

@@ -45,7 +45,7 @@ extension Words {
     crop: "Crop…",
     cropThis: "Crop this page",
     cropAll: { "Crop all \($0) pages" },
-    showWhole: "Show Whole Page",
+    removeCrop: "Remove Crop",
     glance: "All pages at a glance",
     turn: "Turn",
     delete: "Delete",

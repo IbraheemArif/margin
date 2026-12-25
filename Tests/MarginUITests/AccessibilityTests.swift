@@ -379,7 +379,7 @@ struct AccessibilityTests {
       ).frame(width: 296, height: 500)
     ).map(\.label)
     for name in [
-      "Save City for other forms", "Not needed, City", "Use Nora Ellis for Full name", "Others you saved for Full name",
+      "Keep City for other forms", "Not needed, City", "Use Nora Ellis for Full name", "Others you kept for Full name",
       "Use 14 March 2026 for Date", "Put back Account number",
     ] { #expect(labels.contains(name), "\(name) in \(labels)") }
   }

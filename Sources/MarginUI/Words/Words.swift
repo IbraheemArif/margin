@@ -62,6 +62,10 @@ public struct Words: Sendable {
     public var highlight: String
     /// For the one under the pointer, while the words it lies on are selected.
     public var deleteHighlight: String
+    /// For a text that the person typed. What is printed has `Remarks.editWords`.
+    public var edit: String
+    public var duplicate: String
+    public var delete: String
     /// Says that nothing belongs in the one under the pointer.
     public var notABlank: String
     public var signature: String
@@ -79,6 +83,8 @@ public struct Words: Sendable {
     public var print: String
     public var savePages: @Sendable (_ count: Int) -> String
     public var goToPage: String
+    /// Shows a page again as it lay before it was straightened.
+    public var removeStraightening: String
     /// Puts the keyboard in the pages at the left.
     public var choosePages: String
     public var helpMenu: String
@@ -198,6 +204,9 @@ public struct Words: Sendable {
   public struct Remarks: Sendable {
     /// Changes the printed words themselves.
     public var edit: String
+    /// The same where the text is larger than there is room for.
+    public var editInShort: String
+    /// The same in the menus.
     public var editWords: String
     public var highlight: String
     public var note: String
@@ -287,7 +296,7 @@ public struct Words: Sendable {
     public var saving: String
     /// They couldn't be saved, and are tried again.
     public var notSaved: String
-    /// Everything is gone when the app quits.
+    /// It is only in memory, and gone when the app quits.
     public var notOnThisMac: String
     public var send: String
     public var find: String
@@ -436,7 +445,7 @@ public struct Words: Sendable {
     public var cropThis: String
     public var cropAll: @Sendable (_ count: Int) -> String
     /// Takes cropping back, also long after.
-    public var showWhole: String
+    public var removeCrop: String
     /// Opens all of them.
     public var glance: String
     // The signs on a page and the buttons under all of them. The short ones are written under the buttons.
@@ -469,7 +478,7 @@ public struct Words: Sendable {
     public var othersNamed: @Sendable (_ blank: String) -> String
     public var putBackNamed: @Sendable (_ name: String) -> String
     public var fromDetails: @Sendable (_ value: String) -> String
-    /// Saves what was just typed, for other forms.
+    /// Keeps what was just typed, for other forms.
     public var save: String
     public var saveForLater: String
     public var savedForLater: String
@@ -477,7 +486,7 @@ public struct Words: Sendable {
     public var savedIsFull: @Sendable (_ most: Int) -> String
     public var others: String
     public var editDetails: String
-    /// Goes from one blank that the saved details fit to the next, and proposes them there.
+    /// Goes from one blank that the kept details fit to the next, and proposes them there.
     public var goThrough: @Sendable (_ count: Int) -> String
     /// While going through: writes what is proposed in all the others, and stops.
     public var useTheRest: String
@@ -496,7 +505,7 @@ public struct Words: Sendable {
     public var proposal: @Sendable (_ place: Int, _ count: Int, _ blank: String, _ value: String) -> String
     /// For VoiceOver, after the last one.
     public var wentThrough: String
-    /// Why *Go through* is there: how many of what is left the saved details would fit.
+    /// Why *Go through* is there: how many of what is left the kept details would fit.
     public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
     /// Why *Sign* is there, when nothing else is left.
     public var signatureIsMissing: @Sendable (_ count: Int) -> String
@@ -534,6 +543,7 @@ public struct Words: Sendable {
     public var position: @Sendable (_ page: Int, _ count: Int) -> String
     public var above: @Sendable (_ count: Int) -> String
     public var below: @Sendable (_ count: Int) -> String
+    /// - Parameter place: The page, if it is another one than the one in view.
     public var further: @Sendable (_ place: String?) -> String
     public var waiting: String
     public var beingFilled: String
@@ -566,7 +576,8 @@ public struct Words: Sendable {
     public var added: String
     public var removed: String
     public var changed: String
-    public var before: @Sendable (_ words: String) -> String
+    /// What a changed place said before, and what it says now.
+    public var wasAndIs: @Sendable (_ before: String, _ now: String) -> String
   }
 
   /// One document as several files, and words as a table.
