@@ -238,11 +238,12 @@ extension DocumentModel {
   private func save(_ job: CopyToSave, in folder: KeptFolder, named name: CopyName) {
     if checked?.id == job.copy.id { lookProblem = nil }
     saves[job.copy.id] = Task { [copy = job.copy, waitForDisk] in
-      // The folder may lie on a disk that has gone to sleep.
-      let result = await Task.detached(priority: .userInitiated) {
-        waitForDisk()
-        return try folder.use { try NewFile.write(copy.data, named: name, in: $0) }
-      }.result
+      let result = await Self.result {
+        try await DiskThreads.run {
+          waitForDisk()
+          return try folder.use { try NewFile.write(copy.data, named: name, in: $0) }
+        }
+      }
       saves[copy.id] = nil
       switch result {
       case .success(let saved):
@@ -281,12 +282,15 @@ extension DocumentModel {
       onChoosePlace()
       return
     }
+    askToSaveAgain(job.copy.id, only: job.only, called: job.name, [problem.title, problem.detail].compactMap { $0 })
+  }
+
+  private func askToSaveAgain(_ copy: CheckedCopy.ID, only: [Page.ID]?, called name: String, _ why: [String]) {
     sayOnThePaper { model in
       let look = Words.current.look
       model.say(
-        look.nameNotSaved(job.name), [problem.title, problem.detail].compactMap { $0 }.joined(separator: " "),
-        kind: .question, id: "save \(job.copy.id)", button: look.tryAgain
-      ) { [weak model] in model?.send(aim: .save, only: job.only) }
+        look.nameNotSaved(name), why.joined(separator: " "), kind: .question, id: "save \(copy)", button: look.tryAgain
+      ) { [weak model] in model?.send(aim: .save, only: only) }
     }
   }
 
@@ -300,30 +304,66 @@ extension DocumentModel {
     }
   }
 
-  /// The copy as it is goes to the file at once. Anything else is made first, which can take a while.
+  /// The copies that go into the same file, whichever window they come from. The last one that somebody saved is the one
+  /// that stays, so each waits for the one before.
+  private static var onTheirWay: [String: Task<Void, Never>] = [:]
+
+  /// The disk may take its time, also only for saying whether the file is one that nothing may be saved over.
   private func save(_ job: CopyToSave, to file: URL, as choice: SaveChoice) {
     let copy = job.copy
-    do {
-      guard !isOpenSomewhere(file), !packet.isOriginal(file) else { throw Problem.wouldReplaceSource }
-      if choice == SaveChoice() {
-        try packet.save(copy.data, to: file)
-        return wasSaved(job)
-      }
-    } catch { return couldNotSave(job, error) }
     if checked?.id == copy.id { lookProblem = nil }
-    saves[copy.id] = Task { [packet, waitForDisk] in
-      let result = await Task.detached(priority: .userInitiated) {
-        waitForDisk()
-        if choice.format == .pdf {
-          try packet.save(copy.pdf(choice), to: file)
-        } else {
+    let place = file.path
+    let writing = Task { [packet, waitForDisk, before = Self.onTheirWay[place]] in
+      await before?.value
+      let result = await Self.result {
+        // Made before it is asked about the file, so that hardly any time lies between the answer and the writing.
+        let data = choice.format == .pdf ? try await DiskThreads.run { try copy.pdf(choice) } : nil
+        guard await !isOpenSomewhere(file) else { throw Problem.wouldReplaceSource }
+        try await DiskThreads.run {
+          waitForDisk()
+          if let data { return try packet.save(data, to: file) }
+          guard !packet.isOriginal(file) else { throw Problem.wouldReplaceSource }
           try copy.writePictures(choice, to: file)
         }
-      }.result
+      }
       saves[copy.id] = nil
       switch result {
       case .success: wasSaved(job)
       case .failure(let error): couldNotSave(job, error)
+      }
+    }
+    (saves[copy.id], Self.onTheirWay[place]) = (writing, writing)
+    Task {
+      await writing.value
+      if Self.onTheirWay[place] == writing { Self.onTheirWay[place] = nil }
+    }
+  }
+
+  private static func result<Answer: Sendable>(
+    of work: () async throws -> Answer
+  ) async -> Result<Answer, any Error> {
+    do { return .success(try await work()) } catch { return .failure(error) }
+  }
+
+  /// Makes the folder for finished PDFs where the person has said in the Mac's window, and saves the copy from the last
+  /// look in it: that one, whatever is in the last look by then.
+  func save(inNew folder: URL) {
+    guard let copy = copyToSend, saves[copy.id] == nil else { return }
+    let (only, name) = (sendingOnly, outgoingName(of: copy))
+    lookProblem = nil
+    saves[copy.id] = Task {
+      let result = await Self.result { try await Settled.finished.use(folder) }
+      saves[copy.id] = nil
+      switch result {
+      case .success(let kept): save(CopyToSave(copy: copy, only: only, goal: .folder(kept, name: name)))
+      case .failure(let error):
+        failedWrites += 1
+        let words = Words.current.finished
+        guard checked?.id == copy.id else {
+          return askToSaveAgain(copy.id, only: only, called: name.text, [words.notMade, error.localizedDescription])
+        }
+        couldNotSave(error, words.notMade)
+        onChoosePlace()
       }
     }
   }
@@ -379,7 +419,7 @@ extension DocumentModel {
     Task { [weak self] in if let self, await self.sheetIsClosed() { say(self) } }
   }
 
-  var isWriting: Bool { !saves.isEmpty || splitting != nil }
+  package var isWriting: Bool { !saves.isEmpty || splitting != nil }
 
   /// Returns when no file is being written any more. False if one couldn't be, which has been said by then.
   func hasWritten() async -> Bool {

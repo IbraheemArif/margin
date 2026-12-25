@@ -335,23 +335,3 @@ extension DocumentModel: KeeperListening {
     if hasWork { saver.changed() } else { saver.touch() }
   }
 }
-
-extension URL {
-  /// The file itself rather than its name, so that a link or other capitals don't open it twice.
-  func isSameFile(as other: URL) -> Bool {
-    let keys: Set<URLResourceKey> = [.fileResourceIdentifierKey, .volumeIdentifierKey]
-    func facts(_ url: URL) -> (any NSObjectProtocol)? {
-      // Asked anew each time. The file may have been replaced since.
-      var url = url.resolvingSymlinksInPath()
-      url.removeAllCachedResourceValues()
-      return try? url.resourceValues(forKeys: keys).fileResourceIdentifier
-    }
-    if standardizedFileURL.resolvingSymlinksInPath()
-      == other.standardizedFileURL.resolvingSymlinksInPath()
-    {
-      return true
-    }
-    guard let here = facts(self), let there = facts(other) else { return false }
-    return here.isEqual(there)
-  }
-}

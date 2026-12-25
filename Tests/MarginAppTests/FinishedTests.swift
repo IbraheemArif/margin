@@ -39,7 +39,7 @@ extension WindowTests {
     func giveUp() { controller.onAnswer?(.cancel) }
 
     /// The folder, as if it had been made before.
-    func makeFolder() throws { try Settled.finished.use(folder) }
+    func makeFolder() throws { try Settled.finished.useNow(folder) }
 
     var names: [String] {
       get throws { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
@@ -68,7 +68,7 @@ extension WindowTests {
       #expect(Settled.finished.place == .notAsked)
       hand.settle(0.4)
       #expect(hand.press("Save…") && model.asksForFolder)
-      #expect(hand.press(self.question) && mac.panels.count == 1 && !model.asksForFolder)
+      #expect(hand.press(self.question) && hand.wait { mac.panels.count == 1 } && !model.asksForFolder)
       let panel = try #require(mac.panels.first)
       #expect(!(panel is NSOpenPanel) && panel.nameFieldStringValue == "margin" && panel.prompt == "Create Folder")
       #expect(panel.directoryURL?.standardizedFileURL.path == mac.documents.standardizedFileURL.path)
@@ -77,7 +77,7 @@ extension WindowTests {
       #expect(Settled.finished.place == .notAsked && model.copyToSend?.id == copy.id)
       #expect(try FileManager.default.contentsOfDirectory(atPath: mac.documents.path).isEmpty)
 
-      #expect(hand.press("Save…") && hand.press(self.question) && mac.panels.count == 2)
+      #expect(hand.press("Save…") && hand.press(self.question) && hand.wait { mac.panels.count == 2 })
       mac.choose(mac.folder)
       #expect(hand.wait { model.message?.title == "Saved in the folder margin." })
       #expect(model.sheet == nil && model.message?.detail == nil && model.sentAt == nil)
@@ -102,7 +102,7 @@ extension WindowTests {
       hand.press("Save…")
       hand.settle(0.4)
       hand.press(.enter)
-      #expect(mac.panels.count == 1 && !model.asksForFolder)
+      #expect(hand.wait { mac.panels.count == 1 } && !model.asksForFolder)
       mac.giveUp()
       hand.press(.escape)
       #expect(model.sheet == nil)
@@ -121,7 +121,7 @@ extension WindowTests {
       hand.settle(0.3)
       #expect(hand.press("Save…") && !model.asksForFolder && mac.panels.count == 2)
       mac.choose(desk.files.folder.appending(path: "Mine.pdf"))
-      #expect(model.message?.title == "Saved as “Mine”.")
+      #expect(hand.wait { model.message?.title == "Saved as “Mine”." })
       #expect(!FileManager.default.fileExists(atPath: mac.folder.path))
     }
   }
@@ -134,7 +134,7 @@ extension WindowTests {
       let old = mac.folder.appending(path: "\(model.name).pdf")
       try Data("mine".utf8).write(to: old)
       self.lastLook(desk)
-      #expect(hand.press("Save…") && hand.press(self.question))
+      #expect(hand.press("Save…") && hand.press(self.question) && hand.wait { mac.panels.count == 1 })
       let panel = try #require(mac.panels.first as? NSOpenPanel)
       #expect(panel.canChooseDirectories && !panel.canChooseFiles && panel.prompt == "Use This Folder")
       mac.choose(mac.folder)
@@ -153,7 +153,7 @@ extension WindowTests {
       try Data("mine".utf8).write(to: file)
       if way == 1 { Settled.finished.keep = { _ in nil } }
       self.lastLook(desk)
-      #expect(hand.press("Save…") && hand.press(self.question))
+      #expect(hand.press("Save…") && hand.press(self.question) && hand.wait { mac.panels.count == 1 })
       mac.choose(way == 0 ? file : mac.folder)
       #expect(hand.wait { mac.panels.count == 2 })
       #expect(model.lookProblem?.title == "That folder can’t be used." && hand.controller.saveChoices != nil)
@@ -161,7 +161,7 @@ extension WindowTests {
       #expect(try FileManager.default.contentsOfDirectory(atPath: mac.documents.path) == ["A file"])
       #expect(try Data(contentsOf: file) == Data("mine".utf8))
       mac.choose(desk.files.folder.appending(path: "Mine.pdf"))
-      #expect(model.message?.title == "Saved as “Mine”.")
+      #expect(hand.wait { model.message?.title == "Saved as “Mine”." })
     }
   }
 
@@ -242,7 +242,7 @@ extension WindowTests {
       #expect(model.lookProblem?.title == title && model.message == nil)
       #expect(model.lookProblem?.detail?.hasSuffix("Choose where this copy goes.") == true)
       mac.choose(desk.files.folder.appending(path: "Elsewhere.pdf"))
-      #expect(model.message?.title == "Saved as “Elsewhere”." && model.sheet == nil)
+      #expect(hand.wait { model.message?.title == "Saved as “Elsewhere”." } && model.sheet == nil)
       #expect(Settled.finished.folder?.name == "margin", "it may come back, and the settings can change it")
     }
   }
@@ -337,6 +337,7 @@ extension WindowTests {
       try FileManager.default.createDirectory(at: mac.folder, withIntermediateDirectories: true)
       settings.chosenPlace = mac.folder
       settings.onAnswer?(.OK)
+      #expect(hand.wait { Settled.finished.known != nil })
       hand.settle(0.3)
       #expect(Settled.finished.known?.name == "margin" && Settled.finished.folder == nil, "it goes on asking")
       try press("Show in Finder")
@@ -348,7 +349,7 @@ extension WindowTests {
       try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
       settings.chosenPlace = other
       settings.onAnswer?(.OK)
-      #expect(Settled.finished.folder?.name == "Done" && panels.count == 2)
+      #expect(hand.wait { Settled.finished.folder?.name == "Done" } && panels.count == 2)
 
       // Asking each time keeps the folder, so that it can be used again. One that has gone can't be shown.
       try press("Ask me each time")
@@ -376,7 +377,7 @@ extension WindowTests {
       self.lastLook(desk)
       #expect(hand.press(line) && model.asksForFolder && mac.panels.isEmpty)
       #expect(hand.press("Choose each time") && !model.asksForFolder && mac.panels.isEmpty, "nothing to save yet")
-      #expect(hand.press(line) && hand.press(self.question) && mac.panels.count == 1)
+      #expect(hand.press(line) && hand.press(self.question) && hand.wait { mac.panels.count == 1 })
       mac.choose(mac.folder)
       #expect(hand.wait { Settled.finished.folder?.name == "margin" })
       #expect(try mac.names.isEmpty && model.copyToSend != nil, "the copy waits for the person")

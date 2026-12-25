@@ -1,4 +1,5 @@
 import AppKit
+import MarginCore
 import MarginUI
 import PrivateStore
 
@@ -12,6 +13,9 @@ public final class Windows {
   /// What was to be said before there was a window to say it in.
   private var unsaid: [Notice] = []
   private var corner = NSPoint.zero
+  /// The last window that comes to the front because of a file. The next one waits for it, so that they come in the order
+  /// in which somebody asked for them, however quick their disks are.
+  private var coming: Task<Void, Never>?
   /// Copies from windows that are closed by now. Whoever took them may still be reading.
   private var handedOver: [(document: DocumentID, outbox: Outbox)] = []
 
@@ -55,7 +59,9 @@ public final class Windows {
     controller.onOpen = { [weak self] urls, window in self?.open(urls, in: window) }
     controller.onJoin = { [weak self] files, window in self?.join(files, in: window) }
     controller.onFound = { [weak self] document, url, window in
-      self?.free(window).open(document, at: url)
+      guard let free = self?.free(window) else { return }
+      free.showWindow(nil)
+      free.open(document, at: url)
     }
     controller.onOpenRecent = { [weak self] id, window in
       if let document = self?.recents[id] { self?.open(document, in: window) }
@@ -63,7 +69,7 @@ public final class Windows {
     controller.onOpenElsewhere = { [weak self] id in self?.comeForward(id) ?? false }
     controller.onForget = { [weak self] in try await self?.forget($0) }
     controller.onPractice = { [weak self] window in self?.openPractice(in: window) }
-    controller.isOpenSomewhere = { [weak self] in self?.isOpen($0) ?? false }
+    controller.isOpenSomewhere = { [weak self] in await self?.isOpen($0) ?? false }
     controller.onNewTab = { [weak self] in self?.make() }
     controller.onSettings = { [weak self] in self?.onSettings($0) }
     (controller.state.recents, controller.state.knowsRecents) = (recents.papers, recents.isKnown)
@@ -94,13 +100,44 @@ public final class Windows {
   ///
   /// - Parameter asks: Whether somebody is asked before earlier work on one of them is shown.
   public func open(_ urls: [URL], in preferred: DocumentWindowController? = nil, asks: Bool = true) {
-    for url in urls {
-      if let open = all.first(where: { $0.shows(url) }) {
-        open.window?.makeKeyAndOrderFront(nil)
-        continue
-      }
-      free(preferred).open(url, asks: asks)
+    for url in urls { open(url, in: preferred, asks: asks) }
+  }
+
+  /// - Returns: The window that the file was given to. Another one may turn out to have it, see `shownElsewhere`.
+  @discardableResult
+  private func open(_ url: URL, in preferred: DocumentWindowController?, asks: Bool) -> DocumentWindowController {
+    if let open = all.first(where: { $0.isOpening(url) }) {
+      comeForward(open)
+      return open
     }
+    let window = free(preferred)
+    window.open(url, asks: asks) { [weak self, weak window] version in
+      self?.all.first { $0 !== window && $0.shows(url, version) }
+    }
+    comeForward(window)
+    return window
+  }
+
+  /// How long a window that is made for a file isn't seen, because another one may show the file already. Nearly every
+  /// disk has said so long before.
+  private static let moment = Duration.milliseconds(150)
+
+  /// Brings the window for a file to the front, or the one that turns out to show it.
+  private func comeForward(_ window: DocumentWindowController) {
+    let answer = Task { await finished(within: Self.moment) { await window.shownElsewhere() } }
+    coming = Task { [weak self, coming] in
+      await coming?.value
+      let answer = await answer.value
+      self?.show((answer ?? nil) ?? window)
+      guard answer == nil else { return }
+      // The disk takes its time. Nobody waits for that, and the window says what it is opening.
+      Task { [weak self] in if let other = await window.shownElsewhere() { self?.show(other) } }
+    }
+  }
+
+  /// It may have been closed meanwhile.
+  private func show(_ window: DocumentWindowController) {
+    if all.contains(where: { $0 === window }) { window.window?.makeKeyAndOrderFront(nil) }
   }
 
   /// Opens the made-up form, which is written first if nobody has asked for it before.
@@ -118,8 +155,29 @@ public final class Windows {
   }
 
   /// Whether a file is open in any window, or was added to what is open there.
-  private func isOpen(_ file: URL) -> Bool {
-    all.contains { $0.shows(file) || $0.model?.packet.isOriginal(file) == true }
+  ///
+  /// Its disk is asked for that, and somebody can open another file until it answers. So it is asked again until nothing
+  /// has changed meanwhile, and the answer holds for the moment in which this returns.
+  private func isOpen(_ file: URL) async -> Bool {
+    while true {
+      // One that is just being opened mostly says in a moment which file it is. Nobody waits longer for it: this file is
+      // on a disk that answers, or else it isn't written to either.
+      let opening = all.filter { $0.file != nil && $0.model == nil && $0.version == nil }
+      if !opening.isEmpty {
+        await finished(within: Self.moment) { for window in opening { _ = await window.shownElsewhere() } }
+      }
+      let files = filesInUse
+      // Whoever wants to write there must not do it if nobody knows.
+      guard let isOne = try? await DiskThreads.run({ files.have(file) }), !isOne else { return true }
+      if files == filesInUse { return false }
+    }
+  }
+
+  private var filesInUse: FilesInUse {
+    FilesInUse(
+      open: all.compactMap { window in
+        window.file.map { FilesInUse.Open(url: $0, version: window.model?.file.version ?? window.version) }
+      }, originals: all.flatMap { $0.model?.packet.everyOriginal ?? [] })
   }
 
   /// Opens the first file, and adds the others at its end. One that can't be opened is left out and named, so that the
@@ -130,14 +188,15 @@ public final class Windows {
       var refused: [NotAdded] = []
       while !left.isEmpty {
         let first = left.removeFirst()
-        open([first], in: preferred)
-        guard let window = all.first(where: { $0.shows(first) }) else { return }
+        let opened = open(first, in: preferred, asks: true)
+        let window = await opened.shownElsewhere() ?? opened
+        let place = window === opened ? first : window.file
         // A file with a password waits for somebody, and a large one takes a moment.
-        while window.model == nil, window.shows(first), all.contains(where: { $0 === window }) {
+        while window.model == nil, window.file == place, all.contains(where: { $0 === window }) {
           try? await Task.sleep(for: .milliseconds(100))
         }
         // It may have another document by now.
-        if let model = window.model, window.shows(first) {
+        if let model = window.model, window.file == place {
           if !left.isEmpty || !refused.isEmpty {
             _ = model.insert(left, at: model.packet.pages.count, goesThere: false, besides: refused, joins: true)
           }
@@ -154,16 +213,19 @@ public final class Windows {
 
   /// Opens a document with the work that was done on it, wherever its file is now.
   func open(_ document: Document, in preferred: DocumentWindowController? = nil) {
-    if !comeForward(document.id) { free(preferred).open(document) }
+    guard !comeForward(document.id) else { return }
+    let window = free(preferred)
+    window.showWindow(nil)
+    window.open(document)
   }
 
+  /// A window that has nothing to show. Whoever takes it shows it.
   private func free(_ preferred: DocumentWindowController?) -> DocumentWindowController {
     let free = preferred?.isFree == true ? preferred : (inOrder + all).first { $0.isFree }
     let controller = free ?? make()
     if free == nil {
       controller.onGiveUp = { [weak self] in self?.giveUp($0, saying: $1) ?? false }
     }
-    controller.showWindow(nil)
     return controller
   }
 
@@ -291,10 +353,42 @@ public final class Windows {
     recents.wereForgotten()
     await recents.update()
     // Where nothing was kept of it, the window that shows it has stayed, and so does the file under it.
-    if !isOpen(engines.practice.file) {
+    if await !isOpen(engines.practice.file) {
       do { try engines.practice.delete() } catch { throw left ?? .partlyForgotten(error, goesOn: false) }
     }
     if let left { throw left }
+  }
+}
+
+/// The files that no copy may be saved over because of what is open in any window, as it was at one moment.
+private struct FilesInUse: Equatable, Sendable {
+  struct Open: Equatable, Sendable {
+    let url: URL
+    /// Nil while its disk hasn't said anything yet.
+    let version: FileVersion?
+  }
+
+  var open: [Open]
+  var originals: [Original]
+
+  /// Waits for the disk of `file`, and never for long for those of the others.
+  func have(_ file: URL) -> Bool {
+    let version = FileVersion(file)
+    let path = file.standardizedFileURL.resolvingSymlinksInPath().path
+    return open.contains { open in
+      [file.path, path].contains(open.url.path) || version.flatMap { open.version?.isSameFile(as: $0) } == true
+    } || Original.isAny(of: originals, file)
+  }
+}
+
+extension NSWorkspace {
+  /// It asks the disk of the file, so that has to have answered somewhere else first.
+  @MainActor
+  func showInFinder(_ file: URL) {
+    Task {
+      _ = await FileVersion.now(of: file)
+      activateFileViewerSelecting([file])
+    }
   }
 }
 

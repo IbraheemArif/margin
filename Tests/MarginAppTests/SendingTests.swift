@@ -219,7 +219,7 @@ extension WindowTests {
       desk.hand.command("s")
       #expect(desk.model.aim == .save)
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
-      desk.model.save(to: desk.files.statement)
+      desk.hand.save(to: desk.files.statement)
       #expect(try Data(contentsOf: desk.files.statement) == before)
       #expect(
         desk.model.lookProblem
@@ -227,7 +227,7 @@ extension WindowTests {
       #expect(desk.model.message == nil, "nothing is said behind the last look")
       // Another name can be chosen at once.
       let place = desk.files.folder.appending(path: "Another.pdf")
-      desk.model.save(to: place)
+      desk.hand.save(to: place)
       #expect(FileManager.default.fileExists(atPath: place.path))
       #expect(desk.model.sheet == nil && desk.model.lookProblem == nil)
       #expect(desk.model.message?.title == "Saved as “Another”.")
@@ -257,7 +257,7 @@ extension WindowTests {
         let before = try Data(contentsOf: file)
         sitting.hand.command("s")
         #expect(sitting.hand.wait(20) { sitting.model.copyToSend != nil })
-        sitting.model.save(to: file)
+        sitting.hand.save(to: file)
         #expect(try Data(contentsOf: file) == before)
         #expect(sitting.model.lookProblem?.detail == Problem.wouldReplaceSource.localizedDescription)
         sitting.model.closeSheet()
@@ -265,7 +265,7 @@ extension WindowTests {
       other.close()
       sitting.hand.command("s")
       #expect(sitting.hand.wait(20) { sitting.model.copyToSend != nil })
-      sitting.model.save(to: files.invoice)
+      sitting.hand.save(to: files.invoice)
       #expect(sitting.model.sheet == nil, "it isn't open any more")
     }
   }
@@ -310,7 +310,7 @@ extension WindowTests {
       #expect(second.hand.wait(40) { second.model.copyToSend != nil })
       #expect(second.model.copyToSend?.id != old?.id)
       let place = shelf.files.folder.appending(path: "Out.pdf")
-      second.model.save(to: place)
+      second.hand.save(to: place)
       let words = try #require(PDFDocument(url: place)?.page(at: 0)).string ?? ""
       #expect(!words.contains("Rental") && !words.contains("rent"), "\(words.prefix(60))")
 

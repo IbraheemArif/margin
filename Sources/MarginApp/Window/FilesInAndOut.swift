@@ -168,15 +168,19 @@ extension DocumentWindowController {
     guard let model, !hasPanel else { return }
     let saves = !model.asksOnlyForFolder
     model.asksForFolder = false
-    let panel = FolderPanel.make()
-    ask(panel) { [weak self] in
-      guard let self, let folder = place(in: panel) else { return }
-      do {
-        try Settled.finished.use(folder)
-        if saves { model.saveInFolder() }
-      } catch {
-        model.couldNotSave(error, Words.current.finished.notMade)
-        if saves { chooseWhereToSaveSoon() }
+    let copy = model.copyToSend?.id
+    Task {
+      let panel = await FolderPanel.make()
+      // It has gone with whatever it was asked for, if somebody was quicker.
+      guard copy == model.copyToSend?.id, !model.isClosed else { return }
+      ask(panel) { [weak self] in
+        guard let self, let folder = place(in: panel) else { return }
+        if saves { return model.save(inNew: folder) }
+        Task {
+          do { try await Settled.finished.use(folder) } catch {
+            model.couldNotSave(error, Words.current.finished.notMade)
+          }
+        }
       }
     }
   }

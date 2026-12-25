@@ -658,7 +658,7 @@ extension WindowTests {
       #expect(second.hand.wait { second.model.heldDetailCount == 1 })
       second.hand.wait(40) { second.model.copyToSend != nil }
       let file = shelf.files.folder.appending(path: "Rental agreement, page 2.pdf")
-      second.model.save(to: file)
+      second.hand.save(to: file)
       let pages = PDFDocument(url: file)?.pageCount ?? 0
       print("SECOND one page: \(pages) saved")
       #expect(pages <= 1, "page 2 was chosen, and \(pages) pages were saved")

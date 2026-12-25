@@ -1,4 +1,5 @@
 import Foundation
+import MarginCore
 import MarginUI
 import Observation
 import PrivateStore
@@ -22,10 +23,14 @@ package final class FinishedPDFs {
   }
 
   /// Tests put a Mac here that gives no permission.
-  @ObservationIgnored var keep: (URL) -> KeptFolder? = { KeptFolder($0) }
+  @ObservationIgnored var keep: @Sendable (URL) -> KeptFolder? = { KeptFolder($0) }
   private static let key = "FinishedPDFs"
   /// It is read from where it is kept each time, and this only tells those who show it.
   private var changes = 0
+  /// Goes up whenever something else is chosen, so that a disk that answers late changes nothing any more.
+  @ObservationIgnored private var choices = 0
+  /// Somebody is told soon whether the folder is there. Its disk isn't asked a second time until it has answered.
+  @ObservationIgnored private var looking: (folder: KeptFolder, answer: Task<URL?, Never>)?
 
   package var place: Place {
     get {
@@ -34,9 +39,14 @@ package final class FinishedPDFs {
       return kept.flatMap { try? JSONDecoder().decode(Place.self, from: $0) } ?? .notAsked
     }
     set {
-      Settled.store.set(newValue == .notAsked ? nil : try? JSONEncoder().encode(newValue), forKey: Self.key)
-      changes += 1
+      choices += 1
+      remember(newValue)
     }
+  }
+
+  private func remember(_ place: Place) {
+    Settled.store.set(place == .notAsked ? nil : try? JSONEncoder().encode(place), forKey: Self.key)
+    changes += 1
   }
 
   /// The folder that copies go into at once. Nil if the person is asked where each one goes.
@@ -84,8 +94,20 @@ package final class FinishedPDFs {
   /// Uses a folder from now on that the person has just shown to the Mac, which is what gives the app permission for it.
   /// It is made if it isn't there, and nothing in it is touched.
   ///
+  /// If the person has chosen something else before the disk of this one has answered, that stays.
+  ///
   /// - Parameter isUsed: False if the person goes on choosing where each copy goes, and the folder is only kept.
-  func use(_ folder: URL, isUsed: Bool = true) throws {
+  @discardableResult
+  func use(_ folder: URL, isUsed: Bool = true) async throws -> KeptFolder {
+    choices += 1
+    let choice = choices
+    let kept = try await DiskThreads.run { [keep] in try Self.make(folder, keep) }
+    if choices == choice { place = isUsed ? .folder(kept) : .eachTimeBeside(kept) }
+    return kept
+  }
+
+  nonisolated static func make(_ folder: URL, _ keep: (URL) -> KeptFolder?) throws -> KeptFolder {
+    SilentDisk.isAsked(folder)
     var isFolder: ObjCBool = false
     let files = FileManager.default
     let isNew = !files.fileExists(atPath: folder.path, isDirectory: &isFolder)
@@ -99,14 +121,15 @@ package final class FinishedPDFs {
       if isNew { rmdir(folder.path) }
       throw NoLastingPermission()
     }
-    place = isUsed ? .folder(kept) : .eachTimeBeside(kept)
+    return kept
   }
 
   /// Takes over what the folder is called now. Nothing happens if another was chosen meanwhile.
   func wasSeen(_ folder: KeptFolder, as now: KeptFolder) {
     guard folder != now else { return }
-    if place == .folder(folder) { place = .folder(now) }
-    if place == .eachTimeBeside(folder) { place = .eachTimeBeside(now) }
+    // It is the same folder, so nothing else was chosen.
+    if place == .folder(folder) { remember(.folder(now)) }
+    if place == .eachTimeBeside(folder) { remember(.eachTimeBeside(now)) }
   }
 
   /// Looks whether the folder that was chosen is still there, and what it is called now. Returns nil if it is gone, or if
@@ -114,9 +137,15 @@ package final class FinishedPDFs {
   @discardableResult
   func look() async -> URL? {
     guard let folder = known else { return nil }
-    let found = await Task.detached(priority: .userInitiated) { try? folder.use { $0 } }.value
-    guard let found else { return nil }
-    wasSeen(folder, as: found.folder)
-    return found.answer
+    if let looking, looking.folder == folder { return await looking.answer.value }
+    let answer = Task { () -> URL? in
+      let found = try? await DiskThreads.run { try folder.use { $0 } }
+      if looking?.folder == folder { looking = nil }
+      guard let found else { return nil }
+      wasSeen(folder, as: found.folder)
+      return found.answer
+    }
+    looking = (folder, answer)
+    return await answer.value
   }
 }

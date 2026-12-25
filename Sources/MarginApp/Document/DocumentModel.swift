@@ -167,7 +167,7 @@ public final class DocumentModel {
   var padInk: [InkStroke] = []
   var hasInk: Bool { !padInk.isEmpty }
   /// Whether a file is open in any window, or was added to what is open there.
-  @ObservationIgnored var isOpenSomewhere: (URL) -> Bool = { _ in false }
+  @ObservationIgnored var isOpenSomewhere: (URL) async -> Bool = { _ in false }
   /// Another window may have the document that was asked for. Returns false if none has.
   @ObservationIgnored var onOpenElsewhere: (DocumentID) -> Bool = { _ in false }
   /// Opens the Mac's window for choosing a name and a place, after the folder for finished PDFs couldn't be used.

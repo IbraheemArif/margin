@@ -494,6 +494,7 @@ extension HiddenDesk {
       if try await lastLook(.save, only: way == .save ? nil : [id]) != nil {
         let file = folder.appending(path: "Out.pdf")
         model.save(to: file)
+        try await until("the file") { !self.model.isWriting }
         outcome.copies.append(try Data(contentsOf: file))
       }
     case .folder:
@@ -503,7 +504,7 @@ extension HiddenDesk {
         let before = Settled.store
         let name = "hidden-\(UUID().uuidString)"
         Settled.store = UserDefaults(suiteName: name) ?? .standard
-        try Settled.finished.use(place)
+        try Settled.finished.useNow(place)
         model.saveInFolder()
         Settled.store.removePersistentDomain(forName: name)
         Settled.store = before

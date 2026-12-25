@@ -76,11 +76,15 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   /// Opens the settings at a part of them.
   var onSettings: (SettingsSection) -> Void = { _ in }
   /// Whether a file is open in any window, or was added to what is open there.
-  var isOpenSomewhere: (URL) -> Bool = { _ in false }
+  var isOpenSomewhere: (URL) async -> Bool = { _ in false }
   /// Makes an empty window that can become a tab of this one.
   var onNewTab: () -> DocumentWindowController? = { nil }
   /// What the window shows or is about to show.
   private(set) var file: URL?
+  /// Which one it is, as its disk said before it was read. Nil until then.
+  private(set) var version: FileVersion?
+  /// Looks whether another window shows the file that was asked for, once its disk says which one it is.
+  private var asking: Task<DocumentWindowController?, Never>?
   /// The last file that couldn't be opened here, and why.
   private(set) var failure: (file: URL, why: any Error)?
   /// The work someone asked for, until it is open.
@@ -359,20 +363,40 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   var isFree: Bool { state.phase == .empty }
 
   /// Whether it is this file that the window shows, and not an older version of it or another one that lay in its place.
-  func shows(_ url: URL) -> Bool {
-    guard let file, file.isSameFile(as: url) else { return false }
-    guard let version = model?.file.version else { return true }
-    return version == FileVersion(url)
+  /// It goes by the file itself rather than its name, so that a link or other capitals don't open it twice.
+  ///
+  /// No disk is asked here, because the window would stand still until it answers.
+  ///
+  /// - Parameter version: What the disk said about it just now.
+  func shows(_ url: URL, _ version: FileVersion?) -> Bool {
+    guard file != nil else { return false }
+    guard let model else {
+      return isOpening(url) || version.flatMap { self.version?.isSameFile(as: $0) } == true
+    }
+    guard let known = model.file.version else { return file?.path == url.path }
+    return known == version
   }
 
   /// Whether the window is about to show this work.
   func isOpening(_ document: DocumentID) -> Bool { model == nil && wanted?.document.id == document }
 
+  /// The same for a file, by its name alone.
+  func isOpening(_ url: URL) -> Bool { model == nil && file?.path == url.path }
+
   /// - Parameter asks: Somebody may have worked on it before. False if it is clear that they want to go on.
-  public func open(_ url: URL, asks: Bool = true) {
+  public func open(_ url: URL, asks: Bool = true) { open(url, asks: asks) { _ in nil } }
+
+  /// - Parameter elsewhere: The window that shows this version of the file already. Then this one stays as it was.
+  func open(_ url: URL, asks: Bool, unless elsewhere: @escaping (FileVersion) -> DocumentWindowController?) {
     (wanted, self.asks) = (nil, asks)
-    read(url)
+    read(url, unless: elsewhere)
   }
+
+  /// The window that has shown the file already which was to be opened here. Waits until the disk has said so.
+  func shownElsewhere() async -> DocumentWindowController? { await asking?.value }
+
+  /// There is nothing to show here, because another window does.
+  private struct IsShownElsewhere: Error {}
 
   /// Opens a document with the work that was done on it, also if its file was renamed or moved.
   func open(_ document: Document) {
@@ -381,7 +405,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     state.phase = .opening(document.title)
     opening = Task { [weak self] in
       // Looking for it can wait for a disk that has gone to sleep.
-      let url = await Task.detached(priority: .userInitiated) { document.locate() }.value
+      let url = (try? await DiskThreads.run { document.locate() }) ?? nil
       guard !Task.isCancelled, let self else { return }
       if let url { self.read(url) } else { await self.lookInTheStore(for: document) }
     }
@@ -400,13 +424,27 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     if let url { open(document, at: url) } else { isMissing(document) }
   }
 
-  private func read(_ url: URL, password: String? = nil) {
+  private func read(
+    _ url: URL, password: String? = nil,
+    unless elsewhere: @escaping (FileVersion) -> DocumentWindowController? = { _ in nil }
+  ) {
+    if file != url { version = nil }
     (file, failure, offered) = (url, nil, nil)
+    asking?.cancel()
+    let question = Task { [weak self] () -> DocumentWindowController? in
+      guard let version = await FileVersion.now(of: url), !Task.isCancelled, let self, isOpening(url) else {
+        return nil
+      }
+      self.version = version
+      return elsewhere(version)
+    }
+    asking = question
     state.unsayOpening()
     if password == nil { state.phase = .opening(url.lastPathComponent) }
     let asks = asks && wanted == nil && Settled.asksAboutWork
     openSoon(url) { [engines, wanted] in
-      try await OpenedDocument.open(url, password: password, wanted: wanted, asks: asks, engines: engines)
+      if await question.value != nil { throw IsShownElsewhere() }
+      return try await OpenedDocument.open(url, password: password, wanted: wanted, asks: asks, engines: engines)
     }
   }
 
@@ -422,8 +460,13 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
         try? await Task.sleep(for: .milliseconds(1))
         if Task.isCancelled { await discard(shown) } else { show(shown) }
       } catch {
+        var isThere = true
+        if self?.wanted != nil {
+          // It was found a moment ago, so what was found may have been a name without a file.
+          isThere = (try? await DiskThreads.run { FileManager.default.isReadableFile(atPath: url.path) }) ?? true
+        }
         guard !Task.isCancelled else { return }
-        self?.couldNotOpen(url, error)
+        self?.couldNotOpen(url, error, isGone: !isThere)
       }
     }
   }
@@ -490,14 +533,17 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   func forgotEverything() { if let offered { forgot(Set(offered.works.map(\.work.id))) } }
 
   private func leaveEmpty() {
-    (file, wanted, offered, state.phase) = (nil, nil, nil, .empty)
+    asking?.cancel()
+    (file, version, wanted, offered, state.phase) = (nil, nil, nil, nil, .empty)
     giveUp()
   }
 
   /// Waits until the file was read, for tests.
   public func opened() async { await opening?.value }
 
-  private func couldNotOpen(_ url: URL, _ error: any Error) {
+  /// - Parameter isGone: There is no file, or none that can be read.
+  private func couldNotOpen(_ url: URL, _ error: any Error, isGone: Bool) {
+    if error is IsShownElsewhere { return leaveEmpty() }
     if let open = error as? WorkIsOpen { return isOpenElsewhere(open) }
     switch error as? Problem {
     case .locked: state.phase = .locked(url, isWrong: false, isOpening: false)
@@ -506,10 +552,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
       let document = wanted?.document
       (file, failure) = (nil, (url, error))
       state.phase = .empty
-      // It was found a moment ago, so what was found may have been a name without a file.
-      if let document, !FileManager.default.isReadableFile(atPath: url.path) {
-        return isMissing(document)
-      }
+      if let document, isGone { return isMissing(document) }
       wanted = nil
       giveUp { _ in .notOpened(url, error) }
     }
@@ -613,9 +656,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     model.onChoosePlace = { [weak self] in self?.chooseWhereToSaveSoon() }
     model.onReveal = { [weak self] file in
       if let onReveal = self?.onReveal { return onReveal(file) }
-      NSWorkspace.shared.activateFileViewerSelecting([file])
+      NSWorkspace.shared.showInFinder(file)
     }
-    model.isOpenSomewhere = { [weak self] in self?.isOpenSomewhere($0) ?? false }
+    // Not by way of this window: a copy can still be on its way when that has closed.
+    model.isOpenSomewhere = isOpenSomewhere
     model.saver.onKept = { [weak self] in self?.onKept() }
     file = document.file.url
     (wanted, offered) = (nil, nil)
@@ -702,6 +746,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
   public func windowWillClose(_ notification: Notification) {
     fallSilent()
     opening?.cancel()
+    asking?.cancel()
     let model = model
     model?.rememberPlace()
     // From here on there is nothing to see any more.

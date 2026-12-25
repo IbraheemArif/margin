@@ -12,6 +12,24 @@ import Testing
 @Suite("The window", .serialized)
 struct WindowTests {}
 
+extension Hand {
+  /// Saves the copy from the last look, and waits until it is written or it is said why not.
+  func save(to file: URL, as choice: SaveChoice = SaveChoice()) {
+    model.save(to: file, as: choice)
+    wait(20) { !self.model.isWriting }
+  }
+}
+
+extension DocumentWindowController {
+  /// Whether it shows a file as it is on its disk now. The app never asks a disk like this, on the main thread.
+  func shows(_ url: URL) -> Bool { shows(url, FileVersion(url)) }
+}
+
+extension FinishedPDFs {
+  /// Uses a folder from now on, as if it had been chosen long before.
+  func useNow(_ folder: URL) throws { place = .folder(try Self.make(folder, keep)) }
+}
+
 /// The two ways everything that moves can be, whatever the Mac says that the tests run on. A test of a movement runs in
 /// both of them: with one it moves, and with the other the end is right at once.
 enum Movement: CaseIterable, CustomTestStringConvertible {

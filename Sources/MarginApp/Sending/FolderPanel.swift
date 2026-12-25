@@ -5,12 +5,17 @@ import MarginUI
 @MainActor
 enum FolderPanel {
   /// For the first time: makes a folder with the usual name in Documents, or confirms the one that is there.
-  static func make() -> NSSavePanel {
+  static func make() async -> NSSavePanel {
     let suggestion = FinishedPDFs.suggestion
-    var isFolder: ObjCBool = false
-    // In the sandbox it may not be seen. Then the window for saving opens, and whoever keeps the name there chooses the
-    // folder that is there, see `FinishedPDFs.use`.
-    if FileManager.default.fileExists(atPath: suggestion.path, isDirectory: &isFolder), isFolder.boolValue {
+    let isThere = await finished(within: .milliseconds(500)) {
+      try? await DiskThreads.run {
+        var isFolder: ObjCBool = false
+        return FileManager.default.fileExists(atPath: suggestion.path, isDirectory: &isFolder) && isFolder.boolValue
+      }
+    }
+    // In the sandbox it may not be seen, and in the cloud it can take its time. Then the window for saving opens, and
+    // whoever keeps the name there chooses the folder that is there, see `FinishedPDFs.use`.
+    if isThere == true {
       return choose(from: suggestion, saying: Words.current.finished.confirmMessage)
     }
     let words = Words.current.finished

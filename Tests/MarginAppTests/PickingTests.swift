@@ -54,7 +54,7 @@ extension WindowTests {
     let name = try #require(panel?.nameFieldStringValue)
     let file = desk.files.folder.appending(path: name)
     // As the Mac's own button there does, which is one click more.
-    model.save(to: file)
+    hand.save(to: file)
     hand.controller.onAnswer?(.cancel)
     hand.settle(0.5)
     return file
@@ -70,7 +70,7 @@ extension WindowTests {
       if hasFolder {
         FinishedPDFs.documents = desk.files.folder.appending(path: "Documents")
         try FileManager.default.createDirectory(at: FinishedPDFs.documents, withIntermediateDirectories: true)
-        try Settled.finished.use(FinishedPDFs.documents.appending(path: "margin"))
+        try Settled.finished.useNow(FinishedPDFs.documents.appending(path: "margin"))
       }
       var clicks = 0
       @MainActor func click(_ name: String) {

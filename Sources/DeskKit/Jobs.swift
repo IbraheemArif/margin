@@ -139,6 +139,7 @@ public final class Job {
     }
     let place = files.folder.appending(path: "Finished.pdf")
     hand.model.save(to: place)
+    check("the copy is written", hand.wait(20) { !hand.model.isWriting })
     let copy = PDFDocument(url: place)
     check("a PDF was saved", copy != nil)
     check("nothing is left in the outbox", !hand.model.outbox.hasFiles)

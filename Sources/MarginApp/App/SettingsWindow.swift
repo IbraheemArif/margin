@@ -21,7 +21,7 @@ package final class SettingsWindow: NSObject {
   /// What is chosen in it then. A panel that wasn't shown names the person's own folders.
   package var chosenPlace: URL?
   /// And what is shown in Finder.
-  package var onReveal: (URL) -> Void = { NSWorkspace.shared.activateFileViewerSelecting([$0]) }
+  package var onReveal: (URL) -> Void = { NSWorkspace.shared.showInFinder($0) }
 
   package init(engines: Engines, person: Person, windows: Windows) {
     self.engines = engines
@@ -102,11 +102,13 @@ package final class SettingsWindow: NSObject {
     let panel = FolderPanel.choose(from: FinishedPDFs.documents)
     let use = { [weak self] (answer: NSApplication.ModalResponse) in
       guard answer == .OK, let self, let folder = onPanel == nil ? panel.url : chosenPlace else { return }
-      do {
-        try Settled.finished.use(folder, isUsed: isUsed)
-        (state.folderIsThere, state.notice) = (true, nil)
-      } catch {
-        state.notice = Notice(Words.Saying(Words.current.finished.notMade, error.localizedDescription))
+      Task {
+        do {
+          try await Settled.finished.use(folder, isUsed: isUsed)
+          (state.folderIsThere, state.notice) = (true, nil)
+        } catch {
+          state.notice = Notice(Words.Saying(Words.current.finished.notMade, error.localizedDescription))
+        }
       }
     }
     if let onPanel {

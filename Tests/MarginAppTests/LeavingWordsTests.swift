@@ -89,14 +89,14 @@ extension WindowTests {
       #expect(look.rows.first == LookRow("Pages", "2 of 3") && look.canSend)
       #expect(look.message == "One thing left. You can still save it.")
       let place = desk.files.folder.appending(path: "Part.pdf")
-      desk.model.save(to: place)
+      desk.hand.save(to: place)
       let copy = try #require(PDFDocument(url: place))
       #expect(copy.pageCount == 2 && copy.string?.contains("Rental agreement") == false)
       #expect(desk.model.sentAt == nil && desk.pages.count == 3)
       // Afterwards everything is sent again.
       desk.hand.command("s")
       #expect(try self.lastLook(desk).rows.first == LookRow("Pages", "3"))
-      desk.model.save(to: desk.files.folder.appending(path: "All.pdf"))
+      desk.hand.save(to: desk.files.folder.appending(path: "All.pdf"))
       #expect(desk.model.sentAt == nil && desk.model.sheet == nil, "nor is saving all of it")
     }
   }
@@ -141,7 +141,7 @@ extension WindowTests {
       #expect(hand.wait { model.sheet == nil }, "Escape closes the last look")
       hand.command("s", .shift)
       #expect(hand.wait(40) { model.copyToSend != nil })
-      model.save(to: files.folder.appending(path: "Out.pdf"))
+      hand.save(to: files.folder.appending(path: "Out.pdf"))
       // The printer hears the other name too, without anybody being asked.
       hand.command("p")
       #expect(hand.wait(40) { !hand.printed.isEmpty || model.copyToSend != nil })

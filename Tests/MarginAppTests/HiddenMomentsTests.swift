@@ -63,6 +63,7 @@ extension HiddenTests {
     try await desk.until("the last look") { desk.model.copyToSend != nil }
     let file = desk.folder.appending(path: "Out.pdf")
     desk.model.save(to: file)
+    try await desk.until("the file") { !desk.model.isWriting }
     #expect(FileManager.default.fileExists(atPath: file.path))
     await desk.close()
     // The question about a split has its button as well.
