@@ -852,7 +852,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// - Parameter glides: Typing is followed at once. What moves by itself is seen moving.
   func keepInView(_ caret: CGRect, glides: Bool = false) {
     let target = caret.insetBy(dx: -2, dy: -2)
-    guard !isZooming, !isSeen(target) else { return }
+    guard !isZooming, layoutFlight == nil, !isSeen(target) else { return }
     let isNear = restingView.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
     go(to: place(toSee: target, isGentle: !isNear), isGentle: glides)
   }

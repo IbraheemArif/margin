@@ -45,6 +45,11 @@ extension DeskController {
     guard time - way.flight.start < way.flight.duration else { return finishLayoutFlight() }
     let behind = way.flight.behind(at: time)
     let larger = 1 + behind.scale
+    // Between two blanks the pages lie as they do, and the paper is only scrolled.
+    if way.next == layout, abs(behind.scale) < 0.000_001 {
+      scroll(to: CGPoint(x: way.end.x - behind.shift.dx, y: way.end.y - behind.shift.dy))
+      return typing.place()
+    }
     let seen = CGPoint(
       x: larger * way.onDesk.x + behind.shift.dx - way.end.x, y: larger * way.onDesk.y + behind.shift.dy - way.end.y)
     lay(
