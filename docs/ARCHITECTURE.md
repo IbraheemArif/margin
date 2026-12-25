@@ -86,7 +86,7 @@ flowchart TD
 | Which tools there are, and their letters | `Sources/MarginUI/Toolbar/ToolbarTool.swift`, `HandTool.swift` beside it, and `Sources/MarginApp/Document/ToolInHand.swift` |
 | What a mark is and how it looks on the page | `Mark.swift`, `MarkShape.swift` and `MarkDrawing.swift` in `Sources/MarginCore` |
 | A command of the menus or its key | `Sources/MarginApp/App/MainMenu.swift`, and `Sources/MarginApp/Window/MenuCommands.swift` for what it does and when it can |
-| The notes in the margin | `Sources/MarginApp/Document/Notes.swift` for what they say, `Sources/MarginUI/Margin` for how they look |
+| The notes in the margin | `Notes.swift`, `HeldNotes.swift` and `HeadOfMargin.swift` in `Sources/MarginApp/Document` for what they say, `Sources/MarginUI/Margin` for how they look |
 | Which blanks are found on a form | `Sources/FormReading/BlankFinder.swift`, and `Sources/MarginApp/Engines/FormFinder.swift` for which of them are shown |
 | What is proposed for a blank | `Sources/MarginApp/Document/Filling.swift` |
 | What *Find private* finds | `Sources/MarginApp/FindPrivate/PrivateFinder.swift`, and what is beside it |

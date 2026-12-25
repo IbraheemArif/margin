@@ -117,66 +117,6 @@ extension DocumentModel {
     }
   }
 
-  func heldFacts(on page: Page) -> [NoteFact] {
-    (wordsAside?.covered(on: page) ?? page.covered).map { mark, blackout, words in
-      NoteFact(
-        target: .held(mark), title: name(of: blackout, over: words, on: page) ?? "Part of the page",
-        detail: Self.shown(words), beside: .area(blackout.area, page: page.id))
-    }
-  }
-
-  /// What some words under a black area are. It is worked out once for each, because that takes a
-  /// third of a millisecond, and the margin is asked again with every change.
-  func heldName(of text: String) -> String {
-    if let name = heldNames[text] { return name }
-    let name = engines.pages.name(for: text)
-    heldNames[text] = name
-    return name
-  }
-
-  /// Whether these pages were all read, and there are blanks on them. Otherwise nothing can be said
-  /// about what is left to fill in. Nobody looks for them on pages that are left out.
-  func knowsBlanks(on pages: Set<Page.ID>) -> Bool {
-    pages.contains { known[$0]?.asks == true } && pages.allSatisfy { known[$0]?.isRead == true }
-  }
-  /// The same for all pages.
-  private var knowsAllBlanks: Bool { known.totals.asking > 0 && known.totals.read == known.totals.pages }
-
-  /// The line of serif over the margin, and the soft one under it.
-  public var head: MarginHead {
-    if let headOfChoosing { return headOfChoosing }
-    let words = Words.current.margin
-    let count = waitingCount
-    // The message about what was found is soon gone, and nobody may take that for all there is.
-    let notLooked = hasFoundDetails ? Words.current.hiding.notLooked(pagesNotLookedThrough) : nil
-    let held =
-      hasFoundDetails
-      ? notLooked ?? words.heldAndFound(heldDetailCount, heldPageCount) : words.held(heldDetailCount, heldPageCount)
-    // Only a form that is filled in is ready. Of a letter nobody knows that, nor of what wasn't read.
-    guard count > 0 || knowsAllBlanks else {
-      let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
-      if hasFoundDetails {
-        let words = Words.current.hiding
-        // Once anything was put back, or something else is black too, nobody knows any more how many details that is.
-        let isSo = blackedOut.map { $0.areas == heldDetailCount && $0.found == known.totals.found } == true
-        return MarginHead(
-          title: words.again,
-          detail: notLooked ?? blackedOut.flatMap { isSo ? words.doneMeans($0.details, $0.places) : nil }
-            ?? words.areBlack(heldDetailCount))
-      }
-      return MarginHead(
-        title: words.position(page + 1, packet.pages.count), detail: aboutNoBlanks ?? held ?? chapterInView ?? "")
-    }
-    let offers = headOffers
-    let note = goingThrough == nil ? noteOnSigners(words) : nil
-    return MarginHead(
-      title: words.leftToFill(count),
-      // What was found has to be read again, whatever else there is to do. Otherwise the reason fits what stands under it.
-      detail: (hasFoundDetails ? held : nil) ?? whyNext(offers.first?.id, count) ?? held
-        ?? (count == 0 ? note ?? words.ready : count > 1 ? words.nextHint : words.oneHint), offers: offers,
-      note: offers.contains { $0.id == .sign } ? note : nil)
-  }
-
   // MARK: What the notes do
 
   /// Goes to what a note is about.
@@ -207,22 +147,5 @@ extension DocumentModel {
     guard case .held(let id) = pointedNote, let page = packet.page(with: id), let mark = page[id]
     else { return nil }
     return (page, mark)
-  }
-
-  /// What a page that is held back is called. It has no number now, and the one it had is under another page.
-  func title(ofHeld page: Page.ID) -> String {
-    pageTitles[page].flatMap { $0.isEmpty ? nil : $0 } ?? Words.current.margin.heldPage
-  }
-
-  /// Reads what stands first on a page that is held back, so that one can say which one it is.
-  func readTitles() {
-    for page in packet.heldPages where pageTitles[page.id] == nil {
-      pageTitles[page.id] = ""
-      Task { [engines, weak self] in
-        let words = (try? await engines.pages.bareWords(on: page)) ?? []
-        let line = words.filter { $0.line == words.first?.line }.map(\.text)
-        self?.pageTitles[page.id] = line.joined(separator: " ")
-      }
-    }
   }
 }
