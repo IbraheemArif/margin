@@ -362,36 +362,36 @@ public struct CopyMismatch: LocalizedError, Equatable {
     case .unreadable, .pageCount, .heldText, .links, .attachments, .scripts, .bookmarks,
       .annotations, .details, .otherVersion, .leftovers:
       "That is a mistake of the app. Report a Security Problem in the Help menu says how to tell the maker in private. "
-        + "Don't send the document or a picture of it."
+        + "Don’t send the document or a picture of it."
     }
   }
 
   private func words(_ finding: Finding) -> String {
     switch finding {
-    case .unreadable: "The copy can't be opened again."
+    case .unreadable: "The copy can’t be opened again."
     case .pageCount(let count, let expected):
       "The copy has \(count) page\(count == 1 ? "" : "s") and should have \(expected)."
     case .wrongSize(let page): "The copy of page \(page) has the wrong size."
-    case .wrongPage(let page): "The copy of page \(page) doesn't look like the page."
+    case .wrongPage(let page): "The copy of page \(page) doesn’t look like the page."
     case .notPictures(let page):
       "The copy of page \(page) should be a single picture, and there is more on it."
     case .heldText(let text, let page): Self.words(held[text], isNumber: text.contains(where: \.isNumber), on: page)
-    case .notBlack(let page): "Something you blacked out on page \(page) isn't solid black."
+    case .notBlack(let page): "Something you blacked out on page \(page) isn’t solid black."
     case .onlyCovered(let page):
       "Something you blacked out on page \(page) is only covered, and still there underneath."
     case .textAtBlack(let page): "There is text under a black area on page \(page)."
-    case .unexpectedText(let page): "The copy of page \(page) has text that can't be seen on it."
-    case .signatureMissing(let page): "The signature on page \(page) can't be seen in the copy."
-    case .answerMissing(let page): "An answer on page \(page) can't be seen in the copy."
+    case .unexpectedText(let page): "The copy of page \(page) has text that can’t be seen on it."
+    case .signatureMissing(let page): "The signature on page \(page) can’t be seen in the copy."
+    case .answerMissing(let page): "An answer on page \(page) can’t be seen in the copy."
     case .links(let count): "The copy has \(count) link\(count == 1 ? "" : "s") in it."
     case .attachments(let count):
       "The copy has \(count) attached file\(count == 1 ? "" : "s") in it."
     case .scripts(let count): "The copy has \(count) script\(count == 1 ? "" : "s") in it."
     case .bookmarks: "The copy still has bookmarks."
     case .annotations: "The copy still has comments or fields."
-    case .details: "The copy has details about the document that shouldn't be there."
+    case .details: "The copy has details about the document that shouldn’t be there."
     case .otherVersion: "The copy holds more than one version of the document."
-    case .leftovers: "The copy holds something that isn't on any page."
+    case .leftovers: "The copy holds something that isn’t on any page."
     }
   }
 

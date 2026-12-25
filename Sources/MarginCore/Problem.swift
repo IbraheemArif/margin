@@ -32,25 +32,25 @@ public enum Problem: LocalizedError, Equatable {
   public var errorDescription: String? {
     switch self {
     case .unreadable:
-      "This file can't be read as a PDF or a picture. It may be damaged, empty or something else."
+      "It’s damaged, or it isn’t a PDF or a picture. If somebody sent it to you, ask them to send it again."
     case .fileTooLarge:
       "This file is too large. The limit is \(Limits.fileBytes / 1_000_000) MB."
     case .locked:
       "This PDF is locked. Type its password to open it."
     case .wrongPassword:
-      "That password doesn't open this PDF. Check it and try again."
+      "That password doesn’t open this PDF. Check it and try again."
     case .restricted:
-      "Whoever made this PDF doesn't allow it to be changed or copied, so it can't be edited here."
+      "Whoever made this PDF doesn’t allow changes. Ask them for a copy that can be filled in."
     case .tooManyPages:
       "That is too many pages. The limit is \(Limits.pages.formatted()) pages altogether."
     case .unusablePage(let number):
-      "Page \(number) is damaged or has a size that can't be used, so the file wasn't opened."
+      "Page \(number) is damaged or has a size that can’t be used, so the file wasn’t opened."
     case .unreadablePicture:
-      "This picture can't be read. It may be damaged, empty or something else."
+      "This picture can’t be read. It may be damaged, empty or something else."
     case .pictureTooLarge:
       "This picture is too large. The limit is \(Limits.pictureFilePixels / 1_000_000) megapixels."
     case .unusableMark:
-      "That mark couldn't be placed on the page. Please draw it again."
+      "That mark couldn’t be placed on the page. Please draw it again."
     case .tooManyMarks:
       "There are too many marks on this page. The limit is \(Limits.marksPerPage)."
     case .marksWouldShift:
@@ -64,23 +64,23 @@ public enum Problem: LocalizedError, Equatable {
     case .tooLargeToBlackOut(let number):
       "Page \(number) is too large for a copy with something blacked out. Leave it out, and the others can go."
     case .pageFailed(let number):
-      "Page \(number) couldn't be drawn."
+      "Page \(number) couldn’t be drawn."
     case .copyFailed:
-      "macOS couldn't finish the PDF."
+      "Something went wrong while the copy was made. Your work is safe. Try again."
     case .wouldReplaceSource:
-      "That is one of the files you opened. Choose another name so the original stays as it is."
+      "This copy would replace the PDF you opened. Choose another name."
     case .savedByNewerVersion:
       "Your work on this document was saved by a newer version of the app. Update to open it."
     case .savedWorkDamaged:
-      "Your work on this document can't be read. The original file is as it was."
+      "Your work on this document can’t be read. The original file is as it was."
     case .savedWorkTooLarge:
       "There is too much work on this document to keep. Send a copy, or undo something."
     case .missingSource(let name):
-      "“\(name)” is needed to bring your work back, and it isn't there or has changed."
+      "“\((name as NSString).deletingPathExtension)” is needed to bring your work back, and it isn’t there or has changed."
     case .missingPicture:
-      "A picture you added is needed to bring your work back, and it isn't there or has changed."
+      "A picture you added is needed to bring your work back, and it isn’t there or has changed."
     case .workDoesNotFit:
-      "None of the pages you meant to send are in this PDF any more, so your marks can't be brought."
+      "None of the pages you meant to send are in this PDF any more, so your marks can’t be brought."
     }
   }
 }

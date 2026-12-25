@@ -87,6 +87,7 @@ struct WordsWeUseTests {
         #expect(sentence.range(of: words, options: [.regularExpression, .caseInsensitive]) == nil, "\(sentence)")
       }
       #expect(!sentence.contains("Ellis"), "\(sentence)")
+      #expect(!sentence.contains("'"), "\(sentence)")
     }
   }
 }

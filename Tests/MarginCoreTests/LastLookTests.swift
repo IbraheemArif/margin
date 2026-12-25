@@ -612,7 +612,7 @@ struct LastLookTests {
         "Something you blacked out on another page can still be read on page 4."))
     #expect(
       CopyMismatch([.notBlack(page: 1)]).localizedDescription
-        == "Something you blacked out on page 1 isn't solid black. Leave that page out, and the others can go."
+        == "Something you blacked out on page 1 isn’t solid black. Leave that page out, and the others can go."
     )
   }
 
@@ -626,7 +626,7 @@ struct LastLookTests {
     }
     // A mistake of the app is reported where not everybody reads it.
     let mistake = CopyMismatch([.heldText("Nora Ellis", page: nil)]).localizedDescription
-    #expect(mistake.contains("in private") && mistake.hasSuffix("Don't send the document or a picture of it."))
+    #expect(mistake.contains("in private") && mistake.hasSuffix("Don’t send the document or a picture of it."))
   }
 
   @Test func callsThePagesByTheirNumbersInTheDocument() {

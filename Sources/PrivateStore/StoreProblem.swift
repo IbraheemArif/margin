@@ -117,29 +117,29 @@ extension StoreProblem: LocalizedError {
   public var errorDescription: String? {
     switch self {
     case .keyMissing:
-      "The key to your saved work, details and signatures isn't in this Mac's Keychain any more, so they can't be opened. Your PDFs are not affected."
+      "The key to your saved work, details and signatures isn’t in this Mac’s Keychain any more, so they can’t be opened. Your PDFs are not affected."
     case .keyDoesNotFit:
-      "The key in this Mac's Keychain isn't the one your saved work, details and signatures were locked with, so they can't be opened. Your PDFs are not affected."
+      "The key in this Mac’s Keychain isn’t the one your saved work, details and signatures were locked with, so they can’t be opened. Your PDFs are not affected."
     case .keyRefused:
-      "This Mac's Keychain didn't hand over the key to your saved work, details and signatures. Nothing was changed. You can try again."
+      "This Mac’s Keychain didn’t hand over the key to your saved work, details and signatures. Nothing was changed. You can try again."
     case .keychainFailed(let code):
-      "This Mac's Keychain isn't working right now, so your saved work, details and signatures can't be opened. Nothing was changed. (\(code))"
+      "This Mac’s Keychain isn’t working right now, so your saved work, details and signatures can’t be opened. Nothing was changed. (\(code))"
     case .readOnly:
-      "Your work can't be saved, because the folder it is kept in can't be written to."
+      "Your work can’t be saved, because the folder it is kept in can’t be written to."
     case .diskFull:
-      "Your work can't be saved, because the disk is full."
+      "Your work can’t be saved, because the disk is full."
     case .busy:
       "Another window is taking too long to save. Please try again."
     case .diskFailed(let code):
-      "Your saved work couldn't be read or written. (\(code))"
+      "Your saved work couldn’t be read or written. (\(code))"
     case .unreadable(let report):
       report.description
     case .madeByNewerVersion:
       "This was saved by a newer version of the app. Nothing was changed. Please update the app to open it."
     case .notUnderstood:
-      "Your saved work opened, but this version of the app doesn't understand it. Nothing was changed."
+      "Your saved work opened, but this version of the app doesn’t understand it. Nothing was changed."
     case .cannotBeEncoded:
-      "This can't be saved, because part of it has no value that can be stored."
+      "This can’t be saved, because part of it has no value that can be stored."
     case .tooLarge:
       "This is too large to be kept."
     case .openElsewhere:
@@ -149,15 +149,15 @@ extension StoreProblem: LocalizedError {
     case .noSuchDocument:
       "There is no saved work for this document."
     case .noSuchAttachment:
-      "A file that was added to this document isn't there any more."
+      "A file that was added to this document isn’t there any more."
     case .forgotten:
-      "This document was forgotten while it was open, so changes to it aren't kept."
+      "This document was forgotten while it was open, so changes to it aren’t kept."
     case .partlyForgotten(let why, let goesOn):
       "Not everything could be deleted. \(goesOn ? "It goes on when the app is next opened. " : "")\(why.localizedDescription)"
     case .storeReplaced:
       "Your saved work was removed or replaced while the app was using it."
     case .closed:
-      "This document was closed, so changes to it aren't kept."
+      "This document was closed, so changes to it aren’t kept."
     }
   }
 }
@@ -166,8 +166,8 @@ extension Report: CustomStringConvertible {
   public var description: String {
     let thing =
       switch what {
-      case .details: "Your saved details"
-      case .signatures: "Your saved signatures"
+      case .details: "The details you kept"
+      case .signatures: "The signatures you kept"
       case .document: "The saved work for one document"
       case .attachment: "A file that was added to a document"
       case .index: "The list of what is saved"
@@ -179,13 +179,13 @@ extension Report: CustomStringConvertible {
     let happened =
       switch why {
       case .missing where what == .key: "was deleted by something else and has been put back."
-      case .unexpected where what == .request: "didn't come from this app, so nothing was deleted."
-      case .damaged: "\(verb) damaged and couldn't be opened."
+      case .unexpected where what == .request: "didn’t come from this app, so nothing was deleted."
+      case .damaged: "\(verb) damaged and couldn’t be opened."
       case .older: "\(verb) replaced by an older version."
       case .unexpected: "turned up again after \(verb == "were" ? "they were" : "it was") removed."
       case .missing: "\(verb) deleted by something else."
-      case .anotherKey: "\(verb) locked with another key and couldn't be opened."
-      case .unreachable: "couldn't be read from the disk. Nothing was changed."
+      case .anotherKey: "\(verb) locked with another key and couldn’t be opened."
+      case .unreachable: "couldn’t be read from the disk. Nothing was changed."
       case .newerVersion: "\(verb) saved by a newer version of the app. Nothing was changed."
       case .asked: "\(verb) deleted, because forgetting it had begun before the app was stopped."
       }
