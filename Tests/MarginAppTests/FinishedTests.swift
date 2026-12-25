@@ -441,3 +441,34 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test("That the last folder is gone says nothing about the one that was chosen while its disk was asked")
+  func folderChosenMeanwhile() async throws {
+    try await Desk.work(.statement) { desk in
+      let hand = desk.hand
+      let settings = SettingsWindow(
+        engines: desk.engines, person: Person(desk.engines.keeper),
+        windows: Windows(engines: desk.engines, person: Person(desk.engines.keeper)))
+      let (old, new) = (desk.files.folder.appending(path: "Old"), desk.files.folder.appending(path: "New"))
+      try Settled.finished.useNow(old)
+      try FileManager.default.removeItem(at: old)
+      let disk = SilentPlace(old)
+      defer { disk.answer() }
+      Task { await settings.update() }
+      #expect(hand.wait { disk.count == 1 })
+      settings.onPanel = { _ in }
+      settings.chosenPlace = new
+      settings.finishedActions.change()
+      settings.onAnswer?(.OK)
+      #expect(hand.wait { Settled.finished.known?.name == "New" } && settings.state.folderIsThere)
+      disk.answer()
+      hand.settle(0.5)
+      #expect(settings.state.folderIsThere, "it was made just now")
+      // If it is the one that was chosen, it is said.
+      try FileManager.default.removeItem(at: new)
+      Task { await settings.update() }
+      #expect(hand.wait { !settings.state.folderIsThere })
+    }
+  }
+}

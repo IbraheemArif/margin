@@ -77,7 +77,7 @@ package final class SettingsWindow: NSObject {
 
   // MARK: Finished PDFs
 
-  private var finishedActions: FinishedActions {
+  var finishedActions: FinishedActions {
     var actions = FinishedActions()
     actions.show = { [weak self] in
       Task {
@@ -92,7 +92,10 @@ package final class SettingsWindow: NSObject {
 
   @discardableResult
   private func lookForFolder() async -> URL? {
+    let asked = Settled.finished.known
     let folder = await Settled.finished.look()
+    // Meanwhile another one was chosen, and that this one is gone says nothing about it.
+    if folder == nil, Settled.finished.known != asked { return nil }
     state.folderIsThere = folder != nil
     return folder
   }

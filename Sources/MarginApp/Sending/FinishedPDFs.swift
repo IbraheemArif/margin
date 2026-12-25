@@ -139,7 +139,10 @@ package final class FinishedPDFs {
     guard let folder = known else { return nil }
     if let looking, looking.folder == folder { return await looking.answer.value }
     let answer = Task { () -> URL? in
-      let found = try? await DiskThreads.run { try folder.use { $0 } }
+      let found = try? await DiskThreads.run {
+        SilentDisk.isAsked(folder.lastPlace)
+        return try folder.use { $0 }
+      }
       if looking?.folder == folder { looking = nil }
       guard let found else { return nil }
       wasSeen(folder, as: found.folder)

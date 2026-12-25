@@ -11,6 +11,8 @@ public struct KeptFolder: Codable, Equatable, Sendable {
 
   /// What it was called when it was last seen.
   public var name: String { place.name }
+  /// Where it was then.
+  package var lastPlace: URL { URL(filePath: place.path) }
   /// The folder it was in then.
   public var parent: String { URL(filePath: place.path).deletingLastPathComponent().lastPathComponent }
 
