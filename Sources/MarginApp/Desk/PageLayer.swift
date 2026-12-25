@@ -15,6 +15,8 @@ final class PageLayer {
   let paper = StillLayer()
   private let content = StillLayer()
   private let rough = StillLayer()
+  /// The whole page as it was seen from far away, under the pictures from close by.
+  private let far = StillLayer()
   private let sharp = StillLayer()
   /// Larger pictures of the places that somebody goes close to.
   private let close = StillLayer()
@@ -40,6 +42,9 @@ final class PageLayer {
   private var closeGrid: TileGrid?
   private var closeTiles: [TileGrid.Cell: CALayer] = [:]
   private var closeWaiting: [TileGrid.Cell: Operation] = [:]
+  /// The size of the picture from far away, once it was asked for.
+  private var farGrid: TileGrid?
+  private var farWaiting: Operation?
 
   init(_ page: Page, painter: PagePainter) {
     id = page.id
@@ -48,8 +53,9 @@ final class PageLayer {
     paper.backgroundColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
     paper.masksToBounds = true
     content.anchorPoint = .zero
-    for layer in [rough, sharp, close, blanks, marks, live] { content.addSublayer(layer) }
+    for layer in [rough, far, sharp, close, blanks, marks, live] { content.addSublayer(layer) }
     rough.contentsGravity = .resize
+    far.contentsGravity = .resize
     paper.addSublayer(content)
   }
 
@@ -60,6 +66,7 @@ final class PageLayer {
     for operation in waiting.values { operation.cancel() }
     waiting = [:]
     endCloseUp()
+    dropFar()
     paper.removeFromSuperlayer()
   }
 
@@ -91,10 +98,12 @@ final class PageLayer {
       dropTiles()
       older.forEach { $0.removeFromSuperlayer() }
       older = []
+      dropFar()
     }
     page = new
     if rough.contents == nil || picture != nil { rough.contents = picture }
     rough.frame = CGRect(origin: .zero, size: page.size)
+    far.frame = rough.frame
   }
 
   var hasRough: Bool { rough.contents != nil }
@@ -104,8 +113,11 @@ final class PageLayer {
   /// - Parameters:
   ///   - visible: In points of the page from its top left.
   ///   - ahead: The same, with what comes next. Beyond it pictures are dropped.
+  ///   - kept: What is still seen on the way to somewhere else. Pictures there stay, and none are asked for.
+  ///   - next: Where somebody will be next, far from what is seen now. It is drawn before they are there.
   func sharpen(
-    for sheet: DeskLayout.Sheet, pixels: CGFloat, visible: CGRect, ahead: CGRect, isUrgent: Bool
+    for sheet: DeskLayout.Sheet, pixels: CGFloat, visible: CGRect, ahead: CGRect, kept: CGRect = .zero,
+    next: CGRect = .zero, isUrgent: Bool
   ) {
     let wanted = TileGrid(
       width: Int((sheet.frame.width * pixels).rounded()),
@@ -130,9 +142,10 @@ final class PageLayer {
         x: rect.minX * scale.width, y: rect.minY * scale.height, width: rect.width * scale.width,
         height: rect.height * scale.height)
     }
-    let near = Set(grid.cells(in: onGrid(ahead)))
+    let near = Set(grid.cells(in: onGrid(ahead))).union(grid.cells(in: onGrid(next)))
     let seen = Set(grid.cells(in: onGrid(visible)))
-    for (cell, layer) in tiles where !near.contains(cell) {
+    let staying = Set(grid.cells(in: onGrid(kept)))
+    for (cell, layer) in tiles where !near.contains(cell) && !staying.contains(cell) {
       layer.removeFromSuperlayer()
       tiles[cell] = nil
     }
@@ -141,6 +154,11 @@ final class PageLayer {
       waiting[cell] = nil
     }
     for cell in near where tiles[cell] == nil {
+      // The page as it was seen before somebody came close is still there, and is this very picture.
+      if grid == farGrid, farWaiting == nil, let picture = far.contents {
+        show(picture, for: cell, of: grid, scale: scale)
+        continue
+      }
       if let operation = waiting[cell] {
         if isUrgent, seen.contains(cell) { operation.queuePriority = .veryHigh }
         continue
@@ -163,18 +181,59 @@ final class PageLayer {
   ) {
     guard grid == self.grid else { return }
     waiting[cell] = nil
+    show(tile.surface, for: cell, of: grid, scale: scale)
+  }
+
+  private func show(_ picture: Any, for cell: TileGrid.Cell, of grid: TileGrid, scale: CGSize) {
     Glide.still {
       let layer = StillLayer()
       let area = grid.area(of: cell)
       layer.frame = CGRect(
         x: area.minX / scale.width, y: area.minY / scale.height, width: area.width / scale.width,
         height: area.height / scale.height)
-      layer.contents = tile.surface
+      layer.contents = picture
       sharp.addSublayer(layer)
       tiles[cell] = layer
       dropOlder(ifCovered: seen)
     }
   }
+
+  // MARK: From far away
+
+  /// Keeps a picture of the whole page as it is seen from far away, while somebody is close to a part of it. On the way
+  /// there and back all of the page is seen for a moment, and it is never the small picture then.
+  ///
+  /// - Parameter size: Of the page in pixels, as it is seen from far away.
+  func keepFar(_ size: CGSize) {
+    // More than one picture can hold is seen less sharp for that moment.
+    let most = sqrt(CGFloat(TileGrid.wholePage) / max(size.width * size.height, 1))
+    let fits = min(most * 0.99, 8190 / max(size.width, size.height, 1), 1)
+    let wanted = TileGrid(width: Int((size.width * fits).rounded()), height: Int((size.height * fits).rounded()))
+    guard wanted != farGrid else { return }
+    dropFar()
+    farGrid = wanted
+    // What is shown is that picture already.
+    if grid == wanted, waiting.isEmpty, tiles.count == 1, let picture = tiles.values.first?.contents {
+      return Glide.still { far.contents = picture }
+    }
+    let job = PagePainter.Job(
+      page: page, pixels: wanted.pixels, area: wanted.area(of: TileGrid.Cell(column: 0, row: 0)), isUrgent: false)
+    farWaiting = painter.paint(job) { [weak self] tile in
+      guard let self, farGrid == wanted else { return }
+      farWaiting = nil
+      Glide.still { self.far.contents = tile.surface }
+    }
+  }
+
+  func dropFar() {
+    guard farGrid != nil else { return }
+    farWaiting?.cancel()
+    (farGrid, farWaiting) = (nil, nil)
+    Glide.still { far.contents = nil }
+  }
+
+  /// Whether the picture from far away is there.
+  var hasFar: Bool { far.contents != nil }
 
   /// The page as it is shown, with its marks, if it is drawn as a whole.
   func picture() -> CGImage? {
