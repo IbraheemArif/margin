@@ -31,7 +31,8 @@ extension DocumentModel {
     let isUnclear = lean == nil && !texts.words(on: page).isEmpty && engines.pages.isScan(page)
     leansSeen.look(at: page, isUnclear: isUnclear)
     let isLeaning = Self.isCrooked(lean) && !leansSeen.isLeft(page)
-    let look = isLeaning ? page.look : nil
+    // What was known of a page before it was laid straight is true again once somebody takes that back.
+    let look = isLeaning ? page.look : page.hasOriginal ? crooked[id] : nil
     guard crooked[id] != look else { return }
     crooked[id] = look
     desk?.handChanged()

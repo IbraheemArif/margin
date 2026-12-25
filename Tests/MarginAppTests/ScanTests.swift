@@ -246,7 +246,9 @@ extension WindowTests {
       #expect(model.packet.pages.allSatisfy { !$0.hasOriginal })
       model.straighten(pages.map(\.id))
       #expect(hand.wait(20) { model.packet.pages.map(\.hasOriginal) == [true, false, true] })
-      hand.settle(0.5)
+      // Also once the straight pages were read, and wherever somebody looks when they take it back.
+      for page in model.packet.pages { model.texts.read(page) }
+      #expect(hand.wait(60) { model.packet.pages.allSatisfy(model.texts.isRead) })
       hand.command("z")
       #expect(model.packet.pages.allSatisfy { !$0.hasOriginal }, "one step for all of them")
       #expect(hand.wait(20) { model.crookedFacts.count == 2 })
