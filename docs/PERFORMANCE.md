@@ -34,6 +34,41 @@ These numbers end where the compositor begins. How it feels in front of a real s
 
 What documents of thousands of pages, very large pages and broken files cost comes next.
 
+## Coming close
+
+While somebody goes through the blanks, the page comes close to each of them, and letters go on being typed on the way. Measured with `swift run -c release desk-check measure camera` on a Mac mini with an M4 and macOS 26.6, in a window of 1440 by 1002, while a letter is typed every 60 ms. The form has 12 pages and 300 blanks, 25 on each page, and stands by itself or in the middle of a document of 1,000 pages. Two other builds ran on that Mac meanwhile, so the times are no better than this. A frame is the work of the main thread between two pictures of the screen. At 60 frames a second there are 16.7 ms for it, and one that takes longer is late.
+
+| What | The form alone | Inside 1,000 pages |
+| --- | --- | --- |
+| Frames that were late on the way in | none of 22 | none of 41 |
+| On 24 ways between two blanks | 3 of 491, at most one on a way | 3 of 532, at most one on a way |
+| On the way back | none of 27 | none of 28 |
+| A frame on the way, middle and 95% | 4.9 ms, 13.2 ms | 5.2 ms, 12.9 ms |
+| A frame of scrolling the same form by hand | 7.6 ms, 16.7 ms | 4.6 ms, 15.3 ms |
+| From the press on Return to the caret in the next blank, middle and longest | 39 ms, 54 ms | 39 ms, 53 ms |
+| The same with Tab, which never comes close | 52 ms, 55 ms | 28 ms, 54 ms |
+| Sharp after the paper has come to rest | at once | at once |
+| Memory far away, close, and after 25 stops | 132 MB, 90 MB, 106 MB | 242 MB, 205 MB, 214 MB |
+
+Each column is one run of four. The way back had no late frame in any of them, and the way in none in six of eight. On the ways between two blanks it depended on the other builds: with them at their busiest, 66 and 76 frames of about 450 were late, up to 14 on one way, and a letter took 25 ms in the middle then.
+
+The paper itself is moved by the Mac's window server, which doesn't wait for the app. What the main thread does for a frame on the way is what it does for a frame of scrolling: it puts the notes of the margin beside the paper. A frame that is late delays those notes, and not the paper.
+
+The frames in which a letter arrived are counted apart, because the letter is what they cost: 18 ms in the middle and 36 ms at most on the way, against 20 to 25 ms for a letter with the paper at rest on the same form. With 300 blanks a letter takes far longer than the 2.3 ms above, which were measured on a form with ten. That is so without coming close as well, and so is the time from Tab to the caret. Both are the next things to make quicker here.
+
+Two ways were tried before one was built, on the same form and with the same typing. In the other one the desk was laid out again for every picture, as a pinch does it, with nothing but the movement done on the way: no pictures asked for, no notes made again, no marks or pale value drawn again.
+
+| What | Laid out once, layers moved | Laid out for every picture |
+| --- | --- | --- |
+| Late frames on the way in, alone and inside 1,000 pages | none of 21, none of 40 | 1 of 24, 6 of 26 |
+| On 24 ways between two blanks | 4 of 489, 3 of 532 | 17 of 500, 83 of 454 |
+| On the way back | none of 28, none of 27 | 3 of 38, 4 of 53 |
+| What a late frame holds up | the notes in the margin | the paper |
+| From the press to the caret, middle | 41 ms, 38 ms | 37 ms, 57 ms |
+| Sharp after the paper has come to rest, at most | at once | 11 ms |
+
+The first one was built. The second isn't in the code any more.
+
 ## Large and strange documents
 
 What the app does with documents far longer, larger or stranger than usual, and what that costs. The documents are made up on the spot by `Tests/MarginAppTests/StrangeFiles.swift`, with Core Graphics and PDFKit, and nobody in them exists. The tests that measure them run only when asked, because they take up to an hour and a few gigabytes:
