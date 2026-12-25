@@ -1,10 +1,10 @@
 import AppKit
 import DeskKit
 import MarginCore
-import MarginUI
 import Testing
 
 @testable import MarginApp
+@testable import MarginUI
 
 @Suite("When the margin is there")
 struct MarginRuleTests {
@@ -303,6 +303,30 @@ extension WindowTests {
       #expect(hand.wait(20) { hand.model.hiding?.choice != nil })
       hand.settle(0.5)
       try work(hand)
+    }
+  }
+
+  @Test("The list can be pushed with two fingers like the pages, also by a hand that only stands in for one")
+  func pushingTheList() async throws {
+    try await withStatement { hand in
+      hand.window.setContentSize(CGSize(width: 1_200, height: 480))
+      hand.settle(0.6)
+      @MainActor func list(in view: NSView) -> NSScrollView? {
+        if let list = view as? PrivateLinesScroll { return list }
+        for part in view.subviews { if let found = list(in: part) { return found } }
+        return nil
+      }
+      let scroll = try #require(hand.window.contentView.flatMap(list))
+      let frame = scroll.convert(scroll.bounds, to: nil)
+      let middle = CGPoint(x: frame.midX, y: hand.window.frame.height - frame.midY)
+      #expect((scroll.documentView?.frame.height ?? 0) > frame.height + 20, "there is more than is seen")
+      let before = (scroll.contentView.bounds.minY, hand.desk.origin)
+      hand.swipe([10, 20, 20], runningOn: [10, 5], at: middle)
+      hand.settle(0.3)
+      #expect(scroll.contentView.bounds.minY > before.0 + 10 && hand.desk.origin == before.1)
+      hand.swipe([-60, -60], at: middle)
+      hand.settle(0.3)
+      #expect(scroll.contentView.bounds.minY <= before.0 + 1)
     }
   }
 

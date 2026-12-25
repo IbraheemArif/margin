@@ -98,7 +98,7 @@ extension WindowTests {
       #expect(model.sheet == nil && model.gridIsOpen && model.picking == Picking(said: "Saved: Report, pages 1–3"))
       if hasFolder {
         // Where it went can't be seen there, and only the message says it, with the way to it.
-        #expect(model.message?.title == "Saved in margin." && model.message?.detail == nil)
+        #expect(model.message?.title == "Saved in the folder margin." && model.message?.detail == nil)
         #expect(model.message?.action == Words.current.finished.show)
         // It lies under the question, and covers nothing there.
         hand.settle(0.4)

@@ -12,9 +12,17 @@ extension DocumentModel {
   /// - Parameter chosen: Some of the pages, for a PDF of their own. Nil for all that are sent.
   public func send(aim: MarginUI.LastLook.Aim? = nil, only chosen: [Page.ID]? = nil) {
     finishLargeStep()
+    // Somebody has pressed for more to be covered, and a page is still looked at for that.
+    if offerPressed != nil {
+      Task { [weak self] in
+        await self?.offerIsTaken()
+        if self?.isClosed == false { self?.send(aim: aim, only: chosen) }
+      }
+      return
+    }
     if let aim { (self.aim, sendingOnly) = (aim, chosen) }
-    // Numbers that are only tried never leave.
-    labels = nil
+    // What the pages show is what goes out.
+    takeLabels(asSeen: true)
     // What is being typed is on the page already, and goes on after the last look.
     typingPace.rest()
     sending?.cancel()

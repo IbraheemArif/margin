@@ -62,7 +62,7 @@ extension DocumentModel {
     guard splitting == nil else { return }
     finishLargeStep()
     endTyping()
-    labels = nil
+    takeLabels(asSeen: true)
     splitInQuestion = nil
     say(Words.current.splitting.working, kind: .lasting, id: Self.splitMessage)
     makeFiles(way, to: folder)

@@ -677,6 +677,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     if model.hasInk, !Asking.mayLoseInk(isQuitting: false) { return false }
     // What was asked for is done, also if nobody watches it being written.
     if model.isWalking { model.hurry() } else { model.finishLargeStep() }
+    model.takeLabels()
     guard !model.saver.isSettled || model.isWriting else { return true }
     closing = Task {
       if model.isWriting {

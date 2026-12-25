@@ -23,7 +23,7 @@ extension DocumentModel {
     endTyping()
     endCropping()
     endHiding()
-    labels = nil
+    takeLabels()
     select(pages: [])
     gridIsOpen = true
     picking = Picking()

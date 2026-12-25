@@ -95,7 +95,7 @@ extension Words.Finished {
     confirm: "Use This Folder",
     saveIn: { "Save in \($0)" },
     saveAs: "Save as…",
-    savedIn: { "Saved in \($0)" + ($0.hasSuffix(".") ? "" : ".") },
+    savedIn: { "Saved in the folder \($0)" + ($0.hasSuffix(".") ? "" : ".") },
     called: { "It is called “\($0)”." },
     show: "Show in Finder",
     gone: {

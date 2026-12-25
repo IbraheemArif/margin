@@ -31,6 +31,7 @@ extension DocumentModel {
   func askToRevert() {
     // The sheet says how much goes.
     finishLargeStep()
+    takeLabels()
     guard canRevert, sheet == nil, !isReverting else { return }
     endTyping()
     sheet = .revert
@@ -66,7 +67,7 @@ extension DocumentModel {
     endTyping()
     endCropping()
     endHiding()
-    labels = nil
+    takeLabels()
     leaveGrid()
     let step = Reverted(blanks: blankChanges, kept: kept, continued: (continued, continuedAt))
     let id = UUID()

@@ -53,9 +53,14 @@ struct HeadView: View {
             }
             .accessibilityLabel(next.title)
           }
-          HStack(spacing: 18) {
+          HStack(alignment: .top, spacing: 0) {
             ForEach(head.others) { offer in
-              Button(fit.title(of: offer)) { onOffer(offer.id) }.buttonStyle(MarginLinkStyle()).focusEffectDisabled()
+              let isLast = offer.id == head.others.last?.id
+              // Up to the next one, and down to where the first note may lie.
+              let reach = MarginLinkStyle.Reach(
+                trailing: isLast ? 0 : 18, isRest: isLast, below: fit.note == nil ? NoteLayout.underHead : 0)
+              Button(fit.title(of: offer)) { onOffer(offer.id) }.buttonStyle(MarginLinkStyle(reach: reach))
+                .focusEffectDisabled()
                 .accessibilityLabel(offer.title)
             }
           }

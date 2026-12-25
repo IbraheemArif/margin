@@ -170,6 +170,7 @@ struct MarginPart: View {
   let model: DocumentModel
   let state: MarginState
   let place: DeskPlace
+  @Themed private var theme
 
   var body: some View {
     // From the top of the sheet, which is where the first page begins before anybody scrolls.
@@ -193,6 +194,7 @@ struct MarginPart: View {
     }
     .padding(.top, place.paperTop)
     .padding(.bottom, stands ? 0 : Measure.marginFoot)
+    .onChange(of: theme.textScale, initial: true) { state.textScale = $1 }
     // The last look lies in its place. It goes once that has come, and is there again before that goes.
     .opacity(isCovered ? 0 : 1)
     .animation(isCovered ? .linear(duration: 0.01).delay(Motion.slip.seconds) : nil, value: isCovered)

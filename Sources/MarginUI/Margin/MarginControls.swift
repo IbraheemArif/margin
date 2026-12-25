@@ -6,9 +6,18 @@ import SwiftUI
 struct MarginLinkStyle: ButtonStyle {
   /// Under the pointer it gets a ground to lie on, and so it needs some room round itself.
   var padding: CGFloat = 0
+  var reach = Reach()
+
+  /// How far beside and under the word a press still means it, where nothing else can be meant.
+  struct Reach {
+    var trailing: CGFloat = 0
+    /// Up to the end of its row.
+    var isRest = false
+    var below: CGFloat = 0
+  }
 
   func makeBody(configuration: Configuration) -> some View {
-    MarginLinkFace(label: configuration.label, isPressed: configuration.isPressed, padding: padding)
+    MarginLinkFace(label: configuration.label, isPressed: configuration.isPressed, padding: padding, reach: reach)
   }
 }
 
@@ -16,6 +25,7 @@ private struct MarginLinkFace<Label: View>: View {
   let label: Label
   let isPressed: Bool
   let padding: CGFloat
+  let reach: MarginLinkStyle.Reach
   @Themed private var theme
   @Environment(\.isFocused) private var isFocused
   @State private var isHovered = false
@@ -36,6 +46,8 @@ private struct MarginLinkFace<Label: View>: View {
         }
       }
       .focusRing(isFocused, corner: Corner.small, on: .warm)
+      .padding(EdgeInsets(top: 0, leading: 0, bottom: reach.below, trailing: reach.trailing))
+      .frame(maxWidth: reach.isRest ? .infinity : nil, alignment: .leading)
       .contentShape(Rectangle())
       .onHover { isHovered = $0 }
       .animation(theme.animation(.hover), value: isHovered)

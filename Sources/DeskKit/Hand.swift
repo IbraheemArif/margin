@@ -404,7 +404,20 @@ public final class Hand {
 
   /// Two fingers pushing the page and letting it go, as a trackpad reports it: they touch, they
   /// move, they are lifted, and the page runs on by itself.
+  ///
+  /// Only the desk is told of all that. A list of the Mac's own would go on following the fingers of the real trackpad
+  /// after such a beginning, and an event that didn't come from one ends the process. It is pushed as far with a wheel.
   public func swipe(_ distances: [CGFloat], runningOn: [CGFloat] = [], at place: CGPoint? = nil) {
+    let point = place.map { CGPoint(x: $0.x, y: window.frame.height - $0.y) }
+    if let hit = point.flatMap({ window.contentView?.superview?.hitTest($0) }),
+      let own = controller.desk?.scrollView, hit !== own, hit.enclosingScrollView !== own
+    {
+      for distance in distances + runningOn {
+        scroll(distance, at: place)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.004))
+      }
+      return
+    }
     func report(_ distance: CGFloat, phase: Int64, momentum: Int64) {
       guard
         let event = CGEvent(

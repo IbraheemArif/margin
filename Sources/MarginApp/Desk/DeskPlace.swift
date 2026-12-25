@@ -37,6 +37,8 @@ public final class MarginState {
   public internal(set) var chosen: Set<MarginNote.ID> = []
   /// Whether the notes are level with what they are about, and not only would be if nobody looked from close by.
   public internal(set) var isLevel = true
+  /// How much larger than usual the words are, as the margin was told.
+  @ObservationIgnored var textScale: CGFloat = 1
   /// What the notes are about. They are listed by their names only once somebody does something with one of them.
   @ObservationIgnored var pages: [PageNotes] = [] { didSet { listed = nil } }
   @ObservationIgnored private var listed: [MarginNote.ID: NoteTarget]?

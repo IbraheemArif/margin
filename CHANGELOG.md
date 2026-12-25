@@ -31,7 +31,16 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Put right**
 
+- **"Cover them too" covers all of them, also on a page that you turned or cropped in the meantime.** Before, that page was left as it was without a word, and only the last look said so. Pages that you add count as well.
+- **Page numbers and a watermark that the pages show are in the copy**, also if you send, save, print or split before you press *Add*. Before, they were on the pages and not in the copy. If you go on to something else, what you chose is kept, and Undo takes it back in one step.
 - An address in a street whose name is a number, such as *12 2nd Street* or *1250 2e Avenue*, is found on the other pages as well if you black it out together with its town. In 0.9.2 it wasn't.
+- **No note in the margin is cut in half by its heading any more.** What has no room there goes as a whole, and is counted at the foot. While you go through a form, all of the note of each blank is seen.
+- *Lies crooked*, said of a page further down, goes there when you press it. Before, nothing happened.
+- *Sign* and *Today* at the top of the margin have their whole row. A press a hair beside them opened a note.
+- Command-W, Command-Q and every other command do what they are there for while something is still being signed or filled in. It is finished first. Before, they only did that, and had to be pressed again.
+- Why no copy can be made stays until you have closed it. An offer that came two seconds later took its place.
+- A press on *Fill in* right after the app took it in hand for a form keeps it, and no longer puts it down.
+- *Saved in the folder margin.* says that it means the folder.
 - With *Edit text*, a double click on printed words takes the word and a triple click takes the line, and what you type takes its place. Before, it could end up on top of the old words.
 - **Drop a PDF between the previews** and its pages slide out of the gap to their places. The gap no longer stays behind.
 - **A page that you turn or crop is shown like that at once.** Before, it could stay as it was, and squeezed, if the window began further down on it.

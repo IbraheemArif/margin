@@ -131,6 +131,30 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "The whole note of each blank lies under the head of the margin, however high the window is",
+    arguments: [600, 720, 900])
+  func allOfTheNoteIsSeen(height: CGFloat) async throws {
+    try await given(GivenForm.long(3), size: CGSize(width: 1_280, height: height)) { hand in
+      let model = hand.model
+      model.take(.fillIn)
+      for index in 0..<30 {
+        guard let place = model.activeBlank else {
+          Issue.record("nothing is proposed at \(index)")
+          return
+        }
+        hand.settle(0.7)
+        let note = try self.noteUnderTheHead(NoteTarget.blank(place).id, hand)
+        // Beside the very top of the document it lies a little lower than its blank instead.
+        if hand.desk.place.scroll + hand.desk.place.paperTop > 0.5 {
+          #expect(note.top >= note.head - 1, "\(index): \(note)")
+        }
+        #expect(note.top + note.height < hand.desk.viewport.height, "\(index): \(note)")
+        hand.press(.enter)
+      }
+    }
+  }
+
   @Test("Thirty blanks with three wrong guesses are done with Return and Delete alone, one key for each")
   func thirtyWithKeys() async throws {
     try await longForm { hand in

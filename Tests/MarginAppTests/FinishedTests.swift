@@ -79,7 +79,7 @@ extension WindowTests {
 
       #expect(hand.press("Save…") && hand.press(self.question) && mac.panels.count == 2)
       mac.choose(mac.folder)
-      #expect(hand.wait { model.message?.title == "Saved in margin." })
+      #expect(hand.wait { model.message?.title == "Saved in the folder margin." })
       #expect(model.sheet == nil && model.message?.detail == nil && model.sentAt == nil)
       #expect(try mac.names == ["\(model.name).pdf"])
       let file = mac.folder.appending(path: "\(model.name).pdf")
@@ -138,7 +138,7 @@ extension WindowTests {
       let panel = try #require(mac.panels.first as? NSOpenPanel)
       #expect(panel.canChooseDirectories && !panel.canChooseFiles && panel.prompt == "Use This Folder")
       mac.choose(mac.folder)
-      #expect(hand.wait { model.message?.title == "Saved in margin." })
+      #expect(hand.wait { model.message?.title == "Saved in the folder margin." })
       #expect(model.message?.detail == "It is called “\(model.name) 2”.")
       #expect(try mac.names.count == 2 && Data(contentsOf: old) == Data("mine".utf8))
     }
@@ -174,7 +174,8 @@ extension WindowTests {
       for expected in [nil, "It is called “\(model.name) 2”."] {
         self.lastLook(desk)
         #expect(hand.press("Save in margin"))
-        #expect(hand.wait { model.message?.title == "Saved in margin." } && model.message?.detail == expected)
+        #expect(
+          hand.wait { model.message?.title == "Saved in the folder margin." } && model.message?.detail == expected)
         #expect(model.sheet == nil && mac.panels.isEmpty)
       }
       #expect(try mac.names == ["\(model.name) 2.pdf", "\(model.name).pdf"])
@@ -257,7 +258,7 @@ extension WindowTests {
       try FileManager.default.moveItem(at: mac.folder, to: moved)
       self.lastLook(desk)
       #expect(hand.press("Save in margin"))
-      #expect(hand.wait { model.message?.title == "Saved in Done." })
+      #expect(hand.wait { model.message?.title == "Saved in the folder Done." })
       #expect(FileManager.default.fileExists(atPath: moved.appending(path: "\(model.name).pdf").path))
       #expect(Settled.finished.folder?.name == "Done" && Settled.finished.folder?.parent == "Papers")
       self.lastLook(desk)

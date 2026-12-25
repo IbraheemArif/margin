@@ -41,6 +41,32 @@ extension WindowTests {
 
   // MARK: From blank to blank
 
+  @Test("A press on Fill in right after the app took it in hand by itself keeps it, and the next one puts it down")
+  func firstPressKeepsIt() async throws {
+    try await Desk.work(.form) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      #expect(hand.wait(20) { model.tool == .fill })
+      #expect(hand.press("Fill in") && model.tool == .fill)
+      hand.settle(NSEvent.doubleClickInterval + 0.1)
+      #expect(hand.press("Fill in") && model.tool == nil)
+      // Whoever has taken it puts it down with the next press.
+      hand.settle(NSEvent.doubleClickInterval + 0.1)
+      #expect(hand.press("Fill in") && model.tool == .fill)
+      hand.settle(NSEvent.doubleClickInterval + 0.1)
+      #expect(hand.press("Fill in") && model.tool == nil)
+    }
+    // And whoever has worked with it already.
+    try await Desk.work(.form) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      #expect(hand.wait(20) { model.tool == .fill })
+      hand.press(.tab)
+      #expect(model.activeBlank != nil)
+      hand.press(.escape)
+      #expect(model.tool == .fill && model.activeBlank == nil)
+      #expect(hand.press("Fill in") && model.tool == nil)
+    }
+  }
+
   @Test("Tab goes to what waits, round and round, and Shift-Tab back one blank")
   func tabOrder() async throws {
     try await Desk.work(.form) { desk in

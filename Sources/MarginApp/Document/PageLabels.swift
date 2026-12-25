@@ -45,7 +45,11 @@ extension DocumentModel {
       }
       return
     }
-    if let labels, labels.matchesPage, matched(labels) != labels { return self.labels = matched(labels) }
+    if let labels, labels.matchesPage, matched(labels) != labels {
+      labelsAreMatched = true
+      defer { labelsAreMatched = false }
+      return self.labels = matched(labels)
+    }
     let trial = labels.map(tried)
     adjust { $0.trial = trial }
   }
@@ -67,17 +71,31 @@ extension DocumentModel {
   /// Puts them on the pages as they are chosen, in one step of undo.
   func putLabels() {
     guard let labels, labels.saysSomething else { return }
-    let new = tried(labels)
+    takeLabels(asSeen: true)
+    desk?.takeKeyboard()
+  }
+
+  /// For whoever goes on without pressing *Add*. What was chosen or typed is kept, as a text is that is being typed. What
+  /// was only looked at goes, and the pages stop showing it. *Cancel* and Escape throw away both.
+  ///
+  /// - Parameter asSeen: Pages are about to leave. They go as they are seen, whatever was done in the panel.
+  func takeLabels(asSeen: Bool = false) {
+    guard let labels else { return }
+    guard asSeen || labelsAreChosen else { return self.labels = nil }
+    let new = tried(matched(labels))
     let isThere = labelsAreThere
-    Settled.setLabels(labels)
+    if labels.saysSomething { Settled.setLabels(labels) }
     self.labels = nil
+    guard new != packet.labels else { return }
+    // Without words there is nothing on the pages any more, and that is what they show.
     let name =
-      switch labels.kind {
-      case .numbers: isThere ? "Change Page Numbers" : "Add Page Numbers"
-      case .watermark: isThere ? "Change Watermark" : "Add Watermark"
+      switch (labels.kind, labels.saysSomething) {
+      case (.numbers, false): "Remove Page Numbers"
+      case (.numbers, true): isThere ? "Change Page Numbers" : "Add Page Numbers"
+      case (.watermark, false): "Remove Watermark"
+      case (.watermark, true): isThere ? "Change Watermark" : "Add Watermark"
       }
     change { $0.setLabels(new, named: name) }
-    desk?.takeKeyboard()
   }
 
   /// Leaves the pages as they were. The button that was pressed goes with the panel, and the keyboard goes back to them.
@@ -99,18 +117,19 @@ extension DocumentModel {
     desk?.takeKeyboard()
   }
 
-  /// The document with the numbers and the watermark that were added, and never with those that are only tried: for
-  /// pages that leave the window while the panel is open.
+  /// The document with the numbers and the watermark that were added, and never with those that are only tried: for what
+  /// was asked for before the panel was opened, and is still being made.
   var packetAsAdded: Packet {
     var added = packet
     added.trial = nil
     return added
   }
 
-  func pagesAsAdded(_ ids: [Page.ID]) -> [Page] {
+  /// Pages that are carried out of the window, as they are seen.
+  func pagesAsSeen(_ ids: [Page.ID]) -> [Page] {
     finishLargeStep()
-    let added = packetAsAdded
-    return ids.compactMap { added.page($0) }
+    takeLabels(asSeen: true)
+    return ids.compactMap { packet.page($0) }
   }
 
   /// The labels of the pages with what is chosen in the place of the one kind.

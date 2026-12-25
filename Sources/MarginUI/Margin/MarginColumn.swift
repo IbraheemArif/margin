@@ -110,7 +110,7 @@ public struct MarginColumn: View {
         Color.clear
           .contentShape(Rectangle())
           // Nothing lies there, so it is a place to write.
-          .onTapGesture(coordinateSpace: .local) { remarks.onGround($0.y + scroll) }
+          .onTapGesture(coordinateSpace: .local) { remarks.onGround(max($0.y, firstPlaceToWrite) + scroll) }
           .accessibilityHidden(true)
         visibleNotes(placed, highest, height: free)
           .mask(alignment: .topLeading) {
@@ -121,8 +121,9 @@ public struct MarginColumn: View {
             .frame(width: width + Measure.arrowReach, height: free)
             .offset(x: -Measure.arrowReach)
           }
+        // What it offers can be pressed down to where the first note may lie.
         HeadView(head: head, onOpen: onHead, onOffer: onOffer)
-          .frame(height: headHeight)
+          .frame(height: headHeight + NotesWindow.softness)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
           onAbove: { if let first = hidden.above.first { act(onGo, notes[first.id].id) } },
@@ -172,6 +173,7 @@ public struct MarginColumn: View {
     }
     // The arrow leads to what is being filled in, or to what comes next.
     let next = active ?? placed.waiting
+    let edge = scroll + headHeight
     return ZStack(alignment: .topLeading) {
       ForEach(near) { item in
         let (note, place) = (item.note, item.place)
@@ -183,6 +185,7 @@ public struct MarginColumn: View {
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()
+          .goesUnder(NoteLayout.share(of: place, under: edge))
           .offset(y: place.top)
           .transition(.opacity)
         } else {
@@ -198,6 +201,7 @@ public struct MarginColumn: View {
             onPoint: { onPoint($0 ? note.id : nil) }
           )
           .equatable()
+          .goesUnder(NoteLayout.share(of: place, under: edge))
           .offset(y: place.top)
           .transition(theme.arrival(x: -18))
         }
@@ -245,12 +249,32 @@ public struct MarginColumn: View {
   }
 
   private var footHeight: CGFloat { 48 + theme.line(34) }
+
+  /// How high the middle of a new note can be, so that all of it has room under the head.
+  private var firstPlaceToWrite: CGFloat {
+    let new = MarginNote(id: "", kind: .writing(quote: nil), title: "", anchor: 0)
+    return headHeight + NotesWindow.softness + measure.height(
+      of: new, isActive: false, scale: theme.textScale, width: width) / 2
+  }
+
+  /// How high a note is, for whoever makes room for it.
+  public static func height(
+    of note: MarginNote, isActive: Bool, width: CGFloat = Measure.margin, textScale: CGFloat = 1
+  ) -> CGFloat {
+    let theme = Theme(textScale: textScale * Theme.marginScale(width))
+    return NoteMeasure().height(of: note, isActive: isActive, scale: theme.textScale, width: width)
+  }
+}
+
+extension View {
+  /// A row on its way under the head. What is hardly seen any more can't be pressed either.
+  fileprivate func goesUnder(_ share: CGFloat) -> some View { opacity(share).allowsHitTesting(share >= 0.5) }
 }
 
 /// Where the notes can be seen: they fade out under the head, and above the foot when it says something.
 private struct NotesWindow: View {
   /// From the foot of the head to where the notes are whole.
-  static let softness: CGFloat = 8
+  static let softness = NoteLayout.underHead
 
   let head: CGFloat
   let foot: CGFloat

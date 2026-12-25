@@ -334,7 +334,7 @@ final class DocumentStage: NSView {
   func carryOut(_ ids: [Page.ID], to place: CGPoint) -> Bool {
     guard let window, hasLeft(at: window.convertPoint(toScreen: strip.convert(place, to: nil)))
     else { return false }
-    let pages = model.pagesAsAdded(ids)
+    let pages = model.pagesAsSeen(ids)
     if let onHandOver = carrier.onHandOver {
       onHandOver(pages)
       return true

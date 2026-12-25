@@ -261,6 +261,7 @@ extension DocumentModel {
   func settle() async throws {
     hurry()
     endRemark()
+    takeLabels()
     rememberPlace()
     await finishCover?()
     // For one or two pages this is over long before. For hundreds nobody should wait.

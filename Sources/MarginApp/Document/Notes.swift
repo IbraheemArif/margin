@@ -185,7 +185,9 @@ extension DocumentModel {
       guard let page = packet.page(with: id), let mark = page[id] else { return }
       if !mark.isPlace { select(id) }
       desk?.reveal(page.id, mark.frame, isGentle: true)
-    case .chosenWords, .crooked: break
+    case .chosenWords: break
+    case .crooked(let id):
+      if let page = page(id) { desk?.revealWithNote(id, Self.top(of: page), target) }
     case .comment(let page, _, let area): desk?.reveal(page, area, isGentle: true)
     case .held(let id):
       desk?.takeKeyboard()

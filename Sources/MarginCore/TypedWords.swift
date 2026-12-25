@@ -28,7 +28,7 @@ extension Mark {
     }
   }
 
-  var isTyped: Bool { typedText != nil }
+  public var isTyped: Bool { typedText != nil }
 
   /// Its words and where they stand on the page, as high as their line and with all that their letters reach beyond it.
   public var typedWords: [FoundWord] {

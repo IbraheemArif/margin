@@ -28,8 +28,11 @@ extension WindowTests {
       // The page is another one now, and turned it looks different.
       desk.model.movePages([pages[2]], to: 0)
       #expect(desk.model.message?.title == "The same is written on page 3.")
+      // The name is still written there, only somewhere else on the paper.
       desk.model.turnPages([pages[1]])
-      #expect(desk.model.message == nil)
+      #expect(desk.model.message?.title == "The same is written on page 3.")
+      #expect(desk.hand.wait { desk.model.offerLook == nil })
+      #expect(desk.model.message?.title == "The same is written on page 3.")
 
       desk.hand.command("z")
       desk.hand.command("z")
@@ -204,6 +207,24 @@ extension WindowTests {
     }
   }
 
+  @Test("That no copy can be made with something black on so many pages can be read, also when more is offered")
+  func whyThereIsNoCopy() async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      try #require(hand.open(desk.files.add(StrangeFiles.text(302), named: "Book.pdf")))
+      let line = CGRect(x: 126, y: 47, width: 60, height: 12)
+      desk.model.blackOut([Cover(area: line, text: "Nora Ellis")], on: desk.pages[3].id)
+      let why = Words.current.look.cannotBeMade
+      #expect(desk.model.message?.title == why)
+      #expect(hand.wait(60) { desk.model.isSaid(SameElsewhere.id) })
+      #expect(desk.model.message?.title == why, "nobody has read it yet")
+      desk.model.messages.endShown(nil)
+      #expect(desk.model.message?.id == SameElsewhere.id)
+      hand.command("z")
+      #expect(desk.model.message == nil)
+    }
+  }
+
   @Test("Thirty things done quickly say at most one thing at a time, and six seconds later nothing is said")
   func thirtyThings() async throws {
     try await Desk.work(.form, hasSignature: true) { desk in
@@ -324,6 +345,20 @@ struct SayingTests {
       said([own, notice("danger", isDanger: true), notice("a")]) == ["own", "danger"], "the document comes first")
     own.isDanger = false
     #expect(said([notice("a"), own, notice("b")]) == ["own", "b"], "what is new is seen at least once")
+  }
+
+  @Test("Why something can't be done stays in front of what is offered afterwards, until it was closed")
+  func whyNotStays() {
+    let offer = Notice(Words.Saying("offer"), .problem, id: "offer", button: "Cover them too", isDanger: true)
+    #expect(said([notice("why", isDanger: true), offer]) == ["why", "offer"])
+    #expect(said([offer, notice("why", isDanger: true)]) == ["why", "offer"])
+    #expect(
+      said([notice("why", isDanger: true), offer, notice("other", isDanger: true)]) == ["other", "why", "offer"])
+    #expect(said([notice("why"), offer]) == ["offer", "why"], "what is in danger still comes first")
+    let messages = Messages()
+    for notice in [notice("why", isDanger: true), offer] { messages.say(notice) }
+    messages.endShown(nil)
+    #expect(messages.shown?.id == "offer")
   }
 
   @Test("What is still going on is seen when there is nothing else, and stays until it is over")

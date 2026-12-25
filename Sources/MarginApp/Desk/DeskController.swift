@@ -343,16 +343,26 @@ public final class DeskController: NSObject, DeskShowing {
   public func announce(_ words: String) { accessibility.say(words) }
 
   /// It goes only as far as it has to, and glides there.
-  public func revealWithNote(_ page: Page.ID, _ area: CGRect) {
+  public func revealWithNote(_ page: Page.ID, _ area: CGRect, _ note: NoteTarget) {
     if isZooming { glider.finish() }
     guard let sheet = sheet(of: page) else { return }
     chosenPage = page
     defer { updatePlace() }
-    // The head of the margin is over the note and the count of what is further down under it.
-    let blank = sheet.onDesk(area)
-    let target = CGRect(x: blank.minX, y: blank.minY - 110, width: blank.width, height: blank.height + 290)
-    guard !free.insetBy(dx: 0, dy: 16).contains(target) || !free.contains(blank) else { return }
-    var point = place(toSee: target, isGentle: false)
+    let place = sheet.onDesk(area)
+    // The head of the margin is over the note and the count of what is further down under it. How high they are depends on
+    // what they say.
+    let height = margin.notes.first { $0.id == note.id }.map {
+      MarginColumn.height(
+        of: $0, isActive: $0.id == margin.active, width: self.place.marginWidth, textScale: margin.textScale)
+    }
+    let head = MarginColumn.highest(under: margin.head, width: self.place.marginWidth, textScale: margin.textScale)
+    // Scrolled further than this, the note would go under the head.
+    let furthest = place.midY - (height ?? 0) / 2 - layout.paperTop - head
+    let top = min(place.minY - 110, furthest + 16)
+    let target = CGRect(x: place.minX, y: top, width: place.width, height: place.maxY + 180 - top)
+    guard !free.insetBy(dx: 0, dy: 16).contains(target) || !free.contains(place) else { return }
+    var point = self.place(toSee: target, isGentle: false)
+    point.y = min(point.y, furthest)
     if let index = layout.index(of: page) { point.y = layout.held(point.y, on: index) }
     if point != resting { go(to: point, isGentle: true) }
   }

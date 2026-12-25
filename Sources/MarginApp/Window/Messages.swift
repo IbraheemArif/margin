@@ -11,18 +11,22 @@ import Observation
 final class Messages {
   /// What is seen comes first: what puts a copy or saved work in danger, then whatever else is open, then what only
   /// tells something, and then what is still going on. Of those that matter as much, what is about the document comes
-  /// first, and then the newest.
+  /// first, and then the newest. Only why something can't be done stays in front of what is asked or offered afterwards,
+  /// until somebody has read and closed it.
   private(set) var all: [Notice] = []
   /// What waits for as long as something lies over the page that has to be answered first. It is said, and only not seen.
   var waiting: String?
   var shown: Notice? { all.first { $0.id != waiting } }
+  @ObservationIgnored private var count = 0
 
   /// Something about the same takes the place of what was said about it before, without coming in anew.
   func say(_ notice: Notice) {
     var notice = notice
+    count += 1
+    notice.order = count
     if let index = all.firstIndex(where: { $0.id == notice.id }) {
       let before = all.remove(at: index)
-      notice.message.times = before.message.times + 1
+      (notice.message.times, notice.order) = (before.message.times + 1, before.order)
       // What somebody is about to answer doesn't move.
       if before.weight == notice.weight, !notice.isPassing { return all.insert(notice, at: index) }
     }
@@ -30,11 +34,16 @@ final class Messages {
       guard !all.contains(where: \.isOpen) else { return }
     }
     all.removeAll(where: \.isPassing)
-    all.insert(notice, at: all.firstIndex { $0.weight <= notice.weight } ?? all.count)
-    // Two things to decide are enough for anybody. Only what is in danger is never left out, and what is new goes last.
+    let place = all.firstIndex {
+      $0.weight < notice.weight || $0.weight == notice.weight && (notice.saysWhyNot || !$0.saysWhyNot)
+    }
+    all.insert(notice, at: place ?? all.count)
+    // Two things to decide are enough for anybody. The oldest of those that matter least goes. Only what is in danger is
+    // never left out, and what is new goes last.
     while all.count(where: \.isOpen) > 2 {
       let others = all.filter { $0.isOpen && !$0.isDanger }
-      guard let least = others.last(where: { $0.id != notice.id }) ?? others.last else { break }
+      let known = others.filter { $0.id != notice.id }
+      guard let least = known.min(by: { ($0.weight, $0.order) < ($1.weight, $1.order) }) ?? others.last else { break }
       unsay(least.id)
     }
   }
@@ -72,6 +81,9 @@ extension Notice {
   var isPassing: Bool { message.kind == .notice }
   /// It stays until somebody does something about it.
   fileprivate var isOpen: Bool { message.kind == .problem || message.kind == .question }
+
+  /// Something can't be done, and there is nothing to answer.
+  fileprivate var saysWhyNot: Bool { message.kind == .problem && message.action == nil }
 
   fileprivate var weight: Int {
     switch message.kind {

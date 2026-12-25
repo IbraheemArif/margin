@@ -247,10 +247,12 @@ extension WindowTests {
       let covered = said()
       #expect(covered != all)
       model.turnPages([pages[3]])
-      let turned = said()
-      #expect(turned != covered && turned != all)
+      // It is looked at again, and what is offered there is still offered.
+      #expect(said() == covered && model.offerLook != nil)
+      #expect(desk.hand.wait(20) { model.offerLook == nil } && said() == covered)
       model.undo()
       #expect(said() == covered)
+      #expect(desk.hand.wait(20) { model.offerLook == nil } && said() == covered)
       // Other black in the same place, and then the page left out and put back.
       let black = try #require(model.packet.page(pages[2])?.marks.last)
       _ = model.change {

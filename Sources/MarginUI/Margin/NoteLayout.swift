@@ -3,6 +3,9 @@ import CoreGraphics
 /// Decides where the notes in the margin go. It knows nothing about views or scrolling: positions are from the top of
 /// the document, so scrolling can't change them.
 public enum NoteLayout {
+  /// From the foot of the head to where the notes are whole.
+  static let underHead: CGFloat = 8
+
   public struct Item<ID: Hashable & Sendable>: Equatable, Sendable {
     public var id: ID
     /// The middle of the thing on the page that the note is about.
@@ -66,28 +69,43 @@ public enum NoteLayout {
     return places
   }
 
-  /// The notes that can't be seen, nearest first. A note counts as seen while its middle is.
+  /// How much of a note is seen where it goes under an edge, from 0 to 1. Words that are cut in half can't be read and only
+  /// look like a mistake, so a note goes as a whole, within a few points. One that is higher than a few lines first goes
+  /// under it line by line, or nobody could read its end.
+  static func share<ID>(of place: Place<ID>, under edge: CGFloat) -> CGFloat {
+    let over = edge - place.top - max(place.height - whole, 0)
+    return 1 - min(max(over / fade, 0), 1)
+  }
+
+  /// A row of the margin, and what is taller than that.
+  private static let whole: CGFloat = 60
+  private static let fade: CGFloat = 12
+
+  /// The notes that can't be seen, nearest first. At the top a note counts as seen while more than half is left of it, see
+  /// `share`, and at the foot while its middle is.
   ///
   /// - Parameter places: From the highest to the lowest, as `places` gives them.
   public static func hidden<ID: Hashable & Sendable>(
     _ places: [Place<ID>], visible: ClosedRange<CGFloat>
   ) -> (above: ReversedCollection<ArraySlice<Place<ID>>>, below: ArraySlice<Place<ID>>) {
-    let seen = seen(places, from: visible.lowerBound, to: visible.upperBound)
-    return (places[..<seen.lowerBound].reversed(), places[seen.upperBound...])
+    let start = first(of: places) { share(of: $0, under: visible.lowerBound) >= 0.5 }
+    let end = max(start, first(of: places) { $0.middle > visible.upperBound })
+    return (places[..<start].reversed(), places[end...])
   }
 
-  /// The ones with their middle between two heights. It is asked with every step of scrolling, and there can be
-  /// thousands, so half of them are ruled out with each look.
+  /// The ones with their middle between two heights.
   static func seen<ID>(_ places: [Place<ID>], from top: CGFloat, to bottom: CGFloat) -> Range<Int> {
-    func first(where isPast: (CGFloat) -> Bool) -> Int {
-      var (low, high) = (0, places.count)
-      while low < high {
-        let middle = (low + high) / 2
-        if isPast(places[middle].middle) { high = middle } else { low = middle + 1 }
-      }
-      return low
+    let start = first(of: places) { $0.middle >= top }
+    return start..<max(start, first(of: places) { $0.middle > bottom })
+  }
+
+  /// It is asked with every step of scrolling, and there can be thousands, so half of them are ruled out with each look.
+  private static func first<ID>(of places: [Place<ID>], where isPast: (Place<ID>) -> Bool) -> Int {
+    var (low, high) = (0, places.count)
+    while low < high {
+      let middle = (low + high) / 2
+      if isPast(places[middle]) { high = middle } else { low = middle + 1 }
     }
-    let start = first { $0 >= top }
-    return start..<max(start, first { $0 > bottom })
+    return low
   }
 }

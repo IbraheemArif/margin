@@ -33,14 +33,26 @@ struct SameElsewhere {
     let part: String?
     /// How its page looked when it was read.
     let look: Page.Look
+    /// It was black the last time that this could be said, which is as long as the page looks like that.
+    fileprivate(set) var isCovered = false
   }
 
-  /// The black areas that it is about.
+  /// What was covered, and the black areas over it.
+  let text: String
   let marks: Set<Mark.ID>
-  let places: [Place]
+  fileprivate(set) var places: [Place]
   /// Its message was closed. The last look still says it, and whoever goes back from there is asked
   /// again.
   var isDeclined = false
+
+  /// What a page was like when it was looked at for the offers. Other words may stand on it, or in other places, as soon as
+  /// one of these is different.
+  struct Seen: Equatable {
+    let look: Page.Look
+    let typed: [Mark]
+
+    init(_ page: Page) { (look, typed) = (page.look, page.marks.filter(\.isTyped)) }
+  }
 }
 
 extension DocumentModel {
@@ -219,8 +231,46 @@ extension DocumentModel {
     let pages = packet.pages
     Task { [engines, packet, weak self] in
       guard let hidden = try? await engines.pages.hidden(in: packet, leaving: pages, under: marks) else { return }
-      self?.offer(Self.elsewhere(hidden.words.map(\.text), in: hidden, on: pages))
+      self?.offer(Self.elsewhere(hidden.words.map(\.text), in: hidden, on: pages), seenOn: pages)
     }
+  }
+
+  /// The pages that are different from what they were when somebody looked at them, or that nobody has looked at.
+  private var pagesToLookAt: [Page] { packet.pages.filter { offerSeen[$0.id] != SameElsewhere.Seen($0) } }
+
+  /// An offer means every place that is there when it is taken. So what was turned, cropped, written on or added since then
+  /// is looked at once more, and until that is done it counts with what was there before.
+  private func lookAgain(at pages: [Page]) {
+    let marks = offers.filter { !$0.isDeclined && isBlack($0) }.reduce(into: Set()) { $0.formUnion($1.marks) }
+    offerLook?.cancel()
+    offerLook = Task { [engines, packet, weak self] in
+      let hidden = try? await engines.pages.hidden(in: packet, leaving: pages, under: marks)
+      guard !Task.isCancelled, let self else { return }
+      offerLook = nil
+      take(hidden.map { Self.elsewhere($0.words.map(\.text), in: $0, on: pages) } ?? [], foundOn: pages)
+    }
+  }
+
+  /// What was found on some pages takes the place of all that was known of them.
+  private func take(_ found: [SameElsewhere], foundOn pages: [Page]) {
+    followAnswer()
+    let ids = Set(pages.map(\.id))
+    for page in pages { offerSeen[page.id] = SameElsewhere.Seen(page) }
+    for index in offers.indices {
+      let offer = offers[index]
+      offers[index].places.removeAll { ids.contains($0.place.page) }
+      let new = found.first { $0.text == offer.text && !$0.marks.isDisjoint(with: offer.marks) }
+      offers[index].places += new?.places ?? []
+    }
+    // Something else happened to them meanwhile.
+    if offerPressed != nil || pages.contains(where: { page($0.id)?.look != $0.look }) {
+      let left = pagesToLookAt
+      if !left.isEmpty { return lookAgain(at: left) }
+    }
+    guard let before = offerPressed else { return updateOffer() }
+    offerPressed = nil
+    // Never fewer than it said without a word: then it says how many there are, and is pressed for those.
+    if offered.count < before { sayOffer() } else { coverAll() }
   }
 
   /// Where some words are written, for offering to cover them there.
@@ -233,22 +283,27 @@ extension DocumentModel {
         let said = found.said.withoutLoosePunctuation
         let place = FoundPlace(page: page.id, areas: found.areas.joinedOnLines, text: said, mark: mark)
         return (
-          found, SameElsewhere.Place(place: place, text: found.text, part: found.isWhole ? nil : said, look: look)
+          found,
+          SameElsewhere.Place(
+            place: place, text: found.text, part: found.isWhole ? nil : said, look: look,
+            isCovered: place.isHidden(under: page.blackAreas))
         )
       }
     }
     guard !places.isEmpty else { return [] }
     return texts.map { text in
       SameElsewhere(
-        marks: hidden.black(over: text),
+        text: text, marks: hidden.black(over: text),
         places: places.filter { $0.place.text == text }.map(\.offer))
     }
   }
 
-  /// The places that can still be read, on pages that still look the way they did.
+  /// The places that can still be read. Those on a page that looks different by now are somewhere else on it, which is
+  /// being found out.
   private func open(_ places: [SameElsewhere.Place]) -> [SameElsewhere.Place] {
     places.filter { offered in
-      guard let page = page(offered.place.page), page.look == offered.look else { return false }
+      guard let page = page(offered.place.page) else { return false }
+      guard page.look == offered.look else { return offerLook != nil && !offered.isCovered }
       return !offered.place.isHidden(under: page.blackAreas)
     }
   }
@@ -306,12 +361,22 @@ extension DocumentModel {
       .sorted { ($1.count, $0) < ($0.count, $1) }
   }
 
-  private func offer(_ all: [SameElsewhere]) {
-    let new = all.filter { isBlack($0) && !open($0.places).isEmpty }
+  private func offer(_ all: [SameElsewhere], seenOn pages: [Page]) {
+    // Whatever happened to a page since then, its places count until it was looked at again.
+    let new = all.filter { isBlack($0) && !$0.places.isEmpty }
     guard !new.isEmpty else { return }
     followAnswer()
     offers += new
+    note(pages)
+    let left = pagesToLookAt
+    if !left.isEmpty { lookAgain(at: left) }
+    guard new.contains(where: { !open($0.places).isEmpty }) else { return updateOffer() }
     sayOffer()
+  }
+
+  /// These were looked at. What was known of one before stays: if it was another then, the earlier offers don't know it yet.
+  private func note(_ pages: [Page]) {
+    for page in pages where offerSeen[page.id] == nil { offerSeen[page.id] = SameElsewhere.Seen(page) }
   }
 
   /// One message is for all of them, however many things were covered.
@@ -333,7 +398,7 @@ extension DocumentModel {
 
   /// Someone who closed the message doesn't want to hear of the same again.
   private func followAnswer() {
-    guard !isSaid(SameElsewhere.id) else { return }
+    guard !isSaid(SameElsewhere.id), offerPressed == nil else { return }
     for index in offers.indices { offers[index].isDeclined = true }
   }
 
@@ -341,7 +406,21 @@ extension DocumentModel {
   func updateOffer() {
     guard !offers.isEmpty else { return }
     followAnswer()
+    for index in offers.indices {
+      for (place, offered) in offers[index].places.enumerated() {
+        guard let page = page(offered.place.page), page.look == offered.look else { continue }
+        let isCovered = offered.place.isHidden(under: page.blackAreas)
+        if isCovered != offered.isCovered { offers[index].places[place].isCovered = isCovered }
+      }
+    }
+    if offers.contains(where: { !$0.isDeclined && isBlack($0) }) {
+      let left = packet.pages.filter { offerSeen[$0.id]?.look != $0.look }
+      if !left.isEmpty { lookAgain(at: left) }
+    }
     offers.removeAll { !isBlack($0) || open($0.places).isEmpty }
+    if offers.isEmpty { offerSeen = [:] }
+    // It was pressed. What it says then depends on what is found.
+    guard offerPressed == nil else { return }
     if let words = sayingOfTheOffer {
       _ = resay(SameElsewhere.id, words.title, words.detail, button: words.button)
     } else {
@@ -360,6 +439,9 @@ extension DocumentModel {
     offers += Self.elsewhere(left.sorted(), in: copy.hidden, on: copy.pages).filter { offer in
       open(offer.places).contains { new in !known.contains { $0.holds(new.place) } }
     }
+    note(copy.pages)
+    let toLookAt = pagesToLookAt
+    if !toLookAt.isEmpty { lookAgain(at: toLookAt) }
     sayOffer()
   }
 
@@ -386,6 +468,16 @@ extension DocumentModel {
   private static let noBlackCopy = "limit"
 
   private func coverWhatIsOffered() {
+    let left = pagesToLookAt
+    guard !left.isEmpty || offerLook != nil else { return coverAll() }
+    offerPressed = offered.count
+    lookAgain(at: left)
+  }
+
+  /// Returns when everything is covered that somebody has pressed for. Nothing may leave before that.
+  func offerIsTaken() async { while offerPressed != nil, let offerLook { await offerLook.value } }
+
+  private func coverAll() {
     let gesture = Packet.Gesture()
     let open = offered.map(\.place)
     change { packet in

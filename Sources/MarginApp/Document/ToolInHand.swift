@@ -57,8 +57,8 @@ extension DocumentModel {
       leaveGrid()
       switchYours()
     case .pickPages: if picking == nil { beginPicking() } else { leaveGrid() }
-    case .numbers: if labels?.kind == .numbers { labels = nil } else { beginLabels(.numbers) }
-    case .watermark: if labels?.kind == .watermark { labels = nil } else { beginLabels(.watermark) }
+    case .numbers: if labels?.kind == .numbers { takeLabels() } else { beginLabels(.numbers) }
+    case .watermark: if labels?.kind == .watermark { takeLabels() } else { beginLabels(.watermark) }
     case .further: break
     }
   }
@@ -69,6 +69,11 @@ extension DocumentModel {
     if picking != nil, tool == litTool { return leaveGrid() }
     if tool == .findPrivate, hiding != nil { return endHiding() }
     if carried != nil, tool == litTool { return thinkBetterOfCarried() }
+    // Whoever reaches for the tool that the app has just taken by itself wants it, and not to put it down.
+    if tool == .fill, tookFillItself {
+      tookFillItself = false
+      return
+    }
     pickUp(tool == litTool ? .select : tool)
   }
 
@@ -135,7 +140,7 @@ extension DocumentModel {
   private func carry(_ id: SavedThing.ID) {
     endCropping()
     endHiding()
-    labels = nil
+    takeLabels()
     leaveGrid()
     takeSaved(id)
   }

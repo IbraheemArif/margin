@@ -80,8 +80,9 @@ public final class DocumentWindow: NSWindow {
     if let model = controller?.model, model.isWalking {
       switch event.type {
       case .keyDown:
-        // The key only said that nobody wants to watch.
-        return model.hurry()
+        model.hurry()
+        // These only say that nobody wants to watch. Any other key is meant as what it is as well.
+        if event.onlySaysEnough { return }
       case .scrollWheel, .magnify, .smartMagnify:
         // What is left of a movement before isn't meant, nor is a finger that only rests there.
         guard event.momentumPhase.isEmpty, event.type != .scrollWheel || abs(event.scrollingDeltaY) > 3 else { return }
@@ -126,9 +127,8 @@ public final class DocumentWindow: NSWindow {
       return super.performKeyEquivalent(with: event)
     }
     if event.type == .keyDown, event.modifierFlags.contains(.command), let model = controller?.model, model.isWalking {
-      // Like any other key then, see `sendEvent`.
+      // Whoever closes the window, quits or asks for a copy means that, and what is being put on the pages belongs to it.
       model.hurry()
-      return true
     }
     // A copy that is made now has what is being drawn or covered. Only Command-Z takes it back instead.
     if event.type == .keyDown, event.modifierFlags.contains(.command),
@@ -200,12 +200,18 @@ public final class DocumentWindow: NSWindow {
   private var hurrying: Set<Int> = []
 
   /// While things are put on the pages one after another, or the view still flies back from there, everything moves
-  /// under the pointer. So a press means only that it should be over, and not whatever it happened to hit.
+  /// under the pointer. So a press means only that it should be over, and not whatever it happened to hit. What stands
+  /// still over the pages, such as the toolbar, is pressed as always, once it is over.
   private func onlyHurries(_ event: NSEvent) -> Bool {
     switch event.type {
     case .leftMouseDown, .rightMouseDown, .otherMouseDown:
       guard let model = controller?.model, model.isWalking || controller?.desk?.closeUp != nil else {
         hurrying.remove(event.buttonNumber)
+        return false
+      }
+      if let stage = controller?.stage, !stage.convert(stage.bounds, to: nil).contains(event.locationInWindow) {
+        hurrying.remove(event.buttonNumber)
+        model.hurry()
         return false
       }
       hurrying.insert(event.buttonNumber)
@@ -311,6 +317,12 @@ public final class DocumentWindow: NSWindow {
 }
 
 extension NSEvent {
+  /// Return, Space, Escape and Delete while things are put on the pages one after another.
+  fileprivate var onlySaysEnough: Bool {
+    let keys: [SpecialKey] = [.carriageReturn, .enter, .newline, .delete, .backspace, .deleteForward]
+    return keyCode == 53 || charactersIgnoringModifiers == " " || specialKey.map(keys.contains) == true
+  }
+
   /// Delete held down goes on deleting letters. Pages it takes out one for each press, or a moment too
   /// long would empty a document.
   fileprivate var isHeldDelete: Bool {

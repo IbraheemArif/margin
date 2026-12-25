@@ -110,6 +110,7 @@ extension DocumentModel {
       firstBlank(where: { $0.kind != .signature && !$0.isOptional }) != nil
     else { return }
     tool = .fill
+    tookFillItself = true
   }
 
   /// Whether there is anything to fill in, or was before it was filled in.
@@ -211,6 +212,7 @@ extension DocumentModel {
       return
     }
     activeBlank = place
+    tookFillItself = false
     goingThrough = through.map { proposing(at: place, $0) }
     if blank.kind == .signature {
       // The other tools would draw or write on the line.
@@ -227,7 +229,7 @@ extension DocumentModel {
     // Space ticks or signs now, wherever the keyboard was.
     desk?.takeKeyboard()
     if goingThrough != nil {
-      desk?.revealWithNote(place.page, blank.area)
+      desk?.revealWithNote(place.page, blank.area, .blank(place))
     } else if !isInView {
       desk?.reveal(place.page, blank.area, isGentle: true)
     }

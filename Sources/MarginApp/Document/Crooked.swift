@@ -20,12 +20,17 @@ extension DocumentModel {
   func crookedFacts(on page: Page) -> [NoteFact] {
     guard isCrooked(page) else { return [] }
     let words = Words.current.pages
-    let top = CGRect(x: 0, y: page.size.height - 60, width: page.size.width, height: 20)
     return [
       NoteFact(
-        target: .crooked(page.id), title: words.liesCrooked, beside: .area(top, page: page.id), isCounted: false,
+        target: .crooked(page.id), title: words.liesCrooked, beside: .area(Self.top(of: page), page: page.id),
+        isCounted: false,
         own: .offer(words.straighten))
     ]
+  }
+
+  /// What it is said beside.
+  static func top(of page: Page) -> CGRect {
+    CGRect(x: 0, y: page.size.height - 60, width: page.size.width, height: 20)
   }
 
   private func isCrooked(_ page: Page) -> Bool { crooked[page.id] == page.look }

@@ -23,7 +23,9 @@ public final class DocumentModel {
 
   // MARK: In hand
 
-  public internal(set) var tool: HandTool?
+  public internal(set) var tool: HandTool? { didSet { if tool != oldValue { tookFillItself = false } } }
+  /// The app took Fill in by itself, and nobody has pressed it or used it since.
+  @ObservationIgnored var tookFillItself = false
   /// What the tools draw, write and cover with. `options` is what the toolbar shows.
   public internal(set) var inHand = ToolOptions()
   /// What the pen, the highlighter and the shapes were like when each was in hand last.
@@ -223,7 +225,17 @@ public final class DocumentModel {
   /// How the pages looked when they were compared.
   @ObservationIgnored var comparedLooks: [Page.ID: Page.Look] = [:]
   /// Page numbers or a watermark, while someone decides how they look. The pages show it all the while.
-  var labels: LabelChoices? { didSet { if labels != oldValue { showLabels() } } }
+  var labels: LabelChoices? {
+    didSet {
+      guard labels != oldValue else { return }
+      if !labelsAreMatched { labelsAreChosen = labels != nil && oldValue != nil }
+      showLabels()
+    }
+  }
+  /// Something was chosen or typed in the panel, and it wasn't only opened.
+  @ObservationIgnored private(set) var labelsAreChosen = false
+  /// Set while they only take on the font of the pages.
+  @ObservationIgnored var labelsAreMatched = false
   /// What was typed into the panel, shown on the pages once typing pauses.
   @ObservationIgnored var showingLabels: Task<Void, Never>?
   /// Set while what is typed is taken.
@@ -299,6 +311,11 @@ public final class DocumentModel {
   @ObservationIgnored var checked: CheckedCopy?
   /// What was found elsewhere as well, and what became of it.
   @ObservationIgnored var offers: [SameElsewhere] = []
+  /// How each page was when it was looked at for them, and who is looking once more.
+  @ObservationIgnored var offerSeen: [Page.ID: SameElsewhere.Seen] = [:]
+  @ObservationIgnored var offerLook: Task<Void, Never>?
+  /// How many places it said, from the moment when it was pressed until they are covered.
+  @ObservationIgnored var offerPressed: Int?
   /// The pages that were changed while something is offered, by what decides which words can be read on them.
   @ObservationIgnored var readable: [Page.ID: Readable] = [:]
   /// Why no copy can have what is blacked out here, as it was said last.
@@ -535,7 +552,7 @@ public final class DocumentModel {
   public func choose(_ tool: HandTool?, opensPad: Bool = true) {
     endCropping()
     endHiding()
-    labels = nil
+    takeLabels()
     take(tool)
     guard tool == .sign else { return }
     // A signature has to exist before it can be put anywhere.
@@ -680,8 +697,10 @@ public final class DocumentModel {
     splitting?.cancel()
     comparing?.cancel()
     sending?.cancel()
+    offerLook?.cancel()
     recognising?.cancel()
     endTyping()
+    takeLabels()
     isClosed = true
     sheet = nil
     await finishCover?()
@@ -710,8 +729,8 @@ public protocol DeskShowing: AnyObject {
   func sees(_ page: Page.ID) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
-  /// The same for a blank, with room for its note in the margin beside it, which is taller than the blank.
-  func revealWithNote(_ page: Page.ID, _ area: CGRect)
+  /// The same with room for its note in the margin beside it, under the head of the margin and over its foot.
+  func revealWithNote(_ page: Page.ID, _ area: CGRect, _ note: NoteTarget)
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.

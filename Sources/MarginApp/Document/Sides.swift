@@ -105,7 +105,7 @@ extension DocumentModel {
     if !isOpen {
       endRemark()
       if shownIndex != nil { openIndex(nil) }
-      labels = nil
+      takeLabels()
     }
     marginRule.choose(isOpen)
   }

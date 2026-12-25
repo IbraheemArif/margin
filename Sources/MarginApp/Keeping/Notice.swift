@@ -12,6 +12,8 @@ struct Notice {
   var isDanger = false
   /// It is about the document in the window, and goes with it.
   var isOfDocument = false
+  /// How many were said before it.
+  var order = 0
   /// And not only about the file that was to be opened in this window, or is open there.
   var isAboutEverything: Bool { !isOfDocument && !message.id.hasPrefix(Self.opening) }
   /// How the names of all messages begin that are about opening a file.

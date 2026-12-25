@@ -96,4 +96,22 @@ struct NoteLayoutTests {
     let all = NoteLayout.hidden(places, visible: 0...1000)
     #expect(all.above.isEmpty && all.below.isEmpty)
   }
+
+  @Test("A note goes under the head as a whole and is counted then, and only a high one goes line by line")
+  func goesUnderAsAWhole() {
+    let row = NoteLayout.Place(id: "row", top: 100, height: 26)
+    let high = NoteLayout.Place(id: "high", top: 140, height: 300)
+    func share(_ place: NoteLayout.Place<String>, _ edge: CGFloat) -> CGFloat {
+      NoteLayout.share(of: place, under: edge)
+    }
+    #expect(share(row, 0) == 1 && share(row, 100) == 1)
+    #expect(share(row, 106) == 0.5 && share(row, 112) == 0 && share(row, 126) == 0, "before a letter of it is cut")
+    #expect(share(high, 380) == 1, "its last lines can be read")
+    #expect(share(high, 392) == 0)
+    // What is seen isn't counted, and what is counted isn't seen, wherever the margin is scrolled to.
+    for edge in stride(from: CGFloat(0), to: 460, by: 1) {
+      let hidden = NoteLayout.hidden([row, high], visible: edge...1000).above
+      #expect(Set(hidden.map(\.id)) == Set([row, high].filter { share($0, edge) < 0.5 }.map(\.id)))
+    }
+  }
 }

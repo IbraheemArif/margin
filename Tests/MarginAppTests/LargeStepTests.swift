@@ -137,6 +137,11 @@ extension LargeStepTests {
     let text = model.copyToSend.flatMap { PDFDocument(data: $0.data)?.string }
     #expect(text?.contains("person7x") == false)
     model.leaveSheet()
+    if next == .numbers || next == .watermark {
+      // The copy has them, because the pages showed them. That was a step of its own.
+      #expect(model.packet.undoName == (next == .numbers ? "Add Page Numbers" : "Add Watermark"))
+      model.undo()
+    }
     model.undo()
     try await desk.until("nothing black") { model.largeStep == nil }
     #expect(model.heldDetailCount == 0 && !model.packet.canUndo)

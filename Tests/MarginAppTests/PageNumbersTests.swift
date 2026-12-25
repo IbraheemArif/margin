@@ -114,8 +114,7 @@ extension WindowTests {
     }
   }
 
-  @Test(
-    "A watermark is chosen in the same panel, is taken near its middle, and numbers that are only tried never leave")
+  @Test("A watermark is chosen in the same panel, is taken near its middle, and is in the copy as the pages show it")
   func watermarkAndCopies() async throws {
     try await Desk.work(.agreement) { desk in
       let (model, hand) = (desk.model, desk.hand)
@@ -133,14 +132,13 @@ extension WindowTests {
       hand.settle(NSEvent.doubleClickInterval)
       hand.click(hand.onPage(0, frame.midX, height - frame.midY))
       #expect(model.labels?.kind == .watermark && model.labelsAreThere)
-      // Tried in the margin, but a copy is made of what is on the pages.
-      model.labels?.words = "SECRET"
-      #expect(desk.pages[0].watermark != nil)
+      // Changed in the margin, and a copy asked for without *Change*.
+      model.labels?.words = "FINAL"
       model.send(aim: .save)
-      #expect(model.labels == nil)
+      #expect(model.labels == nil && model.packet.undoName == "Change Watermark")
       #expect(hand.wait(40) { model.checked != nil })
       let copy = try #require(model.checked)
-      #expect(copy.pages.allSatisfy { $0.watermark?.stampWords == "DRAFT" })
+      #expect(copy.pages.allSatisfy { $0.watermark?.stampWords == "FINAL" })
       hand.press(.escape)
     }
   }
@@ -167,8 +165,110 @@ extension WindowTests {
     }
   }
 
-  @Test("Pages carried out of the window while the panel is open have what was added, and nothing that is only tried")
-  func carriedPagesHaveWhatWasAdded() async throws {
+  enum GoingOn: CaseIterable, Sendable {
+    case tool, second, otherPanel, pickPages, findPrivate, crop, closedMargin, send, print, split, dragOut, revert,
+      closed
+
+    /// Pages leave, and they leave as they are seen.
+    var isWayOut: Bool { [.send, .print, .split, .dragOut].contains(self) }
+  }
+
+  @Test(
+    "Whoever goes on without Add keeps what was chosen, in one step, and nothing that was only looked at. What leaves is as it is seen",
+    arguments: GoingOn.allCases, [true, false])
+  func goingOnWithoutAdd(_ way: GoingOn, isChosen: Bool) async throws {
+    try await Desk.work(.agreement) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      #expect(hand.press("Numbers"))
+      hand.settle(0.2)
+      #expect(desk.pages[0].number?.note?.text == "1" && !model.labelsAreChosen)
+      if isChosen {
+        model.labels?.choose(.pageOfAll)
+        // Typed, and not shown on the pages yet.
+        var typed = try #require(model.labels)
+        typed.start = 4
+        model.typeLabels(typed)
+      }
+      let shown = isChosen ? "Page 4 of" : "1"
+      var left: [Page] = []
+      switch way {
+      case .tool: model.press(.text)
+      case .second: model.press(ToolbarPlace.numbers)
+      case .otherPanel: model.press(ToolbarPlace.watermark)
+      case .pickPages: model.press(ToolbarPlace.pickPages)
+      case .findPrivate: model.press(.findPrivate)
+      case .crop: model.beginCropping()
+      case .closedMargin: model.switchMargin()
+      case .send: model.send(aim: .save)
+      case .print: model.send(aim: .print)
+      case .dragOut:
+        let stage = try #require(hand.controller.stage)
+        stage.carrier.windowUnder = { _ in -1 }
+        stage.carrier.onHandOver = { left = $0 }
+        #expect(stage.carryOut([desk.pages[0].id], to: .zero))
+      case .split: model.split(.every(1), to: desk.files.folder.appending(path: "Parts"))
+      case .revert:
+        model.askToRevert()
+        #expect((model.sheet == .revert) == isChosen, "without them there is nothing to go back from")
+        if isChosen { #expect(model.revertWords.detail?.contains("numbers") == true) }
+      case .closed:
+        var isDone = false
+        Task {
+          await model.close()
+          isDone = true
+        }
+        #expect(hand.wait { isDone })
+      }
+      #expect(model.labels?.kind == (way == .otherPanel ? .watermark : nil))
+      let isKept = isChosen || way.isWayOut
+      #expect((model.packet.labels.numbers != nil) == isKept)
+      #expect(model.packet.undoName == (isKept ? "Add Page Numbers" : nil))
+      let first = model.packetAsAdded.pages[0].number?.note?.text
+      #expect(isKept ? first?.hasPrefix(shown) == true : first == nil)
+      if way == .send {
+        #expect(hand.wait(40) { model.checked != nil })
+        #expect(model.checked?.pages.first?.number?.note?.text == first)
+      }
+      if way == .dragOut { #expect(left.first?.number?.note?.text == first) }
+      if way != .otherPanel, way != .closed {
+        #expect(desk.pages[0].number?.note?.text == first, "the pages say the same")
+      }
+      guard way != .closed else { return }
+      if way == .split { #expect(hand.wait(40) { model.splitting == nil }) }
+      if model.sheet != nil { model.closeSheet() }
+      model.cancelLabels()
+      model.leaveGrid()
+      if isKept { model.undo() }
+      #expect(model.packet.labels.isEmpty && desk.pages.allSatisfy { $0.number == nil } && !model.packet.canUndo)
+    }
+  }
+
+  @Test("Looking at what is there already and going on is no step, and without its words it is taken off the pages")
+  func goingOnWithoutAChange() async throws {
+    try await Desk.work(.agreement) { desk in
+      let model = desk.model
+      model.beginLabels(.watermark)
+      model.labels?.words = "  "
+      model.press(.text)
+      #expect(model.packet.labels.isEmpty && !model.packet.canUndo, "it was never on them")
+      model.beginLabels(.watermark)
+      model.labels?.words = "DRAFT"
+      model.putLabels()
+      model.beginLabels(.watermark)
+      model.press(.text)
+      #expect(model.packet.labels.watermark != nil && model.packet.undoName == "Add Watermark")
+      model.beginLabels(.watermark)
+      model.labels?.words = ""
+      #expect(desk.pages.allSatisfy { $0.watermark == nil }, "as they show it")
+      model.press(.select)
+      #expect(model.packet.labels.isEmpty && model.packet.undoName == "Remove Watermark")
+      model.undo()
+      #expect(desk.pages.allSatisfy { $0.watermark != nil })
+    }
+  }
+
+  @Test("Pages carried out of the window while the panel is open look as they are seen")
+  func carriedPagesAreAsSeen() async throws {
     try await Desk.work(.agreement) { desk in
       let model = desk.model
       let stage = try #require(desk.hand.controller.stage)
@@ -183,13 +283,13 @@ extension WindowTests {
       model.labels?.choose(.pageOfAll)
       #expect(desk.pages[1].number?.note?.text == "Page 2 of \(count)")
       #expect(stage.carryOut([desk.pages[1].id], to: .zero))
-      #expect(handedOver.map(\.id) == [desk.pages[1].id] && handedOver[0].number?.note?.text == "Page 2")
-      model.cancelLabels()
+      #expect(handedOver.map(\.id) == [desk.pages[1].id] && handedOver[0].number?.note?.text == "Page 2 of \(count)")
+      #expect(model.labels == nil && model.packet.undoName == "Change Page Numbers")
       model.beginLabels(.watermark)
       #expect(desk.pages[0].watermark != nil)
       #expect(stage.carryOut([desk.pages[0].id], to: .zero))
-      #expect(handedOver[0].watermark == nil && handedOver[0].number?.note?.text == "Page 1")
-      #expect(model.labels?.kind == .watermark && desk.pages[0].watermark != nil, "the panel stays as it is")
+      #expect(handedOver[0].watermark != nil && handedOver[0].number?.note?.text == "Page 1 of \(count)")
+      #expect(model.labels == nil && model.packet.undoName == "Add Watermark" && desk.pages[0].watermark != nil)
     }
   }
 

@@ -130,7 +130,7 @@ extension DocumentModel {
     select(nil)
     leaveGrid()
     endCropping()
-    labels = nil
+    takeLabels()
     marginRule.ask()
     hiding = Hiding()
     desk?.handChanged()
