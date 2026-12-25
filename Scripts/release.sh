@@ -42,7 +42,19 @@ notarize() {
 
 # First, because it takes a moment and the rest takes an hour.
 check github Scripts/check-github.sh "$commit"
-check tests Scripts/test.sh all -Xswiftc -warnings-as-errors
+if [[ -n "${TESTS:-}" ]]; then
+  # The window takes the keyboard for half an hour, and another Mac can do that. Whatever ran there, both parts have to
+  # say that they passed.
+  tested="on another Mac"
+  check tests "$TESTS" "$commit"
+else
+  tested="on this Mac"
+  check tests Scripts/test.sh all -Xswiftc -warnings-as-errors
+fi
+[[ "$(grep -acE "Test run with [1-9][0-9]* tests? .*passed after" "$said/tests")" == 2 ]] || {
+  echo "The tests didn't say twice that they passed: once for all but the window, and once for the window." >&2
+  exit 1
+}
 check export Scripts/check-export.sh
 check app env UNIVERSAL=1 Scripts/build-app.sh
 
@@ -101,7 +113,7 @@ Written by \`Scripts/release.sh\` when everything below had passed. It says what
 | Check | What it said |
 | --- | --- |
 | GitHub, for this commit | $(line github "https") |
-| Tests: all but the window, then the window | $(line tests "Test run with") |
+| Tests, $tested: all but the window, then the window | $(line tests "Test run with") |
 | Copies, taken apart by two other PDF readers | $(line export) |
 | What the app may do | $(line app) |
 | The app on the image is the one that was checked | $(line image) |

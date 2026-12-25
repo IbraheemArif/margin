@@ -28,6 +28,8 @@ None of these may ever be in the repository, in an issue or in a setting on GitH
    SIGNING_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=margin Scripts/release.sh
    ```
 
+   The tests of the window take the keyboard for about half an hour. To leave them to another Mac, set `TESTS` to a command that gets the commit, runs all tests of it there and prints what they say.
+
    It stops if anything isn't committed, if the checks of this commit on GitHub didn't end with success, if a test fails, if the app could do more than it should, or if Apple refuses it. At the end it writes a page about it in `docs/releases`: the version, the commit, the checksum, and what each check said. Nobody writes in that file by hand.
 
 6. Open the disk image on a Mac that has never had the app, and start it from there.
