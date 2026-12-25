@@ -193,9 +193,11 @@ extension DocumentModel {
   /// The way the words beside it ask for a date, such as *YYYY-MM-DD*, or else with the name of the month.
   private func today(near point: CGPoint, on page: Page) -> String {
     let near = CGRect(x: point.x - 230, y: point.y - 22, width: 320, height: 58)
-    let words = texts.words(on: page).filter { $0.area.intersects(near) }.map(\.text).joined(separator: " ")
+    let all = texts.words(on: page)
+    let words = all.filter { $0.area.intersects(near) }.map(\.text).joined(separator: " ")
     var blank = FormBlank(id: "", kind: .line, area: near, name: "")
     blank.date = DateAsked(label: "", printed: words)
+    blank.date?.language = PaperLanguage.of(all, on: page)
     return TodaysDate.ways(toFill: blank).first ?? TodaysDate.spoken()
   }
 

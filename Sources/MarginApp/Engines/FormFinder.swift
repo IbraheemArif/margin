@@ -76,7 +76,11 @@ struct FormFinder: FormReading {
       }
       blanks = blanks.withOwnDetails(among: words, usual: words.usualStyle)
       let style = words.style(labelling: blanks.filter { $0.kind != .tick }.map(\.area))
-      for index in blanks.indices { blanks[index].take(style) }
+      let language = blanks.contains { $0.date != nil } ? PaperLanguage.of(words, on: page) : nil
+      for index in blanks.indices {
+        blanks[index].take(style)
+        blanks[index].date?.language = language
+      }
       return FormPage(blanks, isClearlyForm: known.reading.canBeFilledIn)
     } catch FormReadingError.isScan {
       return FormPage([], isLeftOut: true)
@@ -106,6 +110,7 @@ struct FormFinder: FormReading {
     let words = (try? await PDFKitReader().words(on: page)) ?? []
     let places = likely.map { $0.rect.applying(page.fromFile) }
     near.take(words.style(labelling: places.isEmpty ? [near.area] : places))
+    if near.date != nil { near.date?.language = PaperLanguage.of(words, on: page) }
     if own != nil { return near }
     near.id = "added " + near.id
     near.isOptional = true

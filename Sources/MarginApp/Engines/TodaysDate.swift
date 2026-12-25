@@ -12,6 +12,8 @@ package enum TodaysDate {
     toFill blank: FormBlank, on day: Date = day(), locale: Locale = .current, calendar: Calendar = .current
   ) -> [String] {
     let asked = blank.date?.order
+    let paper = blank.date?.language.map { Locale(identifier: $0) }
+    let locale = paper ?? locale
     let parts = calendar.dateComponents([.year, .month, .day], from: day)
     guard let year = parts.year, let month = parts.month, let date = parts.day else { return [] }
     func numbers(_ order: DateAsked.Order, yearLength: Int, between mark: String) -> String {
@@ -29,10 +31,16 @@ package enum TodaysDate {
       let widths = blank.cells.map { max($0.width, $0.height) }
       let isShort = (widths.max() ?? 0) < (widths.min() ?? 0) * 1.3
       let usual = DateAsked.Order.usual(in: locale)
-      let order = asked ?? (widths[0] > widths[2] * 1.3 ? .yearFirst : usual == .yearFirst ? .monthFirst : usual)
+      // Where the year comes first and has no room there, Canadians go on with the month and Swedes with the day.
+      let withYearLast = usual == .yearFirst ? (paper == nil ? .monthFirst : .dayFirst) : usual
+      let order = asked ?? (widths[0] > widths[2] * 1.3 ? .yearFirst : withYearLast)
       return [numbers(order, yearLength: isShort ? 2 : 4, between: "/")]
     case .line, .block:
-      if let asked { return [numbers(asked, yearLength: 4, between: asked == .yearFirst ? "-" : "/")] }
+      if let asked {
+        // In its usual order it is also written with the usual marks.
+        let own = paper.flatMap { asked == .usual(in: $0) ? DateAsked.Order.mark(in: $0) : nil }
+        return [numbers(asked, yearLength: 4, between: asked == .yearFirst ? "-" : own ?? "/")]
+      }
       return [spoken(day, locale: locale, calendar: calendar)]
         + [.abbreviated, .numeric].map { length in
           day.formatted(
@@ -70,6 +78,12 @@ public struct DateAsked: Equatable, Sendable, Codable {
       return order.hasPrefix("y") ? .yearFirst : order.hasPrefix("d") ? .dayFirst : .monthFirst
     }
 
+    /// What stands between the numbers of a date there: *24.12.2026* in German.
+    fileprivate static func mark(in locale: Locale) -> String {
+      let format = DateFormatter.dateFormat(fromTemplate: "yMd", options: 0, locale: locale) ?? ""
+      return format.first { ".-/".contains($0) }.map(String.init) ?? "/"
+    }
+
     /// From what is printed at a blank, such as `MM/DD/YYYY`, `TT.MM.JJJJ` or `(day, month, year)`.
     init?(printed text: String) {
       let letters = text.lowercased().filter(\.isLetter)
@@ -93,6 +107,8 @@ public struct DateAsked: Equatable, Sendable, Codable {
   public var order: Order?
   /// Whether it says no more than *Date*, as beside a signature. Then today is most likely meant.
   public var isPlain: Bool
+  /// How dates are written in the language of the page, as `PaperLanguage` says it. Nil for the way of this Mac.
+  public var language: String?
 
   public init(order: Order? = nil, isPlain: Bool = true) {
     self.order = order

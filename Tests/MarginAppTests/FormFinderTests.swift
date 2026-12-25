@@ -169,6 +169,45 @@ extension FormFinderTests {
       rows.joined(by: [blank("City", 330, 560)], leaning: 0).map(\.name) == ["Name", "Phone", "Street", "City"])
   }
 
+  @Test("On a German form today is written in German, whatever the language of the Mac")
+  func dateOfAGermanForm() async throws {
+    let text = [
+      "Anmeldung zum Sommerkurs der Volkshochschule",
+      "Bitte füllen Sie dieses Formular vollständig aus und geben Sie es",
+      "vor dem Ende des Monats im Büro ab. Der Kurs beginnt am ersten Montag im",
+      "Juli und dauert sechs Wochen. Wer nicht kommen kann, sagt spätestens eine",
+      "Woche vorher ab, sonst wird die Gebühr nicht erstattet.",
+    ]
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 595, height: 842)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    func write(_ text: String, _ x: CGFloat, _ y: CGFloat) {
+      context.textPosition = CGPoint(x: x, y: y)
+      let font = CTFontCreateWithName("Helvetica" as CFString, 10, nil)
+      let words = NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font])
+      CTLineDraw(CTLineCreateWithAttributedString(words), context)
+    }
+    for (row, line) in text.enumerated() { write(line, 60, 760 - CGFloat(row) * 14) }
+    context.setLineWidth(0.5)
+    for (row, name) in ["Name", "Straße", "Telefon", "Datum"].enumerated() {
+      let y = 620 - CGFloat(row) * 40
+      write(name, 60, y + 6)
+      context.stroke(CGRect(x: 140, y: y, width: 280, height: 20))
+    }
+    context.endPDFPage()
+    context.closePDF()
+    let blanks = try await FormFinder().read(page(data as Data), isAsked: true).blanks
+    let date = try #require(blanks.first { $0.date != nil }, "\(blanks.map(\.name))")
+    let christmas = Date(timeIntervalSince1970: 1_798_113_600)  // 24 December 2026, noon in London
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+    #expect(
+      TodaysDate.ways(toFill: date, on: christmas, locale: Locale(identifier: "en_US"), calendar: calendar).first
+        == "24. Dezember 2026")
+  }
+
   /// Three boxes, and below them a row that is open at its right end and shared by two questions.
   private func sharedRow() throws -> Data {
     let data = NSMutableData()
