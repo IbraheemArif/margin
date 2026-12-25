@@ -532,6 +532,28 @@ extension WindowTests {
     #expect(abs(flight.behind(at: 100.34).shift.dy) < 80)
   }
 
+  @Test("From rest every place on the paper goes in a straight line, and the size only grows or only shrinks")
+  func straightWay() {
+    let flight = Flight(from: behind(-0.42, 260, -730), pace: Behind(), start: 0, reach: .zero)
+    for place in [CGPoint(x: 80, y: 300), CGPoint(x: 900, y: 2_400)] {
+      func seen(_ time: Double) -> CGPoint {
+        let now = flight.behind(at: time)
+        return CGPoint(x: (1 + now.scale) * place.x + now.shift.dx, y: (1 + now.scale) * place.y + now.shift.dy)
+      }
+      let (first, last) = (seen(0), place)
+      let length = hypot(last.x - first.x, last.y - first.y)
+      var before: CGFloat = 0
+      for step in 1...60 {
+        let now = seen(Double(step) / 120)
+        // How far it is from the line between where it was seen and where it lies, and how far along it.
+        let across = ((now.x - first.x) * (last.y - first.y) - (now.y - first.y) * (last.x - first.x)) / length
+        let along = ((now.x - first.x) * (last.x - first.x) + (now.y - first.y) * (last.y - first.y)) / length
+        #expect(abs(across) < 0.001 && along >= before - 0.001 && along <= length + 0.001, "\(step): \(now)")
+        before = along
+      }
+    }
+  }
+
   @Test("Begun again from where it is and as fast as it is, it goes on along the same way")
   func goesOn() {
     let flight = Flight(from: behind(0.8, -420, 610), pace: Behind(), start: 10, reach: .zero)
