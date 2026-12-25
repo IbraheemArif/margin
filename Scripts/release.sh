@@ -56,6 +56,8 @@ fi
   exit 1
 }
 check export Scripts/check-export.sh
+# The tests aren't optimized and the app is. So two whole jobs are done with that, up to the finished copies.
+check jobs swift run -c release desk-check jobs
 check app env UNIVERSAL=1 Scripts/build-app.sh
 
 # Apple looks at the app and then at the image. Both get their own stamp, so the first start works
@@ -115,6 +117,7 @@ Written by \`Scripts/release.sh\` when everything below had passed. It says what
 | GitHub, for this commit | $(line github "https") |
 | Tests, $tested: all but the window, then the window | $(line tests "Test run with") |
 | Copies, taken apart by two other PDF readers | $(line export) |
+| A form and an agreement, from opening to the copy, with the optimized code | $(line jobs) |
 | What the app may do | $(line app) |
 | The app on the image is the one that was checked | $(line image) |
 | Apple, about the app | $(apple apple-app) |

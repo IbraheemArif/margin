@@ -23,6 +23,7 @@ Scripts/test.sh                               # all of them, in two processes on
 Scripts/test.sh quick                         # everything but the window, as on GitHub with every push
 Scripts/test.sh quick 1                       # a third of that. GitHub runs 1, 2 and 3 on three Macs side by side
 Scripts/test.sh window                        # the window by itself
+Scripts/test.sh fast                          # whatever makes a copy, optimized as in the finished app
 swift test --filter HistoryTests              # one suite
 swift test --filter blackComesBackAfterACrop  # one test, by the name of its function
 swift test --filter '^MarginCoreTests'        # one folder
@@ -202,7 +203,7 @@ These people are simulated: how far the hand is off, how quickly they read and h
 
 | When | What |
 | --- | --- |
-| Every pull request, and every push to `main` | The style of the code, the links in the docs, the phone and identity numbers in the tests, a build in which a warning is an error, the quick tests on three Macs side by side, the finished app and what it may do, and the copies with two other readers |
+| Every pull request, and every push to `main` | The style of the code, the links in the docs, the phone and identity numbers in the tests, a build in which a warning is an error, the quick tests on three Macs side by side, those about copies once more with the optimized code that people get, the finished app and what it may do, and the copies with two other readers |
 | Every night, and when it is started by hand | All of that, and beside it every test of the window |
 | Before a release, on the maintainer's Mac | All tests, the copies and the finished app. [RELEASING.md](RELEASING.md) says how |
 

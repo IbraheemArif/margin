@@ -6,14 +6,16 @@
 #   Scripts/test.sh quick    everything but the window
 #   Scripts/test.sh quick 1  a third of that, for three Macs side by side: 1, 2 or 3
 #   Scripts/test.sh window   the window
+#   Scripts/test.sh fast     whatever makes a copy, optimized as in the finished app
 #
 # Anything after that goes to `swift test`. What failed is said again at the end, in a few lines.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 # Otherwise more than a thousand begin at once. On a Mac with three cores, those with a clock then run out of time while
-# they wait for their turn.
-export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="${SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:-$(($(sysctl -n hw.ncpu) * 2))}"
+# they wait for their turn. Tests that make a copy hold a thread until it is ready, and Vision needs one that is free.
+cores="$(sysctl -n hw.ncpu)"
+export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="${SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:-$((cores > 2 ? cores - 1 : 1))}"
 
 window='^MarginAppTests\.WindowTests/'
 part="${1:-all}"
@@ -66,6 +68,11 @@ quick)
   esac
   ;;
 window) run "the window" --filter "$window" "$@" ;;
+fast)
+  # Optimized code can do other things than the rest, and has crashed where all else was well.
+  run "copies, optimized" -c release -Xswiftc -enable-testing \
+    --filter '^[A-Za-z]+\.(ManyCopies|CopyProgress|LastLook|SeveralPages|PrintedPage|HelpedWork)Tests/' "$@"
+  ;;
 all)
   failed=0
   run "all but the window" --skip "$window" "$@" || failed=1
@@ -73,7 +80,7 @@ all)
   exit "$failed"
   ;;
 *)
-  echo "Usage: Scripts/test.sh [quick [1|2|3]|window] [what swift test understands]" >&2
+  echo "Usage: Scripts/test.sh [quick [1|2|3]|window|fast] [what swift test understands]" >&2
   exit 64
   ;;
 esac

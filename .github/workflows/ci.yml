@@ -32,6 +32,8 @@ jobs:
         run: python3 Scripts/check_numbers.py
       - name: Lint
         run: xcrun swift-format lint --strict --recursive Package.swift Sources Tests
+      - name: Test copies, optimized as in the app
+        run: Scripts/test.sh fast -Xswiftc -warnings-as-errors
       - name: Build the app
         run: Scripts/build-app.sh
       - name: Check what the app may do
