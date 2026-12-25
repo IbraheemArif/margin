@@ -751,6 +751,8 @@ public protocol DeskShowing: AnyObject {
   func comeClose(to stop: CloseStop, note: NoteTarget?, noteHeight: CGFloat?)
   /// The walk ends, and the paper goes back.
   func endComingClose(_ end: CloseEnd)
+  /// Whether the person scrolled or chose a size during the walk. The stops leave the size alone then.
+  var closeIsTheirs: Bool { get }
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.
   /// Goes close, from one place to the next, and back again at the end.
   func beginCloseUp(of places: [(page: Page.ID, area: CGRect)])
