@@ -495,3 +495,45 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test("A file that is open and a new one, opened together, leave no empty window, and nothing is lost that one said")
+  func openedTogetherWithAnOpenOne() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let (hand, windows) = (sitting.hand, sitting.windows)
+      hand.open(shelf.files.agreement)
+      let empty = sitting.window()
+      windows.open([shelf.files.folder.appending(path: "Gone.pdf")], in: empty.controller)
+      #expect(empty.wait { empty.controller.state.shown?.title == "“Gone.pdf” can’t be opened." })
+      windows.open([shelf.files.agreement], in: empty.controller)
+      #expect(hand.wait { windows.front === hand.controller && windows.all.count == 2 })
+      #expect(empty.controller.isFree && empty.controller.state.shown?.title == "“Gone.pdf” can’t be opened.")
+
+      windows.open([shelf.files.agreement, shelf.files.form])
+      #expect(hand.wait { empty.controller.model?.name == "New patient" })
+      hand.settle(0.3)
+      #expect(windows.all.count == 2 && windows.all.allSatisfy { $0.model != nil })
+    }
+  }
+
+  @Test("A window that has stayed empty because it was the only one doesn't go later by itself")
+  func lastWindowStays() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let (hand, windows) = (sitting.hand, sitting.windows)
+      hand.window.close()
+      hand.settle(0.3)
+      windows.open([shelf.files.folder.appending(path: "Gone.pdf")])
+      #expect(hand.wait { windows.front?.state.shown != nil })
+      let left = try #require(windows.all.first)
+      sitting.window().open(shelf.files.agreement)
+      // By a link, so that nobody knows before that it is the same file.
+      let link = shelf.files.folder.appending(path: "Link.pdf")
+      try FileManager.default.createSymbolicLink(at: link, withDestinationURL: shelf.files.agreement)
+      windows.open([link], in: left)
+      hand.settle(0.6)
+      #expect(windows.all.count == 2 && windows.all.contains { $0 === left } && left.isFree)
+    }
+  }
+}

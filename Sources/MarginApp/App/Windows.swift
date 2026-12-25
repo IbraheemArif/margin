@@ -110,7 +110,9 @@ public final class Windows {
       comeForward(open)
       return open
     }
-    let window = free(preferred)
+    // One that is open already is only brought forward once its disk has said that it is still the same. Until then an
+    // empty window stays free for the next file, and keeps what is said in it.
+    let window = isShownByName(url) ? makeForFile() : free(preferred)
     window.open(url, asks: asks) { [weak self, weak window] version in
       self?.all.first { $0 !== window && $0.shows(url, version) }
     }
@@ -222,10 +224,16 @@ public final class Windows {
   /// A window that has nothing to show. Whoever takes it shows it.
   private func free(_ preferred: DocumentWindowController?) -> DocumentWindowController {
     let free = preferred?.isFree == true ? preferred : (inOrder + all).first { $0.isFree }
-    let controller = free ?? make()
-    if free == nil {
-      controller.onGiveUp = { [weak self] in self?.giveUp($0, saying: $1) ?? false }
-    }
+    return free ?? makeForFile()
+  }
+
+  /// Whether a window shows a file of this name, or one that lay there. No disk is asked for that.
+  private func isShownByName(_ url: URL) -> Bool { all.contains { $0.model != nil && $0.file?.path == url.path } }
+
+  /// A window that goes again if there turns out to be nothing to show in it. Nobody sees it before.
+  private func makeForFile() -> DocumentWindowController {
+    let controller = make()
+    controller.onGiveUp = { [weak self] in self?.giveUp($0, saying: $1) ?? false }
     return controller
   }
 
@@ -234,7 +242,11 @@ public final class Windows {
   private func giveUp(
     _ empty: DocumentWindowController, saying notice: (DocumentWindowController) -> Notice?
   ) -> Bool {
-    guard let other = (inOrder + all).first(where: { $0 !== empty }) else { return false }
+    guard let other = (inOrder + all).first(where: { $0 !== empty }) else {
+      // From now on it is an empty window like any other.
+      empty.onGiveUp = nil
+      return false
+    }
     // It may have been told something about another file that was opened together with this one.
     for said in empty.state.messages.all where !said.isAboutEverything { other.state.messages.say(said) }
     if let notice = notice(other) { other.state.messages.say(notice) }
