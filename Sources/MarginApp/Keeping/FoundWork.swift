@@ -199,7 +199,10 @@ extension WorkKeeping {
     guard !unanswered.isEmpty else { return nil }
     let all = try await documents()
     // The answer may have been given, and the work brought, in the moment before the app ended.
-    let newer = all.filter { $0.id != own.id && $0.isInSamePlace(as: own) }
+    var newer: [Document] = []
+    for other in all where other.id != own.id {
+      if await other.liesWhere(own, ifSilent: true) { newer.append(other) }
+    }
     // Also if it was work on another file. It lies beside this one then, and can be chosen there.
     let brought = try await self.works(newer).filter(\.hasWork)
     let works = try await worksToOffer(all.filter { unanswered.contains($0.id) }, besides: newer)
@@ -228,7 +231,11 @@ extension WorkKeeping {
   private func worksToOffer(_ documents: [Document], besides others: [Document] = []) async throws -> [EarlierWork] {
     let works = try await works(documents).filter(\.hasWork)
     let newer = works + (others.isEmpty ? [] : try await self.works(others).filter(\.hasWork))
-    return works.filter { old in !newer.contains { $0.hasEverything(of: old) } }
+    var left: [EarlierWork] = []
+    for old in works {
+      if await !newer.haveEverything(of: old, ifSilent: true) { left.append(old) }
+    }
+    return left
   }
 
   /// What goes when a document is forgotten: its work, any other work on the very same file, and whatever those were
@@ -244,19 +251,49 @@ extension WorkKeeping {
       let older = all.filter { older in
         older.id == work?.glance?.continues && !family.contains { $0.id == older.id }
       }
-      for older in try await works(older) where work?.hasEverything(of: older) == true { family.append(older.document) }
+      for older in try await works(older) {
+        // Nothing is deleted on a guess. If nobody can say whether its file was moved, and belongs to somebody of its own
+        // by now, the work stays. It is in the list of recent documents then, and can be forgotten there.
+        if let work, await [work].haveEverything(of: older, ifSilent: false) { family.append(older.document) }
+      }
     }
     return family
   }
 }
 
-extension EarlierWork {
-  /// Whether it was begun with everything that is in another one, and lies in the same place.
-  func hasEverything(of older: EarlierWork) -> Bool {
-    wasBegunWithAll(of: older) && document.isInSamePlace(as: older.document)
+extension Document {
+  /// Whether their files lay in the same place, see `isInSamePlace`. For that the disk of the other one may be asked,
+  /// which can be any that was ever worked on.
+  ///
+  /// - Parameter guess: The answer if that disk says nothing. For what is only shown or offered the file counts as still
+  ///   there, as when anybody last saw it.
+  fileprivate func liesWhere(_ other: Document, ifSilent guess: Bool) async -> Bool {
+    if wasSameFile(as: other) { return true }
+    guard wasInSamePlace(as: other) else { return false }
+    let answer = try? await DiskThreads.run {
+      SilentDisk.answer(about: other.id.description) {
+        SilentDisk.isAsked(other.lastPlace)
+        return self.isInSamePlace(as: other)
+      }
+    }
+    return (answer ?? nil) ?? guess
   }
+}
 
-  /// The same, wherever they lie.
+extension [EarlierWork] {
+  /// Whether any of them was begun with everything that is in another one, and lies in the same place.
+  ///
+  /// - Parameter guess: What to say if nobody can tell where the older one lies, because its disk says nothing.
+  func haveEverything(of older: EarlierWork, ifSilent guess: Bool) async -> Bool {
+    for work in self where work.wasBegunWithAll(of: older) {
+      if await work.document.liesWhere(older.document, ifSilent: guess) { return true }
+    }
+    return false
+  }
+}
+
+extension EarlierWork {
+  /// Whether it was begun with everything that is in another one, wherever they lie.
   fileprivate func wasBegunWithAll(of older: EarlierWork) -> Bool {
     guard let glance, glance.continues == older.id else { return false }
     // Someone may have gone on in the old window.
@@ -356,7 +393,7 @@ extension WorkKeeping {
   ) async throws -> RestoredWork {
     // Another version of a photo has a picture of its own.
     let files = added.files.filter { state.needs($0.item) }
-    let (packet, beginning) = try await aside { [state] in
+    let (packet, beginning) = try await DiskThreads.read { [state] in
       try file.packets(
         with: state.work, beginning: state.beginning, added: files.map { ($0.item.name, $0.contents) },
         originals: state.originals)

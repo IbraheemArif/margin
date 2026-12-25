@@ -163,19 +163,23 @@ extension DocumentModel {
 
   /// False if something was blacked out before they had their names. Then there are no files.
   private func write(_ made: SplitInQuestion, to folder: URL) async throws -> Bool {
-    let new = try await CheckedCopy.apart { try Self.files(of: made.parts, in: folder) }
+    let new = try await Self.files(of: made.parts, in: folder)
     finishLargeStep()
     guard !Task.isCancelled, made.isStill(in: packetAsAdded) else {
-      new.giveUp()
+      await Self.giveUp(new)
       try Task.checkCancellation()
       return false
     }
-    try await aside {
-      defer { new.giveUp() }
-      try new.finish(ifTaken: .counts) { made, place in
-        try Task.checkCancellation()
-        try FileManager.default.moveItem(at: made, to: place)
+    do {
+      try await DiskThreads.run {
+        try new.finish(ifTaken: .counts) { made, place in
+          try Stopping.check()
+          try FileManager.default.moveItem(at: made, to: place)
+        }
       }
+    } catch {
+      await Self.giveUp(new)
+      throw error
     }
     unsay(Self.splitMessage)
     let words = Words.current.splitting
@@ -197,19 +201,28 @@ extension DocumentModel {
 
   /// All of them in the folder, and without their names nobody sees them. All will get one or none, and nothing that is
   /// there already is written over.
-  nonisolated private static func files(of parts: [PartToWrite], in folder: URL) throws -> NewFiles {
-    var new = try NewFiles(in: folder)
+  nonisolated private static func files(of parts: [PartToWrite], in folder: URL) async throws -> NewFiles {
+    var new = try await DiskThreads.run { try NewFiles(in: folder) }
     do {
       for part in parts {
-        let data = try part.data ?? autoreleasepool { try part.copy().data }
-        try Stopping.check()
-        try new.add(data, named: Outbox.fileName(for: part.name.text))
+        // The threads for copies are few, and no disk may hold them.
+        let data = if let data = part.data { data } else { try await CheckedCopy.apart { try part.copy().data } }
+        new = try await DiskThreads.run { [new] in
+          var new = new
+          try new.add(data, named: Outbox.fileName(for: part.name.text))
+          return new
+        }
       }
       return new
     } catch {
-      new.giveUp()
+      await giveUp(new)
       throw error
     }
+  }
+
+  /// Also if whoever wanted them was called off, which is why it is a task of its own.
+  nonisolated private static func giveUp(_ files: NewFiles) async {
+    try? await Task { try await DiskThreads.run { files.giveUp() } }.value
   }
 }
 

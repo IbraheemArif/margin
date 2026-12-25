@@ -62,7 +62,7 @@ final class Recents {
       // What a newer one in the same place was begun with isn't shown twice.
       let work = EarlierWork(document: document, glance: await glance(at: document))
       // Nor is what that one was begun with, and so on.
-      if !read.contains(where: { $0.hasEverything(of: work) }) { shown.append((document, work.glance)) }
+      if await !read.haveEverything(of: work, ifSilent: true) { shown.append((document, work.glance)) }
       read.append(work)
     }
     let left = Set(all.map(\.id))

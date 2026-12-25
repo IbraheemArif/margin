@@ -20,18 +20,20 @@ public struct ReadFile: Sendable {
   private let file: SourceFile?
   var isPhoto: Bool { file == nil }
 
-  /// Reads every byte, so it doesn't belong on the main thread.
+  /// Reads every byte, so it belongs on `DiskThreads`.
   ///
   /// Throws `Problem.locked` if it needs a password.
   init(_ url: URL, password: String? = nil) throws {
     self.url = url
     isLocked = password != nil
+    SilentDisk.isAsked(url)
     let isOpen = url.startAccessingSecurityScopedResource()
     defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
     // Asked first. If it changes while it is read, it is another one.
     version = FileVersion(url)
     if try url.isPDF {
       let file = try SourceFile(opening: url, password: password)
+      try Stopping.check()
       (self.file, digest, packet) = (file, file.digest, Packet(file))
       opened = try OpenedFile(url: url, contents: file.contents)
       contents = Outbox.holds(url) ? (file.digest, file.contents) : nil
@@ -46,8 +48,8 @@ public struct ReadFile: Sendable {
     contents = Outbox.holds(url) ? (ContentDigest(of: data), data) : nil
   }
 
-  /// Puts work back on its pages. `added` has the files and photos that were put among them, and
-  /// `originals` says which files those came from.
+  /// Puts work back on its pages, and may ask the disks of `originals` for it. `added` has the files and photos that were
+  /// put among them, and `originals` says which files those came from.
   func packet(
     with work: SavedWork, added: [(name: String, contents: Data)], originals: [Original]
   ) throws -> Packet {
@@ -63,7 +65,7 @@ public struct ReadFile: Sendable {
     var pictures = Dictionary(
       packet.pictures.map { ($0.digest, $0.data) }, uniquingKeysWith: { first, _ in first })
     for item in added {
-      try Task.checkCancellation()
+      try Stopping.check()
       let digest = ContentDigest(of: item.contents)
       if work.pictures.contains(digest) || beginning?.pictures.contains(digest) == true {
         pictures[digest] = item.contents
@@ -75,7 +77,7 @@ public struct ReadFile: Sendable {
       }
     }
     var packet = try Packet(restoring: work, files: files, pictures: pictures)
-    for file in originals + (isPhoto ? self.packet.originals : []) { packet.protect(file) }
+    packet.protect(originals + (isPhoto ? self.packet.originals : []))
     return (packet, beginning.flatMap { try? Packet(restoring: $0, files: files, pictures: pictures) })
   }
 
@@ -104,11 +106,26 @@ struct FileVersion: Equatable, Sendable {
   private let seconds: Int
   private let fraction: Int
 
-  /// Nil if there is none, or if nobody may look at it.
+  /// Nil if there is none, or if nobody may look at it. It waits for the disk, so it doesn't belong on the main thread.
   init?(_ url: URL) {
+    SilentDisk.isAsked(url)
     var facts = stat()
     guard stat(url.resolvingSymlinksInPath().path, &facts) == 0 else { return nil }
     (device, number, size) = (facts.st_dev, facts.st_ino, facts.st_size)
     (seconds, fraction) = (facts.st_mtimespec.tv_sec, facts.st_mtimespec.tv_nsec)
   }
+
+  /// What the disk says now. Nobody else waits for it. One that was opened from the list of recent documents can only be
+  /// looked at while there is access to it.
+  static func now(of file: URL) async -> FileVersion? {
+    let version = try? await DiskThreads.run {
+      let isOpen = file.startAccessingSecurityScopedResource()
+      defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
+      return FileVersion(file)
+    }
+    return version ?? nil
+  }
+
+  /// Whether it is the same file, whatever is in it by now.
+  func isSameFile(as other: FileVersion) -> Bool { device == other.device && number == other.number }
 }

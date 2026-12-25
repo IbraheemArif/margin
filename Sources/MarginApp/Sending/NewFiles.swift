@@ -1,4 +1,5 @@
 import Foundation
+import MarginCore
 import MarginUI
 
 /// Several files that come into a folder of the person's together: all of them or none.
@@ -34,6 +35,7 @@ struct NewFiles {
 
   /// - Parameter folder: The one that they go into. It is made if it isn't there.
   init(in folder: URL) throws {
+    SilentDisk.isAsked(folder)
     let files = FileManager.default
     var isFolder: ObjCBool = false
     isNew = !files.fileExists(atPath: folder.path, isDirectory: &isFolder)

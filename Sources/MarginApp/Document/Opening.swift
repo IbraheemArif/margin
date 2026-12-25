@@ -4,7 +4,7 @@ import PrivateStore
 
 extension OpenedDocument {
   /// Reads a PDF or a photo, and the work that was done on it before. Everything slow happens away
-  /// from the main thread.
+  /// from the main thread, and nothing else waits for the disk that the file is on.
   ///
   /// Throws `Problem.locked` if it needs a password, and `WorkIsOpen` if another window may have it.
   public static func open(
@@ -20,7 +20,7 @@ extension OpenedDocument {
   static func open(
     _ url: URL, password: String? = nil, wanted: WantedWork?, asks: Bool = false, engines: Engines
   ) async throws -> OpenedDocument {
-    let file = try await aside { try ReadFile(url, password: password) }
+    let file = try await DiskThreads.read { try ReadFile(url, password: password) }
     await engines.keeper.isReady()
     return try await open(file, wanted: wanted, asks: asks, engines: engines)
   }

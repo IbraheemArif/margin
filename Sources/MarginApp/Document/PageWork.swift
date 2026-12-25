@@ -196,16 +196,17 @@ enum AddedFile: Sendable {
   case pdf(SourceFile)
   case photo(PagePicture, Original)
 
-  /// Reads it away from the main thread.
+  /// Reads it on a thread that nothing else waits for.
   init(reading url: URL) async throws {
-    self = try await Task.detached(priority: .userInitiated) {
+    self = try await DiskThreads.read {
+      SilentDisk.isAsked(url)
       let isOpen = url.startAccessingSecurityScopedResource()
       defer { if isOpen { url.stopAccessingSecurityScopedResource() } }
       if try url.isPDF { return .pdf(try SourceFile(opening: url)) }
       let data = try Data(readingLimited: url)
       let picture = try PagePicture(readingPhoto: data)
       return .photo(picture, Original(url, holding: data, shownAs: picture))
-    }.value
+    }
   }
 
   func insert(in packet: inout Packet, at index: Int, during gesture: Packet.Gesture) throws {

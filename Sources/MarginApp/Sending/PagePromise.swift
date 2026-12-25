@@ -79,7 +79,10 @@ final class PagePromise: NSObject, NSFilePromiseProviderDelegate {
       }
       guard copy.stillSays.isEmpty else { return .stillSays }
       // Not over anything: Finder has already found a name that is free.
-      try copy.data.write(to: url, options: .withoutOverwriting)
+      try await DiskThreads.run {
+        SilentDisk.isAsked(url)
+        try copy.data.write(to: url, options: .withoutOverwriting)
+      }
       let unread = hidden.unread(in: [order.page])
       return unread.isEmpty ? .written : .unread(unread)
     } catch { return .failed(error) }

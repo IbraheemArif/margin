@@ -15,11 +15,12 @@ extension DocumentModel {
     say(words.working, kind: .lasting, id: id)
     comparing = Task { [weak self, engines] in
       do {
-        let old = try await Task.detached(priority: .userInitiated) {
+        let old = try await DiskThreads.read {
+          SilentDisk.isAsked(file)
           let isOpen = file.startAccessingSecurityScopedResource()
           defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
           return Packet(try SourceFile(opening: file))
-        }.value
+        }
         self?.protect(old.originals)
         let found = try await Differences.between(old.pages, and: pages, with: engines.pages)
         guard let self, !Task.isCancelled else { return }
@@ -49,7 +50,7 @@ extension DocumentModel {
   /// No copy may be saved over the other version either, also after this document was closed and opened again.
   private func protect(_ files: [Original]) {
     adjust { packet in
-      for file in files { packet.protect(file) }
+      packet.protect(files)
     }
     if saver.document != nil { saver.changed() }
   }

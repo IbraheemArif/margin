@@ -84,6 +84,9 @@ public struct Document: Identifiable, Equatable, Sendable {
   /// In a sandboxed app, call `startAccessingSecurityScopedResource()` on the result before reading
   /// it. What is there can have changed, so pass it through `PrivateStore.find` like any other file.
   public func locate() -> URL? { card.place.locate() }
+
+  /// Where it was when the work was last saved.
+  package var lastPlace: URL { URL(filePath: card.place.path) }
 }
 
 /// Every work that may belong to a PDF that was just opened. Each list begins with the one saved last, and
@@ -134,10 +137,20 @@ extension Document {
 
   /// Whether the files lay in the same place when the work on them was last saved, or were the same one. If the other
   /// one is somewhere else by now, it only made room for this one, and belongs to somebody of its own.
+  ///
+  /// It may wait for the disk that the other one was on, so ask `wasInSamePlace` before.
   public func isInSamePlace(as other: Document) -> Bool {
     if card.place.isSameFile(as: other.card.place) { return true }
     return card.place.isSamePath(as: other.card.place) && !other.card.place.wasLeft
   }
+
+  /// The same as far as it was noted, without asking any disk. If it isn't so, neither is the other.
+  public func wasInSamePlace(as other: Document) -> Bool {
+    wasSameFile(as: other) || card.place.isSamePath(as: other.card.place)
+  }
+
+  /// Whether the work on both is about the very same file, whatever was in it. No disk is asked for that either.
+  public func wasSameFile(as other: Document) -> Bool { card.place.isSameFile(as: other.card.place) }
 }
 
 /// The small part of a document's record, which can be read without its state.
