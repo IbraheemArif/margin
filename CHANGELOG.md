@@ -10,7 +10,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 - In a PDF form, a drag from a label over the answer covers both, also over several rows, and the print under them stays. It makes no difference who filled the form in: this app, another one, or whoever printed it.
 - A drag along a row of a table covers all lines of the cells between its ends, however the file has them.
-- Nothing of a covered word looks out from under the black any more: accents, slanted ends and long tails go with it, whichever way the page lies.
+- Accents, slanted ends and long tails go with the word that is covered, also on a page that you turned. Where a line stands at an angle, and in a few fonts like handwriting, an end can still look out. You see it on the page, and [SECURITY.md](SECURITY.md) says more.
 - **On pages whose lines nearly touch, such as tight tables, the black could lie beside the word that was meant.** It could be seen on the page, and it is put right. If you blacked something out on such a page before, look at that copy again.
 - **In a table with the date and the sum in the middle beside a cell of several lines, a drag could cover only a part of a word**, such as the lower half of an account number. A word is now covered whole or not at all, and those at both ends of a drag always are. If you blacked something out in such a table before, look at that copy again.
 - The black is never larger than it has to be. Beside a large name or heading it is as high as the words it covers, and the small print under them stays.
@@ -28,7 +28,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - **Black out everything that was found at once**, thousands of places in a book, and undo it as quickly. All of it goes, or nothing does.
 - *Pick pages* opens at once in a long document, and earlier work with tens of thousands of marks no longer holds up the window.
 - **Copies are ready sooner.** One of 1,000 pages takes about a quarter less time than before. With something blacked out, pages of nothing but print take less than half as long, and so do scans. Pages with a logo, a drawing or a signature take nearly as long as before. A long copy says how far it is, and *Cancel* stops it at once.
-- **Find private is about five times as quick** in long documents: 1,000 pages took 15 seconds on a Mac with an M4 and take 3 now. It counts what it has found while it reads on.
+- **Find private is quicker** in long documents: 1,000 pages of plain text took 15 seconds on a Mac with an M4 and take 3 now. Forms and statements gain less. It counts what it has found while it reads on.
 - **Long documents take far less memory.** The previews at the left and among all pages follow what you look at, however many pages there are.
 
 **Put right**
