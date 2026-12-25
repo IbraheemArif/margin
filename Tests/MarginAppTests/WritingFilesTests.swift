@@ -242,3 +242,86 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test("Two names that differ only in capitals are one file, and the copy that was saved last stays")
+  func sameNameInCapitals() async throws {
+    try await twoCopies { first, second, folder in
+      let (place, gate) = (folder.appending(path: "same.pdf"), DispatchSemaphore(value: 0))
+      let last = try #require(second.model.copyToSend)
+      first.model.waitForDisk = { gate.wait() }
+      first.model.save(to: folder.appending(path: "Same.pdf"))
+      first.settle(0.3)
+      second.model.save(to: place)
+      first.settle(0.5)
+      #expect(second.model.isWriting)
+      gate.signal()
+      #expect(first.wait(20) { !first.model.isWriting && !second.model.isWriting })
+      #expect(try Data(contentsOf: place) == last.data)
+    }
+  }
+
+  @Test("A copy in the folder for finished PDFs isn't replaced by an older one that was on its way to its name")
+  func folderAfterAChosenFile() async throws {
+    try await twoCopies { first, second, folder in
+      try Settled.finished.useNow(folder)
+      let last = try #require(second.model.copyToSend)
+      let place = folder.appending(path: Outbox.fileName(for: second.model.outgoingName(of: last).text))
+      let gate = DispatchSemaphore(value: 0)
+      first.model.waitForDisk = { gate.wait() }
+      first.model.save(to: place)
+      first.settle(0.3)
+      second.model.saveInFolder()
+      first.settle(0.5)
+      #expect(second.model.isWriting)
+      gate.signal()
+      #expect(first.wait(20) { !first.model.isWriting && !second.model.isWriting })
+      let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+      #expect(files.count == 2 && files.contains { (try? Data(contentsOf: $0)) == last.data })
+    }
+  }
+
+  @Test("A copy for a file elsewhere doesn't hold up the folder, nor does one for the folder hold up a chosen file")
+  func onlyWhatHasToWaits() async throws {
+    try await twoCopies { first, second, folder in
+      try Settled.finished.useNow(folder)
+      let gate = DispatchSemaphore(value: 0)
+      defer { for _ in 0..<2 { gate.signal() } }
+      first.model.waitForDisk = { gate.wait() }
+      first.model.save(to: folder.deletingLastPathComponent().appending(path: "Elsewhere.pdf"))
+      first.settle(0.3)
+      second.model.saveInFolder()
+      #expect(first.wait { !second.model.isWriting } && first.model.isWriting)
+      gate.signal()
+      #expect(first.wait { !first.model.isWriting })
+
+      for hand in [first, second] {
+        hand.command("s")
+        #expect(hand.wait(20) { hand.model.copyToSend != nil })
+      }
+      first.model.saveInFolder()
+      first.settle(0.3)
+      second.model.save(to: folder.appending(path: "Chosen.pdf"))
+      #expect(first.wait { !second.model.isWriting } && first.model.isWriting)
+      gate.signal()
+      #expect(first.wait { !first.model.isWriting })
+    }
+  }
+
+  /// Two windows, each with a copy in its last look, and an empty folder.
+  private func twoCopies(_ work: @escaping @MainActor (Hand, Hand, URL) throws -> Void) async throws {
+    try await Shelf.work { shelf in
+      let folder = shelf.files.folder.appending(path: "Finished")
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      let sitting = shelf.sit()
+      let other = sitting.window()
+      sitting.hand.open(shelf.files.agreement)
+      other.open(shelf.files.statement)
+      for hand in [sitting.hand, other] {
+        hand.command("s")
+        #expect(hand.wait(20) { hand.model.copyToSend != nil })
+      }
+      try work(sitting.hand, other, folder)
+    }
+  }
+}

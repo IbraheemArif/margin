@@ -237,7 +237,11 @@ extension DocumentModel {
 
   private func save(_ job: CopyToSave, in folder: KeptFolder, named name: CopyName) {
     if checked?.id == job.copy.id { lookProblem = nil }
+    // One of them could take the name that this one gets, and replace it although it was saved before. The other way round
+    // nothing waits: a copy for a chosen file would then always replace what this one has just made.
+    let before = Self.onTheirWay(into: folder)
     saves[job.copy.id] = Task { [copy = job.copy, waitForDisk] in
+      for other in before { await other.value }
       let result = await Self.result {
         try await DiskThreads.run {
           waitForDisk()
@@ -305,14 +309,22 @@ extension DocumentModel {
   }
 
   /// The copies that go into the same file, whichever window they come from. The last one that somebody saved is the one
-  /// that stays, so each waits for the one before.
+  /// that stays, so each waits for the one before. By the name of the file in small letters, because most disks take two
+  /// names for one if only their capitals differ.
   private static var onTheirWay: [String: Task<Void, Never>] = [:]
+  private static func way(to file: URL) -> String { file.path.lowercased() }
+
+  /// Those that are on their way to a file that somebody has chosen in this folder.
+  private static func onTheirWay(into folder: KeptFolder) -> [Task<Void, Never>] {
+    let folder = way(to: folder.lastPlace)
+    return onTheirWay.filter { ($0.key as NSString).deletingLastPathComponent == folder }.map(\.value)
+  }
 
   /// The disk may take its time, also only for saying whether the file is one that nothing may be saved over.
   private func save(_ job: CopyToSave, to file: URL, as choice: SaveChoice) {
     let copy = job.copy
     if checked?.id == copy.id { lookProblem = nil }
-    let place = file.path
+    let place = Self.way(to: file)
     let writing = Task { [packet, waitForDisk, before = Self.onTheirWay[place]] in
       await before?.value
       let result = await Self.result {
