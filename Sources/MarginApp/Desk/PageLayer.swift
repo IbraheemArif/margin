@@ -39,6 +39,9 @@ final class PageLayer {
   private var waiting: [TileGrid.Cell: Operation] = [:]
   /// Pictures at the size before, which stay until the new ones cover what can be seen.
   private var older: [CALayer] = []
+  /// They show more than the new ones do, and the paper is still seen coming from where they were made for.
+  private var olderIsFiner = false
+  private var isOnTheWay = false
   private var closeGrid: TileGrid?
   private var closeTiles: [TileGrid.Cell: CALayer] = [:]
   private var closeWaiting: [TileGrid.Cell: Operation] = [:]
@@ -129,10 +132,15 @@ final class PageLayer {
         older.forEach { $0.removeFromSuperlayer() }
         older = Array(tiles.values)
         tiles = [:]
+        // Finer pictures than the new ones stay over them: on the way back from close by they are what is seen.
+        let isFiner = grid.map { $0.pixels.width > wanted.pixels.width } ?? false
+        for layer in older { layer.zPosition = isFiner ? 1 : 0 }
+        olderIsFiner = isFiner
       }
       dropTiles()
       grid = wanted
     }
+    isOnTheWay = !kept.isEmpty
     guard let grid else { return }
     let scale = CGSize(
       width: CGFloat(grid.pixels.width) / page.size.width,
@@ -321,7 +329,8 @@ final class PageLayer {
   var isSharpCloseUp: Bool { closeGrid != nil && closeWaiting.isEmpty }
 
   private func dropOlder(ifCovered seen: Set<TileGrid.Cell>) {
-    guard !older.isEmpty, seen.allSatisfy({ tiles[$0] != nil }) else { return }
+    // Until the paper has landed, the finer pictures are the ones to look at.
+    guard !older.isEmpty, !(olderIsFiner && isOnTheWay), seen.allSatisfy({ tiles[$0] != nil }) else { return }
     older.forEach { $0.removeFromSuperlayer() }
     older = []
   }
