@@ -104,6 +104,7 @@ public struct PDFKitReader: PageReading {
       words.append(
         PageWord(text.substring(with: range), in: page.withEnds(measured.box.applying(place)), line: line))
       words[index].letters = measured.letters.map { page.withEnds($0.applying(place)) }
+      words[index].source = SourceLetters(range.location..<range.upperBound)
       places.append(
         OwnHeights.Word(letters: range, box: measured.box, line: line, sizes: measured.sizes, way: measured.way))
     }
@@ -185,6 +186,7 @@ public struct PDFKitReader: PageReading {
               areas: selection.selectionsByLine().map {
                 $0.bounds(for: content).applying(page.fromFile)
               }, text: (text as NSString).substring(with: range))
+            place.source = SourceLetters(range.location..<range.upperBound)
             (place.before, place.after) = Self.around(range, in: text as NSString)
             return place
           }
@@ -293,6 +295,7 @@ extension PageWord {
       let letters = parts.dropFirst().reduce(parts[0].letters) { NSUnionRange($0, $1.letters) }
       if apart.count > 1 {
         word.text = text.substring(with: letters)
+        word.source = SourceLetters(letters.location..<letters.upperBound)
         word.style = style(letters, word.area)
       }
       return (word, letters)

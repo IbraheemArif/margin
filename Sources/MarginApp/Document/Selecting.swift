@@ -80,21 +80,17 @@ extension DocumentModel {
       if page(found.page)?[mark]?.isLoose == true { select(mark) }
       return
     }
-    guard let page = page(found.page), let first = found.areas.first, let last = found.areas.last
-    else { return }
+    guard let page = page(found.page), let source = found.source else { return }
     Task { [weak self, texts] in
       let text = await texts.text(of: page)
-      guard !text.isEmpty, self?.wordSelection == nil,
-        let (start, end) = Highlight([first, last], turn: page.turn).ends
-      else { return }
-      let (from, to) = (text.index(at: start), text.index(at: end))
+      guard self?.wordSelection == nil, let letters = text.letters(of: source) else { return }
       // Nobody could see what is selected, and wonder why a key does something else.
-      guard from < to, let now = self?.page(page.id),
-        !text.areas(of: from..<to, except: now.blackAreas).isEmpty
+      guard let now = self?.page(page.id), !text.areas(of: letters, except: now.blackAreas).isEmpty
       else { return }
       self?.select(
         words: WordSelection(
-          page: page.id, anchor: from..<from, head: WordPlace(page: page.id, index: to)))
+          page: page.id, anchor: letters.lowerBound..<letters.lowerBound,
+          head: WordPlace(page: page.id, index: letters.upperBound)))
     }
   }
 

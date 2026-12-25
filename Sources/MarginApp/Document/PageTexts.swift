@@ -75,8 +75,8 @@ final class PageTexts {
     return task
   }
 
-  private nonisolated static func text(of words: [PageWord], on page: Page) async -> PrintedText {
-    PrintedText(words.map { PrintedText.Word($0.text, in: $0.area, line: $0.line) }, on: page)
+  nonisolated static func text(of words: [PageWord], on page: Page) async -> PrintedText {
+    PrintedText(words.map { PrintedText.Word($0.text, in: $0.area, line: $0.line, source: $0.source) }, on: page)
   }
 
   /// - Parameter words: Nil if the page couldn't be read.

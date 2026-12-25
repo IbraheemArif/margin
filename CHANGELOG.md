@@ -2,6 +2,12 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+**Smaller things**
+
+- What you looked for is what stays selected when you close Find, letter for letter. In tables, in headers with two columns and on scans it could be other words, or nothing at all.
+
 ## [0.9.3] - 2026-12-25
 
 **If you used *Sign all* or *Sign and date all* before, look at those copies again.** Up to 0.9.2 it signed every line for a signature, also those of the landlord, the witness or anybody else. If your name stands on a line that isn't yours, make a new copy, and tell whoever has the old one.

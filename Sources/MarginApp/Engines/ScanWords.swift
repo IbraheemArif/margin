@@ -192,20 +192,33 @@ final class ScanWords: Sendable {
       else { return nil }
       return atan2(last.midY - first.midY, last.midX - first.midX)
     }
-    return (words, Straightening.lean(of: picture, lines: leans))
+    return (words.withSource(), Straightening.lean(of: picture, lines: leans))
   }
 }
 
 extension [PageWord] {
+  /// Where each word begins, as if they were one long text with a space between each two.
+  private var starts: [Int] {
+    var count = 0
+    return map { word in
+      defer { count += word.text.utf16.count + 1 }
+      return count
+    }
+  }
+
+  /// The words with their places in the text that `places` looks through.
+  func withSource(isInField: Bool = false) -> [PageWord] {
+    zip(self, starts).map { word, start in
+      var word = word
+      word.source = SourceLetters(start..<start + word.text.utf16.count, isInField: isInField)
+      return word
+    }
+  }
+
   /// Where something is said, as if the words were one long text with a space between each two.
   /// - Parameter ranges: Finds it in that text, in UTF-16 units.
   func places(on page: Page.ID, _ ranges: (String) -> [NSRange]) -> [FoundPlace] {
-    var starts: [Int] = []
-    var count = 0
-    for word in self {
-      starts.append(count)
-      count += word.text.utf16.count + 1
-    }
+    let starts = starts
     let text = map(\.text).joined(separator: " ")
     return ranges(text).compactMap { found in
       guard let first = starts.lastIndex(where: { $0 <= found.location }),
@@ -214,6 +227,7 @@ extension [PageWord] {
       var place = FoundPlace(
         page: page, areas: Array(self[first...last]).areasByLine, text: (text as NSString).substring(with: found))
       if place.areas.count > 1 { place.lines = lines(first...last, starts, of: found, in: text as NSString) }
+      place.source = SourceLetters(found.location..<found.upperBound, isInField: self[first].isInField)
       place.before = self[Swift.max(first - 5, 0)..<first].map(\.text).joined(separator: " ")
       place.after = self[(last + 1)..<Swift.min(last + 9, self.count)].map(\.text).joined(separator: " ")
       return place

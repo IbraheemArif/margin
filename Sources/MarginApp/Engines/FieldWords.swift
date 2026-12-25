@@ -61,7 +61,7 @@ enum FieldWords {
     }
     // A field can lie beside its page. Nobody can read it there or cover it, and no copy has it.
     let sheet = CGRect(origin: .zero, size: page.size)
-    return found.filter { page.shows($0.area) && sheet.intersects($0.area) }
+    return found.filter { page.shows($0.area) && sheet.intersects($0.area) }.withSource(isInField: true)
   }
 
   /// The words as the field has them. In a narrow one a word can be broken, and is drawn in several pieces. Nil if

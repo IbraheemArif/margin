@@ -2,6 +2,17 @@ import CoreGraphics
 import Foundation
 import PDFKit
 
+/// Which letters of the text that a page was read from. Whoever finds words there and whoever selects them count the same
+/// letters, so nobody has to look at the page for what is known already.
+public struct SourceLetters: Equatable, Sendable {
+  /// In UTF-16 units.
+  public var range: Range<Int>
+  /// What stands in the fields of a page is a text of its own.
+  public var isInField: Bool
+
+  public init(_ range: Range<Int>, isInField: Bool = false) { (self.range, self.isInField) = (range, isInField) }
+}
+
 /// The words printed on a page, letter by letter, for selecting and copying them.
 ///
 /// Whoever asks it for words or their places says what is black on the page, because it doesn't change with the page:
@@ -17,11 +28,14 @@ public struct PrintedText: Sendable {
     /// On the page as it is seen.
     public var area: CGRect
     public var line: Int
+    /// Nil if whoever read it doesn't say.
+    public var source: SourceLetters?
 
-    public init(_ text: String, in area: CGRect, line: Int) {
+    public init(_ text: String, in area: CGRect, line: Int, source: SourceLetters? = nil) {
       self.text = text
       self.area = area
       self.line = line
+      self.source = source
     }
   }
 
@@ -38,7 +52,7 @@ public struct PrintedText: Sendable {
   /// by a space, and all others by a line break.
   public let text: String
   private let blocks: [Block]
-  private let words: [(letters: Range<Int>, area: CGRect)]
+  private let words: [(letters: Range<Int>, area: CGRect, source: SourceLetters?)]
   /// Spaces that only stand for the end of a line, after a hyphen.
   private let unwritten: Set<Int>
 
@@ -59,7 +73,7 @@ public struct PrintedText: Sendable {
     var text = ""
     var count = 0
     var blocks: [Block] = []
-    var areas: [(Range<Int>, CGRect)] = []
+    var areas: [(Range<Int>, CGRect, SourceLetters?)] = []
     var unwritten: Set<Int> = []
     for group in groups {
       let start = count
@@ -68,7 +82,7 @@ public struct PrintedText: Sendable {
         let first = count
         for word in line.words {
           let length = word.text.utf16.count
-          areas.append((count..<count + length, word.area))
+          areas.append((count..<count + length, word.area, word.source))
           count += length + 1
         }
         let next = index + 1 < group.count ? group[index + 1] : nil
@@ -160,6 +174,22 @@ public struct PrintedText: Sendable {
     }
     guard let first = touched.first, let last = touched.last else { return letters }
     return first.letters.lowerBound..<last.letters.upperBound
+  }
+
+  /// The letters that were found in the text the page was read from. Nil if none of their words is here.
+  ///
+  /// The place on the page can't say that: paragraphs reach into each other, letters such as *fi* are drawn as one, and on a
+  /// scan only whole words have a place.
+  public func letters(of found: SourceLetters) -> Range<Int>? {
+    let parts = words.compactMap { word -> Range<Int>? in
+      guard let source = word.source, source.isInField == found.isInField, source.range.overlaps(found.range)
+      else { return nil }
+      let part = source.range.clamped(to: found.range)
+      let start = word.letters.lowerBound - source.range.lowerBound
+      return part.lowerBound + start..<part.upperBound + start
+    }
+    guard let first = parts.first, let last = parts.last else { return nil }
+    return first.lowerBound..<last.upperBound
   }
 
   /// What a double click at a place means: the word there without its punctuation, or the

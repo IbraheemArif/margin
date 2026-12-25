@@ -55,6 +55,26 @@ struct PrintedTextTests {
     ("month.", 72, 670), ("Music may be played until nine.", 72, 640),
   ]
 
+  @Test("Letters that were found in the text of the page are the same ones here, wherever they stand")
+  func lettersOfTheSource() throws {
+    // Two words in one place, one that has no place, and one in a field.
+    let area = CGRect(x: 50, y: 100, width: 40, height: 12)
+    let words: [PrintedText.Word] = [
+      .init("Nora", in: area, line: 0, source: SourceLetters(3..<7)),
+      .init("lost", in: .zero, line: 0, source: SourceLetters(8..<12)),
+      .init("Ellis", in: area, line: 1, source: SourceLetters(14..<19)),
+      .init("Olive", in: area, line: 2, source: SourceLetters(0..<5, isInField: true)),
+    ]
+    let text = PrintedText(words, on: try page([]))
+    func said(_ range: Range<Int>, isInField: Bool = false) -> String? {
+      text.letters(of: SourceLetters(range, isInField: isInField)).map { text.text(of: $0, except: []) }
+    }
+    #expect(said(3..<7) == "Nora" && said(4..<6) == "or" && said(14..<19) == "Ellis")
+    #expect(said(5..<16)?.split(whereSeparator: \.isWhitespace) == ["ra", "El"])
+    #expect(said(8..<12) == nil && said(0..<3) == nil && said(19..<30) == nil)
+    #expect(said(0..<5, isInField: true) == "Olive" && said(14..<19, isInField: true) == nil)
+  }
+
   @Test func lettersAreWhereThePageHasThem() throws {
     let page = try page(Self.paragraph)
     let text = text(page)

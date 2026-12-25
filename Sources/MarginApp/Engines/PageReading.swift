@@ -23,6 +23,8 @@ public struct PageWord: Equatable, Sendable {
   /// How far its letters reach, if the page is no scan: the ring of an *Å* can lie above `area`, and the end of a slanted
   /// *f* behind it. What covers the word has to cover this too.
   var letters: CGRect?
+  /// Where it stands in the text that Find looks through.
+  var source: SourceLetters?
 
   /// The letters on its line, for most words all of them together.
   var parts: [WordPart] { sizes.isEmpty ? [WordPart(area: area, letters: letters)] : sizes }
@@ -67,6 +69,8 @@ public struct FoundPlace: Equatable, Sendable {
   /// A few words before and after it, for telling one place from another.
   public var before = ""
   public var after = ""
+  /// The same letters in the text of the page. Only whoever looks for words says it.
+  var source: SourceLetters?
   /// Where it comes among the others on its page. Only whoever looks for private details says it.
   var order = 0
   /// How far the letters in each of the areas reach. Null for one where nobody knows that, and empty if it wasn't asked.
