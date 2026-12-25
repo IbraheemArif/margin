@@ -88,6 +88,35 @@ extension Papers {
     }
   }
 
+  /// Two people rent together, and both sign on each of two pages, with their names under the lines.
+  public static func flatmates(_ names: [String] = ["Nora Ellis", "Lena Novak"]) -> Data {
+    pdf(2) { paper, number in
+      paper.write(number == 1 ? "House rules" : "Lease", .display(26), at: (54, 80))
+      paper.paragraph(
+        "The rent is paid on the first day of each month. The house is kept clean and dry, and whatever breaks is "
+          + "mended within two weeks. Nobody keeps anything on the stairs, and the garden is for everybody.",
+        .serif(12), in: CGRect(x: 54, y: 110, width: 500, height: 90), leading: 18)
+      for (x, name) in zip([54.0, 330], names) {
+        paper.line(x, 300, 220)
+        paper.write("Signature", .plain(9.5), at: (x, 313))
+        paper.write(name, .plain(9.5), at: (x, 327))
+      }
+    }
+  }
+
+  /// A letter with a rule that no word names, close under its last sentence.
+  public static func loneRule() -> Data {
+    pdf(1) { paper, _ in
+      paper.write("Keys", .display(26), at: (54, 80))
+      paper.paragraph(
+        "The rent is paid on the first day of each month. The house is kept clean and dry, and whatever breaks is "
+          + "mended within two weeks. Nobody keeps anything on the stairs, and the garden is for everybody.",
+        .serif(12), in: CGRect(x: 54, y: 110, width: 500, height: 90), leading: 18)
+      paper.write("Two keys to the front door and one to the cellar were handed over today.", .serif(12), at: (54, 246))
+      paper.line(54, 274, 300)
+    }
+  }
+
   /// The last page of a lease of an office, with a line for everybody and the date under each: a witness, the landlord and
   /// three tenants.
   public static func threeTenants() -> Data {

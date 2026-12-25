@@ -11,6 +11,8 @@ public struct MarginButton: View {
     /// The main thing to do, on paper.
     case deep
     case outlineOnPaper
+    /// At the foot of a sheet, which is a little darker.
+    case outlineOnFoot
     /// On the margin, where `deep` is the main thing to do as well.
     case outlineOnMargin
     /// What can't be undone, on paper. It never looks like the button that means go on everywhere else.
@@ -19,7 +21,7 @@ public struct MarginButton: View {
     var ground: Ground {
       switch self {
       case .cream, .raised, .outlineOnGreen: .green
-      case .deep, .outlineOnPaper, .forGood: .paper
+      case .deep, .outlineOnPaper, .outlineOnFoot, .forGood: .paper
       case .outlineOnMargin: .warm
       }
     }
@@ -170,7 +172,7 @@ private struct MarginButtonFace<Label: View>: View {
   private var isFilled: Bool {
     switch kind {
     case .cream, .raised, .deep: true
-    case .outlineOnGreen, .outlineOnPaper, .outlineOnMargin, .forGood: false
+    case .outlineOnGreen, .outlineOnPaper, .outlineOnFoot, .outlineOnMargin, .forGood: false
     }
   }
 
@@ -179,7 +181,7 @@ private struct MarginButtonFace<Label: View>: View {
     if !isEnabled { return kind.ground == .green ? Palette.soft : Palette.dimmed }
     return switch kind {
     case .forGood: Palette.marginRust
-    case .cream, .outlineOnPaper: Palette.ink
+    case .cream, .outlineOnPaper, .outlineOnFoot: Palette.ink
     case .outlineOnMargin: theme.margin.text
     case .outlineOnGreen, .raised: Palette.text
     case .deep: Palette.cream
@@ -194,6 +196,7 @@ private struct MarginButtonFace<Label: View>: View {
     case .outlineOnGreen: theme.hairline
     case .outlineOnPaper, .forGood: theme.paperOutline
     case .raised: theme.increasesContrast ? theme.hairline : nil
+    case .outlineOnFoot: theme.footOutline
     case .outlineOnMargin: theme.margin.outline
     case .cream, .deep: nil
     }
@@ -221,9 +224,10 @@ private struct MarginButtonFace<Label: View>: View {
     case .outlineOnGreen:
       if pressed { return theme.wash(Palette.shade, 0.2, on: Palette.raised) }
       return hovered ? theme.wash(Palette.line, 0.1, on: Palette.raised) : Palette.line.opacity(0).color
-    case .outlineOnPaper:
-      if pressed { return theme.wash(Palette.deep, 0.14, on: Palette.paper) }
-      return hovered ? theme.wash(Palette.deep, 0.05, on: Palette.paper) : Palette.deep.opacity(0).color
+    case .outlineOnPaper, .outlineOnFoot:
+      let paper = kind == .outlineOnFoot ? Palette.paperFoot : Palette.paper
+      if pressed { return theme.wash(Palette.deep, 0.14, on: paper) }
+      return hovered ? theme.wash(Palette.deep, 0.05, on: paper) : Palette.deep.opacity(0).color
     case .outlineOnMargin:
       if pressed { return theme.wash(theme.margin.pressed, on: Palette.margin) }
       return hovered ? theme.wash(theme.margin.hovered, on: Palette.margin) : Palette.paper.opacity(0).color

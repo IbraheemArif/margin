@@ -817,27 +817,47 @@ public struct Words: Sendable {
     public var password: String
   }
 
+  /// A place where a signature stands in a document: *Nora Ellis, page 2*.
+  public struct SignedPlace: Equatable, Sendable {
+    /// Who is named there, or for which party the line is. Nil if nobody is.
+    public var name: String?
+    /// Their numbers, from 1.
+    public var pages: [Int]
+
+    public init(name: String?, pages: [Int]) { (self.name, self.pages) = (name, pages) }
+  }
+
   public struct Signature: Sendable {
+    // The pad.
     public var title: String
+    public var anotherTitle: String
     public var explanation: String
     public var fingerExplanation: String
-    public var finished: String
+    public var eraserExplanation: String
+    /// What becomes of a name that is written, where it is wanted for a line, for a page or for several lines, and where
+    /// nobody has said yet.
+    public var goesOnLine: @Sendable (_ page: Int, _ lasts: Bool) -> String
+    public var goesOnPage: @Sendable (_ page: Int, _ lasts: Bool) -> String
+    public var goesOnLines: @Sendable (_ count: Int, _ lasts: Bool) -> String
+    public var isKept: @Sendable (_ lasts: Bool) -> String
     /// No more can be kept.
     public var full: @Sendable (_ most: Int) -> String
     public var useFinger: String
-    public var useMouse: String
     public var cancel: String
     public var clear: String
-    public var erase: String
-    /// Goes back from the eraser.
+    /// The two parts of the switch, and what VoiceOver calls it.
     public var write: String
+    public var erase: String
+    public var inHand: String
     public var undo: String
-    public var eraserExplanation: String
+    /// It goes on a line at once.
+    public var signWithThis: String
     public var keep: String
     public var pad: String
     public var emptyPad: String
     public var drawn: @Sendable (_ strokes: Int) -> String
-    public var kept: String
+    /// Between those that are kept and the line to write on.
+    public var orNew: String
     public var keptName: @Sendable (_ number: Int) -> String
     public var delete: String
     public var noneKept: String
@@ -849,6 +869,17 @@ public struct Words: Sendable {
     public var inUse: String
     public var drawName: String
     public var another: String
+
+    // The question who signs.
+    public var whoSigns: String
+    public var lineSays: @Sendable (_ name: String) -> String
+    public var lineIsFor: @Sendable (_ party: String, _ last: String) -> String
+    public var place: @Sendable (SignedPlace) -> String
+    /// What VoiceOver says for one that is kept.
+    public var choice: @Sendable (_ places: [SignedPlace]) -> String
+    public var choiceHint: String
+    public var drawAnother: String
+    public var moreBelow: String
   }
 
   public struct Password: Sendable {

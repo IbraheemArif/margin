@@ -109,6 +109,11 @@ struct ThemeTests {
     #expect(theme.paperOutline.contrast(on: Palette.paper) >= 3)
     #expect(theme.signatureLine.contrast(on: Palette.paper) >= 3)
     #expect(theme.margin.outline.contrast(on: Palette.margin) >= 3)
+    #expect(theme.footOutline.contrast(on: Palette.paperFoot) >= 3)
+    #expect(theme.padLine.contrast(on: Palette.paper) >= 3.2)
+    // What is lit is seen by the line round it, and the words on it can be read.
+    let lit = Palette.find.opacity(theme.increasesContrast ? 0.2 : 0.14).over(Palette.paper)
+    #expect(Palette.find.contrast(on: lit) >= 3 && theme.paperSoft.contrast(on: lit) >= 4.5)
   }
 
   @Test("Increase Contrast makes the hairlines stronger and soft text plain")

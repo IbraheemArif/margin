@@ -47,6 +47,28 @@ extension Hand {
     return true
   }
 
+  /// Where one writes on the signature pad, from the top left of the window. Nil while it isn't open.
+  public var pad: CGRect? {
+    func canvas(in view: NSView) -> NSView? {
+      String(describing: Swift.type(of: view)) == "SignatureCanvasView"
+        ? view : view.subviews.lazy.compactMap(canvas).first
+    }
+    guard let content = window.contentView, let view = canvas(in: content) else { return nil }
+    let frame = view.convert(view.bounds, to: nil)
+    return CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
+  }
+
+  /// Writes a name on the pad, which is open, and doesn't keep it.
+  public func write(_ strokes: [[CGPoint]] = Writing.name()) {
+    guard wait(until: { pad != nil }) else { return }
+    settle(0.4)
+    guard let pad else { return }
+    for line in strokes {
+      drag(line.map { CGPoint(x: pad.minX + $0.x, y: pad.minY + $0.y) }, pace: 0.014)
+    }
+    settle(0.3)
+  }
+
   /// Where a button, or a box to tick, is in the window, from its top left.
   public func frame(of name: String) -> CGRect? {
     Self.frame(of: name, in: window)

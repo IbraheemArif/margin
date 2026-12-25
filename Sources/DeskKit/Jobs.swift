@@ -115,13 +115,8 @@ public final class Job {
 
   /// Writes a name on the signature pad, which is open, and keeps it.
   public func writeName(_ hand: Hand) {
-    let size = hand.window.frame.size
-    let corner = CGPoint(x: (size.width - 640) / 2, y: size.height / 2 - 192 + 97)
-    for line in Writing.name() {
-      hand.drag(line.map { CGPoint(x: corner.x + $0.x, y: corner.y + $0.y) }, pace: 0.014)
-    }
-    hand.settle(0.3)
-    hand.click(CGPoint(x: (size.width + 640) / 2 - 76, y: size.height / 2 + 192 - 32))
+    hand.write()
+    if !hand.press("Sign with this") { hand.press("Keep") }
   }
 
   /// Takes the last look and saves the copy.

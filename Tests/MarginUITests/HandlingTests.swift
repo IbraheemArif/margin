@@ -342,10 +342,10 @@ struct HandlingTests {
     }
     let details = Details()
     details.most = 50
-    let stage = Stage(Pad(details: details), size: CGSize(width: 640, height: 420))
-    // *Keep this one* is at the lower right, under the part that takes ink.
+    let stage = Stage(Pad(details: details), size: CGSize(width: 660, height: 460))
+    // *Keep* is at the lower right, on the foot.
     func pressKeep() {
-      for y in stride(from: CGFloat(340), to: 420, by: 12) { stage.click(CGPoint(x: 560, y: y)) }
+      for y in stride(from: CGFloat(400), to: 456, by: 12) { stage.click(CGPoint(x: 595, y: y)) }
     }
     pressKeep()
     #expect(details.kept == 0)
@@ -420,8 +420,8 @@ struct HandlingTests {
     #expect((pad.layer?.sublayers?.count ?? 0) == 0)
   }
 
-  @Test("The cross of a kept signature takes a press on itself, and the card one right beside it")
-  func crossOfASignature() {
+  @Test("The bin of a kept signature is always there and deletes, and a press beside it uses the signature")
+  func binOfASignature() {
     let desk = Desk()
     let line = [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 80, y: 20, width: 2)]
     let name = KeptSignature(id: "1", strokes: [InkStroke(points: line)])
@@ -430,14 +430,13 @@ struct HandlingTests {
         desk.log.append("used")
       } onDelete: { _ in
         desk.log.append("deleted")
-      }
-      .environment(\.controlPose, .hovered), size: CGSize(width: 200, height: 120))
-    // The card is 138 by 62 in the middle, and its corner is at 169, 29.
-    stage.click(CGPoint(x: 100, y: 60))
-    stage.click(CGPoint(x: 157, y: 41))
+      }, size: CGSize(width: 200, height: 120))
+    // The card is 162 by 62 in the middle, and the bin is 28 wide, 5 from its right edge.
+    stage.click(CGPoint(x: 80, y: 60))
+    stage.click(CGPoint(x: 138, y: 60))
     #expect(desk.log == ["used", "used"])
-    stage.click(CGPoint(x: 165, y: 33))
-    stage.click(CGPoint(x: 178, y: 30))
+    stage.click(CGPoint(x: 162, y: 60))
+    stage.click(CGPoint(x: 152, y: 70))
     #expect(desk.log == ["used", "used", "deleted", "deleted"])
   }
 }

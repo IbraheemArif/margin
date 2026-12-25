@@ -239,8 +239,9 @@ public struct SettingsView: View {
         detail: signatures.isEmpty ? noneKept : Words.current.settings.signaturesExplanation)
       if !signatures.isEmpty {
         ScrollView(.horizontal) {
-          KeptSignatures(signatures: signatures, onUse: nil) {
-            asking = Asking(request: .signature, thing: .signature($0))
+          KeptSignatures(signatures: signatures, onUse: nil) { id in
+            guard let kept = signatures.first(where: { $0.id == id }) else { return }
+            asking = Asking(request: .signature(kept.strokes), thing: .signature(id))
           }
           .padding(8)
         }

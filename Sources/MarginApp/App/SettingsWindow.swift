@@ -274,7 +274,7 @@ struct SettingsPart: View {
       if state.isSigning {
         Veil { if !state.hasInk { state.isSigning = false } }.transition(.opacity)
         SignaturePad(
-          ink: state.padInk,
+          ink: state.padInk, isAnother: !person.signatures.isEmpty, lasts: keeper.lasts,
           most: person.isFull ? Person.mostSignatures : nil,
           onInk: { state.padInk = $0 },
           onKeep: { if person.add($0) { (state.isSigning, state.padInk) = (false, []) } }

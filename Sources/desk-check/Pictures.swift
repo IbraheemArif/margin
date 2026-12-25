@@ -136,11 +136,7 @@ struct Pictures {
     hand.waitUntilSharp()
     hand.model.sign(.blank(BlankPlace(page: hand.model.packet.pages[1].id, blank: "tenant")))
     hand.settle(0.6)
-    // The pad is in the middle of the window, and its paper begins under the words.
-    let corner = CGPoint(x: (1440 - 640) / 2, y: 900 / 2 - 194 + 97)
-    for line in Writing.name() {
-      hand.drag(line.map { CGPoint(x: corner.x + $0.x, y: corner.y + $0.y) })
-    }
+    hand.write()
     hand.settle(0.6)
     try take(name, hand)
     hand.close()

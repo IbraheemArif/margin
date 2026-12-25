@@ -64,17 +64,6 @@ struct PersonTests {
 }
 
 extension WindowTests {
-  /// Writes a name on the pad, which is open in the middle of the window, and doesn't keep it.
-  @MainActor
-  private func write(_ hand: Hand) {
-    let size = hand.window.frame.size
-    let corner = CGPoint(x: (size.width - 640) / 2, y: size.height / 2 - 192 + 97)
-    for line in Writing.name() {
-      hand.drag(line.map { CGPoint(x: corner.x + $0.x, y: corner.y + $0.y) }, pace: 0.014)
-    }
-    hand.settle(0.3)
-  }
-
   @Test("A signature that was written and not kept isn't lost by quitting or closing without a question")
   func inkInThePad() async throws {
     try await Shelf.work { shelf in
@@ -84,7 +73,7 @@ extension WindowTests {
       hand.model.choose(.sign)
       hand.settle(0.5)
       #expect(hand.model.sheet == .signature(nil) && !hand.model.hasInk)
-      self.write(hand)
+      hand.write()
       #expect(hand.model.hasInk)
       var asked: [String] = []
       Asking.answer = { saying in
@@ -98,7 +87,7 @@ extension WindowTests {
       #expect(hand.window.isVisible && hand.model.sheet == .signature(nil) && hand.model.hasInk)
 
       // Once it is kept there is nothing left to ask.
-      hand.click(CGPoint(x: (hand.window.frame.width + 640) / 2 - 76, y: hand.window.frame.height / 2 + 192 - 32))
+      #expect(hand.press("Keep"))
       hand.settle(0.5)
       #expect(sitting.app.person.signatures.count == 1 && !hand.model.hasInk)
       #expect(sitting.quit() && asked.count == 2)
@@ -117,7 +106,7 @@ extension WindowTests {
         hand.settle(0.5)
       }
       open()
-      self.write(hand)
+      hand.write()
       let ink = model.padInk
       #expect(!ink.isEmpty)
       hand.press(.escape)
@@ -140,8 +129,8 @@ extension WindowTests {
       hand.settle(0.5)
       open()
       #expect(!model.hasInk)
-      self.write(hand)
-      #expect(hand.press("Keep this one"))
+      hand.write()
+      #expect(hand.press("Keep"))
       #expect(hand.wait { sitting.app.person.signatures.count == 1 } && !model.hasInk)
       #expect(sitting.quit() && asked == 1)
     }

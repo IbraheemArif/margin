@@ -1,4 +1,5 @@
 import AppKit
+import MarginCore
 import MarginUI
 import SwiftUI
 
@@ -87,10 +88,11 @@ struct SheetPart: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       // It comes from the paper, as the margin does.
       .transition(theme.arrival(x: -8))
-    case .signature:
+    case .signature(let place):
       SignaturePad(
         ink: model.padInk,
         kept: person.signatures.map { KeptSignature(id: $0.id.uuidString, strokes: $0.strokes) },
+        goal: goal(of: place, in: model), lasts: model.engines.keeper.lasts,
         most: person.isFull ? Person.mostSignatures : nil,
         onInk: { model.padInk = $0 },
         onKeep: { model.keepSignature($0) },
@@ -119,6 +121,18 @@ struct SheetPart: View {
         onCancel: { model.closeSheet() }
       )
       .transition(theme.arrival(y: 8))
+    }
+  }
+}
+
+extension SheetPart {
+  /// What becomes of a name on the pad. It is only said that it goes on a line if it does so at once.
+  private func goal(of place: SignPlace?, in model: DocumentModel) -> SignatureGoal {
+    func number(_ page: Page.ID) -> Int { (model.packet.index(of: page) ?? 0) + 1 }
+    return switch place {
+    case .blank(let place): .line(page: number(place.page))
+    case .point(_, let page): .page(number(page))
+    case nil: .keep
     }
   }
 }

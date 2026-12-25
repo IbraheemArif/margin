@@ -54,6 +54,13 @@ public struct Theme: Equatable, Sendable {
   public var paperOutline: Tint { increasesContrast ? Palette.paperOutlineStrong : Palette.paperOutline }
   var keyOutline: Tint { increasesContrast ? Palette.paperOutlineStrong : Palette.paperKey }
   public var signatureLine: Tint { increasesContrast ? Palette.paperOutlineStrong : Palette.signatureLine }
+  var padLine: Tint { increasesContrast ? Palette.marginSoft : Palette.padLine }
+  /// The outline of a button on `Palette.paperFoot`.
+  var footOutline: Tint { increasesContrast ? Palette.marginSoft : Palette.footOutline }
+  /// Under what is chosen or in hand on paper: a wash of green, and a line of it round what stands by itself.
+  func lit(_ amount: Double = 0.1, on ground: Tint = Palette.paper) -> Color {
+    wash(Palette.find, increasesContrast ? amount + 0.06 : amount, on: ground)
+  }
   public var paperSoft: Tint { increasesContrast ? Palette.ink : Palette.paperSoft }
 
   /// A light wash on a ground. With Reduce Transparency on it is the same colour, mixed beforehand.

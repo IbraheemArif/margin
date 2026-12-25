@@ -16,8 +16,8 @@ public enum ForgetRequest: Equatable, Sendable {
   case everything(
     documents: Int, signatures: Int, details: Int, open: Int = 0, hasSetAside: Bool = false, isClosed: Bool = false,
     folder: String? = nil)
-  /// One that is kept for signing.
-  case signature
+  /// One that is kept for signing, as it was drawn.
+  case signature([InkStroke])
 
   var question: String {
     let words = Words.current.settings
@@ -54,7 +54,10 @@ public enum ForgetRequest: Equatable, Sendable {
     }
   }
 
-  var button: String { self == .signature ? Words.current.signature.delete : Words.current.settings.forget }
+  var button: String { signature == nil ? Words.current.settings.forget : Words.current.signature.delete }
+
+  /// Shown in the question, so that nobody deletes another one than they mean.
+  var signature: [InkStroke]? { if case .signature(let strokes) = self { strokes } else { nil } }
 }
 
 /// Asks before something is really deleted, and lists exactly what goes.
@@ -83,6 +86,16 @@ public struct ForgetSheet: View {
         .lineLimit(2)
         .truncationMode(.middle)
         .accessibilityAddTraits(.isHeader)
+      if let signature = request.signature {
+        SignatureShape(strokes: signature, isLeading: true)
+          .fill(Palette.pen.color)
+          .frame(height: 56)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 4)
+          .accessibilityElement()
+          .accessibilityLabel(words.signature.pad)
+          .accessibilityAddTraits(.isImage)
+      }
       VStack(alignment: .leading, spacing: 0) {
         Text(words.settings.goes)
           .font(theme.font(.second))

@@ -129,11 +129,8 @@ extension WindowTests {
       #expect(desk.model.sheet == .signature(nil))
       desk.hand.settle(0.4)
       // A short name, unlike the first.
-      let size = desk.hand.window.frame.size
-      let pad = CGPoint(x: size.width / 2 - 150, y: size.height / 2 - 60)
-      let line = (0...20).map { pad + CGPoint(x: CGFloat($0) * 10, y: CGFloat($0 % 4) * 8) }
-      desk.hand.drag(line, pace: 0.014)
-      #expect(desk.hand.press("Keep this one"))
+      desk.hand.write([(0...20).map { CGPoint(x: 180 + CGFloat($0) * 10, y: 100 + CGFloat($0 % 4) * 8) }])
+      #expect(desk.hand.press("Keep"))
       #expect(desk.model.sheet == nil && desk.model.tool == .sign)
       #expect(desk.model.message == nil && desk.model.litTool == .sign, "the toolbar says where")
       let strokes = try #require(desk.model.nextSignature)

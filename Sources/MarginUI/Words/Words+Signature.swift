@@ -2,24 +2,29 @@ import Foundation
 
 extension Words {
   static let englishSignature = Signature(
-    title: "Sign once.",
-    explanation: "Hold the button down and write your name on the line.",
+    title: "Your signature.",
+    anotherTitle: "Another signature.",
+    explanation: "Press and write your name on the line, as with a pen.",
     fingerExplanation: "Write with one finger on the trackpad. Press it, or any key, to stop.",
-    finished: "Keep it, or rub out small mistakes with the eraser.",
+    eraserExplanation: "Press and rub out what went wrong.",
+    goesOnLine: { "It goes on the line on page \($0), and is \(keptFor($1))." },
+    goesOnPage: { "It goes on page \($0), and is \(keptFor($1))." },
+    goesOnLines: { "It goes on your \($0) lines, and is \(keptFor($1))." },
+    isKept: { "It is \(keptFor($0))." },
     full: { "You have \($0) signatures. Delete one to keep another." },
     useFinger: "Write with a finger",
-    useMouse: "Use the pointer",
     cancel: "Cancel",
     clear: "Clear",
-    erase: "Eraser",
     write: "Pen",
+    erase: "Eraser",
+    inHand: "In hand",
     undo: "Undo",
-    eraserExplanation: "Hold the button down and rub out what went wrong. Press Pen to write again.",
-    keep: "Keep this one",
+    signWithThis: "Sign with this",
+    keep: "Keep",
     pad: "Signature",
     emptyPad: "empty",
     drawn: { $0 == 1 ? "1 stroke" : "\($0) strokes" },
-    kept: "Or use one you kept",
+    orNew: "Or write a new one",
     keptName: { "Signature \($0)" },
     delete: "Delete",
     noneKept: "No signature yet",
@@ -28,7 +33,29 @@ extension Words {
     new: "Draw a new one",
     inUse: "Your signature",
     drawName: "Draw your name…",
-    another: "Another…")
+    another: "Another…",
+    whoSigns: "Who signs here?",
+    lineSays: { "The line says \($0)." },
+    lineIsFor: { "This line is for the \($0). The one you signed last is the \($1)’s." },
+    place: { place in
+      let pages = list(place.pages)
+      return place.name.map { "\($0), \(pages)" } ?? pages.prefix(1).uppercased() + pages.dropFirst()
+    },
+    choice: { places in
+      guard !places.isEmpty else { return "Signature, not in this document yet" }
+      let all = places.map { place in
+        let pages = list(place.pages)
+        return place.name.map { "at \($0), \(pages)" } ?? "on \(pages)"
+      }
+      return "Signature, " + all.joined(separator: ", ")
+    },
+    choiceHint: "Signs the line with it.",
+    drawAnother: "Draw another",
+    moreBelow: "More below")
+
+  private static func keptFor(_ lasts: Bool) -> String {
+    lasts ? "kept on this Mac for the next time" : "kept here until you quit"
+  }
 
   static let englishPassword = Password(
     title: "This PDF is locked.",

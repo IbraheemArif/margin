@@ -527,6 +527,33 @@ struct AccessibilityTests {
     #expect(found.contains { $0.label == "Signature 1" && $0.actions.contains("Delete") })
   }
 
+  @Test("Who signs here is asked with its reason, and each signature says where it stands")
+  func whoSigns() {
+    let choices = [
+      SignatureChoice(
+        signature: KeptSignature(id: "1", strokes: strokes), places: [.init(name: "Nora Ellis", pages: [2])]),
+      SignatureChoice(signature: KeptSignature(id: "2", strokes: strokes)),
+      SignatureChoice(
+        signature: KeptSignature(id: "3", strokes: strokes),
+        places: [.init(name: "Landlord", pages: [1, 3]), .init(name: nil, pages: [4])]),
+    ]
+    let question = WhoSignsQuestion(
+      reason: Words.english.signature.lineSays("Lena Novak"), choices: choices, isSomebodyNew: false,
+      onChoose: { _ in }, onDraw: {}, onClose: {})
+    let pad = SignaturePad(onKeep: { _ in }, onClose: {})
+    let found = elements(of: SignatureSheet(question: question, pad: pad))
+    expectNames(found, atLeast: 5)
+    let said = found.map(\.words)
+    #expect(
+      said.contains { $0.contains("Who signs here?") } && said.contains { $0.contains("The line says Lena Novak.") })
+    #expect(found.contains { $0.label == "Signature, at Nora Ellis, page 2" })
+    #expect(found.contains { $0.label == "Signature, not in this document yet" })
+    #expect(found.contains { $0.label == "Signature, at Landlord, pages 1 and 3, on page 4" })
+    #expect(found.contains { $0.label == "Draw another" } && found.contains { $0.label == "Cancel" })
+    let party = Words.english.signature.lineIsFor("Tenant", "Landlord")
+    #expect(party == "This line is for the Tenant. The one you signed last is the Landlord’s.")
+  }
+
   @Test("The empty window names its documents and how they stand")
   func empty() {
     let recents = [RecentDocument(id: "1", name: "Statement", status: "Two areas blacked out", image: nil)]

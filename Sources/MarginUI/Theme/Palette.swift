@@ -34,8 +34,12 @@ public enum Palette {
   public static let paperOutline = Tint(0x8B9788)
   /// Round a key in the help, which nobody presses there.
   static let paperKey = Tint(0xC8D3C8)
-  /// Under what is typed or signed.
+  /// Under what is typed.
   public static let signatureLine = Tint(0x84968A)
+  /// The line on the pad that a name is written on.
+  static let padLine = Tint(0x7F9184)
+  /// Round a button at the foot of a sheet.
+  static let footOutline = Tint(0x748276)
   /// The same two and `paperLine` with Increase Contrast on.
   static let paperOutlineStrong = Tint(0x748276)
   static let paperLineStrong = Tint(0x8FA294)
