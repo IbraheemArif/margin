@@ -209,6 +209,8 @@ extension DocumentModel {
     // It may have been one that was added and left empty.
     guard let blank = blank(at: place) else {
       activeBlank = nil
+      // The walk has ended with the typing, and there is no blank to go on in.
+      if through != nil, goingThrough == nil { desk?.endComingClose(.whereItWas) }
       desk?.handChanged()
       return
     }
