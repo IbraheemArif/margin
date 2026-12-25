@@ -11,7 +11,7 @@ import Testing
 /// A walk through the blanks brings the paper close to each of them, and finds its way back.
 extension WindowTests {
   private enum CloseSetting: CustomTestStringConvertible {
-    case usual, small, turned, sideBySide, scan
+    case usual, small, turned, sideBySide, onePage, scan
 
     var testDescription: String {
       switch self {
@@ -19,6 +19,7 @@ extension WindowTests {
       case .small: "a window of 900 by 600"
       case .turned: "a page that was turned"
       case .sideBySide: "two pages side by side"
+      case .onePage: "one page at a time"
       case .scan: "a scan"
       }
     }
@@ -45,6 +46,7 @@ extension WindowTests {
         hand.wait { !hand.desk.isMoving }
       }
       if paper == .sideBySide { hand.desk.show(columns: 2) }
+      if paper == .onePage { hand.desk.show(paged: true) }
       model.choose(.fill)
       #expect(hand.wait(30) { model.packet.pages.allSatisfy { model.blanks[$0.id] != nil } })
       hand.waitUntilSharp()
@@ -400,7 +402,7 @@ extension WindowTests {
 
   @Test(
     "At every stop the blank, the start of its label and its note under the head of the margin are in view, and it is sharp",
-    arguments: [CloseSetting.usual, .small, .turned, .sideBySide, .scan])
+    arguments: [CloseSetting.usual, .small, .turned, .sideBySide, .onePage, .scan])
   private func everyStop(paper: CloseSetting) async throws {
     try await dense(2, paper) { hand in
       let (model, desk) = (hand.model, hand.desk)
@@ -422,7 +424,9 @@ extension WindowTests {
           #expect(desk.free.contains(start), "stop \(stop): \(start) in \(desk.free)")
         }
         let note = try self.noteUnderTheHead(NoteTarget.blank(place).id, hand)
-        if desk.scrolledTo.y > 0.5 { #expect(note.top >= note.head - 1, "stop \(stop): \(note)") }
+        // At the top of the document, or of a page that has the window for itself, the paper goes no further.
+        let highest = max(desk.currentLayout.held(-1_000_000, on: page), 0)
+        if desk.scrolledTo.y > highest + 0.5 { #expect(note.top >= note.head - 1, "stop \(stop): \(note)") }
         #expect(note.top + note.height < desk.viewport.height, "stop \(stop): \(note)")
         #expect(desk.isSharp, "stop \(stop)")
         hand.press(.enter)
