@@ -159,6 +159,16 @@ struct SilentDiskTests {
     await desk.close()
   }
 
+  @Test("Whoever listens which disks are asked hears every question, however many there are")
+  func hearsEveryQuestion() async throws {
+    let url = URL.temporaryDirectory.appending(path: "asked-\(UUID().uuidString)")
+    let place = SilentPlace(url, isSilent: false)
+    defer { place.answer() }
+    // Each one used to make the way to the listener a little longer, until there was no room left to go it.
+    try await DiskThreads.run { for _ in 0..<50_000 { SilentDisk.isAsked(url) } }
+    #expect(place.count == 50_000)
+  }
+
   @Test("More works at once than there are places once some take long, and each still gets its turn")
   func placesAreGivenUp() async throws {
     // As in the app, only that nobody here waits five seconds.

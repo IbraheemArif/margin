@@ -88,13 +88,18 @@ package enum SilentDisk {
 
   // MARK: Tests
 
-  private static let listener = OSAllocatedUnfairLock<(@Sendable (URL) -> Void)?>(initialState: nil)
+  /// The function in a struct: a lock that holds it by itself wraps it once more with each look at it, and after some
+  /// thousand questions the thread has no room left for calling it.
+  private struct Listener {
+    var hears: (@Sendable (URL) -> Void)?
+  }
+  private static let listener = OSAllocatedUnfairLock(initialState: Listener())
 
   /// Called for each file before its disk is asked, on the thread that then waits for it. Tests make a disk silent here,
   /// and see who asks one.
   package static var onAsk: (@Sendable (URL) -> Void)? {
-    get { listener.withLock { $0 } }
-    set { listener.withLock { $0 = newValue } }
+    get { listener.withLock { $0.hears } }
+    set { listener.withLock { $0.hears = newValue } }
   }
 
   package static func isAsked(_ file: URL) { onAsk?(file) }
