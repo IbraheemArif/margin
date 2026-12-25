@@ -378,6 +378,24 @@ extension WindowTests {
     }
   }
 
+  @Test("Use all the rest, pressed from close by, writes out the rest as before and leaves the paper as it was")
+  func useTheRestFromCloseBy() async throws {
+    try await dense(1) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      let before = Lying(desk)
+      hand.press(.enter)
+      hand.press(.enter)
+      try rest(hand)
+      #expect(desk.place.zoom > before.zoom)
+      model.take(.useTheRest)
+      #expect(desk.closeSize == nil && model.isWalking)
+      #expect(hand.wait(60) { !model.isWalking && desk.closeUp == nil })
+      try rest(hand)
+      #expect(model.packet.pages[0].marks.count == 10)
+      #expect(desk.place.zoom == before.zoom && desk.rule == before.rule && !desk.place.marginStands)
+    }
+  }
+
   // MARK: Where it stops
 
   @Test(
