@@ -19,7 +19,7 @@ There is one look, in light and dark mode alike.
 | Sage | `#A8CDB4` | Selection, focus ring on green |
 | Cream | `#F4F1E4` | Main buttons on green. In a window with a document it is *Send a copy* alone. Text on it is `#16291F` |
 | Paper | `#FFFEFA` | Our own sheets. A PDF page is drawn on plain white |
-| Deep button | `#1F4436` | Main buttons on paper and on the margin. One that can't be pressed now has this at 14% as its ground, words in `#44594D` and no shadow. On green that is `#E2F0E4` at 14% and soft text |
+| Deep button | `#1F4436` | Main buttons on paper and on the margin. One that can't be pressed now has this at 14% as its ground, words in `#44594D` and no shadow. On green that is `#E2F0E4` at 14% and soft text. One with an outline has the same words then, also *Forget*, and its outline at half its strength |
 | Outline | `#8B9788` on paper, `#748276` on the margin | Round every other button there. The line of a field on paper is `#84968A` |
 | For good | `#A23F2A` | The words of a button for what can't be undone: *Forget*, *Delete* under a signature. It has an outline, this at 8% under the pointer, and stands 20 from *Cancel*. What can be undone, such as *Revert*, has the deep button |
 | Pencil | `#B44832` | Marks people draw. `#A23F2A` for the small arrows from the margin |

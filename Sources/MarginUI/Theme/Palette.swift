@@ -40,8 +40,8 @@ public enum Palette {
   static let paperOutlineStrong = Tint(0x748276)
   static let paperLineStrong = Tint(0x8FA294)
   public static let deep = Tint(0x1F4436)
-  /// Words on a main button that can't be pressed now. Under them lies `deep` at 14%.
-  static let deepDimmed = Tint(0x44594D)
+  /// Words on a button on paper or on the margin that can't be pressed now. Under those of a main one lies `deep` at 14%.
+  static let dimmed = Tint(0x44594D)
 
   // The warm sheet at the right of the paper: from the fold to where it lies flat, and what is on it.
   public static let marginEdge = Tint(0xC9C6B4)

@@ -159,8 +159,6 @@ private struct MarginButtonFace<Label: View>: View {
         }
       }
       .casting(isEnabled ? casts : [], from: shape)
-      // One with a ground of its own keeps words that can be read, also while it can't be pressed.
-      .opacity(isEnabled || isFilled ? 1 : 0.42)
       .focusRing(isFocused || pose.contains(.focused), corner: size.corner, on: kind.ground)
       .contentShape(Rectangle().inset(by: min(0, (height - Measure.hit) / 2)))
       .onHover { isHovered = $0 }
@@ -177,7 +175,8 @@ private struct MarginButtonFace<Label: View>: View {
   }
 
   private var words: Tint {
-    if !isEnabled, isFilled { return kind == .deep ? Palette.deepDimmed : theme.soft }
+    // They can be read as well while it can't be pressed, on every ground and in every kind.
+    if !isEnabled { return kind.ground == .green ? Palette.soft : Palette.dimmed }
     return switch kind {
     case .forGood: Palette.marginRust
     case .cream, .outlineOnPaper: Palette.ink
@@ -187,7 +186,10 @@ private struct MarginButtonFace<Label: View>: View {
     }
   }
 
-  private var outline: Tint? {
+  /// At half its strength while it can't be pressed.
+  private var outline: Tint? { isEnabled ? line : line?.opacity(0.5) }
+
+  private var line: Tint? {
     switch kind {
     case .outlineOnGreen: theme.hairline
     case .outlineOnPaper, .forGood: theme.paperOutline
