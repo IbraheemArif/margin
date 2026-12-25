@@ -67,7 +67,7 @@ flowchart TD
   checked --> out["Saved, handed over or printed"]
 ```
 
-1. **Read.** `ReadFile` reads every byte of the file once, away from the main thread, and makes a `SourceFile` of it. From here on the app works with those bytes. The file itself is never written to.
+1. **Read.** `ReadFile` reads every byte of the file once, on a thread of [`DiskThreads`](architecture/WINDOW.md#disks-that-dont-answer), and makes a `SourceFile` of it. From here on the app works with those bytes. The file itself is never written to.
 2. **Look for earlier work.** `WorkKeeping.look` looks in the store for work on this file. If there is some, the window asks before it shows anything of it.
 3. **Show it.** `DocumentModel` holds the `Packet`, which is the list of pages with the marks on them. The desk, the margin, the toolbar and the menus all show that one model and send every change to it. Blanks and words are read from the pages in the background.
 4. **Keep it.** After a change, the document's `Saver` hands the new state to `PrivateStore`, which encrypts it and writes it into the app's own folder, apart from the PDF.

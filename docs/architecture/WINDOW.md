@@ -99,6 +99,18 @@ What stands in the toolbar is a `ToolbarTool`, and what is in hand is a `HandToo
 
 The buttons of the title bar send the commands of the menus. `CommandCard` shows what `DocumentWindowController.card` says. Each item on it names a command of the menus, and `validateMenuItem` decides for both whether it can be used now. So neither can offer something that the menus wouldn't.
 
+## Disks that don't answer
+
+A server that is gone, a file that is still in the cloud or a stick that is dying says nothing for minutes or for good, and macOS never calls off whoever asked it. So there is one rule for every file that somebody chose, also for only asking which one it is or whether it is there:
+
+- **It is touched on `DiskThreads`,** never on the main thread and never on the threads that tasks run on. There is one of those for each core, and once disks hold them all, nothing goes on any more, not even saving or quitting. `DiskThreads.run` is for what mostly waits, and `DiskThreads.read` for reading a whole file: there they take turns, and one that takes long gives up its place.
+- **Nobody waits for a disk that isn't theirs.** Saving a copy asks where the originals of all open documents are now. `SilentDisk` gives each of them three seconds, on a thread of its own. The place that the copy goes to was asked before and has answered, so it isn't on a disk that says nothing. What was noted about the originals when they were opened is compared in any case.
+- **Nothing is deleted on a guess.** Whether older work still belongs to a newer one depends on where its file lies now. If its disk says nothing, the older work isn't offered nor listed beside the newer one, but *Forget* leaves it alone.
+- **What was asked may be out of date when the answer comes.** `Windows.isOpen` asks again if a file was opened meanwhile. `FinishedPDFs.use` changes nothing if something else was chosen since. Copies into the same file wait for each other. A window that is made for a file waits a moment before it is seen, because another one may show that file already, and they come to the front in the order in which somebody asked for them.
+- **Quitting has a limit for everything,** and `finished(within:)` takes the time from the main thread, which nothing holds.
+
+The app's own folder, with the store and what is handed to other apps, isn't meant by this. `SilentDisk.onAsk` lets tests make a disk silent and see who asks it: see `SilentDiskTests`.
+
 ## Keeping work
 
 `Keeper` is where everything is kept: in `WorkInStore`, which is the encrypted store, or in `WorkInMemory` as long as that can't be opened. Both do what `WorkKeeping` says and find work by the same rules. [storage/KEEPING.md](../storage/KEEPING.md) explains the rules and why they are so.

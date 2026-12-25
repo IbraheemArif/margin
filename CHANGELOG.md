@@ -4,6 +4,12 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**A disk that doesn't answer holds up nothing else**
+
+- A server that is gone, a file that is still in iCloud or a stick that is dying no longer makes margin. stand still. Only what is on that disk waits. The windows go on, your other documents are saved, copies go to other disks, and the app quits.
+- Before, about as many such files as your Mac has cores, often eight or ten, were enough: after that nothing was opened or saved any more, and the app had to be forced to quit. This was so in 0.9.3 as well.
+- If a copy takes a while to be saved, the last look says so, and you can go on meanwhile. Two copies that go into the same file one after the other arrive in that order.
+
 **Smaller things**
 
 - What you looked for is what stays selected when you close Find, letter for letter. In tables, in headers with two columns and on scans it could be other words, or nothing at all.
