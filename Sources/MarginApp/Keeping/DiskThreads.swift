@@ -14,8 +14,12 @@ import os
 /// that never hears anything is left behind, and costs next to nothing.
 enum DiskThreads {
   private static let own = OwnThreads { quality, work in detach(quality, work) }
-  private static let places = Places(atOnce: ProcessInfo.processInfo.activeProcessorCount, patience: .seconds(1))
-  private static let reading = OwnThreads { quality, work in places.take(quality, work) }
+  /// Five seconds are more than nearly every good file needs. With one, large photos lost their places while they were
+  /// still being worked on, the next ones began beside them, and a hundred at once took almost twice the memory.
+  private static let reading = taking(
+    Places(atOnce: ProcessInfo.processInfo.activeProcessorCount, patience: .seconds(5)))
+
+  static func taking(_ places: Places) -> OwnThreads { OwnThreads { quality, work in places.take(quality, work) } }
 
   /// Does something at once that mostly waits for a disk. `Stopping.check` says whether somebody still waits for it.
   static func run<Answer: Sendable>(_ work: @escaping @Sendable () throws -> Answer) async throws -> Answer {
@@ -40,7 +44,7 @@ enum DiskThreads {
 }
 
 /// So many work at the same time, and who takes long doesn't count any more.
-private final class Places: Sendable {
+final class Places: Sendable {
   private struct State {
     var waiting: [(quality: QualityOfService, work: @Sendable () -> Void)] = []
     var taken = 0

@@ -161,15 +161,18 @@ struct SilentDiskTests {
 
   @Test("More works at once than there are places once some take long, and each still gets its turn")
   func placesAreGivenUp() async throws {
+    // As in the app, only that nobody here waits five seconds.
+    let threads = DiskThreads.taking(Places(atOnce: 2, patience: .milliseconds(200)))
     let gate = DispatchSemaphore(value: 0)
-    let silent = (1...many * 2).map { number in
+    let silent = (1...5).map { number in
       Task {
-        try await DiskThreads.read {
-          gate.wait(); return number
+        try await threads.run { _ in
+          gate.wait()
+          return number
         }
       }
     }
-    #expect(try await DiskThreads.read { "read" } == "read")
+    #expect(try await threads.run { _ in "read" } == "read")
     for _ in silent { gate.signal() }
     for (index, task) in silent.enumerated() { #expect(try await task.value == index + 1) }
   }
