@@ -12,6 +12,8 @@ final class OpenRoom: Sendable {
   private let port: Int
   // Only started and stopped, one after the other.
   private let process = Process()
+  // `waitUntilExit` waits with a run loop, and on the threads that tests run on it can wait forever.
+  private let ended = DispatchGroup()
 
   /// - Parameter person: How they are, as in the file with the people.
   init(_ id: String = "somebody", person: String = #"{"shaky":0,"slips":0,"patience":100000}"#, papers: URL? = nil)
@@ -32,6 +34,8 @@ final class OpenRoom: Sendable {
     ]
     process.standardOutput = FileHandle.nullDevice
     process.standardError = FileHandle(forWritingAtPath: "/dev/null")
+    ended.enter()
+    process.terminationHandler = { [ended] _ in ended.leave() }
     try process.run()
     for _ in 0..<300 {
       if (try? await say("nothing")) != nil { return }
@@ -104,7 +108,7 @@ final class OpenRoom: Sendable {
 
   func close() {
     if process.isRunning { process.terminate() }
-    process.waitUntilExit()
+    ended.wait()
     try? FileManager.default.removeItem(at: folder)
   }
 }
