@@ -120,7 +120,8 @@ extension DocumentModel {
       mark = Mark.signature(name, along: blank)
       id = place.page
     case .point(let point, let page):
-      mark = Mark.signature(name, on: point, height: 40, width: 180)
+      guard let room = self.page(page)?.roomToSign(name, at: point) else { return }
+      mark = Mark.signature(name, on: room.start, height: room.height)
       id = page
     }
     guard let page = page(id), change({ try $0.add(mark.whole(on: page.size), to: id) }) else {

@@ -113,7 +113,8 @@ extension WindowTests {
         #expect(
           CGRect(x: 0, y: 0, width: 612, height: 792).insetBy(dx: -0.01, dy: -0.01)
             .contains(mark.frame))
-        #expect(mark.frame.width > 100)
+        // Beside the text it is as large as it can be there, and never smaller than one can read.
+        #expect(mark.frame.height > 17.99 && (y < 400 || mark.frame.width > 100))
         desk.hand.press(.escape)
       }
     }
