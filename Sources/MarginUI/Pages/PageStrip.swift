@@ -263,8 +263,11 @@ public struct PageStrip<Menu: View>: View {
       CurrentPage(now: now, pages: pages) { old, new in
         sight.current = new.id
         guard new.id != nil, carry == nil else { return }
-        // Whoever has scrolled away from the page stays there when only its place changes.
-        if old.id == new.id, old.index.map({ isInView(layout, tops, $0) }) != true { return }
+        // Whoever has scrolled away from the page stays there when only its place changes. The strip may only be on its
+        // way to it still, because the keys can be quicker.
+        let isWithIt = old.index.map { isInView(layout, tops, $0) || isGoing(to: $0) } == true
+        if old.id == new.id, !isWithIt { return }
+        (follow.goal, follow.isToGo) = (new.index, true)
         // Over a long way, or while one page follows the other quickly, gliding would only be a blur, so then it goes
         // there at once.
         let glides = follow.isCalm() && isNear(old, new) && !theme.reducesMotion
@@ -273,6 +276,7 @@ public struct PageStrip<Menu: View>: View {
           guard let index = new.index else { return }
           let top = tops[index] + PagesSize.top
           scroller.reveal(from: top, to: top + layout.heights[index], glides: glides)
+          if follow.goal == index { follow.isToGo = false }
         }
       }
     }
@@ -358,6 +362,9 @@ public struct PageStrip<Menu: View>: View {
     let top = tops[index] + PagesSize.top - scroller.offset
     return top + layout.heights[index] > 0 && top < viewport
   }
+
+  /// Whether the strip will show this page in a moment. Once somebody scrolls, it no longer glides there.
+  private func isGoing(to index: Int) -> Bool { follow.goal == index && (follow.isToGo || scroller.isGliding) }
 
   // MARK: Pages that arrive
 
@@ -938,6 +945,9 @@ extension View {
 @MainActor
 private final class Follow {
   private var last = ContinuousClock.now - .seconds(10)
+  /// Which page the strip was sent to last, and whether it hasn't even begun to go there.
+  var goal: Int?
+  var isToGo = false
 
   /// Whether the one before was long enough ago for the strip to have come to rest.
   func isCalm() -> Bool {

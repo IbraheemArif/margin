@@ -247,7 +247,7 @@ public final class Hand {
 
   /// - Parameter isHeld: One of those that come by themselves while the key stays down.
   public func key(
-    _ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], isHeld: Bool = false
+    _ letters: String, code: UInt16, flags: NSEvent.ModifierFlags = [], isHeld: Bool = false, rest: Double = 0.01
   ) {
     for type in [NSEvent.EventType.keyDown, .keyUp] {
       time += 0.01
@@ -264,7 +264,7 @@ public final class Hand {
       }
       window.sendEvent(event)
     }
-    settle(0.01)
+    if rest > 0 { settle(rest) }
   }
 
   // MARK: The menu bar
@@ -353,9 +353,9 @@ public final class Hand {
     }
   }
 
-  public func press(_ key: Key, flags: NSEvent.ModifierFlags = [], isHeld: Bool = false) {
+  public func press(_ key: Key, flags: NSEvent.ModifierFlags = [], isHeld: Bool = false, rest: Double = 0.01) {
     let event = key.event
-    self.key(event.letters, code: event.code, flags: event.flags.union(flags), isHeld: isHeld)
+    self.key(event.letters, code: event.code, flags: event.flags.union(flags), isHeld: isHeld, rest: rest)
   }
 
   /// The menu that the other button of the mouse would open at a place, whatever lies there. It isn't

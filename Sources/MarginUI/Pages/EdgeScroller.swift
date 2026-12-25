@@ -31,6 +31,9 @@ package final class EdgeScroller {
 
   package var offset: CGFloat { scrollView?.contentView.bounds.minY ?? 0 }
 
+  /// Whether it is on its way to something. Not for something held near an edge.
+  var isGliding: Bool { way != nil }
+
   /// - Parameter moved: Called whenever the list has scrolled, also by a wheel, because the pointer is now over
   ///   something else.
   package func follow(_ y: CGFloat, height: CGFloat, moved: @escaping () -> Void) {

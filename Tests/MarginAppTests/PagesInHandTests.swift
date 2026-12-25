@@ -785,6 +785,35 @@ extension WindowTests {
     }
   }
 
+  /// As on a slow Mac: the next key is there before the strip has gone where the last one sent it.
+  @Test("The strip stays with a page that is moved faster than it can follow, and not once somebody has scrolled away")
+  func movingFasterThanTheStrip() async throws {
+    try await Desk.report(30) { desk in
+      let first = desk.pages[0].id
+      desk.hand.click(Desk.small(0))
+      @MainActor func press(_ key: Hand.Key, times: Int) {
+        for _ in 0..<times {
+          desk.hand.press(key, flags: .option, rest: 0)
+          desk.hand.window.contentView?.layoutSubtreeIfNeeded()
+        }
+      }
+      press(.down, times: 12)
+      #expect(desk.pages[12].id == first)
+      desk.hand.wait(10) { desk.hand.frame(of: "Page 13") != nil }
+      desk.hand.settle(0.8)
+      let place = try #require(desk.hand.frame(of: "Page 13"))
+      #expect(place.minY > 142 && place.maxY < 1012)
+      // Somebody looks at other pages of the strip, and the page is moved from the paper meanwhile.
+      desk.hand.scroll(-3_000, at: Desk.small(1))
+      desk.hand.settle(0.5)
+      #expect(desk.hand.frame(of: "Page 13") == nil && desk.hand.frame(of: "Page 1") != nil)
+      desk.model.movePages([first], to: 20)
+      desk.hand.settle(0.8)
+      #expect(desk.pages.firstIndex { $0.id == first } ?? 0 > 12)
+      #expect(desk.hand.frame(of: "Page 1") != nil && desk.hand.frame(of: "Page 13") == nil)
+    }
+  }
+
   @Test("A page that is moved with the keys stays in view in the strip")
   func movingWithKeys() async throws {
     try await Desk.report(20) { desk in
