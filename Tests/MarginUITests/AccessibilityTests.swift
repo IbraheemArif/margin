@@ -122,6 +122,24 @@ struct AccessibilityTests {
     #expect(!print.contains { $0.label == "Save in margin" })
   }
 
+  @Test("While a copy is saved nothing can be pressed twice, and it is said only once that takes a while")
+  func savingInLastLook() {
+    let words = Words.current.look
+    for saysSaving in [false, true] {
+      let look = elements(
+        of: LastLook(
+          state: .ready([]), aim: .save, isSaving: true, saysSaving: saysSaving, folder: "margin", onSend: { _ in },
+          onSave: {}, onRetry: {}, onClose: {}))
+      for name in ["Save in margin", "Save as…"] {
+        #expect(look.contains { $0.label == name && !$0.isEnabled }, "\(name)")
+      }
+      for said in [words.savingTitle, words.saving] {
+        #expect(look.contains { $0.words == said } == saysSaving, "\(said): \(look.map(\.words))")
+      }
+      #expect(look.contains { $0.words == words.title } == !saysSaving)
+    }
+  }
+
   @Test("The sheet about earlier work reads what there is, its picture, every way out and whether the box is ticked")
   func again() {
     let picture = Image(nsImage: NSImage(size: CGSize(width: 10, height: 10)))

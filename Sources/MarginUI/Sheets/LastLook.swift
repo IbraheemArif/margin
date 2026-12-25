@@ -106,6 +106,7 @@ public struct LastLook: View {
   private let name: LookName?
   private let problem: Words.Saying?
   private let isSaving: Bool
+  private let saysSaving: Bool
   private let folder: String?
   private let asksEachTime: Bool
   private let onAskFolder: () -> Void
@@ -128,6 +129,7 @@ public struct LastLook: View {
   ///   - name: Nil if there is nothing to say about what the copy is called.
   ///   - problem: Why the copy couldn't leave. It is still here, and can be saved or sent in another way.
   ///   - isSaving: The copy is being written into a file, and can't go another way until that is done.
+  ///   - saysSaving: That takes so long that it is said.
   ///   - above: If it stands alone, as the margin does where it has no room beside the paper, how much further up it
   ///     begins than what lies on it. It has no corners then: it goes from the top to the foot of the window.
   ///   - folder: What the folder is called that finished PDFs go to. Nil if there is none.
@@ -143,7 +145,7 @@ public struct LastLook: View {
   public init(
     margin: CGFloat = Measure.margin, paperTop: CGFloat = 0, above: CGFloat? = nil, state: LookState, aim: Aim = .send,
     progress: LookProgress? = nil, lines: Int = 6, name: LookName? = nil, problem: Words.Saying? = nil,
-    isSaving: Bool = false,
+    isSaving: Bool = false, saysSaving: Bool = false,
     folder: String? = nil, asksEachTime: Bool = false, onAskFolder: @escaping () -> Void = {},
     onSend: @escaping (NSView?) -> Void, onSave: @escaping () -> Void,
     onSaveInFolder: @escaping () -> Void = {}, onPrint: @escaping () -> Void = {},
@@ -159,7 +161,7 @@ public struct LastLook: View {
     self.lines = lines
     self.name = name
     self.problem = problem
-    self.isSaving = isSaving
+    (self.isSaving, self.saysSaving) = (isSaving, saysSaving)
     self.onSend = onSend
     self.folder = folder
     self.asksEachTime = asksEachTime
@@ -185,7 +187,7 @@ public struct LastLook: View {
     .closes(onClose)
     .animation(theme.animation(.hover), value: state)
     .animation(theme.animation(.hover), value: problem)
-    .animation(theme.animation(.hover), value: isSaving)
+    .animation(theme.animation(.hover), value: saysSaving)
     .environment(\.marginWidth, margin)
     .environment(\.colorScheme, .light)
     .accessibilityElement(children: .contain)
@@ -196,7 +198,7 @@ public struct LastLook: View {
       AccessibilityNotification.Announcement([problem.title, problem.detail].compactMap { $0 }.joined(separator: " "))
         .post()
     }
-    .onChange(of: isSaving) { if $1 { AccessibilityNotification.Announcement(title).post() } }
+    .onChange(of: saysSaving) { if $1 { AccessibilityNotification.Announcement(title).post() } }
   }
 
   private var content: some View {
@@ -211,7 +213,7 @@ public struct LastLook: View {
 
   private var title: String {
     let words = Words.current.look
-    if isSaving { return words.savingTitle }
+    if saysSaving { return words.savingTitle }
     if let problem { return problem.title }
     return switch state {
     case .working: words.workingTitle
@@ -223,7 +225,7 @@ public struct LastLook: View {
 
   private var detail: String {
     let words = Words.current.look
-    if isSaving { return words.saving }
+    if saysSaving { return words.saving }
     if let problem { return problem.detail ?? "" }
     return switch state {
     case .working: progress.map(words.progress) ?? words.working

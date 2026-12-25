@@ -353,10 +353,11 @@ extension DocumentModel {
     lookProblem = nil
     saves[copy.id] = Task {
       let result = await Self.result { try await Settled.finished.use(folder) }
-      saves[copy.id] = nil
       switch result {
+      // It takes the place of this one, so that it is one save for whoever waits.
       case .success(let kept): save(CopyToSave(copy: copy, only: only, goal: .folder(kept, name: name)))
       case .failure(let error):
+        saves[copy.id] = nil
         failedWrites += 1
         let words = Words.current.finished
         guard checked?.id == copy.id else {
@@ -375,6 +376,25 @@ extension DocumentModel {
 
   /// Whether the copy in the last look is on its way into a file.
   var isSaving: Bool { checked.map { saves[$0.id] != nil } ?? false }
+
+  /// Whether the last look says so. Mostly the file is there before anybody could read that.
+  var saysSaving: Bool { checked.map { slowSaves.contains($0.id) } ?? false }
+
+  private static let patience = Duration.milliseconds(300)
+
+  /// Once it is said that a copy is being saved, it is said until the copy is written or can't be.
+  func followSaves(from before: [CheckedCopy.ID: Task<Void, Never>]) {
+    for id in saves.keys where before[id] == nil {
+      savePatience[id] = Task { [weak self] in
+        try? await Task.sleep(for: Self.patience)
+        if !Task.isCancelled { self?.slowSaves.insert(id) }
+      }
+    }
+    for id in before.keys where saves[id] == nil {
+      savePatience.removeValue(forKey: id)?.cancel()
+      if slowSaves.contains(id) { slowSaves.remove(id) }
+    }
+  }
 
   /// The last look goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
   private func wasSaved(_ job: CopyToSave) {

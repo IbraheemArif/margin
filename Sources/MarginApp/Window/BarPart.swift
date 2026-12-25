@@ -272,7 +272,7 @@ struct SheetPart: View {
         margin: place.margin, paperTop: place.paperTop, above: place.above, state: look, aim: model.aim,
         progress: model.lookProgress,
         lines: model.lookLines, name: model.naming.map(LookName.init), problem: model.lookProblem,
-        isSaving: model.isSaving,
+        isSaving: model.isSaving, saysSaving: model.saysSaving,
         folder: Settled.finished.folder?.name, asksEachTime: Settled.finished.asksEachTime, onAskFolder: onAskFolder,
         onSend: onShare, onSave: onSave, onSaveInFolder: onSaveInFolder,
         onPrint: onPrint, onRetry: { model.send() },

@@ -257,7 +257,11 @@ public final class DocumentModel {
   @ObservationIgnored var straightening: Task<Void, Never>?
   @ObservationIgnored var hidingKind: Task<Void, Never>?
   /// Copies that are being written into a file, also after their last look was closed.
-  var saves: [CheckedCopy.ID: Task<Void, Never>] = [:]
+  var saves: [CheckedCopy.ID: Task<Void, Never>] = [:] { didSet { followSaves(from: oldValue) } }
+  /// Those that take longer than anybody would wait without a word.
+  var slowSaves: Set<CheckedCopy.ID> = []
+  /// Until that is known of the others.
+  @ObservationIgnored var savePatience: [CheckedCopy.ID: Task<Void, Never>] = [:]
   /// Tools for developers make a slow disk here. It is called aside, before a copy is written.
   @ObservationIgnored var waitForDisk: @Sendable () -> Void = {}
   /// How many files couldn't be written since the document was opened.

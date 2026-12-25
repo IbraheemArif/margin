@@ -523,4 +523,56 @@ extension WindowTests {
       #expect(second.windows.recents.documents.map(\.id) == [older], "and it can be forgotten by itself")
     }
   }
+
+  enum Way: CaseIterable, Sendable { case file, folder, newFolder }
+
+  @Test(
+    "The last look says that it saves only if that takes a while, and then until the copy is there",
+    arguments: Way.allCases)
+  func savingIsSaidOnlyIfSlow(_ way: Way) async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let folder = desk.files.folder.appending(path: "Finished")
+      if way == .folder { try Settled.finished.useNow(folder) }
+      @MainActor func save(_ number: Int) {
+        switch way {
+        case .file: model.save(to: desk.files.folder.appending(path: "Out \(number).pdf"))
+        case .folder: model.saveInFolder()
+        case .newFolder: model.save(inNew: folder)
+        }
+      }
+      // What the sheet says from the press until the copy is there. How it looks then has a test of its own.
+      @MainActor func watch(_ goesOn: @escaping (_ seconds: Double) -> Void = { _ in }) -> [Bool] {
+        var said: [Bool] = []
+        let start = Date()
+        #expect(model.isSaving, "it can't be pressed twice")
+        let isOver = hand.wait(20) {
+          goesOn(Date().timeIntervalSince(start))
+          if model.isSaving {
+            if said.last != model.saysSaving { said.append(model.saysSaving) }
+          }
+          return !model.isWriting
+        }
+        #expect(isOver)
+        return said
+      }
+      self.lastLook(hand)
+      save(1)
+      #expect(watch() == [false], "nobody could have read it")
+      #expect(hand.wait { model.sheet == nil } && !model.saysSaving)
+
+      // The folder and the file in it are two things for the disk, and one for the person.
+      self.lastLook(hand)
+      let disk = SilentPlace(way == .newFolder ? folder : desk.files.folder.appending(path: "Out 2.pdf"))
+      let gate = DispatchSemaphore(value: 0)
+      model.waitForDisk = { gate.wait() }
+      save(2)
+      let said = watch { seconds in
+        if seconds > 0.8 { disk.answer() }
+        if seconds > 1.4 { gate.signal() }
+      }
+      #expect(said == [false, true] && !model.saysSaving)
+      #expect(hand.wait { model.sheet == nil })
+    }
+  }
 }
