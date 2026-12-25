@@ -205,7 +205,15 @@ struct FreshCount {
       let index = model.packet.index(of: fact.beside.page) ?? 0
       let sheet = desk.currentLayout.sheets[index]
       #expect(sheet.id == fact.beside.page && note.place == "page \(index + 1)", "\(what)")
-      let anchor = sheet.onDesk(CGPoint(x: 0, y: fact.beside.area.midY)).y - desk.currentLayout.paperTop
+      let top = desk.currentLayout.paperTop
+      var anchor = sheet.onDesk(CGPoint(x: 0, y: fact.beside.area.midY)).y - top
+      if case .crooked = fact.target {
+        // It is about all of its page, and stays beside that. From close by it would be too far down to be seen at first.
+        anchor = min(anchor, sheet.frame.minY - top + MarginNote.mostUnderTheTop)
+        #expect(note.stays == (sheet.frame.minY - top)...(sheet.frame.maxY - top), "\(what)")
+      } else {
+        #expect(note.stays == nil, "\(what)")
+      }
       #expect(abs(note.anchor - anchor) < 0.01, "\(what)")
     }
   }

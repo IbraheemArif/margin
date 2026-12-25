@@ -57,7 +57,7 @@ extension MarginNote {
     anchor = min(anchor, page.minY + Self.mostUnderTheTop)
   }
 
-  private static let mostUnderTheTop: CGFloat = 60
+  static let mostUnderTheTop: CGFloat = 60
 }
 
 extension NoteFact {
