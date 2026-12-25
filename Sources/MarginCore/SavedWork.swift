@@ -280,7 +280,7 @@ extension Packet {
 
     var seen: Set<Mark.ID> = []
     var everyPage = try work.pages.map { saved in
-      try Task.checkCancellation()
+      try Stopping.check()
       var page = Page(try trimmed(sheet(saved.sheet), to: saved.trim?.sheet), id: saved.id)
       page.original = try saved.original.map { try trimmed(sheet($0), to: saved.trim?.original) }
       page.isHeld = saved.isHeld

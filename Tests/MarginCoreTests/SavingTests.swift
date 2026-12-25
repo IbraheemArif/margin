@@ -128,6 +128,32 @@ struct SavingTests {
     #expect(Original(path: "../a.pdf") == nil && Original(path: "/" + String(repeating: "a", count: 2_000)) == nil)
   }
 
+  /// Each question is about a name of its own, because other tests ask as well.
+  @Test func waitsOnceForADiskThatSaysNothing() async {
+    let gate = DispatchSemaphore(value: 0)
+    let (silent, good) = ("silent \(UUID().uuidString)", "good \(UUID().uuidString)")
+    let ask = { @Sendable (limit: Duration) in
+      SilentDisk.answers(about: [silent, good], called: { $0 }, within: limit) { name in
+        if name == silent { gate.wait() }
+        return name.count
+      }
+    }
+    #expect(ask(.seconds(1)) == [nil, good.count])
+    let start = ContinuousClock.now
+    #expect(ask(.seconds(60)) == [nil, good.count], "nobody asks it again while it says nothing")
+    #expect(start.duration(to: .now) < .seconds(30))
+    gate.signal()
+    // It is there again.
+    gate.signal()
+    var answer: [Int?] = [nil]
+    for _ in 0..<500 where answer[0] == nil {
+      try? await Task.sleep(for: .milliseconds(10))
+      gate.signal()
+      answer = ask(.seconds(5))
+    }
+    #expect(answer == [silent.count, good.count])
+  }
+
   @Test func leavesNothingBehindWhenSavingFails() throws {
     let files = FileManager.default
     let closed = folder.url.appending(path: "closed", directoryHint: .isDirectory)

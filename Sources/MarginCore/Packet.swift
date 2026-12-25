@@ -53,7 +53,8 @@ public struct Packet: Sendable {
 
   /// Says that a file was read for one of the pages, so that no copy can be saved over it.
   public mutating func protect(_ file: URL) { protect(Original(file)) }
-  public mutating func protect(_ file: Original) { protected.append(file.identified) }
+  public mutating func protect(_ file: Original) { protect([file]) }
+  package mutating func protect(_ files: [Original]) { protected += Original.identified(files) }
 
   /// The files that no copy may be saved over, for keeping them with the work.
   public var originals: [Original] {
@@ -63,11 +64,12 @@ public struct Packet: Sendable {
       .filter { seen.insert($0.url.path).inserted }
   }
 
-  /// Whether a file is one that was opened or added, by whatever name it goes now.
-  public func isOriginal(_ file: URL) -> Bool {
-    sources.contains { $0.original.isSameFile(as: file) }
-      || protected.contains { $0.isSameFile(as: file) }
-  }
+  /// Whether a file is one that was opened or added, by whatever name it goes now. It waits for the disk of that file,
+  /// so it doesn't belong on the main thread.
+  public func isOriginal(_ file: URL) -> Bool { Original.isAny(of: everyOriginal, file) }
+
+  /// All that no copy may be saved over, for asking about the files of several documents together.
+  package var everyOriginal: [Original] { sources.map(\.original) + protected }
 
   init(everyPage: [Page], sources: [SourceFile], labels: PageLabels = PageLabels()) {
     list = PageList(everyPage, labels: labels)
@@ -464,7 +466,7 @@ extension Packet {
     let fresh = original.pagesInOrder.map { Page($0.bare) }
     guard !fresh.isEmpty, fresh.count <= Limits.pages else { return }
     for file in original.sources where !sources.contains(where: { $0 === file }) { sources.append(file) }
-    for file in original.protected where !isOriginal(file.url) { protected.append(file) }
+    for file in original.protected where !everyOriginal.contains(file) { protected.append(file) }
     var edits: [History.Edit] = [
       .remove(everyPage.map(\.id)),
       .insert(fresh.enumerated().map { History.Placed(page: $0.element, index: $0.offset) }),

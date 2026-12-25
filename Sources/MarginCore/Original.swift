@@ -33,29 +33,63 @@ public struct Original: Sendable {
   }
 
   private init(_ url: URL, _ contents: Contents?, picture: ContentDigest?) {
+    SilentDisk.isAsked(url)
     (self.url, self.contents, self.picture) = (url, contents, picture)
     identity = FileIdentity(url)
     number = FileNumber(url)
   }
 
   /// Older work only says where the file was. If one is there, it is taken for that one.
-  var identified: Original { number == nil && contents == nil ? Original(url) : self }
+  ///
+  /// It may lie on another disk than the document. If that one says nothing, only the place is known, as before.
+  static func identified(_ files: [Original]) -> [Original] {
+    let old = files.filter { $0.number == nil && $0.contents == nil }
+    guard !old.isEmpty else { return files }
+    let found = SilentDisk.answers(about: old, called: \.url.path) { Original($0.url) }
+    var new = zip(old, found).map { $1 ?? $0 }.makeIterator()
+    return files.map { $0.number == nil && $0.contents == nil ? new.next() ?? $0 : $0 }
+  }
 
-  /// Whether `destination` is this file, by whatever name it goes.
-  func isSameFile(as destination: URL) -> Bool {
-    // The path is compared as well, because the original may have been moved or deleted since.
-    if url.standardizedFileURL.resolvingSymlinksInPath().path
-      == destination.standardizedFileURL.resolvingSymlinksInPath().path
-    {
-      return true
-    }
-    // Another app may have replaced the file since it was opened, which gives it a new identity.
-    if let target = FileIdentity(destination), target == identity || target == FileIdentity(url) {
-      return true
-    }
-    if let number, number == FileNumber(destination) { return true }
+  /// Whether `destination` is any of these files, by whatever name it goes. It waits for the disk of `destination`, so
+  /// it doesn't belong on the main thread.
+  ///
+  /// It doesn't wait for ever for those of the originals. `destination` was asked first. A file whose disk has answered
+  /// isn't one whose disk says nothing, and what was noted about the originals is compared in any case.
+  package static func isAny(of originals: [Original], _ destination: URL) -> Bool {
+    guard !originals.isEmpty else { return false }
+    let place = Place(destination)
+    let number = FileNumber(destination)
+    if originals.contains(where: { $0.wasSameFile(as: place, number) }) { return true }
+    let now = SilentDisk.answers(about: originals, called: \.url.path) { Place($0.url) }
+    if now.contains(where: { $0?.isSame(as: place) == true }) { return true }
     // Some disks have no such numbers, and older work didn't note them. Then what is in it says it.
-    return identity == nil && contents.map { $0 == Contents(destination, if: $0.bytes) } == true
+    return originals.contains { original in
+      original.identity == nil && original.contents.map { $0 == Contents(destination, if: $0.bytes) } == true
+    }
+  }
+
+  /// By what was known of this one when it was opened, without asking its disk.
+  private func wasSameFile(as place: Place, _ number: FileNumber?) -> Bool {
+    url.path == place.path || identity != nil && identity == place.identity
+      || self.number != nil && self.number == number
+  }
+
+  /// Where a file is now, and which one it is there.
+  private struct Place: Sendable {
+    let path: String
+    let identity: FileIdentity?
+
+    init(_ url: URL) {
+      SilentDisk.isAsked(url)
+      path = url.standardizedFileURL.resolvingSymlinksInPath().path
+      identity = FileIdentity(url)
+    }
+
+    /// The path is compared as well, because the original may have been moved or deleted since. And another app may have
+    /// replaced the file since it was opened, which gives it a new identity.
+    func isSame(as other: Place) -> Bool {
+      path == other.path || identity != nil && identity == other.identity
+    }
   }
 }
 
