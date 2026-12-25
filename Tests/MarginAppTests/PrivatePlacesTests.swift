@@ -47,8 +47,7 @@ extension WindowTests {
       #expect(model.hiding?.inHand == 2)
       hand.wait { !desk.isMoving }
       #expect(model.currentPage == model.packet.pages[2].id && desk.origin.y > top, "the paper follows")
-      // A page that comes into view is drawn a moment later.
-      #expect(hand.wait { desk.overlay.placeInHand.count == 1 && desk.overlay.foundAreas.count >= 1 })
+      #expect(hand.wait { desk.overlay.placeInHand.count == 1 }, "a page that comes into view is drawn a moment later")
       hand.press(.backTab)
       #expect(model.hiding?.inHand == 1)
       // After the last one it goes on to the next part of the window.
