@@ -181,9 +181,13 @@ extension BlankFinder {
   func room(in box: Box) -> Room? {
     guard !box.words.isEmpty, box.words.count <= 24 else { return nil }
     let cell = box.rect
-    let lines = PageText.lines(box.words)
-    guard let first = lines.first else { return nil }
+    var lines = PageText.lines(box.words)
     let taken = lines.reduce(CGRect.null) { $0.union($1.rect) }
+    // `5` in a column of its own only counts the question that stands behind it.
+    if lines.count > 1, Self.isQuestionNumber(lines[0].text), abs(lines[0].baseline - lines[1].baseline) < 2 {
+      lines.removeFirst()
+    }
+    guard let first = lines.first else { return nil }
     let text = lines.map(\.text).joined(separator: " ")
     let label = Label(text: text, side: .inside, rect: taken, size: first.size)
     guard text.count <= Limits.labelLength, text.filter(\.isLetter).count >= 2, first.size <= max(13, textSize * 1.3)
@@ -346,8 +350,58 @@ extension BlankFinder {
       }
       return [blank]
     }
-    guard let room = room(in: box) else { return [] }
-    return [candidate(in: room)]
+    guard let room = room(in: box) else { return placesToSign(in: box) }
+    return isOverSquares(rect) ? [] : [candidate(in: room)]
+  }
+
+  /// `Social security number` in a frame that stands on the squares for it: there the place is below.
+  func isOverSquares(_ rect: CGRect) -> Bool {
+    candidates.contains {
+      $0.origin == .squares && (-2...8).contains(rect.minY - $0.rect.maxY) && abs($0.rect.minX - rect.minX) < 4
+        && abs($0.rect.maxX - rect.maxX) < 4
+    }
+  }
+
+  /// `Signature of / U.S. person ________ Date ________` in one wide cell, with nothing but the line under both. Only where
+  /// one of them asks for a signature and all others ask for something as clearly: in every other cell with several things
+  /// in it something is said, not asked.
+  func placesToSign(in box: Box) -> [Candidate] {
+    let cell = box.rect
+    guard (16...60).contains(cell.height), cell.width >= 160, (1...16).contains(box.words.count) else { return [] }
+    // Words below each other belong together, and so do words that nearly touch.
+    var groups: [[Phrase]] = []
+    for line in PageText.lines(box.words).sorted(by: { $0.rect.minX < $1.rect.minX }) {
+      if let reach = groups.last?.map(\.rect.maxX).max(), line.rect.minX < reach + 12 {
+        groups[groups.count - 1].append(line)
+      } else {
+        groups.append([line])
+      }
+    }
+    guard groups.count <= 4, let start = groups.first?.map(\.rect.minX).min(), start - cell.minX < 12 else { return [] }
+    var places: [Candidate] = []
+    var isToSign = false
+    for (place, group) in groups.enumerated() {
+      let lines = group.sorted { $0.baseline > $1.baseline }
+      let text = lines.map(\.text).joined(separator: " ")
+      let taken = lines.reduce(CGRect.null) { $0.union($1.rect) }
+      let end = place + 1 < groups.count ? (groups[place + 1].map(\.rect.minX).min() ?? cell.maxX) - 4 : cell.maxX
+      let area = CGRect(x: taken.maxX + 3, y: cell.minY, width: end - taken.maxX - 3, height: cell.height)
+      guard lines.count <= 3, let purpose = heard.purpose(of: text), area.width >= (purpose == .signature ? 90 : 36),
+        isFree(area)
+      else { return [] }
+      if purpose == .signature { isToSign = true }
+      var sureness = Sureness("one of the places in a cell to sign in", 0.2)
+      sureness.add("what its words ask for", judge(text).weight)
+      let label = Label(text: text, side: .inside, rect: taken, size: lines[0].size)
+      var blank = candidate(in: area, label: label, .room, sureness)
+      // The lower side of the cell is the line to write on.
+      blank.kind = .line
+      blank.lines = [.init(lo: area.minX, hi: area.maxX, y: cell.minY)]
+      blank.isRuled = true
+      blank.size = min(12, cell.height * 0.72)
+      places.append(blank)
+    }
+    return isToSign ? places : []
   }
 
   /// The upper edge of a line that is drawn along the lower end of a tint and nowhere else around it.

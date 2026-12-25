@@ -123,4 +123,62 @@ extension FormFinderTests {
       ])
     #expect(Set(ticks.compactMap(\.choice?.id)).count == 3)
   }
+
+  @Test("What only the app itself sees comes after what it stands beside or below, and no column is taken apart")
+  func amongColumns() {
+    func blank(_ name: String, _ x: CGFloat, _ y: CGFloat) -> FormBlank {
+      FormBlank(id: name, kind: .line, area: CGRect(x: x, y: y, width: 160, height: 16), name: name)
+    }
+    let columns = [
+      blank("Street", 50, 600), blank("City", 50, 560), blank("Requester", 330, 598), blank("Account", 50, 500),
+    ]
+    let more = [blank("Phone", 330, 540), blank("Date", 330, 501), blank("Name", 50, 700)]
+    #expect(
+      columns.joined(by: more, leaning: 0).map(\.name)
+        == ["Name", "Street", "City", "Requester", "Phone", "Account", "Date"])
+    // Plain rows stay plain rows.
+    let rows = [blank("Name", 50, 600), blank("Phone", 330, 600), blank("Street", 50, 560)]
+    #expect(
+      rows.joined(by: [blank("City", 330, 560)], leaning: 0).map(\.name) == ["Name", "Phone", "Street", "City"])
+  }
+
+  /// Three boxes, and below them a row that is open at its right end and shared by two questions.
+  private func sharedRow() throws -> Data {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let consumer = try #require(CGDataConsumer(data: data))
+    let context = try #require(CGContext(consumer: consumer, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    func write(_ text: String, _ x: CGFloat, _ y: CGFloat) {
+      context.textPosition = CGPoint(x: x, y: y)
+      let font = CTFontCreateWithName("Helvetica" as CFString, 10, nil)
+      let words = NSAttributedString(string: text, attributes: [.init(kCTFontAttributeName as String): font])
+      CTLineDraw(CTLineCreateWithAttributedString(words), context)
+    }
+    context.setLineWidth(0.5)
+    for (row, name) in ["Name", "Street", "Telephone"].enumerated() {
+      let y = 640 - CGFloat(row) * 40
+      write(name, 60, y + 6)
+      context.stroke(CGRect(x: 140, y: y, width: 280, height: 20))
+    }
+    for y in [480.0, 504] {
+      context.strokeLineSegments(between: [CGPoint(x: 56, y: y), CGPoint(x: 420, y: y)])
+    }
+    context.strokeLineSegments(between: [CGPoint(x: 100, y: 480), CGPoint(x: 100, y: 504)])
+    write("Here", 60, 488)
+    write("Place", 104, 484)
+    write("Date", 262, 484)
+    context.endPDFPage()
+    context.closePDF()
+    return data as Data
+  }
+
+  @Test("What shares an open row with something else ends where the row does")
+  func endsWithItsLine() async throws {
+    let blanks = try await FormFinder().read(page(sharedRow()), isAsked: true).blanks
+    #expect(blanks.map(\.name) == ["Name", "Street", "Telephone", "Place", "Date"])
+    let (place, date) = (try #require(blanks.dropLast().last), try #require(blanks.last))
+    #expect(place.area.maxX < 262 && place.area.width > 100, "\(place.area)")
+    #expect(date.area.maxX > 405 && date.area.maxX <= 421, "\(date.area)")
+  }
 }

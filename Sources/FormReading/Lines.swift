@@ -106,8 +106,9 @@ extension BlankFinder {
 
   func writingLines() throws -> [Candidate] {
     let used = Bands(candidates.flatMap { $0.groups.flatMap { $0 } + [$0.rect] }) { $0 }
+    let open = openTops()
     let indices = level.indices.filter {
-      !edges.contains($0) && level[$0].source != .edge
+      (!edges.contains($0) || open.contains($0)) && level[$0].source != .edge
         && level[$0].length >= (level[$0].source == .underscores ? 9 : 14)
     }
     // Where most dotted lines lead to a number, the rest do too, even if their number couldn't be read.
@@ -134,6 +135,27 @@ extension BlankFinder {
     places.sort { ($0.rule.far, -$0.lo) > ($1.rule.far, -$1.lo) }
     alignRows(&places)
     return joinedAcrossMarks(try stacked(places))
+  }
+
+  /// Lines that close a box below them and run on well past it, with nothing closed above them. One writes on such a line,
+  /// and the box under it belongs to the next question.
+  private func openTops() -> Set<Int> {
+    let floors = Set(faces.map(\.bottom))
+    let below = Dictionary(grouping: faces, by: \.top).filter { !floors.contains($0.key) }
+    return Set(
+      below.filter { index, boxes in
+        let rule = level[index]
+        let closed = boxes.reduce(0) { $0 + $1.rect.width }
+        return rule.length >= 120 && rule.length - closed > max(60, rule.length * 0.15)
+          && isInNumberedForm(above: rule)
+      }.keys)
+  }
+
+  /// Whether the question of a numbered form stands over a line, with room between.
+  private func isInNumberedForm(above rule: Rule) -> Bool {
+    phraseBands.touching(CGRect(x: rule.lo, y: rule.far + 9, width: 40, height: 20)).contains {
+      $0.baseline > rule.far + 9 && isInNumberedForm($0.rect)
+    }
   }
 
   /// In rows that look the same, all answers begin where the longest name leaves room for them.
@@ -189,9 +211,12 @@ extension BlankFinder {
     // Staves, double lines and ruled paper for music sit too close together to write between.
     let twins = levelBands.touching(
       CGRect(x: rule.lo, y: rule.near - 9, width: rule.length, height: 9 + rule.thickness))
-    // The lower edge of a frame can be as close, but it goes on past the line.
+    // The lower edge of a frame can be as close, but it goes on past the line, and past the words in front of it.
+    let isNamed = wordBands.touching(CGRect(x: rule.lo - 8, y: rule.far, width: 8, height: 5)).contains {
+      $0.rect.maxX <= rule.lo + 2
+    }
     let shared = twins.filter { twin in
-      twin.far < rule.near - 0.3
+      twin.far < rule.near - 0.3 && !(isNamed && twin.lo < rule.lo - 12 && twin.hi > rule.hi + 2)
         && (rule.near - twin.far < 4 || abs(twin.lo - rule.lo) < 8 && abs(twin.hi - rule.hi) < 8)
     }.reduce(0) { $0 + overlap($1.along, rule.along) }
     if !isTyped, shared > rule.length * 0.7 { return nil }
@@ -215,7 +240,7 @@ extension BlankFinder {
       } else if min(rule.lo - page.minX, page.maxX - rule.hi) < 8, content.width < page.width - 40 {
         sureness.add("runs to the edge of the paper", -2)
       }
-      if isAxis(rule) { sureness.add("axis of a graph", -3) }
+      if !isInNumberedForm(above: rule), isAxis(rule) { sureness.add("axis of a graph", -3) }
       if isStroke(rule) { sureness.add("part of something drawn", -3) }
       if isTableRule(rule) { sureness.add("between the rows of a table", -2.5) }
     }
@@ -261,17 +286,32 @@ extension BlankFinder {
       if first.rect.minX < rule.lo + 12, pitch(of: rule) != nil { row = rule.levelRect() }
       // `Name: ____` with words on the line: what stands there is the answer.
       if inFront || isAnswered(text) { sureness.add("already has an answer", -5) }
+      if Self.joiners.contains(text.lowercased()) { sureness.add("between two places of which one is enough", -3) }
       if !text.hasSuffix(":"), row == nil, isHeading(standing, over: rule) {
         sureness.add("rule under a heading", -3)
       } else if !text.hasSuffix(":"), row == nil, leadsToText(rule) {
         sureness.add("what it speaks of stands below", -2)
       }
       lo = last.rect.maxX + 4
+    } else if !isTyped, let wall = wallAtStart(of: rule) {
+      lo = wall
     }
     let clear = clearance(above: rule, from: lo, to: rule.hi)
     guard clear >= 7.5, hasRoom(above: rule, from: lo) else { return nil }
     if clear < 10 { sureness.add("hardly any room", clear < 9 ? -1.4 : -0.5) }
     return Place(rule: rule, lo: lo, hi: rule.hi, clear: clear, ownLabel: label, row: row, sureness: sureness)
+  }
+
+  /// Where one writes on a line that runs on to the left, under the margin of the form: behind the upright line that parts
+  /// the margin from the questions. The question over the line begins right behind it as well.
+  private func wallAtStart(of rule: Rule) -> CGFloat? {
+    let start = CGRect(x: rule.lo + 6, y: rule.far + 3, width: rule.length * 0.15, height: 2)
+    let walls = uprightBands.touching(start).filter { $0.lo < rule.far + 3 && $0.hi > rule.far + 14 }
+    guard let wall = walls.max(by: { $0.across < $1.across }) else { return nil }
+    let over = CGRect(x: rule.lo, y: rule.far + 7, width: rule.length, height: 20)
+    let words = phraseBands.touching(over).filter { $0.baseline > rule.far + 7 }
+    guard let first = words.map(\.rect.minX).min(), (0...16).contains(first - wall.far) else { return nil }
+    return wall.far
   }
 
   /// `Phone: 555 0100` standing on a line whose other half is still free.

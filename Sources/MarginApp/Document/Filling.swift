@@ -87,7 +87,7 @@ extension DocumentModel {
     if read.isClearlyForm != clearForms.contains(page) {
       if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
     }
-    blanks[page] = read.blanks
+    blanks[page] = self.page(page).map { read.blanks.named(asOn: $0, blankChanges) } ?? read.blanks
     // Most pages have none, and saying so for each of five hundred would take a while.
     if known.blanksChange != before { desk?.handChanged() }
   }

@@ -36,7 +36,7 @@ struct FormFinder: FormReading {
         // The reader knows columns and crooked scans. Only what it didn't see has to find a place among the rest.
         if !more.isEmpty {
           let lean = found.map(\.angle).sorted()[found.count / 2]
-          blanks = (blanks + more).inRows(leaning: lean)
+          blanks = blanks.joined(by: more, leaning: lean)
         }
       }
       let groups = zip(found, found.map { Self.id(of: $0) }).compactMap { blank, id in
@@ -196,6 +196,26 @@ struct FormFinder: FormReading {
 }
 
 extension [FormBlank] {
+  /// These with others among them that the reader of the page didn't see. Where it went along the rows, all are in rows
+  /// again. Where it knew better, such as one column after the other, each of the others comes after the blank that it
+  /// stands beside or below, and everything else stays as it was.
+  func joined(by others: [FormBlank], leaning lean: CGFloat) -> [FormBlank] {
+    if inRows(leaning: lean).map(\.id) == map(\.id) { return (self + others).inRows(leaning: lean) }
+    var all = self
+    for other in others.inRows(leaning: lean) {
+      func height(_ blank: FormBlank) -> CGFloat { blank.area.midY - (blank.area.midX - other.area.midX) * tan(lean) }
+      let beside = all.indices.filter {
+        abs(height(all[$0]) - other.area.midY) <= 7 && all[$0].area.maxX <= other.area.minX + 2
+      }.max { all[$0].area.maxX < all[$1].area.maxX }
+      let above = all.indices.filter {
+        height(all[$0]) > other.area.midY
+          && Swift.min(all[$0].area.maxX, other.area.maxX) > Swift.max(all[$0].area.minX, other.area.minX)
+      }.min { height(all[$0]) < height(all[$1]) }
+      all.insert(other, at: (beside ?? above).map { $0 + 1 } ?? 0)
+    }
+    return all
+  }
+
   /// From the top down, and from left to right where several stand on one line.
   ///
   /// - Parameter lean: How far the lines of the page rise, in radians. On a crooked scan the right end of a line is higher

@@ -6,7 +6,7 @@ import Foundation
 extension BlankFinder {
   /// Returns how likely it is that anyone should write on this page at all.
   mutating func weighEverything() throws -> Double {
-    let askings = candidates.map { $0.label.map { judge($0.text) } }
+    let askings = candidates.map { $0.label.map { judge($0.ending ?? $0.text) } }
     let reserved = reservedAreas()
     let ticks = candidates.filter { $0.kind == .tick && !$0.isInGrid }.map(\.rect)
     for index in candidates.indices {
@@ -149,8 +149,10 @@ extension BlankFinder {
       // All answers in a column of rows begin at the same place, however short their names are.
       let gap = candidate.row == nil ? candidate.rect.minX - label.rect.maxX : 24
       let isLevel = (-1.6...5).contains(label.baseline - candidate.lines[0].y) || isScan
+      let isLed = gap >= 24 && dotsLead(from: label.rect, to: candidate.rect, line: label.baseline)
       candidate.sureness.add(
-        "words in front of it", gap < 8 && isLevel ? 1.6 : gap < 24 ? (isLevel ? 1.1 : 0.4) : gap < 70 ? 0.4 : -0.3)
+        "words in front of it",
+        gap < 8 && isLevel ? 1.6 : gap < 24 ? (isLevel ? 1.1 : 0.4) : isLed ? 1.1 : gap < 70 ? 0.4 : -0.3)
       // `I, ____, live at ____`: right in front of a gap in a sentence, any words will do.
       let isInline = gap < 8 && label.text.last?.isPunctuation != true
       let isOnlyNamed = candidate.row != nil && !Asking.isNothingElse(label.text)
@@ -190,7 +192,11 @@ extension BlankFinder {
       candidate.sureness.add("words above it", 0.2)
       candidate.sureness.add("what its words ask for", ask)
       if label.size > textSize * 1.25 { candidate.sureness.add("words in large print", -1.2) }
-      if isWide, candidate.lines.count < 3 { candidate.sureness.add("as wide as the page", ask >= 1.3 ? -0.3 : -1) }
+      let isNumbered = ask >= 0 && isInNumberedForm(label.rect)
+      if isNumbered { candidate.sureness.add("the question of a numbered form", 1) }
+      if isWide, candidate.lines.count < 3 {
+        candidate.sureness.add("as wide as the page", ask >= 1.3 || isNumbered ? -0.3 : -1)
+      }
     }
   }
 
@@ -257,8 +263,12 @@ extension BlankFinder {
       case .left: gap = rect.minX - label.rect.maxX
       default: gap = 6
       }
-      candidate.sureness.add("words beside it", gap < 16 ? (label.side == .right ? 1.1 : 0.8) : gap < 60 ? 0.5 : 0.1)
-      if let nearest, !isInLine(nearest) {
+      let isLed = label.side == .left && dotsLead(from: label.rect, to: rect, line: label.baseline)
+      candidate.sureness.add(
+        "words beside it", gap < 16 ? (label.side == .right ? 1.1 : 0.8) : isLed ? 1.1 : gap < 60 ? 0.5 : 0.1)
+      if isLed {
+        // At the end of its own question it stands where that ends, whatever other boxes there are.
+      } else if let nearest, !isInLine(nearest) {
         candidate.sureness.add("others around it, but not in line", -2)
       } else {
         candidate.sureness.add("others in line with it", inLine >= 3 ? 1 : inLine >= 1 ? 0.6 : -0.8)

@@ -26,7 +26,8 @@ struct LabelledRoom {
       guard let asks = Asked(label.text) else { continue }
       let reach = CGRect(
         x: label.area.minX - 4, y: label.area.minY - 30, width: label.area.width + 130, height: label.area.height + 30)
-      guard !(known + found.map(\.area)).contains(where: { $0.intersects(reach) }) else { continue }
+      // What only comes up to the label belongs to the one before it.
+      guard !(known + found.map(\.area)).contains(where: { $0.intersection(reach).width > 4 }) else { continue }
       guard let area = roomUnder(label.area) ?? roomBehind(label.area) else { continue }
       var blank = FormBlank(
         id: "room \(Int(area.midX.rounded())) \(Int(area.midY.rounded()))", kind: .line, area: area,
@@ -87,7 +88,9 @@ struct LabelledRoom {
       top - foot >= Self.least.height, ink.isLine(at: foot, from: label.minX, to: label.minX + 40)
     else { return nil }
     let band = (foot + 1.5)...(top - 1)
-    let right = ink.firstInk(rightOf: label.minX, between: band, within: 260) ?? label.minX + 180
+    let right =
+      ink.firstInk(rightOf: label.minX, between: band, within: 260)
+      ?? min(label.minX + 180, ink.endOfLine(at: foot, from: label.minX) + 3)
     let width = right - 3 - label.minX
     guard width >= Self.least.width else { return nil }
     return CGRect(x: label.minX, y: foot + 1, width: width, height: min(top - foot - 1, 24))
@@ -98,12 +101,16 @@ struct LabelledRoom {
     // Over the line that the label stands on, which may be right under it.
     let band = (label.minY + 2.5)...(label.minY + 11)
     let start = label.maxX + 4
-    let right = ink.firstInk(rightOf: start, between: band, within: 320) ?? start + 180
-    let width = right - 4 - start
-    guard width >= Self.least.width,
-      let foot = ink.firstInk(under: label.minY + 2, from: start + 4, to: start + min(width, 60), within: 11),
-      ink.isLine(at: foot, from: start + 4, to: start + min(width, 60))
+    let next = ink.firstInk(rightOf: start, between: band, within: 320)
+    let reach = min((next ?? start + 180) - 4 - start, 60)
+    guard reach >= Self.least.width,
+      let foot = ink.firstInk(under: label.minY + 2, from: start + 4, to: start + reach, within: 11),
+      ink.isLine(at: foot, from: start + 4, to: start + reach)
     else { return nil }
+    // Where nothing else comes, it goes no further than the line under it.
+    let right = next ?? min(start + 180, ink.endOfLine(at: foot, from: start + 4) + 4)
+    let width = right - 4 - start
+    guard width >= Self.least.width else { return nil }
     return CGRect(x: start, y: foot + 1, width: width, height: max(label.maxY - foot, Self.least.height))
   }
 }
@@ -157,6 +164,17 @@ private struct InkedPage {
       return CGFloat(column) / Self.scale
     }
     return nil
+  }
+
+  /// Where a line ends that runs through a place. It may have been drawn in pieces that nearly touch.
+  func endOfLine(at height: CGFloat, from left: CGFloat) -> CGFloat {
+    let row = pixel(height)
+    var (end, column) = (pixel(left), pixel(left))
+    while column < width, column - end <= 3 {
+      if (-2...1).contains(where: { isDark(column, row + $0) }) { end = column }
+      column += 1
+    }
+    return CGFloat(end + 1) / Self.scale
   }
 
   /// Whether what is there runs all the way, as letters never do.

@@ -1,0 +1,94 @@
+import CoreGraphics
+import DeskKit
+import Foundation
+import Testing
+
+@testable import MarginApp
+@testable import MarginCore
+
+/// The name of a blank is made of its place. When the rules get better, some blanks have other names than in older work,
+/// and what was said about them has to be found all the same.
+@Suite("Blanks that have another name than before")
+struct SamePlacesTests {
+  /// A W-9 with something in each blank that 0.9.4 found on it, as 0.9.4 kept it. The file never changes.
+  private func old() throws -> Packet {
+    let work = KnownFormTests.file.deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "0.9.4/w-9-work.json")
+    return try Packet(
+      restoring: SavedWork(reading: Data(contentsOf: work)), files: [SourceFile(opening: KnownFormTests.file)],
+      pictures: [:])
+  }
+
+  private func answer(_ value: String, in blank: String, _ area: CGRect) -> Mark {
+    let place = Answer.Place.letters(
+      [Answer.Run(value, at: CGPoint(x: area.minX + 2, y: area.minY + 3))], size: 9, angle: 0)
+    return Mark(.answer(Answer(value, place: place, area: area, blank: blank)))
+  }
+
+  @Test("No blank that 0.9.4 filled in on a W-9 is asked for again, and each answer is still in its own")
+  func keptWork() async throws {
+    let page = try old().pages[0]
+    let answers = page.marks.compactMap(\.answer)
+    #expect(answers.count == 22)
+    let found = try await FormFinder().read(page, isAsked: true).blanks
+    // These two are called something else by now, or this says nothing.
+    #expect(Set(found.map(\.id)).isDisjoint(with: ["room 493 199", "line 306 451"]))
+    let blanks = found.named(asOn: page, WorkState.Blanks())
+    #expect(blanks.map(\.name) == found.map(\.name) && Set(blanks.map(\.id)).count == blanks.count)
+    let filled = Set(answers.compactMap(\.blank))
+    // There was no line to sign.
+    #expect(blanks.filter { !filled.contains($0.id) }.map(\.kind) == [.signature])
+    for blank in blanks where filled.contains(blank.id) {
+      let answer = try #require(answers.first { $0.blank == blank.id })
+      #expect(
+        blank.area.insetBy(dx: -2, dy: -2).contains(CGPoint(x: answer.area.midX, y: answer.area.midY)), "\(blank.name)")
+    }
+    #expect(blanks.first { $0.date != nil }?.id == "room 493 199")
+  }
+
+  @Test("What wasn't needed still isn't, and everything else keeps its name")
+  func ignored() async throws {
+    let page = try KnownFormTests.page()
+    let found = try await FormFinder().read(page, isAsked: true).blanks
+    var said = WorkState.Blanks()
+    said.ignored = [page.id: ["room 493 199", "line 317 669", "line 538 427", "tick 2 2", "something else"]]
+    let blanks = found.named(asOn: page, said)
+    let date = try #require(blanks.first { $0.date != nil })
+    #expect(date.id == "room 493 199")
+    #expect(blanks.filter { $0.date == nil }.map(\.id) == found.filter { $0.date == nil }.map(\.id))
+  }
+
+  @Test("Where somebody once made a blank and filled it in, no other one is asked for")
+  func ownBlank() async throws {
+    var packet = Packet(try SourceFile(opening: KnownFormTests.file))
+    let page = packet.pages[0]
+    let own = FormBlank(
+      id: "added 1", kind: .line, area: CGRect(x: 130, y: 196, width: 200, height: 20), name: "Added by you",
+      isOptional: true)
+    var said = WorkState.Blanks()
+    said.added = [page.id: [own]]
+    let found = try await FormFinder().read(page, isAsked: true).blanks
+    #expect(found.named(asOn: page, said).contains { $0.kind == .signature }, "nothing is in it yet")
+    try packet.add(answer("Nora Ellis", in: own.id, own.area), to: page.id)
+    let blanks = found.named(asOn: packet.pages[0], said)
+    #expect(blanks.count == found.count - 1 && !blanks.contains { $0.kind == .signature })
+  }
+
+  @Test("Whoever wrote on what is a line to sign now isn't asked to sign it, and two answers never share a blank")
+  func lineToSign() async throws {
+    var packet = Packet(try SourceFile(opening: KnownFormTests.file))
+    let page = packet.pages[0]
+    try packet.add(
+      answer("Nora Ellis", in: "line 250 203", CGRect(x: 120, y: 194, width: 260, height: 18)), to: page.id)
+    try packet.add(answer("Nora", in: "line 180 203", CGRect(x: 120, y: 194, width: 120, height: 18)), to: page.id)
+    let found = try await FormFinder().read(page, isAsked: true).blanks
+    let blanks = found.named(asOn: packet.pages[0], WorkState.Blanks())
+    #expect(!blanks.contains { $0.kind == .signature } && Set(blanks.map(\.id)).count == found.count)
+    #expect(blanks.count { ["line 250 203", "line 180 203"].contains($0.id) } == 1)
+    // Something far away from every blank belongs to none of them.
+    var other = Packet(try SourceFile(opening: KnownFormTests.file))
+    try other.add(
+      answer("Nora", in: "line 300 80", CGRect(x: 200, y: 70, width: 200, height: 18)), to: other.pages[0].id)
+    #expect(found.named(asOn: other.pages[0], WorkState.Blanks()).map(\.id) == found.map(\.id))
+  }
+}

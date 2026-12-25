@@ -105,7 +105,28 @@ enum ReadingOrder {
     items.reduce(CGRect.null) { $0.union($1.extent) }.height
   }
 
+  /// Along each row. A tall box at the right of several rows is level with all of them, and comes after the last one.
   private static func rows(_ items: [Int], _ all: [Item]) -> [Int] {
+    guard items.count <= 300 else { return level(items, all) }
+    /// What stands at the left of a box that is much higher, in rows of its own.
+    func beside(_ box: Int) -> [Int] {
+      let rect = all[box].rect
+      let left = items.filter { item in
+        let other = all[item].rect
+        return other.maxX <= rect.minX + 2 && other.height < rect.height * 0.7
+          && (rect.minY - 2...rect.maxY + 2).contains(other.midY)
+      }
+      let heights = left.map { all[$0].rect.midY }
+      return (heights.max() ?? 0) - (heights.min() ?? 0) > 8 ? left : []
+    }
+    let tall = items.map { (box: $0, left: beside($0)) }.filter { !$0.left.isEmpty }
+    guard !tall.isEmpty else { return level(items, all) }
+    var order = level(items.filter { item in !tall.contains { $0.box == item } }, all)
+    for (box, left) in tall { order.insert(box, at: (order.lastIndex { left.contains($0) } ?? order.count - 1) + 1) }
+    return order
+  }
+
+  private static func level(_ items: [Int], _ all: [Item]) -> [Int] {
     var rows: [(area: CGRect, items: [Int])] = []
     for item in items.sorted(by: { all[$0].extent.maxY > all[$1].extent.maxY }) {
       let rect = all[item].extent

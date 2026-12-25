@@ -63,6 +63,8 @@ struct Phrase {
   private(set) var text: String
   /// A line of a paragraph or a list, which names nothing.
   var isRunning = false
+  /// A letter of words that run up or down the page, which name nothing beside them.
+  var isSideways = false
 
   init(_ word: Word) {
     words = [word]
@@ -475,6 +477,38 @@ struct PageText {
       rows[row, default: []].append(phrases.count - 1)
     }
     return phrases
+  }
+
+  /// Marks the letters of words that run up or down the page. Each of them stands alone there, one over the other, all as
+  /// wide as their line is high and as high as each letter is wide. The numbers of a list are all as high as each other.
+  static func withSidewaysText(_ phrases: [Phrase]) -> [Phrase] {
+    let short = phrases.indices.filter { phrases[$0].text.count <= 3 }
+      .sorted {
+        (phrases[$0].rect.minX.rounded(), phrases[$0].rect.minY) < (
+          phrases[$1].rect.minX.rounded(), phrases[$1].rect.minY
+        )
+      }
+    var marked = phrases
+    var run: [Int] = []
+    func close() {
+      let heights = run.map { phrases[$0].rect.height }.sorted()
+      guard run.count >= 5, let least = heights.first, heights[heights.count / 2] > least * 1.2 else { return }
+      for index in run { marked[index].isSideways = true }
+    }
+    for index in short {
+      let rect = phrases[index].rect
+      if let last = run.last.map({ phrases[$0].rect }), abs(rect.minX - last.minX) < 0.6,
+        abs(rect.width - last.width) < 0.6,
+        (-0.5...last.width * 1.2).contains(rect.minY - last.maxY)
+      {
+        run.append(index)
+      } else {
+        close()
+        run = [index]
+      }
+    }
+    close()
+    return marked
   }
 
   /// Marks the lines of paragraphs: long ones that start below each other, closer together than anyone could write.

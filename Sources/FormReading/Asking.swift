@@ -90,7 +90,7 @@ struct Asking {
   }
 
   /// `1 Name (as shown on your passport). Do not leave this empty.` asks for what stands before the rest.
-  private static func firstPart(of text: String) -> String {
+  static func firstPart(of text: String) -> String {
     var text = Substring(text)
     if let number = text.firstMatch(of: /^\(?[0-9]{1,3}[a-z]?[.)]?\s+/) { text = text[number.range.upperBound...] }
     let end = text.indices.dropFirst(2).first { index in

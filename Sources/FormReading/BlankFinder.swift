@@ -67,6 +67,8 @@ struct Label {
   var side: Blank.Side
   var rect: CGRect
   var size: CGFloat
+  /// Its last line, if the lines before it were only added so that a person knows what is meant.
+  var ending: String?
   /// Where the feet of its letters are, near enough.
   var baseline: CGFloat { rect.minY + rect.height * 0.22 }
 }
@@ -168,7 +170,8 @@ struct BlankFinder {
       CGRect(x: $0.near, y: $0.lo, width: $0.thickness, height: $0.length)
     }
     phrases = PageText.withRunningText(
-      PageText.phrases(words, upright: walls, frames: Bands(frames.map(\.rect)) { $0 }))
+      PageText.withSidewaysText(
+        PageText.phrases(words, upright: walls, frames: Bands(frames.map(\.rect)) { $0 })))
     phraseBands = Bands(phrases) { $0.rect }
     let content = phrases.reduce(CGRect.null) { $0.union($1.rect) }
     self.content = content.isNull ? page : content
@@ -227,9 +230,10 @@ struct BlankFinder {
   /// What some words sound like. The same words come up many times, as the headings of a table do for each cell.
   func judge(_ text: String) -> Asking { heard.asking(of: text) }
 
-  /// Upright lines that part the page into columns, without those that are sides of boxes.
+  /// Upright lines that part the page into columns, without those between two boxes. One that closes boxes on one side
+  /// only has another column on its other side.
   var partingWalls: [CGRect] {
-    let sides = Set(faces.flatMap { [$0.left, $0.right] })
+    let sides = Set(faces.map(\.left)).intersection(faces.map(\.right))
     return upright.indices.filter { upright[$0].length >= 90 && !sides.contains($0) }.prefix(12).map { index in
       let wall = upright[index]
       return CGRect(x: wall.near, y: wall.lo, width: wall.thickness, height: wall.length)

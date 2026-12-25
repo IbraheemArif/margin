@@ -380,6 +380,7 @@ extension BlankFinder {
 
   private func canName(_ phrase: Phrase, isInline: Bool = false) -> Bool {
     let text = phrase.text
+    if phrase.isSideways || !isInline && Self.joiners.contains(text.lowercased()) { return false }
     // `I, ________` and `20__`: right in front of a gap in a sentence, anything names it. Only the X that
     // shows where to sign is not a word.
     if isInline, text.contains(where: { $0.isLetter || $0.isNumber }), text.uppercased() != "X" { return true }
@@ -392,6 +393,9 @@ extension BlankFinder {
     return text.count <= 4 && (text.hasSuffix(".") || text.hasSuffix(")"))
       && text.contains { $0.isLetter || $0.isNumber }
   }
+
+  /// Between two places of which one is enough.
+  static let joiners: Set<String> = ["or", "oder", "ou", "o", "of", "eller", "lub"]
 
   private func lineOptions(_ candidate: Candidate, blanks: Bands<CGRect>) -> [Option] {
     var options: [Option] = []
@@ -406,6 +410,12 @@ extension BlankFinder {
       } && judge(phrase.text).weight < 1.3
     }
 
+    /// Behind a wall the next column begins.
+    func isBehindWall(_ phrase: Phrase) -> Bool {
+      let between = max(0, phrase.rect.minX - rect.maxX - 1)
+      return hasWall(in: CGRect(x: rect.maxX + 0.5, y: line.y + 1, width: between, height: 6))
+    }
+
     // Left, on the same row.
     let row =
       isOnLine
@@ -414,10 +424,18 @@ extension BlankFinder {
     let inFront = phraseBands.touching(row).filter { phrase in
       let isInline = isOnLine && rect.minX - phrase.rect.maxX < 7
       guard phrase.rect.maxX <= rect.minX + 3, canName(phrase, isInline: isInline) else { return false }
-      // Words in the next column of a text belong to that text.
-      if phrase.isRunning && rect.minX - phrase.rect.maxX > 16 || isElsewhere(phrase) { return false }
-      // A box beside a paragraph is for all of it, not for the line it happens to be level with.
-      if candidate.origin == .box, isInParagraph(phrase) { return false }
+      // Words in the next column of a text belong to that text, unless dots lead from them to here.
+      if phrase.isRunning, rect.minX - phrase.rect.maxX > 16,
+        !dotsLead(from: phrase.rect, to: rect, line: phrase.baseline)
+      {
+        return false
+      }
+      if isElsewhere(phrase) { return false }
+      // A box beside a paragraph is for all of it, not for the line it happens to be level with. A row of squares may
+      // stand beside a question that takes two lines.
+      if candidate.origin == .box || candidate.origin == .squares && phrase.isRunning, isInParagraph(phrase) {
+        return false
+      }
       // Beside a tall box, a label stands near the top or in the middle.
       if !isOnLine, rect.height > 40, phrase.rect.maxY < rect.maxY - 26, abs(phrase.rect.midY - rect.midY) > 9 {
         return false
@@ -441,6 +459,7 @@ extension BlankFinder {
       }
       let goesOn = phraseBands.touching(CGRect(x: rect.maxX, y: line.y, width: 20, height: 5)).contains {
         $0.rect.minX >= rect.maxX - 2 && abs($0.baseline - line.y) < 4
+          && !isBehindWall($0)
       }
       let gap = max(0, rect.minX - left.rect.maxX)
       let between = CGRect(
@@ -449,10 +468,12 @@ extension BlankFinder {
       let others = blanks.touching(between).filter { $0.minX > left.rect.minX + 1 || $0.maxX < rect.maxX - 1 }
       let isBlocked = gap > 4 && (!others.isEmpty || hasWall(in: between))
       if !isBlocked {
-        options.append(
-          option(
-            left, .left, max(0.35, 0.95 - gap / 320) + (left.text.hasSuffix(":") ? 0.1 : 0),
-            text: goesOn ? clause(left) : continued(left) ?? clause(left)))
+        let whole = wrapped(left)
+        let text = explained(left) ?? (goesOn ? clause(left) : continued(left) ?? whole ?? clause(left))
+        var named = option(
+          left, .left, max(0.35, 0.95 - gap / 320) + (left.text.hasSuffix(":") ? 0.1 : 0), text: text)
+        if text == whole { named.label.ending = left.text }
+        options.append(named)
       }
     }
 
@@ -463,6 +484,7 @@ extension BlankFinder {
     // Right: `________ (name of tenant)`, `________ Chair`, and `____ I have read the rules.`
     let after = phraseBands.touching(CGRect(x: rect.maxX - 1, y: line.y - 3, width: 24, height: 10)).filter {
       $0.rect.minX >= rect.maxX - 2 && abs($0.baseline - line.y) < 6
+        && !isBehindWall($0)
     }.min { $0.rect.minX < $1.rect.minX }
     if let after {
       if after.text.hasPrefix("("), let end = after.text.firstIndex(of: ")") {
@@ -513,19 +535,28 @@ extension BlankFinder {
     let reach: CGFloat = isOnLine ? max(34, pitch + 22) : 24
     let above = phraseBands.touching(CGRect(x: rect.minX - 8, y: ceiling, width: rect.width + 8, height: reach)).filter
     {
-      $0.baseline >= ceiling && $0.baseline <= ceiling + reach && $0.rect.minX >= rect.minX - 10
-        && $0.rect.minX < rect.minX + max(12, rect.width * 0.5) && canName($0)
+      $0.baseline >= ceiling && $0.baseline <= ceiling + reach && Self.start(of: $0) >= rect.minX - 10
+        && $0.rect.minX < rect.minX + max(12, rect.width * 0.5) && canName($0) && !onlyCounts($0)
         // Further up stand the headings of panels. Only `5. Draw a bridge` still belongs to the box.
         && (isOnLine || $0.baseline <= ceiling + 17 || rect.height > 41 && $0.text.first?.isNumber == true)
     }.min { left, right in (left.baseline.rounded(), left.rect.minX) < (right.baseline.rounded(), right.rect.minX) }
     // `PAY TO ____` and below it a line with `DOLLARS` behind it: what stands above names another one.
-    if let above, !above.isRunning, !isElsewhere(above), !isOnLine || !isAnswer(above) && !hasUnit(beside: candidate) {
+    // Words with the number of a question belong to the line under them, whatever stands under that.
+    let counted: CGFloat = isOnLine && above.map { isInNumberedForm($0.rect) } == true ? 0.3 : 0
+    if let above, isOnLine, !isElsewhere(above), let asked = question(over: above) {
+      var named = option(
+        asked, .above, 0.66 + counted - (above.baseline - ceiling) * 0.011, text: Asking.firstPart(of: asked.text))
+      named.label.size = above.size
+      options.append(named)
+    } else if let above, !above.isRunning, !isElsewhere(above),
+      !isOnLine || !isAnswer(above) && !hasUnit(beside: candidate)
+    {
       let gap = above.baseline - ceiling
       let base: CGFloat = isOnLine ? 0.66 : 0.84
       let isTitle = above.size > textSize * 1.3
       options.append(
         option(
-          above, .above, base - gap * 0.011 - (isTitle ? 0.3 : 0) + (above.text.hasSuffix(":") ? 0.12 : 0),
+          above, .above, base + counted - gap * 0.011 - (isTitle ? 0.3 : 0) + (above.text.hasSuffix(":") ? 0.12 : 0),
           text: joined(above)))
     }
     if options.isEmpty, isOnLine, let before = leadIn(to: rect, line: line.y, blanks: blanks) {
@@ -646,6 +677,27 @@ extension BlankFinder {
     return above.map { $0.text + " " + phrase.text } ?? phrase.text
   }
 
+  /// Of a long question, what stands before the brackets that explain it, if its last words are only a part of those.
+  private func explained(_ phrase: Phrase) -> String? {
+    guard let bracket = phrase.text.firstIndex(of: "("), phrase.words.count > 9, phrase.text.hasSuffix(")"),
+      !clause(phrase).contains("(")
+    else { return nil }
+    let asked = phrase.text[..<bracket].trimmingCharacters(in: .whitespaces)
+    return asked.split(separator: " ").count > 1 ? asked : nil
+  }
+
+  /// `Exemption from Foreign Account Tax` / `Compliance Act (FATCA) reporting` / `code (if any) ____`: the end of a question
+  /// in narrow lines, with the lines before it.
+  private func wrapped(_ phrase: Phrase) -> String? {
+    guard !phrase.isRunning, phrase.words.count <= 4, phrase.text.first?.isLowercase == true else { return nil }
+    let lines = lines(endingWith: phrase)
+    let text = lines.map(\.text).joined(separator: " ")
+    guard lines.count > 1, text.count <= 90, lines[0].text.first?.isUppercase == true,
+      lines.dropLast().allSatisfy({ $0.text.last.map { $0.isLetter || $0 == "," } == true })
+    else { return nil }
+    return text
+  }
+
   /// The whole of a label whose second line stands below, such as `Name of parent or` / `guardian`.
   private func continued(_ phrase: Phrase) -> String? {
     guard phrase.words.count <= 8, let last = phrase.text.last,
@@ -692,7 +744,7 @@ extension BlankFinder {
         x: rect.minX - 4, y: side == .above ? rect.maxY : rect.minY - 12, width: rect.width + 8, height: 12)
       if let near = phraseBands.touching(area).filter({
         abs($0.rect.midX - rect.midX) < max(8, $0.rect.width * 0.25) && $0.text.contains { $0.isLetter || $0.isNumber }
-          && (side == .above ? $0.baseline >= rect.maxY - 1 : $0.rect.maxY <= rect.minY + 3)
+          && (side == .above ? $0.baseline >= rect.maxY - 1 : $0.rect.maxY <= rect.minY + 3 && !isParted(rect, $0.rect))
       }).min(by: { abs($0.rect.midY - rect.midY) < abs($1.rect.midY - rect.midY) }) {
         options.append(option(near, side, 0.55))
       }
@@ -704,6 +756,13 @@ extension BlankFinder {
   private func isWalled(_ left: CGRect, _ right: CGRect) -> Bool {
     let between = CGRect(x: left.maxX + 1.6, y: left.midY - 1, width: right.minX - left.maxX - 3.2, height: 2)
     return between.width > 0 && hasWall(in: between)
+  }
+
+  /// Whether a line much longer than a box runs between it and the words under it, which name something else then. Over
+  /// a box it can be the line below the heading of its column.
+  private func isParted(_ box: CGRect, _ words: CGRect) -> Bool {
+    let between = CGRect(x: box.midX - 1, y: words.maxY - 1, width: 2, height: max(0, box.minY - words.maxY))
+    return levelBands.touching(between).contains { $0.length > box.width * 3 }
   }
 
   // MARK: - Tidy labels

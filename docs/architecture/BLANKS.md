@@ -10,7 +10,7 @@ How the places to write are found on a form, also where the PDF has no fields. T
 2. **Is it a scan?** `PageKind` compares what can be seen with what the page says is there. A page of lines and letters goes on to step 4.
 3. **Reading a scan.** The page is drawn in grey, and what follows is worked out along the way it leans. `ScanReader` finds lines and boxes in the picture, and `TextRecognizer` reads the words with Vision, on this Mac. This takes about a second a page, so it is only done when someone asks.
 4. **What could be a blank.** `BlankFinder` goes from the most telling shapes to the least: rows of squares, tables, boxes, tick boxes, single lines. What one step uses up is gone for the next. Fields that are built into the PDF count as well (`PageField`), but only their name and kind: their places are often crooked.
-5. **What it asks for.** `Naming` finds the words that name a blank, and `Purpose` whether they ask for a name, an address, a date or something else that is known.
+5. **What it asks for.** `Naming` finds the words that name a blank. Official forms number their questions, explain them in the same breath and let dots lead from the words to the blank, which is what `Questions` is about. `Purpose` says whether they ask for a name, an address, a date or something else that is known.
 6. **How sure that is.** Everything that speaks for or against a blank is a number with its reason (`Sureness`). The words beside it, the blanks like it and the rest of the page have their say (`Weighing`). The sum becomes a `confidence` from 0 to 1.
 
 ## What the window makes of it
@@ -25,6 +25,12 @@ Where many forms print a label in the corner of a wide cell and nothing else, th
 
 Someone who clicks where nothing was found means that there is a blank, and gets one.
 
+## The name of a blank
+
+A blank is called by its kind and its middle, such as `line 317 669`, and an answer that is kept remembers that name. A rule that finds an edge a little further on gives the blank another name. `SamePlaces` finds out which blank an older answer means, by where it stands, and gives that one the name the answer knows. What was said not to be needed is found by the place in its name.
+
+`SamePlacesTests` opens a W-9 that 0.9.4 has filled in. If a change of yours renames many blanks, let the version before it fill in such a form, and keep that as a sample as well.
+
 ## Who signs
 
 `BlankFinder.signers(at:)` reads what is said at each line to sign: in its label, under it, in its row or in a heading over it. `Signatory.whoSigns` finds the party in those words, and what may be names of people. Only words from the list `parties` in `SignerWords.swift` name a party. Everything else that may say who signs leaves a `Blank.Signer` without one.
@@ -35,4 +41,4 @@ Someone who clicks where nothing was found means that there is a blank, and gets
 
 A wrong answer is only understood by what led to it. `FormReader.reasons(on:)` gives everything that was considered on a page with the reasons for and against it, and `FormReader.boxes(on:)` the closed shapes. Both are there for whoever writes the rules, and the app doesn't use them.
 
-A rule that helps one form can harm ten others. Draw the form that was read wrongly as a made-up one in the test, as `FormFinderTests` does, and run `ScanTests` and `RealFormTests` as well.
+A rule that helps one form can harm ten others. Draw the form that was read wrongly as a made-up one in the test, as `FormFinderTests` does, and run `KnownFormTests` and `RealFormTests` as well.

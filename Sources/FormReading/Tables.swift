@@ -213,8 +213,8 @@ extension BlankFinder {
     let filled = layout.content.count { $0 == .words }
 
     var found: [Candidate] = []
-    let rooms = cells.map { room(in: $0) }
-    let answered = rooms.count { $0?.isAnswered == true }
+    let own = cells.map { room(in: $0) }
+    let answered = own.count { $0?.isAnswered == true }
     let headings = headings(over: layout)
     let isRecord = hasOtherGaps(layout)
     for column in layout.columns {
@@ -225,17 +225,17 @@ extension BlankFinder {
         guard rect.width >= 20, rect.height >= 9, rect.width >= rect.height * 0.5, !cells[index].holdsTicks else {
           continue
         }
-        if let room = rooms[index] {
+        if let room = own[index] {
           let isLabelOnly = room.side == .right && hasEmptyNeighbour(rightOf: rect, in: places)
           // A heading names the cells below it.
           let isHeading = layout.isInHeader(index) && (room.side == .right || !isRoomy)
-          if isLabelOnly || isHeading { continue }
+          if isLabelOnly || isHeading || isOverSquares(rect) { continue }
           // `Sign here` in a narrow cell points to the one beside it, which says whose signature it is.
           let pointsToNext =
             Self.isPointer(room.label.text)
             && cells.indices.contains { other in
               cells[other].rect.width > rect.width && isLevel(cells[other].rect, with: rect)
-                && rooms[other].map { heard.purpose(of: $0.label.text) == .signature && !Self.isPointer($0.label.text) }
+                && own[other].map { heard.purpose(of: $0.label.text) == .signature && !Self.isPointer($0.label.text) }
                   == true
             }
           if pointsToNext { continue }
@@ -249,11 +249,20 @@ extension BlankFinder {
           if room.side == .right, !room.label.text.hasSuffix(":"), areEntries {
             blank.sureness.add("in a column of entries", -2.5)
           }
-          if answered * 2 >= rooms.count(where: { $0 != nil }), !room.isAnswered {
+          if answered * 2 >= own.count(where: { $0 != nil }), !room.isAnswered {
             blank.sureness.add("most cells like it are answered", -1.2)
           }
           blank.table = group
           found.append(blank)
+          continue
+        }
+        let toSign = placesToSign(in: cells[index])
+        if !toSign.isEmpty {
+          found += toSign.map { place in
+            var place = place
+            place.table = group
+            return place
+          }
           continue
         }
         if let room = roomBelowUnread(in: cells[index]), isRoomy || filled == 0 && isAllUnread {
