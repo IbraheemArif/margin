@@ -31,6 +31,8 @@ extension DeskController {
 
   public func beginCloseUp(of places: [(page: Page.ID, area: CGRect)]) {
     guard closeUp == nil, !Glide.reducesMotion, !layout.sheets.isEmpty else { return }
+    // A walk from blank to blank has ended, and the paper is back at once.
+    finishFlight()
     glider.finish()
     let zoom = layout.zoom
     let widest = places.map(\.area.width).max() ?? 200

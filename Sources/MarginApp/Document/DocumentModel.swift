@@ -745,6 +745,12 @@ public protocol DeskShowing: AnyObject {
   func revealWithNote(_ page: Page.ID, _ area: CGRect, _ note: NoteTarget)
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
+  /// A walk from blank to blank begins: remembers where the paper is and how large, and works out the one size of the walk.
+  func beginComingClose(to stops: [CloseStop])
+  /// Comes close to a blank, with room for its note beside it under the head of the margin.
+  func comeClose(to stop: CloseStop, note: NoteTarget?, noteHeight: CGFloat?)
+  /// The walk ends, and the paper goes back.
+  func endComingClose(_ end: CloseEnd)
   /// Writes something out on a page, from its beginning to its end. It is gone again afterwards, and has to be put there.
   /// Goes close, from one place to the next, and back again at the end.
   func beginCloseUp(of places: [(page: Page.ID, area: CGRect)])

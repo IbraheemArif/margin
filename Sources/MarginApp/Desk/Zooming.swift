@@ -46,6 +46,7 @@ extension DeskController {
   /// Takes a size that someone chose. The pages glide to it, wherever it was chosen.
   public func show(_ choice: ZoomChoice) {
     model.leaveGrid()
+    takeOver()
     switch choice {
     case .width: follow(.width)
     case .page: follow(.page)
@@ -66,6 +67,7 @@ extension DeskController {
   }
 
   public func setZoom(_ zoom: Double, isGentle: Bool = false) {
+    takeOver()
     self.zoom(
       to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: anchor(at: middle), isGentle: isGentle)
   }
@@ -136,6 +138,7 @@ extension DeskController {
   func dragSize(to zoom: Double) {
     if sizeDrag == nil {
       model.leaveGrid()
+      takeOver()
       breakOff()
       sizeDrag = SizeDrag(
         rule: rule, zoom: layout.zoom, origin: origin, anchor: anchor(at: middle))
@@ -162,6 +165,7 @@ extension DeskController {
     switch event.phase {
     case .began, .mayBegin:
       // The fingers have it now, at whatever size it is.
+      takeOver()
       if isZooming { rule = .fixed(layout.zoom) }
       glider.stop()
       pinch = Pinch(zoom: layout.zoom, anchor: anchor(at: seen(event)))
@@ -192,6 +196,7 @@ extension DeskController {
     let way = event.scrollingDeltaY
     // What is left of a scroll after the fingers were lifted must not go on zooming.
     guard event.momentumPhase.isEmpty, way != 0 else { return }
+    takeOver()
     // Fingers move the size themselves. A wheel goes round in steps, and macOS says more of them for
     // one that is turned quickly. Here each is as large as the last, and the pages glide there.
     let isWheel = !event.hasPreciseScrollingDeltas
@@ -214,6 +219,7 @@ extension DeskController {
 
   /// A double tap with two fingers fits the width, and from there the whole page.
   func smartMagnify(_ event: NSEvent) {
+    takeOver()
     let isFitted = abs(layout.zoom - zoom(by: .width)) < 0.005
     follow(isFitted ? .page : .width, around: seen(event))
   }

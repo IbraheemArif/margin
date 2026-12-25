@@ -258,6 +258,8 @@ extension DeskController {
     if !model.chosenNotes.isEmpty { return model.chooseNoNotes() }
     if model.indexTab != nil { return model.openIndex(nil) }
     if model.typing != nil || model.activeBlank != nil {
+      // From a walk it leads back to where one was.
+      endComingClose(.whereItWas)
       model.endTyping()
     } else if !model.selectedMarks.isEmpty || model.wordSelection != nil
       || !model.selectedPages.isEmpty
