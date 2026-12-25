@@ -178,7 +178,7 @@ extension DeskController {
     guard let a = old.index(of: page).map({ old.sheets[$0] }), let b = next.index(of: page).map({ next.sheets[$0] })
     else {
       endFlight()
-      lay(out: next, keeping: nil, at: end, moves: false)
+      settle(in: next, at: end)
       return arrive()
     }
     // Where a place of the desk as it will be lies on the desk as it was.
@@ -205,7 +205,7 @@ extension DeskController {
 
     endFlight()
     guard !from.isNothing || !first.isNothing else {
-      lay(out: next, keeping: nil, at: end, moves: false)
+      settle(in: next, at: end)
       return arrive()
     }
     if Self.fliesByLayouts, !Glide.reducesMotion {
@@ -214,7 +214,7 @@ extension DeskController {
     }
     guard !Glide.reducesMotion else {
       // No movement: it is there at once, and fades in.
-      lay(out: next, keeping: nil, at: end, moves: false)
+      settle(in: next, at: end)
       for layer in view.paper { Glide.fadeIn(layer) }
       return arrive()
     }
@@ -235,13 +235,18 @@ extension DeskController {
       height: room.height / larger0
     ).union(CGRect(origin: end, size: room)).insetBy(dx: -40, dy: -40)
     flight = Flight(from: from, pace: first, start: time, reach: reach, settles: seen != nil)
-    lay(out: next, keeping: nil, at: end, moves: false)
+    settle(in: next, at: end)
     showFlight(fadesIn: isFar)
     showVisible()
     overlay.update(self)
     typing.place()
     showLens()
     flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
+  }
+
+  /// Puts the desk where it will be. Between two blanks the pages lie as they did, and only the place is another.
+  private func settle(in next: DeskLayout, at end: CGPoint) {
+    if next == layout { scroll(to: end) } else { lay(out: next, keeping: nil, at: end, moves: false) }
   }
 
   /// Where the margin begins in a layout, from the left of what is seen.
