@@ -58,6 +58,32 @@ struct SamePlacesTests {
     #expect(blanks.filter { $0.date == nil }.map(\.id) == found.filter { $0.date == nil }.map(\.id))
   }
 
+  @Test("On a page that was laid straight they are looked for where they went, and not where they were")
+  func ignoredOnAStraightPage() throws {
+    func blank(_ name: String, _ y: CGFloat) -> FormBlank {
+      FormBlank(id: name, kind: .line, area: CGRect(x: 100, y: y, width: 200, height: 14), name: name)
+    }
+    var packet = Packet(try SourceFile.blank(CGSize(width: 612, height: 792)))
+    let page = packet.pages[0]
+    var said = WorkState.Blanks()
+    said.ignored = [page.id: ["line 200 407"]]
+    // The next line is where this one was.
+    let straight = [blank("line 200 425", 418), blank("line 200 407 ", 400)]
+    #expect(straight.named(asOn: page, said).map(\.id) == ["line 200 425", "line 200 407"])
+
+    let picture = try PagePicture(ScannedForm.picture(of: Papers.form()))
+    said.follow(page) { CGPoint(x: $0.x, y: $0.y + 18) }
+    try packet.replace(page.id, with: picture, size: page.size, movingMarksBy: { $0 })
+    #expect(straight.named(asOn: packet.pages[0], said).map(\.id) == ["straight line 200 425", "line 200 407 "])
+    // Undo has the page as it was, and the name from before is still there.
+    packet.undo()
+    #expect(straight.named(asOn: packet.pages[0], said).map(\.id) == ["line 200 425", "line 200 407"])
+    // Once more, now that nothing is said of it any more.
+    said.ignored[page.id]?.remove("line 200 407")
+    said.follow(page) { $0 }
+    #expect(said.ignored[page.id] == nil)
+  }
+
   @Test("Where somebody once made a blank and filled it in, no other one is asked for")
   func ownBlank() async throws {
     var packet = Packet(try SourceFile(opening: KnownFormTests.file))

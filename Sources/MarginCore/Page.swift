@@ -71,6 +71,30 @@ public struct Page: Identifiable, Sendable {
     if case .picture(let picture) = sheet.content { picture } else { nil }
   }
 
+  /// The page as PDFKit has it, for whoever reads what is on it: without the marks, and measured the way `fromFile`
+  /// expects. A picture is put on a page of its own for that, which takes a moment for a large one. Like a page that a
+  /// file lends out, it must not be kept, changed or handed to another thread. Nil if there is no such page.
+  public func withContent<Result>(_ work: (PDFPage) throws -> Result) rethrows -> Result? {
+    switch sheet.content {
+    case .file(let file, let index): return try file.withPage(index, work)
+    case .picture(let picture):
+      let paper = NSMutableData()
+      var box = CGRect(origin: .zero, size: sheet.whole.size)
+      guard let consumer = CGDataConsumer(data: paper), let context = CGContext(consumer: consumer, mediaBox: &box, nil)
+      else { return nil }
+      context.beginPDFPage(nil)
+      context.draw(picture.image, in: box)
+      context.endPDFPage()
+      context.closePDF()
+      let document = PDFDocument(data: paper as Data)
+      return try withExtendedLifetime(document) { try document?.page(at: 0).map(work) }
+    }
+  }
+
+  /// What it shows without the turns and the crop that were made here. As long as this is the same, whatever was read by
+  /// `withContent` is true.
+  public var content: Look { Look(sheet.whole) }
+
   /// What it shows before anything is marked on it. Two pages with the same one look the same, so
   /// whoever keeps pictures of pages knows when a picture is out of date.
   public var look: Look { Look(sheet) }

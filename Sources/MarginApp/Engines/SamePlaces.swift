@@ -5,8 +5,8 @@ import MarginCore
 // Blanks that were known by another name when something was said about them.
 //
 // The name of a blank is made of its kind and its place. So it has another one as soon as the reader finds its edge a
-// little further on or takes it for a line to sign. What was filled in and what isn't needed is still kept by the old
-// name, and nobody may be asked for either again.
+// little further on, takes it for a line to sign, or reads the page again after it was laid straight. What was filled in
+// and what isn't needed is still kept by the old name, and nobody may be asked for either again.
 
 extension [FormBlank] {
   /// The same blanks, with the names that the answers on a page know them by.
@@ -55,14 +55,38 @@ extension FormBlank {
   }
 
   /// Where a blank was, from its name: *line 317 643*. The reader measures like the file, and `LabelledRoom` like the
-  /// page as it is seen.
+  /// page as it is seen. Nil for a place on the page as it was before it was laid straight, or only after that.
   fileprivate static func spot(of name: String, on page: Page) -> (middle: CGPoint, isTick: Bool)? {
-    let parts = name.split(separator: " ")
-    guard parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]) else { return nil }
+    var parts = name.split(separator: " ")
+    let isStraight = parts.first == "straight"
+    if isStraight { parts.removeFirst() }
+    guard isStraight == page.hasOriginal, parts.count == 3, let x = Double(parts[1]), let y = Double(parts[2]) else {
+      return nil
+    }
     let middle = CGPoint(x: x, y: y)
     if parts[0] == "room" { return (middle, false) }
     guard let kind = Kind(rawValue: String(parts[0])) else { return nil }
     return (middle.applying(page.fromFile), kind == .tick)
+  }
+}
+
+extension WorkState.Blanks {
+  /// Remembers where the blanks that aren't needed lie on a page that was laid straight, beside where they were: Undo can
+  /// bring the page back as it was.
+  ///
+  /// - Parameters:
+  ///   - page: As it was before.
+  ///   - move: Where each point of it went.
+  mutating func follow(_ page: Page, _ move: (CGPoint) -> CGPoint) {
+    guard let names = ignored[page.id] else { return }
+    let straight = names.compactMap { name in
+      FormBlank.spot(of: name, on: page).map { spot in
+        let middle = move(spot.middle)
+        return "straight \(spot.isTick ? "tick" : "line") \(Int(middle.x.rounded())) \(Int(middle.y.rounded()))"
+      }
+    }
+    let all = names.filter { !$0.hasPrefix("straight ") }.union(straight)
+    ignored[page.id] = all.isEmpty ? nil : all
   }
 }
 

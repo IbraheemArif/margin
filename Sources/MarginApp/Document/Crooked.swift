@@ -119,6 +119,7 @@ extension DocumentModel {
             failed.append((id, problem))
           } else {
             done.append(id)
+            blankChanges.follow(page, straight.move)
             if let page = self.page(id) { leansSeen.look(at: page) }
           }
         } catch is CancellationError {

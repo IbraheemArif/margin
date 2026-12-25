@@ -33,10 +33,13 @@ public enum FormReader {
     /// blanks too unsure to be in the list, but not from places that only might be there to be signed. It says nothing
     /// about any single blank.
     public var formLikelihood: Double
+    /// Whether it was a picture of a page, which takes a hundred times as long to read as a drawn one.
+    public var isScan: Bool
 
-    public init(blanks: [Blank], formLikelihood: Double) {
+    public init(blanks: [Blank], formLikelihood: Double, isScan: Bool = false) {
       self.blanks = blanks
       self.formLikelihood = formLikelihood
+      self.isScan = isScan
     }
 
     /// Whether an app may say by itself that this page can be filled in: at least three blanks are as good as certain.
@@ -89,7 +92,7 @@ public enum FormReader {
         blank.signer = signers[index]
         return blank
       },
-      formLikelihood: finder.formLikelihood)
+      formLikelihood: finder.formLikelihood, isScan: finder.isScan)
   }
 
   /// The words as they were read, joined to phrases.

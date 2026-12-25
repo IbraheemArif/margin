@@ -7,15 +7,41 @@ import os
 
 /// Finds the blanks of any document from what is printed on it.
 struct FormFinder: FormReading {
-  /// The last few pages, so that a click on one that was read already doesn't wait.
-  private let last = OSAllocatedUnfairLock<[Known]>(initialState: [])
+  /// Pages that were read already, so that nobody waits for one twice.
+  private let pages = OSAllocatedUnfairLock(initialState: Pages())
+  /// How many pages were really read, for the tests.
+  var timesRead: Int { pages.withLock { $0.count } }
+
+  private struct Pages: Sendable {
+    /// The one that was read last comes first.
+    private(set) var known: [Known] = []
+    private(set) var count = 0
+
+    /// How many are remembered. A drawn one is read in no time, and a scan takes about a second.
+    private static let most = (drawn: 8, scans: 300)
+
+    mutating func add(_ page: Known) {
+      let all = [page] + known
+      let (scans, drawn) = (all.filter(\.reading.isScan), all.filter { !$0.reading.isScan })
+      known = Array(drawn.prefix(Self.most.drawn)) + scans.prefix(Self.most.scans)
+      count += 1
+    }
+  }
 
   private struct Known: Sendable {
-    let file: SourceFile
-    let index: Int
+    /// What the page looked like, however it was turned since.
+    let content: Page.Look
+    /// Another file could get the place in memory that this one had, and with it the same look. Nil for a picture.
+    weak var file: SourceFile?
+    let isPicture: Bool
     let reading: FormReader.Reading
     /// What is printed at the blanks that ask for a date, by their place in the order.
     let atDates: [Int: String]
+
+    func isOf(_ page: Page) -> Bool {
+      guard content == page.content else { return false }
+      return page.source.map { $0.file === file } ?? isPicture
+    }
   }
 
   /// From here on it is shown to someone who wants to fill something in.
@@ -75,25 +101,27 @@ struct FormFinder: FormReading {
     return near
   }
 
-  /// Everything that was considered on a page. Nil for a page that is no page of a file.
+  /// Everything that was considered on a page. A page that was laid straight and a photo are pictures, and are read like
+  /// any other scan.
   private func known(_ page: Page, withScans: Bool) async throws -> Known? {
-    guard let (file, index) = page.source else { return nil }
-    if let known = last.withLock({ $0.first { $0.file === file && $0.index == index } }) { return known }
+    if let known = pages.withLock({ $0.known.first { $0.isOf(page) } }) { return known }
+    // Nobody has to look at a picture to know that it is one.
+    if page.picture != nil, !withScans { throw FormReadingError.isScan }
     let options = FormReader.Options(minimumConfidence: 0, readsScans: withScans)
     let known = try await ReadingQueue.run { isCancelled in
-      try file.withPage(index) { page in
-        let reading = try FormReader.readHere(page, options: options, isCancelled: isCancelled)
+      try page.withContent { content in
+        let reading = try FormReader.readHere(content, options: options, isCancelled: isCancelled)
         // How a date is meant, such as `MM/DD/YYYY`, is often printed under its squares.
         let dates = reading.blanks.filter { $0.purpose == .date }.prefix(100).map { blank in
-          (blank.order, page.selection(for: blank.rect.insetBy(dx: -8, dy: -16))?.string ?? "")
+          (blank.order, content.selection(for: blank.rect.insetBy(dx: -8, dy: -16))?.string ?? "")
         }
         return Known(
-          file: file, index: index, reading: reading,
+          content: page.content, file: page.source?.file, isPicture: page.picture != nil, reading: reading,
           atDates: Dictionary(dates, uniquingKeysWith: { first, _ in first }))
       }
     }
     guard let known else { return nil }
-    last.withLock { $0 = Array(([known] + $0).prefix(8)) }
+    pages.withLock { $0.add(known) }
     return known
   }
 

@@ -45,6 +45,29 @@ extension BlankFinder {
     boxes += added + missingSquares(between: small.map(\.rect) + added.map(\.rect))
   }
 
+  /// `___-__-____` on a scan: what is printed in some squares between the parts of a number was seen, though not read.
+  /// Nobody writes there.
+  private func partedAtDashes(_ groups: [[CGRect]]) -> [[CGRect]] {
+    let parts = groups.flatMap { group in
+      group.split(omittingEmptySubsequences: false, whereSeparator: holdsDash).map(Array.init)
+    }
+    return parts.count > groups.count && parts.allSatisfy { $0.count >= 2 } ? parts : groups
+  }
+
+  /// Whether there is a short stroke in the middle of a square, and nothing else in it.
+  private func holdsDash(_ rect: CGRect) -> Bool {
+    let middle = CGRect(x: rect.midX - 1.2, y: rect.midY - 2, width: 2.4, height: 4)
+    guard rect.width >= 8, rect.height >= 12, let ink = picture.look(at: middle)?.ink, ink > 0.12 else { return false }
+    let (upper, lower) = (rect.midY + 3, rect.midY - 3)
+    let around = [
+      CGRect(x: rect.minX + 2, y: upper, width: rect.width - 4, height: rect.maxY - 2 - upper),
+      CGRect(x: rect.minX + 2, y: rect.minY + 2, width: rect.width - 4, height: lower - rect.minY - 2),
+      CGRect(x: rect.minX + 1.6, y: lower, width: 1.6, height: 6),
+      CGRect(x: rect.maxX - 3.2, y: lower, width: 1.6, height: 6),
+    ]
+    return around.allSatisfy(hasNoInk)
+  }
+
   /// White squares on tinted paper that grain hid, where there is one on either side.
   private func missingSquares(between squares: [CGRect]) -> [Box] {
     let bands = Bands(squares) { $0 }
@@ -202,7 +225,7 @@ extension BlankFinder {
       }
       if stack > 1 { sureness.add("several rows of squares", -0.3 * Double(stack - 1)) }
       if isGuided { sureness.add("letters that show how to write a date", 1) }
-      found.append(comb(groups, sureness, purpose: isGuided ? .date : nil))
+      found.append(comb(isScan ? partedAtDashes(groups) : groups, sureness, purpose: isGuided ? .date : nil))
     }
     return found
   }

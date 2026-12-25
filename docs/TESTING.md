@@ -14,7 +14,7 @@ Most of the tests are about two promises: nothing private stays in a copy, and n
 | Stress and speed | Documents of thousands of pages, strange files, time and memory | `Tests/MarginAppTests/StressTests.swift` and `desk-check measure` |
 | A person | How it feels, and what no test can reach | [At the end of this page](#what-only-a-person-can-check) |
 
-The rules that find blanks, in `Sources/FormReading`, have no tests of their own. They are tested through the app's `FormFinder`: in `FormFinderTests` on made-up pages, in `RealFormTests` in the window, and in `KnownFormTests` on the W-9, with the name and the place of each of its 22 blanks.
+The rules that find blanks, in `Sources/FormReading`, have no tests of their own. They are tested through the app's `FormFinder`: in `FormFinderTests` on made-up pages, in `ScannedFormTests` on crooked scans and photos of them, in `RealFormTests` in the window, and in `KnownFormTests` on the W-9, with the name and the place of each of its 22 blanks.
 
 That W-9 is the only paper here that nobody made up. It is an empty form of the Internal Revenue Service, a work of the United States that everybody may pass on, and its revision of March 2024 lies in `Tests/MarginAppTests/Fixtures/forms`.
 

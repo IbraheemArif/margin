@@ -55,6 +55,13 @@ struct Sheet: Equatable, Sendable {
 
   /// Upright, before any turn made here.
   private var kept: CGRect { trim ?? CGRect(origin: .zero, size: face.size) }
+  /// The same page without the turns and the crop that were made here.
+  var whole: Sheet {
+    var sheet = self
+    (sheet.turn, sheet.trim) = (.none, nil)
+    return sheet
+  }
+
   /// From the whole page to what is seen of it.
   private var toSeen: CGAffineTransform {
     CGAffineTransform(translationX: -kept.minX, y: -kept.minY).concatenating(turn.transform(on: kept.size))

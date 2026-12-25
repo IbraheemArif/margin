@@ -160,8 +160,8 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 ## Blanks and links
 
 - A page that is clearly a form shows its blanks as soon as it is read, and Fill in is in hand. Whoever presses Fill in right after that wants it, so that press doesn't put it down. On every other page they are shown once someone picks up Fill in or Sign. Nothing is ever asked of a letter, a report or a newspaper.
-- A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first.
-- Work from an older version that called some blanks by other names keeps its answers in their places: nothing that is filled in is asked for again.
+- A scan is only read for blanks when someone asks, because that takes about a second a page. The page in view comes first. A page that was laid straight and a photo that was opened are scans like any other, and none is read twice.
+- What was filled in before a page is laid straight belongs to the same blank afterwards, and what wasn't needed still isn't. The same goes for work from an older version that called some blanks by other names: nothing that is filled in is asked for again.
 - One blank after the other follows the paper. Where it has columns, all of one come before the next, and a tall box beside several lines comes after them.
 - A click with Fill in where nothing was found makes a blank there. If there is none on any page, the head of the margin says so, and while the pages are still being looked through it says that.
 - A *Yes* and the *No* beside it answer one question, and so do the buttons that the form itself calls one field. Ticking one takes the tick away from the other. Every other box is ticked by itself, because nobody can tell from a page that only one is meant.
