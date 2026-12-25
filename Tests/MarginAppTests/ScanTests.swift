@@ -230,7 +230,9 @@ extension WindowTests {
       #expect(hand.open(file))
       let model = hand.model
       for page in model.packet.pages { model.texts.read(page) }
-      #expect(hand.wait(20) { model.crookedFacts.count == 2 })
+      // How many there are is only said once all of them were read.
+      #expect(hand.wait(60) { model.packet.pages.allSatisfy(model.texts.isRead) })
+      #expect(model.crookedFacts.count == 2)
       let pages = model.packet.pages
       let word = try #require(model.texts.words(on: pages[0]).first { $0.text == "letter" })
       model.blackOut([Cover(area: word.area, text: "letter")], on: pages[0].id)

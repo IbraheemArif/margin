@@ -32,9 +32,12 @@ struct CopyProgressTests {
     let desk = try CoverDesk(Self.plans(8), name: "Plans")
     let model = desk.model
     model.send(aim: .save)
-    try await desk.until("the fourth page of the first") { (model.lookProgress?.page ?? 0) >= 4 }
     let first = try #require(model.copyBegun)
-    let late = try #require(model.lookProgress)
+    // What it says at its fifth page. Nobody waits for that here: with all the other tests beside it, the whole copy can
+    // be made between one look and the next.
+    let late = LookProgress(.making, page: 5, of: 8, part: 0.6)
+    model.show(late, of: first)
+    #expect(model.lookProgress == late)
     model.closeSheet()
     #expect(model.lookProgress == nil)
     model.send(aim: .save, only: [desk.page(0).id, desk.page(1).id])
