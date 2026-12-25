@@ -109,7 +109,9 @@ struct OwnHeights {
       let own = parts.compactMap { part -> LetterShapes.Own? in
         let rise = rises[part.font] ?? rise(of: part.font, letters)
         rises[part.font] = rise
-        return letters.own(part.letters, words[index].way, size: part.size, rise, font: part.font, in: words[index].box)
+        return letters.own(
+          part.letters, size: part.size, rise, font: part.font, isPart: isMixed,
+          joined: words[index].isJoined ? (words[index].box, words[index].way) : nil)
       }
       // However high PDFKit says that it is, a word stands where it says. Otherwise the black would lie somewhere else, and
       // then it is better as high as all of the line.
@@ -121,7 +123,6 @@ struct OwnHeights {
 
   private func rise(of font: String, _ letters: LetterShapes) -> LetterShapes.Rise {
     guard let lowest = lowest[font], lowest.ratio <= Self.most, let run = runs[lowest.word].first else { return .usual }
-    let word = words[lowest.word]
-    return letters.rise(of: run.letters, word.way, in: word.box, size: run.size) ?? .usual
+    return letters.rise(of: run.letters, in: words[lowest.word].box, size: run.size) ?? .usual
   }
 }

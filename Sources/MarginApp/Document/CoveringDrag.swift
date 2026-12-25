@@ -20,9 +20,19 @@ struct CoveringDrag {
     var letters: [CGRect] = []
     /// As high as the letters, and not as their font.
     var isTight = false
+    /// Where the letters of other lines begin, if it would reach into them.
+    var free: ClosedRange<CGFloat>?
 
     var black: CGRect {
-      isTight ? area.insetBy(dx: -0.75, dy: -0.75) : WordRange.black(over: area, letters: letters)
+      let black = isTight ? area.insetBy(dx: -0.75, dy: -0.75) : WordRange.black(over: area, letters: letters)
+      guard let free else { return black }
+      let (low, high) = (max(black.minY, free.lowerBound), min(black.maxY, free.upperBound))
+      return CGRect(x: black.minX, y: low, width: black.width, height: max(high - low, 0))
+    }
+
+    /// Goes over something typed as well. All of that has to be covered, whatever stands beside it.
+    mutating func grow(to area: CGRect) {
+      if area != self.area { (self.area, free) = (area, nil) }
     }
   }
 
@@ -125,7 +135,7 @@ struct CoveringDrag {
     // The rest of a long typed word, on the next line.
     for rest in chosen.joined().flatMap({ words[$0].more }) {
       let index = bars.firstIndex { $0.area.isLevel(with: rest) && $0.area.gap(to: rest) < rest.height }
-      if let index { bars[index].area = bars[index].area.union(rest) } else { bars.append(Bar(area: rest)) }
+      if let index { bars[index].grow(to: bars[index].area.union(rest)) } else { bars.append(Bar(area: rest)) }
     }
     // If the hand went over one line and nothing else, only that is meant. The black of a line that was scanned crooked hides
     // parts of its neighbours.
@@ -134,7 +144,7 @@ struct CoveringDrag {
     return bars.map { bar in
       let typed = byHeight.words(at: bar.area) { index, _ in words[index].isTyped }.map { words[$0] }
       var bar = bar
-      bar.area = WordRange.whole(bar.area, in: typed)
+      bar.grow(to: WordRange.whole(bar.area, in: typed))
       return bar
     }
   }
@@ -146,13 +156,13 @@ struct CoveringDrag {
       Bar(area: parts.reduce(.null) { $0.union($1.area) }, letters: parts.compactMap(\.letters))
     }
     let parts = line.flatMap { words[$0].parts }.sorted { $0.area.minX < $1.area.minX }
-    let whole = bar(parts)
-    guard touches(whole, besides: chosen) else { return [whole] }
+    if let whole = beside(bar(parts), chosen, parts.count) { return [whole] }
     var runs: [[WordPart]] = []
     for part in parts {
       let alike = runs.lastIndex { $0.last.map { part.area.isAlike($0.area) } ?? false }
       if let alike, let last = runs[alike].last,
-        last.area.gap(to: part.area) < part.area.height || !touches(bar(runs[alike] + [part]), besides: chosen)
+        last.area.gap(to: part.area) < part.area.height
+          || beside(bar(runs[alike] + [part]), chosen, runs[alike].count + 1) != nil
       {
         runs[alike].append(part)
       } else {
@@ -160,50 +170,92 @@ struct CoveringDrag {
       }
     }
     return runs.flatMap { run -> [Bar] in
-      let own = bar(run)
-      guard touches(own, besides: chosen) else { return [own] }
-      // The long tail of a single letter doesn't make all of the line higher then.
-      let plain = Bar(area: own.area)
-      let tails = own.letters.filter { !plain.black.contains($0) }.map { Bar(area: $0, isTight: true) }
-      guard touches(plain, besides: chosen), own.letters.count == run.count else { return [plain] + tails }
-      return [Bar(area: own.letters.reduce(.null) { $0.union($1) }, letters: own.letters, isTight: true)]
-    }
-  }
-
-  /// Whether some black lies on the letters of a word that isn't meant.
-  private func touches(_ bar: Bar, besides chosen: Set<Int>) -> Bool {
-    let black = bar.black
-    return byHeight.hasWord(at: black) { index, _ in
-      !chosen.contains(index)
-        && words[index].parts.contains { part in
-          // A PDF says that words are higher than their letters.
-          let letters = part.letters ?? part.area.insetBy(dx: 0, dy: part.area.height * 0.2)
-          return letters.insetBy(dx: min(letters.width / 4, 2), dy: 0).intersects(black.insetBy(dx: 0, dy: 0.5))
+      if let own = beside(bar(run), chosen, run.count) { return [own] }
+      let letters = run.compactMap(\.letters)
+      let tight = Bar(area: letters.reduce(.null) { $0.union($1) }, letters: letters, isTight: true)
+      guard letters.count == run.count else { return [bar(run)] }
+      if touching(tight, chosen).isEmpty { return [tight] }
+      // Only the words with a long tail or an accent reach that far, and not all of the line.
+      var low = tight
+      low.free = free(tight, chosen)
+      let isLow = low.free != nil && low.black.height > 0
+      let rest = letters.filter { !isLow || !low.black.insetBy(dx: 0, dy: Self.hair).contains($0) }.map { word in
+        // Its black ends where others begin, but not before its own letters end.
+        var own = Bar(area: word, letters: [word], isTight: true)
+        own.free = free(own, chosen).map {
+          min($0.lowerBound, word.minY - Self.hair)...max($0.upperBound, word.maxY + Self.hair)
         }
+        return own
+      }
+      return (isLow ? [low] : []) + rest
     }
   }
 
-  /// Whether black covers more than a fifth of the height of a word, or one of its ends. Its neighbour on the line is only
-  /// touched, and lines that a file calls so high that they lie on each other are apart if their letters are.
+  /// The bar if it touches nothing that isn't meant, or if it can end where that begins and still covers all of its words.
+  private func beside(_ bar: Bar, _ chosen: Set<Int>, _ count: Int) -> Bar? {
+    guard !touching(bar, chosen).isEmpty else { return bar }
+    var bar = bar
+    bar.free = free(bar, chosen)
+    let black = bar.black.insetBy(dx: 0, dy: Self.hair)
+    guard bar.letters.count == count, bar.letters.allSatisfy(black.contains) else { return nil }
+    return bar
+  }
+
+  /// How far the black goes over letters at least. Their edges are soft.
+  private static let hair: CGFloat = 0.3
+
+  /// From where to where nothing stands that isn't meant.
+  private func free(_ bar: Bar, _ chosen: Set<Int>) -> ClosedRange<CGFloat>? {
+    let middle = bar.letters.isEmpty ? bar.area.midY : bar.letters.reduce(CGRect.null) { $0.union($1) }.midY
+    let others = touching(bar, chosen)
+    let low = others.filter { $0.midY < middle }.map(\.maxY).max() ?? -.infinity
+    let high = others.filter { $0.midY >= middle }.map(\.minY).min() ?? .infinity
+    return low < high ? low...high : nil
+  }
+
+  /// The letters of words that aren't meant and that some black would lie on.
+  private func touching(_ bar: Bar, _ chosen: Set<Int>) -> [CGRect] {
+    let black = bar.black.insetBy(dx: 0, dy: 0.05)
+    return byHeight.words(at: black) { index, _ in !chosen.contains(index) }.flatMap { index in
+      words[index].parts.map { part in
+        // A PDF says that words are higher than their letters.
+        withoutEnds(part.letters ?? part.area.insetBy(dx: 0, dy: part.area.height * 0.2), beside: bar)
+      }.filter(black.intersects)
+    }
+  }
+
+  /// A word without its two ends, if the bar begins or ends beside it on its line. The black is a little wider than its
+  /// words, and only touches the one after them. A longer line above or below makes it wider than that.
+  private func withoutEnds(_ letters: CGRect, beside bar: Bar) -> CGRect {
+    let (black, edge) = (bar.black, max(2, letters.height * 0.2))
+    let isNext =
+      bar.letters.isEmpty
+      || bar.letters.contains {
+        letters.isOnLine(of: $0)
+          && (letters.midX > $0.midX ? black.maxX - $0.maxX < edge : $0.minX - black.minX < edge)
+      }
+    return isNext ? letters.insetBy(dx: min(letters.width / 4, 2), dy: 0) : letters
+  }
+
+  /// Whether black covers a part of a word, of its height or at one of its ends. Then that word has to be covered too,
+  /// because half a name can be read. Its neighbour on the line is only touched.
   ///
-  /// Where lines are so close that they really do, the words that are meant can't be covered without a part of those right
-  /// under or over them. These stay as long as they can be read.
+  /// Only where the ink of two lines lies over each other, the words that are meant can't be covered without a part of those
+  /// right under or over them. These stay as long as they can be read.
   private func isCut(_ word: Int, by bar: Bar) -> Bool {
     let black = bar.black
-    return words[word].parts.map { $0.letters ?? $0.area }.contains { letters in
-      let middle = letters.insetBy(dx: min(letters.width / 4, 2), dy: 0)
-      guard middle.isHeld(by: black) else { return false }
+    return words[word].parts.map { ($0.letters, $0.area) }.contains { letters, area in
+      // Nobody knows more about a scan, and its lines can lean into each other.
+      guard let letters else { return area.insetBy(dx: min(area.width / 4, 2), dy: 0).isHeld(by: black) }
+      let middle = withoutEnds(letters, beside: bar)
+      guard middle.minX < black.maxX, middle.maxX > black.minX, middle.shared(with: black) > 0 else { return false }
       guard middle.shared(with: black) <= middle.height * 0.4 else { return true }
-      // Between two words that are meant there is a space, and in a wider gap something else can stand.
+      // Between two words that are meant there is a space.
       let space = black.height * 0.35
-      var (free, reach) = (min(black.maxX, middle.maxX) - max(black.minX, middle.minX), middle.minX)
-      for meant in bar.letters.sorted(by: { $0.minX < $1.minX }) {
-        let (from, to) = (max(meant.minX - space, reach), min(meant.maxX + space, middle.maxX))
-        guard from < to else { continue }
-        free -= to - from
-        reach = to
-      }
-      return free > 0.5
+      let common =
+        bar.letters.filter { $0.minX - space < middle.maxX && $0.maxX + space > middle.minX }
+        .map { $0.shared(with: middle) }.max() ?? 0
+      return middle.shared(with: black) > max(common, 0) + 0.5
     }
   }
 
@@ -267,17 +319,24 @@ struct CoveringDrag {
   /// The word that a drag ends on.
   private func last(at end: CGPoint) -> Int? {
     // The line is chosen first. Otherwise a longer line above or below would draw the end to it. Of those at the same
-    // height, in columns or in a form, it is the one with a word next to the pointer.
+    // height, in columns or in a form, it is the one with a word next to the pointer. A file can say that lines stand on each
+    // other, and then it is the one whose letters are there.
     let own = lines.map { line in
-      (area: line.area, words: line.words.flatMap { word in words[word].parts.map { (word, $0.area) } })
+      (
+        area: line.area,
+        words: line.words.flatMap { word in words[word].parts.map { (word, $0.area, $0.letters ?? $0.area) } }
+      )
     }
-    let all = own + rests.map { ($0.area, [($0.word, $0.area)]) }
+    let all = own + rests.map { ($0.area, [($0.word, $0.area, $0.area)]) }
     let far = all.map { $0.area.height(to: end.y) }
     guard let least = far.min() else { return nil }
     let nearest = all.indices.filter { far[$0] == least }.map { all[$0].words }
       .min { a, b in
-        func distance(_ line: [(Int, CGRect)]) -> CGFloat { line.map { $0.1.distance(to: end) }.min() ?? 0 }
-        return (distance(a), a[0].0) < (distance(b), b[0].0)
+        func distance(_ line: [(Int, CGRect, CGRect)]) -> (CGFloat, CGFloat) {
+          line.map { ($0.1.distance(to: end), $0.2.distance(to: end)) }.min(by: <) ?? (0, 0)
+        }
+        let (one, other) = (distance(a), distance(b))
+        return (one.0, one.1, a[0].0) < (other.0, other.1, b[0].0)
       }
     return nearest?.min { $0.1.across(to: end.x) < $1.1.across(to: end.x) }?.0
   }

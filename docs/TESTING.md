@@ -104,7 +104,7 @@ If a dozen threads ask macOS for their first font at the same moment, it may nev
 
 ### Where the black lies
 
-`DrawnInkTests` prints lines that are 0.6 to 1.1 font sizes apart, two sizes on a line, small print under a heading and tight tables, covers every word by itself and by drags, and looks on the drawn page whether all ink of the words is under the black. It never asks PDFKit where a word stands, because that is where the mistakes come from. The usual run takes three fonts, and one with `MARGIN_STRESS` eight.
+`DrawnInkTests` prints lines that are 0.6 to 1.1 font sizes apart, two sizes on a line, small print under a heading and tight tables, covers every word by itself and by drags, and looks on the drawn page whether all ink of the words is under the black. It never asks PDFKit where a word stands, because that is where the mistakes come from. It also drags from each word of a table to each other one, with cells of one to three lines and the sums at the top, in the middle and at the foot: no word may be black by 3 to 97 percent, and the two at the ends of a drag have to be black all over. The usual run takes three fonts and one line height for the tables, and one with `MARGIN_STRESS` eight fonts and all of the tables.
 
 ```sh
 MARGIN_STRESS=small swift test --filter DrawnInkTests

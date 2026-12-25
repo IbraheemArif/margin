@@ -22,7 +22,11 @@ enum WordRange {
     let close = words.indices.filter { far($0) <= distance }
     // Print is meant before something large that lies behind it, such as *DRAFT* across the page.
     let lowest = close.map(height).min() ?? 0
-    return close.filter { height($0) <= highest(beside: lowest) }.min { far($0) < far($1) }
+    // Where a file says that lines stand on each other, it is the one whose letters are there.
+    func ink(_ index: Int) -> CGFloat {
+      words[index].parts.map { ($0.letters ?? $0.area).distance(to: point) }.min() ?? .infinity
+    }
+    return close.filter { height($0) <= highest(beside: lowest) }.min { (far($0), ink($0)) < (far($1), ink($1)) }
   }
 
   /// How high a word can be that belongs to a drag over others. *DRAFT* across the page is higher, and it would take half

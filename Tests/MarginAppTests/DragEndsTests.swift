@@ -60,4 +60,24 @@ struct DragEndsTests {
     #expect(black != nil, "it goes on and on")
     #expect(black?.contains { $0.contains(CGRect(x: 72, y: 702, width: 100, height: 9)) } == true)
   }
+
+  @Test(
+    "The end of a typed answer on the next line is covered whole, also where the black over the print beside it is low")
+  func restOfAnAnswer() async throws {
+    // The print beside the end of the answer has another line right under it, so its black ends early there.
+    var typed = PageWord("Whitlock-Ellis", in: CGRect(x: 72, y: 700, width: 100, height: 12), line: 0, isTyped: true)
+    let rest = CGRect(x: 120, y: 678, width: 60, height: 14)
+    typed.more = [rest]
+    let words = [
+      typed,
+      Self.word(
+        "Tenant", CGRect(x: 72, y: 678, width: 44, height: 14), letters: CGRect(x: 72, y: 683, width: 44, height: 7),
+        line: 1),
+      Self.word(
+        "Landlord", CGRect(x: 72, y: 669, width: 52, height: 14), letters: CGRect(x: 72, y: 672, width: 52, height: 9),
+        line: 2),
+    ]
+    let black = try #require(await Self.black(from: 0, to: 1, among: words))
+    #expect(black.contains { $0.contains(rest) }, "\(black)")
+  }
 }

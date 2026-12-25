@@ -308,6 +308,87 @@ struct DrawnInkTests {
     hold(try await judge(Self.sheet(name, font), isText: false), "\(name) in \(font)")
   }
 
+  // MARK: Tables
+
+  /// Where a date and a sum stand beside a cell of several lines. A browser puts them in the middle, if nobody says
+  /// otherwise.
+  enum Beside: String, CaseIterable, Sendable { case top, middle, foot }
+
+  /// Three bookings, row by row as a browser writes them. The second one is the one that is covered, and `count` lines long.
+  nonisolated static func bookings(_ count: Int, _ spacing: CGFloat, _ beside: Beside, _ font: String) -> [Line] {
+    let texts = [
+      ["Card payment", "Bakery at the quay"],
+      ["Transfer to Whitlock Ellis", "DE89 3704 0044 0532", "Rent of June, Ågypj"],
+      ["Standing order", "Gym and pool"],
+    ]
+    let (days, sums) = (["02.06.", "03.06.", "05.06."], ["-4.20", "-950.00", "-61.10"])
+    let size: CGFloat = 12
+    var (lines, top): ([Line], CGFloat) = ([], 700)
+    for row in 0..<3 {
+      let text = row == 1 ? Array(texts[row].prefix(count)) : texts[row]
+      let step = size * spacing
+      let last = CGFloat(text.count - 1) * step
+      let down: CGFloat = beside == .top ? 0 : beside == .middle ? last / 2 : last
+      lines.append(Line(text: days[row], x: 72, y: top - down, size: size, font: font))
+      for (index, words) in text.enumerated() {
+        lines.append(Line(text: words, x: 140, y: top - CGFloat(index) * step, size: size, font: font))
+      }
+      lines.append(Line(text: sums[row], x: 420, y: top - down, size: size, font: font))
+      top -= last + step + 12
+    }
+    return lines
+  }
+
+  /// Drags from each word to each other one, and along the second row at the height of each of its lines.
+  func judgeTable(_ lines: [Line]) async throws -> (tries: Int, half: [String], open: [String], unknown: [String]) {
+    let (page, printed) = try page(lines)
+    let words = try await PDFKitReader().words(on: page)
+    let row = printed.indices.filter { ["03.06.", "-950.00"].contains(printed[$0].text) }
+    let heights = Set((row[0]...row[1]).map { printed[$0].middle.y }).sorted(by: >)
+    let beside = [66, printed[row[1]].bounds.maxX + 8].flatMap { x in heights.map { CGPoint(x: x, y: $0) } }
+    var (tries, half, open, unknown): (Int, [String], [String], [String]) = (0, [], [], [])
+    func drag(_ from: Int, _ end: CGPoint, _ held: Set<Int>, _ way: String) {
+      let start = printed[from].middle
+      let covers = WordRange.word(at: start, in: words, within: WordRange.near)
+        .flatMap { CoveringDrag(from: $0, on: start, among: words)?.covers(to: end) }
+      let black = (covers ?? []).map(\.area)
+      let known = (covers ?? []).flatMap { ($0.text ?? "").split(whereSeparator: \.isWhitespace).map(String.init) }
+      let how = "from \(printed[from].text) to \(way)"
+      tries += 1
+      for (index, word) in printed.enumerated() {
+        let part = black.contains(where: word.bounds.intersects) ? word.share(under: black) : 0
+        if part > 0.03, part < 0.97 { half.append("\(how): \(word.text) \(Int(part * 100)) %") }
+        // The words under the hand where it goes down and where it lets go are meant, whatever else is.
+        if held.contains(index), part < 1 { open.append("\(how): \(word.text) \(Int(part * 100)) %") }
+        if part > 0.03, !known.contains(where: { Self.isSame($0, word.text) }) {
+          unknown.append("\(how): \(word.text) \(Int(part * 100)) %")
+        }
+      }
+    }
+    for from in printed.indices {
+      for to in printed.indices { drag(from, printed[to].middle, [from, to], printed[to].text) }
+      guard (row[0]...row[1]).contains(from) else { continue }
+      for end in beside { drag(from, end, [from], "\(Int(end.x)), line \((heights.firstIndex(of: end.y) ?? 0) + 1)") }
+    }
+    return (tries, half, open, unknown)
+  }
+
+  @Test(
+    "A drag over a table covers each word wholly or not at all, and those at both its ends", arguments: Beside.allCases,
+    Stress.isAsked ? [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6] : [1.2] as [CGFloat])
+  func tables(_ beside: Beside, _ spacing: CGFloat) async throws {
+    for font in Stress.isAsked ? Self.tableFonts : ["Helvetica"] {
+      for count in Stress.isAsked ? [1, 2, 3] : [2] {
+        let (tries, half, open, unknown) = try await judgeTable(Self.bookings(count, spacing, beside, font))
+        let sheet = "\(font), \(count) lines \(spacing) apart, sums at the \(beside.rawValue)"
+        #expect(half.isEmpty, "\(sheet): \(half.count) half covered in \(tries) drags, \(half.prefix(4))")
+        #expect(open.isEmpty, "\(sheet): \(open.count) open in \(tries) drags, \(open.prefix(4))")
+        #expect(unknown.isEmpty, "\(sheet): \(unknown.count) unknown in \(tries) drags, \(unknown.prefix(4))")
+      }
+    }
+  }
+  nonisolated static let tableFonts = ["Helvetica", "Times-Roman", "ArialMT"]
+
   /// What Find private marks there.
   nonisolated static let details = [
     "Tenant: Nora Ellis", "Born on 9 June 1994", "Phone: 5550104728", "Card 4417 1234 5678 9113",

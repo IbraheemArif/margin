@@ -89,6 +89,9 @@ struct LineJumps {
     let end: CGFloat
     if let between = between(last, meeting: meeting, turn: turn) {
       line = Line(letter: last + 2, left: between.left, meeting: between.meeting)
+      // It also puts one between two letters of one line that are set into each other, such as *Yo*.
+      let isSetInto = isMark(last) || isMark(last + 2) || !isOnOtherLine(last + 2, than: last)
+      guard line.left < known ?? meeting || !isSetInto else { return nil }
       end = between.end
       places[last + 1] = .null
     } else if box.height == 0, isOnOtherLine(last + 1, than: last),

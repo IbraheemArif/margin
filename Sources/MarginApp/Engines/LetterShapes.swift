@@ -228,8 +228,8 @@ extension LetterShapes {
   }
 
   /// Where the letters of a line stand, for telling how high its font is.
-  func rise(of word: NSRange, _ way: Way?, in box: CGRect, size: CGFloat) -> Rise? {
-    guard let way, let foot = foot(of: word, way, size: size) else { return nil }
+  func rise(of word: NSRange, in box: CGRect, size: CGFloat) -> Rise? {
+    guard let way = way(of: word), let foot = foot(of: word, way) else { return nil }
     let flat = Self.turned(box, 4 - way.turn)
     return Rise(low: (flat.minY - foot) / size, high: (flat.maxY - foot) / size)
   }
@@ -246,14 +246,24 @@ extension LetterShapes {
   /// Where some letters stand by themselves. PDFKit says of every word that it is as high as its line, and a line is as high
   /// as the heading or the large first letter on it, or as a cell in the middle beside two others. Nil if nobody can say it.
   ///
-  /// - Parameter box: Where the word stands that they belong to.
+  /// - Parameters:
+  ///   - isPart: They are only a part of a word, which has others of another size.
+  ///   - joined: On lines that touch each other, where the word stands that they belong to, and how its letters are counted.
   func own(
-    _ letters: NSRange, _ way: Way?, size: CGFloat, _ rise: Rise, font: String, in box: CGRect
+    _ letters: NSRange, size: CGFloat, _ rise: Rise, font: String, isPart: Bool, joined: (box: CGRect, way: Way?)? = nil
   ) -> Own? {
-    guard let way, let foot = foot(of: letters, way, size: size) else { return nil }
-    // A letter with an accent can count for two, and then the last one is the first of the next line.
-    let near = Self.turned(box, 4 - way.turn).insetBy(dx: -size, dy: -size)
-    let shapes = shapes(of: letters, way).filter { near.intersects($0.1) }
+    guard let way = joined.map(\.way) ?? way(of: letters) else { return nil }
+    // Everywhere else a word that can't say it stays as high as PDFKit says. Selecting and finding go by that too.
+    let said = joined == nil ? foot(of: letters, way) : nil
+    guard let foot = said ?? (joined != nil || isPart ? foot(of: letters, way, size: size) : nil) else { return nil }
+    var shapes = shapes(of: letters, way)
+    if let joined {
+      // A letter with an accent can count for two, and then the last one is the first of the next line.
+      let near = Self.turned(joined.box, 4 - way.turn).insetBy(dx: -size, dy: -size)
+      shapes = shapes.filter { near.intersects($0.1) }
+    } else if shapes.dropFirst().dropLast().contains(where: { $0.1.width >= size * 1.5 }) {
+      return nil
+    }
     var ink = shapes.reduce(CGRect.null) { $0.union($1.1) }
     // If something else stands on the line behind a gap, PDFKit parts the gap between the letters on its two sides. The font
     // may be another one than that of the file, so there is some room for a wider letter.
@@ -301,7 +311,19 @@ extension LetterShapes {
     return advance.width
   }
 
-  /// The line that the letters stand on, wherever that is said to be. Nil if nobody can say it.
+  /// The line that the letters stand on, wherever that is said to be. Nil if none of them stands on it.
+  private func foot(of word: NSRange, _ way: Way) -> CGFloat? {
+    let feet = (word.location..<word.upperBound).compactMap { index -> CGFloat? in
+      guard let shape = flatShape(of: index, way), Self.size(of: text.character(at: index), as: shape) != nil else {
+        return nil
+      }
+      return shape.minY
+    }.sorted()
+    return feet.isEmpty ? nil : feet[feet.count / 2]
+  }
+
+  /// The same where lines touch each other. How high they stand is all that is known for sure there, so it is asked more
+  /// strictly, and a word that can't say it goes by those beside it. Nil if nobody can say it.
   private func foot(of word: NSRange, _ way: Way, size: CGFloat) -> CGFloat? {
     func foot(_ index: Int, isOwn: Bool = false) -> CGFloat? {
       let letter = text.character(at: index)
