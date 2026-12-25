@@ -14,7 +14,7 @@ public enum NoteTarget: Hashable, Sendable {
   case chosenWords
   /// One by somebody else: its page, its number there, and where it is.
   case comment(Page.ID, Int, CGRect)
-  /// A page that lies crooked.
+  /// A page that is crooked.
   case crooked(Page.ID)
 
   var id: String {

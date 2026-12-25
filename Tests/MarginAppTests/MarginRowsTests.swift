@@ -66,7 +66,7 @@ extension WindowTests {
       try #require(hand.wait(30) { model.texts.isRead(desk.pages[1]) })
       model.crooked[desk.pages[1].id] = desk.pages[1].look
       hand.settle(0.6)
-      let foot = Words.current.pages.liesCrooked + ", " + Words.current.margin.further("page 2")
+      let foot = Words.current.pages.isCrookedInShort + ", " + Words.current.margin.further("page 2")
       #expect(hand.wait { hand.frame(of: foot) != nil } && model.currentPage == desk.pages[0].id)
       #expect(hand.press(foot))
       #expect(hand.wait { model.currentPage == desk.pages[1].id })

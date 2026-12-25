@@ -220,7 +220,7 @@ extension CopyName {
 }
 
 extension DocumentModel {
-  /// The notes about what somebody else wrote, and those about pages that lie crooked.
+  /// The notes about what somebody else wrote, and those about pages that are crooked.
   var commentFacts: [NoteFact] { noteFacts.filter { if case .comment = $0.target { true } else { false } } }
   var crookedFacts: [NoteFact] { noteFacts.filter { if case .crooked = $0.target { true } else { false } } }
 }

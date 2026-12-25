@@ -20,7 +20,8 @@ extension Words {
     blank: "Blank page",
     fromFile: "From a file…",
     straighten: "Straighten",
-    liesCrooked: "Lies crooked",
+    isCrooked: "This page is crooked",
+    isCrookedInShort: "Crooked",
     straightening: { "Straightening page \($0) of \($1)" },
     lookingForCrooked: { "Looking for crooked pages, \($0) of \($1)" },
     straightened: { $0 == 1 ? "The page is straight now." : "\($0) pages are straight now." },
@@ -31,15 +32,15 @@ extension Words {
     },
     hasNoLines: "There aren’t enough lines of text on it to tell which way is straight.",
     notDrawn: "macOS couldn’t draw it.",
-    moreCrooked: { $0 == 1 ? "One more page lies crooked." : "\($0) more pages lie crooked." },
-    othersCrooked: "Other pages lie crooked too.",
+    moreCrooked: { $0 == 1 ? "One more page is crooked." : "\($0) more pages are crooked." },
+    othersCrooked: "Other pages are crooked too.",
     tooFewLines: { pages in
       let some = pages.count > 3 ? "\(pages.count) pages" : list(pages)
       return some.prefix(1).uppercased() + some.dropFirst()
         + (pages.count == 1 ? " has too few lines to tell." : " have too few lines to tell.")
     },
     noOtherCrooked: "No other crooked pages were found.",
-    nothingElseCrooked: "Nothing else lies crooked.",
+    nothingElseCrooked: "Nothing else is crooked.",
     straightenThem: "Straighten them",
     crop: "Crop…",
     cropThis: "Crop this page",

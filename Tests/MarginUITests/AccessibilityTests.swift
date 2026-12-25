@@ -387,7 +387,7 @@ struct AccessibilityTests {
   @Test("Every cross in the margin has one size and one place, and never lies on words")
   func crosses() throws {
     let notes = [
-      MarginNote(id: "a", kind: .offer("Straighten"), title: "Lies crooked", anchor: 120),
+      MarginNote(id: "a", kind: .offer("Straighten"), title: "This page is crooked", anchor: 120),
       MarginNote(id: "b", kind: .waiting, title: "Who can we call in an emergency", anchor: 180),
       MarginNote(id: "c", kind: .suggestion("Nora Ellis"), title: "Name", anchor: 240),
       MarginNote(id: "d", kind: .marked(quote: "The rent", remark: nil), title: "", anchor: 300),
@@ -452,14 +452,32 @@ struct AccessibilityTests {
     #expect(head < note)
     #expect(found.contains { $0.label == "Use PE4 7LN for Postcode" })
     #expect(found.contains { $0.label == "Put back Passport" })
-    #expect(found.contains { $0.label == "Your signature, Further down, page 2" })
+    #expect(found.contains { $0.label == "Your signature, On page 2" })
+  }
+
+  @Test("A single note out of view says on which page it is, and on the page in view that it is further down")
+  func noteFurtherDown() {
+    func foot(_ kind: MarginNote.Kind, _ title: String, inView page: String) -> [String] {
+      let note = MarginNote(id: "a", kind: kind, title: title, anchor: 2000, place: "page 2")
+      return elements(
+        of: MarginColumn(
+          head: MarginHead(title: "Page 1 of 3", detail: ""), notes: [note], pageInView: page, onGo: { _ in },
+          onUse: { _ in }, onPutBack: { _ in })
+      ).map(\.label)
+    }
+    #expect(foot(.waiting, "Date", inView: "page 1").contains("Date, On page 2"))
+    #expect(foot(.waiting, "Date", inView: "page 2").contains("Date, Further down"))
+    // *This page* is only said of the one in view.
+    let crooked = Words.english.pages.isCrooked
+    #expect(foot(.offer("Straighten"), crooked, inView: "page 1").contains("Crooked, On page 2"))
+    #expect(foot(.offer("Straighten"), crooked, inView: "page 2").contains(crooked + ", Further down"))
   }
 
   @Test("A note that stays with its page is read in its turn, and is there while the page is scrolled")
   func stayingNote() throws {
     let notes = [
       MarginNote(id: "a", kind: .comment("Above it"), title: "Ada", anchor: 160),
-      MarginNote(id: "b", kind: .offer("Straighten"), title: "Lies crooked", anchor: 260, stays: 210...1_100),
+      MarginNote(id: "b", kind: .offer("Straighten"), title: "This page is crooked", anchor: 260, stays: 210...1_100),
       MarginNote(id: "c", kind: .comment("Under it"), title: "Ben", anchor: 330),
       MarginNote(id: "d", kind: .comment("Further down"), title: "Cleo", anchor: 700),
     ]

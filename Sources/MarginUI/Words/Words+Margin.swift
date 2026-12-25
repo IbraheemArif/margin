@@ -76,7 +76,7 @@ extension Words {
     position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
     above: { "\($0) more above" },
     below: { "\($0) more below" },
-    further: { place in place.map { "Further down, \($0)" } ?? "Further down" },
+    further: { place in place.map { "On \($0)" } ?? "Further down" },
     waiting: "waiting",
     beingFilled: "being filled",
     blackedOut: "blacked out",

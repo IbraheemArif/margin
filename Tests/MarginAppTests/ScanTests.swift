@@ -218,7 +218,7 @@ extension WindowTests {
     #expect(read.contains("Nora"), "\(read)")
   }
 
-  @Test("A scan that lies crooked says so once, and all of them can be laid straight in one step")
+  @Test("A scan that is crooked says so once, and all of them can be laid straight in one step")
   func straightening() async throws {
     try await Desk.onRunLoop {
       let file = FileManager.default.temporaryDirectory.appending(path: "crooked-\(UUID().uuidString).pdf")
@@ -238,7 +238,7 @@ extension WindowTests {
       model.blackOut([Cover(area: word.area, text: "letter")], on: pages[0].id)
       #expect(hand.press("Straighten"))
       #expect(hand.wait(20) { model.packet.pages[0].hasOriginal && model.isSaid("straightened") })
-      #expect(model.message?.detail == "One more page lies crooked." && model.packet.pages[0].hasBlackout)
+      #expect(model.message?.detail == "One more page is crooked." && model.packet.pages[0].hasBlackout)
       model.messages.endShown(.action)
       #expect(hand.wait(20) { model.packet.pages[2].hasOriginal })
       #expect(!model.packet.pages[1].hasOriginal)

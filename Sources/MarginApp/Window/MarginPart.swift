@@ -38,10 +38,15 @@ struct MarginPart: View {
 
   private var isCovered: Bool { model.sheet?.isLook == true }
 
+  /// The one with the ring, called as the notes call it.
+  private var pageInView: String? {
+    model.currentPage.flatMap { model.packet.index(of: $0) }.map { Words.current.pages.page($0 + 1).lowercased() }
+  }
+
   private func notes(_ scroll: CGFloat) -> some View {
     MarginColumn(
       head: state.head, notes: state.notes, active: state.active, scroll: scroll,
-      isLevel: state.isLevel, chosen: state.chosen,
+      isLevel: state.isLevel, pageInView: pageInView, chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }

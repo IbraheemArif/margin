@@ -29,7 +29,7 @@ struct MarginRule: Equatable {
     case hidden
     /// What another version says, beside each place.
     case comparing
-    /// A scan lies crooked, and nothing else says that it can be straightened.
+    /// A scan is crooked, and nothing else says that it can be straightened.
     case crooked
   }
 

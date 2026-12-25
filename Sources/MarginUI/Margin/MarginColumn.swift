@@ -36,6 +36,7 @@ public struct MarginColumn: View {
   private let active: MarginNote.ID?
   private let scroll: CGFloat
   private let isLevel: Bool
+  private let pageInView: String?
   private let onGo: (MarginNote.ID) -> Void
   private let onUse: (MarginNote.ID) -> Void
   private let onPutBack: (MarginNote.ID) -> Void
@@ -61,12 +62,13 @@ public struct MarginColumn: View {
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view, which is where the
   ///     first page begins before anybody scrolls. It is followed exactly and never animated.
   ///   - isLevel: False while the paper is seen from close by. No arrow would point at its place then.
+  ///   - pageInView: As `MarginNote.place` says it. A note that is out of view on another page says on which.
   ///   - chosen: The notes that are chosen to do something with all of them.
   ///   - onChooseNote: One was chosen or let go of. With a range, everything from the last one to it is meant.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
     head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
-    isLevel: Bool = true, chosen: Set<MarginNote.ID> = [],
+    isLevel: Bool = true, pageInView: String? = nil, chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
@@ -86,6 +88,7 @@ public struct MarginColumn: View {
     self.active = active
     self.scroll = scroll
     self.isLevel = isLevel
+    self.pageInView = pageInView
     self.onGo = onGo
     self.onUse = onUse
     self.onPutBack = onPutBack
@@ -127,6 +130,7 @@ public struct MarginColumn: View {
           .frame(height: headHeight + NotesWindow.softness)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
+          pageInView: pageInView,
           onAbove: { if let first = hidden.above.nearest { act(onGo, notes[first.id].id) } },
           onBelow: { if let first = hidden.below.nearest { act(onGo, notes[first.id].id) } },
           onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }

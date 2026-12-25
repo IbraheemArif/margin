@@ -121,9 +121,17 @@ struct RemarkRow: View, Equatable {
       }
     case .offer(let name):
       HStack(spacing: 8) {
-        Text(note.title).font(theme.font(.second)).foregroundStyle(theme.margin.soft.color).lineLimit(1)
-        Spacer(minLength: 4)
-        MarginButton(name, kind: .outlineOnMargin, size: .small, action: onWrite)
+        // Only a page that is crooked has such a note.
+        ViewThatFits(in: .horizontal) {
+          Text(note.title)
+          Text(Words.current.pages.isCrookedInShort)
+        }
+        .font(theme.font(.second)).foregroundStyle(theme.margin.soft.color).lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(note.title)
+        .accessibilityAddTraits(.isStaticText)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        MarginButton(name, kind: .outlineOnMargin, size: .small, action: onWrite).fixedSize()
       }
     case .marked(let quote, let remark):
       VStack(alignment: .leading, spacing: 3) {

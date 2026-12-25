@@ -197,7 +197,7 @@ struct LayoutTests {
     #expect(words.heldAndFound(1, 0) == "1 area is black. Read it again.")
     #expect(words.heldAndFound(3, 2) == "3 areas are black, 2 pages left out. Read it again.")
     #expect(words.below(3) == "3 more below")
-    #expect(words.further("page 2") == "Further down, page 2")
+    #expect(words.further("page 2") == "On page 2")
   }
 
   @Test("What was blacked out is counted in words and called by its kind, and page numbers show how they count")

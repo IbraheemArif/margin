@@ -9,7 +9,7 @@ import os
 
 @testable import MarginApp
 
-// Scans that lie crooked: their note stays in view with them, and what is said about the others is true.
+// Scans that are crooked: their note stays in view with them, and what is said about the others is true.
 
 extension WindowTests {
   @Test(
@@ -30,7 +30,8 @@ extension WindowTests {
       hand.settle(0.6)
       let words = Words.current
       let counts = [
-        words.margin.above(1), words.margin.below(1), words.pages.liesCrooked + ", " + words.margin.further("page 2"),
+        words.margin.above(1), words.margin.below(1),
+        words.pages.isCrookedInShort + ", " + words.margin.further("page 2"),
       ]
       var looks = 0
       for zoom in [0.25, 0.5, 1, 3, 8] {
@@ -65,7 +66,7 @@ extension WindowTests {
   }
 
   @Test(
-    "That others lie crooked is said without a number while nobody has read them all, and all of them are laid straight"
+    "That others are crooked is said without a number while nobody has read them all, and all of them are laid straight"
   )
   func allCrookedPages() async throws {
     try await Desk.onRunLoop {
@@ -85,7 +86,7 @@ extension WindowTests {
       try #require(!model.texts.isRead(model.packet.pages[8]), "nobody was there")
       model.straighten([model.packet.pages[0].id])
       #expect(hand.wait(30) { model.packet.pages[0].hasOriginal && model.isSaid("straightened") })
-      #expect(model.message?.detail == "Other pages lie crooked too.")
+      #expect(model.message?.detail == "Other pages are crooked too.")
       model.messages.endShown(.action)
       #expect(hand.wait(60) { model.message?.title == "3 pages are straight now." }, "\(model.message as Any)")
       let straight = [true, true, false, false, false, false, true, false, true]
@@ -171,7 +172,7 @@ extension WindowTests {
   }
 
   @Test(
-    "Of a thousand pages all that lie crooked are laid straight, one after another, and the window answers meanwhile")
+    "Of a thousand pages all that are crooked are laid straight, one after another, and the window answers meanwhile")
   func thousandCrookedPages() async throws {
     let reader = Leaning(degrees: { $0 % 10 == 0 ? 2 : 0.1 }, isPrint: { $0 % 7 == 3 }, cantBeDrawn: [510])
     try await atPages(1_000, reader) { hand in
@@ -182,7 +183,7 @@ extension WindowTests {
       let isRead = hand.wait { model.crookedFacts.count == 2 }
       #expect(isRead)
       model.straighten([model.packet.pages[0].id])
-      #expect(hand.wait(20) { model.message?.detail == "Other pages lie crooked too." }, "\(model.message as Any)")
+      #expect(hand.wait(20) { model.message?.detail == "Other pages are crooked too." }, "\(model.message as Any)")
       var said: Set<String> = []
       let whole = Stress.measure(
         hand, most: 240, { model.messages.endShown(.action) },
@@ -210,7 +211,7 @@ extension WindowTests {
   }
 
   @Test(
-    "A number is said once every page that could lie crooked was looked at, and a page that is left as it is stays so")
+    "A number is said once every page that could be crooked was looked at, and a page that is left as it is stays so")
   func numberOfCrookedPages() async throws {
     let reader = Leaning(degrees: { $0 < 4 ? -2 : 0 }, isPrint: { $0 >= 5 })
     try await atPages(30, reader) { hand in
@@ -223,7 +224,7 @@ extension WindowTests {
       model.noteLean(of: pages[3].id)
       #expect(model.crookedFacts.count == 3)
       model.straighten([pages[0].id])
-      #expect(hand.wait { model.message?.detail == "2 more pages lie crooked." }, "\(model.message as Any)")
+      #expect(hand.wait { model.message?.detail == "2 more pages are crooked." }, "\(model.message as Any)")
       model.messages.endShown(.action)
       #expect(hand.wait { model.message?.title == "2 pages are straight now." }, "\(model.message as Any)")
       #expect(model.packet.pages.prefix(5).map(\.hasOriginal) == [true, true, true, false, false])
@@ -232,7 +233,7 @@ extension WindowTests {
       #expect(hand.wait { model.packet.pages[3].hasOriginal })
       hand.settle(0.3)
       model.straightenAll()
-      let isNone = hand.wait { model.message?.title == "Nothing else lies crooked." }
+      let isNone = hand.wait { model.message?.title == "Nothing else is crooked." }
       #expect(isNone && model.message?.detail == nil, "\(model.message as Any)")
     }
   }

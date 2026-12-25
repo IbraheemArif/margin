@@ -5,6 +5,8 @@ struct FootView: View {
   let above: Int
   let below: Int
   let next: MarginNote?
+  /// The page in view, as a note says it.
+  let pageInView: String?
   let onAbove: () -> Void
   let onBelow: () -> Void
   let onPutBack: (String) -> Void
@@ -17,7 +19,8 @@ struct FootView: View {
     ZStack(alignment: .leading) {
       if let next {
         NoteRow(
-          note: next, isActive: false, height: theme.line(38), detail: words.further(next.place), onGo: onBelow,
+          note: called(next), isActive: false, height: theme.line(38),
+          detail: words.further(isOnPageInView(next) ? nil : next.place), onGo: onBelow,
           onButton: { next.isHeld ? onPutBack(next.id) : onUse(next.id) }, onPoint: { _ in }
         )
         .offset(y: -7)
@@ -35,6 +38,16 @@ struct FootView: View {
     .frame(width: marginWidth, alignment: .leading)
     .frame(maxHeight: .infinity)
     .animation(theme.animation(.hover), value: [above, below])
+  }
+
+  private func isOnPageInView(_ note: MarginNote) -> Bool { note.place == pageInView }
+
+  /// *This page* is the one in view, so a note about another one can't call it that.
+  private func called(_ note: MarginNote) -> MarginNote {
+    guard case .offer = note.kind, !isOnPageInView(note) else { return note }
+    var note = note
+    note.title = Words.current.pages.isCrookedInShort
+    return note
   }
 
   private func count(_ text: String, _ art: IconArt, _ action: @escaping () -> Void) -> some View {

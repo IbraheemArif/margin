@@ -123,7 +123,7 @@ struct NoteLayoutTests {
       let top = CGFloat(number) * (page + 14)
       return top...(top + page)
     }
-    // Two of three lie crooked, so that some have the next one right behind them.
+    // Two of three are crooked, so that some have the next one right behind them.
     let crooked = pages.indices.filter { $0 % 3 != 1 }
     let own = NoteLayout.places(
       for: crooked.map { Item(id: "\($0)", anchor: pages[$0].lowerBound + min(page * 0.063, 60), height: 30) },
