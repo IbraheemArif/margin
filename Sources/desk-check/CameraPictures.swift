@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import MarginApp
 import MarginCore
+import MarginUI
 
 /// Rows of pictures through the ways of the camera, one every 40 ms, to look at them: the way in to the first blank, a
 /// way between two blanks, and the way back.
@@ -21,6 +22,8 @@ struct CameraPictures {
   }
 
   func draw() throws {
+    // It moves, whatever this Mac is set to.
+    ReduceMotion.said = false
     for size in [CGSize(width: 1_280, height: 800), CGSize(width: 900, height: 600)] { try draw(size) }
   }
 

@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import MarginApp
 import MarginCore
+import MarginUI
 
 /// What coming close to one blank after another costs, while somebody types. Build it with `-c release`.
 ///
@@ -14,6 +15,8 @@ struct CameraMeasures {
   private let frame = 1.0 / 60
 
   func run() throws {
+    // It moves, whatever this Mac is set to.
+    ReduceMotion.said = false
     try measure("A form of 12 pages with 300 blanks", first: 0, among: nil)
     try measure("The same form inside 1,000 pages", first: 494, among: 1_000)
   }
@@ -38,69 +41,72 @@ struct CameraMeasures {
     var presses: [Double] = []
     var sharp: [Double] = []
     var held = 0.0
-    func fly(_ what: String, _ key: Hand.Key, typing letters: String) -> [Double] {
-      let press = time { send(key, hand) }
+    // The frames from a press until the paper has come to rest. It goes on until the page is sharp and the letters are
+    // typed, but only the way itself is counted.
+    func fly(_ key: String, _ code: UInt16, typing letters: String) -> [Double] {
+      let press = time { send(key, code: code, hand) }
       presses.append(press)
-      var times: [Double] = []
+      var (times, after) = ([Double](), [Double]())
       var left = Array(letters)
       var next = Date()
       var typed = Date()
       var landed: Date?
-      // Until the paper has come to rest and is sharp, and a few pictures more.
-      while times.count < 240 {
-        times.append(
-          time {
-            autoreleasepool {
-              if !left.isEmpty, Date().timeIntervalSince(typed) >= 0.06 {
-                send(String(left.removeFirst()), hand)
-                typed = Date()
-              }
-              passOnce(hand)
+      var sharpAt: Date?
+      while times.count + after.count < 300 {
+        let took = time {
+          autoreleasepool {
+            if !left.isEmpty, Date().timeIntervalSince(typed) >= 0.06 {
+              send(String(left.removeFirst()), hand)
+              typed = Date()
             }
-          })
-        if landed == nil, !hand.desk.isMoving { landed = Date() }
-        if let landed, hand.desk.isSharp, left.isEmpty {
-          sharp.append(max(Date().timeIntervalSince(landed) * 1_000 - frame * 1_000, 0))
-          break
+            passOnce(hand)
+          }
         }
+        if landed == nil { times.append(took) } else { after.append(took) }
+        if landed == nil, !hand.desk.isMoving { landed = Date() }
+        if sharpAt == nil, hand.desk.isSharp { sharpAt = Date() }
+        if landed != nil, sharpAt != nil, left.isEmpty { break }
         next = max(next.addingTimeInterval(frame), Date())
         Thread.sleep(until: next)
       }
-      held = max(held, press, times.max() ?? 0)
+      if let landed, let sharpAt { sharp.append(max(sharpAt.timeIntervalSince(landed) * 1_000, 0)) }
+      held = max(held, press, times.max() ?? 0, after.max() ?? 0)
       return times
     }
     func say(_ what: String, _ times: [Double]) {
       let sorted = times.sorted()
       print(
         "  \(what)".padded(34), "\(times.count) frames,", "late \(times.count { $0 > frame * 1_000 }),",
-        "middle \(text(sorted[sorted.count / 2])),", "longest \(text(sorted[sorted.count - 1]))")
+        "middle \(text(sorted[sorted.count / 2])),", "95% \(text(sorted[sorted.count * 95 / 100])),",
+        "longest \(text(sorted[sorted.count - 1]))")
     }
 
-    say("The way in, typing", fly("in", .enter, typing: "Nora Ellis"))
+    say("The way in, typing", fly("\r", 36, typing: "Nora Ellis"))
+    hand.waitUntilSharp()
     let close = megabytes()
     var between: [Double] = []
     var most = 0
     for stop in 0..<24 {
-      let times = fly("between", .enter, typing: stop % 2 == 0 ? "Port" : "")
+      let times = fly("\r", 36, typing: stop % 2 == 0 ? "Port" : "")
       most = max(most, times.count { $0 > frame * 1_000 })
       between += times
     }
     say("24 ways between blanks, typing", between)
     print("  Most late frames in one of them    \(most)")
+    hand.waitUntilSharp()
     let walked = megabytes()
-    say("The way back", fly("back", .escape, typing: ""))
+    say("The way back", fly("\u{1B}", 53, typing: ""))
     let pressed = presses.sorted()
     print(
-      "  From the press to the caret        middle \(text(pressed[pressed.count / 2])), longest \(text(pressed[pressed.count - 1]))"
-    )
+      "  From the press to the caret        middle \(text(pressed[pressed.count / 2])),",
+      "longest \(text(pressed[pressed.count - 1]))")
     print(
-      "  Sharp after it came to rest        middle \(text(sharp.sorted()[sharp.count / 2])), longest \(text(sharp.max() ?? 0))"
-    )
+      "  Sharp after it came to rest        middle \(text(sharp.sorted()[sharp.count / 2])),",
+      "longest \(text(sharp.max() ?? 0))")
     print("  The main thread was held at most   \(text(held))")
     print("  Memory far, close, after 25 stops  \(far) MB, \(close) MB, \(walked) MB")
-    print(
-      "  Back at \(hand.desk.place.zoom), where it was \(hand.desk.closeSize == nil ? "and nobody is close" : "but still close")"
-    )
+    let isClose = hand.desk.closeSize != nil
+    print("  Back at \(Int(hand.desk.place.zoom * 100))%, \(isClose ? "but still close" : "and nobody is close")")
   }
 
   // MARK: Keys
@@ -116,13 +122,6 @@ struct CameraMeasures {
     }
     hand.window.contentView?.layoutSubtreeIfNeeded()
     CATransaction.flush()
-  }
-
-  private func send(_ key: Hand.Key, _ hand: Hand) {
-    switch key {
-    case .escape: send("\u{1B}", code: 53, hand)
-    default: send("\r", code: 36, hand)
-    }
   }
 
   /// Everything that happens between two pictures on the screen, once.
