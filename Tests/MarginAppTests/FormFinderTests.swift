@@ -1,6 +1,7 @@
 import DeskKit
 import Foundation
 import MarginCore
+import MarginUI
 import PDFKit
 import Testing
 
@@ -67,7 +68,7 @@ extension FormFinderTests {
 
 extension FormFinderTests {
   /// Boxes in rows, with what is printed beside them, and as fields of a form if they have a name.
-  private func questions(_ rows: [(asked: String, boxes: [String], field: String?)]) throws -> Data {
+  fileprivate func questions(_ rows: [(asked: String, boxes: [String], field: String?)]) throws -> Data {
     let data = NSMutableData()
     var box = CGRect(x: 0, y: 0, width: 612, height: 792)
     let consumer = try #require(CGDataConsumer(data: data))
@@ -122,6 +123,32 @@ extension FormFinderTests {
         ["Latex", "-"], ["Nuts", "-"],
       ])
     #expect(Set(ticks.compactMap(\.choice?.id)).count == 3)
+    // Whatever wants one of several ticked is left to do, and nobody has to have an allergy.
+    #expect(ticks.filter(\.isOptional).map(\.name) == ["Latex", "Nuts"])
+  }
+
+  /// The page, with some of its boxes made the way many offices make them: `c1[0]`, `c1[1]`.
+  private func numbered(_ states: [String]) throws -> Page {
+    let paper = try questions([("Your filing status", states.map { "Status \($0)" }, nil)])
+    let document = try #require(PDFDocument(data: paper))
+    for (index, state) in states.enumerated() {
+      let place = CGRect(x: 400 + CGFloat(index) * 55, y: 650, width: 9, height: 9)
+      let widget = PDFAnnotation(bounds: place, forType: .widget, withProperties: nil)
+      widget.widgetFieldType = .button
+      widget.widgetControlType = .checkBoxControl
+      widget.fieldName = "form.c1[\(index)]"
+      widget.buttonWidgetStateString = state
+      document.page(at: 0)?.addAnnotation(widget)
+    }
+    return try page(try #require(document.dataRepresentation()))
+  }
+
+  @Test("Numbered boxes that each stand for another answer are one question, and those that all say Yes are not")
+  func numberedBoxes() async throws {
+    let one = try await FormFinder().read(numbered(["1", "2", "3"]), isAsked: true).blanks.filter { $0.kind == .tick }
+    #expect(one.count == 3 && Set(one.map(\.choice?.name)) == ["Your filing status"])
+    let several = try await FormFinder().read(numbered(["Yes", "Yes", "Yes"]), isAsked: true).blanks
+    #expect(several.filter { $0.kind == .tick }.allSatisfy { $0.choice == nil && $0.isOptional })
   }
 
   @Test("What only the app itself sees comes after what it stands beside or below, and no column is taken apart")
@@ -180,5 +207,73 @@ extension FormFinderTests {
     let (place, date) = (try #require(blanks.dropLast().last), try #require(blanks.last))
     #expect(place.area.maxX < 262 && place.area.width > 100, "\(place.area)")
     #expect(date.area.maxX > 405 && date.area.maxX <= 421, "\(date.area)")
+  }
+}
+
+extension WindowTests {
+  /// Works at a page with these questions, once it was looked through.
+  private func atQuestions(
+    _ rows: [(asked: String, boxes: [String], field: String?)], _ work: @escaping @MainActor (Hand) throws -> Void
+  ) async throws {
+    let paper = try FormFinderTests().questions(rows)
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "questions-\(UUID().uuidString).pdf")
+      try paper.write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      try #require(hand.open(file))
+      try #require(hand.wait(20) { hand.model.lookedThrough.isEmpty && !hand.model.blanks.pages { _ in true }.isEmpty })
+      hand.settle(0.3)
+      try work(hand)
+    }
+  }
+
+  @Test("A question waits like a blank until one of its boxes is ticked, for Tab, the count and the last look")
+  func questionsWait() async throws {
+    try await atQuestions([
+      ("Are you taking any medicines?", ["Yes", "No"], nil), ("Do you have a heart condition?", ["Yes", "No"], nil),
+      ("Allergic to", ["Latex", "Nuts"], nil),
+    ]) { hand in
+      let model = hand.model
+      #expect(model.tool == nil, "nothing is there to write in")
+      model.choose(.fill)
+      #expect(model.waitingCount == 2)
+      #expect(model.noteFacts.map(\.title) == ["Are you taking any medicines?", "Do you have a heart condition?"])
+      @MainActor func lastLook() throws -> (rows: [LookRow], message: String) {
+        model.send()
+        try #require(hand.wait(20) { model.sheet != .lastLook(.working) })
+        defer { model.closeSheet() }
+        return switch model.sheet {
+        case .lastLook(.attention(let rows, let message, _)): (rows, message)
+        case .lastLook(.ready(let rows)): (rows, "")
+        default: ([], "no last look")
+        }
+      }
+      let before = try lastLook()
+      #expect(before.message == "2 questions have no answer. You can still send it.")
+      #expect(
+        before.rows.contains(LookRow("Blanks left", "None", second: "2 questions have no answer", needsLook: true)))
+
+      #expect(model.goToNextWaiting() && model.activeBlank.flatMap { model.blank(at: $0) }?.name == "Yes")
+      let first = try #require(model.activeBlank)
+      model.toggleTick(first)
+      #expect(model.goToNextWaiting())
+      #expect(model.waitingCount == 1)
+      let second = try #require(model.activeBlank.flatMap { model.blank(at: $0) })
+      #expect(second.choice?.name == "Do you have a heart condition?")
+      #expect(try lastLook().message == "One question has no answer. You can still send it.")
+      model.toggleTick(
+        try #require(model.allBlanks.first { $0.blank.name == "No" && $0.blank.choice == second.choice }?.place))
+      #expect(!model.goToNextWaiting())
+      // As long as it is in hand its note stays, also with the answer in it.
+      model.endTyping()
+      #expect(model.waitingCount == 0)
+      let after = try lastLook()
+      #expect(after.message == "" && after.rows.contains(LookRow("Blanks left", "None")))
+      // Whoever takes the tick away is asked again.
+      hand.command("z")
+      #expect(model.waitingCount == 1)
+    }
   }
 }

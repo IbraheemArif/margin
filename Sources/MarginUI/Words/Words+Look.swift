@@ -153,3 +153,10 @@ extension Words {
     return text.replacingCharacters(in: gap...gap, with: "\u{a0}")
   }
 }
+
+extension Words.Look {
+  /// Of several boxes one was to be ticked, and none is.
+  public var unanswered: @Sendable (_ count: Int) -> String {
+    { $0 == 1 ? "One question has no answer" : "\($0) questions have no answer" }
+  }
+}

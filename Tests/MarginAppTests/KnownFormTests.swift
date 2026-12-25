@@ -113,6 +113,15 @@ struct KnownFormTests {
     #expect(blanks.first { $0.name.hasPrefix("City") }?.detail == .cityAndPostcode)
   }
 
+  @Test("Its seven boxes of which only one is meant are one question, and the box below them is none")
+  func question() async throws {
+    let ticks = try await FormFinder().read(Self.page(), isAsked: false).blanks.filter { $0.kind == .tick }
+    let asked = ticks.filter { $0.choice != nil }
+    #expect(ticks.count == 8 && asked.count == 7 && Set(asked.compactMap(\.choice?.id)).count == 1)
+    #expect(asked.allSatisfy { !$0.isOptional } && ticks.last?.isOptional == true)
+    #expect(asked.first?.choice?.name == "Individual/sole proprietor / C corporation / S corporation …")
+  }
+
   @Test("A page of instructions has no blanks")
   func instructions() async throws {
     let pages = Packet(try SourceFile(opening: Self.file)).pages

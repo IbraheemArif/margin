@@ -11,6 +11,8 @@ struct PageField {
   var cells: Int?
   /// Worked out by the form itself, or locked.
   var isReadOnly = false
+  /// What a box to tick is called in the file while it is ticked.
+  private var state: String?
 
   /// The fields on a page, and the places where something was added on top of the print.
   static func read(_ page: PDFPage, in space: PageSpace) -> (fields: [PageField], covered: [CGRect]) {
@@ -36,7 +38,27 @@ struct PageField {
         covered.append(rect)
       }
     }
-    return (fields, covered)
+    return (withQuestions(fields), covered)
+  }
+
+  /// Many offices make the boxes of one question as `c1_1[0]`, `c1_1[1]` and so on, and each stands for another answer.
+  /// Boxes that may all be ticked have names of their own there, or all stand for the same `Yes`.
+  private static func withQuestions(_ fields: [PageField]) -> [PageField] {
+    var fields = fields
+    func base(_ field: PageField) -> String? {
+      guard field.field.kind == .tick, !field.field.isOneOfSeveral, let name = field.field.name,
+        let count = name.firstMatch(of: /\[[0-9]+\]$/)
+      else { return nil }
+      return String(name[..<count.range.lowerBound])
+    }
+    for (name, boxes) in Dictionary(grouping: fields.indices, by: { base(fields[$0]) }) where boxes.count > 1 {
+      guard let name, Set(boxes.compactMap { fields[$0].state }).count == boxes.count else { continue }
+      for index in boxes {
+        fields[index].field.name = name
+        fields[index].field.isOneOfSeveral = true
+      }
+    }
+    return fields
   }
 
   /// Hidden fields, and fields that only show on the screen as a button does, can't be answered.
@@ -100,6 +122,7 @@ struct PageField {
       name: annotation.fieldName.map { String($0.prefix(Limits.labelLength)) }, kind: kind,
       isOneOfSeveral: kind == .tick && annotation.widgetControlType == .radioButtonControl)
     self.isFilled = isFilled
+    state = kind == .tick ? annotation.buttonWidgetStateString : nil
     isReadOnly = annotation.isReadOnly
     isMultiline = kind == .text && annotation.isMultiline
     let length = annotation.maximumLength

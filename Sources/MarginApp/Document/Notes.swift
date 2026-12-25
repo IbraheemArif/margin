@@ -76,6 +76,12 @@ extension DocumentModel {
       count + (pages.contains(page) ? known[page].map { waitingNotes(on: page, $0) } ?? 0 : 0)
     }
   }
+  /// The questions among them: several boxes of which one is to be ticked.
+  func unansweredCount(on pages: Set<Page.ID>) -> Int {
+    blankPages.filter(pages.contains).compactMap { known[$0] }.reduce(0) { count, facts in
+      count + Set(facts.blanks.filter { facts.unfilled.contains($0.id) }.compactMap(\.choice?.id)).count
+    }
+  }
   public var heldDetailCount: Int { known.totals.blackouts }
   /// Whether something is covered that the app found, and not only what somebody saw.
   var hasFoundDetails: Bool { known.signs.hasFound }

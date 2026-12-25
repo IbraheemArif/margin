@@ -69,6 +69,11 @@ struct FormFinder: FormReading {
         blank.field.flatMap { field in field.isOneOfSeveral ? field.name.map { (id, $0) } : nil }
       }
       blanks = blanks.withQuestions(Dictionary(groups, uniquingKeysWith: { first, _ in first }), among: words)
+      let sure = Set(found.filter { $0.confidence >= Self.counted }.map { Self.id(of: $0) })
+      // Nobody has to tick every box, but a question that wants one of several ticked waits for it.
+      for index in blanks.indices where blanks[index].choice != nil && sure.contains(blanks[index].id) {
+        blanks[index].isOptional = false
+      }
       blanks = blanks.withOwnDetails(among: words, usual: words.usualStyle)
       let style = words.style(labelling: blanks.filter { $0.kind != .tick }.map(\.area))
       for index in blanks.indices { blanks[index].take(style) }

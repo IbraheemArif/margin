@@ -42,7 +42,12 @@ extension [FormBlank] {
     // Where a wide gap is, another column ends.
     let nearest = line.indices.last { $0 == 0 || line[$0].area.minX - line[$0 - 1].area.maxX > 28 }
     let text = nearest.map { line[$0...].map(\.text).joined(separator: " ") } ?? ""
-    return text.contains(where: \.isLetter) ? text : boxes.map { self[$0].name }.joined(separator: " / ")
+    if text.contains(where: \.isLetter) { return text }
+    // *Cat / Dog*. A long list is known by how it begins.
+    var names = boxes.map { self[$0].name }
+    let count = names.count
+    while names.count > 2, names.joined(separator: " / ").count > 60 { names.removeLast() }
+    return names.joined(separator: " / ") + (names.count < count ? " …" : "")
   }
 
   private enum Answered {

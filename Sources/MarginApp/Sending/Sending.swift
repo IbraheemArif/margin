@@ -528,7 +528,9 @@ extension DocumentModel {
     let all = packet.pages.count + heldPageCount
     let unseen = Set(report.unseenText.map(\.page)).sorted()
     let also = Set(copy.stillSays.map(\.page)).sorted()
-    let blanks = max(report.blanksLeft.count, waiting - unsigned)
+    // They are no blanks to write in, and are said in other words.
+    let questions = unansweredCount(on: ids)
+    let blanks = max(report.blanksLeft.count, waiting - unsigned - questions)
     var rows = [
       LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
       LookRow(
@@ -539,7 +541,9 @@ extension DocumentModel {
     // Where nobody found any, that says nothing about the document.
     if knowsBlanks(on: ids) {
       rows.append(
-        LookRow("Blanks left", blanks == 0 ? "None" : "\(blanks)", needsLook: blanks > 0))
+        LookRow(
+          "Blanks left", blanks == 0 ? "None" : "\(blanks)", second: questions == 0 ? nil : words.unanswered(questions),
+          needsLook: blanks + questions > 0))
     }
     rows += [
       LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
@@ -566,7 +570,8 @@ extension DocumentModel {
     guard aim != .print, waiting > 0 || !unseen.isEmpty else { return .ready(rows) }
     let message =
       waiting > 0
-      ? words.canStill(aim, Words.current.margin.leftToFill(waiting))
+      ? words.canStill(
+        aim, waiting == questions ? words.unanswered(questions) : Words.current.margin.leftToFill(waiting))
       : "There are words on it that nobody can see. They are in your PDF too."
     return .attention(rows, message: message, canSend: true)
   }

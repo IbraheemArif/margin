@@ -107,7 +107,8 @@ extension DocumentModel {
     // Someone may have asked while pages were being read that nobody had asked for.
     readWhatWasLeftOut()
     guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
-      firstBlank(where: { $0.kind != .signature && !$0.isOptional }) != nil
+      // A question to tick is no reason to take the tool that writes.
+      firstBlank(where: { $0.kind != .signature && $0.kind != .tick && !$0.isOptional }) != nil
     else { return }
     tool = .fill
     tookFillItself = true
