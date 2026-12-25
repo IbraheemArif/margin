@@ -132,8 +132,8 @@ final class PageLayer {
         older.forEach { $0.removeFromSuperlayer() }
         older = Array(tiles.values)
         tiles = [:]
-        // Finer pictures than the new ones stay over them: on the way back from close by they are what is seen.
-        let isFiner = grid.map { $0.pixels.width > wanted.pixels.width } ?? false
+        // On the way back from close by, the finer pictures stay over the new ones: they are what is seen.
+        let isFiner = !kept.isEmpty && (grid.map { $0.pixels.width > wanted.pixels.width } ?? false)
         for layer in older { layer.zPosition = isFiner ? 1 : 0 }
         olderIsFiner = isFiner
       }
