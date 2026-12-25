@@ -13,11 +13,13 @@ public struct MarginButton: View {
     case outlineOnPaper
     /// On the margin, where `deep` is the main thing to do as well.
     case outlineOnMargin
+    /// What can't be undone, on paper. It never looks like the button that means go on everywhere else.
+    case forGood
 
     var ground: Ground {
       switch self {
       case .cream, .raised, .outlineOnGreen: .green
-      case .deep, .outlineOnPaper: .paper
+      case .deep, .outlineOnPaper, .forGood: .paper
       case .outlineOnMargin: .warm
       }
     }
@@ -129,6 +131,7 @@ private struct MarginButtonFace<Label: View>: View {
 
   @Themed private var theme
   @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.marginWidth) private var marginWidth
   @Environment(\.isFocused) private var isFocused
   @Environment(\.controlPose) private var pose
   @State private var isHovered = false
@@ -151,12 +154,13 @@ private struct MarginButtonFace<Label: View>: View {
           shape.strokeBorder(outline.color, lineWidth: 1)
         }
         // A pressed button lies flat and catches no light.
-        if kind == .cream, size != .small, !pressed {
+        if kind == .cream, size != .small, !pressed, isEnabled {
           TopLight(corner: size.corner).fill(Tint.white.opacity(0.5).color)
         }
       }
       .casting(isEnabled ? casts : [], from: shape)
-      .opacity(isEnabled ? 1 : 0.42)
+      // One with a ground of its own keeps words that can be read, also while it can't be pressed.
+      .opacity(isEnabled || isFilled ? 1 : 0.42)
       .focusRing(isFocused || pose.contains(.focused), corner: size.corner, on: kind.ground)
       .contentShape(Rectangle().inset(by: min(0, (height - Measure.hit) / 2)))
       .onHover { isHovered = $0 }
@@ -165,8 +169,17 @@ private struct MarginButtonFace<Label: View>: View {
       .animation(pressed ? nil : theme.animation(.press), value: pressed)
   }
 
-  private var words: Tint {
+  private var isFilled: Bool {
     switch kind {
+    case .cream, .raised, .deep: true
+    case .outlineOnGreen, .outlineOnPaper, .outlineOnMargin, .forGood: false
+    }
+  }
+
+  private var words: Tint {
+    if !isEnabled, isFilled { return kind == .deep ? Palette.deepDimmed : theme.soft }
+    return switch kind {
+    case .forGood: Palette.marginRust
     case .cream, .outlineOnPaper: Palette.ink
     case .outlineOnMargin: theme.margin.text
     case .outlineOnGreen, .raised: Palette.text
@@ -177,7 +190,7 @@ private struct MarginButtonFace<Label: View>: View {
   private var outline: Tint? {
     switch kind {
     case .outlineOnGreen: theme.hairline
-    case .outlineOnPaper: theme.paperOutline
+    case .outlineOnPaper, .forGood: theme.paperOutline
     case .raised: theme.increasesContrast ? theme.hairline : nil
     case .outlineOnMargin: theme.margin.outline
     case .cream, .deep: nil
@@ -185,7 +198,15 @@ private struct MarginButtonFace<Label: View>: View {
   }
 
   private func ground(hovered: Bool, pressed: Bool) -> Color {
+    if !isEnabled, isFilled {
+      return kind == .deep
+        ? theme.wash(Palette.deep, 0.14, on: marginWidth == nil ? Palette.paper : Palette.margin)
+        : theme.wash(Palette.line, 0.14, on: Palette.bar)
+    }
     switch kind {
+    case .forGood:
+      if pressed { return theme.wash(Palette.marginRust, 0.16, on: Palette.paper) }
+      return hovered ? theme.wash(Palette.marginRust, 0.08, on: Palette.paper) : Palette.marginRust.opacity(0).color
     case .cream:
       if pressed { return Palette.cream.mixed(with: Palette.ink, by: 0.14).color }
       return (hovered ? Palette.cream.mixed(with: .white, by: 0.45) : Palette.cream).color

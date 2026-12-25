@@ -46,7 +46,7 @@ extension Gallery {
     }
     let size = CGSize(width: 720, height: 560)
     try picture("buttons-green", size: size) { buttons([.cream, .outlineOnGreen], on: .green) }
-    try picture("buttons-paper", size: size) { buttons([.deep, .outlineOnPaper], on: .paper) }
+    try picture("buttons-paper", size: size) { buttons([.deep, .outlineOnPaper, .forGood], on: .paper) }
     try picture("buttons-margin", size: size) { buttons([.deep, .outlineOnMargin], on: .warm) }
 
     let icons = Board(ground: .green) {

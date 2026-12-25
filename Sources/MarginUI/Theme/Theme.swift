@@ -50,9 +50,10 @@ public struct Theme: Equatable, Sendable {
 
   /// The thin line between things on green.
   public var hairline: Tint { Palette.line.opacity(increasesContrast ? 0.4 : 0.2) }
-  public var paperLine: Tint { increasesContrast ? doubled(Palette.paperLine) : Palette.paperLine }
-  public var paperOutline: Tint { increasesContrast ? doubled(Palette.paperOutline) : Palette.paperOutline }
-  public var signatureLine: Tint { increasesContrast ? doubled(Palette.signatureLine) : Palette.signatureLine }
+  public var paperLine: Tint { increasesContrast ? Palette.paperLineStrong : Palette.paperLine }
+  public var paperOutline: Tint { increasesContrast ? Palette.paperOutlineStrong : Palette.paperOutline }
+  var keyOutline: Tint { increasesContrast ? Palette.paperOutlineStrong : Palette.paperKey }
+  public var signatureLine: Tint { increasesContrast ? Palette.paperOutlineStrong : Palette.signatureLine }
   public var paperSoft: Tint { increasesContrast ? Palette.ink : Palette.paperSoft }
 
   /// A light wash on a ground. With Reduce Transparency on it is the same colour, mixed beforehand.
@@ -65,14 +66,6 @@ public struct Theme: Equatable, Sendable {
   }
 
   public var veil: Color { Palette.veil.opacity(reducesTransparency ? 0.86 : 0.5).color }
-
-  private func doubled(_ line: Tint) -> Tint {
-    // Twice as far from the paper it is drawn on.
-    let paper = Palette.paper
-    func away(_ value: Double, _ from: Double) -> Double { max(0, from - 2 * (from - value)) }
-    return Tint(
-      red: away(line.red, paper.red), green: away(line.green, paper.green), blue: away(line.blue, paper.blue))
-  }
 
   // MARK: Type
 

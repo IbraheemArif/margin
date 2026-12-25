@@ -103,11 +103,12 @@ public struct ForgetSheet: View {
         .foregroundStyle(theme.paperSoft.color)
         .lineSpacing(3)
         .fixedSize(horizontal: false, vertical: true)
-      HStack(spacing: 8) {
+      // Further apart than elsewhere, so that nobody presses the one and means the other.
+      HStack(spacing: 20) {
         Spacer()
         MarginButton(words.general.cancel, kind: .outlineOnPaper, key: .cancel, action: onCancel)
         // Return does nothing here. Something this final should be pressed on purpose.
-        MarginButton(request.button, kind: .deep, action: onForget)
+        MarginButton(request.button, kind: .forGood, action: onForget)
       }
       .padding(.top, 2)
     }

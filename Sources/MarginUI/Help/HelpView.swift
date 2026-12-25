@@ -264,7 +264,7 @@ private struct KeyCap: View {
       .font(theme.font(.button))
       .foregroundStyle(Palette.ink.color)
       .frame(width: theme.line(26), height: theme.line(26))
-      .overlay { shape.strokeBorder(theme.paperOutline.color, lineWidth: 1) }
+      .overlay { shape.strokeBorder(theme.keyOutline.color, lineWidth: 1) }
       .accessibilityHidden(true)
   }
 }

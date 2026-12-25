@@ -30,9 +30,18 @@ public enum Palette {
   public static let ink = Tint(0x16291F)
   public static let paperSoft = Tint(0x52685C)
   public static let paperLine = Tint(0xDDE4DA)
-  public static let paperOutline = Tint(0xC8D3C8)
-  public static let signatureLine = Tint(0xB9C6BA)
+  /// Round a button, at 3 to 1 as everything that one has to see to know what it is.
+  public static let paperOutline = Tint(0x8B9788)
+  /// Round a key in the help, which nobody presses there.
+  static let paperKey = Tint(0xC8D3C8)
+  /// Under what is typed or signed.
+  public static let signatureLine = Tint(0x84968A)
+  /// The same two and `paperLine` with Increase Contrast on.
+  static let paperOutlineStrong = Tint(0x748276)
+  static let paperLineStrong = Tint(0x8FA294)
   public static let deep = Tint(0x1F4436)
+  /// Words on a main button that can't be pressed now. Under them lies `deep` at 14%.
+  static let deepDimmed = Tint(0x44594D)
 
   // The warm sheet at the right of the paper: from the fold to where it lies flat, and what is on it.
   public static let marginEdge = Tint(0xC9C6B4)
@@ -43,7 +52,7 @@ public enum Palette {
   static let marginLink = Tint(0x28664E)
   static let marginRust = Tint(0xA23F2A)
   static let marginLine = Tint(0xCFCDBA)
-  static let marginOutline = Tint(0xBDBCA8)
+  static let marginOutline = Tint(0x748276)
   static let marginBox = Tint(0x748276)
   static let marginSwitch = Tint(0xB9B9A6)
 

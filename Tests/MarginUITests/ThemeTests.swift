@@ -61,6 +61,12 @@ struct ThemeTests {
       ("message's second line", theme.toolText, Palette.raised),
       ("cream button, pressed", Palette.ink, Palette.cream.mixed(with: Palette.ink, by: 0.14)),
       ("deep button", Palette.cream, Palette.deep),
+      ("deep button that can't be pressed", Palette.deepDimmed, Palette.deep.opacity(0.14).over(Palette.paper)),
+      ("the same on the margin", Palette.deepDimmed, Palette.deep.opacity(0.14).over(Palette.margin)),
+      ("cream button that can't be pressed", theme.soft, Palette.line.opacity(0.14).over(Palette.bar)),
+      ("what can't be undone", Palette.marginRust, Palette.paper),
+      ("the same under the pointer", Palette.marginRust, Palette.marginRust.opacity(0.08).over(Palette.paper)),
+      ("the same, pressed", Palette.marginRust, Palette.marginRust.opacity(0.16).over(Palette.paper)),
       ("deep button under the pointer", Palette.cream, Palette.deep.mixed(with: Palette.raised, by: 0.5)),
       ("words on paper", Palette.ink, Palette.paper),
       ("soft words on paper", theme.paperSoft, Palette.paper),
@@ -94,20 +100,26 @@ struct ThemeTests {
     #expect(Self.plain.margin.box.contrast(on: Palette.margin) >= 3)
   }
 
-  @Test("Increase Contrast doubles the hairlines and makes soft text plain")
+  @Test("What is round a button, and the line of a field, is at least 3 to 1", arguments: [plain, contrast])
+  func outlines(theme: Theme) {
+    #expect(theme.paperOutline.contrast(on: Palette.paper) >= 3)
+    #expect(theme.signatureLine.contrast(on: Palette.paper) >= 3)
+    #expect(theme.margin.outline.contrast(on: Palette.margin) >= 3)
+  }
+
+  @Test("Increase Contrast makes the hairlines stronger and soft text plain")
   func increasedContrast() {
     #expect(Self.contrast.hairline.alpha == Self.plain.hairline.alpha * 2)
     #expect(Self.contrast.soft == Palette.text)
     #expect(Self.contrast.paperSoft == Palette.ink)
     #expect(Self.contrast.margin.soft == Palette.ink && Self.contrast.margin.hint == Palette.ink)
     #expect(Self.contrast.margin.hairline.contrast(on: Palette.margin) >= 3)
-    for pair in [
-      (Self.plain.paperLine, Self.contrast.paperLine), (Self.plain.paperOutline, Self.contrast.paperOutline),
-    ] {
-      let before = Palette.paper.green - pair.0.green
-      let after = Palette.paper.green - pair.1.green
-      #expect(abs(after - 2 * before) < 0.001)
+    let lines: [KeyPath<Theme, Tint>] = [\.paperLine, \.paperOutline, \.signatureLine, \.keyOutline]
+    for line in lines {
+      let (usual, strong) = (Self.plain[keyPath: line], Self.contrast[keyPath: line])
+      #expect(strong.contrast(on: Palette.paper) > usual.contrast(on: Palette.paper) + 0.8)
     }
+    #expect(Self.contrast.margin.outline.contrast(on: Palette.margin) > 4.5)
   }
 
   @Test("Reduce Transparency mixes the same colour beforehand")

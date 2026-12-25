@@ -19,7 +19,9 @@ There is one look, in light and dark mode alike.
 | Sage | `#A8CDB4` | Selection, focus ring on green |
 | Cream | `#F4F1E4` | Main buttons on green. In a window with a document it is *Send a copy* alone. Text on it is `#16291F` |
 | Paper | `#FFFEFA` | Our own sheets. A PDF page is drawn on plain white |
-| Deep button | `#1F4436` | Main buttons on paper and on the margin |
+| Deep button | `#1F4436` | Main buttons on paper and on the margin. One that can't be pressed now has this at 14% as its ground, words in `#44594D` and no shadow. On green that is `#E2F0E4` at 14% and soft text |
+| Outline | `#8B9788` on paper, `#748276` on the margin | Round every other button there. The line of a field on paper is `#84968A` |
+| For good | `#A23F2A` | The words of a button for what can't be undone: *Forget*, *Delete* under a signature. It has an outline, this at 8% under the pointer, and stands 20 from *Cancel*. What can be undone, such as *Revert*, has the deep button |
 | Pencil | `#B44832` | Marks people draw. `#A23F2A` for the small arrows from the margin |
 | Pen | `#23324A` | Signatures and answers |
 | Find | `#2E7358` | The line under the blank being filled |
@@ -28,7 +30,7 @@ Rust means someone made a mark, or something is waiting for one. It never decora
 
 On the margin, words are `#16291F`. Second lines, names of blanks and what is suggested for them are `#54675B`, words that do something `#28664E` and semibold, the hint in a field `#586A5E`, and what the person wrote `#23324A`. Thin lines are `#CFCDBA`. Views ask `theme.margin` for all of them.
 
-Text on its ground is at least 4.5 to 1, also under the pointer and on what is chosen. On cards and messages soft text is `#C0D1C4`, and `#DCE8DE` under the pointer. Faint text is too pale for them. With Increase Contrast on, hairlines double in strength and soft text becomes text.
+Text on its ground is at least 4.5 to 1, also under the pointer and on what is chosen. On cards and messages soft text is `#C0D1C4`, and `#DCE8DE` under the pointer. Faint text is too pale for them. What is round a button and the line of a field are at least 3 to 1 on paper and on the margin. With Increase Contrast on, hairlines on green double in strength and soft text becomes text. On paper outlines and the lines of fields are `#748276` then and thin lines `#8FA294`, and on the margin outlines are `#54675B`.
 
 ## Type
 
