@@ -193,10 +193,12 @@ extension DocumentModel {
     return true
   }
 
+  static let notSplit = "splitDone"
+
   private func couldNotSplit(_ error: any Error) {
     failedWrites += 1
     unsay(Self.splitMessage)
-    say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: "splitDone", isDanger: true)
+    say(Words.current.splitting.failed, error.localizedDescription, kind: .problem, id: Self.notSplit, isDanger: true)
   }
 
   /// All of them in the folder, and without their names nobody sees them. All will get one or none, and nothing that is

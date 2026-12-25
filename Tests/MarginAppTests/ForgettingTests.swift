@@ -419,3 +419,57 @@ extension WindowTests {
     }
   }
 }
+
+extension WindowTests {
+  @Test(
+    "A copy that is still being written when its document is forgotten is waited for, and somebody hears if it fails",
+    arguments: [false, true], [false, true])
+  func forgottenWhileWriting(isEverything: Bool, fails: Bool) async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let (hand, windows) = (sitting.hand, sitting.windows)
+      hand.open(shelf.files.agreement)
+      sitting.drawBox()
+      #expect(sitting.waitUntilKept())
+      let model = hand.model
+      let document = try #require(model.saver.document)
+      hand.command("s")
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      let stick = shelf.files.folder.appending(path: "Stick")
+      try FileManager.default.createDirectory(at: stick, withIntermediateDirectories: true)
+      let place = stick.appending(path: "Slow.pdf")
+      let gate = DispatchSemaphore(value: 0)
+      model.waitForDisk = { gate.wait() }
+      model.save(to: place)
+      hand.settle(0.3)
+      let problem = sitting.finish {
+        if isEverything { try await windows.forgetEverything() } else { try await windows.forget(document) }
+      }
+      #expect(problem == nil && hand.controller.isFree && windows.areWriting)
+
+      var asked: [String] = []
+      Asking.answer = {
+        asked.append($0.title)
+        return false
+      }
+      defer { Asking.answer = nil }
+      @MainActor func quit(within limit: Duration) -> Bool? {
+        var answer: Bool?
+        Task { answer = await sitting.app.prepareToQuit(within: limit) }
+        hand.wait(20) { answer != nil }
+        return answer
+      }
+      #expect(quit(within: .milliseconds(300)) == false)
+      #expect(asked == [Words.current.keeping.quitWhileWriting.title])
+      if fails { try FileManager.default.removeItem(at: stick) }
+      gate.signal()
+      #expect(hand.wait(20) { !windows.areWriting })
+      #expect(FileManager.default.fileExists(atPath: place.path) != fails)
+      hand.settle(0.3)
+      let said = hand.controller.state.shown
+      #expect(said?.title == (fails ? "“Slow” wasn’t saved." : nil))
+      #expect(said?.action == nil && (said?.detail?.isEmpty == false) == fails, "there is nothing to try again")
+      #expect(quit(within: .seconds(10)) == true && asked.count == 1)
+    }
+  }
+}

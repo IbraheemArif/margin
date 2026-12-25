@@ -293,7 +293,8 @@ extension DocumentModel {
     sayOnThePaper { model in
       let look = Words.current.look
       model.say(
-        look.nameNotSaved(name), why.joined(separator: " "), kind: .question, id: "save \(copy)", button: look.tryAgain
+        look.nameNotSaved(name), why.joined(separator: " "), kind: .question, id: Self.notSaved + "\(copy)",
+        button: look.tryAgain
       ) { [weak model] in model?.send(aim: .save, only: only) }
     }
   }
@@ -429,7 +430,7 @@ extension DocumentModel {
     sayOnThePaper { model in
       model.say(
         words.nameNotSaved(job.name), error.localizedDescription, kind: canRetry ? .question : .problem,
-        id: "save \(job.copy.id)", button: canRetry ? words.tryAgain : nil, isDanger: true
+        id: Self.notSaved + "\(job.copy.id)", button: canRetry ? words.tryAgain : nil, isDanger: true
       ) { [weak model] in model?.saveAgain(job) }
     }
   }
@@ -450,6 +451,17 @@ extension DocumentModel {
     guard sheet != nil else { return say(self) }
     Task { [weak self] in if let self, await self.sheetIsClosed() { say(self) } }
   }
+
+  /// Which files couldn't be written, and why, as far as that is still said here.
+  var saidNotWritten: [Words.Saying] {
+    messages.all.map(\.message).filter {
+      $0.id.hasPrefix(Self.notSaved) || $0.id == Self.notSplit && $0.kind == .problem
+    }
+    .map { Words.Saying($0.title, $0.detail) }
+  }
+
+  /// How the name of every message begins that says that a copy wasn't saved.
+  private static let notSaved = "save "
 
   package var isWriting: Bool { !saves.isEmpty || splitting != nil }
 

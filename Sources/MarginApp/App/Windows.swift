@@ -18,6 +18,8 @@ public final class Windows {
   private var coming: Task<Void, Never>?
   /// Copies from windows that are closed by now. Whoever took them may still be reading.
   private var handedOver: [(document: DocumentID, outbox: Outbox)] = []
+  /// Documents that were forgotten while a file of theirs was still being written. No window shows them any more.
+  private var stillWriting: [DocumentModel] = []
 
   public init(engines: Engines, person: Person) {
     self.engines = engines
@@ -290,12 +292,12 @@ public final class Windows {
 
   // MARK: The end
 
-  var areWriting: Bool { all.contains { $0.model?.isWriting == true } }
+  var areWriting: Bool { all.contains { $0.model?.isWriting == true } || !stillWriting.isEmpty }
 
-  /// Returns when no file is being written in any window any more. False if one couldn't be.
+  /// Returns when no file is being written any more, in any window or without one. False if one couldn't be.
   func haveWritten() async -> Bool {
     var isAll = true
-    for controller in all { if await controller.model?.hasWritten() == false { isAll = false } }
+    for model in all.compactMap(\.model) + stillWriting { if await !model.hasWritten() { isAll = false } }
     return isAll
   }
 
@@ -333,7 +335,7 @@ public final class Windows {
     }
     for controller in open {
       controller.model?.outbox.deleteAll()
-      controller.putAway()
+      putAway(controller)
     }
     for copy in handedOver where gone.contains(copy.document) { copy.outbox.deleteAll() }
     for controller in all {
@@ -342,6 +344,22 @@ public final class Windows {
     }
     await recents.update()
     if let left { throw left }
+  }
+
+  /// The document is gone, and its window is empty. A copy of it that somebody has saved before still arrives.
+  private func putAway(_ controller: DocumentWindowController) {
+    let model = controller.model
+    controller.putAway()
+    guard let model, model.isWriting else { return }
+    // What couldn't be written would only be said in its last look, which nobody sees any more.
+    model.closeSheet()
+    stillWriting.append(model)
+    Task {
+      _ = await model.hasWritten()
+      stillWriting.removeAll { $0 === model }
+      // There is nothing left to try it again with.
+      for said in model.saidNotWritten { say(Notice(said, .problem, isDanger: true)) }
+    }
   }
 
   /// Really deletes everything, and puts away what is open of it. The same holds for what it throws.
@@ -358,7 +376,7 @@ public final class Windows {
       controller.forgotEverything()
     }
     for copy in handedOver { copy.outbox.deleteAll() }
-    for controller in kept { controller.putAway() }
+    for controller in kept { putAway(controller) }
     // Only which folder it was. Nobody looks into it for this.
     Settled.finished.place = .notAsked
     person.wereForgotten()
