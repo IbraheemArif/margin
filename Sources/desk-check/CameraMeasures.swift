@@ -51,31 +51,34 @@ struct CameraMeasures {
 
     var presses: [Double] = []
     var sharp: [Double] = []
+    var letters: [Double] = []
     var held = 0.0
-    // The frames from a press until the paper has come to rest. It goes on until the page is sharp and the letters are
-    // typed, but only the way itself is counted.
-    func fly(_ key: String, _ code: UInt16, typing letters: String) -> [Double] {
+    // The frames from a press until the paper has come to rest, without those in which a letter was typed: they are
+    // counted by themselves. It goes on until the page is sharp and the letters are typed.
+    func fly(_ key: String, _ code: UInt16, typing word: String) -> [Double] {
       let press = time { send(key, code: code, hand) }
       presses.append(press)
       var (times, after) = ([Double](), [Double]())
-      var left = Array(letters)
+      var left = Array(word)
       var next = Date()
       var typed = Date()
       var landed: Date?
       var sharpAt: Date?
       while times.count + after.count < 300 {
+        var hasLetter = false
         let took = time {
           autoreleasepool {
             if !left.isEmpty, Date().timeIntervalSince(typed) >= 0.06 {
               send(String(left.removeFirst()), hand)
-              typed = Date()
+              (typed, hasLetter) = (Date(), true)
             }
             passOnce(hand)
           }
         }
-        if landed == nil { times.append(took) } else { after.append(took) }
+        if landed != nil { after.append(took) } else if hasLetter { letters.append(took) } else { times.append(took) }
         if landed == nil, !hand.desk.isMoving { landed = Date() }
-        if sharpAt == nil, hand.desk.isSharp { sharpAt = Date() }
+        // Sharp from this moment on, and not for a moment on the way.
+        if !hand.desk.isSharp { sharpAt = nil } else if sharpAt == nil { sharpAt = Date() }
         if landed != nil, sharpAt != nil, left.isEmpty { break }
         next = max(next.addingTimeInterval(frame), Date())
         Thread.sleep(until: next)
@@ -86,13 +89,14 @@ struct CameraMeasures {
     }
     func say(_ what: String, _ times: [Double]) {
       let sorted = times.sorted()
+      guard !sorted.isEmpty else { return print("  \(what)".padded(38), "none") }
       print(
-        "  \(what)".padded(34), "\(times.count) frames,", "late \(times.count { $0 > frame * 1_000 }),",
+        "  \(what)".padded(38), "\(times.count) frames,", "late \(times.count { $0 > frame * 1_000 }),",
         "middle \(text(sorted[sorted.count / 2])),", "95% \(text(sorted[sorted.count * 95 / 100])),",
         "longest \(text(sorted[sorted.count - 1]))")
     }
 
-    say("The way in, typing", fly("\r", 36, typing: "Nora Ellis"))
+    say("The way in", fly("\r", 36, typing: "Nora Ellis"))
     hand.waitUntilSharp()
     let close = megabytes()
     var between: [Double] = []
@@ -102,25 +106,56 @@ struct CameraMeasures {
       most = max(most, times.count { $0 > frame * 1_000 })
       between += times
     }
-    say("24 ways between blanks, typing", between)
-    print("  Most late frames in one of them    \(most)")
+    say("24 ways between blanks", between)
+    print("  Most late frames in one of them        \(most)")
     hand.waitUntilSharp()
     let walked = megabytes()
     say("The way back", fly("\u{1B}", 53, typing: ""))
+    say("Frames with a letter, on the way", letters)
     let pressed = presses.sorted()
     print(
-      "  From the press to the caret        middle \(text(pressed[pressed.count / 2])),",
+      "  From the press to the caret            middle \(text(pressed[pressed.count / 2])),",
       "longest \(text(pressed[pressed.count - 1]))")
     print(
-      "  Sharp after it came to rest        middle \(text(sharp.sorted()[sharp.count / 2])),",
-      "longest \(text(sharp.max() ?? 0))")
-    print(
-      "  The same with Tab, far away        middle \(text(plain.sorted()[plain.count / 2])),",
+      "  The same with Tab, far away            middle \(text(plain.sorted()[plain.count / 2])),",
       "longest \(text(plain.max() ?? 0))")
-    print("  The main thread was held at most   \(text(held))")
-    print("  Memory far, close, after 25 stops  \(far) MB, \(close) MB, \(walked) MB")
+    print(
+      "  Sharp after it came to rest            middle \(text(sharp.sorted()[sharp.count / 2])),",
+      "longest \(text(sharp.max() ?? 0))")
+    print("  The main thread was held at most       \(text(held))")
+    print("  Memory far, close, after 25 stops      \(far) MB, \(close) MB, \(walked) MB")
     let isClose = hand.desk.closeSize != nil
     print("  Back at \(Int(hand.desk.place.zoom * 100))%, \(isClose ? "but still close" : "and nobody is close")")
+
+    // What the same costs on this form with the paper at rest, to tell the way from what is done on it.
+    send("\t", code: 48, hand)
+    hand.settle(0.6)
+    var still: [Double] = []
+    for letter in "Port Ellery" {
+      still.append(
+        time {
+          send(String(letter), hand)
+          passOnce(hand)
+        })
+      hand.settle(0.06)
+    }
+    say("A letter with the paper at rest", still)
+    send("\u{1B}", code: 53, hand)
+    hand.settle(0.3)
+    var scrolled: [Double] = []
+    var next = Date()
+    for _ in 0..<120 {
+      scrolled.append(
+        time {
+          autoreleasepool {
+            hand.scroll(12)
+            passOnce(hand)
+          }
+        })
+      next = max(next.addingTimeInterval(frame), Date())
+      Thread.sleep(until: next)
+    }
+    say("Scrolling the same form by hand", scrolled)
   }
 
   // MARK: Keys
