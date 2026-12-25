@@ -196,3 +196,25 @@ extension WindowTests {
     #expect(words.lastSavedAt(now.addingTimeInterval(-86_400 * 30), now) == "Last saved on November 20 at \(time)")
   }
 }
+
+extension WindowTests {
+  @Test("The menu doesn't open any more if its window was closed before the disk of the original has answered")
+  func menuOfAClosedWindow() async throws {
+    try await Shelf.work { shelf in
+      let sitting = shelf.sit()
+      let hand = sitting.hand
+      hand.open(shelf.files.agreement)
+      sitting.drawBox()
+      #expect(sitting.waitUntilKept())
+      let disk = SilentPlace(shelf.files.agreement)
+      defer { disk.answer() }
+      var count = 0
+      MenuAnchor.onShow = { _ in count += 1 }
+      defer { MenuAnchor.onShow = nil }
+      #expect(hand.press("Your work"))
+      hand.window.close()
+      hand.settle(0.6)
+      #expect(count == 0)
+    }
+  }
+}

@@ -231,6 +231,8 @@ final class MenuAnchor {
         guard let self else { return }
         let items = self.next
         self.next = []
+        // Somebody may have closed the window meanwhile. The Mac can't open a menu then, and says so with an exception.
+        guard self.view?.window?.isVisible == true else { return }
         self.show(items)
       }
     }
