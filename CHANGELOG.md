@@ -4,6 +4,14 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**Forms are understood better**
+
+- The W-9 is filled in from top to bottom: every blank has its printed name, the numbers stand in the right squares, and the line to sign is found.
+- A scan that was laid straight and a photo of a form can be filled in as well, and what you had filled in stays in its place.
+- Answers are as large as the labels wherever there is room.
+- A question with several boxes counts as left until one is ticked, and the last look says so.
+- Today's date is written in the language of the form where that is certain.
+
 **Smaller things**
 
 - Every thing has one name now, in the window, in the menus and in the help. *Go through 5 blanks* says what it counts, *This page is crooked* says it as anybody would, and documents and folders stand in quotation marks. What can't be undone, such as *Forget*, has a button that looks different from the one for going on, and the words on a button that can't be pressed yet can be read.
