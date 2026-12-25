@@ -347,10 +347,10 @@ extension DocumentModel {
     let names = Dictionary(grouping: says, by: \.text).map { text, places in
       places.contains { $0.part == nil } ? text : Self.onlyOne(of: Set(places.compactMap(\.part))) ?? text
     }
+    let things = Self.different(Set(names))
     return (
-      open.count == 1 ? words.onPage(number + 1) : words.inPlaces(open.count),
-      words.wouldStay(Self.different(Set(names))),
-      open.count == 1 ? words.coverIt : words.coverThem
+      open.count == 1 ? words.onPage(things, number + 1) : words.inPlaces(things, open.count),
+      words.wouldStay(things.count), open.count == 1 ? words.blackOutThere : words.blackOutAll
     )
   }
 

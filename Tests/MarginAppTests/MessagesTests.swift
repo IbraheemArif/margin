@@ -16,7 +16,7 @@ extension WindowTests {
     desk.hand.settle(0.5)
     desk.take("b")
     desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
-    #expect(desk.hand.wait { desk.model.message?.title == "The same is written on page 2." })
+    #expect(desk.hand.wait { desk.model.message?.title == "“Nora Ellis” is on page 2 too." })
   }
 
   @Test("The offer to cover the same goes with its reason, and knows the pages by their numbers")
@@ -24,15 +24,15 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       let pages = desk.pages.map(\.id)
       self.coverTheName(desk)
-      #expect(desk.model.message?.detail == "“Nora Ellis” would still be in the copy.")
+      #expect(desk.model.message?.detail == "It would still be in the copy.")
       // The page is another one now, and turned it looks different.
       desk.model.movePages([pages[2]], to: 0)
-      #expect(desk.model.message?.title == "The same is written on page 3.")
+      #expect(desk.model.message?.title == "“Nora Ellis” is on page 3 too.")
       // The name is still written there, only somewhere else on the paper.
       desk.model.turnPages([pages[1]])
-      #expect(desk.model.message?.title == "The same is written on page 3.")
+      #expect(desk.model.message?.title == "“Nora Ellis” is on page 3 too.")
       #expect(desk.hand.wait { desk.model.offerLook == nil })
-      #expect(desk.model.message?.title == "The same is written on page 3.")
+      #expect(desk.model.message?.title == "“Nora Ellis” is on page 3 too.")
 
       desk.hand.command("z")
       desk.hand.command("z")
@@ -51,7 +51,7 @@ extension WindowTests {
       desk.hand.command("z")
       desk.hand.command("z")
       self.coverTheName(desk)
-      desk.hand.press("Cover it too")
+      desk.hand.press("Black out there too")
       #expect(desk.marks(1).compactMap { $0.blackout?.text } == ["Nora Ellis"])
       #expect(desk.model.message == nil)
     }
@@ -64,12 +64,12 @@ extension WindowTests {
       for page in desk.pages { desk.model.add(.text("4417 9901", at: CGPoint(x: 400, y: 700), on: page), to: page.id) }
       desk.model.blackOut(
         [Cover(area: CGRect(x: 390, y: 680, width: 120, height: 30), text: "4417 9901")], on: desk.pages[0].id)
-      #expect(desk.hand.wait { desk.model.message?.title == "The same is written in 2 more places." })
-      #expect(desk.model.message?.action == "Cover them too")
+      #expect(desk.hand.wait { desk.model.message?.title == "“4417 9901” is in 2 more places." })
+      #expect(desk.model.message?.action == "Black out all")
       desk.model.holdBack([desk.pages[1].id])
-      #expect(desk.model.message?.title == "The same is written on page 2.")
-      #expect(desk.model.message?.action == "Cover it too")
-      desk.hand.press("Cover it too")
+      #expect(desk.model.message?.title == "“4417 9901” is on page 2 too.")
+      #expect(desk.model.message?.action == "Black out there too")
+      desk.hand.press("Black out there too")
       #expect(desk.marks(1).count == 2 && desk.model.message == nil)
     }
   }
@@ -112,7 +112,7 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       self.coverTheName(desk)
       desk.model.say("Saved as “Copy”.")
-      #expect(desk.model.message?.title == "The same is written on page 2.")
+      #expect(desk.model.message?.title == "“Nora Ellis” is on page 2 too.")
       #expect(desk.hand.press("Close") && desk.hand.controller.state.shown == nil)
       desk.model.say("Saved as “Another”.")
       desk.hand.settle(0.4)
@@ -349,7 +349,7 @@ struct SayingTests {
 
   @Test("Why something can't be done stays in front of what is offered afterwards, until it was closed")
   func whyNotStays() {
-    let offer = Notice(Words.Saying("offer"), .problem, id: "offer", button: "Cover them too", isDanger: true)
+    let offer = Notice(Words.Saying("offer"), .problem, id: "offer", button: "Black out all", isDanger: true)
     #expect(said([notice("why", isDanger: true), offer]) == ["why", "offer"])
     #expect(said([offer, notice("why", isDanger: true)]) == ["why", "offer"])
     #expect(

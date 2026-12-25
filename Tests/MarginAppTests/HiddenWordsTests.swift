@@ -307,11 +307,11 @@ extension HiddenTests {
     try await desk.drag(from: CGPoint(x: 66, y: 705), to: CGPoint(x: 560, y: 672))
     try await desk.until("the offer") { desk.model.isSaid(SameElsewhere.id) }
     #expect(
-      desk.model.message?.detail == "“88 JUNIPER COURT”, “GRACE M YOUNG” and 1 more would still be in the copy.",
+      desk.model.message?.title == "“88 JUNIPER COURT”, “GRACE M YOUNG” and 1 more are in 3 more places.",
       "\(desk.model.message?.detail ?? "")")
     await desk.close()
-    let long = Words.current.elsewhere.wouldStay(["GB29 NWBK 6016 1331 9268 19, held at the branch", "Nora Ellis"])
-    #expect(long == "“GB29 NWBK 6016…at the branch” and “Nora Ellis” would still be in the copy.")
+    let long = Words.current.elsewhere.onPage(["GB29 NWBK 6016 1331 9268 19, held at the branch", "Nora Ellis"], 2)
+    #expect(long == "“GB29 NWBK 6016…at the branch” and “Nora Ellis” are on page 2 too.")
   }
 
   @Test("The end of a number that somebody covered by itself is told as well, whatever else is covered")
@@ -351,7 +351,7 @@ extension HiddenTests {
       }
     }
     for place in open() {
-      // As *Cover it too* does: what stands on one line is one area.
+      // As *Black out there too* does: what stands on one line is one area.
       for line in Dictionary(grouping: place.areas, by: \.minY).values {
         let area = line.reduce(CGRect.null) { $0.union($1) }
         let text = words.filter { area.hidesPart(of: $0.area) }.map(\.text).joined(separator: " ")

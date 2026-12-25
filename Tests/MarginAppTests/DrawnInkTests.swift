@@ -425,7 +425,7 @@ struct DrawnInkTests {
   }
 
   @Test(
-    "Cover it too, and the last look, on another page whose lines touch", arguments: ["Helvetica", "Georgia"],
+    "Black out there too, and the last look, on another page whose lines touch", arguments: ["Helvetica", "Georgia"],
     [0.6, 0.75, 0.9] as [CGFloat])
   func elsewhere(_ font: String, _ spacing: CGFloat) async throws {
     let lines = [

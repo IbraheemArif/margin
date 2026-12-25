@@ -62,7 +62,7 @@ extension Words {
       let (where_, says) = (list(pages), pages.count == 1 ? "says" : "say")
       return
         "\(where_.prefix(1).uppercased() + where_.dropFirst()) still \(says) “\(part)”, a part of what you blacked out. "
-        + "Go back to cover it there too, or leave it."
+        + "Go back to black it out there too, or leave it."
     },
     behind: Behind(
       row: "Stays behind",

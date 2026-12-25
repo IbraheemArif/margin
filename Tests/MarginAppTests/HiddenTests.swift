@@ -337,8 +337,8 @@ struct HiddenTests {
     ])
   func otherOrder(_ covered: String, _ other: String) async throws {
     let model = try await model(covering: covered, [[other]])
-    #expect(model.message?.title == "The same is written on page 2.")
-    #expect(model.message?.detail == "“\(covered)” would still be in the copy.")
+    #expect(model.message?.title == "“\(covered)” is on page 2 too.")
+    #expect(model.message?.detail == "It would still be in the copy.")
     let copy = try await look(model)
     #expect(copy?.stillSays.contains { $0.text == covered } == true)
     guard case .lastLook(.attention(_, let message, _)) = model.sheet else {
@@ -371,12 +371,12 @@ struct HiddenTests {
     let model = try await model(
       covering: "Tenant: Grace Young’s",
       [["Grace Young’s lease", "grace.young84@example.com", "Young, Grace"], ["Signed: Grace Young"]])
-    #expect(model.message?.title == "The same is written in 4 more places.", "\(model.message?.title ?? "nothing")")
+    #expect(model.message?.title.hasSuffix(" in 4 more places.") == true, "\(model.message?.title ?? "nothing")")
     let copy = try await look(model)
     #expect(model.message == nil, "nothing that can't be pressed lies over the last look")
     #expect(Set(copy?.stillSays.map(\.page) ?? []) == [2, 3])
     model.leaveSheet()
-    #expect(model.message?.title == "The same is written in 4 more places.", "\(model.message?.title ?? "nothing")")
+    #expect(model.message?.title.hasSuffix(" in 4 more places.") == true, "\(model.message?.title ?? "nothing")")
     model.messages.endShown(.action)
     #expect(model.packet.pages.map { $0.marks.count(where: \.isBlackout) } == [1, 3, 1])
     #expect(try await look(model)?.stillSays.isEmpty == true)

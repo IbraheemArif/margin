@@ -148,7 +148,7 @@ extension WindowTests {
       @MainActor func offer() {
         cover(desk, 183...212, 526)
         desk.hand.wait { desk.model.message != nil }
-        #expect(desk.model.message?.action == "Cover it too")
+        #expect(desk.model.message?.action == "Black out there too")
       }
       offer()
       desk.model.putBack(desk.marks()[0].id)
@@ -157,7 +157,7 @@ extension WindowTests {
       // A number that stands nowhere else.
       cover(desk, 75...200, 675)
       desk.hand.settle(0.5)
-      #expect(desk.model.message?.title == "The same is written on page 2.")
+      #expect(desk.model.message?.title == "“Nora Ellis” is on page 2 too.")
       // Up to where nothing lies over the paper.
       desk.desk.reveal(desk.pages[1].id, CGRect(x: 320, y: 60, width: 40, height: 90), isGentle: false)
       desk.hand.waitUntilSharp()
@@ -174,12 +174,12 @@ extension WindowTests {
       desk.take("b")
       let names: (tenant: ClosedRange<CGFloat>, owner: ClosedRange<CGFloat>) = (183...212, 60...105)
       cover(desk, names.tenant, 526)
-      #expect(desk.hand.wait { desk.model.message?.title == "The same is written on page 2." })
+      #expect(desk.hand.wait { desk.model.message?.title == "“Nora Ellis” is on page 2 too." })
       cover(desk, names.owner, 526)
       #expect(texts(desk).contains("Edith Whitlock"))
       #expect(
-        desk.hand.wait { desk.model.message?.title == "The same is written in 7 more places." })
-      #expect(desk.hand.press("Cover them too"))
+        desk.hand.wait { desk.model.message?.title.hasSuffix(" in 7 more places.") == true })
+      #expect(desk.hand.press("Black out all"))
       // Her name stands over both pages as well: *Whitlock & Daughter*.
       #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock", "E. Whitlock", "Whitlock"])
       #expect(desk.model.message == nil)
@@ -205,9 +205,9 @@ extension WindowTests {
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(40) { desk.model.copyToSend != nil })
       #expect(desk.hand.press("Go back"))
-      #expect(desk.model.message?.title == "The same is written in 7 more places.")
+      #expect(desk.model.message?.title.hasSuffix(" in 7 more places.") == true)
       desk.hand.settle(0.4)
-      #expect(desk.hand.press("Cover them too"))
+      #expect(desk.hand.press("Black out all"))
       #expect(Set(texts(desk, 1)) == ["Nora Ellis", "Edith Whitlock", "E. Whitlock", "Whitlock"])
     }
   }
@@ -252,7 +252,7 @@ extension WindowTests {
         hand.wait {
           hand.model.packet.pages[0].marks.first?.blackout?.text?.hasPrefix("Nora Ellis") == true
         })
-      #expect(hand.wait { hand.model.message?.title == "The same is written on page 2." })
+      #expect(hand.wait { hand.model.message?.title == "“Nora Ellis” is on page 2 too." })
       #expect(hand.model.packet.undoName == "Black Out")
       hand.command("z")
       #expect(hand.model.packet.pages[0].marks.isEmpty, "it is one step")

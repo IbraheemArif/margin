@@ -190,17 +190,18 @@ extension Words {
     outdatedMeans: "Look for private details again. Nothing was blacked out.")
 
   static let englishElsewhere = Elsewhere(
-    onPage: { "The same is written on page \($0)." },
-    inPlaces: { "The same is written in \($0) more places." },
-    wouldStay: { texts in
-      let named = texts.prefix(2).map { "“\(shortened($0, to: texts.count == 1 ? 60 : 30))”" }
-      let what =
-        texts.count > 2
-        ? named.joined(separator: ", ") + " and \(texts.count - 2) more" : named.joined(separator: " and ")
-      return "\(what) would still be in the copy."
-    },
-    coverIt: "Cover it too",
-    coverThem: "Cover them too")
+    onPage: { "\(named($0)) \($0.count == 1 ? "is" : "are") on page \($1) too." },
+    inPlaces: { "\(named($0)) \($0.count == 1 ? "is" : "are") in \($1) more places." },
+    wouldStay: { $0 == 1 ? "It would still be in the copy." : "They would still be in the copy." },
+    blackOutThere: "Black out there too",
+    blackOutAll: "Black out all")
+
+  /// *“Nora Ellis” and “Whitlock”*. Of more than two the first ones are named, and the rest is counted.
+  private static func named(_ texts: [String]) -> String {
+    let named = texts.prefix(2).map { "“\(shortened($0, to: texts.count == 1 ? 60 : 30))”" }
+    return texts.count > 2
+      ? named.joined(separator: ", ") + " and \(texts.count - 2) more" : named.joined(separator: " and ")
+  }
 
   /// What is too long loses its middle, as names of files do.
   private static func shortened(_ text: String, to most: Int) -> String {

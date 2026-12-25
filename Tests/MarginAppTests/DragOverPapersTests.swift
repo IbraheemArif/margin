@@ -150,7 +150,7 @@ struct DragOverPapersTests {
     await desk.close()
   }
 
-  @Test("*Cover it too* on a line with a heading covers the word and not the line under it")
+  @Test("*Black out there too* on a line with a heading covers the word and not the line under it")
   func elsewhere() async throws {
     let desk = try CoverDesk(
       Self.paper(try #require(Self.papers["statement"]), [("Paid from 4417 1234 5678 9113 in May", 72, 700, 12)]))

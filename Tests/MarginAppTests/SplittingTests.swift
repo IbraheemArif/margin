@@ -21,7 +21,7 @@ extension WindowTests {
       let question = "A word you blacked out can still be read in part 2."
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
-      #expect(desk.hand.wait { model.message?.title == "The same is written on page 2." })
+      #expect(desk.hand.wait { model.message?.title == "“Nora Ellis” is on page 2 too." })
       model.split(.every(1), to: folder)
       #expect(desk.hand.wait(60) { model.message?.title == question }, "\(model.message as Any)")
       #expect(model.message?.action == "Split anyway" && !FileManager.default.fileExists(atPath: folder.path))
@@ -35,7 +35,7 @@ extension WindowTests {
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Split anyway"))
       #expect(desk.hand.wait(30) { self.inFolder(folder).count == 3 })
-      #expect(desk.hand.wait { model.message?.title == "The same is written on page 2." }, "that is still open")
+      #expect(desk.hand.wait { model.message?.title == "“Nora Ellis” is on page 2 too." }, "that is still open")
       let texts = inFolder(folder).map { PDFDocument(url: folder.appending(path: $0))?.string ?? "" }
       #expect(texts.map { $0.contains("Nora Ellis") } == [false, true, false])
 
@@ -126,7 +126,7 @@ extension WindowTests {
       let model = desk.model
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
-      #expect(desk.hand.wait { model.message?.title == "The same is written on page 2." })
+      #expect(desk.hand.wait { model.message?.title == "“Nora Ellis” is on page 2 too." })
       @MainActor func rows(of page: Int) -> [String] {
         model.send(aim: .save, only: [desk.pages[page].id])
         desk.hand.wait(60) { model.copyToSend != nil }
@@ -142,12 +142,12 @@ extension WindowTests {
   func blackOnAHeldPage() async throws {
     try await Desk.work(.agreement) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      let offer = "The same is written on page 2."
+      let offer = "“Nora Ellis” is on page 2 too."
       desk.take("b")
       hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
       #expect(hand.wait { model.message?.title == offer })
       model.holdBack([desk.pages[0].id])
-      #expect(model.message?.title == "The same is written on page 1.", "it has another number now")
+      #expect(model.message?.title == "“Nora Ellis” is on page 1 too.", "it has another number now")
       model.messages.endShown(nil)
       model.send(aim: .save)
       #expect(hand.wait(60) { model.sheet != .lastLook(.working) })
@@ -155,9 +155,9 @@ extension WindowTests {
         return #expect(Bool(false), "\(model.sheet as Any)")
       }
       #expect(message.contains("is blacked out, but page 1 still says it"), "\(message)")
-      // Going back offers to cover it there.
+      // Going back offers to black it out there.
       model.leaveSheet()
-      #expect(model.message?.title == "The same is written on page 1.")
+      #expect(model.message?.title == "“Nora Ellis” is on page 1 too.")
       model.messages.endShown(.action)
       #expect(desk.pages[0].hasBlackout)
       model.send(aim: .save)

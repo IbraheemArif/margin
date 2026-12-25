@@ -258,13 +258,13 @@ public struct Words: Sendable {
 
   /// The same as what was just blacked out stands somewhere else too.
   public struct Elsewhere: Sendable {
-    public var onPage: @Sendable (_ number: Int) -> String
-    public var inPlaces: @Sendable (_ count: Int) -> String
-    /// - Parameter text: Nil if it is about several.
     /// - Parameter texts: The longest first. There is always one.
-    public var wouldStay: @Sendable (_ texts: [String]) -> String
-    public var coverIt: String
-    public var coverThem: String
+    public var onPage: @Sendable (_ texts: [String], _ number: Int) -> String
+    public var inPlaces: @Sendable (_ texts: [String], _ count: Int) -> String
+    /// - Parameter count: Of the texts, not of the places.
+    public var wouldStay: @Sendable (_ count: Int) -> String
+    public var blackOutThere: String
+    public var blackOutAll: String
   }
 
   public struct General: Sendable {

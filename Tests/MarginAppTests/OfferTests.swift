@@ -6,7 +6,7 @@ import Testing
 @testable import MarginApp
 @testable import MarginCore
 
-/// *The same is written in 9 more places. Cover them too.* It means every place that is there when it is pressed, whatever
+/// *“Nora Ellis” is in 9 more places. Black out all.* It means every place that is there when it is pressed, whatever
 /// was done to the pages since it was said.
 @MainActor
 @Suite("Covering the same elsewhere, after the pages have changed", .serialized)
@@ -21,7 +21,7 @@ struct OfferTests {
     try await desk.drag(from: CGPoint(x: 120, y: 704), to: CGPoint(x: 172, y: 705))
     #expect(desk.black == ["Karin Holm,"])
     try await desk.until("the offer") { desk.model.isSaid(SameElsewhere.id) && desk.model.offerLook == nil }
-    #expect(title(desk) == Words.current.elsewhere.inPlaces(pages - 1))
+    #expect(title(desk) == Words.current.elsewhere.inPlaces(["Karin Holm"], pages - 1))
     return desk
   }
 
@@ -76,7 +76,7 @@ struct OfferTests {
       #expect(model.packet.pages.count == 4)
     case .leftOutAndBack:
       model.holdBack([pages[1]])
-      #expect(title(desk) == Words.current.elsewhere.onPage(2), "without the page")
+      #expect(title(desk) == Words.current.elsewhere.onPage(["Karin Holm"], 2), "without the page")
       model.undo()
     case .typed:
       model.add(.text("Karin Holm", at: CGPoint(x: 72, y: 300), on: desk.page(1), size: 12), to: pages[1])
@@ -84,7 +84,7 @@ struct OfferTests {
     }
     if !atOnce { try await desk.until("it was looked at again") { model.offerLook == nil } }
     // Never fewer than there are, also while a page is still being looked at.
-    #expect(title(desk) == Words.current.elsewhere.inPlaces(change == .added && !atOnce ? 3 : 2))
+    #expect(title(desk) == Words.current.elsewhere.inPlaces(["Karin Holm"], change == .added && !atOnce ? 3 : 2))
     try press(desk)
     try await desk.until("what was pressed for") { model.offerPressed == nil }
     #expect(try await open(desk).isEmpty)

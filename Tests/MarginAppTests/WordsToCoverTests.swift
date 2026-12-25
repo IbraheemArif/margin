@@ -246,13 +246,13 @@ struct WordsToCoverTests {
     await desk.close()
   }
 
-  @Test("*Cover it too* covers a long typed word on all of its lines")
+  @Test("*Black out there too* covers a long typed word on all of its lines")
   func coverItToo() async throws {
     let word = "Müller-Lüdenscheidt"
     let desk = try CoverDesk("Frau Muller-Ludenscheidt am Hafen", "Mail:")
     let areas = try typed(word, on: 1, of: desk)
     try await desk.click("Muller-Ludenscheidt")
-    try await desk.until("the offer") { desk.model.message?.action == "Cover it too" }
+    try await desk.until("the offer") { desk.model.message?.action == "Black out there too" }
     desk.model.messages.endShown(.action)
     #expect(isBlack(areas, on: desk.page(1)), "\(desk.page(1).blackAreas) \(areas)")
     await desk.close()

@@ -188,7 +188,7 @@ struct LettersUnderBlackTests {
     }
   }
 
-  @Test("*Cover it too* leaves nothing of the word on the other page either")
+  @Test("*Black out there too* leaves nothing of the word on the other page either")
   func elsewhere() async throws {
     let desk = try CoverDesk(paper([("Ågypj", 200, 500)], font: "Helvetica", size: 40, pages: 2))
     try await desk.click("Ågypj")

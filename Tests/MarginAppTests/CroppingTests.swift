@@ -108,7 +108,7 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
-      let offer = "The same is written on page 2."
+      let offer = "“Nora Ellis” is on page 2 too."
       #expect(desk.hand.wait { desk.model.message?.title == offer })
       crop(desk, to: CGRect(x: 40, y: 250, width: 530, height: 200))
       #expect(desk.model.isSaid(SameElsewhere.id), "the name on page 2 is as much of a secret as before")

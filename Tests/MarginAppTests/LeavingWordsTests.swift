@@ -29,7 +29,7 @@ extension WindowTests {
     try await Desk.work(.agreement, hasSignature: true) { desk in
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
-      #expect(desk.hand.wait { desk.model.message?.title == "The same is written on page 2." })
+      #expect(desk.hand.wait { desk.model.message?.title == "“Nora Ellis” is on page 2 too." })
       // She signs there, so the name stays.
       desk.model.messages.endShown(nil)
       desk.model.sign(.blank(BlankPlace(page: desk.pages[1].id, blank: "tenant")))
@@ -39,7 +39,7 @@ extension WindowTests {
         look.canSend && look.rows.contains(LookRow("Also written", "Page 2", needsLook: true)))
       #expect(
         look.message == "“Nora Ellis” is blacked out, but page 2 still says it. "
-          + "Go back to cover it there too, or leave it.")
+          + "Go back to black it out there too, or leave it.")
       let copy = try #require(desk.model.copyToSend)
       #expect(copy.report.alsoWritten.map(\.page) == [2])
       let pages = try #require(PDFDocument(data: copy.data))
@@ -115,7 +115,7 @@ extension WindowTests {
       hand.type("b")
       hand.wait { !hand.desk.wordsAreMissing }
       hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
-      #expect(hand.wait { model.message?.title == "The same is written on page 2." })
+      #expect(hand.wait { model.message?.title == "“Nora Ellis” is on page 2 too." })
       model.messages.endShown(.action)
       hand.command("s", .shift)
       #expect(hand.wait(40) { model.copyToSend != nil })

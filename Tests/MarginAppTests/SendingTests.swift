@@ -50,7 +50,8 @@ extension WindowTests {
       let rows = (1...9).map {
         LookRow("Row \($0)", $0 == 8 ? "Links, contents, comments, fields, attachments" : "Yes")
       }
-      let message = "“Nora Ellis” is blacked out, but pages 1, 2, 3 and 4 still say it. Go back to cover it there too."
+      let message =
+        "“Nora Ellis” is blacked out, but pages 1, 2, 3 and 4 still say it. Go back to black it out there too."
       model.sheet = .lastLook(.attention(rows, message: message, canSend: true))
       hand.settle(0.5)
       let window = CGRect(origin: .zero, size: hand.window.frame.size)
