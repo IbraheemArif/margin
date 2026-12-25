@@ -4,7 +4,7 @@ People trust this app with private documents, so here is what it protects, what 
 
 It is early software. One person is responsible for it, and nobody independent has reviewed it yet. Before you send something sensitive, open the exported copy and check it.
 
-**If you have 0.9.2 or an older version, please update.** On pages whose lines nearly touch, the black could lie beside the word that was meant, which can be seen on the page, and *Sign all* signed the lines of others as well. Versions before 0.9.2 also didn't always point out words that are blacked out on one page and stand on another. [The changelog](CHANGELOG.md) says what to do with copies from before. What the app still can't find for you stands below, under [What isn't](#what-isnt).
+**If you have 0.9.2 or an older version, please update.** In some tables the black could cover a word only in part, and on pages whose lines nearly touch it could lie beside the word. Both can be seen on the page. And *Sign all* signed the lines of others as well. Versions before 0.9.2 also didn't always point out words that are blacked out on one page and stand on another. [The changelog](CHANGELOG.md) says what to do with copies from before. What the app still can't find for you stands below, under [What isn't](#what-isnt).
 
 ## What is protected
 
