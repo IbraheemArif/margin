@@ -138,26 +138,36 @@ struct PrivateChoice: Equatable {
   private(set) var coveredCount = 0
   /// Who had a place when it was left out, so that a second press gives it back to them and to nobody else.
   private var leftOut: [Int: [Int]] = [:]
+  /// Also what usually begins off begins with a tick.
+  let isAll: Bool
+  /// What somebody left readable before.
+  let known: LeftReadable.Known
 
   static func == (a: PrivateChoice, b: PrivateChoice) -> Bool {
     a.findings == b.findings && a.takes == b.takes && a.leftOut == b.leftOut
   }
 
-  /// - Parameter all: Also what usually begins off, because nothing else was ever found. What is black already was: whoever
+  /// - Parameters:
+  ///   - all: Also what usually begins off, because nothing else was ever found. What is black already was: whoever
   ///   looks a second time has left the rest on purpose.
-  init(_ findings: PrivateFindings, all: Bool? = nil) {
+  ///   - left: What was left readable before begins without a tick, whatever it is.
+  init(_ findings: PrivateFindings, all: Bool? = nil, left: LeftReadable = LeftReadable()) {
     self.findings = findings
-    let all = all ?? !findings.hasPrivate
+    (isAll, known) = (all ?? (!findings.hasPrivate && !left.isLater), left.known(in: findings))
     takes = Array(repeating: false, count: findings.entryCount)
     taken = Array(repeating: 0, count: findings.details.count)
     going = taken
     takers = Array(repeating: 0, count: findings.places.count)
-    for (index, detail) in findings.details.enumerated() where all || detail.beginsOn { set(index, true) }
+    for (index, detail) in findings.details.enumerated() where isAll || detail.beginsOn { set(index, true) }
+    for one in known.left { set(entry: one.entry, of: one.detail, false) }
   }
 
   // MARK: Asking
 
   func isCovered(_ place: Int) -> Bool { takers[place] > 0 }
+  /// Whether a detail takes one of its places itself, and how many it takes.
+  func isTaken(_ entry: Int) -> Bool { takes[entry] }
+  func takenCount(of detail: Int) -> Int { taken[detail] }
   var covered: [PrivatePlace] { findings.places.indices.filter(isCovered).map { findings.places[$0] } }
   /// What goes on in the next line makes two black areas.
   var coveredAreaCount: Int {

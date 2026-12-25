@@ -282,7 +282,7 @@ struct PrivateChoiceTests {
     ]
     let desk = try CoverDesk(CoverDesk.pdf([lines.map { ($0.0, 72, CGFloat($0.1)) }]))
     let model = desk.model
-    func blackOut(without text: String? = nil) async throws {
+    func blackOut(toggling text: String? = nil) async throws {
       model.beginHiding()
       try await desk.until("the list") { model.hiding?.choice != nil }
       let details = try #require(model.hiding?.choice?.findings.details)
@@ -292,7 +292,7 @@ struct PrivateChoiceTests {
       model.hideWhatWasFound()
       try await desk.settle()
     }
-    try await blackOut(without: "example.com")
+    try await blackOut(toggling: "example.com")
     #expect(model.head.detail == "3 details blacked out in 3 places. Some can be missed.")
     #expect(model.heldDetailCount == 4, "an address over two lines")
     // One is put back, and something else is blacked out by hand, so that there are as many as before.
@@ -304,8 +304,9 @@ struct PrivateChoiceTests {
     model.undo()
     model.undo()
     #expect(model.head.detail == words.doneMeans(3, 3), "all of it is as it was")
-    // A second look finds one more. What is black belongs to four details now, and nobody counts that.
-    try await blackOut()
+    // A second look has the address that was left, and it is ticked by hand. What is black belongs to four details now, and
+    // nobody counts that.
+    try await blackOut(toggling: "example.com")
     #expect(model.head.detail == "5 areas are black. Some can be missed.")
     model.send(aim: .save)
     try await desk.until("the last look") { model.sheet != nil && model.sheet != .lastLook(.working) }

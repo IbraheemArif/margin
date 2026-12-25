@@ -63,7 +63,7 @@ extension DocumentModel {
   /// - Parameter gap: Where a page goes among the others, if not to where it was.
   public func putBack(_ id: HeldItem.ID, at gap: Int? = nil) {
     let covered = packet.page(with: id).flatMap { page in page[id].map { (page.id, $0.frame) } }
-    change(moves: true) { if let gap { $0.putBack(id, at: gap) } else { $0.putBack(id) } }
+    uncovering([id]) { change(moves: true) { if let gap { $0.putBack(id, at: gap) } else { $0.putBack(id) } } }
     if let (page, area) = covered { look(at: page, area) } else { look(at: id) }
   }
 

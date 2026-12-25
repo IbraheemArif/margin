@@ -258,7 +258,7 @@ extension DocumentModel {
     desk?.handChanged()
   }
 
-  func delete(_ marks: [Mark.ID]) { change(moves: true) { $0.delete(marks: marks) } }
+  func delete(_ marks: [Mark.ID]) { uncovering(marks) { change(moves: true) { $0.delete(marks: marks) } } }
 }
 
 /// What was changed about which marks.

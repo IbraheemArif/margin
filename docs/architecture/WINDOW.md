@@ -85,7 +85,7 @@ A blank is measured on the page as it is seen and has an identity that stays the
 
 So a `PrivateDetail` is one number or one person in the whole document, with every place and with the reasons that it was found for. [0015](../decisions/0015-find-private-goes-by-reasons.md) says why.
 
-`PrivateFindings` puts the details in the order of the list and their places in that of the pages, once and away from the main thread, because a long document can have a hundred thousand. `PrivateChoice` is what of it will be black: each detail takes its places or leaves them. `Hiding` is both while somebody looks at it, with the place that was gone to, and nothing is on the pages before they agree. In the margin `PrivateList` has the head and the foot, and `PrivateLinesView` draws the lines: one view for all of them, because a view for each was too slow.
+`PrivateFindings` puts the details in the order of the list and their places in that of the pages, once and away from the main thread, because a long document can have a hundred thousand. `PrivateChoice` is what of it will be black: each detail takes its places or leaves them. `Hiding` is both while somebody looks at it, with the place that was gone to, and nothing is on the pages before they agree. `LeftReadable` knows what they left readable on purpose, by its words, so that a later list begins without a tick there. Only the window has it, and nothing writes it down. In the margin `PrivateList` has the head and the foot, and `PrivateLinesView` draws the lines: one view for all of them, because a view for each was too slow.
 
 ## Showing a document
 

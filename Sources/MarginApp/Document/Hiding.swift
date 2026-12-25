@@ -141,11 +141,11 @@ extension DocumentModel {
     let pages = packet.pages
     hidingPages = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0) })
     let (typed, known) = (typedPrivately, savedPrivately)
-    let watermarks = Set(typed.filter(\.isWatermark).map(\.mark))
+    let (watermarks, left) = (Set(typed.filter(\.isWatermark).map(\.mark)), leftReadable)
     hidingKind = Task { [engines, weak self] in
       let unread = OSAllocatedUnfairLock(initialState: [Page.ID]())
       let choice = await Self.lookFor(
-        pages, typed: typed, watermarks: watermarks, known: known, with: engines.pages,
+        pages, typed: typed, watermarks: watermarks, known: known, left: left, with: engines.pages,
         onPart: { part, read, soFar in
           Task { @MainActor in
             guard let done = self?.hiding?.progress, done < part else { return }
@@ -163,14 +163,15 @@ extension DocumentModel {
   /// Away from the main thread, also the putting in order: a long document can have a hundred thousand places.
   nonisolated private static func lookFor(
     _ pages: [Page], typed: [PrivateFinder.Typed], watermarks: Set<Mark.ID>, known: [PrivateFinder.Known],
-    with reader: any PageReading,
+    left: LeftReadable, with reader: any PageReading,
     onPart: @escaping @Sendable (Double, Int, [PrivateKind: Int]?) -> Void,
     onUnread: @escaping @Sendable (Page.ID) -> Void
   ) async -> PrivateChoice {
     let found = try? await PrivateFinder.details(
       in: pages, typed: typed, known: known, with: reader, onPart: onPart, onUnread: onUnread)
     let black = Dictionary(uniqueKeysWithValues: pages.filter { !$0.blackAreas.isEmpty }.map { ($0.id, $0.blackAreas) })
-    return PrivateChoice(PrivateFindings(found ?? [], on: pages.map(\.id), black: black, watermarks: watermarks))
+    return PrivateChoice(
+      PrivateFindings(found ?? [], on: pages.map(\.id), black: black, watermarks: watermarks), left: left)
   }
 
   private func show(_ choice: PrivateChoice) {
@@ -201,6 +202,7 @@ extension DocumentModel {
 
   func endHiding() {
     guard hiding != nil else { return }
+    if let choice = hiding?.choice { leftReadable.leave(choice) }
     forgetHiding()
     desk?.handChanged()
   }
@@ -288,7 +290,9 @@ extension DocumentModel {
     guard let choice = hiding?.choice, choice.coveredCount > 0 else { return }
     let chosen = choice.chosen
     let unread = unreadPages
-    let before = (hiding: hiding, pages: hidingPages, blackedOut: blackedOut, searchedPages: searchedPages)
+    let before = (
+      hiding: hiding, pages: hidingPages, blackedOut: blackedOut, searchedPages: searchedPages, left: leftReadable
+    )
     // Thousands take a moment, and nobody should wonder whether the press was taken.
     hiding?.isGoing = true
     // The places stay marked until all of them are black. Whoever closes the list before that has pressed the button all
@@ -304,14 +308,19 @@ extension DocumentModel {
         ? nil
         : BlackedOut(details: chosen.details, places: chosen.places, areas: heldDetailCount + areas, found: areas)
       searchedPages = Set(before.pages.keys)
+      leftReadable = before.left
+      leftReadable.follow(choice, on: before.pages.keys)
     } _: { packet in
       Self.cover(choice.covered, in: &packet)
-    } then: { [weak self] failed in
-      guard let self, let failed else { return }
-      if failed.isEmpty { return didHide(chosen, besides: unread) }
+    } then: { [weak self] done in
+      guard let self, let (made, failed) = done else { return }
+      if failed.isEmpty {
+        leftReadable.made(made)
+        return didHide(chosen, besides: unread)
+      }
       // Nothing is black, so the list is there again as it was, with its ticks.
       (hiding, hidingPages) = (before.hiding, before.pages)
-      (blackedOut, searchedPages) = (before.blackedOut, before.searchedPages)
+      (blackedOut, searchedPages, leftReadable) = (before.blackedOut, before.searchedPages, before.left)
       desk?.handChanged()
       let words = Words.current.hiding
       let pages = failed.keys.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted()
@@ -324,10 +333,12 @@ extension DocumentModel {
 
   /// Covers all of them, or nothing: whoever has pressed the button believes that all of it is black.
   ///
-  /// - Returns: The pages on which something couldn't be covered, and why.
-  nonisolated private static func cover(_ places: [PrivatePlace], in packet: inout Packet) -> [Page.ID: Problem] {
+  /// - Returns: What each black area is for, and the pages on which something couldn't be covered, with the reason.
+  nonisolated private static func cover(
+    _ places: [PrivatePlace], in packet: inout Packet
+  ) -> (made: [Mark.ID: LeftReadable.Said], failed: [Page.ID: Problem]) {
     let (before, gesture) = (packet, Packet.Gesture())
-    var failed: [Page.ID: Problem] = [:]
+    var (made, failed): ([Mark.ID: LeftReadable.Said], [Page.ID: Problem]) = ([:], [:])
     for (kind, place) in places.map({ ($0.kind, $0.place) }) {
       for (index, area) in place.areas.enumerated() {
         // Each has its own note, and is looked for by itself wherever else it may be written.
@@ -342,16 +353,32 @@ extension DocumentModel {
           place.mark == nil
           ? Cover(area: WordRange.black(over: area, letters: letters, runsUp: place.runsUp), text: text)
           : Cover(area: area, text: isTyped ? nil : text)
+        let black = Mark.blackout(cover.area, text: cover.text, reason: kind.rawValue)
         do {
-          try packet.add(
-            .blackout(cover.area, text: cover.text, reason: kind.rawValue), to: place.page, during: gesture)
+          try packet.add(black, to: place.page, during: gesture)
+          made[black.id] = LeftReadable.Said(place.text, kind)
         } catch {
           failed[place.page] = error as? Problem ?? .unusableMark
         }
       }
     }
     if !failed.isEmpty { packet = before }
-    return failed
+    return (made, failed)
+  }
+
+  /// Takes marks away by hand, and remembers what was black from the list: it is readable on purpose now.
+  func uncovering(_ marks: [Mark.ID], _ work: () -> Void) {
+    let black = marks.compactMap { id in
+      packet.page(with: id).flatMap { page in
+        page[id]?.blackout.flatMap { black in
+          black.kind.map { kind in
+            (id: id, page: page.id, words: page.words(under: black).map { LeftReadable.Said($0, kind) })
+          }
+        }
+      }
+    }
+    work()
+    for one in black where !packet.keeps(one.id) { leftReadable.uncover(one.id, on: one.page, saying: one.words) }
   }
 
   /// - Parameter unread: The pages that nobody could look through.

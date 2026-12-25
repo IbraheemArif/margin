@@ -65,7 +65,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - The black lies on the words, and no longer on the line above or below them, unless the lines touch each other.
 - On a page that was scanned a little crooked, a name, an account or an address that goes on in the next line is found as well.
 - What is stamped on a page or stands beside its number is found as well. A watermark isn't covered, and the list says what can be read in it.
-- A second look ticks nothing that you left readable the first time. If you put a page back into the copy that wasn't looked through, the margin says so.
+- While the document is open, a second look ticks nothing that you left readable the first time or put back since, also on a page you have added. If you put a page back into the copy that wasn't looked through, the margin says so.
 - The list stays open, with its ticks, if you delete a page that isn't in the copy.
 - In a document with thousands of details the window answers at once when the list comes.
 

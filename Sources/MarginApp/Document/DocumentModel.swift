@@ -219,6 +219,8 @@ public final class DocumentModel {
   var blackedOut: BlackedOut?
   /// The pages among which that was looked for. Nil if nobody knows it any more.
   var searchedPages: Set<Page.ID>?
+  /// What stays readable on purpose, for every later look. Only the window knows it.
+  @ObservationIgnored var leftReadable = LeftReadable()
   /// The pages it was found on, as they were then.
   @ObservationIgnored var hidingPages: [Page.ID: Page] = [:]
   /// From another version, while the two are compared.
@@ -533,6 +535,7 @@ public final class DocumentModel {
       blankStep(aside, isBack: isBack)
       revertStep(aside, isBack: isBack)
     }
+    leftReadable.step(isBack: isBack, in: packet)
     desk?.typedTextChanged()
     guard let change, let page = change.page else { return }
     // Something about all of a page, which was there and can be seen: that is where they are looking.
