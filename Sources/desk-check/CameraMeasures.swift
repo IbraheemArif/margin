@@ -38,6 +38,17 @@ struct CameraMeasures {
     print("\(name), \(pages.reduce(0) { $0 + model.blanks(on: $1.id).count }) blanks")
     let far = megabytes()
 
+    // What going to the next blank costs by itself, with Tab, which never brings the paper close.
+    var plain: [Double] = []
+    for _ in 0..<10 {
+      plain.append(time { send("\t", code: 48, hand) })
+      hand.settle(0.5)
+    }
+    send("\u{1B}", code: 53, hand)
+    hand.desk.reveal(pages[first].id, nil, isGentle: false)
+    hand.waitUntilSharp()
+    hand.settle(0.3)
+
     var presses: [Double] = []
     var sharp: [Double] = []
     var held = 0.0
@@ -103,6 +114,9 @@ struct CameraMeasures {
     print(
       "  Sharp after it came to rest        middle \(text(sharp.sorted()[sharp.count / 2])),",
       "longest \(text(sharp.max() ?? 0))")
+    print(
+      "  The same with Tab, far away        middle \(text(plain.sorted()[plain.count / 2])),",
+      "longest \(text(plain.max() ?? 0))")
     print("  The main thread was held at most   \(text(held))")
     print("  Memory far, close, after 25 stops  \(far) MB, \(close) MB, \(walked) MB")
     let isClose = hand.desk.closeSize != nil
