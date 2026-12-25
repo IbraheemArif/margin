@@ -241,6 +241,7 @@ extension WindowTests {
   func scrollOnTheWay() async throws {
     try await dense { hand in
       let (model, desk) = (hand.model, hand.desk)
+      let home = Lying(desk)
       hand.press(.enter)
       #expect(hand.wait { abs(desk.behind.scale) < 0.25 } && desk.isMoving)
       let place = middle(ofRow: 4)
@@ -259,10 +260,10 @@ extension WindowTests {
         try rest(hand)
         #expect(desk.place.zoom == theirs && model.activeBlank?.blank == "row \(row)")
       }
-      let origin = desk.scrolledTo
+      // Scrolling isn't choosing a size: Escape still leads back.
       hand.press(.escape)
       try rest(hand)
-      #expect(desk.place.zoom == theirs && desk.scrolledTo == origin, "what the person chose stays")
+      #expect(Lying(desk) == home)
     }
   }
 
@@ -279,6 +280,11 @@ extension WindowTests {
       #expect(desk.closeIsTheirs && abs(desk.place.zoom - Double(size) * 1.1) < Double(size) * 0.06)
       let after = seen(hand, 0, middle(ofRow: 0))
       #expect(hypot(after.x - place.x, after.y - place.y) < 24, "the paper under the fingers stayed: \(place) \(after)")
+      // A size that somebody chose is theirs when the walk ends as well.
+      let theirs = Lying(desk)
+      hand.press(.escape)
+      try rest(hand)
+      #expect(Lying(desk) == theirs && desk.closeSize == nil)
     }
   }
 

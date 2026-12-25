@@ -46,9 +46,11 @@ struct Camera {
   let size: CGFloat
   /// Every blank of the walk, in its order.
   var stops: [CloseStop]
-  /// The person scrolled, pinched or chose a size. From then on the size is theirs, and the paper only moves as far
-  /// as it has to.
+  /// The person scrolled, pinched or chose a size. From then on the stops keep the size there is, and the paper only
+  /// moves as far as it has to.
   var isTheirs = false
+  /// They chose a size themselves. It stays theirs when the walk ends as well.
+  var sizeIsTheirs = false
   /// What will be seen at the stop after this one, on its page from its top left. It is drawn before anybody is there.
   var next: (page: Page.ID, area: CGRect)?
 
@@ -147,7 +149,6 @@ extension DeskController {
     // Whatever else moved the paper ends where it is.
     if isZooming { glider.finish() }
     glider.stop()
-    works(on: stop.page)
     if rule != .fixed(camera.size) { rule = .fixed(camera.size) }
     let next = makeLayout(zoom: camera.size)
     let point = place(for: stop, in: next, note: note, noteHeight: noteHeight)
@@ -160,6 +161,8 @@ extension DeskController {
       }
     }
     glide(to: next, at: point, around: stop.page, level: stop.blank.midY)
+    // It is the page that is meant from now on, and it is in view as the desk is laid out.
+    works(on: stop.page)
   }
 
   /// Where the desk is scrolled to for a stop, in a layout.
@@ -210,11 +213,11 @@ extension DeskController {
   }
 
   /// Ends the walk. The paper goes back to exactly where it was, or takes its size back around a blank. If the person
-  /// chose a size or a place meanwhile, both stay as they are.
+  /// chose a size meanwhile, it stays as they left it.
   public func endComingClose(_ end: CloseEnd) {
     guard let camera else { return }
     self.camera = nil
-    guard !camera.isTheirs, closeUp == nil else { return showVisible() }
+    guard !camera.sizeIsTheirs, closeUp == nil else { return showVisible() }
     if isZooming { glider.finish() }
     glider.stop()
     let home = camera.home
@@ -245,9 +248,12 @@ extension DeskController {
 
   /// The person moves the paper or changes its size by hand. What moved by itself stops where it is, and from now on
   /// the walk leaves the size alone.
-  func takeOver() {
+  ///
+  /// - Parameter size: They chose a size, and didn't only scroll.
+  func takeOver(size: Bool = false) {
     guard camera != nil || flight != nil else { return }
     stopFlight()
     camera?.isTheirs = true
+    if size { camera?.sizeIsTheirs = true }
   }
 }
