@@ -65,6 +65,8 @@ struct Camera {
   static let height: CGFloat = 0.42
   /// From the left to a label that has no room in the middle.
   static let besideLabel: CGFloat = 48
+  /// From the end of a blank to the margin, at least.
+  static let besideBlank: CGFloat = 24
   /// As much of a long label counts as belonging to its blank, in points of the page.
   static let labelStart: CGFloat = 120
 
@@ -83,7 +85,8 @@ struct Camera {
 extension CloseStop {
   /// The blank with as much of its label as belongs to it at a glance.
   fileprivate var both: CGRect {
-    guard let label else { return blank }
+    // Words that run up or down the page, on one that was turned, count as a whole.
+    guard let label, label.width >= label.height else { return label.map(blank.union) ?? blank }
     return blank.union(
       CGRect(x: label.minX, y: label.minY, width: min(label.width, Camera.labelStart), height: label.height))
   }
@@ -130,9 +133,8 @@ extension DeskController {
     // Whoever is that close already isn't moved closer.
     guard wanted > present else { return present }
     var size = min(max(wanted, present * Camera.least), present * Camera.most)
-    if let widest = stops.max(by: { $0.blank.width < $1.blank.width }) {
-      let room = wholeRoom.width - marginRoom - Camera.besideLabel - 24
-      size = min(size, room / max(widest.both.width, 1))
+    if let widest = stops.map(\.both.width).max() {
+      size = min(size, (wholeRoom.width - marginRoom - Camera.besideLabel - Camera.besideBlank) / max(widest, 1))
     }
     return min(max(size, present), CGFloat(ZoomScale.range.upperBound))
   }
@@ -176,8 +178,10 @@ extension DeskController {
     let both = sheet.onDesk(stop.both)
     let room = CGSize(width: next.viewport.width - next.margin, height: next.viewport.height)
     // Both in the middle of the room. If they don't fit, the label begins near the left.
-    let x =
+    var x =
       both.width <= room.width - 2 * Camera.besideLabel ? both.midX - room.width / 2 : both.minX - Camera.besideLabel
+    // The blank comes before its label: its end is in view, and before that its beginning.
+    x = min(max(x, blank.maxX + Camera.besideBlank - room.width), blank.minX - Camera.besideBlank)
     var y = blank.midY - room.height * Camera.height
     if let note {
       let (head, height) = roomForNote(
