@@ -54,10 +54,11 @@ extension DocumentModel {
       if let choice = blank.choice, answered.contains(choice.id) { continue }
       facts.unfilled.insert(blank.id)
     }
+    let typed = facts.isMarked ? namesTyped(on: page, among: blanks) : [:]
     facts.signing = blanks.filter { $0.kind == .signature || $0.date?.isPlain == true }.map { blank in
       PageFacts.SigningPlace(
         blank: blank, signature: signature(on: blank.id, of: page, among: blanks)?.nameWritten,
-        isUnfilled: facts.unfilled.contains(blank.id))
+        isUnfilled: facts.unfilled.contains(blank.id), typed: typed[blank.id] ?? [])
     }
     for blank in blanks {
       // The first box of a question speaks for all of them.

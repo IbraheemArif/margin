@@ -10,12 +10,16 @@ import MarginUI
 /// Only what is certain is signed along: the line of the same party on another page, and a line with the name that is kept
 /// in *Yours*. Where nothing says who signs, that is one line on each page. Two lines on a page are never signed together
 /// unless that name stands at both. Everything else is offered one by one.
+///
+/// A name that somebody typed at a line only ever holds back: with another name at it, a line isn't signed along.
 struct Signers {
   /// A line to sign.
   struct Line {
     var place: BlankPlace
     /// What is said there about who signs. Nil if nothing is.
     var signer: Blank.Signer?
+    /// The names that somebody typed there.
+    var typed: [String] = []
     var area: CGRect
     var state = State.empty
     /// Nobody can tell that somebody has to sign there.
@@ -59,6 +63,10 @@ struct Signers {
   private var lines: [Line] = []
   private var known: [SignerParty?] = []
   private var printed: [[SignerName]] = []
+  /// Every name at a line, printed or typed. Empty everywhere as long as none is typed.
+  private var said: [[NameSaid]] = []
+  /// The parties at whose lines the names of more than one person are typed.
+  private var several: Set<SignerParty> = []
   /// The parties that this person signs for.
   private var mine: Set<SignerParty> = []
 
@@ -72,16 +80,23 @@ struct Signers {
     self.lines = lines
     known = Self.parties(at: lines)
     printed = lines.map { ($0.signer?.names ?? []).compactMap(SignerName.init) }
+    said =
+      lines.contains { !$0.typed.isEmpty }
+      ? lines.map { (($0.signer?.names ?? []) + $0.typed).compactMap(NameSaid.init) } : lines.map { _ in [] }
+    if said.contains(where: { !$0.isEmpty }) {
+      let places = Dictionary(grouping: lines.indices.filter { known[$0] != nil }) { known[$0] }
+      several = Set(places.compactMap { party, places in areSeveral(among: places) ? party : nil })
+    }
     parties = called(lines.indices.filter { !lines[$0].isOptional || lines[$0].state != .empty })
     waiting = lines.filter { $0.state == .empty && !$0.isOptional }.map(\.place)
     // Where somebody has signed with another signature, more than one person signs after all.
     isOnePerson =
-      !lines.contains { $0.state == .signedByAnother }
+      !lines.contains { $0.state == .signedByAnother } && !areSeveral(among: Array(lines.indices))
       && (lines.count == 1 || isBare && onPages.values.allSatisfy { $0 == 1 } || isOneParty)
     let own =
       isOnePerson
       ? lines.indices.filter { lines[$0].state == .empty && !lines[$0].isOptional }
-      : isBare ? ownAmongBare() : ownAmongOthers(names.compactMap(SignerName.init))
+      : isBare ? ownAmongBare() : ownAmongOthers(names.compactMap(SignerName.init), names.compactMap(NameSaid.init))
     if isWhole { self.own = own.map { lines[$0].place } } else { self.names = [] }
     findDates(dates, besides: own)
     left = left { _ in true }
@@ -118,7 +133,12 @@ struct Signers {
   private mutating func ownAmongBare() -> [Int] {
     let signed = Set(lines.filter { $0.state == .signed }.map(\.place.page))
     guard !signed.isEmpty, !lines.contains(where: { $0.state == .signedByAnother }) else { return [] }
-    let rest = lines.indices.filter { !signed.contains(lines[$0].place.page) && !lines[$0].isOptional }
+    var rest = lines.indices.filter { !signed.contains(lines[$0].place.page) && !lines[$0].isOptional }
+    if areSeveral(among: Array(lines.indices)) {
+      // Two people have typed their names, so only a line with one's own is certain.
+      let own = lines.indices.filter { lines[$0].state == .signed }.flatMap { said[$0] }
+      rest = rest.filter { index in said[index].contains { name in own.contains { $0.isSurely(name) } } }
+    }
     let count = onPages
     guard rest.allSatisfy({ count[lines[$0].place.page] == 1 }) else { return [] }
     hasBegun = true
@@ -154,7 +174,21 @@ struct Signers {
     printed[index].isEmpty || printed[index].contains { name in names.contains { $0.isSame(as: name) } }
   }
 
-  private mutating func ownAmongOthers(_ names: [SignerName]) -> [Int] {
+  /// Whether names that somebody typed belong to more than one person.
+  private func areSeveral(among indices: [Int]) -> Bool {
+    let named = indices.lazy.map { said[$0] }.filter { !$0.isEmpty }
+    guard let first = named.first else { return false }
+    return named.contains { names in !names.contains { name in first.contains { $0.isSurely(name) } } }
+  }
+
+  /// Whether what was typed at a line, or at the others of its party, speaks against signing it along.
+  private func holdsBack(_ index: Int, besides signed: [Int], _ kept: [NameSaid]) -> Bool {
+    let own = signed.flatMap { said[$0] }
+    guard !said[index].isEmpty else { return known[index].map(several.contains) ?? false }
+    return !said[index].contains { name in (own.isEmpty ? kept : own).contains { $0.isSurely(name) } }
+  }
+
+  private mutating func ownAmongOthers(_ names: [SignerName], _ kept: [NameSaid]) -> [Int] {
     let signed = lines.indices.filter { lines[$0].state == .signed }
     let taken = Set(lines.indices.filter { lines[$0].state == .signedByAnother }.compactMap { known[$0] })
     let named = linesNaming(names, besides: signed)
@@ -162,7 +196,7 @@ struct Signers {
     let (alone, byName) = (alone, Set(named))
     let called = (signed + named).flatMap { printed[$0] }
     let certain = lines.indices.filter { index in
-      guard lines[index].state == .empty else { return false }
+      guard lines[index].state == .empty, !holdsBack(index, besides: signed, kept) else { return false }
       if byName.contains(index) { return !lines[index].isOptional }
       guard let party = known[index] else { return false }
       if !mine.isEmpty, mine.allSatisfy({ $0.isSame(as: party) == .different }) { others.insert(lines[index].place) }

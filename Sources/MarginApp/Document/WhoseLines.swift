@@ -37,8 +37,8 @@ extension DocumentModel {
         guard !blank.isOptional || state != .empty || blank.signer?.party != nil else { continue }
         lines.append(
           Signers.Line(
-            place: place, signer: blank.signer, area: blank.area, state: state, isOptional: blank.isOptional)
-        )
+            place: place, signer: blank.signer, typed: spot.typed, area: blank.area, state: state,
+            isOptional: blank.isOptional))
       }
     }
     var new = KeptSigners(key: key, signers: Signers(lines, dates: dates, names: key.names, isWhole: key.isWhole))

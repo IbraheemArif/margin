@@ -61,6 +61,8 @@ struct PageFacts {
     /// On a line that is signed.
     let signature: Signature?
     let isUnfilled: Bool
+    /// The names that somebody typed at it. Those that are printed there are the blank's.
+    var typed: [String] = []
   }
   /// What is written in the others.
   var answers: [FormBlank.ID: String] = [:]
