@@ -703,6 +703,8 @@ public final class DocumentModel {
     comparing?.cancel()
     sending?.cancel()
     offerLook?.cancel()
+    // Nothing comes of that any more, and a copy may be waiting for it.
+    (offerLook, offerPressed) = (nil, nil)
     recognising?.cancel()
     endTyping()
     takeLabels()

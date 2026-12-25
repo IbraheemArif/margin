@@ -14,9 +14,10 @@ struct OfferTests {
   private static let line = "Client: Karin Holm, Port Ellery"
 
   /// Three pages with the same line, the first one with the name covered, and the offer for the other two.
-  private func offered(_ pages: Int = 3) async throws -> CoverDesk {
+  private func offered(_ pages: Int = 3, reader: (any PageReading)? = nil) async throws -> CoverDesk {
     let desk = try CoverDesk(
-      CoverDesk.pdf(Array(repeating: [(Self.line, 72, 700), ("The roof is sound.", 72, 600)], count: pages)))
+      CoverDesk.pdf(Array(repeating: [(Self.line, 72, 700), ("The roof is sound.", 72, 600)], count: pages)),
+      reader: reader)
     try await desk.drag(from: CGPoint(x: 120, y: 704), to: CGPoint(x: 172, y: 705))
     #expect(desk.black == ["Karin Holm,"])
     try await desk.until("the offer") { desk.model.isSaid(SameElsewhere.id) && desk.model.offerLook == nil }
@@ -140,6 +141,26 @@ struct OfferTests {
     try await desk.until("the last look") { model.copyToSend != nil }
     #expect(model.copyToSend?.report.blackAreas == 3 && model.copyToSend?.stillSays.isEmpty == true)
     await desk.close()
+  }
+
+  @Test("Whoever closes the window while a copy waits for that isn't held up")
+  func closedWhileItIsLookedAt() async throws {
+    let gate = SlowReader.Gate()
+    let desk = try await offered(reader: SlowReader(gate))
+    let model = desk.model
+    gate.close(2)
+    model.turnPages([desk.page(2).id])
+    try press(desk)
+    model.send(aim: .save)
+    await Task.yield()
+    #expect(model.offerPressed != nil && model.offerLook != nil)
+    // It went round and round on the main thread, and there nobody could say so.
+    let patience = DispatchWorkItem { fatalError("Closing the window was held up for a minute.") }
+    DispatchQueue.global().asyncAfter(deadline: .now() + 60, execute: patience)
+    defer { patience.cancel() }
+    await desk.close()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(model.sheet == nil && model.offerLook == nil)
   }
 
   @Test("A message that was closed is closed, also for pages that are turned after that")
