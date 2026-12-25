@@ -176,7 +176,9 @@ private let keyText = String(repeating: "42", count: 32)
       slowest = max(slowest, ContinuousClock.now - start)
     }
     await watcher.value
-    #expect(count > 3, "slowest \(slowest)")
+    // If the small one had to wait, the first save would end with the large file and there would be no second. How many
+    // there are says more about the disk.
+    #expect(count > 1, "slowest \(slowest)")
     _ = try await adding.value
   }
 }

@@ -64,8 +64,11 @@ struct HelpedWorkTests {
     let task = Task.detached {
       try await HelpedWork.each(of: 100_000, helpers: helpers) { index in
         begun.add(1)
-        // A page that takes a while, and doesn't ask whether anybody still wants it.
-        usleep(2_000)
+        // A page that takes a while, and doesn't ask whether anybody still wants it. It holds none of the threads that
+        // tasks share: on a Mac with three of them nobody could call it off until all pages were done.
+        await withCheckedContinuation { goOn in
+          DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(2)) { goOn.resume() }
+        }
         return index
       } take: { _, _ in
       }

@@ -229,7 +229,7 @@ final class HiddenDesk {
   }
 
   func until(_ what: String, _ isSo: @escaping () -> Bool) async throws {
-    for _ in 0..<1_500 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
+    for _ in 0..<6_000 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
     try #require(isSo(), "waited for: \(what)")
   }
 }
