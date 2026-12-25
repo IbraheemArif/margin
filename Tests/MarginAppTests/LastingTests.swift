@@ -457,8 +457,7 @@ extension WindowTests {
       let box = sitting.drawBox()
       sitting.waitUntilKept()
       sitting.windows.open([file])
-      sitting.hand.settle(0.5)
-      #expect(sitting.windows.all.count == 1, "the same one comes forward")
+      #expect(sitting.hand.wait(10) { sitting.windows.all.count == 1 }, "the same one comes forward")
 
       try Papers.report(5).write(to: file, options: .atomic)
       sitting.windows.open([file])
@@ -469,8 +468,10 @@ extension WindowTests {
       #expect(sitting.hand.wait { new.packet.pages[0].marks.map(\.id) == [box] })
       #expect(sitting.hand.boxes() == [box] && sitting.model.packet.pages.count == 3)
       sitting.windows.open([file])
+      // Until its disk has said that it is this one, there is a window for it that nobody sees.
+      #expect(sitting.hand.wait(10) { sitting.windows.all.count == 2 })
       sitting.hand.settle(0.5)
-      #expect(sitting.windows.all.count == 2)
+      #expect(sitting.windows.all.count == 2 && sitting.windows.all.allSatisfy { $0.model != nil })
     }
   }
 

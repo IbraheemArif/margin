@@ -793,6 +793,7 @@ extension WindowTests {
       for _ in 0..<9 { desk.hand.press(.down, flags: .option) }
       desk.hand.settle(0.8)
       #expect(desk.pages[9].id == first && desk.model.currentPage == first)
+      desk.hand.wait(10) { desk.hand.frame(of: "Page 10") != nil }
       let place = try #require(desk.hand.frame(of: "Page 10"))
       #expect(place.minY > 142 && place.maxY < 1012)
     }
