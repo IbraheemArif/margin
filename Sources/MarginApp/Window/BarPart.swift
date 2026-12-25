@@ -9,7 +9,7 @@ struct BarPart: View {
   /// Sends what an item of the menu bar would.
   let onCommand: (Selector) -> Void
   /// What the menu under *Saved* has.
-  let onStanding: () -> [StandingLine]
+  let onStanding: () async -> [StandingLine]
   let onView: (_ middle: CGFloat) -> Void
   /// The keyboard was in the bar for a moment, and can go back.
   let onTyped: () -> Void

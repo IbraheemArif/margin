@@ -4,7 +4,16 @@ import MarginUI
 // What opens under *Saved* in the title bar.
 
 extension DocumentWindowController {
-  func standingLines(now: Date = .now) -> [StandingLine] {
+  /// The same once the disk has said whether the original is still there. If it takes longer than anybody would wait for
+  /// a menu, nothing is said about the original, as if nobody could look at it.
+  func standingLinesNow() async -> [StandingLine] {
+    guard let file = model?.file, file.contents == nil else { return standingLines() }
+    let original = await finished(within: .milliseconds(200)) { await FileVersion.now(of: file.url) }
+    return standingLines(original: original ?? nil)
+  }
+
+  /// - Parameter original: The file as it is now on its disk. Nil if nobody could look.
+  func standingLines(original: FileVersion? = nil, now: Date = .now) -> [StandingLine] {
     guard let model else { return [] }
     let words = Words.current.standing
     let file = model.file
@@ -12,7 +21,6 @@ extension DocumentWindowController {
     if let said = howItStands(model.saver, now) { lines.append(.note(said)) }
     // Dropped without a file of its own, there is no original on this Mac. And if another app has changed the file since,
     // nobody can say that it is as it was.
-    let original = file.contents == nil ? version(of: file.url) : nil
     if let original, original == file.version { lines.append(.note(words.isUnchanged(!file.isPhoto))) }
     lines.append(.divider)
     if original != nil { lines.append(.command(words.showOriginal) { model.onReveal(file.url) }) }
@@ -44,13 +52,6 @@ extension DocumentWindowController {
     for (work, moment) in zip(model.earlier, model.earlier.moments()) {
       menu.add(moment) { [weak model] in model?.goBack(to: work) }
     }
-  }
-
-  /// One that was opened from the list of recent documents can only be looked at while there is access to it.
-  private func version(of file: URL) -> FileVersion? {
-    let isOpen = file.startAccessingSecurityScopedResource()
-    defer { if isOpen { file.stopAccessingSecurityScopedResource() } }
-    return FileVersion(file)
   }
 
   /// When it was saved, or why it isn't.

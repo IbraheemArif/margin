@@ -45,7 +45,7 @@ public struct BarActions {
   public var undo: () -> Void = {}
   public var redo: () -> Void = {}
   /// What the menu under *Saved* has now. It is asked when that opens.
-  public var standing: () -> [StandingLine] = { [] }
+  public var standing: () async -> [StandingLine] = { [] }
   public var pages: () -> Void = {}
   public var margin: () -> Void = {}
   /// Opens the card with the ways to look at the pages, or closes it.
@@ -258,15 +258,23 @@ public struct TitleBar: View {
 private struct StandingButton: View {
   let status: String
   let isAtRisk: Bool
-  let lines: () -> [StandingLine]
+  let lines: () async -> [StandingLine]
   @Themed private var theme
   @State private var menu = MenuAnchor()
   @State private var isPointedAt = false
+  /// Its lines are being looked up, which nobody notices. A second press meanwhile opens no second menu.
+  @State private var isAsking = false
 
   var body: some View {
     let words = Words.current
     QuietButton(name: words.standing.name, help: words.standing.help, size: CGSize(width: 28, height: 28)) {
-      menu.show(lines().map(\.item))
+      guard !isAsking else { return }
+      isAsking = true
+      Task {
+        let lines = await lines()
+        isAsking = false
+        menu.showFromTask(lines.map(\.item))
+      }
     } label: {
       HStack(spacing: 4) {
         if status == words.bar.saved { Icon(.done, size: theme.icon(13)) }

@@ -137,7 +137,7 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
           guard let self else { return }
           NSApplication.shared.sendAction($0, to: self.window?.responds(to: $0) == true ? self.window : self, from: nil)
         },
-        onStanding: { [weak self] in self?.standingLines() ?? [] },
+        onStanding: { [weak self] in await self?.standingLinesNow() ?? [] },
         onView: { [weak self] in self?.switchCard(at: $0) },
         onTyped: { [weak self] in self?.giveKeyboardBack() }),
       onEscape: { [weak self] in self?.desk?.escape() })

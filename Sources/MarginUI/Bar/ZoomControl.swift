@@ -220,6 +220,22 @@ final class MenuAnchor {
     menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 6 : -6), in: view)
   }
 
+  private var next: [Item] = []
+
+  /// For whoever had to wait for the items. While a menu is open it has a loop of its own, and if a task opened it no
+  /// other could go on on the main thread until it is closed, not even one that saves.
+  func showFromTask(_ items: [Item]) {
+    next = items
+    RunLoop.main.perform(inModes: [.common]) { [weak self] in
+      MainActor.assumeIsolated {
+        guard let self else { return }
+        let items = self.next
+        self.next = []
+        self.show(items)
+      }
+    }
+  }
+
   private static func menu(_ items: [Item]) -> NSMenu {
     let menu = NSMenu()
     menu.autoenablesItems = false

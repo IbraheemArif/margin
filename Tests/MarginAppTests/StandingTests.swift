@@ -15,7 +15,7 @@ extension WindowTests {
     var shown: [MenuAnchor.Item] = []
     MenuAnchor.onShow = { shown = $0 }
     defer { MenuAnchor.onShow = nil }
-    #expect(hand.press("Your work"))
+    #expect(hand.press("Your work") && hand.wait { !shown.isEmpty })
     return shown
   }
 
