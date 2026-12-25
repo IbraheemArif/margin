@@ -4,35 +4,40 @@ import Testing
 
 @testable import MarginCore
 
-/// Work as margin. 0.9.1 wrote it, in every version of the format that it could write after the first one.
+/// Work as margin. 0.9.1 and 0.9.2 wrote it, in every version of the format that they could write after the first one.
 ///
-/// The files in `Fixtures/0.9.1` never change. If one of these tests fails, somebody's work can't be opened any more:
-/// read the old form as well as the new one, and leave the sample as it is. Each new version of the format gets a sample
-/// of its own, before the app that writes it is released.
+/// The files in `Fixtures/0.9.1` and `Fixtures/0.9.2` never change. If one of these tests fails, somebody's work can't be
+/// opened any more: read the old form as well as the new one, and leave the sample as it is. Each new version of the
+/// format gets a sample of its own, before the app that writes it is released.
 struct KeptSamplesTests {
-  private static let samples = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/0.9.1")
+  /// The versions of margin. whose work is kept here.
+  private static let writers = ["0.9.1", "0.9.2"]
+
+  private static func samples(_ writer: String) -> URL {
+    URL(filePath: #filePath).deletingLastPathComponent().appending(path: "Fixtures/\(writer)")
+  }
 
   private static func id(_ number: Int) -> UUID {
     UUID(uuidString: "00000000-0000-0000-0000-" + String(format: "%012d", number)) ?? UUID()
   }
 
-  private static func work(_ version: Int) throws -> SavedWork {
-    try SavedWork(reading: Data(contentsOf: samples.appending(path: "work-\(version).json")))
+  private static func work(_ version: Int, by writer: String) throws -> SavedWork {
+    try SavedWork(reading: Data(contentsOf: samples(writer).appending(path: "work-\(version).json")))
   }
 
   /// Opens a sample as the app does, with the paper and the photo it was made on.
-  private static func opened(_ version: Int) throws -> Packet {
-    let photo = try PagePicture(stored: Data(contentsOf: samples.appending(path: "photo.png")))
+  private static func opened(_ version: Int, by writer: String) throws -> Packet {
+    let photo = try PagePicture(stored: Data(contentsOf: samples(writer).appending(path: "photo.png")))
     return try Packet(
-      restoring: work(version), files: [SourceFile(opening: samples.appending(path: "paper.pdf"))],
+      restoring: work(version, by: writer), files: [SourceFile(opening: samples(writer).appending(path: "paper.pdf"))],
       pictures: [photo.digest: photo.data])
   }
 
   // MARK: What is in each
 
-  @Test func opensRemarks() throws {
-    #expect(try Self.work(2).version == 2)
-    let packet = try Self.opened(2)
+  @Test(arguments: writers) func opensRemarks(_ writer: String) throws {
+    #expect(try Self.work(2, by: writer).version == 2)
+    let packet = try Self.opened(2, by: writer)
     let (first, second) = (packet.pages[0], packet.pages[1])
     #expect(packet.pages.count == 3 && first.marks.map(\.id) == (1...9).map(Self.id))
     let words = try #require(first.marks[0].highlighted)
@@ -55,9 +60,9 @@ struct KeptSamplesTests {
     #expect(second.marks.count == 1 && second.marks[0].isPlace && second.marks[0].remark == nil)
   }
 
-  @Test func opensCroppedPagesAndNewShapes() throws {
-    #expect(try Self.work(3).version == 3)
-    let packet = try Self.opened(3)
+  @Test(arguments: writers) func opensCroppedPagesAndNewShapes(_ writer: String) throws {
+    #expect(try Self.work(3, by: writer).version == 3)
+    let packet = try Self.opened(3, by: writer)
     let page = packet.pages[0]
     #expect(page.isTrimmed && page.size == CGSize(width: 500, height: 700))
     #expect(
@@ -74,9 +79,9 @@ struct KeptSamplesTests {
     #expect(packet.pages[1].picture != nil && packet.pages[1].hasOriginal)
   }
 
-  @Test func opensWhatIsBlackOnAPartThatWasCutOff() throws {
-    #expect(try Self.work(4).version == 4)
-    var packet = try Self.opened(4)
+  @Test(arguments: writers) func opensWhatIsBlackOnAPartThatWasCutOff(_ writer: String) throws {
+    #expect(try Self.work(4, by: writer).version == 4)
+    var packet = try Self.opened(4, by: writer)
     let page = packet.pages[0]
     #expect(page.marks.map(\.id) == [Self.id(2)] && page.cutOff.map(\.id) == [Self.id(1), Self.id(3)])
     // They are read on the whole page, and lie there where they did.
@@ -93,9 +98,9 @@ struct KeptSamplesTests {
       ])
   }
 
-  @Test func opensPageNumbersAndAWatermark() throws {
-    #expect(try Self.work(5).version == 5)
-    let packet = try Self.opened(5)
+  @Test(arguments: writers) func opensPageNumbersAndAWatermark(_ writer: String) throws {
+    #expect(try Self.work(5, by: writer).version == 5)
+    let packet = try Self.opened(5, by: writer)
     let numbers = PageNumbers(
       words: "Page {n} of {total}", numerals: .romanLower, start: 3,
       place: LabelPlace(edge: .top, side: .outside, distance: 30),
@@ -112,15 +117,15 @@ struct KeptSamplesTests {
   }
 
   /// Whatever version it was, it is written again the same way, so that an older app can still open it.
-  @Test(arguments: 2...5) func writesTheSameAgain(_ version: Int) throws {
-    let written = try Self.opened(version).savedWork
-    let photo = try Self.photo
+  @Test(arguments: 2...5, writers) func writesTheSameAgain(_ version: Int, _ writer: String) throws {
+    let written = try Self.opened(version, by: writer).savedWork
+    let photo = try Self.photo(writer)
     #expect(written.version == version && written.pictures == (version == 3 ? photo : []))
-    #expect(try Self.work(version).sources == written.sources)
+    #expect(try Self.work(version, by: writer).sources == written.sources)
   }
 
-  private static var photo: Set<ContentDigest> {
-    get throws { [try PagePicture(stored: Data(contentsOf: samples.appending(path: "photo.png"))).digest] }
+  private static func photo(_ writer: String) throws -> Set<ContentDigest> {
+    [try PagePicture(stored: Data(contentsOf: samples(writer).appending(path: "photo.png"))).digest]
   }
 }
 
@@ -132,15 +137,17 @@ extension Mark {
 extension KeptSamplesTests {
   @Test(.enabled(if: ProcessInfo.processInfo.environment["WRITE_KEPT_SAMPLES"] != nil))
   func writesTheSamples() throws {
+    // Named after the version that writes them, such as 0.9.2.
+    let samples = Self.samples(ProcessInfo.processInfo.environment["WRITE_KEPT_SAMPLES"] ?? "")
     let files = FileManager.default
-    try files.createDirectory(at: Self.samples, withIntermediateDirectories: true)
-    let paper = Self.samples.appending(path: "paper.pdf")
+    try files.createDirectory(at: samples, withIntermediateDirectories: true)
+    let paper = samples.appending(path: "paper.pdf")
     try RawPDF.pages(["Passport 5550104728", "Nora Ellis", "Nothing here", "Another page"]).data.write(to: paper)
     let photo = try PagePicture(PagesTests.picture(9, 12))
-    try photo.data.write(to: Self.samples.appending(path: "photo.png"))
+    try photo.data.write(to: samples.appending(path: "photo.png"))
     for version in 2...5 {
       let packet = try Self.packet(version, on: SourceFile(opening: paper), with: photo)
-      try packet.savedWork.data().write(to: Self.samples.appending(path: "work-\(version).json"))
+      try packet.savedWork.data().write(to: samples.appending(path: "work-\(version).json"))
     }
   }
 
