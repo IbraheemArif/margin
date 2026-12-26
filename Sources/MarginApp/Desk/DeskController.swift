@@ -257,6 +257,7 @@ public final class DeskController: NSObject, DeskShowing {
   // MARK: What the model says
 
   public func documentChanged(_ changes: PageChanges, moves: Bool) {
+    if faces != model.faces { settleLead() }
     if faces == model.faces, !layout.sheets.isEmpty {
       // Of the pages that stay here one may have come or gone, and they have small pictures as well.
       if changes.isOtherOrder { drawPictures() }
@@ -550,6 +551,8 @@ public final class DeskController: NSObject, DeskShowing {
   /// The window got another size, or a bar has come or gone in it.
   func viewportChanged() {
     guard viewport.width > 1, viewport.height > 1 else { return }
+    // The size that a hand led to is the one that the pages have in the new room.
+    settleLead()
     // A size on its way was meant for the room there was.
     if isZooming, rule.follows, roomAtGlide != room { glider.stop() }
     // The bar at the foot takes some room as soon as a page is wider than the window. That is no reason

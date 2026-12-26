@@ -94,6 +94,7 @@ extension DeskController {
     if model.columns == 1, !model.isPaged {
       usualView = UsualView(rule: self.rule, page: model.currentPage, anchor: anchorForChange(from: resting))
     }
+    settleLead()
     let page = model.currentPage
     (model.columns, model.isPaged, self.rule) = (columns, isPaged, rule)
     glider.stop()
