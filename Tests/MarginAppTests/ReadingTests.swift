@@ -32,9 +32,6 @@ extension WindowTests {
     try await withPages(Array(repeating: Self.letter, count: 4)) { hand in
       let desk = hand.desk
       let pointer = CGPoint(x: 600, y: 420)
-      // Otherwise the magnifier would go to where the real pointer happens to lie.
-      let seen = hand.window.frame.intersection(NSScreen.main?.frame ?? .zero)
-      #expect(seen.width <= 1 && seen.height <= 1, "\(hand.window.frame) is out of sight")
       hand.choose("Magnifier")
       hand.mouse(.mouseMoved, pointer)
       let lens = try #require(desk.lens)
@@ -43,6 +40,13 @@ extension WindowTests {
         return !lens.layer.isHidden
           && place.isNear(CGPoint(x: pointer.x - PagesSize.usual.strip, y: pointer.y - hand.underBar), within: 1)
       }
+      #expect(isUnderPointer())
+      // macOS reports the real pointer, if that happens to lie over the window. It isn't the one of this hand.
+      let real = try #require(
+        NSEvent.enterExitEvent(
+          with: .cursorUpdate, location: CGPoint(x: 300, y: 300), modifierFlags: [], timestamp: 0,
+          windowNumber: hand.window.windowNumber, context: nil, eventNumber: 0, trackingNumber: 0, userData: nil))
+      desk.view.cursorUpdate(with: real)
       #expect(isUnderPointer())
       let before = lens.area
       hand.scroll(150, at: pointer)

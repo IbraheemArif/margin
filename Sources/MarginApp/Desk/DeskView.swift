@@ -63,7 +63,12 @@ public final class DeskView: NSView, WindowPart {
         owner: self))
   }
 
-  public override func cursorUpdate(with event: NSEvent) { controller?.pointerMoved(event) }
+  public override func cursorUpdate(with event: NSEvent) {
+    // In a window that is worked unseen the pointer is where a test has put it. macOS reports the real one here, also to a
+    // window that ignores the mouse.
+    guard (window as? DocumentWindow)?.isWorkedUnseen != true else { return }
+    controller?.pointerMoved(event)
+  }
 
   // MARK: Keys
 

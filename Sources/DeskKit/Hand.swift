@@ -82,13 +82,7 @@ public final class Hand {
     window.alphaValue = 0
     window.ignoresMouseEvents = true
     window.setContentSize(size)
-    // macOS scrolls only what is on a screen, so a corner of it has to be.
-    let screen = NSScreen.main?.frame ?? .zero
-    var frame = window.frame
-    frame.origin = CGPoint(x: screen.minX - frame.width + 1, y: screen.minY - frame.height + 1)
-    // Asked only for another origin right after another size, macOS leaves the window in the middle of the screen. The
-    // real pointer may lie there, and the window would hear of that one as well.
-    window.setFrame(frame, display: false)
+    // macOS scrolls only what is on a screen, so it stays where the app has put it, and only nobody sees it.
   }
 
   public convenience init(
