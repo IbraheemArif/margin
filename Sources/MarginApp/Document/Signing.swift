@@ -102,7 +102,7 @@ extension DocumentModel {
     let (lines, dates, standing) = (linesToSign, datesToSign, standing())
     var hands: [(line: BlankPlace, id: StoredSignature.ID)] = []
     for line in lines {
-      switch hand(for: line, standing) {
+      switch hand(for: line, standing, isAlong: true) {
       case .signature(let id): hands.append((line, id))
       case .ask(let reason):
         guard let chosen else { return ask(reason, at: line, isForAll: true) }

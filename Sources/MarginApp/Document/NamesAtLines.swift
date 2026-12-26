@@ -5,73 +5,21 @@ import MarginCore
 
 // Whose name stands at a line to sign, also if it was typed there and not printed.
 
-/// A name for comparing, however it is written: `Nora Ellis`, `Ms N. Ellis` and `ELLIS, Nora` can be one person.
-struct NameSaid: Hashable, Sendable {
-  /// As somebody reads it.
-  let text: String
-  /// Without titles, companies and single letters, which two people can have in common.
-  private let words: Set<String>
-
-  /// Nil if there is nobody in it: a company, a title, a number.
-  init?(_ text: String) {
-    let parts = text.split { ",;/()\n".contains($0) }.map(Self.words)
-    let words = Set(parts.filter { $0.isDisjoint(with: Self.companies) }.joined()).subtracting(Self.titles)
-    guard !words.isEmpty else { return nil }
-    self.text = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-    self.words = words
-  }
-
-  /// Whether both have a word in common. That is enough to let somebody sign without a question.
-  func canBe(_ other: NameSaid) -> Bool { !words.isDisjoint(with: other.words) }
-
-  /// Whether they are the same as far as `Signers` goes, which signs for somebody without another click. Of a single word
-  /// there is no more to compare.
-  func isSurely(_ other: NameSaid) -> Bool {
-    guard let one = SignerName(text), let another = SignerName(other.text) else { return canBe(other) }
-    return one.isSame(as: another)
-  }
-
-  /// Whether a text on the page can only be a name: `Lena Novak`, and not `see page 2`.
-  static func isAlone(_ text: String) -> Bool {
-    let words = text.split(whereSeparator: \.isWhitespace)
-    return (2...4).contains(words.count) && NameSaid(text) != nil
-      && words.allSatisfy { word in
-        (word.first?.isUppercase == true || particles.contains(word.lowercased()))
-          && word.allSatisfy { $0.isLetter || ".'’-".contains($0) }
-      }
-  }
-
-  private static func words(of text: Substring) -> Set<String> {
-    Set(
-      text.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: nil).lowercased()
-        .filter { !"'’".contains($0) }.split { !$0.isLetter }.map(String.init).filter { $0.count > 1 })
-  }
-
-  private static func list(_ text: String) -> Set<String> {
-    Set(text.split(whereSeparator: \.isWhitespace).map(String.init))
-  }
-
-  private static let particles = list("de del della der den di da dos du la le van von zu ten ter bin al el af av")
-  private static let titles = particles.union(
-    list(
-      """
-      dr mr mrs ms mx miss sir madam prof professor rev herr frau mme mlle monsieur madame sr sra srta sig dott dipl ing
-      fdo gez jr jnr junior snr senior phd md esq and und et
-      """))
-  private static let companies = list(
-    """
-    ltd limited inc llc llp lp corp corporation company co plc gmbh ag kg ohg ug ev sarl sas srl spa bv nv oy ab aps
-    group holdings homes properties property estates lettings realty rentals management services agency insurance
-    club society association museum school college university church library bank council trust hospital
-    verein gesellschaft verband schule universitat kirche bibliothek amt hausverwaltung societe ecole mairie musee
-    """)
-}
-
 /// Which names that somebody typed belong to which line to sign.
 enum NamesAtLines {
   struct Place: Equatable {
     let id: String
     let area: CGRect
+  }
+
+  /// Whether a text on the page can only be a name: `Lena Novak`, and not `see page 2`.
+  static func isName(_ text: String) -> Bool {
+    let words = text.split(whereSeparator: \.isWhitespace)
+    return (2...4).contains(words.count) && SignerName(part: text) != nil
+      && words.enumerated().allSatisfy { place, word in
+        (word.first?.isUppercase == true || place > 0 && place < words.count - 1)
+          && word.allSatisfy { $0.isLetter || ".'’-".contains($0) }
+      }
   }
 
   /// How far a name can be over or under a line and still belong to it. Another blank such as the date fits between.
@@ -133,13 +81,14 @@ extension DocumentModel {
       switch mark.kind {
       case .answer(let answer):
         let blank = answer.blank.flatMap { known[$0] }
-        guard blank.map({ Self.asksForName($0) || $0.id.hasPrefix("added") && NameSaid.isAlone(answer.value) }) == true
+        guard
+          blank.map({ Self.asksForName($0) || $0.id.hasPrefix("added") && NamesAtLines.isName(answer.value) }) == true
         else { continue }
         (text, asks) = (answer.value, blank)
-      case .text(let note) where NameSaid.isAlone(note.text): (text, asks) = (note.text, nil)
+      case .text(let note) where NamesAtLines.isName(note.text): (text, asks) = (note.text, nil)
       default: continue
       }
-      guard NameSaid(text) != nil else { continue }
+      guard SignerName(part: text) != nil else { continue }
       let area = asks?.area ?? mark.frame
       typed.append((NamesAtLines.Place(id: mark.id.uuidString, area: page.turn.upright(area)), text, asks))
     }

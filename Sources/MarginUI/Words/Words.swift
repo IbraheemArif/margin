@@ -827,6 +827,9 @@ public struct Words: Sendable {
     public init(name: String?, pages: [Int]) { (self.name, self.pages) = (name, pages) }
   }
 
+  /// Where another line is, seen from the one in hand.
+  public enum Side: Equatable, Sendable { case above, below, beside }
+
   public struct Signature: Sendable {
     // The pad.
     public var title: String
@@ -874,6 +877,7 @@ public struct Words: Sendable {
     public var whoSigns: String
     public var lineSays: @Sendable (_ name: String) -> String
     public var lineIsFor: @Sendable (_ party: String, _ last: String) -> String
+    public var signedNextToIt: @Sendable (Side) -> String
     public var place: @Sendable (SignedPlace) -> String
     /// What VoiceOver says for one that is kept.
     public var choice: @Sendable (_ places: [SignedPlace]) -> String

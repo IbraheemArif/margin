@@ -44,7 +44,7 @@ import Testing
   @Test("A name is the same with a second name in it, and not with another one or with Jr.")
   func names() throws {
     func isSame(_ a: String, _ b: String) throws -> Bool {
-      try #require(SignerName(a)).isSame(as: #require(SignerName(b)))
+      try #require(SignerName(whole: a)).isCertainly(#require(SignerName(whole: b)))
     }
     #expect(try isSame("Nora Ellis", "NORA MAY ELLIS") && isSame("Nora M. Ellis", "Nora May Ellis"))
     #expect(try !isSame("Nora May Ellis", "Nora Jane Ellis") && !isSame("John Smith", "John Smith Jr."))

@@ -25,6 +25,8 @@ public struct WhoSigns: Equatable, Sendable {
     case name(String)
     /// The line is for one party, and the signature stands at the line of another.
     case party(String, signedLast: String)
+    /// Several lines of one party stand together, and the signature stands at another one of them.
+    case together(Words.Side)
   }
 }
 
@@ -32,20 +34,42 @@ public struct WhoSigns: Equatable, Sendable {
 struct SignedLine {
   let place: BlankPlace
   /// What is printed there and what somebody typed.
-  let names: [NameSaid]
+  let names: [SignerName]
   /// As it is printed, and for comparing.
   let role: String?
   let party: SignerParty?
+  /// Which lines of its party it stands together with on its page.
+  let group: Int?
+  /// On the page as its print runs.
+  let area: CGRect
 
-  init(_ blank: FormBlank, typed: [String], at place: BlankPlace) {
+  init(_ blank: FormBlank, typed: [String], at place: BlankPlace, lying turn: QuarterTurn = .none) {
     self.place = place
-    names = ((blank.signer?.names ?? []) + typed).compactMap(NameSaid.init)
+    names = ((blank.signer?.names ?? []) + typed).compactMap(SignerName.init(part:))
     role = blank.signer?.party
     party = role.flatMap(SignerParty.init)
+    group = blank.signer?.group
+    area = turn.upright(blank.area)
   }
 
+  /// Whether the same person is certainly named there.
   func hasName(of other: SignedLine) -> Bool {
-    names.contains { name in other.names.contains { $0.canBe(name) } }
+    names.contains { name in other.names.contains { $0.isCertainly(name) } }
+  }
+
+  /// Whether it can be the same person.
+  func mayHaveName(of other: SignedLine) -> Bool {
+    names.contains { name in other.names.contains { $0.mayBe(name) } }
+  }
+
+  func standsTogether(with other: SignedLine) -> Bool {
+    group != nil && group == other.group && place.page == other.place.page && place != other.place
+  }
+
+  /// Where another line is, seen from this one.
+  func side(of other: SignedLine) -> Words.Side {
+    if abs(area.midY - other.area.midY) < 8 { return .beside }
+    return other.area.midY > area.midY ? .above : .below
   }
 
   func hasParty(of other: SignedLine) -> Bool {
@@ -54,8 +78,16 @@ struct SignedLine {
 
   /// Whether a line is certainly for somebody else: it has another name, or is for another party.
   func isForSomebodyElse(than other: SignedLine) -> Bool {
-    if !names.isEmpty, !other.names.isEmpty { return !hasName(of: other) }
-    return if let party, let theirs = other.party { party.isSame(as: theirs) == .different } else { false }
+    if !names.isEmpty, !other.names.isEmpty { return !mayHaveName(of: other) }
+    return isForAnotherParty(than: other)
+  }
+
+  fileprivate func isForAnotherParty(than other: SignedLine) -> Bool {
+    if let party, let theirs = other.party { party.isSame(as: theirs) == .different } else { false }
+  }
+
+  fileprivate func distance(to other: SignedLine) -> CGFloat {
+    hypot(area.midX - other.area.midX, area.midY - other.area.midY)
   }
 }
 
@@ -91,10 +123,31 @@ extension DocumentModel {
   }
 
   /// Nil if there is no signature yet, or no such line.
-  func hand(for place: BlankPlace, _ standing: Standing) -> Hand? {
+  ///
+  /// - Parameter isAlong: Nobody has clicked this line: it is signed along with others. Then only a name counts that is
+  ///   certainly the same one. For a click it is enough if it can be.
+  func hand(for place: BlankPlace, _ standing: Standing, isAlong: Bool = false) -> Hand? {
     guard let line = signedLine(at: place), let inUse = person.signatures.first?.id else { return nil }
     let own = standing.lines(of: inUse)
     let others = person.signatures.dropFirst().map(\.id)
+    if !line.names.isEmpty {
+      if own.contains(where: line.hasName) { return .signature(inUse) }
+      // Whoever has signed at this name does so again, also if somebody else has signed since. But a signature that was
+      // only just taken in hand, and stands nowhere yet, is meant.
+      let isMeant = own.isEmpty && takenSignature == inUse
+      if !isMeant, let before = others.first(where: { standing.lines(of: $0).contains(where: line.hasName) }) {
+        return .signature(before)
+      }
+      if !isAlong {
+        if own.contains(where: line.mayHaveName) { return .signature(inUse) }
+        let maybe = others.filter { standing.lines(of: $0).contains(where: line.mayHaveName) }
+        if !isMeant, maybe.count == 1 { return .signature(maybe[0]) }
+      }
+    }
+    // The flatmate signs right under the first one, and nothing says who is who.
+    if let neighbour = own.filter(line.standsTogether).min(by: { line.distance(to: $0) < line.distance(to: $1) }) {
+      return .ask(line.names.first.map { .name($0.text) } ?? .together(line.side(of: neighbour)))
+    }
     if line.names.isEmpty {
       guard own.contains(where: line.isForSomebodyElse), !own.contains(where: line.hasParty) else {
         return .signature(inUse)
@@ -107,18 +160,10 @@ extension DocumentModel {
         return .signature(before[0])
       }
     } else {
-      if own.contains(where: line.hasName) { return .signature(inUse) }
-      // Whoever has signed at this name does so again, also if somebody else has signed since. But a signature that was
-      // only just taken in hand, and stands nowhere yet, is meant.
-      if !own.isEmpty || takenSignature != inUse,
-        let before = others.first(where: { standing.lines(of: $0).contains(where: line.hasName) })
-      {
-        return .signature(before)
-      }
       let kept = person.namesOfAnyKind
-      guard own.contains(where: line.isForSomebodyElse) || !kept.isEmpty && !line.isNamed(anyOf: kept) else {
-        return .signature(inUse)
-      }
+      let isAnother = own.contains { isAlong && !$0.names.isEmpty || line.isForSomebodyElse(than: $0) }
+      guard isAnother || !kept.isEmpty && !line.isNamed(anyOf: kept)
+      else { return .signature(inUse) }
     }
     if let name = line.names.first { return .ask(.name(name.text)) }
     let last = own.last { line.isForSomebodyElse(than: $0) }?.role
@@ -137,7 +182,7 @@ extension DocumentModel {
   private func signedLine(at place: BlankPlace) -> SignedLine? {
     guard let blank = blank(at: place), blank.kind == .signature else { return nil }
     let typed = known[place.page]?.signing.first { $0.blank.id == place.blank }?.typed
-    return SignedLine(blank, typed: typed ?? [], at: place)
+    return SignedLine(blank, typed: typed ?? [], at: place, lying: page(place.page)?.turn ?? .none)
   }
 
   /// Where every signature stands that is still kept, from the first page to the last.
@@ -156,7 +201,7 @@ extension DocumentModel {
           continue
         }
         let line = line(under: mark, on: page, among: blanks).map {
-          SignedLine($0, typed: typed[$0.id] ?? [], at: BlankPlace(page: page.id, blank: $0.id))
+          SignedLine($0, typed: typed[$0.id] ?? [], at: BlankPlace(page: page.id, blank: $0.id), lying: page.turn)
         }
         standing.add(Standing.Spot(page: page.id, line: line), of: id)
       }
@@ -245,6 +290,7 @@ extension DocumentModel {
     return switch reason {
     case .name(let name): words.lineSays(name)
     case .party(let party, let last): words.lineIsFor(party, last)
+    case .together(let side): words.signedNextToIt(side)
     }
   }
 
@@ -275,14 +321,14 @@ extension DocumentModel {
 }
 
 extension SignedLine {
-  fileprivate func isNamed(anyOf kept: [NameSaid]) -> Bool {
-    names.contains { name in kept.contains { $0.canBe(name) } }
+  fileprivate func isNamed(anyOf kept: [SignerName]) -> Bool {
+    names.contains { name in kept.contains { $0.mayBe(name) } }
   }
 }
 
 extension Person {
   /// Every name that is kept in *Yours*, whole or in parts.
-  var namesOfAnyKind: [NameSaid] {
-    [DetailKind.name, .givenName, .familyName].flatMap { every[$0] ?? [] }.compactMap(NameSaid.init)
+  var namesOfAnyKind: [SignerName] {
+    [DetailKind.name, .givenName, .familyName].flatMap { every[$0] ?? [] }.compactMap(SignerName.init(part:))
   }
 }

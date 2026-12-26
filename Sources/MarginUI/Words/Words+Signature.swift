@@ -37,6 +37,15 @@ extension Words {
     whoSigns: "Who signs here?",
     lineSays: { "The line says \($0)." },
     lineIsFor: { "This line is for the \($0). The one you signed last is the \($1)’s." },
+    signedNextToIt: { side in
+      let line =
+        switch side {
+        case .above: "the line above"
+        case .below: "the line below"
+        case .beside: "the line beside it"
+        }
+      return "You signed \(line) with this one."
+    },
     place: { place in
       let pages = list(place.pages)
       return place.name.map { "\($0), \(pages)" } ?? pages.prefix(1).uppercased() + pages.dropFirst()

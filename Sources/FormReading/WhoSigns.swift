@@ -13,7 +13,72 @@ extension BlankFinder {
       let others = areas.enumerated().filter { $0.offset != number }.map(\.element)
       signers[index] = who(signs: places[index], besides: others)
     }
+    let groups = groups(of: signers, at: places)
+    for (index, number) in groups { signers[index]?.group = number }
     return signers
+  }
+
+  // MARK: Lines that stand together
+
+  /// The number of each line that stands together with others of its party. Several people of that party sign there as a
+  /// rule.
+  private func groups(of signers: [Blank.Signer?], at places: [Candidate]) -> [Int: Int] {
+    var parties: [SignerParty: [Int]] = [:]
+    for index in places.indices {
+      if let party = signers[index]?.party.flatMap(SignerParty.init) { parties[party, default: []].append(index) }
+    }
+    var groups: [Int: Int] = [:]
+    for all in parties.values where all.count > 1 {
+      let order = all.sorted {
+        let (a, b) = (places[$0].rect, places[$1].rect)
+        return abs(a.minY - b.minY) > 4 ? a.minY > b.minY : a.minX < b.minX
+      }
+      for (place, index) in order.enumerated().dropFirst() {
+        // The one right before it in its row, or the nearest over it.
+        guard let before = order[..<place].last(where: { standTogether(places[$0], places[index]) }) else { continue }
+        // They are called by the first one, so that it is the same number each time.
+        let number = groups[before] ?? before
+        (groups[before], groups[index]) = (number, number)
+      }
+    }
+    return groups
+  }
+
+  private func standTogether(_ first: Candidate, _ next: Candidate) -> Bool {
+    let (one, other) = (first.frame ?? first.rect, next.frame ?? next.rect)
+    if one.isInRow(of: other) {
+      // Under two headings beside each other two things are signed.
+      let heads = [one, other].map { area in
+        phraseBands.touching(CGRect(x: area.minX, y: area.maxY, width: area.width, height: 60)).filter {
+          $0.rect.width < area.width + 20 && parts($0)
+        }.map(\.text)
+      }
+      return heads[0] == heads[1]
+    }
+    guard one.isInColumn(of: other), one.minY - other.minY < 240 else { return false }
+    let (left, right) = (min(one.minX, other.minX), max(one.maxX, other.maxX))
+    let between = CGRect(x: left, y: other.minY + 2, width: right - left, height: max(one.minY - other.minY - 3, 0))
+    let captions = first.isRuled && first.lines.count == 1 ? captions(below: first).map(\.text) : []
+    return !phraseBands.touching(between).contains { phrase in
+      between.contains(CGPoint(x: phrase.rect.midX, y: phrase.rect.midY)) && !captions.contains(phrase.text)
+        && parts(phrase)
+    }
+  }
+
+  /// Whether some words between two lines say that something else begins: a sentence, or a heading. What asks for more
+  /// about whoever signs doesn't, nor does what says who that is.
+  private func parts(_ phrase: Phrase) -> Bool {
+    guard phrase.text.count(where: \.isLetter) > 1 else { return false }
+    if phrase.isRunning { return true }
+    if Blank.Purpose(label: phrase.text) != nil || Signatory.isDay(phrase.text) || Signatory.isContact(phrase.text) {
+      return false
+    }
+    if Signatory.whoSigns(phrase.text, .caption)?.party != nil { return false }
+    // *Occupation* in front of a line or under it is one more thing that is asked.
+    return !candidates.contains { candidate in
+      candidate.kind != .tick
+        && candidate.label.map { [.left, .below].contains($0.side) && $0.rect.intersects(phrase.rect) } == true
+    }
   }
 
   private static func isToSign(_ place: Candidate) -> Bool {

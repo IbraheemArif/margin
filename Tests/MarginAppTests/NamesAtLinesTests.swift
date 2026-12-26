@@ -9,27 +9,49 @@ import Testing
 /// Which names are one person, and which typed name belongs to which line.
 @Suite("Names at lines to sign")
 struct NamesAtLinesTests {
+  /// What both questions about two names answer: whether it is certainly the same person, and whether it may be.
+  enum Same { case certainly, maybe, no }
+
   @Test(
-    "Two names can be one person if they have a word in common that is no title and no company",
+    "Two names are certainly one person, may be one, or are two",
     arguments: [
-      ("Nora Ellis", "Ms N. Ellis", true), ("Nora Ellis", "ELLIS, Nora", true), ("Nora Ellis-Reed", "Nora Ellis", true),
-      ("Zoë Novák", "Zoe Novak", true), ("Nora Ellis", "Lena Novak", false), ("Dr Nora Ellis", "Dr Lena Novak", false),
-      ("Mr. A. Reed", "Mr. A. Novak", false), ("Anna van Dyk", "Piet van Berg", false),
-      ("Lena Novak, Quill Homes Ltd", "Sam Reed, Quill Homes Ltd", false),
-    ])
-  func sameness(one: String, another: String, isSame: Bool) throws {
-    let (one, another) = (try #require(NameSaid(one)), try #require(NameSaid(another)))
-    #expect(one.canBe(another) == isSame && another.canBe(one) == isSame)
+      ("Nora Ellis", "Nora Ellis", .certainly), ("Nora Ellis", "NORA ELLIS", .certainly),
+      ("Nora Ellis", "Ellis, Nora", .certainly), ("Nora Ellis", "ELLIS NORA", .certainly),
+      ("Zoë Ellis", "Zoe Ellis", .certainly), ("Nora Ellis", "Nora J. Ellis", .certainly),
+      ("Nora Jane Ellis", "Nora J. Ellis", .certainly), ("Nora J. Ellis", "Nora Ellis", .certainly),
+      // Not enough to sign by itself, and enough not to ask.
+      ("Nora Ellis", "N. Ellis", .maybe), ("Nora Ellis", "Ellis, N.", .maybe), ("Nora Ellis", "ELLIS N", .maybe),
+      ("Nora Ellis", "Mrs Ellis", .maybe), ("Nora Ellis", "Mrs N. J. Ellis", .maybe),
+      ("Nora Ellis", "Dr. Nora Ellis", .maybe), ("Nora Ellis", "Ellis", .maybe), ("Nora Ellis", "Nora", .maybe),
+      ("Nora Ellis", "Nora Ellis-Reed", .maybe), ("Nora-Jane Ellis", "Nora Ellis", .maybe),
+      ("Ellis, Mrs Nora", "N. J. Ellis", .maybe), ("Anna van Dyk", "van Dyk, A.", .maybe),
+      ("Nora Ellis", "Nora Ellis, Quill Homes Ltd", .maybe), ("Zoë Ellis", "Ms Z. ELLIS", .maybe),
+      ("John Smith Jr.", "J. Smith Jr", .maybe),
+      // Two people.
+      ("Nora Ellis", "Tom Ellis", .no), ("Nora Ellis", "Ellis, Tom", .no), ("Nora Ellis", "T. Ellis", .no),
+      ("Nora Ellis", "Nora Novak", .no), ("Nora Ellis", "Novak, Nora", .no), ("N. Ellis", "N. Novak", .no),
+      ("Nora J. Ellis", "Nora K. Ellis", .no), ("Mr Ellis", "Mrs Ellis", .no), ("Mr Tom Ellis", "Mrs Ellis", .no),
+      ("Nora Ellis-Reed", "Tom Ellis-Reed", .no), ("Dr Nora Ellis", "Dr Lena Novak", .no),
+      ("John Smith", "John Smith Jr.", .no), ("Anna van Dyk", "Piet van Berg", .no),
+      ("N. Ellis", "Ellis Novak", .no), ("Nora Ellis", "Reed", .no), ("Zoë Ellis", "Tom Ellis", .no),
+      ("Lena Novak, Quill Homes Ltd", "Sam Reed, Quill Homes Ltd", .no),
+    ] as [(String, String, Same)])
+  func sameness(one: String, another: String, same: Same) throws {
+    let (one, another) = (try #require(SignerName(part: one)), try #require(SignerName(part: another)))
+    for (a, b) in [(one, another), (another, one)] {
+      #expect(a.isCertainly(b) == (same == .certainly), "certainly: \(a.text), \(b.text)")
+      #expect(a.mayBe(b) == (same != .no), "may be: \(a.text), \(b.text)")
+    }
   }
 
   @Test("A company, a title and a number are nobody", arguments: ["Quill Homes Ltd", "Dr.", "12", "", "N."])
-  func nobody(text: String) { #expect(NameSaid(text) == nil) }
+  func nobody(text: String) { #expect(SignerName(part: text) == nil) }
 
   @Test("A text of its own is a name only if it can be nothing else")
   func alone() {
-    for name in ["Lena Novak", "Piet van Berg", "N. Ellis"] { #expect(NameSaid.isAlone(name), "\(name)") }
+    for name in ["Lena Novak", "Piet van Berg", "N. Ellis"] { #expect(NamesAtLines.isName(name), "\(name)") }
     for text in ["see page 2", "Lena", "24 December 2026", "Quill Homes Ltd", "Nobody keeps anything on the stairs"] {
-      #expect(!NameSaid.isAlone(text), "\(text)")
+      #expect(!NamesAtLines.isName(text), "\(text)")
     }
   }
 

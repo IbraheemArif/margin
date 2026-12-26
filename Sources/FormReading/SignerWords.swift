@@ -11,8 +11,13 @@ extension Blank {
     public var party: String?
     /// What may be the names of people there: `Nora Ellis`. Whether it is one says only a name that is known.
     public var names: [String]
+    /// Lines of one party that stand together on a page, such as three tenants under each other, have the same number.
+    /// Nil if it stands by itself, or if something else is signed with each: a heading or a sentence of its own.
+    public var group: Int?
 
-    public init(party: String? = nil, names: [String] = []) { (self.party, self.names) = (party, names) }
+    public init(party: String? = nil, names: [String] = [], group: Int? = nil) {
+      (self.party, self.names, self.group) = (party, names, group)
+    }
   }
 
   /// Whether two parties are one.
@@ -72,22 +77,168 @@ extension SignerParty.Way {
 }
 
 /// A name of somebody, for comparing.
+///
+/// There are two questions about two names, and they have different answers. `isCertainly` is for whatever is signed or
+/// offered without anybody being asked. `mayBe` is for not asking somebody who has clicked a line themselves.
 public struct SignerName: Hashable, Sendable {
+  /// As it is printed or typed.
+  public let text: String
+  /// Every word of it, for `isCertainly`.
   private let words: [String]
+  /// The same taken apart, for `mayBe`. Nil if nobody is in it: a company, a title, a number.
+  private let person: Person?
 
-  public init?(_ text: String) {
-    words = Asking.plain(text).split { !$0.isLetter && !"'’-".contains($0) }.map(String.init)
+  /// Nil if it has fewer than two words, which is too little to be certain of anybody.
+  public init?(whole text: String) {
+    self.init(anyPartOf: text)
     guard words.count > 1 else { return nil }
   }
 
-  /// `Nora Ellis` and `Nora May Ellis` are taken for one. `N. Ellis` can be anybody of that family, and `John Smith Jr.`
-  /// is somebody else than `John Smith`.
-  public func isSame(as other: SignerName) -> Bool {
+  /// Also a single word, such as *Ellis* or *Mrs Ellis*. Nil if no part of a name is in it.
+  public init?(part text: String) {
+    self.init(anyPartOf: text)
+    guard person != nil else { return nil }
+  }
+
+  private init(anyPartOf text: String) {
+    self.text = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    words = Asking.plain(text).split { !$0.isLetter && !"'’-".contains($0) }.map(String.init)
+    person = Person(text)
+  }
+
+  /// Whether it is the same person for certain: the same first and last name. `Nora Ellis` and `Nora May Ellis` are taken
+  /// for one. `N. Ellis` can be anybody of that family, and `John Smith Jr.` is somebody else than `John Smith`.
+  public func isCertainly(_ other: SignerName) -> Bool {
+    guard words.count > 1, other.words.count > 1 else { return false }
     if words.sorted() == other.words.sorted() { return true }
     guard words.first == other.words.first, words.last == other.words.last else { return false }
     let middles = zip(words.dropFirst().dropLast(), other.words.dropFirst().dropLast())
     return middles.allSatisfy { $0.hasPrefix($1) || $1.hasPrefix($0) }
   }
+
+  /// Whether it can be the same person: the last names agree, and the first names don't contradict each other. `Nora Ellis`
+  /// may be `N. Ellis`, `Ellis, Nora` and `Mrs Ellis`, and is neither `Tom Ellis` nor `Nora Novak`.
+  public func mayBe(_ other: SignerName) -> Bool {
+    if isCertainly(other) { return true }
+    guard let person, let another = other.person else { return false }
+    return person.mayBe(another)
+  }
+}
+
+extension SignerName {
+  /// First and last names, whatever stands beside them.
+  fileprivate struct Person: Hashable, Sendable {
+    private enum Title: Hashable { case man, woman }
+
+    private var first: [String] = []
+    /// The parts of it, if it has a hyphen.
+    private var last: [String] = []
+    private var title: Title?
+    /// `Jr.` and `III` tell a son from his father.
+    private var generation: String?
+    /// It has a single word, which can be either name.
+    private var isOneWord: Bool { first.isEmpty }
+    /// `Ellis Nora` can be written that way round. With a comma it is certain which is which.
+    private var isInOrder = false
+
+    init?(_ text: String) {
+      let parts = text.split { ",;/()\n".contains($0) }.map(Self.plain)
+      // `Lena Novak, Quill Homes Ltd` is signed by her.
+      let people = parts.filter { !$0.isEmpty && $0.allSatisfy { !SignerName.companies.contains($0) } }
+      var names: [[String]] = []
+      for part in people {
+        var words: [String] = []
+        for (place, word) in part.enumerated() {
+          if place > 0 || people.count > 1, let which = SignerName.generations[word] {
+            generation = which
+          } else if SignerName.men.contains(word) {
+            title = .man
+          } else if SignerName.women.contains(word) {
+            title = .woman
+          } else if !SignerName.titles.contains(word) {
+            words.append(word)
+          }
+        }
+        if !words.isEmpty { names.append(words) }
+      }
+      guard let one = names.first else { return nil }
+      if names.count > 1, one.count(where: { !SignerName.particles.contains($0) }) == 1 {
+        // `Ellis, Nora` and `van Dyk, Anna`, but not `Nora Ellis, lawyer`.
+        (last, first) = (Self.parts(one.suffix(1)), Self.parts(names[1]))
+        isInOrder = true
+      } else {
+        // `Ellis N.` ends with a first name.
+        var words = one
+        if words.count > 1, words[words.count - 1].count == 1, let place = words.firstIndex(where: { $0.count > 1 }) {
+          words.append(words.remove(at: place))
+          isInOrder = true
+        }
+        words = words.prefix(1) + words.dropFirst().filter { !SignerName.particles.contains($0) }
+        (last, first) = (Self.parts(words.suffix(1)), Self.parts(words.dropLast()))
+      }
+      guard last.contains(where: { $0.count > 1 }) else { return nil }
+    }
+
+    func mayBe(_ other: Person) -> Bool {
+      if let title, let another = other.title, title != another { return false }
+      guard generation == other.generation else { return false }
+      if isOneWord || other.isOneWord {
+        // Whichever name it is, it has to be there. Of a first name alone nobody knows more.
+        let (one, all) = isOneWord ? (last, other.last + other.first) : (other.last, last + first)
+        return !Set(one).isDisjoint(with: all)
+      }
+      if !Set(last).isDisjoint(with: other.last) { return Self.agree(first, other.first) }
+      // The other way round only counts if all of it is written out.
+      return turned.map { $0.isSame(as: other) } == true || other.turned.map { $0.isSame(as: self) } == true
+    }
+
+    /// `Ellis Nora` read as `Nora Ellis`.
+    private var turned: Person? {
+      guard !isInOrder, let word = first.first, first.allSatisfy({ $0.count > 1 }) else { return nil }
+      var other = self
+      (other.last, other.first) = ([word], Array(first.dropFirst()) + last)
+      return other
+    }
+
+    private func isSame(as other: Person) -> Bool {
+      last == other.last && first.first == other.first.first && Self.agree(first, other.first)
+    }
+
+    /// One after the other, as far as both have them. An initial fits every name that begins with it.
+    private static func agree(_ one: [String], _ other: [String]) -> Bool {
+      zip(one, other).allSatisfy { a, b in a == b || (a.count == 1 || b.count == 1) && a.first == b.first }
+    }
+
+    private static func parts(_ words: some Sequence<String>) -> [String] {
+      words.flatMap { $0.split(separator: "-").map(String.init) }
+    }
+
+    private static func plain(_ text: Substring) -> [String] {
+      Asking.plain(String(text)).split { !$0.isLetter && !"'’-".contains($0) }.map { word in
+        word.filter { !"'’".contains($0) }.trimmingCharacters(in: CharacterSet(charactersIn: "-"))
+      }.filter { !$0.isEmpty }
+    }
+  }
+
+  private static func list(_ text: String) -> Set<String> {
+    Set(text.split(whereSeparator: \.isWhitespace).map(String.init))
+  }
+
+  fileprivate static let men = list("mr sir herr monsieur")
+  fileprivate static let women = list("mrs ms miss madam frau mme mlle madame sra srta")
+  fileprivate static let titles = list(
+    "dr mx prof professor rev dott dipl ing fdo gez sig phd md esq and und et sr")
+  fileprivate static let generations = [
+    "jr": "jr", "jnr": "jr", "junior": "jr", "sr": "sr", "snr": "sr", "senior": "sr", "ii": "2", "iii": "3",
+  ]
+  fileprivate static let particles = list("de del della der den di da dos du la le van von zu ten ter bin el af av")
+  fileprivate static let companies = list(
+    """
+    ltd limited inc llc llp lp corp corporation company plc gmbh ag kg ohg ug sarl sas srl spa bv nv oy aps
+    group holdings homes properties property estates lettings realty rentals management services agency insurance
+    club society association museum school college university church library bank council trust hospital
+    verein gesellschaft verband schule universitat kirche bibliothek amt hausverwaltung societe ecole mairie musee
+    """)
 }
 
 extension Signatory {

@@ -63,6 +63,11 @@ private struct Lease {
   /// Asks for the first moment too, when the sheet is still on its way.
   func isAsked() -> Bool { hand.wait(2) { asks } }
 
+  /// Why it asks.
+  var reason: String? {
+    if case .whoSigns(let question) = model.sheet { model.words(for: question.reason) } else { nil }
+  }
+
   /// How many strokes the name on a line has: 7 is Nora, 2 is Lena, 3 is Sam. 0 is nobody.
   func who(_ line: Int) -> Int { model.signature(on: lines[line].place)?.nameWritten?.strokes.count ?? 0 }
   var everybody: [Int] { lines.indices.map(who) }
@@ -301,20 +306,128 @@ extension WindowTests {
     }
   }
 
-  @Test("In the lease with three tenants the landlord is asked, and the reason says whose line it is")
+  @Test("In the lease with three tenants everybody but the first is asked, and the reason says why")
   func threeTenants() async throws {
-    try await Lease.open(Papers.threeTenants(), signatures: [Writing.signature, made(2)]) { lease in
-      let hand = lease.hand
+    try await Lease.open(Papers.threeTenants(), signatures: [Writing.signature, made(2), made(3)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
       try #require(lease.lines.count == 5)
+      #expect(Set(lease.lines[2...].map(\.blank.signer?.group)).count == 1 && lease.lines[2].blank.signer?.group != nil)
       lease.click(2)
       #expect(lease.everybody == [0, 0, 7, 0, 0] && !lease.asks)
-      lease.click(1)
-      #expect(lease.isAsked() && lease.everybody == [0, 0, 7, 0, 0])
-      #expect(hand.press("Signature, not in this document yet"))
-      #expect(hand.wait { lease.everybody == [0, 2, 7, 0, 0] })
-      // Another tenant, with the landlord's signature in use. The first one can have signed only for herself.
+      // The flatmate, right under her.
       lease.click(3)
-      #expect(lease.isAsked() && lease.everybody == [0, 2, 7, 0, 0])
+      #expect(lease.isAsked() && lease.everybody == [0, 0, 7, 0, 0])
+      #expect(lease.reason == "You signed the line above with this one.")
+      // Whoever says that it is the same person once more has said so, and is asked for the third line again.
+      #expect(hand.press("Signature, at Tenant, page 1"))
+      #expect(hand.wait { lease.everybody == [0, 0, 7, 7, 0] })
+      lease.click(4)
+      #expect(lease.isAsked() && lease.reason == "You signed the line above with this one.")
+      #expect(hand.press("Cancel"))
+      hand.settle(0.3)
+      lease.undo()
+      lease.undo()
+      #expect(lease.everybody == [0, 0, 0, 0, 0])
+      lease.click(3)
+      lease.click(2)
+      #expect(lease.isAsked() && lease.reason == "You signed the line below with this one.")
+      #expect(hand.press("Cancel"))
+      // And the landlord.
+      hand.settle(0.3)
+      lease.click(1)
+      #expect(
+        lease.isAsked() && lease.reason == "This line is for the Landlord. The one you signed last is the Tenant’s.")
+      hand.settle(0.4)
+      hand.press(.down)
+      hand.press(.down)
+      hand.press(.enter)
+      #expect(hand.wait { lease.everybody == [0, 2, 0, 7, 0] })
+      // Another tenant, with the landlord's signature in use. The first one can have signed only for herself.
+      lease.click(4)
+      #expect(lease.isAsked() && lease.everybody == [0, 2, 0, 7, 0] && model.linesToSign.isEmpty)
+    }
+  }
+
+  @Test("Beside each other it is asked as well, and never on the next page")
+  func twoTenantsBesideEachOther() async throws {
+    try await Lease.open(Papers.shared(["Tenant", "Tenant"])) { lease in
+      try #require(lease.lines.count == 5)
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked() && lease.reason == "You signed the line beside it with this one.")
+      #expect(lease.hand.press("Cancel"))
+      lease.hand.settle(0.3)
+      lease.click(2)
+      #expect(!lease.asks && lease.everybody == [7, 0, 7, 0, 0])
+    }
+  }
+
+  @Test("One parent who signs for three things under three headings is never asked")
+  func oneParentThreeTimes() async throws {
+    let camp = printed([
+      { page in
+        page.write("Summer week at the lake", 54, 80, 22)
+        for (index, head) in ["Photo Consent", "Medical Treatment", "House Rules"].enumerated() {
+          let y = 160 + CGFloat(index) * 94
+          page.write(head, 54, y, 10, bold: true)
+          page.write("I agree to this for the whole week.", 54, y + 16)
+          page.line(54, y + 46, 260)
+          page.write("Parent\u{2019}s signature", 54, y + 58, 9)
+        }
+      }
+    ])
+    try await Lease.open(camp) { lease in
+      try #require(lease.lines.count == 3 && lease.lines.allSatisfy { $0.blank.signer?.party == "Parent" })
+      for line in 0..<3 {
+        lease.click(line)
+        #expect(!lease.asks && lease.who(line) == 7)
+      }
+    }
+  }
+
+  @Test("A couple of one last name is two people, printed and typed")
+  func couple() async throws {
+    try await Lease.open(Papers.flatmates(["Nora Ellis", "Tom Ellis"]), details: [.name: "Nora Ellis"]) { lease in
+      let model = lease.model
+      try #require(lease.lines.count == 4)
+      #expect(
+        model.linesToSign.map(\.blank) == [0, 2].map { lease.lines[$0].place.blank }, "her own lines, offered as before"
+      )
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked() && lease.everybody == [7, 0, 0, 0] && lease.reason == "The line says Tom Ellis.")
+      #expect(lease.hand.press("Cancel"))
+      lease.hand.settle(0.3)
+      #expect(model.linesToSign == [lease.lines[2].place])
+      model.take(.sign)
+      model.hurry()
+      #expect(lease.everybody == [7, 0, 7, 0])
+    }
+  }
+
+  @Test("An initial is enough not to ask after a click, and too little to be signed along")
+  func initial() async throws {
+    try await Lease.open(Papers.flatmates(["Nora Ellis", "N. Ellis"]), details: [.name: "Nora Ellis"]) { lease in
+      try #require(lease.lines.count == 4)
+      #expect(lease.model.linesToSign.map(\.blank) == [0, 2].map { lease.lines[$0].place.blank })
+      lease.click(0)
+      lease.click(1)
+      #expect(!lease.asks && lease.everybody == [7, 7, 0, 0])
+      #expect(!lease.model.linesToSign.contains(lease.lines[3].place))
+    }
+  }
+
+  @Test(
+    "Lines with only Tenant under each of them are signed by a click, and not typed in",
+    arguments: [nil, "Signed by the parties:"])
+  func tenantsUnderEachOther(says: String?) async throws {
+    try await Lease.open(Papers.tenantsUnderEachOther(says: says)) { lease in
+      try #require(lease.lines.compactMap(\.blank.signer?.party) == ["Landlord", "Tenant", "Tenant", "Tenant"])
+      #expect(lease.model.allBlanks.count == 4)
+      lease.click(1)
+      #expect(lease.everybody == [0, 7, 0, 0] && lease.model.typing == nil)
+      lease.click(2)
+      #expect(lease.isAsked() && lease.everybody == [0, 7, 0, 0])
     }
   }
 
