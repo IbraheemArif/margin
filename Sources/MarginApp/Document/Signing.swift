@@ -14,7 +14,9 @@ extension DocumentModel {
       sheet = .signature(place)
       return
     }
-    guard case .blank(let line) = place, signature(on: line) == nil else { return sign(place, with: inUse) }
+    guard case .blank(let line) = onLine(place, inUse), signature(on: line) == nil else {
+      return sign(place, with: inUse)
+    }
     switch hand(for: line, standing()) {
     case .ask(let reason): ask(reason, at: line)
     case .signature(let id): sign(place, with: id)
@@ -26,6 +28,7 @@ extension DocumentModel {
   ///
   /// - Parameter before: The one that was in use, if it isn't any more.
   private func sign(_ place: SignPlace, with id: StoredSignature.ID, insteadOf before: StoredSignature.ID? = nil) {
+    let place = onLine(place, id)
     if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
     guard let name = person.signatures.first(where: { $0.id == id }).flatMap({ Signature($0) }) else { return }
     let before = before ?? person.signatures.first?.id
@@ -35,6 +38,25 @@ extension DocumentModel {
   }
 
   func sign(_ line: BlankPlace, with id: StoredSignature.ID) { sign(.blank(line), with: id) }
+
+  /// The line to sign that a signature would stand on if it was put down at a point: beside a line and over it, people mean
+  /// that line. If there is none, or somebody has signed it, it stays the point.
+  private func onLine(_ place: SignPlace, _ id: StoredSignature.ID) -> SignPlace {
+    guard case .point(let point, let there) = place, let page = page(there),
+      let name = person.signatures.first(where: { $0.id == id }).flatMap({ Signature($0) })
+    else { return place }
+    let blanks = blanks(on: page)
+    guard blanks.contains(where: { $0.kind == .signature }),
+      let line = line(under: mark(of: name, at: point, on: page), on: page, among: blanks),
+      signature(on: line.id, of: page, among: blanks) == nil
+    else { return place }
+    return .blank(BlankPlace(page: page.id, blank: line.id))
+  }
+
+  private func mark(of name: Signature, at point: CGPoint, on page: Page) -> Mark {
+    let room = page.roomToSign(name, at: point)
+    return Mark.signature(name, on: room.start, height: room.height).whole(on: page.size)
+  }
 
   /// So that undo brings back the signature that was in use before.
   ///
@@ -192,9 +214,8 @@ extension DocumentModel {
       mark = Mark.signature(name, along: blank)
       id = place.page
     case .point(let point, let page):
-      guard let room = self.page(page)?.roomToSign(name, at: point) else { return nil }
-      mark = Mark.signature(name, on: room.start, height: room.height)
-      id = page
+      guard let there = self.page(page).flatMap({ self.mark(of: name, at: point, on: $0) }) else { return nil }
+      (mark, id) = (there, page)
     }
     guard let page = page(id), change({ try $0.add(mark.whole(on: page.size), to: id) }) else {
       return nil

@@ -160,6 +160,14 @@ public struct FormPage: Equatable, Sendable {
   }
 }
 
+extension [FormBlank] {
+  /// The line that somebody means who puts a signature down at a point. People click near a line, and often above it.
+  func lineToSign(near point: CGPoint) -> FormBlank? {
+    filter { $0.kind == .signature && $0.area.insetBy(dx: -8, dy: -14).contains(point) }
+      .min { $0.area.distance(to: point) < $1.area.distance(to: point) }
+  }
+}
+
 /// Finds blanks and works out where answers go. The window knows nothing about how.
 public protocol FormReading: Sendable {
   /// The blanks on a page, in reading order.

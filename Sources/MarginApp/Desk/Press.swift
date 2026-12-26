@@ -246,11 +246,8 @@ extension DeskController {
     return all.first { $0.id == top } ?? all.first
   }
 
-  /// With Sign in hand people click near a line, and often above it.
   private func signatureLine(at point: DeskPoint) -> FormBlank? {
-    model.blanks(on: point.page.id).filter {
-      $0.kind == .signature && $0.area.insetBy(dx: -8, dy: -14).contains(point.point)
-    }.min { $0.area.distance(to: point.point) < $1.area.distance(to: point.point) }
+    model.blanks(on: point.page.id).lineToSign(near: point.point)
   }
 }
 

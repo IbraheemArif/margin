@@ -173,10 +173,11 @@ extension DocumentModel {
   func blankPlace(at point: CGPoint, on page: Page, for thing: SavedThing) -> BlankPlace? {
     let ignored = blankChanges.ignored[page.id] ?? []
     let all = (blanks[page.id] ?? []).filter { !ignored.contains($0.id) } + (blankChanges.added[page.id] ?? [])
-    let isSignature = if case .signature = thing.kind { true } else { false }
+    if case .signature = thing.kind {
+      return all.lineToSign(near: point).map { BlankPlace(page: page.id, blank: $0.id) }
+    }
     return all.filter { blank in
-      blank.area.insetBy(dx: -4, dy: -6).contains(point) && blank.kind != .tick
-        && (blank.kind == .signature) == isSignature
+      blank.area.insetBy(dx: -4, dy: -6).contains(point) && blank.kind != .tick && blank.kind != .signature
     }.min { $0.area.width * $0.area.height < $1.area.width * $1.area.height }
       .map { BlankPlace(page: page.id, blank: $0.id) }
   }

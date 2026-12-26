@@ -541,6 +541,46 @@ extension WindowTests {
     }
   }
 
+  @Test("A signature that would stand on somebody's line is asked about, from wherever it was put down")
+  func besideTheLine() async throws {
+    try await Lease.open(Lease.paper(.printed), details: [.name: "Nora Ellis"]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      hand.press(.escape)
+      let area = lease.lines[1].blank.area
+      let thing = try #require(model.savedThings.first { $0.isSignature })
+      // Under the pointer: the printed name, the line, and what is right over it.
+      for up in stride(from: CGFloat(-20), through: 44, by: 8) {
+        for isFromYours in [true, false] {
+          if isFromYours { model.takeSaved(thing.id) } else { model.choose(.sign) }
+          hand.click(hand.onPage(0, area.midX, 792 - area.minY - up))
+          let isOnLine = lease.who(1) != 0
+          #expect(!isOnLine, "\(isFromYours ? "from Yours" : "with Sign"), \(up) over the line")
+          if model.sheet != nil {
+            hand.press(.escape)
+            #expect(hand.wait { model.sheet == nil })
+          }
+          while model.packet.pages[0].marks.count > 1 { model.undo() }
+          model.choose(nil)
+        }
+      }
+      // By hand, a little over her line.
+      model.takeSaved(thing.id)
+      hand.click(hand.onPage(0, area.midX, 792 - area.minY - 34))
+      #expect(lease.isAsked() && lease.reason == "The line says Lena Novak." && lease.everybody == [7, 0, 0, 0])
+      #expect(hand.press("Cancel"))
+      // Her own second line takes it, and there it stands like any other.
+      hand.settle(0.3)
+      hand.press(.escape)
+      let own = lease.lines[2]
+      hand.desk.reveal(own.place.page, own.blank.area, isGentle: false)
+      hand.waitUntilSharp()
+      model.takeSaved(thing.id)
+      hand.click(hand.onPage(1, own.blank.area.midX, 792 - own.blank.area.minY - 34))
+      #expect(hand.wait { lease.everybody == [7, 0, 7, 0] } && !lease.asks, "\(lease.everybody)")
+    }
+  }
+
   @Test(
     "Somebody alone with their name in Yours signs an ordinary form with one click",
     arguments: [
