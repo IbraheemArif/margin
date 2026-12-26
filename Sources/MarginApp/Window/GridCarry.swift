@@ -27,6 +27,10 @@ final class GridCarry {
   private(set) var growth: CGFloat = 1
   /// Escape was pressed, and the rest of this drag does nothing.
   @ObservationIgnored var isLetGo = false
+  /// The pages that exist, because they are seen or nearly.
+  var near = 0..<0
+  /// What can be seen is worked out in a moment, and nobody has to ask for it again until then.
+  @ObservationIgnored var looksSoon = false
   /// Where each page lies that can be seen.
   @ObservationIgnored var cells: [Page.ID: CGRect] = [:]
   /// Of the page in hand as it was taken up. It may be carried far from where it lay.

@@ -14,10 +14,13 @@ struct GridPart: View {
   /// How wide a page is at least, and at most.
   private var widths: ClosedRange<CGFloat> { isLarge ? 230...300 : 168...220 }
   static let gap: CGFloat = 26
+  /// Over the first row.
+  private static let top: CGFloat = 28
   @Themed private var theme
   @State private var width: CGFloat = 0
   @State private var viewport = CGSize.zero
   @State private var carry = GridCarry()
+  @State private var places = GridPlaces()
   @State private var sweep = GridSweep()
   @State private var hold = DropHold()
   @State private var scroller = EdgeScroller()
@@ -25,8 +28,7 @@ struct GridPart: View {
   @State private var doublePress = DoublePress()
   @FocusState private var isFocused: Bool
 
-  /// As many as `LazyVGrid` puts side by side. It doesn't say so itself.
-  private var columns: Int { max(Int((width + Self.gap) / (widths.lowerBound + Self.gap)), 1) }
+  private var columns: Int { places.layout(of: model.gridPages, width: width, widths: widths).columns }
 
   var body: some View {
     ZStack {
@@ -99,73 +101,74 @@ struct GridPart: View {
   // MARK: The pages
 
   private var pages: some View {
-    ScrollViewReader { proxy in
-      ScrollView(.vertical) {
-        LazyVGrid(
-          columns: [GridItem(.adaptive(minimum: widths.lowerBound, maximum: widths.upperBound), spacing: Self.gap)],
-          spacing: 28
-        ) {
-          ForEach(Array(model.gridPages.enumerated()), id: \.element.id) { index, page in
-            GridCell {
-              GridPage(
-                page: page, number: index + 1, isCurrent: page.id == model.currentPage, pick: pick(for: page),
-                isChosen: model.selectedPages.contains(page.id),
-                hasFocus: isFocused && model.gridHand.isSeen && page.id == model.gridHand.page,
-                pictures: pictures,
-                onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) }
-              )
-              // What is in hand stays where it was until it is let go of, so that the others lie still under it.
-              .opacity(carry.pages.contains(page.id) ? carry.isLanding ? 0 : 0.35 : 1)
-              // It comes from the hand then, and not from where it was.
-              .transaction { if carry.isLanding, carry.pages.contains(page.id) { $0.animation = nil } }
-              .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
-                carry.cells[page.id] = $0
-                look()
-                if page.id == carry.held {
-                  carry.land(on: GridPage.paper(of: page, in: $0), by: theme.movement(.note))
-                }
-              }
-              .onDisappear { carry.cells[page.id] = nil }
-              // Everything in it would change the document.
-              .contextMenu { if model.picking == nil { StripMenu(model: model) { chosen(with: page.id) } } }
-            }
+    let pages = model.gridPages
+    let layout = places.layout(of: pages, width: width, widths: widths)
+    return ScrollView(.vertical) {
+      GridRows(layout: layout, pages: pages, carry: carry) { index, page in
+        GridPage(
+          page: page, number: index + 1, isCurrent: page.id == model.currentPage, pick: pick(for: page),
+          isChosen: model.selectedPages.contains(page.id),
+          hasFocus: isFocused && model.gridHand.isSeen && page.id == model.gridHand.page,
+          pictures: pictures,
+          onPress: { press(page.id, $0) }, onMove: { move(page.id, by: $0) }
+        )
+        // What is in hand stays where it was until it is let go of, so that the others lie still under it.
+        .opacity(carry.pages.contains(page.id) ? carry.isLanding ? 0 : 0.35 : 1)
+        // It comes from the hand then, and not from where it was.
+        .transaction { if carry.isLanding, carry.pages.contains(page.id) { $0.animation = nil } }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Space.content)) }) {
+          carry.cells[page.id] = $0
+          lookSoon()
+          if page.id == carry.held {
+            carry.land(on: GridPage.paper(of: page, in: $0), by: theme.movement(.note))
           }
         }
-        .frame(maxWidth: .infinity)
-        .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
-        .padding(EdgeInsets(top: 28, leading: 40, bottom: 28, trailing: 40))
-        .frame(minHeight: viewport.height, alignment: .top)
-        .overlay(alignment: .topLeading) { GridCarryView(carry: carry, model: model, pictures: pictures) }
-        .overlay(alignment: .topLeading) { GridSweepView(sweep: sweep) }
-        .background { EdgeScrollerView(scroller: scroller) }
-        .coordinateSpace(.named(Space.content))
-        .onGeometryChange(for: Int.self, of: { Int($0.frame(in: .named(Space.viewport)).minY / 40) }) { _ in look() }
-        .contentShape(Rectangle())
-        .onDrop(of: DroppedFiles.kinds, delegate: dropping)
-        // Beside the pages it lets go of the chosen ones, as in the strip. Those that are picked are lost only with *None*.
-        .onTapGesture {
-          isFocused = true
-          model.select(pages: [])
-        }
-        .gesture(carrying)
+        .onDisappear { carry.cells[page.id] = nil }
+        // Everything in it would change the document.
+        .contextMenu { if model.picking == nil { StripMenu(model: model) { chosen(with: page.id) } } }
       }
-      // Also if the page in hand is moved to another place.
-      .onChange(of: model.gridHand.page.flatMap { model.gridIndex(of: $0) }) {
-        // Whoever picks with the pointer sees the page already, and the next one must not move away under it.
-        if $1 != nil, let page = model.gridHand.page, model.picking == nil || model.gridHand.isSeen {
-          proxy.scrollTo(page)
-        }
+      .onGeometryChange(for: Range<Int>.self) { [layout, height = viewport.height] in
+        let top = -$0.frame(in: .named(Space.viewport)).minY
+        return layout.pages(from: top, to: top + height)
+      } action: {
+        carry.near = $0
       }
-      .onAppear { if let page = model.currentPage { proxy.scrollTo(page, anchor: .center) } }
-      .coordinateSpace(.named(Space.viewport))
-      .onGeometryChange(for: CGSize.self, of: { $0.size }) {
-        viewport = $0
-        look()
+      .frame(maxWidth: .infinity)
+      .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
+      .padding(EdgeInsets(top: Self.top, leading: 40, bottom: 28, trailing: 40))
+      .frame(minHeight: viewport.height, alignment: .top)
+      .overlay(alignment: .topLeading) { GridCarryView(carry: carry, model: model, pictures: pictures) }
+      .overlay(alignment: .topLeading) { GridSweepView(sweep: sweep) }
+      .background { EdgeScrollerView(scroller: scroller) }
+      .coordinateSpace(.named(Space.content))
+      .onGeometryChange(for: Int.self, of: { Int($0.frame(in: .named(Space.viewport)).minY / 40) }) { _ in
+        lookSoon()
       }
-      .onDisappear {
-        letGo()
-        pictures.leave(.grid)
+      .contentShape(Rectangle())
+      .onDrop(of: DroppedFiles.kinds, delegate: dropping)
+      // Beside the pages it lets go of the chosen ones, as in the strip. Those that are picked are lost only with *None*.
+      .onTapGesture {
+        isFocused = true
+        model.select(pages: [])
       }
+      .gesture(carrying)
+    }
+    // Also if the page in hand is moved to another place.
+    .onChange(of: model.gridHand.page.flatMap { model.gridIndex(of: $0) }) {
+      // Whoever picks with the pointer sees the page already, and the next one must not move away under it.
+      if let index = $1, model.picking == nil || model.gridHand.isSeen { reveal(index, inTheMiddle: false) }
+    }
+    .onAppear { beginAtPage() }
+    // When it is opened first, nothing has a place before this.
+    .onChange(of: width) { if $0 == 0 { beginAtPage() } }
+    .coordinateSpace(.named(Space.viewport))
+    .onGeometryChange(for: CGSize.self, of: { $0.size }) {
+      viewport = $0
+      lookSoon()
+    }
+    .onDisappear {
+      letGo()
+      pictures.leave(.grid)
     }
     .focusable()
     .focused($isFocused)
@@ -176,14 +179,41 @@ struct GridPart: View {
     .onChange(of: isFocused) { if $1 { model.endTypingNumbers() } }
   }
 
+  private func beginAtPage() {
+    // The list has to have its height first.
+    DispatchQueue.main.async {
+      if let page = model.currentPage, let index = model.gridIndex(of: page) { reveal(index, inTheMiddle: true) }
+    }
+  }
+
+  private func reveal(_ index: Int, inTheMiddle: Bool) {
+    guard let frame = places.layout(of: model.gridPages, width: width, widths: widths).frame(index) else { return }
+    let page = frame.offsetBy(dx: 0, dy: Self.top).insetBy(dx: 0, dy: -12)
+    let around = inTheMiddle ? max((viewport.height - page.height) / 2, 0) : 0
+    scroller.reveal(from: page.minY - around, to: page.maxY + around, glides: false)
+  }
+
+  /// Every page that comes into view says so, and once for all of them is enough.
+  private func lookSoon() {
+    guard !carry.looksSoon else { return }
+    carry.looksSoon = true
+    DispatchQueue.main.async {
+      carry.looksSoon = false
+      if model.gridIsOpen { look() }
+    }
+  }
+
   /// Says which pages can be seen, so that their pictures are drawn.
   private func look() {
     let view = CGRect(origin: CGPoint(x: 0, y: scroller.offset), size: viewport)
-    let order = model.gridPages.map(\.id)
-    let seen = Set(carry.cells.filter { $0.value.maxY > view.minY && $0.value.minY < view.maxY }.keys)
-    guard let first = order.firstIndex(where: seen.contains), let last = order.lastIndex(where: seen.contains) else {
-      return
-    }
+    let seen = carry.cells.filter { $0.value.maxY > view.minY && $0.value.minY < view.maxY }.keys
+    // Only pages that are left out and lie among the others here have another place than in the document.
+    let isOther = model.picking != nil && model.packet.heldPageCount > 0
+    let order = isOther ? model.gridPages.map(\.id) : nil
+    let ids = Set(seen)
+    let places =
+      order.map { order in order.indices.filter { ids.contains(order[$0]) } } ?? ids.compactMap(model.gridIndex)
+    guard let first = places.min(), let last = places.max() else { return }
     pictures.see(first..<last + 1, of: order, in: .grid, width: isLarge ? 600 : 400)
   }
 
@@ -391,12 +421,26 @@ private struct AllPagesFoot: View {
   }
 }
 
-/// The place of a page. What is in it is only made when it comes into view, and not for thousands of pages before it when
-/// one of them is looked for.
-private struct GridCell<Content: View>: View {
-  @ViewBuilder let content: () -> Content
+/// The pages near what is seen, each at its place. Whoever scrolls works out only this again.
+private struct GridRows<Cell: View>: View {
+  let layout: GridLayout
+  let pages: [Page]
+  let carry: GridCarry
+  @ViewBuilder let cell: (Int, Page) -> Cell
 
-  var body: some View { content() }
+  var body: some View {
+    ZStack(alignment: .topLeading) {
+      ForEach(carry.near.clamped(to: 0..<pages.count).map { (index: $0, page: pages[$0]) }, id: \.page.id) { place in
+        if let frame = layout.frame(place.index) {
+          cell(place.index, place.page)
+            .frame(width: frame.width, height: frame.height, alignment: .top)
+            .offset(x: frame.minX, y: frame.minY)
+            .transition(.identity)
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, minHeight: layout.height, maxHeight: layout.height, alignment: .topLeading)
+  }
 }
 
 /// Asks for its picture by itself, so that a page that was scrolled out of sight lets go of it as well.
@@ -407,7 +451,7 @@ private struct GridPaper: View {
   var body: some View { ThumbPaper(images: pictures.images(of: id)) }
 }
 
-private struct GridPage: View {
+struct GridPage: View {
   let page: Page
   let number: Int
   let isCurrent: Bool
@@ -433,7 +477,7 @@ private struct GridPage: View {
     let words = Words.current.pages
     // Which page is in view has nothing to do with which ones are picked.
     let isStrong = pick?.isPicked ?? isCurrent
-    VStack(spacing: 8) {
+    VStack(spacing: GridLayout.overNumber) {
       if let pick {
         paper.pickable(isPicked: pick.isPicked, isAny: pick.isAny, isHovered: isHovered, isLeftOut: pick.isLeftOut)
       } else {
@@ -442,6 +486,8 @@ private struct GridPage: View {
       Text(pick?.isLeftOut == true ? Words.current.picking.leftOut(number) : "\(number)")
         .font(.system(size: 12, weight: isStrong ? .semibold : .regular).monospacedDigit())
         .foregroundStyle((isStrong ? Palette.text : Palette.sage).color)
+        .lineLimit(1)
+        .frame(height: GridLayout.number)
     }
     .pageCell(isChosen: isChosen, hasFocus: hasFocus)
     .contentShape(Rectangle())
@@ -484,5 +530,5 @@ private struct GridPage: View {
   }
 
   /// Height divided by width, as it is shown.
-  private static func shape(of page: Page) -> CGFloat { PageShape.shown(page.size.height / max(page.size.width, 1)) }
+  static func shape(of page: Page) -> CGFloat { PageShape.shown(page.size.height / max(page.size.width, 1)) }
 }

@@ -76,7 +76,7 @@ package final class EdgeScroller {
   /// Scrolls only as far as it must until something in the list can be seen, and not at all when it can be already.
   ///
   /// - Parameter glides: Whoever scrolls meanwhile has the list from there on.
-  func reveal(from top: CGFloat, to bottom: CGFloat, glides: Bool) {
+  package func reveal(from top: CGFloat, to bottom: CGFloat, glides: Bool) {
     guard let scrollView, let document = scrollView.documentView else { return }
     stopGliding()
     let view = scrollView.contentView.bounds
