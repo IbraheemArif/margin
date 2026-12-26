@@ -52,8 +52,8 @@ public final class DocumentModel {
   @ObservationIgnored var hasGoneThrough = false
   /// When the last blank was reached. See `takesLetters(_:)`.
   @ObservationIgnored var arrivedAt = Date.distantPast
-  /// Letters were typed at the line to sign, where they go nowhere.
-  @ObservationIgnored var hasLettersAtLine = false
+  /// Letters were typed at the line to sign or at a question, where they go nowhere.
+  @ObservationIgnored var hasStrayLetters = false
   /// When a letter was last taken away, or a blank left with Delete, if nothing else was pressed since.
   @ObservationIgnored var letterTakenAt: Date?
   /// Blanks that nobody has to fill in, and that somebody was at.

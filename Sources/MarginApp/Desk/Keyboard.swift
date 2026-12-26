@@ -90,14 +90,15 @@ extension DeskController {
     return event.keyCode == 53
   }
 
-  /// A line to sign is in hand, and somebody types on as if it were a blank. The letters go nowhere, and the space between
-  /// two words never signs. Returns true if nobody else shall see the key.
+  /// A line to sign or a question on the way is in hand, and somebody types on as if it were a blank. The letters go
+  /// nowhere, and the space between two words never signs or ticks. Returns true if nobody else shall see the key.
   func isLostAtLine(_ event: NSEvent) -> Bool {
     guard event.type == .keyDown, model.sheet == nil, view.window?.firstResponder === view,
       event.modifierFlags.isDisjoint(with: [.command, .control]), event.specialKey == nil, event.keyCode != 53,
       let letters = event.characters, !letters.isEmpty,
-      let place = model.activeBlank, model.blank(at: place)?.kind == .signature
+      let place = model.activeBlank, let kind = model.blank(at: place)?.kind,
+      kind == .signature || kind == .tick && model.goingThrough != nil
     else { return false }
-    return model.takesLetters(letters)
+    return model.takesLetters(letters, isLine: kind == .signature)
   }
 }

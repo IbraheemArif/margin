@@ -316,6 +316,7 @@ extension DocumentModel {
 
   private func goToBox(_ place: BlankPlace) {
     activeBlank = place
+    hasStrayLetters = false
     desk?.handChanged()
     desk?.takeKeyboard()
   }
@@ -339,14 +340,17 @@ extension DocumentModel {
 
   /// What is typed while a line to sign is in hand. Space signs it, but only as a key of its own: not right after somebody
   /// has come there, and never among letters. Returns false if it signs.
-  func takesLetters(_ letters: String) -> Bool {
+  ///
+  /// - Parameter isLine: False for a question. Its boxes are ticked by whoever is quick at the keys, so only letters speak
+  ///   against it there.
+  func takesLetters(_ letters: String, isLine: Bool = true) -> Bool {
     if letters == " " {
-      return hasLettersAtLine
-        || goingThrough != nil && Date.now.timeIntervalSince(arrivedAt) < Self.restAtLine
+      return hasStrayLetters
+        || isLine && goingThrough != nil && Date.now.timeIntervalSince(arrivedAt) < Self.restAtLine
     }
     // Whoever sees nothing appear knows why, and whoever only hears has to be told once.
-    if !hasLettersAtLine { desk?.announce(Words.current.margin.isLineToSign) }
-    hasLettersAtLine = true
+    if isLine, !hasStrayLetters { desk?.announce(Words.current.margin.isLineToSign) }
+    hasStrayLetters = true
     return true
   }
   private static let restAtLine: TimeInterval = 0.5

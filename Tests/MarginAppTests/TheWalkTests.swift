@@ -302,6 +302,29 @@ extension WindowTests {
     }
   }
 
+  @Test("Whoever types on at a question ticks nothing with the space between two words, and whoever is quick still ticks")
+  func lettersAtAQuestion() async throws {
+    let form = [
+      [Self.line(0, "Your name", .name)] + Self.boxes(1, "Do you smoke?", ["Yes", "No"]) + [Self.line(2, "Pets")]
+    ]
+    try await walk(form) { hand in
+      hand.press(.enter)
+      hand.press(.enter)
+      #expect(self.inHand(hand) == "Yes")
+      hand.type("Flat 2, High Street")
+      #expect(self.value("Yes", hand) == nil && self.inHand(hand) == "Yes")
+      // Another box is another beginning.
+      hand.press(.right)
+      hand.key(" ", code: 49)
+      #expect(self.value("No", hand) == "✓")
+      hand.model.undo()
+      hand.press(.enter)
+      hand.press(.tab, flags: .shift)
+      hand.key(" ", code: 49)
+      #expect(self.value("Yes", hand) == "✓", "right after somebody has come there")
+    }
+  }
+
   @Test("A single box is no stop. A click ticks it and leaves the hand where it is")
   func singleBox() async throws {
     var news = try #require(Self.boxes(1, "", ["Send me news"]).first)
