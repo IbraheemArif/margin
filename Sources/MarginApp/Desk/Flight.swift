@@ -43,6 +43,8 @@ struct Flight {
   let reach: CGRect
   /// It was stopped, and only comes to where the paper can lie. Nothing stops it a second time.
   let settles: Bool
+  /// It leads to a size that somebody chose. A scroll or a press on the way leaves that size alone.
+  var keepsSize = false
 
   init(from: Behind, pace: Behind, start: CFTimeInterval, reach: CGRect, settles: Bool = false) {
     (self.from, self.pace, self.start, self.reach, self.settles) = (from, pace, start, reach, settles)
@@ -161,9 +163,13 @@ extension DeskController {
   ///   - page: A page near what is looked at. What is seen of it stays where it is at the first moment.
   ///   - level: A height on that page, from its foot. The note beside it stays beside it on the way.
   ///   - seen: Where things are seen now, if that isn't said by a flight any more.
+  ///   - keepsSize: Somebody chose that size, and it stays whatever stops the paper on the way.
   func glide(
-    to next: DeskLayout, at point: CGPoint, around page: Page.ID, level: CGFloat? = nil, seen: (Behind, Behind)? = nil
+    to next: DeskLayout, at point: CGPoint, around page: Page.ID, level: CGFloat? = nil, seen: (Behind, Behind)? = nil,
+    keepsSize: Bool = false
   ) {
+    // What a hand led to is laid out first, and the way begins from there.
+    settleLead()
     let time = CACurrentMediaTime()
     let (old, before) = (layout, origin)
     let (was, pace) = seen ?? (flight?.behind(at: time) ?? Behind(), flight?.pace(at: time) ?? Behind())
@@ -237,6 +243,7 @@ extension DeskController {
     if was == Behind(), pace == Behind() {
       flight = Flight(from: from, pace: first, start: CACurrentMediaTime(), reach: reach, settles: seen != nil)
     }
+    flight?.keepsSize = keepsSize
     showFlight(fadesIn: isFar)
     onFlight(beside.margin, beside.middle, Flight.seconds)
     flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
@@ -253,7 +260,7 @@ extension DeskController {
   }
 
   /// The nearest place that the desk can be scrolled to in a layout, with a page in view if one is shown at a time.
-  private func hold(_ point: CGPoint, in next: DeskLayout, on page: Page.ID) -> CGPoint {
+  func hold(_ point: CGPoint, in next: DeskLayout, on page: Page.ID) -> CGPoint {
     var point = CGPoint(
       x: min(max(point.x, 0), max(next.size.width - next.viewport.width, 0)),
       y: min(max(point.y, 0), max(next.size.height - next.viewport.height, 0)))
@@ -317,8 +324,10 @@ extension DeskController {
 
   /// Stops the paper where it is seen, without a jump: the desk is laid out as it is seen now. What can't lie like
   /// that, such as paper at the side of a window that it doesn't fill, comes to where it can lie.
-  func stopFlight() {
-    guard let flight, !flight.settles else { return }
+  ///
+  /// - Parameter whateverItIs: Also on the way to a size that somebody chose, because fingers take the size over.
+  func stopFlight(whateverItIs: Bool = false) {
+    guard let flight, !flight.settles, whateverItIs || !flight.keepsSize else { return }
     let time = CACurrentMediaTime()
     let seen = flight.behind(at: time)
     guard !seen.isNothing else { return land() }

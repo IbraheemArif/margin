@@ -55,6 +55,10 @@ public final class DeskController: NSObject, DeskShowing {
   /// While what is seen still comes to where the desk is laid out.
   var flight: Flight?
   let flightBeat = FrameBeat()
+  /// While a hand leads the size of the pages, and the desk isn't laid out that way yet.
+  var lead: Lead?
+  /// Waits for that hand to rest.
+  var handRests: DispatchWorkItem?
   /// The paper has begun to come from elsewhere. What lies beside it comes from this far at its left, in this time.
   var onFlight: (_ margin: CGFloat, _ middle: CGFloat, _ seconds: Double) -> Void = { _, _, _ in }
   /// The margin isn't level with anything while the paper is seen from close by.
@@ -481,6 +485,8 @@ public final class DeskController: NSObject, DeskShowing {
   func lay(
     out next: DeskLayout, keeping anchor: Anchor?, at place: CGPoint? = nil, from start: CGPoint? = nil, moves: Bool
   ) {
+    // Whatever a hand had led to, the desk lies like this now.
+    dropLead()
     let (old, before) = (layout, origin)
     let start = start ?? before
     layout = next
@@ -586,15 +592,20 @@ public final class DeskController: NSObject, DeskShowing {
   /// Says where the paper is to what lies over it. While the paper is still on its way, the notes of the margin are
   /// scrolled to where it is seen.
   func updatePlace() {
-    if place.zoom != Double(layout.zoom) { place.zoom = Double(layout.zoom) }
+    // While a hand leads the size, everything beside the paper is where it will be once the desk is laid out. The
+    // notes of the margin keep the places they were given, and go along.
+    let (shown, origin) = shown
+    if place.zoom != Double(shown.zoom) { place.zoom = Double(shown.zoom) }
+    let larger = lead.map { $0.next.zoom / layout.zoom } ?? 1
+    if place.larger != larger { place.larger = larger }
     // The notes of the margin go along with the paper as it is seen.
-    let scroll = origin.y - layout.paperTop + behind.scroll
+    let scroll = origin.y - shown.paperTop + behind.scroll
     if place.scroll != scroll { place.scroll = scroll }
     if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
     if place.marginStands != layout.marginStands { place.marginStands = layout.marginStands }
     if place.aside != layout.aside { place.aside = layout.aside }
-    let left = marginLeft(in: layout, scrolled: origin.x)
-    let middle = layout.paperMiddle(scrolled: origin.x)
+    let left = marginLeft(in: shown, scrolled: origin.x)
+    let middle = shown.paperMiddle(scrolled: origin.x)
     if place.marginLeft != left || place.paperMiddle != middle {
       place.marginLeft = left
       place.paperMiddle = middle
@@ -654,6 +665,7 @@ public final class DeskController: NSObject, DeskShowing {
   /// Ends what moves by itself. Pages on their way to another size get there at once, because
   /// nobody asked for a size in between.
   func breakOff() {
+    settleLead()
     stopFlight()
     if glider.purpose == .size { glider.finish() } else { glider.stop() }
     updateCurrentPage()
@@ -717,7 +729,9 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// - Parameter isResting: False while things move too quickly for sharp pictures to be worth it.
   func showVisible(isResting: Bool = true) {
-    let visible = visible
+    // While a hand leads the size, more or less of the desk is seen than it is scrolled to, and sharper or coarser.
+    let visible = seenOfDesk
+    let pixels = self.pixels * (lead?.larger ?? 1)
     // One more window in each direction has its paper ready, and where it is going a little more.
     let reach = visible.height
     let pinned = closeUp?.pages.compactMap { layout.index(of: $0) } ?? []
@@ -744,12 +758,12 @@ public final class DeskController: NSObject, DeskShowing {
         // While the paper is laid out again, a page can still be waiting to be turned. Drawn now, it would be taken for
         // one that has been turned already. All of them are drawn once that is done.
         guard isResting, layer.page.look == page.look else { continue }
-        if let far = camera?.farSize(of: sheet.id, pixels: pixels) { layer.keepFar(far) }
+        if let far = camera?.farSize(of: sheet.id, pixels: self.pixels) { layer.keepFar(far) }
         // A page that is only kept for the way back stays as it is.
         let isNext = camera?.next?.page == sheet.id
         guard !kept.contains(index) || pinned.contains(index) || around.contains(index) || isNext else { continue }
         model.texts.read(page)
-        let seen = seen(of: sheet)
+        let seen = part(of: sheet, in: visible)
         let isPinned = pinned.contains(index)
         let whole = CGRect(origin: .zero, size: sheet.size)
         layer.sharpen(
@@ -930,6 +944,7 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   func go(to point: CGPoint, isGentle: Bool) {
+    settleLead()
     let point = rest(at: point)
     guard isGentle, !Glide.reducesMotion else {
       glider.stop()

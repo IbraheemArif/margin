@@ -46,6 +46,7 @@ extension DeskController {
   /// Takes a size that someone chose. The pages glide to it, wherever it was chosen.
   public func show(_ choice: ZoomChoice) {
     model.leaveGrid()
+    settleLead()
     takeOver(size: true)
     switch choice {
     case .width: follow(.width)
@@ -67,6 +68,7 @@ extension DeskController {
   }
 
   public func setZoom(_ zoom: Double, isGentle: Bool = false) {
+    settleLead()
     takeOver(size: true)
     self.zoom(
       to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: anchor(at: middle), isGentle: isGentle)
@@ -139,15 +141,19 @@ extension DeskController {
     if sizeDrag == nil {
       model.leaveGrid()
       takeOver(size: true)
+      stopFlight(whateverItIs: true)
       breakOff()
       sizeDrag = SizeDrag(
         rule: rule, zoom: layout.zoom, origin: origin, anchor: anchor(at: middle))
     }
     guard let sizeDrag, !sizeDrag.isCalledOff else { return }
-    self.zoom(to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: sizeDrag.anchor)
+    self.zoom(to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: sizeDrag.anchor, leads: true)
   }
 
-  func endSizeDrag() { sizeDrag = nil }
+  func endSizeDrag() {
+    settleLead()
+    sizeDrag = nil
+  }
 
   /// Puts the pages back as they were. Returns false if the number isn't being dragged.
   func callOffSizeDrag() -> Bool {
@@ -167,6 +173,8 @@ extension DeskController {
     switch event.phase {
     case .began, .mayBegin:
       // The fingers have it now, at whatever size it is.
+      stopFlight(whateverItIs: true)
+      settleLead()
       if isZooming { rule = .fixed(layout.zoom) }
       glider.stop()
       pinch = Pinch(zoom: layout.zoom, anchor: anchor(at: seen(event)))
@@ -179,10 +187,12 @@ extension DeskController {
     pinch.zoom *= 1 + event.magnification
     pinch.anchor?.seen = seen(event)
     self.pinch = pinch
-    zoom(to: .fixed(Pinch.stretched(pinch.zoom)), keeping: pinch.anchor)
+    zoom(to: .fixed(Pinch.stretched(pinch.zoom)), keeping: pinch.anchor, leads: true)
   }
 
   private func endPinch(around point: CGPoint) {
+    // The fingers are lifted, and the desk is laid out as it is seen.
+    settleLead()
     let anchor = pinch?.anchor ?? anchor(at: point)
     pinch = nil
     let zoom = CGFloat(ZoomScale.clamped(Double(layout.zoom)))
@@ -196,12 +206,15 @@ extension DeskController {
   func zoom(withScroll event: NSEvent) {
     let way = event.scrollingDeltaY
     // What is left of a scroll after the fingers were lifted must not go on zooming.
-    guard event.momentumPhase.isEmpty, way != 0 else { return }
+    guard event.momentumPhase.isEmpty, way != 0 else {
+      if event.phase == .ended || event.phase == .cancelled { settleLead() }
+      return
+    }
     takeOver(size: true)
     // Fingers move the size themselves. A wheel goes round in steps, and macOS says more of them for
     // one that is turned quickly. Here each is as large as the last, and the pages glide there.
     let isWheel = !event.hasPreciseScrollingDeltas
-    let start = isWheel ? zoomGoal : layout.zoom
+    let start = isWheel ? zoomGoal : zoomNow
     let point = seen(event)
     let goesOn =
       wheel.map { turn in
@@ -209,17 +222,23 @@ extension DeskController {
           && turn.anchor.map { hypot($0.seen.x - point.x, $0.seen.y - point.y) < 3 } == true
       } ?? false
     if !isWheel || !goesOn { glider.stop() }
-    if !goesOn { wheel = Pinch(zoom: layout.zoom, anchor: anchor(at: point)) }
+    if !goesOn {
+      // Another place under the pointer: where that is on the paper is asked of the desk as it lies.
+      if !isWheel { stopFlight(whateverItIs: true) }
+      settleLead()
+      wheel = Pinch(zoom: layout.zoom, anchor: anchor(at: point))
+    }
     wheel?.time = event.timestamp
     let factor =
       isWheel ? (way > 0 ? Self.wheelZoom : 1 / Self.wheelZoom) : exp(min(max(way / 100, -0.5), 0.5))
     zoom(
       to: .fixed(CGFloat(ZoomScale.clamped(Double(start * factor)))), keeping: wheel?.anchor,
-      isGentle: isWheel)
+      isGentle: isWheel, leads: !isWheel)
   }
 
   /// A double tap with two fingers fits the width, and from there the whole page.
   func smartMagnify(_ event: NSEvent) {
+    settleLead()
     takeOver(size: true)
     let isFitted = abs(layout.zoom - zoom(by: .width)) < 0.005
     follow(isFitted ? .page : .width, around: seen(event))
@@ -238,13 +257,20 @@ extension DeskController {
   ///   now. The size and the place arrive together.
   private func zoom(
     to rule: ZoomRule, keeping anchor: Anchor?, arrivingAt height: CGFloat? = nil,
-    isGentle: Bool = false
+    isGentle: Bool = false, leads: Bool = false
   ) {
     self.rule = rule
     guard var anchor else { return }
     // Fingers may pull it a little further than it stays.
     let zoom = if case .fixed(let zoom) = rule { zoom } else { zoom(by: rule) }
     let height = height ?? anchor.seen.y
+    // A hand leads: every report only changes how the desk is seen, and it is laid out once the hand rests.
+    if leads {
+      glider.stop()
+      anchor.seen.y = height
+      return lead(zoom, keeping: anchor)
+    }
+    settleLead()
     let isThere = abs(zoom - layout.zoom) < 0.001 && abs(height - anchor.seen.y) < 0.5
     guard isGentle, !Glide.reducesMotion, !isThere else {
       // A glide to somewhere ends as well: it leads to a place among pages of another size.
@@ -252,17 +278,17 @@ extension DeskController {
       anchor.seen.y = height
       return show(zoom, keeping: anchor)
     }
-    // The glider carries a point. Here it carries two numbers: the size, on a scale where doubling
-    // always takes as long, and the height of the anchor.
-    let end = CGPoint(x: log2(zoom) * 1000, y: height)
-    roomAtGlide = room
-    glider.go(
-      .size, from: CGPoint(x: log2(layout.zoom) * 1000, y: anchor.seen.y), to: end,
-      seconds: Motion.slip.seconds, on: view.window?.screen
-    ) { [weak self] place in
-      anchor.seen.y = place.y
-      self?.show(place == end ? zoom : pow(2, place.x / 1000), keeping: anchor)
+    // The desk is laid out at that size at once, and is seen coming from where it was. A step that follows on the way
+    // goes on from the place and the speed there are.
+    let next = makeLayout(zoom: zoom)
+    guard let there = next.index(of: anchor.page).map({ next.sheets[$0].onDesk(anchor.point) }) else {
+      anchor.seen.y = height
+      return show(zoom, keeping: anchor)
     }
+    glider.stop()
+    glide(
+      to: next, at: CGPoint(x: anchor.staysAcross ? resting.x : there.x - anchor.seen.x, y: there.y - height),
+      around: anchor.page, level: anchor.point.y, keepsSize: true)
   }
 
   func show(_ zoom: CGFloat, keeping anchor: Anchor) {
