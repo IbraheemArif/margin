@@ -316,7 +316,9 @@ extension WindowTests {
       desk.model.toggleGrid()
       hand.settle(0.5)
       #expect(hand.wait { pictures.isComplete })
-      #expect(pictures.images(of: desk.pages[0].id).sharp != nil && pictures.bytes.sharp <= PictureBudget.shared.limit)
+      // It opens at the page in hand. With little memory only what is in view is sharp.
+      #expect(hand.wait { hand.frame(of: "Page 30") != nil }, "the page that somebody was at")
+      #expect(pictures.images(of: desk.pages[29].id).sharp != nil && pictures.bytes.sharp <= PictureBudget.shared.limit)
       desk.model.leaveGrid()
       hand.settle(0.5)
       #expect(hand.wait { pictures.isComplete } && sharp().count < 120)
