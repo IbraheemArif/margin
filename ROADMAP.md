@@ -10,11 +10,15 @@ margin. stays fast and light, also with a document of thousands of pages. Every 
 
 A case in which something private gets out or work is lost is repaired before anything new is built. What the app still can't find for you stands in [SECURITY.md](SECURITY.md#what-isnt), and what is still slow in [PERFORMANCE.md](docs/PERFORMANCE.md#still-slow-or-limited).
 
+## Now: people who use it for real papers
+
+0.11 finishes what is there. Nothing new is added until people have worked with it: we repair what gets in their way, and what they say decides the order below. If something stopped you or made you hesitate, [say so](https://github.com/IbraheemArif/margin/issues). That helps more than a wish.
+
 ## Then: small versions, in the order in which people need them
 
 Each brings a few things that belong together, and is used for a real job before the next one begins.
 
-1. **What they ask for:** a picture on a page, both sides of an ID card at real size, a copy that is small enough to send, initials on every page, and going through a form with each blank close up.
+1. **What they ask for:** a picture on a page, both sides of an ID card at real size, a copy that is small enough to send, and initials on every page.
 2. **From paper:** your iPhone as the camera and the pen, sideways and empty pages found, a photo that looks scanned, a book scan in two, photos in the right order, every page the same size, pasting onto a page and starting from the clipboard.
 3. **For the whole family:** details for more than one person, keeping what you typed if you want, the same answer proposed again, totals that add up, and a signature you type.
 4. **A copy like the original:** links, contents and fillable fields where that is safe, names that say what a copy is, a list of the copies you made, several pages dragged out as one PDF, a reason on a black area, and copies that screen readers can read.
