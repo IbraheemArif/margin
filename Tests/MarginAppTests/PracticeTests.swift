@@ -168,7 +168,9 @@ extension WindowTests {
         #expect(CGRect(origin: .zero, size: size).insetBy(dx: 20, dy: 20).contains(line), "\(line)")
         #expect(line.height >= 28 && line.minX > size.width / 2 && button.maxX < size.width / 2)
         #expect(Hand.frame(of: open, in: used) == button)
-        #expect(Hand.frame(of: self.line, in: used) == nil)
+        // Beside a few documents it is a quiet word under them.
+        let quiet = try #require(Hand.frame(of: self.line, in: used))
+        #expect(quiet.minX > size.width / 2 && quiet.minY > 150 && quiet.height >= 28)
       }
     }
   }

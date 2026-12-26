@@ -295,7 +295,9 @@ extension WindowTests {
       let second = shelf.sit()
       let settings = SettingsWindow(
         engines: second.app.engines, person: second.app.person, windows: second.windows)
-      #expect(second.hand.press("Start again"))
+      Asking.answer = { _ in true }
+      defer { Asking.answer = nil }
+      #expect(second.hand.press("Put it aside…"))
       #expect(second.hand.wait { second.keeper.lasts })
       second.hand.open(shelf.files.statement)
       let box = second.drawBox()

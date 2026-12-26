@@ -127,11 +127,13 @@ extension WindowTests {
     }
     var glance = WorkGlance()
     (glance.waiting, glance.heldDetails) = (1, 2)
-    #expect(status(glance) == "One thing left")
+    #expect(status(glance) == "One thing left, opened today")
     glance.waiting = 0
-    #expect(status(glance) == "Two areas blacked out")
+    #expect(status(glance) == "Two areas blacked out, opened today")
     glance.heldDetails = 0
     #expect(status(glance) == "Opened today" && status(nil) == "Opened today")
+    let time = Recents.status(glance, changedAt: now, saysTime: true, now: now)
+    #expect(time.hasPrefix("Opened today at ") && time.contains(":"), "two of the same name")
     glance.sentAt = now.addingTimeInterval(-3 * 86_400)
     let weekday = now.addingTimeInterval(-3 * 86_400).formatted(
       .dateTime.weekday(.wide).locale(Locale(identifier: "en_CA")))

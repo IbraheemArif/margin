@@ -1,11 +1,11 @@
 import AppKit
 import DeskKit
 import MarginCore
-import MarginUI
 import PDFKit
 import Testing
 
 @testable import MarginApp
+@testable import MarginUI
 @testable import PrivateStore
 
 // Work that is still there after the app has quit.
@@ -296,7 +296,7 @@ extension WindowTests {
       sitting.model.add(
         .blackout(CGRect(x: 60, y: 60, width: 90, height: 20)),
         to: sitting.model.packet.pages[0].id)
-      #expect(sitting.hand.wait { status() == "One area blacked out" })
+      #expect(sitting.hand.wait { status() == "One area blacked out, opened today" })
 
       // This is what the Mac says when one clicks the window.
       #expect(settings.state.documents.isEmpty)
@@ -554,6 +554,42 @@ extension WindowTests {
     }
   }
 
+  @Test("All saved work is listed, and each row can show its file and forget its work without opening it")
+  func rowsOfRecents() async throws {
+    try await Shelf.work { shelf in
+      let first = shelf.sit()
+      for number in 1...12 {
+        first.window().open(try shelf.files.add(Papers.report(1), named: "Letter \(number).pdf"))
+      }
+      first.hand.settle(1)
+      #expect(first.quit())
+
+      let second = shelf.sit()
+      let (hand, state) = (second.hand, second.state)
+      #expect(hand.wait { state.recents.count == 12 })
+      let menu = NSMenu()
+      second.app.menuNeedsUpdate(menu)
+      #expect(menu.items.count == 10, "the menu stays short")
+      var shown: [URL] = []
+      hand.controller.onReveal = { shown.append($0) }
+      var chosen = "Show in Finder"
+      MenuAnchor.onShow = { items in
+        for case .choice(let title, _, let action) in items where title == chosen { action() }
+      }
+      defer { MenuAnchor.onShow = nil }
+      hand.settle(0.4)
+      let name = try #require(state.recents.first?.name)
+      #expect(hand.press("More about “\(name)”"))
+      #expect(hand.wait { shown.map(\.lastPathComponent) == [name + ".pdf"] })
+      chosen = "Forget This Document…"
+      #expect(hand.press("More about “\(name)”"))
+      #expect(state.forgetting?.name == name && hand.controller.model == nil, "asked first")
+      hand.settle(0.5)
+      #expect(hand.press("Forget"))
+      #expect(hand.wait { state.recents.count == 11 && !state.recents.contains { $0.name == name } })
+    }
+  }
+
   @Test("If its file is gone, it can be shown where it is, or its work forgotten")
   func missing() async throws {
     try await Shelf.work { shelf in
@@ -569,6 +605,7 @@ extension WindowTests {
       let second = shelf.sit()
       let hand = second.hand
       let id = try #require(second.state.recents.first?.id)
+      #expect(hand.wait { second.state.recents.first?.isMissing == true }, "its row says so")
       hand.controller.onOpenRecent(id, hand.controller)
       #expect(hand.wait { second.state.shown != nil })
       #expect(second.state.shown?.title == "“Rental agreement” can’t be found.")

@@ -56,9 +56,21 @@ extension WindowTests {
       let keys = LateKeys(shelf.place.keys)
       shelf.place.keys = keys
       let second = shelf.sit()
-      #expect(second.state.shown?.title == "Your saved work can’t be opened.")
-      #expect(second.state.shown?.action == "Try again")
+      // The empty window says it where the work would be, with nothing over it, and calls nobody new.
+      #expect(second.state.messages.shownBesideStore == nil && second.state.messages.store != nil)
+      #expect(second.hand.wait { second.hand.frame(of: "Try again") != nil })
+      #expect(second.hand.frame(of: Words.current.empty.practice) == nil)
+      second.hand.settle(0.4)
+      #expect(second.hand.press("Try again"))
+      #expect(second.hand.wait { !second.state.messages.storeIsTried }, "it was tried, and can be again")
+      second.hand.press(.escape)
+      #expect(second.hand.wait { second.hand.frame(of: "Try again") != nil }, "it is still so")
       second.hand.open(shelf.files.agreement)
+      let windows = second.windows
+      second.state.messages.say(try #require(second.state.messages.store))
+      #expect(second.state.shown?.title == "Your earlier work can’t be opened right now." && !windows.all.isEmpty)
+      #expect(second.state.shown?.detail?.hasPrefix("It’s still on this Mac.") == true)
+      #expect(second.state.shown?.action == "Try again")
       #expect(second.bar == "Only until you quit")
       #expect(second.hand.boxes().isEmpty)
       second.app.person.set([.city: "Port Ellery"])
@@ -393,8 +405,8 @@ extension WindowTests {
 
       let second = shelf.sit()
       #expect(second.hand.wait { second.state.shown != nil })
-      #expect(second.state.shown?.title == "The list of your saved work was deleted by something else.")
-      #expect(second.state.shown?.detail?.contains("older or forgotten work may be back") == true)
+      #expect(second.state.shown?.title == "Some of your saved work may be older than you left it.")
+      #expect(second.state.shown?.detail?.contains("Work you forgot may be back") == true)
       second.hand.open(shelf.files.agreement)
       #expect(second.hand.boxes() == [box])
       let said = try #require(second.model.message)
@@ -447,8 +459,7 @@ extension WindowTests {
 
       let second = shelf.sit()
       let message = try #require(second.state.shown)
-      #expect(message.title == "Your saved work can’t be opened." && message.action == "Start again")
-      #expect(message.detail?.contains("can’t be opened here any more") == true, "nothing brings it back")
+      #expect(message.action == "Put it aside…" && message.detail?.contains("Its key is gone") == true)
       second.hand.open(shelf.files.agreement)
       let own = second.drawBox(300)
       second.hand.settle(1)
@@ -456,7 +467,20 @@ extension WindowTests {
       #expect(
         try FileManager.default.contentsOfDirectory(atPath: records.path).sorted() == before)
 
-      #expect(second.hand.press("Start again"))
+      // Nothing brings it back, so it is asked, and somebody can think better of it.
+      var asked: [Words.Saying] = []
+      var agrees = false
+      Asking.answer = { saying in
+        asked.append(saying)
+        return agrees
+      }
+      defer { Asking.answer = nil }
+      #expect(second.hand.press("Put it aside…"))
+      #expect(asked.last?.detail?.contains("can’t be opened here any more") == true)
+      second.hand.settle(0.6)
+      #expect(!second.keeper.lasts && second.state.shown?.action == "Put it aside…")
+      agrees = true
+      #expect(second.hand.press("Put it aside…"))
       #expect(second.hand.wait { second.keeper.lasts } && second.waitUntilKept())
       #expect(try second.documents.count == 1)
       let aside = shelf.place.folder.appending(path: "aside")
@@ -555,7 +579,7 @@ extension WindowTests {
       let second = shelf.sit()
       #expect(second.hand.wait { second.state.shown != nil })
       let message = try #require(second.state.shown)
-      #expect(message.title == "The work on one document was damaged and can’t be opened.")
+      #expect(message.title == "Some of your saved work can’t be opened any more.")
       #expect(message.detail?.contains("set aside, not deleted") == true)
       #expect(second.hand.wait { second.state.recents.map(\.name) == ["Statement"] })
       second.hand.open(shelf.files.agreement)

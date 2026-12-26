@@ -20,14 +20,23 @@ final class Recents {
   private(set) var isKnown = false
 
   private let keeper: Keeper
-  private var known: [DocumentID: (revision: UInt64, glance: WorkGlance, image: Image?)] = [:]
+  /// Without the pictures and likenesses in them, which would be a lot to have of everything.
+  private var known: [DocumentID: (revision: UInt64, glance: WorkGlance)] = [:]
+  /// The first pages of the last ones, and of those that were in view.
+  private var images: [DocumentID: (revision: UInt64, image: Image?)] = [:]
+  private var imagesInOrder: [DocumentID] = []
+  /// Those that somebody has seen, and whether the file is still there.
+  private var isThere: [DocumentID: Bool] = [:]
+  private var all: [(document: Document, glance: WorkGlance?)] = []
   private var updating: Task<Void, Never>?
   private var isOutOfDate = false
+  private var publishing: Task<Void, Never>?
   private static let most = 10
+  private static let mostImages = 80
 
   init(_ keeper: Keeper) { self.keeper = keeper }
 
-  subscript(id: String) -> Document? { documents.first { $0.id.description == id } }
+  subscript(id: String) -> Document? { all.first { $0.document.id.description == id }?.document }
 
   func update() async {
     isOutOfDate = true
@@ -49,47 +58,116 @@ final class Recents {
 
   /// Everything was deleted, also if what is there can't be read right now.
   func wereForgotten() {
-    (documents, papers, known) = ([], [], [:])
+    (documents, papers, known, images, imagesInOrder, isThere, all) = ([], [], [:], [:], [], [:], [])
     onChange()
   }
 
   private func read() async {
     // Nothing is said when it can't be read. Whoever opens a document hears about it.
-    guard let all = try? await keeper.work.documents() else { return }
+    guard let everything = try? await keeper.work.documents() else { return }
     var shown: [(document: Document, glance: WorkGlance?)] = []
-    var read: [EarlierWork] = []
-    for document in all where shown.count < Self.most {
+    // By the work that each was begun with.
+    var later: [DocumentID: [EarlierWork]] = [:]
+    for document in everything {
       // What a newer one in the same place was begun with isn't shown twice.
       let work = EarlierWork(document: document, glance: await glance(at: document))
       // Nor is what that one was begun with, and so on.
-      if await !read.haveEverything(of: work, ifSilent: true) { shown.append((document, work.glance)) }
-      read.append(work)
+      if await !later[document.id, default: []].haveEverything(of: work, ifSilent: true) {
+        shown.append((document, work.glance))
+        if shown.count <= Self.most { await readImage(of: document) }
+        // Nobody waits for hundreds of others to see the last ones.
+        if shown.count == Self.most, all.isEmpty { show(shown) }
+      }
+      if let older = work.glance?.continues { later[older, default: []].append(work) }
     }
-    let left = Set(all.map(\.id))
+    let left = Set(everything.map(\.id))
     known = known.filter { left.contains($0.key) }
-    documents = shown.map(\.document)
-    papers = shown.map { document, glance in
+    images = images.filter { left.contains($0.key) }
+    isThere = isThere.filter { left.contains($0.key) }
+    show(shown)
+    // Those that were seen may have gone or come back meanwhile.
+    for document in shown.map(\.document) where isThere[document.id] != nil { lookForFile(of: document) }
+  }
+
+  private func show(_ shown: [(document: Document, glance: WorkGlance?)]) {
+    all = shown
+    documents = shown.prefix(Self.most).map(\.document)
+    publish()
+  }
+
+  private func publish(now: Date = .now) {
+    publishing?.cancel()
+    publishing = nil
+    let words = Words.current.keeping
+    func label(_ document: Document) -> String { document.title + "\n" + words.day(document.savedAt, now) }
+    let labels = Dictionary(all.map { (label($0.document), 1) }, uniquingKeysWith: +)
+    papers = all.map { document, glance in
       RecentDocument(
         id: document.id.description, name: document.title,
-        status: Self.status(of: document, glance), image: known[document.id]?.image,
-        aspect: glance?.aspect ?? WorkGlance().aspect)
+        status: Self.status(of: document, glance, saysTime: labels[label(document), default: 1] > 1, now: now),
+        image: images[document.id]?.image, aspect: glance?.aspect ?? WorkGlance().aspect,
+        isMissing: isThere[document.id] == false)
     }
     onChange()
+  }
+
+  /// Several rows come into view together.
+  private func publishSoon() {
+    guard publishing == nil else { return }
+    publishing = Task {
+      try? await Task.sleep(for: .milliseconds(40))
+      if !Task.isCancelled { publish() }
+    }
+  }
+
+  /// A row has come into view. Its picture is read, and its disk is asked whether the file is still there.
+  func look(at id: String) {
+    guard let document = self[id] else { return }
+    lookForFile(of: document)
+    guard images[document.id]?.image == nil else { return }
+    Task {
+      await readImage(of: document)
+      if images[document.id]?.image != nil { publishSoon() }
+    }
+  }
+
+  private func lookForFile(of document: Document) {
+    Task {
+      guard
+        let isThere = try? await DiskThreads.run({
+          document.locate().map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        })
+      else { return }
+      // What was dropped without a file is kept with its work.
+      let isMissing = !isThere && known[document.id]?.glance.file == nil
+      let wasMissing = self.isThere[document.id] == false
+      guard self[document.id.description] != nil else { return }
+      self.isThere[document.id] = !isMissing
+      if isMissing != wasMissing { publishSoon() }
+    }
+  }
+
+  private func readImage(of document: Document) async {
+    if let known = images[document.id], known.revision == document.revision { return }
+    guard let cover = try? await keeper.work.glance(at: document.id).cover else { return }
+    let image = await Task.detached(priority: .userInitiated) { Self.picture(cover) }.value
+    images[document.id] = (
+      document.revision,
+      image.map { Image(nsImage: NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height))) }
+    )
+    imagesInOrder.removeAll { $0 == document.id }
+    imagesInOrder.append(document.id)
+    // One that is scrolled into view again is read again.
+    if imagesInOrder.count > Self.mostImages { images[imagesInOrder.removeFirst()] = nil }
   }
 
   /// Nil for work that can't be read, for example because a newer version saved it. It is still
   /// listed, because it is still there.
   func glance(at document: Document) async -> WorkGlance? {
     if let known = known[document.id], known.revision == document.revision { return known.glance }
-    guard let glance = try? await keeper.work.glance(at: document.id) else { return nil }
-    let cover = glance.cover
-    let image = await Task.detached(priority: .userInitiated) { cover.flatMap(Self.picture) }.value
-    known[document.id] = (
-      document.revision, glance,
-      image.map {
-        Image(nsImage: NSImage(cgImage: $0, size: CGSize(width: $0.width, height: $0.height)))
-      }
-    )
+    guard var glance = try? await keeper.work.glance(at: document.id) else { return nil }
+    (glance.cover, glance.pages) = (nil, [])
+    known[document.id] = (document.revision, glance)
     return glance
   }
 
@@ -105,16 +183,28 @@ final class Recents {
       source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
   }
 
-  static func status(of document: Document, _ glance: WorkGlance?, now: Date = .now) -> String {
-    status(glance, changedAt: document.savedAt, now: now)
+  /// - Parameter saysTime: Another one has the same name and was opened on the same day.
+  static func status(
+    of document: Document, _ glance: WorkGlance?, saysTime: Bool = false, now: Date = .now
+  ) -> String {
+    status(glance, changedAt: document.savedAt, saysTime: saysTime, now: now)
   }
 
-  static func status(_ glance: WorkGlance?, changedAt: Date, now: Date = .now) -> String {
+  /// How it stands, and then the day.
+  static func status(_ glance: WorkGlance?, changedAt: Date, saysTime: Bool = false, now: Date = .now) -> String {
     let words = Words.current
-    if let sent = glance?.sentAt { return words.keeping.sent(words.keeping.day(sent, now)) }
-    if let waiting = glance?.waiting, waiting > 0 { return words.margin.leftToFill(waiting) }
-    if let glance, let held = words.margin.heldInShort(glance.heldDetails, glance.heldPages) { return held }
-    return words.keeping.opened(words.keeping.day(changedAt, now))
+    let opened = saysTime ? words.keeping.dayAndTime(changedAt, now) : words.keeping.day(changedAt, now)
+    if let sent = glance?.sentAt {
+      let sent = words.keeping.sent(words.keeping.day(sent, now))
+      return saysTime ? words.keeping.openedToo(sent, opened) : sent
+    }
+    if let waiting = glance?.waiting, waiting > 0 {
+      return words.keeping.openedToo(words.margin.leftToFill(waiting), opened)
+    }
+    if let glance, let held = words.margin.heldInShort(glance.heldDetails, glance.heldPages) {
+      return words.keeping.openedToo(held, opened)
+    }
+    return words.keeping.opened(opened)
   }
 
   // MARK: The menu

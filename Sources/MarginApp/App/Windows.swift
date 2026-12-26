@@ -12,6 +12,8 @@ public final class Windows {
   let recents: Recents
   /// What was to be said before there was a window to say it in.
   private var unsaid: [Notice] = []
+  /// The store doesn't open. Every window says so that has nothing else to show, and not only the one in front.
+  private var closedStore: Notice?
   private var corner = NSPoint.zero
   /// The last window that comes to the front because of a file. The next one waits for it, so that they come in the order
   /// in which somebody asked for them, however quick their disks are.
@@ -74,8 +76,10 @@ public final class Windows {
     controller.isOpenSomewhere = { [weak self] in await self?.isOpen($0) ?? false }
     controller.onNewTab = { [weak self] in self?.make() }
     controller.onSettings = { [weak self] in self?.onSettings($0) }
-    (controller.state.recents, controller.state.knowsRecents) = (recents.papers, recents.isKnown)
+    controller.state.messages.store = closedStore
+    recentCommands[ObjectIdentifier(controller)] = commands(in: controller)
     all.append(controller)
+    showRecents(in: controller)
     if let window = controller.window {
       if corner == .zero { window.center() }
       corner = window.cascadeTopLeft(from: corner)
@@ -88,6 +92,7 @@ public final class Windows {
 
   private func hasClosed(_ closed: DocumentWindowController) {
     all.removeAll { $0 === closed }
+    recentCommands[ObjectIdentifier(closed)] = nil
     handedOver.removeAll { !$0.outbox.hasFiles }
     if let model = closed.model, model.outbox.hasFiles, let document = model.saver.document {
       handedOver.append((document, model.outbox))
@@ -269,17 +274,66 @@ public final class Windows {
   // MARK: Saying something
 
   private func say(_ notice: Notice) {
+    if notice.id == Notice.store {
+      closedStore = notice
+      for controller in all { controller.state.messages.store = notice }
+    }
     if let front { front.state.messages.say(notice) } else { unsaid.append(notice) }
   }
 
   private func unsay(_ id: String) {
+    if id == Notice.store { closedStore = nil }
     unsaid.removeAll { $0.message.id == id }
     for controller in all { controller.state.messages.unsay(id) }
   }
 
-  private func showRecents() {
-    for controller in all {
-      (controller.state.recents, controller.state.knowsRecents) = (recents.papers, recents.isKnown)
+  private func showRecents() { all.forEach(showRecents) }
+
+  private func showRecents(in controller: DocumentWindowController) {
+    let commands = recentCommands[ObjectIdentifier(controller)]
+    controller.state.recents = recents.papers.map { paper in
+      var paper = paper
+      paper.commands = commands
+      return paper
+    }
+    controller.state.knowsRecents = recents.isKnown
+  }
+
+  // MARK: The rows of recent documents
+
+  private var recentCommands: [ObjectIdentifier: RecentCommands] = [:]
+
+  private func commands(in controller: DocumentWindowController) -> RecentCommands {
+    RecentCommands { [weak self] id in
+      self?.recents.look(at: id)
+    } onShow: { [weak self, weak controller] id in
+      if let self, let controller { showInFinder(id, in: controller) }
+    } onForget: { [weak self, weak controller] id in
+      if let self, let controller { askToForget(id, in: controller) }
+    }
+  }
+
+  private func showInFinder(_ id: String, in controller: DocumentWindowController) {
+    guard let document = recents[id] else { return }
+    Task { [weak controller] in
+      guard let file = (try? await DiskThreads.run { document.locate() }) ?? nil else {
+        // The row says so.
+        return recents.look(at: id)
+      }
+      if let onReveal = controller?.onReveal { onReveal(file) } else { NSWorkspace.shared.showInFinder(file) }
+    }
+  }
+
+  /// Asks in the window, without opening the document.
+  private func askToForget(_ id: String, in controller: DocumentWindowController) {
+    guard let document = recents[id] else { return }
+    let state = controller.state
+    let isOpen = all.contains { $0.model?.saver.document == document.id }
+    state.forgetting = KeptDocument(id: id, name: document.title, detail: "", isOpen: isOpen)
+    Task {
+      guard let family = try? await engines.keeper.work.family(of: document.id), state.forgetting?.id == id
+      else { return }
+      state.forgetting?.otherWork = max(family.count - 1, 0)
     }
   }
 
