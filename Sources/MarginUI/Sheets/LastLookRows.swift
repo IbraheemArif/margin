@@ -260,6 +260,14 @@ private struct Chevron: View {
   }
 }
 
+/// Where the rows of the last look are measured in.
+private let rowsOfTheLook = "rows of the last look"
+
+private struct Ends: Equatable {
+  var first: CGFloat
+  var last: CGFloat
+}
+
 /// The rows where they don't fit. They end softly, and a line under them says that there are more.
 struct LookScroller<Rows: View>: View {
   @ViewBuilder let rows: Rows
@@ -269,7 +277,6 @@ struct LookScroller<Rows: View>: View {
   @State private var room: CGFloat = 0
 
   private static var softness: CGFloat { 18 }
-  private static var space: String { "rows of the last look" }
   private var line: CGFloat { theme.line(28) }
 
   var body: some View {
@@ -277,10 +284,10 @@ struct LookScroller<Rows: View>: View {
       ScrollView(.vertical) {
         VStack(spacing: 0) {
           rows
-          Color.clear.frame(height: 1).id(Self.space)
+          Color.clear.frame(height: 1).id(rowsOfTheLook)
         }
         .onGeometryChange(for: Ends.self) { place in
-          let frame = place.frame(in: .named(Self.space))
+          let frame = place.frame(in: .named(rowsOfTheLook))
           return Ends(first: frame.minY, last: frame.maxY)
         } action: {
           ends = $0
@@ -288,7 +295,7 @@ struct LookScroller<Rows: View>: View {
       }
       // It would take its width from the rows, which end where the buttons do. The line under them says that there are more.
       .scrollIndicators(.never)
-      .coordinateSpace(.named(Self.space))
+      .coordinateSpace(.named(rowsOfTheLook))
       .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { room = $0 }
       .mask {
         VStack(spacing: 0) {
@@ -305,7 +312,7 @@ struct LookScroller<Rows: View>: View {
       .overlay(alignment: .bottomLeading) {
         if hasMore {
           Button {
-            withAnimation(theme.animation(.slip)) { proxy.scrollTo(Self.space, anchor: .bottom) }
+            withAnimation(theme.animation(.slip)) { proxy.scrollTo(rowsOfTheLook, anchor: .bottom) }
           } label: {
             HStack(spacing: 7) {
               Text(Words.current.look.more).font(theme.font(.count))
@@ -325,8 +332,4 @@ struct LookScroller<Rows: View>: View {
 
   private var hasMore: Bool { ends.last - room > 4 }
 
-  private struct Ends: Equatable {
-    var first: CGFloat
-    var last: CGFloat
-  }
 }

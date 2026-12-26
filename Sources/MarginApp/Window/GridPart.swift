@@ -161,7 +161,7 @@ struct GridPart: View {
     }
     .onAppear { beginAtPage() }
     // When it is opened first, nothing has a place before this.
-    .onChange(of: width) { if $0 == 0 { beginAtPage() } }
+    .onChange(of: width) { before, _ in if before == 0 { beginAtPage() } }
     .coordinateSpace(.named(Space.viewport))
     .onGeometryChange(for: CGSize.self, of: { $0.size }) {
       viewport = $0

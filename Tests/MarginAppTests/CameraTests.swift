@@ -468,7 +468,8 @@ extension WindowTests {
       // The whole line has no room beside the margin, so the label begins near the left: nearer in a narrow window.
       #expect(abs(label.minX - free.minX - (paper == .small ? 32 : 48)) < 1, "\(paper): \(label) in \(free)")
       let start = CGRect(x: stop.blank.minX, y: stop.blank.minY, width: 200, height: stop.blank.height)
-      #expect(free.contains(sheet.onDesk(start)), "\(paper): \(sheet.onDesk(start)) in \(free)")
+      // The paper is moved to a whole point of the screen.
+      #expect(free.insetBy(dx: -1, dy: -1).contains(sheet.onDesk(start)), "\(paper): \(sheet.onDesk(start)) in \(free)")
     }
   }
 

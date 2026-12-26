@@ -47,7 +47,7 @@ struct MoreBelow<Content: View>: View {
           .frame(width: max(window.size.width - beside, 0))
           .frame(maxWidth: .infinity, alignment: .leading)
           // Whole points, so that a step of scrolling that changes nothing here draws nothing.
-          .onGeometryChange(for: CGFloat.self) {
+          .onGeometryChange(for: CGFloat.self) { [space] in
             $0.frame(in: .named(space)).maxY.rounded()
           } action: {
             end = $0
