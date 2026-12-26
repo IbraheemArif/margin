@@ -7,7 +7,8 @@ import PDFKit
 /// What somebody else wrote about a place on a page, as the file has it. It can be read here and not changed.
 struct PageComment: Equatable, Sendable {
   let area: CGRect
-  let author: String
+  /// Who wrote it, and when.
+  let head: String
   let text: String
 }
 
@@ -26,7 +27,9 @@ extension SourceFile {
             let text = (note.contents ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, note.bounds.width.isFinite, note.bounds.height.isFinite else { return nil }
             return PageComment(
-              area: note.bounds, author: String((note.userName ?? "").prefix(80)), text: String(text.prefix(2_000)))
+              area: note.bounds,
+              head: Words.current.index.comment(String((note.userName ?? "").prefix(80)), note.modificationDate),
+              text: String(text.prefix(2_000)))
           }
       }
       if let found, !found.isEmpty { all[index] = found }
@@ -74,7 +77,7 @@ extension DocumentModel {
       let area = comment.area.applying(page.fromFile)
       guard page.shows(area), !black.contains(where: { $0.intersects(area) }) else { return nil }
       return NoteFact(
-        target: .comment(page.id, number, area), title: comment.author, beside: .area(area, page: page.id),
+        target: .comment(page.id, number, area), title: comment.head, beside: .area(area, page: page.id),
         isCounted: false, own: .comment(comment.text))
     }
   }

@@ -65,19 +65,29 @@ extension DocumentModel {
   /// The chapters where their pages are now, and the bookmarks among them.
   var contents: [(item: IndexItem, page: Page.ID)] {
     var all = orderedContents
-    if let current = currentChapter(among: all) { all[current].item.isCurrent = true }
+    let (here, end) = linesUpToHere(among: all)
+    if let current = all[..<end].lastIndex(where: { !$0.isBookmark }) { all[current].item.isCurrent = true }
+    for index in all[..<end].indices.reversed() {
+      guard all[index].number == here else { break }
+      if all[index].isBookmark { all[index].item.isInView = true }
+    }
     return all.map { ($0.item, packet.pages[$0.number].id) }
   }
 
   /// The last chapter that begins on the page in view or before it.
   private func currentChapter(among all: [ContentsLine]) -> Int? {
+    all[..<linesUpToHere(among: all).end].lastIndex { !$0.isBookmark }
+  }
+
+  /// The number of the page in view, and how many lines are about it or a page before it.
+  private func linesUpToHere(among all: [ContentsLine]) -> (here: Int, end: Int) {
     let here = currentPage.flatMap { packet.index(of: $0) } ?? 0
     var (low, high) = (0, all.count)
     while low < high {
       let middle = (low + high) / 2
       if all[middle].number <= here { low = middle + 1 } else { high = middle }
     }
-    return all[..<low].lastIndex { !$0.isBookmark }
+    return (here, low)
   }
 
   struct ContentsLine {
@@ -171,6 +181,7 @@ extension DocumentModel {
     endTyping()
     indexTab = tab
     if tab == .marks { readMarkedPages() }
+    if tab == .contents { readTitlesOfBookmarks() }
   }
 
   /// What lies in the place of the notes. While someone looks for words, that is the list of where they are.
@@ -202,7 +213,23 @@ extension DocumentModel {
       let area = CGRect(x: max(page.size.width - 24, 0), y: max(page.size.height - 24, 0), width: 16, height: 16)
       change { try $0.add(Mark(.place(area)), to: page.id) }
     }
+    if indexTab == .contents { readTitlesOfBookmarks() }
     desk?.handChanged()
+  }
+
+  /// A bookmark is called by what stands first on its page, as a page is that was left out.
+  private func readTitlesOfBookmarks() {
+    let unknown = packet.pages.filter { pageTitles[$0.id] == nil && bookmark(on: $0) != nil }
+    guard !unknown.isEmpty else { return }
+    for page in unknown { pageTitles[page.id] = "" }
+    Task { [engines, weak self] in
+      for page in unknown {
+        let words = (try? await engines.pages.bareWords(on: page)) ?? []
+        guard let self else { return }
+        let line = words.prefix { $0.line == words.first?.line }.map(\.text)
+        if !line.isEmpty { pageTitles[page.id] = line.joined(separator: " ") }
+      }
+    }
   }
 
   // MARK: Copying them

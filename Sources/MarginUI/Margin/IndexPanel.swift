@@ -18,6 +18,8 @@ public struct IndexItem: Identifiable, Equatable, Sendable {
   public var page: Int
   /// Where the person is reading.
   public var isCurrent: Bool
+  /// A bookmark on the page that is in view.
+  public var isInView = false
 
   public init(id: String, kind: Kind, title: String, page: Int, isCurrent: Bool = false) {
     self.id = id
@@ -118,7 +120,7 @@ public struct IndexPanel: View {
       HStack(spacing: 8) {
         if tab == .contents {
           MarginButton(
-            isBookmarked ? words.removeBookmark : words.addBookmark, kind: .outlineOnMargin, size: .small,
+            bookmarkName, kind: .outlineOnMargin, size: .small,
             action: onBookmark)
         } else if tab == .marks, !marks.isEmpty {
           MarginButton(words.copyAll, kind: .outlineOnMargin, size: .small, action: onCopy)
@@ -133,6 +135,13 @@ public struct IndexPanel: View {
     .onExitCommand(perform: onClose)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(name(of: tab))
+  }
+
+  /// The chapter that is lit may have begun pages before, so it says which page it is about.
+  private var bookmarkName: String {
+    let words = Words.current.index
+    guard isBookmarked else { return words.addBookmark }
+    return contents.first(where: \.isInView).map { words.removeBookmarkFrom($0.page) } ?? words.removeBookmark
   }
 
   private func name(of tab: IndexTab) -> String {
@@ -220,7 +229,7 @@ private struct IndexRow: View {
     Button(action: onGo) {
       HStack(alignment: .firstTextBaseline, spacing: 8) {
         label.frame(maxWidth: .infinity, alignment: .leading)
-        Text("\(item.page)")
+        Text(place)
           .font(theme.font(.second).monospacedDigit())
           .foregroundStyle(soft.color)
       }
@@ -231,6 +240,11 @@ private struct IndexRow: View {
     .buttonStyle(IndexRowStyle(isCurrent: item.isCurrent))
     .focusEffectDisabled()
     .accessibilityAddTraits(item.isCurrent ? .isSelected : [])
+  }
+
+  /// Beside a note a number alone would read like a count.
+  private var place: String {
+    if case .mark = item.kind { Words.current.pages.page(item.page) } else { "\(item.page)" }
   }
 
   private var soft: Tint { item.isCurrent ? theme.margin.text : theme.margin.soft }

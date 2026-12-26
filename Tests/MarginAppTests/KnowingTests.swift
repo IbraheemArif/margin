@@ -300,7 +300,7 @@ extension WindowTests {
       return "a scan leans"
     case 3:
       guard let (file, index) = page.source else { return "nothing" }
-      let some = (0..<chance(0...2)).map { PageComment(area: area, author: "Olive \($0)", text: "Is this so?") }
+      let some = (0..<chance(0...2)).map { PageComment(area: area, head: "Olive \($0)", text: "Is this so?") }
       model.comments[ObjectIdentifier(file), default: [:]][index] = some
       return "comments are read"
     case 4:

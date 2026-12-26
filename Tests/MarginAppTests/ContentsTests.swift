@@ -60,6 +60,11 @@ extension WindowTests {
       model.toggleBookmark()
       #expect(model.isBookmarked && model.contents.map(\.item.page) == [1, 3, 4, 5] && model.markedItems.isEmpty)
       #expect(hand.desk.margin.notes.isEmpty && !Export.isPicturesOnly(model.packet.pages))
+      // In the list it is called by the first line of its page, and the button says which page it is about.
+      model.openIndex(.contents)
+      #expect(hand.wait { model.contents[2].item.title.hasPrefix("Part 4") })
+      #expect(hand.wait { hand.frame(of: Words.current.index.removeBookmarkFrom(4)) != nil })
+      model.openIndex(nil)
       let again = try Packet(
         restoring: SavedWork(reading: model.packet.savedWork.data()), files: model.packet.sources)
       #expect(again.pages[3].marks == model.packet.pages[3].marks)
@@ -115,6 +120,7 @@ extension WindowTests {
           bounds: CGRect(x: 100, y: 600 - CGFloat(index) * 200, width: 20, height: 20), forType: .text,
           withProperties: nil)
         (note.contents, note.userName) = (text, name)
+        note.modificationDate = index == 0 ? try Date("2025-03-03T12:00:00Z", strategy: .iso8601) : nil
         page.addAnnotation(note)
       }
       let file = FileManager.default.temporaryDirectory.appending(path: "comments-\(UUID().uuidString).pdf")
@@ -125,7 +131,7 @@ extension WindowTests {
       #expect(hand.open(file))
       #expect(hand.wait { hand.desk.margin.notes.count == 2 })
       let note = try #require(hand.desk.margin.notes.first)
-      #expect(note.title == "Olive Penn" && note.kind == .comment("Is this the right sum?"))
+      #expect(note.title == "Olive Penn, March 3, 2025" && note.kind == .comment("Is this the right sum?"))
       let id = hand.model.packet.pages[1].id
       hand.model.blackOut([Cover(area: CGRect(x: 90, y: 390, width: 60, height: 40))], on: id)
       #expect(hand.model.commentFacts.count == 1)
