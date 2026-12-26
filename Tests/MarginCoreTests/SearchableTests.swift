@@ -241,6 +241,18 @@ struct SearchableTests {
     }
   }
 
+  /// A reader gives a narrow letter more room than it needs, and so does type that is set wide. The space behind it stays.
+  @Test(arguments: [("I", 9.0), ("it", 22), ("1.", 24), ("TOTAL", 130)])
+  func narrowWordsKeepTheirSpace(_ word: String, _ width: CGFloat) throws {
+    let next = 72 + width + 4
+    let reader = Reader { _ in [Self.word(word, 72, 500, width: width), Self.word("costs", next, 500, width: 40)] }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let said = try text(of: copy)
+    #expect(said.contains("\(word) costs"), "\(said)")
+    let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
+    #expect(!findings(copy, request).contains(.unexpectedText(page: 1)))
+  }
+
   /// The black stands between two words. Neither the text nor its instructions may differ by what is under it, or say how
   /// long that is, and no space is written over it or beside it.
   @Test func nothingIsWrittenForWhatIsBlack() throws {

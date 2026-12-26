@@ -202,8 +202,9 @@ public enum Export {
         let apart = line(word.text + " ")
         let room = CTLineGetTypographicBounds(apart, nil, nil, nil) * word.area.width / width
         // Behind a word that is set very wide the space is so wide as well that the last look would take it for a word that
-        // came from elsewhere. There it is left to the gap.
-        let isNarrow = room - word.area.width < size / 2
+        // came from elsewhere. There it is left to the gap. That only goes for letters of another font than the space:
+        // plain ones are written together with it, and nobody takes the two for a word each.
+        let isNarrow = room - word.area.width < size / 2 || word.text.allSatisfy(\.isASCII)
         if isNarrow, isFollowed(word, by: words[index + 1], on: page, reachingTo: word.area.minX + room) {
           written = apart
         }
