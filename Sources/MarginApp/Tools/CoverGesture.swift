@@ -4,8 +4,8 @@ import MarginUI
 
 /// Blacks out words, or a free part of the page.
 ///
-/// What is shown while dragging is exactly what will go: the same areas, as black as they will be,
-/// with only a trace of what is under them.
+/// What is shown while dragging is exactly what will go: the same areas. They look like the private places that will be
+/// black, so that one can read what is under them until the hand lets go.
 @MainActor
 final class CoverGesture: PointerGesture {
   private unowned let desk: DeskController
@@ -22,12 +22,14 @@ final class CoverGesture: PointerGesture {
   private let layer = StillLayer()
   /// Where the hand is.
   private var place: CGPoint
+  /// Points of the screen for one point of the page.
+  private var scale: CGFloat
   /// Where the black is while the hand is there.
   private var areas: [CGRect] = []
 
   init(_ desk: DeskController, at start: DeskPoint) {
     self.desk = desk
-    (self.start, place) = (start.point, start.point)
+    (self.start, place, scale) = (start.point, start.point, start.scale)
     page = start.page
     words = page.words(among: desk.model.texts.words(on: page))
     snaps = desk.coversWords(start)
@@ -39,7 +41,7 @@ final class CoverGesture: PointerGesture {
 
   func move(to point: DeskPoint) {
     let end = point.on(page)
-    place = end
+    (place, scale) = (end, point.scale)
     let area = CGRect(
       x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x),
       height: abs(end.y - start.y))
@@ -68,9 +70,10 @@ final class CoverGesture: PointerGesture {
     for area in areas {
       let black = StillLayer()
       let isWhite = desk.model.inHand.cover == .paper
-      black.backgroundColor = CGColor(gray: isWhite ? 1 : 0, alpha: 0.8)
-      black.borderColor = CGColor(gray: 0.5, alpha: 0.7)
-      black.borderWidth = isWhite ? 0.5 : 0
+      black.backgroundColor = isWhite ? CGColor(gray: 1, alpha: 0.8) : Palette.shade.opacity(0.36).cgColor
+      black.borderColor = isWhite ? CGColor(gray: 0.5, alpha: 0.7) : Palette.shade.opacity(0.95).cgColor
+      // It lies inside, so it never touches the next word.
+      black.borderWidth = isWhite ? 0.5 : 1.5 / max(scale, 0.01)
       black.frame = CGRect(
         x: area.minX, y: page.size.height - area.maxY, width: area.width, height: area.height)
       layer.addSublayer(black)

@@ -14,6 +14,8 @@ final class DeskOverlay {
   /// Round the private place that the keys are at.
   private let place = StillLayer()
   private let frame = CAShapeLayer()
+  /// Round each of several marks, inside the frame round all of them.
+  private let single = CAShapeLayer()
   private let handles = CAShapeLayer()
   private let caret = StillLayer()
   private let composing = CAShapeLayer()
@@ -31,6 +33,11 @@ final class DeskOverlay {
     let blank: FormBlank
     let scale: CGFloat
   }
+  /// Whether somebody asked their Mac for more contrast. A test says it itself.
+  var isStrong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+  private var contrastChanges: Task<Void, Never>?
+  /// How wide a line is that has to be seen.
+  private func width(_ usual: CGFloat) -> CGFloat { isStrong ? max(usual, 2) : usual }
   /// Colours the paper and leaves the letters as dark as they are.
   private static let ink = "multiplyBlendMode"
 
@@ -38,14 +45,12 @@ final class DeskOverlay {
     let none: [String: any CAAction] = [
       "path": NSNull(), "hidden": NSNull(), "onOrderIn": NSNull(), "position": NSNull(),
     ]
-    for line in [frame, handles, composing] {
+    for line in [frame, single, handles, composing] {
       line.actions = none
       line.fillColor = nil
       line.strokeColor = Palette.find.cgColor
     }
-    frame.lineWidth = 1
-    frame.opacity = 0.75
-    handles.lineWidth = 1.5
+    single.lineWidth = 1
     handles.fillColor = CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
     composing.lineWidth = 1
     caret.backgroundColor = Palette.find.cgColor
@@ -53,7 +58,6 @@ final class DeskOverlay {
     drop.backgroundColor = Palette.sage.cgColor
     drop.cornerRadius = 1.5
     drop.isHidden = true
-    line.borderWidth = 1
     line.borderColor = Palette.find.cgColor
     line.cornerRadius = 3
     line.cornerCurve = .continuous
@@ -61,12 +65,32 @@ final class DeskOverlay {
     cut.actions = none
     cut.fillRule = .evenOdd
     cut.fillColor = Palette.shade.opacity(0.55).cgColor
-    for layer in [cut, found, place, words, selection, line, frame, handles, composing, caret, drop] {
+    for layer in [cut, found, place, words, selection, line, single, frame, handles, composing, caret, drop] {
       host.addSublayer(layer)
     }
   }
 
+  deinit { contrastChanges?.cancel() }
+
+  /// It can be changed while a document is open.
+  private func followContrast(_ desk: DeskController) {
+    guard contrastChanges == nil else { return }
+    let changes = NSWorkspace.shared.notificationCenter.notifications(
+      named: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification
+    ).map { _ in }
+    contrastChanges = Task { [weak self, weak desk] in
+      for await _ in changes {
+        guard let self, let desk else { return }
+        isStrong = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        update(desk)
+      }
+    }
+  }
+
   func update(_ desk: DeskController) {
+    followContrast(desk)
+    (handles.lineWidth, line.borderWidth) = (width(1.5), width(1))
+    single.opacity = isStrong ? 1 : 0.35
     showSelectedMarks(desk)
     showSelectedWords(desk)
     showFound(desk)
@@ -114,20 +138,36 @@ final class DeskOverlay {
     for point in crop.box.handles.values.map(sheet.onDesk) {
       dots.addEllipse(in: CGRect(x: point.x - 4.5, y: point.y - 4.5, width: 9, height: 9))
     }
-    (frame.path, handles.path) = (CGPath(rect: area, transform: nil), dots)
+    (frame.lineWidth, frame.opacity) = (width(1), isStrong ? 1 : 0.75)
+    (frame.path, single.path, handles.path) = (CGPath(rect: area, transform: nil), nil, dots)
   }
 
   // MARK: The selected marks
 
-  /// A frame round each, and also round the black area that the pointer is on the note of.
+  /// A frame round it, or one round several of a page, because one drag takes all of them along. Also one round the black
+  /// area that the pointer is on the note of.
   private func showSelectedMarks(_ desk: DeskController) {
-    let (frames, dots) = (CGMutablePath(), CGMutablePath())
+    let (frames, singles, dots) = (CGMutablePath(), CGMutablePath(), CGMutablePath())
     let picked = desk.model.pickedMarks
-    for (page, mark) in picked + [desk.model.pointedArea].compactMap({ $0 }) {
+    let isSeveral = picked.count > 1
+    var around: [Page.ID: CGRect] = [:]
+    for (page, mark) in picked {
       // Lines are held at their ends, and a box round one would only be in the way.
-      guard let sheet = desk.sheet(of: page.id), mark.hasFrame || picked.count > 1 else { continue }
+      guard let sheet = desk.sheet(of: page.id), mark.hasFrame || isSeveral else { continue }
+      let area = sheet.onDesk(mark.frame)
+      if isSeveral {
+        singles.addRect(area)
+        around[page.id] = around[page.id, default: .null].union(area)
+      } else {
+        frames.addRect(area.insetBy(dx: -Mark.room, dy: -Mark.room))
+      }
+    }
+    if let (page, mark) = desk.model.pointedArea, let sheet = desk.sheet(of: page.id) {
       frames.addRect(sheet.onDesk(mark.frame).insetBy(dx: -Mark.room, dy: -Mark.room))
     }
+    for area in around.values { frames.addRect(area.insetBy(dx: -6, dy: -6)) }
+    (frame.lineWidth, frame.opacity) = (width(isSeveral ? 1.5 : 1), isSeveral || isStrong ? 1 : 0.75)
+    single.path = singles
     // Several can be moved together, but not be resized.
     if picked.count == 1, let sheet = desk.sheet(of: picked[0].page.id) {
       for point in picked[0].mark.dots(on: sheet).values {
@@ -135,6 +175,13 @@ final class DeskOverlay {
       }
     }
     (frame.path, handles.path) = (frames, dots)
+  }
+
+  /// The marks that have a frame of their own inside the one round all of them, and how wide the line round that is.
+  var singleFrames: (count: Int, line: CGFloat) {
+    var count = 0
+    single.path?.applyWithBlock { if $0.pointee.type == .moveToPoint { count += 1 } }
+    return (count, frame.lineWidth)
   }
 
   /// What has a frame round it, on the desk.
@@ -197,7 +244,7 @@ final class DeskOverlay {
           place == current
           ? Palette.found.opacity(0.34).cgColor : Palette.found.opacity(0.22).cgColor
         if place == current {
-          layer.borderWidth = 1.5
+          layer.borderWidth = width(1.5)
           layer.borderColor = Palette.find.cgColor
         }
         layer.compositingFilter = Self.ink
@@ -220,7 +267,7 @@ final class DeskOverlay {
           let layer = CAShapeLayer()
           let frame = Self.frame(round: place, gap, scale: area.width > 0 ? place.width / area.width : 1)
           layer.frame = frame
-          let line: CGFloat = isInHand ? 2 : isCovered ? 1.5 : 1
+          let line = width(isInHand ? 2 : isCovered ? 1.5 : 1)
           // The line lies inside, so that it never touches the next word.
           let inside = CGRect(origin: .zero, size: frame.size).insetBy(dx: line / 2, dy: line / 2)
           layer.path = RoundedRectangle.rounded(2.5).path(in: inside).cgPath

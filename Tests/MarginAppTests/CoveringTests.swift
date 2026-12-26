@@ -418,4 +418,49 @@ extension WindowTests {
       #expect(desk.marks().isEmpty && desk.pages.count == 3)
     }
   }
+
+  @Test("Until the hand lets go the words can be read under what will be black, and its line lies inside of that")
+  func lookOfADrag() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("b")
+      desk.hand.mouse(.leftMouseDown, desk.hand.onPage(0, 100, 526))
+      desk.hand.mouse(.leftMouseDragged, desk.hand.onPage(0, 200, 526))
+      let page = desk.pages[0]
+      let sheet = try #require(desk.desk.sheet(of: page.id))
+      let drag = desk.desk.gesture as? CoverGesture ?? (desk.desk.gesture as? PressGesture)?.drag as? CoverGesture
+      let covers = try #require(drag?.covers)
+      let shown = try #require(desk.desk.pageLayers[page.id]?.live.sublayers?.first?.sublayers)
+      #expect(!covers.isEmpty && shown.count == covers.count)
+      for (layer, cover) in zip(shown, covers) {
+        #expect(layer.frame.size == cover.area.size && layer.backgroundColor?.alpha == 0.36)
+        #expect(abs(layer.borderWidth * sheet.scale.width - 1.5) < 0.01)
+      }
+      desk.hand.mouse(.leftMouseUp, desk.hand.onPage(0, 200, 526))
+      #expect(desk.marks().map(\.frame) == covers.map(\.area))
+    }
+  }
+
+  @Test("Several marks have one frame round all of them, and with Increase Contrast every line can be seen")
+  func frameRoundSeveral() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.take("b")
+      cover(desk, 182...212, 526)
+      cover(desk, 75...200, 675)
+      desk.hand.press(.escape)
+      let marks = desk.marks()
+      try #require(marks.count == 2)
+      let (sheet, overlay) = (try #require(desk.desk.sheet(of: desk.pages[0].id)), desk.desk.overlay)
+      overlay.isStrong = false
+      desk.model.select(marks[0].id)
+      #expect(overlay.singleFrames.count == 0 && overlay.singleFrames.line == 1)
+      desk.model.pick(marks[1].id)
+      desk.desk.handChanged()
+      let all = sheet.onDesk(marks[0].frame).union(sheet.onDesk(marks[1].frame))
+      #expect(overlay.framedArea?.isNear(all.insetBy(dx: -6, dy: -6)) == true)
+      #expect(overlay.singleFrames.count == 2 && overlay.singleFrames.line == 1.5)
+      overlay.isStrong = true
+      desk.desk.handChanged()
+      #expect(overlay.singleFrames.line == 2)
+    }
+  }
 }
