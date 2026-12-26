@@ -167,7 +167,7 @@ public enum Export {
       pdf.setFillColor(CGColor(gray: 0, alpha: 1))
       for area in printed.black { pdf.fill(area.intersection(whole)) }
     }
-    if !page.words.isEmpty { write(page.words, to: pdf) }
+    if !page.words.isEmpty { write(page.words, on: printed, to: pdf) }
     pdf.endPDFPage()
   }
 
@@ -184,28 +184,49 @@ public enum Export {
 
   /// Writes words that can be found and selected but aren't drawn, over where they are in the
   /// picture.
-  private static func write(_ words: [FoundWord], to pdf: CGContext) {
+  private static func write(_ words: [FoundWord], on page: PrintedPage, to pdf: CGContext) {
     pdf.saveGState()
     pdf.setTextDrawingMode(.invisible)
-    for word in words {
+    for (index, word) in words.enumerated() {
       // Letters reach from a fifth below their line to four fifths above it, near enough.
       let size = max(word.area.height, 1)
-      let line = CTLineCreateWithAttributedString(
-        CFAttributedStringCreate(
-          nil, word.text as CFString,
-          [kCTFontAttributeName: CTFontCreateWithName("Helvetica" as CFString, size, nil)]
-            as CFDictionary))
-      let width = CTLineGetTypographicBounds(line, nil, nil, nil)
-      guard width > 0, !hasPictures(line) else { continue }
+      let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+      func line(_ text: String) -> CTLine {
+        CTLineCreateWithAttributedString(
+          CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary))
+      }
+      var written = line(word.text)
+      let width = CTLineGetTypographicBounds(written, nil, nil, nil)
+      guard width > 0, !hasPictures(written) else { continue }
+      if index + 1 < words.count {
+        let apart = line(word.text + " ")
+        let room = CTLineGetTypographicBounds(apart, nil, nil, nil) * word.area.width / width
+        if isFollowed(word, by: words[index + 1], on: page, reachingTo: word.area.minX + room) { written = apart }
+      }
       pdf.saveGState()
       pdf.translateBy(x: word.area.minX, y: word.area.minY + size * 0.2)
       pdf.scaleBy(x: word.area.width / width, y: 1)
       pdf.textMatrix = .identity
       pdf.textPosition = .zero
-      CTLineDraw(line, pdf)
+      CTLineDraw(written, pdf)
       pdf.restoreGState()
     }
     pdf.restoreGState()
+  }
+
+  /// Whether a space is written after a word, because another one stands to its right on the same line. Who opens the copy
+  /// only guesses by the gap otherwise, and reads *the day before* as one word where it is narrow.
+  ///
+  /// Never beside black: nothing there may be any different for what is under it. The space is always one, however wide
+  /// the gap is, and it belongs to its word, because a text over nothing but paper stops the copy.
+  private static func isFollowed(
+    _ word: FoundWord, by next: FoundWord, on page: PrintedPage, reachingTo end: CGFloat
+  ) -> Bool {
+    let height = min(word.area.height, next.area.height)
+    guard abs(word.area.midY - next.area.midY) < height * 0.5, next.area.midX > word.area.maxX else { return false }
+    var between = word.area.union(next.area)
+    between.size.width = max(between.maxX, end) - between.minX
+    return page.isClear(of: between)
   }
 
   /// Emoji are little pictures, and Core Graphics draws those however invisible the text is.

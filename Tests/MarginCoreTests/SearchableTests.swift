@@ -203,6 +203,53 @@ struct SearchableTests {
     #expect(findings(copy, .init(pages: packet.pages, hidden: Hidden(in: packet))) == [.unexpectedText(page: 1)])
   }
 
+  /// As close as a reader puts them. Without a space of their own they are one word to whoever searches the copy.
+  @Test func wordsAreApart() throws {
+    let reader = Reader { _ in
+      [
+        Self.word("the", 72, 500, width: 20), Self.word("day", 93, 500, width: 24),
+        Self.word("before", 117.5, 501, width: 40), Self.word("below", 72, 484, width: 36),
+      ]
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    #expect(try text(of: copy).contains("the day before"))
+    #expect(try text(of: copy).split(whereSeparator: \.isWhitespace).last == "below")
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
+  }
+
+  /// The black stands between two words. Neither the text nor its instructions may differ by what is under it, or say how
+  /// long that is, and no space is written over it or beside it.
+  @Test func nothingIsWrittenForWhatIsBlack() throws {
+    func copied(_ secret: String, width: CGFloat) throws -> (text: String, written: [CopyContent.Text]) {
+      let line = "1 0 0 rg 72 690 200 14 re f 0 g BT /F1 12 Tf 112 693 Td (\(secret)) Tj ET"
+      let file = RawPDF.page("/MediaBox [0 0 612 792]", content: line).data
+      var packet = Packet(try folder.open(file, as: "\(secret)-\(Int(width)).pdf"))
+      let area = CGRect(x: 110, y: 690, width: width, height: 14)
+      try packet.add(.blackout(area, text: secret), to: packet.firstPage)
+      let reader = Reader { _ in
+        [
+          Self.word("the", 74, 690, width: 14), Self.word("day", 89, 690, width: 20),
+          Self.word("before", area.maxX + 1, 690, width: 40),
+        ]
+      }
+      let copy = try Export.data(for: packet.pages, searchableWith: reader)
+      #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
+      let document = try #require(CGDataProvider(data: copy as CFData).flatMap(CGPDFDocument.init))
+      let written = CopyContent(try #require(document.page(at: 1))).texts
+      #expect(written.count == 3 && !written.contains { $0.area.intersects(area) })
+      return (try text(of: copy), written)
+    }
+    let short = try copied("Al", width: 60)
+    let long = try copied("Bartholomew", width: 60)
+    #expect(short.text == long.text && short.written.map(\.bytes) == long.written.map(\.bytes))
+    #expect(short.written.map(\.area) == long.written.map(\.area))
+    // And under a longer bar there is no more to copy than under a short one.
+    let wide = try copied("Bartholomew", width: 110)
+    #expect(wide.text == short.text && wide.written.map(\.bytes) == short.written.map(\.bytes))
+    #expect(short.text.split(whereSeparator: \.isWhitespace) == ["the", "day", "before"])
+    #expect(!short.text.contains("  "))
+  }
+
   /// Core Graphics draws emoji as pictures, even where text is invisible.
   @Test func leavesOutEmoji() throws {
     let reader = Reader { _ in [Self.word("😀", 100, 400), Self.word("ok👍", 200, 400)] }

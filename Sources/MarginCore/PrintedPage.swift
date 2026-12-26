@@ -201,9 +201,12 @@ struct PrintedPage {
       let area = word.area.standardized
       guard !text.isEmpty, [area.minX, area.minY, area.maxX, area.maxY].allSatisfy(\.isFinite),
         area.width > 0, area.height > 0, page.contains(area),
-        !black.contains(where: { $0.insetBy(dx: -0.5, dy: -0.5).intersects(area) })
+        isClear(of: area)
       else { return nil }
       return FoundWord(text, in: area)
     }
   }
+
+  /// Whether no black touches it.
+  func isClear(of area: CGRect) -> Bool { !black.contains { $0.insetBy(dx: -0.5, dy: -0.5).intersects(area) } }
 }
