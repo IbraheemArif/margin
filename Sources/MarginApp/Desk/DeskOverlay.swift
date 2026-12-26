@@ -22,6 +22,8 @@ final class DeskOverlay {
   private let drop = StillLayer()
   /// Round the printed line that can be changed where the pointer is.
   private let line = StillLayer()
+  /// Round the text that is being typed.
+  private let written = StillLayer()
   /// Dims what will be cut off.
   private let cut = CAShapeLayer()
   private(set) var caretFrame: CGRect?
@@ -58,14 +60,20 @@ final class DeskOverlay {
     drop.backgroundColor = Palette.sage.cgColor
     drop.cornerRadius = 1.5
     drop.isHidden = true
-    line.borderColor = Palette.find.cgColor
-    line.cornerRadius = 3
-    line.cornerCurve = .continuous
-    line.isHidden = true
+    for line in [line, written] {
+      line.borderWidth = 1
+      line.borderColor = Palette.find.cgColor
+      line.cornerRadius = 3
+      line.cornerCurve = .continuous
+      line.isHidden = true
+    }
     cut.actions = none
     cut.fillRule = .evenOdd
     cut.fillColor = Palette.shade.opacity(0.55).cgColor
-    for layer in [cut, found, place, words, selection, line, single, frame, handles, composing, caret, drop] {
+    let all = [
+      cut, found, place, words, selection, line, written, single, frame, handles, composing, caret, drop,
+    ]
+    for layer in all {
       host.addSublayer(layer)
     }
   }
@@ -302,7 +310,57 @@ final class DeskOverlay {
     if let area { line.frame = area.insetBy(dx: -4, dy: -2.5) }
   }
 
+  var typingFrame: CGRect? { written.isHidden ? nil : written.frame }
+
   var editableLine: CGRect? { line.isHidden ? nil : line.frame }
+
+  // MARK: What is in hand
+
+  /// What a click would put down, pale under the pointer, in the size and at the angle it will have.
+  ///
+  /// - Parameter point: Where the pointer is. Nil if it isn't over the desk.
+  func showInHand(_ desk: DeskController, at point: DeskPoint?) {
+    // Asked with every movement of the pointer, and nearly always there is nothing.
+    guard let thing = desk.model.carried, let point, point.isOnPage, let paper = desk.pageLayers[point.page.id]?.live
+    else {
+      if inHand != nil {
+        inHand?.layer.removeFromSuperlayer()
+        inHand = nil
+      }
+      return
+    }
+    let scale = desk.pixels * point.scale
+    // Near the place it was worked out for it only goes along.
+    if var known = inHand, known.thing == thing, known.scale == scale, known.layer.superlayer === paper,
+      hypot(known.at.x - point.point.x, known.at.y - point.point.y) < 16, known.mark.answer == nil
+    {
+      known.layer.position.x += point.point.x - known.now.x
+      known.layer.position.y -= point.point.y - known.now.y
+      known.now = point.point
+      inHand = known
+      return
+    }
+    inHand?.layer.removeFromSuperlayer()
+    inHand = nil
+    guard let mark = desk.model.carriedMark(at: point.point, on: point.page),
+      let layer = mark.picture(on: point.page, scale: scale)
+    else { return }
+    layer.opacity = 0.4
+    paper.addSublayer(layer)
+    inHand = InHand(thing: thing, mark: mark, scale: scale, at: point.point, now: point.point, layer: layer)
+  }
+
+  private struct InHand {
+    let thing: SavedThing.ID
+    let mark: Mark
+    let scale: CGFloat
+    /// Where it was worked out for, and where it is now.
+    let at: CGPoint
+    var now: CGPoint
+    let layer: CALayer
+  }
+  private var inHand: InHand?
+  var markInHand: Mark? { inHand?.mark }
 
   // MARK: Files from outside
 
@@ -317,9 +375,12 @@ final class DeskOverlay {
   // MARK: Typing
 
   /// - Parameters:
+  ///   - area: What the text takes up. Nil in a blank, which has a colour of its own.
   ///   - caret: Nil while words are selected, or while nothing is typed.
   ///   - marked: Words an input method is still working on.
-  func showTyping(caret place: CGRect?, selected: [CGRect], marked: [CGRect]) {
+  func showTyping(in area: CGRect? = nil, caret place: CGRect?, selected: [CGRect], marked: [CGRect]) {
+    written.isHidden = area == nil
+    if let area { written.frame = area.insetBy(dx: -4, dy: -2.5) }
     selection.sublayers?.forEach { $0.removeFromSuperlayer() }
     for area in selected { add(area, to: selection) }
     let lines = CGMutablePath()

@@ -123,13 +123,7 @@ extension DocumentModel {
     }
     if thing.kind == .stamp {
       endTyping()
-      let stamp = Stamp.usual(thing.value, at: point)
-      let mark = Mark(.stamp(stamp), ink: .pencil)
-      // All of it lies on the paper, also if it was let go of at the edge.
-      let area = CGRect(origin: .zero, size: page.size)
-      let x = min(max(stamp.rect.minX, 0), max(area.width - stamp.rect.width, 0)) - stamp.rect.minX
-      let y = min(max(stamp.rect.minY, 0), max(area.height - stamp.rect.height, 0)) - stamp.rect.minY
-      addSelected(mark.moved(by: x, y), to: page.id)
+      addSelected(Self.stampMark(thing.value, at: point, on: page), to: page.id)
       return true
     }
     if let place, let value = value(of: thing, in: place) {
@@ -145,6 +139,35 @@ extension DocumentModel {
     endTyping()
     addSelected(textMark(text, beside: point, on: page), to: page.id)
     return true
+  }
+
+  private static func stampMark(_ word: String, at point: CGPoint, on page: Page) -> Mark {
+    let stamp = Stamp.usual(word, at: point)
+    // All of it lies on the paper, also if it was let go of at the edge.
+    let x = min(max(stamp.rect.minX, 0), max(page.size.width - stamp.rect.width, 0)) - stamp.rect.minX
+    let y = min(max(stamp.rect.minY, 0), max(page.size.height - stamp.rect.height, 0)) - stamp.rect.minY
+    return Mark(.stamp(stamp), ink: .pencil).moved(by: x, y)
+  }
+
+  /// What a click at a point would put there of what is carried, in its real size. Nil if nothing is.
+  func carriedMark(at point: CGPoint, on page: Page) -> Mark? {
+    guard let carried, let thing = savedThings.first(where: { $0.id == carried }) else { return nil }
+    if thing.kind == .stamp { return Self.stampMark(thing.value, at: point, on: page) }
+    if case .signature = thing.kind {
+      let stored = person.signatures.first { $0.id == signature(of: carried) }
+      return stored.flatMap { Signature($0) }.map {
+        .signature($0, on: CGPoint(x: point.x - 60, y: point.y - 12), height: 40, width: 180)
+      }
+    }
+    if let place = blankPlace(at: point, on: page, for: thing), let blank = blank(at: place),
+      let value = value(of: thing, in: place)
+    {
+      let set = engines.forms.placement(of: value, in: blank, on: page)
+      return set.place.map {
+        Mark(.answer(Answer(value, place: $0, area: set.area ?? blank.area, blank: blank.id, look: blank.look)))
+      }
+    }
+    return textMark(thing.kind == .today ? today(near: point, on: page) : thing.value, beside: point, on: page)
   }
 
   /// It may have to go a little further, so it is selected, and one drag moves it.

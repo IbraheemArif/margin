@@ -239,9 +239,30 @@ final class TypingController {
     // It blinks only where the next letter goes.
     let isHere = view.hasKeyboard && view.window?.isKeyWindow == true && range.length == 0
     desk.overlay.showTyping(
-      caret: isHere ? caret(before: range.location) : nil, selected: letters(range),
+      in: frame, caret: isHere ? caret(before: range.location) : nil, selected: letters(range),
       marked: letters(marked))
   }
+
+  /// What the text takes up, on the desk. One that says nothing yet has the room of a short line.
+  private var frame: CGRect? {
+    guard let sheet, let current, current.target == .text, let note else { return nil }
+    let (places, count) = (note.letterPlaces, note.text.utf16.count)
+    var area = places.areas(of: 0..<count).reduce(places.caret(before: count)) { $0.union($1) }
+    if count == 0 || current.isNew {
+      let start = places.caret(before: 0)
+      // The words run to the right, or down or up a page that was turned.
+      let end =
+        switch note.turn.count {
+        case 1: start.offsetBy(dx: 0, dy: -Self.leastFrame)
+        case 2: start.offsetBy(dx: -Self.leastFrame, dy: 0)
+        case 3: start.offsetBy(dx: 0, dy: Self.leastFrame)
+        default: start.offsetBy(dx: Self.leastFrame, dy: 0)
+        }
+      area = area.union(start).union(end)
+    }
+    return area.isNull ? nil : sheet.onDesk(area)
+  }
+  private static let leastFrame: CGFloat = 120
 
   /// Where the caret is on the desk.
   private func caret(before index: Int) -> CGRect? {

@@ -225,6 +225,7 @@ extension DeskController {
     light(nil)
     show(.arrow)
     overlay.showLine(nil)
+    overlay.showInHand(self, at: nil)
     lens?.hide()
   }
 
@@ -235,6 +236,7 @@ extension DeskController {
     light(point.flatMap(blankOfWords))
     show(point.map(pointer(at:)) ?? .arrow)
     overlay.showLine(point.flatMap(lineToEdit))
+    overlay.showInHand(self, at: point)
   }
 
   /// The blank that a click here means although the pointer is only on its printed words.
