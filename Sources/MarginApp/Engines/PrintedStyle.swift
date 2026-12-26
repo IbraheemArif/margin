@@ -182,6 +182,13 @@ extension [PageWord] {
     filter { $0.style != nil && area.contains(CGPoint(x: $0.area.midX, y: $0.area.midY)) }
       .max { $0.text.count < $1.text.count }?.style
   }
+
+  /// The same if a word goes on far beyond the area. A file can have the last word of one cell and the first sign of the
+  /// next one without a space between them, and then the middle of that word lies between the two.
+  func style(touching area: CGRect) -> PrintedStyle? {
+    let area = area.insetBy(dx: 0, dy: area.height * 0.3)
+    return first { $0.style != nil && $0.area.intersects(area) }?.style
+  }
 }
 
 extension FormBlank {

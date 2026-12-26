@@ -16,9 +16,9 @@ struct Rewriting {
 
 /// What a press with Edit text finds on a page.
 enum PrintToEdit: Equatable {
-  /// The letters of a whole line, and where it is.
+  /// The letters of a line, up to where something else begins on it, and where they are.
   case line(Range<Int>, CGRect)
-  /// There is a line, and nothing of it can be changed.
+  /// There is something, and it can't be changed.
   case blocked(Reason)
 
   enum Reason { case covered, upright }
@@ -27,15 +27,16 @@ enum PrintToEdit: Equatable {
 extension DocumentModel {
   // MARK: The line under the pointer
 
-  /// The printed line at a point. Nil where nothing is printed, or while the page is still being read.
+  /// What is printed at a point: a line, or in a table only the cell. Nil where nothing is printed, or while the page is still
+  /// being read.
   func printToEdit(at point: CGPoint, on page: Page) -> PrintToEdit? {
     // Between two words or a little beside the line is near enough.
     guard let text = texts.text(on: page), let word = text.word(at: point, within: 12, except: []),
-      let line = text.lines(touching: word).first, let area = text.areas(of: line, except: []).first,
+      let line = text.pieces(touching: word).first, let area = text.area(ofPiece: line),
       area.insetBy(dx: -4, dy: -2).contains(point),
       text.text(of: line, except: []).contains(where: { !$0.isWhitespace })
     else { return nil }
-    guard Self.openLines(touching: word, of: text, on: page) != nil else { return .blocked(.covered) }
+    guard Self.openPieces(touching: word, of: text, on: page) != nil else { return .blocked(.covered) }
     guard text.areas(of: word, except: []).allSatisfy({ $0.width >= $0.height * 0.5 }) else {
       return .blocked(.upright)
     }
@@ -89,26 +90,26 @@ extension DocumentModel {
 
   // MARK: The words that are selected
 
-  /// Whether the words that are selected can be changed: some on one page, which lie level, with nothing covered on
-  /// their lines.
+  /// Whether the words that are selected can be changed: some on one page, which lie level, with nothing covered beside
+  /// them. Those of two cells beside each other can't, because one text would close the gap between them.
   var canRewrite: Bool {
     let parts = selectedLetters
     guard parts.count == 1, let (page, letters) = parts.first, let text = texts.text(on: page),
-      Self.openLines(touching: letters, of: text, on: page) != nil
+      Self.openPieces(touching: letters, of: text, on: page) != nil, text.canBeOne(around: letters)
     else { return false }
     return text.areas(of: letters, except: page.blackAreas).allSatisfy { $0.width >= $0.height * 0.5 }
   }
 
-  /// The whole lines that some letters stand on, or nil if a word on any of them is covered. What was to be gone would be
-  /// typed on the page again.
-  private static func openLines(
+  /// The whole lines that some letters stand on, in a table only the cells, or nil if a word of any of them is covered. What
+  /// was to be gone would be typed on the page again.
+  private static func openPieces(
     touching letters: Range<Int>, of text: PrintedText, on page: Page
   ) -> [Range<Int>]? {
-    let (lines, covered) = (text.lines(touching: letters), page.blackAreas)
-    return lines.allSatisfy { text.visible($0, except: covered) == [$0] } ? lines : nil
+    let (pieces, covered) = (text.pieces(touching: letters), page.blackAreas)
+    return pieces.allSatisfy { text.visible($0, except: covered) == [$0] } ? pieces : nil
   }
 
-  /// Takes whole lines, because the rest of a line could never make room for longer words.
+  /// Takes all that belongs together, because the rest of a sentence could never make room for longer words.
   func rewriteSelectedWords() {
     guard canRewrite else { return }
     withSelectedWords { [weak self] parts in
@@ -118,18 +119,21 @@ extension DocumentModel {
 
   func rewrite(_ letters: Range<Int>, of text: PrintedText, on page: Page) {
     // Something may have been covered while the words were read.
-    guard let page = self.page(page.id), let lines = Self.openLines(touching: letters, of: text, on: page) else {
-      return
-    }
-    let areas = lines.compactMap { text.areas(of: $0, except: page.blackAreas).first }
+    guard let page = self.page(page.id), let lines = Self.openPieces(touching: letters, of: text, on: page),
+      text.canBeOne(around: letters)
+    else { return }
+    let areas = lines.compactMap(text.area(ofPiece:))
     guard let first = areas.first, areas.count == lines.count else { return }
     let whole = areas.reduce(CGRect.null) { $0.union($1) }
-    let style = texts.words(on: page).style(in: whole.insetBy(dx: -1, dy: -1))
+    let printed = texts.words(on: page)
+    let style = printed.style(in: whole.insetBy(dx: -1, dy: -1)) ?? printed.style(touching: whole)
     // Lines of one paragraph flow on, and others stay under one another.
     let words = lines.enumerated().map { index, line -> String in
-      let written = text.text(of: line, except: page.blackAreas)
+      let written = text.written(line)
       guard index + 1 < lines.count else { return written }
-      return written + (text.isBroken(between: line, and: lines[index + 1]) ? "\n" : " ")
+      // Where other cells stand between them, each is a line of its own.
+      let isNext = lines[index + 1].lowerBound == line.upperBound + 1
+      return written + (!isNext || text.isBroken(between: line, and: lines[index + 1]) ? "\n" : " ")
     }.joined()
     guard words.contains(where: { !$0.isWhitespace }) else { return }
 

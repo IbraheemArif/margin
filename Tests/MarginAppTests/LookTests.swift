@@ -43,9 +43,13 @@ extension WindowTests {
   private func withPaper(font: String, bold: String, size: CGFloat, _ work: @escaping @MainActor (Hand) throws -> Void)
     async throws
   {
+    try await withPaper(Self.paper(font: font, bold: bold, size: size), work)
+  }
+
+  private func withPaper(_ paper: Data, _ work: @escaping @MainActor (Hand) throws -> Void) async throws {
     try await Desk.onRunLoop {
       let file = FileManager.default.temporaryDirectory.appending(path: "look-\(UUID().uuidString).pdf")
-      try Self.paper(font: font, bold: bold, size: size).write(to: file)
+      try paper.write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
       let hand = Hand(engines: .real(Keeper(WorkInMemory(details: Engines.nora))))
       defer { hand.close() }
@@ -245,6 +249,78 @@ extension WindowTests {
     }
     let text = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
     #expect(text.contains("owner pays") && !text.contains("first day of month 2"), "\(text)")
+  }
+
+  @Test("In a table Edit text takes the cell under the pointer, and the rest of its row stays as it was")
+  func rewritingACell() async throws {
+    var copy = Data()
+    try await withPaper(Papers.agreement()) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      let text = try #require(model.texts.text(on: page))
+      let cell = model.texts.words(on: page).filter { ["Twelve", "months"].contains($0.text) }
+      #expect(cell.count == 2)
+      let old = cell.map(\.area).reduce(CGRect.null) { $0.union($1) }
+      let place = hand.onPage(0, old.midX, 792 - old.midY)
+      model.choose(.editText)
+      hand.click(place)
+      #expect(model.typedText == "Twelve months")
+      let note = try #require(model.typedNote)
+      #expect(note.look?.font == "Baskerville" && abs(note.size - 14) < 0.1)
+      let new = note.letterPlaces.areas(of: 0..<note.text.utf16.count).reduce(CGRect.null) { $0.union($1) }
+      #expect(
+        abs(old.minX - new.minX) < 0.6 && abs(old.maxX - new.maxX) < 1.5 && abs(old.minY - new.minY) < 1,
+        "\(old) \(new)")
+      hand.command("a")
+      hand.type("Six months")
+      hand.press(.escape)
+
+      // Everything else on the page can still be selected.
+      let all = 0..<text.count
+      func words(_ said: String) -> [Substring] { said.split(whereSeparator: \.isWhitespace) }
+      let left = words(text.text(of: all, except: model.packet.pages[0].blackAreas))
+      #expect(left == words(text.text(of: all, except: [])).filter { $0 != "Twelve" && $0 != "months" })
+      copy = try Export.data(for: model.packet.pages, searchableWith: VisionReader())
+
+      // The label is a text of its own, with its own look, and so it is with a click right beside it.
+      while model.packet.canUndo { model.undo() }
+      let label = try #require(model.texts.words(on: page).first { $0.text == "For" }).area
+      hand.click(hand.onPage(0, label.maxX + 2, 792 - label.midY))
+      #expect(model.typedText == "For" && model.typedNote?.look?.font == "Baskerville-Italic")
+      hand.press(.escape)
+
+      // One text can't take the place of both, because that would close the gap between them.
+      model.choose(nil)
+      hand.drag(from: hand.onPage(0, label.minX + 1, 792 - label.midY), to: place)
+      #expect(model.selectedText?.hasPrefix("For") == true && !model.canRewrite)
+      hand.drag(from: hand.onPage(0, old.minX + 1, 792 - old.midY), to: place)
+      #expect(model.canRewrite)
+    }
+    let said = PDFDocument(data: copy)?.page(at: 0)?.string ?? ""
+    #expect(said.contains("For") && said.contains("Six months") && !said.contains("Twelve"), "\(said)")
+  }
+
+  @Test("Two cells that the file has as one word are two texts for Edit text, and one word for black and for copying")
+  func rewritingBesideAnAmount() async throws {
+    try await withPaper(Papers.statement()) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      let text = try #require(model.texts.text(on: page))
+      let all = 0..<text.count
+      #expect(text.text(of: all, except: []).contains("Rent− 1,480.00"), "that is how the file has it")
+      let name = try #require(text.word(at: CGPoint(x: 140, y: 792 - 437), within: 2, except: []))
+      let black = text.wordAreas(of: text.wholeWords(around: name), except: [])
+      #expect(black.count == 1 && black[0].width > 350, "\(black)")
+      model.choose(.editText)
+      hand.click(hand.onPage(0, 140, 437))
+      #expect(model.typedText == "Rent")
+      #expect(model.typedNote?.look?.font == "AvenirNext-Regular" && model.typedNote?.size == 10.5)
+      hand.command("a")
+      hand.type("Flat")
+      hand.press(.escape)
+      let left = text.text(of: all, except: model.packet.pages[0].blackAreas)
+      #expect(left.contains("− 1,480.00") && left.contains("12 Jan") && !left.contains("Rent"), "\(left)")
+    }
   }
 
   @Test("With Edit text a double click takes a word and a triple click the line, and what is typed takes its place")

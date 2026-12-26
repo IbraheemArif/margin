@@ -31,6 +31,8 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - A highlight leaves the words as dark as they are.
 - *Match the page* shows the font and size that it found.
 - Page numbers begin with three pictures to choose from, and keep clear of what is printed there.
+- *Edit text* takes only what you click on: *Twelve months*, and not *For Twelve months*. In a table, on a form or on a bill each cell, label and price is a text of its own, and so is what stands before and after a row of dots. Before, it took the whole row and put it there anew without its gaps.
+- What you change with *Edit text* begins exactly where it was, also after the number of an item in a list. The rest of the row stays as it is, on the page, in the copy, and when you select or search.
 - When you select an area that you whited out, the row under the toolbar has only what works for it. The line widths and colours that did nothing are gone.
 - If you look at one page at a time, a note level with the top of a page is no longer hidden under the top of the margin. In the other views a press on *1 more above* brings it out.
 - *Yours* says what it is for, and in the settings a press opens the document that you saved.

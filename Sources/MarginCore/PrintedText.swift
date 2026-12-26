@@ -30,13 +30,32 @@ public struct PrintedText: Sendable {
     public var line: Int
     /// Nil if whoever read it doesn't say.
     public var source: SourceLetters?
+    /// The PostScript name and the size of its font, if they are known. They say what a wide gap between two words is.
+    public var font: String?
+    public var size: CGFloat?
 
-    public init(_ text: String, in area: CGRect, line: Int, source: SourceLetters? = nil) {
+    public init(
+      _ text: String, in area: CGRect, line: Int, source: SourceLetters? = nil, font: String? = nil,
+      size: CGFloat? = nil
+    ) {
       self.text = text
       self.area = area
       self.line = line
       self.source = source
+      self.font = font
+      self.size = size
     }
+  }
+
+  /// The same with its place in the whole text.
+  private struct Placed {
+    let letters: Range<Int>
+    let area: CGRect
+    let source: SourceLetters?
+    /// The file has no space before it, although it stands apart.
+    let goesOn: Bool
+    /// How many spaces stand before it, if its line is written again.
+    let spaces: Int
   }
 
   /// Lines under one another, such as a paragraph.
@@ -52,8 +71,11 @@ public struct PrintedText: Sendable {
   /// by a space, and all others by a line break.
   public let text: String
   private let blocks: [Block]
-  private let words: [(letters: Range<Int>, area: CGRect, source: SourceLetters?)]
-  /// Spaces that only stand for the end of a line, after a hyphen.
+  private let words: [Placed]
+  /// The letters of each text that belongs together, one after another, and whether its line begins with it. See
+  /// `PrintedLine.pieces`.
+  private let pieces: [(letters: Range<Int>, isFirst: Bool)]
+  /// Spaces that the file doesn't have: after a hyphen at the end of a line, and between two texts that it has as one word.
   private let unwritten: Set<Int>
 
   public var count: Int { text.utf16.count }
@@ -65,7 +87,8 @@ public struct PrintedText: Sendable {
     var from = words.startIndex
     while from < words.endIndex {
       let end = words[from...].firstIndex { $0.line != words[from].line } ?? words.endIndex
-      if let line = PrintedLine(words[from..<end], letters) { lines.append(line) }
+      let real = words[from..<end].filter { !$0.text.isEmpty && !$0.area.isEmpty && !$0.area.isInfinite }
+      if let line = PrintedLine(real.flatMap(letters.parts)) { lines.append(line) }
       from = end
     }
     let groups = PrintedLine.paragraphs(lines)
@@ -73,17 +96,28 @@ public struct PrintedText: Sendable {
     var text = ""
     var count = 0
     var blocks: [Block] = []
-    var areas: [(Range<Int>, CGRect, SourceLetters?)] = []
+    var placed: [Placed] = []
+    var pieces: [(Range<Int>, Bool)] = []
+    let rules = RulesOfPage(page)
     var unwritten: Set<Int> = []
     for group in groups {
       let start = count
       var set: [LetterPlaces.Line] = []
       for (index, line) in group.enumerated() {
         let first = count
-        for word in line.words {
-          let length = word.text.utf16.count
-          areas.append((count..<count + length, word.area, word.source))
-          count += length + 1
+        let others = [index - 1, index + 1].filter(group.indices.contains).map { group[$0] }
+        for piece in line.pieces(beside: others, isRuled: rules.parts) {
+          let start = count
+          for (index, spaces) in zip(piece, [1] + line.spaces(in: piece)) {
+            let word = line.words[index]
+            let letters = count..<count + word.text.utf16.count
+            if line.goOn[index] { unwritten.insert(count - 1) }
+            placed.append(
+              Placed(
+                letters: letters, area: word.area, source: word.source, goesOn: line.goOn[index], spaces: spaces))
+            count = letters.upperBound + 1
+          }
+          pieces.append((start..<count - 1, start == first))
         }
         let next = index + 1 < group.count ? group[index + 1] : nil
         let end = next.map { line.end(before: $0, in: group) } ?? .hard
@@ -105,7 +139,8 @@ public struct PrintedText: Sendable {
     if !text.isEmpty { text.removeLast() }
     self.text = text
     self.blocks = blocks
-    self.words = areas
+    self.words = placed
+    self.pieces = pieces
     self.unwritten = unwritten
   }
 
@@ -169,11 +204,16 @@ public struct PrintedText: Sendable {
 
   /// All of the words that some letters are in.
   public func wholeWords(around letters: Range<Int>) -> Range<Int> {
-    let touched = words.filter {
-      $0.letters.overlaps(letters) || letters.isEmpty && $0.letters.contains(letters.lowerBound)
+    func isTouched(_ word: Placed) -> Bool {
+      word.letters.overlaps(letters) || letters.isEmpty && word.letters.contains(letters.lowerBound)
     }
-    guard let first = touched.first, let last = touched.last else { return letters }
-    return first.letters.lowerBound..<last.letters.upperBound
+    guard var first = words.firstIndex(where: isTouched), var last = words.lastIndex(where: isTouched) else {
+      return letters
+    }
+    // What is one word in the file is covered and marked as one.
+    while words[first].goesOn { first -= 1 }
+    while last + 1 < words.count, words[last + 1].goesOn { last += 1 }
+    return words[first].letters.lowerBound..<words[last].letters.upperBound
   }
 
   /// The letters that were found in the text the page was read from. Nil if none of their words is here.
@@ -235,6 +275,51 @@ public struct PrintedText: Sendable {
       index = line.upperBound + 1
     }
     return lines
+  }
+
+  /// The texts that some letters belong to, each up to where something else begins on the same line: the next cell of a
+  /// table, a price at the right, or the dots that lead there.
+  public func pieces(touching letters: Range<Int>) -> [Range<Int>] {
+    var (low, high) = (0, pieces.count)
+    while low < high {
+      let middle = (low + high) / 2
+      if pieces[middle].letters.upperBound > letters.lowerBound { high = middle } else { low = middle + 1 }
+    }
+    let end = max(letters.upperBound, letters.lowerBound + 1)
+    return pieces[low...].prefix { $0.letters.lowerBound < end }.map(\.letters)
+  }
+
+  /// Where a text of one line is, as high as its own words. Something larger can stand on the same line.
+  public func area(ofPiece piece: Range<Int>) -> CGRect? {
+    guard let area = areas(of: piece, except: []).first, let words = wordAreas(of: piece, except: []).first else {
+      return nil
+    }
+    let own = area.intersection(words)
+    return own.isEmpty ? nil : own
+  }
+
+  /// Whether one text can take the place of all that some letters belong to: a single piece of a line, or several lines with
+  /// nothing else beside them or between them.
+  public func canBeOne(around letters: Range<Int>) -> Bool {
+    let touched = pieces(touching: letters)
+    guard let first = touched.first, let last = touched.last, touched.count > 1 else { return !touched.isEmpty }
+    let all = first.lowerBound..<last.upperBound
+    guard !pieces.contains(where: { all.contains($0.letters.lowerBound) && $0.letters != first && !$0.isFirst }) else {
+      return false
+    }
+    let whole = words.reduce(CGRect.null) { $1.letters.overlaps(all) ? $0.union($1.area) : $0 }
+    return !words.contains {
+      !$0.letters.overlaps(all) && whole.contains(CGPoint(x: $0.area.midX, y: $0.area.midY))
+    }
+  }
+
+  /// What a text of one line says, to be written again in its place.
+  public func written(_ piece: Range<Int>) -> String {
+    let all = text as NSString
+    return words.filter { $0.letters.overlaps(piece) }.reduce(into: "") { written, word in
+      if !written.isEmpty { written += String(repeating: " ", count: word.spaces) }
+      written += all.substring(with: NSRange(word.letters))
+    }
   }
 
   /// Whether two lines that follow each other belong to different paragraphs.

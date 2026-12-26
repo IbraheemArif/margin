@@ -25,6 +25,27 @@ struct EngineTests {
     #expect(line == ["Passport", "5550104728", "Born", "9", "June", "1994"])
   }
 
+  @Test(
+    "On the practice papers, each text of a row is taken by itself",
+    arguments: [
+      ("invoice", 0, ["Paid on 15 June 2026", "−1,000.00"]),
+      ("invoice", 0, ["B-020", "Brass hinges, Mark II, 76 mm", "6", "7.85", "47.10"]),
+      ("bank-statement", 1, ["1185", "02/23", "120.00", "1187", "03/19", "75.00"]),
+      ("german-letter", 0, ["Hausmeister (H. Stark)", "3.600,00 €", "Wohnfläche", "461,18 €"]),
+      ("w9", 0, ["5", "Address (number, street, and apt. or suite no.). See instructions."]),
+      ("lab-result", 0, ["LDL cholesterol (Friedewald)", "129", "High", "0 to 99", "mg/dL"]),
+      ("cv", 0, ["M A T T E O    R O S S E T T I - L A N E"]),
+      ("lease", 0, ["Form BPH-R 14 (Rev. 01/2025)", "Tenant initials: D.O'R. S.O'R.", "Page 1 of 6"]),
+    ])
+  func textsOfARow(paper: String, number: Int, row: [String]) async throws {
+    let url = TestPaper.folder.appending(path: "\(paper).pdf")
+    let page = try packet(Data(contentsOf: url)).pages[number]
+    let text = try await PageTexts.text(of: PDFKitReader().words(on: page), on: page)
+    let all = text.pieces(touching: 0..<text.count).map(text.written)
+    let starts = all.indices.filter { all[$0...].starts(with: row) }
+    #expect(!starts.isEmpty, "\(all.filter { $0.contains(row[0].prefix(6)) })")
+  }
+
   @Test("Words on a page that was turned are where they are seen")
   func turnedWords() async throws {
     var packet = try packet(Papers.agreement())

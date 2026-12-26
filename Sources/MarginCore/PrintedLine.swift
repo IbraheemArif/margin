@@ -10,14 +10,18 @@ struct PrintedLine {
   let turn: QuarterTurn
   /// From the start of the first word to the end of the last, before the turn.
   let area: CGRect
+  /// Where each of the words is, before the turn.
+  let places: [CGRect]
+  /// Which of them follow the one before without a space in the file.
+  let goOn: [Bool]
   /// Where the caret is before each letter and each space, and after the last one, from the left.
   let offsets: [CGFloat]
   private let firstWidth: CGFloat
 
-  init?(_ words: ArraySlice<PrintedText.Word>, _ letters: LettersOfPage) {
-    let words = words.filter { !$0.text.isEmpty && !$0.area.isEmpty && !$0.area.isInfinite }
-    guard let first = words.first else { return nil }
-    let places = words.map { letters.places(of: $0) ?? [] }
+  init?(_ parts: [LettersOfPage.Part]) {
+    guard let first = parts.first?.word else { return nil }
+    let words = parts.map(\.word)
+    let places = parts.map(\.places)
     turn = Self.direction(of: words, places)
     let upright = turn.aboutOrigin.inverted()
     let areas = words.map { $0.area.applying(upright) }
@@ -31,7 +35,8 @@ struct PrintedLine {
       offsets.append(whole.maxX - area.minX)
     }
     offsets.append(offsets.last ?? 0)
-    (self.words, self.area, self.offsets) = (words, area, offsets)
+    (self.words, self.area, self.places, self.offsets) = (words, area, areas, offsets)
+    goOn = parts.map(\.goesOn)
     firstWidth = first.area.applying(upright).width
   }
 
@@ -122,8 +127,9 @@ struct PrintedLine {
   }
 
   /// Whether it begins with the sign or the number of an item in a list.
-  private var beginsItem: Bool {
-    guard let first = words.first?.text, words.count > 1 else { return false }
+  private var beginsItem: Bool { words.count > 1 && Self.isMarker(words[0].text) }
+
+  static func isMarker(_ first: String) -> Bool {
     if "•‣◦·–—-*".contains(first) { return true }
     guard let last = first.last, ".)".contains(last), first.count <= 4 else { return false }
     let name = first.dropLast().drop { $0 == "(" }
@@ -176,5 +182,75 @@ struct LettersOfPage {
       places.reduce(CGRect.null) { $0.union($1) }.contains(middle)
         && places.allSatisfy { !$0.isNull }
     }
+  }
+
+  // MARK: Words that aren't one
+
+  /// A word, or a part of one that stands by itself.
+  struct Part {
+    var word: PrintedText.Word
+    /// Of each of its letters. Empty if the file doesn't have it.
+    var places: [CGRect]
+    /// It follows the part before it without a space.
+    var goesOn = false
+  }
+
+  /// A word as it stands on the page. The text of a file has no space everywhere where people see one: *Rent−* can be the
+  /// name of a row and, at the other end of it, the sign before the amount. *Total.....$40.00* are two texts as well.
+  func parts(of word: PrintedText.Word) -> [Part] {
+    guard let places = places(of: word), let size = word.size, places.count == word.text.utf16.count, places.count > 1,
+      word.source.map({ $0.range.count == places.count }) ?? true
+    else { return [Part(word: word, places: places(of: word) ?? [])] }
+    let whole = [Part(word: word, places: places)]
+    // Only where it runs from the left to the right, as nearly everything does that anybody changes.
+    guard places[places.count - 1].midX - places[0].midX > abs(places[places.count - 1].midY - places[0].midY) else {
+      return whole
+    }
+    let text = word.text as NSString
+    let dots = Self.dots(in: word.text)
+    var (known, cuts) = (places, dots.flatMap { [$0.lowerBound, $0.upperBound] })
+    let most = max(size * 1.5, word.area.height * 0.9)
+    for index in places.indices.dropLast() where places[index].width + places[index + 1].width > most {
+      let (left, right) = (places[index], places[index + 1])
+      guard left != right else { continue }
+      // PDFKit parts the gap between the letters on its two sides. How wide these are the font says.
+      func width(_ index: Int) -> CGFloat {
+        let letter = text.substring(with: text.rangeOfComposedCharacterSequence(at: index))
+        return min(FontWidths.width(of: letter, in: word.font) * size, places[index].width)
+      }
+      let (first, last) = (width(index), width(index + 1))
+      let gap = max(size, FontWidths.width(of: " ", in: word.font) * size * 2.5)
+      guard min(left.width - first, right.width - last) > gap * 0.35, left.width - first + right.width - last > gap
+      else { continue }
+      known[index].size.width = first
+      known[index + 1] = CGRect(x: right.maxX - last, y: right.minY, width: last, height: right.height)
+      cuts.append(index + 1)
+    }
+    let ends = Set(cuts).subtracting([0, places.count]).sorted()
+    guard !ends.isEmpty else { return whole }
+    return zip([0] + ends, ends + [places.count]).map { from, to in
+      var part = word
+      part.text = text.substring(with: NSRange(from..<to))
+      let across = known[from..<to].reduce(CGRect.null) { $0.union($1) }
+      part.area = CGRect(x: across.minX, y: word.area.minY, width: across.width, height: word.area.height)
+      if let start = word.source?.range.lowerBound { part.source?.range = start + from..<start + to }
+      return Part(word: part, places: Array(known[from..<to]), goesOn: from > 0)
+    }
+  }
+
+  /// The rows of dots in a word that has something else as well, in UTF-16 units.
+  private static func dots(in text: String) -> [Range<Int>] {
+    var (found, start): ([Range<Int>], String.Index?) = ([], nil)
+    func end(at index: String.Index) {
+      if let from = start, PrintedLine.weight(ofDots: text[from..<index]) ?? 0 >= PrintedLine.leastDots {
+        found.append(from.utf16Offset(in: text)..<index.utf16Offset(in: text))
+      }
+      start = nil
+    }
+    for index in text.indices {
+      if PrintedLine.weight(ofDots: text[index...index]) == nil { end(at: index) } else { start = start ?? index }
+    }
+    end(at: text.endIndex)
+    return found
   }
 }

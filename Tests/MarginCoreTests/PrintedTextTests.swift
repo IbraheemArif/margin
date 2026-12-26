@@ -239,6 +239,108 @@ struct PrintedTextTests {
     #expect(text.areas(of: 6..<70, except: []).count == 2)
   }
 
+  // MARK: Texts beside each other
+
+  private static func width(_ text: String) -> CGFloat { FontWidths.width(of: text, in: "Helvetica") * 10 }
+
+  /// Print of 10 points. Each text begins at its place and has usual spaces.
+  private static func row(_ texts: [(String, x: CGFloat)], _ line: Int = 0) -> [PrintedText.Word] {
+    texts.flatMap { text, x in
+      var x = x
+      return text.split(separator: " ").map { word in
+        let area = CGRect(x: x, y: 700 - CGFloat(line) * 12, width: width(String(word)), height: 11.5)
+        x = area.maxX + width(" ")
+        return PrintedText.Word(String(word), in: area, line: line, font: "Helvetica", size: 10)
+      }
+    }
+  }
+
+  /// A line of a paragraph with straight edges, 150 wide.
+  private static func stretched(_ words: String, _ line: Int) -> [PrintedText.Word] {
+    let words = words.split(separator: " ").map(String.init)
+    let gap = (150 - words.reduce(0) { $0 + width($1) }) / CGFloat(words.count - 1)
+    var x: CGFloat = 54
+    return row(
+      words.map { word in
+        defer { x += width(word) + gap }
+        return (word, x)
+      }, line)
+  }
+
+  private func pieces(_ words: [PrintedText.Word], on page: Page? = nil) throws -> [String] {
+    let text = PrintedText(words, on: try page ?? self.page([]))
+    return text.pieces(touching: 0..<text.count).map(text.written)
+  }
+
+  @Test(
+    "A text ends before the next cell of a table, a price or a row of dots, and what is set apart in a text stays in it"
+  )
+  func textsBesideEachOther() throws {
+    let rows: [([(String, x: CGFloat)], [String])] = [
+      ([("For", 54), ("Twelve months", 182)], ["For", "Twelve months"]),
+      ([("950.00", 54), ("1186", 97)], ["950.00", "1186"]),
+      ([("Jan", 54), ("Feb", 94), ("Mar", 134)], ["Jan", "Feb", "Mar"]),
+      ([("Total ........... $40.00", 54)], ["Total", "...........", "$40.00"]),
+      ([("Total . . . . . . $40.00", 54)], ["Total", ". . . . . .", "$40.00"]),
+      ([("Name: ______ Date: ______", 54)], ["Name:", "______", "Date:", "______"]),
+      ([("And so on ... until – well – the end", 54)], ["And so on ... until – well – the end"]),
+      ([("1.", 54), ("First point", 74)], ["1.    First point"]),
+      ([("(a)", 54), ("First point", 102)], ["(a)", "First point"]),
+      ([("One sentence.", 54), ("Another one.", 54 + Self.width("One sentence.  "))], ["One sentence.  Another one."]),
+      (
+        [("R", 54), ("E", 68), ("N", 82), ("T", 96), ("D", 120), ("U", 134), ("E", 148)].map { ($0, x: $1) },
+        ["R E N T D U E"]
+      ),
+    ]
+    for (row, wanted) in rows {
+      let found = try pieces(Self.row(row))
+      // How many spaces are written between spread letters is another matter.
+      func said(_ text: String) -> String {
+        wanted == ["R E N T D U E"] ? text.split(separator: " ").joined(separator: " ") : text
+      }
+      #expect(found.map(said) == wanted)
+    }
+  }
+
+  @Test("The wide spaces of a paragraph with straight edges part nothing, and the gaps of a table as wide as them do")
+  func stretchedLines() throws {
+    let lines = ["administrative correspondence,", "of responsibilities and of", "notwithstanding as well"]
+    let paragraph = lines.enumerated().flatMap { Self.stretched($1, $0) }
+    #expect(paragraph[1].area.minX - paragraph[0].area.maxX > 13, "wider than between two cells")
+    #expect(try pieces(paragraph) == lines)
+    // The same first line over one with its cells in the same places.
+    let table = Self.stretched(lines[0], 0) + Self.row([("Rent", 54), ("Twelve months", paragraph[1].area.minX)], 1)
+    #expect(try pieces(table) == ["administrative", "correspondence,", "Rent", "Twelve months"])
+  }
+
+  @Test("Two cells with little room between them are two texts if a rule runs between them")
+  func cellsWithARule() throws {
+    let start = 54 + Self.width("Case 85") + 8
+    let row = Self.row([("Case 85", 54), ("702.00", start)])
+    let pdf = RawPDF.page(
+      "/MediaBox [0 0 612 792]", content: "0.5 w 0.7 G \(start - 4) 690 m \(start - 4) 720 l S")
+    let ruled = Packet(try folder.open(pdf.data, as: "ruled.pdf")).pages[0]
+    #expect(try pieces(row, on: ruled) == ["Case 85", "702.00"])
+    #expect(try pieces(row).count == 1)
+  }
+
+  @Test("One text can take the place of lines under one another, and never of cells beside each other")
+  func onlyWhatStandsAlone() throws {
+    let rows =
+      Self.row([("From", 54), ("Monday, 1 March", 182)], 0) + Self.row([("For", 54), ("Twelve months", 182)], 1)
+    let text = PrintedText(rows, on: try page([]))
+    func canBeOne(from first: String, to last: String) throws -> Bool {
+      let all = text.text as NSString
+      return text.canBeOne(around: all.range(of: first).location..<all.range(of: last).upperBound)
+    }
+    #expect(try canBeOne(from: "Monday", to: "March") && canBeOne(from: "months", to: "months"))
+    #expect(try !canBeOne(from: "For", to: "Twelve"), "beside each other")
+    #expect(try !canBeOne(from: "March", to: "For"), "the first label lies between them")
+    let lines = PrintedText(
+      Self.row([("of all that we agreed on", 54)], 0) + Self.row([("as well", 54)], 1), on: try page([]))
+    #expect(lines.canBeOne(around: 0..<lines.count))
+  }
+
   /// Words that were read from a picture have no letters in the file.
   @Test func lettersOfAScanAreGuessedFromTheirWidth() throws {
     let page = Page(
