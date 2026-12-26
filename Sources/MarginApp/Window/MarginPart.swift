@@ -52,8 +52,8 @@ struct MarginPart: View {
   private func notes(_ scroll: CGFloat) -> some View {
     MarginColumn(
       head: state.head, notes: state.notes, active: state.active, scroll: scroll, larger: place.larger,
-      isLevel: state.isLevel, isOnTheWay: model.goingThrough != nil, hint: hint, pageInView: pageInView,
-      chosen: state.chosen,
+      isLevel: state.isLevel, isHeld: state.isHeld, isOnTheWay: model.goingThrough != nil, hint: hint,
+      pageInView: pageInView, chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }

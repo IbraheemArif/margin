@@ -57,17 +57,55 @@ extension WindowTests {
           #expect(abs(now.x - under.x) <= pixel && abs(now.y - under.y) <= pixel, "\(now) under \(under)")
         }
         #expect(desk.layoutChange == laidOut && desk.lead != nil, "nothing was laid out while the fingers moved")
-        #expect(abs(desk.place.zoom / size - Double(pow(1 + amount, 20))) < 0.01, "the bar says the size that is seen")
+        #expect(abs(Double(desk.zoomNow) / size - Double(pow(1 + amount, 20))) < 0.01, "that is the size that is seen")
         // They rest, without being lifted.
         let before = seen(desk, place)
         #expect(hand.wait { desk.lead == nil } && desk.layoutChange == laidOut + 1)
         let after = seen(desk, place)
         #expect(abs(after.x - before.x) <= pixel && abs(after.y - before.y) <= pixel, "\(after) was \(before)")
         #expect(desk.view.pages.transform.m11 == 1 && desk.currentLayout.zoom == CGFloat(desk.place.zoom))
+        #expect(abs(desk.place.zoom / size - Double(pow(1 + amount, 20))) < 0.01, "at rest the bar says it exactly")
         hand.magnify(.ended, at: fingers)
         hand.waitUntilSharp()
         #expect(desk.isSharp && desk.layoutChange == laidOut + 1)
       }
+    }
+  }
+
+  @Test(
+    "While the size changes the notes of the margin hold still, and when the paper rests each is level with its blank")
+  func notesHoldStill() async throws {
+    try await form { hand in
+      let (desk, model) = (hand.desk, hand.model)
+      // How far the furthest note is from the height of its blank.
+      @MainActor func off() -> CGFloat {
+        let top = desk.currentLayout.paperTop
+        return desk.margin.notes.compactMap { note -> CGFloat? in
+          guard case .blank(let place) = desk.margin.targets[note.id], let blank = model.blank(at: place),
+            let sheet = desk.sheet(of: place.page)
+          else { return nil }
+          return abs(note.anchor - (sheet.onDesk(CGPoint(x: 0, y: blank.area.midY)).y - top))
+        }.max() ?? .infinity
+      }
+      #expect(off() < 0.5 && desk.margin.isLevel)
+      let fingers = inWindow(hand, CGPoint(x: 300, y: 500))
+      var held = (desk.place.scroll, desk.margin.notes)
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<12 { hand.magnify(.changed, by: 0.03, at: fingers) }
+      #expect(desk.lead != nil && desk.place.scroll == held.0 && desk.margin.notes == held.1)
+      #expect(
+        !desk.margin.isLevel && desk.margin.isHeld, "no arrow points from a column that holds still, and it is paler")
+      #expect(hand.wait { desk.lead == nil })
+      #expect(off() < 0.5 && desk.margin.isLevel && !desk.margin.isHeld && desk.place.scroll != held.0)
+      hand.magnify(.ended, at: fingers)
+      // A step holds them as well, until the paper lands.
+      held = (desk.place.scroll, desk.margin.notes)
+      desk.show(.smaller)
+      #expect(desk.isMoving && desk.place.scroll == held.0 && desk.margin.notes == held.1)
+      hand.settle(0.05)
+      #expect(desk.isMoving && desk.place.scroll == held.0 && desk.margin.notes == held.1 && !desk.margin.isLevel)
+      #expect(hand.wait { !desk.isMoving })
+      #expect(off() < 0.5 && desk.margin.isLevel && !desk.margin.isHeld && desk.margin.notes != held.1)
     }
   }
 
@@ -84,7 +122,7 @@ extension WindowTests {
       let rested = desk.place.zoom
       #expect(abs(rested / size - pow(1.02, 10)) < 0.01)
       for _ in 0..<10 { hand.magnify(.changed, by: 0.02, at: fingers) }
-      #expect(desk.lead != nil && abs(desk.place.zoom / rested - pow(1.02, 10)) < 0.01, "\(desk.place.zoom)")
+      #expect(desk.lead != nil && abs(Double(desk.zoomNow) / rested - pow(1.02, 10)) < 0.01, "\(desk.zoomNow)")
       let now = seen(desk, place)
       #expect(abs(now.x - under.x) <= 1 && abs(now.y - under.y) <= 1, "\(now) under \(under)")
       // Lifted, the desk is laid out at once, where it is seen.

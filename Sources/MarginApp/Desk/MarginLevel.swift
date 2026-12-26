@@ -11,6 +11,8 @@ extension DeskController {
     model.followMargin(hasRoom: !layout.marginStands || closeUp != nil)
     // Nobody sees it then, and it is made again at the end.
     guard closeUp?.isReturning != false || layout.marginStands else { return }
+    // On the way to another size the notes hold still. They are level again when the paper lands.
+    guard flight?.isStep != true else { return }
     showNotes(model.notes)
     if let pointed = model.pointedNote, margin.targets[pointed.id] == nil { model.pointedNote = nil }
     let active = model.activeBlank.map { NoteTarget.blank($0).id }
@@ -42,6 +44,27 @@ extension DeskController {
     }
     margin.pages = pages
     if margin.notes != notes { margin.notes = notes }
+  }
+
+  /// The column holds still while the size changes, and is paler meanwhile, because only the note beside the hand is
+  /// level then. No arrow points from it, as from close by.
+  func holdMargin() {
+    if !margin.isHeld { margin.isHeld = true }
+    if margin.isLevel { margin.isLevel = false }
+  }
+
+  /// The notes are level with what they are about again, and come back to their full strength.
+  func releaseMargin() {
+    if margin.isHeld { margin.isHeld = false }
+    if margin.isLevel != (closeUp == nil) { margin.isLevel = closeUp == nil }
+  }
+
+  /// The paper rests at its size after a step: the notes are put where they are level.
+  func settleMargin() {
+    levelNotes = nil
+    updateMargin()
+    updatePlace()
+    releaseMargin()
   }
 
   func updateHead() {

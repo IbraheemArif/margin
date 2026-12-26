@@ -211,7 +211,8 @@ extension WindowTests {
       desk.hand.mouse(.leftMouseDown, middle)
       desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 10, y: middle.y))
       desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 100, y: middle.y))
-      #expect(!desk.desk.isMoving && abs(desk.desk.place.zoom - 2 / sqrt(2)) < 0.01)
+      // The paper has that size at once. The number in the bar follows a hand 20 times a second.
+      #expect(!desk.desk.isMoving && abs(Double(desk.desk.zoomNow) - 2 / sqrt(2)) < 0.01)
       desk.hand.mouse(.leftMouseUp, CGPoint(x: middle.x - 100, y: middle.y))
     }
   }
@@ -236,7 +237,7 @@ extension WindowTests {
       let (zoom, origin) = (desk.desk.place.zoom, desk.desk.scrolledTo)
       // Out to where the whole document lies in the window, and nothing keeps its place.
       drag(to: [-10, -120, -320])
-      #expect(desk.desk.place.zoom < zoom / 2)
+      #expect(Double(desk.desk.zoomNow) < zoom / 2)
       desk.hand.press(.escape)
       #expect(desk.desk.place.zoom == zoom && desk.desk.scrolledTo == origin)
       desk.hand.mouse(.leftMouseDragged, place(200))
@@ -327,7 +328,7 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       let place = desk.hand.onPage(0, 330, 400)
       for _ in 0..<9 { desk.hand.scroll(-10, flags: .command, at: place) }
-      #expect(desk.desk.place.zoom > 2.4)
+      #expect(Double(desk.desk.zoomNow) > 2.4)
       #expect(desk.hand.onPage(0, 330, 400).isNear(place, within: 1))
       #expect(desk.desk.scrolledTo.y >= 0)
     }

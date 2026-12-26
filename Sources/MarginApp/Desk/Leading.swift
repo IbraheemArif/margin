@@ -50,6 +50,7 @@ extension DeskController {
     let shift = CGVector(
       dx: there.frame.minX - larger * here.frame.minX - end.x + origin.x,
       dy: there.frame.minY - larger * here.frame.minY - end.y + origin.y)
+    if lead == nil { holdMargin() }
     let covered = lead?.covered ?? visible.insetBy(dx: 0, dy: -visible.height * 0.5)
     lead = Lead(next: next, end: end, larger: larger, shift: shift, covered: covered)
     Glide.still {
@@ -77,6 +78,7 @@ extension DeskController {
       for layer in view.paper { layer.transform = CATransform3DIdentity }
       lay(out: lead.next, keeping: nil, at: lead.end, moves: false)
     }
+    releaseMargin()
     showVisible()
     overlay.update(self)
     typing.place()
@@ -90,6 +92,7 @@ extension DeskController {
     guard lead != nil else { return }
     handRests?.cancel()
     lead = nil
+    releaseMargin()
     Glide.still { for layer in view.paper { layer.transform = CATransform3DIdentity } }
   }
 

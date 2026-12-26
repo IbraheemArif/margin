@@ -37,6 +37,7 @@ public struct MarginColumn: View {
   private let scroll: CGFloat
   private let larger: CGFloat
   private let isLevel: Bool
+  private let isHeld: Bool
   private let pageInView: String?
   private let onGo: (MarginNote.ID) -> Void
   private let onUse: (MarginNote.ID) -> Void
@@ -69,6 +70,8 @@ public struct MarginColumn: View {
   ///   - larger: How much larger the paper is seen than when the notes were given their places, while a hand changes
   ///     its size. The notes stay beside what they are about, and none of them is made again for it.
   ///   - isLevel: False while the paper is seen from close by. No arrow would point at its place then.
+  ///   - isHeld: The paper beside them changes its size, and the notes wait where they are until it rests. They are
+  ///     paler meanwhile, and come back as they take their places.
   ///   - isOnTheWay: Somebody goes through the blanks. Only the one in hand has something to press then.
   ///   - hint: What can be done with the margin, as long as nothing lies on it.
   ///   - onNext: Goes on from the blank in hand, and what is there stays.
@@ -79,8 +82,8 @@ public struct MarginColumn: View {
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
     head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0, larger: CGFloat = 1,
-    isLevel: Bool = true, isOnTheWay: Bool = false, hint: String? = nil, pageInView: String? = nil,
-    chosen: Set<MarginNote.ID> = [],
+    isLevel: Bool = true, isHeld: Bool = false, isOnTheWay: Bool = false, hint: String? = nil,
+    pageInView: String? = nil, chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
@@ -103,6 +106,7 @@ public struct MarginColumn: View {
     self.scroll = scroll
     self.larger = larger
     self.isLevel = isLevel
+    self.isHeld = isHeld
     self.pageInView = pageInView
     self.onGo = onGo
     self.onUse = onUse
@@ -115,6 +119,8 @@ public struct MarginColumn: View {
   }
 
   private var width: CGFloat { marginWidth ?? Measure.margin }
+  /// How strong the notes are while they wait for the paper to rest.
+  private static var heldStrength: Double { 0.45 }
 
   public var body: some View {
     GeometryReader { proxy in
@@ -148,10 +154,14 @@ public struct MarginColumn: View {
             .allowsHitTesting(false)
             .transition(.opacity)
         }
-        visibleNotes(placed, highest, under: edge, height: free)
-          .mask(alignment: .topLeading) { window(head: edge, foot: foot, height: free) }
-        heldNotes(held, placed, highest, height: free)
-          .mask(alignment: .topLeading) { window(head: headHeight, foot: foot, height: free) }
+        Group {
+          visibleNotes(placed, highest, under: edge, height: free)
+            .mask(alignment: .topLeading) { window(head: edge, foot: foot, height: free) }
+          heldNotes(held, placed, highest, height: free)
+            .mask(alignment: .topLeading) { window(head: headHeight, foot: foot, height: free) }
+        }
+        // Only the strength changes with time. Where the notes lie changes at once.
+        .animation(.easeOut(duration: isHeld ? 0.08 : 0.2)) { $0.opacity(isHeld ? Self.heldStrength : 1) }
         // What it offers can be pressed down to where the first note may lie.
         HeadView(head: head, onWords: onHead, onOpen: onContents, onOffer: onOffer)
           .frame(height: headHeight + NotesWindow.softness)

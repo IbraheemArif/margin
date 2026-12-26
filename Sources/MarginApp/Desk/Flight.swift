@@ -47,6 +47,8 @@ struct Flight {
   let settles: Bool
   /// It leads to a size that somebody chose. A scroll or a press on the way leaves that size alone.
   var keepsSize = false
+  /// It is a step to another size. The notes of the margin hold still until it lands.
+  var isStep = false
 
   init(
     from: Behind, pace: Behind, start: CFTimeInterval, reach: CGRect, settles: Bool = false,
@@ -173,10 +175,12 @@ extension DeskController {
   ///   - keepsSize: Somebody chose that size, and it stays whatever stops the paper on the way.
   func glide(
     to next: DeskLayout, at point: CGPoint, around page: Page.ID, level: CGFloat? = nil, seen: (Behind, Behind)? = nil,
-    keepsSize: Bool = false, seconds: Double = Flight.seconds
+    keepsSize: Bool = false, step: Bool = false, seconds: Double = Flight.seconds
   ) {
     // What a hand led to is laid out first, and the way begins from there.
     settleLead()
+    // Notes that held still for a step that ends here are put level again.
+    let wasStep = flight?.isStep == true
     let time = CACurrentMediaTime()
     let (old, before) = (layout, origin)
     let (was, pace) = seen ?? (flight?.behind(at: time) ?? Behind(), flight?.pace(at: time) ?? Behind())
@@ -185,6 +189,7 @@ extension DeskController {
     else {
       endFlight()
       settle(in: next, at: end)
+      if wasStep { settleMargin() }
       return arrive()
     }
     // Where a place of the desk as it will be lies on the desk as it was.
@@ -216,11 +221,13 @@ extension DeskController {
     endFlight()
     guard !from.isNothing || !first.isNothing else {
       settle(in: next, at: end)
+      if wasStep { settleMargin() }
       return arrive()
     }
     guard !Glide.reducesMotion else {
       // No movement: it is there at once, and fades in.
       settle(in: next, at: end)
+      if wasStep { settleMargin() }
       for layer in view.paper { Glide.fadeIn(layer) }
       return arrive()
     }
@@ -240,7 +247,10 @@ extension DeskController {
       height: room.height / larger0
     ).union(CGRect(origin: end, size: room)).insetBy(dx: -40, dy: -40)
     flight = Flight(from: from, pace: first, start: time, reach: reach, settles: seen != nil, seconds: seconds)
+    flight?.isStep = step
+    if step { holdMargin() }
     settle(in: next, at: end)
+    if wasStep, !step { settleMargin() }
     showVisible()
     overlay.update(self)
     typing.place()
@@ -252,6 +262,7 @@ extension DeskController {
         from: from, pace: first, start: CACurrentMediaTime(), reach: reach, settles: seen != nil, seconds: seconds)
     }
     flight?.keepsSize = keepsSize
+    flight?.isStep = step
     showFlight(fadesIn: isFar)
     onFlight(beside.margin, beside.middle, seconds)
     flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
@@ -311,8 +322,9 @@ extension DeskController {
 
   /// The paper is where it is laid out. What was only kept for the way goes, and what is seen is drawn sharp.
   private func land() {
+    let wasStep = flight?.isStep == true
     endFlight()
-    updatePlace()
+    if wasStep { settleMargin() } else { updatePlace() }
     showVisible()
     showPointer()
   }

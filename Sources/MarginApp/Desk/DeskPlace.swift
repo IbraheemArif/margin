@@ -40,6 +40,9 @@ public final class MarginState {
   public internal(set) var chosen: Set<MarginNote.ID> = []
   /// Whether the notes are level with what they are about, and not only would be if nobody looked from close by.
   public internal(set) var isLevel = true
+  /// The size of the pages changes under a hand or on its way to a step, and the notes hold still until it rests. They
+  /// are paler meanwhile.
+  public internal(set) var isHeld = false
   /// How much larger than usual the words are, as the margin was told.
   @ObservationIgnored var textScale: CGFloat = 1
   /// What the notes are about. They are listed by their names only once somebody does something with one of them.

@@ -59,6 +59,11 @@ public final class DeskController: NSObject, DeskShowing {
   var lead: Lead?
   /// Waits for that hand to rest.
   var handRests: DispatchWorkItem?
+  /// When the bar was last told the size.
+  private var sizeSaidAt: CFTimeInterval = 0
+  /// While a hand leads the size, or a step to another size is on its way, the column of notes holds still: the place
+  /// under the hand stays where it is, so the note beside it is level all the time, and SwiftUI has nothing to do.
+  var marginHolds: Bool { lead != nil || flight?.isStep == true }
   /// The paper has begun to come from elsewhere. What lies beside it comes from this far at its left, in this time.
   var onFlight: (_ margin: CGFloat, _ middle: CGFloat, _ seconds: Double) -> Void = { _, _, _ in }
   /// The margin isn't level with anything while the paper is seen from close by.
@@ -598,14 +603,17 @@ public final class DeskController: NSObject, DeskShowing {
     // While a hand leads the size, everything beside the paper is where it will be once the desk is laid out. The
     // notes of the margin keep the places they were given, and go along.
     let (shown, origin) = shown
-    // The number in the bar runs along with the size that is seen.
+    // The number in the bar runs along with the size that is seen. Drawing it again takes SwiftUI some 3 ms, so while
+    // a hand leads the size it follows 20 times a second, and is exact when the paper rests.
     let zoom = Double(shown.zoom * (1 + behind.scale))
-    if place.zoom != zoom { place.zoom = zoom }
-    let larger = lead.map { $0.next.zoom / layout.zoom } ?? 1
-    if place.larger != larger { place.larger = larger }
-    // The notes of the margin go along with the paper as it is seen.
+    let now = CACurrentMediaTime()
+    if place.zoom != zoom, lead == nil || now - sizeSaidAt >= 0.05 {
+      place.zoom = zoom
+      sizeSaidAt = now
+    }
+    // The notes of the margin go along with the paper as it is seen, but not while its size changes.
     let scroll = origin.y - shown.paperTop + behind.scroll
-    if place.scroll != scroll { place.scroll = scroll }
+    if !marginHolds, place.scroll != scroll { place.scroll = scroll }
     if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
     if place.marginStands != layout.marginStands { place.marginStands = layout.marginStands }
     if place.aside != layout.aside { place.aside = layout.aside }
