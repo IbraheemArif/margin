@@ -11,9 +11,11 @@ public struct CloseStop: Equatable, Sendable {
   public var label: CGRect?
   /// How high that print is, in points of the page.
   public var print: CGFloat?
+  /// How far what is proposed for it reaches into the blank, in points of the page.
+  public var reach: CGFloat?
 
-  public init(page: Page.ID, blank: CGRect, label: CGRect? = nil, print: CGFloat? = nil) {
-    (self.page, self.blank, self.label, self.print) = (page, blank, label, print)
+  public init(page: Page.ID, blank: CGRect, label: CGRect? = nil, print: CGFloat? = nil, reach: CGFloat? = nil) {
+    (self.page, self.blank, self.label, self.print, self.reach) = (page, blank, label, print, reach)
   }
 }
 
@@ -59,14 +61,21 @@ struct Camera {
 
   /// On the screen, the print beside the blanks is this high.
   static let print: CGFloat = 20
-  static let least: CGFloat = 1.25
+  static let least: CGFloat = 1.4
   static let most: CGFloat = 2.4
   /// Where the middle of a blank lies, of the height of what is seen.
   static let height: CGFloat = 0.42
-  /// From the left to a label that has no room in the middle.
+  /// From the left to a label that has no room in the middle, and the same in a window narrower than `narrow`.
   static let besideLabel: CGFloat = 48
-  /// From the end of a blank to the margin, at least.
+  static let besideLabelNarrow: CGFloat = 32
+  static let narrow: CGFloat = 1_100
+  /// From the end of what is written to the margin, at least.
   static let besideBlank: CGFloat = 24
+  /// As much of a long blank has to be in view from its beginning, in points of the page. Somebody writes there first,
+  /// and its end may lie out of view.
+  static let blankStart: CGFloat = 200
+  /// Before the caret, on the screen, when the paper follows what is typed past the end of what is seen.
+  static let beforeCaret: CGFloat = 60
   /// As much of a long label counts as belonging to its blank, in points of the page.
   static let labelStart: CGFloat = 120
 
@@ -83,13 +92,24 @@ struct Camera {
 }
 
 extension CloseStop {
-  /// The blank with as much of its label as belongs to it at a glance.
+  /// The part of the blank that somebody writes in first: its first 200 points, or as far as what is proposed reaches,
+  /// or all of a shorter one.
+  fileprivate var start: CGRect {
+    // A line that runs up or down the page, on one that was turned, counts as a whole.
+    guard blank.width >= blank.height else { return blank }
+    let needed = min(blank.width, max(Camera.blankStart, (reach ?? 0) + Camera.besideBlank))
+    return CGRect(x: blank.minX, y: blank.minY, width: needed, height: blank.height)
+  }
+
+  /// What has to fit beside the margin: where the label starts, and where somebody writes first.
   fileprivate var both: CGRect {
-    // Words that run up or down the page, on one that was turned, count as a whole.
-    guard let label, label.width >= label.height else { return label.map(blank.union) ?? blank }
-    return blank.union(
+    guard let label, label.width >= label.height else { return label.map(start.union) ?? start }
+    return start.union(
       CGRect(x: label.minX, y: label.minY, width: min(label.width, Camera.labelStart), height: label.height))
   }
+
+  /// The label and all of the blank.
+  fileprivate var whole: CGRect { label.map(blank.union) ?? blank }
 }
 
 // Coming close to one blank after another, and finding the way back.
@@ -124,8 +144,9 @@ extension DeskController {
     }
   }
 
-  /// The size at which the print beside the blanks is comfortable to read: never smaller than now, at least a quarter
-  /// larger if at all, and never so large that the widest blank has no room beside the margin with the start of its label.
+  /// The size at which the print beside the blanks is comfortable to read: never smaller than now, at least 1.4 times
+  /// as large if at all, and never so large that the start of a label and what is written first in its blank have no
+  /// room beside the margin.
   private func closeSize(for stops: [CloseStop]) -> CGFloat {
     let present = layout.zoom
     let prints = stops.compactMap(\.print).sorted()
@@ -134,9 +155,14 @@ extension DeskController {
     guard wanted > present else { return present }
     var size = min(max(wanted, present * Camera.least), present * Camera.most)
     if let widest = stops.map(\.both.width).max() {
-      size = min(size, (wholeRoom.width - marginRoom - Camera.besideLabel - Camera.besideBlank) / max(widest, 1))
+      size = min(size, (wholeRoom.width - marginRoom - besideLabel) / max(widest, 1))
     }
     return min(max(size, present), CGFloat(ZoomScale.range.upperBound))
+  }
+
+  /// How far a label begins from the left when it has no room in the middle. A narrow window has less to give.
+  private var besideLabel: CGFloat {
+    (view.window?.frame.width ?? Camera.narrow) < Camera.narrow ? Camera.besideLabelNarrow : Camera.besideLabel
   }
 
   /// Comes close to a blank: its middle a little above the middle of the window, the blank and its label in the middle
@@ -175,13 +201,12 @@ extension DeskController {
   private func place(for stop: CloseStop, in next: DeskLayout, note: NoteTarget?, noteHeight: CGFloat?) -> CGPoint {
     guard let sheet = next.index(of: stop.page).map({ next.sheets[$0] }) else { return origin }
     let blank = sheet.onDesk(stop.blank)
-    let both = sheet.onDesk(stop.both)
+    let (start, both, whole) = (sheet.onDesk(stop.start), sheet.onDesk(stop.both), sheet.onDesk(stop.whole))
     let room = CGSize(width: next.viewport.width - next.margin, height: next.viewport.height)
-    // Both in the middle of the room. If they don't fit, the label begins near the left.
-    var x =
-      both.width <= room.width - 2 * Camera.besideLabel ? both.midX - room.width / 2 : both.minX - Camera.besideLabel
-    // The blank comes before its label: its end is in view, and before that its beginning.
-    x = min(max(x, blank.maxX + Camera.besideBlank - room.width), blank.minX - Camera.besideBlank)
+    // The label and the blank in the middle of the room, if they fit whole. Otherwise the label begins near the left.
+    var x = whole.width <= room.width - 2 * besideLabel ? whole.midX - room.width / 2 : both.minX - besideLabel
+    // Where somebody writes comes before the label: the end of that is in view, and before that its beginning.
+    x = min(max(x, start.maxX - room.width), blank.minX - Camera.besideBlank)
     var y = blank.midY - room.height * Camera.height
     if let note {
       let (head, height) = roomForNote(

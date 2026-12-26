@@ -6,17 +6,23 @@ import MarginCore
 extension DocumentModel {
   func closeStop(at place: BlankPlace) -> CloseStop? { closeStops(at: [place]).first }
 
-  /// The blanks with their labels, as far as the words of their pages are read. A label says how large the print is, and
-  /// where to look besides the blank itself.
+  /// The blanks with their labels, as far as the words of their pages are read, and with how far what is proposed for
+  /// them reaches. A label says how large the print is, and where to look besides the blank itself.
   func closeStops(at places: [BlankPlace]) -> [CloseStop] {
     var printed: [Page.ID: [PrintedWord]] = [:]
+    let proposed = Dictionary(fillable.map { ($0.place, $0.value) }, uniquingKeysWith: { first, _ in first })
     return places.compactMap { place in
       guard let blank = blank(at: place), let page = page(place.page) else { return nil }
+      // As far as the letters of what is proposed go, from where the blank begins.
+      let reach = proposed[place].flatMap { value in
+        engines.forms.placement(of: value, in: blank, on: page).carets.map(\.maxX).max().map { $0 - blank.area.minX }
+      }
       let words = printed[place.page] ?? texts.words(on: page).map(PrintedWord.init)
       printed[place.page] = words
       let label = Self.label(blank.name, near: blank.area, among: words)
       return CloseStop(
-        page: place.page, blank: blank.area, label: label?.area, print: label?.print ?? blank.writing?.size)
+        page: place.page, blank: blank.area, label: label?.area, print: label?.print ?? blank.writing?.size,
+        reach: reach)
     }
   }
 
