@@ -105,7 +105,9 @@ struct RoomTests {
   /// From an open document to a file on the desktop.
   private func save(in room: OpenRoom) async throws {
     var answer = try await room.say("choose", "File > Save a Copy…")
-    for _ in 0..<10 where !answer.contains("for saving") {
+    // The copy takes as long as it takes, on a Mac that does a hundred other things meanwhile.
+    let end = ContinuousClock.now + .seconds(180)
+    while !answer.contains("for saving"), ContinuousClock.now < end {
       // The last look has *Save…*, and the first time it is asked about a folder.
       let sheet = try room.last("sheet") as? String ?? ""
       let isUnfinished = sheet.hasPrefix("last look: ")
