@@ -33,9 +33,6 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 
 ![The margin. window: a rental agreement with a circled date, two blacked-out details, and the margin saying that one signature is still missing](docs/window.png)
 
-> [!IMPORTANT]
-> **An early version.** Nobody independent has reviewed it yet, so read a blacked-out copy through before you rely on it.
-
 ## Why margin.
 
 | Stays on your Mac | Leaves nothing behind | Free and open |
@@ -70,7 +67,7 @@ https://github.com/user-attachments/assets/b836b7f1-fef5-4119-bd5d-e644bd4de581
 
 ## Install
 
-1. [Download `Margin.dmg`](https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg) (about 15 MB).
+1. [Download `Margin.dmg`](https://github.com/IbraheemArif/margin/releases/latest/download/Margin.dmg) (about 18 MB).
 2. Open it and drag **margin.** to Applications.
 
 It needs macOS 14 or later, on an Apple silicon or Intel Mac. Each release lists the checksum of its disk image.
