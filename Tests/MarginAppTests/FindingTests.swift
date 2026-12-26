@@ -230,6 +230,11 @@ extension WindowTests {
       let photo = try desk.files.add(try #require(Papers.photo()), named: "Photo.jpg")
       desk.model.insert([photo], at: 1)
       #expect(desk.hand.wait { desk.pages.count == 2 })
+      // The new page is out of sight, so a message says where it is. That has nothing to do with Find.
+      #expect(desk.hand.wait { desk.model.message?.title == "1 page added after page 1." })
+      #expect(desk.model.message?.action == "Show")
+      desk.hand.press(.escape)
+      try #require(desk.model.message == nil)
       self.find("rent", desk)
       #expect(desk.model.find.result == .found(current: 1, total: 1))
       #expect(desk.model.message == nil)
