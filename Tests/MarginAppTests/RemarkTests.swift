@@ -15,6 +15,7 @@ extension WindowTests {
     try await Desk.report(2) { desk in
       let model = desk.model
       let id = desk.pages[0].id
+      desk.readWords()
       desk.hand.drag(from: desk.hand.onPage(0, 80, 144), to: desk.hand.onPage(0, 200, 144))
       #expect(model.hasSelectedWords)
       #expect(desk.hand.wait { desk.desk.margin.notes.contains { $0.kind == .chosen(canEdit: true) } })
