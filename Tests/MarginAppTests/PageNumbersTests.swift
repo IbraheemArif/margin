@@ -390,7 +390,8 @@ extension WindowTests {
         return desk.desk.free.contains(sheet.onDesk(frame))
       }
       #expect(hand.press("Numbers"))
-      #expect(hand.wait { isSeen(0) } && desk.desk.origin.y > before.y + 50)
+      // The number counts as seen as soon as the paper is on its way there.
+      #expect(hand.wait { isSeen(0) && !desk.desk.isMoving } && desk.desk.origin.y > before.y + 50)
       hand.settle(0.6)
       model.labels?.edge = .top
       #expect(hand.wait { isSeen(0) })
