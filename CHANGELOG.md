@@ -35,10 +35,6 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - **A signature fits where you put it.** Where margin. has found no line, it now stands on the rule under the pointer, as high as there is room, and beside the print instead of over it. Before, it was always the same size and could cover a sentence.
 - The box for your signature says where your name goes before you press *Sign with this*. Pen and eraser are one switch, the signatures you kept come first, and each has a bin that you can see. Before one is deleted, you see which.
 
-**Changing the size is smooth**
-
-
-
 **Changing the size is smoother**
 
 - Two fingers, the wheel, plus and minus: the paper stays under your hand and follows it more closely, also on a long form and in a window that fills a large display. Before, a form with many blanks came along in jerks.
