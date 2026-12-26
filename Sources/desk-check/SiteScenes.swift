@@ -45,7 +45,7 @@ extension SitePictures {
   }
 
   /// - Parameter height: How much of the page, from its top, in its points. All of it if nil.
-  private static func picture(of index: Int, in document: PDFDocument, width: Int, height: CGFloat? = nil) throws
+  static func picture(of index: Int, in document: PDFDocument, width: Int, height: CGFloat? = nil) throws
     -> CGImage
   {
     guard let page = document.page(at: index) else { throw Problem.missing("Page \(index + 1)") }

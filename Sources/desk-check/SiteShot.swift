@@ -6,57 +6,83 @@ import MarginUI
 struct SiteShot {
   typealias Work = @MainActor (SitePictures, Hand) throws -> Void
 
+  /// What a phone shows. It is a quarter higher than wide, and chosen so that no word is cut at its edges.
+  enum Phone {
+    /// A part of the picture, in points of the window.
+    case part(x: CGFloat, y: CGFloat, width: CGFloat)
+    /// A part of a page that can be seen in the picture, in points of that page.
+    case paper(page: Int, x: CGFloat, y: CGFloat, width: CGFloat)
+
+    @MainActor
+    func area(in hand: Hand) -> CGRect {
+      let area: (corner: CGPoint, width: CGFloat)
+      switch self {
+      case .part(let x, let y, let width): area = (CGPoint(x: x, y: y), width)
+      case .paper(let page, let x, let y, let width):
+        let corner = hand.onPage(page, x, y)
+        area = (corner, hand.onPage(page, x + width, y).x - corner.x)
+      }
+      return CGRect(origin: area.corner, size: CGSize(width: area.width, height: area.width * 1.25))
+    }
+  }
+
   /// The name of its files, and of the tool.
   let id: String
-  /// The part for a phone, in points of the window. It is a quarter higher than wide, and chosen so that lines end in it
-  /// where they can.
-  let phone: CGRect
-  /// A narrow window of its own for the phone, where what belongs together lies too far apart in the large one.
-  let narrow: Work?
+  let phone: Phone
+  /// A window of its own for the phone, where the large one can't show what is meant for it, and what is done there.
+  let own: (size: CGSize, work: Work)?
   let work: Work
 
-  init(
-    _ id: String, phone x: CGFloat, _ y: CGFloat, width: CGFloat, narrow: Work? = nil, _ work: @escaping Work
-  ) {
-    (self.id, self.narrow, self.work) = (id, narrow, work)
-    phone = CGRect(x: x, y: y, width: width, height: width * 1.25)
+  init(_ id: String, _ phone: Phone, own: (size: CGSize, work: Work)? = nil, _ work: @escaping Work) {
+    (self.id, self.phone, self.own, self.work) = (id, phone, own, work)
   }
 
-  static let highlight = lease("highlight", { try $0.markLease($1, zoom: 1.4) }, { try $0.markLease($1, zoom: 1.36) })
-  /// The same page with another tool in hand.
-  static let note = lease("note", { $1.model.pickUp(.note) }, { $1.model.pickUp(.note) })
-  static let draw = lease("draw", { $1.model.pickUp(.draw) }, { $1.model.pickUp(.draw) })
-
-  private static func lease(_ id: String, _ narrow: @escaping Work, _ work: @escaping Work) -> SiteShot {
-    SiteShot(id, phone: 258, 112, width: 636, narrow: narrow, work)
+  /// The first page of the agreement. For a phone it is all that is printed on it, always at the same place.
+  private static func front(_ id: String, _ work: @escaping Work) -> SiteShot {
+    let window = CGSize(width: SitePictures.window.width, height: 1160)
+    return SiteShot(id, .paper(page: 0, x: 40, y: 79, width: 532), own: (window, work), work)
+  }
+  /// The second one, where its two people sign.
+  private static func back(_ id: String, _ work: @escaping Work) -> SiteShot {
+    SiteShot(id, .paper(page: 1, x: 308, y: 448, width: 258), work)
   }
 
-  /// The blank is at the left of the form, and what the margin says about it at the right.
-  static let fill = SiteShot("fill", phone: 231, 112, width: 664, narrow: { try $0.fillInNarrow($1) }) {
-    try $0.fillIn($1)
-  }
+  static let highlight = front("highlight") { try $0.highlight($1) }
+  /// For a phone the paper comes closer, so that the note beside it can be read.
+  static let note = SiteShot(
+    "note", .part(x: 132, y: 154, width: 935),
+    own: (CGSize(width: 1148, height: 1500), { try $0.noteFromClose($1) })
+  ) { try $0.note($1) }
+  static let draw = front("draw") { try $0.drawArrow($1) }
+  static let select = front("select") { try $0.pickRing($1) }
+  static let text = front("text") { try $0.addText($1) }
+  static let shapes = front("shapes") { try $0.box($1) }
+  static let stamp = front("stamp") { try $0.stamp($1) }
+  static let whiteOut = front("whiteout") { try $0.whiteOut($1) }
+  static let edit = front("edit") { try $0.edit($1) }
+  static let blackOut = front("blackout") { try $0.blackOut($1) }
+  static let findPrivate = front("private") { try $0.findPrivate($1) }
+  static let watermark = front("watermark") { try $0.watermark($1) }
+  static let yours = front("yours") { try $0.yours($1) }
+
   /// The same twice, so that the website can write the name on the line.
-  static let beforeSigning = SiteShot("sign-before", phone: 200, 214, width: 548) { try $0.getReadyToSign($1) }
-  static let sign = SiteShot("sign", phone: 200, 214, width: 548) { try $0.sign($1) }
-  static let date = SiteShot("date", phone: 446, 114, width: 628) { try $0.date($1) }
-  static let yours = SiteShot("yours", phone: 132, 158, width: 580) { try $0.yours($1) }
-  static let edit = SiteShot("edit", phone: 323, 112, width: 630) { try $0.edit($1) }
-  static let findPrivate = SiteShot("private", phone: 362, 200, width: 540) { try $0.findPrivate($1) }
-  static let blackOut = SiteShot("blackout", phone: 194, 112, width: 696, narrow: { try $0.blackOut($1, zoom: 1.3) }) {
-    try $0.blackOut($1, zoom: 1.5)
-  }
-  static let pick = SiteShot("pick", phone: 24, 155, width: 596) { try $0.pick($1) }
-  static let numbers = SiteShot("numbers", phone: 250, 165, width: 578) { try $0.numbers($1) }
-  static let watermark = SiteShot("watermark", phone: 357, 180, width: 548) { try $0.watermark($1) }
+  static let beforeSigning = back("sign-before") { try $0.getReadyToSign($1) }
+  static let sign = back("sign") { try $0.sign($1) }
+  static let date = back("date") { try $0.date($1) }
+
+  static let fill = SiteShot(
+    "fill", .paper(page: 0, x: 24, y: 22, width: 262), own: (SitePictures.window, { try $0.fillInFromClose($1) })
+  ) { try $0.fillIn($1) }
+  static let pick = SiteShot("pick", .part(x: 31, y: 155, width: 596)) { try $0.pick($1) }
+  static let numbers = SiteShot(
+    "numbers", .paper(page: 6, x: 28, y: 464, width: 330), own: (SitePictures.window, { try $0.numbersFromClose($1) })
+  ) { try $0.numbers($1) }
 
   /// Each row is one sitting, and what comes later in it goes on from what was there.
   static let all = [
-    [highlight, note, draw], [fill], [beforeSigning, sign], [date], [yours], [edit], [findPrivate], [blackOut], [pick],
-    [numbers], [watermark],
+    [highlight], [note], [draw], [select], [text], [shapes], [stamp], [whiteOut], [edit], [blackOut], [findPrivate],
+    [watermark], [yours], [beforeSigning, sign], [date], [fill], [pick], [numbers],
   ]
-
-  /// Tools without a picture of their own. The website lays their toolbar over another picture.
-  static let onlyBars: [ToolbarTool] = [.select, .text, .shapes, .stamp, .whiteOut]
 }
 
 extension ToolbarPlace {

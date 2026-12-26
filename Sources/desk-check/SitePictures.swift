@@ -4,7 +4,7 @@ import MarginApp
 import MarginCore
 import MarginUI
 
-/// Everything the website shows of the app, drawn by the app itself: the window at work in nine ways, the pages of the
+/// Everything the website shows of the app, drawn by the app itself: the window at work with every tool, the pages of the
 /// scenes, the signs and two example files.
 ///
 /// The documents aren't in the repository. They are public ones, and what is typed into them is made up.
@@ -38,7 +38,7 @@ struct SitePictures {
 
   /// - Parameters:
   ///   - documents: Where the PDFs are, named as in `Paper`.
-  ///   - folder: What the website serves as it is. `app` and `files` in it are written.
+  ///   - folder: What the website serves as it is. `app`, `files` and `papers` in it are written.
   ///   - names: Only what has one of these in its name. Everything if there are none.
   init(documents: URL, folder: URL, names: [String]) throws {
     self.documents = documents
@@ -74,6 +74,7 @@ struct SitePictures {
     try drawWindow()
     try drawScenes()
     try drawStatement()
+    if isWanted("agreement") { try drawAgreement() }
   }
 
   func isWanted(_ name: String) -> Bool { names.isEmpty || names.contains(where: name.contains) }
@@ -88,7 +89,7 @@ struct SitePictures {
       .name: "Nora Ellis", .phone: "555-0104", .email: "nora.ellis@example.com",
       .address: "14 Alder Lane, Apartment 3", .city: "Port Ellery",
     ])
-    sitting.app.person.add(Writing.quickSignature.strokes)
+    sitting.app.person.add(Writing.carefulSignature.strokes)
     return sitting
   }
 
@@ -108,27 +109,14 @@ struct SitePictures {
   }
 
   /// The first page of the lease, filled in.
-  func openLease(
-    landlord: String = "Edith Whitlock, Whitlock & Daughter", tenant: String = "Nora Ellis",
-    address: String = "14 Alder Lane, Port Ellery", project: String = "Alder Lane", in hand: Hand
-  ) throws {
+  func openLease(in hand: Hand) throws {
     try open(file(.lease), in: hand)
     hand.fill([
-      (CGPoint(x: 343, y: 300), landlord), (CGPoint(x: 343, y: 339), tenant),
-      (CGPoint(x: 349, y: 411), "Apartment 3"), (CGPoint(x: 339, y: 450), address),
-      (CGPoint(x: 353, y: 490), project), (CGPoint(x: 359, y: 561), "01/01/2027"),
+      (CGPoint(x: 343, y: 300), "Edith Whitlock, Whitlock & Daughter"), (CGPoint(x: 343, y: 339), "Nora Ellis"),
+      (CGPoint(x: 349, y: 411), "Apartment 3"), (CGPoint(x: 339, y: 450), "14 Alder Lane, Port Ellery"),
+      (CGPoint(x: 353, y: 490), "Alder Lane"), (CGPoint(x: 359, y: 561), "01/01/2027"),
       (CGPoint(x: 357, y: 601), "12/31/2027"), (CGPoint(x: 349, y: 700), "One year"),
     ])
-  }
-
-  /// A copy of the lease with its first page filled in, as somebody gets it who is asked to read it.
-  func filledLease() throws -> URL {
-    let copy = try place(for: Paper.lease.title)
-    let writer = sit()
-    try openLease(in: writer.hand)
-    try save(writer.hand, to: copy)
-    writer.quit()
-    return copy
   }
 
   /// The W-9 up to its address: a name, what she is, and her number. What isn't for her is waved away.
@@ -142,15 +130,14 @@ struct SitePictures {
     hand.waveAway { blank in optional.contains { blank.area.contains(CGPoint(x: $0.x, y: 792 - $0.y)) } }
   }
 
-  /// The W-9 with everything in it but the signature, and the date if it isn't meant to have one yet.
-  func openFormToSign(isDated: Bool = true, in hand: Hand) throws {
+  /// The W-9 with everything in it but the signature.
+  func openFormToSign(in hand: Hand) throws {
     try openForm(in: hand)
-    let address = [
+    hand.fill([
       (CGPoint(x: 200, y: 292), "14 Alder Lane, Apartment 3"), (CGPoint(x: 200, y: 316), "Port Ellery"),
-    ]
-    hand.fill(address + (isDated ? [(CGPoint(x: 490, y: 593), "January 15, 2027")] : []))
-    // The signature and the date are still to come.
-    hand.waveAway { $0.kind != .signature && $0.date == nil }
+      (CGPoint(x: 490, y: 593), "January 15, 2027"),
+    ])
+    hand.waveAway { $0.kind != .signature }
   }
 
   /// Puts the name on its line. The line has to be in view.
@@ -183,8 +170,8 @@ struct SitePictures {
     hand.settle(0.3)
   }
 
-  static func signature(in hand: Hand) -> PlacedSignature? {
-    for case .signature(let name) in hand.model.packet.pages[0].marks.map(\.kind) { return name }
+  static func signature(on page: Int = 0, in hand: Hand) -> PlacedSignature? {
+    for case .signature(let name) in hand.model.packet.pages[page].marks.map(\.kind) { return name }
     return nil
   }
 
