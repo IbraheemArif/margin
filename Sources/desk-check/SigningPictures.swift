@@ -15,6 +15,7 @@ extension Pictures {
     for (ending, size) in Self.sizes {
       try draw("signing-who-one\(ending)") { try who($0, size, kept: 1) }
       try draw("signing-who-three\(ending)") { try who($0, size, kept: 3) }
+      try draw("signing-who-tenants\(ending)") { try tenants($0, size) }
       try draw("signing-who-lit\(ending)") { try who($0, size, kept: 3, isLit: true) }
       try draw("signing-who-many\(ending)") { try who($0, size, kept: 7) }
       try draw("signing-pad-empty\(ending)") { try pad($0, size) }
@@ -34,13 +35,13 @@ extension Pictures {
     return all.prefix(count).map { StoredSignature(strokes: $0) }
   }
 
-  private func open(_ paper: Data, _ size: CGSize, kept: Int, hasLines: Bool = true) throws -> Hand {
+  private func open(_ paper: Data, _ size: CGSize, kept: Int, lines: Int = 4) throws -> Hand {
     let hand = Hand(engines: .real(Keeper(WorkInMemory(details: [:], signatures: Self.names(kept)))), size: size)
     let file = files.folder.appending(path: "Rental agreement.pdf")
     try paper.write(to: file)
     hand.open(file)
     hand.model.choose(.fill)
-    if hasLines { hand.wait(60) { hand.model.placesToSign.count == 4 } } else { hand.settle(1) }
+    if lines > 0 { hand.wait(60) { hand.model.placesToSign.count == lines } } else { hand.settle(1) }
     hand.settle(0.3)
     return hand
   }
@@ -54,6 +55,18 @@ extension Pictures {
     hand.settle(0.7)
     if isLit { hand.press(.down) }
     hand.settle(0.4)
+    try take(name, hand)
+    hand.close()
+  }
+
+  /// The second of three tenants on one page.
+  private func tenants(_ name: String, _ size: CGSize) throws {
+    let hand = try open(Papers.threeTenants(), size, kept: 2, lines: 5)
+    hand.model.sign(.blank(hand.model.placesToSign[2]))
+    hand.press(.escape)
+    hand.settle(0.3)
+    hand.model.sign(.blank(hand.model.placesToSign[3]))
+    hand.settle(1)
     try take(name, hand)
     hand.close()
   }
@@ -76,7 +89,7 @@ extension Pictures {
   /// On a rule that nothing names, close under a sentence: as it was until now, and as it is.
   private func free(_ name: String, _ size: CGSize) throws {
     for isBefore in [true, false] {
-      let hand = try open(Papers.loneRule(), size, kept: 1, hasLines: false)
+      let hand = try open(Papers.loneRule(), size, kept: 1, lines: 0)
       let page = hand.model.packet.pages[0]
       let point = CGPoint(x: 90, y: page.size.height - 268)
       if isBefore, let written = hand.model.signatureInUse {
