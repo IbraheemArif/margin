@@ -23,7 +23,12 @@ public final class DocumentModel {
 
   // MARK: In hand
 
-  public internal(set) var tool: HandTool? { didSet { if tool != oldValue { tookFillItself = false } } }
+  public internal(set) var tool: HandTool? {
+    didSet {
+      if tool != oldValue { tookFillItself = false }
+      if oldValue == .sign, tool != .sign { takenSignature = nil }
+    }
+  }
   /// The app took Fill in by itself, and nobody has pressed it or used it since.
   @ObservationIgnored var tookFillItself = false
   /// What the tools draw, write and cover with. `options` is what the toolbar shows.
@@ -225,7 +230,8 @@ public final class DocumentModel {
   var looksForBlanks = false
   /// The pad is open because every line is to be signed.
   @ObservationIgnored var signsAll = false
-  /// The signature that was only just taken in hand, from the pad or from *Yours*, and not used yet.
+  /// The signature that is in hand because somebody has taken it from the pad or from *Yours*, and not used it yet. Once it
+  /// is put down nobody means it any more.
   @ObservationIgnored var takenSignature: StoredSignature.ID?
   /// Those that took the place of another one when a line was signed. They are forgotten with the window.
   @ObservationIgnored var chosenSignatures: [ChosenSignature] = []
@@ -632,6 +638,7 @@ public final class DocumentModel {
     if tool != nil { leaveGrid() }
     endTyping()
     hasGoneThrough = false
+    if self.tool != .sign { takenSignature = nil }
     self.tool = tool
     if tool == .fill || tool == .sign { askForBlanks() }
     putAwayCarried()

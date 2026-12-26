@@ -15,6 +15,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 - The last look says what the file is called. One press leads to what is missing, or blacks it out right there.
 - After sending or saving, margin. says where the copy went.
+- A signature that you took with *Another signature…* and put down again no longer goes on a line where another one signs already.
 - If a word that you blacked out stands in the copy somewhere else, *Black out all* covers it there too and goes on.
 - *Find private* can tick one kind alone, such as phone numbers.
 - While you drag with *Black out*, you can still read what will go.

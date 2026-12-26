@@ -95,10 +95,14 @@ private struct Lease {
   var everybody: [Int] { lines.indices.map(who) }
 
   /// Clicks right on a line, with nothing in hand that would choose something.
-  func click(_ line: Int) {
+  ///
+  /// - Parameter keepsTool: With Sign still in hand.
+  func click(_ line: Int, keepsTool: Bool = false) {
     let (place, blank) = lines[line]
-    hand.press(.escape)
-    model.choose(nil)
+    if !keepsTool {
+      hand.press(.escape)
+      model.choose(nil)
+    }
     hand.desk.reveal(place.page, blank.area, isGentle: false)
     hand.waitUntilSharp()
     let page = model.packet.index(of: place.page) ?? 0
@@ -234,7 +238,7 @@ extension WindowTests {
       #expect(hand.press("Another signature…"))
       hand.settle(0.4)
       #expect(hand.press("Signature 2") && model.sheet == nil)
-      lease.click(2)
+      lease.click(2, keepsTool: true)
       #expect(!lease.asks && lease.who(2) == 3, "it is the one she has just taken, and her name")
       // For Lena, whom she signs for, she is asked once.
       lease.click(1)
@@ -243,6 +247,62 @@ extension WindowTests {
       lease.click(3)
       #expect(!lease.asks && lease.who(3) == 3)
     }
+  }
+
+  /// How a signature that was taken in hand is put down again without having signed.
+  enum PutDown: CaseIterable { case not, escape, anotherTool, fromYours, unanswered }
+
+  @Test(
+    "A signature that was taken in hand goes before the one at a name only until it is put down",
+    arguments: PutDown.allCases, [true, false])
+  func putDownAgain(_ way: PutDown, _ isAll: Bool) async throws {
+    // The first line that is signed all at once is asked about for other reasons while Sign is in hand.
+    if way == .not, isAll { return }
+    let (nora, lena) = (Writing.signature, made(2))
+    try await Lease.open(Lease.paper(.printed), details: [.name: "Nora Ellis"], signatures: [nora, lena]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      #expect(lease.everybody == [7, 0, 0, 0])
+      hand.press(.escape)
+      let hers = try #require(model.savedThings.first { $0.id.hasSuffix(lena.id.uuidString) }?.id)
+      switch way {
+      case .not, .escape, .anotherTool:
+        hand.command("3")
+        #expect(hand.wait { hand.frame(of: "Another signature…") != nil } && hand.press("Another signature…"))
+        hand.settle(0.4)
+        #expect(hand.press("Signature 2") && model.sheet == nil && model.tool == .sign)
+      case .fromYours:
+        model.takeSaved(hers)
+        #expect(model.carried == hers)
+      case .unanswered:
+        // She puts it on her own line, is asked, and thinks better of it.
+        model.takeSaved(hers)
+        let line = lease.lines[1]
+        lease.click(1, keepsTool: true)
+        #expect(lease.isAsked() && hand.press("Cancel"), "\(line.place)")
+        model.endTyping()
+      }
+      if way == .escape || way == .fromYours { hand.press(.escape) }
+      if way == .anotherTool {
+        desk(hand, takes: .draw)
+        desk(hand, takes: .sign)
+      }
+      #expect(model.carried == nil && model.nextSignature?.count == 2)
+      if isAll {
+        model.signAll()
+        #expect(hand.wait { !model.isWalking })
+      } else {
+        lease.click(2, keepsTool: true)
+      }
+      hand.settle(0.2)
+      #expect(lease.who(2) != 2 || way == .not, "Lena doesn't sign for Nora")
+      if !isAll { #expect(lease.who(2) == (way == .not ? 2 : 7)) }
+    }
+  }
+
+  @MainActor private func desk(_ hand: Hand, takes tool: ToolbarTool) {
+    hand.model.press(tool)
+    hand.settle(0.1)
   }
 
   @Test("In the question Return does nothing until a row is lit, and Escape signs nothing", arguments: [false, true])

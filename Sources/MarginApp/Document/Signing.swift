@@ -9,6 +9,17 @@ extension DocumentModel {
   /// Signs a place. Without a signature it asks for one first, and if something speaks against the one in use, who signs
   /// here: see `WhoSigns`. Every way of signing one line comes through here. A line that is signed isn't signed again.
   public func sign(_ place: SignPlace) {
+    letGoOfTaken()
+    signOrAsk(place)
+  }
+
+  /// The same with one that somebody has just put there from *Yours*.
+  func sign(_ place: SignPlace, taking taken: StoredSignature.ID) {
+    take(taken)
+    signOrAsk(place)
+  }
+
+  private func signOrAsk(_ place: SignPlace) {
     guard let inUse = person.signatures.first?.id else {
       if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
       sheet = .signature(place)
@@ -20,6 +31,12 @@ extension DocumentModel {
     let standing = standing()
     guard standing.unread.isEmpty else { return read(standing.unread, before: line) }
     decide(line, standing)
+  }
+
+  /// One from *Yours* isn't in hand any more once it was put down, also if the question who signs there was left without an
+  /// answer.
+  private func letGoOfTaken() {
+    if tool != .sign, carried == nil, lineToDecide == nil { takenSignature = nil }
   }
 
   /// Signs a line, or asks who does if something speaks against the signature in use.
@@ -103,10 +120,9 @@ extension DocumentModel {
     sheet = nil
     if signsAll { return signAll(with: id, insteadOf: before) }
     if let place { return sign(place, with: id, insteadOf: before) }
-    person.prefer(id)
-    takenSignature = id
     // Nobody has said yet where it goes.
     choose(.sign)
+    take(id)
   }
 
   // MARK: Everywhere at once
@@ -135,6 +151,7 @@ extension DocumentModel {
     }
     signsAll = false
     guard !linesToSign.isEmpty else { return goToLines() }
+    letGoOfTaken()
     let (lines, standing) = (linesToSign, standing())
     var hands: [(line: BlankPlace, id: StoredSignature.ID)] = []
     for line in lines {

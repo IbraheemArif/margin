@@ -43,8 +43,9 @@ extension DocumentModel {
     guard let thing = savedThings.first(where: { $0.id == id }) else { return }
     if carried == id { return thinkBetterOfCarried() }
     if case .signature = thing.kind {
-      if let name = signature(of: id) { take(name) }
-      if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place)) }
+      guard let name = signature(of: id) else { return }
+      if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place), taking: name) }
+      take(name)
     }
     if let typing, !thing.isSignature, thing.kind != .stamp {
       switch typing.target {
@@ -92,7 +93,7 @@ extension DocumentModel {
 
   func putAwayCarried() {
     guard carried != nil else { return }
-    carried = nil
+    (carried, takenSignature) = (nil, nil)
     unsay(Self.carrying)
     desk?.handChanged()
   }
@@ -117,8 +118,8 @@ extension DocumentModel {
     let place = thing.kind == .stamp ? nil : blankPlace(at: point, on: page, for: thing)
     if case .signature = thing.kind {
       guard let name = signature(of: id) else { return false }
-      take(name)
-      sign(place.map(SignPlace.blank) ?? .point(CGPoint(x: point.x - 60, y: point.y - 12), page: page.id))
+      let point = SignPlace.point(CGPoint(x: point.x - 60, y: point.y - 12), page: page.id)
+      sign(place.map(SignPlace.blank) ?? point, taking: name)
       return true
     }
     if thing.kind == .stamp {
@@ -209,8 +210,8 @@ extension DocumentModel {
     person.signatures.first { Self.signature + $0.id.uuidString == id }?.id
   }
 
-  /// It is the one in hand now, and whoever took it from *Yours* means this one.
-  private func take(_ signature: StoredSignature.ID) {
+  /// It is the one in hand now, and whoever took it means this one.
+  func take(_ signature: StoredSignature.ID) {
     person.prefer(signature)
     takenSignature = signature
   }
