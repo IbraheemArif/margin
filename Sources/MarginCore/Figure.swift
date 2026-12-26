@@ -48,19 +48,51 @@ public struct Figure: Equatable, Sendable, Codable {
   /// Round corners, and a tail at the lower left.
   private func addBubble(to path: CGMutablePath, _ box: CGSize, _ place: CGAffineTransform) {
     let tail = box.height * 0.24
-    let (low, high, right) = (tail, box.height, box.width)
-    let radius = min((high - low) * 0.32, right * 0.3)
-    let foot = (from: right * 0.2, to: right * 0.38)
-    path.move(to: CGPoint(x: max(foot.from, radius), y: low), transform: place)
+    let right = box.width
+    let body = CGRect(x: 0, y: tail, width: right, height: box.height - tail)
+    let radius = min(body.height * 0.32, right * 0.28)
+    // The tail stands on the straight part between the two corners.
+    let start = max(right * 0.2, radius * CGMutablePath.cornerReach)
+    path.move(to: CGPoint(x: start, y: tail), transform: place)
     path.addLine(to: CGPoint(x: right * 0.12, y: 0), transform: place)
-    path.addLine(to: CGPoint(x: max(foot.to, radius + right * 0.1), y: low), transform: place)
-    for (corner, next) in [
-      (CGPoint(x: right, y: low), CGPoint(x: right, y: high)), (CGPoint(x: right, y: high), CGPoint(x: 0, y: high)),
-      (CGPoint(x: 0, y: high), CGPoint(x: 0, y: low)), (CGPoint(x: 0, y: low), CGPoint(x: right, y: low)),
-    ] {
-      path.addArc(tangent1End: corner, tangent2End: next, radius: radius, transform: place)
-    }
+    path.addLine(to: CGPoint(x: max(right * 0.38, start + right * 0.1), y: tail), transform: place)
+    path.addContinuousCorners(of: body, radius: radius, place)
     path.closeSubpath()
+  }
+}
+
+extension CGMutablePath {
+  /// How far a corner reaches along each side, for a radius of 1. An arc would reach 1.
+  static let cornerReach: CGFloat = 1.528665
+
+  /// The four corners of a box and the sides between them, from the end of the lower side to its beginning. They bend like
+  /// all others in the app: the curve begins softly, and isn't an arc.
+  func addContinuousCorners(of box: CGRect, radius: CGFloat, _ place: CGAffineTransform = .identity) {
+    let radius = min(radius, min(box.width, box.height) / 2 / Self.cornerReach)
+    // Along the side that comes to a corner, and up the one that leaves it, in radii from the corner.
+    let bend: [(CGFloat, CGFloat)] = [
+      (1.088493, 0), (0.868407, 0), (0.631494, 0.074911), (0.372824, 0.169060), (0.169060, 0.372824),
+      (0.074911, 0.631494), (0, 0.868407), (0, 1.088493), (0, Self.cornerReach),
+    ]
+    let corners: [(at: CGPoint, back: CGVector, on: CGVector)] = [
+      (CGPoint(x: box.maxX, y: box.minY), CGVector(dx: -1, dy: 0), CGVector(dx: 0, dy: 1)),
+      (CGPoint(x: box.maxX, y: box.maxY), CGVector(dx: 0, dy: -1), CGVector(dx: -1, dy: 0)),
+      (CGPoint(x: box.minX, y: box.maxY), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: -1)),
+      (CGPoint(x: box.minX, y: box.minY), CGVector(dx: 0, dy: 1), CGVector(dx: 1, dy: 0)),
+    ]
+    for corner in corners {
+      func point(_ back: CGFloat, _ on: CGFloat) -> CGPoint {
+        CGPoint(
+          x: corner.at.x + (corner.back.dx * back + corner.on.dx * on) * radius,
+          y: corner.at.y + (corner.back.dy * back + corner.on.dy * on) * radius)
+      }
+      let begin = point(Self.cornerReach, 0)
+      if isEmpty { move(to: begin, transform: place) } else { addLine(to: begin, transform: place) }
+      let points = bend.map { point($0.0, $0.1) }
+      for index in stride(from: 0, to: points.count, by: 3) {
+        addCurve(to: points[index + 2], control1: points[index], control2: points[index + 1], transform: place)
+      }
+    }
   }
 }
 

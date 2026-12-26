@@ -102,7 +102,10 @@ public struct Stamp: Equatable, Sendable, Codable {
     context.setLineWidth(9)
     context.setStrokeColor(colour)
     let frame = CGRect(x: -whole.width / 2, y: -whole.height / 2, width: whole.width, height: whole.height)
-    context.addPath(CGPath(roundedRect: frame.insetBy(dx: 5, dy: 5), cornerWidth: 18, cornerHeight: 18, transform: nil))
+    let outline = CGMutablePath()
+    outline.addContinuousCorners(of: frame.insetBy(dx: 5, dy: 5), radius: 18)
+    outline.closeSubpath()
+    context.addPath(outline)
     context.strokePath()
   }
 
