@@ -169,7 +169,8 @@ extension HiddenTests {
       split.begin()
       let work = try #require(model.splitting)
       while !isNow(), model.splitting != nil { await Task.yield() }
-      work.cancel()
+      // *Cancel*.
+      model.messages.end("split", nil)
       await work.value
     }
     func isThere(_ name: String) -> Bool {
@@ -255,7 +256,7 @@ extension HiddenTests {
     _ = try await split.watch()
     model.add(.box(CGRect(x: 60, y: 200, width: 80, height: 40)), to: split.desk.page(1).id)
     #expect(model.isSaid("split") && model.splitInQuestion != nil)
-    model.messages.end("split", .action)
+    model.messages.end("split", .otherAction)
     try await split.desk.until("the files") { model.splitting == nil }
     #expect(split.names.count == 3)
     await split.desk.close()

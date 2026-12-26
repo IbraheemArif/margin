@@ -23,7 +23,7 @@ struct LargeStepTests {
   }
 
   private func message(_ action: String, in model: DocumentModel) -> Notice? {
-    model.messages.all.first { $0.message.action == action }
+    model.messages.all.first { [$0.message.action, $0.message.otherAction].contains(action) }
   }
 
   @Test("Try again makes another last look instead of writing a copy without it")
@@ -53,7 +53,7 @@ struct LargeStepTests {
     model.split(.every(1), to: folder)
     try await desk.until("the question") { message(anyway, in: model) != nil }
     begin(on: desk.page(1).id, in: model)
-    model.messages.end(try #require(message(anyway, in: model)).id, .action)
+    model.messages.end(try #require(message(anyway, in: model)).id, .otherAction)
     #expect(model.largeStep == nil && model.heldDetailCount == 2 && model.splitting == nil)
     #expect(!FileManager.default.fileExists(atPath: folder.path))
     await desk.close()

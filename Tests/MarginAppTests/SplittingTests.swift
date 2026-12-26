@@ -18,13 +18,14 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       let model = desk.model
       let folder = desk.files.folder.appending(path: "Parts")
-      let question = "A word you blacked out can still be read in part 2."
+      let question = "“Nora Ellis” can still be read on page 2."
       desk.take("b")
       desk.hand.drag(from: desk.hand.onPage(0, 183, 526), to: desk.hand.onPage(0, 212, 526))
       #expect(desk.hand.wait { model.message?.title == "“Nora Ellis” is on page 2 too." })
       model.split(.every(1), to: folder)
       #expect(desk.hand.wait(60) { model.message?.title == question }, "\(model.message as Any)")
-      #expect(model.message?.action == "Split anyway" && !FileManager.default.fileExists(atPath: folder.path))
+      #expect(model.message?.action == "Black out all" && model.message?.otherAction == "Split anyway")
+      #expect(!FileManager.default.fileExists(atPath: folder.path))
 
       // The answer would be about pages that aren't there any more like that.
       model.turnPages([desk.pages[2].id])
@@ -39,14 +40,18 @@ extension WindowTests {
       let texts = inFolder(folder).map { PDFDocument(url: folder.appending(path: $0))?.string ?? "" }
       #expect(texts.map { $0.contains("Nora Ellis") } == [false, true, false])
 
-      // Covered there as well, there is nothing to ask.
+      // Or it is covered there as well, and then it goes on by itself.
       let all = desk.files.folder.appending(path: "All parts")
-      let second = desk.pages[1]
-      let words = model.texts.words(on: second).filter { ["Nora", "Ellis"].contains($0.text) }
-      #expect(words.count == 2)
-      model.blackOut([.over(words[0].area.union(words[1].area), text: "Nora Ellis")], on: second.id)
       model.split(.every(1), to: all)
+      #expect(desk.hand.wait(60) { model.message?.title == question })
+      desk.hand.settle(0.4)
+      #expect(desk.hand.press("Black out all"))
       #expect(desk.hand.wait(60) { inFolder(all).count == 3 }, "\(model.message as Any)")
+      let covered = inFolder(all).map { PDFDocument(url: all.appending(path: $0))?.string ?? "" }
+      #expect(!covered.contains { $0.contains("Nora") || $0.contains("Ellis") })
+      #expect(desk.hand.wait { model.message?.action == "Show in Finder" })
+      desk.hand.command("z")
+      #expect(!desk.pages[1].hasBlackout && desk.pages[0].hasBlackout, "it is one step")
     }
   }
 

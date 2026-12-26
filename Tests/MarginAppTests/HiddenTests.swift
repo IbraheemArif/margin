@@ -529,7 +529,7 @@ extension HiddenDesk {
       let said = model.messages.all.map {
         [$0.message.title, $0.message.detail].compactMap { $0 }.joined(separator: " ")
       }
-      outcome.asked = said.contains { $0.hasPrefix("A word you blacked out can still be read in") }
+      outcome.asked = said.contains { $0.contains("can still be read on page") }
       outcome.saidUnread = said.contains { $0.contains("couldn’t be read") }
       let files = (try? FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil)) ?? []
       outcome.names = files.map(\.lastPathComponent) + [model.cleaned(model.name).text]

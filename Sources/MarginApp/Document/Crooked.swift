@@ -78,6 +78,7 @@ extension DocumentModel {
     unsay(Self.straightened)
     let words = Words.current.pages
     let gesture = Packet.Gesture()
+    let soFar = SoFar()
     straightening = Task { [engines, weak self] in
       var done: [Page.ID] = []
       var failed: [(page: Page.ID, why: any Error)] = []
@@ -92,7 +93,7 @@ extension DocumentModel {
           if ids.count > 2 {
             // How many of all pages are crooked isn't known before the last one.
             let progress = isEveryPage ? words.lookingForCrooked : words.straightening
-            self?.sayStraightening(progress(number + 1, ids.count))
+            self?.sayStraightening(progress(number + 1, ids.count), Double(number) / Double(ids.count), soFar)
           }
           if isEveryPage {
             guard let self, try await liesCrooked(page) else { continue }
@@ -119,6 +120,7 @@ extension DocumentModel {
             failed.append((id, problem))
           } else {
             done.append(id)
+            soFar.count += 1
             blankChanges.follow(page, straight.move)
             if let page = self.page(id) { leansSeen.look(at: page) }
           }
@@ -146,12 +148,19 @@ extension DocumentModel {
     }
   }
 
-  private func sayStraightening(_ title: String) {
-    guard !resay(Self.straightened, title, nil, button: nil) else { return }
-    var notice = Notice(Words.Saying(title, nil), .lasting, id: Self.straightened)
-    // With hundreds of pages it takes minutes, and whoever closes it doesn't want to wait for them. What is straight stays.
-    notice.onClose = { [weak self] in self?.straightening?.cancel() }
-    show(notice)
+  /// How many pages are straight already, for whoever stops it.
+  @MainActor private final class SoFar {
+    var count = 0
+  }
+
+  private func sayStraightening(_ title: String, _ progress: Double, _ soFar: SoFar) {
+    guard !messages.resay(Self.straightened, title, nil, button: nil, progress: progress) else { return }
+    // With hundreds of pages it takes minutes. What is straight stays.
+    show(
+      .working(title, id: Self.straightened, progress: progress) { [weak self] in
+        self?.straightening?.cancel()
+        if soFar.count > 0 { self?.say(Words.current.pages.stopped(soFar.count), id: Self.straightened) }
+      })
   }
 
   // MARK: Pages that nobody has read yet

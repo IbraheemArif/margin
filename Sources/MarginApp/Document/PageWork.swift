@@ -91,13 +91,16 @@ extension DocumentModel {
     heldInOrder += held
   }
 
-  /// Adds PDFs and photos so that the first page of them becomes number `index`. All of them are one
-  /// step for undo. What can't be added is said once, with the name of every file it is about.
+  /// Adds PDFs and photos so that the first page of them becomes number `index`, in the order of their names, with 2
+  /// before 10. All of them are one step for undo. What can't be added is said once, with the name of every file it is about.
   ///
   /// - Parameter goesThere: False if they were dropped where the person is looking.
   @discardableResult
   public func insert(_ files: [URL], at index: Int, goesThere: Bool = false) -> Task<Void, Never> {
-    insert(files, at: index, goesThere: goesThere, besides: [])
+    let files = files.sorted {
+      $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+    }
+    return insert(files, at: index, goesThere: goesThere, besides: [])
   }
 
   /// - Parameters:
@@ -106,33 +109,66 @@ extension DocumentModel {
   func insert(
     _ files: [URL], at index: Int, goesThere: Bool, besides others: [NotAdded], joins: Bool = false
   ) -> Task<Void, Never> {
-    Task { [weak self] in
+    let running = Running()
+    let work = Task { [weak self] in
       var read: [(name: String, file: AddedFile)] = []
       var refused = others
+      let words = Words.current.pages
       // A large one, or one on a slow disk, takes longer than anybody would wait for without a word.
       let saying = Task { [weak self] in
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
-        self?.say(Words.current.pages.adding(files.map(\.title)), kind: .lasting, id: "adding")
+        let (title, progress) = running.saying
+        self?.show(.working(title, id: Self.adding, progress: progress) { running.task?.cancel() })
       }
       defer { saying.cancel() }
-      for file in files {
+      for (number, file) in files.enumerated() {
         let name = file.title
+        running.saying =
+          files.count == 1
+          ? (words.adding([name]), nil)
+          : (words.addingOne(name, number + 1, files.count), Double(number) / Double(files.count))
+        _ = self?.messages.resay(
+          Self.adding, running.saying.title, nil, button: nil, progress: running.saying.progress)
         do { read.append((name, try await AddedFile(reading: file))) } catch {
+          // Whoever stopped it wants none of them.
+          if Task.isCancelled { return }
           refused.append((name, error))
         }
       }
       saying.cancel()
-      guard let self, await self.sheetIsClosed() else { return }
-      self.put(read, at: index, goesThere: goesThere, joins: joins, &refused)
+      guard !Task.isCancelled, let self, await self.sheetIsClosed(), !Task.isCancelled else { return }
+      let new = self.put(read, at: index, goesThere: goesThere, joins: joins, &refused)
       self.sayNotAdded(refused)
+      if refused.isEmpty, !goesThere, !joins { self.sayAdded(new) }
+    }
+    running.task = work
+    return work
+  }
+
+  /// Files that are being read, for the message that can stop it.
+  @MainActor private final class Running {
+    var task: Task<Void, Never>?
+    var saying: (title: String, progress: Double?) = ("", nil)
+  }
+
+  private static let adding = "adding"
+
+  /// They went where nobody sees them on the paper just now.
+  private func sayAdded(_ new: [Page.ID]) {
+    guard let first = new.first, let index = packet.index(of: first), let desk, !gridIsOpen,
+      !new.contains(where: desk.sees)
+    else { return }
+    let words = Words.current.pages
+    say(words.added(new.count, index), id: Self.adding, button: words.showAdded) { [weak self] in
+      if self?.page(first) != nil { self?.go(to: first) }
     }
   }
 
   private func put(
     _ files: [(name: String, file: AddedFile)], at index: Int, goesThere: Bool, joins: Bool,
     _ refused: inout [NotAdded]
-  ) {
+  ) -> [Page.ID] {
     let before = Set(packet.pages.map(\.id))
     let gesture = Packet.Gesture()
     change(moves: true) { packet in
@@ -147,13 +183,12 @@ extension DocumentModel {
     }
     let new = packet.pages.filter { !before.contains($0.id) }
     if joins, !new.isEmpty { beginning = original.joined(with: new) }
-    if goesThere, let first = packet.pages.first(where: { !before.contains($0.id) }) {
-      go(to: first.id)
-    }
+    if goesThere, let first = new.first { go(to: first.id) }
+    return new.map(\.id)
   }
 
   private func sayNotAdded(_ refused: [NotAdded]) {
-    if refused.isEmpty { unsay("adding") } else { show(Self.notAdded(refused)) }
+    if refused.isEmpty { unsay(Self.adding) } else { show(Self.notAdded(refused)) }
   }
 
   static func notAdded(_ refused: [NotAdded]) -> Notice {
@@ -171,7 +206,7 @@ extension DocumentModel {
       reasons.count == 1
       ? reasons[0].why
       : reasons.prefix(3).map { words.notAddedBecause($0.names, $0.why) }.joined(separator: "\n")
-    return Notice(Words.Saying(words.notAdded(refused.map(\.name)), detail), id: "adding")
+    return Notice(Words.Saying(words.notAdded(refused.map(\.name)), detail), id: adding)
   }
 }
 

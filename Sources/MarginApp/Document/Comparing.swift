@@ -12,7 +12,7 @@ extension DocumentModel {
     let words = Words.current.comparing
     let (pages, id) = (packet.pages, Self.comparison)
     comparedLooks = Dictionary(uniqueKeysWithValues: pages.map { ($0.id, $0.look) })
-    say(words.working, kind: .lasting, id: id)
+    show(.working(words.working, id: id) { [weak self] in self?.endComparing() })
     comparing = Task { [weak self, engines] in
       do {
         let old = try await DiskThreads.read {
@@ -33,12 +33,15 @@ extension DocumentModel {
         self.desk?.handChanged()
         let name = file.deletingPathExtension().lastPathComponent
         guard let first = found.first else { return self.say(words.none, words.noneDetail(name), id: id) }
-        self.say(words.found(found.count), words.from(name), kind: .lasting, id: id, button: words.done) {
-          [weak self] in
-          self?.endComparing()
-        }
+        var shown = Notice(
+          Words.Saying(words.found(found.count), words.from(name)), .lasting, id: id, button: words.done
+        ) { [weak self] _ in self?.endComparing() }
+        // Escape is the same as *Done*. Without the message nothing else would take the notes away.
+        shown.onClose = { [weak self] in self?.endComparing() }
+        self.show(shown)
         self.desk?.reveal(first.page, first.areas.first, isGentle: true)
       } catch is CancellationError {} catch {
+        guard !Task.isCancelled else { return }
         self?.unsay(id)
         let name = file.deletingPathExtension().lastPathComponent
         let why = error as? Problem == .locked ? Words.current.pages.lockedDetail : error.localizedDescription

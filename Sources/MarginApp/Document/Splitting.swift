@@ -64,11 +64,20 @@ extension DocumentModel {
     endTyping()
     takeLabels(asSeen: true)
     splitInQuestion = nil
-    say(Words.current.splitting.working, kind: .lasting, id: Self.splitMessage)
     makeFiles(way, to: folder)
   }
 
+  /// It stops at once, and nothing of it is in the folder.
+  private func saySplitting(_ title: String, _ detail: String? = nil, _ progress: Double? = nil) {
+    var notice = Notice.working(title, id: Self.splitMessage, progress: progress) { [weak self] in
+      self?.splitting?.cancel()
+    }
+    notice.message.detail = detail
+    show(notice)
+  }
+
   private func makeFiles(_ way: SplitWay, to folder: URL, again: SplitAgain? = nil) {
+    saySplitting(Words.current.splitting.working)
     splitting = Task { [weak self] in
       defer { self?.splitting = nil }
       do {
@@ -105,7 +114,8 @@ extension DocumentModel {
     let (words, nameless) = (Words.current.splitting, Words.current.look.nameless)
     func sayWorking(on number: Int) {
       let title = again == nil ? words.workingOn(number, parts.count) : words.workingAgain(number, parts.count)
-      _ = resay(Self.splitMessage, title, again?.why, button: nil)
+      _ = messages.resay(
+        Self.splitMessage, title, again?.why, button: nil, progress: Double(number - 1) / Double(parts.count))
     }
     // Reading the pages can take a while, and until then it would go on saying the last number.
     if again != nil { sayWorking(on: 1) }
@@ -120,7 +130,7 @@ extension DocumentModel {
       }
       try Task.checkCancellation()
       var ready = new
-      if !copy.stillSays.isEmpty { made.open.append(number + 1) }
+      made.open += copy.stillSays
       bytes += copy.data.count
       if bytes <= Self.mostHeld { ready.data = copy.data }
       made.parts.append(ready)
@@ -131,27 +141,54 @@ extension DocumentModel {
   private func ask(about made: SplitInQuestion, to folder: URL) {
     let words = Words.current.splitting
     splitInQuestion = made
+    let names = Self.different(Set(made.open.map(\.text)))
+    // What is only in a picture has no place that anybody could cover for the person.
+    let canCover = made.stillToCover(in: packetAsAdded).allSatisfy { !$0.areas.isEmpty }
     var question = Notice(
-      Words.Saying(words.stillSays(made.open), words.nothingYet), id: Self.splitMessage, button: words.splitAnyway,
+      Words.Saying(words.canStillBeRead(names, Set(made.open.map(\.page)).sorted()), words.noFileYet),
+      id: Self.splitMessage, button: canCover ? Words.current.elsewhere.blackOutAll : nil, other: words.splitAnyway,
       isDanger: true
-    ) { [weak self] _ in
+    ) { [weak self] answer in
       // What was asked to be black meanwhile is black first, and then these may be of how it was before.
       self?.finishLargeStep()
       guard self?.splitInQuestion != nil else { return }
       self?.splitInQuestion = nil
-      self?.splitting = Task {
-        var isWritten = true
-        do { isWritten = try await self?.write(made, to: folder) ?? true } catch is CancellationError {} catch {
-          self?.couldNotSplit(error)
-        }
-        self?.splitting = nil
-        guard !isWritten, let self else { return }
-        self.makeFiles(made.way, to: folder, again: made.again(in: self.packetAsAdded))
-      }
+      if answer == .action { self?.blackOutAndSplit(made, to: folder) } else { self?.writeAnyway(made, to: folder) }
     }
     // All of the copies are in it.
     question.onClose = { [weak self] in self?.splitInQuestion = nil }
     show(question)
+  }
+
+  /// Covers every place where one of the files would still say it, as one step, and makes the files once more. They are
+  /// looked at again, so if anything could still be read it is asked again.
+  private func blackOutAndSplit(_ made: SplitInQuestion, to folder: URL) {
+    let gesture = Packet.Gesture()
+    let isDone = change { packet in
+      var covers: [Mark.ID] = []
+      for (page, areas) in made.stillToCover(in: packet) {
+        for area in areas {
+          let mark = Mark.blackout(area, text: nil, reason: "The same as elsewhere")
+          try packet.add(mark, to: page, during: gesture)
+          covers.append(mark.id)
+        }
+      }
+      try lookUnder(covers, in: &packet, during: gesture)
+    }
+    guard isDone else { return }
+    makeFiles(made.way, to: folder)
+  }
+
+  private func writeAnyway(_ made: SplitInQuestion, to folder: URL) {
+    splitting = Task { [weak self] in
+      var isWritten = true
+      do { isWritten = try await self?.write(made, to: folder) ?? true } catch is CancellationError {} catch {
+        self?.couldNotSplit(error)
+      }
+      self?.splitting = nil
+      guard !isWritten, let self else { return }
+      makeFiles(made.way, to: folder, again: made.again(in: packetAsAdded))
+    }
   }
 
   /// The question is about pages that aren't there any more like that.
@@ -189,7 +226,13 @@ extension DocumentModel {
       .joined(separator: " ")
     let unread = made.hidden.unread(in: made.parts.flatMap(\.pages))
     // One message for both: a problem takes away what only tells something.
-    if unread.isEmpty { say(done, details, id: "splitDone") } else { sayNotRead(unread, done + " " + details) }
+    if unread.isEmpty {
+      say(done, details, id: Self.notSplit, button: Words.current.finished.show) { [weak self] in
+        self?.onReveal(folder)
+      }
+    } else {
+      sayNotRead(unread, done + " " + details)
+    }
     return true
   }
 
@@ -247,11 +290,30 @@ struct SplitInQuestion {
   private let black: Set<Mark.ID>
   let hidden: Hidden
   fileprivate var parts: [PartToWrite] = []
-  /// The numbers of those that still say something.
-  fileprivate var open: [Int] = []
+  /// What can still be read in them, and on which pages of the document.
+  fileprivate var open: [CopyReport.Words] = []
 
   fileprivate init(way: SplitWay, packet: Packet, hidden: Hidden) {
     (self.way, pages, black, self.hidden) = (way, packet.pages, Self.black(in: packet), hidden)
+  }
+
+  /// Where it can still be read, for each page that says it. The words of one line are covered together.
+  fileprivate func stillToCover(in packet: Packet) -> [(page: Page.ID, areas: [CGRect])] {
+    Set(open.map(\.page)).sorted().filter { pages.indices.contains($0 - 1) }.compactMap { number in
+      guard let page = packet.page(pages[number - 1].id) else { return nil }
+      let areas = hidden.places(on: [page]).withoutPartsOfOthers.flatMap { place in
+        place.areas.reduce(into: [CGRect]()) { lines, word in
+          if let last = lines.last, last.minY < word.midY, last.maxY > word.midY,
+            abs(word.minX - last.maxX) < last.height
+          {
+            lines[lines.count - 1] = last.union(word)
+          } else {
+            lines.append(word)
+          }
+        }
+      }
+      return (page.id, areas.map { Cover.over($0, text: nil).area })
+    }
   }
 
   /// Whether these files may still go out. A mark that was made meanwhile and hides nothing is only missing from them.

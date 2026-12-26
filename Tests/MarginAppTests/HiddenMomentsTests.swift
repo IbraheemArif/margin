@@ -73,7 +73,7 @@ extension HiddenTests {
     try await Task.sleep(for: .milliseconds(200))
     late.open()
     try await other.until("the question") { other.model.splitting == nil }
-    #expect(other.model.messages.all.contains { $0.id == "split" && $0.message.action == "Split anyway" })
+    #expect(other.model.messages.all.contains { $0.id == "split" && $0.message.otherAction == "Split anyway" })
     await other.close()
   }
 
@@ -378,7 +378,7 @@ extension HiddenTests {
     } else {
       model.split(.every(1), to: desk.folder.appending(path: "Parts"))
       try await desk.until("the question") { model.isSaid("split") && model.splitting == nil }
-      model.messages.end("split", .action)
+      model.messages.end("split", .otherAction)
       try await desk.until("the files") { model.splitting == nil }
       #expect(said().contains { $0.hasPrefix("Page 3 couldn’t be read") }, "\(said())")
     }

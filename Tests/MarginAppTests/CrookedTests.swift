@@ -251,7 +251,9 @@ extension WindowTests {
       #expect(hand.wait { model.packet.pages[4].hasOriginal && model.message?.kind == .lasting })
       model.messages.endShown(nil)
       hand.settle(0.5)
-      #expect(!model.isSaid("straightened") && !model.packet.pages[36].hasOriginal && model.packet.pages[2].hasOriginal)
+      let count = model.packet.pages.count(where: \.hasOriginal)
+      #expect(model.message?.title == "Stopped. \(count - 1) pages are straight now." && model.message?.kind == .notice)
+      #expect(!model.packet.pages[36].hasOriginal && model.packet.pages[2].hasOriginal)
       model.straightenAll()
       // Nobody asked for the one with too few lines, so what was done comes first.
       let isDone = hand.wait(20) { model.message?.title.hasSuffix("pages are straight now.") == true }

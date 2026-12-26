@@ -781,7 +781,34 @@ extension WindowTests {
       }
       #expect(desk.hand.wait(10) { desk.model.message?.title == "“Slow” can’t be added." })
       desk.model.insert([desk.files.invoice], at: 1)
-      #expect(desk.hand.wait(10) { desk.pages.count == 2 } && desk.model.message == nil)
+      #expect(desk.hand.wait(10) { desk.pages.count == 2 })
+    }
+  }
+
+  @Test("Files that are added say which one is being read, and Cancel adds none of them")
+  func addingIsCalledOff() async throws {
+    try await Desk.report(6) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      // A pipe is read only as quickly as somebody writes into it, and nobody does.
+      let pipe = desk.files.folder.appending(path: "Part 10.pdf")
+      #expect(mkfifo(pipe.path, 0o600) == 0)
+      let first = desk.files.folder.appending(path: "Part 2.pdf")
+      try FileManager.default.copyItem(at: desk.files.invoice, to: first)
+      model.insert([pipe, first], at: 6)
+      #expect(hand.wait(5) { model.message?.title == "Adding “Part 10”, 2 of 2" }, "\(model.message as Any)")
+      #expect(model.message?.progress == 0.5)
+      hand.settle(0.4)
+      #expect(hand.press("Cancel"))
+      hand.settle(0.4)
+      #expect(desk.pages.count == 6 && model.message == nil)
+
+      // Where nobody sees them it is said, and one can go there.
+      model.insert([first], at: 6)
+      #expect(hand.wait(10) { model.message?.title == "1 page added after page 6." }, "\(model.message as Any)")
+      hand.settle(0.4)
+      #expect(hand.press("Show"))
+      #expect(hand.wait { model.currentPage == desk.pages[6].id })
+      #expect(model.selectedPages.isEmpty, "nobody has chosen it")
     }
   }
 
