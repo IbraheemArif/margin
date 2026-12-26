@@ -4,9 +4,9 @@ import MarginUI
 
 // What a copy is called when it goes out. The name of a document can say what is blacked out in it.
 
-/// What a copy is called whose document has a name that says something that is blacked out in it.
+/// What the copy in the last look is called.
 struct NameInQuestion: Equatable {
-  /// What the name of the document says.
+  /// What the name of the document says that is blacked out in it.
   let says: [String]
   /// What it is called without that.
   let proposed: String
@@ -14,6 +14,8 @@ struct NameInQuestion: Equatable {
   var typed: String
   /// What the copy goes out as.
   var now: CopyName
+  /// Somebody has given it a name.
+  var isTyped = false
 }
 
 extension LookName {
@@ -30,20 +32,61 @@ extension DocumentModel {
   }
 
   /// What the copy in the last look is called when it goes out.
-  func outgoingName(of copy: CheckedCopy) -> CopyName {
-    naming.map(\.now) ?? copy.hidden.cleaned(usualName, orElse: Words.current.look.nameless)
+  func outgoingName(of copy: CheckedCopy) -> CopyName { naming.map(\.now) ?? proposedName(of: copy) }
+
+  /// What a copy is called unless somebody types something else. It never says what is blacked out, and says that
+  /// something is, so that nobody takes one version for the other: neither who sends it nor who gets it.
+  func proposedName(of copy: CheckedCopy) -> CopyName {
+    let words = Words.current.look
+    let clean = copy.hidden.cleaned(usualName, orElse: words.nameless)
+    // The name that somebody gave to the pages they picked is theirs.
+    let isGiven = sendingOnly != nil && picking?.name?.contains { !$0.isWhitespace } == true
+    var name = clean
+    if copy.report.blackAreas > 0, !isGiven, !clean.text.hasSuffix(words.nameOfBlackedOut) {
+      // What is too long for a file is cut off at its end, and this must never be.
+      let ended = copy.hidden.name(
+        clean.text.prefix(Self.longestName).trimmingCharacters(in: .whitespaces) + words.nameOfBlackedOut)
+      // Somebody may have blacked out one of these words.
+      if ended.says.isEmpty { name = ended }
+    }
+    return isAnotherVersion(copy, name) ? numbered(name, for: copy) : name
+  }
+
+  private static let longestName = 100
+
+  /// Whether something else went out under this name before.
+  private func isAnotherVersion(_ copy: CheckedCopy, _ name: CopyName) -> Bool {
+    handedOver[name.text].map { !$0.showTheSame(as: copy.pages) } ?? false
+  }
+
+  private func numbered(_ name: CopyName, for copy: CheckedCopy) -> CopyName {
+    let base = String(name.text.prefix(Self.longestName + Words.current.look.nameOfBlackedOut.count))
+    let names = (2...99).lazy.map { copy.hidden.name("\(base) \($0)") }
+    // A number can be blacked out too.
+    return names.first { $0.says.isEmpty && !self.isAnotherVersion(copy, $0) } ?? name
+  }
+
+  /// Begins with the name that is proposed, once the copy is there. If the copy was made again it goes on with the one
+  /// that was typed, which is looked at anew: more may be blacked out by now.
+  func beginNaming(_ copy: CheckedCopy) {
+    let typed = naming.flatMap { $0.isTyped ? $0.typed : nil }
+    let says = copy.hidden.name(usualName).says
+    // What goes to the printer is no file. Its name is only said if there is something to say about it.
+    guard aim != .print || !says.isEmpty else { return naming = nil }
+    let proposed = proposedName(of: copy)
+    naming = NameInQuestion(says: says, proposed: proposed.text, typed: proposed.text, now: proposed)
+    if let typed { nameCopy(typed) }
   }
 
   /// Somebody gives the copy in the last look another name. It is theirs to say what they like in it, and they are told
   /// what it says.
   func nameCopy(_ text: String) {
-    guard let checked, naming != nil else { return }
+    guard let checked, let naming, naming.typed != text else { return }
     let isEmpty = !text.contains { !$0.isWhitespace }
-    naming?.typed = text
-    naming?.now =
-      isEmpty
-      ? checked.hidden.cleaned(usualName, orElse: Words.current.look.nameless)
-      : checked.hidden.name(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    self.naming?.typed = text
+    self.naming?.isTyped = !isEmpty
+    self.naming?.now =
+      isEmpty ? proposedName(of: checked) : checked.hidden.name(text.trimmingCharacters(in: .whitespacesAndNewlines))
   }
 
   /// What a copy may be called, for whoever can't wait until pages were read: a page that is being dragged out, or the

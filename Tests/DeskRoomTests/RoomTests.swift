@@ -108,7 +108,9 @@ struct RoomTests {
     for _ in 0..<10 where !answer.contains("for saving") {
       // The last look has *Save…*, and the first time it is asked about a folder.
       let sheet = try room.last("sheet") as? String ?? ""
-      answer = try await press(sheet.hasPrefix("folder") ? "Ask me each time" : "Save…", in: room)
+      let isUnfinished = sheet.hasPrefix("last look: ")
+      answer = try await press(
+        sheet.hasPrefix("folder") ? "Ask me each time" : isUnfinished ? "Save anyway…" : "Save…", in: room)
     }
     #expect(answer.contains("for saving"))
     answer = try await room.say("save", "Mine")
@@ -258,7 +260,7 @@ struct RoomTests {
     try await room.say("key", "cmd+w")
     // The same name again.
     _ = try await room.say("choose", "File > Save a Copy…")
-    _ = try await press("Save…", in: room)
+    _ = try await press("Save anyway…", in: room)
     let asks = try await room.say("save", "Mine")
     #expect(asks.contains("already exists"))
     #expect(try await room.say("choose", "Cancel").contains("for saving"))
@@ -266,7 +268,7 @@ struct RoomTests {
     try await room.say("key", "Escape")
     _ = try await room.say("choose", "File > Send a Copy…")
     try await Task.sleep(for: .seconds(1))
-    let ways = try await press("Send", in: room)
+    let ways = try await press("Send anyway…", in: room)
     #expect(ways.contains("A list opens at the button"))
     let mail = try await room.say("choose", "Mail")
     #expect(mail.contains("A new message in Mail is open"))

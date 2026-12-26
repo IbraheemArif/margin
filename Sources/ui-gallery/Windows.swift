@@ -161,8 +161,8 @@ struct Stages {
   }
 
   static let rows = [
-    LookRow("Pages", "2 of 3"), LookRow("Signed", "Page 2"), LookRow("Blanks left", "None"),
-    LookRow("Hidden text", "None"), LookRow("Blacked out", "2 details"), LookRow("Left out", "Page 3"),
+    LookRow("Pages", "2 of 3"), LookRow("Signed", "Page 2"),
+    LookRow("Blacked out", "2 areas, gone and checked"), LookRow("Left out", "Page 3"),
     LookRow("Size", "247 KB, fits in an email"),
   ]
 

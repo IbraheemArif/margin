@@ -87,7 +87,7 @@ struct NamesInPicturesTests {
     desk.model.blackOut([Cover(area: area.insetBy(dx: -1, dy: -1))], on: desk.page(0).id)
     try await desk.settle()
     let said = try await desk.question(only: nil)
-    #expect(said?.contains("page 2 still says it") == true, "it says: \(said ?? "nothing")")
+    #expect(said?.contains("can still be read on page 2") == true, "it says: \(said ?? "nothing")")
     await desk.close()
   }
 }

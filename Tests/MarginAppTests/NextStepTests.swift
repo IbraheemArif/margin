@@ -1,0 +1,218 @@
+import AppKit
+import DeskKit
+import MarginCore
+import MarginUI
+import PDFKit
+import Testing
+
+@testable import MarginApp
+
+/// The last look does the next step. What leaves afterwards is only ever a copy that was looked at after it.
+@MainActor
+struct NextStepTests {
+  private func look(_ desk: HiddenDesk) async throws -> LookState {
+    try await desk.until("the last look") { desk.model.sheet != nil && desk.model.sheet != .lastLook(.working) }
+    guard case .lastLook(let state) = desk.model.sheet else { throw CancellationError() }
+    return state
+  }
+
+  @Test("One press blacks out there too, and the next copy says it nowhere", arguments: HiddenCase.allCases)
+  func blackOutThereToo(_ what: HiddenCase) async throws {
+    let desk = try HiddenDesk(what)
+    let model = desk.model
+    try await desk.hide()
+    let page3 = desk.page(2).marks
+    model.send(aim: .send)
+    let state = try await look(desk)
+    let first = try #require(model.copyToSend, "\(state)")
+    #expect(first.stillSays.isEmpty == (what.told != .stillWritten))
+    if case .attention(_, _, let steps) = state, steps.first == .blackOut {
+      model.goOn(with: .blackOut)
+      // From this moment on the first one is gone, also while the second is made.
+      #expect(model.copyToSend == nil && model.sheet == .lastLook(.working))
+      _ = try await look(desk)
+    } else {
+      #expect(what.told != .stillWritten, "\(state)")
+    }
+    let copy = try #require(model.copyToSend)
+    #expect(copy.stillSays.isEmpty)
+    #expect(desk.page(2).marks == page3, "nothing else is covered")
+    if what.told != .nothing, what.told != .unread {
+      var outcome = Outcome()
+      outcome.copies = [copy.data]
+      #expect(!outcome.says(what.secret))
+    }
+    // Nothing has gone anywhere because of that.
+    #expect(model.sentAt == nil && !model.outbox.hasFiles)
+    let name = model.outgoingName(of: copy)
+    #expect(name.says.isEmpty && !name.text.contains(what.secret), "\(name.text)")
+    if copy.report.blackAreas > 0 { #expect(name.text.hasSuffix(", blacked out"), "\(name.text)") }
+    if first.id != copy.id {
+      // It was one step.
+      model.leaveSheet()
+      model.undo()
+      model.send(aim: .send)
+      _ = try await look(desk)
+      #expect(model.copyToSend?.stillSays.isEmpty == false)
+    }
+    await desk.close()
+  }
+
+  @Test("The page that still says it can be left out from there, and only that one")
+  func leavingItOut() async throws {
+    let desk = try HiddenDesk(.printedName)
+    let model = desk.model
+    try await desk.hide()
+    model.send(aim: .save)
+    guard case .attention(let rows, _, let steps) = try await look(desk) else { throw CancellationError() }
+    #expect(steps == [.blackOut, .leaveOut(page: 2)])
+    // As long as it can be read somewhere, nobody says that it is gone.
+    #expect(rows.contains(LookRow("Blacked out", "1 area")))
+    let second = desk.page(1).id
+    model.nameCopy("For the bank")
+    model.goOn(with: .leaveOut(page: 2))
+    guard case .ready(let after) = try await look(desk) else { throw CancellationError() }
+    #expect(model.packet.heldPages.map(\.id) == [second] && model.aim == .save)
+    #expect(after.contains(LookRow("Blacked out", "1 area, gone and checked")))
+    #expect(after.contains(LookRow("Left out", "Page 2")))
+    #expect(model.naming?.now.text == "For the bank", "what was typed isn't typed again")
+    #expect(model.copyToSend.flatMap { PDFDocument(data: $0.data) }?.string?.contains("Ellis") == false)
+    await desk.close()
+  }
+
+  @Test("Where nobody could look, nobody says that it is gone and checked")
+  func unread() async throws {
+    let desk = try HiddenDesk(.unreadPage)
+    try await desk.hide()
+    desk.model.send(aim: .send)
+    guard case .ready(let rows) = try await look(desk) else { throw CancellationError() }
+    #expect(rows.contains(LookRow("Blacked out", "1 area")))
+    #expect(rows.contains { $0.value.isEmpty && $0.needsLook && $0.step == .show(page: 3) })
+    await desk.close()
+  }
+
+  @Test("The name says that something is black and never what, and a name that says it is told")
+  func names() async throws {
+    let desk = try HiddenDesk(.printedName)
+    let model = desk.model
+    model.send(aim: .send)
+    _ = try await look(desk)
+    #expect(model.naming?.proposed == "Lease" && model.naming?.says == [])
+    model.leaveSheet()
+
+    try await desk.hide()
+    try await desk.hideEverywhere()
+    model.send(aim: .send)
+    _ = try await look(desk)
+    let copy = try #require(model.copyToSend)
+    #expect(model.outgoingName(of: copy).text == "Lease, blacked out")
+    model.nameCopy("For Nora Ellis")
+    #expect(model.naming?.now.says == ["Nora Ellis"] && model.naming?.isTyped == true)
+    model.nameCopy(" ")
+    #expect(model.outgoingName(of: copy).text == "Lease, blacked out" && model.naming?.isTyped == false)
+
+    // Another version never goes out under a name that went out before, and the same one keeps its own.
+    model.wasSent(copy.id, of: copy.pages, named: model.outgoingName(of: copy), to: "Mail")
+    #expect(model.message?.title == "Your copy was handed to Mail.")
+    model.send(aim: .send)
+    _ = try await look(desk)
+    #expect(model.naming?.proposed == "Lease, blacked out")
+    model.leaveSheet()
+    model.add(.blackout(CGRect(x: 72, y: 630, width: 60, height: 24)), to: desk.page(0).id)
+    model.send(aim: .send)
+    _ = try await look(desk)
+    #expect(model.naming?.proposed == "Lease, blacked out 2")
+    // It is the same name by every route.
+    model.leaveSheet()
+    model.send(aim: .print)
+    try await desk.until("the printer") { !desk.printed.isEmpty }
+    #expect(desk.printed.last?.name == "Lease, blacked out 2")
+    await desk.close()
+  }
+}
+
+extension WindowTests {
+  @Test("From the last look one press leads to what is missing: the first blank, or the line on page 2")
+  func leadingToThePlace() async throws {
+    try await Desk.work(.form) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      hand.command("s", .shift)
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      hand.settle(0.4)
+      // Return is for the large button, although the name can be changed.
+      hand.press(.enter)
+      let first = try #require(model.activeBlank)
+      #expect(model.sheet == nil && first == model.allBlanks.first { model.waits($0.blank, at: $0.place) }?.place)
+      #expect(model.typing != nil, "one can type there at once")
+    }
+    try await Desk.work(.agreement, hasSignature: true) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      hand.command("s", .shift)
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      guard case .lastLook(.attention(let rows, let message, let steps)) = model.sheet else {
+        return #expect(Bool(false), "\(model.sheet as Any)")
+      }
+      #expect(message.replacing("\u{a0}", with: " ") == "Your signature is missing on page 2." && steps == [.sign])
+      let row = try #require(rows.first { $0.label == "Signed" })
+      // The row only leads there, and signs nothing.
+      model.goOn(with: try #require(row.step))
+      #expect(model.sheet == nil && model.activeBlank?.page == desk.pages[1].id && desk.marks(1).isEmpty)
+    }
+  }
+
+  @Test("Blanks that somebody went through and left empty hold nobody up, and are still said")
+  func leftEmptyOnPurpose() async throws {
+    try await Desk.work(.form) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      @MainActor func rows() -> (blanks: LookRow?, message: String) {
+        model.send(aim: .send)
+        #expect(hand.wait(20) { model.copyToSend != nil })
+        defer { model.closeSheet() }
+        switch model.sheet {
+        case .lastLook(.attention(let rows, let message, _)):
+          return (rows.first { $0.label == "Blanks left" }, message)
+        case .lastLook(.ready(let rows)): return (rows.first { $0.label == "Blanks left" }, "")
+        default: return (nil, "nothing")
+        }
+      }
+      let all = try #require(rows().blanks.flatMap { Int($0.value) })
+      model.goThrough()
+      let count = try #require(model.goingThrough?.count)
+      #expect(count > 0 && count < all)
+      while model.goingThrough != nil { model.goOnThrough(using: false) }
+      let some = rows()
+      #expect(
+        some.blanks?.value == "\(all - count)" && some.blanks?.second == "\(count) more that you left empty",
+        "\(count) of \(all): \(some)")
+      // The others aren't needed at all.
+      model.ignore(model.allBlanks.map(\.place).filter { model.isWaiting($0) && !model.leftEmpty.contains($0) })
+      let rest = rows()
+      #expect(rest.blanks == LookRow("Blanks left", "\(count)", second: "You left them empty"), "\(count): \(rest)")
+      // One that is written in after all isn't empty any more.
+      let place = try #require(model.leftEmpty.first)
+      #expect(model.write("Yes", in: place))
+      #expect(rows().blanks?.value == "\(count - 1)")
+    }
+  }
+
+  @Test("The name of the copy is changed in its row, Return takes it, and the file is called so")
+  func changingTheName() async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      hand.command("s", .shift)
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      hand.settle(0.4)
+      #expect(hand.press("Name of the copy"))
+      hand.settle(0.3)
+      hand.type("March, for the bank")
+      #expect(model.naming?.now.text == "March, for the bank" && model.naming?.isTyped == true)
+      let copy = model.copyToSend?.id
+      hand.press(.enter)
+      hand.settle(0.3)
+      #expect(model.copyToSend?.id == copy && hand.shared.isEmpty, "Return only takes the name")
+      hand.press(.enter)
+      #expect(hand.wait { hand.shared.last?.picker.file.lastPathComponent == "March, for the bank.pdf" })
+      hand.shared.last?.picker.sharingServicePicker(NSSharingServicePicker(items: []), didChoose: nil)
+    }
+  }
+}

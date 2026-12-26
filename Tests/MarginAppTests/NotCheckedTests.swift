@@ -56,7 +56,7 @@ extension WindowTests {
           default: [LookRow]()
           }
         return rows.filter { $0.value.isEmpty }
-          == (numbers.map { [.sentence(words.notRead($0, false), needsLook: true)] } ?? [])
+          == (numbers.map { [.sentence(words.notRead($0, false), needsLook: true, step: .show(page: $0[0]))] } ?? [])
       }
       // With nothing blacked out nobody has to look.
       #expect(names(nil))

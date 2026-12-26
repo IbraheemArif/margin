@@ -129,11 +129,12 @@ extension DocumentWindowController {
   func shareCopy(at button: NSView?) {
     guard let model, let copy = model.copyToSend, let button = button ?? sheets else { return }
     let (id, pages) = (copy.id, copy.pages)
+    let name = model.outgoingName(of: copy)
     do {
-      let file = try model.outbox.file(for: copy, named: model.outgoingName(of: copy))
+      let file = try model.outbox.file(for: copy, named: name)
       let picker = SharePicker(file) { [weak self, weak model] outcome in
         switch outcome {
-        case .handedOver: model?.wasSent(id, of: pages)
+        case .handedOver(let service): model?.wasSent(id, of: pages, named: name, to: service)
         case .failed(let error): model?.couldNotSend(id, error)
         case .givenUp: break
         }
@@ -206,8 +207,8 @@ extension DocumentWindowController {
     let panel = NSSavePanel()
     panel.allowedContentTypes = [.pdf]
     let name = model.outgoingName(of: copy)
-    // Whoever changed it has said what it is to be called.
-    let isUsual = model.sendingOnly == nil && model.naming == nil
+    // Only beside the original the two could be taken for each other. Whoever typed a name has said what it is to be.
+    let isUsual = name.text == model.name && model.naming?.isTyped != true
     panel.nameFieldStringValue = Outbox.fileName(for: name.text + (isUsual ? " copy" : ""))
     let choices = SaveChoices(copy, in: panel)
     saveChoices = choices

@@ -290,9 +290,9 @@ extension WindowTests {
         }
       }
       let before = try lastLook()
-      #expect(before.message == "2 questions have no answer. You can still send it.")
+      #expect(before.message == "Two questions have no answer.")
       #expect(
-        before.rows.contains(LookRow("Blanks left", "None", second: "2 questions have no answer", needsLook: true)))
+        before.rows.contains(LookRow("No answer yet", "2 questions", needsLook: true, step: .answer(count: 2))))
 
       #expect(model.goToNextWaiting() && model.activeBlank.flatMap { model.blank(at: $0) }?.name == "Yes")
       let first = try #require(model.activeBlank)
@@ -301,7 +301,7 @@ extension WindowTests {
       #expect(model.waitingCount == 1)
       let second = try #require(model.activeBlank.flatMap { model.blank(at: $0) })
       #expect(second.choice?.name == "Do you have a heart condition?")
-      #expect(try lastLook().message == "One question has no answer. You can still send it.")
+      #expect(try lastLook().message == "One question has no answer.")
       model.toggleTick(
         try #require(model.allBlanks.first { $0.blank.name == "No" && $0.blank.choice == second.choice }?.place))
       #expect(!model.goToNextWaiting())
@@ -309,7 +309,7 @@ extension WindowTests {
       model.endTyping()
       #expect(model.waitingCount == 0)
       let after = try lastLook()
-      #expect(after.message == "" && after.rows.contains(LookRow("Blanks left", "None")))
+      #expect(after.message == "" && !after.rows.contains { $0.needsLook })
       // Whoever takes the tick away is asked again.
       hand.command("z")
       #expect(model.waitingCount == 1)

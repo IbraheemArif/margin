@@ -342,7 +342,7 @@ struct PrivateChoiceTests {
       case .attention(let rows, _, _), .ready(let rows): rows
       default: []
       }
-    #expect(rows.first { $0.label == "Blacked out" }?.value == "5 areas", "\(rows)")
+    #expect(rows.first { $0.label == "Blacked out" }?.value == "5 areas, gone and checked", "\(rows)")
     model.leaveSheet()
     await desk.close()
   }

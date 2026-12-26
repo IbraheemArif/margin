@@ -451,6 +451,26 @@ extension DocumentModel {
     sayOffer()
   }
 
+  /// What a last look has found that can still be read, and that can be covered from here.
+  func placesToCover(in copy: CheckedCopy) -> [FoundPlace] {
+    let left = Set(copy.stillSays.map(\.text))
+    guard !left.isEmpty else { return [] }
+    var all: [FoundPlace] = []
+    for place in Self.elsewhere(left.sorted(), in: copy.hidden, on: copy.pages).flatMap({ open($0.places) }) {
+      // The same can be found as a name and as a part of a longer text.
+      if let index = all.firstIndex(where: { $0.lies(on: place.place) }) {
+        all[index].take(place.place)
+      } else {
+        all.append(place.place)
+      }
+    }
+    return all
+  }
+
+  /// Blacks out what the last look says can still be read, and nothing else, as one step for undo. Returns false if
+  /// nothing could be done, which is said in the window.
+  func blackOutThereToo(in copy: CheckedCopy) -> Bool { cover(placesToCover(in: copy)) }
+
   // MARK: What no copy can have
 
   /// Says at once that there can be no copy with something blacked out, and takes it back when there
@@ -483,12 +503,15 @@ extension DocumentModel {
   /// Returns when everything is covered that somebody has pressed for. Nothing may leave before that.
   func offerIsTaken() async { while offerPressed != nil, let offerLook { await offerLook.value } }
 
-  private func coverAll() {
+  private func coverAll() { cover(offered.map(\.place)) }
+
+  @discardableResult
+  private func cover(_ places: [FoundPlace]) -> Bool {
+    guard !places.isEmpty else { return false }
     let gesture = Packet.Gesture()
-    let open = offered.map(\.place)
-    change { packet in
+    return change { packet in
       var made: [Mark.ID] = []
-      for place in open {
+      for place in places {
         for area in place.areas {
           let cover = Cover.over(area, text: place.mark == nil ? place.text : nil)
           let mark = try black(

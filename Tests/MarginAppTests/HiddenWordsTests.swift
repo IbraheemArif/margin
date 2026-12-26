@@ -15,46 +15,48 @@ extension HiddenTests {
     arguments: [
       (
         "Nora Ellis, Senior Designer", "Signed for Nora Ellis in spring",
-        "Page 2 still says “Nora Ellis”, a part of what"
+        "“Nora Ellis”, a part of what"
       ),
-      ("Nora Ellis", "Ms Ellis has paid", "Page 2 still says “Ellis”, a part of what you blacked out."),
-      ("Nora Ellis", "Signed for N. Ellis", "Page 2 still says “N. Ellis”, a part of what you blacked out."),
+      ("Nora Ellis", "Ms Ellis has paid", "“Ellis”, a part of what you blacked out, can still be read on page 2."),
+      ("Nora Ellis", "Signed for N. Ellis", "“N. Ellis”, a part of what you blacked out, can still be read on page 2."),
       (
         "Tenant: Nora Ellis, born 9 June 1994", "for Ellis, Nora",
-        "“Nora Ellis” is blacked out, but page 2 still says it."
+        "“Nora Ellis” is blacked out, but can still be read on page 2."
       ),
-      ("Account number 4417 1234 5678", "from 441712345678", "“4417 1234 5678” is blacked out, but page 2 still says"),
+      ("Account number 4417 1234 5678", "from 441712345678", "“4417 1234 5678” is blacked out, but can still be read"),
       (
         "Email: grace.young@mail.example", "to grace.young@mail.example",
-        "“grace.young@mail.example” is blacked out, but page 2"
+        "“grace.young@mail.example” is blacked out, but can still"
       ),
-      ("Passport AB 123 456", "AB 123 456 was checked", "“AB 123 456” is blacked out, but page 2 still says it."),
+      (
+        "Passport AB 123 456", "AB 123 456 was checked", "“AB 123 456” is blacked out, but can still be read on page 2."
+      ),
       (
         "Property: 12 High Street", "lives at 12 High Street now",
-        "“12 High Street” is blacked out, but page 2 still says"
+        "“12 High Street” is blacked out, but can still be read"
       ),
       (
         "12 Main Street, Springfield, IL 62704", "Write to 12 Main Street or call",
-        "“12 Main Street” is blacked out, but page 2 still says it."
+        "“12 Main Street” is blacked out, but can still be read on page 2."
       ),
       (
         "Calle Mayor 5, 28013 Madrid", "Write to Calle Mayor 5 or call",
-        "“Calle Mayor 5” is blacked out, but page 2 still says it."
+        "“Calle Mayor 5” is blacked out, but can still be read on page 2."
       ),
-      ("dismissed for theft", "was dismissed for theft", "“dismissed for theft” is blacked out, but page 2 still says"),
+      ("dismissed for theft", "was dismissed for theft", "“dismissed for theft” is blacked out, but can still be read"),
       (
         "Visa 4417 1234 5678 9113 04/28", "from 4417123456789113",
-        "Page 2 still says “4417123456789113”, a part of what you blacked out."
+        "“4417123456789113”, a part of what you blacked out, can still be read on page 2."
       ),
-      ("Last name: Hill", "Ms Hill has paid", "“Hill” is blacked out, but page 2 still says it."),
-      ("Surname: Green", "Ms Green has paid", "“Green” is blacked out, but page 2 still says it."),
+      ("Last name: Hill", "Ms Hill has paid", "“Hill” is blacked out, but can still be read on page 2."),
+      ("Surname: Green", "Ms Green has paid", "“Green” is blacked out, but can still be read on page 2."),
       (
         "First name: Grace          Last name: Hill", "Grace Hill has paid",
-        "“Grace Hill” is blacked out, but page 2 still says it."
+        "“Grace Hill” is blacked out, but can still be read on page 2."
       ),
       (
         "Nora Ellis and Olive Hart", "for Nora Ellis and Olive Hart",
-        "Some things are blacked out, but page 2 still says them."
+        "Some things are blacked out, but can still be read on page 2."
       ),
     ])
   func isCalled(_ covered: String, _ other: String, _ message: String) async throws {
@@ -94,7 +96,7 @@ extension HiddenTests {
     #expect(desk.black == ["Nora Ellis"])
     try await desk.click("Nora", on: 1)
     let question = try await desk.question(only: nil)
-    #expect(question?.hasPrefix("Page 2 still says “Ellis”, a part of what") == true, "\(question ?? "nothing")")
+    #expect(question?.hasPrefix("“Ellis”, a part of what") == true, "\(question ?? "nothing")")
     #expect(try await desk.question() != nil, "also if page 2 leaves by itself")
     try await desk.click("Ellis", on: 1)
     #expect(try await desk.question(only: nil) == nil)

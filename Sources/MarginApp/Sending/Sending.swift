@@ -20,32 +20,36 @@ extension DocumentModel {
       }
       return
     }
-    if let aim { (self.aim, sendingOnly) = (aim, chosen) }
+    // A name that was typed is only kept if the same copy is made again.
+    if let aim { (self.aim, sendingOnly, naming) = (aim, chosen, nil) }
     // What the pages show is what goes out.
     takeLabels(asSeen: true)
     // What is being typed is on the page already, and goes on after the last look.
     typingPace.rest()
     sending?.cancel()
-    (checked, lookProblem, lookProgress, naming) = (nil, nil, nil, nil)
+    (checked, lookProblem, lookProgress) = (nil, nil, nil)
     unsay(Self.noCopy)
     let isSilent = self.aim == .print && sheet == nil
     let pages = outgoingPages
-    lookLines = lines(for: pages)
+    let facts = LookFacts(of: pages, in: self)
+    lookLines = facts.names
     if !isSilent { sheet = .lastLook(.working) }
     let ids = Set(pages.map(\.id))
     let numbers = numbers(of: pages.map(\.id))
     // What can't be made is said at once, and not after the words on thousands of pages were read.
     if let problem = Export.problem(with: pages)?.counted(as: numbers) {
-      (sending, pageOfProblem) = (nil, nil)
+      sending = nil
       sheet = .lastLook(
-        .failed(message: problem.localizedDescription, canRetry: Self.mayPass(problem), hasPlace: false))
+        .failed(
+          message: problem.localizedDescription, canRetry: Self.mayPass(problem),
+          step: stepOut(of: problem, count: pages.count)))
       return
     }
     let quiet = signedByOthers(on: pages)
     // Whether a line is signed and a question answered is asked in other ways.
     let blanks = allBlanks.filter {
       ids.contains($0.place.page) && !$0.blank.isOptional && $0.blank.choice == nil
-        && $0.blank.kind != .signature && !quiet.contains($0.place)
+        && $0.blank.kind != .signature && !quiet.contains($0.place) && !facts.notAsked.contains($0.place)
     }.map {
       MarginCore.LastLook.Blank(page: $0.place.page, area: $0.blank.area, name: $0.blank.name)
     }
@@ -68,19 +72,20 @@ extension DocumentModel {
       } catch {
         guard !Task.isCancelled, !(error is CancellationError), let self else { return }
         self.sending = nil
-        self.pageOfProblem = (error as? CopyMismatch)?.page.flatMap(numbers.firstIndex(of:)).map { pages[$0].id }
+        let page = (error as? CopyMismatch)?.page.flatMap { numbers.contains($0) ? $0 : nil }
         self.sheet = .lastLook(
           .failed(
-            message: error.localizedDescription, canRetry: Self.mayPass(error), hasPlace: self.pageOfProblem != nil))
+            message: error.localizedDescription, canRetry: Self.mayPass(error),
+            step: page.map(LookStep.show) ?? self.stepOut(of: error, count: pages.count)))
       }
     }
   }
 
-  /// Goes back from a last look that failed to the page that it was about.
-  func showProblem() {
-    let page = pageOfProblem
-    closeSheet()
-    if let page { look(at: page) }
+  /// What would help if there can be no copy with one of the pages. Of some that were picked nothing is left out, because
+  /// that would be about the document.
+  private func stepOut(of error: any Error, count: Int) -> LookStep? {
+    guard case .tooLargeToBlackOut(let page)? = error as? Problem, sendingOnly == nil, count > 1 else { return nil }
+    return .leaveOut(page: page)
   }
 
   /// - Parameter copy: Which one says it. One that was called off finishes the page it is at, and by then the next one may
@@ -101,7 +106,7 @@ extension DocumentModel {
     }
   }
 
-  private var outgoingPages: [Page] { pages(only: sendingOnly) }
+  var outgoingPages: [Page] { pages(only: sendingOnly) }
 
   /// - Parameter chosen: They may be pages that were left out. Nil for all that are sent.
   private func pages(only chosen: [Page.ID]?) -> [Page] {
@@ -119,17 +124,15 @@ extension DocumentModel {
     learn(from: copy.hidden)
     let state = state(of: copy)
     let isUnread = !copy.hidden.unread(in: copy.pages).isEmpty
+    checked = copy
+    beginNaming(copy)
     if aim == .print, !isUnread, case .ready = state {
+      let name = outgoingName(of: copy)
+      (checked, naming) = (nil, nil)
       // Meanwhile another sheet may have been opened, which stays.
       if case .lastLook = sheet { sheet = nil }
-      onPrint(copy, outgoingName(of: copy))
+      onPrint(copy, name)
     } else {
-      checked = copy
-      let usual = copy.hidden.name(usualName)
-      if !usual.says.isEmpty {
-        let clean = outgoingName(of: copy)
-        naming = NameInQuestion(says: usual.says, proposed: clean.text, typed: clean.text, now: clean)
-      }
       sheet = .lastLook(state)
     }
   }
@@ -155,7 +158,7 @@ extension DocumentModel {
   public func closeSheet() {
     if case .lastLook = sheet {
       sending?.cancel()
-      (checked, lookProblem, lookProgress, naming, pageOfProblem) = (nil, nil, nil, nil, nil)
+      (checked, lookProblem, lookProgress, naming) = (nil, nil, nil, nil)
     }
     // Without a signature there is nothing to do with Sign, and it would only ask again.
     let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
@@ -175,23 +178,29 @@ extension DocumentModel {
   public var copyToSend: CheckedCopy? {
     guard case .lastLook(let state) = sheet else { return nil }
     switch state {
-    case .ready, .attention(_, _, canSend: true):
+    case .ready, .attention:
       // It is put away when something else comes to the pages. Should that ever be forgotten, it still stays here.
       return checked.flatMap { $0.isStill(in: packet, as: outgoingPages) ? $0 : nil }
-    case .working, .failed, .attention: return nil
+    case .working, .failed: return nil
     }
   }
 
   /// A copy was handed over, which can take a while after the last look has gone. The original and the work
   /// on it stay as they are.
-  func wasSent(_ copy: CheckedCopy.ID, of pages: [Page]) {
+  ///
+  /// - Parameter service: What it was handed to, such as *Mail*. Whether that has sent it nobody knows here.
+  func wasSent(_ copy: CheckedCopy.ID, of pages: [Page], named name: CopyName, to service: String) {
+    handedOver[name.text] = pages
     // Some pages of it aren't the document, nor is it what it was before something else was done.
     if packet.pages.showTheSame(as: pages) {
       sentAt = .now
       keepSoon()
     }
     if checked?.id == copy { closeSheet() }
-    _ = wentFromPicking(pages.map(\.id), Words.current.picking.sent(nameOfPicked))
+    // The message says it, and the next pages can be picked.
+    if wentFromPicking(pages.map(\.id), "") { picking?.said = nil }
+    let words = Words.current.look
+    sayOnThePaper { $0.say(words.handedOver(service), words.staysHereAsItIs, id: "handed over") }
   }
 
   /// It is still in the last look, and can go another way.
@@ -341,7 +350,7 @@ extension DocumentModel {
       }
       saves[copy.id] = nil
       switch result {
-      case .success: wasSaved(job)
+      case .success: wasSaved(job, at: file)
       case .failure(let error): couldNotSave(job, error)
       }
     }
@@ -410,10 +419,16 @@ extension DocumentModel {
   }
 
   /// The last look goes if it is still there. Whatever else is open by now stays, and it is said afterwards.
-  private func wasSaved(_ job: CopyToSave) {
+  private func wasSaved(_ job: CopyToSave, at file: URL) {
     if checked?.id == job.copy.id { closeSheet() }
-    if let pages = job.only, wentFromPicking(pages, Words.current.picking.saved(job.name)) { return }
-    sayOnThePaper { $0.say(Words.current.look.saved(job.name), id: "saved \(job.name)") }
+    if let pages = job.only { _ = wentFromPicking(pages, Words.current.picking.saved(job.name)) }
+    // As the Mac calls it, which may be in another language than its path.
+    let folder = FileManager.default.displayName(atPath: file.deletingLastPathComponent().path)
+    sayOnThePaper { model in
+      model.say(
+        Words.current.look.saved(job.name, folder), id: "saved \(job.name)", button: Words.current.finished.show
+      ) { [weak model] in model?.onReveal(file) }
+    }
   }
 
   /// While the last look is there it says why, and the copy can go another way. Later on it is a question, because somebody
@@ -473,129 +488,6 @@ extension DocumentModel {
     let before = before ?? failedWrites
     while let next = saves.values.first ?? splitting { await next.value }
     return failedWrites == before
-  }
-
-  // MARK: The last look
-
-  /// How many rows it will have. Nothing is said about blanks that nobody knows, nor about pages left out or what stays
-  /// behind if there is nothing of the kind.
-  private func lines(for pages: [Page]) -> Int {
-    5 + (knowsBlanks(on: Set(pages.map(\.id))) ? 1 : 0)
-      + (numbersLeftOut.isEmpty ? 0 : 1) + (Self.staysBehind(pages) == nil ? 0 : 1)
-  }
-
-  /// The pages that are left out of the copy, by their numbers in the whole document: among the pages that go they have
-  /// none. Where only some pages were chosen, most of the others aren't in the copy either, and nobody left them out.
-  private var numbersLeftOut: [Int] {
-    guard sendingOnly == nil else { return [] }
-    let held = Set(heldPages.map(\.id))
-    return packet.pagesInOrder.enumerated().filter { held.contains($0.element.id) }.map { $0.offset + 1 }
-  }
-
-  /// What the files of some pages have that a copy of them can't take along: *Links, password*.
-  private static func staysBehind(_ pages: [Page]) -> String? {
-    let words = Words.current.look.behind
-    let all = pages.reduce(into: Set<LeftBehind>()) { $0.formUnion($1.leavesBehind) }
-    let names = LeftBehind.allCases.filter(all.contains).map { kind in
-      switch kind {
-      case .links: words.links
-      case .contents: words.contents
-      case .comments: words.comments
-      case .fields: words.fields
-      case .attachments: words.attachments
-      case .signature: words.signature
-      case .password: words.password
-      }
-    }.joined(separator: ", ")
-    return names.isEmpty ? nil : names.prefix(1).uppercased() + names.dropFirst()
-  }
-
-  /// What was blacked out and is still said, in one sentence: by its name, or by the part of it that is left.
-  private static func message(of left: [CopyReport.Words], on pages: [Int]) -> String {
-    let words = Words.current.look
-    if left.allSatisfy({ $0.part != nil }), let part = onlyOne(of: Set(left.compactMap(\.part))) {
-      return words.alsoWrittenPart(part, pages)
-    }
-    return words.alsoWrittenMessage(onlyOne(of: Set(left.map(\.text))), pages)
-  }
-
-  /// Says what was read in the file, and not what was asked for.
-  func state(of copy: CheckedCopy) -> LookState {
-    let words = Words.current.look
-    let report = copy.report
-    let ids = Set(copy.pages.map(\.id))
-    let quiet = signedByOthers(on: copy.pages)
-    let waiting = waitingCount(on: ids) - quiet.count { ids.contains($0.page) && isWaiting($0) }
-    let left = report.signedPages.isEmpty ? Signers.Left() : signers.left(on: ids.contains)
-    let unsigned = signers.waiting.count { ids.contains($0.page) && !quiet.contains($0) }
-    let all = packet.pages.count + heldPageCount
-    let unseen = Set(report.unseenText.map(\.page)).sorted()
-    let also = Set(copy.stillSays.map(\.page)).sorted()
-    // They are no blanks to write in, and are said in other words.
-    let questions = unansweredCount(on: ids)
-    let blanks = max(report.blanksLeft.count, waiting - unsigned - questions)
-    var rows = [
-      LookRow("Pages", all == report.pages ? "\(all)" : "\(report.pages) of \(all)"),
-      LookRow(
-        "Signed",
-        Self.pages(report.signedPages).map { words.signedAs($0, left.isEmpty ? [] : signers.signed(on: ids.contains)) }
-          ?? "No", second: left.isEmpty ? nil : words.notSigned(left.others, left.more), needsLook: unsigned > 0),
-    ]
-    // Where nobody found any, that says nothing about the document.
-    if knowsBlanks(on: ids) {
-      rows.append(
-        LookRow(
-          "Blanks left", blanks == 0 ? "None" : "\(blanks)", second: questions == 0 ? nil : words.unanswered(questions),
-          needsLook: blanks + questions > 0))
-    }
-    rows += [
-      LookRow("Hidden text", Self.pages(unseen) ?? "None", needsLook: !unseen.isEmpty),
-      LookRow(words.blackedOut, words.areas(report.blackAreas)),
-    ]
-    if let left = Self.pages(numbersLeftOut) { rows.append(LookRow(words.leftOut, left)) }
-    let white = copy.pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }
-    if white > 0 { rows.append(LookRow("Whited out", white == 1 ? "1 place" : "\(white) places")) }
-    if let pages = Self.pages(also) { rows.append(LookRow(words.alsoWritten, pages, needsLook: true)) }
-    // That nobody could look is something else than that nothing was found.
-    let unread = copy.hidden.unread(in: copy.pages)
-    if !unread.isEmpty {
-      rows.append(.sentence(notRead(unread), needsLook: true))
-    }
-    if let behind = Self.staysBehind(copy.pages) { rows.append(LookRow(words.behind.row, behind)) }
-    rows.append(
-      LookRow("Size", Self.size(report.bytes), needsLook: report.bytes > Self.fitsInAnEmail))
-
-    // What is blacked out comes first. Nothing else can't be put right later.
-    if !also.isEmpty {
-      return .attention(rows, message: Self.message(of: copy.stillSays, on: also), canSend: true)
-    }
-    // Blanks can be filled in with a pen, and what nobody sees isn't on paper.
-    guard aim != .print, waiting > 0 || !unseen.isEmpty else { return .ready(rows) }
-    let message =
-      waiting > 0
-      ? words.canStill(
-        aim, waiting == questions ? words.unanswered(questions) : Words.current.margin.leftToFill(waiting))
-      : "There are words on it that nobody can see. They are in your PDF too."
-    return .attention(rows, message: message, canSend: true)
-  }
-
-  static let fitsInAnEmail = 20_000_000
-
-  static func pages(_ numbers: [Int]) -> String? {
-    guard let last = numbers.last else { return nil }
-    guard numbers.count > 1 else { return "Page \(last)" }
-    guard numbers.count < 5 else { return "\(numbers.count) pages" }
-    return "Pages " + numbers.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
-  }
-
-  static func size(_ bytes: Int) -> String {
-    let text =
-      bytes < 999_500
-      ? "\(max((bytes + 500) / 1000, 1)) KB"
-      : (Double(bytes) / 1_000_000).formatted(
-        .number.precision(.fractionLength(bytes < 10_000_000 ? 1 : 0))
-          .locale(Locale(identifier: "en_CA"))) + " MB"
-    return text + (bytes <= fitsInAnEmail ? ", fits in an email" : ", large for an email")
   }
 }
 

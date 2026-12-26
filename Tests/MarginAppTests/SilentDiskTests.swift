@@ -364,7 +364,7 @@ extension WindowTests {
       self.lastLook(other)
       let good = folder.appending(path: "Good.pdf")
       other.save(to: good)
-      #expect(other.model.message?.title == "Saved as “Good”." && PDFDocument(url: good) != nil)
+      #expect(other.model.message?.title.hasPrefix("Saved as “Good” in “") == true && PDFDocument(url: good) != nil)
       sitting.drawBox()
       #expect(sitting.waitUntilKept())
 

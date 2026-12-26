@@ -195,16 +195,23 @@ extension Gallery {
   }
 
   private func drawSheets(_ stages: Stages) throws {
-    func look(_ state: LookState) -> some View {
-      LastLook(state: state, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
+    let words = Words.current.look
+    let black = "Rental agreement, blacked out"
+    let name = LookName(says: [], text: black, proposed: black, stillSays: [])
+    func look(_ state: LookState, _ aim: LastLook.Aim = .send) -> some View {
+      LastLook(
+        state: state, aim: aim, lines: Stages.rows.map(\.label), name: aim == .print ? nil : name, onSend: { _ in },
+        onSave: {}, onRetry: {}, onClose: {})
     }
     var waiting = Stages.rows
-    waiting[2] = LookRow("Blanks left", "2 on page 1", needsLook: true)
+    waiting.insert(LookRow("Blanks left", "2", needsLook: true, step: .fillIn(count: 2)), at: 2)
     var also = Stages.rows
-    also.insert(LookRow("Also written", "Page 2", needsLook: true), at: 5)
-    var wrong = Stages.rows
-    wrong[3] = LookRow("Hidden text", "Found on page 1", needsLook: true)
-    try picture("last-look", size: CGSize(width: 1640, height: 1040)) {
+    also[2] = LookRow("Blacked out", "2 areas")
+    also.insert(LookRow("Also written", "Page 2", needsLook: true, step: .show(page: 2)), at: 4)
+    var unseen = Stages.rows
+    unseen.insert(LookRow("Invisible words", "Page 1", needsLook: true, step: .show(page: 1)), at: 2)
+    let left = words.alsoWrittenMessage("Nora Ellis", [2])
+    try picture("last-look", size: CGSize(width: 1640, height: 1240)) {
       Grid(horizontalSpacing: 28, verticalSpacing: 28) {
         GridRow(alignment: .top) {
           look(.working)
@@ -213,24 +220,13 @@ extension Gallery {
             .failed(
               message:
                 "Page 4 is too large for a copy with something blacked out. Leave it out, and the others can go.",
-              canRetry: false, hasPlace: false))
+              canRetry: false, step: .leaveOut(page: 4)))
+          look(.attention(also, message: left, steps: [.blackOut]), .print)
         }
         GridRow(alignment: .top) {
-          look(
-            .attention(
-              waiting, message: "Two blanks are still empty. You can send it as it is.",
-              canSend: true))
-          look(
-            .attention(
-              wrong,
-              message:
-                "Some hidden text is still in the copy. It wasn’t sent, and nothing was saved.",
-              canSend: false))
-          LastLook(
-            state: .attention(
-              also, message: Words.current.look.alsoWrittenMessage("Nora Ellis", [2]), canSend: true
-            ),
-            aim: .print, onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {})
+          look(.attention(waiting, message: words.blanksEmpty(2), steps: [.fillIn(count: 2)]))
+          look(.attention(unseen, message: words.invisibleMessage([1]), steps: [.show(page: 1)]))
+          look(.attention(also, message: left, steps: [.blackOut, .leaveOut(page: 2)]))
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)

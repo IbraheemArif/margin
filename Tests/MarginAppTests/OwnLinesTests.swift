@@ -79,7 +79,7 @@ extension WindowTests {
       let row = try #require(rows.first { $0.label == "Signed" })
       #expect(plain(row.value) == "Pages 2, 4 and 5, as Tenant" && !row.needsLook)
       #expect(plain(row.second) == "Not signed: Landlord, Witness")
-      #expect(rows.first { $0.label == "Blanks left" }?.value == "None")
+      #expect(!rows.contains { $0.label == "Blanks left" })
       model.leaveSheet()
 
       // One step back is all that one press did, and another one everything.

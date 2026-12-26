@@ -121,7 +121,7 @@ extension WindowTests {
       hand.settle(0.3)
       #expect(hand.press("Save…") && !model.asksForFolder && mac.panels.count == 2)
       mac.choose(desk.files.folder.appending(path: "Mine.pdf"))
-      #expect(hand.wait { model.message?.title == "Saved as “Mine”." })
+      #expect(hand.wait { model.message?.title.hasPrefix("Saved as “Mine” in “") == true })
       #expect(!FileManager.default.fileExists(atPath: mac.folder.path))
     }
   }
@@ -161,7 +161,7 @@ extension WindowTests {
       #expect(try FileManager.default.contentsOfDirectory(atPath: mac.documents.path) == ["A file"])
       #expect(try Data(contentsOf: file) == Data("mine".utf8))
       mac.choose(desk.files.folder.appending(path: "Mine.pdf"))
-      #expect(hand.wait { model.message?.title == "Saved as “Mine”." })
+      #expect(hand.wait { model.message?.title.hasPrefix("Saved as “Mine” in “") == true })
     }
   }
 
@@ -186,14 +186,14 @@ extension WindowTests {
       (choices.choice.password, choices.again) = ("seven quiet harbours", "seven quiet harbours")
       let place = desk.files.folder.appending(path: "Closed.pdf")
       mac.choose(place)
-      #expect(hand.wait(20) { model.message?.title == "Saved as “Closed”." })
+      #expect(hand.wait(20) { model.message?.title.hasPrefix("Saved as “Closed” in “") == true })
       #expect(PDFDocument(url: place)?.isLocked == true)
       #expect(try mac.names.count == 2 && Data(contentsOf: model.url) == original)
 
       // Whoever came to send one finds both ways too, and some of the pages have a name of their own.
       hand.command("s", .shift)
       #expect(hand.wait(20) { model.copyToSend != nil })
-      for name in ["Send", "Save in “margin”", "Save as…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
+      for name in ["Send…", "Save in “margin”", "Save as…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
       hand.press(.escape)
       model.send(aim: .save, only: [desk.pages[0].id])
       #expect(hand.wait(20) { model.copyToSend != nil } && hand.press("Save in “margin”"))
@@ -242,7 +242,7 @@ extension WindowTests {
       #expect(model.lookProblem?.title == title && model.message == nil)
       #expect(model.lookProblem?.detail?.hasSuffix("Choose where this copy goes.") == true)
       mac.choose(desk.files.folder.appending(path: "Elsewhere.pdf"))
-      #expect(hand.wait { model.message?.title == "Saved as “Elsewhere”." } && model.sheet == nil)
+      #expect(hand.wait { model.message?.title.hasPrefix("Saved as “Elsewhere” in “") == true } && model.sheet == nil)
       #expect(Settled.finished.folder?.name == "margin", "it may come back, and the settings can change it")
     }
   }

@@ -80,7 +80,7 @@ struct SheetPart: View {
         folder: Settled.finished.folder?.name, asksEachTime: Settled.finished.asksEachTime, onAskFolder: onAskFolder,
         onSend: onShare, onSave: onSave, onSaveInFolder: onSaveInFolder,
         onPrint: onPrint, onRetry: { model.send() },
-        onName: { model.nameCopy($0) }, onShow: { model.showProblem() }, onClose: { model.leaveSheet() }
+        onName: { model.nameCopy($0) }, onStep: { model.goOn(with: $0) }, onClose: { model.leaveSheet() }
       )
       .frame(height: place.frame.height)
       .offset(x: place.frame.minX, y: place.frame.minY)

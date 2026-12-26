@@ -694,7 +694,6 @@ public struct Words: Sendable {
     public var save: String
     public var send: String
     public var saved: @Sendable (_ name: String) -> String
-    public var sent: @Sendable (_ name: String) -> String
     /// Under a page that isn't in the copy otherwise.
     public var leftOut: @Sendable (_ number: Int) -> String
     /// Of a page, for VoiceOver.
@@ -806,8 +805,15 @@ public struct Words: Sendable {
     public var signedAs: @Sendable (_ pages: String, _ names: [String]) -> String
     /// Who still has to sign, and how many more lines are empty for a party that has signed or that nobody knows.
     public var notSigned: @Sendable (_ names: [String], _ more: [(party: String?, count: Int)]) -> String
-    /// What is left to fill in is no reason not to.
-    public var canStill: @Sendable (_ aim: LastLook.Aim, _ left: String) -> String
+    /// The one thing to look at, in a sentence: blanks that wait, questions without an answer, lines without a name, and
+    /// words that nobody sees.
+    public var blanksEmpty: @Sendable (_ count: Int) -> String
+    public var questionsOpen: @Sendable (_ count: Int) -> String
+    /// - Parameter isOwn: They are certainly lines of the person's own.
+    public var notSignedYet: @Sendable (_ pages: [Int], _ isOwn: Bool) -> String
+    public var invisibleMessage: @Sendable (_ pages: [Int]) -> String
+    /// What the button for the next step says.
+    public var step: @Sendable (_ step: LookStep) -> String
     /// The copy is there, and couldn't leave.
     public var notSaved: String
     /// The same once the slip is gone, and nobody knows any more which one is meant.
@@ -816,18 +822,42 @@ public struct Words: Sendable {
     /// The copy is being written into a file.
     public var savingTitle: String
     public var saving: String
-    public var saved: @Sendable (_ name: String) -> String
+    /// The file is where the person said.
+    public var saved: @Sendable (_ name: String, _ folder: String) -> String
+    /// A copy was given to Mail, Messages or whatever else was chosen. Nobody can know here that it was sent.
+    public var handedOver: @Sendable (_ service: String) -> String
+    public var staysHereAsItIs: String
     public var send: String
     public var sendAnyway: String
     public var save: String
+    public var saveAnyway: String
     public var print: String
     public var printAnyway: String
     public var tryAgain: String
     public var goBack: String
     public var needsLook: String
+    /// The rows about every copy, and about those that have something of the kind.
+    public var pages: String
+    /// `3`, or `2 of 3`.
+    public var pagesOf: @Sendable (_ count: Int, _ all: Int) -> String
+    public var signed: String
+    public var nobody: String
+    public var blanksLeft: String
+    public var leftEmpty: @Sendable (_ count: Int, _ isAll: Bool) -> String
+    public var noAnswer: String
+    public var questions: @Sendable (_ count: Int) -> String
+    public var invisible: String
+    public var size: String
+    public var bytes: @Sendable (_ bytes: Int, _ fitsInAnEmail: Bool) -> String
+    /// `Page 2`, `Pages 1 and 2` or `5 pages`.
+    public var pageNames: @Sendable (_ pages: [Int]) -> String
+    public var more: String
     /// The rows about what isn't in the copy.
     public var blackedOut: String
-    public var areas: @Sendable (_ count: Int) -> String
+    /// - Parameter isGone: All of it was looked for, and none of it can be read anywhere in the copy.
+    public var areas: @Sendable (_ count: Int, _ isGone: Bool) -> String
+    public var whitedOut: String
+    public var places: @Sendable (_ count: Int) -> String
     public var leftOut: String
     /// The name of the row for words that are blacked out in one place and stand in another.
     public var alsoWritten: String
@@ -840,6 +870,11 @@ public struct Words: Sendable {
     public var part: @Sendable (_ name: String, _ pages: [Int]) -> String
     /// What a copy is called whose document has a name that is blacked out in it, all of it.
     public var nameless: String
+    /// What follows the name of a copy that has something blacked out, so that nobody takes it for the one without.
+    public var nameOfBlackedOut: String
+    /// The name of the row with the name of the copy, and what a press on it does.
+    public var name: String
+    public var changeName: String
     /// The document is called something that is blacked out in it, and the copy isn't any more.
     public var nameSays: @Sendable (_ says: [String]) -> String
     /// Somebody has typed it again.
@@ -853,8 +888,6 @@ public struct Words: Sendable {
     public var staysHere: @Sendable (_ pages: [Int]) -> String
     /// Opens the last look because of that.
     public var lookAtIt: String
-    /// Goes to the page because of which there is no copy.
-    public var show: String
   }
 
   /// What a PDF has that a copy of it can't take along.

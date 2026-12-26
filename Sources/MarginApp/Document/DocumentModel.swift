@@ -143,18 +143,18 @@ public final class DocumentModel {
   public internal(set) var aim = LastLook.Aim.send
   /// How far it is, if it takes a while.
   public internal(set) var lookProgress: LookProgress?
-  /// How many rows the last look will have. It is worked out once, when the copy is begun.
-  public internal(set) var lookLines = 6
+  /// What the rows of the last look will be called. It is worked out once, when the copy is begun.
+  public internal(set) var lookLines: [String] = []
   /// Over the last look it is asked where finished PDFs go.
   var asksForFolder = false { didSet { if !asksForFolder { asksOnlyForFolder = false } } }
   /// It was asked from the quiet line under the buttons, and the answer doesn't save the copy.
   @ObservationIgnored var asksOnlyForFolder = false
   /// Why the copy in the last look couldn't leave.
   public internal(set) var lookProblem: Words.Saying?
-  /// The name of the copy in the last look, if it is one to think about.
+  /// The name of the copy in the last look, unless it only goes to the printer.
   var naming: NameInQuestion?
-  /// The page that a last look failed because of.
-  @ObservationIgnored var pageOfProblem: Page.ID?
+  /// What was handed over from this window, by its name, so that another version never goes out under the same one.
+  @ObservationIgnored var handedOver: [String: [Page]] = [:]
   /// Pages that were dragged out and weren't written, as the message says it.
   @ObservationIgnored var staying: [Page.ID] = []
   /// Pages that a file was made of, and that nobody could read.

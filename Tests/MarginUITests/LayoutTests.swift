@@ -54,7 +54,7 @@ struct LayoutTests {
     ])
   func pageNames(pages: [Int], name: String) {
     let words = Words.english.look
-    #expect(words.alsoWrittenMessage("X", pages).hasPrefix("“X” is blacked out, but \(name) still say"))
+    #expect(words.alsoWrittenMessage("X", pages) == "“X” is blacked out, but can still be read on \(name).")
   }
 
   @Test(

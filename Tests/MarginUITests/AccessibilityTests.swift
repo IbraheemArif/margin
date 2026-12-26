@@ -114,7 +114,7 @@ struct AccessibilityTests {
       let look = elements(
         of: LastLook(
           state: .ready([]), aim: aim, folder: "margin", onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {}))
-      for name in ["Save in “margin”", "Save as…", "Send"] { #expect(look.contains { $0.label == name }, "\(name)") }
+      for name in ["Save in “margin”", "Save as…", "Send…"] { #expect(look.contains { $0.label == name }, "\(name)") }
     }
     let print = elements(
       of: LastLook(
@@ -533,11 +533,12 @@ struct AccessibilityTests {
   func look() {
     let rows = [
       LookRow("Pages", "2 of 3"), LookRow("Signed", "Page 2, as Tenant", second: "Not signed: Landlord, Witness"),
-      LookRow("Blanks left", "2 on page 1", needsLook: true),
+      LookRow("Blanks left", "2 on page 1", needsLook: true, step: .fillIn(count: 2)),
     ]
     let found = elements(
       of: LastLook(
-        state: .attention(rows, message: "Two blanks are still empty.", canSend: true), onSend: { _ in }, onSave: {},
+        state: .attention(rows, message: "Two blanks are still empty.", steps: [.fillIn(count: 2)]), onSend: { _ in },
+        onSave: {},
         onRetry: {}, onClose: {}))
     expectNames(found, atLeast: 2)
     #expect(found.contains { $0.words == "Pages, 2 of 3" })

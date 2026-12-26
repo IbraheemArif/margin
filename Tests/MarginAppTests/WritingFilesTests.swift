@@ -58,16 +58,16 @@ extension WindowTests {
       disk.signal()
       #expect(hand.wait(20) { !model.isWriting })
       hand.settle(0.1)
-      #expect(model.sheet == .signature(nil) && model.message?.title != "Saved as “Closed”.")
+      #expect(model.sheet == .signature(nil) && model.message?.title.hasPrefix("Saved as “Closed”") != true)
       #expect(PDFDocument(url: place)?.unlock(withPassword: "seven quiet harbours") == true)
       model.closeSheet()
-      #expect(hand.wait { model.message?.title == "Saved as “Closed”." })
+      #expect(hand.wait { model.message?.title.hasPrefix("Saved as “Closed” in “") == true })
 
       // If the last look is still there, it goes.
       model.waitForDisk = {}
       self.lastLook(desk)
       model.save(to: desk.files.folder.appending(path: "Again.pdf"), as: SaveChoice(password: "x"))
-      #expect(hand.wait(20) { model.message?.title == "Saved as “Again”." } && model.sheet == nil)
+      #expect(hand.wait(20) { model.message?.title.hasPrefix("Saved as “Again” in “") == true } && model.sheet == nil)
     }
   }
 
@@ -236,7 +236,7 @@ extension WindowTests {
       let copy = try #require(desk.model.copyToSend)
       let place = desk.files.folder.appending(path: "Lease v1.2")
       desk.model.save(to: place, as: SaveChoice(format: .png))
-      #expect(desk.hand.wait(20) { desk.model.message?.title == "Saved as “Lease v1.2”." })
+      #expect(desk.hand.wait(20) { desk.model.message?.title.hasPrefix("Saved as “Lease v1.2” in “") == true })
       let files = try FileManager.default.contentsOfDirectory(atPath: place.path).sorted()
       #expect(files == (1...copy.pages.count).map { "Lease v1.2 \($0).png" })
     }

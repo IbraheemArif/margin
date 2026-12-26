@@ -161,7 +161,7 @@ final class CoverDesk {
     guard case .lastLook(let state) = model.sheet else { return nil }
     defer { model.leaveSheet() }
     switch state {
-    case .attention(_, let text, true): return text.contains("blacked out") ? text : nil
+    case .attention(_, let text, _): return text.contains("blacked out") ? text : nil
     case .ready: return nil
     default:
       Issue.record("\(state)")

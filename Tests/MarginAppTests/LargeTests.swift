@@ -322,7 +322,7 @@ extension WindowTests {
       #expect(
         desk.model.sheet
           == .lastLook(
-            .failed(message: Problem.tooManyPagesToBlackOut.localizedDescription, canRetry: false, hasPlace: false)))
+            .failed(message: Problem.tooManyPagesToBlackOut.localizedDescription, canRetry: false, step: nil)))
       desk.model.leaveSheet()
       // Some of them can go.
       desk.model.send(aim: .save, only: desk.pages.prefix(2).map(\.id))

@@ -6,7 +6,8 @@ package final class SharePicker: NSObject, @preconcurrency NSSharingServicePicke
   NSSharingServiceDelegate
 {
   enum Outcome {
-    case handedOver
+    /// To what was chosen, by its name.
+    case handedOver(to: String)
     case givenUp
     case failed(any Error)
   }
@@ -47,7 +48,7 @@ package final class SharePicker: NSObject, @preconcurrency NSSharingServicePicke
   ) -> (any NSSharingServiceDelegate)? { self }
 
   package func sharingService(_ service: NSSharingService, didShareItems items: [Any]) {
-    end(.handedOver)
+    end(.handedOver(to: service.title))
   }
 
   package func sharingService(

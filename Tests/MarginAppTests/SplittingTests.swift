@@ -156,10 +156,10 @@ extension WindowTests {
       model.messages.endShown(nil)
       model.send(aim: .save)
       #expect(hand.wait(60) { model.sheet != .lastLook(.working) })
-      guard case .lastLook(.attention(_, let message, true)) = model.sheet else {
+      guard case .lastLook(.attention(_, let message, _)) = model.sheet else {
         return #expect(Bool(false), "\(model.sheet as Any)")
       }
-      #expect(message.contains("is blacked out, but page 1 still says it"), "\(message)")
+      #expect(message.contains("is blacked out, but can still be read on page 1"), "\(message)")
       // Going back offers to black it out there.
       model.leaveSheet()
       #expect(model.message?.title == "“Nora Ellis” is on page 1 too.")

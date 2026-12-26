@@ -266,12 +266,13 @@ struct HiddenTests {
     try await desk.until("the last look") { model.copyToSend != nil }
     let copy = try #require(model.copyToSend)
     #expect(
-      model.naming.map(LookName.init) == LookName(says: ["Nora Ellis"], text: "Lease", proposed: "Lease", stillSays: [])
+      model.naming.map(LookName.init)
+        == LookName(says: ["Nora Ellis"], text: "Lease, blacked out", proposed: "Lease, blacked out", stillSays: [])
     )
     model.nameCopy("Ellis 2027")
     #expect(model.outgoingName(of: copy).text == "Ellis 2027" && model.naming?.now.says == ["Ellis"])
     model.nameCopy("   ")
-    #expect(model.outgoingName(of: copy).text == "Lease" && model.naming?.now.says == [])
+    #expect(model.outgoingName(of: copy).text == "Lease, blacked out" && model.naming?.now.says == [])
     model.nameCopy("Spring")
     #expect(model.outgoingName(of: copy).text == "Spring")
     model.leaveSheet()
@@ -344,7 +345,7 @@ struct HiddenTests {
     guard case .lastLook(.attention(_, let message, _)) = model.sheet else {
       return #expect(Bool(false), "\(String(describing: model.sheet))")
     }
-    #expect(message.contains("“\(covered)” is blacked out, but page 2 still says it."), "\(message)")
+    #expect(message.contains("“\(covered)” is blacked out, but can still be read on page 2."), "\(message)")
     // Covered there as well it is gone, and nobody asks again.
     model.leaveSheet()
     model.messages.endShown(.action)
@@ -468,10 +469,10 @@ extension HiddenDesk {
       guard case .lastLook(let state) = model.sheet else { return nil }
       let copy = try #require(model.copyToSend, "\(state)")
       outcome.names.append(model.outgoingName(of: copy).text)
-      outcome.saidName = model.naming != nil
+      outcome.saidName = model.naming?.says.isEmpty == false
       switch state {
-      case .attention(let rows, let message, true):
-        outcome.asked = message.contains("blacked out") && message.contains("still say")
+      case .attention(let rows, let message, _):
+        outcome.asked = message.contains("blacked out") && message.contains("can still be read")
         outcome.saidUnread = rows.contains { $0.label.contains("couldn’t be read") && $0.needsLook }
       case .ready(let rows):
         outcome.saidUnread = rows.contains { $0.label.contains("couldn’t be read") && $0.needsLook }

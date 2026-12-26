@@ -204,7 +204,7 @@ extension WindowTests {
       // But whoever goes back from the last look for it finds all of it.
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(40) { desk.model.copyToSend != nil })
-      #expect(desk.hand.press("Go back"))
+      #expect(desk.hand.press("Close"))
       #expect(desk.model.message?.title.hasSuffix(" in 7 more places.") == true)
       desk.hand.settle(0.4)
       #expect(desk.hand.press("Black out all"))

@@ -108,7 +108,8 @@ extension WindowTests {
           #expect(!show.intersects(part), "\(name)")
         }
       } else {
-        #expect(model.message == nil, "it is said once")
+        #expect(model.message?.title.hasPrefix("Saved as “Report, pages 1–3” in “") == true)
+        #expect(model.message?.action == Words.current.finished.show)
       }
       #expect(hand.controller.stage?.isInGrid == true)
       try pick([1, 3, 7, 8, 9])
@@ -322,12 +323,13 @@ extension WindowTests {
 
       // What was handed over is said where it began, and the document itself wasn't sent.
       #expect(hand.press("Send…") && hand.wait(20) { model.copyToSend != nil })
-      #expect(hand.press("Send"))
+      #expect(hand.press("Send…"))
       let picker = try #require(hand.shared.last?.picker)
       #expect(picker.file.lastPathComponent == "Report, pages 2, 4.pdf")
       picker.sharingService(
         NSSharingService(title: "Test", image: NSImage(), alternateImage: nil) {}, didShareItems: [])
-      #expect(model.picking == Picking(said: "Sent: “Report, pages 2, 4”") && model.sentAt == nil)
+      #expect(model.picking == Picking() && model.sentAt == nil)
+      #expect(model.message?.title.hasPrefix("Your copy was handed to ") == true)
     }
   }
 
@@ -434,10 +436,10 @@ extension WindowTests {
       hand.click(try self.page(2, desk))
       #expect(hand.press("Save as PDF…"))
       #expect(hand.wait(40) { model.sheet != .lastLook(.working) })
-      guard case .lastLook(.attention(let rows, let message, true)) = model.sheet else {
+      guard case .lastLook(.attention(let rows, let message, _)) = model.sheet else {
         return #expect(Bool(false), "\(model.sheet as Any)")
       }
-      #expect(message.contains("page 2 still says it") && rows.contains { $0.label == "Also written" })
+      #expect(message.contains("can still be read on page 2") && rows.contains { $0.label == "Also written" })
       #expect(rows.first == LookRow("Pages", "1 of 3") && !rows.contains { $0.label == "Left out" })
     }
   }
@@ -452,10 +454,10 @@ extension WindowTests {
         #expect(hand.wait(40) { model.sheet != .lastLook(.working) })
         defer { model.closeSheet() }
         guard case .lastLook(.ready(let rows)) = model.sheet else { return [] }
-        #expect(rows.count == lines, "nothing moves when they come")
+        #expect(rows.map(\.label) == lines, "nothing moves when they come")
         return rows
       }
-      #expect(rows().contains(LookRow("Blacked out", "Nothing")) && !rows().contains { $0.label == "Left out" })
+      #expect(!rows().contains { $0.label == "Blacked out" } && !rows().contains { $0.label == "Left out" })
       model.holdBack([desk.pages[3].id])
       #expect(rows().contains(LookRow("Left out", "Page 4")))
       model.holdBack([desk.pages[0].id])

@@ -127,8 +127,9 @@ struct Stage: View {
       let top = Measure.bar + toolbar.height + Measure.marginFoot
       let width = LastLook.width(besideMargin: Measure.margin(in: size))
       LastLook(
-        margin: Measure.margin(in: size), paperTop: paperTop + toolbar.height - top, state: look, onSend: { _ in },
-        onSave: {},
+        margin: Measure.margin(in: size), paperTop: paperTop + toolbar.height - top, state: look,
+        name: LookName(says: [], text: "Rental agreement", proposed: "Rental agreement", stillSays: []),
+        onSend: { _ in }, onSave: {},
         onRetry: {}, onClose: {}
       )
       .frame(height: size.height - top - Measure.marginFoot)

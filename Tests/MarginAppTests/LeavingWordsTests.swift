@@ -18,7 +18,7 @@ extension WindowTests {
     }
     switch state {
     case .ready(let rows): return (rows, "", true)
-    case .attention(let rows, let message, let canSend): return (rows, message, canSend)
+    case .attention(let rows, let message, _): return (rows, message, true)
     case .failed(let message, _, _): return ([], message, false)
     case .working: return ([], "", false)
     }
@@ -36,10 +36,8 @@ extension WindowTests {
       desk.hand.command("s", .shift)
       let look = try lastLook(desk)
       #expect(
-        look.canSend && look.rows.contains(LookRow("Also written", "Page 2", needsLook: true)))
-      #expect(
-        look.message == "“Nora Ellis” is blacked out, but page 2 still says it. "
-          + "Go back to black it out there too, or leave it.")
+        look.canSend && look.rows.contains(LookRow("Also written", "Page 2", needsLook: true, step: .show(page: 2))))
+      #expect(look.message == "“Nora Ellis” is blacked out, but can still be read on page 2.")
       let copy = try #require(desk.model.copyToSend)
       #expect(copy.report.alsoWritten.map(\.page) == [2])
       let pages = try #require(PDFDocument(data: copy.data))
@@ -73,8 +71,8 @@ extension WindowTests {
       desk.hand.command("s")
       let look = try lastLook(desk)
       #expect(
-        look.canSend && look.rows.contains(LookRow("Also written", "Page 1", needsLook: true)))
-      #expect(look.message.hasPrefix("“4471 0092 8835” is blacked out, but page 1 still says it."))
+        look.canSend && look.rows.contains(LookRow("Also written", "Page 1", needsLook: true, step: .show(page: 1))))
+      #expect(look.message.hasPrefix("“4471 0092 8835” is blacked out, but can still be read on page 1."))
     }
   }
 
@@ -87,7 +85,7 @@ extension WindowTests {
         desk.model.aim == .save && desk.model.usualName == "Rental agreement, pages 2–3")
       let look = try lastLook(desk)
       #expect(look.rows.first == LookRow("Pages", "2 of 3") && look.canSend)
-      #expect(look.message == "One thing left. You can still save it.")
+      #expect(look.message.hasPrefix("Your signature is missing on page"))
       let place = desk.files.folder.appending(path: "Part.pdf")
       desk.hand.save(to: place)
       let copy = try #require(PDFDocument(url: place))
@@ -120,7 +118,7 @@ extension WindowTests {
       hand.command("s", .shift)
       #expect(hand.wait(40) { model.copyToSend != nil })
       hand.settle(0.4)
-      #expect(model.naming?.says == ["Nora Ellis"] && model.naming?.typed == "Agreement")
+      #expect(model.naming?.says == ["Nora Ellis"] && model.naming?.typed == "Agreement, blacked out")
       // The keyboard is in the name, which is chosen whole.
       hand.type("For Ellis")
       #expect(model.naming?.typed == "For Ellis" && model.naming?.now.says == ["Ellis"])
@@ -146,7 +144,7 @@ extension WindowTests {
       hand.command("p")
       #expect(hand.wait(40) { !hand.printed.isEmpty || model.copyToSend != nil })
       if hand.printed.isEmpty { model.printAnyway() }
-      #expect(hand.printedNames == ["Agreement"])
+      #expect(hand.printedNames == ["Agreement, blacked out"])
     }
   }
 

@@ -24,17 +24,18 @@ extension WindowTests {
       desk.model.send()
       #expect(desk.model.sheet == .lastLook(.working) && desk.model.copyToSend == nil)
       #expect(desk.hand.wait(20) { desk.model.sheet != .lastLook(.working) })
-      guard case .lastLook(.attention(let rows, let message, let canSend)) = desk.model.sheet else {
+      guard case .lastLook(.attention(let rows, let message, let steps)) = desk.model.sheet else {
         return #expect(Bool(false), "it says nothing")
       }
-      #expect(message == "Eight left to fill. You can still send it." && canSend)
+      #expect(message == "Seven blanks are still empty." && steps == [.fillIn(count: 7)], "\(message)")
       #expect(rows.first { $0.label == "Blanks left" }?.needsLook == true)
       #expect(desk.model.copyToSend != nil)
+      #expect(desk.model.naming?.now.text == "New patient" && desk.hand.frame(of: "Fill them in") != nil)
       // Whoever wants a file after all can have it from here.
       var panels: [NSSavePanel] = []
       desk.hand.controller.onPanel = { panels.append($0) }
       Settled.finished.place = .eachTime
-      #expect(desk.hand.press("Save…") && panels.count == 1)
+      #expect(desk.hand.press("Save anyway…") && panels.count == 1)
       #expect(panels.first?.nameFieldStringValue == "New patient copy.pdf")
       desk.hand.press(.escape)
       #expect(desk.model.sheet == nil && desk.model.copyToSend == nil)
@@ -50,12 +51,11 @@ extension WindowTests {
       let rows = (1...9).map {
         LookRow("Row \($0)", $0 == 8 ? "Links, contents, comments, fields, attachments" : "Yes")
       }
-      let message =
-        "“Nora Ellis” is blacked out, but pages 1, 2, 3 and 4 still say it. Go back to black it out there too."
-      model.sheet = .lastLook(.attention(rows, message: message, canSend: true))
+      let message = "“Nora Ellis” is blacked out, but can still be read on pages 1, 2, 3 and 4."
+      model.sheet = .lastLook(.attention(rows, message: message, steps: [.blackOut, .leaveOut(page: 1)]))
       hand.settle(0.5)
       let window = CGRect(origin: .zero, size: hand.window.frame.size)
-      for name in ["Close", "Go back", "Send anyway", "Save…"] {
+      for name in ["Close", "Black out there too", "Leave page 1 out", "Send anyway…", "Save anyway…", "More below"] {
         let button = try #require(hand.frame(of: name), "\(name)")
         #expect(window.contains(button), "\(name) \(button)")
       }
@@ -90,12 +90,12 @@ extension WindowTests {
     try await Desk.work(.statement) { desk in
       #expect(desk.desk.margin.head.title == "One page")
       desk.hand.command("s", .shift)
-      #expect(desk.model.lookLines == 5)
+      #expect(desk.model.lookLines == ["Pages", "Size"])
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
       guard case .lastLook(.ready(let rows)) = desk.model.sheet else {
         return #expect(Bool(false), "it isn't ready")
       }
-      #expect(rows.count == 5 && !rows.contains { $0.label == "Blanks left" })
+      #expect(rows.map(\.label) == ["Pages", "Size"], "nothing is said about what isn’t there")
     }
   }
 
@@ -143,7 +143,7 @@ extension WindowTests {
         desk.hand.press(.escape)
         switch state {
         case .ready(let rows), .attention(let rows, _, _):
-          #expect(rows.count == lines)
+          #expect(rows.map(\.label) == lines)
           return rows.first { $0.label == "Stays behind" }?.value
         case .working, .failed: return nil
         }
@@ -180,8 +180,8 @@ extension WindowTests {
       guard case .lastLook(.attention(let rows, let message, _)) = desk.model.sheet else {
         return #expect(desk.model.sheet == nil, "it should have said something")
       }
-      #expect(rows.contains(LookRow("Also written", "Page 2", needsLook: true)))
-      #expect(message.contains("page 2 still says it"))
+      #expect(rows.contains(LookRow("Also written", "Page 2", needsLook: true, step: .show(page: 2))))
+      #expect(message.contains("can still be read on page 2"))
     }
   }
 
@@ -194,13 +194,13 @@ extension WindowTests {
         .blackout(CGRect(x: 60, y: 560, width: 80, height: 20), text: "5550104728"), to: page.id)
       desk.model.send()
       #expect(desk.hand.wait(30) { desk.model.sheet != .lastLook(.working) })
-      guard case .lastLook(.failed(let message, let canRetry, let hasPlace)) = desk.model.sheet else {
+      guard case .lastLook(.failed(let message, let canRetry, let step)) = desk.model.sheet else {
         return #expect(Bool(false), "it was let through")
       }
       // It says where, and not what: people send a picture of this to whoever may help.
       #expect(message.hasPrefix("A number you blacked out on page 1 can still be read on the same page."), "\(message)")
       #expect(!message.contains("5550104728") && message.contains("Black it out there too"))
-      #expect(hasPlace && desk.hand.frame(of: "Show") != nil)
+      #expect(step == .show(page: 1) && desk.hand.frame(of: "Show page 1") != nil)
       #expect(desk.model.copyToSend == nil)
       // The same pages would only be stopped again.
       desk.hand.settle(0.4)
@@ -231,7 +231,8 @@ extension WindowTests {
       desk.hand.save(to: place)
       #expect(FileManager.default.fileExists(atPath: place.path))
       #expect(desk.model.sheet == nil && desk.model.lookProblem == nil)
-      #expect(desk.model.message?.title == "Saved as “Another”.")
+      #expect(desk.model.message?.title.hasPrefix("Saved as “Another” in “") == true)
+      #expect(desk.model.message?.action == "Show in Finder")
       #expect(desk.model.sentAt == nil, "a file on this Mac wasn't sent to anyone")
     }
   }
@@ -328,23 +329,25 @@ extension WindowTests {
     try await Desk.work(.form) { desk in
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
-      #expect(desk.hand.press("Send anyway"))
+      #expect(desk.hand.press("Send anyway…"))
       let (picker, place) = try #require(desk.hand.shared.last)
-      let button = try #require(desk.hand.frame(of: "Send anyway"))
+      let button = try #require(desk.hand.frame(of: "Send anyway…"))
       #expect(place.isNear(button, within: 2))
       #expect(try Data(contentsOf: picker.file) == desk.model.copyToSend?.data)
       picker.sharingService(
         service, didFailToShareItems: [], error: CocoaError(.userCancelled))
       #expect(desk.model.lookProblem == nil, "that was the person")
 
-      desk.hand.press("Send anyway")
+      desk.hand.press("Send anyway…")
       let second = try #require(desk.hand.shared.last?.picker)
       second.sharingService(service, didFailToShareItems: [], error: CocoaError(.fileReadUnknown))
       #expect(desk.model.lookProblem?.title == "It wasn’t sent.")
       #expect(desk.model.copyToSend != nil && desk.model.sentAt == nil)
-      desk.hand.press("Send anyway")
+      desk.hand.press("Send anyway…")
       desk.hand.shared.last?.picker.sharingService(service, didShareItems: [])
       #expect(desk.model.sheet == nil && desk.model.sentAt != nil)
+      #expect(desk.model.message?.title == "Your copy was handed to Test.")
+      #expect(desk.model.message?.detail == "Your document stays here as it is.")
     }
   }
 
@@ -353,7 +356,7 @@ extension WindowTests {
     try await Desk.work(.statement) { desk in
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
-      #expect(desk.hand.press("Send"))
+      #expect(desk.hand.press("Send…"))
       let picker = try #require(desk.hand.shared.last?.picker)
       desk.hand.press(.escape)
       desk.model.choose(.sign)
@@ -368,7 +371,7 @@ extension WindowTests {
       desk.hand.settle(0.4)
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
-      #expect(desk.hand.press("Send"))
+      #expect(desk.hand.press("Send…"))
       let last = try #require(desk.hand.shared.last?.picker)
       desk.hand.close()
       desk.hand.settle(0.5)
@@ -383,10 +386,10 @@ extension WindowTests {
       let controller = desk.hand.controller
       desk.hand.command("s", .shift)
       #expect(desk.hand.wait(20) { desk.model.copyToSend != nil })
-      #expect(desk.hand.press("Send"))
+      #expect(desk.hand.press("Send…"))
       let first = try #require(desk.hand.shared.last?.picker)
       first.sharingServicePicker(NSSharingServicePicker(items: []), didChoose: service)
-      #expect(desk.hand.press("Send"))
+      #expect(desk.hand.press("Send…"))
       let second = try #require(desk.hand.shared.last?.picker)
       #expect(first !== second && controller.sharing.count == 2)
       second.sharingServicePicker(NSSharingServicePicker(items: []), didChoose: nil)
@@ -483,15 +486,15 @@ extension WindowTests {
 
   @Test("Sizes and pages, the way the last look says them")
   func lookWords() {
-    #expect(DocumentModel.size(246_900) == "247 KB, fits in an email")
-    #expect(DocumentModel.size(40) == "1 KB, fits in an email")
-    #expect(DocumentModel.size(1_240_000) == "1.2 MB, fits in an email")
-    #expect(DocumentModel.size(34_000_000) == "34 MB, large for an email")
-    #expect(DocumentModel.pages([]) == nil)
-    #expect(DocumentModel.pages([2]) == "Page 2")
-    #expect(DocumentModel.pages([1, 2, 5]) == "Pages 1, 2 and 5")
-    #expect(DocumentModel.pages([1, 2, 3, 4, 5]) == "5 pages")
-    #expect([0, 1, 2, 1_200].map(Words.english.look.areas) == ["Nothing", "1 area", "2 areas", "1,200 areas"])
+    let words = Words.english.look
+    #expect(words.bytes(246_900, true) == "247 KB, fits in an email")
+    #expect(words.bytes(40, true) == "1 KB, fits in an email")
+    #expect(words.bytes(1_240_000, true) == "1.2 MB, fits in an email")
+    #expect(words.bytes(34_000_000, false) == "34 MB, large for an email")
+    #expect(words.pageNames([2]) == "Page 2")
+    #expect(words.pageNames([1, 2, 5]) == "Pages 1, 2 and 5")
+    #expect(words.pageNames([1, 2, 3, 4, 5]) == "5 pages")
+    #expect(words.areas(1, true) == "1 area, gone and checked" && words.areas(1_200, false) == "1,200 areas")
   }
 
   @Test("The last look lies beside the first page, in the place of the margin, and a press on the paper leaves it")
@@ -505,6 +508,7 @@ extension WindowTests {
           #expect(hand.press("Send a copy"))
           #expect(hand.wait(20) { model.copyToSend != nil })
           hand.settle(0.5)
+          let hasBlanks = kind == .form
           let state = hand.controller.state
           let place = LookPlace(beside: desk.desk.place, under: state.deskTop, in: state.size)
           // The paper keeps its size and makes room. What is seen of it ends where the look begins.
@@ -522,7 +526,7 @@ extension WindowTests {
             #expect(abs(place.frame.minY - (size.height - corner.y)) < 1 && place.paperTop == 0)
             #expect(abs(place.frame.minX - corner.x) < 1)
           }
-          let save = try #require(hand.frame(of: "Save…"))
+          let save = try #require(hand.frame(of: hasBlanks ? "Save anyway…" : "Save…"))
           #expect(place.frame.insetBy(dx: 18, dy: 18).contains(save), "\(save) in \(place.frame)")
           let close = try #require(hand.frame(of: "Close"))
           #expect(abs(close.midX - (place.frame.maxX - 16)) < 1)

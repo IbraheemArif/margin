@@ -7,14 +7,14 @@ extension Words {
     attentionTitle: "Look at this first.",
     failedTitle: "No copy was made.",
     cannotBeMade: "No copy can be made like this.",
-    ready: "This is what is in the copy. Yours stays as it is.",
-    working: "Making the copy and reading it back.",
+    ready: "This is the copy. Your document stays as it is.",
+    working: "Making the copy.",
     progress: { progress in
       let page = "page \(progress.page) of \(progress.count)"
       return switch progress.step {
-      case .finding: "Checking \(page)."
+      case .finding: "Looking at \(page)."
       case .making: "Making \(page)."
-      case .reading: "Reading \(page) back."
+      case .reading: "Checking \(page)."
       }
     },
     signedAs: { pages, names in names.isEmpty ? pages : keepingLastTwo("\(pages), as \(all(names))") },
@@ -26,44 +26,85 @@ extension Words {
       let rest = max(names.count - 2, 0) + more.dropFirst(max(2 - names.count, 0)).reduce(0) { $0 + $1.count }
       return keepingLastTwo("Not signed: \(everything[0]), \(everything[1]), \(rest) more")
     },
-    canStill: { aim, left in
-      let can =
-        switch aim {
-        case .send: "send"
-        case .save: "save"
-        case .print: "print"
-        }
-      return "\(left). You can still \(can) it."
+    blanksEmpty: { "\(spelled($0, capital: true)) \($0 == 1 ? "blank is" : "blanks are") still empty." },
+    questionsOpen: { "\(spelled($0, capital: true)) \($0 == 1 ? "question has" : "questions have") no answer." },
+    notSignedYet: { pages, isOwn in
+      if isOwn { return keepingLastTwo("Your signature is missing on \(list(pages)).") }
+      let where_ = list(pages)
+      return
+        "\(where_.prefix(1).uppercased() + where_.dropFirst()) \(pages.count == 1 ? "isn’t" : "aren’t") signed yet."
+    },
+    invisibleMessage: { pages in
+      let where_ = list(pages)
+      return
+        "\(where_.prefix(1).uppercased() + where_.dropFirst()) \(pages.count == 1 ? "has" : "have") words that nobody "
+        + "can see. They were in the PDF when you opened it, and whoever gets the copy could find them."
+    },
+    step: { step in
+      switch step {
+      case .fillIn(let count): count == 1 ? "Go to it" : "Fill them in"
+      case .answer(let count): count == 1 ? "Go to it" : "Answer them"
+      case .sign, .lines: "Sign"
+      case .blackOut: "Black out there too"
+      case .leaveOut(let page): "Leave page \(page) out"
+      case .show(let page): "Show page \(page)"
+      }
     },
     notSaved: "It wasn’t saved.",
     nameNotSaved: { "“\($0)” wasn’t saved." },
     notSent: "It wasn’t sent.",
     savingTitle: "Saving the copy.",
-    saving: "This can take a moment. If you go back meanwhile, it goes on.",
-    saved: { "Saved as “\($0)”." },
-    send: "Send",
-    sendAnyway: "Send anyway",
+    saving: "You can go on working, it will still be saved.",
+    saved: { "Saved as “\($0)” in “\($1)”." },
+    handedOver: { $0.isEmpty ? "Your copy was handed over." : "Your copy was handed to \($0)." },
+    staysHereAsItIs: "Your document stays here as it is.",
+    send: "Send…",
+    sendAnyway: "Send anyway…",
     save: "Save…",
+    saveAnyway: "Save anyway…",
     print: "Print…",
-    printAnyway: "Print anyway",
+    printAnyway: "Print anyway…",
     tryAgain: "Try again",
     goBack: "Go back",
     needsLook: "needs a look",
+    pages: "Pages",
+    pagesOf: { $0 == $1 ? "\($1)" : "\($0) of \($1)" },
+    signed: "Signed",
+    nobody: "No",
+    blanksLeft: "Blanks left",
+    leftEmpty: { count, isAll in
+      isAll ? "You left \(count == 1 ? "it" : "them") empty" : "\(count) more that you left empty"
+    },
+    noAnswer: "No answer yet",
+    questions: { $0 == 1 ? "1 question" : "\($0) questions" },
+    invisible: "Invisible words",
+    size: "Size",
+    bytes: { bytes, fitsInAnEmail in
+      let text =
+        bytes < 999_500
+        ? "\(max((bytes + 500) / 1000, 1)) KB"
+        : (Double(bytes) / 1_000_000).formatted(
+          .number.precision(.fractionLength(bytes < 10_000_000 ? 1 : 0)).locale(Locale(identifier: "en_CA"))) + " MB"
+      return text + (fitsInAnEmail ? ", fits in an email" : ", large for an email")
+    },
+    pageNames: { pages in
+      guard let last = pages.last else { return "" }
+      guard pages.count > 1 else { return "Page \(last)" }
+      guard pages.count < 5 else { return "\(pages.count) pages" }
+      return "Pages " + pages.dropLast().map(String.init).joined(separator: ", ") + " and \(last)"
+    },
+    more: "More below",
     blackedOut: "Blacked out",
-    areas: { $0 == 0 ? "Nothing" : Hiding.areas($0) },
+    areas: { $1 ? "\(Hiding.areas($0)), gone and checked" : Hiding.areas($0) },
+    whitedOut: "Whited out",
+    places: { $0 == 1 ? "1 place" : "\($0) places" },
     leftOut: "Left out",
     alsoWritten: "Also written",
     alsoWrittenMessage: { text, pages in
       let what = text.map { "“\($0)” is blacked out" } ?? "Some things are blacked out"
-      let (says, it) = (pages.count == 1 ? "says" : "say", text == nil ? "them" : "it")
-      return "\(what), but \(list(pages)) still \(says) \(it). Go back to black \(it) out there too, or leave \(it)."
+      return "\(what), but can still be read on \(list(pages))."
     },
-    alsoWrittenPart: { part, pages in
-      let (where_, says) = (list(pages), pages.count == 1 ? "says" : "say")
-      return
-        "\(where_.prefix(1).uppercased() + where_.dropFirst()) still \(says) “\(part)”, a part of what you blacked out. "
-        + "Go back to black it out there too, or leave it."
-    },
+    alsoWrittenPart: { "“\($0)”, a part of what you blacked out, can still be read on \(list($1))." },
     behind: Behind(
       row: "Stays behind",
       links: "links",
@@ -80,7 +121,10 @@ extension Words {
       return "\(name), page\(pages.count == 1 ? "" : "s") \(PickedNumbers.text(of: pages, dash: "–"))"
     },
     nameless: "Document",
-    nameSays: { "The name of the file says \(names($0)). The copy goes out as:" },
+    nameOfBlackedOut: ", blacked out",
+    name: "Name",
+    changeName: "Change the name",
+    nameSays: { "The name of the file says \(names($0)). The copy is called something else." },
     nameStillSays: { "This name says \(names($0)), which is blacked out." },
     nameOfCopy: "Name of the copy",
     notRead: { pages, leftOut in
@@ -91,8 +135,7 @@ extension Words {
     staysHere: { pages in
       "Something you blacked out can still be read on \(list(pages)), so no \(pages.count == 1 ? "file was" : "files were") made."
     },
-    lookAtIt: "Look…",
-    show: "Show")
+    lookAtIt: "Look…")
 
   static let englishSaving = Saving(
     format: "Format:",
@@ -138,7 +181,7 @@ extension Words {
           ? "\(pages), which you left out" : "\(pages), with \(list(leftOut)) that you left out"
     },
     name: "Name of the new PDF", save: "Save as PDF…", send: "Send…", saved: { "Saved: “\($0)”" },
-    sent: { "Sent: “\($0)”" }, leftOut: { "\($0), left out" }, picked: "picked")
+    leftOut: { "\($0), left out" }, picked: "picked")
 
   static let englishSplitting = Splitting(
     split: "Split…", button: "Split", byChapter: { "By chapter (\($0) files)" },
@@ -158,12 +201,5 @@ extension Words {
   private static func keepingLastTwo(_ text: String) -> String {
     guard let gap = text.lastIndex(of: " ") else { return text }
     return text.replacingCharacters(in: gap...gap, with: "\u{a0}")
-  }
-}
-
-extension Words.Look {
-  /// Of several boxes one was to be ticked, and none is.
-  public var unanswered: @Sendable (_ count: Int) -> String {
-    { $0 == 1 ? "One question has no answer" : "\($0) questions have no answer" }
   }
 }
