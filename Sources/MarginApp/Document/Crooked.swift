@@ -137,7 +137,7 @@ extension DocumentModel {
       let isOnlyUnclear = failed.allSatisfy { $0.why as? NotStraightened == .noLines }
       if !numbers.isEmpty, !(isEveryPage && isOnlyUnclear) {
         // For several it is nearly always the same, and one is enough to know what to do.
-        sayNotStraightened(numbers, failed[0].why, beside: done)
+        await sayNotStraightened(numbers, failed, beside: done)
       } else if isEveryPage {
         sayAllStraightened(done, unclear: numbers, isOther: isOther || numbers.count < failed.count)
       } else if done.isEmpty {
@@ -254,13 +254,22 @@ extension DocumentModel {
     return try await engines.pages.hidden(in: packet, leaving: [], under: blind)
   }
 
-  /// Never that a page is straight when it only couldn't be done.
-  private func sayNotStraightened(_ numbers: [Int], _ why: any Error, beside done: [Page.ID]) {
+  /// Never that a page is straight when it only couldn't be done. The others that are crooked can be laid straight all the
+  /// same.
+  private func sayNotStraightened(
+    _ numbers: [Int], _ failed: [(page: Page.ID, why: any Error)], beside done: [Page.ID]
+  ) async {
     let words = Words.current.pages
-    let why = why.localizedDescription
+    let why = failed[0].why.localizedDescription
+    let detail = done.isEmpty ? why : why + " " + words.straightened(done.count)
+    let knowsAll = await knowsEveryLean()
+    guard !Task.isCancelled else { return }
+    let left = packet.pages.count { page in isCrooked(page) && !failed.contains { $0.page == page.id } }
+    guard left > 0 else { return say(words.notStraightened(numbers), detail, kind: .problem, id: Self.straightened) }
     say(
-      words.notStraightened(numbers), done.isEmpty ? why : why + " " + words.straightened(done.count), kind: .problem,
-      id: Self.straightened)
+      words.notStraightened(numbers), detail + " " + (knowsAll ? words.moreCrooked(left) : words.othersCrooked),
+      kind: .problem, id: Self.straightened, button: words.straightenThem
+    ) { [weak self] in self?.straightenAll() }
   }
 
   /// Nobody has seen most of these pages, so it is said how many were done. A cover or a photo has too few lines to tell how

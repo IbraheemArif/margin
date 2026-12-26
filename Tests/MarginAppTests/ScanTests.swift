@@ -300,9 +300,12 @@ extension WindowTests {
           hand.wait(30) { model.isSaid("straightened") && model.message?.title.hasPrefix("Straightening") == false })
         return model.message
       }
+      #expect(hand.wait(20) { model.crooked[pages[0]] != nil })
       let one = said([pages[2]])
-      #expect(one?.title == "Page 3 couldn’t be straightened." && one?.detail == "macOS couldn’t draw it.")
+      #expect(one?.title == "Page 3 couldn’t be straightened.")
+      #expect(one?.detail?.hasPrefix("macOS couldn’t draw it.") == true)
       #expect(one?.kind == .problem)
+      #expect(one?.action == "Straighten them", "the first page is crooked too, and can be laid straight all the same")
       let none = said([pages[1]])
       #expect(none?.title == "Page 2 couldn’t be straightened." && none?.detail?.contains("lines of text") == true)
       #expect(said([pages[3]])?.title == "This page is straight already.")
