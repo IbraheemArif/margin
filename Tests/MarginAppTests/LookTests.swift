@@ -268,6 +268,175 @@ extension WindowTests {
     #expect(text.contains("owner pays") && !text.contains("first day of month 2"), "\(text)")
   }
 
+  /// The ways in which somebody comes back to the words that were there.
+  @MainActor private static let waysBack: [(name: String, type: @MainActor (Hand, String) -> Void)] = [
+    ("nothing typed", { _, _ in }),
+    (
+      "all of it at once",
+      { hand, printed in
+        hand.command("a")
+        hand.type(printed)
+      }
+    ),
+    (
+      "all of it, letter by letter",
+      { hand, printed in
+        hand.command("a")
+        for letter in printed { hand.type(String(letter)) }
+      }
+    ),
+    (
+      "nothing left in between",
+      { hand, printed in
+        hand.command("a")
+        hand.press(.delete)
+        hand.type(printed)
+      }
+    ),
+    (
+      "the last letter",
+      { hand, printed in
+        hand.press(.right, flags: .command)
+        hand.press(.delete)
+        hand.type(String(printed.suffix(1)))
+      }
+    ),
+    (
+      "a letter more, and a pause",
+      { hand, _ in
+        hand.press(.right, flags: .command)
+        hand.type("5")
+        hand.settle(1.3)
+        hand.press(.delete)
+      }
+    ),
+    (
+      "a line break",
+      { hand, printed in
+        hand.press(.right, flags: .command)
+        hand.press(.enter)
+        #expect(hand.model.typedText == printed + "\n")
+        hand.press(.delete)
+      }
+    ),
+    (
+      "bold and not bold",
+      { hand, _ in
+        hand.command("b")
+        #expect(hand.model.typedNote?.look?.isBold == true)
+        hand.command("b")
+      }
+    ),
+  ]
+
+  @Test("Whoever types the printed words again as they were has done nothing, in whatever steps and however it ends")
+  func rewritingTheSame() async throws {
+    try await withPaper(Papers.agreement()) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      let words = model.texts.words(on: page)
+      let cell = try #require(words.first { $0.text == "Twelve" }).area
+      let next = try #require(words.first { $0.text == "Monday," }).area
+      let place = hand.onPage(0, cell.midX, 792 - cell.midY)
+      // Something that was done before, which is what Undo is about afterwards.
+      let box = Mark.box(CGRect(x: 40, y: 40, width: 60, height: 30))
+      model.add(box, to: page.id)
+      let steps = model.packet.stepCount
+      @MainActor func check(_ moment: Comment) {
+        #expect(model.packet.pages[0].marks == [box] && model.packet.stepCount == steps, moment)
+        #expect(!model.packet.canRedo, moment)
+      }
+      for way in Self.waysBack {
+        model.choose(.editText)
+        hand.click(place)
+        #expect(model.typedText == "Twelve months")
+        way.type(hand, "Twelve months")
+        #expect(model.typedText == "Twelve months", "\(way.name)")
+        hand.press(.escape)
+        #expect(model.typing == nil)
+        check("\(way.name)")
+      }
+      let ends: [(name: String, end: @MainActor () -> Void)] = [
+        ("the next cell", { hand.click(hand.onPage(0, next.midX, 792 - next.midY)) }),
+        ("another tool", { hand.model.press(.highlight) }),
+      ]
+      for end in ends {
+        model.choose(.editText)
+        hand.click(place)
+        hand.command("a")
+        for letter in "Twelve months" { hand.type(String(letter)) }
+        end.end()
+        #expect(model.packet.pages[0].marks.allSatisfy { $0.note?.text != "Twelve months" }, "\(end.name)")
+        if model.typing != nil {
+          #expect(model.typedText.hasPrefix("Monday,"))
+          hand.press(.escape)
+        }
+        check("\(end.name)")
+      }
+      hand.command("z")
+      #expect(model.packet.pages[0].marks.isEmpty, "one Undo takes back what was done before")
+      hand.command("z", .shift)
+      check("and Redo brings back that, and nothing of what was typed")
+    }
+  }
+
+  @Test("A copy that is made while the caret is in printed words that nobody has changed has the page as it was")
+  func sendingUnchangedPrint() async throws {
+    let paper = Papers.agreement()
+    let before = PDFDocument(data: paper)?.page(at: 0)?.string
+    try await withPaper(paper) { hand in
+      let model = hand.model
+      let cell = try #require(model.texts.words(on: model.packet.pages[0]).first { $0.text == "Twelve" }).area
+      let place = hand.onPage(0, cell.midX, 792 - cell.midY)
+      @MainActor func send() throws -> CheckedCopy {
+        hand.command("s", .shift)
+        #expect(hand.wait(40) { model.checked != nil })
+        defer {
+          model.leaveSheet()
+          hand.settle(0.6)
+        }
+        return try #require(model.checked)
+      }
+      model.choose(.editText)
+      hand.click(place)
+      hand.command("a")
+      for letter in "Twelve months" { hand.type(String(letter)) }
+      let copy = try send()
+      #expect(copy.pages[0].marks.isEmpty && PDFDocument(data: copy.data)?.page(at: 0)?.string == before)
+      #expect(model.typing == nil && model.tool == .editText && !model.packet.canUndo)
+      // A page that is dragged out goes in the same way.
+      hand.click(place)
+      #expect(model.typedText == "Twelve months")
+      #expect(model.pagesAsSeen([model.packet.pages[0].id]).first?.marks.isEmpty == true)
+      // What is different goes along, and typing goes on.
+      hand.click(place)
+      hand.command("a")
+      hand.type("Six months")
+      let other = try send()
+      #expect(PDFDocument(data: other.data)?.page(at: 0)?.string?.contains("Six months") == true)
+      #expect(model.typedText == "Six months")
+    }
+  }
+
+  @Test("Words of a scan that are typed again as they were are the picture again")
+  func rewritingTheSameOnAScan() async throws {
+    try await withPaper(Scans.file([["Account 4471 0093 2258", "Nora Ellis lives at 14 Alder Lane"]])) { hand in
+      let model = hand.model
+      let page = model.packet.pages[0]
+      model.texts.read(page)
+      #expect(hand.wait(20) { model.texts.isRead(page) && model.texts.text(on: page) != nil })
+      let word = try #require(model.texts.words(on: page).first { $0.text == "Alder" }).area
+      model.choose(.editText)
+      hand.click(hand.onPage(0, word.midX, page.size.height - word.midY))
+      let printed = model.typedText
+      #expect(printed.contains("Alder"))
+      hand.command("a")
+      for letter in printed { hand.type(String(letter)) }
+      hand.press(.escape)
+      #expect(model.packet.pages[0].marks.isEmpty && !model.packet.canUndo && !model.packet.canRedo)
+    }
+  }
+
   @Test("In a table Edit text takes the cell under the pointer, and the rest of its row stays as it was")
   func rewritingACell() async throws {
     var copy = Data()

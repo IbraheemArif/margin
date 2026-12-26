@@ -7,11 +7,14 @@ import MarginUI
 
 /// What was done to make printed words editable, to take it back if nobody changes them.
 struct Rewriting {
-  let text: Mark.ID
+  /// The words as they were printed, typed in their place.
+  let printed: Mark
   let cover: Mark.ID
-  let before: String
   /// What was in hand, to go on with it.
   let tool: HandTool?
+
+  /// Whether a text still says what was printed there.
+  func isAsPrinted(_ mark: Mark) -> Bool { mark.note?.text == printed.note?.text }
 }
 
 /// What a press with Edit text finds on a page.
@@ -163,15 +166,26 @@ extension DocumentModel {
     // Edit text stays in hand, for the next line.
     if tool != .editText { tool = .text }
     editText(mark.id)
-    rewriting = Rewriting(text: mark.id, cover: cover.id, before: words, tool: before)
+    rewriting = Rewriting(printed: mark, cover: cover.id, tool: before)
   }
 
-  /// Nobody changed anything, so the printed words are there again as if nothing had been done.
+  /// Whether the text says and looks what was printed there, however it came to that.
+  private func isAsPrinted(_ rewriting: Rewriting) -> Bool {
+    packet.page(with: rewriting.printed.id)?[rewriting.printed.id].map(rewriting.isAsPrinted) == true
+  }
+
+  /// If nobody changed anything, the printed words are there again as if nothing had been done. That goes for all steps in
+  /// which they were typed, because Undo would bring back a part of them otherwise.
   func endRewriting() {
     guard let rewriting else { return }
     self.rewriting = nil
     tool = rewriting.tool
-    let page = packet.page(with: rewriting.text)
-    if page?[rewriting.text]?.note?.text == rewriting.before { undo() }
+    if isAsPrinted(rewriting) { change { $0.forget(marks: [rewriting.cover, rewriting.printed.id]) } }
+  }
+
+  /// Pages are about to leave while somebody types. Print that nobody has changed goes as it is, and not covered and typed
+  /// anew.
+  func endUnchangedRewriting() {
+    if let rewriting, typing?.mark == rewriting.printed.id, isAsPrinted(rewriting) { endTyping() }
   }
 }

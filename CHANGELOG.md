@@ -34,6 +34,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - Page numbers begin with three pictures to choose from, and keep clear of what is printed there.
 - *Edit text* takes only what you click on: *Twelve months*, and not *For Twelve months*. In a table, on a form or on a bill each cell, label and price is a text of its own, and so is what stands before and after a row of dots. Before, it took the whole row and put it there anew without its gaps.
 - What you change with *Edit text* begins exactly where it was, also after the number of an item in a list. The rest of the row stays as it is, on the page, in the copy, and when you select or search.
+- If you type printed words again as they were, the page stays exactly as it was. Before, a part of what you had typed could be left in the place of the print.
 - With *Match the page* on, a text beside a row of large print is as large as that row. Before, it took such print for a title and wrote in the size of the small print. Beside a title that stands alone it still does.
 - When you select an area that you whited out, the row under the toolbar has only what works for it. The line widths and colours that did nothing are gone.
 - If you look at one page at a time, a note level with the top of a page is no longer hidden under the top of the margin. In the other views a press on *1 more above* brings it out.

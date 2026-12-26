@@ -47,6 +47,16 @@ struct History: Sendable {
     /// only the older one.
     fileprivate var isAboutAMark: Bool { if case .mark = self { true } else { false } }
 
+    /// The same without some marks, or nil if it was about one of them.
+    fileprivate func without(_ gone: Set<Mark.ID>) -> Edit? {
+      switch self {
+      case .mark(let id, _, _, _): gone.contains(id) ? nil : self
+      case .sheet(let id, let sheet, let original, let marks):
+        .sheet(id, sheet, original: original, marks: marks.filter { !gone.contains($0.id) })
+      default: self
+      }
+    }
+
     fileprivate var subject: Subject? {
       switch self {
       case .mark(let id, let page, _, _): .mark(id, on: page)
@@ -125,6 +135,15 @@ struct History: Sendable {
       }
     }
 
+    /// The same without what it did to some marks, or nil if nothing is left.
+    func without(_ gone: Set<Mark.ID>) -> Step? {
+      var step = self
+      step.newestLast = newestLast.compactMap { $0.without(gone) }
+      guard !step.newestLast.isEmpty else { return nil }
+      if step.count < count { step.subjects = Set(step.newestLast.compactMap(\.subject)) }
+      return step
+    }
+
     /// The change, with the place where its marks are once the edits are carried out.
     var place: Packet.Change {
       var found: (page: Page.ID, area: CGRect)?
@@ -194,6 +213,13 @@ struct History: Sendable {
       done.removeLast()
       undone = dropped
     }
+  }
+
+  /// Takes some marks out of every step, as if they had never been there.
+  mutating func forget(_ gone: Set<Mark.ID>) {
+    done = done.compactMap { $0.without(gone) }
+    undone = undone.compactMap { $0.without(gone) }
+    dropped = dropped.compactMap { $0.without(gone) }
   }
 
   /// Takes out the last step as if it had never begun.

@@ -267,6 +267,7 @@ extension DocumentModel {
   func pagesAsSeen(_ ids: [Page.ID]) -> [Page] {
     finishLargeStep()
     takeLabels(asSeen: true)
+    endUnchangedRewriting()
     return ids.compactMap { packet.page($0) }
   }
 

@@ -672,6 +672,13 @@ extension Packet {
       on: first.page, at: first.mark.frame, edits, during: gesture)
   }
 
+  /// Takes marks away that came to nothing, such as printed words that were typed again as they were. Every step about
+  /// them goes as well, so that neither undo nor redo brings a part of them back. What else was done meanwhile stays.
+  public mutating func forget(marks ids: [Mark.ID]) {
+    _ = apply(ids.compactMap { id in list.home(of: id).map { .mark(id, on: $0, nil, index: 0) } })
+    history.forget(Set(ids))
+  }
+
   /// Puts a second one beside each and returns their identities.
   @discardableResult
   public mutating func duplicate(marks ids: [Mark.ID], during gesture: Gesture) throws -> [Mark.ID] {

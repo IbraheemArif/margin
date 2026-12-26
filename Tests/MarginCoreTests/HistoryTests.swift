@@ -33,6 +33,34 @@ struct HistoryTests {
     #expect(packet.pages.allSatisfy(\.marks.isEmpty) && !packet.canUndo)
   }
 
+  /// Such as printed words that were typed again as they were, in several steps and with something else in between.
+  @Test mutating func marksThatCameToNothingAreInNoStepAnyMore() throws {
+    let (kept, cover) = (
+      Mark.box(CGRect(x: 1, y: 1, width: 50, height: 50)),
+      Mark.whiteOut(CGRect(x: 90, y: 90, width: 80, height: 20), paper: .white)
+    )
+    let text = Mark.text("Rent", at: CGPoint(x: 100, y: 100), on: packet.pages[0])
+    let circle = Mark.circle(CGRect(x: 200, y: 200, width: 50, height: 50))
+    try packet.add(kept, to: ids[0])
+    let gesture = Packet.Gesture()
+    try packet.add(cover, to: ids[0], during: gesture)
+    try packet.add(text, to: ids[0], during: gesture)
+    try packet.setText(of: text.id, to: "Ren")
+    packet.turn([ids[0]])
+    try packet.add(circle, to: ids[1])
+    try packet.setText(of: text.id, to: "Rent")
+    try packet.setText(of: text.id, to: "Rents")
+    packet.undo()
+    packet.forget(marks: [cover.id, text.id])
+    #expect(packet.pages[0].marks.map(\.id) == [kept.id] && !packet.canRedo)
+    #expect(packet.stepCount == 3, "the box, the turn and the circle")
+    #expect(packet.undo()?.name == "Draw Circle" && packet.pages[1].marks.isEmpty)
+    #expect(packet.undo()?.name == "Turn Page" && packet.pages[0].marks == [kept])
+    #expect(packet.undo()?.name == "Draw Box" && !packet.canUndo)
+    for _ in 0..<3 { packet.redo() }
+    #expect(packet.pages[0].marks.map(\.id) == [kept.id] && packet.pages[1].marks == [circle] && !packet.canRedo)
+  }
+
   @Test mutating func namesWhatItWouldTakeBackAndWhere() throws {
     let circle = Mark.circle(CGRect(x: 100, y: 100, width: 50, height: 50))
     try packet.add(circle, to: ids[2])

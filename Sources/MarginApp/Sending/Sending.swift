@@ -24,6 +24,7 @@ extension DocumentModel {
     if let aim { (self.aim, sendingOnly, naming) = (aim, chosen, nil) }
     // What the pages show is what goes out.
     takeLabels(asSeen: true)
+    endUnchangedRewriting()
     // What is being typed is on the page already, and goes on after the last look.
     typingPace.rest()
     sending?.cancel()
