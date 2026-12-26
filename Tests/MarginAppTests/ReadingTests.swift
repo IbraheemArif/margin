@@ -32,6 +32,9 @@ extension WindowTests {
     try await withPages(Array(repeating: Self.letter, count: 4)) { hand in
       let desk = hand.desk
       let pointer = CGPoint(x: 600, y: 420)
+      // Otherwise the magnifier would go to where the real pointer happens to lie.
+      let seen = hand.window.frame.intersection(NSScreen.main?.frame ?? .zero)
+      #expect(seen.width <= 1 && seen.height <= 1, "\(hand.window.frame) is out of sight")
       hand.choose("Magnifier")
       hand.mouse(.mouseMoved, pointer)
       let lens = try #require(desk.lens)
@@ -49,6 +52,16 @@ extension WindowTests {
       hand.choose("Zoom In")
       hand.settle(0.5)
       #expect(isUnderPointer())
+      // Two fingers lead the size there: the paper is only seen larger at first, and is laid out once they rest.
+      let zoom = desk.zoomNow
+      hand.magnify(.began, at: pointer)
+      for _ in 0..<4 {
+        hand.magnify(.changed, by: 0.05, at: pointer)
+        #expect(desk.lead != nil && isUnderPointer())
+      }
+      hand.magnify(.ended, at: pointer)
+      hand.settle(0.5)
+      #expect(desk.lead == nil && desk.zoomNow > zoom * 1.15 && isUnderPointer())
     }
   }
 
