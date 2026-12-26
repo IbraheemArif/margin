@@ -161,7 +161,7 @@ public final class DeskController: NSObject, DeskShowing {
 
   // MARK: Measures
 
-  var pixels: CGFloat { view.window?.backingScaleFactor ?? 2 }
+  var pixels: CGFloat { Self.saidPixels ?? view.window?.backingScaleFactor ?? 2 }
   var viewport: CGSize { scrollView.contentView.bounds.size }
   /// The same with the margin that stands beside it.
   var wholeRoom: CGSize { CGSize(width: viewport.width + scrollView.aside, height: viewport.height) }

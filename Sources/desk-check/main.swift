@@ -9,7 +9,7 @@ import MarginUI
 //     swift run -c release desk-check site <folder with the documents> <folder to write to> [names]
 //     swift run -c release desk-check walk <folder>
 //     swift run -c release desk-check jobs
-//     swift run -c release desk-check measure [marks | camera]
+//     swift run -c release desk-check measure [marks | camera | zoom]
 //     swift run -c release desk-check flight <folder> [a form of one's own]
 //
 // The tests run `keep` as a second process, and kill it while it works.
@@ -68,6 +68,13 @@ func run() throws {
     pictures.paper = arguments.dropFirst(2).first.map { URL(filePath: $0) }
     try pictures.draw()
   case "measure" where arguments.dropFirst().first == "camera": try CameraMeasures().run()
+  case "measure" where arguments.dropFirst().first == "zoom":
+    var zoom = ZoomMeasures()
+    let asked = arguments.dropFirst(2)
+    zoom.paper = asked.first { $0.hasSuffix(".pdf") }.map { URL(filePath: $0) }
+    zoom.isLong = asked.contains("long")
+    zoom.only = asked.filter { !$0.hasSuffix(".pdf") && $0 != "long" }
+    try zoom.run()
   case "measure": try Measures().run(arguments.dropFirst().first)
   case "keep":
     guard arguments.count == 4 else { exit(64) }
