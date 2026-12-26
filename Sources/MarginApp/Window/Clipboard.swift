@@ -46,11 +46,13 @@ extension DocumentWindowController {
       var tables: [String] = []
       // Also on pages between that nobody has looked at yet.
       for (page, letters) in parts {
-        let areas = await model.texts.text(of: page).areas(of: letters, except: page.blackAreas)
-        let words = model.texts.words(on: page).filter { word in
+        let text = await model.texts.text(of: page)
+        let black = page.blackAreas
+        let areas = text.areas(of: letters, except: black)
+        let words = text.visibleWords(except: black).filter { word in
           areas.contains { $0.insetBy(dx: -1, dy: -1).contains(CGPoint(x: word.area.midX, y: word.area.midY)) }
         }
-        tables.append(TableText.text(of: words))
+        tables.append(TableText.text(of: words.map { PageWord($0.text, in: $0.area, line: 0) }))
       }
       let table = tables.filter { !$0.isEmpty }.joined(separator: "\n")
       guard !table.isEmpty else { return }

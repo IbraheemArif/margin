@@ -140,4 +140,74 @@ extension WindowTests {
       #expect(text.contains("The home\tApartment 3, 14 Alder Lane"))
     }
   }
+
+  /// A label, the dots behind it and the number at their end are one word in many files.
+  @Test(
+    "What is covered is on no clipboard, in no voice and in nothing that other apps get, and its label stays",
+    arguments: ["black", "whited out", "changed"])
+  func coveredPartOfAWord(how: String) async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      let file = try CoverDesk.pdf([
+        [
+          ("Statement of March", 72, 740), ("Account number..............................44710938", 72, 700),
+          ("Phone..............................555-0104", 72, 680),
+        ]
+      ])
+      try #require(hand.open(desk.files.add(file, named: "Statement.pdf")))
+      let model = desk.model
+      #expect(hand.wait(20) { !hand.desk.wordsAreMissing })
+      let row = try #require(model.texts.words(on: desk.pages[0]).first { $0.text.hasSuffix("44710938") }).area
+      switch how {
+      case "changed":
+        model.choose(.editText)
+        hand.click(hand.onPage(0, row.maxX - 12, 792 - row.midY))
+        #expect(model.typedText == "44710938")
+        hand.command("a")
+        hand.type("none")
+        hand.press(.escape)
+      default:
+        model.pickUp(how == "black" ? .blackOut : .whiteOut)
+        model.inHand.blackOut = .area
+        // Close to the first digit, so that the last dot is still free.
+        hand.drag(
+          from: hand.onPage(0, row.maxX - 53.4, 792 - row.maxY - 1),
+          to: hand.onPage(0, row.maxX + 3, 792 - row.minY + 1))
+      }
+      model.choose(nil)
+      let page = desk.pages[0]
+      try #require(page.blackAreas.count == 1)
+      let count = try #require(model.texts.text(on: page)).count
+      let all = WordSelection(page: page.id, anchor: 0..<0, head: WordPlace(page: page.id, index: count))
+
+      var said: [String: String] = [:]
+      model.select(words: all)
+      hand.controller.copy(nil)
+      said["Copy"] = hand.clipboard.string(forType: .string)
+      hand.clipboard.clearContents()
+      hand.controller.copyAsTable(nil)
+      #expect(hand.wait { hand.clipboard.string(forType: .tabularText) != nil })
+      said["Copy as Table"] = hand.clipboard.string(forType: .tabularText)
+      #expect(hand.clipboard.string(forType: .string) == said["Copy as Table"])
+      let others = NSPasteboard.withUniqueName()
+      defer { others.releaseGlobally() }
+      #expect(hand.desk.view.writeSelection(to: others, types: [.string]))
+      said["Services"] = others.string(forType: .string)
+      hand.controller.startSpeaking(nil)
+      said["Start Speaking"] = hand.voice.text
+      hand.controller.stopSpeaking(nil)
+      said["VoiceOver"] = hand.desk.accessibility.elements[0].accessibilityValue() as? String
+      model.highlightSelectedWords()
+      hand.controller.copyAllMarks(nil)
+      said["Copy All Notes"] = hand.clipboard.string(forType: .string)
+      #expect(said.count == 6)
+      for (way, text) in said {
+        #expect(!text.contains("4471") && !text.contains("0938"), "\(way): \(text)")
+        #expect(text.contains("555-0104"), "\(way): \(text)")
+      }
+      let table = said["Copy as Table"] ?? ""
+      #expect(
+        table.contains("Account number......") && table.contains("Phone.............................."), "\(table)")
+    }
+  }
 }

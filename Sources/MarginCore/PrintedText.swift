@@ -396,6 +396,26 @@ public struct PrintedText: Sendable {
     return isLeft ? parts : []
   }
 
+  /// The words of which nothing is covered, as they are in the file. Of a word that stands for several texts, such as a
+  /// label, the dots behind it and a number, what is covered is left out and the rest stays.
+  public func visibleWords(except black: [CGRect]) -> [(text: String, area: CGRect)] {
+    let all = text as NSString
+    var found: [(text: String, area: CGRect)] = []
+    var isWhole = false
+    for word in words {
+      let goesOn = word.goesOn && isWhole
+      isWhole = !Self.isCovered(word.area, by: black)
+      guard isWhole else { continue }
+      let part = all.substring(with: NSRange(word.letters))
+      if goesOn, let last = found.last {
+        found[found.count - 1] = (last.text + part, last.area.union(word.area))
+      } else {
+        found.append((part, word.area))
+      }
+    }
+    return found
+  }
+
   /// A black area is drawn with a little room round its words, which doesn't cover the ones beside
   /// them.
   private static func isCovered(_ word: CGRect, by black: [CGRect]) -> Bool {
