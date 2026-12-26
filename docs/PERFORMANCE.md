@@ -83,6 +83,26 @@ MARGIN_STRESS=full MARGIN_STRESS_DIR=<folder> swift test --filter stress
 
 The cheap ones of what these tests found are guarded in the usual suite: `LargeTests.swift`, `PageListTests`, and the first test of `HistoryTests`.
 
+## Changing the size
+
+Until 0.9.4 every report of two fingers laid the desk out again, and with it the margin, which on a form took longer than a frame. Now a hand that leads the size only sets one transform on the layers of the desk, and the desk is laid out once when the hand rests. A step with an end, such as plus or a step of the wheel, lays the desk out once and the window server brings the paper there. Measured with `swift run -c release desk-check measure zoom large form scan photo` on a Mac mini with an M4 and macOS 26.6, in a window of 2560 by 1440 at two pixels a point, while other builds ran on it. The time is what the main thread needs for one report of the hand or one frame, in the middle and at 95%, and a frame is late when that is more than 16.7 ms.
+
+| What | 0.9.4 | Now |
+| --- | --- | --- |
+| Form with 300 blanks, a slow pinch | 15.9 to 18.3 ms, 20 to 38 ms; 22 and 33 of 62 late | 7.7 to 8.3 ms, 11.5 to 13.4 ms; 1 or 2 of 62 late |
+| The same, a quick pinch | 19 ms; 12 and 13 of 17 late | 7.5 to 10.8 ms; 1 or 2 of 17 late |
+| The same, fingers with Command | 15.5 ms; 19 of 70 late | 8.0 ms; 1 of 70 late |
+| The same, the number in the bar dragged | 15.4 ms; 22 of 61 late | 7.7 to 9.8 ms; 1 to 6 of 61 late |
+| The same, plus four times and minus four times | 12.0 ms, 32 ms; 18 of 80 late | 3.7 to 7.0 ms, 28 to 34 ms; 8 to 11 of 80 late |
+| The same, twelve steps of the wheel with Command | 10.4 ms, 17.5 ms; 4 of 72 late | 6.0 to 6.3 ms, 25 to 27 ms; 9 to 11 of 72 late |
+| Scan of 10 pages at 300 dpi, a slow pinch | 5.2 to 5.8 ms, 8 to 20 ms; 1 and 7 of 62 late | 3.1 to 5.2 ms, 5.0 to 5.8 ms; none late |
+| Photo of 12 megapixels, a slow pinch | 3.0 to 3.4 ms, 6 ms; none late | 4.5 to 5.4 ms, 5.0 to 6.1 ms; none late |
+| Sharp after the hand rests: form, scan, photo | at once, 24 to 53 ms, 137 to 168 ms | at once, 48 to 85 ms, 68 ms out and 200 to 248 ms in |
+
+The code just before this change measured like 0.9.4. The column *Now* is from two runs while the other builds left that Mac a load of about 16. In a third run, at a load of 61, the same pinch on the form took 13 to 16 ms and 8 to 13 of 62 frames were late, and the picture that the compositor draws for comparison took twice as long as well. So these numbers say how much less there is to do, and not yet how it is on a Mac that does nothing else.
+
+What is left on a form is the margin. SwiftUI places its notes again whenever the paper beside them moves: in a sample of the pinch, six tenths of the main thread's time were inside that update, and less than a twentieth in the desk's own code. A step with an end still lays the desk out once, 25 to 39 ms on the form, so the frame in which a key is pressed is late, and the movement after it isn't. With a blank in hand on a form of 300 blanks a report of the hand still takes about 15 ms for the same reason. A plan of 100,000 lines is sharp only 0.4 to 0.7 s after the hand rests, because that is how long its lines take to draw, and a photo of 12 megapixels 0.2 s after a pinch in. The compositor was measured inside the app, not in the window server: a picture of the whole window took it 2.5 to 2.8 ms, with or without the shadows of the pages.
+
 ## How they were measured
 
 On a MacBook Pro with an M3 Pro and 18 GB, with macOS 26.4.1, on 20 December 2026, **in a debug build**, while three other builds and their tests ran on the same Mac and its owner worked on it. A debug build draws, reads and compares several times slower than the app, so the times are for comparing with each other and with the row before a fix, not with the tables above. Copies and *Find private* were measured again in a release build, below, and are much quicker since. The work of the main thread that is measured for a frame is the same as in `desk-check measure`. *Held* is the longest that the main thread didn't answer while something was done, seen from another thread that asks it every few milliseconds: a click would have waited that long. Memory is the footprint that Activity Monitor shows, after free memory was given back.
