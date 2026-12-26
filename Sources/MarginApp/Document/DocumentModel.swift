@@ -318,6 +318,9 @@ public final class DocumentModel {
   @ObservationIgnored var dragged: SavedThing.ID?
   /// Pages that are so clearly forms that nobody has to ask first.
   @ObservationIgnored var clearForms: Set<Page.ID> = [] { didSet { followShowing() } }
+  /// Tab was pressed before any blank was known. See `waitForBlank()`.
+  @ObservationIgnored var early: EarlyTyping?
+  @ObservationIgnored var typedEarly = Date.distantPast
   /// Whether the blanks that were found were shown, the last time that was looked at.
   @ObservationIgnored var showedBlanks = false
   /// Pages whose blanks nobody looked for yet, because that takes a moment.

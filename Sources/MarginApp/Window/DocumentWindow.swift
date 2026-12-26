@@ -77,6 +77,7 @@ public final class DocumentWindow: NSWindow {
     defer { if [.keyDown, .leftMouseDown, .leftMouseUp].contains(event.type) { controller?.showSteps() } }
     follow(event)
     if onlyHurries(event) || isLeftOver(event) || isForCard(event) { return }
+    if controller?.desk?.keepsForLater(event) == true { return }
     if let model = controller?.model, model.isWalking {
       switch event.type {
       case .keyDown:
@@ -141,6 +142,7 @@ public final class DocumentWindow: NSWindow {
   /// with Command. The menus would take them for pages.
   public override func performKeyEquivalent(with event: NSEvent) -> Bool {
     finishWhatWasAsked()
+    if event.type == .keyDown, event.modifierFlags.contains(.command) { controller?.model?.forgetEarly() }
     if event.type == .keyDown, event.modifierFlags.contains(.command), let state = controller?.state, state.card != nil
     {
       // The menus have the same keys as the card, and they are meant as they stand there.

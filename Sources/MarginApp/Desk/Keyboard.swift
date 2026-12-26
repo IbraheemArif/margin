@@ -29,6 +29,8 @@ extension DeskController {
     // While going through it leaves the blank as it is, and goes on to the next that waits.
     if !backwards, model.goingThrough != nil, model.activeBlank != nil { return model.goOnThrough(using: false) }
     if backwards ? model.goBack() : model.goToNextWaiting() { return }
+    // On a scan the blanks may not be found yet.
+    if !backwards, model.waitForBlank() { return }
     model.endTyping()
     onLeave(backwards)
   }
@@ -47,5 +49,44 @@ extension DeskController {
     guard model.goingThrough != nil, model.typing != nil, let point = point(event) else { return false }
     if case .tick = press(at: point, clicks: event.clickCount).click { return true }
     return false
+  }
+
+  /// Tab was pressed before any blank was known, and this is typed for the first one. Any other key and every press mean
+  /// something else, and then nothing of it is written. Returns true if nobody else shall see the event.
+  func keepsForLater(_ event: NSEvent) -> Bool {
+    switch event.type {
+    case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+      model.forgetEarly()
+      return false
+    case .keyDown: break
+    default: return false
+    }
+    let flags = event.modifierFlags.intersection([.command, .control])
+    let isLetter =
+      flags.isEmpty && event.specialKey == nil && event.keyCode != 53
+      && event.characters?.contains { $0.isNewline || $0 == "\t" } != true
+    guard model.early != nil else {
+      // Whoever goes on typing after that was over has no use for the tools.
+      guard model.isStillTypingEarly, isLetter else {
+        model.typedEarly = .distantPast
+        return false
+      }
+      model.typedEarly = .now
+      return true
+    }
+    if isLetter {
+      model.typeEarly(event.characters ?? "")
+      return true
+    }
+    switch event.specialKey {
+    case .delete, .backspace: if model.deleteEarly() { return true }
+    case .tab, .carriageReturn, .enter, .newline:
+      // The first Tab can be still down.
+      if !event.isARepeat { model.early?.isLost = true }
+      return true
+    default: break
+    }
+    model.forgetEarly()
+    return event.keyCode == 53
   }
 }

@@ -87,7 +87,10 @@ extension DocumentModel {
     blanks[page] = self.page(page).map { read.blanks.named(asOn: $0, blankChanges) } ?? read.blanks
     stopsMayBeOther()
     // Most pages have none, and saying so for each of five hundred would take a while.
-    if known.blanksChange != before { desk?.handChanged() }
+    if known.blanksChange != before {
+      desk?.handChanged()
+      useEarly()
+    }
   }
 
   /// Blanks that were found are shown from now on, or aren't any more. That is about every page that has some.
@@ -106,6 +109,7 @@ extension DocumentModel {
     readWhatWasLeftOut()
     // Whose line is whose is certain only now.
     stopsMayBeOther()
+    useEarly()
     guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
       // A question to tick is no reason to take the tool that writes.
       firstBlank(where: { $0.kind != .signature && $0.kind != .tick && !$0.isOptional }) != nil
