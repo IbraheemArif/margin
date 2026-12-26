@@ -319,9 +319,10 @@ extension WindowTests {
       #expect(self.value("No", hand) == "✓")
       hand.model.undo()
       hand.press(.enter)
-      hand.press(.tab, flags: .shift)
+      hand.press(.backTab)
+      let here = try #require(self.inHand(hand))
       hand.key(" ", code: 49)
-      #expect(self.value("Yes", hand) == "✓", "right after somebody has come there")
+      #expect(self.value(here, hand) == "✓", "right after somebody has come there")
     }
   }
 
