@@ -305,6 +305,7 @@ extension DocumentModel {
   func followChosen(from before: Set<Mark.ID>) {
     let now = chosenThatStand
     guard now != before else { return }
+    let inUse = person.signatures.first?.id
     // The last one first, so that the oldest of several has the last word.
     if let gone = chosenSignatures.first(where: { before.contains($0.mark) && !now.contains($0.mark) }),
       let last = chosenSignatures.last(where: { before.contains($0.mark) && !now.contains($0.mark) }),
@@ -317,6 +318,8 @@ extension DocumentModel {
     {
       person.prefer(back.after)
     }
+    // Whose line is whose follows from it, and the desk has drawn its margin already.
+    if person.signatures.first?.id != inUse { desk?.handChanged() }
   }
 }
 

@@ -194,7 +194,10 @@ extension WindowTests {
       desk.model.go(to: .blank(BlankPlace(page: desk.pages[1].id, blank: "tenant")))
       desk.hand.wait { !desk.desk.isMoving }
       desk.hand.click(desk.hand.onPage(1, 430, 620))
-      #expect(desk.marks(1).first?.isSignature == true && desk.model.typing == nil)
+      #expect(
+        desk.marks(1).first?.isSignature == true && desk.model.typing == nil,
+        "\(desk.marks(1).count) marks, \(String(describing: desk.model.sheet)), \(desk.model.signers.waiting), read \(desk.model.blanks[desk.pages[1].id]?.count ?? -1), in hand \(String(describing: desk.model.activeBlank))"
+      )
     }
   }
 

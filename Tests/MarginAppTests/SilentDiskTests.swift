@@ -86,8 +86,17 @@ final class SilentPlace: @unchecked Sendable {
 }
 
 /// If everything stood still no task could say so any more, and the tests would only end when somebody ends them.
+/// Before that, it writes down how busy the Mac is and what each thread is doing.
 func ending(after limit: Duration, saying words: String) -> DispatchWorkItem {
-  let patience = DispatchWorkItem { fatalError(words) }
+  let patience = DispatchWorkItem {
+    var load = [0.0]
+    getloadavg(&load, 1)
+    let sample = Process()
+    sample.executableURL = URL(filePath: "/usr/bin/sample")
+    sample.arguments = ["\(ProcessInfo.processInfo.processIdentifier)", "1"]
+    if (try? sample.run()) != nil { sample.waitUntilExit() }
+    fatalError("\(words) \(Int(load[0])) wanted to work on \(ProcessInfo.processInfo.activeProcessorCount) cores.")
+  }
   let seconds = Int(Pace.limit(limit).components.seconds)
   // A queue in a row has a thread of its own. Those that run side by side have none left once all of them wait.
   DispatchQueue(label: "Patience").asyncAfter(deadline: .now() + .seconds(seconds), execute: patience)

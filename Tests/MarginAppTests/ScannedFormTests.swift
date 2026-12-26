@@ -151,7 +151,11 @@ extension WindowTests {
       }
       @MainActor func isRead() -> Bool { model.lookedThrough.isEmpty && !model.allBlanks.isEmpty }
       model.choose(.fill)
-      try #require(hand.wait(40) { isRead() })
+      let start = ContinuousClock.now
+      try #require(
+        hand.wait(40) { isRead() },
+        "\(ContinuousClock.now - start), left \(model.lookedThrough.count), \(model.allBlanks.count) blanks, \(String(describing: model.unreadForms))"
+      )
       for (name, value) in [("Your name", "Nora Ellis"), ("City", "Port Ellery")] {
         let place = try #require(model.allBlanks.first { $0.blank.name == name }?.place)
         #expect(model.write(value, in: place))
