@@ -274,6 +274,9 @@ public final class DocumentModel {
       showLabels()
     }
   }
+  /// What the panel knows about the pages, and where somebody was before it opened.
+  var labelFacts = LabelFacts()
+  @ObservationIgnored var labelsBegan: LabelsBegan?
   /// Something was chosen or typed in the panel, and it wasn't only opened.
   @ObservationIgnored private(set) var labelsAreChosen = false
   /// Set while they only take on the font of the pages.

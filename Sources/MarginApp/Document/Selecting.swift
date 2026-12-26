@@ -215,6 +215,7 @@ extension DocumentModel {
     let learned = learnWhatIsCovered()
     if !learned.isEmpty { showChange(learned, moves: false) }
     noteLean(of: id)
+    labelsWereRead()
     // What its notes and its blanks are called may have waited for that.
     let (blanks, notes) = (known.blanksChange, known.notesChange)
     know([id])

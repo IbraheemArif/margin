@@ -347,6 +347,89 @@ extension WindowTests {
     }
   }
 
+  @Test("New numbers make room for what is printed there, unless somebody says how far from the edge")
+  func numbersNeverLieOnPrint() async throws {
+    // The name of the firm stands where a number usually goes, and its own numbers at the right.
+    let file = try CoverDesk.pdf((1...3).map { [("Foundry Lane Clinic", 252, 38), ("\($0)", 540, 38)] })
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      try #require(hand.open(try desk.files.add(file, named: "Foot.pdf")))
+      let model = desk.model
+      @MainActor func isClear() -> Bool {
+        desk.pages.allSatisfy { page in
+          guard let frame = page.number?.frame else { return false }
+          return !model.texts.words(on: page).contains { $0.area.intersects(frame) }
+        }
+      }
+      model.beginLabels(.numbers)
+      #expect(hand.wait { desk.pages.allSatisfy { model.texts.isRead($0) } && model.labelFacts.hasNumbers })
+      #expect(hand.wait { isClear() } && model.labels?.distance != 36)
+      model.labels?.side = .left
+      #expect(model.labels?.distance == 36 && isClear(), "there is room where it was wished for")
+      model.labels?.side = .centre
+      #expect(isClear())
+      model.putLabels()
+      #expect(isClear() && Settled.labels(.numbers)?.distance == 36, "the next document has another foot")
+      model.beginLabels(.numbers)
+      model.labels?.distance = 36
+      #expect(model.labels?.distance == 36, "somebody has decided")
+    }
+  }
+
+  @Test("The paper goes to the number when the panel opens, and Cancel goes back to where somebody was")
+  func numberIsSeen() async throws {
+    try await Desk.work(.agreement, size: CGSize(width: 1100, height: 640)) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      hand.scroll(60, at: CGPoint(x: 500, y: 400))
+      hand.settle(0.5)
+      let before = desk.desk.origin
+      @MainActor func isSeen(_ page: Int) -> Bool {
+        guard let frame = desk.pages[page].number?.frame, let sheet = desk.desk.sheet(of: desk.pages[page].id) else {
+          return false
+        }
+        return desk.desk.free.contains(sheet.onDesk(frame))
+      }
+      #expect(hand.press("Numbers"))
+      #expect(hand.wait { isSeen(0) } && desk.desk.origin.y > before.y + 50)
+      hand.settle(0.6)
+      model.labels?.edge = .top
+      #expect(hand.wait { isSeen(0) })
+      hand.settle(0.6)
+      #expect(hand.press("Cancel"))
+      #expect(hand.wait { abs(desk.desk.origin.y - before.y) < 2 })
+      // Whoever goes on with another tool stays.
+      #expect(hand.press("Numbers"))
+      #expect(hand.wait { isSeen(0) })
+      hand.settle(0.6)
+      let there = desk.desk.origin
+      model.press(.text)
+      hand.settle(0.6)
+      #expect(abs(desk.desk.origin.y - there.y) < 2)
+    }
+  }
+
+  @Test("In one's own words the numbers are pills, and nobody sees or has to know what stands in the file")
+  func pillsInOwnWords() async throws {
+    try await Desk.onRunLoop {
+      let view = PillTextView()
+      view.show("Lease, page {n} of {total}")
+      #expect(view.written == "Lease, page {n} of {total}" && !view.string.contains("{"))
+      #expect(view.accessibilityValue() == "Lease, page number of last number")
+      view.setSelectedRange(NSRange(location: 0, length: view.string.utf16.count))
+      view.insertText("No. ", replacementRange: view.selectedRange())
+      view.insertText(view.pill(.number), replacementRange: view.selectedRange())
+      view.insertText(" a", replacementRange: view.selectedRange())
+      #expect(view.written == "No. {n} a")
+      view.setSelectedRange(NSRange(location: 4, length: 1))
+      let board = NSPasteboard(name: NSPasteboard.Name("margin-test-\(UUID().uuidString)"))
+      defer { board.releaseGlobally() }
+      board.declareTypes([.string], owner: nil)
+      #expect(view.writeSelection(to: board, type: .string) && board.string(forType: .string) == "{n}")
+      view.setSelectedRange(NSRange(location: view.string.utf16.count, length: 0))
+      #expect(view.readSelection(from: board, type: .string) && view.written == "No. {n} a{n}")
+    }
+  }
+
   @Test("Every option of the panel is kept as it was chosen")
   func everyOptionIsKept() {
     var choices = LabelChoices(.numbers)

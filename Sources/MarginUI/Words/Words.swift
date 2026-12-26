@@ -718,12 +718,22 @@ public struct Words: Sendable {
     public var format: String
     /// Each ready-made way, as it begins on a document of so many pages.
     public var formats: @Sendable (LabelChoices.Format, _ count: Int) -> String
+    /// The same on its first page, for a picture of it.
+    public var example: @Sendable (LabelChoices.Format, _ count: Int) -> String
     /// The words of each, with `{n}` for the number and `{total}` for the last one.
     public var pattern: @Sendable (LabelChoices.Format) -> String
     /// When the words are one's own.
     public var own: String
     public var wordsName: String
-    public var wordsHint: String
+    /// What stands in one's own words for the number of the page, and for the last one.
+    public var number: String
+    public var lastNumber: String
+    /// Under the title, if a number is printed on the pages already.
+    public var hasNumbers: String
+    /// Opens the choices that few people need. How it stands is for VoiceOver.
+    public var more: String
+    public var isOpen: String
+    public var isClosed: String
     public var angle: String
     public var across: String
     public var straight: String
@@ -734,6 +744,9 @@ public struct Words: Sendable {
     public var edges: @Sendable (LabelChoices.Edge) -> String
     public var sides: @Sendable (LabelChoices.Side) -> String
     public var distance: String
+    /// The two small steps beside it.
+    public var nearer: String
+    public var further: String
     public var millimetres: String
     public var inches: String
     public var pages: String
@@ -743,11 +756,7 @@ public struct Words: Sendable {
     public var to: String
     /// The same for VoiceOver.
     public var toName: String
-    /// Stands in the field for the last page until a number is typed.
-    public var end: String
     public var start: String
-    /// Stands in the field for the first number until one is typed.
-    public var automatic: String
     public var countLeftOut: String
     public var font: String
     public var matchPage: String

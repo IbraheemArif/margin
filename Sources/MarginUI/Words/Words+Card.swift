@@ -48,6 +48,13 @@ extension Words {
       case .letters: "a, b, c"
       }
     },
+    example: { format, count in
+      switch format {
+      case .page: "Page 1"
+      case .pageOfAll: "Page 1 of \(count)"
+      default: "1"
+      }
+    },
     pattern: { format in
       switch format {
       case .plain, .romanLower, .romanUpper, .letters: "{n}"
@@ -58,13 +65,15 @@ extension Words {
       case .dashes: "– {n} –"
       }
     }, own: "Your own words", wordsName: "Words",
-    wordsHint: "{n} is the number of the page, {total} the last one.", angle: "Angle", across: "Across",
-    straight: "Straight", strength: "Strength",
+    number: "number", lastNumber: "last number",
+    hasNumbers: "These pages already have numbers printed on them.", more: "More choices", isOpen: "Open",
+    isClosed: "Closed", angle: "Angle",
+    across: "Slanted", straight: "Level", strength: "Strength",
     strengths: {
       switch $0 {
       case .faint: "Faint"
       case .pale: "Pale"
-      case .strong: "Clear"
+      case .strong: "Strong"
       }
     }, place: "Where", side: "Side",
     edges: {
@@ -82,16 +91,17 @@ extension Words {
       case .outside: "Outside"
       case .inside: "Inside"
       }
-    }, distance: "From edge", millimetres: "mm", inches: "in", pages: "Pages",
+    }, distance: "From edge", nearer: "Nearer to the edge", further: "Further from the edge",
+    millimetres: "mm", inches: "in", pages: "Pages",
     pageKinds: {
       switch $0 {
       case .all: "All"
       case .allButFirst: "All but the first"
-      case .range: "From … to …"
+      case .range: "Some pages"
       case .odd: "Odd pages"
       case .even: "Even pages"
       }
-    }, from: "From page", to: "to", toName: "To page", end: "End", start: "Start at", automatic: "Auto",
+    }, from: "From", to: "to", toName: "To", start: "First number",
     countLeftOut: "Count pages that are left out", font: "Font", matchPage: "Match the page", macFont: "System",
     size: "Size", points: { "\(Double($0).formatted(.number.precision(.fractionLength(0...1)))) pt" },
     fits: "As large as fits", colour: "Colour", bold: "Bold", ground: "White behind it, for scans",

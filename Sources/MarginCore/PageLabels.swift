@@ -211,6 +211,12 @@ public struct PageNumbers: Codable, Equatable, Sendable {
     self.look = look
   }
 
+  /// Where the words would stand on a page of this size that is `position` of `count`, without a number of its own.
+  public func frame(on page: CGSize, at position: Int, of count: Int) -> CGRect? {
+    let key = PageLabels.Made.Key(size: page, position: position, number: position, total: count)
+    return PageLabels.mark(self, key, on: Page.ID())?.frame
+  }
+
   /// The words with the numbers in them.
   public func text(_ number: Int, of total: Int) -> String {
     words.replacingOccurrences(of: Self.total, with: numerals.write(total))
@@ -320,7 +326,7 @@ extension PageLabels {
     var watermark: (key: Key, watermark: Watermark, mark: Mark?)?
   }
 
-  private static func mark(_ numbers: PageNumbers, _ key: Made.Key, on page: Page.ID) -> Mark? {
+  fileprivate static func mark(_ numbers: PageNumbers, _ key: Made.Key, on page: Page.ID) -> Mark? {
     let text = numbers.text(key.number, of: key.total)
     let size = numbers.look.size ?? 10
     guard Limits.textSize.contains(size), !text.isEmpty else { return nil }

@@ -143,7 +143,11 @@ struct MarginPart: View {
       } set: {
         model.typeLabels($0)
       }, count: model.labelledPages, hasLeftOut: !model.heldPages.isEmpty, isChange: model.labelsAreThere,
-      onAdd: { model.putLabels() }, onRemove: { model.removeLabels() }, onCancel: { model.cancelLabels() }
+      about: LabelsAbout(
+        firstNumber: model.firstNumber, pages: model.packet.pages.count, hasNumbers: model.labelFacts.hasNumbers,
+        hasScan: model.labelFacts.hasScan, showsMore: Settled.showsMoreLabels),
+      onMore: { Settled.showsMoreLabels = $0 }, onAdd: { model.putLabels() }, onRemove: { model.removeLabels() },
+      onCancel: { model.cancelLabels() }
     )
     .id(model.labels?.kind)
   }
