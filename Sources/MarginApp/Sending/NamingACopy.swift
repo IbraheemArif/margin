@@ -91,11 +91,10 @@ extension DocumentModel {
   /// what it says.
   func nameCopy(_ text: String) {
     guard let checked, let naming, naming.typed != text else { return }
-    let isEmpty = !text.contains { !$0.isWhitespace }
+    let name = LookName.withoutEnding(text)
     self.naming?.typed = text
-    self.naming?.isTyped = !isEmpty
-    self.naming?.now =
-      isEmpty ? proposedName(of: checked) : checked.hidden.name(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    self.naming?.isTyped = !name.isEmpty
+    self.naming?.now = name.isEmpty ? proposedName(of: checked) : checked.hidden.name(name)
   }
 
   /// What a copy may be called, for whoever can't wait until pages were read: a page that is being dragged out, or the

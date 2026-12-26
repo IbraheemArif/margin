@@ -71,6 +71,15 @@ public struct LookName: Equatable, Sendable {
     self.proposed = proposed
     self.stillSays = stillSays
   }
+
+  /// A name as somebody typed it, without the ending of the file. It gets that anyway, and many type it out of habit.
+  public static func withoutEnding(_ typed: String) -> String {
+    var name = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    while name.lowercased().hasSuffix(NameLine.ending) {
+      name = name.dropLast(NameLine.ending.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    return name
+  }
 }
 
 /// How the copy stands.

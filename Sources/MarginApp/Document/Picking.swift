@@ -143,7 +143,7 @@ extension DocumentModel {
   }
 
   var nameOfPicked: String {
-    let given = picking?.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let given = LookName.withoutEnding(picking?.name ?? "")
     return given.isEmpty ? usualNameOfPicked : given
   }
 

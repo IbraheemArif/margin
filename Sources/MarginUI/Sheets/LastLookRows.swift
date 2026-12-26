@@ -16,7 +16,7 @@ struct NameLine: View {
   @State private var isHovered = false
   @FocusState private var isFocused: Bool
 
-  private static let ending = ".pdf"
+  nonisolated static let ending = ".pdf"
   private static let fieldHeight: CGFloat = 28
 
   var body: some View {
@@ -50,7 +50,12 @@ struct NameLine: View {
     .animation(theme.animation(.hover), value: isClean)
     .accessibilityElement(children: .contain)
     .onChange(of: isFocused) { _, isFocused in
-      if !isFocused { isChanging = false }
+      if !isFocused {
+        isChanging = false
+        // It stands there once, and not a second time beside the one that every name gets.
+        let name = LookName.withoutEnding(self.name.text)
+        if name != self.name.text { onName(name) }
+      }
       onKeyboard(isFocused)
     }
     .onDisappear { onKeyboard(false) }

@@ -247,6 +247,28 @@ extension WindowTests {
 
   private func files(in folder: URL) -> [String]? { try? FileManager.default.contentsOfDirectory(atPath: folder.path) }
 
+  @Test("Whoever types the ending of the file gets it once", arguments: ["January.pdf", " January.PDF ", "January"])
+  func typedEnding(_ typed: String) async throws {
+    try await Desk.work(.statement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let folder = desk.files.folder.appending(path: "Finished")
+      try Settled.finished.useNow(folder)
+      hand.command("s")
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      hand.settle(0.4)
+      #expect(hand.press("Name of the copy"))
+      hand.settle(0.3)
+      hand.type(typed)
+      #expect(model.naming?.typed == typed, "nothing changes under the hand")
+      hand.press(.enter)
+      hand.settle(0.3)
+      #expect(model.naming?.typed.trimmingCharacters(in: .whitespaces) == "January")
+      #expect(hand.press("Save in “Finished”"))
+      #expect(hand.wait { model.sheet == nil && model.message != nil })
+      #expect(files(in: folder) == ["January.pdf"])
+    }
+  }
+
   @Test("A name that was typed is still there after the large button has led to what was missing")
   func nameStaysWhileSigning() async throws {
     try await Desk.work(.agreement, hasSignature: true) { desk in
