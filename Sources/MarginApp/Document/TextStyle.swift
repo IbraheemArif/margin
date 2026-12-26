@@ -22,6 +22,19 @@ extension TextOptions {
     return choices
   }
 
+  /// The same with some of what was chosen in another one.
+  func taking(_ choices: Set<TextChoice>, from new: TextOptions) -> TextOptions {
+    var taken = self
+    if choices.contains(.size) { taken.size = new.size }
+    if choices.contains(.colour) { taken.colour = new.colour }
+    if choices.contains(.font) { taken.font = new.font }
+    if choices.contains(.bold) { taken.isBold = new.isBold }
+    if choices.contains(.italic) { taken.isItalic = new.isItalic }
+    if choices.contains(.alignment) { taken.alignment = new.alignment }
+    if choices.contains(.ground) { taken.ground = new.ground }
+    return taken
+  }
+
   @MainActor fileprivate var fontName: String? {
     font.flatMap { NSFontManager.shared.font(withFamily: $0, traits: [], weight: 5, size: 12)?.fontName }
   }
@@ -71,6 +84,24 @@ extension TextOptions.Ground {
 }
 
 extension DocumentModel {
+  /// How the next text will look: in what somebody chose as they chose it, and otherwise like most words of the page in
+  /// view. The ink of the page is none of the colours to choose from.
+  var textToWrite: TextOptions {
+    var shown = inHand.text
+    guard shown.matches, let page = currentPage.flatMap({ page($0) }), let usual = texts.words(on: page).usualStyle
+    else {
+      return shown
+    }
+    if !textIsOwn.contains(.size) { shown.size = Int(Self.size(like: usual).rounded()) }
+    if !textIsOwn.contains(.font) {
+      shown.font = CTFontCopyFamilyName(CTFontCreateWithName(usual.regular as CFString, 12, nil)) as String
+    }
+    if !textIsOwn.contains(.colour) { shown.colour = nil }
+    shown.isBold = shown.isBold && textIsOwn.contains(.bold)
+    shown.isItalic = shown.isItalic && textIsOwn.contains(.italic)
+    return shown
+  }
+
   /// A text whose first line is level with a point. It looks like the print beside it, unless someone chose how.
   func textMark(_ text: String, beside point: CGPoint, on page: Page) -> Mark {
     let chosen = inHand.text
@@ -89,10 +120,9 @@ extension DocumentModel {
     let white = page.marks.last { $0.cover?.paper != nil && $0.frame.insetBy(dx: -3, dy: -3).contains(point) }
     if let style = white.flatMap({ words.style(in: $0.frame) }) { return (style, style.look) }
     guard var style = words.style(near: point) else { return nil }
-    let look = style.regularLook
-    // Beside a title nobody means to write another one.
-    if let usual = words.usualStyle, style.size > usual.size * 1.3 { style.size = usual.size }
-    return (style, look)
+    // Beside a title nobody means to write another one, neither as large nor in its font and colour.
+    if let usual = words.usualStyle, style.size > usual.size * 1.3 { style = usual }
+    return (style, style.regularLook)
   }
 
   /// Whether a text has the font of the print beside it.

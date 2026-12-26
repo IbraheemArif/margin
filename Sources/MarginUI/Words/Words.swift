@@ -349,10 +349,14 @@ public struct Words: Sendable {
     public var tools: String
     /// Opens the list of those that there is no room for.
     public var further: String
+    /// The same under its sign.
+    public var more: String
     /// Under their signs, so they are short.
     public var names: @Sendable (_ tool: ToolbarTool) -> String
     /// What to do with the one in hand.
     public var hints: @Sendable (_ tool: ToolbarTool) -> String
+    /// What can be done with what is there now, which goes before the tool.
+    public var moments: @Sendable (_ moment: ToolMoment) -> String
     /// The same for Sign where several people sign, and nobody knows yet which of them this is.
     public var whoseLine: String
     public var pen: String
@@ -378,6 +382,8 @@ public struct Words: Sendable {
     public var rust: String
     public var blue: String
     public var black: String
+    /// What answers are written with.
+    public var darkBlue: String
     public var yellow: String
     public var size: String
     public var smaller: String

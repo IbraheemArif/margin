@@ -61,6 +61,14 @@ public enum ToolbarTool: String, CaseIterable, Identifiable, Sendable {
   }
 }
 
+/// What is going on, when that says more about what to do next than the tool in hand.
+public enum ToolMoment: Sendable {
+  /// Select is in hand, and there is nothing yet that could be moved.
+  case nothingAdded
+  case selected, severalSelected, highlight, words
+  case typing, magnifier, cropping
+}
+
 /// Every button of the toolbar. Some of them are no tools: one opens and closes the column of saved things, and those at
 /// the end are about the pages as a whole.
 public enum ToolbarPlace: Hashable, Sendable {

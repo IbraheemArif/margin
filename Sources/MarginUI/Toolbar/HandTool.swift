@@ -94,7 +94,7 @@ public struct Swatch: Identifiable, Hashable, Sendable {
   public static let blue = Swatch(id: "blue", name: Words.current.tools.blue, tint: Palette.swatchBlue)
   public static let black = Swatch(id: "black", name: Words.current.tools.black, tint: Palette.swatchBlack)
   /// What answers are written in if nobody chose anything else and the form doesn't say.
-  public static let pen = Swatch(id: "pen", name: Words.current.tools.pen, tint: Palette.pen)
+  public static let pen = Swatch(id: "pen", name: Words.current.tools.darkBlue, tint: Palette.pen)
   /// For the highlighter only. A dark colour would hide the words it is drawn over.
   public static let yellow = Swatch(id: "yellow", name: Words.current.tools.yellow, tint: Tint(0xFFCC00))
   public static let standard = [rust, blue, black]

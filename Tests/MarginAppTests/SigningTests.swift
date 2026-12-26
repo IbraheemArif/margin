@@ -125,7 +125,7 @@ extension WindowTests {
     try await Desk.work(.agreement, hasSignature: true) { desk in
       desk.take("s")
       desk.hand.settle(0.4)
-      #expect(desk.hand.press("Another…"))
+      #expect(desk.hand.press("Another signature…"))
       #expect(desk.model.sheet == .signature(nil))
       desk.hand.settle(0.4)
       // A short name, unlike the first.
@@ -194,7 +194,7 @@ extension WindowTests {
     try await Desk.work(.agreement, hasSignature: true) { desk in
       desk.take("s")
       desk.hand.settle(0.4)
-      #expect(desk.hand.press("Another…"))
+      #expect(desk.hand.press("Another signature…"))
       desk.hand.settle(0.5)
       #expect(desk.hand.perform("Delete", on: "Signature 1"))
       desk.hand.settle(0.4)

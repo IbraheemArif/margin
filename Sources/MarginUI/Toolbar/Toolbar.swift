@@ -67,7 +67,8 @@ public struct Toolbar<Options: View>: View {
     .accessibilityElement(children: .contain)
   }
 
-  /// The options, with the hint at the end if it fits, or as much of it as its first sentence.
+  /// The options, with the hint right after them if it fits, or as much of it as its first sentence. If not even that
+  /// fits, it goes.
   private var told: some View {
     ViewThatFits(in: .horizontal) {
       told(hint)
@@ -83,14 +84,14 @@ public struct Toolbar<Options: View>: View {
     HStack(spacing: 0) {
       if hasOptions {
         optionsAtTheirSize
-        if hint != nil { Spacer(minLength: 20) }
+        if hint != nil { OptionDivider() }
       }
       words(hint)
-      if !hasOptions || hint == nil { Spacer(minLength: 0) }
+      Spacer(minLength: 0)
     }
   }
 
-  private static func firstSentence(of hint: String) -> String {
+  static func firstSentence(of hint: String) -> String {
     hint.range(of: ". ").map { String(hint[..<$0.lowerBound]) + "." } ?? hint
   }
 
@@ -108,7 +109,7 @@ public struct Toolbar<Options: View>: View {
         .foregroundStyle(theme.soft.color)
         .lineLimit(1)
         .fixedSize()
-        .padding(.horizontal, measure.hasOwnRow ? 8 : 0)
+        .padding(.leading, measure.hasOwnRow && !hasOptions ? 8 : 0)
     }
   }
 
@@ -154,7 +155,7 @@ private struct ToolRow: View {
         HStack(spacing: 1) {
           ForEach(group, id: \.self) { place in
             ToolButton(
-              place: place, measure: measure, isOn: isOn(place),
+              place: place, name: name(of: place), measure: measure, isOn: isOn(place),
               hasKeys: self.place == place && (hasKeys || pose.contains(.focused))
             ) { press(place) }
             .background { if place == .further { MenuAnchorView(anchor: list) } }
@@ -185,6 +186,12 @@ private struct ToolRow: View {
     }
   }
 
+  /// The sign at the end has the name of what is in use from its list, which can't be seen otherwise.
+  private func name(of place: ToolbarPlace) -> String {
+    guard place == .further else { return place.name }
+    return measure.further.contains(lit) ? lit.name : Words.current.tools.more
+  }
+
   private func press(_ place: ToolbarPlace) {
     guard place == .further else { return onChoose(place) }
     list.show(measure.further.map { place in .choice(place.menuName, isOn: place == lit) { onChoose(place) } })
@@ -206,20 +213,23 @@ private struct ToolRow: View {
 
 private struct ToolButton: View {
   let place: ToolbarPlace
+  /// What is written under its sign.
+  let name: String
   let measure: ToolbarMeasure
   let isOn: Bool
   let hasKeys: Bool
   let action: () -> Void
 
   var body: some View {
-    let button = Button(action: action) { Text(place.name) }
-      .buttonStyle(ToolButtonStyle(place: place, measure: measure, isOn: isOn, hasKeys: hasKeys))
+    let button = Button(action: action) { Text(name) }
+      .buttonStyle(ToolButtonStyle(place: place, name: name, measure: measure, isOn: isOn, hasKeys: hasKeys))
       .focusable(false)
       .help(place.help)
-      // The sign that opens the list has no words on it.
+      // The one that opens the list is called by what it does.
       .accessibilityLabel(place.name)
     switch place {
-    case .tool, .pickPages, .numbers, .watermark, .further: button.accessibilityAddTraits(isOn ? .isSelected : [])
+    case .tool, .pickPages, .numbers, .watermark: button.accessibilityAddTraits(isOn ? .isSelected : [])
+    case .further: button.accessibilityAddTraits(isOn ? .isSelected : []).accessibilityValue(isOn ? name : "")
     case .yours:
       // It isn't one of those of which one is chosen.
       button.accessibilityAddTraits(.isToggle)
@@ -230,13 +240,14 @@ private struct ToolButton: View {
 
 private struct ToolButtonStyle: ButtonStyle {
   let place: ToolbarPlace
+  let name: String
   let measure: ToolbarMeasure
   let isOn: Bool
   let hasKeys: Bool
 
   func makeBody(configuration: Configuration) -> some View {
     ToolFace(
-      label: configuration.label, place: place, measure: measure, isOn: isOn, hasKeys: hasKeys,
+      label: configuration.label, place: place, name: name, measure: measure, isOn: isOn, hasKeys: hasKeys,
       isPressed: configuration.isPressed)
   }
 }
@@ -244,6 +255,7 @@ private struct ToolButtonStyle: ButtonStyle {
 private struct ToolFace<Label: View>: View {
   let label: Label
   let place: ToolbarPlace
+  let name: String
   let measure: ToolbarMeasure
   let isOn: Bool
   let hasKeys: Bool
@@ -258,24 +270,21 @@ private struct ToolFace<Label: View>: View {
     let pressed = isPressed || pose.contains(.pressed)
     let hovered = isHovered || pose.contains(.hovered)
     VStack(spacing: measure.icon > 22 ? 6 : 5) {
-      Icon(place.icon, size: place == .further ? measure.icon - 3 : measure.icon)
-      // Everybody knows that sign from the toolbars of the Mac.
-      if place != .further {
-        ZStack {
-          // The room for the bolder letters is there before it is chosen.
-          Text(place.name).font(SystemFont.font(size: measure.fontSize, weight: 600)).hidden().accessibilityHidden(true)
-          label.font(SystemFont.font(size: measure.fontSize, weight: isOn ? 600 : 520))
-        }
-        .lineLimit(1)
-        .fixedSize()
+      Icon(place.icon, size: place == .further ? measure.icon - 3 : measure.icon).frame(height: measure.icon)
+      ZStack {
+        // The room for the bolder letters is there before it is chosen.
+        Text(name).font(SystemFont.font(size: measure.fontSize, weight: 600)).hidden().accessibilityHidden(true)
+        label.font(SystemFont.font(size: measure.fontSize, weight: isOn ? 600 : 520))
       }
+      .lineLimit(1)
+      .fixedSize()
     }
     .foregroundStyle((isOn ? Tint.white : hovered ? theme.text : theme.toolText).color)
-    .padding(.horizontal, place == .further ? 0 : measure.padding)
-    .frame(minWidth: place == .further ? ToolbarMeasure.further : measure.leastTile)
+    .padding(.horizontal, measure.padding)
+    .frame(minWidth: place == .further ? measure.furtherTile : measure.leastTile)
     .frame(height: measure.tileHeight)
     .background {
-      if isOn { if place == .yours { open(shape) } else { chosen(shape) } }
+      if isOn { if place == .yours { open(shape) } else { ChosenPlate(corner: Corner.tool) } }
       // Only this fades, and only under the pointer.
       shape.fill(theme.wash(Palette.line, isChosen ? 0.07 : 0.09, on: isChosen ? Palette.plate : Palette.bar))
         .opacity(hovered && !pressed ? 1 : 0)
@@ -294,16 +303,5 @@ private struct ToolFace<Label: View>: View {
   private func open(_ shape: RoundedRectangle) -> some View {
     shape.fill(Palette.line.opacity(0.1).color)
       .overlay { shape.strokeBorder(Palette.line.opacity(theme.increasesContrast ? 0.6 : 0.2).color, lineWidth: 1) }
-  }
-
-  private func chosen(_ shape: RoundedRectangle) -> some View {
-    shape.fill(
-      LinearGradient(colors: [Palette.plate.color, Palette.plateFoot.color], startPoint: .top, endPoint: .bottom)
-    )
-    .overlay { TopLight(corner: Corner.tool).fill(Tint.white.opacity(0.16).color) }
-    .overlay {
-      if theme.increasesContrast { shape.strokeBorder(Palette.line.opacity(0.6).color, lineWidth: 1) }
-    }
-    .casting([CastShadow(y: 1, blur: 4, strength: 0.5)], from: shape)
   }
 }

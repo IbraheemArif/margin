@@ -31,6 +31,7 @@ extension Words {
   static let englishTools = Tools(
     tools: "Tools",
     further: "More tools",
+    more: "More",
     names: {
       switch $0 {
       case .select: "Select"
@@ -67,6 +68,19 @@ extension Words {
       case .findPrivate: "Click a marked place to leave it as it is."
       }
     },
+    moments: {
+      switch $0 {
+      case .nothingAdded: "Drag over words to select them."
+      case .selected: "Drag it to move it. Pull a dot to change its size."
+      case .severalSelected: "Drag one, and all of them move."
+      case .highlight: "Pull a dot to mark more or fewer words."
+      case .words: "Pick Highlight, Note or Black out for these words."
+      case .typing: "Press Escape when you’re done."
+      case .magnifier: "Point at small print to read it larger. Press Escape to put the glass away."
+      case .cropping:
+        "Pull the frame round what should stay. The rest isn’t in the copy, and you can bring it back."
+      }
+    },
     whoseLine: "Click the line that is yours.",
     pen: "Pen",
     highlighter: "Highlighter",
@@ -77,7 +91,7 @@ extension Words {
     star: "Star",
     hexagon: "Hexagon",
     bubble: "Speech bubble",
-    lineStyle: "Dashes and fill",
+    lineStyle: "Line and fill",
     whole: "Whole line",
     dashed: "Dashed line",
     fills: {
@@ -95,6 +109,7 @@ extension Words {
     rust: "Rust",
     blue: "Blue",
     black: "Black",
+    darkBlue: "Dark blue",
     yellow: "Yellow",
     size: "Size",
     smaller: "Smaller",

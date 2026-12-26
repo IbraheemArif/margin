@@ -33,7 +33,7 @@ extension Words {
     new: "Draw a new one",
     inUse: "Your signature",
     drawName: "Draw your name…",
-    another: "Another…",
+    another: "Another signature…",
     whoSigns: "Who signs here?",
     lineSays: { "The line says \($0)." },
     lineIsFor: { "This line is for the \($0). The one you signed last is the \($1)’s." },

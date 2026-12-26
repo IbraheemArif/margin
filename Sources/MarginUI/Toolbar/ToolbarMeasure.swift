@@ -24,6 +24,8 @@ public struct ToolbarMeasure: Equatable {
   /// On both sides of a name, and of the thin line between two groups.
   let padding: CGFloat
   let leastTile: CGFloat
+  /// The one that opens the list is as wide as the longest name that it can have, so that nothing moves when it has it.
+  let furtherTile: CGFloat
   let groupSpace: CGFloat
   let side: CGFloat
   let optionHeight: CGFloat
@@ -44,12 +46,16 @@ public struct ToolbarMeasure: Equatable {
     func tile(_ tightness: CGFloat) -> (least: CGFloat, padding: CGFloat, group: CGFloat) {
       ((isLarge ? 76 : 56) - 18 * tightness, 7 - 5 * tightness, 9 - 5 * tightness)
     }
+    func last(_ scale: CGFloat, _ tightness: CGFloat) -> CGFloat {
+      let names = [Words.current.tools.more] + ToolbarPlace.lastGroup.dropFirst(inSight).map(\.name)
+      return (names.map { Self.width(of: $0, size: size * scale) }.max() ?? 0) + 2 * tile(tightness).padding
+    }
     func width(_ scale: CGFloat, _ tightness: CGFloat) -> CGFloat {
       let (least, padding, group) = tile(tightness)
       let groups = Self.groups(inSight)
       let tiles = groups.joined().map { place in
         place == .further
-          ? Self.further : max(Self.width(of: place.name, size: size * scale) + 2 * padding, least)
+          ? last(scale, tightness) : max(Self.width(of: place.name, size: size * scale) + 2 * padding, least)
       }
       return tiles.reduce(0, +) + CGFloat(tiles.count - groups.count) + CGFloat(groups.count - 1) * (2 * group + 1)
     }
@@ -65,6 +71,7 @@ public struct ToolbarMeasure: Equatable {
     groups = Self.groups(inSight)
     further = Array(ToolbarPlace.lastGroup.dropFirst(inSight))
     (leastTile, padding, groupSpace) = tile(tightness)
+    furtherTile = last(scale, tightness)
     textScale = scale
     fontSize = size * scale
     let theme = Theme(textScale: scale)
@@ -81,9 +88,6 @@ public struct ToolbarMeasure: Equatable {
     optionHeight = hasOwnRow ? (40 + 14 * (options - 1)).rounded() : 0
     height = Self.top + tileHeight + (hasOwnRow ? Self.footOverOptions + optionHeight : Self.foot)
   }
-
-  /// How wide the sign is that opens the list.
-  static let further: CGFloat = 30
 
   /// - Parameter inSight: How many of the last group there is room for.
   private static func groups(_ inSight: Int) -> [[ToolbarPlace]] {

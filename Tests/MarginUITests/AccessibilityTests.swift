@@ -246,7 +246,7 @@ struct AccessibilityTests {
     let stroke = InkStroke(points: [InkPoint(x: 0, y: 0, width: 2), InkPoint(x: 60, y: 20, width: 2)])
     let kept = toolbar(.sign, signature: [stroke])
     expectNames(kept, atLeast: 14 + 1)
-    #expect(kept.contains { $0.label == "Your signature" } && kept.contains { $0.label == "Another…" })
+    #expect(kept.contains { $0.label == "Your signature" } && kept.contains { $0.label == "Another signature…" })
     #expect(toolbar(.sign).contains { $0.label == "Draw your name…" })
   }
 
@@ -337,8 +337,8 @@ struct AccessibilityTests {
     #expect(text.contains { $0.label == "Font" && $0.value == "System" })
     let shapes = toolbar(.shapes, options)
     #expect(shapes.contains { $0.label == "Star" && $0.isSelected })
-    #expect(shapes.contains { $0.label == "Dashes and fill" && $0.value == "Dashed line, Filled white" })
-    #expect(!toolbar(.draw, options).contains { $0.label == "Dashes and fill" }, "the pen has no use for it")
+    #expect(shapes.contains { $0.label == "Line and fill" && $0.value == "Dashed line, Filled white" })
+    #expect(!toolbar(.draw, options).contains { $0.label == "Line and fill" }, "the pen has no use for it")
   }
 
   @Test("No tool moves when another one is chosen, and nothing in the options when another shape is")

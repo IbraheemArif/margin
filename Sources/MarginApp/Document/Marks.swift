@@ -44,7 +44,10 @@ extension DocumentModel {
       return shown
     }
     let marks = styledMarks
-    guard let first = marks.first else { return shown }
+    guard let first = marks.first else {
+      if styledTool == .text { shown.text = textToWrite }
+      return shown
+    }
     let colour = Self.common(marks.map { Swatch($0.ink) }) ?? nil
     if case .text(let note) = first.kind {
       shown.text = note.options(ink: colour, matches: matchesPrint(first))
@@ -94,7 +97,8 @@ extension DocumentModel {
     }
     // What was chosen is meant that way from then on, and the rest goes on matching the page.
     if marks.isEmpty || typing?.isNew == true {
-      if new.text.matches != old.text.matches { textIsOwn = [] }
+      // Without the page to go by, the font is the one that the options say.
+      if new.text.matches != old.text.matches { textIsOwn = new.text.matches ? [] : [.font, .bold, .italic] }
       textIsOwn.formUnion(new.text.choices(since: old.text))
     }
     // What is chosen for a new text is meant for the next one too.
@@ -106,8 +110,11 @@ extension DocumentModel {
 
   /// What the tools draw and write with from now on.
   private func takeInHand(_ new: ToolOptions, from old: ToolOptions) {
-    let before = inHand.draw
+    let (before, text) = (inHand.draw, inHand.text)
     inHand = new
+    // While a text matches the page the options say how that is printed, which nobody has chosen.
+    inHand.text = text.taking(new.text.choices(since: old.text), from: new.text)
+    inHand.text.matches = new.text.matches
     let shape = new.draw.shape
     if shape.kind != before.shape.kind {
       // Each of the inks keeps its own colour and width.

@@ -66,7 +66,7 @@ extension WindowTests {
       desk.model.select(marks[0].id)
       #expect(desk.model.styledTool == .draw && desk.model.shownOptions == [.width, .colour])
       desk.hand.settle(0.5)
-      #expect(desk.hand.frame(of: "Thick") != nil && desk.hand.frame(of: "Dashes and fill") != nil)
+      #expect(desk.hand.frame(of: "Thick") != nil && desk.hand.frame(of: "Line and fill") != nil)
       #expect(desk.hand.frame(of: "Box") == nil, "it wouldn't become one")
       desk.model.select(marks[1].id)
       #expect(desk.model.shownOptions == [.colour] && desk.model.swatches == Swatch.forHighlighter)
