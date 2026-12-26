@@ -595,7 +595,9 @@ public final class DeskController: NSObject, DeskShowing {
     // While a hand leads the size, everything beside the paper is where it will be once the desk is laid out. The
     // notes of the margin keep the places they were given, and go along.
     let (shown, origin) = shown
-    if place.zoom != Double(shown.zoom) { place.zoom = Double(shown.zoom) }
+    // The number in the bar runs along with the size that is seen.
+    let zoom = Double(shown.zoom * (1 + behind.scale))
+    if place.zoom != zoom { place.zoom = zoom }
     let larger = lead.map { $0.next.zoom / layout.zoom } ?? 1
     if place.larger != larger { place.larger = larger }
     // The notes of the margin go along with the paper as it is seen.

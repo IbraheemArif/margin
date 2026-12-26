@@ -39,13 +39,7 @@ extension WindowTests {
   }
 
   /// The same place in the window, from its top left, as the hand counts.
-  private func inWindow(_ hand: Hand, _ place: CGPoint) -> CGPoint {
-    let desk = hand.desk
-    let (laid, there) = (desk.currentLayout.sheets[0].onDesk(place), hand.onPage(0, place.x, 792 - place.y))
-    let seen = seen(desk, place)
-    return CGPoint(
-      x: there.x + seen.x - (laid.x - desk.scrolledTo.x), y: there.y + seen.y - (laid.y - desk.scrolledTo.y))
-  }
+  private func inWindow(_ hand: Hand, _ place: CGPoint) -> CGPoint { hand.onPage(0, place.x, 792 - place.y) }
 
   @Test("The place under two fingers stays under them to the pixel, and the desk is laid out once, when they rest")
   func placeUnderTheFingers() async throws {

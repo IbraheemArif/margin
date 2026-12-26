@@ -89,13 +89,9 @@ extension WindowTests {
       y: (1 + behind.scale) * onDesk.y + behind.shift.dy - desk.scrolledTo.y)
   }
 
-  /// Where that is in the window, from its top left, as the hand counts.
+  /// Where that is in the window, from its top left, as the hand counts: where it is seen.
   private func inWindow(_ hand: Hand, _ page: Int, _ place: CGPoint) -> CGPoint {
-    let desk = hand.desk
-    let (laid, seen) = (desk.currentLayout.sheets[page].onDesk(place), seen(hand, page, place))
-    let there = hand.onPage(page, place.x, desk.currentLayout.sheets[page].size.height - place.y)
-    return CGPoint(
-      x: there.x + seen.x - (laid.x - desk.scrolledTo.x), y: there.y + seen.y - (laid.y - desk.scrolledTo.y))
+    hand.onPage(page, place.x, hand.desk.currentLayout.sheets[page].size.height - place.y)
   }
 
   /// Whether the part of a blank that somebody writes in first is in view beside the margin: its first 200 points, or

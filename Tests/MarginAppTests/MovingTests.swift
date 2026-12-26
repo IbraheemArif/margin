@@ -288,7 +288,8 @@ extension WindowTests {
       desk.desk.setZoom(2, isGentle: true)
       desk.hand.settle(0.04)
       desk.hand.wheel(1)
-      #expect(desk.desk.place.zoom == 2)
+      // The desk is laid out at that size already, and the paper goes on coming to it.
+      #expect(desk.desk.currentLayout.zoom == 2)
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.desk.place.zoom == 2)
     }
@@ -366,8 +367,10 @@ extension WindowTests {
   @Test("Fitting the page, its size and its place arrive together", arguments: Movement.allCases)
   func fittingThePage(_ movement: Movement) async throws {
     try await Desk.report(5, movement) { desk in
+      // Where it is seen, also while the paper is still on its way to where the desk is laid out.
       @MainActor func middle() -> CGFloat {
-        desk.desk.currentLayout.sheets[2].frame.midY - desk.desk.scrolledTo.y
+        let laid = desk.desk.currentLayout.sheets[2].frame
+        return desk.desk.asSeen(CGPoint(x: laid.midX, y: laid.midY)).y - desk.desk.scrolledTo.y
       }
       /// How far the middle of the page is from the middle of the window, whenever the paper was drawn.
       @MainActor func fit() -> [(zoom: Double, off: CGFloat)] {

@@ -10,7 +10,18 @@ extension DeskController {
   package func inWindow(page: Int, _ place: CGPoint) -> CGPoint {
     let sheet = layout.sheets[page]
     let point = sheet.onDesk(CGPoint(x: place.x, y: sheet.size.height - place.y))
-    return view.convert(point, to: nil)
+    return view.convert(asSeen(point), to: nil)
+  }
+
+  /// Where a place of the desk is seen, on the desk as it is laid out: somewhere else while the paper is still on its way
+  /// there, or while a hand leads its size.
+  package func asSeen(_ point: CGPoint) -> CGPoint {
+    if let lead {
+      return CGPoint(x: lead.larger * point.x + lead.shift.dx, y: lead.larger * point.y + lead.shift.dy)
+    }
+    let behind = behind
+    return CGPoint(
+      x: (1 + behind.scale) * point.x + behind.shift.dx, y: (1 + behind.scale) * point.y + behind.shift.dy)
   }
 
   public var isMoving: Bool { glider.isMoving || flight != nil }
