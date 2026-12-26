@@ -364,7 +364,10 @@ extension WindowTests {
       self.lastLook(other)
       let good = folder.appending(path: "Good.pdf")
       other.save(to: good)
-      #expect(other.model.message?.title == "Saved as “Good”." && PDFDocument(url: good) != nil)
+      // It says where the copy went, by the name that the Mac shows for the folder.
+      let shown = FileManager.default.displayName(atPath: folder.path)
+      #expect(other.model.message?.title == "Saved as “Good” in “\(shown)”." && PDFDocument(url: good) != nil)
+      #expect(other.model.message?.action == "Show in Finder")
       sitting.drawBox()
       #expect(sitting.waitUntilKept())
 
