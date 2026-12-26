@@ -251,6 +251,9 @@ struct FreshCount {
     #expect(model.contents.map(\.page) == model.contents.map { pages[$0.item.page - 1].id }, "\(what)")
     // And the margin says so, level with what it is about.
     guard let desk = model.desk as? DeskController else { return }
+    // While the paper changes its size the notes hold still. They are level once it rests, so it is put to rest.
+    desk.finishFlight()
+    desk.settleLead()
     #expect(desk.margin.notes.map(\.id) == notes.map(\.target.id), "\(what)")
     for (note, fact) in zip(desk.margin.notes, notes) {
       let index = model.packet.index(of: fact.beside.page) ?? 0

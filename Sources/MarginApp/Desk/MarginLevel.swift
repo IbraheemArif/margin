@@ -11,9 +11,19 @@ extension DeskController {
     model.followMargin(hasRoom: !layout.marginStands || closeUp != nil)
     // Nobody sees it then, and it is made again at the end.
     guard closeUp?.isReturning != false || layout.marginStands else { return }
-    // On the way to another size the notes hold still. They are level again when the paper lands.
-    guard flight?.isStep != true else { return }
-    showNotes(model.notes)
+    let notes = model.notes
+    // On the way to another size the notes hold still, and are level again when the paper lands. If they are other
+    // notes meanwhile, because something was filled in or a page went, they are shown at once and go along instead.
+    var holds = false
+    if flight?.isStep == true {
+      if let levelNotes, levelNotes.notes.elementsEqual(notes, by: ===) {
+        holds = true
+      } else {
+        flight?.isStep = false
+        releaseMargin()
+      }
+    }
+    if !holds { showNotes(notes) }
     if let pointed = model.pointedNote, margin.targets[pointed.id] == nil { model.pointedNote = nil }
     let active = model.activeBlank.map { NoteTarget.blank($0).id }
     if margin.active != active { margin.active = active }
