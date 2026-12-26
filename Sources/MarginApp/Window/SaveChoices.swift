@@ -75,15 +75,19 @@ struct PasswordsDiffer: LocalizedError {
 struct SaveOptionsView: View {
   @Bindable var choices: SaveChoices
 
+  /// The labels end and the controls begin where they do in every row, whichever rows there are.
+  private static let label: CGFloat = 76
+  private static let control: CGFloat = 244
+
   var body: some View {
     let words = Words.current.saving
     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 10) {
       GridRow {
-        Text(words.format).gridColumnAlignment(.trailing)
+        Text(words.format).frame(width: Self.label, alignment: .trailing).gridColumnAlignment(.trailing)
         Picker(words.format, selection: $choices.choice.format) {
           ForEach(SaveChoice.Format.allCases, id: \.self) { Text(words.formats($0.rawValue)).tag($0) }
         }
-        .frame(width: 250, alignment: .leading)
+        .modifier(AsWide(width: Self.control))
       }
       if choices.choice.format == .pdf {
         GridRow {
@@ -93,21 +97,25 @@ struct SaveOptionsView: View {
               Text(name(of: size)).tag(size).disabled(choices.sizes[size] == 0)
             }
           }
-          .frame(width: 250, alignment: .leading)
+          .modifier(AsWide(width: Self.control))
         }
         GridRow {
           Text(words.password)
-          SecureField(words.noPassword, text: $choices.choice.password).frame(width: 242)
+          SecureField(words.passwordName, text: $choices.choice.password, prompt: Text(words.noPassword))
+            .frame(width: Self.control)
         }
         if !choices.choice.password.isEmpty {
           GridRow {
             Text(words.passwordAgain)
-            SecureField(words.passwordAgain, text: $choices.again, prompt: Text("")).frame(width: 242)
+            SecureField(words.passwordAgainName, text: $choices.again, prompt: Text(""))
+              .frame(width: Self.control)
           }
           GridRow {
             Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-            Text(hint).font(.callout).foregroundStyle(.secondary).frame(width: 250, alignment: .leading)
-              .fixedSize(horizontal: false, vertical: true)
+            Text(hint).font(.callout).foregroundStyle(saysTheyDiffer ? .primary : .secondary).frame(
+              width: Self.control, alignment: .leading
+            )
+            .fixedSize(horizontal: false, vertical: true)
           }
         }
       } else {
@@ -118,7 +126,7 @@ struct SaveOptionsView: View {
             Text(words.usual).tag(CGFloat(200))
             Text(words.forPrint).tag(CGFloat(300))
           }
-          .frame(width: 250, alignment: .leading)
+          .modifier(AsWide(width: Self.control))
         }
         if choices.pages > 1 {
           GridRow {
@@ -136,8 +144,11 @@ struct SaveOptionsView: View {
   /// That they differ is only said once the second one is as long, and not while it is being typed.
   private var hint: String {
     let words = Words.current.saving
-    let isTyped = choices.again.count >= choices.choice.password.count
-    return choices.passwordsDiffer && isTyped ? words.passwordsDiffer : words.passwordHint
+    return saysTheyDiffer ? words.passwordsDiffer : words.passwordHint
+  }
+
+  private var saysTheyDiffer: Bool {
+    choices.passwordsDiffer && choices.again.count >= choices.choice.password.count
   }
 
   private func name(of size: SaveChoice.Size) -> String {
@@ -146,5 +157,18 @@ struct SaveOptionsView: View {
     guard let bytes = choices.sizes[size] else { return name }
     guard bytes > 0 else { return words.notSmaller(name) }
     return name + "  ·  " + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+  }
+}
+
+/// A list is as wide as the fields under it, where the Mac lets it be. Before macOS 26 it is as wide as its words.
+private struct AsWide: ViewModifier {
+  let width: CGFloat
+
+  func body(content: Content) -> some View {
+    if #available(macOS 26, *) {
+      content.buttonSizing(.flexible).frame(width: width)
+    } else {
+      content.frame(width: width, alignment: .leading)
+    }
   }
 }

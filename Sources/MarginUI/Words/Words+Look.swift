@@ -103,11 +103,13 @@ extension Words {
     password: "Password:",
     noPassword: "None",
     passwordAgain: "Once more:",
-    passwordHint: "The file can only be opened with it. Nobody can bring it back, so write it down.",
+    passwordName: "Password",
+    passwordAgainName: "The password once more",
+    passwordHint: "Whoever opens the file needs this password. Nobody can recover it, so write it down.",
     passwordsDiffer: "The two passwords aren’t the same. Type both again.",
     sharpness: "Sharpness:",
     forScreen: "For the screen",
-    usual: "Good",
+    usual: "For screen and paper",
     forPrint: "For printing",
     inFolder: { "\($0) pictures, in a folder with this name." })
 

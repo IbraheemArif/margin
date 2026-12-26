@@ -778,6 +778,9 @@ public struct Words: Sendable {
     public var noPassword: String
     /// The same once more, because nobody sees what they type.
     public var passwordAgain: String
+    /// Of the two fields, for VoiceOver.
+    public var passwordName: String
+    public var passwordAgainName: String
     public var passwordHint: String
     /// Both were typed, and one of them has a slip in it.
     public var passwordsDiffer: String
