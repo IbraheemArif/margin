@@ -302,7 +302,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Whoever types on at a question ticks nothing with the space between two words, and whoever is quick still ticks")
+  @Test("At a question the space between two words ticks nothing, and one right after coming there does")
   func lettersAtAQuestion() async throws {
     let form = [
       [Self.line(0, "Your name", .name)] + Self.boxes(1, "Do you smoke?", ["Yes", "No"]) + [Self.line(2, "Pets")]
