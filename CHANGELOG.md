@@ -37,7 +37,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Changing the size is smoother**
 
-- Two fingers, the wheel, plus and minus: the paper stays under your hand and follows it more closely, also on a long form and in a window that fills a large display. Before, a form with many blanks came along in jerks.
+- Two fingers, the wheel, plus and minus: the paper stays under your hand and follows it more closely, also on a long form and in a window that fills a large display. Before, a form with many blanks came along in jerks. The notes in the margin wait, a little paler, and are beside their lines again as soon as the paper rests.
 
 **Smaller things**
 

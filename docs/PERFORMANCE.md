@@ -85,23 +85,26 @@ The cheap ones of what these tests found are guarded in the usual suite: `LargeT
 
 ## Changing the size
 
-Until 0.9.4 every report of two fingers laid the desk out again, and with it the margin, which on a form took about as long as a frame. Now a hand that leads the size only sets one transform on the layers of the desk, and the desk is laid out once when the hand rests. A step with an end, such as plus or a step of the wheel, lays the desk out once and the window server brings the paper there. Measured with `swift run -c release desk-check measure zoom large form scan photo` on a Mac mini with an M4 and macOS 26.6, in a window of 2560 by 1440 at two pixels a point, while other builds ran on it. The time is what the main thread needs for one report of the hand or one frame, in the middle and at 95%, and a frame is late when that is more than 16.7 ms.
+Until 0.9.4 every report of two fingers laid the desk out again, and with it the margin, which on a form took about as long as a frame. Now a hand that leads the size only sets one transform on the layers of the desk, the notes of the margin hold still, and the desk is laid out once when the hand rests. A step with an end, such as plus or a step of the wheel, lays the desk out once and the window server brings the paper there. Measured with `swift run -c release desk-check measure zoom large form scan photo` on a Mac mini with an M4 and macOS 26.6, in a window of 2560 by 1440 at two pixels a point, while other builds ran on it. The time is what the main thread needs for one report of the hand or one frame, in the middle and at 95%, and a frame is late when that is more than 16.7 ms.
 
-| What | Before | Now |
-| --- | --- | --- |
-| Form with 300 blanks, a slow pinch | 13.7 ms, 17.6 ms; 5 and 11 of 62 late | 7.7 to 8.3 ms, 11.5 to 13.4 ms; 1 or 2 of 62 late |
-| The same, a quick pinch | 16.5 to 17.4 ms; 8 and 14 of 17 late | 7.5 to 10.8 ms; 1 or 2 of 17 late |
-| The same, fingers with Command | 16.3 ms; 31 of 70 late | 8.0 ms; 1 of 70 late |
-| The same, the number in the bar dragged | 17.1 ms; 34 of 61 late | 7.7 to 9.8 ms; 1 to 6 of 61 late |
-| The same, plus four times and minus four times | 13.0 ms, 31 ms; 22 of 80 late | 3.7 to 7.0 ms, 28 to 34 ms; 8 to 11 of 80 late |
-| The same, twelve steps of the wheel with Command | 11.0 ms, 22 ms; 8 of 72 late | 6.0 to 6.3 ms, 25 to 27 ms; 9 to 11 of 72 late |
-| Scan of 10 pages at 300 dpi, a slow pinch | 5.7 to 6.0 ms, 7.4 to 8.2 ms; none late | 3.1 to 5.2 ms, 5.0 to 5.8 ms; none late |
-| Photo of 12 megapixels, a slow pinch | 4.2 to 4.7 ms, 7.6 ms; none late | 4.5 to 5.4 ms, 5.0 to 6.1 ms; none late |
-| Sharp after the hand rests: form, scan, photo | at once, 55 ms, 168 to 180 ms | at once, 48 to 85 ms, 68 ms out and 200 to 248 ms in |
+| What | Before | Layers moved | And the notes held still |
+| --- | --- | --- | --- |
+| Form with 300 blanks, a slow pinch | 13.7 ms, 17.6 ms; 5 and 11 of 62 late | 7.7 to 8.3 ms, 11.5 to 13.4 ms; 1 or 2 of 62 late | 1.1 to 2.0 ms, 5.4 to 9.3 ms; 1 to 4 of 62 late |
+| The same, a quick pinch | 16.5 to 17.4 ms; 8 and 14 of 17 late | 7.5 to 10.8 ms; 1 or 2 of 17 late | 1.0 to 3.2 ms; 1 of 17 late |
+| The same, fingers with Command | 16.3 ms; 31 of 70 late | 8.0 ms; 1 of 70 late | 1.2 to 2.0 ms, 4.4 to 7.3 ms; none or 1 of 70 late |
+| The same, the number in the bar dragged | 17.1 ms; 34 of 61 late | 7.7 to 9.8 ms; 1 to 6 of 61 late | 1.1 to 1.4 ms, 5.6 to 6.3 ms; 1 of 61 late |
+| The same, plus four times and minus four times | 13.0 ms, 31 ms; 22 of 80 late | 3.7 to 7.0 ms, 28 to 34 ms; 8 to 11 of 80 late | 3.0 to 4.5 ms, 16 to 18 ms; 3 or 4 of 80 late |
+| The same, twelve steps of the wheel with Command | 11.0 ms, 22 ms; 8 of 72 late | 6.0 to 6.3 ms, 25 to 27 ms; 9 to 11 of 72 late | 2.5 to 5.4 ms, 12 to 14 ms; none to 2 of 72 late |
+| The same with a blank in hand, a slow pinch | not measured | 7.7 to 7.9 ms, 14 ms; 1 of 62 late | 1.5 to 1.6 ms, 6.0 to 6.4 ms; 1 of 62 late |
+| Scan of 10 pages at 300 dpi, a slow pinch | 5.7 to 6.0 ms, 7.4 to 8.2 ms; none late | 3.1 to 5.2 ms, 5.0 to 5.8 ms; none late | 0.3 to 0.8 ms, 2.1 to 5.1 ms; none late |
+| Photo of 12 megapixels, a slow pinch | 4.2 to 4.7 ms, 7.6 ms; none late | 4.5 to 5.4 ms, 5.0 to 6.1 ms; none late | 0.9 ms, 5.2 to 5.5 ms; none late |
+| Sharp after the hand rests: form, scan, photo | at once, 55 ms, 168 to 180 ms | at once, 48 to 85 ms, 68 ms out and 200 to 248 ms in | at once, 65 ms, 68 ms out and 204 ms in |
 
-*Before* is the code just before this change, and *Now* two runs of the code after it. The other builds on that Mac decide a good part of these numbers, so each run also draws the same picture of the window at rest for comparison: in these three runs that took 2.5 to 2.8 ms. In busier moments, with that picture at 3.5 to 5.0 ms, the slow pinch on the form took 15.9 to 18.3 ms with 22 and 33 of 62 frames late in 0.9.4, and 10.4 to 13.0 ms with 3 to 13 late now. So the work of a report of the hand on a form is about four tenths less than it was, and how it is on a Mac that does nothing else is not measured yet.
+*Before* is the code just before this change. *Layers moved* is the first step, two runs: a hand only sets a transform, and the margin still places its notes with every report. *And the notes held still* is what the app does now, two runs on the form and one on the others, the second with that Mac nearly to itself. The other builds on that Mac decide a good part of these numbers, so each run also draws the same picture of the window at rest for comparison: in these runs that took 2.5 to 2.8 ms, and 4.0 ms for the blank in hand. In busier moments, with that picture at 3.5 to 5.0 ms, the slow pinch on the form took 15.9 to 18.3 ms with 22 and 33 of 62 frames late in 0.9.4, and 10.4 to 13.0 ms with 3 to 13 late after the first step. How it is on a Mac that does nothing else is not measured yet.
 
-What is left on a form is the margin. SwiftUI places its notes again whenever the paper beside them moves: in a sample of the pinch, six tenths of the main thread's time were inside that update, and less than a twentieth in the desk's own code. A step with an end still lays the desk out once, 25 to 39 ms on the form, so the frame in which a key is pressed is late, and the movement after it isn't. With a blank in hand on a form of 300 blanks a report of the hand still takes about 15 ms for the same reason. A plan of 100,000 lines is sharp only 0.4 to 0.7 s after the hand rests, because that is how long its lines take to draw, and a photo of 12 megapixels 0.2 s after a pinch in. The compositor was measured inside the app, not in the window server: a picture of the whole window took it 2.5 to 2.8 ms, with or without the shadows of the pages.
+After the first step the margin was what was left on a form. SwiftUI placed its notes again whenever the paper beside them moved: in a sample of the pinch, six tenths of the main thread's time were inside that update, and less than a twentieth in the desk's own code. So the notes hold still while the size changes, and are put level when the paper rests. With SwiftUI told nothing at all, a report of the hand took 0.4 ms. The number in the bar alone costs SwiftUI about 3 ms each time it is drawn, which is why it follows a hand 20 times a second, and that is what shows at 95%. The one late frame of a pinch is the layout when the fingers lift, 33 to 45 ms on the form, at a moment when nothing on the screen moves. A step with an end still lays the desk out once before it flies, so the frame in which a key is pressed can be late, and the movement after it isn't.
+
+A plan of 100,000 lines is sharp only 0.4 to 0.7 s after the hand rests, because that is how long its lines take to draw, and a photo of 12 megapixels 0.2 s after a pinch in. The compositor was measured inside the app, not in the window server: a picture of the whole window took it 2.5 to 2.8 ms, with or without the shadows of the pages.
 
 ## How they were measured
 
