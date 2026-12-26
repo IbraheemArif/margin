@@ -25,6 +25,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 - Over the small pages it says how many are left out, and a press leads there. Pages can be dropped on *Leave out*, and picked pages stay picked while you do something else.
 - All pages at a glance have their commands under them, and open in a sixth of the time with 5,000 pages.
+- Pages that you chose there are let go of when you leave, so *Turn*, *Leave out* and *Delete* are about the page in view again. Before, they could still be about pages that were out of sight.
 - The title bar says which page is in view and leads to any other.
 
 **Writing and marking**

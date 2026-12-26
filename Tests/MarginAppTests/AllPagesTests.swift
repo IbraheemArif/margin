@@ -154,6 +154,90 @@ extension WindowTests {
     }
   }
 
+  /// The ways out of all pages.
+  @MainActor private func waysOut(_ desk: Desk) -> [(name: String, go: () throws -> Void)] {
+    let (hand, model) = (desk.hand, desk.model)
+    return [
+      ("Done", { #expect(hand.press("Done")) }),
+      ("the key", { hand.command("3", .option) }),
+      ("the menu", { #expect(hand.choose("All Pages")) }),
+      ("a click on a page", { #expect(hand.press("Page 1")) }),
+      (
+        "a double click on a page",
+        {
+          let page = try #require(hand.frame(of: "Page 1"))
+          hand.click(CGPoint(x: page.midX, y: page.midY), clicks: 2)
+        }
+      ),
+      ("Return", { hand.press(.enter) }),
+      (
+        "a tool",
+        {
+          #expect(hand.press("Draw"))
+          model.choose(nil)
+        }
+      ),
+      (
+        "the number of a page",
+        {
+          hand.command("g", .option)
+          hand.settle(0.4)
+          hand.type("1")
+          hand.press(.enter)
+        }
+      ),
+    ]
+  }
+
+  @Test(
+    "Whichever way all pages are left, those that were chosen there are let go of, and commands are about the one in view"
+  )
+  func leavingLetsGoOfTheChosen() async throws {
+    try await Desk.report(8) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      @MainActor func turns() -> [Int] { desk.pages.map(\.turn.count) }
+      for (name, go) in self.waysOut(desk) {
+        desk.scroll(0, 700, to: 300)
+        hand.command("3", .option)
+        hand.settle(0.5)
+        hand.press(.home)
+        hand.press(.right)
+        hand.key(" ", code: 49)
+        hand.press(.right)
+        hand.key(" ", code: 49)
+        #expect(model.gridIsOpen && model.selectedPages == [ids[1], ids[2]], "\(name)")
+        try go()
+        hand.settle(NSEvent.doubleClickInterval)
+        #expect(!model.gridIsOpen && model.selectedPages.isEmpty, "\(name)")
+        desk.scroll(5, 200, to: 300)
+        hand.settle(0.3)
+        #expect(model.currentPage == ids[5], "\(name)")
+        hand.command("r")
+        #expect(turns() == [0, 0, 0, 0, 0, 1, 0, 0], "\(name)")
+        hand.command("z")
+        hand.settle(0.2)
+      }
+    }
+  }
+
+  @Test("A last look lies over all pages and leaves them open, so those that are chosen stay chosen")
+  func lookingAtTheChosen() async throws {
+    try await Desk.report(8) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      hand.command("3", .option)
+      hand.settle(0.5)
+      hand.press(.right)
+      hand.key(" ", code: 49)
+      #expect(hand.press("Save as PDF…"))
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      hand.press(.escape)
+      hand.settle(0.5)
+      #expect(model.gridIsOpen && model.selectedPages == [desk.pages[1].id])
+      #expect(hand.press("Turn") && desk.pages.map(\.turn.count) == [0, 1, 0, 0, 0, 0, 0, 0])
+    }
+  }
+
   /// Holds the button on a page and goes over the others.
   @MainActor private func carry(_ hand: Hand, _ way: [CGPoint]) {
     guard let first = way.first else { return }

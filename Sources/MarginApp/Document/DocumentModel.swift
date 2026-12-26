@@ -240,6 +240,8 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false {
     didSet {
       if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) }
+      // On the paper nobody would see that a command is still about those that were chosen here.
+      if !gridIsOpen, oldValue { select(pages: []) }
       if !gridIsOpen { putAwayPicking() }
     }
   }

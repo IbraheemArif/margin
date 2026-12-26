@@ -114,7 +114,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - When a page is taken out, the one that takes its place has the ring and is seen from its beginning. Its preview flies to *Left out of the copy*, and comes back into its gap.
 - If several pages are chosen, a command says how many it is about.
 - Files that were chosen, or dropped between the small pages, are shown where they went. The gap stays open while they are read, and closes if there is nothing to add. Files that were dropped on the paper lie where the person is looking, and nothing moves.
-- A click on a small page goes there and chooses nothing. Only Command or Shift and a click choose pages, they look different from the ring, and Escape or a click anywhere else in the window lets go of them. Scrolling and moving the window don't.
+- A click on a small page goes there and chooses nothing. Only Command or Shift and a click choose pages, they look different from the ring, and Escape or a click anywhere else in the window lets go of them. Scrolling and moving the window don't. Those that were chosen among all pages at a glance are let go of when these are left, whichever way: on the paper a command is about the page in view again.
 - A press that shakes a little is still a click. A page that is carried can leave the strip and come back. It goes to the Mac only where the pointer is over something else than the window.
 - Pages that are carried have their place as soon as they are let go of.
 - Among all pages at a glance they are carried in the same way, and so are files that come from outside. A line shows where they will be, also after the last page. Where there is none, letting go changes nothing.
