@@ -4,6 +4,17 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**Go through a form, up to your signature**
+
+- *Go through 14 blanks* now stops at every blank that waits for you, one after the other, and not only at those your details fit. It begins at the first one in view. What margin. knows stands there pale, and where it knows nothing you type. Return goes on.
+- The paper comes close to each blank, large enough to read without leaning forward, and at the end it is as large as before. Escape brings you back to exactly where you were.
+- Questions with boxes are stops as well: the arrows go from box to box, Space ticks.
+- The last stop is your line to sign. *Sign* does it, Return never does. Then the margin says *Ready to send*, and *Send a copy* is the next button.
+- *Leave empty*, or Delete, says that a blank isn't needed, so it isn't counted any more. Tab goes on, and the blank still waits.
+- Undo goes back to the blank it is about, and *Use* after you typed something puts what was proposed in its place. Before, it did nothing.
+- A key that is held down goes on once, so nobody empties half a form by leaning on Delete.
+- The margin has one button at a time, a press on its words goes to what waits, long addresses take two lines instead of getting smaller, and lines that may not need anything are named at the end.
+
 **Forms are understood better**
 
 - The W-9 is filled in from top to bottom: every blank has its printed name, the numbers stand in the right squares, and the line to sign is found.
