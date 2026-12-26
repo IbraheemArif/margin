@@ -98,11 +98,29 @@ public final class DocumentWindow: NSWindow {
     {
       return
     }
+    if isHeldOnTheWay(event) { return }
     // Among the small pages.
     if event.isHeldDelete, controller?.stage?.isAmongPages == true { return }
     isPressing = event.type == .leftMouseDown
     DoublePress.handing(on: event) { super.sendEvent(event) }
     isPressing = false
+    // The key that led to the first blank is still down as well.
+    if event.goesOnTheWay, controller?.model?.goingThrough != nil { keyOnTheWay = event.keyCode }
+  }
+
+  /// The key that somebody goes from blank to blank with, until it is up.
+  private var keyOnTheWay: UInt16?
+
+  /// While going through the blanks a key goes on once, however long it is held: nobody may fill in half a form by
+  /// leaning on Return. Delete held down takes away the letters, and stops where there are none left.
+  private func isHeldOnTheWay(_ event: NSEvent) -> Bool {
+    if event.type == .keyUp, event.keyCode == keyOnTheWay { keyOnTheWay = nil }
+    guard event.goesOnTheWay else { return false }
+    guard event.isARepeat, event.keyCode == keyOnTheWay else {
+      keyOnTheWay = controller?.model?.goingThrough == nil ? nil : event.keyCode
+      return false
+    }
+    return !(event.isHeldDelete && controller?.model?.typedText.isEmpty == false)
   }
 
   /// The window gets the keys itself while nothing in it has the keyboard, as before a document is
@@ -321,6 +339,15 @@ extension NSEvent {
   fileprivate var onlySaysEnough: Bool {
     let keys: [SpecialKey] = [.carriageReturn, .enter, .newline, .delete, .backspace, .deleteForward]
     return keyCode == 53 || charactersIgnoringModifiers == " " || specialKey.map(keys.contains) == true
+  }
+
+  /// Return, Tab and Delete, which go from one blank to the next. With Option, Return begins a line.
+  fileprivate var goesOnTheWay: Bool {
+    let keys: [SpecialKey] = [
+      .carriageReturn, .enter, .newline, .tab, .backTab, .delete, .backspace, .deleteForward,
+    ]
+    return type == .keyDown && modifierFlags.isDisjoint(with: [.command, .control, .option])
+      && specialKey.map(keys.contains) == true
   }
 
   /// Delete held down goes on deleting letters. Pages it takes out one for each press, or a moment too
