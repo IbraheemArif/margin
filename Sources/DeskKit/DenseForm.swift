@@ -83,3 +83,59 @@ extension Engines {
     return engines
   }
 }
+
+/// A form whose labels stand over their lines, ten on each page, each line as wide as the print.
+public struct StackedForm: FormReading {
+  /// Where a line is, measured down from the top of the page: the line itself is the foot of it.
+  public static func line(_ row: Int) -> CGRect {
+    CGRect(x: 72, y: 118 + CGFloat(row) * 62, width: 468, height: 22)
+  }
+
+  public let pages: Int
+
+  public init(_ pages: Int) { self.pages = pages }
+
+  public func read(_ page: Page, isAsked: Bool) async throws -> FormPage {
+    guard let (_, index) = page.source, index < pages else { return FormPage([]) }
+    let blanks = DenseForm.names.prefix(10).enumerated().map { row, asked in
+      let line = Self.line(row)
+      var blank = FormBlank(
+        id: "row \(row)", kind: .line,
+        area: CGRect(x: line.minX, y: 792 - line.maxY, width: line.width, height: line.height).applying(page.fromFile),
+        name: asked.name, detail: asked.detail)
+      if asked.name == "Date" { blank.date = DateAsked() }
+      return blank
+    }
+    return FormPage(blanks, isClearlyForm: true)
+  }
+
+  public func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? { nil }
+}
+
+extension Papers {
+  /// The paper of `StackedForm`.
+  public static func stackedForm(_ count: Int) -> Data {
+    pdf(count) { paper, number in
+      paper.write("Registration, part \(number)", .display(22), at: (72, 70))
+      for (row, asked) in DenseForm.names.prefix(10).enumerated() {
+        let area = StackedForm.line(row)
+        paper.write(asked.name, .plain(9.5), at: (area.minX, area.minY - 5))
+        paper.line(area.minX, area.maxY, area.width)
+      }
+    }
+  }
+}
+
+extension Engines {
+  /// The stand-ins with a form whose blanks are given, for the same made-up person.
+  @MainActor
+  public static func known(_ form: any FormReading) -> Engines {
+    var engines = Engines.standIns(Keeper(WorkInMemory(details: DenseForm.details)))
+    engines.forms = form
+    return engines
+  }
+
+  /// The app's own engines, which find the blanks of any paper, for the same made-up person. Nothing is written anywhere.
+  @MainActor
+  public static func reading() -> Engines { .real(Keeper(WorkInMemory(details: DenseForm.details))) }
+}

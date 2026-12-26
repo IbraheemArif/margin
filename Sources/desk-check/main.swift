@@ -8,7 +8,7 @@ import MarginUI
 //     swift run -c release desk-check site <folder with the documents> <folder to write to> [names]
 //     swift run -c release desk-check jobs
 //     swift run -c release desk-check measure [marks | camera]
-//     swift run -c release desk-check flight <folder>
+//     swift run -c release desk-check flight <folder> [a form of one's own]
 //
 // The tests run `keep` as a second process, and kill it while it works.
 
@@ -61,7 +61,9 @@ func run() throws {
     print(job.problems.isEmpty ? "All of it worked." : "\(job.problems.count) things went wrong.")
     if !job.problems.isEmpty { exit(1) }
   case "flight":
-    try CameraPictures(folder: URL(filePath: arguments.dropFirst().first ?? "Flight")).draw()
+    var pictures = try CameraPictures(folder: URL(filePath: arguments.dropFirst().first ?? "Flight"))
+    pictures.paper = arguments.dropFirst(2).first.map { URL(filePath: $0) }
+    try pictures.draw()
   case "measure" where arguments.dropFirst().first == "camera": try CameraMeasures().run()
   case "measure": try Measures().run(arguments.dropFirst().first)
   case "keep":
