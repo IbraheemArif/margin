@@ -100,11 +100,13 @@ struct WhoSignsContent: View {
         Group {
           if scrolls {
             // With a mouse there is a bar at the right all the time. It lies beside the words, which stay where they are.
-            ScrollView { rows.frame(width: SignaturePad.width) }
-              .scrollIndicators(.automatic)
-              .coordinateSpace(.named("rows"))
-              .frame(height: rowHeight * CGFloat(Self.most))
-              .mask { fade }
+            ScrollView {
+              rows.frame(width: SignaturePad.width).frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.automatic)
+            .coordinateSpace(.named("rows"))
+            .frame(width: SignaturePad.width, height: rowHeight * CGFloat(Self.most))
+            .mask { fade }
             more { reader.scrollTo(question.choices.last?.id, anchor: .bottom) }
           } else {
             rows
