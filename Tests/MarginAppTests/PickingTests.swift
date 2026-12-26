@@ -577,3 +577,57 @@ extension WindowTests {
     }
   }
 }
+
+// The last look beside the pages it is about.
+extension WindowTests {
+  /// The numbers of the pages whose paper can be seen from top to bottom, and how far all of them are scrolled. Nothing is
+  /// found by name while a sheet is open, so this asks the list and the arithmetic of its places.
+  @MainActor private func wholePages(_ desk: Desk) throws -> (numbers: [Int], columns: Int, offset: CGFloat) {
+    func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+    let stage = try #require(desk.hand.controller.stage)
+    let lists = all(stage.grid).compactMap { $0 as? NSScrollView }
+    let list = try #require(lists.max { $0.frame.height < $1.frame.height })
+    let (view, pages) = (list.documentVisibleRect, desk.model.gridPages)
+    let widths: ClosedRange<CGFloat> = desk.model.pagesSize == .large ? 230...300 : 168...220
+    let width = try #require(list.documentView).frame.width - 80
+    let layout = GridPlaces().layout(of: pages, width: width, widths: widths)
+    let seen = pages.indices.filter {
+      guard let place = layout.frame($0)?.offsetBy(dx: 0, dy: 28) else { return false }
+      let number = GridLayout.overNumber + GridLayout.number
+      return place.minY >= view.minY && place.maxY - number <= view.maxY
+    }
+    return (seen.map { $0 + 1 }, layout.columns, view.minY)
+  }
+
+  @Test(
+    "The last look for some pages has the first of them in view beside it, and afterwards all lie as before",
+    arguments: [Measure.smallestWindow, CGSize(width: 1280, height: 800), Measure.openingWindow], [true, false])
+  func theirPagesBesideTheLook(_ size: CGSize, isPicking: Bool) async throws {
+    try await Desk.report(30, size: size) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      hand.choose(isPicking ? "Pick Pages for a New PDF…" : "All Pages")
+      hand.settle(0.6)
+      for _ in 0..<20 { hand.press(.right) }
+      hand.key(" ", code: 49)
+      hand.press(.right)
+      hand.key(" ", code: 49)
+      hand.settle(0.4)
+      let before = try self.wholePages(desk)
+      #expect(before.numbers.contains(21))
+      for _ in 0..<2 {
+        #expect(hand.press("Save as PDF…"))
+        #expect(hand.wait(20) { model.copyToSend != nil })
+        #expect(model.copyToSend?.pages.count == 2)
+        hand.settle(0.8)
+        let beside = try self.wholePages(desk)
+        #expect(beside.columns < before.columns && beside.numbers.contains(21), "\(before) \(beside)")
+        hand.press(.escape)
+        hand.settle(0.8)
+        let after = try self.wholePages(desk)
+        // The Mac puts them on whole pixels.
+        #expect(
+          after.numbers == before.numbers && abs(after.offset - before.offset) < 1, "\(before) \(after)")
+      }
+    }
+  }
+}

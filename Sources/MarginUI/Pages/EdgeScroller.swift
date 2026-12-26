@@ -114,6 +114,12 @@ package final class EdgeScroller {
     return 0
   }
 
+  /// Puts the list where it was before.
+  package func goBack(to offset: CGFloat) {
+    stopGliding()
+    scroll(by: offset - self.offset)
+  }
+
   private func scroll(by distance: CGFloat) {
     guard let scrollView, let document = scrollView.documentView else { return }
     let clip = scrollView.contentView

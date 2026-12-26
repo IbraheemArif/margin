@@ -26,6 +26,8 @@ struct GridPart: View {
   @State private var scroller = EdgeScroller()
   /// A double click on a page picks it. Its second half would let go of it again.
   @State private var doublePress = DoublePress()
+  /// How far the pages were scrolled when a last look for some of them came beside them.
+  @State private var offsetBeforeLook: CGFloat?
   @FocusState private var isFocused: Bool
 
   private var columns: Int { places.layout(of: model.gridPages, width: width, widths: widths).columns }
@@ -161,7 +163,8 @@ struct GridPart: View {
     }
     .onAppear { beginAtPage() }
     // When it is opened first, nothing has a place before this.
-    .onChange(of: width) { before, _ in if before == 0 { beginAtPage() } }
+    .onChange(of: width) { before, _ in if before == 0 { beginAtPage() } else { showWhatGoes() } }
+    .onChange(of: model.sheet?.isLook == true) { if $1 { showWhatGoes() } else { goBackFromLook() } }
     .coordinateSpace(.named(Space.viewport))
     .onGeometryChange(for: CGSize.self, of: { $0.size }) {
       viewport = $0
@@ -169,7 +172,7 @@ struct GridPart: View {
     }
     .onDisappear {
       letGo()
-      (carry.isPlaced, carry.near) = (false, 0..<0)
+      (carry.isPlaced, carry.near, offsetBeforeLook) = (false, 0..<0, nil)
       pictures.leave(.grid)
     }
     .focusable()
@@ -191,6 +194,26 @@ struct GridPart: View {
       carry.near = places.layout(of: model.gridPages, width: width, widths: widths)
         .pages(from: top, to: top + viewport.height)
     }
+  }
+
+  /// Beside the last look there is room for fewer pages in a row, so all of them lie elsewhere. The first one that goes out
+  /// is in view all the same.
+  private func showWhatGoes() {
+    guard model.sheet?.isLook == true, model.sendingOnly != nil else { return }
+    if offsetBeforeLook == nil { offsetBeforeLook = scroller.offset }
+    // The list has to have its new height first.
+    DispatchQueue.main.async {
+      guard model.gridIsOpen, model.sheet?.isLook == true, let first = model.outgoingPages.first,
+        let index = model.gridIndex(of: first.id)
+      else { return }
+      reveal(index, inTheMiddle: false)
+    }
+  }
+
+  private func goBackFromLook() {
+    guard let before = offsetBeforeLook else { return }
+    offsetBeforeLook = nil
+    DispatchQueue.main.async { if model.gridIsOpen { scroller.goBack(to: before) } }
   }
 
   private func reveal(_ index: Int, inTheMiddle: Bool) {
