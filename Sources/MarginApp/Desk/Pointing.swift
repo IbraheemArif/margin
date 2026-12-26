@@ -191,8 +191,10 @@ extension DeskController {
       model.goToBlank(place, isInView: isOnIt)
       if isOnIt { typing.placeCaret(at: point.point) }
     case .tick(let place):
-      if blank(at: point) == nil { model.boxPressedByWords = place }
+      let before = model.page(place.page)?.marks
       model.pressBox(place)
+      // Only what really changed can be taken back.
+      if blank(at: point) == nil, model.page(place.page)?.marks != before { model.boxPressedByWords = place }
     case .makeBlank:
       if model.activeBlank != nil { model.endTyping() }
       model.addBlank(at: point.point, on: point.page)
