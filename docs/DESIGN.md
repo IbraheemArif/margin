@@ -57,9 +57,10 @@ Smallest size 900 by 600. Opens at 1440 by 900, or as large as the screen allows
 - *Large* is a window of at least 1750 by 980.
 - A message lies 8 under the toolbar, over the middle of the paper that is seen. While pages are picked it lies under the question, in the middle of the window. There is never more than one. It is never wider than the paper that is seen without 12 at each side while something stands beside that. If its words and its buttons don't fit beside each other, the buttons lie 10 under the words at the right. The main button is the last one, and only the cross stands after it. A problem has a sign of 18 before its words, in `#F0AB91`, and nothing else has it. Only the answer to a question is cream, and where a problem has two buttons the last one. What is still going on has *Cancel* and no cross, and a line of 2 under its words once it is known how far it is.
 - **Pages**, 132 on the left with previews of 92, 14 apart. In a large window 212 with previews of 150. They have a ground of their own, a little darker than the desk, with a hairline at the right. A page is white paper of its own shape with its number under it from the first moment, and its picture comes onto it in 140 ms. Seen before, it is there softly at once and then sharp. A ring is round the one in view. Chosen ones lie on a plate of sage.
-  - At the top, 44 high, *Pages* and the sign for all of them at a glance.
-  - Under the pointer, or where the keys have led, a preview has three signs on a raised plate over its foot: turn, leave out, delete. Each is 28, or 34 in a large window. The preview doesn't move for them.
-  - Under the last page a dashed place, *Add*. Under that *Left out of the copy*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees. A line under its name says that they are still in the document, or while it is empty how a page gets there.
+  - At the top, 44 high, *Pages* and the sign for all of them at a glance. While some are chosen it says *3 chosen*, with a cross that lets go of them.
+  - While something is left out, a row of 32 stands under that and doesn't scroll: *2 left out*, with a small arrow, sunken like the place that it leads to. Pages can be dropped on it. While pages are carried and none is left out yet, the head says *Leave out* and takes them.
+  - Under the pointer, or where the keys have led, a preview has two signs on a raised plate over its foot: turn and leave out. Each is 28, or 34 in a large window, and they are 6 apart. *Delete* has its name at the foot of the pages. The preview doesn't move for them.
+  - Under the last page a dashed place, *Add*. Under that *Left out of the copy*, sunken, its corners 12: there the pages lie that aren't in the copy, as large as the others and turned by 1.6 degrees. A line under its name says that they are still in the document. It is only there while a page is left out or some are carried.
   - At the foot *Turn*, *Delete*, *Leave out* and *More*, with their names. They stay while the pages scroll. What can't be done is dimmed.
 - **The size a page has by itself** is 690 wide for a letter page. In a large window all of it is seen if it is larger like that: it leaves the margin its room, open or not, and is never over 150%. With less room it is as wide as that, with 12 on each side, and beside the margin and the pages no smaller than 50%.
 - **The paper**, 24 under what lies over the desk, with the margin attached to its right edge. Together they are centred in what is left. While the margin is closed the paper is centred alone.
@@ -73,10 +74,11 @@ The paper casts a narrow shadow onto the margin, so the margin reads as lying un
 
 All pages over the window, as at a glance: 168 to 220 wide, and 230 to 300 in a large window.
 
-- Over them the question in serif, beside it a field for the numbers, *All* and *None*, and *Done* at the right. What can't be understood is said under the field, where there is room for it all the time.
+- Over them the question in serif, beside it a field for the numbers, *All* and *None*, and *Cancel* at the right, which is *Done* once a PDF was made. What can't be understood is said under the field in `#E08A6B`, where there is room for it all the time, and the field has that line round it.
 - A picked page has a ring of 3, as far away as the one round the page in view, and a tick in a circle of 26 at its corner. Once any is picked, the others are at 55%. Under the pointer a page is whole again and has a faint ring.
-- A page that is left out of the copy has that beside its number.
-- Under them, 60 high and 68 in a large window, how many are picked, the name of the new PDF, *Save as PDF…* and *Send…*. They are there all the time, and dimmed while nothing is picked.
+- A page that is left out of the copy has that beside its number, and is turned by 1.6 degrees.
+- Under them, 60 high and 68 in a large window, how many are picked, the name of the new PDF, *Save as PDF…* and *Send…*. They are there all the time, and dimmed while nothing is picked. *Save as PDF…* is the cream one.
+- All pages at a glance have the same head and foot while nothing is picked: *All pages*, *14 pages, 2 left out* and *Done*, and under them how many are chosen, *Turn*, *Leave out*, *Delete* and *Save as PDF…*.
 
 ## Before anything is open
 
