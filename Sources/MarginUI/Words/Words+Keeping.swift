@@ -19,11 +19,18 @@ extension Words {
     /// Whether anything is blacked out, or left out, among them.
     public var hasBlack: Bool
     public var hasHeld: Bool
+    /// The pages with something blacked out that may be others than they were, by their numbers in the window.
+    public var black: [Int]
+    /// The same for pages that are left out, by their numbers in the PDF. The wrong one would go out.
+    public var held: [Int]
     /// How many pages that were left out or had something blacked out aren't there any more.
     public var lost: Int
 
-    public init(places: Int = 0, hasBlack: Bool = false, hasHeld: Bool = false, lost: Int = 0) {
+    public init(
+      places: Int = 0, hasBlack: Bool = false, hasHeld: Bool = false, black: [Int] = [], held: [Int] = [], lost: Int = 0
+    ) {
       (self.places, self.hasBlack, self.hasHeld, self.lost) = (places, hasBlack, hasHeld, lost)
+      (self.black, self.held) = (black, held)
     }
   }
 
@@ -318,9 +325,19 @@ extension Words.Keeping {
   }
 
   /// What to check. Black on the wrong page leaves what it was meant for in the open.
-  private static func look(_ check: Words.Check) -> String {
+  private static func look(_ check: Words.Check) -> String { join(places(check), leftOut(check.held)) }
+
+  private static func leftOut(_ pages: [Int]) -> String {
+    guard let first = pages.first else { return "" }
+    if pages.count == 1 { return "Page \(first) is left out, and may not be the one you meant." }
+    let list = Words.list(pages)
+    return list.prefix(1).uppercased() + list.dropFirst() + " are left out, and may not be the ones you meant."
+  }
+
+  private static func places(_ check: Words.Check) -> String {
     guard check.places > 0 else { return "" }
-    let above = [check.hasBlack ? "blacked out" : nil, check.hasHeld ? "left out" : nil].compactMap { $0 }
+    let black = check.black.isEmpty ? "blacked out" : "blacked out on \(Words.list(check.black))"
+    let above = [check.hasBlack ? black : nil, check.hasHeld && check.held.isEmpty ? "left out" : nil].compactMap { $0 }
     return "Check \(check.places == 1 ? "1 place" : "\(check.places) places") before you send it"
       + (above.isEmpty ? "." : ", above all what’s \(above.joined(separator: " or ")).")
   }

@@ -365,7 +365,7 @@ extension WindowTests {
       #expect(sent[2].hasBlackout && second.model.heldPageCount == 1)
       #expect(
         second.model.message?.detail
-          == "This PDF isn’t the one they were made on. Check that they are still in their place, and above all what is black."
+          == "The PDF has changed. Check 2 places before you send it, above all what’s blacked out or left out."
       )
     }
   }
@@ -395,7 +395,7 @@ extension WindowTests {
       #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.message != nil })
       let said = try #require(second.model.message?.detail)
-      #expect(said.contains("above all what is black on page 2."), "\(said)")
+      #expect(said.contains("above all what’s blacked out on page 2."), "\(said)")
       #expect(said.hasSuffix("Page 2 is left out, and may not be the one you meant."), "\(said)")
     }
   }

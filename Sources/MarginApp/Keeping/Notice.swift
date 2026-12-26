@@ -156,11 +156,13 @@ extension Notice {
     func black(_ page: Page) -> Int { (page.marks + page.cutOff).count(where: \.isBlackout) }
     let doubtful = fitted.doubtfulBlack.compactMap { packet.page($0) }.map(black).reduce(0, +)
     let isDoubtful = doubtful + fitted.doubtfulHeld.count > 0
-    let all = packet.pages.map { $0.marks.count }.reduce(0, +) + packet.heldBack.count
+    let all = packet.pages.map { $0.marks.count }.reduce(0, +) + packet.heldPageCount
     return Words.Check(
       places: isDoubtful ? doubtful + fitted.doubtfulHeld.count : all,
       hasBlack: isDoubtful ? doubtful > 0 : packet.pages.contains { black($0) > 0 },
-      hasHeld: isDoubtful ? !fitted.doubtfulHeld.isEmpty : !packet.heldBack.isEmpty,
+      hasHeld: isDoubtful ? !fitted.doubtfulHeld.isEmpty : packet.heldPageCount > 0,
+      black: fitted.doubtfulBlack.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted(),
+      held: fitted.doubtfulHeld.map { $0 + 1 },
       lost: fitted.lostBlack + fitted.lostHeld)
   }
 
