@@ -22,6 +22,8 @@ struct LabelledRoom {
   /// - Parameter known: The blanks that were found already.
   func blanks(among words: [PageWord], besides known: [CGRect]) -> [FormBlank] {
     var found: [FormBlank] = []
+    // Whatever is said about one is still about it after the page was turned or cropped.
+    let toFile = page.fromFile.inverted()
     for label in Self.labels(in: words) {
       guard let asks = Asked(label.text) else { continue }
       let reach = CGRect(
@@ -29,8 +31,9 @@ struct LabelledRoom {
       // What only comes up to the label belongs to the one before it.
       guard !(known + found.map(\.area)).contains(where: { $0.intersection(reach).width > 4 }) else { continue }
       guard let area = roomUnder(label.area) ?? roomBehind(label.area) else { continue }
+      let middle = CGPoint(x: area.midX, y: area.midY).applying(toFile)
       var blank = FormBlank(
-        id: "room \(Int(area.midX.rounded())) \(Int(area.midY.rounded()))", kind: .line, area: area,
+        id: BlankName(.paper, at: middle, isStraight: page.hasOriginal).text, kind: .line, area: area,
         name: label.text.trimmingCharacters(in: CharacterSet(charactersIn: ": ")), detail: asks.detail)
       if asks.isDate { blank.date = DateAsked(label: label.text, printed: label.text) }
       blank.writing = FormBlank.Writing(inRoom: area.height)

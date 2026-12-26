@@ -19,6 +19,19 @@ struct SamePlacesTests {
       pictures: [:])
   }
 
+  /// The page with a name in some blanks and a tick in some boxes, the way the app sets them.
+  private static func page(_ page: Page, writtenIn blanks: [FormBlank]) throws -> Page {
+    var packet = Packet(everyPage: [page], sources: [])
+    for blank in blanks {
+      let value = blank.kind == .tick ? "✓" : "Nora"
+      let set = AnswerSetting.placement(of: value, in: blank, on: page)
+      guard let place = set.place else { continue }
+      try packet.add(
+        Mark(.answer(Answer(value, place: place, area: set.area ?? blank.area, blank: blank.id))), to: page.id)
+    }
+    return packet.pages[0]
+  }
+
   private func answer(_ value: String, in blank: String, _ area: CGRect) -> Mark {
     let place = Answer.Place.letters(
       [Answer.Run(value, at: CGPoint(x: area.minX + 2, y: area.minY + 3))], size: 9, angle: 0)
@@ -84,20 +97,26 @@ struct SamePlacesTests {
     #expect(said.ignored[page.id] == nil)
   }
 
-  @Test("Where somebody once made a blank and filled it in, no other one is asked for")
+  @Test("Where somebody once made a blank and filled it in, no other one is asked for, unless it is a line to sign")
   func ownBlank() async throws {
-    var packet = Packet(try SourceFile(opening: KnownFormTests.file))
-    let page = packet.pages[0]
-    let own = FormBlank(
-      id: "added 1", kind: .line, area: CGRect(x: 130, y: 196, width: 200, height: 20), name: "Added by you",
-      isOptional: true)
-    var said = WorkState.Blanks()
-    said.added = [page.id: [own]]
+    let page = Packet(try SourceFile(opening: KnownFormTests.file)).pages[0]
     let found = try await FormFinder().read(page, isAsked: true).blanks
-    #expect(found.named(asOn: page, said).contains { $0.kind == .signature }, "nothing is in it yet")
-    try packet.add(answer("Nora Ellis", in: own.id, own.area), to: page.id)
-    let blanks = found.named(asOn: packet.pages[0], said)
-    #expect(blanks.count == found.count - 1 && !blanks.contains { $0.kind == .signature })
+    /// What is found after somebody has made a blank at a point, where none was known, and typed a name in it.
+    func blanks(afterTypingAt point: CGPoint) throws -> [FormBlank] {
+      let own = FormBlank(
+        id: "added 1", kind: .line, area: CGRect(x: point.x, y: point.y - 4, width: 200, height: 20),
+        name: "Added by you", isOptional: true)
+      var said = WorkState.Blanks()
+      said.added = [page.id: [own]]
+      #expect(found.named(asOn: page, said) == found, "nothing is in it yet")
+      return try found.named(asOn: Self.page(page, writtenIn: [own]), said)
+    }
+    // A little over the line for the address.
+    let without = try blanks(afterTypingAt: CGPoint(x: 80, y: 494))
+    #expect(found.filter { !without.contains($0) }.map(\.name).map { $0.prefix(7) } == ["Address"])
+    // This one was meant to go as well, because 0.9.4 didn't find it. But then a name that is typed near a line to sign
+    // takes that line away, and a form that nobody has signed is ready to send. So it is asked for once more.
+    #expect(try blanks(afterTypingAt: CGPoint(x: 130, y: 200)) == found)
   }
 
   @Test("Whoever wrote on what is a line to sign now isn't asked to sign it, and two answers never share a blank")
@@ -116,6 +135,46 @@ struct SamePlacesTests {
     try other.add(
       answer("Nora", in: "line 300 80", CGRect(x: 200, y: 70, width: 200, height: 18)), to: other.pages[0].id)
     #expect(found.named(asOn: other.pages[0], WorkState.Blanks()).map(\.id) == found.map(\.id))
+  }
+
+  @Test("An answer counts for the blank in which it stands, and not for the next one that has its name by now")
+  func neighbour() throws {
+    func blank(_ id: String, _ name: String, _ y: CGFloat) -> FormBlank {
+      FormBlank(id: id, kind: .line, area: CGRect(x: 100, y: y, width: 200, height: 14), name: name)
+    }
+    let page = Packet(try SourceFile.blank(CGSize(width: 612, height: 792))).pages[0]
+    let before = [blank("line 200 407", "Name", 418), blank("line 200 389", "Street", 400)]
+    // Everything lies 18 points further up now, which is just the way from one line to the next.
+    let found = [blank("line 200 425", "Name", 418), blank("line 200 407", "Street", 400)]
+    let one = found.named(asOn: try Self.page(page, writtenIn: [before[0]]), WorkState.Blanks())
+    #expect(one.map(\.name) == ["Name", "Street"] && one[0].id == "line 200 407" && one[1].id != one[0].id)
+    // What is typed in the other one by its new name is still in that one the next time, also if the first is empty again.
+    let both = try Self.page(page, writtenIn: [before[0], one[1]])
+    #expect(found.named(asOn: both, WorkState.Blanks()).map(\.id) == one.map(\.id))
+    #expect(found.named(asOn: try Self.page(page, writtenIn: [one[1]]), WorkState.Blanks())[1].id == one[1].id)
+    // And nobody needs it, if that is what was said.
+    var said = WorkState.Blanks()
+    said.ignored = [page.id: [one[1].id]]
+    #expect(found.named(asOn: try Self.page(page, writtenIn: [before[0]]), said).map(\.id) == one.map(\.id))
+    // An answer that stands in none of them counts for none.
+    let away = blank("line 200 407", "Nothing", 100)
+    let none = found.named(asOn: try Self.page(page, writtenIn: [away]), WorkState.Blanks())
+    #expect(none[0] == found[0] && none[1].id != "line 200 407")
+  }
+
+  @Test("A room beside a label that 0.9.4 found counts as long as the page is as it was in its file")
+  func roomsOf094() throws {
+    var packet = Packet(try SourceFile.blank(CGSize(width: 612, height: 792)))
+    let id = packet.pages[0].id
+    var said = WorkState.Blanks()
+    said.ignored = [id: ["room 302 255"]]
+    let found = [FormBlank(id: "a", kind: .line, area: CGRect(x: 230, y: 240, width: 140, height: 24), name: "City")]
+    #expect(found.named(asOn: packet.pages[0], said)[0].id == "room 302 255")
+    try packet.crop([id: CGRect(x: 0, y: 10, width: 612, height: 782)])
+    #expect(found.named(asOn: packet.pages[0], said) == found)
+    packet.uncrop([id])
+    packet.turn([id])
+    #expect(found.named(asOn: packet.pages[0], said) == found)
   }
 
   /// Three lines with only *Tenant* under each. 0.9.4 took them for lines to type in, and somebody typed a name on the
@@ -141,7 +200,212 @@ struct SamePlacesTests {
   }
 }
 
+/// A line to sign never goes and never counts as done because of something that was typed, said or kept about another
+/// blank. Otherwise a form that nobody has signed is ready to send.
+extension SamePlacesTests {
+  nonisolated static let papers: [String: @Sendable () throws -> Data] = [
+    "agreement": Papers.agreement, "application": Papers.application, "consent": Papers.consent,
+    "employment": Papers.employment, "flatmates": { Papers.flatmates() }, "form": Papers.form,
+    "lease": { Papers.lease(tenant: "Nora Ellis", hasBareLine: true) }, "long": { Papers.longForm(1) },
+    "office": Papers.office, "shared": { Papers.shared() }, "tax": Papers.taxForm, "tenants": Papers.threeTenants,
+    "tenants under each other": { Papers.tenantsUnderEachOther() }, "two to sign": Papers.twoToSign,
+    "unnamed": Papers.unnamed, "W-9": { try Data(contentsOf: KnownFormTests.file) },
+  ]
+
+  /// The same page in other ways.
+  private static func ways(_ page: Page) throws -> [(name: String, page: Page)] {
+    var ways: [(String, Page)] = []
+    for turns in 0..<4 {
+      var packet = Packet(everyPage: [page], sources: [])
+      packet.turn([page.id], by: QuarterTurn(turns))
+      ways.append(("turned \(turns) times", packet.pages[0]))
+    }
+    let size = page.size
+    for (foot, top, left) in [(60, 0, 0), (75, 0, 0), (90, 0, 0), (36, 60, 40)] {
+      var packet = Packet(everyPage: [page], sources: [])
+      let (foot, top, left) = (CGFloat(foot), CGFloat(top), CGFloat(left))
+      try packet.crop([
+        page.id: CGRect(x: left, y: foot, width: size.width - left, height: size.height - foot - top)
+      ])
+      ways.append(("cropped \(foot) \(top) \(left)", packet.pages[0]))
+    }
+    return ways
+  }
+
+  private static func toSign(_ blanks: [FormBlank], but said: Set<String> = []) -> [CGRect] {
+    blanks.filter { $0.kind == .signature && !said.contains($0.id) }.map(\.area)
+  }
+
+  @Test(
+    "Nothing that is typed or said about other blanks takes a line to sign away, however the page is turned or cropped",
+    .serialized, arguments: papers.keys.sorted())
+  func linesToSignStay(_ name: String) async throws {
+    let make = try #require(Self.papers[name])
+    let paper = try make()
+    let finder = FormFinder()
+    for page in Packet(try SourceFile(contents: paper, from: URL(filePath: "/nowhere/\(name).pdf"))).pages {
+      let blanks = try await finder.read(page, isAsked: true).blanks
+      let others = blanks.filter { $0.kind != .signature }
+      guard !blanks.isEmpty else { continue }
+      // A blank of one's own a little under each of them, as after a click that was meant for it.
+      let own = blanks.filter { $0.kind != .tick }.flatMap { blank in
+        [2.5, 4, 5, 7].map { under in
+          FormBlank(
+            id: "added \(blank.id)", kind: .line,
+            area: CGRect(x: blank.area.minX + 6, y: blank.area.minY - under - 4, width: 200, height: 20),
+            name: "Added by you", isOptional: true, longest: 200)
+        }
+      }
+      let filled = try Self.page(page, writtenIn: others)
+      for (empty, full) in zip(try Self.ways(page), try Self.ways(filled)) {
+        let found = try await finder.read(empty.page, isAsked: true).blanks
+        let toSign = Self.toSign(found)
+        let there = "\(name), \(empty.name)"
+        // An answer in each of the others, and each still in its own.
+        let named = found.named(asOn: full.page, WorkState.Blanks())
+        #expect(Self.toSign(named) == toSign, "\(there), filled in")
+        #expect(Set(named.map(\.id)).count == named.count, "\(there)")
+        let answers = Set(full.page.marks.compactMap(\.answer?.blank))
+        let left = Set(named.filter { !answers.contains($0.id) }.map(\.name))
+        #expect(left.isDisjoint(with: others.map(\.name)), "\(there), asked again for \(left)")
+        // Each of the others isn't needed, one after another.
+        for blank in others {
+          var said = WorkState.Blanks()
+          said.ignored = [page.id: [blank.id]]
+          let named = found.named(asOn: empty.page, said)
+          #expect(Self.toSign(named, but: [blank.id]) == toSign, "\(there), \(blank.name) isn’t needed")
+          let gone = named.filter { $0.id == blank.id }
+          #expect(gone.allSatisfy { $0.name == blank.name }, "\(there), \(gone.map(\.name)) went for \(blank.name)")
+        }
+      }
+      for under in own {
+        var said = WorkState.Blanks()
+        said.added = [page.id: [under]]
+        let empty = try Self.page(page, writtenIn: [under])
+        #expect(Self.toSign(blanks.named(asOn: empty, said)) == Self.toSign(blanks), "\(name), typed under a line")
+        // A blank that has an answer stays as well.
+        let full = try Self.page(filled, writtenIn: [under])
+        #expect(blanks.named(asOn: full, said).map(\.id) == blanks.map(\.id), "\(name), typed under an answer")
+      }
+    }
+  }
+
+  @Test(
+    "Nor when a scan is laid straight, and what was filled in on it counts for the same blanks and for no others",
+    .serialized, arguments: [("form", 5.0), ("form", -3), ("tax", 4), ("tax", -5)])
+  func linesToSignStayOnAScan(_ name: String, _ lean: Double) async throws {
+    let make = try #require(Self.papers[name])
+    let paper = try make()
+    let picture = try PagePicture(ScannedForm.picture(of: paper, leaning: lean, withTerms: true))
+    let page = try Packet([picture]).pages[0]
+    let finder = FormFinder()
+    let crooked = try await finder.read(page, isAsked: true).blanks
+    let others = crooked.filter { $0.kind != .signature }
+    let straight = try #require(try await PDFKitReader().straightened(page))
+    func laidStraight(_ page: Page) throws -> Page {
+      var packet = Packet(everyPage: [page], sources: [])
+      try packet.replace(page.id, with: straight.picture, size: straight.size, movingMarksBy: straight.move)
+      return packet.pages[0]
+    }
+    let empty = try laidStraight(page)
+    let found = try await finder.read(empty, isAsked: true).blanks
+    #expect(!others.isEmpty && Set(found.map(\.id)).isDisjoint(with: crooked.map(\.id)))
+    #expect(name != "tax" || Self.toSign(crooked).count == 1 && Self.toSign(found).count == 1)
+    let named = found.named(asOn: try laidStraight(Self.page(page, writtenIn: others)), WorkState.Blanks())
+    #expect(Self.toSign(named) == Self.toSign(found) && Set(named.map(\.id)).count == named.count)
+    for blank in others where !blank.isOptional {
+      #expect(named.first { $0.id == blank.id }?.name == blank.name, "\(blank.name)")
+      var said = WorkState.Blanks()
+      said.ignored = [page.id: [blank.id]]
+      said.follow(page, straight.move)
+      let left = found.named(asOn: empty, said)
+      let gone = left.filter { said.ignored[page.id]?.contains($0.id) == true }
+      #expect(gone.map(\.name) == [blank.name], "\(blank.name) isn’t needed")
+      #expect(Self.toSign(left, but: said.ignored[page.id] ?? []) == Self.toSign(found))
+    }
+  }
+}
+
 extension WindowTests {
+  @Test("A form that nobody has signed is never ready to send, also after a name was typed right under the line")
+  func unsignedIsNeverReady() async throws {
+    try await Shelf.work { shelf in
+      let file = try shelf.files.add(Papers.taxForm(), named: "Tax.pdf")
+      let first = Sitting(at: shelf.place, readsForms: true)
+      let hand = first.hand
+      try #require(hand.open(file))
+      let model = hand.model
+      model.askForBlanks()
+      try #require(hand.wait(20) { model.lookedThrough.isEmpty && model.allBlanks.count == 5 })
+      for (place, blank) in model.allBlanks where blank.kind != .signature { #expect(model.write("Nora", in: place)) }
+      #expect(model.waitingCount == 1 && model.placesToSign.count == 1)
+      // Under the line for the name, which has its answer, and under the one to sign.
+      model.choose(.fill)
+      for (x, y) in [(200.0, 144.5), (260, 306.5)] {
+        let marks = model.packet.pages[0].marks.count
+        hand.click(hand.onPage(0, x, y))
+        try #require(hand.wait(20) { model.typing != nil })
+        hand.type("Nora Ellis")
+        hand.press(.escape)
+        #expect(hand.wait(20) { model.typing == nil && model.packet.pages[0].marks.count == marks + 1 })
+      }
+      /// Everything is still there: five blanks that were found and two that were made.
+      @MainActor func check(_ model: DocumentModel, _ when: Comment) {
+        #expect(model.placesToSign.count == 1 && model.waitingCount == 1, when)
+        #expect(model.head.title == "One thing left", when)
+        #expect(model.allBlanks.count == 7 && model.packet.pages[0].marks.count == 6, when)
+        #expect(model.allBlanks.count { model.answer(in: $0.place)?.answer != nil } == 6, when)
+      }
+      check(model, "right after it")
+      model.turnPages([model.packet.pages[0].id])
+      #expect(hand.wait(20) { model.packet.pages[0].turn.count == 1 && model.lookedThrough.isEmpty })
+      check(model, "turned")
+      model.undo()
+      #expect(hand.wait(20) { model.packet.pages[0].turn.count == 0 && model.lookedThrough.isEmpty })
+      check(model, "turned back")
+      #expect(first.quit())
+      let second = Sitting(at: shelf.place, readsForms: true)
+      defer { second.quit() }
+      try #require(second.hand.open(file))
+      let again = second.hand.model
+      again.askForBlanks()
+      try #require(second.hand.wait(20) { again.lookedThrough.isEmpty && !again.allBlanks.isEmpty })
+      check(again, "opened again")
+    }
+  }
+
+  @Test("After a crop the blank that isn't needed is still that one, and the box to sign in waits")
+  func notNeededStaysAfterACrop() async throws {
+    try await Desk.onRunLoop {
+      let file = FileManager.default.temporaryDirectory.appending(path: "office-\(UUID().uuidString).pdf")
+      try Papers.office().write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      defer { hand.close() }
+      try #require(hand.open(file))
+      let model = hand.model
+      let page = model.packet.pages[0]
+      model.askForBlanks()
+      try #require(hand.wait(20) { model.lookedThrough.isEmpty && !model.allBlanks.isEmpty })
+      let names = model.blanks(on: page.id).map(\.name)
+      let date = try #require(model.allBlanks.first { $0.blank.date != nil })
+      #expect(names.contains("Sign within border") && date.place.page == page.id)
+      model.ignore(date.place)
+      let left = names.filter { $0 != date.blank.name }
+      #expect(model.blanks(on: page.id).map(\.name) == left && left.count == names.count - 1)
+      for foot in [60.0, 75, 90] {
+        model.cropping = CropFrame(
+          page: page.id, box: .box(CGRect(x: 0, y: foot, width: page.size.width, height: page.size.height - foot)))
+        model.crop(isEverywhere: false)
+        #expect(hand.wait(20) { model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
+        #expect(model.blanks(on: page.id).map(\.name) == left && model.placesToSign.count == 1, "\(foot) from the foot")
+        model.undo()
+        #expect(hand.wait(20) { !model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
+        #expect(model.blanks(on: page.id).map(\.name) == left)
+      }
+    }
+  }
+
   @Test("In work of 0.9.4 nobody signs over a name that was typed on such a line, and it isn't asked for again")
   func workOf094WithATenantLine() async throws {
     try await Desk.onRunLoop {

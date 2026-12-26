@@ -65,11 +65,11 @@ struct FormFinder: FormReading {
           blanks = blanks.joined(by: more, leaning: lean)
         }
       }
-      let groups = zip(found, found.map { Self.id(of: $0) }).compactMap { blank, id in
+      let groups = zip(found, found.map { Self.id(of: $0, on: page) }).compactMap { blank, id in
         blank.field.flatMap { field in field.isOneOfSeveral ? field.name.map { (id, $0) } : nil }
       }
       blanks = blanks.withQuestions(Dictionary(groups, uniquingKeysWith: { first, _ in first }), among: words)
-      let sure = Set(found.filter { $0.confidence >= Self.counted }.map { Self.id(of: $0) })
+      let sure = Set(found.filter { $0.confidence >= Self.counted }.map { Self.id(of: $0, on: page) })
       // Nobody has to tick every box, but a question that wants one of several ticked waits for it.
       for index in blanks.indices where blanks[index].choice != nil && sure.contains(blanks[index].id) {
         blanks[index].isOptional = false
@@ -146,7 +146,7 @@ struct FormFinder: FormReading {
     let name = found.label ?? Self.name(of: found)
     let isToSign = found.kind == .signature || Self.saysToSign(name) && (found.kind == .line || found.kind == .block)
     var blank = FormBlank(
-      id: Self.id(of: found),
+      id: Self.id(of: found, on: page),
       kind: isToSign ? .signature : FormBlank.Kind(rawValue: found.kind.rawValue) ?? .line,
       area: rect.applying(page.fromFile),
       cells: found.cells.map { $0.applying(page.fromFile) }, name: name,
@@ -165,8 +165,9 @@ struct FormFinder: FormReading {
   }
 
   /// The same place has the same name each time, whatever else is found on the page.
-  private static func id(of blank: Blank) -> String {
-    "\(blank.kind.rawValue) \(Int(blank.rect.midX.rounded())) \(Int(blank.rect.midY.rounded()))"
+  private static func id(of blank: Blank, on page: Page) -> String {
+    let kind = BlankName.Kind(rawValue: blank.kind.rawValue) ?? .line
+    return BlankName(kind, at: CGPoint(x: blank.rect.midX, y: blank.rect.midY), isStraight: page.hasOriginal).text
   }
 
   /// Where the lines of writing are. Everything is measured along and across the way the writing runs.
