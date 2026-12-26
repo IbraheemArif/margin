@@ -117,4 +117,64 @@ struct SamePlacesTests {
       answer("Nora", in: "line 300 80", CGRect(x: 200, y: 70, width: 200, height: 18)), to: other.pages[0].id)
     #expect(found.named(asOn: other.pages[0], WorkState.Blanks()).map(\.id) == found.map(\.id))
   }
+
+  /// Three lines with only *Tenant* under each. 0.9.4 took them for lines to type in, and somebody typed a name on the
+  /// first of them there.
+  static func tenants() throws -> Packet {
+    let folder = KnownFormTests.file.deletingLastPathComponent().deletingLastPathComponent().appending(path: "0.9.4")
+    return try Packet(
+      restoring: SavedWork(reading: Data(contentsOf: folder.appending(path: "tenants-work.json"))),
+      files: [SourceFile(opening: folder.appending(path: "tenants.pdf"))], pictures: [:])
+  }
+
+  @Test("A name that was typed on a line that says only Tenant stays an answer, and the other lines are to be signed")
+  func typedOnATenantLine() async throws {
+    let page = try Self.tenants().pages[0]
+    let answer = try #require(page.marks.first?.answer)
+    #expect(answer.value == "Nora Ellis" && answer.blank?.hasPrefix("line ") == true)
+    let found = try await FormFinder().read(page, isAsked: true).blanks
+    #expect(
+      found.map(\.kind) == [.signature, .signature, .signature, .signature] && !found.contains { $0.id == answer.blank }
+    )
+    let blanks = found.named(asOn: page, WorkState.Blanks())
+    #expect(blanks.map(\.kind) == [.signature, .line, .signature, .signature] && blanks[1].id == answer.blank)
+  }
+}
+
+extension WindowTests {
+  @Test("In work of 0.9.4 nobody signs over a name that was typed on such a line, and it isn't asked for again")
+  func workOf094WithATenantLine() async throws {
+    try await Desk.onRunLoop {
+      let work = WorkInMemory(details: [:], signatures: [Writing.signature])
+      let hand = Hand(engines: .real(Keeper(work)))
+      defer { hand.close() }
+      let old = try SamePlacesTests.tenants()
+      let file = KnownFormTests.file.deletingLastPathComponent().deletingLastPathComponent()
+        .appending(path: "0.9.4/tenants.pdf")
+      #expect(hand.open(file))
+      let model = hand.model
+      // As it is when kept work comes back.
+      model.showChange(model.replacePages(with: old), moves: false)
+      model.askForBlanks()
+      #expect(hand.wait(20) { model.lookedThrough.isEmpty && model.allBlanks.count == 4 })
+      let blanks = model.allBlanks
+      #expect(blanks.map(\.blank.kind) == [.signature, .line, .signature, .signature])
+      #expect(!model.isWaiting(blanks[1].place) && model.answer(in: blanks[1].place)?.answer?.value == "Nora Ellis")
+      let place = hand.onPage(0, blanks[1].blank.area.midX, 792 - blanks[1].blank.area.midY)
+      // A click goes into the answer, with nothing in hand and with Sign, and signs nothing.
+      model.choose(nil)
+      hand.click(place)
+      #expect(model.typing?.target == .blank(blanks[1].place))
+      hand.press(.escape)
+      hand.press(.escape)
+      model.choose(.sign)
+      let name = try #require(model.answer(in: blanks[1].place)?.frame)
+      hand.click(hand.onPage(0, name.midX, 792 - name.midY))
+      #expect(model.packet.pages[0].marks.count == 1 && model.sheet == nil, "\(model.packet.pages[0].marks.count)")
+      // The line under it is signed as any other.
+      model.choose(nil)
+      hand.click(hand.onPage(0, blanks[2].blank.area.midX, 792 - blanks[2].blank.area.midY))
+      #expect(model.signature(on: blanks[2].place) != nil && model.answer(in: blanks[1].place) != nil)
+    }
+  }
 }

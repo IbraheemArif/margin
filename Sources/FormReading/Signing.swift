@@ -184,6 +184,12 @@ extension BlankFinder {
     let isAtEnd =
       signs.blanks.count { $0.minY > area.minY + 30 } > 2 && !signs.blanks.contains { $0.maxY < area.minY - 40 }
     let isPair = block.count == 2 && abs(block[0].area.minY - block[1].area.minY) < 4
+    // Three lines with *Tenant* under each: nobody asks for the names of three tenants with that one word under a line.
+    let isOfParties =
+      block.count > 2
+      && block.allSatisfy {
+        !$0.isBox && !$0.isInFront && $0.names.isEmpty && $0.role.map(Signatory.isOnlyParty) == true
+      }
     let twoSides = isPair && block.allSatisfy { $0.role.map(Signatory.isOneSide) == true }
 
     for (signer, isKnown) in zip(block, known) {
@@ -222,7 +228,7 @@ extension BlankFinder {
         standing = .caption
       } else if statement.speaksOfSigning {
         standing = .clear
-      } else if reasons < 2 || block.count > 2 && !known.allSatisfy(\.self) && !isDated
+      } else if reasons < 2 || block.count > 2 && !known.allSatisfy(\.self) && !isDated && !isOfParties
         || textGoesOn(below: signer) && !isKnown
       {
         standing = .caption
@@ -326,7 +332,8 @@ extension BlankFinder {
       if !phrase.isRunning, known.touching(phrase.rect).contains(phrase.rect), !Signatory.speaksOfSigning(phrase.text) {
         continue
       }
-      if Signatory.isPerson(phrase.text) || Signatory.isRole(phrase.text) {
+      // `Signed by the parties:` speaks of them, and isn't one of them.
+      if Signatory.isPerson(phrase.text) || Signatory.isRole(phrase.text) && !Signatory.headsSignatures(phrase.text) {
         found.isNamed = true
         continue
       }
@@ -390,7 +397,8 @@ extension BlankFinder {
     else { return nil }
     let under = captions(below: candidate)
     let above = words(above: candidate)
-    let over = above.flatMap { isHeading($0, of: candidate) ? $0 : nil }
+    // `Signed by the parties:` is said of every line under it, and names nobody.
+    let over = above.flatMap { isHeading($0, of: candidate) && !Signatory.headsSignatures($0.text) ? $0 : nil }
     var signer = Signer(
       index: index, area: CGRect(x: line.lo, y: line.y, width: length, height: 1), isAsked: isOwn,
       isWide: length >= max(contentWidth * 0.72, page.width * 0.42),
@@ -685,6 +693,16 @@ enum Signatory {
   static func hasUndersigned(_ text: String) -> Bool {
     let plain = Asking.plain(text)
     return undersigned.contains { plain.contains($0) }
+  }
+
+  /// `Signed by the parties:` and `Signatures of the tenants` head all the lines under them.
+  static func headsSignatures(_ text: String) -> Bool {
+    let first = Asking.plain(text).split { !$0.isLetter }.first.map(String.init) ?? ""
+    return speaksOfSigning(text)
+      && [
+        "signed", "signatures", "unterschrieben", "unterschriften", "signe", "firmado", "firmas", "firmato", "firme",
+        "getekend", "assinado", "podpisy",
+      ].contains(first)
   }
 
   /// Whether the words above a place to sign are what is signed for. `Approved as a correct record`, `I agree that …`

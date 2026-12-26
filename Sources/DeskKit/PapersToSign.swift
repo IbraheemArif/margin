@@ -104,6 +104,25 @@ extension Papers {
     }
   }
 
+  /// The end of a lease with one line under the other for each tenant, and nothing but that word under them.
+  ///
+  /// - Parameter says: What stands over all of them.
+  public static func tenantsUnderEachOther(says: String? = nil) -> Data {
+    pdf(1) { paper, _ in
+      paper.write("Lease of a flat", .display(26), at: (54, 80))
+      paper.paragraph(
+        "The rent is paid on the first day of each month. The house is kept clean and dry, and whatever breaks is "
+          + "mended within two weeks. Nobody keeps anything on the stairs, and the garden is for everybody.",
+        .serif(12), in: CGRect(x: 54, y: 110, width: 500, height: 90), leading: 18)
+      if let says { paper.write(says, .plain(11), at: (54, 250)) }
+      for (row, name) in ["Landlord", "Tenant", "Tenant", "Tenant"].enumerated() {
+        let y = 300 + CGFloat(row) * 60
+        paper.line(54, y, 260)
+        paper.write(name, .plain(9.5), at: (54, y + 13))
+      }
+    }
+  }
+
   /// A letter with a rule that no word names, close under its last sentence.
   public static func loneRule() -> Data {
     pdf(1) { paper, _ in

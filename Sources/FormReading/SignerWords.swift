@@ -136,6 +136,13 @@ extension Signatory {
     return party == nil && names.isEmpty && !isGuess ? nil : Blank.Signer(party: party, names: names)
   }
 
+  /// Whether a text names a party and says nothing else: `Tenant`, `Witness (if required)`, but not `Tenant’s name`.
+  static func isOnlyParty(_ text: String) -> Bool {
+    let parts = text.split { ":;,()[]–—|".contains($0) }.map { pieces(of: String($0)) }.filter { !$0.isEmpty }
+    return !parts.isEmpty && parts.allSatisfy(isParty)
+      && Asking.plain(text).split { !$0.isLetter }.allSatisfy { !["name", "signature"].contains($0) }
+  }
+
   /// Whether words that name no party may still say who signs: a company, a post, or in a heading whatever is set in
   /// capitals.
   private static func maySay(_ part: String, _ said: String, _ beside: Beside) -> Bool {
