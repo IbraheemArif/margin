@@ -2,7 +2,7 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
-## [Unreleased]
+## [0.11.1] - 2026-12-26
 
 - A page that you turned goes out as well when something on it is blacked out. Before, the last look could stop its copy over words that you had left there on purpose, or over letters such as *ś* or *€*. Nothing that was blacked out had got into the copy.
 

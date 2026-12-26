@@ -301,6 +301,8 @@ Pictures of pages follow what is seen, and so do the rows of the strip: see [WIN
 | Memory after the strip was scrolled to the end and back | 403 → 131 MB | 1,985 → 176 MB | 3,798 → 184 MB |
 | Memory after gliding through all pages at a glance | 924 → 236 MB | 2,649 → 253 MB | not measured → 407 MB |
 
+Opening all pages at a glance with 5,000 pages took 112 to 119 ms in 0.10 and takes 18 to 20 ms since 0.11, on the same Mac on 26 December.
+
 Of these, the sharp pictures of all windows together take at most 100 MB, and the tiny ones that stay 6 KB for each page that was seen. After a document of 5,000 pages was opened, gone through and closed, the process holds as much as before, 159 MB against 170. In 0.9.1 it was 1,456 MB, and 2,859 MB after the second time: the list of small pages kept the document and its pictures.
 
 **Pages of 72 by 14,400 points.** Gliding through a file with pages of many sizes had one frame of 0.6 s on the way down and one of 1.3 to 1.9 s on the way up, in each of 24 runs, also with the strip closed. So it wasn't the other work on the Mac. It is gone since the strip works out by itself where its rows lie, and no longer leaves that to a list of SwiftUI: the longest frame in the same runs is 25 ms.
