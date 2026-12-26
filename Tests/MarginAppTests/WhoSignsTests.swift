@@ -42,7 +42,7 @@ private struct Lease {
 
   static func open(
     _ paper: Data, details: [DetailKind: String] = [:], signatures: [StoredSignature] = [Writing.signature],
-    size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Lease) throws -> Void
+    size: CGSize = Hand.usualSize, hasBlanks: Bool = true, _ work: @escaping @MainActor (Lease) throws -> Void
   ) async throws {
     try await Desk.onRunLoop {
       let hand = Hand(
@@ -53,7 +53,7 @@ private struct Lease {
       defer { try? FileManager.default.removeItem(at: file) }
       #expect(hand.open(file))
       hand.model.askForBlanks()
-      #expect(hand.wait(20) { hand.model.lookedThrough.isEmpty && !hand.model.allBlanks.isEmpty })
+      #expect(hand.wait(20) { hand.model.lookedThrough.isEmpty && hand.model.allBlanks.isEmpty != hasBlanks })
       hand.settle(0.1)
       try work(Lease(hand: hand))
     }
@@ -394,7 +394,7 @@ extension WindowTests {
 
   @Test("On a rule that no word names a signature stands on it, under the sentence over it")
   func onALoneRule() async throws {
-    try await Lease.open(Papers.loneRule()) { lease in
+    try await Lease.open(Papers.loneRule(), hasBlanks: false) { lease in
       let (hand, model) = (lease.hand, lease.model)
       hand.command("3")
       hand.click(hand.onPage(0, 120, 266))
