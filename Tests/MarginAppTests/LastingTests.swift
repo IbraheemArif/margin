@@ -301,7 +301,7 @@ extension WindowTests {
       // This is what the Mac says when one clicks the window.
       #expect(settings.state.documents.isEmpty)
       NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
-      #expect(sitting.hand.wait { settings.state.documents.map(\.detail) == ["One area blacked out"] })
+      #expect(sitting.hand.wait { settings.state.documents.map(\.detail) == ["One area blacked out, opened today"] })
       #expect(settings.state.documents.map(\.isOpen) == [true])
 
       // A press on it opens it with the work on it.
