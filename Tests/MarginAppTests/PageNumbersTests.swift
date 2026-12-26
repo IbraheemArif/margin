@@ -376,6 +376,39 @@ extension WindowTests {
     }
   }
 
+  @Test("A page that is full to its edge doesn't put the numbers of the other pages on their print")
+  func onePageWithoutRoom() async throws {
+    let foot: [CoverDesk.Print] = [("Foundry Lane Clinic, 4 Foundry Lane, Maplewood", 190, 38)]
+    let full: [CoverDesk.Print] = (0..<59).map {
+      ("Row \($0) of a table that fills all of its page, up to the edge", 200, 14 + CGFloat($0) * 13)
+    }
+    let file = try CoverDesk.pdf([foot, foot, full, foot, foot])
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      try #require(hand.open(try desk.files.add(file, named: "Foot.pdf")))
+      let model = desk.model
+      #expect(hand.press("Numbers"))
+      #expect(hand.wait { desk.pages.allSatisfy { model.texts.isRead($0) } })
+      @MainActor func isClear(_ page: Page) -> Bool {
+        guard let frame = page.number?.frame else { return false }
+        return !model.texts.words(on: page).contains { $0.area.intersects(frame) }
+      }
+      #expect(hand.wait { [0, 1, 3, 4].allSatisfy { isClear(desk.pages[$0]) } })
+      #expect(desk.pages[2].number != nil && !isClear(desk.pages[2]))
+      model.putLabels()
+      #expect([0, 1, 3, 4].allSatisfy { isClear(desk.pages[$0]) })
+      #expect(Settled.labels(.numbers)?.distance == 36, "the next document has another foot")
+    }
+    // If no page has any room, it stays where it was wished for.
+    try await Desk.work(.nothing) { desk in
+      try #require(desk.hand.open(try desk.files.add(CoverDesk.pdf([full, full]), named: "Table.pdf")))
+      desk.model.beginLabels(.numbers)
+      #expect(desk.hand.wait { desk.pages.allSatisfy { desk.model.texts.isRead($0) } })
+      desk.hand.settle(0.3)
+      #expect(desk.model.labels?.distance == 36)
+    }
+  }
+
   @Test("The paper goes to the number when the panel opens, and Cancel goes back to where somebody was")
   func numberIsSeen() async throws {
     try await Desk.work(.agreement, size: CGSize(width: 1100, height: 640)) { desk in

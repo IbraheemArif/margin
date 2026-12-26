@@ -162,16 +162,17 @@ extension DocumentModel {
   }
 
   /// With the numbers beside what is printed near the edge and not on it. They stay at the distance that was asked for if
-  /// there is room, or go to the nearest one that is free on all pages that were read.
+  /// there is room, or go to the nearest one that is free on the pages that were read. One that is full to its edge has no
+  /// room anywhere, and must not put the numbers of all others on their print.
   private func offPrint(_ choices: LabelChoices) -> LabelChoices {
     guard choices.kind == .numbers, let asked = choices.askedDistance, choices.saysSomething else { return choices }
     let (which, count) = (LabelPages(choices), packet.pages.count)
     let pages = pagesToAsk.filter { which.includes($0.position, of: count) && texts.isRead($0.page) }
-    func isFree(_ distance: CGFloat) -> Bool {
+    func freePages(_ distance: CGFloat) -> Int {
       var tried = choices
       tried.distance = distance
       let numbers = PageNumbers(tried)
-      return pages.allSatisfy { position, page in
+      return pages.count { position, page in
         guard let frame = numbers.frame(on: page.size, at: position, of: count)?.insetBy(dx: -4, dy: -2) else {
           return true
         }
@@ -179,7 +180,12 @@ extension DocumentModel {
       }
     }
     var choices = choices
-    choices.distance = ([asked] + [36, 28, 22, 18, 48, 60, 72]).first(where: isFree) ?? asked
+    var most = freePages(asked)
+    choices.distance = asked
+    for distance in [36, 28, 22, 18, 48, 60, 72] as [CGFloat] where most < pages.count {
+      let free = freePages(distance)
+      if free > most { (most, choices.distance) = (free, distance) }
+    }
     return choices
   }
 
