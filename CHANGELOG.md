@@ -8,7 +8,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 - Adding, splitting, comparing and straightening can be stopped with *Cancel* while they run.
 - The empty window lists all the work that margin. has kept for you, each with *Show in Finder* and *Forget*, and says so if a file can't be found any more. If kept work can't be opened, margin. says that it is still there and what you can do.
-- Whatever is selected can be deleted in the row under the toolbar, and a black area can be put back there.
+- Whatever is selected can be deleted in the row under the toolbar, and a black area can be put back there. If none of it is in view, the first press there or of Delete only takes you to it.
 - The help finds keys as well as words, and opens the practice form.
 
 **Before something goes out**

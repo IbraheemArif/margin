@@ -257,6 +257,29 @@ extension DocumentModel {
     return gone
   }
 
+  /// The same for whoever may not see what is selected: the button in the row and the Delete key stay there while the
+  /// paper is scrolled away. Nothing is taken away that nobody sees, so the first press only goes there. With several
+  /// marks it is enough to see one of them, but every black area is shown before the words under it can be read again.
+  func deleteSelectedInSight() { if !showWhatWouldGo() { deleteSelected() } }
+
+  /// Goes to what is selected if that is out of sight. Returns false if there is nothing left to show.
+  private func showWhatWouldGo() -> Bool {
+    guard let desk else { return false }
+    // Nobody sees the paper under all the pages.
+    let wasCovered = gridIsOpen
+    leaveGrid()
+    let marks = pickedMarks
+    let seen = wasCovered ? [] : marks.filter { desk.sees($0.page.id, $0.mark.frame) }.map(\.mark.id)
+    seenBeforeDeleting.formUnion(seen)
+    let next =
+      marks.first { $0.mark.isBlackout && !seenBeforeDeleting.contains($0.mark.id) }
+      ?? (seen.isEmpty ? marks.first : nil)
+    guard let next else { return false }
+    look(at: next.page.id, next.mark.frame)
+    // In a window without any room for it nobody could ever delete it otherwise.
+    return wasCovered || desk.isMoving || desk.sees(next.page.id, next.mark.frame)
+  }
+
   public func deleteSelected() {
     let marks = selectedMarks
     guard !marks.isEmpty else { return }

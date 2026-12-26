@@ -167,7 +167,7 @@ extension DocumentWindowController: NSMenuItemValidation {
   // MARK: Edit
 
   @objc func duplicateMark(_ sender: Any?) { model?.duplicateSelected() }
-  @objc func delete(_ sender: Any?) { model?.deleteSelected() }
+  @objc func delete(_ sender: Any?) { model?.deleteSelectedInSight() }
   /// All words of the page, or all pages while the keyboard is among the small ones. Someone who types has
   /// it from the text view.
   public override func selectAll(_ sender: Any?) {

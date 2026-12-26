@@ -40,6 +40,137 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "Nothing is deleted that nobody sees: the first press in the row or of Delete only goes there, and the next one does it",
+    arguments: Movement.allCases, [true, false])
+  func deletingOutOfView(_ movement: Movement, _ isKey: Bool) async throws {
+    try await Desk.work(.agreement, movement) { desk in
+      let (hand, model, page) = (desk.hand, desk.model, desk.pages[0].id)
+      let words = Words.current
+      if model.pagesAreSeen { model.switchPages() }
+      @MainActor func press(_ name: String) throws {
+        if isKey { return hand.press(.delete) }
+        let button = try #require(hand.frames(of: name).min { $0.minY < $1.minY })
+        hand.click(CGPoint(x: button.midX, y: button.midY))
+      }
+      // The black over a number on the first page is clicked, and then the third one is in view with black of its own.
+      desk.readWords()
+      desk.take("b")
+      hand.drag(from: hand.onPage(0, 75, 675), to: hand.onPage(0, 200, 675))
+      desk.scroll(2, 200, to: 400)
+      hand.drag(from: hand.onPage(2, 75, 240), to: hand.onPage(2, 300, 240))
+      desk.scroll(0, 675, to: 500)
+      hand.click(hand.onPage(0, 120, 675))
+      let black = try #require(desk.marks().first)
+      desk.scroll(2, 200, to: 400)
+      #expect(model.selectedMark == black.id && !desk.desk.sees(page, black.frame))
+      try press(words.margin.putBack)
+      #expect(desk.pages.map(\.marks.count) == [1, 0, 1] && model.selectedMark == black.id, "it only goes there")
+      #expect(hand.wait { !desk.desk.isMoving } && desk.desk.sees(page, black.frame))
+      hand.settle(0.3)
+      try press(words.margin.putBack)
+      #expect(desk.pages.map(\.marks.count) == [0, 0, 1])
+      hand.command("z")
+      #expect(desk.pages.map(\.marks.count) == [1, 0, 1], "it is one step")
+      hand.settle(0.3)
+
+      // The same for every other mark, also with a held key, a double click, or under all the pages.
+      model.choose(nil)
+      model.add(.box(CGRect(x: 100, y: 600, width: 40, height: 40)), to: page)
+      let box = try #require(desk.marks().last)
+      model.select(box.id)
+      desk.scroll(2, 200, to: 400)
+      if isKey {
+        hand.press(.delete)
+        for _ in 0..<3 { hand.press(.delete, isHeld: true) }
+      } else {
+        let button = try #require(hand.frames(of: words.pages.delete).min { $0.minY < $1.minY })
+        hand.click(CGPoint(x: button.midX, y: button.midY), clicks: 2)
+      }
+      hand.wait { !desk.desk.isMoving }
+      #expect(desk.mark(box.id) != nil && desk.desk.sees(page, box.frame))
+      if !isKey {
+        hand.command("3", .option)
+        #expect(hand.wait { model.gridIsOpen })
+        hand.settle(0.6)
+        // As Paste leaves it there.
+        model.select(box.id)
+        hand.settle(0.3)
+        try press(words.pages.delete)
+        #expect(desk.mark(box.id) != nil && !model.gridIsOpen)
+      }
+      hand.settle(0.6)
+      try press(words.pages.delete)
+      #expect(desk.mark(box.id) == nil && desk.marks().count == 1)
+    }
+  }
+
+  @Test("Of several marks one in view is enough, but every black area is shown before it is put back")
+  func deletingSeveralOutOfView() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model, pages) = (desk.hand, desk.model, desk.pages.map(\.id))
+      model.choose(nil)
+      @MainActor func rest() { hand.wait { !desk.desk.isMoving } }
+      let place = CGRect(x: 100, y: 600, width: 80, height: 14)
+      for page in pages { model.add(.box(place), to: page) }
+      model.selectedMarks = Set(desk.pages.flatMap(\.marks).map(\.id))
+      desk.scroll(1, 190, to: 400)
+      hand.press(.delete)
+      #expect(desk.pages.map(\.marks.count) == [0, 0, 0], "the one on the second page is in view")
+      hand.command("z")
+      rest()
+
+      for page in [0, 2] { model.add(.blackout(place), to: pages[page]) }
+      model.selectedMarks = Set(desk.pages.flatMap(\.marks).map(\.id))
+      desk.scroll(1, 190, to: 400)
+      for page in [0, 2] {
+        hand.press(.delete)
+        rest()
+        #expect(desk.pages.map(\.marks.count) == [2, 1, 2] && model.selectedMarks.count == 5)
+        #expect(desk.desk.sees(pages[page], place), "page \(page + 1)")
+      }
+      hand.press(.delete)
+      #expect(desk.pages.map(\.marks.count) == [0, 0, 0])
+      hand.command("z")
+      #expect(desk.pages.map(\.marks.count) == [2, 1, 2], "it is one step")
+    }
+  }
+
+  @Test("What lies under the margin or past the edge of the window isn't in view, and a part of a mark is")
+  func whatIsInView() async throws {
+    try await Desk.work(.agreement, size: CGSize(width: 900, height: 600)) { desk in
+      let (hand, model, page) = (desk.hand, desk.model, desk.pages[0].id)
+      model.choose(nil)
+      let area = CGRect(x: 100, y: 500, width: 120, height: 60)
+      model.add(.box(area), to: page)
+      let height = try #require(desk.desk.sheet(of: page)).onDesk(area).height
+      model.select(desk.marks().last?.id)
+      hand.settle(0.3)
+      // What is seen of the paper begins under both bars.
+      let bars = try #require(hand.frames(of: Words.current.pages.delete).min { $0.minY < $1.minY }).maxY
+      for (top, isSeen) in [(-height - 2, false), (-height * 0.8, false), (-height * 0.2, true), (100, true)] {
+        let edge = hand.window.frame.height - hand.desk.view.convert(hand.desk.visible.origin, to: nil).y
+        #expect(edge >= bars)
+        desk.scroll(0, 792 - area.maxY, to: edge + top)
+        #expect(desk.desk.sees(page, area) == isSeen, "\(top)")
+      }
+      // Enlarged, the right of the paper goes on under the margin or the edge of the window.
+      hand.controller.desk?.show(.size(3))
+      rest(hand)
+      model.marginRule.ask()
+      hand.settle(0.5)
+      let free = desk.desk.free
+      let sheet = try #require(desk.desk.sheet(of: page))
+      let beside = sheet.onPage(CGPoint(x: free.maxX + 20, y: free.midY))
+      let left = sheet.onPage(CGPoint(x: free.midX, y: free.midY))
+      let small = CGSize(width: 10, height: 10)
+      #expect(!desk.desk.sees(page, CGRect(origin: beside, size: small)))
+      #expect(desk.desk.sees(page, CGRect(origin: left, size: small)))
+    }
+  }
+
+  @MainActor private func rest(_ hand: Hand) { hand.wait { !hand.desk.isMoving } }
+
   @Test("The hint is about what is going on, and only then about the tool in hand")
   func hintOfTheMoment() async throws {
     try await Desk.work(.agreement) { desk in

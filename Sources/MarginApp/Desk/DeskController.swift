@@ -898,9 +898,11 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   /// What can be seen of the paper beside the margin, once it has come to rest.
-  var free: CGRect {
-    var free = restingView
-    free.size.width = min(free.width, layout.marginLeft(scrolled: resting.x))
+  var free: CGRect { besideMargin(restingView) }
+
+  private func besideMargin(_ view: CGRect) -> CGRect {
+    var free = view
+    free.size.width = min(free.width, layout.marginLeft(scrolled: view.minX))
     return free
   }
 
@@ -909,6 +911,16 @@ public final class DeskController: NSObject, DeskShowing {
     let part = frame.intersection(free)
     // As much of it as someone would be shown of its beginning.
     return !part.isNull && part.height >= min(frame.height, 90)
+  }
+
+  /// A part of it is enough, if it is large enough to say what it is a part of.
+  public func sees(_ page: Page.ID, _ area: CGRect) -> Bool {
+    guard let target = sheet(of: page)?.onDesk(area) else { return false }
+    if isSeen(target), visible == restingView { return true }
+    return [restingView, visible].allSatisfy { view in
+      let part = besideMargin(view).intersection(target)
+      return !part.isNull && part.height >= min(target.height / 2, 40) && part.width >= min(target.width / 2, 40)
+    }
   }
 
   public var seesSelectedWords: Bool {

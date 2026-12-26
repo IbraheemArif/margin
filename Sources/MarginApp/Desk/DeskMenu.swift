@@ -28,7 +28,7 @@ enum DeskMenu {
       menu.addItem(.separator())
     } else if model.selectedMarks.count > 1 {
       if !model.movableMarks.isEmpty { menu.add(words.duplicate) { model.duplicateSelected() } }
-      menu.add(words.delete) { model.deleteSelected() }
+      menu.add(words.delete) { model.deleteSelectedInSight() }
       menu.addItem(.separator())
     }
     addPageItems(to: menu, model, [point.page.id])

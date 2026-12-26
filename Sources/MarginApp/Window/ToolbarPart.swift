@@ -5,6 +5,7 @@ import SwiftUI
 struct ToolbarPart: View {
   let state: WindowState
   @State private var press = DoublePress()
+  @State private var removing = DoublePress()
   /// Goes up when the words of the page in view are there, because the options for text say how these are printed.
   @State private var read = 0
   @Themed private var theme
@@ -43,7 +44,10 @@ struct ToolbarPart: View {
     else { return nil }
     let marks = model.pickedMarks.map(\.mark)
     guard !marks.isEmpty else { return nil }
-    return Removal(isPuttingBack: marks.allSatisfy(\.isBlackout)) { model.deleteSelected() }
+    return Removal(isPuttingBack: marks.allSatisfy(\.isBlackout)) {
+      // The first press may only lead there, and the second one of a double click comes before anybody has looked.
+      if !removing.isSecond() { model.deleteSelectedInSight() }
+    }
   }
 
   /// Whoever leafs on hasn't come to a page yet.

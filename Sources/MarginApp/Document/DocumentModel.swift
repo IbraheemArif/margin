@@ -36,7 +36,11 @@ public final class DocumentModel {
   @ObservationIgnored var otherCovering = BlackOutMode.area
   /// The stamp that was taken last.
   var stampWord: String?
-  public internal(set) var selectedMarks: Set<Mark.ID> = []
+  public internal(set) var selectedMarks: Set<Mark.ID> = [] {
+    didSet { if selectedMarks != oldValue { seenBeforeDeleting = [] } }
+  }
+  /// Those of them that could be seen when somebody pressed Delete. See `deleteSelectedInSight()`.
+  @ObservationIgnored var seenBeforeDeleting: Set<Mark.ID> = []
   /// Words on the pages themselves. Either they are selected or marks are.
   public internal(set) var wordSelection: WordSelection?
   public internal(set) var selectedPages: Set<Page.ID> = []
@@ -795,6 +799,8 @@ public protocol DeskShowing: AnyObject {
   var seesSelectedWords: Bool { get }
   /// Whether a page can be seen where the paper comes to rest, and not only its edge.
   func sees(_ page: Page.ID) -> Bool
+  /// Whether somebody can see what lies at a place on a page, now and where the paper comes to rest.
+  func sees(_ page: Page.ID, _ area: CGRect) -> Bool
   /// Brings a place into view, if it isn't.
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
   /// The same with room for its note in the margin beside it, under the head of the margin and over its foot.

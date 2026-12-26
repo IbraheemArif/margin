@@ -332,7 +332,7 @@ extension DeskController {
     case .tab: tab(backwards: false)
     case .backTab: tab(backwards: true)
     case .carriageReturn, .enter, .newline: return goOn()
-    case .delete, .deleteForward, .backspace: return delete()
+    case .delete, .deleteForward, .backspace: return delete(isHeld: event.isARepeat)
     case .leftArrow, .rightArrow, .upArrow, .downArrow: arrow(key, event)
     case .pageUp: _ = page(down: false)
     case .pageDown: _ = page(down: true)
@@ -383,11 +383,12 @@ extension DeskController {
   }
 
   /// Takes away what is selected, or the tick in a box. A blank stays.
-  private func delete() -> Bool {
+  private func delete(isHeld: Bool) -> Bool {
     if !model.chosenNotes.isEmpty {
       model.ignoreChosen()
     } else if !model.selectedMarks.isEmpty {
-      model.deleteSelected()
+      // The first press may only have led there, and the key is still down from it.
+      if !isHeld { model.deleteSelectedInSight() }
     } else if let place = model.activeBlank {
       if model.leaveQuestionEmpty() { return true }
       if model.blank(at: place)?.kind == .tick, model.answer(in: place) != nil {
