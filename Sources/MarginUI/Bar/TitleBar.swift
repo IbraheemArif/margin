@@ -8,14 +8,18 @@ public struct BarDocument: Equatable, Sendable {
   /// The work isn't safe, and the person should know.
   public var isAtRisk: Bool
   public var canSend: Bool
+  /// False while something else in the window has the one bright button. It does the same as before.
+  public var sendIsMain: Bool
 
   public init(
-    name: String, status: String = Words.current.bar.saved, isAtRisk: Bool = false, canSend: Bool = true
+    name: String, status: String = Words.current.bar.saved, isAtRisk: Bool = false, canSend: Bool = true,
+    sendIsMain: Bool = true
   ) {
     self.name = name
     self.status = status
     self.isAtRisk = isAtRisk
     self.canSend = canSend
+    self.sendIsMain = sendIsMain
   }
 }
 
@@ -232,8 +236,8 @@ public struct TitleBar: View {
         .disabled(!document.canSend)
         .padding(.leading, 8)
       MarginButton(
-        words.send, kind: .cream, isClose: isClose, casts: [CastShadow(y: 2, blur: 6, strength: 0.4)],
-        action: actions.send
+        words.send, kind: document.sendIsMain ? .cream : .outlineOnGreen, isClose: isClose,
+        casts: document.sendIsMain ? [CastShadow(y: 2, blur: 6, strength: 0.4)] : [], action: actions.send
       )
       .disabled(!document.canSend)
       .padding(.leading, 8)

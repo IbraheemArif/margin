@@ -21,7 +21,7 @@ struct BarPart: View {
       document: model.map {
         BarDocument(
           name: $0.name, status: $0.saver.standing == .kept && !$0.hasWork ? "" : $0.saver.status,
-          isAtRisk: $0.saver.standing == .failed || !$0.saver.lasts)
+          isAtRisk: $0.saver.standing == .failed || !$0.saver.lasts, sendIsMain: $0.picking == nil)
       },
       window: state.size, leading: state.isFullScreen ? 12 : Measure.barLeading,
       find: Binding {
