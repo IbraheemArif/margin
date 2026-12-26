@@ -169,18 +169,20 @@ extension WindowTests {
       let snapshot = try Snapshot()
       let layer = desk.desk.pageLayers[desk.pages[0].id]?.paper
       #expect(layer != nil)
+      // Inside the frame that is there while somebody types, and up to just before the caret.
+      let frame = desk.desk.view.convert(try #require(desk.desk.overlay.typingFrame), to: nil).insetBy(dx: 2, dy: 2)
+      let top = desk.hand.window.frame.height - frame.maxY
       @MainActor func picture() throws -> [UInt8] {
-        let place = desk.hand.onPage(0, 318, 168)
-        // Up to just before the caret.
-        return try snapshot.picture(of: desk.hand.window, scale: 2).pixels(
-          in: CGRect(x: place.x * 2, y: place.y * 2, width: 130, height: 50))
+        try snapshot.picture(of: desk.hand.window, scale: 2).pixels(
+          in: CGRect(x: frame.minX * 2, y: top * 2, width: 130, height: frame.height * 2))
       }
       let during = try picture()
       #expect(during.contains { $0 < 120 }, "there are letters in the picture")
       desk.hand.press(.escape)
       desk.hand.settle(0.3)
       let after = try picture()
-      #expect(during == after)
+      let different = zip(during, after).count { $0 != $1 }
+      #expect(during.count == after.count && different == 0, "\(different) of \(during.count) changed")
     }
   }
 

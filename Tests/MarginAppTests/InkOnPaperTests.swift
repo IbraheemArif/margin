@@ -35,6 +35,17 @@ extension WindowTests {
       hand.settle(0.4)
       #expect(desk.marks().count == 1)
       try check("afterwards")
+      // On dark paper the letters are the light ones, and it lies over them as before.
+      let ink = try #require(
+        hand.desk.pageLayers[desk.pages[0].id]?.paper.sublayers?.first?.sublayers?
+          .compactMap { $0 as? StillGroup }.flatMap { $0.sublayers ?? [] }.first)
+      #expect(ink.compositingFilter != nil)
+      defer { DarkPaper.isOn = false }
+      for isDark in [true, false] {
+        DarkPaper.isOn = isDark
+        hand.desk.showPaper()
+        #expect((ink.compositingFilter == nil) == isDark)
+      }
     }
   }
 
