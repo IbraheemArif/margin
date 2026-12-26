@@ -141,6 +141,8 @@ extension DocumentModel {
       list(&through)
     }
     through.count = through.stops.count + (lineToSign == nil ? 0 : 1)
+    // In a blank that is no stop the number of the last one stays, but nobody is at the eighth of seven.
+    through.position = min(through.position, max(through.count, 1))
   }
 
   private func list(_ through: inout GoingThrough) {
