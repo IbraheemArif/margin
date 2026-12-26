@@ -238,6 +238,58 @@ extension WindowTests {
     }
   }
 
+  /// Every line that only says something, as VoiceOver finds it, and where it is from the top left of the window.
+  @MainActor private func lines(_ hand: Hand) -> [String: CGRect] {
+    // Being asked for a button is what makes SwiftUI tell of anything.
+    _ = hand.frame(of: "Done")
+    var found: [String: CGRect] = [:]
+    func ask(_ object: NSObject, _ name: String) -> Any? {
+      object.responds(to: NSSelectorFromString(name))
+        ? object.perform(NSSelectorFromString(name))?.takeUnretainedValue() : nil
+    }
+    func look(in object: NSObject) {
+      if ask(object, "accessibilityRole") as? String == NSAccessibility.Role.staticText.rawValue,
+        let frame = (object.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue
+      {
+        let words = [ask(object, "accessibilityLabel"), ask(object, "accessibilityValue")].compactMap { $0 as? String }
+        let place = hand.window.convertFromScreen(frame)
+        for text in words {
+          found[text] = CGRect(
+            x: place.minX, y: hand.window.frame.height - place.maxY, width: place.width, height: place.height)
+        }
+      }
+      for child in ask(object, "accessibilityChildren") as? [NSObject] ?? [] { look(in: child) }
+    }
+    if let content = hand.window.contentView { look(in: content) }
+    return found
+  }
+
+  @Test(
+    "While no page is chosen the window says what a click does and how pages are chosen",
+    arguments: [Measure.smallestWindow, Measure.openingWindow])
+  func sayingHowPagesAreChosen(_ size: CGSize) async throws {
+    try await Desk.report(9, size: size) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let (goes, chooses) = ("Click a page to go to it.", "Hold ⌘ and click to choose pages.")
+      let before = try #require(ToolbarPart.hint(for: model))
+      hand.command("3", .option)
+      hand.settle(0.5)
+      #expect(ToolbarPart.hint(for: model) == goes)
+      // VoiceOver finds both, and the one at the foot has room beside the buttons.
+      let turn = try #require(hand.frame(of: "Turn"))
+      let foot = try #require(self.lines(hand)[chooses])
+      #expect(self.lines(hand)[goes] != nil && foot.minX >= 40 && foot.maxX < turn.minX)
+      hand.key(" ", code: 49)
+      hand.settle(0.3)
+      #expect(ToolbarPart.hint(for: model) == before)
+      #expect(self.lines(hand)["1 page chosen"] != nil && self.lines(hand)[chooses] == nil)
+      hand.press(.escape)
+      #expect(ToolbarPart.hint(for: model) == goes)
+      hand.press(.escape)
+      #expect(!model.gridIsOpen && ToolbarPart.hint(for: model) == before)
+    }
+  }
+
   /// Holds the button on a page and goes over the others.
   @MainActor private func carry(_ hand: Hand, _ way: [CGPoint]) {
     guard let first = way.first else { return }

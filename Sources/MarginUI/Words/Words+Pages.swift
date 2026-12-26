@@ -51,7 +51,10 @@ extension Words {
     allCount: { count, leftOut in
       (count == 1 ? "1 page" : "\(count) pages") + (leftOut == 0 ? "" : ", \(leftOut) left out")
     },
-    chosenPages: { $0 == 0 ? "No page chosen" : $0 == 1 ? "1 page chosen" : "\($0) pages chosen" },
+    chosenPages: { count in
+      count == 0 ? "Hold ⌘ and click to choose pages." : count == 1 ? "1 page chosen" : "\(count) pages chosen"
+    },
+    clickGoes: "Click a page to go to it.",
     turn: "Turn",
     delete: "Delete",
     more: "More",
