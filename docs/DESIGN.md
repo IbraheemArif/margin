@@ -131,7 +131,7 @@ Motion shows where something went, and nothing else moves.
 | The pages or *Yours* opening and closing | the paper slides, 240 ms opening and 180 ms closing |
 | Going to a blank | 380 ms, only if it is out of view |
 | Coming close to a blank while going through, and back | a spring of 340 ms without a bounce, in a straight line. Further than a window and a half: the last 160, fading in over 140 ms |
-| Another size, from the bar, the menus, the keys or a wheel | 240 ms. Pinching and dragging the number follow the hand |
+| Another size, from the bar, the menus, the keys or a wheel | 240 ms, and the next step goes on from where the paper is. Pinching and dragging the number follow the hand: the place under it stays under it, and the margin goes along with the edge of the paper and takes its other form once the hand rests |
 | The margin opens, and the paper goes aside for it | 240 ms, closing 180 ms |
 | Last look | fades in and comes 8 from the paper, 240 ms |
 

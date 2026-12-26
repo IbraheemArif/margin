@@ -35,6 +35,10 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - **A signature fits where you put it.** Where margin. has found no line, it now stands on the rule under the pointer, as high as there is room, and beside the print instead of over it. Before, it was always the same size and could cover a sentence.
 - The box for your signature says where your name goes before you press *Sign with this*. Pen and eraser are one switch, the signatures you kept come first, and each has a bin that you can see. Before one is deleted, you see which.
 
+**Changing the size is smooth**
+
+- Two fingers, the wheel, plus and minus: the paper stays under your hand and follows at once, also on a long form and in a window that fills a large display. Before, a form with many blanks came along in jerks.
+
 **Smaller things**
 
 - Every thing has one name now, in the window, in the menus and in the help. *Go through 5 blanks* says what it counts, *This page is crooked* says it as anybody would, and documents and folders stand in quotation marks. What can't be undone, such as *Forget*, has a button that looks different from the one for going on, and the words on a button that can't be pressed yet can be read.
