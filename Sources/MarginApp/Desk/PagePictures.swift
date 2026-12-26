@@ -60,6 +60,17 @@ public final class PagePictures {
 
   /// How many pixels wide the ones at the left are. What was drawn larger is as good.
   var width = Int(PagesSize.usual.thumb * 2) { didSet { if width != oldValue { plan() } } }
+  /// The pages are shown as light words on dark paper. What was drawn before is drawn again from the same picture.
+  var isDark = DarkPaper.isOn {
+    didSet {
+      guard isDark != oldValue else { return }
+      for id in pages.keys { versions[id, default: 0] += 1 }
+      for (id, cell) in cells {
+        cell.images = PageImages(sharp: kept[id] == nil ? nil : cell.images.sharp, isDark: isDark)
+      }
+      plan()
+    }
+  }
   nonisolated static let coverWidth = 640
   /// How many screens around what is seen are ready, so that nobody who scrolls as people do comes to a page without its
   /// picture.
@@ -78,6 +89,7 @@ public final class PagePictures {
   private func cell(_ id: Page.ID) -> Cell {
     if let known = cells[id] { return known }
     let new = Cell()
+    new.images.isDark = isDark
     cells[id] = new
     return new
   }
@@ -179,7 +191,7 @@ public final class PagePictures {
     versions[id, default: 0] += 1
     (sharp[id], tiny[id], failed[id]) = (nil, nil, nil)
     // Whoever still holds it hears when the page is back.
-    cells[id]?.images = PageImages()
+    cells[id]?.images = PageImages(isDark: isDark)
   }
 
   // MARK: Which ones are drawn and kept
@@ -221,16 +233,17 @@ public final class PagePictures {
     let version = versions[page.id] ?? 0
     guard failed[page.id] != version else { return nil }
     guard let known = sharp[page.id], known.look == page.look, known.width >= width else {
-      return PictureDrawer.Job(page: page, version: version, width: width, sheet: nil)
+      return PictureDrawer.Job(page: page, version: version, width: width, sheet: nil, isDark: isDark)
     }
     // Only its marks are others.
     return known.version == version
-      ? nil : PictureDrawer.Job(page: page, version: version, width: known.width, sheet: known.sheet)
+      ? nil
+      : PictureDrawer.Job(page: page, version: version, width: known.width, sheet: known.sheet, isDark: isDark)
   }
 
   private func giveBack(_ id: Page.ID) {
     sharp[id] = nil
-    cells[id]?.images = PageImages(soft: soft(id))
+    cells[id]?.images = PageImages(soft: soft(id), isDark: isDark)
   }
 
   private func soft(_ id: Page.ID) -> Image? {
@@ -250,7 +263,7 @@ public final class PagePictures {
     if let known = sharp[id], (known.version, known.width) > (job.version, job.width) { return }
     tiny[id] = drawn.tiny
     guard kept[id] != nil else {
-      cells[id]?.images = PageImages(soft: soft(id))
+      cells[id]?.images = PageImages(soft: soft(id), isDark: isDark)
       return
     }
     let isNew = sharp[id]?.look != job.page.look
@@ -258,7 +271,8 @@ public final class PagePictures {
     let cell = cell(id)
     // The tiny one stays under it while it comes.
     cell.images = PageImages(
-      sharp: Image(decorative: drawn.sharp.marked, scale: 2), soft: cell.images.sharp == nil ? cell.images.soft : nil)
+      sharp: Image(decorative: drawn.sharp.marked, scale: 2), soft: cell.images.sharp == nil ? cell.images.soft : nil,
+      isDark: isDark)
     if isNew { onSheet(id) }
   }
 
@@ -268,7 +282,7 @@ public final class PagePictures {
     guard alsoTiny else { return }
     for id in tiny.keys where kept[id] == nil {
       tiny[id] = nil
-      cells[id]?.images = PageImages()
+      cells[id]?.images = PageImages(isDark: isDark)
     }
   }
 

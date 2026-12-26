@@ -27,6 +27,18 @@ enum DarkPaper {
     ]
     return turned.compactMap { $0 }
   }
+
+  private static let drawing = CIContext()
+
+  /// The same for a small picture, which is shown by itself. As it is if the Mac can't do it.
+  static func dark(_ picture: CGImage) -> CGImage {
+    let image = filters().reduce(CIImage(cgImage: picture)) { image, filter in
+      filter.setValue(image, forKey: kCIInputImageKey)
+      return filter.outputImage ?? image
+    }
+    return drawing.createCGImage(image, from: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+      ?? picture
+  }
 }
 
 extension DeskController {
@@ -35,5 +47,6 @@ extension DeskController {
     let filters = DarkPaper.isOn ? DarkPaper.filters() : []
     for layer in pageLayers.values { layer.paper.filters = filters }
     typing.show(filters)
+    pictures.isDark = DarkPaper.isOn
   }
 }

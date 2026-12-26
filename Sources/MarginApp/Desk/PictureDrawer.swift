@@ -10,7 +10,7 @@ struct SmallPicture: Sendable {
   var version: Int
   /// How wide it was asked for, in pixels.
   var width: Int
-  /// Without marks.
+  /// Without marks, and as it is printed, also while the paper is dark.
   var sheet: Sheet
   /// What is shown: with them.
   var marked: CGImage
@@ -39,6 +39,7 @@ final class PictureDrawer: Sendable {
     var width: Int
     /// If only its marks are to be drawn again.
     var sheet: SmallPicture.Sheet?
+    var isDark = false
   }
 
   struct Drawn: Sendable {
@@ -104,7 +105,7 @@ final class PictureDrawer: Sendable {
     func picture(_ sheet: SmallPicture.Sheet, _ width: Int) -> SmallPicture {
       SmallPicture(
         look: job.page.look, version: job.version, width: width, sheet: sheet,
-        marked: PagePainter.marked(sheet.shown, with: job.page))
+        marked: PagePainter.marked(job.isDark ? DarkPaper.dark(sheet.shown) : sheet.shown, with: job.page))
     }
     return Drawn(
       sharp: picture(sheet, job.width),

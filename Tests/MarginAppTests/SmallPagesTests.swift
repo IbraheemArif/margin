@@ -166,6 +166,26 @@ struct SmallPagesTests {
     return pixel[0] < 60
   }
 
+  @Test("On dark paper the small pages are dark as well, and white again afterwards")
+  func smallPagesOnDarkPaper() async throws {
+    let packet = try Self.plans(2)
+    let id = packet.pages[0].id
+    let pictures = PagePictures(budget: PictureBudget(limit: 100_000_000))
+    pictures.isDark = false
+    pictures.update(packet.pages)
+    pictures.see(0..<2, in: .strip)
+    try await Self.finish(pictures)
+    let sheet = pictures.sheet(of: packet.pages[0])
+    #expect(try Self.isBlack(pictures, id) == false)
+    pictures.isDark = true
+    try await Self.finish(pictures)
+    #expect(try Self.isBlack(pictures, id) == true && pictures.images(of: id).isDark)
+    #expect(pictures.sheet(of: packet.pages[0]) === sheet, "the desk turns its pages dark by itself")
+    pictures.isDark = false
+    try await Self.finish(pictures)
+    #expect(try Self.isBlack(pictures, id) == false)
+  }
+
   @Test(
     "A page that is deleted and brought back while it is being drawn shows every change to it afterwards",
     arguments: [0, 6])
