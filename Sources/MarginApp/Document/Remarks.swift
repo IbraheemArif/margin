@@ -107,7 +107,9 @@ extension DocumentModel {
   func ownFacts(on page: Page, writing written: RemarkInHand? = nil) -> [NoteFact] {
     page.marks.compactMap { mark -> NoteFact? in
       guard mark.highlight != nil || mark.remark != nil else { return nil }
-      let quote = mark.isPlace ? nil : quote(of: mark, on: page)
+      let quote =
+        mark.isPlace
+        ? nil : MarginQuote(quote(of: mark, on: page), ink: mark.highlight == nil ? nil : Swatch(mark.ink))
       if let written, written.mark.id == mark.id {
         return NoteFact(
           target: .mark(mark.id), title: written.draft, beside: .area(mark.frame, page: page.id), isCounted: false,

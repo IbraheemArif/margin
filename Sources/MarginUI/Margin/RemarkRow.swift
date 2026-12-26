@@ -1,6 +1,16 @@
 import AppKit
 import SwiftUI
 
+/// Words that a note is about, on the highlighter they were marked with.
+public struct MarginQuote: Equatable, Sendable, ExpressibleByStringLiteral {
+  public var text: String
+  /// Nil if they aren't highlighted.
+  public var ink: Swatch?
+
+  public init(_ text: String, ink: Swatch? = .yellow) { (self.text, self.ink) = (text, ink) }
+  public init(stringLiteral text: String) { self.init(text) }
+}
+
 /// What the person has marked or written: quieter than what waits for them, and without an arrow.
 struct RemarkRow: View, Equatable {
   let note: MarginNote
@@ -41,12 +51,6 @@ struct RemarkRow: View, Equatable {
           MarginLine(isHovered: isHovered, isActive: isActive).padding(.vertical, -Measure.noteSpacing / 2)
         }
       }
-      .overlay(alignment: .leading) {
-        if hasQuote {
-          Capsule().fill(Swatch.yellow.tint.opacity(0.85).color).frame(width: 3).padding(.vertical, 2)
-            .padding(.leading, Measure.noteLeading - 11).accessibilityHidden(true)
-        }
-      }
       .contentShape(Rectangle())
       .overlay(alignment: .topTrailing) { buttons(words) }
       .onHover {
@@ -64,7 +68,7 @@ struct RemarkRow: View, Equatable {
     if case .marked(.some, nil) = note.kind { true } else { false }
   }
 
-  /// The room for the cross is always kept, and before it that for the pencil, so that nothing lies on the words or
+  /// The room for the bin is always kept, and before it that for the pencil, so that nothing lies on the words or
   /// moves them when the pointer comes.
   private static func trailing(isPlainQuote: Bool) -> CGFloat {
     Measure.noteCrossRoom + (isPlainQuote ? Measure.press : 0)
@@ -88,7 +92,17 @@ struct RemarkRow: View, Equatable {
           .help(words.write)
           .accessibilityLabel(words.write)
         }
-        NoteCross(name: words.delete, action: onDelete)
+        // A cross would only close it, and this deletes what somebody wrote.
+        Button(action: onDelete) {
+          Icon(.delete, size: 14)
+            .foregroundStyle(theme.margin.soft.color)
+            .frame(width: Measure.press, height: Measure.press)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(words.delete)
+        .accessibilityLabel(words.delete)
+        .padding(.trailing, Measure.noteCross - Measure.press / 2)
       }
       .offset(y: (theme.line(17) - Measure.press) / 2)
       .transition(.opacity)
@@ -101,13 +115,6 @@ struct RemarkRow: View, Equatable {
     switch note.kind {
     case .chosen, .offer: false
     default: true
-    }
-  }
-
-  private var hasQuote: Bool {
-    switch note.kind {
-    case .marked(let quote, _), .writing(let quote): quote != nil
-    default: false
     }
   }
 
@@ -176,7 +183,16 @@ struct RemarkRow: View, Equatable {
     case .writing(let quote):
       VStack(alignment: .leading, spacing: 3) {
         if let quote { quoted(quote) }
+        // Its box goes round the words, which stand where they will stand when the note is finished.
         RemarkField(text: note.title, hint: words.hint, onType: onType, onDone: onDone)
+          .padding(.vertical, -RemarkField.inset)
+        HStack(spacing: 14) {
+          Button(words.done, action: onDone).buttonStyle(MarginLinkStyle(padding: 7))
+          Button(words.delete, action: onDelete).buttonStyle(MarginLinkStyle(padding: 7))
+        }
+        .padding(.leading, -7)
+        .frame(height: theme.line(Self.buttonsHeight))
+        .padding(.top, RemarkField.inset + 2)
       }
     default: EmptyView()
     }
@@ -193,10 +209,15 @@ struct RemarkRow: View, Equatable {
     }
   }
 
-  private func quoted(_ quote: String) -> some View {
-    Text("“" + quote + "”")
+  private func quoted(_ quote: MarginQuote) -> some View {
+    let room = (marginWidth ?? Measure.margin) - Measure.noteLeading - Self.trailing(isPlainQuote: isPlainQuote)
+    let shown = Self.fitted(quote.text, scale: theme.textScale, room: room)
+    var words = AttributedString(shown.words)
+    // As strong as on the page.
+    words.backgroundColor = quote.ink?.tint.opacity(0.4).color
+    return Text(AttributedString("“") + words + AttributedString(shown.isWhole ? "”" : "…”"))
       .font(.system(size: Self.quoteSize * theme.textScale))
-      .foregroundStyle((isHovered ? theme.margin.text : theme.margin.soft).color)
+      .foregroundStyle((isHovered || quote.ink != nil ? theme.margin.text : theme.margin.soft).color)
       .lineLimit(2)
       .truncationMode(.tail)
       // A hair more than was worked out for it, and the second line would be gone.
@@ -204,10 +225,38 @@ struct RemarkRow: View, Equatable {
       .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  /// As many whole words of a quote as two lines have room for.
+  @MainActor
+  static func fitted(_ quote: String, scale: CGFloat, room: CGFloat) -> (words: String, isWhole: Bool) {
+    let font = NSFont.systemFont(ofSize: quoteSize * scale)
+    let most = ceil(font.ascender - font.descender + font.leading) * 2 + 1
+    func fits(_ text: String) -> Bool {
+      let area = (text as NSString).boundingRect(
+        with: CGSize(width: room - 8, height: 10_000), options: [.usesLineFragmentOrigin, .usesFontLeading],
+        attributes: [.font: font])
+      return ceil(area.height) <= most
+    }
+    // Nothing longer than this fits in two lines of any margin.
+    let start = String(quote.prefix(400))
+    if start == quote, fits("“" + quote + "”") { return (quote, true) }
+    let words = start.split(whereSeparator: \.isWhitespace)
+    var (some, tooMany) = (0, words.count + 1)
+    while tooMany - some > 1 {
+      let middle = (some + tooMany) / 2
+      if fits("“" + words.prefix(middle).joined(separator: " ") + "…”") { some = middle } else { tooMany = middle }
+    }
+    // One endless word is cut where the line ends.
+    return some == 0 ? (start, true) : (words.prefix(some).joined(separator: " "), false)
+  }
+
+  /// Under a note that is being written: what ends it and what deletes it, with the room over them.
+  static func underWriting(scale: CGFloat) -> CGFloat { (buttonsHeight * scale).rounded() + RemarkField.inset + 5 }
+  private static let buttonsHeight: CGFloat = 28
+
   /// Worked out before it is on the screen, like that of every note.
   @MainActor
   static func height(
-    quote: String?, remark: String? = nil, comment: String? = nil, scale: CGFloat, width: CGFloat
+    quote: MarginQuote?, remark: String? = nil, comment: String? = nil, scale: CGFloat, width: CGFloat
   ) -> CGFloat {
     let room = width - Measure.noteLeading - trailing(isPlainQuote: quote != nil && remark == nil)
     func high(_ text: String, _ font: NSFont, _ most: CGFloat) -> CGFloat {
@@ -219,7 +268,7 @@ struct RemarkRow: View, Equatable {
     func line(_ font: NSFont) -> CGFloat { ceil(font.ascender - font.descender + font.leading) }
     let (small, plain) = (NSFont.systemFont(ofSize: quoteSize * scale), NSFont.systemFont(ofSize: commentSize * scale))
     let hand = HandFont.nsFont(size: HandFont.size * scale)
-    let top = quote.map { high("“" + $0 + "”", small, line(small) * 2) } ?? 0
+    let top = quote.map { high("“" + $0.text + "”", small, line(small) * 2) } ?? 0
     let below =
       remark.map { high($0, hand, line(hand) * CGFloat(mostLines)) }
       ?? comment.map { high($0, plain, line(plain) * CGFloat(mostOfComment)) } ?? 0
@@ -229,6 +278,8 @@ struct RemarkRow: View, Equatable {
 
 /// Grows with what is written in it. Return ends it, and Option and Return begin a new line.
 private struct RemarkField: View {
+  /// Between the words and the box round them.
+  static let inset: CGFloat = 4
   let hint: String
   let onType: (String) -> Void
   let onDone: () -> Void
@@ -271,7 +322,7 @@ private struct RemarkField: View {
       .onExitCommand(perform: onDone)
       .onChange(of: isFocused) { before, now in if before, !now { onDone() } }
       .padding(.horizontal, 6)
-      .padding(.vertical, 4)
+      .padding(.vertical, Self.inset)
       .background {
         let shape = RoundedRectangle.rounded(Corner.small)
         shape.fill(theme.wash(theme.margin.hovered, on: Palette.margin))

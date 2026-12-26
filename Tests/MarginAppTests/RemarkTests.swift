@@ -28,7 +28,8 @@ extension WindowTests {
       #expect(mark.remark == "Ask Olive about this" && model.remark == nil)
       let quote = model.quote(of: mark, on: desk.pages[0])
       #expect(
-        quote.count > 4 && desk.desk.margin.notes.contains { $0.kind == .marked(quote: quote, remark: mark.remark) })
+        quote.count > 4
+          && desk.desk.margin.notes.contains { $0.kind == .marked(quote: MarginQuote(quote), remark: mark.remark) })
       #expect(model.message?.title == "Notes stay on this Mac. They are never in a copy.")
 
       let copy = try Export.data(for: model.packet.pages)

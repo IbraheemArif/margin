@@ -52,7 +52,7 @@ extension Words {
     remarks: Remarks(
       edit: "Edit text", editInShort: "Edit", editWords: "Edit Text", highlight: "Highlight", note: "Note",
       hint: "Write a note",
-      write: "Write a note", delete: "Delete",
+      write: "Write a note", delete: "Delete", done: "Done",
       menu: "Add Note", comment: "Comment", staysHere: "Notes stay on this Mac. They are never in a copy.",
       isCovered: Saying(
         "Something on this line is blacked out or whited out.",

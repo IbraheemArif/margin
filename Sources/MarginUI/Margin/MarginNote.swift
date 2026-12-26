@@ -88,11 +88,11 @@ public struct MarginNote: Identifiable, Equatable {
     /// It was, just now.
     case kept
     /// Highlighted words, with what the person wrote beside them, or a remark beside a place on the page.
-    case marked(quote: String?, remark: String?)
+    case marked(quote: MarginQuote?, remark: String?)
     /// What somebody else wrote. `title` is their name.
     case comment(String)
     /// A remark that is being written. `title` is what it says so far.
-    case writing(quote: String?)
+    case writing(quote: MarginQuote?)
     /// Words that are selected, and what can be done with them.
     case chosen(canEdit: Bool)
     /// Something that could be done with the page, and the word for it. It can be waved away.
@@ -269,8 +269,10 @@ final class NoteMeasure {
     if let kept, kept.for == now { return kept.placed }
     let number = active.flatMap { id in notes.firstIndex { $0.id == id } }
     let items = notes.enumerated().map { index, note in
-      NoteLayout.Item(
-        id: index, anchor: note.anchor, height: height(of: note, isActive: index == number, scale: scale, width: width))
+      let height = height(of: note, isActive: index == number, scale: scale, width: width)
+      // What is under the words while they are written hangs down, so that they stay where they are when it goes.
+      let hangs = if case .writing = note.kind { RemarkRow.underWriting(scale: scale) } else { CGFloat.zero }
+      return NoteLayout.Item(id: index, anchor: note.anchor + hangs / 2, height: height)
     }
     var places = NoteLayout.places(for: items, active: number, top: highest)
     // They have a place among the others, so none of these moves when one of them is taken along.
@@ -295,7 +297,8 @@ final class NoteMeasure {
       return RemarkRow.height(quote: quote, remark: remark, scale: scale, width: width)
     case .writing(let quote):
       return RemarkRow.height(
-        quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale, width: width) + 10
+        quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale, width: width)
+        + RemarkRow.underWriting(scale: scale)
     case .stop(let stop) where isActive && stop != .line:
       // The name, what stands in the blank, and the buttons. The line for that is there before anything is typed, so that
       // nothing jumps with the first letter.

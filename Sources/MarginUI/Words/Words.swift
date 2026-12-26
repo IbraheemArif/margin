@@ -224,6 +224,7 @@ public struct Words: Sendable {
     public var hint: String
     public var write: String
     public var delete: String
+    public var done: String
     public var menu: String
     /// Of somebody whose name the file doesn't say.
     public var comment: String
