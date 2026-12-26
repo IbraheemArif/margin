@@ -398,7 +398,8 @@ public final class DeskController: NSObject, DeskShowing {
       else { return nil }
       if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
       if !isPointed, !model.takesCarried(blank), model.isSomebodyElses(blank, at: place) { return nil }
-      return .init(blank: blank, state: isPointed ? .pointed : .waiting)
+      // While somebody goes through them close by, the one in hand stands out.
+      return .init(blank: blank, state: isPointed ? .pointed : .waiting, isQuiet: camera != nil)
     }
   }
 
@@ -852,8 +853,12 @@ public final class DeskController: NSObject, DeskShowing {
   func keepInView(_ caret: CGRect, glides: Bool = false) {
     let target = caret.insetBy(dx: -2, dy: -2)
     guard !isZooming, !isSeen(target) else { return }
-    let isNear = restingView.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
-    go(to: place(toSee: target, isGentle: !isNear), isGentle: glides)
+    // From close by, the end of a long line lies out of view. The paper goes along with the caret by the least
+    // movement, wherever it is taken to, and leaves it room to go on.
+    let isClose = camera != nil
+    let isNear = isClose || restingView.insetBy(dx: 0, dy: -2 * target.height).intersects(target)
+    go(
+      to: place(toSee: target, isGentle: !isNear, ahead: isClose ? Camera.beforeCaret : 24), isGentle: glides)
   }
 
   /// What can be seen of the paper beside the margin, once it has come to rest.
@@ -898,7 +903,9 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// Where to scroll. Someone who goes somewhere sees it in the upper half of the window, and what
   /// is typed or moved by the arrow keys comes just into view, so that it can be followed.
-  private func place(toSee target: CGRect, isGentle: Bool) -> CGPoint {
+  ///
+  /// - Parameter ahead: How much is seen beside what comes just into view, in the direction it went.
+  private func place(toSee target: CGRect, isGentle: Bool, ahead: CGFloat = 24) -> CGPoint {
     let free = free
     var point = resting
     let room = CGRect(x: free.minX, y: free.minY + 16, width: free.width, height: max(free.height - 32, 1))
@@ -916,7 +923,7 @@ public final class DeskController: NSObject, DeskShowing {
       } else if isGentle {
         point.x = target.midX - free.width / 2
       } else {
-        point.x += target.minX < free.minX ? target.minX - free.minX - 24 : target.maxX - free.maxX + 24
+        point.x += target.minX < free.minX ? target.minX - free.minX - ahead : target.maxX - free.maxX + ahead
       }
     }
     return point
