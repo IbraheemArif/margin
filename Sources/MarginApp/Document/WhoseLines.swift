@@ -52,6 +52,15 @@ extension DocumentModel {
         new.notWaitingCount += others.count
       }
     }
+    // A date beside a line that may be somebody else's comes after the signature, which says whose it is.
+    let left = new.signers.others.union(new.signers.datesOfWaiting.subtracting(new.signers.ownDates))
+    for (page, places) in pages where !left.isEmpty {
+      let dates = places.filter { $0.isUnfilled && $0.blank.kind != .signature }.map(\.blank.id)
+      let passedBy = Set(dates.filter { left.contains(BlankPlace(page: page, blank: $0)) })
+      guard !passedBy.isEmpty else { continue }
+      new.noStops[page] = passedBy
+      new.noStopCount += passedBy.count
+    }
     keptSigners = new
     return new
   }
@@ -130,7 +139,7 @@ extension DocumentModel {
   }
 
   /// Nobody signs a form that is still empty.
-  private func isOnlySigningLeft(_ left: Int) -> Bool {
+  func isOnlySigningLeft(_ left: Int) -> Bool {
     left <= signers.waiting.count + offered(skipping: goingThrough?.decided ?? []).datesWithLines
   }
 
@@ -160,6 +169,9 @@ struct KeptSigners {
   /// The lines and dates of others that are still empty, page by page. They wait, but not for this person.
   fileprivate(set) var notWaiting: [Page.ID: Set<FormBlank.ID>] = [:]
   fileprivate(set) var notWaitingCount = 0
+  /// Dates that going through passes by: those of others, and those beside lines that may be theirs.
+  fileprivate(set) var noStops: [Page.ID: Set<FormBlank.ID>] = [:]
+  fileprivate(set) var noStopCount = 0
 
   init(key: Key, signers: Signers) { (self.key, self.signers) = (key, signers) }
 }

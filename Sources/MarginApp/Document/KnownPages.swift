@@ -51,6 +51,11 @@ struct PageFacts {
   var unfilled: Set<FormBlank.ID> = []
   /// How many notes that makes. The boxes of a question have one together.
   var unfilledNotes = 0
+  /// Those among them that somebody writes or ticks, in the order of reading. The first box of a question speaks for all
+  /// of them, and lines to sign aren't among them. See `DocumentModel.stops(on:_:)`.
+  var asked: [FormBlank.ID] = []
+  /// Blanks with words printed for them that nobody has to fill in and that are empty.
+  var spare: [FormBlank.ID] = []
   /// The lines to sign and the places for a date, which say together with those of all other pages whose is whose.
   var signing: [SigningPlace] = []
   /// Somebody is named at one of the lines.
@@ -120,6 +125,8 @@ final class KnownPages {
     var asking = 0
     var unfilled = 0
     var unfilledNotes = 0
+    var asked = 0
+    var spare = 0
     var namingSigners = 0
     var blackouts = 0
     var withFound = 0
@@ -140,6 +147,8 @@ final class KnownPages {
       asking += one(facts.asks)
       unfilled += one(!facts.unfilled.isEmpty)
       unfilledNotes += way * facts.unfilledNotes
+      asked += way * facts.asked.count
+      spare += way * facts.spare.count
       namingSigners += one(facts.namesSigners)
       blackouts += way * facts.blackouts
       withFound += one(facts.found > 0)
@@ -214,6 +223,9 @@ final class KnownPages {
   /// Goes up when something about a line to sign or a date is different, or the pages are. A letter that is typed anywhere
   /// else is no reason to ask again whose line is whose.
   private(set) var signingChange = 0
+  /// Goes up when a blank waits that didn't before, or the pages are others. Whoever goes from one to the next has to
+  /// look again only then, and not when one of them is done.
+  @ObservationIgnored private(set) var askedChange = 0
   /// Goes up when a page or a bookmark has come, gone or moved.
   private(set) var contentsChange = 0
   /// Goes up when a note says something else, has come or gone, or stands beside another page.
@@ -240,7 +252,10 @@ final class KnownPages {
   ) {
     var totals = totals
     var (blanksAre, contentsAre, notesAre, signingIs) = (isOther, isOther, isOther, isOther)
-    if isOther { (orderedBlanks, orderedNotes) = (nil, nil) }
+    if isOther {
+      (orderedBlanks, orderedNotes) = (nil, nil)
+      askedChange += 1
+    }
     for page in changed {
       looks += 1
       let old = facts[page]
@@ -251,6 +266,7 @@ final class KnownPages {
       if !PageFacts.areAlikeInBlanks(old, new) {
         blanksAre = true
         if old?.blanks.isEmpty != new?.blanks.isEmpty { orderedBlanks = nil }
+        if !Set(new?.asked ?? []).isSubset(of: old?.asked ?? []) { askedChange += 1 }
       }
       if old?.signing ?? [] != new?.signing ?? [] { signingIs = true }
       if old?.hasBookmark ?? false != new?.hasBookmark ?? false { contentsAre = true }
@@ -281,6 +297,7 @@ final class KnownPages {
   func forget() {
     (facts, totals, orderedNotes, orderedBlanks) = ([:], Totals(), nil, nil)
     blanksChange += 1
+    askedChange += 1
     signingChange += 1
   }
 

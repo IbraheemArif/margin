@@ -63,8 +63,12 @@ extension DocumentModel {
     for blank in blanks {
       // The first box of a question speaks for all of them.
       if let choice = blank.choice, !asked.insert(choice.id).inserted { continue }
-      if facts.unfilled.contains(blank.id) { facts.unfilledNotes += 1 }
+      guard facts.unfilled.contains(blank.id) else { continue }
+      facts.unfilledNotes += 1
+      if blank.kind != .signature { facts.asked.append(blank.id) }
     }
+    let own = Set((blankChanges.added[page.id] ?? []).map(\.id))
+    facts.spare = blanks.filter { $0.isSpare && facts.empty.contains($0.id) && !own.contains($0.id) }.map(\.id)
     guard facts.isMarked else { return }
     for answer in page.marks.compactMap(\.answer) {
       if let blank = answer.blank, facts.answers[blank] == nil { facts.answers[blank] = answer.value }
@@ -238,5 +242,13 @@ extension DocumentModel {
     if let old = looseNotes[kind], new.saysTheSame(as: old) { return old }
     looseNotes[kind] = new
     return new
+  }
+}
+
+extension FormBlank {
+  /// Words are printed for it, but nobody can tell from the page that it has to be filled in.
+  var isSpare: Bool {
+    guard isOptional, kind != .tick, kind != .signature else { return false }
+    return name != Words.current.blanks.line && !name.isEmpty
   }
 }
