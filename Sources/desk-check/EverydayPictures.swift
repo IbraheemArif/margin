@@ -16,6 +16,7 @@ extension Pictures {
     try draw("more-also-written", alsoWritten)
     try draw("more-page", goToPage)
     try draw("more-signing", signing)
+    try drawSigning()
     for section in HelpSection.allCases {
       try draw("more-help-\(section.rawValue)") { name in
         let menu = MainMenu.make(for: AppDelegate(engines: .standIns()))
