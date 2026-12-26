@@ -54,13 +54,20 @@ public struct PageImages: Equatable {
   public var sharp: Image?
   /// A tiny one from when the page was seen before, to be shown until then.
   public var soft: Image?
+  /// The paper is dark, and is so already while there is no picture.
+  public var isDark: Bool
 
-  public init(sharp: Image? = nil, soft: Image? = nil) { (self.sharp, self.soft) = (sharp, soft) }
+  public init(sharp: Image? = nil, soft: Image? = nil, isDark: Bool = false) {
+    (self.sharp, self.soft, self.isDark) = (sharp, soft, isDark)
+  }
 }
 
 /// A page among the small ones: white paper, and the picture on it as soon as there is one. It comes softly, so that
 /// nothing flashes while somebody scrolls.
 package struct ThumbPaper: View {
+  /// What white paper becomes on the desk while it is dark.
+  private static let dark = Tint(0x1A241F)
+
   private let images: PageImages
   @Themed private var theme
 
@@ -68,7 +75,7 @@ package struct ThumbPaper: View {
 
   package var body: some View {
     ZStack {
-      Color.white
+      images.isDark ? Self.dark.color : Color.white
       if let soft = images.soft { soft.resizable().interpolation(.high) }
       if let sharp = images.sharp { sharp.resizable().interpolation(.high).transition(.opacity) }
     }
@@ -139,8 +146,8 @@ struct PageThumb: View, Equatable {
             .animation(theme.animation(.hover), value: isCurrent)
         }
       Text(String(page.number))
-        .font(theme.font(isCurrent ? .numberCurrent : .number).monospacedDigit())
-        .foregroundStyle((isCurrent ? theme.text : theme.faint).color)
+        .font(theme.font(isCurrent || isSelected ? .numberCurrent : .number).monospacedDigit())
+        .foregroundStyle((isCurrent || isSelected ? theme.text : theme.faint).color)
         .frame(height: numberHeight)
         // Letters that change from one weight to another are slow to draw, and nobody sees it.
         .transaction { $0.animation = nil }
@@ -148,7 +155,8 @@ struct PageThumb: View, Equatable {
     .background {
       RoundedRectangle.rounded(Corner.large)
         .fill(theme.wash(Palette.sage, 0.2, on: Palette.desk))
-        .padding(EdgeInsets(top: -8, leading: -12, bottom: -2, trailing: -12))
+        // As far at both sides, and round at both: the bar of a mouse at the right begins behind it.
+        .padding(EdgeInsets(top: -8, leading: -8, bottom: -2, trailing: -8))
         .opacity(isSelected ? 1 : 0)
     }
     .contentShape(Rectangle().inset(by: -8))

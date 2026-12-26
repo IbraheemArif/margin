@@ -215,7 +215,7 @@ extension WindowTests {
       #expect(self.picked(desk) == [1, 2, 3, 7, 8] && model.pickProblem == .unreadable("x"))
       hand.press(.delete)
       hand.type("12")
-      #expect(self.picked(desk) == [1, 2, 3, 7, 8] && model.pickProblem == .missing)
+      #expect(self.picked(desk) == [1, 2, 3, 7, 8] && model.pickProblem == .missing("12"))
       // Held down it deletes letters, and no pages.
       hand.press(.delete)
       hand.press(.delete, isHeld: true)
@@ -307,9 +307,12 @@ extension WindowTests {
       hand.click(try self.page(2, desk))
       hand.click(try self.page(4, desk))
       let ids = [desk.pages[1].id, desk.pages[3].id]
-      for way in ["Send a copy", "Save…", "Save as PDF…", "Send…"] {
+      let menu: [String: () -> Void] = [
+        "⌘S": { hand.command("s") }, "Send a copy": { hand.controller.sendCopy(nil) },
+      ]
+      for way in ["Send a copy", "⌘S", "Save as PDF…", "Send…"] {
         hand.settle(NSEvent.doubleClickInterval)
-        #expect(hand.press(way))
+        if let command = menu[way] { command() } else { #expect(hand.press(way)) }
         #expect(hand.wait(20) { model.copyToSend?.pages.map(\.id) == ids }, "\(way)")
         hand.press(.escape)
         hand.settle(0.4)
@@ -488,13 +491,33 @@ extension WindowTests {
     }
   }
 
+  @Test("What was picked is there again the next time, until None or a finished PDF")
+  func pickingIsRemembered() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      try self.begin(desk)
+      hand.click(try self.page(2, desk))
+      hand.click(try self.page(4, desk))
+      #expect(hand.press("Cancel") && !model.gridIsOpen && model.picking == nil)
+      model.delete(pages: [desk.pages[3].id])
+      hand.settle(NSEvent.doubleClickInterval)
+      try self.begin(desk)
+      #expect(self.picked(desk) == [2], "the other one is gone")
+      #expect(hand.press("None"))
+      hand.press(.escape)
+      hand.settle(NSEvent.doubleClickInterval)
+      try self.begin(desk)
+      #expect(self.picked(desk).isEmpty)
+    }
+  }
+
   @Test("Pages that are picked are found by name, and say that they are")
   func pickingByName() async throws {
     try await Desk.report(3) { desk in
       let (hand, model) = (desk.hand, desk.model)
       model.holdBack([desk.pages[1].id])
       try self.begin(desk)
-      for name in ["All", "None", "Done", "Save as PDF…", "Send…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
+      for name in ["All", "None", "Cancel", "Save as PDF…", "Send…"] { #expect(hand.frame(of: name) != nil, "\(name)") }
       #expect(hand.frame(of: "Turn") == nil && !hand.perform("Move down", on: "Page 1"))
       #expect(hand.press("Page 2"))
       #expect(self.picked(desk) == [2])

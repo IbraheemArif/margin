@@ -138,6 +138,22 @@ extension WindowTests {
     }
   }
 
+  @Test("Under all pages stands how many are chosen, and what is done with those")
+  func footOfAllPages() async throws {
+    try await Desk.report(6, size: CGSize(width: 900, height: 600)) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let words = Words.current.pages
+      let ids = desk.pages.map(\.id)
+      hand.command("3", .option)
+      hand.settle(0.4)
+      #expect(hand.press(words.leaveOutThese(1)) && model.heldPages.isEmpty, "none is chosen yet")
+      model.select(pages: [ids[1], ids[2]])
+      #expect(hand.press(words.leaveOutThese(1)) && model.heldPages.map(\.id) == Array(ids[1...2]))
+      #expect(words.allCount(6, 2) == "6 pages, 2 left out" && words.chosenPages(1) == "1 page chosen")
+      #expect(model.gridIsOpen && hand.press("Done") && !model.gridIsOpen)
+    }
+  }
+
   /// Holds the button on a page and goes over the others.
   @MainActor private func carry(_ hand: Hand, _ way: [CGPoint]) {
     guard let first = way.first else { return }

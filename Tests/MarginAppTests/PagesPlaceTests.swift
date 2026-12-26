@@ -53,8 +53,7 @@ extension WindowTests {
       try self.press("Leave out, page 3", desk)
       #expect(model.heldPages.map(\.id) == [ids[2]])
       hand.settle(0.6)
-      hand.point(at: Desk.small(2))
-      try self.press("Delete, page 3", desk)
+      #expect(hand.perform("Delete", on: "Page 3"))
       #expect(desk.pages.map(\.id) == [ids[0], ids[1], ids[4]] && model.currentPage == ids[0])
       for _ in 0..<3 { hand.command("z") }
       #expect(desk.pages.map(\.id) == ids && desk.pages.allSatisfy { $0.turn == .none })
@@ -75,7 +74,7 @@ extension WindowTests {
       #expect(desk.pages.map { $0.turn.count } == [0, 1, 1, 1, 0], "that one isn't chosen")
       model.select(pages: Set(ids))
       hand.point(at: Desk.small(1))
-      try self.press("Delete 5 pages", desk)
+      try self.press("Leave out 5 pages", desk)
       #expect(desk.pages.count == 5)
     }
   }
@@ -103,7 +102,7 @@ extension WindowTests {
       // The keys are at the page, and not at each of its signs. Over them there is nothing but the plate.
       desk.hand.settle(0.3)
       let first = try #require(desk.hand.frame(of: "Turn, page 3"))
-      let last = try #require(desk.hand.frame(of: "Delete, page 3"))
+      let last = try #require(desk.hand.frame(of: "Leave out, page 3"))
       let image = try Snapshot().picture(of: desk.hand.window, scale: 2)
       let line = image.pixels(
         in: CGRect(x: first.midX * 2, y: (first.minY + 5) * 2, width: (last.midX - first.midX) * 2, height: 1))
@@ -204,6 +203,36 @@ extension WindowTests {
       #expect(desk.pages.map(\.id) == Array(ids[1...]) && model.heldPages.map(\.id) == [ids[0]], "in one step")
       hand.command("z")
       #expect(desk.pages.map(\.id) == ids)
+    }
+  }
+
+  @Test("Nothing speaks of pages left out until one is, and then it is said over the pages and leads there")
+  func leftOutIsSaidOverThePages() async throws {
+    try await Desk.report(12) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      let row = Words.current.pages.leftOutCount(1)
+      #expect(hand.frame(of: Words.current.pages.leftOut) == nil && hand.frame(of: row) == nil)
+      // The place itself is far below what is seen, so the head takes the page.
+      let head = CGPoint(x: 66, y: try self.middle(of: Words.current.pages.glance, desk).y)
+      self.carry(desk, from: Desk.small(1), to: head)
+      #expect(model.heldPages.map(\.id) == [ids[1]] && desk.pages.count == 11)
+      #expect(hand.wait { hand.frame(of: row) != nil })
+      try self.press(row, desk)
+      let strip = try #require(hand.frame(of: Words.current.pages.turn)).minY
+      #expect(hand.wait { hand.frame(of: "Part 2").map { $0.minY > head.y && $0.minY < strip } == true })
+      model.putBackLast()
+      #expect(hand.wait { hand.frame(of: row) == nil })
+    }
+  }
+
+  @Test("While pages are chosen the head has a cross that lets go of them")
+  func chosenPagesInTheHead() async throws {
+    try await Desk.report(5) { desk in
+      let words = Words.current.pages
+      desk.model.select(pages: Set(desk.pages[1...3].map(\.id)))
+      try self.press(words.letGo, desk)
+      #expect(desk.model.selectedPages.isEmpty && desk.hand.wait { desk.hand.frame(of: words.letGo) == nil })
     }
   }
 

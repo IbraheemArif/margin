@@ -169,14 +169,14 @@ struct LayoutTests {
   }
 
   @MainActor
-  @Test("The signs lie on the foot of a page, and all of them have room there", arguments: [2, 3])
-  func signs(count: Int) {
+  @Test("The signs lie on the foot of a page, both have room there, and nobody hits the wrong one")
+  func signs() {
     for size in [PagesSize.usual, .large] {
       for aspect in [792.0 / 612, 1 / 1.414, 0.1] {
         let page = CGSize(width: size.thumb, height: PageShape.height(aspect, at: size.thumb))
-        let plate = PageSigns.frame(of: count, on: page, size: size)
+        let plate = PageSigns.frame(of: 2, on: page, size: size)
         #expect(plate.minX >= 0 && plate.maxX <= page.width && plate.minY >= 0 && plate.maxY <= page.height)
-        #expect(plate.midX == page.width / 2 && plate.width == CGFloat(count) * size.sign + 4)
+        #expect(plate.midX == page.width / 2 && plate.width == 2 * size.sign + 6 + 4)
       }
     }
   }

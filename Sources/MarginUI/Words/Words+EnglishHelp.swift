@@ -6,19 +6,20 @@ extension Words {
     help: "Help",
     tools: Help.Page(
       name: "Tools", title: "The tools",
-      explanation: "All of them stand over the page. Press one, or its letter, and Escape to put it down."),
+      explanation: "They are in the row above the page. Click one, or press its letter. Escape puts it away."),
     about: { tool in
       switch tool {
       case .fill:
-        "Click a blank and type. Tab goes to what waits next, and Return to the next blank. Where none was found, click to "
-          + "make one."
+        "Click a blank and type. Return goes to the next blank, Tab to the next empty one. If a blank wasn’t found, "
+          + "click where it should be."
       case .text:
         "Click anywhere and type on the page itself. It looks like the print beside it until you choose otherwise."
       case .sign:
         "Write your name once. After that, a click on a line puts it there, and a drag moves it. If the line is somebody "
           + "else’s, it asks who signs."
       case .date:
-        "Click a blank, and today’s date is in it the way the form asks for it. It can go anywhere else as well."
+        "Click a blank to put in today’s date, written the way the form asks for it. It works anywhere else on the page "
+          + "too."
       case .highlight:
         "Drag over words. It takes whole words, also if you begin a little beside them. Words you selected first are "
           + "highlighted at once."
@@ -42,8 +43,8 @@ extension Words {
       }
     },
     aboutYours:
-      "Opens what you kept: your details, signatures, today’s date and stamps. Drag one onto the page, or click "
-      + "it and then the place.",
+      "Your saved details, signatures, stamps and today’s date. Drag one onto the page, or click it and then click the "
+      + "place.",
     aboutPicking:
       "Shows all pages. Click the ones you want, and save or send them as a PDF of their own. Afterwards you can pick "
       + "others for the next one. Your document stays as it is.",
@@ -54,31 +55,31 @@ extension Words {
       "Puts a word such as DRAFT, or a name, pale across the pages or straight. Click it later to change it.",
     pages: Help.Page(
       name: "Pages", title: "The pages",
-      explanation: "They stand at the left. Click one to go there, and drag one to move it.",
+      explanation: "They are at the left. Click one to go to it. Drag one to move it.",
       parts: [
         Help.Part(
           name: "Turn, leave out, delete",
-          text: "Point at a page, and its three signs are there. ⌘ and a click chooses several. Undo brings everything "
-            + "back."),
+          text: "Point at a page to turn it or leave it out. Delete is under the pages. Hold ⌘ and click to choose "
+            + "several pages. Undo brings everything back."),
         Help.Part(
           name: "Add pages",
           text: "Press Add under the last page, or drag a PDF or a photo between two pages."),
         Help.Part(
           name: "Leaving a page out",
           text:
-            "Press Leave out, or drag a page to the place under the others: it stays in your document, but isn’t in "
-            + "the copy you send. Put back, or a drag, brings it back whenever you like."),
+            "Press Leave out, or drag a page to the top of the list. It stays in your document, but isn’t in the copy you "
+            + "send. How many are left out stands over the pages. Click that to see them, and press Put back."),
         Help.Part(
           name: "Crop and more",
           text: "At the foot are Turn, Delete and Leave out. Under More you can crop a page, straighten a scan, add an "
             + "empty page and split the file."),
         Help.Part(
           name: "More room for the page",
-          text: "The first sign in the title bar hides the pages, and the one beside Print hides the margin."),
+          text: "Hide Pages and Hide Margin are in the View menu, and each has a button in the title bar."),
       ]),
     margin: Help.Page(
       name: "The margin", title: "The margin",
-      explanation: "The sheet beside the page. It says how things stand, and is yours alone.",
+      explanation: "The sheet beside the page. It shows what is left to do, and nobody you send the copy to sees it.",
       parts: [
         Help.Part(
           name: "What to do next",
@@ -129,8 +130,8 @@ extension Words {
         Help.Part(
           name: "Blacked out means gone",
           text:
-            "The copy is made of pictures then, with the black in them. Its words can still be found, except the ones "
-            + "you blacked out. If the same words stand somewhere else, you are told."),
+            "In the copy, the pages become pictures with the black in them. The covered words are gone, and the rest can "
+            + "still be searched. If the same words are somewhere else, you are told."),
         Help.Part(
           name: "Nothing leaves by itself",
           text: "This app has no permission to use the internet. A copy leaves your Mac when you send it."),
@@ -138,7 +139,8 @@ extension Words {
     keys: Help.Page(
       name: "Keys", title: "Every key", explanation: "First the ones that no menu shows, and then the menu bar."),
     toolKeys: [
-      HelpKey("Put it down, or let go", "Esc"), HelpKey("What waits next, or next part of the window", "⇥"),
+      HelpKey("Put the tool away, or clear the selection", "Esc"),
+      HelpKey("Next empty blank, or next part of the window", "⇥"),
       HelpKey("Next blank", "↩"), HelpKey("Previous blank", "⇧⇥"),
       HelpKey("Tick a box, or sign a line", "Space"),
     ],
@@ -196,7 +198,12 @@ extension Words {
       }
       return words.filter { !$0.isEmpty }.joined(separator: " ")
     },
+    findKey: "Find a key",
+    noKey: { "No key has “\($0)” in its name." },
+    more: "More below",
+    practice: "Try the practice form",
     report: "Report a problem",
     reportExplanation:
-      "Something isn’t right? This opens the project’s page in your browser. Please don’t attach a private document.")
+      "The practice form isn’t real, so nothing can go wrong there. Reporting a problem opens GitHub in your browser, and "
+      + "you need a free account there. Anyone can read it, so leave out names and documents.")
 }

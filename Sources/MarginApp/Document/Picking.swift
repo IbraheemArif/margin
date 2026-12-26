@@ -26,7 +26,11 @@ extension DocumentModel {
     takeLabels()
     select(pages: [])
     gridIsOpen = true
-    picking = Picking()
+    // Whoever left without a PDF finds everything as it was. *None* begins anew.
+    var again = lastPicking ?? Picking()
+    (again.typed, again.said) = (nil, nil)
+    picking = again
+    followPicking()
   }
 
   /// What is shown among all pages at a glance. Pages that were left out can be picked as well.

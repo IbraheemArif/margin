@@ -240,11 +240,13 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false {
     didSet {
       if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) }
-      if !gridIsOpen, picking != nil { picking = nil }
+      if !gridIsOpen, picking != nil { (lastPicking, picking) = (picking, nil) }
     }
   }
   /// Some of them are picked there for a PDF of their own.
   var picking: Picking?
+  /// What was picked when they were left, for the next time in this window.
+  @ObservationIgnored var lastPicking: Picking?
   /// The page there that the keys are at.
   var gridHand = GridHand()
   /// While someone decides what is kept of a page.

@@ -111,14 +111,20 @@ extension Words {
     forPrint: "For printing",
     inFolder: { "\($0) pictures, in a folder with this name." })
 
+  /// What somebody typed may be of any length.
+  private static func inShort(_ typed: String) -> String { typed.count > 14 ? typed.prefix(12) + "…" : typed }
+
   static let englishPicking = Picking(
     tool: "Pick pages", toolHelp: "Pick pages for a new PDF",
     hint: "Click the pages that go into the new PDF. Your document stays as it is.",
-    question: "Which pages go into the new PDF?", numbers: "Page numbers", numbersHint: "1-3, 7-9",
+    question: "Which pages go into the new PDF?", numbers: "Page numbers", numbersHint: "Or type them: 1-3, 7-9",
     problem: { problem, count in
       switch problem {
-      case .unreadable(let part): "“\(part.count > 14 ? part.prefix(12) + "…" : part)” isn’t a page number."
-      case .missing: count == 1 ? "There is only one page." : "There are only pages 1 to \(count)."
+      case .unreadable(let part): "“\(inShort(part))” isn’t a page number."
+      case .missing where count == 1: "There is only one page."
+      case .missing(let part):
+        "There is no page \(inShort(part)). "
+          + (part.allSatisfy { $0.wholeNumberValue == 0 } ? "The first one is 1." : "The last one is \(count).")
       }
     },
     all: "All", none: "None",

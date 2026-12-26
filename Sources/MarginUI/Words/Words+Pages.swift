@@ -47,6 +47,11 @@ extension Words {
     cropAll: { "Crop all \($0) pages" },
     removeCrop: "Remove Crop",
     glance: "All pages at a glance",
+    all: "All pages",
+    allCount: { count, leftOut in
+      (count == 1 ? "1 page" : "\(count) pages") + (leftOut == 0 ? "" : ", \(leftOut) left out")
+    },
+    chosenPages: { $0 == 0 ? "No page chosen" : $0 == 1 ? "1 page chosen" : "\($0) pages chosen" },
     turn: "Turn",
     delete: "Delete",
     more: "More",
@@ -56,7 +61,9 @@ extension Words {
     deleteThese: { $0 > 1 ? "Delete \($0) pages" : "Delete" },
     onPage: { "\($0), page \($1)" },
     leftOut: "Left out of the copy",
-    leftOutHint:
-      "Drag a page here, or press Leave out. It stays in your document, but not in the copy you send.",
-    leftOutNote: "Still in your document, not in the copy.")
+    leftOutCount: { "\($0) left out" },
+    leftOutGo: "Go to what is left out of the copy",
+    leftOutNote: "Still in your document. Point at one to put it back.",
+    chosenCount: { "\($0) chosen" },
+    letGo: "Let go of the chosen pages")
 }

@@ -113,7 +113,8 @@ extension Words {
       font: "The serif is Margin Display, made from Source Serif 4. It has a licence of its own, the SIL Open Font "
         + "License 1.1.",
       source: "Source code",
-      readFont: "Licence of the font"),
+      readFont: "Licence of the font",
+      newer: "Look for a newer version"),
     keeping: .english,
     general: General(
       cancel: "Cancel",

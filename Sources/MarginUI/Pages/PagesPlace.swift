@@ -3,6 +3,8 @@ import SwiftUI
 /// The place of the pages at the left: its head, the pages, and at the foot what is done with them.
 public struct PagesPlace<Strip: View, Foot: View>: View {
   private let size: PagesSize
+  private let chosen: @MainActor () -> Int
+  private let onLetGo: () -> Void
   private let onGlance: () -> Void
   private let strip: Strip
   private let foot: Foot
@@ -10,30 +12,24 @@ public struct PagesPlace<Strip: View, Foot: View>: View {
 
   /// - Parameters:
   ///   - foot: A `PagesFoot`.
+  ///   - chosen: How many pages are chosen. Only the head asks, so that nothing else is worked out again for it.
+  ///   - onLetGo: Lets go of all of them.
   ///   - onGlance: Shows all pages at once.
-  public init(size: PagesSize, foot: Foot, onGlance: @escaping () -> Void, @ViewBuilder strip: () -> Strip) {
+  public init(
+    size: PagesSize, foot: Foot, chosen: @escaping @MainActor () -> Int = { 0 }, onLetGo: @escaping () -> Void = {},
+    onGlance: @escaping () -> Void, @ViewBuilder strip: () -> Strip
+  ) {
     self.size = size
+    self.chosen = chosen
+    self.onLetGo = onLetGo
     self.onGlance = onGlance
     self.foot = foot
     self.strip = strip()
   }
 
   public var body: some View {
-    let words = Words.current.pages
     VStack(spacing: 0) {
-      HStack(spacing: 0) {
-        Text(words.pages)
-          .font(theme.font(.button))
-          .foregroundStyle(theme.text.color)
-          .accessibilityAddTraits(.isHeader)
-        Spacer(minLength: 0)
-        QuietButton(name: words.glance, size: CGSize(width: 30, height: 30), corner: Corner.large, action: onGlance) {
-          Icon(.glance, size: 17).foregroundStyle(theme.soft.color)
-        }
-        .answersToPointer()
-      }
-      .padding(EdgeInsets(top: 0, leading: 18, bottom: 0, trailing: 10))
-      .frame(height: PagesSize.head)
+      PagesHead(chosen: chosen, onLetGo: onLetGo, onGlance: onGlance)
       strip.frame(maxHeight: .infinity)
       foot
     }
@@ -43,6 +39,44 @@ public struct PagesPlace<Strip: View, Foot: View>: View {
         .overlay(alignment: .trailing) { theme.hairline.color.frame(width: 1) }
     }
     .environment(\.colorScheme, .dark)
+  }
+}
+
+/// Their name, or how many are chosen with a cross that lets go of them, and the sign for all of them at a glance.
+private struct PagesHead: View {
+  let chosen: @MainActor () -> Int
+  let onLetGo: () -> Void
+  let onGlance: () -> Void
+  @Themed private var theme
+
+  var body: some View {
+    let words = Words.current.pages
+    let chosen = chosen()
+    HStack(spacing: 0) {
+      if chosen > 0 {
+        QuietButton(
+          name: words.letGo, size: CGSize(width: Measure.press, height: Measure.press), corner: Corner.small,
+          action: onLetGo
+        ) {
+          Icon(.close, size: 14).foregroundStyle(theme.soft.color)
+        }
+        .answersToPointer()
+      }
+      Text(chosen > 0 ? words.chosenCount(chosen) : words.pages)
+        .font(theme.font(.button).monospacedDigit())
+        .foregroundStyle(theme.text.color)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+        .accessibilityAddTraits(.isHeader)
+      Spacer(minLength: 0)
+      QuietButton(name: words.glance, size: CGSize(width: 30, height: 30), corner: Corner.large, action: onGlance) {
+        Icon(.glance, size: 17).foregroundStyle(theme.soft.color)
+      }
+      .answersToPointer()
+    }
+    // The middle of the cross stands where the name begins.
+    .padding(EdgeInsets(top: 0, leading: chosen > 0 ? 4 : 18, bottom: 0, trailing: 10))
+    .frame(height: PagesSize.head)
   }
 }
 

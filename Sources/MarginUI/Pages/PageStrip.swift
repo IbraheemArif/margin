@@ -111,6 +111,8 @@ public struct PageStrip<Menu: View>: View {
     var waiting: Arrival?
     /// How much lower the list lies meanwhile. The waiting gap was over them, and what is under the hand must not move.
     var shift: CGFloat = 0
+    /// The hand is over what stands over the pages, where they are left out as well.
+    var isOverHead = false
     var isLanding = false
 
     func landing(at top: CGFloat, in gap: Int) -> Carry {
@@ -188,6 +190,23 @@ public struct PageStrip<Menu: View>: View {
   }
 
   public var body: some View {
+    VStack(spacing: 0) {
+      if actions != nil, !staying.isEmpty {
+        LeftOutRow(count: staying.count, width: size.strip - 16, isOver: isOverHead, onGo: goToStaying)
+          .transition(.opacity)
+      }
+      list
+    }
+    .overlay(alignment: .top) {
+      if actions != nil, staying.isEmpty, isTakenFromCopy {
+        LeaveOutTarget(isOver: isOverHead).frame(height: PagesSize.head).offset(y: -PagesSize.head).transition(.opacity)
+      }
+    }
+    .animation(theme.movement(.note), value: staying.isEmpty)
+    .animation(theme.animation(.hover), value: isTakenFromCopy)
+  }
+
+  private var list: some View {
     let folded = foldedPages
     let gap = if let carry { carry.place.gap } else { incoming ?? (folded == nil ? arrival?.index : nil) }
     let layout = layout
@@ -198,7 +217,7 @@ public struct PageStrip<Menu: View>: View {
       layout, lifted: lifted, gap: gap, room: carry == nil && gap == nil && folded == nil ? nil : room, folded)
     let flying = Set(flights.map(\.id))
 
-    ScrollView(.vertical) {
+    return ScrollView(.vertical) {
       VStack(spacing: 0) {
         StripRows(pages: pages, tops: places.tops, sight: sight) { index, page in
           let isFolded = folded?.contains(index) == true
@@ -219,7 +238,7 @@ public struct PageStrip<Menu: View>: View {
         if let onAddBlank {
           AddPlace(size: size, onBlank: onAddBlank, onFiles: onAddFiles).padding(.top, PagesSize.spacing)
         }
-        if let actions {
+        if let actions, !staying.isEmpty || isTakenFromCopy {
           stayingPlace(actions, flying).padding(.top, PagesSize.spacing + 4)
         }
       }
@@ -348,7 +367,6 @@ public struct PageStrip<Menu: View>: View {
       sign(.leaveOut, words.leaveOutThese(ids.count), help: words.leaveOutHelp(ids.count), isEnabled: isSome) {
         _ = actions.onHoldBack(ids)
       },
-      sign(.delete, words.deleteThese(ids.count), isEnabled: isSome) { actions.onDelete(ids) },
     ]
   }
 
@@ -461,6 +479,24 @@ public struct PageStrip<Menu: View>: View {
       for: CGFloat.self, of: { $0.frame(in: .named(StripSpace.content)).minY }, action: { stayingTop = $0 })
   }
 
+  /// Pages of the copy are in hand, and could be left out.
+  private var isTakenFromCopy: Bool { carry.map { $0.start != .staying && !$0.isLanding } ?? false }
+
+  private var isOverHead: Bool { carry.map { $0.isOverHead && mayStay($0) } ?? false }
+
+  /// What lies over the pages and never scrolls.
+  private var head: CGFloat { PagesSize.head + rowHeight }
+  private var rowHeight: CGFloat { actions == nil || staying.isEmpty ? 0 : LeftOutRow.height }
+
+  /// The end of all there is to scroll, as far away as it may be. Over a long way gliding would only be a blur.
+  private func goToStaying() {
+    let top = stayingTop + PagesSize.top
+    let isNear = abs(top - scroller.offset) < 3 * viewport
+    scroller.reveal(
+      from: top, to: top + stayingLayout(of: staying).height + PagesSize.spacing,
+      glides: isNear && !theme.reducesMotion)
+  }
+
   private func stayingLayout(of staying: [StayingPage]) -> StayingLayout {
     StayingLayout(
       heights: staying.map { PageShape.height($0.aspect, at: size.thumb) }, title: stayingWords.height)
@@ -485,9 +521,12 @@ public struct PageStrip<Menu: View>: View {
     let layout = layout(of: lying.pages)
     if let index = lying.pages.firstIndex(where: { $0.id == id }) { return layout.tops[index] }
     guard let index = lying.staying.firstIndex(where: { $0.id == id }) else { return nil }
-    let place =
-      layout.total + (onAddBlank == nil ? 0 : PagesSize.spacing + size.add) + PagesSize.spacing + 4
-    return place + stayingLayout(of: lying.staying).tops[index]
+    return placeOfStaying(under: layout) + stayingLayout(of: lying.staying).tops[index]
+  }
+
+  /// Where the place of those that are left out begins, also while there is none.
+  private func placeOfStaying(under layout: PageStripLayout) -> CGFloat {
+    layout.total + (onAddBlank == nil ? 0 : PagesSize.spacing + size.add) + PagesSize.spacing + 4
   }
 
   private func letFly(_ old: Lying, _ new: Lying) {
@@ -603,7 +642,8 @@ public struct PageStrip<Menu: View>: View {
       .onChanged { value in
         guard !isLetGo else { return }
         let strip = CGRect(x: 0, y: 0, width: size.strip + 24, height: viewport)
-        if let carry, carry.start != .staying, !strip.contains(value.location), onCarryOut(carry.ids, value.location) {
+        let fromTop = CGPoint(x: value.location.x, y: value.location.y + rowHeight)
+        if let carry, carry.start != .staying, !strip.contains(value.location), onCarryOut(carry.ids, fromTop) {
           isLetGo = true
           scroller.stop()
           withAnimation(theme.animation(.note)) { self.carry = nil }
@@ -620,14 +660,16 @@ public struct PageStrip<Menu: View>: View {
           arrival = nil
           carry = taken
         }
-        follow(value.location.y)
-        scroller.follow(value.location.y, height: viewport) { follow(value.location.y) }
+        follow(value.location)
+        // Over the head nothing has to come nearer.
+        let y = carry?.isOverHead == true ? viewport / 2 : value.location.y
+        scroller.follow(y, height: viewport) { follow(value.location) }
       }
       .onEnded { value in
         scroller.stop()
         defer { isLetGo = false }
         guard !isLetGo, let carry else { return }
-        follow(value.location.y)
+        follow(value.location)
         if hypot(value.translation.width, value.translation.height) < 10, self.carry?.place == carry.start {
           // The hand shook a little during a click.
           self.carry = nil
@@ -659,12 +701,12 @@ public struct PageStrip<Menu: View>: View {
     })?.offset {
       let (page, top) = (pages[index], tops[index])
       let shift = top - layout.tops[index]
-      guard !isOnSigns(3, page.aspect, from: top) else { return nil }
+      guard !isOnSigns(2, page.aspect, from: top) else { return nil }
       let ids = targets(page.id)
       let gap = Place.gap(pages[..<index].count { !ids.contains($0.id) })
       return Carry(
         ids: ids, held: page.id, images: images(of: page.id), grip: y - top, top: top, place: gap, start: gap,
-        stayingTop: stayingTop - opened + shift, waiting: waiting, shift: shift)
+        stayingTop: placeOfStaying(under: layout) + shift, waiting: waiting, shift: shift)
     }
     let below = stayingLayout(of: staying)
     for (page, top) in zip(staying, below.tops.map({ $0 + stayingTop })) {
@@ -679,13 +721,15 @@ public struct PageStrip<Menu: View>: View {
   }
 
   /// Keeps the held page under the pointer, also while the strip scrolls beneath it.
-  private func follow(_ y: CGFloat) {
+  private func follow(_ place: CGPoint) {
     guard var next = carry, !next.isLanding else { return }
-    let pointer = y + scroller.offset - PagesSize.top
+    let pointer = place.y + scroller.offset - PagesSize.top
     let height = aspect(of: next.held).map { PageShape.height($0, at: size.thumb) } ?? 0
     next.top = pointer - next.grip
+    next.isOverHead =
+      actions != nil && next.start != .staying && place.y < 0 && place.y >= -head && 0...size.strip ~= place.x
     next.place =
-      actions != nil && pointer >= next.stayingTop
+      actions != nil && pointer >= next.stayingTop || next.isOverHead
       ? .staying : .gap(layout.gap(at: next.top - next.shift + height / 2, lifted: indices(next)))
     if next != carry { carry = next }
   }

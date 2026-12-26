@@ -3,9 +3,17 @@ import Foundation
 extension Words {
   static let englishIndex = Index(
     contents: "Contents", marks: "Your notes", found: "Found", close: "Close",
-    noContents: "This PDF brings no table of contents. Bookmarks you add are listed here.",
-    noMarks: "Select some words and press Highlight or Note. They are all listed here.",
-    addBookmark: "Bookmark this page", removeBookmark: "Remove bookmark", copyAll: "Copy all",
+    noContents: "This PDF has no table of contents. Bookmark a page and it is listed here.",
+    noMarks: "Nothing marked yet. Select some words, then press Highlight or Note.",
+    addBookmark: "Bookmark this page", removeBookmark: "Remove bookmark",
+    removeBookmarkFrom: { "Remove bookmark from page \($0)" },
+    comment: { author, date in
+      let isThisYear = date.map { Calendar.current.isDate($0, equalTo: .now, toGranularity: .year) } ?? false
+      let style = Date.FormatStyle(locale: Locale(identifier: "en_CA")).month(.wide).day()
+      let day = date?.formatted(isThisYear ? style : style.year())
+      return [author, day ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    },
+    copyAll: "Copy all",
     copied: "Copied.", open: "Contents and notes")
 
   static let englishSelecting = Selecting(

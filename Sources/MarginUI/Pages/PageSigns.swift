@@ -16,6 +16,8 @@ struct PageSigns: View {
 
   /// Between the plate and the foot of the page.
   private static let lift: CGFloat = 5
+  /// Between two signs, so that nobody hits the other one.
+  private static let spacing: CGFloat = 6
 
   let signs: [Sign]
   let size: PagesSize
@@ -23,7 +25,7 @@ struct PageSigns: View {
 
   var body: some View {
     let shape = RoundedRectangle.rounded(Corner.signs)
-    HStack(spacing: 0) {
+    HStack(spacing: Self.spacing) {
       ForEach(signs) { sign in
         SignButton(sign: sign, size: size)
       }
@@ -44,7 +46,8 @@ struct PageSigns: View {
   /// Where the plate lies on a page, from the top left of it.
   static func frame(of count: Int, on page: CGSize, size: PagesSize) -> CGRect {
     let plate = CGSize(
-      width: CGFloat(count) * size.sign + 2 * Measure.signPadding, height: size.sign + 2 * Measure.signPadding)
+      width: CGFloat(count) * size.sign + CGFloat(max(count - 1, 0)) * spacing + 2 * Measure.signPadding,
+      height: size.sign + 2 * Measure.signPadding)
     return CGRect(
       x: (page.width - plate.width) / 2, y: max(page.height - plate.height - lift, 0), width: plate.width,
       height: plate.height)

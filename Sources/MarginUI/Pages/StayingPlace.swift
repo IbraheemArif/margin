@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Where the pages lie that aren't in the copy, a little tilted, under the ones that are.
+/// Where the pages lie that aren't in the copy, a little tilted, under the ones that are. While there are none it is only
+/// there for pages in hand.
 struct StayingPlace: View {
   let pages: [StayingPage]
   let size: PagesSize
@@ -31,12 +32,13 @@ struct StayingPlace: View {
           .foregroundStyle(theme.soft.color)
           .frame(height: words.titleHeight)
           .accessibilityAddTraits(.isHeader)
-        Text(pages.isEmpty ? names.leftOutHint : names.leftOutNote)
-          .font(Font(words.noteFont))
-          .foregroundStyle(theme.faint.color)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(height: pages.isEmpty ? nil : words.noteHeight)
-          .padding(.bottom, pages.isEmpty ? StayingLayout.foot : 0)
+        if !pages.isEmpty {
+          Text(names.leftOutNote)
+            .font(Font(words.noteFont))
+            .foregroundStyle(theme.faint.color)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(height: words.noteHeight)
+        }
       }
       .lineSpacing(StayingWords.lineSpacing)
       .multilineTextAlignment(.center)
@@ -52,7 +54,10 @@ struct StayingPlace: View {
         .transition(.opacity.animation(theme.animation(.hover)))
       }
     }
-    .frame(width: width, height: pages.isEmpty ? nil : layout.height, alignment: .top)
+    .frame(
+      width: width, height: pages.isEmpty ? StayingLayout.edge + words.titleHeight + StayingLayout.foot : layout.height,
+      alignment: .top
+    )
     .background {
       let ground = Palette.shade.opacity(isOver ? 0.12 : 0.26)
       shape.fill(
@@ -64,6 +69,78 @@ struct StayingPlace: View {
     .animation(theme.animation(.hover), value: isOver)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(names.leftOut)
+  }
+}
+
+/// Over the pages, where it never scrolls away: how many are left out, and the way to them.
+struct LeftOutRow: View {
+  static let height: CGFloat = 32
+
+  let count: Int
+  let width: CGFloat
+  /// Pages in hand would be left out if they were let go of.
+  let isOver: Bool
+  let onGo: () -> Void
+  @FocusState private var isFocused: Bool
+  @Themed private var theme
+
+  var body: some View {
+    let words = Words.current.pages
+    let size = CGSize(width: width, height: Measure.press)
+    QuietButton(
+      name: words.leftOutCount(count), help: words.leftOutGo, size: size, corner: Corner.large, hasFocus: isFocused,
+      action: onGo
+    ) {
+      HStack(spacing: 4) {
+        Text(words.leftOutCount(count)).font(theme.font(.second).monospacedDigit()).lineLimit(1)
+        Icon(.next, size: 12)
+      }
+      .foregroundStyle((isOver ? theme.text : theme.soft).color)
+    }
+    .focused($isFocused)
+    // The same ground as the place that it leads to.
+    .background(Palette.shade.opacity(0.26).color, in: .rounded(Corner.large))
+    .overlay { LeavingLight(corner: Corner.large, isOver: isOver) }
+    .answersToPointer()
+    .frame(height: Self.height, alignment: .top)
+  }
+}
+
+/// While pages are carried and none is left out yet, the head of the pages is the place for it. It is in sight wherever
+/// the pages have been scrolled to.
+struct LeaveOutTarget: View {
+  let isOver: Bool
+  @Themed private var theme
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Icon(.leaveOut, size: 16)
+      Text(Words.current.pages.leaveOutThese(1)).font(theme.font(.button)).lineLimit(1)
+    }
+    .foregroundStyle((isOver ? theme.text : theme.soft).color)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Palette.shade.opacity(0.42).over(Palette.desk).color, in: .rounded(Corner.large))
+    .overlay { LeavingLight(corner: Corner.large, isOver: isOver) }
+    .padding(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+}
+
+/// Over a place that pages in hand can go to.
+private struct LeavingLight: View {
+  let corner: CGFloat
+  let isOver: Bool
+  @Themed private var theme
+
+  var body: some View {
+    let shape = RoundedRectangle.rounded(corner)
+    ZStack {
+      shape.fill(Palette.sage.opacity(isOver ? 0.2 : 0).color)
+      shape.strokeBorder(Palette.sage.opacity(isOver ? 0.7 : theme.increasesContrast ? 0.5 : 0).color, lineWidth: 1)
+    }
+    .animation(theme.animation(.hover), value: isOver)
+    .allowsHitTesting(false)
   }
 }
 

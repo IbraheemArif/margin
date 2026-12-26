@@ -8,7 +8,7 @@ import SwiftUI
 struct GridPart: View {
   let model: DocumentModel
   let pictures: PagePictures
-  /// How high the question over the pages is, or 0 while there is none. Messages lie under it.
+  /// How high what stands over the pages is, or 0 while they are closed. Messages lie under it.
   var onHead: (CGFloat) -> Void = { _ in }
 
   /// How wide a page is at least, and at most.
@@ -32,13 +32,15 @@ struct GridPart: View {
     ZStack {
       if model.gridIsOpen {
         VStack(spacing: 0) {
-          if model.picking != nil {
-            head
-              .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: onHead)
-              .onDisappear { onHead(0) }
-          }
+          VStack(spacing: 0) { if model.picking != nil { head } else { AllPagesHead(model: model, isLarge: isLarge) } }
+            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: onHead)
+            .onDisappear { onHead(0) }
           pages
-          if model.picking != nil { foot }
+          if model.picking != nil {
+            foot
+          } else {
+            AllPagesFoot(model: model, isLarge: isLarge, onPress: { isFocused = true })
+          }
         }
         .background(Palette.desk.color)
         .answersToPointer()
@@ -64,6 +66,7 @@ struct GridPart: View {
         model.pickedNumbers = $0
       }, problem: model.pickProblem, count: model.gridPages.count, isLarge: isLarge,
       isCovered: model.sheet?.isLook == true,
+      isDone: model.picking.map { $0.said != nil && $0.pages.isEmpty } ?? false,
       onAll: {
         model.pickAll()
         isFocused = true
@@ -130,7 +133,7 @@ struct GridPart: View {
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
-        .padding(EdgeInsets(top: 28, leading: 40, bottom: model.picking == nil ? 120 : 28, trailing: 40))
+        .padding(EdgeInsets(top: 28, leading: 40, bottom: 28, trailing: 40))
         .frame(minHeight: viewport.height, alignment: .top)
         .overlay(alignment: .topLeading) { GridCarryView(carry: carry, model: model, pictures: pictures) }
         .overlay(alignment: .topLeading) { GridSweepView(sweep: sweep) }
@@ -356,6 +359,38 @@ struct GridPart: View {
   }
 }
 
+/// Asks by itself how many pages there are and are chosen, so that all of them aren't worked out again for it.
+private struct AllPagesHead: View {
+  let model: DocumentModel
+  let isLarge: Bool
+
+  var body: some View {
+    GlanceHead(
+      count: model.packet.pageCount, leftOut: model.packet.heldPageCount, isLarge: isLarge,
+      onDone: { model.leaveGrid() })
+  }
+}
+
+private struct AllPagesFoot: View {
+  let model: DocumentModel
+  let isLarge: Bool
+  /// The keys go back to the pages.
+  let onPress: () -> Void
+
+  var body: some View {
+    let count = model.selectedPages.count
+    GlanceFoot(
+      count: count, canGo: count < model.packet.pages.count, isLarge: isLarge,
+      onTurn: { act { model.turnPages($0) } }, onLeaveOut: { act { model.holdBack($0) } },
+      onDelete: { act { model.delete(pages: $0) } }, onSave: { act { model.send(aim: .save, only: $0) } })
+  }
+
+  private func act(_ work: ([Page.ID]) -> Void) {
+    if model.sheet == nil, !model.selectedPages.isEmpty { work(model.chosenPages) }
+    onPress()
+  }
+}
+
 /// The place of a page. What is in it is only made when it comes into view, and not for thousands of pages before it when
 /// one of them is looked for.
 private struct GridCell<Content: View>: View {
@@ -400,11 +435,9 @@ private struct GridPage: View {
     let isStrong = pick?.isPicked ?? isCurrent
     VStack(spacing: 8) {
       if let pick {
-        paper.pickable(isPicked: pick.isPicked, isAny: pick.isAny, isHovered: isHovered)
+        paper.pickable(isPicked: pick.isPicked, isAny: pick.isAny, isHovered: isHovered, isLeftOut: pick.isLeftOut)
       } else {
-        paper.overlay {
-          Rectangle().strokeBorder(Palette.sage.color, lineWidth: isCurrent ? 3 : isHovered ? 1.5 : 0)
-        }
+        paper.pageRing(isCurrent: isCurrent, isHovered: isHovered)
       }
       Text(pick?.isLeftOut == true ? Words.current.picking.leftOut(number) : "\(number)")
         .font(.system(size: 12, weight: isStrong ? .semibold : .regular).monospacedDigit())

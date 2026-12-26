@@ -9,8 +9,11 @@ struct StripPart: View {
 
   var body: some View {
     let size = model.pagesSize
-    PagesPlace(size: size, foot: foot, onGlance: { model.toggleGrid() }) { strip(size) }
-      .onChange(of: model.pagesAreSeen, initial: true) { pictures.show(.strip, $1) }
+    PagesPlace(
+      size: size, foot: foot, chosen: { model.selectedPages.count }, onLetGo: { model.select(pages: []) },
+      onGlance: { model.toggleGrid() }
+    ) { strip(size) }
+    .onChange(of: model.pagesAreSeen, initial: true) { pictures.show(.strip, $1) }
   }
 
   private func strip(_ size: PagesSize) -> some View {

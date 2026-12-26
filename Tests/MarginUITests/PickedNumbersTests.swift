@@ -23,13 +23,14 @@ struct PickedNumbersTests {
   @Test(
     "Numbers that no page has are said, and the others count",
     arguments: [
-      ("12", []), ("0", []), ("1, 12", [1]), ("8-12", [8, 9]), ("0-2", [1, 2]), ("12-", []), ("12-14", []),
-      ("-12", [1, 2, 3, 4, 5, 6, 7, 8, 9]),
-      ("99999999999999999999999", []), ("9-99999999999999999999999", [9]),
-    ] as [(String, Set<Int>)])
-  func missing(text: String, numbers: Set<Int>) {
+      ("12", [], "12"), ("0", [], "0"), ("1, 12", [1], "12"), ("8-12", [8, 9], "12"), ("0-2", [1, 2], "0"),
+      ("12-", [], "12"), ("12-14", [], "12"), ("-12", [1, 2, 3, 4, 5, 6, 7, 8, 9], "12"),
+      ("99999999999999999999999", [], "99999999999999999999999"),
+      ("9-99999999999999999999999", [9], "99999999999999999999999"),
+    ] as [(String, Set<Int>, String)])
+  func missing(text: String, numbers: Set<Int>, wrong: String) {
     let read = PickedNumbers(text, of: 9, leftOut: [])
-    #expect(read.numbers == numbers && read.problem == .missing, "\(text)")
+    #expect(read.numbers == numbers && read.problem == .missing(wrong), "\(text)")
   }
 
   @Test(
@@ -76,6 +77,8 @@ struct PickedNumbersTests {
     let say = Words.english.picking.problem
     #expect(say(.unreadable("x"), 9) == "“x” isn’t a page number.")
     #expect(say(.unreadable("abcdefghijklmnopqrst"), 9) == "“abcdefghijkl…” isn’t a page number.")
-    #expect(say(.missing, 9) == "There are only pages 1 to 9." && say(.missing, 1) == "There is only one page.")
+    #expect(say(.missing("12"), 9) == "There is no page 12. The last one is 9.")
+    #expect(say(.missing("0"), 9) == "There is no page 0. The first one is 1.")
+    #expect(say(.missing("12"), 1) == "There is only one page.")
   }
 }

@@ -157,6 +157,12 @@ public struct Words: Sendable {
     public var otherKeys: [HelpKeyGroup]
     /// A key in words, for VoiceOver: *Shift Command S*.
     public var spoken: @Sendable (_ key: String) -> String
+    /// The field over the keys, and what is said if no name has these letters.
+    public var findKey: String
+    public var noKey: @Sendable (_ letters: String) -> String
+    /// While something lies under what is seen.
+    public var more: String
+    public var practice: String
     public var report: String
     public var reportExplanation: String
   }
@@ -170,6 +176,7 @@ public struct Words: Sendable {
     public var font: String
     public var source: String
     public var readFont: String
+    public var newer: String
   }
 
   public struct Selecting: Sendable {
@@ -195,6 +202,10 @@ public struct Words: Sendable {
     public var noMarks: String
     public var addBookmark: String
     public var removeBookmark: String
+    /// The same, where it is said beside a list of others.
+    public var removeBookmarkFrom: @Sendable (_ page: Int) -> String
+    /// Over what somebody else wrote. The date isn't always known.
+    public var comment: @Sendable (_ author: String, _ date: Date?) -> String
     public var copyAll: String
     public var copied: String
     public var open: String
@@ -448,6 +459,11 @@ public struct Words: Sendable {
     public var removeCrop: String
     /// Opens all of them.
     public var glance: String
+    /// Over all of them: their name, and how many there are with those that are left out.
+    public var all: String
+    public var allCount: @Sendable (_ count: Int, _ leftOut: Int) -> String
+    /// Under them, also while none is.
+    public var chosenPages: @Sendable (_ count: Int) -> String
     // The signs on a page and the buttons under all of them. The short ones are written under the buttons.
     public var turn: String
     public var delete: String
@@ -461,9 +477,14 @@ public struct Words: Sendable {
     public var onPage: @Sendable (_ what: String, _ number: Int) -> String
     /// Where the pages lie that aren't in the copy.
     public var leftOut: String
-    /// Under that while none is there, and while some are.
-    public var leftOutHint: String
+    /// Over the pages, and what a press on it does.
+    public var leftOutCount: @Sendable (_ count: Int) -> String
+    public var leftOutGo: String
+    /// Under their name, where they lie.
     public var leftOutNote: String
+    /// In the head of the pages while some are chosen, and what the cross beside it does.
+    public var chosenCount: @Sendable (_ count: Int) -> String
+    public var letGo: String
   }
 
   public struct Margin: Sendable {

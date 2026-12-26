@@ -5,8 +5,8 @@ public struct PickedNumbers: Equatable, Sendable {
   public enum Problem: Equatable, Sendable {
     /// A part that isn't a number, nor two with a dash between them.
     case unreadable(String)
-    /// A number that no page has.
-    case missing
+    /// A number that no page has, as it was typed.
+    case missing(String)
   }
 
   /// The pages that are meant and are there, also if something else couldn't be understood.
@@ -37,7 +37,10 @@ public struct PickedNumbers: Equatable, Sendable {
       let first = ends[0].isEmpty ? 1 : Self.number(ends[0])
       let last = ends.count == 1 ? first : ends[1].isEmpty ? max(count, first) : Self.number(ends[1])
       let (from, to) = (min(first, last), max(first, last))
-      if from < 1 || to > count { problem = problem ?? .missing }
+      if from < 1 || to > count {
+        let wrong = ends.first { !$0.isEmpty && !(1...max(count, 1)).contains(Self.number($0)) }
+        problem = problem ?? .missing(wrong ?? part)
+      }
       guard max(from, 1) <= min(to, count) else { continue }
       let row = max(from, 1)...min(to, count)
       let own = ends.compactMap { $0.isEmpty ? nil : Self.number($0) }.filter(row.contains)
