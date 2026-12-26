@@ -41,15 +41,19 @@ public struct FoundWord: Equatable, Sendable {
   public let letters: CGRect?
   /// Its letters where they are of several sizes. All of them together are `area`, and much in that isn't the word.
   public let sizes: [WordPart]
+  /// How its print lies, if whoever read it in a picture can tell: turned once, it runs down the page.
+  public let turn: QuarterTurn
 
   public init(
-    _ text: String, in area: CGRect, and more: [CGRect] = [], letters: CGRect? = nil, sizes: [WordPart] = []
+    _ text: String, in area: CGRect, and more: [CGRect] = [], letters: CGRect? = nil, sizes: [WordPart] = [],
+    turn: QuarterTurn = .none
   ) {
     self.text = text
     self.area = area
     self.more = more
     self.letters = letters
     self.sizes = sizes
+    self.turn = turn
   }
 
   public var areas: [CGRect] { [area] + more }

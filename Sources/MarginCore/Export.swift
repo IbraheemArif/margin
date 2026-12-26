@@ -179,40 +179,79 @@ public enum Export {
       context.interpolationQuality = .none
       context.draw(printed.image, in: CGRect(origin: .zero, size: printed.size))
     }
-    return words.filter { picture?.isBlank(in: $0.area) == false }
+    return words.filter { word in areasWritten(for: word).allSatisfy { picture?.isBlank(in: $0) == false } }
+  }
+
+  /// The parts of a word that may each become a text of its own in the copy, because their letters come from different parts
+  /// of a font. On a line that isn't upright the last look wants to see something under every one of them, so a word that
+  /// was measured too roughly for that is left out as a whole.
+  private static func areasWritten(for word: FoundWord) -> [CGRect] {
+    guard word.turn != .none, !word.text.allSatisfy(isWrittenWithSpaces) else { return [word.area] }
+    let area = word.turn.upright(word.area)
+    let line = line(word.text, size: max(area.height, 1))
+    let width = CTLineGetTypographicBounds(line, nil, nil, nil)
+    guard width > 0 else { return [word.area] }
+    let text = word.text
+    let ends = text.indices.dropFirst().filter { index in
+      !isWrittenWithSpaces(text[index]) || !isWrittenWithSpaces(text[text.index(before: index)])
+    }
+    let places = ([text.startIndex] + ends + [text.endIndex]).map { index in
+      CTLineGetOffsetForStringIndex(line, index.utf16Offset(in: text), nil) * area.width / width
+    }
+    return zip(places, places.dropFirst()).map { start, end in
+      // Letters that are written from right to left begin at their right.
+      CGRect(x: area.minX + min(start, end), y: area.minY, width: abs(end - start), height: area.height)
+        .applying(word.turn.aboutOrigin)
+    }
+  }
+
+  /// Whether Core Graphics writes this letter in one text with the space behind it. It does with those that every PDF knows
+  /// by a single byte, and never with *€* or *ś*.
+  private static func isWrittenWithSpaces(_ letter: Character) -> Bool {
+    letter.isASCII || "’”»".contains(letter)
+      || ("\u{C0}"..."\u{FF}").contains(letter) && letter.isLetter && String(letter).canBeConverted(to: .macOSRoman)
+  }
+
+  private static func line(_ text: String, size: CGFloat) -> CTLine {
+    let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
+    // Letter by letter: where *fi* is one shape, that is a text of its own, and so is the space behind it.
+    let look = [kCTFontAttributeName: font, kCTLigatureAttributeName: 0] as [CFString: Any]
+    return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, look as CFDictionary))
   }
 
   /// Writes words that can be found and selected but aren't drawn, over where they are in the
-  /// picture.
+  /// picture and along their print. Across it, the letters of a word on its side would all lie squeezed into its height,
+  /// where whoever looks for one of them finds nothing but paper.
   private static func write(_ words: [FoundWord], on page: PrintedPage, to pdf: CGContext) {
     pdf.saveGState()
     pdf.setTextDrawingMode(.invisible)
     for (index, word) in words.enumerated() {
+      // As it would lie if its print were upright.
+      let area = word.turn.upright(word.area)
       // Letters reach from a fifth below their line to four fifths above it, near enough.
-      let size = max(word.area.height, 1)
-      let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
-      func line(_ text: String) -> CTLine {
-        // Letter by letter: where *fi* is one shape, that is a text of its own, and so is the space behind it.
-        let look = [kCTFontAttributeName: font, kCTLigatureAttributeName: 0] as [CFString: Any]
-        return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, look as CFDictionary))
-      }
-      var written = line(word.text)
+      let size = max(area.height, 1)
+      var written = line(word.text, size: size)
       let width = CTLineGetTypographicBounds(written, nil, nil, nil)
       guard width > 0, !hasPictures(written) else { continue }
       if index + 1 < words.count {
-        let apart = line(word.text + " ")
-        let room = CTLineGetTypographicBounds(apart, nil, nil, nil) * word.area.width / width
+        let apart = line(word.text + " ", size: size)
+        let room = CTLineGetTypographicBounds(apart, nil, nil, nil) * area.width / width
         // Behind a word that is set very wide the space is so wide as well that the last look would take it for a word that
         // came from elsewhere. There it is left to the gap. That only goes for letters of another font than the space:
         // plain ones are written together with it, and nobody takes the two for a word each.
-        let isNarrow = room - word.area.width < size / 2 || word.text.allSatisfy(\.isASCII)
-        if isNarrow, isFollowed(word, by: words[index + 1], on: page, reachingTo: word.area.minX + room) {
+        // The last look only knows a space by itself on lines that are upright, so on others there is none.
+        let isPart =
+          word.turn == .none
+          ? room - area.width < size / 2 || word.text.allSatisfy(\.isASCII)
+          : word.text.last.map(isWrittenWithSpaces) == true
+        if isPart, isFollowed(word, by: words[index + 1], on: page, reachingTo: area.minX + room) {
           written = apart
         }
       }
       pdf.saveGState()
-      pdf.translateBy(x: word.area.minX, y: word.area.minY + size * 0.2)
-      pdf.scaleBy(x: word.area.width / width, y: 1)
+      if word.turn != .none { pdf.concatenate(word.turn.aboutOrigin) }
+      pdf.translateBy(x: area.minX, y: area.minY + size * 0.2)
+      pdf.scaleBy(x: area.width / width, y: 1)
       pdf.textMatrix = .identity
       pdf.textPosition = .zero
       CTLineDraw(written, pdf)
@@ -221,19 +260,23 @@ public enum Export {
     pdf.restoreGState()
   }
 
-  /// Whether a space is written after a word, because another one stands to its right on the same line. Who opens the copy
+  /// Whether a space is written after a word, because another one stands behind it on the same line. Who opens the copy
   /// only guesses by the gap otherwise, and reads *the day before* as one word where it is narrow.
   ///
   /// Never beside black: nothing there may be any different for what is under it. The space is always one, however wide
   /// the gap is, and it belongs to its word, because a text over nothing but paper stops the copy.
+  ///
+  /// - Parameter end: Where the space ends, if the print were upright.
   private static func isFollowed(
     _ word: FoundWord, by next: FoundWord, on page: PrintedPage, reachingTo end: CGFloat
   ) -> Bool {
-    let height = min(word.area.height, next.area.height)
-    guard abs(word.area.midY - next.area.midY) < height * 0.5, next.area.midX > word.area.maxX else { return false }
-    var between = word.area.union(next.area)
+    guard next.turn == word.turn else { return false }
+    let (area, other) = (word.turn.upright(word.area), next.turn.upright(next.area))
+    let height = min(area.height, other.height)
+    guard abs(area.midY - other.midY) < height * 0.5, other.midX > area.maxX else { return false }
+    var between = area.union(other)
     between.size.width = max(between.maxX, end) - between.minX
-    return page.isClear(of: between)
+    return page.isClear(of: between.applying(word.turn.aboutOrigin))
   }
 
   /// Emoji are little pictures, and Core Graphics draws those however invisible the text is.

@@ -304,17 +304,19 @@ struct LastLookTests {
     #expect(findings(copy, pages) == (1...3).map { .notPictures(page: $0) })
   }
 
-  /// Text that nobody sees but everybody can select, as scanners and readers add it.
-  @Test(arguments: [
-    (CGPoint(x: 100, y: 300), "SECRET"), (CGPoint(x: 80, y: 700), "SECRET"),
-    (CGPoint(x: 100, y: 300), "other"), (CGPoint(x: 80, y: 700), "other"),
-  ])
-  func findsInvisibleWords(_ place: CGPoint, _ word: String) throws {
+  /// Text that nobody sees but everybody can select, as scanners and readers add it, whichever way it runs.
+  @Test(
+    arguments: [
+      (CGPoint(x: 100, y: 300), "SECRET"), (CGPoint(x: 80, y: 700), "SECRET"),
+      (CGPoint(x: 100, y: 300), "other"), (CGPoint(x: 80, y: 700), "other"),
+    ], 0..<4)
+  func findsInvisibleWords(_ text: (place: CGPoint, word: String), _ turned: Int) throws {
+    let (place, word) = text
     let pages = try worked().pages
     // Put there by something else than the export, which would have left it out.
     let isOnBlack = Self.secret.intersects(
       CGRect(origin: place, size: CGSize(width: 60, height: 12)))
-    let copy = try pictureCopy(pages, word: word, at: place)
+    let copy = try pictureCopy(pages, word: word, at: place, QuarterTurn(turned))
     let found = findings(copy, pages, isSearchable: true)
     #expect(found.contains(.heldText("SECRET", page: 1)) == (word == "SECRET"))
     #expect(found.contains(.textAtBlack(page: 1)) == isOnBlack)
@@ -359,7 +361,9 @@ struct LastLookTests {
     #expect(findings(copy, pages, isSearchable: true) == (isFine ? [] : [.unexpectedText(page: 1)]))
   }
 
-  private func pictureCopy(_ pages: [Page], word: String, at place: CGPoint) throws -> Data {
+  private func pictureCopy(
+    _ pages: [Page], word: String, at place: CGPoint, _ turn: QuarterTurn = .none
+  ) throws -> Data {
     let printed = try pages.enumerated().map { try PrintedPage($0.element, number: $0.offset + 1) }
     return try pdf(
       printed.enumerated().map { index, page in
@@ -367,7 +371,7 @@ struct LastLookTests {
           context.draw(page.image, in: Self.whole)
           guard index == 0 else { return }
           context.setTextDrawingMode(.invisible)
-          context.textMatrix = .identity
+          context.textMatrix = turn.aboutOrigin
           context.textPosition = place
           CTLineDraw(
             CTLineCreateWithAttributedString(

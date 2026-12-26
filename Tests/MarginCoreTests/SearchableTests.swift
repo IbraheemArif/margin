@@ -142,7 +142,7 @@ struct SearchableTests {
     }
   }
 
-  /// Whatever a reader claims, and however many words it finds around a black area.
+  /// Whatever a reader claims, and however many words it finds around a black area, whichever way they run.
   @Test(arguments: 1...6) func noWordTouchesTheBlack(_ seed: UInt64) throws {
     let reader = Reader { _ in
       var random = SeededRandom(seed: seed)
@@ -151,7 +151,8 @@ struct SearchableTests {
           "w\(index)",
           in: CGRect(
             x: .random(in: 20...300, using: &random), y: .random(in: 640...760, using: &random),
-            width: .random(in: 1...60, using: &random), height: .random(in: 2...20, using: &random))
+            width: .random(in: 1...60, using: &random), height: .random(in: 2...20, using: &random)),
+          turn: QuarterTurn(index)
         )
       }
     }
@@ -254,25 +255,28 @@ struct SearchableTests {
   }
 
   /// The black stands between two words. Neither the text nor its instructions may differ by what is under it, or say how
-  /// long that is, and no space is written over it or beside it.
-  @Test func nothingIsWrittenForWhatIsBlack() throws {
+  /// long that is, and no space is written over it or beside it. However the page was turned.
+  @Test(arguments: 0..<4) func nothingIsWrittenForWhatIsBlack(_ turned: Int) throws {
+    let turn = QuarterTurn(turned)
+    let way = turn.transform(on: CGSize(width: 612, height: 792))
     func copied(_ secret: String, width: CGFloat) throws -> (text: String, written: [CopyContent.Text]) {
       let line = "1 0 0 rg 72 690 200 14 re f 0 g BT /F1 12 Tf 112 693 Td (\(secret)) Tj ET"
       let file = RawPDF.page("/MediaBox [0 0 612 792]", content: line).data
       var packet = Packet(try folder.open(file, as: "\(secret)-\(Int(width)).pdf"))
       let area = CGRect(x: 110, y: 690, width: width, height: 14)
-      try packet.add(.blackout(area, text: secret), to: packet.firstPage)
+      packet.turn([packet.firstPage], by: turn)
+      try packet.add(.blackout(area.applying(way), text: secret), to: packet.firstPage)
       let reader = Reader { _ in
         [
           Self.word("the", 74, 690, width: 14), Self.word("day", 89, 690, width: 20),
           Self.word("before", area.maxX + 1, 690, width: 40),
-        ]
+        ].map { FoundWord($0.text, in: $0.area.applying(way), turn: turn) }
       }
       let copy = try Export.data(for: packet.pages, searchableWith: reader)
       #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
       let document = try #require(CGDataProvider(data: copy as CFData).flatMap(CGPDFDocument.init))
       let written = CopyContent(try #require(document.page(at: 1))).texts
-      #expect(written.count == 3 && !written.contains { $0.area.intersects(area) })
+      #expect(written.count == 3 && !written.contains { $0.area.intersects(area.applying(way)) })
       return (try text(of: copy), written)
     }
     let short = try copied("Al", width: 60)
@@ -284,6 +288,75 @@ struct SearchableTests {
     #expect(wide.text == short.text && wide.written.map(\.bytes) == short.written.map(\.bytes))
     #expect(short.text.split(whereSeparator: \.isWhitespace) == ["the", "day", "before"])
     #expect(!short.text.contains("  "))
+  }
+
+  /// Print on its side can be found letter by letter where it is. Written across it, a number that was left on such a page
+  /// lay squeezed into its height, and the last look took it for one that nobody can see.
+  @Test(arguments: 1..<4) func wordsLieAlongTheirPrint(_ turned: Int) throws {
+    let turn = QuarterTurn(turned)
+    let size = CGSize(width: 612, height: 792)
+    let line = "BT /F1 12 Tf 72 700 Td (1-800-155-0144) Tj 0 -200 Td (1-800-155-0144) Tj ET"
+    let file = RawPDF.page("/MediaBox [0 0 612 792]", content: line).data
+    var packet = Packet(try folder.open(file, as: "number-\(turned).pdf"))
+    packet.turn([packet.firstPage], by: turn)
+    // As wide as Helvetica is.
+    let number = CGRect(x: 72, y: 497, width: 85.4, height: 13)
+    let black = CGRect(x: 70, y: 695, width: 90, height: 16).applying(turn.transform(on: size))
+    try packet.add(.blackout(black, text: "1-800-155-0144"), to: packet.firstPage)
+    let left = number.applying(turn.transform(on: size))
+    let reader = Reader { _ in [FoundWord("1-800-155-0144", in: left, turn: turn)] }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
+
+    let document = try #require(PDFDocument(data: copy))
+    let page = try #require(document.page(at: 0))
+    #expect(document.findString("1-800-155-0144", withOptions: []).count == 1)
+    let part = try #require(document.findString("0144", withOptions: []).first).bounds(for: page)
+    let end = CGRect(x: 130.7, y: 497, width: 26.7, height: 13).applying(turn.transform(on: size))
+    #expect(abs(part.midX - end.midX) < 2 && abs(part.midY - end.midY) < 2, "\(part) and not \(end)")
+  }
+
+  /// Letters from another part of a font are a text of their own, and on its side each must lie over something as well.
+  @Test(arguments: 1..<4) func lettersOfEveryKindCanLieOnTheirSide(_ turned: Int) throws {
+    let words = [
+      "Wiśniewski-Hale", "€25.00", "850 €", "Żółw.", "×10E3/uL", "Bảo-Anh", "5€.", "東京", "квартира", "العربية", "→",
+    ]
+    let latin = (0xC0...0xFF).compactMap(Unicode.Scalar.init).filter(\.properties.isAlphabetic).map { "a\($0)" }
+    let turn = QuarterTurn(turned)
+    var packet = packet
+    packet.turn([packet.firstPage], by: turn)
+    let size = packet.pages[0].size
+    // In rows along the print, over a page that has lines all over.
+    let upright = turn.isOnItsSide ? CGSize(width: size.height, height: size.width) : size
+    let found = (words + latin).enumerated().flatMap { index, word in
+      let (row, column) = (CGFloat(index / 3), CGFloat(index % 3))
+      let area = CGRect(x: 30 + column * 180, y: 40 + row * 17, width: 60, height: 14)
+      let next = CGRect(x: area.maxX + 5, y: area.minY, width: 40, height: 14)
+      return [(word, area), ("costs", next)]
+    }.map { FoundWord($0.0, in: $0.1.applying(turn.transform(on: upright)), turn: turn) }
+    let copy = try Export.data(for: [packet.pages[0]], searchableWith: Reader { _ in found })
+    let request = LastLook.Request(pages: [packet.pages[0]], isSearchable: true, hidden: Hidden(in: packet))
+    #expect(findings(copy, request) == [])
+    let said = try text(of: copy)
+    #expect((words + latin).filter { !said.contains($0) } == [])
+    #expect(["Żółw.", "5€.", "×10E3/uL", "aä", "aé", "añ"].filter { !said.contains("\($0) costs") } == [])
+  }
+
+  /// The reader can be off by a letter. A word of which a part would lie over nothing isn't written, and the rest can go.
+  @Test func aPartOverNothingLeavesOutItsWord() throws {
+    let ink = "300 420 14 40 re f 300 300 14 60 re f"
+    let file = RawPDF.page("/MediaBox [0 0 612 792]", content: ink).data
+    var packet = Packet(try folder.open(file, as: "rough.pdf"))
+    try packet.add(.blackout(Self.secret, text: "SECRET"), to: packet.firstPage)
+    let reader = Reader { _ in
+      [
+        FoundWord("€25.00", in: CGRect(x: 302, y: 422, width: 10, height: 60), turn: QuarterTurn(1)),
+        FoundWord("total", in: CGRect(x: 299, y: 299, width: 16, height: 62), turn: QuarterTurn(1)),
+      ]
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    #expect(try text(of: copy).trimmingCharacters(in: .whitespacesAndNewlines) == "total")
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
   }
 
   /// Core Graphics draws emoji as pictures, even where text is invisible.

@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreText
 import Foundation
 import PDFKit
 import Testing
@@ -68,5 +69,78 @@ struct WordsApartTests {
     #expect(throws: Never.self) {
       try LastLook.report(on: copy, for: .init(pages: packet.pages, isSearchable: true, hidden: hidden))
     }
+  }
+
+  /// Every so many words are covered, and some of them are left in other places.
+  @Test(
+    "A page on its side or upside down can go as well, and the rest can be found as if it were upright",
+    arguments: [("lab-result", 1), ("credit-card-statement", 3), ("cv", 1), ("t4", 1), ("german-letter", 2)])
+  func turned(paper: String, turn: Int) async throws {
+    let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "Papers/\(paper).pdf")
+    var packet = Packet(try SourceFile(opening: file))
+    let id = packet.pages[0].id
+    let words = try await PDFKitReader().words(on: packet.pages[0])
+    let long = words.filter { $0.text.count > 3 }
+    let covered = stride(from: 7, to: long.count, by: 23).map { long[$0] }
+    for word in covered {
+      try packet.add(.blackout(Cover.over(word.area, text: nil).area, text: word.text), to: id)
+    }
+    let once = covered.map(\.text).filter { text in words.count { $0.text == text } == 1 }
+    try #require(!once.isEmpty)
+    /// Two words that follow each other on the page and in the copy.
+    func pairs() async throws -> Int {
+      let pages = [packet.pages[0]]
+      let copy = try Export.data(for: pages, searchableWith: VisionReader())
+      let hidden = try await PDFKitReader().hidden(in: packet, leaving: pages)
+      #expect(throws: Never.self) {
+        try LastLook.report(on: copy, for: .init(pages: pages, isSearchable: true, hidden: hidden))
+      }
+      let said = try #require(PDFDocument(data: copy)?.string).split(whereSeparator: \.isWhitespace).map(String.init)
+      #expect(once.filter(said.contains) == [])
+      let there = Set(zip(said, said.dropFirst()).map { "\($0) \($1)" })
+      return zip(words, words.dropFirst()).count { there.contains("\($0.text) \($1.text)") }
+    }
+    let upright = try await pairs()
+    packet.turn([id], by: QuarterTurn(turn))
+    let turned = try await pairs()
+    #expect(turned * 10 > upright * 9, "\(turned) of \(upright)")
+  }
+
+  /// The Mac reads the print that most of a page has and not what runs another way beside it.
+  @Test("Print that runs up and down beside the rest stops nothing, however the page lies", arguments: 0..<4)
+  func columnOnItsSide(turned: Int) async throws {
+    let page = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    let context = try #require(CGDataConsumer(data: page).flatMap { CGContext(consumer: $0, mediaBox: &box, nil) })
+    func write(_ text: String, _ size: CGFloat, along way: CGAffineTransform = .identity, at place: CGPoint) {
+      let look = [kCTFontAttributeName: CTFontCreateWithName("Helvetica" as CFString, size, nil)] as CFDictionary
+      context.textMatrix = way
+      context.textPosition = place
+      CTLineDraw(
+        CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, look)), context)
+    }
+    context.beginPDFPage(nil)
+    write("The tenant pays the rent on the first day of each month.", 12, at: CGPoint(x: 72, y: 700))
+    write("Questions go to Wiśniewski Rentals at 555-0104.", 12, at: CGPoint(x: 72, y: 680))
+    write("Phone 555-0104", 12, at: CGPoint(x: 72, y: 660))
+    let up = CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: 0, ty: 0)
+    write("Copy for Wiśniewski Rentals, phone 555-0104", 11, along: up, at: CGPoint(x: 590, y: 200))
+    let down = CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: 0)
+    write("Received at the front desk", 11, along: down, at: CGPoint(x: 30, y: 600))
+    context.endPDFPage()
+    context.closePDF()
+    var packet = Packet(try SourceFile(contents: page as Data, from: URL(filePath: "/column.pdf")))
+    let id = packet.pages[0].id
+    let words = try await PDFKitReader().words(on: packet.pages[0])
+    let number = try #require(words.first { $0.text == "555-0104" && $0.area.minY < 670 && $0.area.minX < 200 })
+    try packet.add(.blackout(Cover.over(number.area, text: nil).area, text: "555-0104"), to: id)
+    packet.turn([id], by: QuarterTurn(turned))
+    let copy = try Export.data(for: packet.pages, searchableWith: VisionReader())
+    let hidden = try await PDFKitReader().hidden(in: packet, leaving: packet.pages)
+    let report = try LastLook.report(on: copy, for: .init(pages: packet.pages, isSearchable: true, hidden: hidden))
+    #expect(report.alsoWritten.map(\.text) == ["555-0104"])
+    let said = try #require(PDFDocument(data: copy)?.string)
+    #expect(said.contains("the first day of each month") && said.contains("Rentals at 555-0104"), "\(said)")
   }
 }

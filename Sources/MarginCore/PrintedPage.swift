@@ -203,7 +203,7 @@ struct PrintedPage {
         area.width > 0, area.height > 0, page.contains(area),
         isClear(of: area)
       else { return nil }
-      return FoundWord(text, in: area)
+      return FoundWord(text, in: area, turn: word.turn)
     }
   }
 
