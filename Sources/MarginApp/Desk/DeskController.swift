@@ -393,7 +393,7 @@ public final class DeskController: NSObject, DeskShowing {
       let place = BlankPlace(page: id, blank: blank.id)
       let hasLine = withLine == place
       if model.activeBlank == place { return .init(blank: blank, state: .active, hasLine: hasLine) }
-      let isPointed = model.pointedNote == .blank(place)
+      let isPointed = model.pointedNote == .blank(place) || model.pointedByWords == place
       let wash = model.wash(of: blank, at: place, isPointed: isPointed)
       guard wash != .none else { return nil }
       // While somebody goes through them close by, the one in hand stands out.

@@ -119,6 +119,7 @@ extension DeskController {
       {
         return .follow(link)
       }
+      if let blank = hand.labelled { return click(on: blank, hand) }
       let isBare = hand.isOnPage && !model.hasSelection && !hand.isOnWord
       return model.tool == .fill && isBare ? .makeBlank : .letGo
 
@@ -262,6 +263,8 @@ private struct Under {
   /// The mark that a drag takes along.
   let movable: Mark?
   /// Right on a word that can be read, and not only in the white beside it.
+  /// With Fill in in hand: the blank whose printed words these are.
+  let labelled: FormBlank?
   let isOnWord: Bool
   let hasWords: Bool
   /// A double click, or Shift and a click, on words.
@@ -293,6 +296,11 @@ private struct Under {
 
     let text = model.texts.text(on: page)
     // As wide as the space between two words, so that the pointer doesn't change at each.
+    // While something is selected, a click only lets go of it, and Shift goes on selecting words.
+    labelled =
+      tool == .fill && clicks == 1 && mark == nil && blank == nil && !model.hasSelection
+        && point.flags.isDisjoint(with: [.shift, .command])
+      ? model.blank(labelledAt: place, on: page) : nil
     let word = text?.word(at: place, within: 3, except: page.blackAreas)
     isOnWord = word.flatMap { word in text?.says(word) } ?? false
     hasWords = text?.isEmpty != true

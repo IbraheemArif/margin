@@ -44,6 +44,9 @@ extension DeskController {
       return pressLetters(event)
     }
     let point = takeHold(event)
+    // The first half of a double click on words has ticked their box. It was meant to select the word.
+    if event.clickCount == 2 { model.takeBackTickByWords() }
+    model.boxPressedByWords = nil
     let press = point.map { self.press(at: $0, clicks: event.clickCount) }
     // The second press of a double click that does nothing leaves the keys in the text that the first one
     // has begun.
@@ -183,9 +186,13 @@ extension DeskController {
       typing.placeCaret(at: point.point)
     case .write: model.beginText(at: point.point, on: point.page)
     case .fill(let place):
-      model.goToBlank(place, isInView: true)
-      typing.placeCaret(at: point.point)
-    case .tick(let place): model.pressBox(place)
+      // On its printed words nobody has pointed at a letter in it, so the caret comes after the last one.
+      let isOnIt = blank(at: point) != nil || model.blank(at: place)?.area.contains(point.point) == true
+      model.goToBlank(place, isInView: isOnIt)
+      if isOnIt { typing.placeCaret(at: point.point) }
+    case .tick(let place):
+      if blank(at: point) == nil { model.boxPressedByWords = place }
+      model.pressBox(place)
     case .makeBlank:
       if model.activeBlank != nil { model.endTyping() }
       model.addBlank(at: point.point, on: point.page)
@@ -213,6 +220,7 @@ extension DeskController {
   func pointerLeft() {
     guard pointed != nil, gesture == nil else { return }
     pointed = nil
+    light(nil)
     show(.arrow)
     overlay.showLine(nil)
     lens?.hide()
@@ -222,8 +230,26 @@ extension DeskController {
   func showPointer() {
     guard gesture == nil, let pointed else { return }
     let point = point(pointed)
+    light(point.flatMap(blankOfWords))
     show(point.map(pointer(at:)) ?? .arrow)
     overlay.showLine(point.flatMap(lineToEdit))
+  }
+
+  /// The blank that a click here means although the pointer is only on its printed words.
+  private func blankOfWords(at point: DeskPoint) -> BlankPlace? {
+    guard model.tool == .fill, !typing.holds(point.desk), blank(at: point) == nil else { return nil }
+    switch press(at: point).click {
+    case .fill(let place), .tick(let place): return place
+    default: return nil
+    }
+  }
+
+  /// It is lit as if the pointer were on its note.
+  private func light(_ place: BlankPlace?) {
+    guard model.pointedByWords != place else { return }
+    let before = model.pointedByWords
+    model.pointedByWords = place
+    for page in Set([before, place].compactMap(\.self?.page)) { showBlanks(on: page) }
   }
 
   func show(_ pointer: NSCursor) {

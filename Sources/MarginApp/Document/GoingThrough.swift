@@ -282,6 +282,13 @@ extension DocumentModel {
     toggleTick(place)
   }
 
+  /// A double click on the words of a box takes the word, as everywhere. What its first half did is taken back, as if it
+  /// had never been.
+  func takeBackTickByWords() {
+    guard boxPressedByWords != nil else { return }
+    change { $0.undo() }
+  }
+
   /// The arrows go from box to box in a question, and tick none of them. Returns false if none is in hand.
   func goToOtherBox(isNext: Bool) -> Bool {
     guard goingThrough != nil, let place = activeBlank, let boxes = boxes(with: place),

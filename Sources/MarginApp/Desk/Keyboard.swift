@@ -44,6 +44,8 @@ extension DeskController {
 
   /// A press on a box while somebody types in a blank on the way: the keys stay with the letters.
   func leavesKeys(_ event: NSEvent) -> Bool {
-    model.goingThrough != nil && model.typing != nil && point(event).flatMap(blank(at:))?.kind == .tick
+    guard model.goingThrough != nil, model.typing != nil, let point = point(event) else { return false }
+    if case .tick = press(at: point, clicks: event.clickCount).click { return true }
+    return false
   }
 }

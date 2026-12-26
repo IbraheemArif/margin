@@ -1,5 +1,6 @@
 import CoreGraphics
 import MarginCore
+import MarginUI
 
 // What the paper comes close to while somebody goes through the blanks: each blank with the words printed for it.
 
@@ -25,6 +26,42 @@ extension DocumentModel {
         page: place.page, blank: blank.area, label: label?.area, print: label?.print ?? blank.writing?.size,
         reach: reach)
     }
+  }
+
+  // MARK: Pressing them
+
+  /// Where the words are printed that belong to a blank, for a page as it is.
+  struct Labels {
+    fileprivate let look: Page.Look
+    fileprivate let blanks: [FormBlank]
+    fileprivate let places: [(blank: FormBlank.ID, area: CGRect)]
+  }
+
+  /// The blank whose printed words are at a point. None for a line to sign or one of somebody else, because nobody signs
+  /// by pressing on words, and none where the words could be meant for two blanks.
+  func blank(labelledAt point: CGPoint, on page: Page) -> FormBlank? {
+    guard let found = labels(on: page).first(where: { $0.area.insetBy(dx: -1, dy: -1).contains(point) }),
+      case let place = BlankPlace(page: page.id, blank: found.blank), let blank = blank(at: place),
+      blank.kind != .signature, !isSomebodyElses(blank, at: place)
+    else { return nil }
+    return blank
+  }
+
+  /// The pointer asks for them with each of its steps, so they are kept for as long as the page stays as it is.
+  private func labels(on page: Page) -> [(blank: FormBlank.ID, area: CGRect)] {
+    let blanks = known[page.id]?.blanks ?? []
+    if let kept = keptLabels[page.id], kept.look == page.look, kept.blanks == blanks { return kept.places }
+    guard !blanks.isEmpty, texts.isRead(page) else { return [] }
+    let words = texts.words(on: page).map(PrintedWord.init)
+    let unnamed = Words.current.blanks
+    let all = blanks.compactMap { blank -> (blank: FormBlank.ID, area: CGRect)? in
+      guard ![unnamed.line, unnamed.box, unnamed.signature].contains(blank.name) else { return nil }
+      return Self.label(blank.name, near: blank.area, among: words).map { (blank.id, $0.area) }
+    }
+    let places = all.filter { one in !all.contains { $0.blank != one.blank && $0.area.intersects(one.area) } }
+    if keptLabels.count > 8 { keptLabels = [:] }
+    keptLabels[page.id] = Labels(look: page.look, blanks: blanks, places: places)
+    return places
   }
 
   /// A question is seen as a whole: all of its boxes, each with its word.

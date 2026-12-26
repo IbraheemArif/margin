@@ -58,6 +58,10 @@ public final class DocumentModel {
   @ObservationIgnored var offersWait = false
   /// The note the pointer is on.
   public internal(set) var pointedNote: NoteTarget?
+  /// The blank whose printed words the pointer is on.
+  @ObservationIgnored var pointedByWords: BlankPlace?
+  /// The box that the last press ticked, if that was on its printed words. See `takeBackTickByWords()`.
+  @ObservationIgnored var boxPressedByWords: BlankPlace?
 
   // MARK: Read from the pages
 
@@ -96,6 +100,7 @@ public final class DocumentModel {
   /// What was made of that last, for as long as it stays the same.
   @ObservationIgnored var keptOffer = Offered()
   @ObservationIgnored var keptSigners: KeptSigners?
+  @ObservationIgnored var keptLabels: [Page.ID: Labels] = [:]
   @ObservationIgnored var looseNotes: [LooseNotes: PageNotes] = [:]
   @ObservationIgnored var keptContents: (change: Int, lines: [ContentsLine])?
   @ObservationIgnored var keptWidth: CGFloat?
