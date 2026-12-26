@@ -11,6 +11,7 @@ import MarginUI
 //     swift run -c release desk-check jobs
 //     swift run -c release desk-check measure [marks | camera | zoom]
 //     swift run -c release desk-check flight <folder> [a form of one's own]
+//     swift run -c release desk-check pinch <folder>
 //
 // The tests run `keep` as a second process, and kill it while it works.
 
@@ -63,6 +64,8 @@ func run() throws {
     try job.signAgreement()
     print(job.problems.isEmpty ? "All of it worked." : "\(job.problems.count) things went wrong.")
     if !job.problems.isEmpty { exit(1) }
+  case "pinch":
+    try ZoomPictures(folder: URL(filePath: arguments.dropFirst().first ?? "Pinch")).draw()
   case "flight":
     var pictures = try CameraPictures(folder: URL(filePath: arguments.dropFirst().first ?? "Flight"))
     pictures.paper = arguments.dropFirst(2).first.map { URL(filePath: $0) }
