@@ -32,6 +32,9 @@ struct Behind: Equatable {
 struct Flight {
   /// How long coming close to a blank takes, as the design counts the time of a spring.
   static let seconds = 0.34
+  /// How many times as long every way takes. A test that looks at something while the paper is on its way takes longer
+  /// ones: on a busy Mac a press alone can last as long as a way does.
+  @MainActor static var times = 1.0
   /// How quick this one is: another size from the bar or a wheel takes less time than a way across the page.
   private let stiffness: CGFloat
 
@@ -57,7 +60,9 @@ struct Flight {
     (self.from, self.pace, self.start, self.reach, self.settles) = (from, pace, start, reach, settles)
     stiffness = 2 * CGFloat.pi / seconds
     var time = 0.05
-    while time < 1.5, !Self.behind(from, pace, after: time, stiffness).isNothing { time += 1.0 / 60 }
+    while time < 1.5 * max(seconds / Self.seconds, 1), !Self.behind(from, pace, after: time, stiffness).isNothing {
+      time += 1.0 / 60
+    }
     duration = time
   }
 
@@ -177,6 +182,7 @@ extension DeskController {
     to next: DeskLayout, at point: CGPoint, around page: Page.ID, level: CGFloat? = nil, seen: (Behind, Behind)? = nil,
     keepsSize: Bool = false, step: Bool = false, seconds: Double = Flight.seconds
   ) {
+    let seconds = seconds * Flight.times
     // What a hand led to is laid out first, and the way begins from there.
     settleLead()
     // Notes that held still for a step that ends here are put level again.

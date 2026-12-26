@@ -100,6 +100,8 @@ extension WindowTests {
       hand.magnify(.ended, at: fingers)
       // A step holds them as well, until the paper lands.
       held = (desk.place.scroll, desk.margin.notes)
+      Flight.times = 6
+      defer { Flight.times = 1 }
       desk.show(.smaller)
       #expect(desk.isMoving && desk.place.scroll == held.0 && desk.margin.notes == held.1)
       hand.settle(0.05)

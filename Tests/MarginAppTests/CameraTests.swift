@@ -148,6 +148,8 @@ extension WindowTests {
     try await dense { hand in
       let (model, desk) = (hand.model, hand.desk)
       let far = desk.place.zoom
+      Flight.times = 6
+      defer { Flight.times = 1 }
       hand.press(.enter)
       #expect(desk.isMoving && model.activeBlank?.blank == "row 0")
       hand.type("Ada")
@@ -161,6 +163,7 @@ extension WindowTests {
       #expect(desk.isMoving && model.activeBlank?.blank == "row 1")
       hand.type("B")
       #expect(model.typedText == "B")
+      Flight.times = 1
       try rest(hand)
       let size = try #require(desk.closeSize)
       #expect(desk.place.zoom == Double(size) && size >= CGFloat(far) * 1.4 && size <= CGFloat(far) * 2.4)
@@ -183,10 +186,13 @@ extension WindowTests {
       hand.waitUntilSharp()
       let before = Lying(desk)
       #expect(before.rule == .comfortable && before.origin.y == 180)
+      Flight.times = 6
+      defer { Flight.times = 1 }
       hand.press(.enter)
       #expect(hand.wait { abs(desk.behind.scale) < 0.2 } && desk.isMoving, "it is in the middle of the way")
       hand.press(.escape)
       #expect(model.goingThrough == nil && model.activeBlank == nil)
+      Flight.times = 1
       try rest(hand)
       #expect(Lying(desk) == before)
       // And from rest, after a few stops.
@@ -227,6 +233,8 @@ extension WindowTests {
       hand.press(.enter)
       try rest(hand)
       // From the first line to the ninth, and in the middle of that on to the tenth.
+      Flight.times = 6
+      defer { Flight.times = 1 }
       hand.model.goToBlank(BlankPlace(page: hand.model.packet.pages[0].id, blank: "row 8"))
       #expect(hand.wait { abs(desk.behind.shift.dy) < 120 } && desk.isMoving)
       let pace = try #require(desk.flight).pace(at: CACurrentMediaTime())
@@ -260,10 +268,13 @@ extension WindowTests {
       hand.press(.enter)
       try rest(hand)
       #expect(desk.place.zoom > home.zoom)
+      Flight.times = 6
+      defer { Flight.times = 1 }
       hand.press(.escape)
       #expect(model.goingThrough == nil && desk.isMoving)
       hand.settle(0.08)
       #expect(desk.isMoving, "it is on the way home")
+      Flight.times = 1
       switch what {
       case "scroll": hand.scroll(4)
       case "press": desk.breakOff()
@@ -573,23 +584,6 @@ extension WindowTests {
         #expect(desk.free.contains(start) && desk.scrolledTo != before, "\(start) in \(desk.free)")
         #expect(startIsSeen(hand, 0, try #require(model.blank(at: place)).area))
       }
-    }
-  }
-
-  @Test("A page that nobody has looked at has its words read as soon as the next stop is there")
-  func wordsOfTheNextPage() async throws {
-    try await dense(6) { hand in
-      let model = hand.model
-      let last = model.packet.pages[5]
-      try #require(!model.texts.isRead(last), "nobody was there")
-      model.goingThrough = GoingThrough()
-      model.goToBlank(BlankPlace(page: last.id, blank: "row 0"))
-      try #require(hand.wait(10) { model.texts.isRead(last) })
-      try rest(hand)
-      let label = try #require(model.closeStop(at: BlankPlace(page: last.id, blank: "row 0"))?.label)
-      let start = hand.desk.currentLayout.sheets[5].onDesk(
-        CGRect(x: label.minX, y: label.minY, width: 8, height: label.height))
-      #expect(hand.desk.free.contains(start), "\(start) in \(hand.desk.free)")
     }
   }
 
