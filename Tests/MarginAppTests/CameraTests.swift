@@ -98,6 +98,16 @@ extension WindowTests {
       x: there.x + seen.x - (laid.x - desk.scrolledTo.x), y: there.y + seen.y - (laid.y - desk.scrolledTo.y))
   }
 
+  /// Whether the part of a blank that somebody writes in first is in view beside the margin: its first 200 points, or
+  /// all of a line that runs up the page.
+  private func startIsSeen(_ hand: Hand, _ page: Int, _ blank: CGRect) -> Bool {
+    let desk = hand.desk
+    let sheet = desk.currentLayout.sheets[page]
+    guard blank.width >= blank.height else { return desk.isSeen(sheet.onDesk(blank)) }
+    let start = CGRect(x: blank.minX, y: blank.minY, width: min(blank.width, 200), height: blank.height)
+    return desk.free.insetBy(dx: -0.5, dy: -0.5).contains(sheet.onDesk(start))
+  }
+
   /// The middle of a line of the dense form, from the foot of its page.
   private func middle(ofRow row: Int) -> CGPoint {
     let line = DenseForm.line(row)
@@ -154,7 +164,7 @@ extension WindowTests {
       #expect(model.typedText == "B")
       try rest(hand)
       let size = try #require(desk.closeSize)
-      #expect(desk.place.zoom == Double(size) && size >= CGFloat(far) * 1.25 && size <= CGFloat(far) * 2.4)
+      #expect(desk.place.zoom == Double(size) && size >= CGFloat(far) * 1.4 && size <= CGFloat(far) * 2.4)
       #expect(model.packet.pages[0].marks.compactMap(\.answer?.value).contains("Ada"))
       for _ in 0..<4 {
         hand.press(.enter)
@@ -399,6 +409,75 @@ extension WindowTests {
   // MARK: Where it stops
 
   @Test(
+    "The paper comes at least 1.4 times closer, with the start of the label and the first 200 points of the blank in view",
+    arguments: [CloseSetting.usual, .small])
+  private func sizeOfTheWalk(paper: CloseSetting) async throws {
+    try await dense(2, paper) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      let far = desk.place.zoom
+      hand.press(.enter)
+      try rest(hand)
+      #expect(
+        desk.place.zoom >= far * 1.4 && desk.place.zoom <= far * 2.4, "\(paper): from \(far) to \(desk.place.zoom)")
+      let place = try #require(model.activeBlank)
+      let stop = try #require(model.closeStop(at: place))
+      let (sheet, free) = (desk.currentLayout.sheets[0], desk.free)
+      let printed = try #require(stop.label)
+      let label = sheet.onDesk(printed)
+      // The whole line has no room beside the margin, so the label begins near the left: nearer in a narrow window.
+      #expect(abs(label.minX - free.minX - (paper == .small ? 32 : 48)) < 1, "\(paper): \(label) in \(free)")
+      let start = CGRect(x: stop.blank.minX, y: stop.blank.minY, width: 200, height: stop.blank.height)
+      #expect(free.contains(sheet.onDesk(start)), "\(paper): \(sheet.onDesk(start)) in \(free)")
+    }
+  }
+
+  @Test("Whoever types further than what is in view has the caret followed, 60 points ahead, without a flight")
+  func caretIsFollowed() async throws {
+    try await dense(2, .small) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      hand.press(.enter)
+      try rest(hand)
+      let (size, start) = (desk.place.zoom, desk.scrolledTo)
+      let inHand = try #require(model.activeBlank)
+      let blank = try #require(model.blank(at: inHand))
+      #expect(
+        !desk.free.contains(desk.currentLayout.sheets[0].onDesk(blank.area)), "the end of the line is out of view")
+      var ahead: [CGFloat] = []
+      for letter in "14 Alder Lane, Apartment 3, Port Ellery PE4 7LN" {
+        let before = desk.scrolledTo
+        hand.type(String(letter))
+        let caret = try #require(desk.typedCaret)
+        #expect(desk.free.insetBy(dx: -1, dy: -1).contains(caret), "after \(model.typedText): \(caret) in \(desk.free)")
+        #expect(desk.flight == nil && desk.place.zoom == size)
+        if desk.scrolledTo != before { ahead.append(desk.free.maxX - caret.maxX) }
+      }
+      #expect(model.typedText.count == 47 && desk.scrolledTo.x > start.x + 40 && desk.scrolledTo.y == start.y)
+      #expect(!ahead.isEmpty && ahead.allSatisfy { abs($0 - 60) < 3 }, "\(ahead)")
+      // Back at its beginning, which is in view again by the least movement: none, if it never left.
+      hand.press(.home)
+      let caret = try #require(desk.typedCaret)
+      #expect(desk.free.insetBy(dx: -1, dy: -1).contains(caret) && desk.flight == nil, "\(caret) in \(desk.free)")
+    }
+  }
+
+  @Test("While going through, the wash of the other blanks is at half its strength, and comes back with the way back")
+  func washOfTheOthers() async throws {
+    try await dense { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      let page = model.packet.pages[0].id
+      let layer = try #require(desk.pageLayers[page])
+      #expect(layer.wash(of: "row 0") == 1 && layer.wash(of: "row 3") == 1)
+      hand.press(.enter)
+      #expect(layer.wash(of: "row 0") == 1 && layer.wash(of: "row 3") == 0.5 && layer.wash(of: "row 20") == 0.5)
+      hand.press(.enter)
+      #expect(layer.wash(of: "row 1") == 1 && layer.wash(of: "row 3") == 0.5)
+      try rest(hand)
+      hand.press(.escape)
+      #expect(layer.wash(of: "row 1") == 1 && layer.wash(of: "row 3") == 1 && layer.wash(of: "row 20") == 1)
+    }
+  }
+
+  @Test(
     "At every stop the blank, the start of its label and its note under the head of the margin are in view, and it is sharp",
     arguments: [CloseSetting.usual, .small, .turned, .sideBySide, .onePage, .scan])
   private func everyStop(paper: CloseSetting) async throws {
@@ -415,7 +494,7 @@ extension WindowTests {
         let page = try #require(model.packet.index(of: place.page))
         let sheet = desk.currentLayout.sheets[page]
         #expect(
-          desk.isSeen(sheet.onDesk(blank.area)), "\(paper), stop \(stop): \(sheet.onDesk(blank.area)) in \(desk.free)")
+          startIsSeen(hand, page, blank.area), "\(paper), stop \(stop): \(sheet.onDesk(blank.area)) in \(desk.free)")
         #expect(desk.place.zoom == size ?? desk.place.zoom && desk.place.zoom >= before.zoom, "\(paper), stop \(stop)")
         size = desk.place.zoom
         if let label = model.closeStop(at: place)?.label, paper != .small, paper != .turned {
@@ -453,7 +532,7 @@ extension WindowTests {
         try rest(hand)
         let sheet = desk.currentLayout.sheets[index / 25]
         let blank = sheet.onDesk(stops[index].blank)
-        #expect(desk.isSeen(blank), "blank \(index)")
+        #expect(startIsSeen(hand, index / 25, stops[index].blank), "blank \(index)")
         // In the middle of a page it lies at its height. At the ends of the document the paper goes no further.
         let height = (blank.midY - desk.scrolledTo.y) / desk.viewport.height
         let atAnEnd =
@@ -479,7 +558,7 @@ extension WindowTests {
       #expect(flight.from.shift.dy > 0, "it comes from below, as the pages go")
       try rest(hand)
       let blank = try #require(model.blank(at: far))
-      #expect(desk.isSeen(desk.currentLayout.sheets[4].onDesk(blank.area)))
+      #expect(startIsSeen(hand, 4, blank.area))
       hand.press(.escape)
       #expect(desk.flight.map { $0.from.shift.dy < 0 } == true)
       try rest(hand)
