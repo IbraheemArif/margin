@@ -161,6 +161,11 @@ extension DocumentModel {
       sending?.cancel()
       (checked, lookProblem, lookProgress, naming, nameToGoOnWith) = (nil, nil, nil, nil, nil)
     }
+    switch sheet {
+    // Without an answer nobody has said whose line it is, and the next one asks again.
+    case .whoSigns, .signature(.some): takenSignature = nil
+    default: break
+    }
     // Without a signature there is nothing to do with Sign, and it would only ask again.
     let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
     sheet = nil

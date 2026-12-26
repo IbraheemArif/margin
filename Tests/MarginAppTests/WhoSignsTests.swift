@@ -250,7 +250,7 @@ extension WindowTests {
   }
 
   /// How a signature that was taken in hand is put down again without having signed.
-  enum PutDown: CaseIterable { case not, escape, anotherTool, fromYours, unanswered }
+  enum PutDown: CaseIterable { case not, escape, anotherTool, fromYours, unanswered, unansweredWithSign }
 
   @Test(
     "A signature that was taken in hand goes before the one at a name only until it is put down",
@@ -274,7 +274,8 @@ extension WindowTests {
       case .fromYours:
         model.takeSaved(hers)
         #expect(model.carried == hers)
-      case .unanswered:
+      case .unanswered, .unansweredWithSign:
+        if way == .unansweredWithSign { desk(hand, takes: .sign) }
         // She puts it on her own line, is asked, and thinks better of it.
         model.takeSaved(hers)
         let line = lease.lines[1]
@@ -297,6 +298,28 @@ extension WindowTests {
       hand.settle(0.2)
       #expect(lease.who(2) != 2 || way == .not, "Lena doesn't sign for Nora")
       if !isAll { #expect(lease.who(2) == (way == .not ? 2 : 7)) }
+    }
+  }
+
+  @Test(
+    "One from Yours that is carried is meant whatever was in hand before, also with the keys", arguments: [true, false])
+  func signingWithTheKeys(hadSign: Bool) async throws {
+    let (nora, lena) = (Writing.signature, made(2))
+    try await Lease.open(Lease.paper(.printed), details: [.name: "Nora Ellis"], signatures: [nora, lena]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      hand.press(.escape)
+      model.choose(hadSign ? .sign : nil)
+      hand.settle(0.2)
+      model.takeSaved(try #require(model.savedThings.first { $0.id.hasSuffix(lena.id.uuidString) }?.id))
+      for _ in 0..<12 where model.activeBlank != lease.lines[2].place {
+        hand.press(.tab)
+        hand.settle(0.1)
+      }
+      try #require(model.activeBlank == lease.lines[2].place)
+      hand.key(" ", code: 49)
+      hand.settle(0.3)
+      #expect(lease.who(2) == 2, "\(lease.everybody)")
     }
   }
 

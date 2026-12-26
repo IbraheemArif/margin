@@ -45,7 +45,6 @@ extension DocumentModel {
     if case .signature = thing.kind {
       guard let name = signature(of: id) else { return }
       if let place = activeBlank, blank(at: place)?.kind == .signature { return sign(.blank(place), taking: name) }
-      take(name)
     }
     if let typing, !thing.isSignature, thing.kind != .stamp {
       switch typing.target {
@@ -68,6 +67,8 @@ extension DocumentModel {
     tool = nil
     askForBlanks()
     carried = id
+    // Only now, because it is put down together with Sign.
+    if let name = signature(of: id) { take(name) }
     if thing.kind == .stamp { stampWord = thing.value }
     // The toolbar says it of what it has itself, and a message would lie over the page where it is to go.
     if thing.kind == .stamp || thing.kind == .today {
