@@ -265,11 +265,14 @@ extension WindowTests {
       let plan = try desk.files.add(Papers.plan(), named: "Plan.pdf")
       let words = "Page 2 is too large for a copy with something blacked out. Leave it out, and the others can go."
       @MainActor func isSaid() -> Bool { desk.model.message?.detail == words }
-      // A plan by itself is no problem.
+      // A plan by itself is no problem. All that is said is where it went, because nobody sees it there.
       #expect(desk.hand.hold([plan], over: CGPoint(x: 600, y: 700), drops: true))
       #expect(desk.hand.wait { desk.pages.count == 2 })
       desk.hand.settle(0.3)
-      #expect(desk.pages[1].size.width > 2_000 && desk.model.message == nil)
+      #expect(desk.pages[1].size.width > 2_000 && !desk.desk.sees(desk.pages[1].id))
+      let said = try #require(desk.model.message)
+      #expect(said.kind == .notice && said.title == "1 page added after page 1.")
+      #expect(said.detail == nil && said.action == "Show")
       desk.hand.choose("Fit the Width")
       desk.hand.wait { !desk.desk.isMoving }
       desk.take("b")
