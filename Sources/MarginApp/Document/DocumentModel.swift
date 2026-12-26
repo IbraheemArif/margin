@@ -54,6 +54,8 @@ public final class DocumentModel {
   @ObservationIgnored var arrivedAt = Date.distantPast
   /// Letters were typed at the line to sign, where they go nowhere.
   @ObservationIgnored var hasLettersAtLine = false
+  /// When a letter was last taken away, or a blank left with Delete, if nothing else was pressed since.
+  @ObservationIgnored var letterTakenAt: Date?
   /// Blanks that nobody has to fill in, and that somebody was at.
   @ObservationIgnored var looked: Set<BlankPlace> = []
   /// What was just kept for other forms was typed there, and its note says so.

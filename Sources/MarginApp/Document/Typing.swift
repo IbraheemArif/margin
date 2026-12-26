@@ -93,6 +93,7 @@ extension DocumentModel {
     let before = typedText
     guard text != before else { return true }
     unsay(Self.noRoom)
+    if text.utf16.count < before.utf16.count { letterTakenAt = .now }
     let gesture = typingPace.gesture(from: before, to: text)
     switch typing.target {
     case .blank(let place):

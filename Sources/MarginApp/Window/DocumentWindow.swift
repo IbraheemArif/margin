@@ -92,6 +92,9 @@ public final class DocumentWindow: NSWindow {
       }
     }
     if event.type == .leftMouseDown { controller?.pressed(pressedPart) }
+    if event.type == .leftMouseDown || event.type == .keyDown && !event.isDelete {
+      controller?.model?.letterTakenAt = nil
+    }
     if event.type == .keyDown, event.keyCode == 53, controller?.desk?.callOffDrag() == true { return }
     if event.type == .keyDown, event.specialKey == .tab || event.specialKey == .backTab,
       event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
@@ -124,7 +127,11 @@ public final class DocumentWindow: NSWindow {
       keyOnTheWay = controller?.model?.goingThrough == nil ? nil : event.keyCode
       return false
     }
-    return !(event.isHeldDelete && controller?.model?.typedText.isEmpty == false)
+    guard event.isHeldDelete else { return true }
+    if controller?.model?.typedText.isEmpty == false { return false }
+    // Whoever still holds it is still taking the word back.
+    controller?.model?.letterTakenAt = .now
+    return true
   }
 
   /// The window gets the keys itself while nothing in it has the keyboard, as before a document is
@@ -357,8 +364,10 @@ extension NSEvent {
 
   /// Delete held down goes on deleting letters. Pages it takes out one for each press, or a moment too
   /// long would empty a document.
-  fileprivate var isHeldDelete: Bool {
-    type == .keyDown && isARepeat && [.delete, .backspace, .deleteForward].contains(specialKey)
+  fileprivate var isHeldDelete: Bool { isDelete && isARepeat }
+
+  fileprivate var isDelete: Bool {
+    type == .keyDown && [.delete, .backspace, .deleteForward].contains(specialKey)
   }
 }
 

@@ -351,7 +351,7 @@ final class TypingController {
     // While going through, nothing belongs in a blank that is still empty.
     case #selector(NSResponder.deleteBackward), #selector(NSResponder.deleteForward):
       guard model.goingThrough != nil, length == 0, !(view?.hasMarkedText() ?? false) else { return false }
-      model.leaveEmpty()
+      if model.deleteLeaves() { model.leaveEmpty() }
     // The text view doesn't know where its lines are broken on the page.
     case #selector(NSResponder.moveUp): step(up: true)
     case #selector(NSResponder.moveDown): step(up: false)

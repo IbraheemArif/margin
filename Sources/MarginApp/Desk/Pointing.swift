@@ -390,6 +390,7 @@ extension DeskController {
       if model.leaveQuestionEmpty() { return true }
       if model.blank(at: place)?.kind == .tick, model.answer(in: place) != nil {
         model.toggleTick(place)
+        model.letterTakenAt = .now
       }
     } else {
       return false

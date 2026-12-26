@@ -206,7 +206,17 @@ extension DocumentModel {
   public func leaveEmpty() {
     guard let place = activeBlank, goingThrough != nil, !isAtLastStop else { return }
     ignore(place)
+    letterTakenAt = .now
   }
+
+  /// Whether Delete in an empty blank means that nothing belongs there. Whoever takes back a word presses it once too
+  /// often, and that says nothing about this blank or the next: only after a pause, or once something else was pressed.
+  func deleteLeaves() -> Bool {
+    guard let last = letterTakenAt, Date.now.timeIntervalSince(last) < Self.deletePause else { return true }
+    letterTakenAt = .now
+    return false
+  }
+  private static let deletePause: TimeInterval = 1
 
   /// - Parameters:
   ///   - here: The stop that is left. It may be gone from the page by now.
@@ -319,7 +329,7 @@ extension DocumentModel {
     guard goingThrough != nil, let place = activeBlank, let choice = blank(at: place)?.choice,
       !isAnswered(choice, on: place.page)
     else { return false }
-    leaveEmpty()
+    if deleteLeaves() { leaveEmpty() }
     return true
   }
 
