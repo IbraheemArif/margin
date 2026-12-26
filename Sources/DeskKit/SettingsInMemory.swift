@@ -5,6 +5,8 @@ import Foundation
 final class SettingsInMemory: UserDefaults {
   private let lock = NSLock()
   private nonisolated(unsafe) var values: [String: Any] = [:]
+  /// All of them, for whoever looks for something that must not be there.
+  var everything: [String: Any] { lock.withLock { values } }
 
   override func object(forKey key: String) -> Any? { lock.withLock { values[key] } }
   override func set(_ value: Any?, forKey key: String) { lock.withLock { values[key] = value } }

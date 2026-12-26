@@ -5,6 +5,7 @@ import PDFKit
 import PrivateStore
 import Testing
 
+@testable import DeskKit
 @testable import MarginApp
 @testable import MarginCore
 
@@ -396,16 +397,10 @@ struct HiddenTests {
   @Test("The words of a watermark are gone from the settings at the first start, and its look stays")
   func settingsHoldNoWords() throws {
     let before = Settled.store
-    let name = "hidden-\(UUID().uuidString)"
-    let store = try #require(UserDefaults(suiteName: name))
+    let store = try #require(SettingsInMemory(suiteName: nil))
     Settled.store = store
-    defer {
-      store.removePersistentDomain(forName: name)
-      Settled.store = before
-    }
-    func said() -> String {
-      "\(store.persistentDomain(forName: name) ?? [:])" + kept("LastWatermark") + kept("LastPageNumbers")
-    }
+    defer { Settled.store = before }
+    func said() -> String { "\(store.everything)" + kept("LastWatermark") + kept("LastPageNumbers") }
     func kept(_ key: String) -> String { store.data(forKey: key).map { String(decoding: $0, as: UTF8.self) } ?? "" }
     store.set(Data(Self.left.utf8), forKey: "LastWatermark")
     store.set(Data("something else".utf8), forKey: "LastPageNumbers")
@@ -503,11 +498,9 @@ extension HiddenDesk {
       if try await lastLook(.save) != nil {
         // The settings belong to all tests, and only this moment needs others.
         let before = Settled.store
-        let name = "hidden-\(UUID().uuidString)"
-        Settled.store = UserDefaults(suiteName: name) ?? .standard
+        Settled.store = try #require(SettingsInMemory(suiteName: nil))
         try Settled.finished.useNow(place)
         model.saveInFolder()
-        Settled.store.removePersistentDomain(forName: name)
         Settled.store = before
         try await until("the folder") { !self.model.isWriting }
         for file in try FileManager.default.contentsOfDirectory(at: place, includingPropertiesForKeys: nil) {
