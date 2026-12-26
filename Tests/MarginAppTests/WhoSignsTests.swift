@@ -231,7 +231,7 @@ extension WindowTests {
       // She takes the other one from now on.
       hand.command("3")
       hand.settle(0.4)
-      #expect(hand.press("Another…"))
+      #expect(hand.press("Another signature…"))
       hand.settle(0.4)
       #expect(hand.press("Signature 2") && model.sheet == nil)
       lease.click(2)
@@ -838,7 +838,9 @@ extension WindowTests {
     }
   }
 
-  @Test("Another… and Draw another lead to the same pad, which says what its button does", arguments: [false, true])
+  @Test(
+    "Another signature… and Draw another lead to the same pad, which says what its button does",
+    arguments: [false, true])
   func wordsOnThePad(isSmall: Bool) async throws {
     try await Lease.open(Lease.paper(.printed), size: isSmall ? Measure.smallestWindow : Hand.usualSize) { lease in
       let (hand, model) = (lease.hand, lease.model)
