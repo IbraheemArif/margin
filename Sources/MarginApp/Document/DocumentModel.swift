@@ -85,6 +85,8 @@ public final class DocumentModel {
   public internal(set) var blankChanges = WorkState.Blanks() {
     didSet { know(blankChanges.pages(otherThanIn: oldValue)) }
   }
+  /// See `WorkState.earlierMarks`.
+  @ObservationIgnored var earlierMarks: Set<Mark.ID> = [] { didSet { know(blankPages) } }
   /// How answers look, if somebody chose that.
   var formLook = FormLook() { didSet { if formLook != oldValue { know(blankPages) } } }
   /// What others wrote in each file.

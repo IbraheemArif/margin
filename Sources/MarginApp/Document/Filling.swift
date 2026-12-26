@@ -172,7 +172,7 @@ extension DocumentModel {
   }
 
   /// Whether nothing was done about a blank yet. A signature on its line fills it, and so do words
-  /// that were written there with Text.
+  /// that were written there with Text. A line to sign takes a signature, unless `earlierMarks` say that it was done.
   func isEmpty(_ blank: FormBlank, at place: BlankPlace) -> Bool {
     page(place.page).map { isEmpty(blank, on: $0, among: blanks(on: $0)) } ?? false
   }
@@ -180,7 +180,11 @@ extension DocumentModel {
   /// - Parameter all: The blanks of the page. A signature stands on the one that it is nearest to.
   func isEmpty(_ blank: FormBlank, on page: Page, among all: @autoclosure () -> [FormBlank]) -> Bool {
     if page.marks.isEmpty { return true }
-    if blank.kind == .signature { return signature(on: blank.id, of: page, among: all()) == nil }
+    if blank.kind == .signature {
+      let all = all()
+      return signature(on: blank.id, of: page, among: all) == nil
+        && !blank.wasDone(by: earlierMarks, on: page, among: all)
+    }
     return !page.marks.contains {
       $0.answer?.blank == blank.id || $0.note?.stands(in: blank.area) == true || $0.isDrawn(in: blank.area)
     }

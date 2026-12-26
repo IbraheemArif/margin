@@ -95,6 +95,7 @@ A copy that was handed to Mail or Messages stays for two minutes, also after its
 | `glance.continuedAt` | When something was last done to the work that this one was begun with, by the time it was copied |
 | `formLook` | The font, size and colour somebody chose for the answers, if not like the form |
 | `mayBeOlder` | Nothing proves that it is the last state there was, and nothing was changed since |
+| `earlierMarks` | What versions up to 0.9.4 have written and drawn, which knew fewer lines to sign. Not there in what they have kept themselves |
 | `glance.file` | The document itself among its added files, if it was dropped on the window without a file. It is opened from there, because its copy on disk goes when the app quits |
 
 The saved work of the core in it has a version of its own, and is always written with the lowest one that can hold it. The fourth is for a page with marks on what was cut off, in `cutOff`, each with its place among all marks of the page. An app that only knows the third would leave them out without a word, and black areas with them. So it doesn't open such work, and says that a newer version made it. Work without `cutOff` is read as before.

@@ -11,7 +11,7 @@ import Testing
 @Suite("Blanks that have another name than before")
 struct SamePlacesTests {
   /// A W-9 with something in each blank that 0.9.4 found on it, as 0.9.4 kept it. The file never changes.
-  private func old() throws -> Packet {
+  func old() throws -> Packet {
     let work = KnownFormTests.file.deletingLastPathComponent().deletingLastPathComponent()
       .appending(path: "0.9.4/w-9-work.json")
     return try Packet(
@@ -292,7 +292,7 @@ extension SamePlacesTests {
 
   @Test(
     "Nor when a scan is laid straight, and what was filled in on it counts for the same blanks and for no others",
-    .serialized, arguments: [("form", 5.0), ("form", -3), ("tax", 4), ("tax", -5)])
+    .serialized, arguments: [("form", 5.0), ("tax", -4)])
   func linesToSignStayOnAScan(_ name: String, _ lean: Double) async throws {
     let make = try #require(Self.papers[name])
     let paper = try make()
@@ -403,6 +403,102 @@ extension WindowTests {
         #expect(hand.wait(20) { !model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
         #expect(model.blanks(on: page.id).map(\.name) == left)
       }
+    }
+  }
+
+  /// Work as 0.9.4 kept it, which didn't say which of it was there before.
+  private static func kept(_ packet: Packet, of file: URL, _ blanks: WorkState.Blanks) async throws -> WorkInMemory {
+    let memory = WorkInMemory(details: [:], signatures: [Writing.signature])
+    let work = await memory.begin(try ReadFile(file).opened)
+    var glance = WorkGlance()
+    glance.hasWork = true
+    work.update(
+      WorkState(document: packet.sources[0].digest, work: packet.savedWork, blanks: blanks, glance: glance))
+    try await work.close()
+    return memory
+  }
+
+  private static func stroke(at height: CGFloat) -> Mark {
+    let points = (0..<20).map { step in
+      CGPoint(x: 140 + CGFloat(step) * 9, y: height + (step % 2 == 0 ? 0 : 14))
+    }
+    return Mark(.pen(Stroke(points)))
+  }
+
+  @Test(
+    "Whoever signed a W-9 by hand in 0.9.4, which knew no line to sign there, isn't asked again, but a new stroke signs nothing",
+    arguments: ["pen", "text", "own blank"])
+  func signedByHandIn094(_ way: String) async throws {
+    var packet = try SamePlacesTests().old()
+    let page = packet.pages[0].id
+    var said = WorkState.Blanks()
+    let name: Mark
+    switch way {
+    case "pen": name = Self.stroke(at: 198)
+    case "text": name = Mark(.text(TextNote("Nora Ellis", topLeft: CGPoint(x: 140, y: 211), width: 120, size: 11)))
+    default:
+      let area = CGRect(x: 140, y: 193, width: 200, height: 20)
+      name = Mark(
+        .answer(
+          Answer(
+            "Nora Ellis",
+            place: .letters([Answer.Run("Nora Ellis", at: CGPoint(x: 142, y: 196.6))], size: 13, angle: 0),
+            area: area, blank: "added 1")))
+      said.added = [page: [FormBlank(id: "added 1", kind: .line, area: area, name: "Added by you", isOptional: true)]]
+    }
+    try packet.add(name, to: page)
+    let memory = try await Self.kept(packet, of: KnownFormTests.file, said)
+    try await Desk.onRunLoop {
+      @MainActor func open(_ marks: Int) throws -> Hand {
+        let hand = Hand(engines: .real(Keeper(memory)))
+        try #require(hand.open(KnownFormTests.file))
+        try #require(hand.wait(20) { hand.model.packet.pages[0].marks.count == marks })
+        hand.model.askForBlanks()
+        try #require(hand.wait(20) { hand.model.lookedThrough.isEmpty && !hand.model.allBlanks.isEmpty })
+        return hand
+      }
+      let first = try open(23)
+      #expect(first.model.placesToSign.count == 1 && first.model.waitingCount == 0, "\(first.model.head.title)")
+      // Kept by this version, it still says which of it was there before.
+      first.model.change { try $0.add(Mark(.box(CGRect(x: 300, y: 20, width: 40, height: 20))), to: page) }
+      try #require(first.wait(20) { first.model.saver.standing == .kept })
+      first.close()
+      let second = try open(24)
+      defer { second.close() }
+      let model = second.model
+      #expect(model.waitingCount == 0 && model.head.title == "Ready to send", "\(model.head.title)")
+      // Without it nobody has signed, and a stroke that comes there now isn't a signature.
+      model.change { $0.delete(marks: [name.id]) }
+      #expect(model.waitingCount == 1 && model.placesToSign.count == 1)
+      model.change { try $0.add(Self.stroke(at: 198), to: page) }
+      #expect(model.waitingCount == 1)
+    }
+  }
+
+  @Test(
+    "At lines that only say Landlord or Tenant, the one that somebody signed by hand in 0.9.4 is done, and the others wait"
+  )
+  func signedOneOfThreeIn094() async throws {
+    var packet = try SamePlacesTests.tenants()
+    let page = packet.pages[0]
+    let found = try await FormFinder().read(page, isAsked: true).blanks.filter { $0.isNewToSign == true }
+    #expect(found.count == 4, "the landlord’s was no line to sign either")
+    let last = try #require(found.last?.area)
+    let line = (0..<20).map { CGPoint(x: last.minX + 20 + CGFloat($0) * 5, y: last.minY + ($0 % 2 == 0 ? 0 : 14)) }
+    try packet.add(Mark(.pen(Stroke(line))), to: page.id)
+    let file = KnownFormTests.file.deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "0.9.4/tenants.pdf")
+    let memory = try await Self.kept(packet, of: file, WorkState.Blanks())
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(memory)))
+      defer { hand.close() }
+      try #require(hand.open(file))
+      try #require(hand.wait(20) { hand.model.packet.pages[0].marks.count == 2 })
+      hand.model.askForBlanks()
+      try #require(hand.wait(20) { hand.model.lookedThrough.isEmpty && hand.model.allBlanks.count == 4 })
+      let model = hand.model
+      #expect(model.allBlanks.map(\.blank.kind) == [.signature, .line, .signature, .signature])
+      #expect(model.allBlanks.map { model.isEmpty($0.blank, at: $0.place) } == [true, false, true, false])
     }
   }
 

@@ -218,6 +218,45 @@ extension FormBlank {
   }
 }
 
+extension FormBlank {
+  /// Whether something that an earlier version has put on the page stands on a line that it didn't know as one to sign.
+  ///
+  /// - Parameter all: The blanks of the page. What was drawn in another one says nothing about this.
+  func wasDone(by earlier: Set<Mark.ID>, on page: Page, among all: [FormBlank]) -> Bool {
+    guard isNewToSign == true, !earlier.isEmpty else { return false }
+    return page.marks.contains { mark in
+      guard earlier.contains(mark.id) else { return false }
+      switch mark.kind {
+      case .text(let note): return note.stands(in: area)
+      case .answer(let answer): return isWrittenIn(by: answer)
+      case .pen:
+        // A name that is written by hand rises over its line, and goes under it here and there.
+        let middle = mark.frame.middle
+        return area.insetBy(dx: -4, dy: -12).contains(middle)
+          && !all.contains { $0.id != id && $0.area.contains(middle) }
+      default: return false
+      }
+    }
+  }
+}
+
+extension WorkState {
+  /// What stands on the pages of kept work and can be on a line to sign that the version before this one didn't know.
+  func earlierMarks(on packet: Packet) -> Set<Mark.ID> {
+    if let earlierMarks { return Set(earlierMarks) }
+    let own = Set(blanks.added.values.joined().map(\.id))
+    let all = (packet.pages + packet.heldPages).flatMap { $0.marks + $0.cutOff }
+    return Set(
+      all.filter { mark in
+        switch mark.kind {
+        case .pen, .text: true
+        case .answer(let answer): answer.blank.map(own.contains) == true
+        default: false
+        }
+      }.map(\.id))
+  }
+}
+
 extension Answer {
   /// Which way its letters run.
   fileprivate var way: CGVector {

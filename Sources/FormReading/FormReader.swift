@@ -267,5 +267,6 @@ extension Blank {
       label: found.label?.text,
       labelSide: found.label?.side, purpose: found.purpose, confidence: found.sureness.share,
       evidence: found.evidence, field: found.field)
+    isNewToSign = found.isNewToSign
   }
 }

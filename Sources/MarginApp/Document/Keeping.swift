@@ -60,6 +60,7 @@ extension DocumentModel {
     state.mayBeOlder = mayBeOlder
     state.formLook = formLook
     state.beginning = begun
+    state.earlierMarks = earlierMarks.sorted { $0.uuidString < $1.uuidString }
     return Saver.Content(state: state, added: added, own: file.contents?.digest)
   }
 
@@ -125,6 +126,7 @@ extension DocumentModel {
     (clearForms, unreadForms, heldBefore) = ([], [], [:])
     origin = state.document
     blankChanges = state.blanks
+    earlierMarks = state.earlierMarks(on: restored.packet)
     formLook = state.formLook
     sentAt = state.glance.sentAt
     hadWork = state.glance.hasWork

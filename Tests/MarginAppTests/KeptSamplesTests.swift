@@ -28,7 +28,7 @@ struct KeptSamplesTests {
     #expect(state.unanswered == [DocumentID(Self.other)] && state.mayBeOlder)
     #expect(state.place == WorkState.Place(page: Self.page, depth: 120.5))
     #expect(!state.formLook.matches && state.formLook.size == 11 && state.formLook.look?.font == "Georgia")
-    #expect(state.blanks.ignored == [Self.page: ["a", "b"]])
+    #expect(state.blanks.ignored == [Self.page: ["a", "b"]] && state.earlierMarks == nil)
     let blank = try #require(state.blanks.added[Self.page]?.first)
     #expect(blank == Self.blank)
     #expect(state.glance.hasWork && state.glance.waiting == 2 && state.glance.heldDetails == 1)

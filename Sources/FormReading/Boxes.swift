@@ -399,6 +399,7 @@ extension BlankFinder {
       blank.lines = [.init(lo: area.minX, hi: area.maxX, y: cell.minY)]
       blank.isRuled = true
       blank.size = min(12, cell.height * 0.72)
+      blank.isNewToSign = purpose == .signature
       places.append(blank)
     }
     return isToSign ? places : []

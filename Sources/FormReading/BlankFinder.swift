@@ -37,6 +37,8 @@ struct Candidate {
   var isNamedLikeAnother = false
   /// How much around it says that someone signs here.
   var signing = 0.0
+  /// See ``Blank/isNewToSign``.
+  var isNewToSign = false
   /// How sure it can get, however much the page speaks for it. See ``BlankFinder/Standing``.
   var ceiling: Double?
   /// One of many squares that share their walls.

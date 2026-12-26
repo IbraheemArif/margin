@@ -29,6 +29,9 @@ public struct WorkState: Codable, Equatable, Sendable {
   /// The files that were added, as they are on this Mac, only so that no copy is ever saved over one of them.
   public var originals: [Original]
   public var blanks: Blanks
+  /// What versions up to 0.9.4 have written and drawn. They knew fewer lines to sign, and nobody has to sign one again on
+  /// which some of that stands. Nil in what they have kept themselves, which doesn't say so.
+  public var earlierMarks: [UUID]?
   /// Earlier work that may belong to this PDF. It was asked about, and nobody answered yet.
   public var unanswered: [DocumentID]
   public var glance: WorkGlance
@@ -69,6 +72,7 @@ public struct WorkState: Codable, Equatable, Sendable {
 
   private enum CodingKeys: String, CodingKey {
     case version, document, work, added, blanks, unanswered, glance, place, mayBeOlder, formLook, beginning
+    case earlierMarks
     case originals = "files"
     /// Where they were, and nothing else about them. Only read.
     case places = "originals"
@@ -92,6 +96,7 @@ public struct WorkState: Codable, Equatable, Sendable {
         .prefix(Self.mostFiles).compactMap(Original.init(path:))
     }
     blanks = try values.decode(Blanks.self, forKey: .blanks)
+    earlierMarks = try? values.decodeIfPresent([UUID].self, forKey: .earlierMarks)
     unanswered = Array((try values.decodeIfPresent([DocumentID].self, forKey: .unanswered) ?? []).prefix(1_000))
     glance = try values.decode(WorkGlance.self, forKey: .glance)
     // What can't be read of it is no reason to refuse the work.
@@ -114,6 +119,7 @@ public struct WorkState: Codable, Equatable, Sendable {
     try values.encode(added, forKey: .added)
     try values.encode(originals, forKey: .originals)
     try values.encode(blanks, forKey: .blanks)
+    try values.encodeIfPresent(earlierMarks, forKey: .earlierMarks)
     if !unanswered.isEmpty { try values.encode(unanswered, forKey: .unanswered) }
     try values.encode(glance, forKey: .glance)
     if formLook != FormLook() { try values.encode(formLook, forKey: .formLook) }

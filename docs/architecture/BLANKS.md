@@ -37,6 +37,8 @@ A page that was laid straight is another picture, and the names on it begin with
 
 **A line to sign never goes, and never counts as done, because of something that was typed, said or kept about another blank.** Where nothing was found once and somebody has made a blank and filled it in, the one that is found there now is left out, but only if the letters stand in it, if it has no answer of its own, and if it isn't a line to sign. In doubt somebody is asked once more. Otherwise a form that nobody has signed would be ready to send. `SamePlacesTests` holds this over all papers that the tests have, however they are turned, cropped and laid straight.
 
+Up to 0.9.4 some lines to sign weren't known as such: the one in the wide cell of a W-9, and three lines with only *Tenant* under each. The reader says so with `isNewToSign`. A stroke of the pen, a text or an answer that one of those versions has put on such a line counts there as it did then, and nobody is asked to sign again. Whatever is drawn there now doesn't. `WorkState.earlierMarks` keeps which marks these are; work that an older version has kept has no such list, so everything on its pages is.
+
 `SamePlacesTests` opens a W-9 that 0.9.4 has filled in. If a change of yours renames many blanks, let the version before it fill in such a form, and keep that as a sample as well.
 
 ## Who signs

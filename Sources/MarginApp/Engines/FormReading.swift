@@ -52,6 +52,8 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   public var signer: Blank.Signer?
   /// The same, without words that only a click asks for.
   var signerHoldingBack: Blank.Signer? { signer?.holdsBack == true ? signer : nil }
+  /// Versions up to 0.9.4 didn't know that one signs here. Nil if they did.
+  public var isNewToSign: Bool?
   /// Nobody has to fill it in, so it isn't counted.
   public var isOptional: Bool
   /// How writing goes in it, if the page itself says so.

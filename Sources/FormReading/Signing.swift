@@ -257,6 +257,7 @@ extension BlankFinder {
           candidates[signer.index].sureness.limit("only says who someone is", to: -0.5)
         }
       } else {
+        if isOfParties, !signer.isAsked { candidates[signer.index].isNewToSign = true }
         candidates[signer.index].signing = max(1.5, found.sum)
         candidates[signer.index].ceiling = standing.ceiling
       }

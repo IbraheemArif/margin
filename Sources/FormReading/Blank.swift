@@ -88,6 +88,9 @@ public struct Blank: Sendable, Equatable, Identifiable {
   public var purpose: Purpose?
   /// Who signs here, if this is a place to sign and somebody is named there.
   public var signer: Signer?
+  /// Whether margin. up to 0.9.4 didn't know that one signs here, such as in a wide cell or at one of three lines that only
+  /// say *Tenant*. What was written on such a line then counts as it did.
+  public internal(set) var isNewToSign = false
   /// How sure it is that someone is meant to write here, from 0 to 1. It counts the shape, the words beside it, the
   /// blanks like it and the rest of the page. Whoever wants to write or sign gets to see everything from 0.5 up. What
   /// an app may point out without being asked is in ``FormReader/Reading/canBeFilledIn`` and
