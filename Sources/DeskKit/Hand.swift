@@ -331,7 +331,7 @@ public final class Hand {
   public enum Key {
     case tab, backTab, escape, enter, delete, left, right, up, down, pageUp, pageDown, home, end
 
-    var event: (letters: String, code: UInt16, flags: NSEvent.ModifierFlags) {
+    package var event: (letters: String, code: UInt16, flags: NSEvent.ModifierFlags) {
       func arrow(_ code: Int) -> String {
         String(UnicodeScalar(UInt32(code)).map(Character.init) ?? " ")
       }

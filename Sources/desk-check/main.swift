@@ -2,10 +2,12 @@ import AppKit
 import DeskKit
 import MarginUI
 
-// Works the real window without anyone at the computer. See `Jobs`, `Pictures`, `SitePictures` and `Measures`.
+// Works the real window without anyone at the computer. See `Jobs`, `Pictures`, `SitePictures`,
+// `WalkPictures` and `Measures`.
 //
 //     swift run -c release desk-check pictures <folder>
 //     swift run -c release desk-check site <folder with the documents> <folder to write to> [names]
+//     swift run -c release desk-check walk <folder>
 //     swift run -c release desk-check jobs
 //     swift run -c release desk-check measure [marks | camera]
 //     swift run -c release desk-check flight <folder> [a form of one's own]
@@ -54,6 +56,7 @@ func run() throws {
   case "site" where arguments.count > 2:
     let (documents, folder) = (URL(filePath: arguments[1]), URL(filePath: arguments[2]))
     try SitePictures(documents: documents, folder: folder, names: Array(arguments.dropFirst(3))).draw()
+  case "walk" where arguments.count == 2: try WalkPictures(folder: URL(filePath: arguments[1])).draw()
   case "jobs":
     let job = Job { print($0) }
     try job.fillForm()
@@ -72,7 +75,9 @@ func run() throws {
     try keepOnWorking(on: URL(filePath: arguments[3]), at: place)
   default:
     FileHandle.standardError.write(
-      Data("Use: desk-check pictures <folder> | site <documents> <folder> | jobs | measure | flight <folder>\n".utf8))
+      Data(
+        "Use: desk-check pictures <folder> | site <documents> <folder> | walk <folder> | jobs | measure | flight <folder>\n"
+          .utf8))
     exit(64)
   }
 }

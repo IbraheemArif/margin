@@ -74,6 +74,22 @@ extension Hand {
     Self.frame(of: name, in: window)
   }
 
+  /// The same for a button in the margin. The bars over the pages have some with the same words.
+  @discardableResult
+  package func pressInMargin(_ name: String) -> Bool {
+    func place() -> CGRect? {
+      _ = frame(of: name)
+      guard let content = window.contentView else { return nil }
+      return Self.buttons(name, in: content).compactMap { Self.frame(of: $0, in: window) }
+        .filter { $0.minY > Self.underTheBars }.max { $0.minX < $1.minX }
+    }
+    wait(2) { place() != nil }
+    settle(max(0.4, clicked + NSEvent.doubleClickInterval * 1.1 - ProcessInfo.processInfo.systemUptime))
+    guard let button = place() else { return false }
+    click(CGPoint(x: button.midX, y: button.midY))
+    return true
+  }
+
   /// The same for any window of the app.
   package static func frame(of name: String, in window: NSWindow) -> CGRect? {
     // SwiftUI only tells a window's content to assistive apps once one of them has asked.
@@ -84,6 +100,12 @@ extension Hand {
     guard let content = window.contentView, let button = button(name, in: content) else {
       return nil
     }
+    return frame(of: button, in: window)
+  }
+
+  private static let underTheBars: CGFloat = 96
+
+  private static func frame(of button: NSObject, in window: NSWindow) -> CGRect? {
     guard let frame = (button.value(forKey: "accessibilityFrame") as? NSValue)?.rectValue,
       !frame.isEmpty
     else { return nil }
@@ -95,20 +117,26 @@ extension Hand {
   /// SwiftUI's elements answer these messages without saying so in their type, so they are asked by
   /// name.
   private static func button(_ name: String, in object: NSObject) -> NSObject? {
+    buttons(name, in: object, isOneEnough: true).first
+  }
+
+  private static func buttons(_ name: String, in object: NSObject, isOneEnough: Bool = false) -> [NSObject] {
     func ask(_ name: String) -> Any? {
       let question = NSSelectorFromString(name)
       return object.responds(to: question) ? object.perform(question)?.takeUnretainedValue() : nil
     }
-    if (object as? NSView)?.isHidden == true { return nil }
+    if (object as? NSView)?.isHidden == true { return [] }
     let roles: [NSAccessibility.Role] = [.button, .checkBox]
     if let role = ask("accessibilityRole") as? String, roles.contains(where: { $0.rawValue == role }),
       ask("accessibilityLabel") as? String == name
     {
-      return object
+      return [object]
     }
+    var found: [NSObject] = []
     for child in ask("accessibilityChildren") as? [NSObject] ?? [] {
-      if let found = button(name, in: child) { return found }
+      found += buttons(name, in: child, isOneEnough: isOneEnough)
+      if isOneEnough, !found.isEmpty { break }
     }
-    return nil
+    return found
   }
 }
