@@ -154,7 +154,8 @@ extension WindowTests {
   @Test("Signing is what comes next once nothing else is left, and waits quietly until then")
   func signingComesLast() async throws {
     try await Desk.work(.agreement, hasSignature: true) { desk in
-      #expect(desk.model.head.offers.map(\.id) == [.sign] && desk.model.head.next?.id == .sign)
+      // The lines are looked for while the first page is there already.
+      #expect(desk.hand.wait { desk.model.head.offers.map(\.id) == [.sign] } && desk.model.head.next?.id == .sign)
     }
     try await Desk.onRunLoop {
       let hand = Hand(engines: .real(Keeper(WorkInMemory())))

@@ -105,24 +105,31 @@ final class Desk {
   ) {
     let timer = Timer(timeInterval: 0.01, repeats: false) { _ in
       MainActor.assumeIsolated {
-        var tasksRun = false
-        DispatchQueue.main.async { MainActor.assumeIsolated { tasksRun = true } }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.005))
-        if tasksRun { finish(oneLevelDeeper(work)) } else { begin(work, then: finish) }
+        if tasksRun(), let result = oneLevelDeeper(work) { finish(result) } else { begin(work, then: finish) }
       }
     }
     RunLoop.main.add(timer, forMode: .common)
   }
 
+  private static func tasksRun() -> Bool {
+    var tasksRun = false
+    DispatchQueue.main.async { MainActor.assumeIsolated { tasksRun = true } }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.005))
+    return tasksRun
+  }
+
   /// A moment after a window has closed, AppKit stops whichever run loop is running then. If that is the outermost one,
   /// the whole process of the tests ends, with code 0, as if everything had passed. So the work is done in one of its
   /// own, which goes on for that moment.
-  private static func oneLevelDeeper(_ work: @escaping @MainActor () throws -> Void) -> Result<Void, any Error> {
-    var result: Result<Void, any Error> = .success(())
+  ///
+  /// Before the work begins there, that run loop can begin another test, and the work would be done from inside of that,
+  /// where no file is ever open. So it is asked once more right before. Returns nil if it is so, and nothing was done.
+  private static func oneLevelDeeper(_ work: @escaping @MainActor () throws -> Void) -> Result<Void, any Error>? {
+    var result: Result<Void, any Error>?
     var end = Date.distantFuture
     let timer = Timer(timeInterval: 0, repeats: false) { _ in
       MainActor.assumeIsolated {
-        result = Result { try work() }
+        if tasksRun() { result = Result { try work() } }
         end = Date().addingTimeInterval(0.1)
       }
     }
