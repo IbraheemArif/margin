@@ -108,6 +108,39 @@ struct WordsApartTests {
   }
 
   /// The Mac reads the print that most of a page has and not what runs another way beside it.
+  /// A watermark is read at a slant, and lies neither along the lines nor across them. Whoever blacked out the name that it
+  /// says is told, and the copy can go.
+  @Test(
+    "A name that is black and stands in the watermark too stops no copy, however the page lies",
+    arguments: 0..<4, ["Only for Ottilie Qvarn", "Ottilie Qvarn"])
+  func nameInTheWatermark(turned: Int, words: String) async throws {
+    let lines = ["Dear Ms Ottilie Qvarn,", "Twelve months from Monday,", "The heating was mended.", "850 € im Monat"]
+    let page: [CoverDesk.Print] = lines.enumerated().map { ($1, 72, 700 - CGFloat($0) * 40) }
+    for paper in [try await CoverDesk.pdf([page]), try await CoverDesk.pdf([page], isScan: true)] {
+      var packet = Packet(try SourceFile(contents: paper, from: URL(filePath: "/Letter.pdf")))
+      let id = packet.pages[0].id
+      for _ in 0..<turned { packet.turn([id]) }
+      let read = try await PDFKitReader().words(on: packet.pages[0])
+      let name = read.filter { $0.text.contains("Ottilie") || $0.text.contains("Qvarn") }.map(\.area)
+      if !name.isEmpty {
+        let area = name.reduce(CGRect.null) { $0.union($1) }
+        try packet.add(.blackout(Cover.over(area, text: nil).area, text: "Ottilie Qvarn"), to: id)
+      } else {
+        // A scan says nothing by itself. The black lies where the print is, and somebody has read it.
+        let print = CGRect(x: 95, y: 697, width: 110, height: 14)
+        let sheet = QuarterTurn(turned)
+        let place = print.applying(sheet.transform(on: CGSize(width: 612, height: 792)))
+        try packet.add(.blackout(place, text: "Ottilie Qvarn"), to: id)
+      }
+      packet.setLabels(PageLabels(watermark: Watermark(words: words)), named: "Add")
+      let copy = try Export.data(for: packet.pages, searchableWith: VisionReader())
+      let hidden = try await PDFKitReader().hidden(in: packet, leaving: packet.pages)
+      #expect(throws: Never.self, "turned \(turned)") {
+        try LastLook.report(on: copy, for: .init(pages: packet.pages, isSearchable: true, hidden: hidden))
+      }
+    }
+  }
+
   @Test("Print that runs up and down beside the rest stops nothing, however the page lies", arguments: 0..<4)
   func columnOnItsSide(turned: Int) async throws {
     let page = NSMutableData()

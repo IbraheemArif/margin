@@ -31,10 +31,15 @@ public struct VisionReader: WordReader {
   }
 
   /// It reads print that lies on its side or upside down as well, and says where the top left of its letters is.
+  ///
+  /// A word at a slant, as in a watermark, lies neither way. It is written level, like all others: along one of its sides it
+  /// would cross lines that run the other way, and nobody could tell the two apart there.
   private static func turn(of line: VNRectangleObservation, on size: CGSize) -> QuarterTurn {
     let across = (line.topRight.x - line.topLeft.x) * size.width
     let up = (line.topRight.y - line.topLeft.y) * size.height
     guard across != 0 || up != 0 else { return .none }
-    return QuarterTurn(Int((-atan2(up, across) / (.pi / 2)).rounded()))
+    let quarters = -atan2(up, across) / (.pi / 2)
+    let nearest = quarters.rounded()
+    return abs(quarters - nearest) < 0.2 ? QuarterTurn(Int(nearest)) : .none
   }
 }
