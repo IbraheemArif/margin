@@ -99,7 +99,7 @@ public final class DocumentWindow: NSWindow {
     {
       return
     }
-    if isHeldOnTheWay(event) { return }
+    if isHeldOnTheWay(event) || controller?.desk?.isLostAtLine(event) == true { return }
     // Among the small pages.
     if event.isHeldDelete, controller?.stage?.isAmongPages == true { return }
     isPressing = event.type == .leftMouseDown

@@ -144,6 +144,8 @@ extension DocumentWindowController: NSMenuItemValidation {
   }
 
   private var activeSuggestion: BlankPlace? {
+    // While going through it goes on as well, also where nothing is proposed.
+    if let model, model.goingThrough != nil { return model.isAtLastStop ? nil : model.activeBlank }
     guard let model, let place = model.activeBlank, let blank = model.blank(at: place),
       model.suggestion(for: blank, at: place) != nil
     else { return nil }
@@ -213,7 +215,12 @@ extension DocumentWindowController: NSMenuItemValidation {
   @objc func nextBlank(_ sender: Any?) { model?.goOn() }
   @objc func previousBlank(_ sender: Any?) { model?.goBack() }
   @objc func useSuggestion(_ sender: Any?) {
-    if let activeSuggestion { model?.useSuggestion(at: activeSuggestion) }
+    guard let model, let place = activeSuggestion else { return }
+    // In a large blank Return begins a line, so with Command it goes on, and what was typed stays.
+    if model.goingThrough != nil, model.blank(at: place)?.kind == .block, !model.typedText.isEmpty {
+      return model.goOnThrough()
+    }
+    model.useSuggestion(at: place)
   }
 
   // MARK: Pages

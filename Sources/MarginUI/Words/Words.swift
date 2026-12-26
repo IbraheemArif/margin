@@ -497,14 +497,21 @@ public struct Words: Sendable {
     public var returnUses: String
     public var typeThenReturn: String
     public var returnGoesOn: String
+    /// The same for a large blank, where Return begins a line.
+    public var typeThenTab: String
+    public var tabGoesOn: String
     public var spaceTicks: String
     /// Everything else is done, and the line to sign is in hand.
     public var onlySignatureLeft: String
     /// For VoiceOver only, which reads no tooltips.
     public var deleteLeavesEmpty: String
     public var spaceSigns: String
+    /// Somebody types there as if it were a blank.
+    public var isLineToSign: String
     /// Goes on from a blank where something is typed or ticked.
     public var goOn: String
+    /// The key that always does that, in its tooltip.
+    public var goOnKey: String
     /// Puts what was proposed in the place of what is typed.
     public var useInstead: @Sendable (_ value: String) -> String
     /// Nothing belongs in a blank. It isn't counted any more then.

@@ -50,6 +50,10 @@ public final class DocumentModel {
   public internal(set) var goingThrough: GoingThrough?
   /// That is over, and nothing else was begun since. The margin stays to say how things stand.
   @ObservationIgnored var hasGoneThrough = false
+  /// When the last blank was reached. See `takesLetters(_:)`.
+  @ObservationIgnored var arrivedAt = Date.distantPast
+  /// Letters were typed at the line to sign, where they go nowhere.
+  @ObservationIgnored var hasLettersAtLine = false
   /// Blanks that nobody has to fill in, and that somebody was at.
   @ObservationIgnored var looked: Set<BlankPlace> = []
   /// What was just kept for other forms was typed there, and its note says so.

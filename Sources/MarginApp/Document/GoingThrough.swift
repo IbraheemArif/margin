@@ -323,6 +323,22 @@ extension DocumentModel {
     return true
   }
 
+  // MARK: The line to sign
+
+  /// What is typed while a line to sign is in hand. Space signs it, but only as a key of its own: not right after somebody
+  /// has come there, and never among letters. Returns false if it signs.
+  func takesLetters(_ letters: String) -> Bool {
+    if letters == " " {
+      return hasLettersAtLine
+        || goingThrough != nil && Date.now.timeIntervalSince(arrivedAt) < Self.restAtLine
+    }
+    // Whoever sees nothing appear knows why, and whoever only hears has to be told once.
+    if !hasLettersAtLine { desk?.announce(Words.current.margin.isLineToSign) }
+    hasLettersAtLine = true
+    return true
+  }
+  private static let restAtLine: TimeInterval = 0.5
+
   // MARK: Back
 
   /// Undo or Redo was about something in a blank. While going through, the hand goes there. Returns false if it was
@@ -389,7 +405,10 @@ extension DocumentModel {
     if proposalInHand != nil { return words.returnUses }
     guard let place = activeBlank, let blank = blank(at: place) else { return "" }
     if blank.kind == .tick { return words.spaceTicks }
-    return blank.kind != .signature && isEmpty(blank, at: place) ? words.typeThenReturn : words.returnGoesOn
+    let isBare = blank.kind != .signature && isEmpty(blank, at: place)
+    // In a large blank Return begins a line as soon as something stands there.
+    if blank.kind == .block { return isBare ? words.typeThenTab : words.tabGoesOn }
+    return isBare ? words.typeThenReturn : words.returnGoesOn
   }
 
   /// For VoiceOver, which reads nothing by itself when the blank changes and the note stays where it is.

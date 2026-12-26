@@ -136,7 +136,7 @@ struct NoteRow: View, Equatable {
       // Its word stands under the name.
       leaveEmpty.offset(x: -NoteMeasure.linkPadding)
     case .typed(_, let instead):
-      MarginButton(words.goOn, kind: .deep, action: onNext).help(words.useKey)
+      MarginButton(words.goOn, kind: .deep, action: onNext).help(words.goOnKey)
       if let instead {
         Button(action: onButton) { Text(words.useInstead(instead)).lineLimit(2).multilineTextAlignment(.leading) }
           .buttonStyle(MarginLinkStyle(padding: NoteMeasure.linkPadding, lines: 2))
@@ -146,7 +146,7 @@ struct NoteRow: View, Equatable {
           .accessibilityLabel(words.useNamed(instead, note.title))
       }
     case .question(let isTicked):
-      MarginButton(words.goOn, kind: isTicked ? .deep : .outlineOnMargin, action: onNext).help(words.useKey)
+      MarginButton(words.goOn, kind: isTicked ? .deep : .outlineOnMargin, action: onNext).help(words.goOnKey)
       if !isTicked { leaveEmpty }
     case .line: EmptyView()
     }

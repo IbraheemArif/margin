@@ -343,10 +343,10 @@ final class TypingController {
     case #selector(NSResponder.insertNewline), #selector(NSResponder.insertLineBreak),
       #selector(NSResponder.insertNewlineIgnoringFieldEditor):
       if model.putDownInHand() { return true }
-      // Only a text and a large blank have a next line. While going through, Return goes on in every blank, and with
-      // Option it begins a line.
-      let goesOn = model.goingThrough != nil && selector == #selector(NSResponder.insertNewline)
-      guard let blank, blank.kind != .block || goesOn else { return false }
+      // Only a text and a large blank have a next line. While going through, a large one that nobody has typed in yet is
+      // left like any other.
+      let isUntouched = model.goingThrough != nil && length == 0 && view?.hasMarkedText() != true
+      guard let blank, blank.kind != .block || isUntouched else { return false }
       model.goOn()
     // While going through, nothing belongs in a blank that is still empty.
     case #selector(NSResponder.deleteBackward), #selector(NSResponder.deleteForward):

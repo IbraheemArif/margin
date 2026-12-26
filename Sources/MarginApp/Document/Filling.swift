@@ -220,6 +220,7 @@ extension DocumentModel {
     }
     activeBlank = place
     tookFillItself = false
+    (arrivedAt, hasLettersAtLine) = (.now, false)
     if let through = goingThrough { goingThrough = arriving(at: place, blank, through) }
     if blank.kind == .signature {
       // The other tools would draw or write on the line.
