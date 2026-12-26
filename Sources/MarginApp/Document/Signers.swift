@@ -79,10 +79,11 @@ struct Signers {
     guard !lines.isEmpty else { return }
     self.lines = lines
     known = Self.parties(at: lines)
-    printed = lines.map { ($0.signer?.names ?? []).compactMap(SignerName.init(whole:)) }
+    printed = lines.map { ($0.signer?.allNames ?? []).compactMap(SignerName.init(whole:)) }
     said =
       lines.contains { !$0.typed.isEmpty }
-      ? lines.map { (($0.signer?.names ?? []) + $0.typed).compactMap(SignerName.init(part:)) } : lines.map { _ in [] }
+      ? lines.map { (($0.signer?.allNames ?? []) + $0.typed).compactMap(SignerName.init(part:)) }
+      : lines.map { _ in [] }
     if said.contains(where: { !$0.isEmpty }) {
       let places = Dictionary(grouping: lines.indices.filter { known[$0] != nil }) { known[$0] }
       several = Set(places.compactMap { party, places in areSeveral(among: places) ? party : nil })
@@ -222,7 +223,7 @@ struct Signers {
       let isKept = { (text: String) in
         SignerName(whole: text).map { name in names.contains { $0.isCertainly(name) } } == true
       }
-      self.names = lines[first].signer?.names.first(where: isKept).map { [$0] } ?? []
+      self.names = lines[first].signer?.allNames.first(where: isKept).map { [$0] } ?? []
     }
     let theirs = Set(own.compactMap { known[$0] })
     hasBegun = signed.contains { known[$0].map(theirs.contains) == true || byName.contains($0) }

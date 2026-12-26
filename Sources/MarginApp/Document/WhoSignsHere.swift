@@ -33,11 +33,16 @@ public struct WhoSigns: Equatable, Sendable {
 /// What is said at a line about who signs there.
 struct SignedLine {
   let place: BlankPlace
-  /// What is printed there and what somebody typed.
+  /// What is printed there and what somebody typed. If there is nothing of the kind, the names in the heading over it.
   let names: [SignerName]
+  /// They stand at the line itself. A heading can have words in it that nobody would take for anything but a name, so it
+  /// only tells two lines apart.
+  let isNamed: Bool
   /// As it is printed, and for comparing.
   let role: String?
   let party: SignerParty?
+  /// What is said there if no party is known, such as `Physician`. Only a click asks for it.
+  let caption: SignerCaption?
   /// Which lines of its party it stands together with on its page.
   let group: Int?
   /// On the page as its print runs.
@@ -45,9 +50,12 @@ struct SignedLine {
 
   init(_ blank: FormBlank, typed: [String], at place: BlankPlace, lying turn: QuarterTurn = .none) {
     self.place = place
-    names = ((blank.signer?.names ?? []) + typed).compactMap(SignerName.init(part:))
-    role = blank.signer?.party
-    party = role.flatMap(SignerParty.init)
+    let own = ((blank.signer?.names ?? []) + typed).compactMap(SignerName.init(part:))
+    isNamed = !own.isEmpty
+    names = isNamed ? own : (blank.signer?.likelyNames ?? []).compactMap(SignerName.init(part:))
+    role = blank.signer?.party ?? blank.signer?.words
+    party = blank.signer?.party.flatMap(SignerParty.init)
+    caption = blank.signer?.words.flatMap(SignerCaption.init)
     group = blank.signer?.group
     area = turn.upright(blank.area)
   }
@@ -72,18 +80,31 @@ struct SignedLine {
     return other.area.midY > area.midY ? .above : .below
   }
 
-  func hasParty(of other: SignedLine) -> Bool {
-    if let party, let theirs = other.party { party.isSame(as: theirs) == .same } else { false }
-  }
+  func hasParty(of other: SignedLine, isAlong: Bool) -> Bool { party(besides: other, isAlong) == .same }
 
   /// Whether a line is certainly for somebody else: it has another name, or is for another party.
-  func isForSomebodyElse(than other: SignedLine) -> Bool {
-    if !names.isEmpty, !other.names.isEmpty { return !mayHaveName(of: other) }
-    return isForAnotherParty(than: other)
+  ///
+  /// - Parameter isAlong: Nobody has clicked it. Then only parties count that are known.
+  func isForSomebodyElse(than other: SignedLine, isAlong: Bool = false) -> Bool {
+    if !names.isEmpty, !other.names.isEmpty {
+      if !mayHaveName(of: other) { return true }
+      // The same heading can stand over the lines of two parties.
+      if isNamed, other.isNamed { return false }
+    }
+    return party(besides: other, isAlong) == .different
   }
 
-  fileprivate func isForAnotherParty(than other: SignedLine) -> Bool {
-    if let party, let theirs = other.party { party.isSame(as: theirs) == .different } else { false }
+  /// Whether two lines are for the same party. Nil if one of them doesn't say.
+  private func party(besides other: SignedLine, _ isAlong: Bool) -> Blank.Sameness? {
+    if let party, let theirs = other.party {
+      // `Director` and `Secretary` under the same heading are two people as well.
+      let areTwo = caption.flatMap { said in other.caption.map(said.isSame) } == .different
+      return areTwo && !isAlong ? .different : party.isSame(as: theirs)
+    }
+    guard !isAlong, let said = caption ?? role.flatMap(SignerCaption.init),
+      let theirs = other.caption ?? other.role.flatMap(SignerCaption.init)
+    else { return nil }
+    return said.isSame(as: theirs)
   }
 
   fileprivate func distance(to other: SignedLine) -> CGFloat {
@@ -102,6 +123,16 @@ struct Standing {
   private(set) var spots: [StoredSignature.ID: [Spot]] = [:]
 
   func lines(of id: StoredSignature.ID) -> [SignedLine] { spots[id]?.compactMap(\.line) ?? [] }
+
+  /// Whether a signature stands at the name of a line already. A heading isn't enough: the same one can stand over the lines
+  /// of two people.
+  func isNamed(_ id: StoredSignature.ID, as line: SignedLine) -> Bool {
+    line.isNamed && lines(of: id).contains { $0.isNamed && $0.hasName(of: line) }
+  }
+
+  func mayBeNamed(_ id: StoredSignature.ID, as line: SignedLine) -> Bool {
+    line.isNamed && lines(of: id).contains { $0.isNamed && $0.mayHaveName(of: line) }
+  }
 
   mutating func add(_ spot: Spot, of id: StoredSignature.ID) { spots[id, default: []].append(spot) }
 }
@@ -130,17 +161,18 @@ extension DocumentModel {
     guard let line = signedLine(at: place), let inUse = person.signatures.first?.id else { return nil }
     let own = standing.lines(of: inUse)
     let others = person.signatures.dropFirst().map(\.id)
+    func isForSomebodyElse(than other: SignedLine) -> Bool { line.isForSomebodyElse(than: other, isAlong: isAlong) }
     if !line.names.isEmpty {
-      if own.contains(where: line.hasName) { return .signature(inUse) }
+      if own.contains(where: { line.hasName(of: $0) && !isForSomebodyElse(than: $0) }) { return .signature(inUse) }
       // Whoever has signed at this name does so again, also if somebody else has signed since. But a signature that was
       // only just taken in hand, and stands nowhere yet, is meant.
       let isMeant = own.isEmpty && takenSignature == inUse
-      if !isMeant, let before = others.first(where: { standing.lines(of: $0).contains(where: line.hasName) }) {
-        return .signature(before)
-      }
+      if !isMeant, let before = others.first(where: { standing.isNamed($0, as: line) }) { return .signature(before) }
       if !isAlong {
-        if own.contains(where: line.mayHaveName) { return .signature(inUse) }
-        let maybe = others.filter { standing.lines(of: $0).contains(where: line.mayHaveName) }
+        if own.contains(where: { line.mayHaveName(of: $0) && !isForSomebodyElse(than: $0) }) {
+          return .signature(inUse)
+        }
+        let maybe = others.filter { standing.mayBeNamed($0, as: line) }
         if !isMeant, maybe.count == 1 { return .signature(maybe[0]) }
       }
     }
@@ -149,32 +181,36 @@ extension DocumentModel {
       return .ask(line.names.first.map { .name($0.text) } ?? .together(line.side(of: neighbour)))
     }
     if line.names.isEmpty {
-      guard own.contains(where: line.isForSomebodyElse), !own.contains(where: line.hasParty) else {
-        return .signature(inUse)
-      }
-      // The same party on another page is certain. On the same page it can be somebody else, as for `Signers`.
-      let before = others.filter { standing.lines(of: $0).contains(where: line.hasParty) }
+      guard own.contains(where: isForSomebodyElse), !own.contains(where: { line.hasParty(of: $0, isAlong: isAlong) })
+      else { return .signature(inUse) }
+      // The same party on another page is certain, if it is known: there can be a `Director` on both sides. On the same page
+      // it can be somebody else, as for `Signers`.
+      let before = others.filter { standing.lines(of: $0).contains { line.hasParty(of: $0, isAlong: true) } }
       if before.count == 1, isAlone(line),
-        standing.lines(of: before[0]).allSatisfy({ !$0.hasParty(of: line) || $0.place.page != place.page })
+        standing.lines(of: before[0]).allSatisfy({
+          !$0.hasParty(of: line, isAlong: true) || $0.place.page != place.page
+        })
       {
         return .signature(before[0])
       }
     } else {
       let kept = person.namesOfAnyKind
-      let isAnother = own.contains { isAlong && !$0.names.isEmpty || line.isForSomebodyElse(than: $0) }
-      guard isAnother || !kept.isEmpty && !line.isNamed(anyOf: kept)
-      else { return .signature(inUse) }
+      let isAnother = own.contains { isAlong && !$0.names.isEmpty || isForSomebodyElse(than: $0) }
+      guard isAnother || line.isNamed && !kept.isEmpty && !line.isNamed(anyOf: kept) else { return .signature(inUse) }
     }
     if let name = line.names.first { return .ask(.name(name.text)) }
-    let last = own.last { line.isForSomebodyElse(than: $0) }?.role
-    return .ask(.party(line.role ?? "", signedLast: last ?? ""))
+    let (role, last) = (line.role ?? "", own.last(where: isForSomebodyElse)?.role ?? "")
+    // `Your signature` isn't what anybody is called.
+    let isSaid = [role, last].contains { SignerCaption($0)?.isYou == true }
+    return .ask(isSaid ? .name(role) : .party(role, signedLast: last))
   }
 
   /// Nobody else of its party signs on the page of a line.
   private func isAlone(_ line: SignedLine) -> Bool {
     let same = known[line.place.page]?.signing.filter {
       $0.blank.kind == .signature
-        && line.hasParty(of: SignedLine($0.blank, typed: [], at: BlankPlace(page: line.place.page, blank: $0.blank.id)))
+        && line.hasParty(
+          of: SignedLine($0.blank, typed: [], at: BlankPlace(page: line.place.page, blank: $0.blank.id)), isAlong: true)
     }
     return same?.count == 1
   }
@@ -281,7 +317,7 @@ extension DocumentModel {
     guard let line = signedLine(at: question.place) else { return false }
     let standing = standing()
     return person.signatures.allSatisfy { stored in
-      standing.lines(of: stored.id).contains(where: line.isForSomebodyElse)
+      standing.lines(of: stored.id).contains { line.isForSomebodyElse(than: $0) }
     }
   }
 

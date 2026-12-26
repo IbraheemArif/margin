@@ -456,6 +456,136 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "Somebody alone with their name in Yours signs an ordinary form with one click",
+    arguments: [
+      ["", "Primary Account Holder Signature"], ["", "Responsible Party Signature"],
+      ["", "Signature (Block Capitals)"],
+      ["Photo Consent", "Signature"], ["House Rules", "Signature"], ["Direct Debit", "Signature"],
+    ])
+  func aloneOnAnOrdinaryForm(words: [String]) async throws {
+    let paper = printed([
+      { page in
+        page.write("Riverside Pool", 54, 80, 22)
+        page.text(110)
+        page.write(words[0], 54, 260, 11, bold: true)
+        page.line(54, 300, 260)
+        page.write(words[1], 54, 313, 9)
+      }
+    ])
+    try await Lease.open(paper, details: [.name: "Nora Ellis"]) { lease in
+      try #require(lease.lines.count == 1)
+      lease.click(0)
+      #expect(!lease.asks && lease.everybody == [7], "\(lease.reason ?? "")")
+    }
+  }
+
+  @Test("Two lines whose own words say that two people sign are asked about, also if nobody has heard of them")
+  func captionsOfTwo() async throws {
+    let pairs = [
+      ("Tenant Signature", "Landlord/Agent Signature"), ("Tenant Signature", "Property Manager Signature"),
+      ("Patient Signature", "Physician Signature"), ("Employee Signature", "Supervisor Signature"),
+      ("Student Signature", "Teacher Signature"), ("Client Signature", "Attorney Signature"),
+      ("Taxpayer Signature", "Spouse Signature"), ("Your signature", "Spouse\u{2019}s signature"),
+      ("Buyer Signature", "Broker Signature"), ("Applicant Signature", "Notary Public Signature"),
+      ("Contractor Signature", "Company Representative Signature"), ("Borrower Signature", "Loan Officer Signature"),
+      ("Tenant Signature", "Landlord Signature"),
+    ]
+    // One person signs both, or nobody can tell.
+    let alike = [
+      ("Signature", "Your signature"),
+      ("Signature", "Spouse\u{2019}s signature"),
+      ("Owner Signature", "Vehicle Owner Signature"), ("Signature for swimming", "Signature for photos"),
+      ("Cardholder Signature", "Card Holder Signature"),
+    ]
+    let paper = printed(
+      (pairs + alike).map { pair in
+        { page in
+          page.write("Agreement", 54, 80, 22)
+          page.text(110)
+          for (y, words) in [(CGFloat(300), pair.0), (400, pair.1)] {
+            page.line(54, y, 260)
+            page.write(words, 54, y + 12, 9)
+          }
+        }
+      })
+    try await Lease.open(paper) { lease in
+      let model = lease.model
+      try #require(lease.lines.count == 2 * (pairs + alike).count)
+      for (index, pair) in (pairs + alike).enumerated() {
+        let (one, other) = (lease.lines[2 * index].place, lease.lines[2 * index + 1].place)
+        for (first, second) in [(one, other), (other, one)] {
+          model.sign(.blank(first))
+          try #require(model.signature(on: first) != nil, "\(pair)")
+          let along = model.linesToSign
+          model.sign(.blank(second))
+          #expect((model.signature(on: second) == nil) == (index < pairs.count), "\(pair): \(lease.reason ?? "signed")")
+          #expect(!along.contains(second) || index >= pairs.count, "\(pair) is never signed along")
+          model.sheet = nil
+          while model.packet.canUndo { model.undo() }
+        }
+      }
+      // What it says.
+      model.sign(.blank(lease.lines[0].place))
+      model.sign(.blank(lease.lines[1].place))
+      #expect(lease.reason == "This line is for the Landlord or Agent. The one you signed last is the Tenant\u{2019}s.")
+      model.sheet = nil
+      model.undo()
+      model.sign(.blank(lease.lines[14].place))
+      model.sign(.blank(lease.lines[15].place))
+      #expect(lease.reason == "The line says Spouse.")
+    }
+  }
+
+  @Test("Words that name no known party are enough to ask, and too little to take another signature by itself")
+  func takingTurnsWithWords() async throws {
+    let paper = printed(
+      (0..<2).map { number in
+        { page in
+          page.write("Part \(number + 1)", 54, 80, 22)
+          page.text(110)
+          for (y, words) in [(CGFloat(300), "Patient Signature"), (400, "Physician Signature")] {
+            page.line(54, y, 260)
+            page.write(words, 54, y + 12, 9)
+          }
+        }
+      })
+    try await Lease.open(paper, signatures: [Writing.signature, made(2)]) { lease in
+      try #require(lease.lines.count == 4)
+      lease.click(0)
+      lease.click(1)
+      #expect(lease.isAsked() && lease.hand.press("Signature, not in this document yet"))
+      #expect(lease.hand.wait { lease.everybody == [7, 2, 0, 0] })
+      lease.click(2)
+      #expect(!lease.asks && lease.everybody == [7, 2, 7, 0], "a patient is a party")
+      lease.click(3)
+      #expect(lease.isAsked() && lease.everybody == [7, 2, 7, 0])
+      #expect(lease.hand.press("Signature, at Physician, page 1"))
+      #expect(lease.hand.wait { lease.everybody == [7, 2, 7, 2] })
+    }
+  }
+
+  @Test("Names in the headings over two lines are two people, and a heading alone is held against nobody")
+  func namesInHeadings() async throws {
+    let paper = printed([
+      { page in
+        page.write("Lease", 54, 80, 22)
+        page.text(110)
+        for (y, name) in [(CGFloat(300), "Tenant: Nora Ellis"), (400, "Tenant: Lena Novak")] {
+          page.write(name, 54, y - 34, 10, bold: true)
+          page.row("Signature", y)
+        }
+      }
+    ])
+    try await Lease.open(paper, details: [.name: "Sam Reed"]) { lease in
+      try #require(lease.lines.count == 2)
+      lease.click(0)
+      #expect(!lease.asks && lease.everybody == [7, 0])
+      lease.click(1)
+      #expect(lease.isAsked() && lease.everybody == [7, 0] && lease.reason == "The line says Lena Novak.")
+    }
+  }
+
   @Test("The pointer lights a row once it moves, and not because the sheet opened under it")
   func pointerInTheQuestion() async throws {
     try await Lease.open(Lease.paper(.printed), signatures: [Writing.signature, made(2)]) { lease in

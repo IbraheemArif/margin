@@ -59,7 +59,7 @@ struct PageFacts {
   /// The lines to sign and the places for a date, which say together with those of all other pages whose is whose.
   var signing: [SigningPlace] = []
   /// Somebody is named at one of the lines.
-  var namesSigners: Bool { signing.contains { $0.blank.signer != nil } }
+  var namesSigners: Bool { signing.contains { $0.blank.signerHoldingBack != nil } }
 
   struct SigningPlace: Equatable {
     let blank: FormBlank

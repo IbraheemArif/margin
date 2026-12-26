@@ -101,7 +101,11 @@ extension BlankFinder {
       let parties = [under, row, [over].compactMap(\.self)].compactMap { $0.lazy.compactMap(\.party).first }
       if Set(parties.map(SignerParty.init)).count == 1 { party = parties.first }
     }
-    return Blank.Signer(party: party, names: all.flatMap(\.names))
+    return Blank.Signer(
+      party: party, names: all.flatMap(\.names), guesses: all.flatMap(\.guesses),
+      // A party in the label says it already.
+      words: label?.party == nil ? all.lazy.compactMap(\.words).first : nil, holdsBack: all.contains(where: \.holdsBack)
+    )
   }
 
   /// What stands right under a line, without the heading of the next one.

@@ -50,6 +50,8 @@ public struct FormBlank: Identifiable, Equatable, Sendable, Codable {
   public var date: DateAsked?
   /// Who is named at a line to sign. Nil if nobody is.
   public var signer: Blank.Signer?
+  /// The same, without words that only a click asks for.
+  var signerHoldingBack: Blank.Signer? { signer?.holdsBack == true ? signer : nil }
   /// Nobody has to fill it in, so it isn't counted.
   public var isOptional: Bool
   /// How writing goes in it, if the page itself says so.
