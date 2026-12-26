@@ -217,4 +217,35 @@ extension WindowTests {
       #expect(said.contains("Let to Nora Ellis from May") && said.contains("Signed by here"), "\(said)")
     }
   }
+
+  @Test("A name that was typed over white can be read, so Black out all covers it as well")
+  func splittingCoversWhatWasTyped() async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      let file = try CoverDesk.pdf([
+        [("Let to Nora Ellis from May", 72, 740), ("Signed by Somebody here", 72, 600)], [("Another page", 72, 700)],
+      ])
+      try #require(hand.open(desk.files.add(file, named: "Lease.pdf")))
+      let model = desk.model
+      #expect(hand.wait(20) { !hand.desk.wordsAreMissing })
+      let words = model.texts.words(on: desk.pages[0])
+      let first = words.filter { ["Nora", "Ellis"].contains($0.text) }.reduce(CGRect.null) { $0.union($1.area) }
+      let other = try #require(words.first { $0.text == "Somebody" }).area
+      model.choose(.editText)
+      hand.click(hand.onPage(0, other.midX, 792 - other.midY))
+      hand.command("a")
+      hand.type("Signed by Nora Ellis here")
+      hand.press(.escape)
+      model.choose(nil)
+      model.blackOut([Cover(area: Cover.over(first, text: nil).area, text: "Nora Ellis")], on: desk.pages[0].id)
+      hand.settle(0.5)
+      let folder = desk.files.folder.appending(path: "Parts")
+      model.split(.every(1), to: folder)
+      #expect(hand.wait(60) { model.message?.otherAction == "Split anyway" }, "\(model.message as Any)")
+      hand.settle(0.4)
+      #expect(hand.press("Black out all"))
+      #expect(hand.wait(60) { inFolder(folder).count == 2 }, "\(model.message as Any)")
+      #expect(desk.marks().filter(\.isBlackout).count == 2)
+    }
+  }
 }

@@ -302,8 +302,13 @@ struct SplitInQuestion {
   fileprivate func stillToCover(in packet: Packet) -> [(page: Page.ID, areas: [CGRect])] {
     Set(open.map(\.page)).sorted().filter { pages.indices.contains($0 - 1) }.compactMap { number in
       guard let page = packet.page(pages[number - 1].id) else { return nil }
-      let black = page.blackAreas
-      let open = hidden.places(on: [page]).withoutPartsOfOthers.filter { !$0.areas.allSatisfy(black.hide) }
+      // What was typed over white can be read, whatever that hides of the print.
+      let (all, black) = (page.blackAreas, page.blackoutAreas)
+      let typed = page.typed.flatMap(\.words).map(\.area)
+      let open = hidden.places(on: [page]).withoutPartsOfOthers.filter { place in
+        let isTyped = place.areas.first.map(typed.contains) == true
+        return !place.areas.allSatisfy((isTyped ? black : all).hide)
+      }
       let areas = open.flatMap { place in
         place.areas.reduce(into: [CGRect]()) { lines, word in
           if let last = lines.last, last.minY < word.midY, last.maxY > word.midY,
