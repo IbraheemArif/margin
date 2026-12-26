@@ -29,7 +29,7 @@ extension DocumentModel {
     let found = hasFoundDetails ? held : nil
     guard count > 0 else {
       let spare = spareLeft
-      let detail = spare > 0 ? words.maybeNothing(spare) : words.done(hasSigned, leftEmptyCount)
+      let detail = spare > 0 ? words.maybeNothing(spare) : words.done(hasSigned, leftEmptyCount())
       // What stays as it is comes under the button.
       let note = [found == nil ? held : nil, others].compactMap(\.self).joined(separator: " ")
       return MarginHead(
@@ -131,10 +131,12 @@ extension DocumentModel {
   /// The person has signed somewhere.
   private var hasSigned: Bool { signers.hasSigned }
 
-  /// How many blanks were left empty on purpose.
-  private var leftEmptyCount: Int {
+  /// How many blanks somebody has left empty on purpose, and that would wait otherwise. A question is one of them.
+  ///
+  /// - Parameter pages: Nil for all of them.
+  func leftEmptyCount(on pages: Set<Page.ID>? = nil) -> Int {
     blankChanges.ignored.reduce(0) { count, page in
-      guard packet.index(of: page.key) != nil else { return count }
+      guard packet.index(of: page.key) != nil, pages?.contains(page.key) != false else { return count }
       var asked: Set<String> = []
       return count
         + (blanks[page.key] ?? []).count { blank in

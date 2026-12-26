@@ -12,10 +12,10 @@ struct LookFacts {
   private let hasLines: Bool
   /// Blanks that wait, without those that are said in other ways.
   let blanks: Int
-  /// Those that somebody went past while going through them.
+  /// Those that somebody has said nothing belongs in.
   let leftEmpty: Int
   let questions: Int
-  /// The same ones, and the dates that come with a signature that is missing. Nobody has to look at them.
+  /// The dates that come with a signature that is missing. Nobody has to look at them.
   let notAsked: Set<BlankPlace>
   private let blackouts: Int
   let whiteouts: Int
@@ -35,7 +35,7 @@ struct LookFacts {
       }
     questions = model.unansweredCount(on: ids)
     let dates = unsigned.isEmpty ? [] : model.datesWithLines
-    var (blanks, left, coming) = (0, Set<BlankPlace>(), Set<BlankPlace>())
+    var (blanks, coming) = (0, Set<BlankPlace>())
     for page in model.blankPages where ids.contains(page) {
       guard let facts = model.known[page] else { continue }
       let waiting = model.waiting(on: page, facts)
@@ -43,14 +43,12 @@ struct LookFacts {
         let place = BlankPlace(page: page, blank: blank.id)
         if dates.contains(place) {
           coming.insert(place)
-        } else if model.leftEmpty.contains(place) {
-          left.insert(place)
         } else if !quiet.contains(place) {
           blanks += 1
         }
       }
     }
-    (self.blanks, leftEmpty, notAsked) = (blanks, left.count, left.union(coming))
+    (self.blanks, leftEmpty, notAsked) = (blanks, model.leftEmptyCount(on: ids), coming)
     blackouts = pages.reduce(0) { $0 + $1.marks.count(where: \.isBlackout) }
     whiteouts = pages.reduce(0) { $0 + $1.marks.count(where: \.isWhiteOut) }
     leftOut = model.numbersLeftOut
@@ -223,9 +221,9 @@ extension DocumentModel {
     switch step {
     case .fillIn, .answer:
       closeSheet()
-      goToFirst(on: pages) { blank, place in
+      goToFirst(on: pages) { blank in
         if case .answer = step { return blank.choice != nil }
-        return blank.choice == nil && blank.kind != .signature && !leftEmpty.contains(place)
+        return blank.choice == nil && blank.kind != .signature
       }
     case .sign, .lines:
       let lines = LookFacts(of: pages, in: self).unsigned
@@ -251,17 +249,9 @@ extension DocumentModel {
     }
   }
 
-  private func goToFirst(on pages: [Page], where isMeant: (FormBlank, BlankPlace) -> Bool) {
+  private func goToFirst(on pages: [Page], where isMeant: (FormBlank) -> Bool) {
     let ids = Set(pages.map(\.id))
     let waiting = allBlanks.filter { ids.contains($0.place.page) && waits($0.blank, at: $0.place) }
-    if let first = waiting.first(where: { isMeant($0.blank, $0.place) }) ?? waiting.first { goToBlank(first.place) }
-  }
-
-  /// Notes which blanks somebody went past while going through them, and wrote nothing in. It is asked after each stop.
-  func noteLeftEmpty(since before: GoingThrough?) {
-    guard let goingThrough, goingThrough.decided.count > before?.decided.count ?? 0 else { return }
-    for place in goingThrough.decided.subtracting(before?.decided ?? []) {
-      if let blank = blank(at: place), isEmpty(blank, at: place) { leftEmpty.insert(place) }
-    }
+    if let first = waiting.first(where: { isMeant($0.blank) }) ?? waiting.first { goToBlank(first.place) }
   }
 }

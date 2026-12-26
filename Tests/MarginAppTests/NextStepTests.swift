@@ -179,7 +179,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Blanks that somebody went through and left empty hold nobody up, and are still said")
+  @Test("Blanks that somebody left empty hold nobody up and are still said, and one that was only passed still waits")
   func leftEmptyOnPurpose() async throws {
     try await Desk.work(.form) { desk in
       let (hand, model) = (desk.hand, desk.model)
@@ -195,22 +195,23 @@ extension WindowTests {
         }
       }
       let all = try #require(rows().blanks.flatMap { Int($0.value) })
+      // Tab only means not now, so all of them still wait.
       model.goThrough()
-      let count = try #require(model.goingThrough?.count)
-      #expect(count > 0 && count < all)
-      while model.goingThrough != nil { model.goOnThrough(using: false) }
+      model.goOnThrough(using: false)
+      model.goOnThrough(using: false)
+      #expect(rows().blanks?.value == "\(all)" && rows().blanks?.second == nil)
+      // *Leave empty* says that nothing belongs there.
+      model.goThrough()
+      for _ in 0..<2 { model.leaveEmpty() }
       let some = rows()
       #expect(
-        some.blanks?.value == "\(all - count)" && some.blanks?.second == "\(count) more that you left empty",
-        "\(count) of \(all): \(some)")
-      // The others aren't needed at all.
-      model.ignore(model.allBlanks.map(\.place).filter { model.isWaiting($0) && !model.leftEmpty.contains($0) })
+        some.blanks?.value == "\(all - 2)" && some.blanks?.second == "2 more that you left empty", "of \(all): \(some)")
+      model.ignore(model.allBlanks.map(\.place).filter { model.isWaiting($0) })
       let rest = rows()
-      #expect(rest.blanks == LookRow("Blanks left", "\(count)", second: "You left them empty"), "\(count): \(rest)")
-      // One that is written in after all isn't empty any more.
-      let place = try #require(model.leftEmpty.first)
-      #expect(model.write("Yes", in: place))
-      #expect(rows().blanks?.value == "\(count - 1)")
+      #expect(rest.blanks == LookRow("Blanks left", "\(all)", second: "You left them empty"), "\(rest)")
+      // Taken back, it waits again.
+      model.undo()
+      #expect(rows().blanks?.value == "\(all - 2)")
     }
   }
 
