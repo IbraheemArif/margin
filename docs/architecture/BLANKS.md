@@ -39,6 +39,8 @@ A blank is called by its kind and its middle, such as `line 317 669`, and an ans
 
 `Signers` in the app puts the lines of the whole document together with the signatures on them. It signs along only what is certain, and takes for somebody else's only a line of another known party. So a word that is missing on the list costs a click, and never a signature in the wrong place. `PapersFromLifeTests` is the table of papers it has to be right about: add yours there before changing a word or a rule.
 
+A click on a line goes through `DocumentModel.sign(_:)`, however it was made, and `hand(for:_:)` in `WhoSignsHere.swift` says with which signature, or that somebody has to be asked. It compares names: those that are printed at the lines, and those that `NamesAtLines` finds typed beside them. A kept signature has no owner and no name of its own. All that is known of it is where it stands in the document.
+
 ## Changing a rule
 
 A wrong answer is only understood by what led to it. `FormReader.reasons(on:)` gives everything that was considered on a page with the reasons for and against it, and `FormReader.boxes(on:)` the closed shapes. Both are there for whoever writes the rules, and the app doesn't use them.

@@ -34,13 +34,13 @@ extension Pictures {
     return all.prefix(count).map { StoredSignature(strokes: $0) }
   }
 
-  private func open(_ paper: Data, _ size: CGSize, kept: Int) throws -> Hand {
+  private func open(_ paper: Data, _ size: CGSize, kept: Int, hasLines: Bool = true) throws -> Hand {
     let hand = Hand(engines: .real(Keeper(WorkInMemory(details: [:], signatures: Self.names(kept)))), size: size)
     let file = files.folder.appending(path: "Rental agreement.pdf")
     try paper.write(to: file)
     hand.open(file)
     hand.model.choose(.fill)
-    hand.wait(4) { !hand.model.placesToSign.isEmpty }
+    if hasLines { hand.wait(60) { hand.model.placesToSign.count == 4 } } else { hand.settle(1) }
     hand.settle(0.3)
     return hand
   }
@@ -76,7 +76,7 @@ extension Pictures {
   /// On a rule that nothing names, close under a sentence: as it was until now, and as it is.
   private func free(_ name: String, _ size: CGSize) throws {
     for isBefore in [true, false] {
-      let hand = try open(Papers.loneRule(), size, kept: 1)
+      let hand = try open(Papers.loneRule(), size, kept: 1, hasLines: false)
       let page = hand.model.packet.pages[0]
       let point = CGPoint(x: 90, y: page.size.height - 268)
       if isBefore, let written = hand.model.signatureInUse {
