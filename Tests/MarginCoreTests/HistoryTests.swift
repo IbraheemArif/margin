@@ -49,8 +49,6 @@ struct HistoryTests {
     packet.turn([ids[0]])
     try packet.add(circle, to: ids[1])
     try packet.setText(of: text.id, to: "Rent")
-    try packet.setText(of: text.id, to: "Rents")
-    packet.undo()
     packet.forget(marks: [cover.id, text.id])
     #expect(packet.pages[0].marks.map(\.id) == [kept.id] && !packet.canRedo)
     #expect(packet.stepCount == 3, "the box, the turn and the circle")
@@ -59,6 +57,36 @@ struct HistoryTests {
     #expect(packet.undo()?.name == "Draw Box" && !packet.canUndo)
     for _ in 0..<3 { packet.redo() }
     #expect(packet.pages[0].marks.map(\.id) == [kept.id] && packet.pages[1].marks == [circle] && !packet.canRedo)
+  }
+
+  /// Whatever was undone on the way, one step puts them there again together with what was done with them first.
+  @Test(arguments: [false, true]) mutating func marksThatCameToNothingWithUndoComeBackWithRedo(turned: Bool) throws {
+    let cover = Mark.whiteOut(CGRect(x: 90, y: 90, width: 80, height: 20), paper: .white)
+    let text = Mark.text("Rent", at: CGPoint(x: 100, y: 100), on: packet.pages[0])
+    let gesture = Packet.Gesture()
+    try packet.add(cover, to: ids[0], during: gesture)
+    try packet.add(text, to: ids[0], during: gesture)
+    let printed = packet.pages[0]
+    if turned { packet.turn([ids[0]]) }
+    let before = packet.pages[0]
+    try packet.setText(of: text.id, to: "Rents")
+    let one = packet.pages[0].marks
+    try packet.setText(of: text.id, to: "Rents due")
+    let two = packet.pages[0].marks
+    packet.undo()
+    packet.undo()
+    #expect(packet.pages[0].marks == before.marks)
+    if turned { packet.undo() }
+    #expect(packet.pages[0].marks == printed.marks)
+    packet.forget(marks: [cover.id, text.id])
+    #expect(packet.pages[0].marks.isEmpty && !packet.canUndo && packet.canRedo)
+    if turned { packet.redo() }
+    packet.redo()
+    #expect(packet.pages[0].marks == one && packet.pages[0].turn == before.turn)
+    packet.redo()
+    #expect(packet.pages[0].marks == two && !packet.canRedo)
+    for _ in 0..<3 { packet.undo() }
+    #expect(packet.pages[0].marks.isEmpty && !packet.canUndo && packet.pages[0].turn == printed.turn)
   }
 
   @Test mutating func namesWhatItWouldTakeBackAndWhere() throws {

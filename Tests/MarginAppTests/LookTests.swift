@@ -268,6 +268,8 @@ extension WindowTests {
     #expect(text.contains("owner pays") && !text.contains("first day of month 2"), "\(text)")
   }
 
+  enum UndoneTyping: CaseIterable { case plain, afterALetter, fromFarAway, undone }
+
   /// The ways in which somebody comes back to the words that were there.
   @MainActor private static let waysBack: [(name: String, type: @MainActor (Hand, String) -> Void)] = [
     ("nothing typed", { _, _ in }),
@@ -380,45 +382,70 @@ extension WindowTests {
     }
   }
 
-  @Test(
-    "Whoever goes back to the printed words with Undo gets what was typed again with Redo", arguments: [true, false])
-  func redoAfterThePrint(isEscape: Bool) async throws {
+  @Test("What was undone down to the printed words comes back with Redo", arguments: UndoneTyping.allCases)
+  func redoAfterThePrint(_ way: UndoneTyping) async throws {
     try await withPaper(Papers.agreement()) { hand in
       let model = hand.model
-      let words = model.texts.words(on: model.packet.pages[0])
-      let cell = try #require(words.first { $0.text == "Twelve" }).area
+      let page = model.packet.pages[0]
+      for x in [100.0, 200] { model.add(.box(CGRect(x: x, y: 650, width: 40, height: 40)), to: page.id) }
       model.choose(.editText)
+      let cell = try #require(model.texts.words(on: page).first { $0.text == "Twelve" }).area
       hand.click(hand.onPage(0, cell.midX, 792 - cell.midY))
       hand.command("a")
-      hand.type("Thirteen months and a day")
+      hand.press(.right)
+      if way == .afterALetter {
+        hand.type("x")
+        hand.press(.delete)
+        hand.settle(1.3)
+      }
+      for letter in " and a day" { hand.type(String(letter)) }
       for _ in 0..<20 where model.typedText != "Twelve months" { hand.command("z") }
       #expect(model.typedText == "Twelve months" && model.packet.canRedo)
-      if isEscape { hand.press(.escape) } else { hand.click(hand.onPage(0, 560, 780)) }
-      if model.typing != nil { hand.press(.escape) }
-      #expect(model.packet.pages[0].marks.isEmpty && !model.packet.canUndo)
+      if way == .fromFarAway {
+        hand.scroll(hand.onPage(2, 0, 200).y - 200)
+        hand.settle(0.5)
+        #expect(hand.desk.scrolledTo.y > 1000)
+      }
+      let place = hand.desk.scrolledTo
+      if way == .undone { hand.command("z") } else { hand.press(.escape) }
+      hand.settle(0.5)
+      #expect(model.typing == nil && model.packet.pages[0].marks.count == 2 && model.packet.stepCount == 2)
+      #expect(abs(hand.desk.scrolledTo.y - place.y) < 1, "the paper stays where it is")
+      hand.command("z", .shift)
+      let text = try #require(model.packet.pages[0].marks.last?.note?.text)
+      #expect(text.hasPrefix("Twelve months ") && model.packet.pages[0].marks.count == 4, "with the white under it")
       while model.packet.canRedo { hand.command("z", .shift) }
-      #expect(model.packet.pages[0].marks.compactMap(\.note?.text) == ["Thirteen months and a day"])
+      #expect(model.packet.pages[0].marks.last?.note?.text == "Twelve months and a day")
+      while model.packet.stepCount > 2 { hand.command("z") }
+      #expect(model.packet.pages[0].marks.count == 2)
     }
   }
 
-  @Test("What is typed after Undo took away the white over the print as well has white under it again")
-  func typingOnAfterUndo() async throws {
+  @Test("Undo right after the click brings the print back, and Redo doesn't put white over it")
+  func undoingTheClick() async throws {
     try await withPaper(Papers.agreement()) { hand in
       let model = hand.model
-      let words = model.texts.words(on: model.packet.pages[0])
-      let cell = try #require(words.first { $0.text == "Twelve" }).area
+      let cell = try #require(model.texts.words(on: model.packet.pages[0]).first { $0.text == "Twelve" }).area
+      let place = hand.onPage(0, cell.midX, 792 - cell.midY)
       model.choose(.editText)
-      hand.click(hand.onPage(0, cell.midX, 792 - cell.midY))
+      hand.click(place)
       hand.command("z")
+      #expect(model.typing == nil && model.tool == .editText)
+      #expect(model.packet.pages[0].marks.isEmpty && !model.packet.canUndo && !model.packet.canRedo)
+      // Nobody types without a caret, and the next click begins as the first one did.
+      hand.type("S")
       #expect(model.packet.pages[0].marks.isEmpty)
-      guard model.typing != nil else { return }
-      for letter in "Six months" { hand.type(String(letter)) }
+      hand.click(place)
+      #expect(model.typedText == "Twelve months")
+      // The page is moved and moved back meanwhile, which has nothing to do with the words.
+      let ids = model.packet.pages.map(\.id)
+      model.movePages([ids[2]], to: 1)
+      hand.command("z")
       hand.press(.escape)
-      let marks = model.packet.pages[0].marks
-      #expect(marks.compactMap(\.note?.text) == ["Six months"] && marks.count == 2)
-      #expect(marks.first?.note == nil && marks.first?.frame.contains(CGPoint(x: cell.midX, y: cell.midY)) == true)
-      while model.packet.canUndo { hand.command("z") }
-      #expect(model.packet.pages[0].marks.isEmpty)
+      if model.typing != nil { hand.press(.escape) }
+      hand.command("z", .shift)
+      #expect(model.packet.pages.map(\.id) != ids && model.packet.pages.allSatisfy(\.marks.isEmpty))
+      #expect(!model.packet.canRedo)
     }
   }
 

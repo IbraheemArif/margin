@@ -672,11 +672,12 @@ extension Packet {
       on: first.page, at: first.mark.frame, edits, during: gesture)
   }
 
-  /// Takes marks away that came to nothing, such as printed words that were typed again as they were. Every step about
-  /// them goes as well, so that neither undo nor redo brings a part of them back. What else was done meanwhile stays.
+  /// Takes marks away that came to nothing, such as printed words that were typed again as they were. Every step that was
+  /// done with them goes as well, so that undo brings no part of them back. What else was done meanwhile stays, and so does
+  /// what was undone: whoever came back to the print with undo gets what they had typed with redo.
   public mutating func forget(marks ids: [Mark.ID]) {
-    _ = apply(ids.compactMap { id in list.home(of: id).map { .mark(id, on: $0, nil, index: 0) } })
-    history.forget(Set(ids))
+    let back = apply(ids.compactMap { id in list.home(of: id).map { .mark(id, on: $0, nil, index: 0) } })
+    history.forget(Set(ids), asTheyWere: back.reversed())
   }
 
   /// Puts a second one beside each and returns their identities.

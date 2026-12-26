@@ -9,9 +9,7 @@ import MarginUI
 struct Rewriting {
   /// The words as they were printed, typed in their place.
   let printed: Mark
-  let cover: Mark
-  /// How many steps could be undone when they were editable.
-  let steps: Int
+  let cover: Mark.ID
   /// What was in hand, to go on with it.
   let tool: HandTool?
 
@@ -174,7 +172,7 @@ extension DocumentModel {
     // Edit text stays in hand, for the next line.
     if tool != .editText { tool = .text }
     editText(mark.id)
-    rewriting = Rewriting(printed: mark, cover: cover, steps: packet.stepCount, tool: before)
+    rewriting = Rewriting(printed: mark, cover: cover.id, tool: before)
   }
 
   /// Whether the text says and looks what was printed there, however it came to that.
@@ -183,15 +181,25 @@ extension DocumentModel {
   }
 
   /// If nobody changed anything, the printed words are there again as if nothing had been done. That goes for all steps in
-  /// which they were typed, because Undo would bring back a part of them otherwise. Whoever came back to the print with Undo
-  /// finds what was typed with Redo.
+  /// which they were typed, because Undo would bring back a part of them otherwise. Redo still brings back what was undone.
   func endRewriting() {
     guard let rewriting else { return }
     self.rewriting = nil
     tool = rewriting.tool
-    guard isAsPrinted(rewriting) else { return }
-    if packet.canRedo, packet.stepCount == rewriting.steps { return undo() }
-    change { $0.forget(marks: [rewriting.cover.id, rewriting.printed.id]) }
+    if isAsPrinted(rewriting) { change { $0.forget(marks: [rewriting.cover, rewriting.printed.id]) } }
+  }
+
+  /// Undo went back to before the words could be changed, and nothing is left to type in. What was typed before can be done
+  /// again, and the words as they were printed are no step by themselves.
+  func endUndoneRewriting() {
+    guard let rewriting, typing?.mark == rewriting.printed.id, packet.canRedo,
+      packet.page(with: rewriting.printed.id) == nil
+    else { return }
+    change { packet in
+      packet.redo()
+      packet.forget(marks: [rewriting.cover, rewriting.printed.id])
+    }
+    endTyping()
   }
 
   /// Pages are about to leave while somebody types. Print that nobody has changed goes as it is, and not covered and typed

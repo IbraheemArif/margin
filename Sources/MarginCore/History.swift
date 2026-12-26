@@ -144,6 +144,28 @@ struct History: Sendable {
       return step
     }
 
+    /// Whether it changes one of these marks itself, and not only a page that they are on.
+    func changes(_ marks: Set<Mark.ID>) -> Bool {
+      newestLast.contains { if case .mark(let id, _, _, _) = $0 { marks.contains(id) } else { false } }
+    }
+
+    /// Whether carrying it out needs them on the page or puts them there.
+    func holds(_ marks: Set<Mark.ID>) -> Bool {
+      newestLast.contains { edit in
+        switch edit {
+        case .mark(let id, _, _, _): marks.contains(id)
+        case .sheet(_, _, _, let all): all.contains { marks.contains($0.id) }
+        default: false
+        }
+      }
+    }
+
+    /// The same with some marks that are put there first. Of two edits about the same mark its own one stays.
+    func beginning(with marks: [Edit]) -> Step {
+      let new = marks.filter { edit in edit.subject.map { !isAbout($0) } ?? true }
+      return Step(change: change, edits: new + edits, gesture: gesture)
+    }
+
     /// The change, with the place where its marks are once the edits are carried out.
     var place: Packet.Change {
       var found: (page: Page.ID, area: CGRect)?
@@ -215,11 +237,18 @@ struct History: Sendable {
     }
   }
 
-  /// Takes some marks out of every step, as if they had never been there.
-  mutating func forget(_ gone: Set<Mark.ID>) {
+  /// Takes some marks out of every step, as if they had never been there. Only what can be done again with them stays, and
+  /// is one step with putting them there.
+  ///
+  /// - Parameter now: What puts them there as they were just now.
+  mutating func forget(_ gone: Set<Mark.ID>, asTheyWere now: [Edit]) {
     done = done.compactMap { $0.without(gone) }
-    undone = undone.compactMap { $0.without(gone) }
     dropped = dropped.compactMap { $0.without(gone) }
+    if undone.contains(where: { $0.changes(gone) }), let next = undone.lastIndex(where: { $0.holds(gone) }) {
+      undone[next] = undone[next].beginning(with: now)
+    } else {
+      undone = undone.compactMap { $0.without(gone) }
+    }
   }
 
   /// Takes out the last step as if it had never begun.

@@ -607,6 +607,7 @@ public final class DocumentModel {
       revertStep(aside, isBack: isBack)
     }
     leftReadable.step(isBack: isBack, in: packet)
+    if isBack { endUndoneRewriting() }
     desk?.typedTextChanged()
     if let change, returnThrough(to: change.page, before: before, aside: change.aside) { return }
     guard let change, let page = change.page else { return }
