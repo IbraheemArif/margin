@@ -183,18 +183,23 @@ extension WindowTests {
   func leftEmptyOnPurpose() async throws {
     try await Desk.work(.form) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      @MainActor func rows() -> (blanks: LookRow?, message: String) {
+      @MainActor func rows() -> (blanks: LookRow?, questions: String?, message: String) {
         model.send(aim: .send)
         #expect(hand.wait(20) { model.copyToSend != nil })
         defer { model.closeSheet() }
         switch model.sheet {
         case .lastLook(.attention(let rows, let message, _)):
-          return (rows.first { $0.label == "Blanks left" }, message)
-        case .lastLook(.ready(let rows)): return (rows.first { $0.label == "Blanks left" }, "")
-        default: return (nil, "nothing")
+          return (row("Blanks left", in: rows), row("No answer yet", in: rows)?.value, message)
+        case .lastLook(.ready(let rows)):
+          return (row("Blanks left", in: rows), row("No answer yet", in: rows)?.value, "")
+        default: return (nil, nil, "nothing")
         }
       }
-      let all = try #require(rows().blanks.flatMap { Int($0.value) })
+      func row(_ label: String, in rows: [LookRow]) -> LookRow? { rows.first { $0.label == label } }
+      let first = rows()
+      let all = try #require(first.blanks.flatMap { Int($0.value) })
+      // As long as it waits, the question whether to tick one box or the other has a row of its own.
+      #expect(first.questions == "1 question")
       // Tab only means not now, so all of them still wait.
       model.goThrough()
       model.goOnThrough(using: false)
@@ -206,12 +211,16 @@ extension WindowTests {
       let some = rows()
       #expect(
         some.blanks?.value == "\(all - 2)" && some.blanks?.second == "2 more that you left empty", "of \(all): \(some)")
+      #expect(some.questions == "1 question")
       model.ignore(model.allBlanks.map(\.place).filter { model.isWaiting($0) })
       let rest = rows()
-      #expect(rest.blanks == LookRow("Blanks left", "\(all)", second: "You left them empty"), "\(rest)")
-      // Taken back, it waits again.
+      // The question is one of those that were left empty then, as the margin counts them too.
+      #expect(rest.blanks == LookRow("Blanks left", "\(all + 1)", second: "You left them empty"), "\(rest)")
+      #expect(rest.questions == nil && rest.message.isEmpty && model.leftEmptyCount() == all + 1)
+      // Taken back, they wait again.
       model.undo()
-      #expect(rows().blanks?.value == "\(all - 2)")
+      let back = rows()
+      #expect(back.blanks == some.blanks && back.questions == "1 question", "\(back)")
     }
   }
 
