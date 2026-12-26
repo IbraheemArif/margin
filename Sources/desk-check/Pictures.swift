@@ -41,6 +41,7 @@ struct Pictures {
     try draw("more-not-kept", notKept)
     try draw("more-password", password)
     try draw("more-typing", typing)
+    try draw("more-words-of-blanks", wordsOfBlanks)
     try draw("more-left-undone", leftUndone)
     try draw("more-flight", flight)
     try draw("more-settings", settings)
@@ -83,6 +84,21 @@ struct Pictures {
     hand.type("Port Ell")
     hand.settle(0.5)
     try take(name, hand)
+    hand.close()
+  }
+
+  /// The pointer on the printed words of a box, and on those of a line. Each lights its blank.
+  private func wordsOfBlanks(_ name: String) throws {
+    let hand = sit().hand
+    hand.open(files.form)
+    hand.model.choose(.fill)
+    hand.wait { !hand.desk.wordsAreMissing }
+    hand.settle(0.5)
+    for (part, place) in [("box", CGPoint(x: 487, y: 267)), ("line", CGPoint(x: 60, y: 135))] {
+      hand.mouse(.mouseMoved, hand.onPage(0, place.x, place.y))
+      hand.settle(0.3)
+      try take("\(name)-\(part)", hand)
+    }
     hand.close()
   }
 
