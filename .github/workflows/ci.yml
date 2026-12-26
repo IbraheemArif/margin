@@ -64,7 +64,6 @@ jobs:
   window:
     # Every window, menu and key, in a real window. That takes more than an hour, so three Macs share it, and it runs every
     # night and on demand, and not on each push.
-    name: window ${{ matrix.part }} of 3
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
