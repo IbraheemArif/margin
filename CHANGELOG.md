@@ -2,6 +2,37 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+**You can stop, find and take back more**
+
+- Adding, splitting, comparing and straightening can be stopped with *Cancel* while they run.
+- The empty window lists all the work that margin. has kept for you, each with *Show in Finder* and *Forget*, and says so if a file can't be found any more. If kept work can't be opened, margin. says that it is still there and what you can do.
+- Whatever is selected can be deleted in the row under the toolbar, and a black area can be put back there.
+- The help finds keys as well as words, and opens the practice form.
+
+**Before something goes out**
+
+- The last look says what the file is called. One press leads to what is missing, or blacks it out right there.
+- After sending or saving, margin. says where the copy went.
+- If a word that you blacked out stands in the copy somewhere else, *Black out all* covers it there too and goes on.
+- *Find private* can tick one kind alone, such as phone numbers.
+- While you drag with *Black out*, you can still read what will go.
+- In a copy with something blacked out, the words that stay no longer run together when somebody selects or searches them.
+
+**Many pages**
+
+- Over the small pages it says how many are left out, and a press leads there. Pages can be dropped on *Leave out*, and picked pages stay picked while you do something else.
+- All pages at a glance have their commands under them, and open in a sixth of the time with 5,000 pages.
+- The title bar says which page is in view and leads to any other.
+
+**Writing and marking**
+
+- A highlight leaves the words as dark as they are.
+- *Match the page* shows the font and size that it found.
+- Page numbers begin with three pictures to choose from, and keep clear of what is printed there.
+- *Yours* says what it is for, and in the settings a press opens the document that you saved.
+
 ## [0.10.0] - 2026-12-26
 
 **Go through a form, up to your signature**
