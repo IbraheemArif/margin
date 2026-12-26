@@ -18,6 +18,7 @@ extension Pictures {
     try draw("more-signing", signing)
     try drawSigning()
     try draw("more-left-out", leftOut)
+    try draw("more-dark-pages", darkPages)
     try draw("more-all-pages", allPages)
     try draw("more-picking", picking)
     for section in HelpSection.allCases {
@@ -81,6 +82,17 @@ extension Pictures {
     hand.press(.down, flags: .shift)
     hand.settle(1)
     try take(name, hand)
+    hand.close()
+  }
+
+  /// The paper is dark, on the desk and among the small pages.
+  private func darkPages(_ name: String) throws {
+    let hand = try openNumbered()
+    hand.choose("Leave Out Page")
+    hand.choose("Dark Paper")
+    hand.settle(2)
+    try take(name, hand)
+    hand.choose("Dark Paper")
     hand.close()
   }
 

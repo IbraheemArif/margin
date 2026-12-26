@@ -6,6 +6,8 @@ struct StripPart: View {
   let model: DocumentModel
   let pictures: PagePictures
   let carrier: Carrier
+  /// *Leave out* at the foot takes pages from the strip.
+  @State private var drop = LeaveOutDrop()
 
   var body: some View {
     let size = model.pagesSize
@@ -59,6 +61,7 @@ struct StripPart: View {
         onHoldBack: { model.sheet == nil && model.holdBack($0.compactMap { ids[$0] }) },
         onDelete: { if model.sheet == nil { model.delete(pages: $0.compactMap { ids[$0] }) } },
         onPutBack: { id, gap in if model.sheet == nil, let id = ids[id] { model.putBack(id, at: gap) } }),
+      drop: drop,
       onAddBlank: { if model.sheet == nil { model.insertBlankPage(after: model.packet.pages.last?.id) } },
       onAddFiles: addFiles,
       onCarryOut: { chosen, place in
@@ -70,7 +73,7 @@ struct StripPart: View {
     }
   }
 
-  private var foot: some View { StripFoot(model: model, onAddFiles: addFiles) }
+  private var foot: some View { StripFoot(model: model, drop: drop, onAddFiles: addFiles) }
 
   private func addFiles() {
     NSApplication.shared.sendAction(#selector(DocumentWindowController.insertPages(_:)), to: nil, from: nil)
@@ -81,12 +84,13 @@ struct StripPart: View {
 /// it isn't worked out again whenever another one comes into view.
 private struct StripFoot: View {
   let model: DocumentModel
+  let drop: LeaveOutDrop
   let onAddFiles: () -> Void
 
   var body: some View {
     let count = max(model.selectedPages.count, 1)
     PagesFoot(
-      size: model.pagesSize, count: count, canGo: count < model.faces.count,
+      size: model.pagesSize, count: count, canGo: count < model.faces.count, drop: drop,
       onTurn: { if model.sheet == nil { model.turnPages(model.chosenPages) } },
       onDelete: { if model.sheet == nil { model.delete(pages: model.chosenPages) } },
       onLeaveOut: { if model.sheet == nil { model.holdBack(model.chosenPages) } }, more: { more(model.chosenPages) })

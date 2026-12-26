@@ -213,16 +213,65 @@ extension WindowTests {
       let ids = desk.pages.map(\.id)
       let row = Words.current.pages.leftOutCount(1)
       #expect(hand.frame(of: Words.current.pages.leftOut) == nil && hand.frame(of: row) == nil)
-      // The place itself is far below what is seen, so the head takes the page.
-      let head = CGPoint(x: 66, y: try self.middle(of: Words.current.pages.glance, desk).y)
-      self.carry(desk, from: Desk.small(1), to: head)
+      // On its way there a page goes over the edge, where the strip scrolls.
+      @MainActor func carry(to end: CGPoint) {
+        self.carry(desk, from: Desk.small(1), to: end)
+        hand.scroll(-3_000, at: Desk.small(1))
+        hand.settle(0.5)
+      }
+      // The place itself is far below what is seen, so the button takes the page. The others there don't.
+      for name in [Words.current.pages.turn, Words.current.pages.delete] {
+        carry(to: try self.middle(of: name, desk))
+        #expect(desk.pages.map(\.id) == ids && model.heldPages.isEmpty && !model.packet.canUndo, "\(name)")
+      }
+      let button = try self.middle(of: Words.current.pages.leaveOutThese(1), desk)
+      carry(to: button)
+      #expect(model.heldPages.map(\.id) == [ids[1]])
+      hand.command("z")
+      #expect(desk.pages.map(\.id) == ids && model.heldPages.isEmpty)
+      hand.settle(0.5)
+      carry(to: button)
       #expect(model.heldPages.map(\.id) == [ids[1]] && desk.pages.count == 11)
       #expect(hand.wait { hand.frame(of: row) != nil })
       try self.press(row, desk)
       let strip = try #require(hand.frame(of: Words.current.pages.turn)).minY
-      #expect(hand.wait { hand.frame(of: "Part 2").map { $0.minY > head.y && $0.minY < strip } == true })
+      #expect(hand.wait { hand.frame(of: "Part 2").map { $0.minY > 200 && $0.minY < strip } == true })
       model.putBackLast()
       #expect(hand.wait { hand.frame(of: row) == nil })
+    }
+  }
+
+  @Test("Over the head of the pages the strip scrolls up, and what is let go of there is the first page")
+  func carryingToTheTop() async throws {
+    try await Desk.report(200) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      let head = CGPoint(x: 66, y: try self.middle(of: Words.current.pages.glance, desk).y)
+      // At once, and from the middle of the document, and also far over it.
+      self.carry(desk, from: Desk.small(2), to: head)
+      #expect(desk.pages.prefix(3).map(\.id) == [ids[2], ids[0], ids[1]] && model.heldPages.isEmpty)
+      hand.command("z")
+      self.carry(desk, from: Desk.small(2), to: CGPoint(x: 66, y: 20))
+      #expect(desk.pages.first?.id == ids[2] && model.heldPages.isEmpty)
+      hand.command("z")
+      #expect(desk.pages.map(\.id) == ids)
+
+      model.go(to: ids[39])
+      #expect(hand.wait { hand.frame(of: "Page 40") != nil })
+      hand.settle(0.8)
+      let start = try self.middle(of: "Page 40", desk) - CGPoint(x: 0, y: 20)
+      hand.mouse(.leftMouseDown, start)
+      for step in 1...16 {
+        hand.mouse(
+          .leftMouseDragged, CGPoint(x: 66, y: start.y + (head.y - start.y) * CGFloat(step) / 16))
+        hand.settle(0.01)
+      }
+      #expect(
+        hand.wait(20) { hand.frame(of: "Page 1").map { $0.minY > head.y } == true }, "it scrolls while it is held")
+      #expect(desk.pages.map(\.id) == ids)
+      hand.mouse(.leftMouseUp, head)
+      hand.settle(0.6)
+      #expect(desk.pages.map(\.id) == [ids[39]] + ids[..<39] + ids[40...] && model.heldPages.isEmpty)
     }
   }
 

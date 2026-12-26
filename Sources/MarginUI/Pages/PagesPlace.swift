@@ -93,6 +93,7 @@ public struct PagesFoot: View {
   private let size: PagesSize
   private let count: Int
   private let canGo: Bool
+  private let drop: LeaveOutDrop?
   private let onTurn: () -> Void
   private let onDelete: () -> Void
   private let onLeaveOut: () -> Void
@@ -105,14 +106,16 @@ public struct PagesFoot: View {
   /// - Parameters:
   ///   - count: How many pages it is about.
   ///   - canGo: Whether any would be left for the copy without them.
+  ///   - drop: Tells the strip where *Leave out* is, so that it takes pages that are dropped on it.
   ///   - more: What else can be done now, in groups. It is asked when the menu opens.
   public init(
-    size: PagesSize, count: Int, canGo: Bool, onTurn: @escaping () -> Void, onDelete: @escaping () -> Void,
-    onLeaveOut: @escaping () -> Void, more: @escaping () -> [[Entry]]
+    size: PagesSize, count: Int, canGo: Bool, drop: LeaveOutDrop? = nil, onTurn: @escaping () -> Void,
+    onDelete: @escaping () -> Void, onLeaveOut: @escaping () -> Void, more: @escaping () -> [[Entry]]
   ) {
     self.size = size
     self.count = count
     self.canGo = canGo
+    self.drop = drop
     self.onTurn = onTurn
     self.onDelete = onDelete
     self.onLeaveOut = onLeaveOut
@@ -134,6 +137,8 @@ public struct PagesFoot: View {
         button(.leaveOut, words.leaveOutThese(1), help: words.leaveOutHelp(count)) {
           if !press.isSecond(on: "leave out") { onLeaveOut() }
         }
+        .overlay { LeavingLight(corner: Corner.large, isOver: drop?.isOver == true) }
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { drop?.button = $0 })
         .disabled(!canGo)
         button(.more, words.more, help: words.more) { menu.show(items) }
           .background { MenuAnchorView(anchor: menu) }

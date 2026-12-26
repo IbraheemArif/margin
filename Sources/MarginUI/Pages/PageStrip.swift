@@ -36,6 +36,7 @@ public struct PageStrip<Menu: View>: View {
   private let onSee: (Range<Int>) -> Void
   private let onInsert: Insert
   private let actions: PageActions?
+  private let drop: LeaveOutDrop?
   private let onAddBlank: (() -> Void)?
   private let onAddFiles: () -> Void
   private let onCarryOut: (Set<PageItem.ID>, CGPoint) -> Bool
@@ -111,8 +112,9 @@ public struct PageStrip<Menu: View>: View {
     var waiting: Arrival?
     /// How much lower the list lies meanwhile. The waiting gap was over them, and what is under the hand must not move.
     var shift: CGFloat = 0
-    /// The hand is over what stands over the pages, where they are left out as well.
-    var isOverHead = false
+    /// The hand is over the button that leaves them out, or beside it under the pages, where nothing takes them.
+    var isOverButton = false
+    var isOverFoot = false
     var isLanding = false
 
     func landing(at top: CGFloat, in gap: Int) -> Carry {
@@ -131,6 +133,7 @@ public struct PageStrip<Menu: View>: View {
   ///     they are let go of. Reorder the pages before returning, so nothing jumps.
   ///   - onSee: Which pages can be seen, counted through those that stay after the others.
   ///   - actions: For the signs on the pages and the place where pages stay. Without them there are none.
+  ///   - drop: The button that leaves out what is dropped on it.
   ///   - onCarryOut: Pages were carried off the strip, to a place that is measured from its top left. Return true to
   ///     take them over, for a drag to another app.
   ///   - menu: The context menu for the pages it is opened on.
@@ -140,7 +143,7 @@ public struct PageStrip<Menu: View>: View {
     picture: @escaping @MainActor (PageItem.ID) -> PageImages = { _ in PageImages() }, accepts: [UTType] = [],
     onSee: @escaping (Range<Int>) -> Void = { _ in },
     onGo: @escaping (PageItem.ID) -> Void, onMove: @escaping (Set<PageItem.ID>, _ gap: Int) -> Void,
-    onInsert: @escaping Insert = { _, _, _ in false }, actions: PageActions? = nil,
+    onInsert: @escaping Insert = { _, _, _ in false }, actions: PageActions? = nil, drop: LeaveOutDrop? = nil,
     onAddBlank: (() -> Void)? = nil, onAddFiles: @escaping () -> Void = {},
     onCarryOut: @escaping (Set<PageItem.ID>, CGPoint) -> Bool = { _, _ in false },
     @ViewBuilder menu: @escaping (Set<PageItem.ID>) -> Menu
@@ -157,6 +160,7 @@ public struct PageStrip<Menu: View>: View {
     self.onSee = onSee
     self.onInsert = onInsert
     self.actions = actions
+    self.drop = drop
     self.onAddBlank = onAddBlank
     self.onAddFiles = onAddFiles
     self.onCarryOut = onCarryOut
@@ -192,18 +196,13 @@ public struct PageStrip<Menu: View>: View {
   public var body: some View {
     VStack(spacing: 0) {
       if actions != nil, !staying.isEmpty {
-        LeftOutRow(count: staying.count, width: size.strip - 16, isOver: isOverHead, onGo: goToStaying)
+        LeftOutRow(count: staying.count, width: size.strip - 16, onGo: goToStaying)
           .transition(.opacity)
       }
       list
     }
-    .overlay(alignment: .top) {
-      if actions != nil, staying.isEmpty, isTakenFromCopy {
-        LeaveOutTarget(isOver: isOverHead).frame(height: PagesSize.head).offset(y: -PagesSize.head).transition(.opacity)
-      }
-    }
     .animation(theme.movement(.note), value: staying.isEmpty)
-    .animation(theme.animation(.hover), value: isTakenFromCopy)
+    .onChange(of: isOverButton) { drop?.light($1) }
   }
 
   private var list: some View {
@@ -278,6 +277,7 @@ public struct PageStrip<Menu: View>: View {
     .scrollIndicators(.automatic)
     .coordinateSpace(.named(StripSpace.viewport))
     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }, action: { viewport = $0 })
+    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: { drop?.strip = $0 })
     .background {
       CurrentPage(now: now, pages: pages) { old, new in
         sight.current = new.id
@@ -482,10 +482,9 @@ public struct PageStrip<Menu: View>: View {
   /// Pages of the copy are in hand, and could be left out.
   private var isTakenFromCopy: Bool { carry.map { $0.start != .staying && !$0.isLanding } ?? false }
 
-  private var isOverHead: Bool { carry.map { $0.isOverHead && mayStay($0) } ?? false }
+  private var isOverButton: Bool { carry.map { $0.isOverButton && !$0.isLanding && mayStay($0) } ?? false }
 
-  /// What lies over the pages and never scrolls.
-  private var head: CGFloat { PagesSize.head + rowHeight }
+  /// What lies over the pages and never scrolls, under their head.
   private var rowHeight: CGFloat { actions == nil || staying.isEmpty ? 0 : LeftOutRow.height }
 
   /// The end of all there is to scroll, as far away as it may be. Over a long way gliding would only be a blur.
@@ -661,8 +660,8 @@ public struct PageStrip<Menu: View>: View {
           carry = taken
         }
         follow(value.location)
-        // Over the head nothing has to come nearer.
-        let y = carry?.isOverHead == true ? viewport / 2 : value.location.y
+        // Over the button nothing has to come nearer.
+        let y = carry?.isOverButton == true ? viewport / 2 : value.location.y
         scroller.follow(y, height: viewport) { follow(value.location) }
       }
       .onEnded { value in
@@ -676,7 +675,7 @@ public struct PageStrip<Menu: View>: View {
           if let waiting = carry.waiting, pages.allSatisfy({ waiting.known.contains($0.id) }) { arrival = waiting }
           if carry.start == .staying { opened = carry.held } else { click(carry.held) }
         } else {
-          land()
+          land(moves: self.carry?.isOverFoot != true)
         }
       }
   }
@@ -726,11 +725,22 @@ public struct PageStrip<Menu: View>: View {
     let pointer = place.y + scroller.offset - PagesSize.top
     let height = aspect(of: next.held).map { PageShape.height($0, at: size.thumb) } ?? 0
     next.top = pointer - next.grip
-    next.isOverHead =
-      actions != nil && next.start != .staying && place.y < 0 && place.y >= -head && 0...size.strip ~= place.x
+    let isUnder = actions != nil && place.y >= viewport && 0...size.strip ~= place.x
+    next.isOverButton = isUnder && next.start != .staying && drop?.takes(place) == true
+    next.isOverFoot = isUnder && !next.isOverButton
     next.place =
-      actions != nil && pointer >= next.stayingTop || next.isOverHead
-      ? .staying : .gap(layout.gap(at: next.top - next.shift + height / 2, lifted: indices(next)))
+      if next.isOverButton {
+        .staying
+      } else if next.isOverFoot {
+        next.start
+      } else if place.y < 0 {
+        // Over the pages: whoever goes there wants to have it first, however far the strip still has to scroll.
+        .gap(0)
+      } else if actions != nil, pointer >= next.stayingTop {
+        .staying
+      } else {
+        .gap(layout.gap(at: next.top - next.shift + height / 2, lifted: indices(next)))
+      }
     if next != carry { carry = next }
   }
 

@@ -67,7 +67,7 @@ extension Words {
         Help.Part(
           name: "Leaving a page out",
           text:
-            "Press Leave out, or drag a page to the top of the list. It stays in your document, but isn’t in the copy you "
+            "Press Leave out, or drag a page onto that button. It stays in your document, but isn’t in the copy you "
             + "send. How many are left out stands over the pages. Click that to see them, and press Put back."),
         Help.Part(
           name: "Crop and more",

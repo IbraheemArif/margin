@@ -78,8 +78,6 @@ struct LeftOutRow: View {
 
   let count: Int
   let width: CGFloat
-  /// Pages in hand would be left out if they were let go of.
-  let isOver: Bool
   let onGo: () -> Void
   @FocusState private var isFocused: Bool
   @Themed private var theme
@@ -95,40 +93,39 @@ struct LeftOutRow: View {
         Text(words.leftOutCount(count)).font(theme.font(.second).monospacedDigit()).lineLimit(1)
         Icon(.next, size: 12)
       }
-      .foregroundStyle((isOver ? theme.text : theme.soft).color)
+      .foregroundStyle(theme.soft.color)
     }
     .focused($isFocused)
     // The same ground as the place that it leads to.
     .background(Palette.shade.opacity(0.26).color, in: .rounded(Corner.large))
-    .overlay { LeavingLight(corner: Corner.large, isOver: isOver) }
     .answersToPointer()
     .frame(height: Self.height, alignment: .top)
   }
 }
 
-/// While pages are carried and none is left out yet, the head of the pages is the place for it. It is in sight wherever
-/// the pages have been scrolled to.
-struct LeaveOutTarget: View {
-  let isOver: Bool
-  @Themed private var theme
+/// The button *Leave out* under the small pages, which takes the pages that are dropped on it. The strip and the button
+/// don't know each other, so both say here where they are.
+@MainActor
+@Observable
+public final class LeaveOutDrop {
+  /// Pages in hand would be left out if they were let go of.
+  private(set) var isOver = false
+  /// In the window: the button, and what is seen of the strip.
+  @ObservationIgnored var button = CGRect.null
+  @ObservationIgnored var strip = CGRect.zero
 
-  var body: some View {
-    HStack(spacing: 6) {
-      Icon(.leaveOut, size: 16)
-      Text(Words.current.pages.leaveOutThese(1)).font(theme.font(.button)).lineLimit(1)
-    }
-    .foregroundStyle((isOver ? theme.text : theme.soft).color)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Palette.shade.opacity(0.42).over(Palette.desk).color, in: .rounded(Corner.large))
-    .overlay { LeavingLight(corner: Corner.large, isOver: isOver) }
-    .padding(EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8))
-    .allowsHitTesting(false)
-    .accessibilityHidden(true)
+  public init() {}
+
+  func light(_ isOver: Bool) { if self.isOver != isOver { self.isOver = isOver } }
+
+  /// - Parameter place: From the top left of what is seen of the strip.
+  func takes(_ place: CGPoint) -> Bool {
+    button.contains(CGPoint(x: strip.minX + place.x, y: strip.minY + place.y))
   }
 }
 
 /// Over a place that pages in hand can go to.
-private struct LeavingLight: View {
+struct LeavingLight: View {
   let corner: CGFloat
   let isOver: Bool
   @Themed private var theme
