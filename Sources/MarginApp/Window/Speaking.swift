@@ -72,7 +72,7 @@ extension DocumentModel {
     guard let page = pageToSpeak else { return }
     Task { [weak self, texts] in
       let text = await texts.text(of: page)
-      let words = text.text(of: 0..<text.count, except: page.blackAreas)
+      let words = text.text(of: 0..<text.count, except: self?.blackAreas(onRead: page) ?? page.blackAreas)
       if isSomething(words) { return use(words) }
       let saying = Words.current.selecting
       self?.say(saying.noWords, saying.noWordsDetail)

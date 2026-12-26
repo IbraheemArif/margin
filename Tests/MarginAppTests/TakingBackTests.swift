@@ -210,4 +210,23 @@ extension WindowTests {
         table.contains("Account number......") && table.contains("Phone.............................."), "\(table)")
     }
   }
+
+  @Test("What is covered while a page is still being read isn't in what was copied before")
+  func coveredWhileItIsRead() async throws {
+    let gate = SlowReader.Gate()
+    gate.close(0)
+    let desk = try CoverDesk(CoverDesk.pdf([[("Passport 44710938 of Nora", 72, 700)]]), reader: SlowReader(gate))
+    let (model, page) = (desk.model, desk.page(0))
+    model.select(words: WordSelection(page: page.id, anchor: 0..<0, head: WordPlace(page: page.id, index: 25)))
+    var said: [String] = []
+    model.withSelectedText { said.append($0) }
+    model.select(words: nil)
+    model.withWordsToSpeak { said.append($0) }
+    let word = try #require(try await PDFKitReader().words(on: page).first { $0.text == "44710938" })
+    model.blackOut([Cover(area: Cover.over(word.area, text: nil).area)], on: page.id)
+    gate.open()
+    try await desk.until("both are read") { said.count == 2 }
+    #expect(said == ["Passport of Nora", "Passport of Nora"])
+    await desk.close()
+  }
 }

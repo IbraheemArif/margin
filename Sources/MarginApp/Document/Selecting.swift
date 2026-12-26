@@ -112,13 +112,23 @@ extension DocumentModel {
   func withSelectedText(_ use: @escaping (String) -> Void) {
     if let text = selectedText { return use(text) }
     let parts = selectedLetters
-    Task { [texts] in
+    Task {
       var pieces: [String] = []
       for (page, letters) in parts {
-        pieces.append(await texts.text(of: page).text(of: letters, except: page.blackAreas))
+        let text = await texts.text(of: page)
+        pieces.append(text.text(of: letters, except: blackAreas(onRead: page)))
       }
       use(Self.joined(pieces))
     }
+  }
+
+  /// What is black by now on a page whose words were waited for. A scan takes a while, and what somebody covers meanwhile
+  /// must not get out either.
+  func blackAreas(onRead page: Page) -> [CGRect] {
+    guard let now = self.page(page.id) else { return page.blackAreas }
+    if now.look == page.look || now.blackAreas.isEmpty { return now.blackAreas }
+    // It was turned or cropped as well, so nobody can say which of the words are under it.
+    return [CGRect(origin: .zero, size: page.size)]
   }
 
   // MARK: Marking them

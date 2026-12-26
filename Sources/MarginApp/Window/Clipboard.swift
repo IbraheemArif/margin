@@ -47,7 +47,7 @@ extension DocumentWindowController {
       // Also on pages between that nobody has looked at yet.
       for (page, letters) in parts {
         let text = await model.texts.text(of: page)
-        let black = page.blackAreas
+        let black = model.blackAreas(onRead: page)
         let areas = text.areas(of: letters, except: black)
         let words = text.visibleWords(except: black).filter { word in
           areas.contains { $0.insetBy(dx: -1, dy: -1).contains(CGPoint(x: word.area.midX, y: word.area.midY)) }
