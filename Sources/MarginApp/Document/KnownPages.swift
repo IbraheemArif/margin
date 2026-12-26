@@ -223,8 +223,8 @@ final class KnownPages {
   /// Goes up when something about a line to sign or a date is different, or the pages are. A letter that is typed anywhere
   /// else is no reason to ask again whose line is whose.
   private(set) var signingChange = 0
-  /// Goes up when a blank waits that didn't before, or the pages are others. Whoever goes from one to the next has to
-  /// look again only then, and not when one of them is done.
+  /// Goes up when a blank waits that didn't before, when they come in another order, or when the pages are others. Whoever
+  /// goes from one to the next has to look again only then, and not when one of them is done.
   @ObservationIgnored private(set) var askedChange = 0
   /// Goes up when a page or a bookmark has come, gone or moved.
   private(set) var contentsChange = 0
@@ -266,7 +266,7 @@ final class KnownPages {
       if !PageFacts.areAlikeInBlanks(old, new) {
         blanksAre = true
         if old?.blanks.isEmpty != new?.blanks.isEmpty { orderedBlanks = nil }
-        if !Set(new?.asked ?? []).isSubset(of: old?.asked ?? []) { askedChange += 1 }
+        if !(new?.asked ?? []).comesInOrder(in: old?.asked ?? []) { askedChange += 1 }
       }
       if old?.signing ?? [] != new?.signing ?? [] { signingIs = true }
       if old?.hasBookmark ?? false != new?.hasBookmark ?? false { contentsAre = true }
@@ -365,5 +365,17 @@ extension PageFacts {
     if let comments, comments.saysTheSame(as: old.comments) { facts.comments = old.comments }
     if let crooked, crooked.saysTheSame(as: old.crooked) { facts.crooked = old.crooked }
     return facts
+  }
+}
+
+extension Array where Element: Equatable {
+  /// Whether all of these are in another list in the same order, whatever else is between them there.
+  fileprivate func comesInOrder(in others: [Element]) -> Bool {
+    var rest = others[...]
+    return allSatisfy { element in
+      guard let index = rest.firstIndex(of: element) else { return false }
+      rest = rest[(index + 1)...]
+      return true
+    }
   }
 }
