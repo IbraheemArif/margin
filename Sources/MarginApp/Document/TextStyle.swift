@@ -22,6 +22,9 @@ extension TextOptions {
     return choices
   }
 
+  /// What of it isn't as the Mac writes by itself.
+  var ownLook: Set<TextChoice> { TextOptions().choices(since: self).intersection([.font, .bold, .italic]) }
+
   /// The same with some of what was chosen in another one.
   func taking(_ choices: Set<TextChoice>, from new: TextOptions) -> TextOptions {
     var taken = self
@@ -120,8 +123,13 @@ extension DocumentModel {
     let white = page.marks.last { $0.cover?.paper != nil && $0.frame.insetBy(dx: -3, dy: -3).contains(point) }
     if let style = white.flatMap({ words.style(in: $0.frame) }) { return (style, style.look) }
     guard var style = words.style(near: point) else { return nil }
-    // Beside a title nobody means to write another one, neither as large nor in its font and colour.
-    if let usual = words.usualStyle, style.size > usual.size * 1.3 { style = usual }
+    // Beside a title nobody means to write another one, neither as large nor in its font and colour. Only light letters
+    // stay light, because they stand on something dark.
+    if let usual = words.usualStyle, style.size > usual.size * 1.3 {
+      let own = style.colour
+      style = usual
+      if Int(own.red) + Int(own.green) + Int(own.blue) > 510 { style.colour = own }
+    }
     return (style, style.regularLook)
   }
 

@@ -161,7 +161,7 @@ extension WindowTests {
       #expect(ToolbarPart.hint(for: model) == words.watermarkHint && hand.frame(of: thin) == nil)
       model.cancelLabels()
       hand.settle(0.3)
-      #expect(ToolbarPart.hint(for: model) == Words.current.tools.hints(model.litTool))
+      #expect(ToolbarPart.hint(for: model) == Words.current.tools.moments(.nothingAdded))
     }
   }
 

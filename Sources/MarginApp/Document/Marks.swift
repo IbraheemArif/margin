@@ -98,7 +98,7 @@ extension DocumentModel {
     // What was chosen is meant that way from then on, and the rest goes on matching the page.
     if marks.isEmpty || typing?.isNew == true {
       // Without the page to go by, the font is the one that the options say.
-      if new.text.matches != old.text.matches { textIsOwn = new.text.matches ? [] : [.font, .bold, .italic] }
+      if new.text.matches != old.text.matches { textIsOwn = new.text.matches ? [] : inHand.text.ownLook }
       textIsOwn.formUnion(new.text.choices(since: old.text))
     }
     // What is chosen for a new text is meant for the next one too.
