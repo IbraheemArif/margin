@@ -116,13 +116,13 @@ final class PagePainter: Sendable {
 
   /// Draws the marks of a page over what is seen of it among the small ones.
   static func marked(_ shown: CGImage, with page: Page) -> CGImage {
-    guard !page.drawn.isEmpty, let context = small(shown.width, shown.height, isTiny: shown.bitsPerPixel == 16) else {
-      return shown
-    }
+    // With all colours, also for a tiny one: the Mac draws a picture that has few colours black on another one like it.
+    guard !page.drawn.isEmpty, let context = small(shown.width, shown.height) else { return shown }
     context.draw(shown, in: CGRect(x: 0, y: 0, width: shown.width, height: shown.height))
     _ = lay(page, on: context)
     page.drawMarks(in: context)
-    return context.makeImage() ?? shown
+    guard let marked = context.makeImage() else { return shown }
+    return shown.bitsPerPixel == 16 ? tiny(marked) ?? marked : marked
   }
 
   /// How wide the pictures are that stay of pages that were seen.

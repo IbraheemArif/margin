@@ -103,9 +103,11 @@ final class PictureDrawer: Sendable {
       let whole = sheet.whole === sheet.shown ? shown : PagePainter.tiny(sheet.whole)
     else { return nil }
     func picture(_ sheet: SmallPicture.Sheet, _ width: Int) -> SmallPicture {
-      SmallPicture(
+      // The marks get dark together with the paper, as on the desk. Black letters drawn on dark paper couldn't be seen.
+      let marked = PagePainter.marked(sheet.shown, with: job.page)
+      return SmallPicture(
         look: job.page.look, version: job.version, width: width, sheet: sheet,
-        marked: PagePainter.marked(job.isDark ? DarkPaper.dark(sheet.shown) : sheet.shown, with: job.page))
+        marked: job.isDark ? DarkPaper.dark(marked) : marked)
     }
     return Drawn(
       sharp: picture(sheet, job.width),

@@ -282,6 +282,61 @@ struct SmallPagesTests {
 }
 
 extension WindowTests {
+  @Test("The small pages show every mark as the desk does, on white paper and on dark paper")
+  func marksLookAsOnTheDesk() async throws {
+    let print = CGRect(x: 100, y: 452, width: 100, height: 40)
+    let file = try CoverDesk.drawn([{ $0.fill(print) }])
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      try #require(hand.open(try desk.files.add(file, named: "Print.pdf")))
+      let page = desk.pages[0]
+      let places = [
+        "text": CGRect(x: 100, y: 640, width: 150, height: 50),
+        "signature": CGRect(x: 320, y: 640, width: 120, height: 40),
+        "highlight": CGRect(x: 100, y: 560, width: 150, height: 40),
+        "black": CGRect(x: 320, y: 560, width: 120, height: 40), "white": print.insetBy(dx: 25, dy: 5),
+        "paper": CGRect(x: 320, y: 440, width: 120, height: 40),
+      ]
+      let text = Mark.text("NORA ELLIS", at: CGPoint(x: 100, y: 690), on: page, size: 40)
+      let name = try #require(Signature(Writing.signature))
+      for mark in [
+        Mark(text.kind, ink: .black), Mark.signature(name, on: CGPoint(x: 330, y: 645), height: 34),
+        Mark(.highlight(Highlight([places["highlight"]!]))), .blackout(places["black"]!, text: "x"),
+        .whiteOut(places["white"]!, paper: .white),
+      ] { desk.model.add(mark, to: page.id) }
+      #expect(desk.marks().count == 5)
+      let was = DarkPaper.isOn
+      defer { DarkPaper.isOn = was }
+      for isDark in [false, true] {
+        DarkPaper.isOn = isDark
+        desk.desk.showPaper()
+        hand.settle(0.6)
+        hand.waitUntilSharp()
+        let shown = try Snapshot().picture(of: hand.window, scale: 1)
+        let drawn = try #require(
+          PictureDrawer.drawn(.init(page: desk.pages[0], version: 1, width: 612, isDark: isDark)))
+        for (name, place) in places {
+          // A little less than all of it, because the edges fall on other pixels.
+          let area = place.insetBy(dx: 4, dy: 4)
+          let (a, b) = (hand.onPage(0, area.minX, 792 - area.maxY), hand.onPage(0, area.maxX, 792 - area.minY))
+          let onDesk = shown.average(in: CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y))
+          for picture in [drawn.sharp.marked, drawn.tiny.marked] {
+            let scale = CGFloat(picture.width) / 612
+            let small = picture.average(
+              in: CGRect(x: area.minX, y: 792 - area.maxY, width: area.width, height: area.height)
+                .applying(CGAffineTransform(scaleX: scale, y: scale)))
+            // A tiny one has a pixel for a whole letter, so it only says about how light something is there.
+            let most = picture === drawn.sharp.marked || name == "paper" ? 10.0 : 50
+            #expect(
+              onDesk.count == 3 && small.count == 3
+                && zip(onDesk, small).allSatisfy { abs($0 - $1) < most },
+              "\(name) dark \(isDark) \(picture.width): \(onDesk) \(small)")
+          }
+        }
+      }
+    }
+  }
+
   @Test("In a long document the small pages have their pictures wherever somebody scrolls to, and in the grid as well")
   func smallPagesOfALongDocument() async throws {
     try await Desk.work(.nothing) { desk in
@@ -347,6 +402,26 @@ extension WindowTests {
       // Among all pages as well.
       model.beginPicking()
       #expect(hand.wait(5) { pictures.isComplete && isShown() })
+    }
+  }
+}
+
+extension CGImage {
+  /// The average red, green and blue of a part, from 0 to 255, counted from the top left.
+  fileprivate func average(in area: CGRect) -> [Double] {
+    guard let part = cropping(to: area.integral) else { return [] }
+    var bytes = [UInt8](repeating: 0, count: part.width * part.height * 4)
+    let isDrawn = bytes.withUnsafeMutableBytes { memory in
+      let context = CGContext(
+        data: memory.baseAddress, width: part.width, height: part.height, bitsPerComponent: 8,
+        bytesPerRow: part.width * 4, space: PagePainter.colours, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      context?.draw(part, in: CGRect(x: 0, y: 0, width: part.width, height: part.height))
+      return context != nil
+    }
+    guard isDrawn else { return [] }
+    return (0..<3).map { colour in
+      let all = stride(from: colour, to: bytes.count, by: 4).reduce(0) { $0 + Int(bytes[$1]) }
+      return Double(all) / Double(part.width * part.height)
     }
   }
 }

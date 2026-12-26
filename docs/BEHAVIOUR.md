@@ -181,7 +181,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - Words that are selected have *Highlight* and *Note* beside them in the margin, if it is open. The tool Note and its letter N do the same, and so does the menu under the pointer. If the margin is closed it opens as soon as Note is taken.
 - A highlight stands in the margin with its first words, as many whole ones as two lines have room for, on the highlighter in its own colour, and what someone wrote about it under them. A press on it goes there.
 - What was written stands there in a handwriting, so that nobody takes it for something on the page. While it is written, *Done* and *Delete* are under it, and its words stay where they are when it is finished.
-- The highlighter lies under the print and not over it: the letters stay as dark as they are, on the desk, among the small pages, in the copy and in print. On dark paper it lies over them.
+- The highlighter lies under the print and not over it: the letters stay as dark as they are, on the desk, among the small pages, in the copy and in print. On dark paper it lies over them, and the small pages and all pages at a glance show every mark in the colours that it has on the desk.
 - A press on the bare margin begins a note at that height. One that says nothing is gone again.
 - Notes are for the person alone. They are kept with the rest of the work, and are never drawn, printed or in a copy. That is said once in each document.
 - *Copy All Notes* and the margin quote the words that a highlight lies on. For words that are covered they say *[blacked out]* or *[whited out]*, also if only a part of a word is.
