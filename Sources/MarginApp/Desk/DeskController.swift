@@ -388,18 +388,18 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// The blanks that are shown on a page now, and how.
   func litBlanks(on id: Page.ID) -> [BlankLayer.Look] {
-    let tool = model.tool
+    let withLine = model.blankWithLine
     return model.blanks(on: id).compactMap { blank in
       let place = BlankPlace(page: id, blank: blank.id)
-      if model.activeBlank == place { return .init(blank: blank, state: .active) }
+      let hasLine = withLine == place
+      if model.activeBlank == place { return .init(blank: blank, state: .active, hasLine: hasLine) }
       let isPointed = model.pointedNote == .blank(place)
-      guard isPointed || (model.isEmpty(blank, at: place) && !blank.isOptional),
-        isPointed || (blank.kind == .signature ? tool == .sign : tool == .fill) || model.takesCarried(blank)
-      else { return nil }
-      if let choice = blank.choice, !isPointed, model.isAnswered(choice, on: id) { return nil }
-      if !isPointed, !model.takesCarried(blank), model.isSomebodyElses(blank, at: place) { return nil }
+      let wash = model.wash(of: blank, at: place, isPointed: isPointed)
+      guard wash != .none else { return nil }
       // While somebody goes through them close by, the one in hand stands out.
-      return .init(blank: blank, state: isPointed ? .pointed : .waiting, isQuiet: camera != nil)
+      return .init(
+        blank: blank, state: isPointed ? .pointed : .waiting, isQuiet: camera != nil || wash == .half,
+        hasLine: hasLine)
     }
   }
 
