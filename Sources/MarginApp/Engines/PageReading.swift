@@ -131,6 +131,16 @@ public struct StraightPage: Sendable {
     self.size = size
     self.move = move
   }
+
+  /// Where each point of the straight page was. Three points say it all, because a page is only turned and made smaller.
+  var moveBack: @Sendable (CGPoint) -> CGPoint {
+    let (zero, right, up) = (move(.zero), move(CGPoint(x: 1_000, y: 0)), move(CGPoint(x: 0, y: 1_000)))
+    let back = CGAffineTransform(
+      a: (right.x - zero.x) / 1_000, b: (right.y - zero.y) / 1_000, c: (up.x - zero.x) / 1_000,
+      d: (up.y - zero.y) / 1_000, tx: zero.x, ty: zero.y
+    ).inverted()
+    return { $0.applying(back) }
+  }
 }
 
 /// The words of a page couldn't be read. That is something else than a page without words, and whoever looks for something

@@ -133,6 +133,15 @@ public struct Page: Identifiable, Sendable {
   /// Whether it shows a picture that took the place of something else.
   public var hasOriginal: Bool { original != nil }
 
+  /// The page as it was laid straight, lying as it did then and without anything on it. Nil if it wasn't, or if it was
+  /// cropped in between, when nobody can say any more what the picture shows of it.
+  public var beforeStraightening: Page? {
+    guard var before = original else { return nil }
+    // Both were turned together since then.
+    before.turn = before.turn + -sheet.turn
+    return before.size == sheet.whole.size ? Page(before, id: id) : nil
+  }
+
   /// From the coordinates PDFKit uses for this page, such as those of its text and its fields, to
   /// the ones used here.
   public var fromFile: CGAffineTransform { sheet.fromFile }

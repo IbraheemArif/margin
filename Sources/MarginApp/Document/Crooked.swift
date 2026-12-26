@@ -198,6 +198,43 @@ extension DocumentModel {
 
   private static let mostLookedAt = 200
 
+  // MARK: What isn't needed on them
+
+  /// Finds what isn't needed on pages that an earlier version has laid straight. It found no blanks on those, so it didn't
+  /// write down where they went.
+  func followEarlierStraightening() {
+    retrace(packet.pages.filter { $0.hasOriginal && blankChanges.ignored[$0.id] != nil }) { model, sheet, straight in
+      if let straight { model.blankChanges.follow(sheet, straight.move) }
+    }
+  }
+
+  /// Shows pages again as they were before they were laid straight.
+  func useOriginals(_ ids: [Page.ID]) {
+    retrace(ids.compactMap { page($0) }.filter { $0.hasOriginal && blankChanges.ignored[$0.id] != nil }) {
+      $0.blankChanges.goBack(to: $1, $2?.moveBack)
+    }
+    change(moves: true) { packet in
+      for id in ids { try packet.restoreOriginal(of: id) }
+    }
+  }
+
+  /// Lays the sheets under some pages straight once more, only to know where each point goes. That takes a second for each,
+  /// away from the main thread, and no page is looked through before it is done. So nobody is asked for what isn't needed.
+  private func retrace(_ pages: [Page], _ take: @escaping (DocumentModel, Page, StraightPage?) -> Void) {
+    let sheets = pages.compactMap(\.beforeStraightening)
+    guard !sheets.isEmpty else { return }
+    let before = reading
+    reading = Task(priority: .utility) { [engines, weak self] in
+      await before?.value
+      for sheet in sheets {
+        guard !Task.isCancelled else { return }
+        let straight = try? await engines.pages.straightened(sheet)
+        guard let self else { return }
+        take(self, sheet, straight)
+      }
+    }
+  }
+
   // MARK: What is said
 
   /// What is under black that reaches over a crop, if nobody has read it yet. The straight page only has what was left, so

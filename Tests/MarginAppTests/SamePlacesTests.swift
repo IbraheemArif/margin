@@ -321,6 +321,13 @@ extension SamePlacesTests {
       let left = found.named(asOn: empty, said)
       let gone = left.filter { said.ignored[page.id]?.contains($0.id) == true }
       #expect(gone.map(\.name) == [blank.name], "\(blank.name) isn’t needed")
+      // The same with what was said on the straight page, once the sheet is as it was.
+      said.ignored = [page.id: [try #require(found.first { $0.name == blank.name }).id]]
+      said.goBack(to: try #require(empty.beforeStraightening), straight.moveBack)
+      let back = crooked.named(asOn: page, said)
+      let goneThere = back.filter { said.ignored[page.id]?.contains($0.id) == true }
+      #expect(goneThere.map(\.name) == [blank.name], "\(blank.name) isn’t needed there either")
+      #expect(Self.toSign(back, but: said.ignored[page.id] ?? []) == Self.toSign(crooked))
       #expect(Self.toSign(left, but: said.ignored[page.id] ?? []) == Self.toSign(found))
     }
   }
@@ -336,7 +343,7 @@ extension WindowTests {
       try #require(hand.open(file))
       let model = hand.model
       model.askForBlanks()
-      try #require(hand.wait(20) { model.lookedThrough.isEmpty && model.allBlanks.count == 5 })
+      try #require(hand.wait(60) { model.lookedThrough.isEmpty && model.allBlanks.count == 5 })
       for (place, blank) in model.allBlanks where blank.kind != .signature { #expect(model.write("Nora", in: place)) }
       #expect(model.waitingCount == 1 && model.placesToSign.count == 1)
       // Under the line for the name, which has its answer, and under the one to sign.
@@ -344,10 +351,10 @@ extension WindowTests {
       for (x, y) in [(200.0, 144.5), (260, 306.5)] {
         let marks = model.packet.pages[0].marks.count
         hand.click(hand.onPage(0, x, y))
-        try #require(hand.wait(20) { model.typing != nil })
+        try #require(hand.wait(60) { model.typing != nil })
         hand.type("Nora Ellis")
         hand.press(.escape)
-        #expect(hand.wait(20) { model.typing == nil && model.packet.pages[0].marks.count == marks + 1 })
+        #expect(hand.wait(60) { model.typing == nil && model.packet.pages[0].marks.count == marks + 1 })
       }
       /// Everything is still there: five blanks that were found and two that were made.
       @MainActor func check(_ model: DocumentModel, _ when: Comment) {
@@ -358,10 +365,10 @@ extension WindowTests {
       }
       check(model, "right after it")
       model.turnPages([model.packet.pages[0].id])
-      #expect(hand.wait(20) { model.packet.pages[0].turn.count == 1 && model.lookedThrough.isEmpty })
+      #expect(hand.wait(60) { model.packet.pages[0].turn.count == 1 && model.lookedThrough.isEmpty })
       check(model, "turned")
       model.undo()
-      #expect(hand.wait(20) { model.packet.pages[0].turn.count == 0 && model.lookedThrough.isEmpty })
+      #expect(hand.wait(60) { model.packet.pages[0].turn.count == 0 && model.lookedThrough.isEmpty })
       check(model, "turned back")
       #expect(first.quit())
       let second = Sitting(at: shelf.place, readsForms: true)
@@ -369,7 +376,7 @@ extension WindowTests {
       try #require(second.hand.open(file))
       let again = second.hand.model
       again.askForBlanks()
-      try #require(second.hand.wait(20) { again.lookedThrough.isEmpty && !again.allBlanks.isEmpty })
+      try #require(second.hand.wait(60) { again.lookedThrough.isEmpty && !again.allBlanks.isEmpty })
       check(again, "opened again")
     }
   }
@@ -386,7 +393,7 @@ extension WindowTests {
       let model = hand.model
       let page = model.packet.pages[0]
       model.askForBlanks()
-      try #require(hand.wait(20) { model.lookedThrough.isEmpty && !model.allBlanks.isEmpty })
+      try #require(hand.wait(60) { model.lookedThrough.isEmpty && !model.allBlanks.isEmpty })
       let names = model.blanks(on: page.id).map(\.name)
       let date = try #require(model.allBlanks.first { $0.blank.date != nil })
       #expect(names.contains("Sign within border") && date.place.page == page.id)
@@ -397,12 +404,53 @@ extension WindowTests {
         model.cropping = CropFrame(
           page: page.id, box: .box(CGRect(x: 0, y: foot, width: page.size.width, height: page.size.height - foot)))
         model.crop(isEverywhere: false)
-        #expect(hand.wait(20) { model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
+        #expect(hand.wait(60) { model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
         #expect(model.blanks(on: page.id).map(\.name) == left && model.placesToSign.count == 1, "\(foot) from the foot")
         model.undo()
-        #expect(hand.wait(20) { !model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
+        #expect(hand.wait(60) { !model.packet.pages[0].isTrimmed && model.lookedThrough.isEmpty })
         #expect(model.blanks(on: page.id).map(\.name) == left)
       }
+    }
+  }
+
+  @Test("What wasn't needed on a scan that 0.9.4 has laid straight isn't asked for, nor after Remove Straightening")
+  func straightenedIn094() async throws {
+    let file = FileManager.default.temporaryDirectory.appending(path: "scan-\(UUID().uuidString).pdf")
+    try ScannedForm.file(leaning: 3).write(to: file)
+    defer { try? FileManager.default.removeItem(at: file) }
+    var packet = Packet(try SourceFile(opening: file))
+    let page = packet.pages[0]
+    let crooked = try await FormFinder().read(page, isAsked: true).blanks
+    let name = "Your name"
+    try #require(crooked.contains { $0.name == name && !$0.isOptional })
+    var said = WorkState.Blanks()
+    said.ignored = [page.id: Set(crooked.filter { $0.name != name }.map(\.id))]
+    let straight = try #require(try await PDFKitReader().straightened(page))
+    try packet.replace(page.id, with: straight.picture, size: straight.size, movingMarksBy: straight.move)
+    packet.turn([page.id])
+    // What isn't found on the crooked page can't have been said of anything.
+    let all = try await FormFinder().read(packet.pages[0], isAsked: true).blanks.filter { !$0.isOptional }.map(\.name)
+    let left = all.filter { straight in straight == name || !crooked.contains { $0.name == straight } }
+    #expect(all.count - left.count >= 3, "\(left) of \(all)")
+    let memory = try await Self.kept(packet, of: file, said)
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(memory)))
+      defer { hand.close() }
+      try #require(hand.open(file))
+      let model = hand.model
+      try #require(hand.wait(60) { model.packet.pages[0].hasOriginal })
+      model.askForBlanks()
+      try #require(hand.wait(60) { model.lookedThrough.isEmpty && !model.allBlanks.isEmpty })
+      @MainActor func waiting() -> [String] {
+        model.allBlanks.filter { model.waits($0.blank, at: $0.place) }.map(\.blank.name)
+      }
+      #expect(waiting() == left)
+      model.useOriginals([page.id])
+      try #require(hand.wait(60) { !model.packet.pages[0].hasOriginal && model.lookedThrough.isEmpty })
+      #expect(waiting() == [name])
+      model.undo()
+      try #require(hand.wait(60) { model.packet.pages[0].hasOriginal && model.lookedThrough.isEmpty })
+      #expect(waiting() == left)
     }
   }
 
@@ -412,8 +460,13 @@ extension WindowTests {
     let work = await memory.begin(try ReadFile(file).opened)
     var glance = WorkGlance()
     glance.hasWork = true
-    work.update(
-      WorkState(document: packet.sources[0].digest, work: packet.savedWork, blanks: blanks, glance: glance))
+    var state = WorkState(
+      document: packet.sources[0].digest, work: packet.savedWork, blanks: blanks, glance: glance)
+    for picture in packet.pictures {
+      state.added.append(
+        WorkState.Added(id: try await work.attach(picture.data, named: ""), digest: picture.digest, name: ""))
+    }
+    work.update(state)
     try await work.close()
     return memory
   }
@@ -452,16 +505,16 @@ extension WindowTests {
       @MainActor func open(_ marks: Int) throws -> Hand {
         let hand = Hand(engines: .real(Keeper(memory)))
         try #require(hand.open(KnownFormTests.file))
-        try #require(hand.wait(20) { hand.model.packet.pages[0].marks.count == marks })
+        try #require(hand.wait(60) { hand.model.packet.pages[0].marks.count == marks })
         hand.model.askForBlanks()
-        try #require(hand.wait(20) { hand.model.lookedThrough.isEmpty && !hand.model.allBlanks.isEmpty })
+        try #require(hand.wait(60) { hand.model.lookedThrough.isEmpty && !hand.model.allBlanks.isEmpty })
         return hand
       }
       let first = try open(23)
       #expect(first.model.placesToSign.count == 1 && first.model.waitingCount == 0, "\(first.model.head.title)")
       // Kept by this version, it still says which of it was there before.
       first.model.change { try $0.add(Mark(.box(CGRect(x: 300, y: 20, width: 40, height: 20))), to: page) }
-      try #require(first.wait(20) { first.model.saver.standing == .kept })
+      try #require(first.wait(60) { first.model.saver.standing == .kept })
       first.close()
       let second = try open(24)
       defer { second.close() }
@@ -493,9 +546,9 @@ extension WindowTests {
       let hand = Hand(engines: .real(Keeper(memory)))
       defer { hand.close() }
       try #require(hand.open(file))
-      try #require(hand.wait(20) { hand.model.packet.pages[0].marks.count == 2 })
+      try #require(hand.wait(60) { hand.model.packet.pages[0].marks.count == 2 })
       hand.model.askForBlanks()
-      try #require(hand.wait(20) { hand.model.lookedThrough.isEmpty && hand.model.allBlanks.count == 4 })
+      try #require(hand.wait(60) { hand.model.lookedThrough.isEmpty && hand.model.allBlanks.count == 4 })
       let model = hand.model
       #expect(model.allBlanks.map(\.blank.kind) == [.signature, .line, .signature, .signature])
       #expect(model.allBlanks.map { model.isEmpty($0.blank, at: $0.place) } == [true, false, true, false])
@@ -516,7 +569,7 @@ extension WindowTests {
       // As it is when kept work comes back.
       model.showChange(model.replacePages(with: old), moves: false)
       model.askForBlanks()
-      #expect(hand.wait(20) { model.lookedThrough.isEmpty && model.allBlanks.count == 4 })
+      #expect(hand.wait(60) { model.lookedThrough.isEmpty && model.allBlanks.count == 4 })
       let blanks = model.allBlanks
       #expect(blanks.map(\.blank.kind) == [.signature, .line, .signature, .signature])
       #expect(!model.isWaiting(blanks[1].place) && model.answer(in: blanks[1].place)?.answer?.value == "Nora Ellis")

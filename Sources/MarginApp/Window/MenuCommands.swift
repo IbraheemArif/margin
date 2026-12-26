@@ -335,10 +335,4 @@ extension DocumentModel {
   }
 
   func putBackLast() { if let lastHeldBack { putBack(lastHeldBack) } }
-
-  func useOriginals(_ pages: [Page.ID]) {
-    change(moves: true) { packet in
-      for page in pages { try packet.restoreOriginal(of: page) }
-    }
-  }
 }

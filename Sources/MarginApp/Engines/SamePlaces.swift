@@ -162,7 +162,7 @@ struct BlankName {
   }
 
   let kind: Kind
-  private let middle: CGPoint
+  fileprivate let middle: CGPoint
   /// Whether it is about a page that was laid straight.
   let isStraight: Bool
   private static let straight = "straight"
@@ -290,6 +290,23 @@ extension WorkState.Blanks {
     }
     let all = names.filter { BlankName($0)?.isStraight != true }.union(straight)
     ignored[page.id] = all.isEmpty ? nil : all
+  }
+
+  /// The same the other way round, once the sheet is shown again as it was before. What was said last was said of the
+  /// straight page, so nothing else counts any more.
+  ///
+  /// - Parameters:
+  ///   - sheet: See `Page.beforeStraightening`.
+  ///   - moveBack: Where each point of the straight page was. Nil if nobody can say, and then all are asked for again.
+  mutating func goBack(to sheet: Page, _ moveBack: ((CGPoint) -> CGPoint)?) {
+    guard let names = ignored[sheet.id] else { return }
+    let toFile = sheet.fromFile.inverted()
+    let straight = names.filter { BlankName($0)?.isStraight == true }
+    let before = straight.compactMap(BlankName.init).compactMap { name in
+      moveBack.map { BlankName(name.kind, at: $0(name.middle).applying(toFile), isStraight: false).text }
+    }
+    let all = straight.union(before)
+    ignored[sheet.id] = all.isEmpty ? nil : all
   }
 }
 

@@ -141,6 +141,7 @@ extension DocumentModel {
     (beginning, reverts) = (restored.beginning, [:])
     currentPage = packet.pages.first?.id
     saver.take(restored)
+    if state.earlierMarks == nil { followEarlierStraightening() }
     showChange(changes, moves: false)
     // Their order isn't known any more.
     heldInOrder = []
