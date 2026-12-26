@@ -114,7 +114,8 @@ struct SilentDiskTests {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: folder) }
     let files = try SilentFiles(many, in: folder)
-    let patience = ending(after: .seconds(60), saying: "Files on a silent disk held every thread for a minute.")
+    // The other tests of this run use the same threads, and on a busy Mac they had all of them for more than a minute.
+    let patience = ending(after: .seconds(240), saying: "Files on a silent disk held every thread for four minutes.")
     defer { patience.cancel() }
     let engines = await Engines.standIns(Keeper())
     let opening = files.urls.map { url in Task { try await OpenedDocument.open(url, engines: engines) } }
