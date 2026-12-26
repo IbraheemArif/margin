@@ -78,7 +78,7 @@ extension DocumentModel {
   /// Whether what was found is shown. On a letter or a report nobody wants to see where a rule thinks one could write.
   private var showsBlanks: Bool { blanksAreAsked || !clearForms.isEmpty }
 
-  private func take(_ read: FormPage, on page: Page.ID) {
+  func take(_ read: FormPage, on page: Page.ID) {
     let before = known.blanksChange
     if read.isLeftOut { unreadForms.insert(page) } else { unreadForms.remove(page) }
     if read.isClearlyForm != clearForms.contains(page) {

@@ -46,6 +46,7 @@ extension Words {
         }
       return "You signed \(line) with this one."
     },
+    signedUnread: { "Page \($0) is signed already, and margin. is still reading it." },
     place: { place in
       let pages = list(place.pages)
       return place.name.map { "\($0), \(pages)" } ?? pages.prefix(1).uppercased() + pages.dropFirst()

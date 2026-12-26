@@ -910,6 +910,8 @@ public struct Words: Sendable {
     public var lineSays: @Sendable (_ name: String) -> String
     public var lineIsFor: @Sendable (_ party: String, _ last: String) -> String
     public var signedNextToIt: @Sendable (Side) -> String
+    /// Nobody can say yet who signed on that page.
+    public var signedUnread: @Sendable (_ page: Int) -> String
     public var place: @Sendable (SignedPlace) -> String
     /// What VoiceOver says for one that is kept.
     public var choice: @Sendable (_ places: [SignedPlace]) -> String

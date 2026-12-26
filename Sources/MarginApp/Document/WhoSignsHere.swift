@@ -27,6 +27,8 @@ public struct WhoSigns: Equatable, Sendable {
     case party(String, signedLast: String)
     /// Several lines of one party stand together, and the signature stands at another one of them.
     case together(Words.Side)
+    /// A page is signed, and reading it takes too long to wait for who that was.
+    case unread(page: Int)
   }
 }
 
@@ -121,6 +123,8 @@ struct Standing {
   }
 
   private(set) var spots: [StoredSignature.ID: [Spot]] = [:]
+  /// Pages with one of them on it that nobody has looked through yet. Whose line it is there can't be known before that.
+  private(set) var unread: [Page.ID] = []
 
   func lines(of id: StoredSignature.ID) -> [SignedLine] { spots[id]?.compactMap(\.line) ?? [] }
 
@@ -135,6 +139,7 @@ struct Standing {
   }
 
   mutating func add(_ spot: Spot, of id: StoredSignature.ID) { spots[id, default: []].append(spot) }
+  mutating func add(unread page: Page.ID) { if unread.last != page { unread.append(page) } }
 }
 
 /// A signature that wasn't the one in use before somebody signed with it. If that is undone, the one from before is in use
@@ -243,6 +248,7 @@ extension DocumentModel {
           SignedLine($0, typed: typed[$0.id] ?? [], at: BlankPlace(page: page.id, blank: $0.id), lying: page.turn)
         }
         standing.add(Standing.Spot(page: page.id, line: line), of: id)
+        if lookedThrough.contains(page.id) || unreadForms.contains(page.id) { standing.add(unread: page.id) }
       }
     }
     return standing
@@ -255,6 +261,44 @@ extension DocumentModel {
   ) -> StoredSignature.ID? {
     guard let line = signedLine(at: place), !standing.isNamed(chosen, as: line) else { return nil }
     return person.signatures.first { $0.id != chosen && standing.isNamed($0.id, as: line) }?.id
+  }
+
+  // MARK: Reading first
+
+  /// Somebody has clicked a line, and pages that are signed are still to be read. Who signed there can speak against the
+  /// signature in use, so they are read before all others, and then the line is signed or asked about. That is mostly one
+  /// page, and nobody notices. A scan can take longer: after two seconds it is asked in any case.
+  func read(_ pages: [Page.ID], before line: BlankPlace) {
+    let isUnderWay = lineToDecide == line
+    lineToDecide = line
+    if activeBlank != line, goingThrough == nil { goToBlank(line, isInView: true) }
+    guard !isUnderWay else { return }
+    Task { [engines, weak self] in
+      for id in pages {
+        guard let page = self?.page(id), self?.lineToDecide == line else { return }
+        guard let found = try? await engines.forms.read(page, isAsked: true) else { continue }
+        self?.take(found, on: id)
+        self?.lookedThrough.remove(id)
+      }
+      self?.decideNow(line)
+    }
+    Task { [weak self] in
+      try? await Task.sleep(for: .seconds(2))
+      self?.decideNow(line)
+    }
+  }
+
+  private func decideNow(_ line: BlankPlace) {
+    guard lineToDecide == line else { return }
+    lineToDecide = nil
+    // Whoever has opened something else meanwhile, or signed there, has gone on.
+    guard !isClosed, sheet == nil, blank(at: line) != nil, signature(on: line) == nil else { return }
+    let standing = standing()
+    if let page = standing.unread.lazy.compactMap({ self.packet.index(of: $0) }).first {
+      ask(.unread(page: page + 1), at: line)
+    } else {
+      decide(line, standing)
+    }
   }
 
   // MARK: Asking
@@ -339,6 +383,7 @@ extension DocumentModel {
     case .name(let name): words.lineSays(name)
     case .party(let party, let last): words.lineIsFor(party, last)
     case .together(let side): words.signedNextToIt(side)
+    case .unread(let page): words.signedUnread(page)
     }
   }
 

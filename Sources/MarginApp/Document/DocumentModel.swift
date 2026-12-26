@@ -221,6 +221,8 @@ public final class DocumentModel {
   @ObservationIgnored var takenSignature: StoredSignature.ID?
   /// Those that took the place of another one when a line was signed. They are forgotten with the window.
   @ObservationIgnored var chosenSignatures: [ChosenSignature] = []
+  /// The line that somebody has clicked while a page with a signature on it was still to be read. See `read(_:before:)`.
+  @ObservationIgnored var lineToDecide: BlankPlace?
   /// What is being put on the pages one after another, see `walk`.
   @ObservationIgnored var stepsLeft: [WalkStep] = []
   @ObservationIgnored var walking: Task<Void, Never>?

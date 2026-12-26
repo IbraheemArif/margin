@@ -17,7 +17,16 @@ extension DocumentModel {
     guard case .blank(let line) = onLine(place, inUse), signature(on: line) == nil else {
       return sign(place, with: inUse)
     }
-    switch hand(for: line, standing()) {
+    let standing = standing()
+    guard standing.unread.isEmpty else { return read(standing.unread, before: line) }
+    decide(line, standing)
+  }
+
+  /// Signs a line, or asks who does if something speaks against the signature in use.
+  func decide(_ line: BlankPlace, _ standing: Standing) {
+    guard let inUse = person.signatures.first?.id else { return }
+    let place = SignPlace.blank(line)
+    switch hand(for: line, standing) {
     case .ask(let reason): ask(reason, at: line)
     case .signature(let id): sign(place, with: id)
     case nil: sign(place, with: inUse)
@@ -29,6 +38,7 @@ extension DocumentModel {
   /// - Parameter before: The one that was in use, if it isn't any more.
   private func sign(_ place: SignPlace, with id: StoredSignature.ID, insteadOf before: StoredSignature.ID? = nil) {
     let place = onLine(place, id)
+    lineToDecide = nil
     if case .blank(let line) = place, let signed = signature(on: line) { return select(signed.id) }
     guard let name = person.signatures.first(where: { $0.id == id }).flatMap({ Signature($0) }) else { return }
     let before = before ?? person.signatures.first?.id

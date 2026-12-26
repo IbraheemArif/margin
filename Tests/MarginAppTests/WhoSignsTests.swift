@@ -3,12 +3,32 @@ import Foundation
 import MarginCore
 import MarginUI
 import Testing
+import os
 
 @testable import MarginApp
 
 /// Names of two and three strokes, which nobody takes for the first one.
 @MainActor private func made(_ strokes: Int) -> StoredSignature {
   StoredSignature(strokes: Array(Writing.signature.strokes.prefix(strokes)))
+}
+
+/// Reads like the app, and can be made to wait for one page, as on a long scan.
+private struct HeldForms: FormReading {
+  final class Hold: Sendable {
+    private let page = OSAllocatedUnfairLock<Int?>(initialState: nil)
+    func hold(_ index: Int?) { page.withLock { $0 = index } }
+    func isHeld(_ index: Int) -> Bool { page.withLock { $0 == index } }
+  }
+  let hold: Hold
+  private let finder = FormFinder()
+
+  init(_ hold: Hold) { self.hold = hold }
+
+  func read(_ page: Page, isAsked: Bool) async throws -> FormPage {
+    while let (_, index) = page.source, hold.isHeld(index) { try await Task.sleep(for: .milliseconds(5)) }
+    return try await finder.read(page, isAsked: isAsked)
+  }
+  func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? { nil }
 }
 
 /// Whoever comes second doesn't sign with the first one's name: two people at one Mac, with the pointer and the keys.
@@ -42,11 +62,13 @@ private struct Lease {
 
   static func open(
     _ paper: Data, details: [DetailKind: String] = [:], signatures: [StoredSignature] = [Writing.signature],
-    size: CGSize = Hand.usualSize, hasBlanks: Bool = true, _ work: @escaping @MainActor (Lease) throws -> Void
+    size: CGSize = Hand.usualSize, hasBlanks: Bool = true, hold: HeldForms.Hold? = nil,
+    _ work: @escaping @MainActor (Lease) throws -> Void
   ) async throws {
     try await Desk.onRunLoop {
-      let hand = Hand(
-        engines: .real(Keeper(WorkInMemory(details: details, signatures: signatures))), size: size)
+      var engines = Engines.real(Keeper(WorkInMemory(details: details, signatures: signatures)))
+      if let hold { engines.forms = HeldForms(hold) }
+      let hand = Hand(engines: engines, size: size)
       defer { hand.close() }
       let file = FileManager.default.temporaryDirectory.appending(path: "who-\(UUID().uuidString).pdf")
       try paper.write(to: file)
@@ -94,6 +116,13 @@ private struct Lease {
     guard let id = model.person.signatures.first(where: { $0.strokes.count == strokes })?.id else { return }
     model.sign(lines[line].place, with: id)
     hand.settle(0.1)
+  }
+
+  /// The page of a line is still to be looked through, as when a long document has only just been opened again.
+  func isUnread(_ line: Int) {
+    let page = lines[line].place.page
+    model.lookedThrough.insert(page)
+    model.blanks[page] = nil
   }
 
   func undo() {
@@ -734,6 +763,59 @@ extension WindowTests {
       #expect(lease.everybody == [7, 0, 0, 0] && model.nextSignature?.count == 7)
       lease.redo()
       #expect(lease.everybody == [7, 2, 0, 0] && model.nextSignature?.count == 2)
+    }
+  }
+
+  @Test("A signed page that is still to be read is read before a line is signed, and the click isn't lost")
+  func unreadPage() async throws {
+    let paper = printed(
+      ["Landlord", "Tenant", "Landlord"].map { side in
+        { page in
+          page.write("Lease", 54, 80, 22)
+          page.text(110)
+          page.line(54, 300, 260)
+          page.write("Signature of \(side.lowercased())", 54, 312, 9)
+        }
+      })
+    let hold = HeldForms.Hold()
+    try await Lease.open(paper, hold: hold) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      try #require(lease.lines.count == 3)
+      let all = lease.lines.map(\.place)
+      model.sign(.blank(all[0]))
+      hand.press(.escape)
+      #expect(model.signature(on: all[0]) != nil)
+
+      // It is read in no time. Somebody else signs there.
+      hold.hold(0)
+      lease.isUnread(0)
+      model.sign(.blank(all[1]))
+      #expect(model.sheet == nil && model.signature(on: all[1]) == nil && model.activeBlank == all[1])
+      hold.hold(nil)
+      #expect(lease.isAsked() && model.signature(on: all[1]) == nil)
+      #expect(lease.reason == "This line is for the Tenant. The one you signed last is the Landlord\u{2019}s.")
+      #expect(hand.press("Cancel"))
+      #expect(hand.wait { model.sheet == nil })
+
+      // The same person signs there, so the click signs by itself as soon as that is known.
+      hold.hold(0)
+      lease.isUnread(0)
+      model.sign(.blank(all[2]))
+      hand.settle(0.2)
+      #expect(model.sheet == nil && model.signature(on: all[2]) == nil)
+      hold.hold(nil)
+      #expect(hand.wait { model.signature(on: all[2]) != nil } && model.sheet == nil)
+      model.undo()
+
+      // It takes too long. Nobody signs in the dark.
+      hold.hold(0)
+      lease.isUnread(0)
+      model.sign(.blank(all[1]))
+      #expect(hand.wait(10) { lease.asks } && model.signature(on: all[1]) == nil)
+      #expect(lease.reason == "Page 1 is signed already, and margin. is still reading it.")
+      #expect(hand.press("Signature, on page 1"))
+      #expect(hand.wait { model.signature(on: all[1]) != nil })
+      hold.hold(nil)
     }
   }
 
