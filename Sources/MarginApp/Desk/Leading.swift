@@ -13,6 +13,8 @@ struct Lead {
   /// How much larger the pages are seen than they are laid out, and where the top left of the desk is seen.
   let larger: CGFloat
   let shift: CGVector
+  /// As much of the desk as has its pages on it. Only when more than that comes into sight are pages looked for again.
+  var covered = CGRect.null
 }
 
 extension DeskController {
@@ -46,7 +48,8 @@ extension DeskController {
     let shift = CGVector(
       dx: there.frame.minX - larger * here.frame.minX - end.x + origin.x,
       dy: there.frame.minY - larger * here.frame.minY - end.y + origin.y)
-    lead = Lead(next: next, end: end, larger: larger, shift: shift)
+    let covered = lead?.covered ?? visible.insetBy(dx: 0, dy: -visible.height * 0.5)
+    lead = Lead(next: next, end: end, larger: larger, shift: shift, covered: covered)
     Glide.still {
       let seen = CATransform3DConcat(
         CATransform3DMakeScale(larger, larger, 1), CATransform3DMakeTranslation(shift.dx, shift.dy, 0))
@@ -54,8 +57,12 @@ extension DeskController {
     }
     updatePlace()
     // Pages that come into sight have their paper. Sharp pictures wait until the hand does.
-    showVisible(isResting: false)
-    showLens()
+    let seen = seenOfDesk
+    if seen.minY < covered.minY || seen.maxY > covered.maxY {
+      lead?.covered = seen.insetBy(dx: 0, dy: -seen.height * 0.5)
+      showVisible(isResting: false)
+    }
+    if lens != nil { showLens() }
     restSoon()
   }
 
