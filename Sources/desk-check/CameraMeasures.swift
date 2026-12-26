@@ -19,20 +19,21 @@ struct CameraMeasures {
     ReduceMotion.said = false
     try measure("A form of 12 pages with 300 blanks", first: 0, among: nil)
     try measure("The same form inside 1,000 pages", first: 494, among: 1_000)
+    try measure("A form of 80 pages inside 1,000 pages", of: 80, first: 460, among: 1_000)
   }
 
-  private func measure(_ name: String, first: Int, among all: Int?) throws {
+  private func measure(_ name: String, of count: Int = 12, first: Int, among all: Int?) throws {
     let files = try SampleFiles()
     defer { files.delete() }
-    let file = try files.add(Papers.denseForm(12, from: first, among: all), named: "Application.pdf")
-    let hand = Hand(engines: .dense(DenseForm(12, from: first)))
+    let file = try files.add(Papers.denseForm(count, from: first, among: all), named: "Application.pdf")
+    let hand = Hand(engines: .dense(DenseForm(count, from: first)))
     defer { hand.close() }
     guard hand.open(file) else { return print("\(name): it didn't open") }
     let model = hand.model
     let pages = model.packet.pages
     hand.desk.reveal(pages[first].id, nil, isGentle: false)
     model.choose(.fill)
-    hand.wait(120) { pages[first..<first + 12].allSatisfy { !model.blanks(on: $0.id).isEmpty } }
+    hand.wait(120) { pages[first..<first + count].allSatisfy { !model.blanks(on: $0.id).isEmpty } }
     hand.waitUntilSharp()
     hand.settle(0.5)
     print("\(name), \(pages.reduce(0) { $0 + model.blanks(on: $1.id).count }) blanks")

@@ -56,6 +56,8 @@ The paper itself is moved by the Mac's window server, which doesn't wait for the
 
 The frames in which a letter arrived are counted apart, because the letter is what they cost: 18 ms in the middle and 36 ms at most on the way, against 20 to 25 ms for a letter with the paper at rest on the same form. With 300 blanks a letter takes far longer than the 2.3 ms above, which were measured on a form with ten. That is so without coming close as well, and so is the time from Tab to the caret. Both are the next things to make quicker here.
 
+Going through now stops at every blank, and finds the next one in a list that is made when it begins. With 300 blanks it takes 24 ms from Return to the caret in the middle, 23 ms inside 1,000 pages, against 40 and 42 ms the same evening on the same Mac before. The first press, which works out the one size of the way, is the longest with 57 and 66 ms. On a form of 80 pages with 2,000 blanks inside 1,000 pages it took 691 ms before, and a letter 240 ms, because each proposal was compared with every other place of the same value. It is 24 ms and 20 ms now.
+
 Two ways were tried before one was built, on the same form and with the same typing. In the other one the desk was laid out again for every picture, as a pinch does it, with nothing but the movement done on the way: no pictures asked for, no notes made again, no marks or pale value drawn again.
 
 | What | Laid out once, layers moved | Laid out for every picture |
