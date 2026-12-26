@@ -34,6 +34,7 @@ final class InkGesture: PointerGesture {
     points = [first]
     ahead.add(first, at: start.time)
     layer.style(options, pixels: desk.pixels * start.scale)
+    if options.shape == .highlighter { layer.liesLikeInk() }
     desk.pageLayers[page.id]?.live.addSublayer(layer)
     // Reports that came close together would otherwise be thrown away.
     NSEvent.isMouseCoalescingEnabled = false

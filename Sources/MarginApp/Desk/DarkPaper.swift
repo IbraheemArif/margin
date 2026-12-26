@@ -41,11 +41,31 @@ enum DarkPaper {
   }
 }
 
+extension CALayer {
+  private static let ink = "ink"
+
+  /// Colours the paper under it and leaves the letters as dark as they are, as the same mark does in the copy. On dark
+  /// paper it lies over the letters, which are the light ones there.
+  @MainActor func liesLikeInk() {
+    name = Self.ink
+    compositingFilter = DarkPaper.isOn ? nil : "multiplyBlendMode"
+  }
+
+  /// The paper under them has become dark or light.
+  @MainActor fileprivate func inkFollowsPaper() {
+    if name == Self.ink { liesLikeInk() }
+    sublayers?.forEach { $0.inkFollowsPaper() }
+  }
+}
+
 extension DeskController {
   /// Shows all pages the way that was chosen, and those that come later as well.
   func showPaper() {
     let filters = DarkPaper.isOn ? DarkPaper.filters() : []
-    for layer in pageLayers.values { layer.paper.filters = filters }
+    for layer in pageLayers.values {
+      layer.paper.filters = filters
+      Glide.still { layer.paper.inkFollowsPaper() }
+    }
     typing.show(filters)
     pictures.isDark = DarkPaper.isOn
   }

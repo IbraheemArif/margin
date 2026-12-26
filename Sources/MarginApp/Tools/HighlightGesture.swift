@@ -31,6 +31,7 @@ final class HighlightGesture: PointerGesture {
     layer.fillColor = ink.colour
     // As strong as the mark will be.
     layer.opacity = 0.4
+    layer.liesLikeInk()
     desk.pageLayers[page.id]?.live.addSublayer(layer)
     show(first)
   }

@@ -21,7 +21,7 @@ extension DocumentModel {
     withSelectedWords { [weak self] parts in
       self?.remark(
         on: parts.compactMap { page, text, letters in
-          text.highlight(of: letters, except: page.blackAreas).map { (page.id, $0) }
+          text.highlight(of: text.wholeWords(around: letters), except: page.blackAreas).map { (page.id, $0) }
         })
     }
   }

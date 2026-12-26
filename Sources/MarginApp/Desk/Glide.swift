@@ -127,3 +127,15 @@ class StillLayer: CALayer {
 
   nonisolated override func action(forKey event: String) -> (any CAAction)? { nil }
 }
+
+/// Layers that belong together and are drawn one by one onto what lies under all of them, where a plain layer is drawn as
+/// one picture. It has no look of its own: no opacity, no mask and no edges that cut.
+final class StillGroup: CATransformLayer {
+  override init() { super.init() }
+  override init(layer: Any) { super.init(layer: layer) }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("Layers are never read from a file.") }
+
+  nonisolated override func action(forKey event: String) -> (any CAAction)? { nil }
+}

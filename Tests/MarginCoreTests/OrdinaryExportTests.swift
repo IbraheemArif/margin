@@ -121,6 +121,31 @@ struct OrdinaryExportTests {
     #expect(try text(of: copy).contains("Words") && text(of: copy).contains("A note"))
   }
 
+  @Test("A highlight leaves the print as dark as it is, on the page, in the copy and beside something black")
+  func highlightsLieUnderThePrint() throws {
+    let pdf = RawPDF.page("/MediaBox [0 0 300 400]", content: "0.1 g 60 200 40 20 re f")
+    var packet = Packet(try folder.open(pdf.data, as: "page.pdf"))
+    let id = packet.pages[0].id
+    try packet.add(Mark(.highlight(Highlight([CGRect(x: 50, y: 195, width: 80, height: 30)]))), to: id)
+    try packet.add(.highlighter([CGPoint(x: 50, y: 210), CGPoint(x: 80, y: 210)], width: 20), to: id)
+    func check(_ pixels: Pixels, _ place: Comment) {
+      #expect(pixels[90, 210].allSatisfy { abs(Int($0) - 26) < 12 }, place)
+      let (paper, twice) = (pixels[115, 210], pixels[55, 215])
+      #expect(paper[0] > 245 && (225...245).contains(paper[1]) && (140...165).contains(paper[2]), place)
+      #expect(twice[2] < paper[2], place)
+    }
+    func copy(_ page: Page) throws -> Pixels {
+      let document = try #require(PDFDocument(data: try Export.data(for: [page])))
+      let exported = try #require(document.page(at: 0))
+      return try Pixels(width: 300, height: 400) { exported.draw(with: .mediaBox, to: $0) }
+    }
+    check(try Pixels(width: 300, height: 400) { packet.pages[0].draw(in: $0) }, "on the page")
+    check(try copy(packet.pages[0]), "in the copy")
+    // With something black, the page goes out as a picture.
+    try packet.add(.blackout(CGRect(x: 200, y: 20, width: 40, height: 20)), to: id)
+    check(try copy(packet.pages[0]), "in a picture")
+  }
+
   static let oneOfEach: [Mark] = [
     .pen([CGPoint(x: 20, y: 20), CGPoint(x: 40, y: 60), CGPoint(x: 60, y: 20)]),
     .signature(madeUpSignature, on: CGPoint(x: 80, y: 30), height: 30),

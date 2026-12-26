@@ -24,6 +24,15 @@ extension Mark {
     }
   }
 
+  /// Whether it lies on the page like ink on print, which then stays as dark as it is. Drawn over the letters it would
+  /// make them paler.
+  public var isLikeInk: Bool {
+    switch kind {
+    case .highlighter, .highlight: true
+    default: false
+    }
+  }
+
   public func draw(in context: CGContext) {
     context.saveGState()
     defer { context.restoreGState() }
@@ -32,6 +41,7 @@ extension Mark {
     context.setStrokeColor(ink.colour)
     context.setFillColor(ink.colour)
     context.setLineWidth(width)
+    if isLikeInk { context.setBlendMode(.multiply) }
     if let fill, let closed = closedPath {
       context.setFillColor(fill.colour)
       context.addPath(closed)

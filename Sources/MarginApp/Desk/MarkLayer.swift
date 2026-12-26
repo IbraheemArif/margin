@@ -19,7 +19,10 @@ final class MarkLayer {
   private(set) var isWhole = true
   private nonisolated static let largest: CGFloat = 2600
 
-  init(_ mark: Mark) { self.mark = mark }
+  init(_ mark: Mark) {
+    self.mark = mark
+    if mark.isLikeInk { layer.liesLikeInk() }
+  }
 
   /// - Parameters:
   ///   - pixels: How many pixels one point of the page gets.

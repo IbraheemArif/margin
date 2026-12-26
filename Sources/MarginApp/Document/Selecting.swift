@@ -123,13 +123,13 @@ extension DocumentModel {
 
   // MARK: Marking them
 
-  /// Puts the highlighter over the words that are selected, as one step.
+  /// Puts the highlighter over the words that are selected, as one step. It takes whole words, as the tool does.
   public func highlightSelectedWords() {
     let ink = inHand.draw.shape == .highlighter ? inHand.draw.ink : .yellow
     withSelectedWords { [weak self] parts in
       self?.highlight(
         parts.compactMap { page, text, letters in
-          text.highlight(of: letters, except: page.blackAreas).map { (page.id, $0) }
+          text.highlight(of: text.wholeWords(around: letters), except: page.blackAreas).map { (page.id, $0) }
         }, ink)
     }
   }

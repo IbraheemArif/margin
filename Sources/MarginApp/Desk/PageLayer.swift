@@ -21,9 +21,10 @@ final class PageLayer {
   /// Larger pictures of the places that somebody goes close to.
   private let close = StillLayer()
   private let blanks = StillLayer()
-  private let marks = StillLayer()
+  /// Marks that lie on the print like ink have to reach it, and a plain layer would put them all together first.
+  private let marks = StillGroup()
   /// For ink that isn't a mark yet. It is measured like everything else here.
-  let live = StillLayer()
+  let live = StillGroup()
 
   private let painter: PagePainter
   /// As it was shown last.
