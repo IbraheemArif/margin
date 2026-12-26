@@ -14,8 +14,9 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 **Nobody signs with somebody else's name**
 
-- **When two people sign on one Mac, margin. asks before it puts the wrong name on a line.** If the line says *Lena Novak* and the signature in use stands at *Nora Ellis* already, a click opens *Who signs here?* with the signatures you kept and where each of them stands. Press the right one, or *Draw another*. It asks once for each name, so you can take turns after that. Names that you typed beside a line count like printed ones. If you sign alone, one click signs as before.
+- **When two people sign on one Mac, margin. asks before it puts the wrong name on a line.** If the line says *Lena Novak* and the signature in use stands at *Nora Ellis* already, a click opens *Who signs here?* with the signatures you kept and where each of them stands. Press the right one, or *Draw another*. It asks once for each name, so you can take turns after that. A couple with one last name is two people, and where several tenants sign under each other it asks for each line. Names that you typed beside a line count like printed ones. If you sign alone, one click signs as before.
 - *Sign all* takes the signature that stands at that name already, and leaves out lines at which you typed somebody else's name.
+- Lines that only say *Tenant* or *Landlord* under them can be signed with a click now, also if there are three of them.
 - **A signature fits where you put it.** Where margin. has found no line, it now stands on the rule under the pointer, as high as there is room, and beside the print instead of over it. Before, it was always the same size and could cover a sentence.
 - The box for your signature says where your name goes before you press *Sign with this*. Pen and eraser are one switch, the signatures you kept come first, and each has a bin that you can see. Before one is deleted, you see which.
 
