@@ -3,6 +3,7 @@ import DeskKit
 import MarginCore
 import MarginUI
 import PDFKit
+import SwiftUI
 import Testing
 
 @testable import MarginApp
@@ -335,6 +336,74 @@ extension WindowTests {
       let isKept = what == .nothing || what == .blackedOut
       #expect((model.naming?.typed == "Lease of Nora Ellis") == isKept && model.naming?.isTyped == isKept)
       #expect(model.naming?.now.says.isEmpty == (what != .blackedOut), "\(model.naming?.now.says ?? [])")
+    }
+  }
+
+  /// Where the text with the keyboard is and how much of it can be seen, from the bottom of its window.
+  private func typing(in window: NSWindow) -> (all: CGRect, seen: CGRect)? {
+    guard let editor = window.firstResponder as? NSTextView else { return nil }
+    return (editor.convert(editor.bounds, to: nil), editor.convert(editor.visibleRect, to: nil))
+  }
+
+  @Test("In the smallest window the name that says something black is in view before the keyboard goes there")
+  func nameInTheSmallestWindow() async throws {
+    try await Desk.work(.nothing, size: Measure.smallestWindow) { desk in
+      let hand = desk.hand
+      try #require(hand.open(try desk.files.add(Papers.agreement(), named: "Rental agreement Nora Ellis.pdf")))
+      let model = hand.model
+      try Settled.finished.useNow(desk.files.folder.appending(path: "margin"))
+      desk.take("b")
+      desk.scroll(0, 526, to: 300)
+      hand.waitUntilSharp()
+      hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+      hand.command("s", .shift)
+      #expect(hand.wait(20) { model.copyToSend != nil })
+      hand.settle(0.8)
+      let field = try #require(self.typing(in: hand.window))
+      #expect(field.seen.height >= field.all.height - 0.5, "\(field)")
+      if let more = hand.frame(of: Words.current.look.more) {
+        #expect(hand.window.frame.height - field.all.minY <= more.minY + 0.5, "\(field) over \(more)")
+      }
+      hand.type("x")
+      #expect(model.naming?.now.text == "x")
+    }
+  }
+
+  @Test(
+    "The keyboard is never in a name that nobody sees, however low the window and large the text", arguments: [1, 1.45])
+  func nameWithoutRoom(textScale: CGFloat) async throws {
+    try await Desk.onRunLoop {
+      let name = LookName(says: ["Nora Ellis"], text: "Lease", proposed: "Lease", stillSays: [])
+      let rows = ["Pages", "Signed", "Blacked out", "Size"].map { LookRow($0, "1") }
+      var typing: [CGFloat: Bool] = [:]
+      for height in stride(from: CGFloat(300), through: 800, by: 25) {
+        let size = CGSize(width: 340, height: height)
+        let window = NSWindow(
+          contentRect: CGRect(origin: .zero, size: size), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let view = NSHostingView(
+          rootView: LastLook(
+            state: .attention(
+              rows, message: "“Nora Ellis” can still be read on page 2.", steps: [.blackOut, .leaveOut(page: 2)]),
+            name: name, folder: "margin", onSend: { _ in }, onSave: {}, onRetry: {}, onClose: {}
+          ).frame(height: height).environment(\.themeOverride, Theme(textScale: textScale)))
+        view.sizingOptions = []
+        window.contentView = view
+        Hand.putOutOfSight(window, size: size)
+        window.orderBack(nil)
+        window.contentView?.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        let field = self.typing(in: window)
+        typing[height] = field != nil
+        #expect(window.frame.height == height)
+        guard let field else { continue }
+        #expect(field.seen.height >= field.all.height - 0.5, "\(field) at \(height)")
+        if let more = Hand.frame(of: Words.current.look.more, in: window) {
+          #expect(height - field.all.minY <= more.minY + 0.5, "\(field) over \(more) at \(height)")
+        }
+      }
+      #expect(typing[800] == true && typing[300] == false, "\(typing)")
     }
   }
 

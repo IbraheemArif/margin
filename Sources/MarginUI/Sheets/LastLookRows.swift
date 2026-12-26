@@ -12,8 +12,11 @@ struct NameLine: View {
   let onKeyboard: (Bool) -> Void
   let onEscape: () -> Void
   @Themed private var theme
+  @Environment(\.rowsRoom) private var room
   @State private var isChanging = false
   @State private var isHovered = false
+  /// The field is in view, and can have the keyboard.
+  @State private var isInView = false
   @FocusState private var isFocused: Bool
 
   nonisolated static let ending = ".pdf"
@@ -39,8 +42,8 @@ struct NameLine: View {
           .fixedSize()
           .accessibilityHidden(true)
         // Only what is being changed is a field. Otherwise the keyboard would go there by itself, and Return is for the
-        // large button.
-        if isChanging || !name.says.isEmpty { field } else { rest }
+        // large button. Nor does the keyboard go anywhere that nobody sees, in a low window with larger text.
+        if isChanging || !name.says.isEmpty && hasRoom { field } else { rest }
       }
     }
     .padding(.vertical, 5)
@@ -81,8 +84,25 @@ struct NameLine: View {
       }, onEscape: onEscape
     )
     .focused($isFocused)
-    .background { TakesKeyboard() }
+    .background { if isInView { TakesKeyboard() } }
+    .id(RowsRoom.name)
+    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(rowsOfTheLook)) }, action: comeIntoView)
     .onAppear { onKeyboard(true) }
+    .onDisappear { isInView = false }
+  }
+
+  /// Whether the field can be seen whole among the rows, if they scroll.
+  private var hasRoom: Bool { room.map { $0.clear >= theme.grown(Self.fieldHeight) + RowsRoom.softness } ?? true }
+
+  /// First it can be seen, and then it gets the keyboard. Where there is no room for it somebody has pressed the name all
+  /// the same, and types in what they see of it.
+  private func comeIntoView(_ place: CGRect) {
+    guard !isInView else { return }
+    if let room, hasRoom, place.minY < -0.5 || place.maxY > room.clear + 0.5 {
+      room.show(place)
+    } else {
+      isInView = true
+    }
   }
 
   /// All of it is seen, however long it is, because this is what the other side reads first.
@@ -268,6 +288,27 @@ private struct Chevron: View {
 /// Where the rows of the last look are measured in.
 private let rowsOfTheLook = "rows of the last look"
 
+/// How much of the rows can be seen where they scroll, for the one that takes the keyboard. Nil where all of them can.
+struct RowsRoom {
+  static let name = "name of the copy"
+  /// How far they fade at both ends.
+  static let softness: CGFloat = 18
+
+  /// From the top down to where they begin to fade, over the line that says that there are more.
+  var clear: CGFloat
+  /// Scrolls until the name, which is at this place now, ends there.
+  var show: (CGRect) -> Void
+}
+
+private struct RowsRoomKey: EnvironmentKey { static var defaultValue: RowsRoom? { nil } }
+
+extension EnvironmentValues {
+  var rowsRoom: RowsRoom? {
+    get { self[RowsRoomKey.self] }
+    set { self[RowsRoomKey.self] = newValue }
+  }
+}
+
 private struct Ends: Equatable {
   var first: CGFloat
   var last: CGFloat
@@ -281,14 +322,15 @@ struct LookScroller<Rows: View>: View {
   @State private var ends = Ends(first: 0, last: 0)
   @State private var room: CGFloat = 0
 
-  private static var softness: CGFloat { 18 }
+  private static var softness: CGFloat { RowsRoom.softness }
   private var line: CGFloat { theme.line(28) }
+  private var clear: CGFloat { room - line - Self.softness }
 
   var body: some View {
     ScrollViewReader { proxy in
       ScrollView(.vertical) {
         VStack(spacing: 0) {
-          rows
+          rows.environment(\.rowsRoom, RowsRoom(clear: clear) { show($0, with: proxy) })
           Color.clear.frame(height: 1).id(rowsOfTheLook)
         }
         .onGeometryChange(for: Ends.self) { place in
@@ -336,4 +378,10 @@ struct LookScroller<Rows: View>: View {
   }
 
   private var hasMore: Bool { ends.last - room > 4 }
+
+  /// An anchor is a part of the way that something can go in what is seen.
+  private func show(_ name: CGRect, with proxy: ScrollViewProxy) {
+    guard room > name.height else { return }
+    proxy.scrollTo(RowsRoom.name, anchor: UnitPoint(x: 0, y: (clear - name.height) / (room - name.height)))
+  }
 }
