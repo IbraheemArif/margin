@@ -2,10 +2,10 @@ import AppKit
 import DeskKit
 import Foundation
 import MarginCore
-import MarginUI
 import Testing
 
 @testable import MarginApp
+@testable import MarginUI
 
 /// The rows of the margin under its head, at several heights of the window.
 extension WindowTests {
@@ -55,6 +55,57 @@ extension WindowTests {
       let id = try #require(hand.desk.margin.notes.first { if case .writing = $0.kind { true } else { false } }?.id)
       let note = try self.noteUnderTheHead(id, hand)
       #expect(note.top >= note.head - 1, "\(note)")
+    }
+  }
+
+  /// Marks a word right at the top of the second page, writes something beside it, and goes to that page.
+  private func remarkAtTheTop(_ desk: Desk) throws -> MarginNote.ID {
+    let (hand, model, page) = (desk.hand, desk.model, desk.pages[1])
+    var mark = Mark(.highlight(Highlight([CGRect(x: 72, y: page.size.height - 40, width: 90, height: 14)])))
+    mark.remark = "Level with the head"
+    model.add(mark, to: page.id)
+    #expect(hand.wait { model.marginIsOpen && hand.desk.margin.notes.count == 1 })
+    model.go(to: page.id)
+    #expect(hand.wait { model.currentPage == page.id && !hand.desk.isMoving })
+    return NoteTarget.mark(mark.id).id
+  }
+
+  /// How far under the head a note begins, where it is laid now.
+  private func room(over id: MarginNote.ID, _ hand: Hand) throws -> CGFloat {
+    let (desk, margin) = (hand.desk, hand.desk.margin)
+    let highest = MarginColumn.highest(
+      under: margin.head, width: desk.place.marginWidth, textScale: margin.textScale)
+    let placed = NoteMeasure().placed(
+      margin.notes, active: margin.active, scale: margin.textScale, width: desk.place.marginWidth, under: highest)
+    let place = try #require(placed.places.first { margin.notes[$0.id].id == id })
+    return place.top - desk.place.scroll - desk.place.paperTop - highest
+  }
+
+  @Test("Beside the top of a later page that is shown alone, a note is seen whole under the head")
+  func noteBesideAPageAlone() async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      hand.desk.show(paged: true)
+      let id = try self.remarkAtTheTop(desk)
+      #expect(hand.wait { (try? self.room(over: id, hand)).map { $0 >= -0.5 } == true })
+      #expect(hand.wait { hand.frame(of: Words.current.margin.above(1)) == nil })
+      // Where the pages lie under one another nothing moves the note away from its place.
+      hand.desk.show(paged: false)
+      hand.settle(0.3)
+      #expect(hand.desk.margin.notes.allSatisfy { $0.start == 0 })
+    }
+  }
+
+  @Test("A press on the count of what is further up brings the note out, also if its place on the page is in view")
+  func noteUnderTheHeadComesOut() async throws {
+    try await Desk.report(3) { desk in
+      let hand = desk.hand
+      let id = try self.remarkAtTheTop(desk)
+      let above = Words.current.margin.above(1)
+      #expect(try hand.wait { hand.frame(of: above) != nil } && self.room(over: id, hand) < 0)
+      #expect(hand.press(above))
+      #expect(hand.wait { hand.frame(of: above) == nil && !hand.desk.isMoving })
+      #expect(try self.room(over: id, hand) >= -0.5)
     }
   }
 

@@ -176,6 +176,9 @@ public struct DeskLayout: Equatable, Sendable {
     return min(max(y, stops[index].lowerBound), stops[index].upperBound - viewport.height)
   }
 
+  /// The least that the desk can be scrolled while a page is in view and nobody turns to another one.
+  func least(on index: Int) -> CGFloat { stops.indices.contains(index) ? stops[index].lowerBound : 0 }
+
   /// Where to scroll for the top of a page, with a little of the desk over it.
   func top(of index: Int) -> CGFloat {
     stops.isEmpty ? sheets[index].frame.minY - min(paperTop, 24) : stops[index].lowerBound

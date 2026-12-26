@@ -795,6 +795,8 @@ public protocol DeskShowing: AnyObject {
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
   /// The same with room for its note in the margin beside it, under the head of the margin and over its foot.
   func revealWithNote(_ page: Page.ID, _ area: CGRect, _ note: NoteTarget)
+  /// Scrolls back as far as it has to if a note lies under the head of the margin, although its place on the page is in view.
+  func bringOut(_ note: NoteTarget, beside area: CGRect, on page: Page.ID)
   /// Whether a place lies above what can be seen, so that somebody who goes on from here has it behind them.
   func isAboveView(_ page: Page.ID, _ area: CGRect) -> Bool
   /// Whether the paper is still on its way somewhere.

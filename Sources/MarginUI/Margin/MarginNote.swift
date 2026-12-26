@@ -136,6 +136,9 @@ public struct MarginNote: Identifiable, Equatable {
   /// From the top to the foot of its page, measured as `anchor` is, if it stays in view for as long as that page does. It
   /// is about all of the page then, and not about a place on it.
   public var stays: ClosedRange<CGFloat>?
+  /// How far the document is scrolled at least while its page is in view, which is more than nothing if one page is shown at
+  /// a time. The head covers the top of that page then, and nobody can scroll to a note under it.
+  public var start: CGFloat = 0
   /// Other things that were kept and would fit as well.
   public var others: [String]
   /// How far the middle of the note may be from that place for an arrow to lead there, at the current zoom.
@@ -272,7 +275,7 @@ final class NoteMeasure {
       let height = height(of: note, isActive: index == number, scale: scale, width: width)
       // What is under the words while they are written hangs down, so that they stay where they are when it goes.
       let hangs = if case .writing = note.kind { RemarkRow.underWriting(scale: scale) } else { CGFloat.zero }
-      return NoteLayout.Item(id: index, anchor: note.anchor + hangs / 2, height: height)
+      return NoteLayout.Item(id: index, anchor: note.anchor + hangs / 2, height: height, start: note.start)
     }
     var places = NoteLayout.places(for: items, active: number, top: highest)
     // They have a place among the others, so none of these moves when one of them is taken along.

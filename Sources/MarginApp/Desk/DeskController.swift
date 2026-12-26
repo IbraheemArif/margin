@@ -369,20 +369,7 @@ public final class DeskController: NSObject, DeskShowing {
     chosenPage = page
     defer { updatePlace() }
     let place = sheet.onDesk(area)
-    // The head of the margin is over the note and the count of what is further down under it. How high they are depends on
-    // what they say.
-    let height = margin.notes.first { $0.id == note.id }.map {
-      MarginColumn.height(
-        of: $0, isActive: $0.id == margin.active, width: self.place.marginWidth, textScale: margin.textScale)
-    }
-    let highest = MarginColumn.highest(under: margin.head, width: self.place.marginWidth, textScale: margin.textScale)
-    let head =
-      highest
-      + MarginColumn.held(
-        among: margin.notes, at: place.midY - layout.paperTop, besides: note.id, under: highest,
-        width: self.place.marginWidth, textScale: margin.textScale)
-    // Scrolled further than this, the note would go under the head.
-    let furthest = place.midY - (height ?? 0) / 2 - layout.paperTop - head
+    let furthest = furthest(with: note, beside: place)
     let top = min(place.minY - 110, furthest + 16)
     let target = CGRect(x: place.minX, y: top, width: place.width, height: place.maxY + 180 - top)
     guard !free.insetBy(dx: 0, dy: 16).contains(target) || !free.contains(place) else { return }
@@ -390,6 +377,28 @@ public final class DeskController: NSObject, DeskShowing {
     point.y = min(point.y, furthest)
     if let index = layout.index(of: page) { point.y = layout.held(point.y, on: index) }
     if point != resting { go(to: point, isGentle: true) }
+  }
+
+  /// The furthest that the desk can be scrolled before the note of a place goes under the head of the margin. That is over
+  /// the note, and the count of what is further down under it. How high they are depends on what they say.
+  private func furthest(with note: NoteTarget, beside place: CGRect) -> CGFloat {
+    let (width, scale) = (self.place.marginWidth, margin.textScale)
+    let height = margin.notes.first { $0.id == note.id }.map {
+      MarginColumn.height(of: $0, isActive: $0.id == margin.active, width: width, textScale: scale)
+    }
+    let highest = MarginColumn.highest(under: margin.head, width: width, textScale: scale)
+    let held = MarginColumn.held(
+      among: margin.notes, at: place.midY - layout.paperTop, besides: note.id, under: highest, width: width,
+      textScale: scale)
+    return place.midY - (height ?? 0) / 2 - layout.paperTop - highest - held
+  }
+
+  public func bringOut(_ note: NoteTarget, beside area: CGRect, on page: Page.ID) {
+    settleLead()
+    guard model.marginIsOpen, margin.targets[note.id] != nil, let index = layout.index(of: page) else { return }
+    let furthest = furthest(with: note, beside: layout.sheets[index].onDesk(area))
+    let y = layout.held(min(resting.y, furthest), on: index)
+    if y < resting.y - 0.5 { go(to: CGPoint(x: resting.x, y: y), isGentle: true) }
   }
 
   public func typedTextChanged() { typing.takeFromModel() }

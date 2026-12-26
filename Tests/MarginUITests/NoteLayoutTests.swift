@@ -51,6 +51,16 @@ struct NoteLayoutTests {
     #expect(gaps(places) == [8, 8])
   }
 
+  @Test("Beside a page that is shown alone, no note begins under the head", arguments: [nil, "1", "2"])
+  func pageShownAlone(active: String?) {
+    let page = [
+      Item(id: "0", anchor: 30, height: 34), Item(id: "1", anchor: 830, height: 34, start: 800),
+      Item(id: "2", anchor: 840, height: 34, start: 800), Item(id: "3", anchor: 1_100, height: 34, start: 800),
+    ]
+    let places = NoteLayout.places(for: page, active: active, top: 100)
+    #expect(places.map(\.top) == [100, 900, 942, 1_083])
+  }
+
   @Test("A note far from the crowd is not moved by it")
   func unaffected() {
     let places = NoteLayout.places(for: items([200, 200, 600]), active: "1")

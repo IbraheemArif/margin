@@ -39,7 +39,9 @@ extension DeskController {
     var notes: [MarginNote] = []
     notes.reserveCapacity(pages.reduce(0) { $0 + $1.facts.count })
     for page in pages {
-      let sheet = layout.index(of: page.page).map { (layout.sheets[$0], Words.current.pages.page($0 + 1).lowercased()) }
+      let index = layout.index(of: page.page)
+      let sheet = index.map { (layout.sheets[$0], Words.current.pages.page($0 + 1).lowercased()) }
+      let start = index.map(layout.least) ?? 0
       for (fact, note) in zip(page.facts, page.shown) {
         var note = note
         if let (sheet, place) = sheet {
@@ -49,6 +51,7 @@ extension DeskController {
           if case .crooked = fact.target { note.stay(on: sheet.frame, under: layout.paperTop) }
         }
         note.anchor -= layout.paperTop
+        note.start = start
         notes.append(note)
       }
     }

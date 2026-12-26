@@ -11,11 +11,14 @@ public enum NoteLayout {
     /// The middle of the thing on the page that the note is about.
     public var anchor: CGFloat
     public var height: CGFloat
+    /// How far the document is scrolled at least while that thing is in view.
+    public var start: CGFloat
 
-    public init(id: ID, anchor: CGFloat, height: CGFloat) {
+    public init(id: ID, anchor: CGFloat, height: CGFloat, start: CGFloat = 0) {
       self.id = id
       self.anchor = anchor
       self.height = height
+      self.start = start
     }
   }
 
@@ -40,7 +43,7 @@ public enum NoteLayout {
   /// want the same place the later one moves down. The active note stays level, and those before it move up instead.
   /// Only when there is no room left above it does the active note move, and then no further than it must.
   ///
-  /// - Parameter top: The highest place a note may take.
+  /// - Parameter top: The highest place a note may take, from the start of what is in view with it.
   public static func places<ID: Hashable & Sendable>(
     for items: [Item<ID>], active: ID?, spacing: CGFloat = Measure.noteSpacing, top: CGFloat = 0
   ) -> [Place<ID>] {
@@ -52,8 +55,8 @@ public enum NoteLayout {
 
     func pushDown(_ range: Range<Int>) {
       for index in range {
-        let highest = index == 0 ? top : places[index - 1].bottom + spacing
-        places[index].top = max(places[index].top, highest)
+        let above = index == 0 ? -CGFloat.infinity : places[index - 1].bottom + spacing
+        places[index].top = max(places[index].top, sorted[index].start + top, above)
       }
     }
 
@@ -61,7 +64,7 @@ public enum NoteLayout {
       pushDown(0..<places.count)
       return places
     }
-    places[activeIndex].top = max(places[activeIndex].top, top)
+    places[activeIndex].top = max(places[activeIndex].top, sorted[activeIndex].start + top)
     pushDown(0..<activeIndex)
     for index in (0..<activeIndex).reversed() {
       places[index].top = min(places[index].top, places[index + 1].top - spacing - places[index].height)

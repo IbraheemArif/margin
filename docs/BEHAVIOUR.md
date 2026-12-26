@@ -366,7 +366,7 @@ A form can ask for more than concerns one person. A press on the circle before a
 
 Only one note has an arrow: the blank in hand, or the one that comes next.
 
-No note begins under the head of the margin, which lies beside the top of the first page. The notes begin below it and stay there, however the document is scrolled. Only the one about a page that is crooked goes along with its page. What is scrolled under it goes as a whole and is counted at the foot, *1 more above*. A single one further down is named there, with *Further down* or with its page if that is another one, *On page 2*, and only a note of many lines goes line by line. Whoever goes to a place sees all of its note.
+No note begins under the head of the margin, which lies beside the top of the first page. The notes begin below it and stay there, however the document is scrolled. Where one page is shown at a time that is so beside each page, because nobody can scroll to what lies under the head there. Only the one about a page that is crooked goes along with its page. What is scrolled under it goes as a whole and is counted at the foot, *1 more above*. A single one further down is named there, with *Further down* or with its page if that is another one, *On page 2*, and only a note of many lines goes line by line. Whoever goes to a place sees all of its note, also with a press on that count while the place itself is in view.
 
 It never asks for attention with the last two. They are soft, without an arrow or a button.
 
