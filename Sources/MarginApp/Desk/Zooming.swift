@@ -288,7 +288,7 @@ extension DeskController {
     glider.stop()
     glide(
       to: next, at: CGPoint(x: anchor.staysAcross ? resting.x : there.x - anchor.seen.x, y: there.y - height),
-      around: anchor.page, level: anchor.point.y, keepsSize: true)
+      around: anchor.page, level: anchor.point.y, keepsSize: true, seconds: Motion.slip.seconds)
   }
 
   func show(_ zoom: CGFloat, keeping anchor: Anchor) {

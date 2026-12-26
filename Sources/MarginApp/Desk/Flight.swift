@@ -30,8 +30,10 @@ struct Behind: Equatable {
 /// goes on whatever the app does meanwhile. Each number follows a spring without a bounce, so a new goal goes on from
 /// the place and the speed there are.
 struct Flight {
+  /// How long coming close to a blank takes, as the design counts the time of a spring.
   static let seconds = 0.34
-  private static let stiffness = 2 * CGFloat.pi / seconds
+  /// How quick this one is: another size from the bar or a wheel takes less time than a way across the page.
+  private let stiffness: CGFloat
 
   let from: Behind
   /// How fast each of them changed when it began, in a second.
@@ -46,20 +48,24 @@ struct Flight {
   /// It leads to a size that somebody chose. A scroll or a press on the way leaves that size alone.
   var keepsSize = false
 
-  init(from: Behind, pace: Behind, start: CFTimeInterval, reach: CGRect, settles: Bool = false) {
+  init(
+    from: Behind, pace: Behind, start: CFTimeInterval, reach: CGRect, settles: Bool = false,
+    seconds: Double = Flight.seconds
+  ) {
     (self.from, self.pace, self.start, self.reach, self.settles) = (from, pace, start, reach, settles)
+    stiffness = 2 * CGFloat.pi / seconds
     var time = 0.05
-    while time < 1.5, !Self.behind(from, pace, after: time).isNothing { time += 1.0 / 60 }
+    while time < 1.5, !Self.behind(from, pace, after: time, stiffness).isNothing { time += 1.0 / 60 }
     duration = time
   }
 
   func behind(at time: CFTimeInterval) -> Behind {
-    time - start >= duration ? Behind() : Self.behind(from, pace, after: max(time - start, 0))
+    time - start >= duration ? Behind() : Self.behind(from, pace, after: max(time - start, 0), stiffness)
   }
 
   func pace(at time: CFTimeInterval) -> Behind {
     guard time - start < duration else { return Behind() }
-    let (after, stiffness) = (CGFloat(max(time - start, 0)), Self.stiffness)
+    let after = CGFloat(max(time - start, 0))
     var now = Behind()
     now.numbers = zip(from.numbers, pace.numbers).map { start, first in
       let push = first + stiffness * start
@@ -69,8 +75,8 @@ struct Flight {
   }
 
   /// A spring with just enough damping not to bounce.
-  private static func behind(_ from: Behind, _ pace: Behind, after time: Double) -> Behind {
-    let (after, stiffness) = (CGFloat(time), stiffness)
+  private static func behind(_ from: Behind, _ pace: Behind, after time: Double, _ stiffness: CGFloat) -> Behind {
+    let after = CGFloat(time)
     var now = Behind()
     now.numbers = zip(from.numbers, pace.numbers).map { start, first in
       (start + (first + stiffness * start) * after) * exp(-stiffness * after)
@@ -83,7 +89,8 @@ struct Flight {
     let steps = max(Int((duration * 120).rounded(.up)), 2)
     let values = (0...steps).map { step in
       NSValue(
-        caTransform3D: Self.transform(step == steps ? Behind() : Self.behind(from, pace, after: Double(step) / 120)))
+        caTransform3D: Self.transform(
+          step == steps ? Behind() : Self.behind(from, pace, after: Double(step) / 120, stiffness)))
     }
     return (values, Double(steps) / 120)
   }
@@ -166,7 +173,7 @@ extension DeskController {
   ///   - keepsSize: Somebody chose that size, and it stays whatever stops the paper on the way.
   func glide(
     to next: DeskLayout, at point: CGPoint, around page: Page.ID, level: CGFloat? = nil, seen: (Behind, Behind)? = nil,
-    keepsSize: Bool = false
+    keepsSize: Bool = false, seconds: Double = Flight.seconds
   ) {
     // What a hand led to is laid out first, and the way begins from there.
     settleLead()
@@ -232,7 +239,7 @@ extension DeskController {
       x: (end.x - from.shift.dx) / larger0, y: (end.y - from.shift.dy) / larger0, width: room.width / larger0,
       height: room.height / larger0
     ).union(CGRect(origin: end, size: room)).insetBy(dx: -40, dy: -40)
-    flight = Flight(from: from, pace: first, start: time, reach: reach, settles: seen != nil)
+    flight = Flight(from: from, pace: first, start: time, reach: reach, settles: seen != nil, seconds: seconds)
     settle(in: next, at: end)
     showVisible()
     overlay.update(self)
@@ -241,11 +248,12 @@ extension DeskController {
     // From rest it begins once everything is in its place, so the work before it is never seen as a jump. What was
     // moving goes on from the moment it was looked at.
     if was == Behind(), pace == Behind() {
-      flight = Flight(from: from, pace: first, start: CACurrentMediaTime(), reach: reach, settles: seen != nil)
+      flight = Flight(
+        from: from, pace: first, start: CACurrentMediaTime(), reach: reach, settles: seen != nil, seconds: seconds)
     }
     flight?.keepsSize = keepsSize
     showFlight(fadesIn: isFar)
-    onFlight(beside.margin, beside.middle, Flight.seconds)
+    onFlight(beside.margin, beside.middle, seconds)
     flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
   }
 
