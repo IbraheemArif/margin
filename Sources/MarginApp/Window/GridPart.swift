@@ -131,7 +131,8 @@ struct GridPart: View {
         let top = -$0.frame(in: .named(Space.viewport)).minY
         return layout.pages(from: top, to: top + height)
       } action: {
-        carry.near = $0
+        // Until the list is at the page in view, others would only be made to be thrown away.
+        if carry.isPlaced { carry.near = $0 }
       }
       .frame(maxWidth: .infinity)
       .onGeometryChange(for: CGFloat.self, of: { $0.size.width }, action: { width = $0 })
@@ -168,6 +169,7 @@ struct GridPart: View {
     }
     .onDisappear {
       letGo()
+      (carry.isPlaced, carry.near) = (false, 0..<0)
       pictures.leave(.grid)
     }
     .focusable()
@@ -182,7 +184,12 @@ struct GridPart: View {
   private func beginAtPage() {
     // The list has to have its height first.
     DispatchQueue.main.async {
+      guard model.gridIsOpen, width > 0 else { return }
       if let page = model.currentPage, let index = model.gridIndex(of: page) { reveal(index, inTheMiddle: true) }
+      carry.isPlaced = true
+      let top = scroller.offset - Self.top
+      carry.near = places.layout(of: model.gridPages, width: width, widths: widths)
+        .pages(from: top, to: top + viewport.height)
     }
   }
 

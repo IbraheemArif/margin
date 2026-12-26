@@ -29,6 +29,8 @@ final class GridCarry {
   @ObservationIgnored var isLetGo = false
   /// The pages that exist, because they are seen or nearly.
   var near = 0..<0
+  /// The list has been put at the page in view.
+  @ObservationIgnored var isPlaced = false
   /// What can be seen is worked out in a moment, and nobody has to ask for it again until then.
   @ObservationIgnored var looksSoon = false
   /// Where each page lies that can be seen.
