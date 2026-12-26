@@ -15,6 +15,8 @@ struct Picking: Equatable {
   var name: String?
   /// What became of the one before, until the next page is picked.
   var said: String?
+  /// Those that were picked although they are left out, when all of it was put away.
+  var leftOut: Set<Page.ID> = []
 }
 
 extension DocumentModel {
@@ -26,9 +28,11 @@ extension DocumentModel {
     takeLabels()
     select(pages: [])
     gridIsOpen = true
-    // Whoever left without a PDF finds everything as it was. *None* begins anew.
+    // Whoever left without a PDF finds everything as it was. *None* begins anew. Only what was left out since then isn't
+    // picked any more: it was picked when it was to go with the others.
     var again = lastPicking ?? Picking()
-    (again.typed, again.said) = (nil, nil)
+    again.pages = again.pages.filter { packet.index(of: $0) != nil || again.leftOut.contains($0) }
+    (again.typed, again.said, again.leftOut) = (nil, nil, [])
     picking = again
     followPicking()
   }
@@ -46,6 +50,13 @@ extension DocumentModel {
   func gridIndex(of id: Page.ID) -> Int? {
     guard picking != nil, packet.heldPageCount > 0 else { return packet.index(of: id) }
     return gridPages.firstIndex { $0.id == id }
+  }
+
+  /// The pages aren't at a glance any more.
+  func putAwayPicking() {
+    guard var last = picking else { return }
+    last.leftOut = last.pages.filter { packet.index(of: $0) == nil }
+    (lastPicking, picking) = (last, nil)
   }
 
   // MARK: Which pages

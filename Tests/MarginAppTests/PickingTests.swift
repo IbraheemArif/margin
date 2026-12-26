@@ -368,6 +368,48 @@ extension WindowTests {
     }
   }
 
+  @Test("A page that is left out after it was picked isn't picked any more, unless somebody picks it again")
+  func leftOutAfterItWasPicked() async throws {
+    try await Desk.report(5) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let ids = desk.pages.map(\.id)
+      try self.begin(desk)
+      for number in 1...3 { hand.click(try self.page(number, desk)) }
+      hand.press(.escape)
+      hand.settle(0.3)
+      model.holdBack([ids[1]])
+      try self.begin(desk)
+      #expect(self.picked(desk) == [1, 3] && model.leftOutButPicked.isEmpty)
+
+      // On purpose, and then it stays picked for the next time.
+      hand.click(try self.page(2, desk))
+      #expect(self.picked(desk) == [1, 2, 3] && model.leftOutButPicked == [2])
+      hand.press(.escape)
+      hand.settle(0.3)
+      try self.begin(desk)
+      #expect(self.picked(desk) == [1, 2, 3] && model.leftOutButPicked == [2])
+      hand.press(.escape)
+      hand.settle(0.3)
+
+      // One that was put back and left out once more was left out after it was picked.
+      model.putBack(ids[1])
+      try self.begin(desk)
+      #expect(self.picked(desk) == [1, 2, 3] && model.leftOutButPicked.isEmpty)
+      hand.press(.escape)
+      hand.settle(0.3)
+      model.holdBack([ids[1]])
+      try self.begin(desk)
+      #expect(self.picked(desk) == [1, 3])
+
+      // And if that is undone before anybody picks again, nothing has happened.
+      hand.press(.escape)
+      hand.settle(0.3)
+      model.holdBack([ids[2]])
+      model.undo()
+      try self.begin(desk)
+      #expect(self.picked(desk) == [1, 3])
+    }
+  }
   @Test("All means the pages that go, and never one that was left out")
   func pickingAllWithoutTheOneLeftOut() async throws {
     try await Desk.report(3) { desk in

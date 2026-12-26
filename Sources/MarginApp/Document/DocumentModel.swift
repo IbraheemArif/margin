@@ -240,7 +240,7 @@ public final class DocumentModel {
   public internal(set) var gridIsOpen = false {
     didSet {
       if gridIsOpen != oldValue { gridHand = GridHand(page: gridIsOpen ? currentPage : nil) }
-      if !gridIsOpen, picking != nil { (lastPicking, picking) = (picking, nil) }
+      if !gridIsOpen { putAwayPicking() }
     }
   }
   /// Some of them are picked there for a PDF of their own.
