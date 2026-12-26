@@ -13,7 +13,7 @@ final class DocumentStage: NSView {
   private let margin: OverlayHost<MarginPart>
   private let yours: OverlayHost<YoursPart>
   private let messages: OverlayHost<MessagePart>
-  let grid: OverlayHost<GridPart>
+  let grid: OverlayHost<GridBesideLook>
   /// How high the question over all pages is while some are picked there.
   private let gridHead: GridHead
   /// These two belong to the window, and stay when the document goes.
@@ -35,7 +35,7 @@ final class DocumentStage: NSView {
     let head = GridHead()
     gridHead = head
     grid = OverlayHost(
-      GridPart(model: model, pictures: desk.pictures) { head.height = $0 },
+      GridBesideLook(model: model, grid: GridPart(model: model, pictures: desk.pictures) { head.height = $0 }),
       onEscape: { [weak model] in model?.escapeGrid() })
     super.init(frame: .zero)
     addSubview(desk.scrollView)
@@ -417,5 +417,21 @@ extension DocumentModel {
     guard pointedNote != target else { return }
     pointedNote = target
     desk?.handChanged()
+  }
+}
+
+/// All pages at a glance, which make room for the last look, so that every page that goes out can be seen beside it.
+struct GridBesideLook: View {
+  let model: DocumentModel
+  let grid: GridPart
+  @State private var window = CGSize.zero
+  @Themed private var theme
+
+  var body: some View {
+    let isLooking = model.sheet?.isLook == true
+    grid
+      .contentMargins(.trailing, isLooking ? LastLook.width(besideMargin: Measure.margin(in: window)) : 0)
+      .animation(theme.animation(.slip), value: isLooking)
+      .onGeometryChange(for: CGSize.self, of: { $0.size }) { window = $0 }
   }
 }

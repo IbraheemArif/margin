@@ -71,7 +71,8 @@ struct SheetPart: View {
   @ViewBuilder private func card(_ sheet: DocumentSheet, _ model: DocumentModel) -> some View {
     switch sheet {
     case .lastLook(let look):
-      let place = LookPlace(beside: place(), under: state.deskTop, in: state.size)
+      let place = LookPlace(
+        beside: place(), isOverPages: model.gridIsOpen, under: state.deskTop, in: state.size)
       LastLook(
         margin: place.margin, paperTop: place.paperTop, above: place.above, state: look, aim: model.aim,
         progress: model.lookProgress,
@@ -155,11 +156,12 @@ struct LookPlace: Equatable {
 
   private static let edge: CGFloat = 12
 
+  /// - Parameter isOverPages: All pages are seen at a glance, and make room for it at the right edge.
   @MainActor
-  init(beside place: DeskPlace?, under bars: CGFloat, in window: CGSize) {
+  init(beside place: DeskPlace?, isOverPages: Bool = false, under bars: CGFloat, in window: CGSize) {
     self.init(
       paperRight: (place?.left ?? 0) + (place?.marginLeft ?? window.width),
-      margin: place?.marginWidth ?? Measure.margin, stands: (place?.aside ?? 0) > 0,
+      margin: place?.marginWidth ?? Measure.margin, stands: isOverPages || (place?.aside ?? 0) > 0,
       paperTop: place?.paperTop ?? 0, scroll: place?.scroll ?? 0, under: bars, in: window)
   }
 

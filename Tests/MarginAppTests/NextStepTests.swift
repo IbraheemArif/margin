@@ -215,4 +215,27 @@ extension WindowTests {
       hand.shared.last?.picker.sharingServicePicker(NSSharingServicePicker(items: []), didChoose: nil)
     }
   }
+
+  @Test("Picked pages make room for the last look, which never lies over them", arguments: [900, 1440])
+  func besidePickedPages(_ width: CGFloat) async throws {
+    let size = CGSize(width: width, height: width == 900 ? 600 : 900)
+    try await Desk.work(.agreement, size: size) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      #expect(hand.press("Pick pages"))
+      hand.settle(0.4)
+      model.pickAll()
+      model.sendPicked(.send)
+      #expect(hand.wait(40) { model.copyToSend != nil })
+      hand.settle(0.6)
+      let state = hand.controller.state
+      let place = LookPlace(beside: desk.desk.place, isOverPages: true, under: state.deskTop, in: state.size)
+      #expect(place.frame.maxX == size.width)
+      for number in 1...3 {
+        guard let page = hand.frame(of: "Page \(number)") else { continue }
+        #expect(page.maxX <= place.frame.minX, "page \(number) \(page) under \(place.frame)")
+      }
+      let send = try #require(hand.frame(of: "Send anyway…"))
+      #expect(place.frame.contains(send))
+    }
+  }
 }
