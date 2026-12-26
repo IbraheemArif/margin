@@ -17,6 +17,9 @@ extension Pictures {
     try draw("more-page", goToPage)
     try draw("more-signing", signing)
     try drawSigning()
+    try draw("more-left-out", leftOut)
+    try draw("more-all-pages", allPages)
+    try draw("more-picking", picking)
     for section in HelpSection.allCases {
       try draw("more-help-\(section.rawValue)") { name in
         let menu = MainMenu.make(for: AppDelegate(engines: .standIns()))
@@ -58,6 +61,53 @@ extension Pictures {
     hand.waitUntilSharp()
     hand.drag(from: hand.onPage(0, 104, 526), to: hand.onPage(0, 218, 553))
     hand.settle(0.4)
+    try take(name, hand)
+    hand.close()
+  }
+
+  private func openNumbered(_ size: CGSize = Measure.openingWindow) throws -> Hand {
+    let hand = Hand(engines: .samples(), size: size)
+    hand.open(try files.add(Papers.report(9), named: "Handbook.pdf"))
+    hand.model.choose(nil)
+    hand.settle(1)
+    return hand
+  }
+
+  /// Two pages are left out, and two others are chosen.
+  private func leftOut(_ name: String) throws {
+    let hand = try openNumbered(Measure.smallestWindow)
+    for _ in 0..<2 { hand.choose("Leave Out Page") }
+    hand.choose("Go to the Small Pages")
+    hand.press(.down, flags: .shift)
+    hand.settle(1)
+    try take(name, hand)
+    hand.close()
+  }
+
+  private func allPages(_ name: String) throws {
+    let hand = try openNumbered()
+    for _ in 0..<2 { hand.choose("Leave Out Page") }
+    hand.command("3", .option)
+    hand.settle(0.6)
+    hand.press(.right, flags: .shift)
+    hand.settle(1.5)
+    try take(name, hand)
+    hand.close()
+  }
+
+  /// One of the picked pages was left out, and a number is typed that no page has.
+  private func picking(_ name: String) throws {
+    let hand = try openNumbered(Measure.smallestWindow)
+    hand.choose("Leave Out Page")
+    hand.press("Pick pages")
+    hand.settle(0.6)
+    hand.press("Page 1")
+    hand.press("Page 3")
+    // The field for the numbers is at the left of this button.
+    if let all = hand.frame(of: "All") { hand.click(CGPoint(x: all.minX - 60, y: all.midY)) }
+    hand.command("a")
+    hand.type("1, 3-4, 88")
+    hand.settle(1.5)
     try take(name, hand)
     hand.close()
   }
