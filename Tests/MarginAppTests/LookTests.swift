@@ -87,6 +87,23 @@ extension WindowTests {
     }
   }
 
+  @Test("A text beside a row of a table is as large as the row, and only a title that stands alone is passed over")
+  func textBesideATable() async throws {
+    try await withPaper(Papers.agreement()) { hand in
+      let usual = try #require(hand.model.texts.words(on: hand.model.packet.pages[0]).usualStyle)
+      #expect(usual.size < 10, "most of the page is small, so its rows of 14 are far larger")
+      let row = try #require(self.type("or longer", at: CGPoint(x: 430, y: 417), hand))
+      #expect(row.size == 14 && row.look?.font == "Baskerville", "\(row.size) \(String(describing: row.look))")
+      let title = try #require(self.type("Second copy", at: CGPoint(x: 470, y: 300), hand))
+      #expect(title.size == 10, "\(title.size)")
+    }
+    // The two texts of a row that has nothing over or under it.
+    try await withPaper(Papers.invoice()) { hand in
+      let total = try #require(self.type("in dollars", at: CGPoint(x: 400, y: 406), hand))
+      #expect(total.size == 15, "\(total.size)")
+    }
+  }
+
   @Test("Where something was whited out, the new words look like the old ones, also if they were bold")
   func overWhite() async throws {
     try await withPaper(font: "Georgia", bold: "Georgia-Bold", size: 11) { hand in

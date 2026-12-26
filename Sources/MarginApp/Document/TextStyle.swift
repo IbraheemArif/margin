@@ -122,15 +122,34 @@ extension DocumentModel {
     let words = texts.words(on: page)
     let white = page.marks.last { $0.cover?.paper != nil && $0.frame.insetBy(dx: -3, dy: -3).contains(point) }
     if let style = white.flatMap({ words.style(in: $0.frame) }) { return (style, style.look) }
-    guard var style = words.style(near: point) else { return nil }
+    let near = words.word(near: point)
+    let usual = words.usualStyle
+    guard var style = near?.style ?? usual else { return nil }
     // Beside a title nobody means to write another one, neither as large nor in its font and colour. Only light letters
     // stay light, because they stand on something dark.
-    if let usual = words.usualStyle, style.size > usual.size * 1.3 {
+    if let near, let usual, style.size > usual.size * 1.3,
+      !isOneOfSeveral(near, of: style.size, usual.size, on: page)
+    {
       let own = style.colour
       style = usual
       if Int(own.red) + Int(own.green) + Int(own.blue) > 510 { style.colour = own }
     }
     return (style, style.regularLook)
+  }
+
+  /// Whether print that is larger than usual has others like it: the next cell of its row, or lines above and below it, as in
+  /// a table with large print. A title stands alone, also if it takes two lines, or three that are far larger.
+  private func isOneOfSeveral(_ word: PageWord, of size: CGFloat, _ usual: CGFloat, on page: Page) -> Bool {
+    let words = texts.words(on: page)
+    guard let text = texts.text(on: page),
+      let letters = text.word(at: CGPoint(x: word.area.midX, y: word.area.midY), within: 2, except: []),
+      let own = text.pieces(touching: letters).first, let area = text.area(ofPiece: own)
+    else { return false }
+    let isInRow = text.pieces(touching: text.line(around: own.lowerBound)).contains { other in
+      guard other != own, let place = text.area(ofPiece: other) else { return false }
+      return (words.style(in: place)?.size ?? 0) > size * 0.75
+    }
+    return isInRow || size < usual * 1.8 && words.linesAlike(at: area, size: size) > 2
   }
 
   /// Whether a text has the font of the print beside it.

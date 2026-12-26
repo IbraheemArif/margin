@@ -165,16 +165,35 @@ extension [PageWord] {
     return (middle ?? same.last)?.0
   }
 
-  /// The look of the words nearest to a place: on the same line, or above and below it.
-  func style(near point: CGPoint) -> PrintedStyle? {
+  /// The word nearest to a place whose look is known: on the same line, or above and below it. Nil if none is near.
+  func word(near point: CGPoint) -> PageWord? {
     let near = filter { $0.style != nil }.map { word -> (word: PageWord, distance: CGFloat) in
       let across = Swift.max(word.area.minX - point.x, point.x - word.area.maxX, 0)
       let along = Swift.max(word.area.minY - point.y, point.y - word.area.maxY, 0)
       // What stands on the same line counts more than what is only near.
       return (word, along * 2.5 + across * 0.6)
     }.min { $0.distance < $1.distance }
-    guard let near, near.distance < 260 else { return usualStyle }
-    return near.word.style
+    return near.flatMap { $0.distance < 260 ? $0.word : nil }
+  }
+
+  /// How many lines of about the same size stand close under one another where some words are, these among them, up to three.
+  /// More make no difference: that is a paragraph or a column of a table, and no title.
+  func linesAlike(at area: CGRect, size: CGFloat) -> Int {
+    let column = filter { $0.style != nil && $0.area.minX < area.maxX && $0.area.maxX > area.minX }
+    func isAlike(_ word: PageWord) -> Bool { abs((word.style?.size ?? 0) - size) < size * 0.05 }
+    var count = 1
+    for way: CGFloat in [1, -1] {
+      var here = area
+      while count < 3 {
+        // How far the next line is, from edge to edge. Lines can touch each other.
+        let next = column.filter { ($0.area.midY - here.midY) * way > size * 0.5 }
+          .min { abs($0.area.midY - here.midY) < abs($1.area.midY - here.midY) }
+        guard let next, isAlike(next), abs(next.area.midY - here.midY) < size * 3.2 else { break }
+        here = next.area
+        count += 1
+      }
+    }
+    return count
   }
 
   /// The look of the words in an area, such as one that was whited out.
