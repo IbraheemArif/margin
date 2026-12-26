@@ -13,6 +13,9 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - *Leave empty*, or Delete, says that a blank isn't needed, so it isn't counted any more. Tab goes on, and the blank still waits.
 - Undo goes back to the blank it is about, and *Use* after you typed something puts what was proposed in its place. Before, it did nothing.
 - A key that is held down goes on once, so nobody empties half a form by leaning on Delete.
+- With *Fill in*, the printed words belong to their blank: a click on *Allergies* ticks its box, and one on the words of a line puts the cursor there. Dragging over them still selects.
+- If you press Tab and type before margin. has found the blanks of a scan, it isn't lost: it goes into the first one as soon as that is found.
+- An answer that lies over another one can be taken away: a click gets the one on top, and the small cross in the margin takes it away. Before, neither of them reached it.
 - The margin has one button at a time, a press on its words goes to what waits, long addresses take two lines instead of getting smaller, and lines that may not need anything are named at the end.
 
 **Forms are understood better**
