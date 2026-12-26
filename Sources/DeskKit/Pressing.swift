@@ -90,6 +90,14 @@ extension Hand {
     return true
   }
 
+  /// The same for a button in one of the bars over the pages, also if the margin has one with the same words.
+  package func frameInBars(of name: String) -> CGRect? {
+    _ = frame(of: name)
+    guard let content = window.contentView else { return nil }
+    return Self.buttons(name, in: content).compactMap { Self.frame(of: $0, in: window) }
+      .first { $0.minY < Self.underTheBars }
+  }
+
   /// The same for any window of the app.
   package static func frame(of name: String, in window: NSWindow) -> CGRect? {
     // SwiftUI only tells a window's content to assistive apps once one of them has asked.

@@ -267,7 +267,7 @@ public final class DocumentModel {
   /// How the pages looked when they were compared.
   @ObservationIgnored var comparedLooks: [Page.ID: Page.Look] = [:]
   /// Page numbers or a watermark, while someone decides how they look. The pages show it all the while.
-  var labels: LabelChoices? {
+  package var labels: LabelChoices? {
     didSet {
       guard labels != oldValue else { return }
       if !labelsAreMatched { labelsAreChosen = labels != nil && oldValue != nil }
