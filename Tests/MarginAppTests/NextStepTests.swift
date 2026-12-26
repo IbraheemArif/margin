@@ -80,6 +80,25 @@ struct NextStepTests {
     await desk.close()
   }
 
+  @Test("A page that is too large to go with something black is left out from there, and the others go")
+  func tooLarge() async throws {
+    let desk = try HiddenDesk(.fileName)
+    let model = desk.model
+    try await desk.hide()
+    let side = CGFloat(14_000)
+    _ = model.change { try $0.insert(.blank(CGSize(width: side, height: side)), at: 3) }
+    model.send(aim: .send)
+    #expect(
+      model.sheet
+        == .lastLook(
+          .failed(
+            message: Problem.tooLargeToBlackOut(4).localizedDescription, canRetry: false, step: .leaveOut(page: 4))))
+    model.goOn(with: .leaveOut(page: 4))
+    guard case .ready(let rows) = try await look(desk) else { throw CancellationError() }
+    #expect(rows.contains(LookRow("Left out", "Page 4")) && model.copyToSend?.pages.count == 3)
+    await desk.close()
+  }
+
   @Test("Where nobody could look, nobody says that it is gone and checked")
   func unread() async throws {
     let desk = try HiddenDesk(.unreadPage)
