@@ -331,5 +331,4 @@ struct LookScroller<Rows: View>: View {
   }
 
   private var hasMore: Bool { ends.last - room > 4 }
-
 }

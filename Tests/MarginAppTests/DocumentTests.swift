@@ -209,7 +209,7 @@ extension WindowTests {
       #expect(hits(638, 960) === desk.desk.view, "nothing lies over the foot of the paper")
       #expect(hits(1100, 400) is OverlayHost<MarginPart>)
       #expect(hits(978, 400) === desk.desk.view, "arrows let clicks through to the paper")
-      #expect(hits(600, 26) is BarHandle, "between the name and the controls the window can be taken hold of")
+      #expect(hits(420, 26) is BarHandle, "between the name and the controls the window can be taken hold of")
       #expect(hits(1374, 26) is OverlayHost<BarPart>)
       #expect(hits(638, desk.hand.underBar + 18) === desk.desk.view, "there is no message")
     }
