@@ -242,7 +242,7 @@ struct SearchableTests {
   }
 
   /// A reader gives a narrow letter more room than it needs, and so does type that is set wide. The space behind it stays.
-  @Test(arguments: [("I", 9.0), ("it", 22), ("1.", 24), ("TOTAL", 130)])
+  @Test(arguments: [("I", 9.0), ("it", 22), ("1.", 24), ("TOTAL", 130), ("wifi", 70), ("hi-fl", 90)])
   func narrowWordsKeepTheirSpace(_ word: String, _ width: CGFloat) throws {
     let next = 72 + width + 4
     let reader = Reader { _ in [Self.word(word, 72, 500, width: width), Self.word("costs", next, 500, width: 40)] }

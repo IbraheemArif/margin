@@ -192,8 +192,9 @@ public enum Export {
       let size = max(word.area.height, 1)
       let font = CTFontCreateWithName("Helvetica" as CFString, size, nil)
       func line(_ text: String) -> CTLine {
-        CTLineCreateWithAttributedString(
-          CFAttributedStringCreate(nil, text as CFString, [kCTFontAttributeName: font] as CFDictionary))
+        // Letter by letter: where *fi* is one shape, that is a text of its own, and so is the space behind it.
+        let look = [kCTFontAttributeName: font, kCTLigatureAttributeName: 0] as [CFString: Any]
+        return CTLineCreateWithAttributedString(CFAttributedStringCreate(nil, text as CFString, look as CFDictionary))
       }
       var written = line(word.text)
       let width = CTLineGetTypographicBounds(written, nil, nil, nil)
