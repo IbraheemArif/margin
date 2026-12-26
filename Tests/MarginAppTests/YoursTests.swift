@@ -88,6 +88,48 @@ extension WindowTests {
     }
   }
 
+  @Test("It opens at its top, wherever it was scrolled to or whatever blank was in hand while it was closed")
+  func opensAtItsTop() async throws {
+    try await withForm(CGSize(width: 1100, height: 600), isOpen: false) { hand in
+      let model = hand.model
+      let today = "Today, " + TodaysDate.spoken()
+      model.switchYours()
+      #expect(hand.wait { hand.frame(of: today) != nil })
+      hand.settle(0.4)
+      let top = try #require(hand.frame(of: today)).minY
+      hand.scroll(400, at: CGPoint(x: PagesSize.usual.strip + 100, y: 400))
+      hand.settle(0.4)
+      #expect(hand.frame(of: today).map { $0.minY < top - 20 } ?? true, "there is something to scroll")
+      model.switchYours()
+      hand.settle(0.4)
+      let email = try #require(model.allBlanks.last { $0.blank.detail != nil }).place
+      model.goToBlank(email, isInView: true)
+      hand.settle(0.3)
+      model.endTyping()
+      model.switchYours()
+      hand.settle(0.5)
+      #expect(hand.frame(of: today)?.minY == top)
+    }
+  }
+
+  @Test("Before anything is kept it says what it is for, and both ways to begin are there")
+  func nothingKeptYet() async throws {
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .real(Keeper(WorkInMemory())))
+      let files = try SampleFiles()
+      defer {
+        hand.close()
+        files.delete()
+      }
+      #expect(hand.open(files.statement))
+      let model = hand.model
+      model.switchYours()
+      #expect(hand.wait { hand.frame(of: "Add your signature") != nil && hand.frame(of: "Add your details") != nil })
+      #expect(hand.frame(of: "Stamps, PAID") == nil)
+      #expect(hand.press("Add your signature") && model.sheet == .signature(nil))
+    }
+  }
+
   @Test("What is dragged goes where it is let go of, and words from another app are never taken for it")
   func dragging() async throws {
     try await withForm { hand in

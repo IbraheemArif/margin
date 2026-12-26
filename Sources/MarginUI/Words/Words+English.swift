@@ -43,12 +43,12 @@ extension Words {
       back: { "Back to page \($0)" }),
     shelf: Shelf(
       title: "Yours", edit: "Add or change", add: "Add your details",
-      empty: "Keep your name, address and phone number here once, and drag them onto any page.", today: "Today",
+      empty: "Your signature, name and address, kept on this Mac for every form.", today: "Today",
       help: { "\($0): drag it onto the page, or click it and then the place" },
       stamps: "Stamps", stampWords: ["PAID", "APPROVED", "DRAFT", "CONFIDENTIAL", "RECEIVED", "VOID"],
       whereToPut: "Click where it should go.",
       hint: "Drag onto the page, or click one, then the place.", close: "Hide Yours", signature: "Signature",
-      addSignature: "Add your signature", switchHelp: "Your details, signatures and stamps"),
+      addSignature: "Add your signature", switchHelp: "Your details and signatures"),
     remarks: Remarks(
       edit: "Edit text", editInShort: "Edit", editWords: "Edit Text", highlight: "Highlight", note: "Note",
       hint: "Write a note",

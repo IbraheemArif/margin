@@ -39,6 +39,7 @@ public struct SavedColumn: View {
 
   private let things: [SavedThing]
   private let carried: SavedThing.ID?
+  private let isOpen: Bool
   private let onTake: (SavedThing.ID) -> Void
   private let onDrag: (SavedThing.ID) -> NSItemProvider
   private let onSign: () -> Void
@@ -48,16 +49,20 @@ public struct SavedColumn: View {
   @Themed private var theme
 
   /// - Parameters:
+  ///   - things: Stamps aren't shown here. The tool has them.
   ///   - carried: The one that waits for a click on the page.
+  ///   - isOpen: Whether it is seen. It stays where it was meanwhile, and begins at its top each time it opens.
   ///   - onSign: Makes the first signature.
   ///   - onEdit: Opens everything that is saved, to add to it or to change it.
   public init(
-    things: [SavedThing], carried: SavedThing.ID? = nil, onTake: @escaping (SavedThing.ID) -> Void,
+    things: [SavedThing], carried: SavedThing.ID? = nil, isOpen: Bool = true,
+    onTake: @escaping (SavedThing.ID) -> Void,
     onDrag: @escaping (SavedThing.ID) -> NSItemProvider, onSign: @escaping () -> Void = {},
     onEdit: @escaping () -> Void, onClose: @escaping () -> Void = {}
   ) {
-    self.things = things
+    self.things = things.filter { $0.kind != .stamp }
     self.carried = carried
+    self.isOpen = isOpen
     self.onTake = onTake
     self.onDrag = onDrag
     self.onSign = onSign
@@ -81,13 +86,17 @@ public struct SavedColumn: View {
     }
   }
 
+  /// Nothing was kept yet, neither a signature nor a detail.
+  private var isEmpty: Bool { !things.contains { $0.kind != .today } }
+  private static let top = "top"
+
   public var body: some View {
     let words = Words.current.shelf
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top, spacing: 4) {
         VStack(alignment: .leading, spacing: 5) {
           DisplayLine(words.title, type: .margin).foregroundStyle(theme.text.color).accessibilityAddTraits(.isHeader)
-          Text(words.hint)
+          Text(isEmpty ? words.empty : words.hint)
             .font(.system(size: 12.5 * theme.textScale))
             .foregroundStyle(theme.soft.color)
             .fixedSize(horizontal: false, vertical: true)
@@ -101,6 +110,14 @@ public struct SavedColumn: View {
       ScrollViewReader { proxy in
         ScrollView(.vertical) {
           VStack(alignment: .leading, spacing: 18) {
+            if isEmpty {
+              VStack(spacing: 8) {
+                MarginButton(words.addSignature, kind: .outlineOnGreen, fillsWidth: true, action: onSign)
+                MarginButton(words.add, kind: .outlineOnGreen, fillsWidth: true, action: onEdit)
+              }
+              .padding(.horizontal, Self.side)
+              .padding(.bottom, 4)
+            }
             ForEach(groups) { group in
               section(group.id) {
                 ForEach(group.things) { thing in
@@ -113,32 +130,33 @@ public struct SavedColumn: View {
                 }
               }
               // Where the signatures will be, so that nothing changes its place with the first one.
-              if group.id == words.today, !things.contains(where: \.isSignature) {
+              if group.id == words.today, !isEmpty, !things.contains(where: \.isSignature) {
                 section(words.signature) { addition(words.addSignature, onSign) }
               }
-            }
-            if !things.contains(where: { $0.kind == .detail }) {
-              Text(words.empty)
-                .font(theme.font(.second))
-                .foregroundStyle(theme.soft.color)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Self.side)
             }
           }
           .padding(.top, 6)
           .padding(.bottom, 6)
           .frame(maxWidth: .infinity, alignment: .leading)
+          .id(Self.top)
         }
         .scrollIndicators(.automatic)
         // What the blank in hand asks for comes into view, and nothing changes its place.
         .onChange(of: things.first(where: \.isWanted)?.id) { _, wanted in
-          if let wanted { withAnimation(theme.movement(.travel)) { proxy.scrollTo(wanted) } }
+          if let wanted, isOpen { withAnimation(theme.movement(.travel)) { proxy.scrollTo(wanted) } }
+        }
+        .onChange(of: isOpen) { _, isOpen in
+          guard isOpen else { return }
+          proxy.scrollTo(Self.top, anchor: .top)
+          if let wanted = things.first(where: \.isWanted) { proxy.scrollTo(wanted.id) }
         }
       }
-      addition(things.contains { $0.kind == .detail } ? words.edit : words.add, onEdit)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { theme.hairline.color.frame(height: 1) }
+      if !isEmpty {
+        addition(things.contains { $0.kind == .detail } ? words.edit : words.add, onEdit)
+          .padding(.vertical, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .overlay(alignment: .top) { theme.hairline.color.frame(height: 1) }
+      }
     }
     .frame(width: Self.width)
     .frame(maxHeight: .infinity, alignment: .top)
@@ -189,29 +207,17 @@ private struct SavedRow: View {
 
   var body: some View {
     let shape = RoundedRectangle.rounded(Corner.large)
-    let isLit = isCarried || thing.isWanted
     Button(action: onTake) {
       Group {
         if case .signature(let strokes) = thing.kind {
           SignatureShape(strokes: strokes)
-            .fill((isLit ? Palette.ink : theme.text).color)
+            .fill((isCarried ? Tint.white : theme.text).color)
             .frame(width: 128, height: 36)
             .padding(.vertical, 3)
-        } else if thing.kind == .stamp {
-          Text(thing.value)
-            .font(.system(size: 11.5 * theme.textScale, weight: .bold))
-            .tracking(0.8)
-            .foregroundStyle((isLit ? Palette.pencil : Palette.pencilOnGreen).color)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .overlay {
-              RoundedRectangle.rounded(4).strokeBorder(
-                (isLit ? Palette.pencil : Palette.pencilOnGreen).color, lineWidth: 1.2)
-            }
         } else {
           Text(thing.value)
             .font(theme.font(.body))
-            .foregroundStyle((isLit ? Palette.ink : theme.text).color)
+            .foregroundStyle((isCarried ? Tint.white : theme.text).color)
             .lineLimit(3)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -220,9 +226,16 @@ private struct SavedRow: View {
       .frame(maxWidth: .infinity, minHeight: theme.line(20), alignment: .leading)
       .padding(.horizontal, 10)
       .padding(.vertical, 5)
-      .background(
-        isLit ? Palette.cream.color : Palette.sage.opacity(isHovered ? 0.2 : 0.07).color, in: shape
-      )
+      .background {
+        shape.fill(Palette.sage.opacity(isHovered ? 0.2 : 0.07).color)
+        // In hand it lies on the same plate as the tool in hand.
+        if isCarried {
+          shape.fill(
+            LinearGradient(colors: [Palette.plate.color, Palette.plateFoot.color], startPoint: .top, endPoint: .bottom))
+        }
+      }
+      // It fits the blank in hand.
+      .overlay { if thing.isWanted { shape.strokeBorder(Palette.sage.color, lineWidth: 2) } }
       .contentShape(shape)
     }
     .buttonStyle(.plain)
@@ -238,11 +251,12 @@ private struct SavedRow: View {
     }
     .onDrag(onDrag) { preview }
     .animation(theme.animation(.hover), value: isHovered)
-    .animation(theme.animation(.hover), value: isLit)
+    .animation(theme.animation(.hover), value: isCarried)
+    .animation(theme.animation(.hover), value: thing.isWanted)
     .help(Words.current.shelf.help(thing.name))
     .accessibilityLabel(thing.name + ", " + thing.value)
     .accessibilityHint(Words.current.shelf.help(thing.name))
-    .accessibilityAddTraits(isLit ? .isSelected : [])
+    .accessibilityAddTraits(isCarried || thing.isWanted ? .isSelected : [])
   }
 
   /// What is carried looks the way it will on the page.
