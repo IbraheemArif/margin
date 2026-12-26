@@ -190,10 +190,11 @@ extension DocumentModel {
   }
 
   /// Undo went back to before the words could be changed, and nothing is left to type in. What was typed before can be done
-  /// again, and the words as they were printed are no step by themselves.
+  /// again, and the words as they were printed are no step by themselves. As long as the white is there the typing goes on,
+  /// also if every word was deleted.
   func endUndoneRewriting() {
     guard let rewriting, typing?.mark == rewriting.printed.id, packet.canRedo,
-      packet.page(with: rewriting.printed.id) == nil
+      packet.page(with: rewriting.cover) == nil
     else { return }
     change { packet in
       packet.redo()

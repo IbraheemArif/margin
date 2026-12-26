@@ -421,6 +421,32 @@ extension WindowTests {
     }
   }
 
+  @Test("One Undo takes back no more than one step, also after every word was deleted", arguments: [true, false])
+  func undoingAfterDeletingAll(typesBefore: Bool) async throws {
+    try await withPaper(Papers.agreement()) { hand in
+      let model = hand.model
+      let cell = try #require(model.texts.words(on: model.packet.pages[0]).first { $0.text == "Twelve" }).area
+      model.choose(.editText)
+      hand.click(hand.onPage(0, cell.midX, 792 - cell.midY))
+      hand.command("a")
+      if typesBefore {
+        for letter in "Thirteen months and a day" { hand.type(String(letter)) }
+        hand.command("a")
+      }
+      hand.press(.delete)
+      for letter in "Six" { hand.type(String(letter)) }
+      let steps = model.packet.stepCount
+      let typed = model.packet.pages[0].marks
+      hand.command("z")
+      #expect(model.packet.stepCount == steps - 1 && model.packet.canRedo)
+      #expect(model.typing != nil && model.typedText.isEmpty, "the empty place, with the caret in it")
+      for _ in 0..<20 where model.packet.canUndo { hand.command("z") }
+      #expect(model.packet.pages[0].marks.isEmpty && model.typing == nil)
+      while model.packet.canRedo { hand.command("z", .shift) }
+      #expect(model.packet.pages[0].marks == typed)
+    }
+  }
+
   @Test("Undo right after the click brings the print back, and Redo doesn't put white over it")
   func undoingTheClick() async throws {
     try await withPaper(Papers.agreement()) { hand in

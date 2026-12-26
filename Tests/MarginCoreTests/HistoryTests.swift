@@ -89,6 +89,50 @@ struct HistoryTests {
     #expect(packet.pages[0].marks.isEmpty && !packet.canUndo && packet.pages[0].turn == printed.turn)
   }
 
+  /// Somebody types over printed words with other work in between, goes back any number of steps and leaves the words. The
+  /// pages look as before without them, undo never brings them back, and redo ends where they were.
+  @Test func forgettingAgreesWithWhatWasSeen() throws {
+    func marks(_ pages: [Page], without gone: Set<Mark.ID> = []) -> [[Mark]] {
+      pages.map { $0.marks.filter { !gone.contains($0.id) } }
+    }
+    for seed in UInt64(0)..<400 {
+      var random = SeededRandom(seed: seed)
+      var packet = packet
+      let cover = Mark.whiteOut(CGRect(x: 90, y: 90, width: 80, height: 20), paper: .white)
+      let text = Mark.text("Rent", at: CGPoint(x: 100, y: 100), on: packet.pages[0])
+      let (gone, gesture): (Set, Packet.Gesture) = ([cover.id, text.id], Packet.Gesture())
+      try packet.add(cover, to: ids[0], during: gesture)
+      try packet.add(text, to: ids[0], during: gesture)
+      for number in 0..<Int.random(in: 1...8, using: &random) {
+        switch Int.random(in: 0..<6, using: &random) {
+        case 0: packet.delete(marks: [text.id])
+        case 1: packet.move([ids[0]], to: Int.random(in: 0..<4, using: &random))
+        case 2: try packet.add(.box(CGRect(x: 10 * number, y: 10, width: 20, height: 20)), to: ids[number % 4])
+        default:
+          if packet.page(with: text.id) == nil { try packet.add(text, to: ids[0]) }
+          try packet.setText(of: text.id, to: "word \(number)")
+        }
+      }
+      let last = packet.pages
+      for _ in 0..<Int.random(in: 0..<packet.stepCount, using: &random) { packet.undo() }
+      let now = packet.pages
+      let isUndone =
+        now.flatMap(\.marks).filter { gone.contains($0.id) } != last.flatMap(\.marks).filter { gone.contains($0.id) }
+      packet.forget(marks: [cover.id, text.id])
+      #expect(
+        marks(packet.pages) == marks(now, without: gone) && packet.pages.map(\.id) == now.map(\.id), "seed \(seed)")
+      while packet.canUndo {
+        packet.undo()
+        #expect(marks(packet.pages) == marks(packet.pages, without: gone), "seed \(seed)")
+      }
+      #expect(packet.pages.map(\.id) == ids && packet.pages.allSatisfy(\.marks.isEmpty), "seed \(seed)")
+      while packet.canRedo { packet.redo() }
+      #expect(packet.pages.map(\.id) == last.map(\.id), "seed \(seed)")
+      let isSame = marks(packet.pages) == marks(last)
+      #expect(isSame || !isUndone && marks(packet.pages) == marks(last, without: gone), "seed \(seed)")
+    }
+  }
+
   @Test mutating func namesWhatItWouldTakeBackAndWhere() throws {
     let circle = Mark.circle(CGRect(x: 100, y: 100, width: 50, height: 50))
     try packet.add(circle, to: ids[2])
