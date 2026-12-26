@@ -268,7 +268,7 @@ extension DeskController {
       let (seen, there) = (now.onDesk(middle), then.onDesk(middle))
       return glide(
         to: next, at: CGPoint(x: there.x - seen.x + origin.x, y: there.y - seen.y + origin.y), around: stop.page,
-        level: middle.y)
+        level: middle.y, keepsSize: true)
     }
     var point = home.origin
     // In another window, or at another size, the line that was read is in the upper third again.
@@ -280,7 +280,8 @@ extension DeskController {
     guard let page = home.anchor?.page ?? next.nearestPage(to: point.y).map({ next.sheets[$0].id }) else {
       return showVisible()
     }
-    glide(to: next, at: point, around: page, level: home.anchor?.point.y)
+    // Whoever scrolls or presses on the way home lets it come home. Only a pinch or a size that is chosen fixes one.
+    glide(to: next, at: point, around: page, level: home.anchor?.point.y, keepsSize: true)
   }
 
   /// The person moves the paper or changes its size by hand. What moved by itself stops where it is, and from now on

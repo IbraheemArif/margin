@@ -246,6 +246,32 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "Whoever scrolls, presses or rests two fingers on the way home lets the paper come home, at the size it had",
+    arguments: ["scroll", "press", "rest"])
+  func handOnTheWayHome(_ what: String) async throws {
+    try await dense { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      let home = Lying(desk)
+      hand.press(.enter)
+      hand.press(.enter)
+      try rest(hand)
+      #expect(desk.place.zoom > home.zoom)
+      hand.press(.escape)
+      #expect(model.goingThrough == nil && desk.isMoving)
+      hand.settle(0.08)
+      #expect(desk.isMoving, "it is on the way home")
+      switch what {
+      case "scroll": hand.scroll(4)
+      case "press": desk.breakOff()
+      default: desk.userScrolls(moves: false)
+      }
+      try rest(hand)
+      hand.settle(0.3)
+      #expect(abs(desk.place.zoom - home.zoom) < 0.005 && desk.rule == home.rule, "\(desk.place.zoom) \(desk.rule)")
+    }
+  }
+
   @Test("A scroll in the middle of the way stops the paper where it is, and from then on the size is the person's")
   func scrollOnTheWay() async throws {
     try await dense { hand in
