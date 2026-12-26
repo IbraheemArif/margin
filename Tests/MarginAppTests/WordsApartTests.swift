@@ -54,4 +54,19 @@ struct WordsApartTests {
     #expect(!text.localizedCaseInsensitiveContains(name) && !String(decoding: copy, as: UTF8.self).contains(name))
     #expect(!text.contains("  "), "what is covered leaves no room that says how long it was")
   }
+
+  @Test("A letter and a bill with prices can go with something black on them", arguments: ["german-letter", "invoice"])
+  func canGo(paper: String) async throws {
+    let file = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "Papers/\(paper).pdf")
+    var packet = Packet(try SourceFile(opening: file))
+    let words = try await PDFKitReader().words(on: packet.pages[0])
+    let word = try #require(words.first { $0.text.count > 5 && $0.text.allSatisfy(\.isLetter) })
+    try packet.add(.blackout(Cover.over(word.area, text: nil).area, text: word.text), to: packet.pages[0].id)
+    let copy = try Export.data(for: packet.pages, searchableWith: VisionReader())
+    let hidden = try await PDFKitReader().hidden(in: packet, leaving: packet.pages)
+    #expect(throws: Never.self) {
+      try LastLook.report(on: copy, for: .init(pages: packet.pages, isSearchable: true, hidden: hidden))
+    }
+  }
 }

@@ -323,6 +323,42 @@ struct LastLookTests {
     #expect(findings(copy, pages).contains(.unexpectedText(page: 1)))
   }
 
+  /// A space or a last letter that is written by itself goes on where its word ends. Whatever else lies over nothing but
+  /// paper stops the copy, however narrow it is and however near to a word.
+  @Test(arguments: [
+    ([" "], 0, true), (["I"], 4, false), (["1"], 3, false), (["1"], -40, false), (["other"], 0, false),
+    (["I", "I", "I", "I"], 0, false), ([" ", "other"], 0, false),
+  ])
+  func findsWhatGoesOnFromNoWord(_ next: [String], after gap: CGFloat, isFine: Bool) throws {
+    func line(_ text: String) -> (CTLine, width: CGFloat) {
+      let line = CTLineCreateWithAttributedString(Lettering.attributed(text, size: 12, colour: nil))
+      return (line, CTLineGetTypographicBounds(line, nil, nil, nil))
+    }
+    let (word, width) = line("Nora")
+    let ink = RawPDF.page("/MediaBox [0 0 612 792]", content: "100 500 \(width - 1) 12 re f")
+    var packet = Packet(try folder.open(ink.data, as: "beside.pdf"))
+    // Only a page with something black on it is a picture in its copy.
+    try packet.add(.blackout(Self.secret, text: "SECRET"), to: packet.firstPage)
+    let pages = packet.pages
+    let printed = try PrintedPage(pages[0], number: 1)
+    let copy = try pdf([
+      { context in
+        context.draw(printed.image, in: Self.whole)
+        context.setTextDrawingMode(.invisible)
+        context.textMatrix = .identity
+        context.textPosition = CGPoint(x: 100, y: 502)
+        CTLineDraw(word, context)
+        var end = 100 + width + gap
+        for (text, width) in next.map(line) {
+          context.textPosition = CGPoint(x: end, y: 502)
+          CTLineDraw(text, context)
+          end += width
+        }
+      }
+    ])
+    #expect(findings(copy, pages, isSearchable: true) == (isFine ? [] : [.unexpectedText(page: 1)]))
+  }
+
   private func pictureCopy(_ pages: [Page], word: String, at place: CGPoint) throws -> Data {
     let printed = try pages.enumerated().map { try PrintedPage($0.element, number: $0.offset + 1) }
     return try pdf(

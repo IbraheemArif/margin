@@ -543,4 +543,52 @@ extension WindowTests {
       }
     }
   }
+
+  /// The space after a letter that Core Graphics writes in another way is a text of its own in a copy that is a picture.
+  @Test(
+    "A page can go whatever its words end with, with something black, changed, cropped or whited out",
+    arguments: ["black", "changed", "cropped", "whited out"])
+  func wordsThatEndInOtherLetters(what: String) async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      let lines = [
+        "Die Miete beträgt 850 € im Monat", "Le loyer est de 850 € par mois", "Договор аренды жилого помещения",
+        "Strony będą się kontaktować pocztą elektroniczną", "Ο εκμισθωτής παραδίδει το διαμέρισμα στον μισθωτή",
+        "A → B is the way", "Open Settings → General → Address",
+      ]
+      let page: [CoverDesk.Print] =
+        [("Agreement", 72, 740)] + lines.enumerated().map { ($1, 72, 700 - CGFloat($0) * 24) }
+      try #require(hand.open(desk.files.add(CoverDesk.pdf([page, [("Another page", 72, 700)]]), named: "Rent.pdf")))
+      let model = desk.model
+      #expect(hand.wait(20) { !hand.desk.wordsAreMissing })
+      let id = desk.pages[0].id
+      let word = try #require(model.texts.words(on: desk.pages[0]).first { $0.text == "Agreement" }).area
+      let place = hand.onPage(0, word.midX, 792 - word.midY)
+      switch what {
+      case "black":
+        model.choose(.blackOut)
+        hand.drag(
+          from: hand.onPage(0, word.minX + 2, 792 - word.midY), to: hand.onPage(0, word.maxX - 2, 792 - word.midY))
+        try #require(desk.pages[0].hasBlackout)
+      case "changed":
+        model.choose(.editText)
+        hand.click(place)
+        hand.command("a")
+        hand.type("Contract")
+        hand.press(.escape)
+      case "cropped": model.change { try $0.crop([id: CGRect(x: 40, y: 100, width: 500, height: 680)]) }
+      default: model.add(.whiteOut(word.insetBy(dx: -1, dy: -1), paper: .white), to: id)
+      }
+      model.choose(nil)
+      model.send(aim: .save)
+      #expect(hand.wait(40) { model.sheet != .lastLook(.working) })
+      let copy = try #require(model.copyToSend, "\(model.sheet as Any)")
+      let said = PDFDocument(data: copy.data)?.string ?? ""
+      #expect(said.contains("€ im Monat") && said.contains("Agreement") == (what == "cropped"), "\(said)")
+      model.leaveSheet()
+      let folder = desk.files.folder.appending(path: "Parts")
+      model.split(.every(1), to: folder)
+      #expect(hand.wait(40) { (try? FileManager.default.contentsOfDirectory(atPath: folder.path))?.count == 2 })
+    }
+  }
 }

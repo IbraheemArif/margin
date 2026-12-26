@@ -178,10 +178,31 @@ final class PageLook {
     }
     // Every word has to stand for something in the picture. Otherwise it came from elsewhere.
     let hasText = !written.isEmpty || text.contains { !$0.isWhitespace }
-    if isSearchable ? written.contains(where: seen.isBlank) : hasText {
+    if isSearchable ? hasUnseen(among: written) : hasText {
       findings.append(.unexpectedText(page: number))
     }
     return findings
+  }
+
+  /// Whether one of these texts lies where nothing can be seen.
+  ///
+  /// A word is written as several texts if its letters come from different parts of a font, and then the space behind
+  /// *850 €* is one by itself. What begins where the text before it ends, on the same line, belongs to that one, as long as
+  /// it reaches no further over the paper than half its height. That is too little for a word that came from elsewhere.
+  private func hasUnseen(among texts: [CGRect]) -> Bool {
+    var last = CGRect.null
+    // Where the last text ends of which something can be seen.
+    var end = -CGFloat.infinity
+    return texts.contains { text in
+      let isGoingOn =
+        abs(text.minX - last.maxX) < 0.5 && abs(text.minY - last.minY) < 0.5 && abs(text.maxY - last.maxY) < 0.5
+      last = text
+      if !seen.isBlank(in: text) {
+        end = text.maxX
+        return false
+      }
+      return !isGoingOn || text.maxX - end > text.height / 2
+    }
   }
 
   private var photoScale: CGFloat { photo?.scale ?? 1 }

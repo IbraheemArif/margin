@@ -201,7 +201,12 @@ public enum Export {
       if index + 1 < words.count {
         let apart = line(word.text + " ")
         let room = CTLineGetTypographicBounds(apart, nil, nil, nil) * word.area.width / width
-        if isFollowed(word, by: words[index + 1], on: page, reachingTo: word.area.minX + room) { written = apart }
+        // Behind a word that is set very wide the space is so wide as well that the last look would take it for a word that
+        // came from elsewhere. There it is left to the gap.
+        let isNarrow = room - word.area.width < size / 2
+        if isNarrow, isFollowed(word, by: words[index + 1], on: page, reachingTo: word.area.minX + room) {
+          written = apart
+        }
       }
       pdf.saveGState()
       pdf.translateBy(x: word.area.minX, y: word.area.minY + size * 0.2)

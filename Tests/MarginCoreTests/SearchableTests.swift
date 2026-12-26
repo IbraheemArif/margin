@@ -217,6 +217,30 @@ struct SearchableTests {
     #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
   }
 
+  /// Core Graphics writes some letters in another way than the rest, and then the space after them is a text of its own,
+  /// which lies over nothing but paper. That is no reason to stop a copy.
+  @Test(arguments: [
+    ("850 €", "im"), ("Żółć", "są"), ("квартира", "дом"), ("ενοίκιο", "και"), ("→", "Seite"), ("butą", "į"),
+    ("A→", "B→"), ("×", "1,900"),
+  ])
+  func aSpaceOfItsOwnStopsNothing(_ word: String, _ next: String) throws {
+    for (width, gap) in [(24.0, 5.0), (60, 5), (60, 30), (110, 30)] {
+      let after = 72 + width + gap
+      let ink = "72 500 \(width) 14 re f \(after) 500 40 14 re f"
+      let file = RawPDF.page("/MediaBox [0 0 612 792]", content: ink).data
+      var packet = Packet(try folder.open(file, as: "\(word)-\(Int(after)).pdf"))
+      try packet.add(.blackout(Self.secret, text: "SECRET"), to: packet.firstPage)
+      let reader = Reader { _ in
+        [Self.word(word, 72, 500, width: width), Self.word(next, after, 500, width: 40)]
+      }
+      let copy = try Export.data(for: packet.pages, searchableWith: reader)
+      let request = LastLook.Request(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))
+      #expect(findings(copy, request) == [], "\(word) \(next), \(width) wide and \(gap) apart")
+      let said = try text(of: copy)
+      #expect(said.contains(word) && said.contains(next), "\(said)")
+    }
+  }
+
   /// The black stands between two words. Neither the text nor its instructions may differ by what is under it, or say how
   /// long that is, and no space is written over it or beside it.
   @Test func nothingIsWrittenForWhatIsBlack() throws {
