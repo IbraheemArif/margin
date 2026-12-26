@@ -173,9 +173,8 @@ extension SitePictures {
   func addText(_ hand: Hand) throws {
     try openAgreement(in: hand)
     hand.model.pickUp(.text)
-    hand.click(hand.onPage(0, 366, 473.4))
+    hand.click(hand.onPage(0, 366, 476.6))
     hand.type("Bicycle in the storage room")
-    enlarge(by: 4, in: hand)
     layFront(hand)
   }
 
@@ -226,16 +225,6 @@ extension SitePictures {
     layFront(hand)
   }
 
-  /// A new text beside large print is as large as the usual print of the page. This makes it as large as the row.
-  private func enlarge(by steps: Int, in hand: Hand) {
-    // The plus right of the size, which has no name for VoiceOver.
-    for _ in 0..<steps {
-      hand.click(CGPoint(x: 351, y: 134))
-      hand.settle(NSEvent.doubleClickInterval * 1.1)
-    }
-    hand.settle(0.3)
-  }
-
   func blackOut(_ hand: Hand) throws {
     try openAgreement(in: hand)
     hand.model.pickUp(.blackOut)
@@ -272,9 +261,8 @@ extension SitePictures {
     hand.settle(0.6)
     layFront(hand)
     guard hand.press("Phone, 555-0104") else { throw Problem.notThere("555-0104") }
-    hand.click(hand.onPage(0, 372, 357.4))
+    hand.click(hand.onPage(0, 372, 360.6))
     hand.settle(0.6)
-    enlarge(by: 4, in: hand)
     layFront(hand)
   }
 

@@ -11,7 +11,7 @@ extension SitePictures {
     try openGuide(in: hand)
     hand.press("Pick pages")
     hand.settle(1.5)
-    try hand.goInto(field: "1-3, 7-9")
+    try hand.goInto(field: Words.current.picking.numbersHint)
     hand.type("1-3, 7-9")
     hand.press(.enter)
     hand.settle(1)
@@ -35,9 +35,17 @@ extension SitePictures {
     try openGuide(in: hand)
     hand.press("Numbers")
     hand.settle(1)
-    try hand.replace([("{n}", "Page {n} of {total}")])
-    // As high as what is printed at the foot of these pages, in the measure of this Mac.
-    try hand.replace([("12.7", "9.9"), ("0.50", "0.39")])
+    let name = Words.current.labels.formats(.pageOfAll, hand.model.packet.pages.count)
+    guard hand.press(name) else { throw Problem.notThere(name) }
+    hand.settle(1)
+    // As high as what is printed at the foot of these pages, in the measure of this Mac. That is one of the choices that
+    // stay out of the way.
+    let more = Words.current.labels.more
+    guard hand.press(more) else { throw Problem.notThere(more) }
+    hand.settle(0.6)
+    try hand.replace([("12.7", "9.9"), ("0.50", "0.39"), ("20.3", "9.9"), ("0.80", "0.39")])
+    hand.press(more)
+    hand.settle(0.6)
   }
 
   /// The tax guide, with a line marked far down in it, where no picture shows it: there is something to save.
