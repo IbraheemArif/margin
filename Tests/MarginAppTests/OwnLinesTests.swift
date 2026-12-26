@@ -66,8 +66,9 @@ extension WindowTests {
       #expect(signed(model) == ["Tenant", "Tenant", "Tenant"])
       #expect(
         model.packet.pages.map { $0.marks.compactMap(\.answer).count } == [0, 1, 0, 1, 1], "no date of the others")
-      #expect(model.waitingCount == 0 && model.head.offers.isEmpty && model.head.title == "Ready to send")
-      #expect(plain(model.head.detail) == "Landlord and Witness stay empty.")
+      #expect(model.waitingCount == 0 && model.head.next?.id == .send && model.head.title == "Ready to send")
+      #expect(model.head.detail == "Filled in and signed.")
+      #expect(plain(model.head.note) == "Landlord and Witness stay empty.")
       #expect(!model.goToNextWaiting(), "Tab doesn't lead to somebody else's line")
 
       model.send(aim: .send)

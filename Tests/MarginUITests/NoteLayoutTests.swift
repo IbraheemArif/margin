@@ -32,6 +32,8 @@ struct NoteLayoutTests {
   func arrows() {
     let places = NoteLayout.places(for: items([100, 110]), active: nil, top: 90)
     #expect(places[0].isLevel(with: 100) && !places[1].isLevel(with: 110), "\(places)")
+    // How near that is follows from how high the blank is.
+    #expect(places[0].isLevel(with: 130, within: 30) && !places[0].isLevel(with: 130, within: 17), "\(places)")
   }
 
   @Test("The active note keeps its place, and those before it move up")

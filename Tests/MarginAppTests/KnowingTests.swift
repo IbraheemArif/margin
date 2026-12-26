@@ -27,6 +27,14 @@ struct FreshCount {
     }
   }
 
+  /// What of it is written or ticked, with one box for each question.
+  private func asked(_ page: Page) -> [FormBlank] {
+    var questions: Set<String> = []
+    return unfilled(page).filter { blank in
+      blank.kind != .signature && blank.choice.map { questions.insert($0.id).inserted } ?? true
+    }
+  }
+
   /// Whose line is whose, from the pages as they are now.
   private var signers: Signers {
     var lines: [Signers.Line] = []
@@ -65,7 +73,8 @@ struct FreshCount {
     #expect(model.datesToSign.map(\.place) == dates, "\(what)")
     let notToPropose = signers.datesOfWaiting.union(signers.ownDates)
     #expect(
-      model.fillable.map(\.place) == proposals(signers).map(\.place).filter { !notToPropose.contains($0) }, "\(what)")
+      model.fillable.map(\.place)
+        == proposals(signers, isOnTheWay: true).map(\.place).filter { !notToPropose.contains($0) }, "\(what)")
     // One note for each question, and none for somebody else's line unless it is in hand.
     var asked: Set<String> = []
     let waiting = pages.flatMap { page in
@@ -80,6 +89,18 @@ struct FreshCount {
       let noted = model.noteFacts.compactMap { if case .blank(let place) = $0.target { place } else { nil } }
       #expect(noted == waiting, "\(what)")
     }
+    // What going through stops at, page by page, and how many that are.
+    let notYet = signers.others.union(signers.datesOfWaiting.subtracting(signers.ownDates))
+    let stops = pages.flatMap { page in self.asked(page).map { BlankPlace(page: page.id, blank: $0.id) } }
+      .filter { !notYet.contains($0) }
+    let known = model.blankPages.flatMap { page in
+      (model.known[page].map { model.stops(on: page, $0) } ?? []).map { BlankPlace(page: page, blank: $0) }
+    }
+    #expect(known == stops && model.stopsLeft == stops.count, "\(what)")
+    #expect(model.stopCount == stops.count + (signers.waiting.isEmpty ? 0 : 1), "\(what)")
+    let now = GoingThrough.Seen(asked: model.known.askedChange, signers: model.signersKey)
+    // A name that is told to the app in the settings meanwhile counts from the next stop on.
+    if let through = model.goingThrough, through.seen == now { compareWalk(through, stops, signers, what) }
     let isOffered = model.headOffers.contains { $0.id == .sign }
     #expect(model.goingThrough != nil || isOffered == !signers.waiting.isEmpty, "\(what)")
     guard let desk = model.desk as? DeskController else { return }
@@ -88,6 +109,22 @@ struct FreshCount {
       let lit = Set(desk.litBlanks(on: page.id).map { BlankPlace(page: page.id, blank: $0.blank.id) })
       #expect(lit.subtracting(model.activeBlank.map { [$0] } ?? []).isDisjoint(with: signers.others), "\(what)")
     }
+  }
+
+  /// Nobody is at a blank that is gone, and everything that waits has its number, as one reads.
+  private func compareWalk(_ through: GoingThrough, _ stops: [BlankPlace], _ signers: Signers, _ what: String) {
+    #expect(model.activeBlank.flatMap(model.blank(at:)) != nil, "\(what)")
+    #expect(Set(stops).isSubset(of: through.stops) && Set(through.stops).count == through.stops.count, "\(what)")
+    #expect((1...max(through.count, 1)).contains(through.position), "\(what)")
+    func turns(_ places: [BlankPlace]) -> Int {
+      let order = places.map { place in
+        (model.packet.index(of: place.page) ?? 0) * 1_000
+          + (((model.blanks[place.page] ?? []) + (model.blankChanges.added[place.page] ?? []))
+            .firstIndex { $0.id == place.blank } ?? 0)
+      }
+      return zip(order, order.dropFirst()).count { $0 > $1 }
+    }
+    #expect(turns(through.stops) <= 1, "it comes round to the beginning once: \(what)")
   }
 
   private var totals: KnownPages.Totals {
@@ -109,6 +146,16 @@ struct FreshCount {
           (blank.choice.map { asked.insert($0.id).inserted } ?? true) && waiting.contains(blank.id)
         }
     }
+    totals.asked = pages.reduce(0) { $0 + asked($1).count }
+    totals.spare = pages.reduce(0) { count, page in
+      let own = Set((model.blankChanges.added[page.id] ?? []).map(\.id))
+      return count
+        + model.blanks(on: page).count { blank in
+          blank.isOptional && blank.kind != .tick && blank.kind != .signature && !own.contains(blank.id)
+            && blank.name != Words.current.blanks.line && !blank.name.isEmpty
+            && model.isEmpty(blank, at: BlankPlace(page: page.id, blank: blank.id))
+        }
+    }
     totals.blackouts = marks.count(where: \.isBlackout)
     totals.withFound = pages.count { $0.marks.contains { $0.blackout?.kind != nil } }
     totals.found = marks.count { $0.blackout?.kind != nil }
@@ -123,7 +170,8 @@ struct FreshCount {
 
   /// Every note, as it is made from the beginning: what waits, what is black, what was written, and what others wrote.
   private func notes(_ signers: Signers) -> [NoteFact] {
-    let proposed = Dictionary(proposals(signers).map { ($0.place, $0.value) }, uniquingKeysWith: { a, _ in a })
+    let proposed = Dictionary(
+      proposals(signers, isOnTheWay: true).map { ($0.place, $0.value) }, uniquingKeysWith: { a, _ in a })
     let waiting = pages.flatMap { page -> [NoteFact] in
       let facts = model.facts(of: page)
       let here = facts.blanks.map { ($0.id, proposed[BlankPlace(page: page.id, blank: $0.id)]) }
@@ -134,7 +182,10 @@ struct FreshCount {
   }
 
   /// A value is proposed once, unless two blanks ask for the same.
-  private func proposals(_ signers: Signers) -> [(place: BlankPlace, value: String)] {
+  ///
+  /// - Parameter isOnTheWay: Without those that somebody who goes through the blanks has left as they are.
+  private func proposals(_ signers: Signers, isOnTheWay: Bool = false) -> [(place: BlankPlace, value: String)] {
+    let left = isOnTheWay ? model.goingThrough?.decided ?? [] : []
     let all = pages.flatMap { page in model.blanks(on: page).map { (BlankPlace(page: page.id, blank: $0.id), $0) } }
       .filter { $0.1.kind != .tick && $0.1.kind != .signature }
     var given: [String: [(BlankPlace, FormBlank)]] = [:]
@@ -145,7 +196,7 @@ struct FreshCount {
     }
     var found: [(place: BlankPlace, value: String)] = []
     let waiting = Set(pages.flatMap { page in unfilled(page).map { BlankPlace(page: page.id, blank: $0.id) } })
-      .subtracting(signers.others)
+      .subtracting(signers.others).subtracting(left)
     for (place, blank) in all where waiting.contains(place) {
       guard let value = model.suggestion(for: blank, at: place),
         given[value.lowercased()]?.allSatisfy({ model.isAlike(blank, at: place, $0.1, at: $0.0) }) != false
@@ -227,7 +278,11 @@ extension WindowTests {
     func chance(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &random) }
     guard let page = desk.pages.randomElement(using: &random) else { return "nothing" }
     let area = CGRect(x: chance(40...400), y: chance(60...600), width: 120, height: 20)
-    defer { model.desk?.handChanged() }
+    defer {
+      // As whatever finds it does.
+      model.stopsMayBeOther()
+      model.desk?.handChanged()
+    }
     switch chance(0...9) {
     case 0:
       let kinds: [FormBlank.Kind] = [.line, .tick, .signature]
@@ -282,7 +337,22 @@ extension WindowTests {
     let mark = page.marks.randomElement(using: &random)
     let area = CGRect(x: chance(40...400), y: chance(60...600), width: chance(30...120), height: chance(10...30))
     let blank = model.allBlanks.randomElement(using: &random)
-    switch chance(0...32) {
+    switch chance(0...36) {
+    case 33: model.goThrough()
+    case 34, 35, 36:
+      guard model.goingThrough != nil else {
+        model.goThrough()
+        return "going through"
+      }
+      switch chance(0...6) {
+      case 0, 1: model.goOnThrough()
+      case 2: model.goOnThrough(using: false)
+      case 3: model.leaveEmpty()
+      case 4: model.goBack()
+      case 5: desk.hand.type("N")
+      default: if let blank, blank.blank.kind == .tick { model.pressBox(blank.place) } else { model.undo() }
+      }
+      return "on the way"
     case 28:
       model.beginRemark(beside: CGFloat(chance(60...700)), on: page.id)
       model.typeRemark("Ask about this")

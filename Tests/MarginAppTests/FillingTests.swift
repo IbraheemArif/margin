@@ -17,7 +17,7 @@ extension WindowTests {
       hand.settle(0.3)
       #expect(model.head.detail == "", "nobody has asked")
       #expect(hand.press("Fill in"))
-      #expect(hand.wait { model.head.detail == words.noBlanks })
+      #expect(hand.wait { model.head.title == words.noBlanks } && model.head.detail == words.clickToWrite)
       // As on a scan, where it takes a second for a page.
       model.lookedThrough = [desk.pages[0].id]
       #expect(model.head.detail == "", "it is too soon to say anything")
@@ -25,7 +25,7 @@ extension WindowTests {
       #expect(model.head.detail == words.looksForBlanks)
       (model.lookedThrough, model.looksForBlanks) = ([], false)
       hand.click(hand.onPage(0, 300, 60))
-      #expect(hand.wait { model.activeBlank != nil } && model.head.detail != words.noBlanks, "now there is one")
+      #expect(hand.wait { model.activeBlank != nil } && model.head.title != words.noBlanks, "now there is one")
       hand.press(.escape)
       #expect(hand.press("Draw") && model.head.detail == "")
     }
@@ -102,7 +102,7 @@ extension WindowTests {
       desk.hand.type("Olive")
       desk.hand.press(.tab)
       #expect(desk.model.typing == nil && desk.model.activeBlank == nil)
-      #expect(desk.desk.margin.head.title == "Ready to send" && desk.isInStrip)
+      #expect(desk.desk.margin.head.title == "One line still empty" && desk.isInStrip, "which nobody has to fill in")
       // And from the paper it goes on at once when nothing waits.
       desk.hand.press(.backTab)
       #expect(desk.isOnPaper)

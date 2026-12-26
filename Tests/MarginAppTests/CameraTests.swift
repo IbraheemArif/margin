@@ -211,11 +211,12 @@ extension WindowTests {
       let (model, desk) = (hand.model, hand.desk)
       let before = Lying(desk)
       hand.press(.enter)
-      for _ in 0..<10 { hand.press(.enter) }
+      // Something is proposed in ten of them, and the others are left as they are.
+      for _ in 0..<25 { hand.press(.enter) }
       #expect(model.goingThrough == nil && model.packet.pages[0].marks.count == 10)
       try rest(hand)
       #expect(desk.place.zoom == before.zoom && desk.rule == before.rule && desk.closeSize == nil)
-      let last = try #require(model.blanks(on: model.packet.pages[0].id).first { $0.id == "row 9" })
+      let last = try #require(model.blanks(on: model.packet.pages[0].id).first { $0.id == "row 24" })
       #expect(desk.isSeen(desk.currentLayout.sheets[0].onDesk(last.area)))
     }
   }

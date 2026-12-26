@@ -166,7 +166,7 @@ extension WindowTests {
       #expect(hand.open(file) && hand.wait(20) { hand.desk.margin.notes.count > 5 })
       let model = hand.model
       let head = model.head
-      #expect(head.offers.map(\.id) == [.sign] && head.next == nil && head.others.count == 1, "a form is still empty")
+      #expect(head.offers.map(\.id) == [.fillIn, .sign] && head.next?.id == .fillIn, "a form is still empty")
       let last = Set(model.linesToSign + model.datesToSign.map(\.place))
       for page in model.packet.pages {
         for blank in model.blanks(on: page.id) {

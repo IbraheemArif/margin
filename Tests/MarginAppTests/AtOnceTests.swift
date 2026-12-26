@@ -27,6 +27,8 @@ extension WindowTests {
       #expect(model.person.details == [.city: "Port Ellery"])
       hand.settle(0.1)
       #expect(!hand.desk.margin.notes.contains { $0.kind == .savable }, "it is saved already")
+      let note = try #require(hand.desk.margin.notes.first { $0.id.hasSuffix("city") })
+      #expect(note.kind == .kept && model.message == nil, "its note says so, and no message")
 
       // A second one is offered first, and the other one beside it.
       model.person.save("Harbour End", as: .city)
@@ -109,16 +111,17 @@ extension WindowTests {
   func fillInAll() async throws {
     try await Desk.work(.form) { desk in
       let model = desk.model
-      #expect(model.headOffers.first?.title == "Go through 5 blanks")
+      #expect(model.headOffers.first?.title == "Go through 8 blanks")
       model.take(.fillIn)
       #expect(model.goingThrough != nil && desk.marks().isEmpty, "nothing is written before it is used")
-      #expect(model.headOffers.map(\.id) == [.useTheRest, .stop] && model.head.next == nil)
+      #expect(model.headOffers.map(\.id) == [.stop, .useTheRest] && model.head.next == nil)
       model.take(.useTheRest)
       #expect(model.isWalking && model.goingThrough == nil, "one sees each of them being written")
       #expect(desk.hand.wait(20) { !model.isWalking })
       let answers = model.packet.pages[0].marks.compactMap(\.answer?.value)
       #expect(answers.count > 2 && answers.contains("Nora Ellis"), "\(answers)")
-      #expect(!model.headOffers.contains { $0.id == .fillIn })
+      #expect(model.fillable.isEmpty && model.head.next?.title == "Go through 3 blanks", "what only she can answer")
+      #expect(model.head.detail == "These only you can answer.")
       model.undo()
       #expect(model.packet.pages[0].marks.isEmpty)
     }

@@ -384,6 +384,33 @@ struct AccessibilityTests {
     ] { #expect(labels.contains(name), "\(name) in \(labels)") }
   }
 
+  @Test("On the way only the note in hand has something to press, and one of it is filled")
+  func notesOnTheWay() {
+    func buttons(_ stop: MarginNote.Stop) -> [String] {
+      let notes = [
+        MarginNote(
+          id: "a", kind: .stop(stop), title: "Address", anchor: 180,
+          others: stop == .proposal("14 Alder Lane") ? ["22 Quill Street"] : []),
+        MarginNote(id: "b", kind: .suggestion("Port Ellery"), title: "City", anchor: 320, others: ["Harbour End"]),
+      ]
+      let column = MarginColumn(
+        head: MarginHead(title: "3 of 14", detail: "Return goes on.", words: .toNext), notes: notes, active: "a",
+        isOnTheWay: true, onGo: { _ in }, onUse: { _ in }, onPutBack: { _ in })
+      return elements(of: column.environment(\.controlPose, .hovered).frame(width: 312, height: 500)).map(\.label)
+        .filter { label in ["Use", "Next", "Leave", "Not needed, Address", "Others"].contains { label.hasPrefix($0) } }
+    }
+    #expect(
+      Set(buttons(.proposal("14 Alder Lane"))) == [
+        "Use 14 Alder Lane for Address", "Leave Address empty", "Others you kept for Address",
+      ])
+    #expect(buttons(.bare) == ["Leave Address empty"])
+    #expect(buttons(.typed("22 Quill", instead: nil)) == ["Next"])
+    #expect(Set(buttons(.typed("22 Quill", instead: "14 Alder Lane"))) == ["Next", "Use 14 Alder Lane for Address"])
+    #expect(Set(buttons(.question(isTicked: false))) == ["Next", "Leave Address empty"])
+    #expect(buttons(.question(isTicked: true)) == ["Next"])
+    #expect(buttons(.line).isEmpty)
+  }
+
   @Test("Every cross in the margin has one size and one place, and never lies on words")
   func crosses() throws {
     let notes = [

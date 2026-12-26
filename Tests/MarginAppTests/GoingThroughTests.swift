@@ -9,7 +9,7 @@ import Testing
 
 /// Blanks that are known for each page, whatever the rules that find blanks become. Their areas are measured the way the
 /// file measures.
-private struct GivenForm: FormReading {
+struct GivenForm: FormReading {
   let pages: [[FormBlank]]
 
   /// The ten blanks of each page of `Papers.longForm`.
@@ -43,7 +43,8 @@ private struct GivenForm: FormReading {
   func blank(at point: CGPoint, on page: Page) async throws -> FormBlank? { nil }
 }
 
-/// Fill in all goes through the blanks one by one, and proposes only what is likely to be the person's own.
+/// Going through a form where something is proposed in nearly every blank, and only what is likely to be the person's own.
+/// What it stops at besides, and how it ends, is in `TheWalkTests`.
 extension WindowTests {
   /// A made-up form with every trap, read the way any PDF is.
   private func traps(_ work: @escaping @MainActor (Hand) throws -> Void) async throws {
@@ -97,7 +98,9 @@ extension WindowTests {
       #expect(proposed(model) == ["1 Your name", "1 Phone", "1 Address", "1 City", "1 Postcode", "2 Name"])
       let address = try #require(model.fillable.first { model.blank(at: $0.place)?.name == "Address" })
       #expect(model.blank(at: address.place)?.area.midY ?? 0 > 600, "the one under About you")
-      #expect(model.datesWithLines.count == 2 && model.headOffers.first?.title == "Go through 6 blanks")
+      #expect(
+        model.datesWithLines.count == 2 && model.stopsLeft == model.waitingCount - 4, "not the lines nor their dates")
+      #expect(model.headOffers.first?.title == "Go through \(model.stopsLeft + 1) blanks" && model.stopsLeft > 6)
       #expect(model.datesToSign.isEmpty, "nobody knows yet which of the two applicants this is")
     }
   }
@@ -127,7 +130,7 @@ extension WindowTests {
       #expect(model.activeBlank?.blank == "address")
       hand.press(.delete)
       #expect(model.activeBlank?.blank == "letters" && model.proposalInHand?.value == "14 Alder Lane, Apartment 3")
-      #expect(model.goingThrough?.position == 3 && model.goingThrough?.count == 6)
+      #expect(model.goingThrough?.position == 3 && model.goingThrough?.count == 7)
     }
   }
 
@@ -161,7 +164,7 @@ extension WindowTests {
     }
   }
 
-  @Test("Thirty blanks with three wrong guesses are done with Return and Delete alone, one key for each")
+  @Test("Thirty blanks with three that aren't needed are done with Return and Delete alone, one key for each")
   func thirtyWithKeys() async throws {
     try await longForm { hand in
       let model = hand.model
@@ -180,7 +183,8 @@ extension WindowTests {
       let written = model.packet.pages.map { $0.marks.compactMap(\.answer?.blank) }
       #expect(written.map(\.count) == [10, 7, 10])
       #expect(Set(written[1]).isDisjoint(with: ["row 5", "row 6", "row 7"]))
-      #expect(model.waitingCount == 3 && hand.desk.accessibility.said == "That was the last one.")
+      #expect(model.waitingCount == 0, "what was left empty isn't needed")
+      #expect(hand.desk.accessibility.said == "Ready to send. Filled in, three left empty.")
     }
   }
 
@@ -215,17 +219,22 @@ extension WindowTests {
       let first = try #require(model.activeBlank)
       #expect(model.proposalInHand?.value == "Nora Ellis" && model.packet.pages.allSatisfy { $0.marks.isEmpty })
       #expect(desk.pageLayers[first.page]?.live.sublayers?.contains { $0.opacity == 0.4 } == true, "it stands pale")
-      #expect(desk.accessibility.said == "1 of 30, Your name: Nora Ellis. Return uses it, Delete leaves it empty.")
-      #expect(desk.margin.notes.contains { $0.kind == .proposal("Nora Ellis", .init(place: 1, count: 30)) })
-      #expect(model.head.detail == "Return uses it, Delete leaves it empty.")
+      #expect(
+        desk.accessibility.said
+          == "Your name, page 1, 1 of 30, Nora Ellis. Return uses it. Tab goes on without it. Delete leaves it empty.")
+      #expect(desk.margin.notes.contains { $0.kind == .stop(.proposal("Nora Ellis")) })
+      #expect(model.head.title == "1 of 30" && model.head.detail == "Return uses it. Tab goes on without it.")
 
       hand.press(.enter)
       #expect(model.answer(in: first)?.answer?.value == "Nora Ellis" && model.goingThrough?.position == 2)
       #expect(desk.pageLayers[first.page]?.live.sublayers?.contains { $0.opacity == 0.4 } == true, "the next one")
       model.undo()
-      #expect(model.answer(in: first) == nil && model.goingThrough?.position == 2, "one Use is one step")
+      #expect(
+        model.answer(in: first) == nil && model.activeBlank == first, "one Use is one step, and the hand goes back")
+      #expect(model.goingThrough?.position == 1 && model.proposalInHand?.value == "Nora Ellis", "and it waits again")
       model.redo()
-      #expect(model.answer(in: first)?.answer?.value == "Nora Ellis")
+      #expect(model.answer(in: first)?.answer?.value == "Nora Ellis" && model.activeBlank == first)
+      hand.press(.enter)
 
       // Something else is typed over what is proposed, and Return goes on with it.
       let second = try #require(model.activeBlank)
@@ -241,7 +250,7 @@ extension WindowTests {
       // Escape stops where it is, and what was done stays done.
       hand.press(.escape)
       #expect(model.goingThrough == nil && model.activeBlank == nil && model.packet.pages[0].marks.count == 2)
-      #expect(model.head.next?.title == "Go through 28 blanks", "what was left empty is proposed again")
+      #expect(model.head.next?.title == "Go through 28 blanks", "what was left as it is still waits")
 
       // All the rest goes in at once, as one step.
       model.take(.fillIn)
@@ -263,7 +272,9 @@ extension WindowTests {
         hand.settle(0.6)
         let place = try #require(model.activeBlank)
         let blank = try #require(model.blank(at: place))
-        let area = try #require(desk.sheet(of: place.page)).onDesk(blank.area)
+        // The end of a long line may lie out of view, but not where somebody begins to write.
+        let start = CGRect(origin: blank.area.origin, size: CGSize(width: 200, height: blank.area.height))
+        let area = try #require(desk.sheet(of: place.page)).onDesk(start)
         #expect(desk.visible.contains(area), "blank \(index) is in view")
         let use = Words.current.margin.useNamed(model.proposalInHand?.value ?? "", blank.name)
         let button = try #require(hand.frame(of: use), "its note is there")

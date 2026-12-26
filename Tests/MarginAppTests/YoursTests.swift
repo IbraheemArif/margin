@@ -171,9 +171,11 @@ extension WindowTests {
       let places = model.noteFacts.compactMap { if case .blank(let place) = $0.target { place } else { nil } }
       let count = model.waitingCount
       model.chooseNote(places[0], isRange: false)
-      #expect(margin.head.title == "1 chosen" && margin.chosen.count == 1)
+      #expect(margin.head.title == "One blank chosen" && margin.chosen.count == 1)
       model.chooseNote(places[2], isRange: true)
-      #expect(margin.chosen.count == 3 && margin.head.offers.map(\.title) == ["Not needed", "All", "Cancel"])
+      #expect(
+        margin.chosen.count == 3 && margin.head.offers.map(\.title) == ["Mark as not needed", "Choose all", "Cancel"])
+      #expect(margin.head.title == "Three blanks chosen" && margin.head.detail == "They won’t be counted any more.")
       // One of them is let go of again.
       model.chooseNote(places[1], isRange: false)
       #expect(model.chosenBlanks == [places[0], places[2]])
@@ -182,7 +184,7 @@ extension WindowTests {
 
       model.chooseNote(places[1], isRange: false)
       model.chooseNote(places[0], isRange: true)
-      #expect(hand.press("Not needed"))
+      #expect(hand.press("Mark as not needed"))
       #expect(model.waitingCount == count - 2 && margin.chosen.isEmpty)
       #expect(model.message == nil, "one sees that their notes are gone")
       hand.command("z")
@@ -197,7 +199,7 @@ extension WindowTests {
       #expect(model.waitingCount == count && words() == (nil, "Not Needed"))
 
       model.chooseNote(places[0], isRange: false)
-      #expect(hand.press("All"))
+      #expect(hand.press("Choose all"))
       #expect(model.chosenBlanks.count == places.count)
       model.desk?.takeKeyboard()
       hand.press(.delete)

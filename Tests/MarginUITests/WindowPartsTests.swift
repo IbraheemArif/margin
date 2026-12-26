@@ -144,6 +144,27 @@ struct WindowPartsTests {
     #expect(MarginColumn.highest(under: head) > without + 18, "the notes begin under it")
   }
 
+  @Test("A long title takes a second line before it is made small, and a value one before it is cut")
+  func secondLines() {
+    func fit(_ title: String, _ scale: CGFloat) -> HeadFit {
+      HeadFit(MarginHead(title: title, detail: ""), Theme(textScale: scale), Measure.margin)
+    }
+    let last = Words.english.margin.onlySignatureLeft
+    #expect(
+      fit(last, 1).titleLines == 1 && fit(last, 1.45).titleLines == 2 && fit("Ready to send", 1.45).titleLines == 1)
+    let long = "14 Alder Lane, Apartment 3, by the harbour of Port Ellery"
+    func height(_ kind: MarginNote.Kind, isActive: Bool = true, _ scale: CGFloat = 1) -> CGFloat {
+      MarginColumn.height(
+        of: MarginNote(id: "a", kind: kind, title: "Address", anchor: 0), isActive: isActive, textScale: scale)
+    }
+    #expect(height(.suggestion(long), isActive: false) == height(.suggestion("14"), isActive: false) + 19)
+    #expect(height(.stop(.proposal(long))) == height(.stop(.proposal("14"))) + 19)
+    // Nothing moves with the first letter, whatever was proposed there.
+    #expect(height(.stop(.bare)) == height(.stop(.typed("1", instead: nil))))
+    #expect(height(.stop(.proposal("14"))) == height(.stop(.typed("1", instead: "14 Alder Lane, Apartment 3"))))
+    #expect(height(.stop(.typed("1", instead: long)), 1.45) > height(.stop(.typed("1", instead: "14")), 1.45))
+  }
+
   @Test("The bar answers where its controls are, and leaves the rest for moving the window")
   func barAreas() throws {
     for width in [900.0, 1100, 1440, 2505] {
