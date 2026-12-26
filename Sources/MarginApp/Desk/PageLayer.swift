@@ -386,6 +386,9 @@ final class PageLayer {
 
   // MARK: Blanks
 
+  /// How strong the wash of a blank is, once it has come to rest. Nil if it has none.
+  func wash(of blank: FormBlank.ID) -> Float? { blankLayers[blank]?.strength }
+
   func show(_ shown: [BlankLayer.Look]) {
     let ids = Set(shown.map(\.blank.id))
     for (id, layer) in blankLayers where !ids.contains(id) {
