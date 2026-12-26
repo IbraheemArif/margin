@@ -478,8 +478,8 @@ public struct Words: Sendable {
     public var allCount: @Sendable (_ count: Int, _ leftOut: Int) -> String
     /// Under them. While none is, it says how that is done.
     public var chosenPages: @Sendable (_ count: Int) -> String
-    /// And what a click alone does there, in the row under the toolbar.
-    public var clickGoes: String
+    /// And what a click does there, in the row under the toolbar. Once some are chosen, a click alone would let go of them.
+    public var clickAmongAll: @Sendable (_ hasChosen: Bool) -> String
     // The signs on a page and the buttons under all of them. The short ones are written under the buttons.
     public var turn: String
     public var delete: String

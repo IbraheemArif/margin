@@ -54,7 +54,7 @@ extension Words {
     chosenPages: { count in
       count == 0 ? "Hold ⌘ and click to choose pages." : count == 1 ? "1 page chosen" : "\(count) pages chosen"
     },
-    clickGoes: "Click a page to go to it.",
+    clickAmongAll: { $0 ? "Hold ⌘ and click to choose more." : "Click a page to go to it." },
     turn: "Turn",
     delete: "Delete",
     more: "More",

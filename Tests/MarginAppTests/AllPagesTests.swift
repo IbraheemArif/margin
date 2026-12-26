@@ -265,7 +265,7 @@ extension WindowTests {
   }
 
   @Test(
-    "While no page is chosen the window says what a click does and how pages are chosen",
+    "The window says what a click does among all pages, and how pages are chosen",
     arguments: [Measure.smallestWindow, Measure.openingWindow])
   func sayingHowPagesAreChosen(_ size: CGSize) async throws {
     try await Desk.report(9, size: size) { desk in
@@ -281,7 +281,7 @@ extension WindowTests {
       #expect(self.lines(hand)[goes] != nil && foot.minX >= 40 && foot.maxX < turn.minX)
       hand.key(" ", code: 49)
       hand.settle(0.3)
-      #expect(ToolbarPart.hint(for: model) == before)
+      #expect(ToolbarPart.hint(for: model) == "Hold ⌘ and click to choose more.", "a click alone would let go of it")
       #expect(self.lines(hand)["1 page chosen"] != nil && self.lines(hand)[chooses] == nil)
       hand.press(.escape)
       #expect(ToolbarPart.hint(for: model) == goes)

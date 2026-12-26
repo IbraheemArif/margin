@@ -67,7 +67,7 @@ struct ToolbarPart: View {
     if model.hiding?.progress != nil { return nil }
     if model.hiding?.choice?.findings.isEmpty == true { return nil }
     // Whatever is in hand is for the paper, and that lies under all the pages.
-    if model.gridIsOpen, model.selectedPages.isEmpty { return Words.current.pages.clickGoes }
+    if model.gridIsOpen { return Words.current.pages.clickAmongAll(!model.selectedPages.isEmpty) }
     if model.cropping != nil { return Words.current.tools.moments(.cropping) }
     switch model.labels?.kind {
     case .numbers: return Words.current.labels.numbersHint
