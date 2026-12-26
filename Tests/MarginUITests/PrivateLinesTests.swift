@@ -70,7 +70,8 @@ struct PrivateLinesTests {
       kinds: kinds, canHide: true, current: nil,
       detail: { .init("Detail \($0)", kind: .name, tick: .all, places: 3, covered: 3) },
       actions: .init(
-        tickKind: { done.said.append("tick \($0)") }, open: { done.said.append("open \($0)") },
+        tickKind: { done.said.append("tick \($0)") }, tickOnly: { done.said.append("only \($0)") },
+        open: { done.said.append("open \($0)") },
         tick: { done.said.append("tick \($0)") }, show: { done.said.append("\($1 ? "back" : "on") \($0)") },
         hide: { done.said.append("hide") }, cancel: {}), theme: Theme())
     let scroll = PrivateLinesScroll(content)
@@ -84,11 +85,14 @@ struct PrivateLinesTests {
     return (scroll, window, done)
   }
 
-  private func click(_ line: PrivateLinesLayout.Line, x: CGFloat, in list: PrivateLinesView, up: CGPoint? = nil) {
+  private func click(
+    _ line: PrivateLinesLayout.Line, x: CGFloat, in list: PrivateLinesView, up: CGPoint? = nil,
+    flags: NSEvent.ModifierFlags = []
+  ) {
     guard let window = list.window, let top = list.layout.top(of: line) else { return }
     func event(_ type: NSEvent.EventType, _ place: CGPoint) -> NSEvent? {
       NSEvent.mouseEvent(
-        with: type, location: list.convert(place, to: nil), modifierFlags: [], timestamp: 0,
+        with: type, location: list.convert(place, to: nil), modifierFlags: flags, timestamp: 0,
         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
     }
     let place = CGPoint(x: x, y: top + 14)
@@ -111,6 +115,31 @@ struct PrivateLinesTests {
     click(.detail(0), x: 65, in: lines, up: CGPoint(x: 120, y: 48))
     click(.detail(0), x: 120, in: lines, up: CGPoint(x: 120, y: 160))
     #expect(done.said.count == 5)
+  }
+
+  @Test("With Option, in its menu and with VoiceOver a kind can be the only one that goes")
+  func onlyThisKind() throws {
+    let (scroll, window, done) = list(Self.kinds([(.number, 2), (.name, 3)]))
+    defer { window.close() }
+    let lines = scroll.lines
+    click(.kind(.number), x: 38, in: lines, flags: .option)
+    let top = try #require(lines.layout.top(of: .kind(.number)))
+    func menu(_ y: CGFloat) throws -> NSMenu? {
+      let place = lines.convert(CGPoint(x: 100, y: y), to: nil)
+      return lines.menu(
+        for: try #require(
+          NSEvent.mouseEvent(
+            with: .rightMouseDown, location: place, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+    }
+    let item = try #require(try menu(top + 14)?.items.first)
+    #expect(item.title == "Only Account Numbers")
+    NSApplication.shared.sendAction(try #require(item.action), to: item.target, from: item)
+    #expect(try menu(top + 14 + lines.layout.line) == nil, "a detail has none")
+    let spoken = try #require(lines.accessibilityChildren() as? [PrivateLineElement])
+    #expect(spoken[0].accessibilityCustomActions()?.first?.handler?() == true)
+    #expect(spoken[1].accessibilityCustomActions() == nil)
+    #expect(done.said == ["only number", "only number", "only number"])
   }
 
   @Test("Whoever closes a kind far down in the list finds it under the pointer, and the room for that goes again")

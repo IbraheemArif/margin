@@ -28,7 +28,8 @@ extension AccessibilityTests {
             staying: [.init(.number, count: 1), .init(.name, count: 1), .init(.date, count: nil)]),
           current: 1, isGoing: isGoing, detail: { details[$0 % 4] },
           actions: .init(
-            tickKind: { _ in }, open: { _ in }, tick: { _ in }, show: { _, _ in }, hide: {}, cancel: {})
+            tickKind: { _ in }, tickOnly: { _ in }, open: { _ in }, tick: { _ in }, show: { _, _ in }, hide: {},
+            cancel: {})
         )
         .padding(.leading, Measure.arrowReach)
       })

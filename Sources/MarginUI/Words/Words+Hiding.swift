@@ -15,6 +15,8 @@ extension Words {
     public var title: String
     /// What was found of a kind, as several.
     public var kinds: @Sendable (PrivateKind) -> String
+    /// In the menu of a kind: takes it, and leaves everything else as it is.
+    public var only: @Sendable (PrivateKind) -> String
     /// The same in the bar, where there is room for a word or two.
     public var kindsInShort: @Sendable (PrivateKind) -> String
     /// What one of them is called beside its black area.
@@ -89,6 +91,20 @@ extension Words {
       case .company: "Companies"
       case .date: "Dates"
       case .amount: "Amounts"
+      }
+    },
+    only: { kind in
+      switch kind {
+      case .tax: "Only Identity Numbers"
+      case .number: "Only Account Numbers"
+      case .birth: "Only Dates of Birth"
+      case .name: "Only Names"
+      case .address: "Only Addresses"
+      case .phone: "Only Phone Numbers"
+      case .email: "Only Email Addresses"
+      case .company: "Only Companies"
+      case .date: "Only Dates"
+      case .amount: "Only Amounts"
       }
     },
     kindsInShort: { kind in

@@ -59,6 +59,10 @@ final class PrivateLineElement: NSAccessibilityElement {
       return true
     }
 
+    /// What else can be done with it: a kind can be the only one that goes.
+    var only: String? { isBox ? kind.map { Words.current.hiding.only($0.kind) } : nil }
+    func tickOnly() { list?.tick(line, only: true) }
+
     /// VoiceOver takes the keyboard along, and the list shows the line.
     func focus() {
       guard let list else { return }
@@ -88,6 +92,17 @@ final class PrivateLineElement: NSAccessibilityElement {
   override func accessibilityFrame() -> NSRect { ask { $0.frame } }
   override func isAccessibilityEnabled() -> Bool { true }
   override func accessibilityPerformPress() -> Bool { ask { $0.press() } }
+  override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+    let speech = speech
+    return ask { $0.only }.map { name in
+      [
+        NSAccessibilityCustomAction(name: name) {
+          MainActor.assumeIsolated { speech.tickOnly() }
+          return true
+        }
+      ]
+    }
+  }
   override func isAccessibilityFocused() -> Bool { ask { $0.isFocused } }
   override func accessibilityValue() -> Any? {
     if let number = ask({ $0.number }) { return number }

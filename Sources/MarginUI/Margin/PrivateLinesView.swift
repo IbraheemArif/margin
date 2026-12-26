@@ -220,13 +220,33 @@ final class PrivateLinesView: NSView {
     guard let pressed else { return }
     self.pressed = nil
     guard let now = line(under: event), now.line == pressed.line, now.isBox == pressed.isBox else { return }
-    if pressed.isBox { tick(pressed.line) } else { press(pressed.line) }
+    if pressed.isBox {
+      tick(pressed.line, only: event.modifierFlags.contains(.option))
+    } else {
+      press(pressed.line)
+    }
+  }
+
+  /// Whoever only wants the account numbers gone shouldn't have to untick everything else.
+  override func menu(for event: NSEvent) -> NSMenu? {
+    guard case .kind(let kind) = line(under: event)?.line else { return nil }
+    let item = NSMenuItem(title: Words.current.hiding.only(kind), action: #selector(tickOnly), keyEquivalent: "")
+    (item.target, item.representedObject) = (self, kind.rawValue)
+    let menu = NSMenu()
+    menu.addItem(item)
+    return menu
+  }
+
+  @objc private func tickOnly(_ item: NSMenuItem) {
+    (item.representedObject as? String).flatMap(PrivateKind.init).map(content.actions.tickOnly)
   }
 
   // MARK: What it does
 
-  func tick(_ line: Line) {
+  /// - Parameter only: Everything else is left as it is, if the line is a kind.
+  func tick(_ line: Line, only: Bool = false) {
     switch line {
+    case .kind(let kind) where only: content.actions.tickOnly(kind)
     case .kind(let kind): content.actions.tickKind(kind)
     case .detail(let id): content.actions.tick(id)
     }
@@ -263,8 +283,15 @@ final class PrivateLinesView: NSView {
   }
 
   override func keyDown(with event: NSEvent) {
-    guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]), let line, answers(event, at: line) else {
+    guard event.modifierFlags.isDisjoint(with: [.command, .control]), let line else {
       return super.keyDown(with: event)
+    }
+    if event.modifierFlags.contains(.option) {
+      // As with a press on the box. The key says a wider space then.
+      guard case .kind = line, event.keyCode == 49 else { return super.keyDown(with: event) }
+      if !event.isARepeat { tick(line, only: true) }
+    } else if !answers(event, at: line) {
+      super.keyDown(with: event)
     }
   }
 

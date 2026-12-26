@@ -81,6 +81,7 @@ public struct PrivateList: View {
   /// What can be done with it.
   public struct Actions {
     var tickKind: (PrivateKind) -> Void
+    var tickOnly: (PrivateKind) -> Void
     var open: (PrivateKind) -> Void
     var tick: (Int) -> Void
     var show: (Int, _ backwards: Bool) -> Void
@@ -88,13 +89,15 @@ public struct PrivateList: View {
     var cancel: () -> Void
 
     /// - Parameters:
+    ///   - tickOnly: Takes all of a kind, and nothing else.
     ///   - tick: Leaves all places of a detail as they are, or takes them.
     ///   - show: Brings the next place of a detail into view, or the one before.
     public init(
-      tickKind: @escaping (PrivateKind) -> Void, open: @escaping (PrivateKind) -> Void, tick: @escaping (Int) -> Void,
+      tickKind: @escaping (PrivateKind) -> Void, tickOnly: @escaping (PrivateKind) -> Void,
+      open: @escaping (PrivateKind) -> Void, tick: @escaping (Int) -> Void,
       show: @escaping (Int, _ backwards: Bool) -> Void, hide: @escaping () -> Void, cancel: @escaping () -> Void
     ) {
-      (self.tickKind, self.open, self.tick) = (tickKind, open, tick)
+      (self.tickKind, self.tickOnly, self.open, self.tick) = (tickKind, tickOnly, open, tick)
       (self.show, self.hide, self.cancel) = (show, hide, cancel)
     }
   }

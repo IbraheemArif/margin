@@ -15,7 +15,8 @@ struct HidingPart: View {
       current: hiding.detailInHand, isGoing: hiding.isGoing,
       detail: { [hiding] in Self.detail($0, hiding) },
       actions: PrivateList.Actions(
-        tickKind: { model.toggleHiding($0) }, open: { model.openHiding($0) }, tick: { model.toggleHiding(detail: $0) },
+        tickKind: { model.toggleHiding($0) }, tickOnly: { model.takeInHiding(only: $0) },
+        open: { model.openHiding($0) }, tick: { model.toggleHiding(detail: $0) },
         show: { model.goToPrivatePlace(of: $0, backwards: $1) }, hide: { model.hideWhatWasFound() },
         cancel: { model.endHiding() }))
   }

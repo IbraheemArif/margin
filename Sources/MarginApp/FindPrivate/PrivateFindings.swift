@@ -254,6 +254,12 @@ struct PrivateChoice: Equatable {
     for detail in findings.kinds[kind] ?? 0..<0 { set(detail, isTaken) }
   }
 
+  /// All of one kind goes, and nothing that isn't written in the same place as it.
+  mutating func take(only kind: PrivateKind) {
+    let wanted = findings.kinds[kind] ?? 0..<0
+    for detail in findings.details.indices { set(detail, wanted.contains(detail)) }
+  }
+
   /// Only this one place. It is left out for everybody who has it, and a second press gives it back to them.
   mutating func toggle(place: Int) {
     let owners = findings.owners[place]

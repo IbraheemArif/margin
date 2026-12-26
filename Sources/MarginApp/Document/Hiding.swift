@@ -95,6 +95,11 @@ struct Hiding: Equatable {
     choice?.toggle(kind: kind)
   }
 
+  mutating func take(only kind: PrivateKind) {
+    saysWhich = false
+    choice?.take(only: kind)
+  }
+
   mutating func toggle(detail: Int) {
     saysWhich = false
     choice?.toggle(detail: detail)
@@ -232,6 +237,8 @@ extension DocumentModel {
   }
 
   func toggleHiding(_ kind: PrivateKind) { chooseHiding { $0.toggle(kind) } }
+  /// For somebody who only wants the account numbers gone.
+  func takeInHiding(only kind: PrivateKind) { chooseHiding { $0.take(only: kind) } }
   func toggleHiding(at place: Int) {
     chooseHiding { if $0.found.indices.contains(place) { $0.toggle(place: place) } }
   }

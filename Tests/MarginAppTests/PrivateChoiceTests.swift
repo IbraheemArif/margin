@@ -78,6 +78,10 @@ struct PrivateChoiceTests {
       for detail in details { taken[detail] = isAll ? [] : places(of: detail) }
       for place in black { leftOut[place] = nil }
     }
+    mutating func take(only details: Range<Int>) {
+      for detail in taken.indices { taken[detail] = details.contains(detail) ? places(of: detail) : [] }
+      for place in black { leftOut[place] = nil }
+    }
     mutating func toggle(place: Int) {
       let owners = taken.indices.filter { places(of: $0).contains(place) }
       if black.contains(place) {
@@ -150,8 +154,13 @@ struct PrivateChoiceTests {
       case 0, 1:
         guard let kind = findings.kinds.keys.sorted(by: { $0.rawValue < $1.rawValue }).randomElement(using: &random)
         else { continue }
-        choice.toggle(kind: kind)
-        fresh.toggle(Array(findings.kinds[kind] ?? 0..<0))
+        if Int.random(in: 0..<4, using: &random) == 0 {
+          choice.take(only: kind)
+          fresh.take(only: findings.kinds[kind] ?? 0..<0)
+        } else {
+          choice.toggle(kind: kind)
+          fresh.toggle(Array(findings.kinds[kind] ?? 0..<0))
+        }
       case 2...5:
         guard let detail = findings.details.indices.randomElement(using: &random) else { continue }
         choice.toggle(detail: detail)
@@ -163,6 +172,20 @@ struct PrivateChoiceTests {
       }
       check(choice, fresh)
     }
+  }
+
+  @Test("Whoever only wants the account numbers gone gets nothing else covered, and reads what stays")
+  func onlyOneKind() {
+    let findings = PrivateFindings(
+      [
+        PrivateDetail(kind: .number, text: "000-417", places: [Self.place(0, 1, "000-417")], beginsOn: true),
+        PrivateDetail(kind: .name, text: "Nora", places: [Self.place(0, 2, "Nora")], beginsOn: true),
+        PrivateDetail(kind: .date, text: "3 May", places: [Self.place(0, 3, "3 May")], beginsOn: false),
+      ], on: Self.pages)
+    var choice = PrivateChoice(findings)
+    choice.take(only: .number)
+    #expect(choice.covered.map(\.place.text) == ["000-417"] && choice.tick(of: .number) == .all)
+    #expect(Words.current.hiding.stays(choice.chosen.staying, [])[0] == "1 name and dates stay readable.")
   }
 
   @Test("The worst kind comes first, what stands there most often before the others, and each place once")
