@@ -437,6 +437,32 @@ extension WindowTests {
     }
   }
 
+  @Test("Bold, another size, colour or font for printed words is kept, also if no letter is different")
+  func onlyTheLookOfPrint() async throws {
+    try await withPaper(Papers.agreement()) { hand in
+      let model = hand.model
+      let cell = try #require(model.texts.words(on: model.packet.pages[0]).first { $0.text == "Twelve" }).area
+      let looks: [(name: String, choose: (inout TextOptions) -> Void)] = [
+        ("bold", { $0.isBold = true }), ("size", { $0.size = 22 }), ("colour", { $0.colour = .rust }),
+        ("font", { $0.font = "Georgia" }),
+      ]
+      for look in looks {
+        model.choose(.editText)
+        hand.click(hand.onPage(0, cell.midX, 792 - cell.midY))
+        let printed = try #require(model.packet.pages[0].marks.last)
+        var options = model.options
+        look.choose(&options.text)
+        model.setOptions(options)
+        let chosen = try #require(model.packet.pages[0].marks.last)
+        #expect(chosen != printed && chosen.note?.text == "Twelve months", "\(look.name)")
+        hand.press(.escape)
+        #expect(model.typing == nil && model.packet.pages[0].marks.last == chosen, "\(look.name)")
+        while model.packet.canUndo { model.undo() }
+        #expect(model.packet.pages[0].marks.isEmpty)
+      }
+    }
+  }
+
   @Test("In a table Edit text takes the cell under the pointer, and the rest of its row stays as it was")
   func rewritingACell() async throws {
     var copy = Data()

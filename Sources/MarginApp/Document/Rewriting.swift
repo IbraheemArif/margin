@@ -13,8 +13,14 @@ struct Rewriting {
   /// What was in hand, to go on with it.
   let tool: HandTool?
 
-  /// Whether a text still says what was printed there.
-  func isAsPrinted(_ mark: Mark) -> Bool { mark.note?.text == printed.note?.text }
+  /// Whether a text still is what was printed: the same words, and they look the same. Where it lies says nothing, because
+  /// the page can have been turned or cropped meanwhile.
+  func isAsPrinted(_ mark: Mark) -> Bool {
+    guard let note = mark.note, let before = printed.note else { return false }
+    func font(_ note: TextNote) -> CTFont { Lettering.font(ofSize: note.size, note.look) }
+    return note.text == before.text && CFEqual(font(note), font(before)) && note.look?.colour == before.look?.colour
+      && mark.ink == printed.ink && note.alignment == before.alignment && note.ground == before.ground
+  }
 }
 
 /// What a press with Edit text finds on a page.
