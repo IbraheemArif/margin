@@ -14,7 +14,9 @@ extension Words {
           + "make one."
       case .text:
         "Click anywhere and type on the page itself. It looks like the print beside it until you choose otherwise."
-      case .sign: "Draw your name once. After that, a click on a line puts it there, and a drag moves it."
+      case .sign:
+        "Write your name once. After that, a click on a line puts it there, and a drag moves it. If the line is somebody "
+          + "else’s, it asks who signs."
       case .date:
         "Click a blank, and today’s date is in it the way the form asks for it. It can go anywhere else as well."
       case .highlight:

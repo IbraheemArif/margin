@@ -12,6 +12,13 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - A question with several boxes counts as left until one is ticked, and the last look says so.
 - Today's date is written in the language of the form where that is certain.
 
+**Nobody signs with somebody else's name**
+
+- **When two people sign on one Mac, margin. asks before it puts the wrong name on a line.** If the line says *Lena Novak* and the signature in use stands at *Nora Ellis* already, a click opens *Who signs here?* with the signatures you kept and where each of them stands. Press the right one, or *Draw another*. It asks once for each name, so you can take turns after that. Names that you typed beside a line count like printed ones. If you sign alone, one click signs as before.
+- *Sign all* takes the signature that stands at that name already, and leaves out lines at which you typed somebody else's name.
+- **A signature fits where you put it.** Where margin. has found no line, it now stands on the rule under the pointer, as high as there is room, and beside the print instead of over it. Before, it was always the same size and could cover a sentence.
+- The box for your signature says where your name goes before you press *Sign with this*. Pen and eraser are one switch, the signatures you kept come first, and each has a bin that you can see. Before one is deleted, you see which.
+
 **Smaller things**
 
 - Every thing has one name now, in the window, in the menus and in the help. *Go through 5 blanks* says what it counts, *This page is crooked* says it as anybody would, and documents and folders stand in quotation marks. What can't be undone, such as *Forget*, has a button that looks different from the one for going on, and the words on a button that can't be pressed yet can be read.
