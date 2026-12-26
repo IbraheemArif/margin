@@ -14,22 +14,33 @@ extension Words {
     save: "Keep",
     saveForLater: "Keep it for other forms?",
     savedForLater: "Kept for other forms.",
+    kept: { "\($0) kept" },
     savedIsFull: { "You have kept \($0) of these. Delete one to keep another." },
     others: "Others you kept",
     editDetails: "Edit your details…",
     goThrough: { $0 == 1 ? "Go to it" : "Go through \($0) blanks" },
     useTheRest: "Use all the rest",
     stop: "Stop",
-    goingThroughHint: "Return uses it, Delete leaves it empty.",
+    returnUses: "Return uses it. Tab goes on without it.",
+    typeThenReturn: "Type, then press Return.",
+    returnGoesOn: "Return goes on.",
+    spaceTicks: "Space ticks, Return goes on.",
+    onlySignatureLeft: "Only your signature is left",
+    deleteLeavesEmpty: "Delete leaves it empty.",
+    spaceSigns: "Space signs.",
+    goOn: "Next",
+    useInstead: { "Use “\($0)”" },
     leaveEmpty: "Leave empty",
     leaveEmptyNamed: { "Leave \($0) empty" },
     useKey: "Return",
-    leaveEmptyKey: "Delete or Tab",
+    leaveEmptyKey: "Delete",
     progress: { "\($0) of \($1)" },
-    proposal: { "\($0) of \($1), \($2): \($3). Return uses it, Delete leaves it empty." },
-    wentThrough: "That was the last one.",
+    stopSaid: { "\($0), \($1), \($2) of \($3)" },
+    box: { "\($0), box \($1) of \($2), \($3 ? "ticked" : "not ticked")" },
+    said: { [$0, $1].filter { !$0.isEmpty }.map { $0.hasSuffix(".") ? $0 : $0 + "." }.joined(separator: " ") },
     detailsFit: { known, left in
-      left == 1
+      if known == 0 { return left == 1 ? "This only you can answer." : "These only you can answer." }
+      return left == 1
         ? "Your details fit it."
         : known < left
           ? "Your details fit \(spelled(known)) of them." : "Your details fit all of them."
@@ -70,9 +81,17 @@ extension Words {
       return Hiding.areBlack(areas) + left + ". Read it again."
     },
     heldPage: "A page",
-    ready: "Nothing is waiting for you.",
+    done: { isSigned, leftEmpty in
+      leftEmpty > 0
+        ? "Filled in, \(spelled(leftEmpty)) left empty."
+        : isSigned ? "Filled in and signed." : "Everything is filled in."
+    },
+    stillEmpty: { "\(spelled($0, capital: true)) line\($0 == 1 ? "" : "s") still empty" },
+    maybeNothing: { $0 == 1 ? "It may not need anything." : "They may not need anything." },
     looksForBlanks: "Looking for blanks…",
-    noBlanks: "No blanks found. Click to add one.",
+    noBlanks: "No blanks found",
+    clickToWrite: "Click on the page where you want to write.",
+    writeHere: "Click beside a line to write a note. Only\u{a0}you\u{a0}see\u{a0}it.",
     position: { $1 == 1 ? "One page" : "Page \($0) of \($1)" },
     above: { "\($0) more above" },
     below: { "\($0) more below" },
@@ -83,10 +102,12 @@ extension Words {
     leftOut: "left out",
     goHint: "Goes to it on the page.",
     ignore: "Not needed",
-    chosen: { "\($0) chosen" },
+    chosen: { $0 == 1 ? "One blank chosen" : "\(spelled($0, capital: true)) blanks chosen" },
+    notCountedAnyMore: { $0 == 1 ? "It won’t be counted any more." : "They won’t be counted any more." },
+    markNotNeeded: "Mark as not needed",
     notNeeded: "Not needed",
     choose: "Choose",
-    chooseAll: "All",
+    chooseAll: "Choose all",
     cancel: "Cancel")
 
   /// *Tenant, Landlord and Witness*. Of more than three only the first two are named.

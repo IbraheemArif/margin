@@ -106,6 +106,8 @@ struct Signers {
 
   /// Several people sign, and which of them this is or which line is theirs has to be said by a click.
   var asksWhose: Bool { !isOnePerson && own.isEmpty && !waiting.isEmpty }
+  /// Somebody has signed with the signature that is in use.
+  var hasSigned: Bool { lines.contains { $0.state == .signed } }
   /// Nobody has signed anything yet.
   var isUntouched: Bool { lines.allSatisfy { $0.state == .empty } }
   /// A signature or a name has said which party this is.

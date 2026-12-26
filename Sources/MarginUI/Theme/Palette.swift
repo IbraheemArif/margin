@@ -54,7 +54,7 @@ public enum Palette {
   static let marginSoft = Tint(0x54675B)
   static let marginHint = Tint(0x586A5E)
   static let marginLink = Tint(0x28664E)
-  static let marginRust = Tint(0xA23F2A)
+  public static let marginRust = Tint(0xA23F2A)
   static let marginLine = Tint(0xCFCDBA)
   static let marginOutline = Tint(0x748276)
   static let marginBox = Tint(0x748276)

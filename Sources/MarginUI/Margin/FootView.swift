@@ -7,6 +7,8 @@ struct FootView: View {
   let next: MarginNote?
   /// The page in view, as a note says it.
   let pageInView: String?
+  /// See `NoteRow`.
+  var isOnTheWay = false
   let onAbove: () -> Void
   let onBelow: () -> Void
   let onPutBack: (String) -> Void
@@ -19,7 +21,7 @@ struct FootView: View {
     ZStack(alignment: .leading) {
       if let next {
         NoteRow(
-          note: called(next), isActive: false, height: theme.line(38),
+          note: called(next), isActive: false, height: theme.line(38), isOnTheWay: isOnTheWay,
           detail: words.further(isOnPageInView(next) ? nil : next.place), onGo: onBelow,
           onButton: { next.isHeld ? onPutBack(next.id) : onUse(next.id) }, onPoint: { _ in }
         )

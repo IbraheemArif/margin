@@ -53,7 +53,7 @@ extension DocumentModel {
           // What has no room there leaves them where they are.
           guard write(value, in: place) else { return }
           remember(thing)
-          if !goToNextWaiting() { endTyping() }
+          if goingThrough != nil { goToNextStop(after: stop(at: place)) } else if !goToNextWaiting() { endTyping() }
           return
         }
       case .text:
@@ -164,7 +164,8 @@ extension DocumentModel {
   /// Returns false if nothing is carried.
   func putDownInHand() -> Bool {
     guard carried != nil, let place = activeBlank else { return false }
-    if putDownCarried(in: place), activeBlank == place, typing != nil, !goToNextWaiting() { endTyping() }
+    guard putDownCarried(in: place), activeBlank == place, typing != nil else { return true }
+    if goingThrough != nil { goToNextStop(after: stop(at: place)) } else if !goToNextWaiting() { endTyping() }
     return true
   }
 

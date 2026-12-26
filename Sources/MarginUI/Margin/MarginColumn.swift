@@ -45,10 +45,14 @@ public struct MarginColumn: View {
   private let onIgnore: (MarginNote.ID) -> Void
   private let onLeaveEmpty: (MarginNote.ID) -> Void
   private let onPoint: (MarginNote.ID?) -> Void
+  private let onNext: () -> Void
+  private let isOnTheWay: Bool
+  private let hint: String?
   private let chosen: Set<MarginNote.ID>
   private let onChooseNote: (MarginNote.ID, _ isRange: Bool) -> Void
   private let remarks: RemarkActions
   private let onHead: () -> Void
+  private let onContents: () -> Void
   private let onOffer: (MarginHead.Offer.ID) -> Void
 
   @Themed private var theme
@@ -62,22 +66,29 @@ public struct MarginColumn: View {
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view, which is where the
   ///     first page begins before anybody scrolls. It is followed exactly and never animated.
   ///   - isLevel: False while the paper is seen from close by. No arrow would point at its place then.
+  ///   - isOnTheWay: Somebody goes through the blanks. Only the one in hand has something to press then.
+  ///   - hint: What can be done with the margin, as long as nothing lies on it.
+  ///   - onNext: Goes on from the blank in hand, and what is there stays.
+  ///   - onHead: The words of the head were pressed.
   ///   - pageInView: As `MarginNote.place` says it. A note that is out of view on another page says on which.
   ///   - chosen: The notes that are chosen to do something with all of them.
   ///   - onChooseNote: One was chosen or let go of. With a range, everything from the last one to it is meant.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
     head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
-    isLevel: Bool = true, pageInView: String? = nil, chosen: Set<MarginNote.ID> = [],
+    isLevel: Bool = true, isOnTheWay: Bool = false, hint: String? = nil, pageInView: String? = nil,
+    chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
     onPutBack: @escaping (MarginNote.ID) -> Void,
     onChoose: @escaping (MarginNote.ID, String) -> Void = { _, _ in }, onEditDetails: @escaping () -> Void = {},
     onIgnore: @escaping (MarginNote.ID) -> Void = { _ in },
-    onLeaveEmpty: @escaping (MarginNote.ID) -> Void = { _ in },
+    onLeaveEmpty: @escaping (MarginNote.ID) -> Void = { _ in }, onNext: @escaping () -> Void = {},
     onChooseNote: @escaping (MarginNote.ID, _ isRange: Bool) -> Void = { _, _ in },
     onPoint: @escaping (MarginNote.ID?) -> Void = { _ in }, remarks: RemarkActions = RemarkActions(),
-    onHead: @escaping () -> Void = {}, onOffer: @escaping (MarginHead.Offer.ID) -> Void = { _ in }
+    onHead: @escaping () -> Void = {}, onContents: @escaping () -> Void = {},
+    onOffer: @escaping (MarginHead.Offer.ID) -> Void = { _ in }
   ) {
+    (self.isOnTheWay, self.hint, self.onNext, self.onContents) = (isOnTheWay, hint, onNext, onContents)
     self.chosen = chosen
     self.onChooseNote = onChooseNote
     self.onOffer = onOffer
@@ -121,16 +132,27 @@ public struct MarginColumn: View {
             remarks.onGround(max($0.y, firstPlaceToWrite(under: edge)) + scroll)
           }
           .accessibilityHidden(true)
+        if let hint, notes.isEmpty {
+          Text(hint)
+            .font(.system(size: MarginTitle.detailSize * theme.textScale))
+            .foregroundStyle(theme.margin.soft.color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, Measure.noteLeading)
+            .padding(.trailing, Measure.noteCrossRoom)
+            .padding(.top, headHeight + Self.overHint)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+        }
         visibleNotes(placed, highest, under: edge, height: free)
           .mask(alignment: .topLeading) { window(head: edge, foot: foot, height: free) }
         heldNotes(held, placed, highest, height: free)
           .mask(alignment: .topLeading) { window(head: headHeight, foot: foot, height: free) }
         // What it offers can be pressed down to where the first note may lie.
-        HeadView(head: head, onOpen: onHead, onOffer: onOffer)
+        HeadView(head: head, onWords: onHead, onOpen: onContents, onOffer: onOffer)
           .frame(height: headHeight + NotesWindow.softness)
         FootView(
           above: hidden.above.count, below: hidden.below.count, next: next(hidden),
-          pageInView: pageInView,
+          pageInView: pageInView, isOnTheWay: isOnTheWay,
           onAbove: { if let first = hidden.above.nearest { act(onGo, notes[first.id].id) } },
           onBelow: { if let first = hidden.below.nearest { act(onGo, notes[first.id].id) } },
           onPutBack: { act(onPutBack, $0) }, onUse: { act(onUse, $0) }
@@ -196,12 +218,14 @@ public struct MarginColumn: View {
         } else {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
-            hasArrow: isLevel && note.id == next && place.isLevel(with: note.anchor),
-            isChosen: chosen.contains(note.id), isChoosing: !chosen.isEmpty,
+            hasArrow: isLevel && note.id == next && !note.isBehind
+              && place.isLevel(with: note.anchor, within: note.reach),
+            isChosen: chosen.contains(note.id), isChoosing: !chosen.isEmpty, isOnTheWay: isOnTheWay,
             onGo: { act(onGo, note.id) },
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },
             onChoose: { onChoose(note.id, $0) }, onEditDetails: onEditDetails,
             onIgnore: { act(onIgnore, note.id) }, onLeave: { act(onLeaveEmpty, note.id) },
+            onNext: { act({ _ in onNext() }, note.id) },
             onChooseNote: { onChooseNote(note.id, $0) },
             onPoint: { onPoint($0 ? note.id : nil) }
           )
@@ -316,6 +340,9 @@ public struct MarginColumn: View {
     guard hidden.below.count == 1, hidden.above.count == 0 else { return nil }
     return hidden.below.nearest.map { notes[$0.id] }
   }
+
+  /// From the head to the words on an empty margin.
+  private static let overHint: CGFloat = 20
 
   private var headHeight: CGFloat { HeadView.height(of: head, theme, width) }
 

@@ -482,6 +482,8 @@ public struct Words: Sendable {
     public var save: String
     public var saveForLater: String
     public var savedForLater: String
+    /// How many were kept that would fit, on the list of them.
+    public var kept: @Sendable (_ count: Int) -> String
     /// As many as can be saved of one kind.
     public var savedIsFull: @Sendable (_ most: Int) -> String
     public var others: String
@@ -491,9 +493,21 @@ public struct Words: Sendable {
     /// While going through: writes what is proposed in all the others, and stops.
     public var useTheRest: String
     public var stop: String
-    /// What the head says while going through.
-    public var goingThroughHint: String
-    /// Goes on from a blank and leaves nothing in it.
+    /// What the head says while going through, under how far it is: what the keys do at the blank in hand.
+    public var returnUses: String
+    public var typeThenReturn: String
+    public var returnGoesOn: String
+    public var spaceTicks: String
+    /// Everything else is done, and the line to sign is in hand.
+    public var onlySignatureLeft: String
+    /// For VoiceOver only, which reads no tooltips.
+    public var deleteLeavesEmpty: String
+    public var spaceSigns: String
+    /// Goes on from a blank where something is typed or ticked.
+    public var goOn: String
+    /// Puts what was proposed in the place of what is typed.
+    public var useInstead: @Sendable (_ value: String) -> String
+    /// Nothing belongs in a blank. It isn't counted any more then.
     public var leaveEmpty: String
     public var leaveEmptyNamed: @Sendable (_ blank: String) -> String
     /// The keys, in the tooltips of *Use* and *Leave empty*.
@@ -501,10 +515,12 @@ public struct Words: Sendable {
     public var leaveEmptyKey: String
     /// How far going through has come: *4 of 30*.
     public var progress: @Sendable (_ place: Int, _ count: Int) -> String
-    /// The same for VoiceOver, with what is proposed and what can be done.
-    public var proposal: @Sendable (_ place: Int, _ count: Int, _ blank: String, _ value: String) -> String
-    /// For VoiceOver, after the last one.
-    public var wentThrough: String
+    /// The same for VoiceOver, with the blank and its page.
+    public var stopSaid: @Sendable (_ blank: String, _ page: String, _ place: Int, _ count: Int) -> String
+    /// One box of a question, for VoiceOver.
+    public var box: @Sendable (_ name: String, _ place: Int, _ count: Int, _ isTicked: Bool) -> String
+    /// Two things that are said one after another, as sentences.
+    public var said: @Sendable (_ first: String, _ second: String) -> String
     /// Why *Go through* is there: how many of what is left the kept details would fit.
     public var detailsFit: @Sendable (_ known: Int, _ left: Int) -> String
     /// Why *Sign* is there, when nothing else is left.
@@ -535,10 +551,17 @@ public struct Words: Sendable {
     public var heldAndFound: @Sendable (_ areas: Int, _ pages: Int) -> String
     /// A page that is left out and has no words to call it by.
     public var heldPage: String
-    public var ready: String
+    /// The form is filled in.
+    public var done: @Sendable (_ isSigned: Bool, _ leftEmpty: Int) -> String
+    /// Blanks that aren't counted, because nobody can tell whether they have to be filled in.
+    public var stillEmpty: @Sendable (_ count: Int) -> String
+    public var maybeNothing: @Sendable (_ count: Int) -> String
     /// With Fill in in hand, while pages are still looked through, and when nothing was found on any.
     public var looksForBlanks: String
     public var noBlanks: String
+    public var clickToWrite: String
+    /// On a margin where nothing lies.
+    public var writeHere: String
     /// The page that is in view, on a document where nothing is to be filled in.
     public var position: @Sendable (_ page: Int, _ count: Int) -> String
     public var above: @Sendable (_ count: Int) -> String
@@ -553,7 +576,9 @@ public struct Words: Sendable {
     /// Says that nothing belongs in a blank.
     public var ignore: String
     public var chosen: @Sendable (_ count: Int) -> String
+    public var notCountedAnyMore: @Sendable (_ count: Int) -> String
     /// Of blanks that are meant for somebody else.
+    public var markNotNeeded: String
     public var notNeeded: String
     public var choose: String
     public var chooseAll: String

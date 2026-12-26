@@ -9,9 +9,30 @@ public struct MarginHead: Equatable, Sendable {
   public var offers: [Offer]
   /// What is good to know about them, under them: *Landlord stays empty.*
   public var note: String?
+  /// Where a press on the two lines leads.
+  public var words: Leading
+  /// Nothing is left to do. A tick stands beside the title.
+  public var isDone: Bool
+
+  public enum Leading: Sendable {
+    /// They say where the person is, and that is found in the contents.
+    case toContents
+    /// They speak of what waits, and go there.
+    case toNext
+    /// They only say how things stand.
+    case plain
+  }
 
   public struct Offer: Identifiable, Equatable, Sendable {
-    public enum ID: Sendable { case fillIn, useTheRest, stop, sign, notNeeded, chooseMore, chooseNone }
+    public enum ID: Sendable {
+      case fillIn, useTheRest, stop, sign, notNeeded, chooseMore, chooseNone
+      /// Signs the line in hand, after everything else.
+      case signHere
+      /// Nothing is left to do here.
+      case send
+      /// A blank that may need nothing, and saying that it doesn't.
+      case goToSpare, leaveSpare
+    }
     public var id: ID
     public var title: String
     /// It stands as a quiet line, and not as the wide button: there is something to do before it, as nobody signs a
@@ -40,11 +61,16 @@ public struct MarginHead: Equatable, Sendable {
   public var next: Offer? { offers.first.flatMap { $0.isQuiet ? nil : $0 } }
   public var others: [Offer] { next == nil ? offers : Array(offers.dropFirst()) }
 
-  public init(title: String, detail: String, offers: [Offer] = [], note: String? = nil) {
+  public init(
+    title: String, detail: String, offers: [Offer] = [], note: String? = nil, words: Leading = .toContents,
+    isDone: Bool = false
+  ) {
     self.title = title
     self.detail = detail
     self.offers = offers
     self.note = note
+    self.words = words
+    self.isDone = isDone
   }
 }
 
@@ -55,10 +81,12 @@ public struct MarginNote: Identifiable, Equatable {
     case waiting
     /// The same, and one of the person's details would fit.
     case suggestion(String)
-    /// The blank in hand while going through, where that detail stands pale until it is used or left out.
-    case proposal(String, Progress)
+    /// The blank in hand while going through, with what is to be done there.
+    case stop(Stop)
     /// What is typed there could be saved, and offered on other forms.
     case savable
+    /// It was, just now.
+    case kept
     /// Highlighted words, with what the person wrote beside them, or a remark beside a place on the page.
     case marked(quote: String?, remark: String?)
     /// What somebody else wrote. `title` is their name.
@@ -75,15 +103,25 @@ public struct MarginNote: Identifiable, Equatable {
     case heldDetail
   }
 
-  /// How far going through has come.
-  public struct Progress: Equatable, Sendable {
-    /// Of the one in hand, from 1.
-    public var place: Int
-    public var count: Int
+  /// The blank in hand while going through.
+  public enum Stop: Equatable, Sendable {
+    /// One of the person's details stands pale there until it is used.
+    case proposal(String)
+    /// Nothing is proposed or typed.
+    case bare
+    /// What is typed, and what was proposed and could take its place.
+    case typed(String, instead: String?)
+    /// Several boxes of which one is to be ticked.
+    case question(isTicked: Bool)
+    /// A line to sign. What signs it stands in the head.
+    case line
 
-    public init(place: Int, count: Int) {
-      self.place = place
-      self.count = count
+    /// What is or would be written there.
+    var value: String? {
+      switch self {
+      case .proposal(let value), .typed(let value, _): value
+      case .bare, .question, .line: nil
+      }
     }
   }
 
@@ -98,12 +136,16 @@ public struct MarginNote: Identifiable, Equatable {
   /// From the top to the foot of its page, measured as `anchor` is, if it stays in view for as long as that page does. It
   /// is about all of the page then, and not about a place on it.
   public var stays: ClosedRange<CGFloat>?
-  /// Other things that were saved and would fit as well.
+  /// Other things that were kept and would fit as well.
   public var others: [String]
+  /// How far the middle of the note may be from that place for an arrow to lead there, at the current zoom.
+  public var reach: CGFloat = 36
+  /// Something else lies between that place and the margin, so the arrow would point at that.
+  public var isBehind: Bool
 
   public init(
     id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
-    stays: ClosedRange<CGFloat>? = nil, others: [String] = []
+    stays: ClosedRange<CGFloat>? = nil, others: [String] = [], isBehind: Bool = false
   ) {
     self.id = id
     self.kind = kind
@@ -113,10 +155,12 @@ public struct MarginNote: Identifiable, Equatable {
     self.place = place
     self.stays = stays
     self.others = others
+    self.isBehind = isBehind
   }
 
   var isHeld: Bool { kind == .heldDetail }
-  var isProposal: Bool { if case .proposal = kind { true } else { false } }
+  /// The buttons have a line of their own under the words then.
+  var isTall: Bool { if case .stop(let stop) = kind { stop != .line } else { false } }
 
   /// Whether it is the person's own, and waits for nothing.
   var isOwn: Bool {
@@ -129,18 +173,27 @@ public struct MarginNote: Identifiable, Equatable {
   /// The word on its button, if it has one.
   var buttonTitle: String? {
     switch kind {
-    case .waiting, .marked, .writing, .chosen, .comment, .offer: nil
-    case .suggestion, .proposal: Words.current.margin.use
+    case .waiting, .stop, .kept, .marked, .writing, .chosen, .comment, .offer: nil
+    case .suggestion: Words.current.margin.use
     case .today: Words.current.margin.today
     case .savable: Words.current.margin.save
     case .heldDetail: Words.current.margin.putBack
     }
   }
 
+  /// What is or would be written there, without a word about where it comes from.
+  var value: String? {
+    switch kind {
+    case .suggestion(let value), .today(let value): value
+    case .stop(let stop): stop.value
+    default: nil
+    }
+  }
+
   /// Whether it is about a blank, and can be chosen together with others.
   var waits: Bool {
     switch kind {
-    case .waiting, .suggestion, .proposal, .savable, .today: true
+    case .waiting, .suggestion, .stop, .savable, .kept, .today: true
     default: false
     }
   }
@@ -150,9 +203,10 @@ public struct MarginNote: Identifiable, Equatable {
     if case .suggestion(let value) = kind {
       return isActive ? Words.current.margin.fromDetails(value) : value
     }
-    if case .proposal(let value, _) = kind { return value }
+    if case .stop(let stop) = kind { return stop.value }
     if case .today(let date) = kind { return date }
     if kind == .savable { return Words.current.margin.saveForLater }
+    if kind == .kept { return Words.current.margin.savedForLater }
     return detail
   }
 }
@@ -169,8 +223,13 @@ final class NoteMeasure {
   static let smallest: CGFloat = 34
   /// One of many that wait, in a single line.
   static let row: CGFloat = 26
-  /// How far going through has come, under its buttons.
-  static let progress: CGFloat = 24
+  /// While going through: from the words to the buttons, those, and what is left under them.
+  static let overButtons: CGFloat = 10
+  static let underButtons: CGFloat = 8
+  /// Between the button and the quiet word beside it, which has some room round itself.
+  static let besideButton: CGFloat = 10
+  static let linkPadding: CGFloat = 7
+  static let overStacked: CGFloat = 4
 
   private struct Key: Hashable {
     var text: String
@@ -237,17 +296,22 @@ final class NoteMeasure {
     case .writing(let quote):
       return RemarkRow.height(
         quote: quote, remark: note.title.isEmpty ? " " : note.title, scale: scale, width: width) + 10
-    case .proposal where isActive:
-      // The name and what is proposed, the buttons, and how far it is.
+    case .stop(let stop) where isActive && stop != .line:
+      // The name, what stands in the blank, and the buttons. The line for that is there before anything is typed, so that
+      // nothing jumps with the first letter.
       let lines = CGFloat(titleLines(of: note, scale: scale, width: width))
-      return lines * (Self.label * scale).rounded() + (Self.value * scale).rounded() + 10
-        + (MarginButton.Size.regular.height * scale).rounded() + (Self.progress * scale).rounded()
+      let values: CGFloat =
+        if case .question = stop { 0 } else { CGFloat(valueLines(of: note, isActive: true, scale, width)) }
+      return lines * (Self.label * scale).rounded() + values * (Self.value * scale).rounded() + Self.overButtons
+        + buttons(for: stop, scale: scale, width: width).height + Self.underButtons
     default: break
     }
     let lines = isActive || !note.waits ? titleLines(of: note, scale: scale, width: width) : 1
     let hasSecond = note.secondLine(isActive: isActive) != nil
     var height = CGFloat(lines) * ((hasSecond ? Self.label : Self.titleLine) * scale).rounded()
-    if hasSecond { height += (Self.value * scale).rounded() }
+    if hasSecond {
+      height += CGFloat(valueLines(of: note, isActive: isActive, scale, width)) * (Self.value * scale).rounded()
+    }
     return max(height, ((note.waits && !isActive ? Self.row : Self.smallest) * scale).rounded())
   }
 
@@ -256,16 +320,50 @@ final class NoteMeasure {
     note.isHeld ? Measure.noteTrailing : Measure.noteCrossRoom
   }
 
+  /// The words of a note have this much of the margin.
+  private func room(of note: MarginNote, scale: CGFloat, width margin: CGFloat) -> CGFloat {
+    let room = margin - Measure.noteLeading - Self.trailing(of: note)
+    // While going through, the buttons have a line of their own.
+    guard !note.isTall, let button = note.buttonTitle else { return room }
+    return room - width(of: button, type: .button, scale: scale) - 2 * MarginButton.Size.small.padding - Self.gap
+  }
+
   /// Names come from the page and can be long. Two lines are enough to know one by, and the tooltip has the rest.
   func titleLines(of note: MarginNote, scale: CGFloat, width margin: CGFloat) -> Int {
-    var room = margin - Measure.noteLeading - Self.trailing(of: note)
-    // While going through, the buttons have a line of their own.
-    if let button = note.buttonTitle, !note.isProposal {
-      room -= width(of: button, type: .button, scale: scale) + 2 * MarginButton.Size.small.padding + Self.gap
-      if !note.others.isEmpty { room -= 26 }
-    }
+    var room = room(of: note, scale: scale, width: margin)
+    if !note.others.isEmpty { room -= kept(note.others.count, scale: scale) }
     let isSmall = note.waits || note.secondLine(isActive: false) != nil
     return width(of: note.title, type: isSmall ? .second : .name, scale: scale) > room ? 2 : 1
+  }
+
+  /// A value is never made smaller. A long one has a second line.
+  func valueLines(of note: MarginNote, isActive: Bool, _ scale: CGFloat, _ margin: CGFloat) -> Int {
+    guard let value = note.value ?? note.secondLine(isActive: isActive) else { return 1 }
+    if value.contains(where: \.isNewline) { return 2 }
+    return width(of: value, type: .body, scale: scale) > room(of: note, scale: scale, width: margin) ? 2 : 1
+  }
+
+  /// How much room the buttons have to have. What was proposed and can take the place of what is typed stands beside
+  /// *Next*, in two lines if it is long, and under it if that isn't enough.
+  func buttons(for stop: MarginNote.Stop, scale: CGFloat, width margin: CGFloat) -> (height: CGFloat, isStacked: Bool) {
+    let height = (MarginButton.Size.regular.height + 16 * (scale - 1)).rounded()
+    guard case .typed(_, let instead?) = stop else { return (height, false) }
+    let words = Words.current.margin
+    let long = width(of: words.useInstead(instead), type: .button, scale: scale)
+    let line = (Self.label * scale).rounded()
+    let all = margin - Measure.noteLeading - Measure.noteCrossRoom
+    let next = width(of: words.goOn, type: .button, scale: scale) + 2 * MarginButton.Size.regular.padding
+    let beside = all - next - Self.besideButton - 2 * Self.linkPadding
+    if long <= beside { return (height, false) }
+    // Lines break between words, so a second one is never quite full.
+    if long <= beside * 1.7 { return (max(height, 2 * line), false) }
+    let small = (MarginButton.Size.small.height + 16 * (scale - 1)).rounded()
+    return (height + Self.overStacked + (long <= all ? small : max(small, 2 * line)), true)
+  }
+
+  /// How wide *2 kept* is, with its small arrow and what keeps it from the name.
+  func kept(_ others: Int, scale: CGFloat) -> CGFloat {
+    width(of: Words.current.margin.kept(others + 1), type: .second, scale: scale) + 24
   }
 
   private func width(of text: String, type: ControlType, scale: CGFloat) -> CGFloat {

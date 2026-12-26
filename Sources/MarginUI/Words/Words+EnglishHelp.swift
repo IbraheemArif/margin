@@ -83,8 +83,9 @@ extension Words {
         Help.Part(
           name: "What to do next",
           text:
-            "It stands at the top. Go through takes you to each blank your details fit and shows them there. "
-            + "Return uses them, Delete leaves the blank empty. Sign puts your name on the lines."),
+            "It stands at the top. Go through leads you to every blank that waits, up to your signature, with your "
+            + "details where they fit. Return uses them or keeps what you typed, and goes on. Tab goes on without "
+            + "it, Delete leaves it empty, and Option-Return begins a line."),
         Help.Part(
           name: "What still needs you",
           text: "Every blank that waits for you has a note in the margin. Click one to go there. The small cross says "

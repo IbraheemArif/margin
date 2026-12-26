@@ -29,7 +29,9 @@ public enum NoteLayout {
 
     /// Whether it lies near enough to what it is about for an arrow to lead there. Further away it would point at
     /// something else.
-    func isLevel(with anchor: CGFloat) -> Bool { abs(middle - anchor) <= 36 }
+    ///
+    /// - Parameter reach: Half the height of that and a little more.
+    func isLevel(with anchor: CGFloat, within reach: CGFloat = 36) -> Bool { abs(middle - anchor) <= reach }
   }
 
   /// Puts every note level with its anchor, or as near as the others allow.

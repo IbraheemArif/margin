@@ -32,6 +32,7 @@ extension DeskController {
         var note = note
         if let (sheet, place) = sheet {
           note.anchor = sheet.onDesk(CGPoint(x: 0, y: fact.beside.area.midY)).y
+          note.reach = sheet.onDesk(fact.beside.area).height / 2 + 6
           note.place = place
           if case .crooked = fact.target { note.stay(on: sheet.frame, under: layout.paperTop) }
         }

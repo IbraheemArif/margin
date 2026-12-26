@@ -43,10 +43,17 @@ struct MarginPart: View {
     model.currentPage.flatMap { model.packet.index(of: $0) }.map { Words.current.pages.page($0 + 1).lowercased() }
   }
 
+  /// Until there is a first note, nobody knows that the margin can be written in.
+  private var hint: String? {
+    state.notes.isEmpty && model.goingThrough == nil && !model.known.signs.hasRemarks
+      ? Words.current.margin.writeHere : nil
+  }
+
   private func notes(_ scroll: CGFloat) -> some View {
     MarginColumn(
       head: state.head, notes: state.notes, active: state.active, scroll: scroll,
-      isLevel: state.isLevel, pageInView: pageInView, chosen: state.chosen,
+      isLevel: state.isLevel, isOnTheWay: model.goingThrough != nil, hint: hint, pageInView: pageInView,
+      chosen: state.chosen,
       onGo: { if let target = state.targets[$0] { model.go(to: target) } },
       onUse: {
         guard case .blank(let place) = state.targets[$0] else { return }
@@ -61,8 +68,9 @@ struct MarginPart: View {
       onEditDetails: { NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil) },
       onIgnore: { if case .blank(let place) = state.targets[$0] { model.ignore(place) } },
       onLeaveEmpty: {
-        if case .blank(let place) = state.targets[$0], place == model.activeBlank { model.goOnThrough(using: false) }
+        if case .blank(let place) = state.targets[$0], place == model.activeBlank { model.leaveEmpty() }
       },
+      onNext: { model.goOnThrough() },
       onChooseNote: { if case .blank(let place) = state.targets[$0] { model.chooseNote(place, isRange: $1) } },
       onPoint: { model.point(to: $0.flatMap { state.targets[$0] }) },
       remarks: RemarkActions(
@@ -93,7 +101,7 @@ struct MarginPart: View {
         },
         onHighlight: { model.highlightSelectedWords() },
         onEdit: { model.rewriteSelectedWords() }),
-      onHead: { model.openIndex(.contents) }, onOffer: { model.take($0) }
+      onHead: { model.followHead() }, onContents: { model.openIndex(.contents) }, onOffer: { model.take($0) }
     )
   }
 

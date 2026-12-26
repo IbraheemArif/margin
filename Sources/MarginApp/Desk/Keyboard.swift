@@ -1,4 +1,5 @@
 import AppKit
+import MarginCore
 
 // Where the keyboard is on the desk, and where it goes on to.
 
@@ -25,10 +26,24 @@ extension DeskController {
       if model.goToPrivatePlace(backwards: backwards) { return accessibility.sayPlaceInHand() }
       return onLeave(backwards)
     }
-    // While going through it leaves the blank as it is, and goes on to the next proposal.
+    // While going through it leaves the blank as it is, and goes on to the next that waits.
     if !backwards, model.goingThrough != nil, model.activeBlank != nil { return model.goOnThrough(using: false) }
     if backwards ? model.goBack() : model.goToNextWaiting() { return }
     model.endTyping()
     onLeave(backwards)
+  }
+
+  public func isAboveView(_ page: Page.ID, _ area: CGRect) -> Bool {
+    guard let sheet = sheet(of: page) else {
+      // With one page at a time the others have no place on the desk.
+      let here = model.currentPage.flatMap { model.packet.index(of: $0) } ?? 0
+      return model.packet.index(of: page) ?? 0 < here
+    }
+    return sheet.onDesk(area).midY < resting.y
+  }
+
+  /// A press on a box while somebody types in a blank on the way: the keys stay with the letters.
+  func leavesKeys(_ event: NSEvent) -> Bool {
+    model.goingThrough != nil && model.typing != nil && point(event).flatMap(blank(at:))?.kind == .tick
   }
 }

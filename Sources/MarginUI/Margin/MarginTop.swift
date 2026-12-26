@@ -4,6 +4,9 @@ import SwiftUI
 /// Stays at the top while the notes go under it. What to do next stands directly under the two lines that say why.
 struct HeadView: View {
   let head: MarginHead
+  /// The words were pressed.
+  let onWords: () -> Void
+  /// Opens the contents.
   let onOpen: () -> Void
   let onOffer: (MarginHead.Offer.ID) -> Void
   @State private var isHovered = false
@@ -12,12 +15,13 @@ struct HeadView: View {
 
   static func height(of head: MarginHead, _ theme: Theme, _ width: CGFloat) -> CGFloat {
     let fit = HeadFit(head, theme, width)
-    let lines = MarginTitle.height(of: head.detail, lines: fit.detailLines, theme, width)
+    let lines = MarginTitle.height(
+      of: head.detail, titleLines: fit.titleLines, lines: fit.detailLines, theme, width)
     guard !head.offers.isEmpty else { return lines + 8 }
     let note = fit.note == nil ? 0 : Self.overNote + CGFloat(fit.noteLines) * theme.line(MarginTitle.detailLine)
-    guard head.next != nil else { return lines + 4 + Measure.press + note }
-    return lines + 14 + theme.grown(MarginButton.Size.large.height) + (head.others.isEmpty ? 6 : 4 + Measure.press)
-      + note
+    let quiet = theme.grown(MarginButton.Size.small.height)
+    guard head.next != nil else { return lines + 4 + quiet + note }
+    return lines + 14 + theme.grown(MarginButton.Size.large.height) + (head.others.isEmpty ? 6 : 4 + quiet) + note
   }
 
   /// From the button to the note about it.
@@ -26,25 +30,10 @@ struct HeadView: View {
   var body: some View {
     let fit = HeadFit(head, theme, marginWidth ?? Measure.margin)
     VStack(alignment: .leading, spacing: 0) {
-      Button(action: onOpen) {
-        HStack(alignment: .top, spacing: 4) {
-          MarginTitle(title: head.title, detail: head.detail, lines: fit.detailLines)
-          Spacer(minLength: 0)
-          Image(systemName: "list.bullet")
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle((isHovered ? theme.margin.text : theme.margin.soft).color)
-            .frame(width: 28, height: 28)
-            .padding(.top, MarginTitle.top)
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(MarginPlainStyle(corner: Corner.small))
-      .focusEffectDisabled()
-      .onHover { isHovered = $0 }
-      .help(Words.current.index.open)
-      .accessibilityElement(children: .combine)
-      .accessibilityHint(Words.current.index.open)
-      .accessibilityAddTraits([.isHeader, .updatesFrequently])
+      title(
+        MarginTitle(
+          title: head.title, detail: head.detail, titleLines: fit.titleLines, lines: fit.detailLines,
+          isDone: head.isDone))
       if !head.offers.isEmpty {
         VStack(alignment: .leading, spacing: 4) {
           if let next = head.next {
@@ -62,6 +51,8 @@ struct HeadView: View {
               Button(fit.title(of: offer)) { onOffer(offer.id) }.buttonStyle(MarginLinkStyle(reach: reach))
                 .focusEffectDisabled()
                 .accessibilityLabel(offer.title)
+                // The last one has what is left of the row.
+                .fixedSize(horizontal: !isLast, vertical: false)
             }
           }
           if let note = fit.note {
@@ -94,12 +85,100 @@ struct HeadView: View {
     .accessibilityElement(children: .contain)
     .accessibilitySortPriority(1)
   }
+
+  /// The two lines and the sign at their right. The words lead to what they speak of, and only the sign opens the
+  /// contents. Where they say which page this is, that is one thing.
+  @ViewBuilder private func title(_ words: MarginTitle) -> some View {
+    if head.words == .toContents {
+      Button(action: onOpen) {
+        HStack(alignment: .top, spacing: 4) {
+          words
+          Spacer(minLength: 0)
+          sign
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(MarginPlainStyle(corner: Corner.small))
+      .focusEffectDisabled()
+      .onHover { isHovered = $0 }
+      .help(Words.current.index.open)
+      .accessibilityElement(children: .combine)
+      .accessibilityHint(Words.current.index.open)
+      .accessibilityAddTraits([.isHeader, .updatesFrequently])
+    } else {
+      HStack(alignment: .top, spacing: 4) {
+        if head.words == .toNext {
+          Button(action: onWords) {
+            words.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }
+          .buttonStyle(MarginPlainStyle(corner: Corner.small))
+          .focusEffectDisabled()
+          .accessibilityElement(children: .combine)
+          .accessibilityHint(Words.current.margin.goHint)
+          .accessibilityAddTraits([.isHeader, .updatesFrequently])
+        } else {
+          words.frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits([.isHeader, .updatesFrequently])
+        }
+        Button(action: onOpen) { sign.contentShape(Rectangle()) }
+          .buttonStyle(MarginPlainStyle(corner: Corner.small))
+          .focusEffectDisabled()
+          .onHover { isHovered = $0 }
+          .help(Words.current.index.open)
+          .accessibilityLabel(Words.current.index.open)
+      }
+    }
+  }
+
+  private var sign: some View {
+    Image(systemName: "list.bullet")
+      .font(.system(size: 13, weight: .medium))
+      .foregroundStyle((isHovered ? theme.margin.text : theme.margin.soft).color)
+      .frame(width: 28, height: 28)
+      .padding(.top, MarginTitle.top)
+  }
+}
+
+/// The tick beside *Ready to send*, as somebody draws it who is done. It is drawn once, when that happens.
+private struct DoneTick: View {
+  /// It was so already when the margin was opened.
+  let isDrawn: Bool
+  @Themed private var theme
+  @State private var drawn: CGFloat = 0
+
+  static let width: CGFloat = 18
+
+  var body: some View {
+    Line()
+      .trim(from: 0, to: isDrawn || theme.reducesMotion ? 1 : drawn)
+      .stroke(theme.margin.link.color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+      .frame(width: Self.width, height: 15)
+      .accessibilityHidden(true)
+      .onAppear { withAnimation(.easeInOut(duration: 0.32)) { drawn = 1 } }
+  }
+
+  /// A short stroke down and a long one up, neither of them quite straight.
+  private struct Line: Shape {
+    func path(in rect: CGRect) -> Path {
+      func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: rect.minX + x * rect.width, y: rect.minY + y * rect.height)
+      }
+      var path = Path()
+      path.move(to: at(0.03, 0.56))
+      path.addQuadCurve(to: at(0.34, 0.97), control: at(0.22, 0.7))
+      path.addCurve(to: at(0.98, 0.03), control1: at(0.46, 0.66), control2: at(0.7, 0.26))
+      return path
+    }
+  }
 }
 
 /// Which words of the head have room in a margin, and how many lines they take. The names of people who sign come from the
 /// page and can be long.
 @MainActor
 struct HeadFit {
+  /// The title takes a second line before it gets much smaller, as with larger text.
+  let titleLines: Int
   let detailLines: Int
   let note: String?
   let noteLines: Int
@@ -114,6 +193,10 @@ struct HeadFit {
     let besideSign = inside - Measure.press - 4
     let words = NSFont.systemFont(ofSize: MarginTitle.detailSize * theme.textScale)
     detailLines = Self.detailLines(of: head.detail, theme, besideSign)
+    let title = DisplayFont.font(size: MarginTitle.size(theme, width))
+    // The letters stand closer together than the font has them.
+    let closer = CGFloat(head.title.count) * title.pointSize * DisplayType.margin.tracking
+    titleLines = (Self.width(of: head.title, title) + closer) * MarginTitle.smallestTitle > besideSign ? 2 : 1
 
     let room = inside - Measure.noteTrailing
     let type = ControlType.largeButton
@@ -179,10 +262,14 @@ struct HeadFit {
 struct MarginTitle: View {
   let title: String
   let detail: String
+  var titleLines = 1
   /// How many the soft one takes.
   var lines = 1
+  var isDone = false
   @Themed private var theme
   @Environment(\.marginWidth) private var marginWidth
+  /// What it said when it was made isn't news.
+  @State private var hadToDo = false
 
   /// Over the line.
   static let top: CGFloat = 20
@@ -197,18 +284,29 @@ struct MarginTitle: View {
   /// A few letters too many only make it a little smaller.
   static let smallest: CGFloat = 0.85
 
-  static func height(of detail: String, lines: Int = 1, _ theme: Theme, _ width: CGFloat) -> CGFloat {
-    let type = DisplayType.margin
-    let line = (type.size * theme.displayScale * scale(width) * type.lineHeight).rounded()
-    return top + line + (detail.isEmpty ? 0 : 5 + CGFloat(lines) * theme.line(detailLine))
+  static let smallestTitle: CGFloat = 0.76
+
+  /// Of the letters of the title.
+  static func size(_ theme: Theme, _ width: CGFloat) -> CGFloat {
+    DisplayType.margin.size * theme.displayScale * scale(width)
+  }
+
+  static func height(
+    of detail: String, titleLines: Int = 1, lines: Int = 1, _ theme: Theme, _ width: CGFloat
+  ) -> CGFloat {
+    return top + DisplayLine.height(.margin, size: size(theme, width), lines: titleLines)
+      + (detail.isEmpty ? 0 : 5 + CGFloat(lines) * theme.line(detailLine))
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      DisplayLine(title, type: .margin, scale: Self.scale(marginWidth ?? Measure.margin))
-        .foregroundStyle(theme.margin.text.color)
-        .id(title)
-        .transition(.opacity)
+      HStack(spacing: 9) {
+        DisplayLine(title, type: .margin, scale: Self.scale(marginWidth ?? Measure.margin), lines: titleLines)
+          .foregroundStyle(theme.margin.text.color)
+          .id(title)
+          .transition(.opacity)
+        if isDone { DoneTick(isDrawn: !hadToDo) }
+      }
       if !detail.isEmpty {
         Text(detail)
           .font(.system(size: Self.detailSize * theme.textScale))
@@ -221,5 +319,6 @@ struct MarginTitle: View {
       }
     }
     .padding(.top, Self.top)
+    .onChange(of: isDone, initial: true) { if !$1 { hadToDo = true } }
   }
 }

@@ -108,7 +108,7 @@ extension DocumentModel {
     return true
   }
 
-  /// - Parameter goesOn: The walk through the blanks goes on in another one.
+  /// - Parameter goesOn: Going through the blanks goes on in another one.
   public func endTyping(goesOn: Bool = false) {
     endRemark()
     // The paper takes back the size it had, with the blank that was in hand still in view. That comes first: as long as
@@ -117,8 +117,9 @@ extension DocumentModel {
       desk?.endComingClose(activeBlank.flatMap(closeStop).map(CloseEnd.keeping) ?? .whereItWas)
     }
     // Whoever leaves the blanks has stopped going through them. What was done stays done.
-    goingThrough = nil
+    if !goesOn, goingThrough != nil { (goingThrough, hasGoneThrough) = (nil, true) }
     guard typing != nil || activeBlank != nil else { return }
+    if let activeBlank { looked(at: activeBlank) }
     let seen = typedMark
     let blank = activeBlank
     let gesture = typingPace.gesture
@@ -130,7 +131,8 @@ extension DocumentModel {
       change { $0.delete(marks: [seen.id], during: gesture) }
     }
     endRewriting()
-    desk?.handChanged()
+    // The next one is there in the same moment, and is shown together with what this one leaves.
+    if !goesOn { desk?.handChanged() }
   }
 }
 

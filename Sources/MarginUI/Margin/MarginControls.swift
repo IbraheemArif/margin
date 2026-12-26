@@ -6,6 +6,8 @@ import SwiftUI
 struct MarginLinkStyle: ButtonStyle {
   /// Under the pointer it gets a ground to lie on, and so it needs some room round itself.
   var padding: CGFloat = 0
+  /// How many it may take.
+  var lines = 1
   var reach = Reach()
 
   /// How far beside and under the word a press still means it, where nothing else can be meant.
@@ -17,7 +19,8 @@ struct MarginLinkStyle: ButtonStyle {
   }
 
   func makeBody(configuration: Configuration) -> some View {
-    MarginLinkFace(label: configuration.label, isPressed: configuration.isPressed, padding: padding, reach: reach)
+    MarginLinkFace(
+      label: configuration.label, isPressed: configuration.isPressed, padding: padding, lines: lines, reach: reach)
   }
 }
 
@@ -25,6 +28,7 @@ private struct MarginLinkFace<Label: View>: View {
   let label: Label
   let isPressed: Bool
   let padding: CGFloat
+  let lines: Int
   let reach: MarginLinkStyle.Reach
   @Themed private var theme
   @Environment(\.isFocused) private var isFocused
@@ -34,9 +38,10 @@ private struct MarginLinkFace<Label: View>: View {
     label
       .font(theme.font(.button))
       .foregroundStyle((isHovered || isPressed ? theme.margin.text : theme.margin.link).color)
-      .lineLimit(1)
+      .lineLimit(lines)
       .padding(.horizontal, padding)
-      .frame(height: theme.grown(MarginButton.Size.small.height))
+      .frame(minHeight: theme.grown(MarginButton.Size.small.height))
+      .fixedSize(horizontal: false, vertical: true)
       .background {
         if padding > 0 {
           RoundedRectangle.rounded(Corner.small)

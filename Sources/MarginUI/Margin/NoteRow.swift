@@ -10,6 +10,8 @@ struct NoteRow: View, Equatable {
   var isChosen = false
   /// Some are chosen, so that a press chooses or lets go of this one as well.
   var isChoosing = false
+  /// Somebody goes through the blanks, and only the one in hand has something to press.
+  var isOnTheWay = false
   /// Replaces the second line when the note is shown from out of view.
   var detail: String?
   let onGo: () -> Void
@@ -19,8 +21,10 @@ struct NoteRow: View, Equatable {
   var onEditDetails: () -> Void = {}
   /// Nothing belongs there.
   var onIgnore: () -> Void = {}
-  /// While going through: nothing goes there now, and the next one comes.
+  /// While going through: nothing belongs there, and the next one comes.
   var onLeave: () -> Void = {}
+  /// What is there stays, and the next one comes.
+  var onNext: () -> Void = {}
   var onChooseNote: (_ isRange: Bool) -> Void = { _ in }
   let onPoint: (Bool) -> Void
 
@@ -33,7 +37,8 @@ struct NoteRow: View, Equatable {
   nonisolated static func == (a: NoteRow, b: NoteRow) -> Bool {
     MainActor.assumeIsolated {
       a.note == b.note && a.isActive == b.isActive && a.height == b.height && a.detail == b.detail
-        && a.hasArrow == b.hasArrow && a.isChosen == b.isChosen && a.isChoosing == b.isChoosing
+        && a.isOnTheWay == b.isOnTheWay && a.hasArrow == b.hasArrow && a.isChosen == b.isChosen
+        && a.isChoosing == b.isChoosing
     }
   }
 
@@ -59,8 +64,8 @@ struct NoteRow: View, Equatable {
           NoteArrow().offset(x: -13, y: -1).transition(.opacity)
         }
       }
-      .overlay(alignment: proposed == nil ? .trailing : .topTrailing) {
-        if !note.isHeld, detail == nil, !isChoosing, isActive || isPointedAt {
+      .overlay(alignment: .trailing) {
+        if !note.isHeld, detail == nil, !isChoosing, isActive || isPointedAt, stop == nil {
           NoteCross(name: Words.current.margin.ignore, what: note.title, action: onIgnore)
             .transition(.opacity)
         }
@@ -75,55 +80,94 @@ struct NoteRow: View, Equatable {
   }
 
   @ViewBuilder private var content: some View {
-    if let (value, progress) = proposed {
-      proposal(value, progress)
-    } else {
-      row
-    }
+    if let stop, stop != .line { tall(stop) } else { row }
   }
 
-  /// What is proposed while going through, and how far it is, for the blank in hand.
-  private var proposed: (String, MarginNote.Progress)? {
-    guard case .proposal(let value, let progress) = note.kind, isActive, detail == nil else { return nil }
-    return (value, progress)
+  /// What is to be done at the blank in hand while going through.
+  private var stop: MarginNote.Stop? {
+    if case .stop(let stop) = note.kind, isActive, detail == nil { stop } else { nil }
   }
 
-  private func proposal(_ value: String, _ progress: MarginNote.Progress) -> some View {
-    let words = Words.current.margin
+  private func tall(_ stop: MarginNote.Stop) -> some View {
+    let room = NoteMeasure().buttons(for: stop, scale: theme.textScale, width: marginWidth ?? Measure.margin)
+    let layout =
+      room.isStacked
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: NoteMeasure.overStacked))
+      : AnyLayout(HStackLayout(spacing: NoteMeasure.besideButton))
     return VStack(alignment: .leading, spacing: 0) {
-      Button(action: press) {
-        lines.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-      }
-      .buttonStyle(MarginPlainStyle(corner: 3))
-      .focusEffectDisabled()
-      .help(note.title.count > 24 ? note.title : "")
-      .accessibilityLabel(label)
-      .accessibilityValue(words.progress(progress.place, progress.count))
-      .accessibilityHint(Words.current.margin.goHint)
-      .accessibilityAddTraits(.isSelected)
-      HStack(spacing: 10) {
-        HStack(spacing: 2) {
-          MarginButton(words.use, kind: .deep, size: .regular, action: onButton)
-            .help(words.useKey)
-            .accessibilityLabel(words.useNamed(value, note.title))
-          if !note.others.isEmpty {
-            OtherDetails(name: note.title, others: note.others, onChoose: onChoose, onEdit: onEditDetails)
-          }
-        }
-        Button(words.leaveEmpty, action: onLeave)
-          .buttonStyle(MarginLinkStyle(padding: 7))
-          .focusEffectDisabled()
-          .help(words.leaveEmptyKey)
-          .accessibilityLabel(words.leaveEmptyNamed(note.title))
-      }
-      .padding(.top, 10)
-      Text(words.progress(progress.place, progress.count))
-        .font(theme.font(.second).monospacedDigit())
-        .foregroundStyle(soft.color)
-        .frame(height: theme.line(NoteMeasure.progress))
-        .accessibilityHidden(true)
+      words(of: stop)
+      layout { buttons(for: stop, isStacked: room.isStacked) }
+        .frame(height: room.height)
+        .padding(.top, NoteMeasure.overButtons)
     }
-    .frame(maxWidth: .infinity, alignment: .topLeading)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  private func words(of stop: MarginNote.Stop) -> some View {
+    Button(action: press) {
+      VStack(alignment: .leading, spacing: 0) {
+        lines
+        // Here is where it will say what is typed.
+        if stop == .bare { Color.clear.frame(height: theme.line(NoteMeasure.value)) }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(MarginPlainStyle(corner: 3))
+    .focusEffectDisabled()
+    .help(note.title.count > 24 ? note.title : "")
+    .accessibilityLabel(label)
+    .accessibilityValue(state)
+    .accessibilityHint(Words.current.margin.goHint)
+    .accessibilityAddTraits(.isSelected)
+    .overlay(alignment: .topTrailing) { others }
+  }
+
+  /// - Parameter isStacked: They stand under each other, each beginning under the name.
+  @ViewBuilder private func buttons(for stop: MarginNote.Stop, isStacked: Bool) -> some View {
+    let words = Words.current.margin
+    switch stop {
+    case .proposal(let value):
+      MarginButton(words.use, kind: .deep, action: onButton)
+        .help(words.useKey)
+        .accessibilityLabel(words.useNamed(value, note.title))
+      leaveEmpty
+    case .bare:
+      // Its word stands under the name.
+      leaveEmpty.offset(x: -NoteMeasure.linkPadding)
+    case .typed(_, let instead):
+      MarginButton(words.goOn, kind: .deep, action: onNext).help(words.useKey)
+      if let instead {
+        Button(action: onButton) { Text(words.useInstead(instead)).lineLimit(2).multilineTextAlignment(.leading) }
+          .buttonStyle(MarginLinkStyle(padding: NoteMeasure.linkPadding, lines: 2))
+          .focusEffectDisabled()
+          .offset(x: isStacked ? -NoteMeasure.linkPadding : 0)
+          .help(words.useInstead(instead))
+          .accessibilityLabel(words.useNamed(instead, note.title))
+      }
+    case .question(let isTicked):
+      MarginButton(words.goOn, kind: isTicked ? .deep : .outlineOnMargin, action: onNext).help(words.useKey)
+      if !isTicked { leaveEmpty }
+    case .line: EmptyView()
+    }
+  }
+
+  private var leaveEmpty: some View {
+    let words = Words.current.margin
+    return Button(words.leaveEmpty, action: onLeave)
+      .buttonStyle(MarginLinkStyle(padding: NoteMeasure.linkPadding))
+      .focusEffectDisabled()
+      .help(words.leaveEmptyKey)
+      .accessibilityLabel(words.leaveEmptyNamed(note.title))
+  }
+
+  /// The others that were kept, in the line of the name.
+  @ViewBuilder private var others: some View {
+    if !note.others.isEmpty, detail == nil, !isOnTheWay || isActive, !isChoosing {
+      KeptDetails(name: note.title, others: note.others, isSoft: !isActive, onChoose: onChoose, onEdit: onEditDetails)
+        // Its middle is that of the name.
+        .offset(y: (theme.line(NoteMeasure.label) - Measure.press) / 2)
+    }
   }
 
   private var row: some View {
@@ -141,9 +185,10 @@ struct NoteRow: View, Equatable {
       .accessibilityValue(state)
       .accessibilityHint(Words.current.margin.goHint)
       .accessibilityAddTraits(isActive ? .isSelected : [])
+      .overlay(alignment: .topTrailing) { others }
 
-      if let title = note.buttonTitle, !isChoosing || !note.waits {
-        HStack(spacing: 2) {
+      if let title = note.buttonTitle, !isChoosing && !isOnTheWay || !note.waits {
+        Group {
           if isLink {
             // With a frame around each of them a long form would be a wall of buttons.
             Button(title, action: onButton)
@@ -153,9 +198,6 @@ struct NoteRow: View, Equatable {
           } else {
             MarginButton(title, kind: isActive ? .deep : .outlineOnMargin, size: .small, action: onButton)
               .accessibilityLabel(buttonLabel)
-          }
-          if !note.others.isEmpty, detail == nil {
-            OtherDetails(name: note.title, others: note.others, onChoose: onChoose, onEdit: onEditDetails)
           }
         }
         .layoutPriority(1)
@@ -191,32 +233,41 @@ struct NoteRow: View, Equatable {
         .lineSpacing(0)
         .truncationMode(.tail)
         .multilineTextAlignment(.leading)
-        .frame(minHeight: theme.line(hasValue ? NoteMeasure.label : NoteMeasure.titleLine))
+        .frame(
+          minHeight: theme.line(hasValue || stop != nil && stop != .line ? NoteMeasure.label : NoteMeasure.titleLine)
+        )
+        .padding(.trailing, keptRoom)
       if let second {
-        ViewThatFits(in: .horizontal) {
-          Text(second)
-          // When there is no room for both, the words themselves matter more than where they come from.
-          Text(suggestion ?? second)
+        HStack(spacing: 5) {
+          if note.kind == .kept, detail == nil {
+            Icon(.done, size: 13, weight: 1.6).foregroundStyle(theme.margin.link.color)
+          }
+          ViewThatFits(in: .horizontal) {
+            Text(second).lineLimit(1)
+            // When there is no room for both, the words themselves matter more than where they come from. A long value goes
+            // on in a second line.
+            Text(detail == nil ? note.value ?? second : second).lineLimit(2)
+          }
         }
         .font(theme.font(hasValue ? .body : .second).monospacedDigit())
         .foregroundStyle((note.isHeld ? theme.margin.text : soft).color)
-        .lineLimit(1)
-        .minimumScaleFactor(0.85)
-        .frame(height: theme.line(NoteMeasure.value))
+        .lineSpacing(0)
+        .multilineTextAlignment(.leading)
+        .frame(minHeight: theme.line(NoteMeasure.value))
       }
     }
+  }
+
+  /// The name ends before *2 kept*.
+  private var keptRoom: CGFloat {
+    note.others.isEmpty || detail != nil || isOnTheWay && !isActive || isChoosing
+      ? 0 : NoteMeasure().kept(note.others.count, scale: theme.textScale)
   }
 
   /// The ground of the active note is too dark for soft text.
   private var soft: Tint { isActive || isChosen ? theme.margin.text : theme.margin.soft }
 
   private var second: String? { detail ?? note.secondLine(isActive: isActive) }
-
-  private var suggestion: String? {
-    if case .suggestion(let value) = note.kind, detail == nil { return value }
-    if case .proposal(let value, _) = note.kind, detail == nil { return value }
-    return nil
-  }
 
   private var label: String { [note.title, second].compactMap { $0 }.joined(separator: ", ") }
 
@@ -228,7 +279,7 @@ struct NoteRow: View, Equatable {
   private var buttonLabel: String {
     let words = Words.current.margin
     return switch note.kind {
-    case .suggestion(let value), .today(let value), .proposal(let value, _): words.useNamed(value, note.title)
+    case .suggestion(let value), .today(let value): words.useNamed(value, note.title)
     case .savable: words.saveNamed(note.title)
     default: words.putBackNamed(note.title)
     }
@@ -258,11 +309,12 @@ struct NoteCross: View {
   }
 }
 
-/// The others that were saved, such as a second address.
-private struct OtherDetails: View {
+/// *2 kept*, for the others, such as a second address.
+private struct KeptDetails: View {
   /// Of the blank.
   let name: String
   let others: [String]
+  let isSoft: Bool
   let onChoose: (String) -> Void
   let onEdit: () -> Void
   @Themed private var theme
@@ -275,11 +327,13 @@ private struct OtherDetails: View {
       Divider()
       Button(words.editDetails, action: onEdit)
     } label: {
-      Image(systemName: "chevron.down")
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle((isHovered ? theme.margin.text : theme.margin.link).color)
-        .frame(width: 24, height: 28)
-        .contentShape(Rectangle())
+      HStack(spacing: 4) {
+        Text(words.kept(others.count + 1)).font(theme.font(.second))
+        Image(systemName: "chevron.down").font(.system(size: 9 * theme.textScale, weight: .semibold))
+      }
+      .foregroundStyle((isHovered || !isSoft ? theme.margin.text : theme.margin.soft).color)
+      .frame(height: Measure.press)
+      .contentShape(Rectangle())
     }
     .menuStyle(.button)
     .buttonStyle(.plain)
@@ -302,10 +356,10 @@ private struct ChoiceMark: View {
       ZStack {
         Circle().fill((isChosen ? Palette.deep : Palette.paper.opacity(0.5)).color)
         Circle().strokeBorder(theme.margin.box.opacity(isChosen ? 0 : 1).color, lineWidth: 1.3)
-        if isChosen { Icon(.done, size: 11, weight: 2.2).foregroundStyle(Palette.cream.color) }
+        if isChosen { Icon(.done, size: 10, weight: 2.2).foregroundStyle(Palette.cream.color) }
       }
-      .frame(width: 16, height: 16)
-      .frame(width: Measure.noteLeading, height: 26)
+      .frame(width: 14, height: 14)
+      .frame(width: Measure.press, height: Measure.press)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

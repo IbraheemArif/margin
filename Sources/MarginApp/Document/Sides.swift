@@ -10,6 +10,8 @@ struct MarginRule: Equatable {
   enum Reason: CaseIterable {
     /// Something is left to fill in, or is being filled in.
     case form
+    /// Every blank was gone through, and the margin says that all is done and what comes next.
+    case done
     /// Fill in is in hand, and the margin says that nothing was found for it, or is still looked for.
     case noBlanks
     /// The person or somebody else wrote a note about a place on the pages. Highlights alone are no reason, or the
@@ -58,6 +60,7 @@ extension DocumentModel {
   private var marginReasons: Set<MarginRule.Reason> {
     var reasons: Set<MarginRule.Reason> = []
     if hasSomethingToFill { reasons.insert(.form) }
+    if hasGoneThrough, known.signs.hasBlanks { reasons.insert(.done) }
     if tool == .fill, !hasBlanks { reasons.insert(.noBlanks) }
     if known.signs.hasRemarks || known.signs.hasComments { reasons.insert(.notes) }
     if remark != nil || tool == .note { reasons.insert(.writing) }

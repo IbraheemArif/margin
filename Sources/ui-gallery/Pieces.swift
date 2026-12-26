@@ -182,7 +182,7 @@ extension Gallery {
         column(
           MarginHead(title: words.leftToFill(40), detail: words.nextHint), many, active: "13",
           scroll: 240)
-        column(MarginHead(title: words.leftToFill(0), detail: words.ready), [])
+        column(MarginHead(title: words.leftToFill(0), detail: words.done(true, 0), words: .plain, isDone: true), [])
       }
       .background(Palette.desk.color)
     }

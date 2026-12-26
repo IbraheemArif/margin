@@ -53,13 +53,10 @@ extension DocumentModel {
     }
   }
 
-  /// What there is to say to somebody with Fill in in hand while no blank is known.
-  var aboutNoBlanks: String? {
-    guard tool == .fill else { return nil }
-    if looksForBlanks { return Words.current.margin.looksForBlanks }
-    let isSure =
-      blanksAreAsked && lookedThrough.isEmpty && unreadForms.isEmpty && known.totals.bare == known.totals.pages
-    return isSure ? Words.current.margin.noBlanks : nil
+  /// Somebody has Fill in in hand, every page was looked through, and there is no blank on any.
+  var saysNoBlanks: Bool {
+    tool == .fill && !looksForBlanks && blanksAreAsked && lookedThrough.isEmpty && unreadForms.isEmpty
+      && known.totals.bare == known.totals.pages
   }
 
   /// Someone wants to fill something in, so every blank is shown, and looked for where that was put off. What is in
@@ -88,6 +85,7 @@ extension DocumentModel {
       if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
     }
     blanks[page] = self.page(page).map { read.blanks.named(asOn: $0, blankChanges) } ?? read.blanks
+    stopsMayBeOther()
     // Most pages have none, and saying so for each of five hundred would take a while.
     if known.blanksChange != before { desk?.handChanged() }
   }
@@ -106,6 +104,8 @@ extension DocumentModel {
     defer { desk?.handChanged() }
     // Someone may have asked while pages were being read that nobody had asked for.
     readWhatWasLeftOut()
+    // Whose line is whose is certain only now.
+    stopsMayBeOther()
     guard tool == nil, selectedMarks.isEmpty, !hasSelectedWords, sheet == nil, !packet.canUndo,
       // A question to tick is no reason to take the tool that writes.
       firstBlank(where: { $0.kind != .signature && $0.kind != .tick && !$0.isOptional }) != nil
@@ -201,22 +201,22 @@ extension DocumentModel {
   /// - Parameter isInView: True after a click on it. The paper stays where it is then.
   public func goToBlank(_ place: BlankPlace, isInView: Bool = false) {
     // Going through goes on from wherever the person goes.
-    let through = goingThrough
-    if typing != nil { endTyping(goesOn: through != nil) }
+    if let before = activeBlank, before != place { looked(at: before) }
+    if typing != nil { endTyping(goesOn: goingThrough != nil) }
     letGo()
     // Nobody could see what is typed under all the pages.
     leaveGrid()
     // It may have been one that was added and left empty.
     guard let blank = blank(at: place) else {
-      activeBlank = nil
-      // The walk has ended with the typing, and there is no blank to go on in.
-      if through != nil, goingThrough == nil { desk?.endComingClose(.whereItWas) }
+      // There is no blank to go on in.
+      if goingThrough != nil { desk?.endComingClose(.whereItWas) }
+      (activeBlank, goingThrough) = (nil, nil)
       desk?.handChanged()
       return
     }
     activeBlank = place
     tookFillItself = false
-    goingThrough = through.map { proposing(at: place, $0) }
+    if let through = goingThrough { goingThrough = arriving(at: place, blank, through) }
     if blank.kind == .signature {
       // The other tools would draw or write on the line.
       if let tool, tool != .fill { self.tool = .sign }
@@ -232,13 +232,11 @@ extension DocumentModel {
     // Space ticks or signs now, wherever the keyboard was.
     desk?.takeKeyboard()
     if goingThrough != nil {
-      // Each stop comes close. The letters go there from this moment, also while the paper is still on its way.
-      let stop = closeStop(at: place) ?? CloseStop(page: place.page, blank: blank.area)
-      desk?.comeClose(to: stop, note: .blank(place), noteHeight: nil)
+      showInHand(place)
+      sayStop()
     } else if !isInView {
       desk?.reveal(place.page, blank.area, isGentle: true)
     }
-    sayProposal()
   }
 
   /// Where the blanks after the one in hand begin, or else those from the page in view on.
@@ -264,9 +262,7 @@ extension DocumentModel {
   /// Return: goes to the next blank, also to one that is filled in. After the last one it goes to
   /// what still waits, and if nothing does, typing ends.
   public func goOn() {
-    if goingThrough != nil, let place = activeBlank, blank(at: place)?.kind != .tick {
-      return goOnThrough()
-    }
+    if goingThrough != nil, activeBlank != nil { return goOnThrough() }
     let all = allBlanks
     let next = next(in: all)
     if next < all.count { return goToBlank(all[next].place) }
@@ -279,6 +275,10 @@ extension DocumentModel {
   /// before.
   @discardableResult
   public func goBack() -> Bool {
+    if goingThrough != nil, activeBlank != nil {
+      goBackThrough()
+      return true
+    }
     let all = allBlanks
     let page = currentPage.flatMap { packet.index(of: $0) } ?? 0
     let here =
@@ -371,6 +371,7 @@ extension DocumentModel {
       }
       fill(place, with: "✓", during: gesture)
     }
+    sayTick()
   }
 
   /// One of the person's details that would fit, or today's date, unless something else was typed.
@@ -416,7 +417,9 @@ extension DocumentModel {
     else { return }
     let words = Words.current.margin
     if person.save(value, as: kind) {
-      say(words.savedForLater, id: "saved")
+      // Its note says so, in the line that asked.
+      justKept = place
+      unsay("saved")
     } else {
       say(words.savedIsFull(Person.mostOfAKind), kind: .problem, id: "saved", button: words.editDetails) {
         NSApplication.shared.sendAction(#selector(AppDelegate.showSettings(_:)), to: nil, from: nil)
@@ -431,7 +434,7 @@ extension DocumentModel {
   /// unless two blanks are named alike, such as *Name* on each page. Rows of a table are never alike: only one of
   /// them can be the person's.
   ///
-  /// - Parameter skipping: Those that were decided while going through. Whatever was left empty there may be proposed
+  /// - Parameter skipping: Those that were left as they are while going through. What was proposed there may be proposed
   ///   further on.
   func proposals(skipping decided: Set<BlankPlace> = []) -> [(place: BlankPlace, value: String)] {
     offered(skipping: decided).proposals
@@ -450,89 +453,11 @@ extension DocumentModel {
     return !isRow
   }
 
-  /// What going through stops at: every blank that something is proposed for. The dates beside lines that aren't signed
-  /// yet come with the signature.
-  var fillable: [(place: BlankPlace, value: String)] { fillable(skipping: goingThrough?.decided ?? []) }
+  /// What is proposed for each blank that waits, apart from the dates beside lines that aren't signed yet: they come with
+  /// the signature.
+  var fillable: [(place: BlankPlace, value: String)] { offered(skipping: goingThrough?.decided ?? []).fillable }
 
-  private func fillable(skipping decided: Set<BlankPlace>) -> [(place: BlankPlace, value: String)] {
-    offered(skipping: decided).fillable
-  }
-
-  /// What stands pale in the blank in hand while going through, until it is used or something is typed there.
-  var proposalInHand: (place: BlankPlace, value: String)? {
-    guard let place = activeBlank, let value = goingThrough?.proposal, let blank = blank(at: place),
-      isEmpty(blank, at: place)
-    else { return nil }
-    return (place, value)
-  }
-
-  // MARK: Going through
-
-  /// Goes to the first blank that something is proposed for, from the beginning of the document. Nothing is written
-  /// until the person says so.
-  public func goThrough() {
-    hurry()
-    endTyping()
-    let stops = fillable
-    guard let first = stops.first else { return }
-    goingThrough = GoingThrough()
-    desk?.beginComingClose(to: closeStops(at: stops.map(\.place)))
-    goToBlank(first.place)
-  }
-
-  /// What going through shows at a blank, and how far it has come.
-  private func proposing(at place: BlankPlace, _ through: GoingThrough) -> GoingThrough {
-    var through = through
-    let left = fillable(skipping: through.decided)
-    through.proposal = left.first { $0.place == place }?.value
-    through.count = through.decided.count + left.count
-    return through
-  }
-
-  /// Return while going through: uses what is proposed, unless something else was typed, and goes on to the next.
-  ///
-  /// - Parameter uses: False for *Leave empty*, Delete and Tab.
-  public func goOnThrough(using uses: Bool = true) {
-    guard let place = activeBlank, var through = goingThrough else { return }
-    if uses, let proposed = proposalInHand {
-      // What has no room is refused and said, and the person stays to type something shorter.
-      guard write(proposed.value, in: place) else { return }
-      if let kind = blank(at: place)?.detail { person.prefer(proposed.value, as: kind) }
-    }
-    through.decided.insert(place)
-    goingThrough = through
-    goToNextProposal(after: place)
-  }
-
-  /// One of the others that were saved, chosen from the arrow beside *Use*.
-  func useWhileGoingThrough(_ value: String) {
-    guard let place = activeBlank, var through = goingThrough else { return }
-    if let kind = blank(at: place)?.detail { person.prefer(value, as: kind) }
-    guard write(value, in: place) else { return }
-    through.decided.insert(place)
-    goingThrough = through
-    goToNextProposal(after: place)
-  }
-
-  private func goToNextProposal(after place: BlankPlace) {
-    guard let through = goingThrough else { return }
-    let order = allBlanks.map(\.place)
-    let here = order.firstIndex(of: place) ?? -1
-    let left = fillable(skipping: through.decided)
-    // Someone who went back with Shift-Tab still gets to what is before.
-    guard let next = left.first(where: { (order.firstIndex(of: $0.place) ?? 0) > here }) ?? left.first else {
-      endTyping()
-      desk?.announce(Words.current.margin.wentThrough)
-      return
-    }
-    goToBlank(next.place)
-  }
-
-  /// For VoiceOver, which reads nothing by itself when the blank changes and the note stays where it is.
-  private func sayProposal() {
-    guard let through = goingThrough, let (place, value) = proposalInHand, let blank = blank(at: place) else { return }
-    desk?.announce(Words.current.margin.proposal(through.position, through.count, blank.name, value))
-  }
+  // MARK: What is offered
 
   /// Writes what is proposed in all the rest, one after another where one sees it, in one step for undo.
   public func useTheRest() {
@@ -556,43 +481,6 @@ extension DocumentModel {
     }
   }
 
-  /// What the head of the margin offers to do at once. While going through it only offers the rest, quietly.
-  var headOffers: [MarginHead.Offer] {
-    let words = Words.current.margin
-    if goingThrough != nil {
-      let rest = fillable.count > 1 ? [MarginHead.Offer(id: .useTheRest, title: words.useTheRest, isQuiet: true)] : []
-      return rest + [MarginHead.Offer(id: .stop, title: words.stop, isQuiet: true)]
-    }
-    var offers: [MarginHead.Offer] = []
-    let known = fillable.count
-    if known > 0 { offers.append(MarginHead.Offer(id: .fillIn, title: words.goThrough(known))) }
-    if let sign = offerToSign(words) { offers.append(sign) }
-    return offers
-  }
-
-  /// The reason for what is offered first, which stands right over it. Nil if it says nothing that isn't known already.
-  func whyNext(_ offer: MarginHead.Offer.ID?, _ left: Int) -> String? {
-    let words = Words.current.margin
-    return switch offer {
-    case .fillIn: words.detailsFit(fillable.count, left)
-    case .useTheRest, .stop: words.goingThroughHint
-    case .sign: whySign(left, words)
-    default: nil
-    }
-  }
-
-  func take(_ offer: MarginHead.Offer.ID) {
-    switch offer {
-    case .fillIn: goThrough()
-    case .useTheRest: useTheRest()
-    case .stop: endTyping()
-    case .sign: signAll()
-    case .notNeeded: ignoreChosen()
-    case .chooseMore: chooseMoreNotes()
-    case .chooseNone: chooseNoNotes()
-    }
-  }
-
   /// Today's date with the name of the month if there is room for it, and shorter before its letters get smaller.
   func today(in blank: FormBlank, at place: BlankPlace) -> String? {
     guard let page = page(place.page) else { return nil }
@@ -610,12 +498,12 @@ extension DocumentModel {
   ///
   /// - Parameter chosen: One of the others that were offered.
   public func useSuggestion(at place: BlankPlace, _ chosen: String? = nil) {
+    guard let blank = blank(at: place) else { return }
     if goingThrough != nil, place == activeBlank {
-      return chosen.map(useWhileGoingThrough) ?? goOnThrough()
+      let value = chosen ?? proposalInHand?.value ?? insteadInHand?.value ?? suggestion(for: blank, at: place)
+      return value.map { use($0, in: place) } ?? goOnThrough()
     }
-    guard let blank = blank(at: place), let value = chosen ?? suggestion(for: blank, at: place) else {
-      return
-    }
+    guard let value = chosen ?? suggestion(for: blank, at: place) else { return }
     if let kind = blank.detail, blank.date == nil { person.prefer(value, as: kind) }
     let wasActive = activeBlank == place
     if write(value, in: place), wasActive, !goToNextWaiting() { endTyping() }
@@ -623,36 +511,20 @@ extension DocumentModel {
 
   // MARK: Blanks that aren't, and others that are
 
-  /// Says that an empty blank isn't one. While going through, it goes on to the next.
+  /// Says that an empty blank isn't one. While going through, it goes on to the next if that was the one in hand.
   public func ignore(_ place: BlankPlace) {
-    let through = place == activeBlank ? goingThrough : nil
-    ignore([place])
-    guard var through else { return }
-    through.decided.insert(place)
-    goingThrough = through
-    goToNextProposal(after: place)
+    guard goingThrough != nil else { return ignore([place]) }
+    let stop = stop(at: place)
+    let isInHand = activeBlank.map { self.stop(at: $0) } == stop
+    let last = isInHand ? closeStop(at: place) : nil
+    take(BlankStep(ignoring: [place], in: self))
+    if isInHand { goToNextStop(after: stop, at: last) }
   }
 
   /// Says of several at once that nothing belongs there. All boxes of a question go together.
   func ignore(_ places: [BlankPlace]) {
     endTyping()
-    var step = BlankStep(isCounted: false)
-    for place in places {
-      guard let blank = blank(at: place) else { continue }
-      let same = blank.choice.map { choice in
-        blanks(on: place.page).filter { $0.choice?.id == choice.id }.map { BlankPlace(page: place.page, blank: $0.id) }
-      }
-      for place in same ?? [place] {
-        // With something in it, it is done already, and only has to be let go of.
-        guard let blank = self.blank(at: place), isEmpty(blank, at: place) else { continue }
-        if let index = blankChanges.added[place.page]?.firstIndex(where: { $0.id == place.blank }) {
-          if let own = blankChanges.added[place.page]?[index] { step.own.append((place.page, own)) }
-        } else {
-          step.found.append(place)
-        }
-      }
-    }
-    take(step)
+    take(BlankStep(ignoring: places, in: self))
   }
 
   /// Does it, as one step for undo.
@@ -675,7 +547,8 @@ extension DocumentModel {
   }
 
   private func count(_ step: BlankStep, isCounted: Bool) {
-    if !isCounted, let activeBlank, step.places.contains(activeBlank) { endTyping() }
+    // While going through, the next one comes.
+    if !isCounted, goingThrough == nil, let activeBlank, step.places.contains(activeBlank) { endTyping() }
     for place in step.found {
       if isCounted {
         blankChanges.ignored[place.page]?.remove(place.blank)
@@ -740,18 +613,6 @@ extension DocumentModel {
   }
 }
 
-/// Going through the blanks that something is proposed for, one after another.
-public struct GoingThrough: Equatable, Sendable {
-  /// Those that were used, typed in or left empty. Nothing is proposed for them again while going through.
-  var decided: Set<BlankPlace> = []
-  /// What stands pale in the blank in hand until it is used. Nil where nothing is proposed.
-  var proposal: String?
-  /// How many there are in all, with those that were decided.
-  var count = 0
-  /// Which of them the one in hand is, from 1.
-  var position: Int { decided.count + 1 }
-}
-
 /// Saying of some blanks that nothing belongs there, or that something does after all.
 struct BlankStep {
   var isCounted: Bool
@@ -761,6 +622,30 @@ struct BlankStep {
   var own: [(page: Page.ID, blank: FormBlank)] = []
 
   var places: [BlankPlace] { found + own.map { BlankPlace(page: $0.page, blank: $0.blank.id) } }
+}
+
+extension BlankStep {
+  /// Nothing belongs in some blanks. All boxes of a question go together.
+  @MainActor
+  fileprivate init(ignoring places: [BlankPlace], in model: DocumentModel) {
+    self.init(isCounted: false)
+    for place in places {
+      guard let blank = model.blank(at: place) else { continue }
+      let same = blank.choice.map { choice in
+        model.blanks(on: place.page).filter { $0.choice?.id == choice.id }
+          .map { BlankPlace(page: place.page, blank: $0.id) }
+      }
+      for place in same ?? [place] {
+        // With something in it, it is done already, and only has to be let go of.
+        guard let blank = model.blank(at: place), model.isEmpty(blank, at: place) else { continue }
+        if let own = model.blankChanges.added[place.page]?.first(where: { $0.id == place.blank }) {
+          self.own.append((place.page, own))
+        } else {
+          found.append(place)
+        }
+      }
+    }
+  }
 }
 
 extension FormBlank {

@@ -57,11 +57,11 @@ extension DocumentModel {
     guard count > 0 else { return nil }
     let words = Words.current.margin
     return MarginHead(
-      title: words.chosen(count), detail: "",
+      title: words.chosen(count), detail: words.notCountedAnyMore(count),
       offers: [
-        MarginHead.Offer(id: .notNeeded, title: words.notNeeded),
+        MarginHead.Offer(id: .notNeeded, title: words.markNotNeeded),
         MarginHead.Offer(id: .chooseMore, title: words.chooseAll),
         MarginHead.Offer(id: .chooseNone, title: words.cancel),
-      ])
+      ], words: .plain)
   }
 }

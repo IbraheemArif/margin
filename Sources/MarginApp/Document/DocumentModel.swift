@@ -46,8 +46,16 @@ public final class DocumentModel {
   public internal(set) var activeBlank: BlankPlace?
   /// The text being typed on a page.
   public internal(set) var typing: Typing?
-  /// Fill in all goes from one blank to the next that something is proposed for. See `goThrough()`.
+  /// Somebody goes through every blank that waits, one after another. See `goThrough()`.
   public internal(set) var goingThrough: GoingThrough?
+  /// That is over, and nothing else was begun since. The margin stays to say how things stand.
+  @ObservationIgnored var hasGoneThrough = false
+  /// Blanks that nobody has to fill in, and that somebody was at.
+  @ObservationIgnored var looked: Set<BlankPlace> = []
+  /// What was just kept for other forms was typed there, and its note says so.
+  @ObservationIgnored var justKept: BlankPlace?
+  /// A question was only just answered. See `letOffersWait()`.
+  @ObservationIgnored var offersWait = false
   /// The note the pointer is on.
   public internal(set) var pointedNote: NoteTarget?
 
@@ -97,7 +105,13 @@ public final class DocumentModel {
   /// What is said in the window that shows it. Until it is in one, what there is to say is kept here.
   @ObservationIgnored private(set) var messages = Messages()
   /// Whether earlier work belongs to this document, which only the person can say.
-  public internal(set) var question: WorkQuestion? { didSet { sayQuestion() } }
+  public internal(set) var question: WorkQuestion? {
+    didSet {
+      sayQuestion()
+      if oldValue != nil, question == nil { letOffersWait() }
+      if (oldValue == nil) != (question == nil) { desk?.handChanged() }
+    }
+  }
   /// The works it is about, until someone has answered. Closing the question isn't an answer.
   @ObservationIgnored var unanswered: [DocumentID] = []
   public internal(set) var sheet: DocumentSheet? {
@@ -450,6 +464,8 @@ public final class DocumentModel {
     if isOtherPages { wordSelection = nil }
     know(changes.pages, isOther: changes.isOtherOrder)
     dropWhatIsGone(from: before)
+    // Of a blank that was just found not to be needed, whoever said so goes on to the next one.
+    if goingThrough != nil, before != nil || activeBlank.flatMap(blank(at:)) != nil { stopsMayBeOther() }
     if let typedMark { draft = typedMark }
     followHeldBack(changes.pages)
     if changes.isOtherOrder { followPicking() }
@@ -532,22 +548,26 @@ public final class DocumentModel {
     let page = isBack ? packet.undoPage : packet.redoPage
     let wasThere = page.map { packet.index(of: $0) != nil } ?? false
     let chosen = chosenThatStand
+    let known = goingThrough == nil ? nil : page.flatMap { self.known[$0] }
     change(many: isBack ? packet.undoSize : packet.redoSize, moves: true) {
       isBack ? $0.undo() : $0.redo()
     } then: { [weak self] change in
       self?.followChosen(from: chosen)
-      self?.went(change ?? nil, isBack: isBack, pageWasThere: wasThere)
+      self?.went(change ?? nil, isBack: isBack, pageWasThere: wasThere, known)
     }
   }
 
-  /// - Parameter pageWasThere: Whether the page it was about was among the others before.
-  private func went(_ change: Packet.Change?, isBack: Bool, pageWasThere: Bool) {
+  /// - Parameters:
+  ///   - pageWasThere: Whether the page it was about was among the others before.
+  ///   - before: What was known of that page, for somebody who goes through the blanks.
+  private func went(_ change: Packet.Change?, isBack: Bool, pageWasThere: Bool, _ before: PageFacts?) {
     if let aside = change?.aside {
       blankStep(aside, isBack: isBack)
       revertStep(aside, isBack: isBack)
     }
     leftReadable.step(isBack: isBack, in: packet)
     desk?.typedTextChanged()
+    if let change, returnThrough(to: change.page, before: before, aside: change.aside) { return }
     guard let change, let page = change.page else { return }
     // Something about all of a page, which was there and can be seen: that is where they are looking.
     if change.area == nil, pageWasThere, desk?.sees(page) == true { return }
@@ -578,6 +598,7 @@ public final class DocumentModel {
   private func take(_ tool: HandTool?) {
     if tool != nil { leaveGrid() }
     endTyping()
+    hasGoneThrough = false
     self.tool = tool
     if tool == .fill || tool == .sign { askForBlanks() }
     putAwayCarried()
@@ -749,6 +770,8 @@ public protocol DeskShowing: AnyObject {
   func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool)
   /// The same with room for its note in the margin beside it, under the head of the margin and over its foot.
   func revealWithNote(_ page: Page.ID, _ area: CGRect, _ note: NoteTarget)
+  /// Whether a place lies above what can be seen, so that somebody who goes on from here has it behind them.
+  func isAboveView(_ page: Page.ID, _ area: CGRect) -> Bool
   /// Whether the paper is still on its way somewhere.
   var isMoving: Bool { get }
   /// A walk from blank to blank begins: remembers where the paper is and how large, and works out the one size of the walk.

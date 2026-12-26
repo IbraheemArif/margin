@@ -41,8 +41,12 @@ struct NoteFact: Equatable {
   var isSavable = false
   /// What is suggested is today's date.
   var isToday = false
-  /// While going through, the one in hand says how far it has come.
-  var progress: MarginNote.Progress?
+  /// While going through, what the one in hand has to do.
+  var stop: MarginNote.Stop?
+  /// What is typed there was just kept for other forms.
+  var isKept = false
+  /// Another blank lies between it and the edge of the paper, so an arrow would point at that one.
+  var isBehind = false
   /// What it stands beside.
   struct Beside: Equatable {
     let area: CGRect
@@ -90,7 +94,6 @@ extension DocumentModel {
   /// - Parameter proposed: What is proposed for the blanks of the page that wait. A value is proposed once, so that
   ///   depends on all the others.
   func waitingFacts(on page: Page.ID, _ facts: PageFacts, _ proposed: [FormBlank.ID: String]) -> [NoteFact] {
-    let inHand = activeBlank?.page == page ? proposalInHand : nil
     let waiting = waiting(on: page, facts)
     var asked: Set<String> = []
     return facts.blanks.compactMap { blank in
@@ -99,15 +102,17 @@ extension DocumentModel {
       guard let choice = blank.choice else {
         guard isActive || waiting.contains(blank.id) else { return nil }
         // While something is typed, what goes on with it is offered.
+        let stop = isActive && goingThrough != nil ? stopInHand(blank, at: place) : nil
         let suggestion =
-          inHand?.place == place
-          ? inHand?.value : facts.empty.contains(blank.id) ? proposed[blank.id] : suggestion(for: blank, at: place)
+          stop != nil
+          ? proposalInHand?.value
+          : facts.empty.contains(blank.id) ? proposed[blank.id] : suggestion(for: blank, at: place)
         let others = suggestion == nil ? [] : suggestions(for: blank, at: place).filter { $0 != suggestion }
         return NoteFact(
           target: .blank(place), title: blank.name, suggestion: suggestion, others: others,
-          isSavable: isActive && savable(for: blank, at: place) != nil, isToday: blank.date != nil,
-          progress: inHand?.place == place
-            ? goingThrough.map { MarginNote.Progress(place: $0.position, count: $0.count) } : nil,
+          isSavable: isActive && savable(for: blank, at: place) != nil, isToday: blank.date != nil, stop: stop,
+          isKept: isActive && justKept == place && savable(for: blank, at: place) == nil,
+          isBehind: isBehind(blank, among: facts.blanks),
           beside: .area(blank.area, page: page), isCounted: !blank.isOptional)
       }
       // One question, however many boxes it has.
@@ -118,9 +123,69 @@ extension DocumentModel {
       guard active != nil || waiting.contains(blank.id) else { return nil }
       return NoteFact(
         target: .blank(BlankPlace(page: page, blank: (active ?? blank).id)),
-        title: choice.name, beside: .area((active ?? blank).area, page: page),
+        title: choice.name,
+        stop: active != nil && goingThrough != nil ? .question(isTicked: isAnswered(choice, on: page)) : nil,
+        isBehind: isBehind(active ?? blank, among: facts.blanks),
+        beside: .area((active ?? blank).area, page: page),
         isCounted: !blank.isOptional)
     }
+  }
+
+  /// What the note in hand says and offers while going through.
+  private func stopInHand(_ blank: FormBlank, at place: BlankPlace) -> MarginNote.Stop {
+    if blank.kind == .signature { return .line }
+    if blank.kind == .tick { return .bare }
+    if let proposed = proposalInHand { return .proposal(proposed.value) }
+    guard let typed = answer(in: place)?.answer?.value, !typed.isEmpty else { return .bare }
+    return .typed(typed, instead: insteadInHand?.value)
+  }
+
+  /// Whether another blank or box lies between one and the edge of the paper that the margin begins at. The boxes of its
+  /// own question don't count.
+  private func isBehind(_ blank: FormBlank, among all: [FormBlank]) -> Bool {
+    all.contains { other in
+      other.id != blank.id && (blank.choice == nil || other.choice != blank.choice)
+        && other.area.minX >= blank.area.maxX - 1 && other.area.minY < blank.area.midY
+        && other.area.maxY > blank.area.midY
+    }
+  }
+
+  // MARK: How blanks are lit
+
+  /// How strongly a blank is lit on the page, and whether a line under it says what an arrow can't.
+  enum Wash: Equatable { case none, half, full }
+
+  /// - Parameter isPointed: The pointer is on its note.
+  func wash(of blank: FormBlank, at place: BlankPlace, isPointed: Bool) -> Wash {
+    if isPointed { return .full }
+    let isEmpty = isEmpty(blank, at: place)
+    if takesCarried(blank) { return isEmpty && !blank.isOptional ? .full : .none }
+    if tool == .fill, blank.isSpare, isEmpty { return .half }
+    guard isEmpty, !blank.isOptional, blank.kind == .signature ? tool == .sign : tool == .fill,
+      blank.choice.map({ !isAnswered($0, on: place.page) }) ?? !isSomebodyElses(blank, at: place)
+    else { return .none }
+    return .full
+  }
+
+  /// The blank that the margin speaks of now, if it lies behind another one. Its note has no arrow then, and a line under
+  /// it says which one is meant.
+  var blankWithLine: BlankPlace? {
+    guard let place = activeBlank ?? (tool == .fill ? firstWaiting : nil), let facts = known[place.page],
+      let blank = facts.blanks.first(where: { $0.id == place.blank }), isBehind(blank, among: facts.blanks)
+    else { return nil }
+    return place
+  }
+
+  /// The first one that has a note.
+  private var firstWaiting: BlankPlace? {
+    guard known.signs.isUnfilled else { return nil }
+    for page in blankPages {
+      guard let facts = known[page], !facts.unfilled.isEmpty, case let waiting = waiting(on: page, facts),
+        let first = facts.blanks.first(where: { waiting.contains($0.id) })
+      else { continue }
+      return BlankPlace(page: page, blank: first.id)
+    }
+    return nil
   }
 
   // MARK: What the notes do

@@ -10,20 +10,34 @@ extension DocumentModel {
   /// them reaches. A label says how large the print is, and where to look besides the blank itself.
   func closeStops(at places: [BlankPlace]) -> [CloseStop] {
     var printed: [Page.ID: [PrintedWord]] = [:]
-    let proposed = Dictionary(fillable.map { ($0.place, $0.value) }, uniquingKeysWith: { first, _ in first })
+    let proposed = offered(skipping: goingThrough?.decided ?? []).onPages
     return places.compactMap { place in
       guard let blank = blank(at: place), let page = page(place.page) else { return nil }
       // As far as the letters of what is proposed go, from where the blank begins.
-      let reach = proposed[place].flatMap { value in
+      let reach = proposed[place.page]?[place.blank].flatMap { value in
         engines.forms.placement(of: value, in: blank, on: page).carets.map(\.maxX).max().map { $0 - blank.area.minX }
       }
       let words = printed[place.page] ?? texts.words(on: page).map(PrintedWord.init)
       printed[place.page] = words
+      if let choice = blank.choice { return Self.question(choice, on: page, blanks(on: page), among: words) }
       let label = Self.label(blank.name, near: blank.area, among: words)
       return CloseStop(
         page: place.page, blank: blank.area, label: label?.area, print: label?.print ?? blank.writing?.size,
         reach: reach)
     }
+  }
+
+  /// A question is seen as a whole: all of its boxes, each with its word.
+  private static func question(
+    _ choice: FormBlank.Choice, on page: Page, _ blanks: [FormBlank], among words: [PrintedWord]
+  ) -> CloseStop? {
+    let boxes = blanks.filter { $0.choice?.id == choice.id }
+    guard let first = boxes.first else { return nil }
+    let named = boxes.map { box in (box.area, label(box.name, near: box.area, among: words)) }
+    let area = named.reduce(first.area) { $0.union($1.0).union($1.1?.area ?? $1.0) }
+    let asked = label(choice.name, near: area, among: words)
+    return CloseStop(
+      page: page.id, blank: area, label: asked?.area, print: asked?.print ?? named.compactMap { $0.1?.print }.first)
   }
 
   /// A word of a page as it is compared with the name of a blank.
