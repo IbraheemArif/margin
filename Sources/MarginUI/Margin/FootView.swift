@@ -40,6 +40,8 @@ struct FootView: View {
     .frame(width: marginWidth, alignment: .leading)
     .frame(maxHeight: .infinity)
     .animation(theme.animation(.hover), value: [above, below])
+    // Only the numbers fade into each other. Where they stand changes at once, together with the margin.
+    .geometryGroup()
   }
 
   private func isOnPageInView(_ note: MarginNote) -> Bool { note.place == pageInView }
