@@ -2,6 +2,10 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
+## [Unreleased]
+
+- A page that you turned goes out as well when something on it is blacked out. Before, the last look could stop its copy over words that you had left there on purpose, or over letters such as *ś* or *€*. Nothing that was blacked out had got into the copy.
+
 ## [0.11.0] - 2026-12-26
 
 **You can stop, find and take back more**
@@ -21,7 +25,6 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - While you drag with *Black out*, you can still read what will go.
 - VoiceOver no longer says the address behind a link that you blacked out.
 - In a copy with something blacked out, the words that stay no longer run together when somebody selects or searches them.
-- A page that you turned goes out as well when something on it is blacked out. Before, the last look could stop its copy over words that you had left there on purpose, or over letters such as *ś* or *€*. Nothing that was blacked out had got into the copy.
 
 **Many pages**
 

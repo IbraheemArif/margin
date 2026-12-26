@@ -226,14 +226,28 @@ final class PageLook {
   /// there. What nobody can see is another matter: nobody could know that it is still in the copy.
   private func isPlainToSee(_ held: HeldText) -> Bool {
     let said = held.places(among: words.said)
-    return !said.isEmpty && said.allSatisfy { words.areas[$0.words].allSatisfy(isPlainToSee) }
+    return !said.isEmpty
+      && said.allSatisfy { found in
+        words.areas[found.words].allSatisfy { area in
+          // PDFKit doesn't say which way a word runs, but the instructions that write it do.
+          isPlainToSee(area, writtenBy: content.texts.filter { $0.area.intersects(area) })
+        }
+      }
   }
 
-  private func isPlainToSee(_ word: CGRect) -> Bool {
-    let middle = word.insetBy(dx: 0, dy: word.height * 0.25)
+  private func isPlainToSee(_ word: CGRect, writtenBy texts: [CopyContent.Text]) -> Bool {
+    let middle = middle(of: word, writtenBy: texts)
     let whole = isPictures ? CGRect(origin: .zero, size: size) : shown
     return !word.isNull && whole.contains(middle) && !black.contains { $0.intersects(middle) }
       && !seen.isBlank(in: middle)
+  }
+
+  /// A word counts as high as its whole line, so black on the next line can reach into it. A quarter of that is left out
+  /// above and below the letters, whichever way they run, and never anything at the ends of the word. Where print that
+  /// lies in several ways meets, nobody can say what is above, and nothing is left out.
+  private func middle(of word: CGRect, writtenBy texts: [CopyContent.Text]) -> CGRect {
+    if !texts.contains(where: \.isOnItsSide) { return word.insetBy(dx: 0, dy: word.height * 0.25) }
+    return texts.allSatisfy(\.isOnItsSide) ? word.insetBy(dx: word.width * 0.25, dy: 0) : word
   }
 
   /// How often the words are written out in the instructions that write what was left.
@@ -244,7 +258,7 @@ final class PageLook {
     guard !saying.isEmpty else { return 0 }
     let (places, signatures) = (placesLeft(for: held), signatures(for: held))
     return saying.filter { text in
-      isPlainToSee(text.area) || places.contains { isAt($0.areas, text.area) }
+      isPlainToSee(text.area, writtenBy: [text]) || places.contains { isAt($0.areas, text.area) }
         || signatures.contains { isPart(of: $0, text.area) }
     }.reduce(0) { $0 + $1.bytes.count(of: wanted) }
   }

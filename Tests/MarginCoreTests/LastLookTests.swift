@@ -361,6 +361,104 @@ struct LastLookTests {
     #expect(findings(copy, pages, isSearchable: true) == (isFine ? [] : [.unexpectedText(page: 1)]))
   }
 
+  /// Where a word is in relation to the black, on a page that is read from left to right.
+  enum Covered: CaseIterable {
+    /// The last of its letters, or the first.
+    case end, beginning
+    /// The lower or the upper part of all of them.
+    case bottom, top
+    /// The black was meant for it and lies beside it, behind it or under it.
+    case besideIt, underIt
+    /// Nothing. The black lies on another one.
+    case no
+
+    /// The word is written from 100 to 149 and reaches from 498 to 510.
+    var black: CGRect {
+      switch self {
+      case .end: CGRect(x: 143, y: 496, width: 60, height: 16)
+      case .beginning: CGRect(x: 60, y: 496, width: 46, height: 16)
+      case .bottom: CGRect(x: 90, y: 480, width: 70, height: 22)
+      case .top: CGRect(x: 90, y: 505, width: 70, height: 22)
+      case .besideIt: CGRect(x: 151, y: 496, width: 60, height: 16)
+      case .underIt: CGRect(x: 90, y: 470, width: 70, height: 22)
+      case .no: CGRect(x: 90, y: 296, width: 70, height: 16)
+      }
+    }
+  }
+
+  /// A word that can be read although it was blacked out is found whichever way the page lies, as print and as a scan. What
+  /// is left out above and below the letters, because lines are close, is left out nowhere else.
+  @Test(arguments: Covered.allCases, 0..<4)
+  func findsAWordBesideTheBlack(_ covered: Covered, _ turned: Int) throws {
+    let turn = QuarterTurn(turned)
+    let way = turn.transform(on: Self.whole.size)
+    for isScan in [false, true] {
+      let print = RawPDF.page(
+        "/MediaBox [0 0 612 792]", content: "BT /F1 12 Tf 100 500 Td (SECRET) Tj 0 -200 Td (SECRET) Tj ET"
+      ).data
+      let file = try isScan ? scan(of: print) : print
+      var packet = Packet(try folder.open(file, as: "\(covered)-\(turned)-\(isScan).pdf"))
+      packet.turn([packet.pages[0].id], by: turn)
+      let id = packet.pages[0].id
+      try packet.add(.blackout(covered.black.applying(way), text: "SECRET"), to: id)
+      let pages = packet.pages
+      let printed = try PrintedPage(pages[0], number: 1)
+      #expect(printed.isLossy == isScan)
+      // Put there by something else than the export, which writes no word that touches the black.
+      let copy = try pdf(
+        [
+          { context in
+            context.draw(printed.image, in: CGRect(origin: .zero, size: printed.size))
+            if printed.isLossy { printed.black.forEach { context.fill($0) } }
+            context.setTextDrawingMode(.invisible)
+            context.concatenate(way)
+            let font = CTFontCreateWithName("Helvetica" as CFString, 12, nil)
+            context.textMatrix = .identity
+            let word = CFAttributedStringCreate(nil, "SECRET" as CFString, [kCTFontAttributeName: font] as CFDictionary)
+            context.textPosition = CGPoint(x: 100, y: 500)
+            CTLineDraw(CTLineCreateWithAttributedString(try #require(word)), context)
+          }
+        ], size: printed.size)
+      let areas = [500, 300].map { CGRect(x: 100, y: $0 - 2.4, width: 48.7, height: 12).applying(way) }
+      let places = areas.map { LastLook.Place(page: id, areas: [$0], text: "SECRET", said: "SECRET") }
+      // Whoever looked on the page found the word there, or it is all that anybody knows.
+      for known in covered == .no ? [[], places] : [[], [places[0]]] {
+        let isMissed = !known.isEmpty && (covered == .besideIt || covered == .underIt)
+        let isTouched = ![.besideIt, .underIt, .no].contains(covered)
+        let request = LastLook.Request(pages: pages, isSearchable: true, hidden: .on(pages, knowing: known))
+        var found: [CopyMismatch.Finding] = []
+        do {
+          _ = try LastLook.report(on: copy, for: request)
+        } catch let mismatch as CopyMismatch {
+          found = mismatch.findings
+        }
+        #expect(
+          found.contains(.heldText("SECRET", page: 1)) == (isTouched || isMissed),
+          "\(covered), turned \(turned), \(isScan ? "scan" : "print"), \(known.count) known: \(found)")
+        #expect(found.contains(.textAtBlack(page: 1)) == isTouched)
+      }
+    }
+  }
+
+  /// The page as a grainy picture, as a scanner makes it.
+  private func scan(of file: Data) throws -> Data {
+    let page = try #require(PDFDocument(data: file)?.page(at: 0))
+    let context = try #require(
+      CGContext(
+        data: nil, width: 1700, height: 2200, bitsPerComponent: 8, bytesPerRow: 1700,
+        space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+    context.setFillColor(CGColor(gray: 1, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: 1700, height: 2200))
+    context.scaleBy(x: 1700 / 612, y: 2200 / 792)
+    page.draw(with: .mediaBox, to: context)
+    context.flush()
+    let pixels = try #require(context.data).assumingMemoryBound(to: UInt8.self)
+    var random = SeededRandom(seed: 7)
+    for index in 0..<1700 * 2200 { pixels[index] -= min(pixels[index], .random(in: 0...15, using: &random)) }
+    let image = try #require(context.makeImage())
+    return try pdf([{ $0.draw(image, in: Self.whole) }])
+  }
+
   private func pictureCopy(
     _ pages: [Page], word: String, at place: CGPoint, _ turn: QuarterTurn = .none
   ) throws -> Data {

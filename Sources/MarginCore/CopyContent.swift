@@ -109,6 +109,8 @@ final class CopyContent {
     /// From where its first letter begins to where the next would, and as high as letters are.
     let area: CGRect
     let isInvisible: Bool
+    /// Whether it runs up or down the page, and not at a slant.
+    let isOnItsSide: Bool
     /// Its letters as the file writes them.
     let bytes: Data
   }
@@ -281,9 +283,11 @@ final class CopyContent {
   private func write(_ width: CGFloat, _ bytes: Data) {
     let height = state.size
     // Letters reach from a fifth below their line to four fifths above it, near enough.
+    let way = letter.concatenating(state.place)
     let area = CGRect(x: 0, y: state.rise - height * 0.2, width: width, height: height)
       .applying(letter).applying(state.place)
-    texts.append(Text(area: area, isInvisible: state.isTextInvisible, bytes: bytes))
+    let isOnItsSide = abs(way.a) < abs(way.b) * 0.1
+    texts.append(Text(area: area, isInvisible: state.isTextInvisible, isOnItsSide: isOnItsSide, bytes: bytes))
     letter = CGAffineTransform(translationX: width, y: 0).concatenating(letter)
   }
 

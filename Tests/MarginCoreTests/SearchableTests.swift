@@ -316,6 +316,30 @@ struct SearchableTests {
     #expect(abs(part.midX - end.midX) < 2 && abs(part.midY - end.midY) < 2, "\(part) and not \(end)")
   }
 
+  /// PDFKit counts every word as high as the largest type on its line. Black on the next line lies in that and not on the
+  /// word, and doesn't stop the copy, whichever way the lines run.
+  @Test(arguments: 0..<4) func blackOnTheNextLineStopsNothing(_ turned: Int) throws {
+    let turn = QuarterTurn(turned)
+    let way = turn.transform(on: CGSize(width: 612, height: 792))
+    let line = "BT /F1 22 Tf 72 500 Td (Bank) Tj /F1 9 Tf 80 0 Td (5529) Tj 0 -13 Td (5529) Tj ET"
+    let file = RawPDF.page("/MediaBox [0 0 612 792]", content: line).data
+    var packet = Packet(try folder.open(file, as: "bank-\(turned).pdf"))
+    packet.turn([packet.firstPage], by: turn)
+    let black = CGRect(x: 150, y: 485, width: 26, height: 11).applying(way)
+    try packet.add(.blackout(black, text: "5529"), to: packet.firstPage)
+    let left = CGRect(x: 152, y: 498.2, width: 20, height: 9)
+    let reader = Reader { _ in
+      [("Bank", CGRect(x: 72, y: 495.6, width: 51.4, height: 22)), ("5529", left)]
+        .map { FoundWord($0.0, in: $0.1.applying(way), turn: turn) }
+    }
+    let copy = try Export.data(for: packet.pages, searchableWith: reader)
+    let document = try #require(PDFDocument(data: copy))
+    let page = try #require(document.page(at: 0))
+    let area = try #require(document.findString("5529", withOptions: []).first).bounds(for: page)
+    try #require(area.intersects(black) && !left.applying(way).intersects(black), "otherwise this shows nothing")
+    #expect(findings(copy, .init(pages: packet.pages, isSearchable: true, hidden: Hidden(in: packet))) == [])
+  }
+
   /// Letters from another part of a font are a text of their own, and on its side each must lie over something as well.
   @Test(arguments: 1..<4) func lettersOfEveryKindCanLieOnTheirSide(_ turned: Int) throws {
     let words = [
