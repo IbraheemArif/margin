@@ -191,6 +191,9 @@ extension WindowTests {
   @Test("Over the toolbar, the margin and a sheet the pointer is an arrow, and the tool's again after")
   func pointerElsewhere() async throws {
     try await Desk.work(.agreement) { desk in
+      // Only a corner of the window is on the screen, or it would hear of the real pointer as well.
+      let onScreen = try #require(NSScreen.main).frame.intersection(desk.hand.window.frame)
+      #expect(onScreen.width <= 1 && onScreen.height <= 1)
       desk.take("d")
       let paper = desk.hand.onPage(0, 300, 250)
       let draw = try #require(desk.hand.frame(of: "Draw"))
