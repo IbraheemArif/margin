@@ -185,11 +185,7 @@ extension DeskController {
     case .fill(let place):
       model.goToBlank(place, isInView: true)
       typing.placeCaret(at: point.point)
-    case .tick(let place):
-      // It isn't lit afterwards, so that the next key doesn't take the tick away again.
-      model.endTyping()
-      model.select(nil)
-      model.toggleTick(place)
+    case .tick(let place): model.pressBox(place)
     case .makeBlank:
       if model.activeBlank != nil { model.endTyping() }
       model.addBlank(at: point.point, on: point.page)
@@ -363,6 +359,7 @@ extension DeskController {
     } else if !model.selectedMarks.isEmpty {
       model.deleteSelected()
     } else if let place = model.activeBlank {
+      if model.leaveQuestionEmpty() { return true }
       if model.blank(at: place)?.kind == .tick, model.answer(in: place) != nil {
         model.toggleTick(place)
       }
@@ -373,6 +370,7 @@ extension DeskController {
   }
 
   private func arrow(_ key: NSEvent.SpecialKey, _ event: NSEvent) {
+    if model.goToOtherBox(isNext: key == .rightArrow || key == .downArrow) { return }
     let way: CGSize =
       switch key {
       case .leftArrow: CGSize(width: -1, height: 0)

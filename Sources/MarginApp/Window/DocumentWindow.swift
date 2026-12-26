@@ -102,8 +102,11 @@ public final class DocumentWindow: NSWindow {
     // Among the small pages.
     if event.isHeldDelete, controller?.stage?.isAmongPages == true { return }
     isPressing = event.type == .leftMouseDown
+    // Somebody who types in a blank on the way ticks a box beside it, and goes on typing.
+    let leavesKeys = isPressing && controller?.desk?.leavesKeys(event) == true
     DoublePress.handing(on: event) { super.sendEvent(event) }
     isPressing = false
+    if leavesKeys { controller?.desk?.takeKeyboard() }
     // The key that led to the first blank is still down as well.
     if event.goesOnTheWay, controller?.model?.goingThrough != nil { keyOnTheWay = event.keyCode }
   }
