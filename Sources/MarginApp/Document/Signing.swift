@@ -89,7 +89,7 @@ extension DocumentModel {
   /// knows yet which of them this is, it only leads to the lines.
   ///
   /// Each line is signed with the signature that stands at that name already, and not simply with the one in use. If
-  /// something speaks against that one, somebody is asked first.
+  /// something speaks against that one, somebody is asked first, and from then on the answer counts for all of them.
   ///
   /// - Parameters:
   ///   - chosen: What somebody has answered to that, or just drawn for it.
@@ -103,18 +103,22 @@ extension DocumentModel {
     }
     signsAll = false
     guard !linesToSign.isEmpty else { return goToLines() }
-    let (lines, dates, standing) = (linesToSign, datesToSign, standing())
+    let (lines, standing) = (linesToSign, standing())
     var hands: [(line: BlankPlace, id: StoredSignature.ID)] = []
     for line in lines {
+      if let chosen {
+        hands.append((line, signatureNamed(at: line, besides: chosen, standing) ?? chosen))
+        continue
+      }
       switch hand(for: line, standing, isAlong: true) {
       case .signature(let id): hands.append((line, id))
-      case .ask(let reason):
-        guard let chosen else { return ask(reason, at: line, isForAll: true) }
-        hands.append((line, chosen))
+      case .ask(let reason): return ask(reason, at: line, isForAll: true)
       case nil: continue
       }
     }
     let ids = Set(hands.map(\.id))
+    let main = chosen ?? (ids.count == 1 ? ids.first : person.signatures.first?.id)
+    let dates = datesToSign.filter { isDated($0.place, with: main) }
     let names = Dictionary(
       person.signatures.compactMap { stored in
         ids.contains(stored.id) ? Signature(stored).map { (stored.id, $0) } : nil
@@ -128,10 +132,10 @@ extension DocumentModel {
       }
       return (blank.area, step)
     }
-    if ids.count == 1, let id = ids.first, let first = steps.first?.step {
+    if let main, chosen != nil || ids.count == 1, let first = steps.first?.step {
       let before = before ?? person.signatures.first?.id
-      person.prefer(id)
-      remember(id, insteadOf: before, on: first.page, first.mark.id, step: packet.stepCount + 1)
+      person.prefer(main)
+      remember(main, insteadOf: before, on: first.page, first.mark.id, step: packet.stepCount + 1)
     }
     steps += dates.compactMap { place, value in
       guard let area = blank(at: place)?.area else { return nil }
@@ -148,6 +152,13 @@ extension DocumentModel {
     walk(order.map(\.step)) { [weak self] in
       self?.desk?.handChanged()
     }
+  }
+
+  /// Whether a date is written while everything is signed with one signature: beside a line that is signed now, or was
+  /// signed with the same one. Beside anybody else's it would say when they have signed.
+  private func isDated(_ date: BlankPlace, with id: StoredSignature.ID?) -> Bool {
+    guard let line = signers.line(ofDate: date), let name = signature(on: line)?.nameWritten else { return true }
+    return person.signatures.first { $0.id == id }.flatMap { Signature($0) }?.isSame(as: name) == true
   }
 
   /// The signature that stands on a line.

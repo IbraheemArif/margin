@@ -248,6 +248,15 @@ extension DocumentModel {
     return standing
   }
 
+  /// The signature that stands at the name of a line already, if somebody has said that all are to be signed with another
+  /// one.
+  func signatureNamed(
+    at place: BlankPlace, besides chosen: StoredSignature.ID, _ standing: Standing
+  ) -> StoredSignature.ID? {
+    guard let line = signedLine(at: place), !standing.isNamed(chosen, as: line) else { return nil }
+    return person.signatures.first { $0.id != chosen && standing.isNamed($0.id, as: line) }?.id
+  }
+
   // MARK: Asking
 
   /// Opens the question over the line it is about.

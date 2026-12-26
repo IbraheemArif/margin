@@ -60,6 +60,8 @@ struct Signers {
   /// Nothing says that more than one person signs.
   private(set) var isOnePerson = true
 
+  /// The line that each date belongs to.
+  private var owners: [BlankPlace: BlankPlace] = [:]
   private var lines: [Line] = []
   private var known: [SignerParty?] = []
   private var printed: [[SignerName]] = []
@@ -296,18 +298,30 @@ struct Signers {
 
   /// - Parameter own: The lines that are signed all at once, or would be if every page was read.
   private mutating func findDates(_ dates: [DateLine], besides own: [Int]) {
-    let owners = Self.owners(of: dates, among: lines)
+    owners = Self.owners(of: dates, among: lines)
     let index = Dictionary(lines.indices.map { (lines[$0].place, $0) }, uniquingKeysWith: { first, _ in first })
     let (ownLines, theirs) = (Set(self.own), Set(own.compactMap { known[$0] }))
     for date in dates {
       guard let owner = owners[date.place], let line = index[owner] else { continue }
       if others.contains(owner) { others.insert(date.place) }
       if lines[line].state == .empty { datesOfWaiting.insert(date.place) }
-      // The date beside the first signature is still empty when the others are signed.
+      // The date beside the first signature is still empty when the others are signed. With another name at that line
+      // nobody else can say when it was signed.
       let isBesideOwn =
         lines[line].state == .signed && (isOnePerson || isBare || known[line].map(theirs.contains) == true)
+        && own.allSatisfy { mayBeNamedAlike(line, $0) }
       if ownLines.contains(owner) || !ownLines.isEmpty && isBesideOwn { ownDates.append(date.place) }
     }
+  }
+
+  func line(ofDate date: BlankPlace) -> BlankPlace? { owners[date] }
+
+  /// Whether the names at two lines, printed and typed, can be one person's.
+  private func mayBeNamedAlike(_ a: Int, _ b: Int) -> Bool {
+    let names = [a, b].map { index in
+      ((lines[index].signer?.names ?? []) + lines[index].typed).compactMap(SignerName.init(part:))
+    }
+    return names.contains(where: \.isEmpty) || names[0].contains { name in names[1].contains { name.mayBe($0) } }
   }
 
   /// The line that each date belongs to: the one in its row, or else the one right over it, which has none in its own

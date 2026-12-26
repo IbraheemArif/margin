@@ -84,6 +84,11 @@ private struct Lease {
     hand.settle(0.1)
   }
 
+  /// The date beside each line that has one.
+  var dates: [String?] {
+    model.allBlanks.filter { $0.blank.date != nil }.map { model.answer(in: $0.place)?.answer?.value }
+  }
+
   /// Signs a line with one of the kept signatures, as if somebody had said so.
   func sign(_ line: Int, strokes: Int) {
     guard let id = model.person.signatures.first(where: { $0.strokes.count == strokes })?.id else { return }
@@ -310,6 +315,79 @@ extension WindowTests {
       hand.settle(0.3)
       lease.undo()
       #expect(lease.everybody == [0, 2, 0, 0] && model.nextSignature?.count == 2)
+    }
+  }
+
+  @Test(
+    "Whoever answers for all signs every line of theirs with their own signature, and dates none of somebody else's")
+  func answeringForAll() async throws {
+    let paper = printed([
+      { page in
+        page.write("Lease", 54, 80, 22)
+        page.text(110)
+        for (y, name) in [(CGFloat(300), "Nora Ellis"), (420, "Lena Novak")] {
+          for (x, width, text) in [(CGFloat(54), CGFloat(260), "Signature of tenant"), (370, 150, "Date")] {
+            page.line(x, y, width)
+            page.write(text, x, y + 12, 9)
+          }
+          page.write(name, 54, y + 25, 9)
+        }
+      },
+      { page in
+        page.write("House rules", 54, 80, 22)
+        page.text(110)
+        page.line(54, 300, 260)
+        page.write("Signature of tenant", 54, 312, 9)
+      },
+    ])
+    try await Lease.open(paper, details: [.name: "Nora Ellis"], signatures: [Writing.signature, made(2)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      try #require(lease.lines.count == 3 && lease.dates.count == 2)
+      // Lena signs and leaves her date empty. Nora is next, and her line is the only one that names her.
+      lease.sign(1, strokes: 2)
+      hand.press(.escape)
+      model.take(.sign)
+      model.hurry()
+      #expect(lease.isAsked() && lease.reason == "The line says Nora Ellis.")
+      #expect(hand.press("Signature, not in this document yet"))
+      model.hurry()
+      #expect(hand.wait { lease.everybody == [7, 2, 7] }, "\(lease.everybody)")
+      #expect(lease.dates[0] != nil && lease.dates[1] == nil, "only Lena can say when she signed: \(lease.dates)")
+      #expect(model.nextSignature?.count == 7, "Nora is here now")
+      hand.settle(0.3)
+      lease.undo()
+      #expect(lease.everybody == [0, 2, 0] && model.nextSignature?.count == 2)
+      lease.redo()
+      #expect(lease.everybody == [7, 2, 7] && model.nextSignature?.count == 7)
+    }
+  }
+
+  @Test("A line where another signature stands at that name already keeps it when somebody answers for all")
+  func answeringForAllBesideAnotherName() async throws {
+    let paper = printed(
+      (0..<3).map { number in
+        { page in
+          page.write("Part \(number + 1)", 54, 80, 22)
+          page.text(110)
+          page.line(54, 300, 260)
+          page.write("Signature of tenant", 54, 312, 9)
+          if number < 2 { page.write("Lena Novak", 54, 325, 9) }
+        }
+      })
+    try await Lease.open(paper, signatures: [Writing.signature, made(2)]) { lease in
+      let model = lease.model
+      try #require(lease.lines.count == 3)
+      lease.sign(0, strokes: 2)
+      let nora = try #require(model.person.signatures.first { $0.strokes.count == 7 }?.id)
+      let standing = model.standing()
+      #expect(
+        model.signatureNamed(at: lease.lines[1].place, besides: nora, standing)
+          == model.person.signatures.first { $0.strokes.count == 2 }?.id)
+      #expect(model.signatureNamed(at: lease.lines[2].place, besides: nora, standing) == nil)
+      model.signAll(with: nora)
+      model.hurry()
+      #expect(lease.everybody == [2, 2, 7], "\(lease.everybody)")
+      #expect(model.nextSignature?.count == 7)
     }
   }
 
