@@ -653,6 +653,8 @@ struct AccessibilityTests {
     #expect(all.contains { $0.label == "Send a Copy" && $0.value == "Shift Command S" })
     #expect(all.contains { $0.label == "Previous blank" && $0.value == "Shift Tab" })
     #expect(all.contains { $0.label == "Move by 10 points" && $0.value.hasPrefix("Shift Left Arrow Right Arrow") })
+    #expect(HelpKeyGroup.having("shift command", in: keys) == keys && HelpKeyGroup.having("send", in: keys) == keys)
+    #expect(HelpKeyGroup.having("print", in: keys).isEmpty)
     let nowhere = elements(of: HelpView(section: .constant(.tools), keys: [], onReport: nil))
     #expect(!nowhere.contains { $0.label == "Report a problem" })
   }

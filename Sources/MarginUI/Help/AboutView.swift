@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What this app is, which version, and on what terms.
 public struct AboutView: View {
-  public static let size = CGSize(width: 420, height: 452)
+  public static let size = CGSize(width: 420, height: 492)
 
   private let name: String
   private let version: String
@@ -10,6 +10,7 @@ public struct AboutView: View {
   private let icon: Image?
   private let licence: String?
   private let onSource: (() -> Void)?
+  private let onNewer: (() -> Void)?
 
   @Themed private var theme
   @State private var isReading: Bool
@@ -19,16 +20,19 @@ public struct AboutView: View {
   ///     what one can go by.
   ///   - licence: The whole licence of the font, which goes wherever the font goes.
   ///   - onSource: Nil if nobody knows where it is.
+  ///   - onNewer: Shows all versions in the browser. Nil if nobody knows where they are.
   public init(
-    name: String, version: String, day: String?, icon: Image?, licence: String?, onSource: (() -> Void)?
+    name: String, version: String, day: String?, icon: Image?, licence: String?, onSource: (() -> Void)?,
+    onNewer: (() -> Void)? = nil
   ) {
     self.init(
-      name: name, version: version, day: day, icon: icon, licence: licence, isReading: false, onSource: onSource)
+      name: name, version: version, day: day, icon: icon, licence: licence, isReading: false, onSource: onSource,
+      onNewer: onNewer)
   }
 
   package init(
     name: String, version: String, day: String?, icon: Image?, licence: String?, isReading: Bool,
-    onSource: (() -> Void)?
+    onSource: (() -> Void)?, onNewer: (() -> Void)? = nil
   ) {
     self.name = name
     self.version = version
@@ -36,6 +40,7 @@ public struct AboutView: View {
     self.icon = icon
     self.licence = licence
     self.onSource = onSource
+    self.onNewer = onNewer
     _isReading = State(initialValue: isReading)
   }
 
@@ -67,6 +72,8 @@ public struct AboutView: View {
             .resizable()
             .interpolation(.high)
             .frame(width: 72, height: 72)
+            // Its picture has room round it, and what is seen of it begins where the words do.
+            .padding(.leading, -7)
             .accessibilityHidden(true)
         }
         VStack(alignment: .leading, spacing: 5) {
@@ -90,6 +97,9 @@ public struct AboutView: View {
       theme.paperLine.color.frame(height: 1)
       notice(words.font)
       Spacer(minLength: 12)
+      if let onNewer {
+        MarginButton(words.newer, kind: .outlineOnPaper, action: onNewer).padding(.bottom, 8)
+      }
       HStack(spacing: 8) {
         if let onSource { MarginButton(words.source, kind: .outlineOnPaper, action: onSource) }
         if licence != nil { MarginButton(words.readFont, kind: .outlineOnPaper) { isReading = true } }
@@ -123,13 +133,18 @@ public struct AboutView: View {
   private func reader(_ licence: String) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       ScrollView {
-        Text(Self.reflowed(licence))
-          .font(theme.font(.second))
-          .foregroundStyle(Palette.ink.color)
-          .lineSpacing(2)
-          .textSelection(.enabled)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(EdgeInsets(top: 44, leading: 32, bottom: 20, trailing: 32))
+        VStack(alignment: .leading, spacing: 16) {
+          DisplayLine(Words.current.about.readFont, type: .sheet)
+            .foregroundStyle(Palette.ink.color)
+            .accessibilityAddTraits(.isHeader)
+          Text(Self.reflowed(licence))
+            .font(theme.font(.second))
+            .foregroundStyle(Palette.ink.color)
+            .lineSpacing(2)
+            .textSelection(.enabled)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(EdgeInsets(top: 44, leading: 32, bottom: 20, trailing: 32))
       }
       HStack {
         Spacer()

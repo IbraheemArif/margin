@@ -45,21 +45,30 @@ public enum HelpSection: String, CaseIterable, Identifiable, Sendable {
 
 /// What the app can do, on a few short pages.
 public struct HelpView: View {
-  public static let size = CGSize(width: 760, height: 560)
+  /// As it opens, and as small as it can be made.
+  public static let size = CGSize(width: 760, height: 680)
+  public static let smallest = CGSize(width: 760, height: 560)
 
   @Binding private var section: HelpSection
   private let keys: [HelpKeyGroup]
+  private let onPractice: (() -> Void)?
   private let onReport: (() -> Void)?
 
   @Themed private var theme
   @Namespace private var space
+  @State private var letters = ""
+  @FocusState private var isFinding: Bool
 
   /// - Parameters:
   ///   - keys: Every key in the menu bar, by menu. The ones that are in no menu are added here.
+  ///   - onPractice: Opens the form that isn't real.
   ///   - onReport: Nil if nobody knows where to.
-  public init(section: Binding<HelpSection>, keys: [HelpKeyGroup], onReport: (() -> Void)?) {
+  public init(
+    section: Binding<HelpSection>, keys: [HelpKeyGroup], onPractice: (() -> Void)? = nil, onReport: (() -> Void)?
+  ) {
     _section = section
     self.keys = keys
+    self.onPractice = onPractice
     self.onReport = onReport
   }
 
@@ -72,14 +81,16 @@ public struct HelpView: View {
           .id(section)
           .transition(.opacity)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        if let onReport { foot(onReport) }
+        if onPractice != nil || onReport != nil { foot }
       }
       .background(Palette.paper.color)
       .environment(\.colorScheme, .light)
       .casting(CastShadow.page)
     }
     .animation(theme.animation(.hover), value: section)
-    .frame(width: Self.size.width, height: Self.size.height)
+    .frame(
+      minWidth: Self.smallest.width, maxWidth: .infinity, minHeight: Self.smallest.height, maxHeight: .infinity
+    )
     .background(Palette.desk.color)
   }
 
@@ -101,29 +112,61 @@ public struct HelpView: View {
     VStack(alignment: .leading, spacing: 0) {
       SheetHeading(title: section.words.title, detail: section.words.explanation)
         .padding(EdgeInsets(top: 34, leading: 36, bottom: 18, trailing: 36))
-      // A list of keys is longer than the window, and larger text makes every page longer.
-      ScrollView {
+      if section == .keys { finding }
+      HelpList {
         VStack(alignment: .leading, spacing: 0) {
           switch section {
           case .tools:
-            ForEach(Self.places, id: \.self) { HelpToolRow(place: $0) }
+            ForEach(Array(ToolbarPlace.groups.enumerated()), id: \.offset) { index, group in
+              ForEach(group, id: \.self) { HelpToolRow(place: $0) }
+              // A little more room between one group and the next, as in the toolbar.
+              if index < ToolbarPlace.groups.count - 1 { Color.clear.frame(height: 14) }
+            }
           case .pages, .margin, .sending:
             ForEach(section.words.parts, id: \.name) { PartRow(part: $0) }
           case .keys:
-            ForEach(allKeys) { KeyList(group: $0) }
+            let groups = HelpKeyGroup.having(letters, in: allKeys)
+            ForEach(groups) { KeyList(group: $0) }
+            if groups.isEmpty {
+              Text(Words.current.help.noKey(letters))
+                .font(theme.font(.body))
+                .foregroundStyle(theme.paperSoft.color)
+                .padding(.top, 4)
+            }
           }
         }
         .padding(EdgeInsets(top: 0, leading: 36, bottom: 24, trailing: 36))
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .top) {
           if section != .keys { theme.paperLine.color.frame(height: 1).padding(.horizontal, 36) }
         }
       }
-      .scrollIndicators(section == .keys ? .automatic : .never)
     }
   }
 
-  /// Select comes last: it is what is in hand when nothing else is.
-  private static let places = ToolbarPlace.all.dropFirst() + ToolbarPlace.all.prefix(1)
+  private var finding: some View {
+    TextField(
+      Words.current.help.findKey, text: $letters,
+      prompt: Text(Words.current.help.findKey).foregroundStyle(theme.paperSoft.color)
+    )
+    .textFieldStyle(.plain)
+    .font(theme.font(.body))
+    .foregroundStyle(Palette.ink.color)
+    .tint(Palette.find.color)
+    .focused($isFinding)
+    .onExitCommand { if letters.isEmpty { isFinding = false } else { letters = "" } }
+    .padding(.horizontal, 10)
+    .frame(height: theme.grown(32))
+    .overlay {
+      RoundedRectangle.rounded(Corner.large)
+        .strokeBorder((theme.increasesContrast ? theme.paperOutline : Palette.signatureLine).color, lineWidth: 1)
+        .allowsHitTesting(false)
+    }
+    .focusRing(isFinding, corner: Corner.large, on: .paper)
+    .frame(maxWidth: 260)
+    .padding(EdgeInsets(top: 0, leading: 36, bottom: 18, trailing: 36))
+    .onAppear { isFinding = true }
+  }
 
   private var allKeys: [HelpKeyGroup] {
     let words = Words.current.help
@@ -133,20 +176,101 @@ public struct HelpView: View {
     return [HelpKeyGroup(words.tools.name, tools + words.toolKeys)] + words.otherKeys + keys
   }
 
-  private func foot(_ onReport: @escaping () -> Void) -> some View {
+  private var foot: some View {
     let words = Words.current.help
-    return HStack(spacing: 16) {
-      Text(words.reportExplanation)
-        .font(theme.font(.second))
-        .foregroundStyle(theme.paperSoft.color)
-        .lineSpacing(2)
-        .fixedSize(horizontal: false, vertical: true)
-      Spacer(minLength: 0)
-      MarginButton(words.report, kind: .outlineOnPaper, action: onReport)
+    return VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 8) {
+        if let onPractice { MarginButton(words.practice, kind: .outlineOnPaper, action: onPractice) }
+        if let onReport { MarginButton(words.report, kind: .outlineOnPaper, action: onReport) }
+      }
+      if onReport != nil {
+        Text(words.reportExplanation)
+          .font(theme.font(.second))
+          .foregroundStyle(theme.paperSoft.color)
+          .lineSpacing(2)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.vertical, 14)
     .padding(.horizontal, 36)
     .background(Palette.paperFoot.color)
+  }
+}
+
+extension HelpKeyGroup {
+  /// Those with these letters in what they do, or in the name of the key: *delete*, *tab*.
+  static func having(_ letters: String, in groups: [HelpKeyGroup]) -> [HelpKeyGroup] {
+    let letters = letters.trimmingCharacters(in: .whitespaces)
+    guard !letters.isEmpty else { return groups }
+    return groups.compactMap { group in
+      let keys = group.keys.filter {
+        $0.name.localizedStandardContains(letters) || $0.key.localizedStandardContains(letters)
+          || Words.current.help.spoken($0.key).localizedStandardContains(letters)
+      }
+      return keys.isEmpty ? nil : HelpKeyGroup(group.name, keys)
+    }
+  }
+}
+
+private enum HelpPlace: Hashable {
+  case list, end
+}
+
+/// A page of the help that is scrolled. While something lies under what is seen it fades out there, and says so.
+private struct HelpList<Content: View>: View {
+  @ViewBuilder let content: Content
+  @Themed private var theme
+  @State private var hasMore = false
+
+  var body: some View {
+    GeometryReader { room in
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(spacing: 0) {
+            content
+            Color.clear.frame(height: 0).id(HelpPlace.end)
+          }
+          .onGeometryChange(for: Bool.self) { [height = room.size.height] in
+            $0.frame(in: .named(HelpPlace.list)).maxY > height + 24
+          } action: {
+            hasMore = $0
+          }
+        }
+        .scrollIndicators(.automatic)
+        .coordinateSpace(.named(HelpPlace.list))
+        .overlay(alignment: .bottom) {
+          if hasMore { more { proxy.scrollTo(HelpPlace.end, anchor: .bottom) }.transition(.opacity) }
+        }
+        .animation(theme.animation(.hover), value: hasMore)
+      }
+    }
+  }
+
+  private func more(_ onGo: @escaping () -> Void) -> some View {
+    VStack(spacing: 0) {
+      LinearGradient(
+        colors: [Palette.paper.opacity(0).color, Palette.paper.color], startPoint: .top, endPoint: .bottom
+      )
+      .frame(height: 18)
+      .allowsHitTesting(false)
+      Button {
+        withAnimation(theme.reducesMotion ? nil : theme.movement(.travel), onGo)
+      } label: {
+        HStack(spacing: 5) {
+          Text(Words.current.help.more)
+          Icon(.next, size: 12)
+        }
+        .font(.system(size: 12 * theme.textScale, weight: .semibold))
+        .foregroundStyle(theme.paperSoft.color)
+        .frame(maxWidth: .infinity, minHeight: Measure.press)
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .background(Palette.paper.color)
+    }
+    // The bar at the right stays free.
+    .padding(.trailing, 16)
   }
 }
 
@@ -237,7 +361,7 @@ private struct KeyList: View {
             .font(theme.font(.body))
             .foregroundStyle(theme.paperSoft.color)
           Spacer(minLength: 0)
-          Text(key.key)
+          written(key.key)
             .font(theme.font(.value))
             .foregroundStyle(Palette.ink.color)
         }
@@ -250,6 +374,14 @@ private struct KeyList: View {
       }
     }
     .padding(.bottom, 24)
+  }
+}
+
+extension KeyList {
+  /// Some signs aren't printed on every keyboard, so those keys have their name and then the sign.
+  private func written(_ key: String) -> Text {
+    guard key.contains(where: "⇥↩⌫".contains) else { return Text(key) }
+    return Text(Words.current.help.spoken(key)) + Text("  " + key).foregroundStyle(theme.paperSoft.color)
   }
 }
 

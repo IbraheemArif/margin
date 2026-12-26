@@ -32,7 +32,7 @@ package final class Guide: NSObject, NSMenuItemValidation {
     if let project { NSWorkspace.shared.open(Self.problems(of: project)) }
   }
 
-  static func problems(of project: URL) -> URL { project.appending(path: "issues") }
+  static func problems(of project: URL) -> URL { project.appending(path: "issues/new/choose") }
 
   /// Where only the maker reads it. What is wrong there can be about somebody's private document.
   @objc func reportSecurityProblem(_ sender: Any?) {
@@ -64,8 +64,15 @@ package final class Guide: NSObject, NSMenuItemValidation {
 
   // MARK: Windows
 
+  private static let helpPlace = "Help"
+
   @objc func showHelp(_ sender: Any?) {
     let window = help ?? makeHelp(for: NSApp.mainMenu)
+    if help == nil {
+      // As large as it was left, also the next time the app is opened.
+      window.setFrameUsingName(Self.helpPlace)
+      window.setFrameAutosaveName(Self.helpPlace)
+    }
     help = window
     window.makeKeyAndOrderFront(nil)
   }
@@ -82,11 +89,15 @@ package final class Guide: NSObject, NSMenuItemValidation {
   ) -> NSWindow {
     state.section = section
     let canReport = reports ?? (project != nil)
-    return Self.window(
+    let window = Self.window(
       Words.current.help.help, HelpView.size,
       HelpPart(
         state: state, keys: menu.map(Self.keys) ?? [],
+        onPractice: { NSApp.sendAction(#selector(AppDelegate.openPractice(_:)), to: nil, from: nil) },
         onReport: canReport ? { [weak self] in self?.reportProblem(nil) } : nil))
+    window.styleMask.insert(.resizable)
+    window.contentMinSize = HelpView.smallest
+    return window
   }
 
   package func makeAbout(icon: NSImage? = nil, project: URL? = nil) -> NSWindow {
@@ -100,7 +111,8 @@ package final class Guide: NSObject, NSMenuItemValidation {
         day: Self.day(facts["MarginVersionDate"] as? String),
         icon: (icon ?? NSImage(named: NSImage.applicationIconName)).map(Image.init(nsImage:)),
         licence: DisplayFont.licence,
-        onSource: project.map { project in { NSWorkspace.shared.open(project) } }))
+        onSource: project.map { project in { NSWorkspace.shared.open(project) } },
+        onNewer: project.map { project in { NSWorkspace.shared.open(Self.versions(of: project)) } }))
   }
 
   /// A window with a sheet of paper in it, like the settings.
@@ -118,6 +130,8 @@ package final class Guide: NSObject, NSMenuItemValidation {
     window.tabbingMode = .disallowed
     let host = NSHostingView(rootView: content)
     host.safeAreaRegions = []
+    // The window decides how large it is.
+    host.sizingOptions = []
     host.frame = CGRect(origin: .zero, size: size)
     window.contentView = host
     window.center()
@@ -134,9 +148,12 @@ final class GuideState {
 private struct HelpPart: View {
   @Bindable var state: GuideState
   let keys: [HelpKeyGroup]
+  let onPractice: () -> Void
   let onReport: (() -> Void)?
 
-  var body: some View { HelpView(section: $state.section, keys: keys, onReport: onReport) }
+  var body: some View {
+    HelpView(section: $state.section, keys: keys, onPractice: onPractice, onReport: onReport)
+  }
 }
 
 // MARK: - Keys

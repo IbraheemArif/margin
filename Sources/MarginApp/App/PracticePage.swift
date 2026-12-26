@@ -119,7 +119,8 @@ struct PracticePage {
     var grey: CGFloat {
       switch self {
       case .title, .text, .label: 0.1
-      case .small, .foot: 0.38
+      // #5E5E5E on the screen, 5.8 to 1 on the page.
+      case .small, .foot: 0.29
       }
     }
 

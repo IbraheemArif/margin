@@ -145,7 +145,7 @@ extension WindowTests {
       from: Data(contentsOf: plist), format: nil)
     let text = try #require((facts as? [String: Any])?["MarginProjectAddress"] as? String)
     let project = try #require(Guide.address(text))
-    #expect(Guide.problems(of: project).absoluteString == text + "/issues")
+    #expect(Guide.problems(of: project).absoluteString == text + "/issues/new/choose")
     #expect(Guide.security(of: project).absoluteString == text + "/security")
     #expect(Guide.versions(of: project).absoluteString == text + "/releases")
     #expect(Guide.day("2026-12-21", locale: Locale(identifier: "en_CA")) == "December 21, 2026")
