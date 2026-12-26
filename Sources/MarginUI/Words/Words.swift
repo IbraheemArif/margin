@@ -323,6 +323,11 @@ public struct Words: Sendable {
     public var countMore: @Sendable (_ current: Int, _ total: Int) -> String
     public var nothingFound: String
     public var looking: String
+    /// Of the button that says which page is in view.
+    public var page: String
+    public var goToPage: String
+    public var previousPage: String
+    public var nextPage: String
     public var zoom: String
     public var zoomHelp: String
     public var fitWidth: String
@@ -343,6 +348,8 @@ public struct Words: Sendable {
     /// Takes the last look, and then asks where to.
     public var save: String
     public var saveHelp: String
+    /// In the menu under how the work stands, if it can't be kept.
+    public var tryAgain: String
   }
 
   public struct Tools: Sendable {

@@ -158,9 +158,10 @@ extension WindowTests {
       sitting.drawBox()
       sitting.hand.settle(2)
       #expect(sitting.bar == "Only until you quit")
-      #expect(self.titles(self.standingMenu(sitting.hand)).first == "(This Mac’s Keychain didn’t hand over its key.)")
+      let items = self.standingMenu(sitting.hand)
+      #expect(self.titles(items).prefix(2) == ["(This Mac’s Keychain didn’t hand over its key.)", "Try Again"])
       keys.agree()
-      sitting.keeper.openStore(.explain)
+      #expect(self.choose("Try Again", in: items))
       #expect(sitting.hand.wait { sitting.bar == "Saved" })
     }
   }

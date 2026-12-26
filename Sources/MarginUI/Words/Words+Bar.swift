@@ -17,6 +17,10 @@ extension Words {
     countMore: { "\($0) of more than \($1)" },
     nothingFound: "Not found",
     looking: "Looking",
+    page: "Page",
+    goToPage: "Go to a page…",
+    previousPage: "Previous page",
+    nextPage: "Next page",
     zoom: "Zoom",
     zoomHelp: "Click for sizes, drag, or type a number. Double-click to fit the window.",
     fitWidth: "Fit the width",
@@ -26,7 +30,7 @@ extension Words {
     smaller: "Smaller", larger: "Larger", undo: "Undo", redo: "Redo", pages: "Pages", margin: "Margin",
     sideHelp: { ($1 ? "Hide the " : "Show the ") + $0.lowercased() },
     view: "View", viewHelp: "How the pages are shown", print: "Print", save: "Save…",
-    saveHelp: "Save a Copy…")
+    saveHelp: "Save a Copy…", tryAgain: "Try Again")
 
   static let englishTools = Tools(
     tools: "Tools",

@@ -58,13 +58,19 @@ public struct CommandCard: View {
   public static let column: CGFloat = 280
 
   private let content: CardContent
+  private let isKeyed: Bool
   private let onChoose: (CardItem) -> Void
   @Binding private var lit: CardItem.ID?
   @Themed private var theme
 
-  /// - Parameter lit: The item that the pointer or the keys are at.
-  public init(_ content: CardContent, lit: Binding<CardItem.ID?>, onChoose: @escaping (CardItem) -> Void) {
+  /// - Parameters:
+  ///   - lit: The item that the pointer or the keys are at.
+  ///   - isKeyed: The keys have brought the light there, and have to be seen without a pointer beside it.
+  public init(
+    _ content: CardContent, lit: Binding<CardItem.ID?>, isKeyed: Bool = false, onChoose: @escaping (CardItem) -> Void
+  ) {
     self.content = content
+    self.isKeyed = isKeyed
     _lit = lit
     self.onChoose = onChoose
   }
@@ -73,10 +79,11 @@ public struct CommandCard: View {
     let height = CardMeasure.rowHeight(for: content.groups.flatMap(\.items), scale: theme.textScale)
     VStack(alignment: .leading, spacing: 10) {
       if !content.layouts.isEmpty {
-        HStack(spacing: 8) {
-          ForEach(content.layouts) { item in LayoutTile(item: item, lit: $lit) { onChoose(item) } }
+        Trough(name: Words.current.bar.viewHelp, ground: Palette.raised) {
+          ForEach(content.layouts) { item in
+            LayoutTile(item: item, isKeyed: isKeyed, lit: $lit) { onChoose(item) }
+          }
         }
-        .accessibilityElement(children: .contain)
         theme.hairline.color.frame(height: 1).padding(.horizontal, 8).accessibilityHidden(true)
       }
       HStack(alignment: .top, spacing: 8) {
@@ -89,7 +96,9 @@ public struct CommandCard: View {
               .padding(.top, 3)
               .padding(.bottom, 5)
               .accessibilityAddTraits(.isHeader)
-            ForEach(group.items) { item in CardRow(item: item, height: height, lit: $lit) { onChoose(item) } }
+            ForEach(group.items) { item in
+              CardRow(item: item, height: height, isKeyed: isKeyed, lit: $lit) { onChoose(item) }
+            }
           }
           .frame(width: CardMeasure.column(scale: theme.textScale))
           // VoiceOver reads a column to its end, as one does with the eyes.
@@ -155,6 +164,7 @@ package enum CardMeasure {
 private struct CardRow: View {
   let item: CardItem
   let height: CGFloat
+  let isKeyed: Bool
   @Binding var lit: CardItem.ID?
   let action: () -> Void
   @Themed private var theme
@@ -189,7 +199,7 @@ private struct CardRow: View {
       .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
       .contentShape(Rectangle())
     }
-    .buttonStyle(CardPartStyle(isHovered: isLit))
+    .buttonStyle(CardPartStyle(isHovered: isLit, isKeyed: isKeyed && isLit))
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.38)
     .lights(item, $lit)
@@ -211,10 +221,14 @@ private struct CardRow: View {
 /// The ground of everything on a card that can be pressed.
 private struct CardPartStyle: ButtonStyle {
   let isHovered: Bool
-  var isOn = false
+  let isKeyed: Bool
+  /// Of those in the trough. Nil for a row, which has a tick at its end.
+  var isOn: Bool?
 
   func makeBody(configuration: Configuration) -> some View {
-    CardPartFace(label: configuration.label, isPressed: configuration.isPressed, isHovered: isHovered, isOn: isOn)
+    CardPartFace(
+      label: configuration.label, isPressed: configuration.isPressed, isHovered: isHovered, isKeyed: isKeyed, isOn: isOn
+    )
   }
 }
 
@@ -222,35 +236,38 @@ private struct CardPartFace<Label: View>: View {
   let label: Label
   let isPressed: Bool
   let isHovered: Bool
-  let isOn: Bool
+  let isKeyed: Bool
+  let isOn: Bool?
   @Themed private var theme
   @Environment(\.isFocused) private var isFocused
   @Environment(\.controlPose) private var pose
 
   var body: some View {
     let pressed = isPressed || pose.contains(.pressed)
-    let shape = RoundedRectangle.rounded(Corner.large)
+    let corner = isOn == nil ? Corner.large : Corner.small
+    let shape = RoundedRectangle.rounded(corner)
     label
       .background {
+        if isOn == true { ChosenPlate(corner: corner) }
         shape.fill(ground(pressed: pressed))
-        // The light has to be seen on one that is on as well.
-        if isOn { shape.strokeBorder(Palette.sage.opacity(theme.increasesContrast || isHovered ? 0.9 : 0.35).color) }
+        if isKeyed { shape.strokeBorder(Palette.sage.color, lineWidth: 2) }
       }
-      .focusRing(isFocused || pose.contains(.focused), corner: Corner.large, on: .green)
+      .focusRing(isFocused || pose.contains(.focused), corner: corner, on: .green)
       // The light follows the arrows at once. Down at once, and back up in ninety milliseconds, as every button.
       .animation(pressed ? nil : theme.animation(.press), value: pressed)
   }
 
   private func ground(pressed: Bool) -> Color {
     if pressed { return theme.wash(Palette.shade, 0.22, on: Palette.raised) }
-    if isOn { return theme.wash(Palette.sage, isHovered ? 0.25 : 0.2, on: Palette.raised) }
-    return isHovered ? theme.wash(Palette.line, 0.1, on: Palette.raised) : Palette.line.opacity(0).color
+    return isHovered
+      ? theme.wash(Palette.line, 0.1, on: isOn == true ? Palette.plate : Palette.raised) : Palette.line.opacity(0).color
   }
 }
 
 /// A way to look at the pages, drawn small.
 private struct LayoutTile: View {
   let item: CardItem
+  let isKeyed: Bool
   @Binding var lit: CardItem.ID?
   let action: () -> Void
   @Themed private var theme
@@ -271,7 +288,7 @@ private struct LayoutTile: View {
       .frame(maxWidth: .infinity, minHeight: 78)
       .contentShape(Rectangle())
     }
-    .buttonStyle(CardPartStyle(isHovered: isLit, isOn: item.isOn))
+    .buttonStyle(CardPartStyle(isHovered: isLit, isKeyed: isKeyed && isLit, isOn: item.isOn))
     .disabled(!item.isEnabled)
     .opacity(item.isEnabled ? 1 : 0.38)
     .lights(item, $lit)

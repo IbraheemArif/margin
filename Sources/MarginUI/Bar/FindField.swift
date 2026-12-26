@@ -35,6 +35,7 @@ public struct FindField: View {
 
   @Binding private var find: FindState
   private let press: DoublePress
+  private let isShort: Bool
   private let onStep: (FindStep) -> Void
 
   @Themed private var theme
@@ -45,9 +46,14 @@ public struct FindField: View {
   /// click on one never does the opposite with its second half.
   static let press = "find"
 
-  public init(find: Binding<FindState>, press: DoublePress = DoublePress(), onStep: @escaping (FindStep) -> Void) {
+  /// - Parameter isShort: There is no room for more than one word in it while it is empty.
+  public init(
+    find: Binding<FindState>, press: DoublePress = DoublePress(), isShort: Bool = false,
+    onStep: @escaping (FindStep) -> Void
+  ) {
     _find = find
     self.press = press
+    self.isShort = isShort
     self.onStep = onStep
   }
 
@@ -61,7 +67,7 @@ public struct FindField: View {
         .padding(.trailing, 7)
       TextField(
         words.findInDocument, text: $find.text,
-        prompt: Text(words.findInDocument).foregroundStyle(theme.faint.color)
+        prompt: Text(isShort ? words.find : words.findInDocument).foregroundStyle(theme.faint.color)
       )
       .textFieldStyle(.plain)
       .font(theme.font(.body))

@@ -97,4 +97,32 @@ extension WindowTests {
       #expect(note.look?.font?.hasPrefix("Georgia") == true && note.size == CGFloat(before.size))
     }
   }
+
+  @Test("The bar says which page is in view, leads to any other, and has arrows for one page at a time")
+  func pageInTheBar() async throws {
+    try await Desk.report(3, size: Measure.openingWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let words = Words.current.bar
+      let place = try #require(hand.frame(of: words.page))
+      #expect(hand.frame(of: words.nextPage) == nil)
+      #expect(hand.press(words.page) && model.sheet == .goToPage)
+      hand.press(.escape)
+      hand.controller.show(.one)
+      hand.settle(0.5)
+      #expect(hand.press(words.nextPage) && hand.wait { model.currentPage == desk.pages[1].id })
+      #expect(hand.press(words.previousPage) && hand.wait { model.currentPage == desk.pages[0].id })
+      hand.window.setContentSize(CGSize(width: 1000, height: 700))
+      hand.settle(0.3)
+      if !model.pagesAreSeen { model.switchPages() }
+      hand.settle(0.5)
+      #expect(hand.frame(of: words.page) == nil, "the small pages say it")
+      model.switchPages()
+      hand.settle(0.5)
+      #expect(hand.frame(of: words.page)?.height == place.height)
+    }
+    try await Desk.work(.nothing) { desk in
+      try #require(desk.hand.open(desk.files.add(Scans.file([["One page"]]), named: "One.pdf")))
+      #expect(desk.pages.count == 1 && desk.hand.frame(of: Words.current.bar.page) == nil)
+    }
+  }
 }

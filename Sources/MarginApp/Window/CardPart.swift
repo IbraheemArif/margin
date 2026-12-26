@@ -17,14 +17,17 @@ struct CardPart: View {
         if let middle = state.card {
           Color.clear.contentShape(Rectangle()).onTapGesture { state.card = nil }
             .accessibilityHidden(true)
-          CommandCard(content(), lit: Binding(get: { state.lit }, set: { onPoint($0) }), onChoose: onChoose)
-            .fixedSize()
-            .alignmentGuide(.leading) { size in
-              // Under its sign, and never over the edge of the window.
-              -min(max(middle - size.width / 2, 12), max(width - size.width - 12, 12))
-            }
-            .padding(.top, 8)
-            .transition(theme.arrival(y: -8))
+          CommandCard(
+            content(), lit: Binding(get: { state.lit }, set: { onPoint($0) }), isKeyed: state.keyedAt != nil,
+            onChoose: onChoose
+          )
+          .fixedSize()
+          .alignmentGuide(.leading) { size in
+            // Under its sign, and never over the edge of the window.
+            -min(max(middle - size.width / 2, 12), max(width - size.width - 12, 12))
+          }
+          .padding(.top, 8)
+          .transition(theme.arrival(y: -8))
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -38,7 +41,8 @@ extension DocumentWindowController {
   private static let actions: [String: Selector] = [
     "single": #selector(showOnePage(_:)), "one": #selector(showPageByPage(_:)), "double": #selector(showTwoPages(_:)),
     "all": #selector(toggleGrid(_:)), "lens": #selector(toggleLens(_:)), "dark": #selector(toggleDarkPaper(_:)),
-    "width": #selector(fitWidth(_:)), "contents": #selector(showContents(_:)), "notes": #selector(showMarks(_:)),
+    "width": #selector(fitWidth(_:)), "page": #selector(fitPage(_:)), "contents": #selector(showContents(_:)),
+    "notes": #selector(showMarks(_:)),
     "bookmark": #selector(toggleBookmark(_:)), "goTo": #selector(askForPage(_:)),
   ]
 
@@ -61,7 +65,10 @@ extension DocumentWindowController {
       groups: [
         CardGroup(
           words.look,
-          [item("lens", "", art: .magnifier), item("dark", "moon"), item("width", "arrow.left.and.right")]),
+          [
+            item("lens", "", art: .magnifier), item("dark", "moon"), item("width", "arrow.left.and.right"),
+            item("page", "arrow.up.and.down"),
+          ]),
         CardGroup(
           words.goTo,
           [

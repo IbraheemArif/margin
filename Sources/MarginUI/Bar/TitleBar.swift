@@ -19,6 +19,23 @@ public struct BarDocument: Equatable, Sendable {
   }
 }
 
+/// Which page is in view, and of how many.
+public struct BarPage: Equatable, Sendable {
+  public var number: Int
+  public var count: Int
+  /// One page has the window for itself, so there is a way to the next one beside its number.
+  public var isAlone: Bool
+  /// False while all pages are shown, and none of them is in view.
+  public var isEnabled: Bool
+
+  public init(_ number: Int, of count: Int, isAlone: Bool = false, isEnabled: Bool = true) {
+    self.number = number
+    self.count = count
+    self.isAlone = isAlone
+    self.isEnabled = isEnabled
+  }
+}
+
 /// One line of the menu under that word.
 public enum StandingLine {
   /// Says something, and can't be chosen.
@@ -52,6 +69,9 @@ public struct BarActions {
   public var view: (_ middle: CGFloat) -> Void = { _ in }
   /// Where the sign for it stands, as soon as that is known, so that it can be opened without a press.
   public var viewIsAt: (_ middle: CGFloat) -> Void = { _ in }
+  /// Asks which page to go to.
+  public var goToPage: () -> Void = {}
+  public var pageStep: (FindStep) -> Void = { _ in }
   public var zoom: (ZoomChoice) -> Void = { _ in }
   /// The number was let go.
   public var zoomDragged: () -> Void = {}
@@ -73,6 +93,7 @@ public struct TitleBar: View {
   @Binding private var find: FindState
   @Binding private var zoom: Double
   private let fitted: @MainActor () -> ZoomChoice?
+  private let page: @MainActor () -> BarPage?
   private let undo: BarStep
   private let redo: BarStep
   private let pagesAreOpen: Bool
@@ -90,10 +111,12 @@ public struct TitleBar: View {
   ///   - leading: Where the content starts. Make it smaller in full screen, where the window's buttons are gone.
   ///   - zoom: The size of the pages. It is set while someone drags the number, and follows the hand.
   ///   - fitted: Whether the pages fit the window, for the menu of sizes.
+  ///   - page: Asked by the view that shows it alone, because it changes all the time while somebody leafs through.
   public init(
     document: BarDocument?, window: CGSize = Measure.openingWindow, leading: CGFloat = Measure.barLeading,
     find: Binding<FindState>, zoom: Binding<Double>, fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
-    undo: BarStep = BarStep(Words.current.bar.undo), redo: BarStep = BarStep(Words.current.bar.redo),
+    page: @escaping @MainActor () -> BarPage? = { nil }, undo: BarStep = BarStep(Words.current.bar.undo),
+    redo: BarStep = BarStep(Words.current.bar.redo),
     pagesAreOpen: Bool = true, marginIsOpen: Bool = true, cardIsOpen: Bool = false, actions: BarActions = BarActions()
   ) {
     self.document = document
@@ -102,6 +125,7 @@ public struct TitleBar: View {
     _find = find
     _zoom = zoom
     self.fitted = fitted
+    self.page = page
     self.undo = undo
     self.redo = redo
     self.pagesAreOpen = pagesAreOpen
@@ -110,10 +134,13 @@ public struct TitleBar: View {
     self.actions = actions
   }
 
-  /// Nil where there is only room for a sign.
+  /// Nil where there is only room for a sign. Where there is room for it, it is as wide as when it is open.
   private var findWidth: CGFloat? {
-    window.width < 1020 ? nil : window.width < 1240 ? 150 : Measure.isLarge(window) ? 280 : 210
+    window.width < 1120 ? nil : window.width < 1240 ? 150 : window.width < 1440 ? 210 : FindField.width
   }
+
+  /// In a small window the numbers under the small pages say it already, and in the smallest *Saved* counts more.
+  private var showsPage: Bool { window.width >= 1100 || !pagesAreOpen && window.width >= 960 }
 
   public var body: some View {
     HStack(spacing: 0) {
@@ -121,7 +148,7 @@ public struct TitleBar: View {
         side(.pagesSide, Words.current.bar.pages, "⌥⌘P", isOpen: pagesAreOpen, action: actions.pages)
           .answersToPointer()
         // In a small window the field needs all the room there is.
-        if !find.isOpen || findWidth != nil { title(document).padding(.leading, 8) }
+        if !find.isOpen || !isClose { title(document).padding(.leading, 8) }
         Spacer(minLength: 12)
         controls(document).layoutPriority(2)
       } else {
@@ -185,32 +212,46 @@ public struct TitleBar: View {
     return HStack(spacing: 0) {
       step(.undo, words.undo, undo, "⌘Z", action: actions.undo)
       step(.redo, words.redo, redo, "⇧⌘Z", action: actions.redo)
-      theme.hairline.color.frame(width: 1, height: 20).padding(.horizontal, 8).accessibilityHidden(true)
+      hairline
+      if showsPage { PagePlace(page: page, onGo: actions.goToPage, onStep: actions.pageStep) }
       size(.minus, words.smaller, "⌘−") { actions.zoom(.smaller) }
       ZoomControl(
         zoom: $zoom, fitted: fitted, onChoose: actions.zoom, onDragged: actions.zoomDragged, onTyped: actions.typed)
       size(.plus, words.larger, "⌘+") { actions.zoom(.larger) }
-      ViewSign(isOpen: cardIsOpen, onOpen: actions.view, onPlace: actions.viewIsAt).padding(.leading, 2)
+      ViewSign(isOpen: cardIsOpen, hasWord: window.width >= 1240, onOpen: actions.view, onPlace: actions.viewIsAt)
+        .padding(.leading, 4)
       finding.padding(.horizontal, findWidth == nil && !find.isOpen ? 0 : 8)
       side(.marginSide, words.margin, "⌥⌘M", isOpen: marginIsOpen, action: actions.margin)
+      hairline
       QuietButton(name: words.print, help: Words.current.general.withKey(words.print, "⌘P"), action: actions.print) {
         Icon(.print, size: theme.icon(19)).foregroundStyle(theme.soft.color)
       }
       .disabled(!document.canSend)
-      MarginButton(words.save, kind: .outlineOnGreen, action: actions.save)
+      MarginButton(words.save, kind: .outlineOnGreen, isClose: isClose, action: actions.save)
         .help(Words.current.general.withKey(words.saveHelp, "⌘S"))
         .disabled(!document.canSend)
         .padding(.leading, 8)
-      MarginButton(words.send, kind: .cream, casts: [CastShadow(y: 2, blur: 6, strength: 0.4)], action: actions.send)
-        .disabled(!document.canSend)
-        .padding(.leading, 8)
+      MarginButton(
+        words.send, kind: .cream, isClose: isClose, casts: [CastShadow(y: 2, blur: 6, strength: 0.4)],
+        action: actions.send
+      )
+      .disabled(!document.canSend)
+      .padding(.leading, 8)
     }
     .answersToPointer()
   }
 
+  /// Where room is short, what stands beside each other in the bar comes nearer.
+  private var isClose: Bool { window.width < 1020 }
+
+  private var hairline: some View {
+    theme.hairline.color.frame(width: 1, height: 20).padding(.horizontal, isClose ? 5 : 8)
+      .accessibilityHidden(true)
+  }
+
   @ViewBuilder private var finding: some View {
     if find.isOpen {
-      FindField(find: $find, press: press, onStep: actions.findStep)
+      FindField(find: $find, press: press, isShort: isClose, onStep: actions.findStep)
     } else if let findWidth {
       FindPlace(width: findWidth, action: openFind)
     } else {
@@ -254,7 +295,55 @@ public struct TitleBar: View {
   }
 }
 
-/// Says how the work stands, and opens a short menu about it. Quiet words, until the pointer is on them.
+/// The page in view, which leads to any other one.
+private struct PagePlace: View {
+  let page: @MainActor () -> BarPage?
+  let onGo: () -> Void
+  let onStep: (FindStep) -> Void
+  @Themed private var theme
+
+  var body: some View {
+    if let page = page(), page.count > 1 {
+      let words = Words.current.bar
+      HStack(spacing: 0) {
+        if page.isAlone { arrow(.previous, words.previousPage, "⌘↑", .previous, isEnabled: page.number > 1) }
+        QuietButton(
+          name: words.page, help: Words.current.general.withKey(words.goToPage, "⌥⌘G"),
+          size: CGSize(width: 28, height: 28), action: onGo
+        ) {
+          ZStack {
+            // As wide as the last one, so that nothing moves on the way there.
+            Text(words.count(page.count, page.count)).hidden().accessibilityHidden(true)
+            Text(words.count(page.number, page.count))
+          }
+          .font(SystemFont.font(size: 12.5 * theme.textScale, weight: 520).monospacedDigit())
+          .foregroundStyle(theme.soft.color)
+          .lineLimit(1)
+          .padding(.horizontal, 7)
+        }
+        .fixedSize()
+        .accessibilityValue(words.count(page.number, page.count))
+        if page.isAlone { arrow(.next, words.nextPage, "⌘↓", .next, isEnabled: page.number < page.count) }
+      }
+      .disabled(!page.isEnabled)
+      .padding(.trailing, 6)
+    }
+  }
+
+  private func arrow(_ art: IconArt, _ name: String, _ key: String, _ step: FindStep, isEnabled: Bool) -> some View {
+    QuietButton(
+      name: name, help: Words.current.general.withKey(name, key), size: CGSize(width: 28, height: 28)
+    ) {
+      onStep(step)
+    } label: {
+      Icon(art, size: theme.icon(16)).foregroundStyle(theme.soft.color)
+    }
+    .disabled(!isEnabled)
+    .buttonRepeatBehavior(.enabled)
+  }
+}
+
+/// Says how the work stands, and opens a short menu about it. Quiet words, lighter while the pointer is on them.
 private struct StandingButton: View {
   let status: String
   let isAtRisk: Bool
@@ -277,10 +366,12 @@ private struct StandingButton: View {
       }
     } label: {
       HStack(spacing: 4) {
-        if status == words.bar.saved { Icon(.done, size: theme.icon(13)) }
+        // Its place is there while something is being saved, so that the words stay where they are.
+        if [words.bar.saved, words.bar.saving].contains(status) {
+          Icon(.done, size: theme.icon(13)).opacity(status == words.bar.saved ? 1 : 0)
+        }
         Text(status).font(theme.font(.second)).lineLimit(1).contentTransition(.opacity)
-        // It has its place all the time, so that nothing moves when the pointer comes.
-        Icon(.next, size: theme.icon(11)).opacity(isPointedAt ? 1 : 0)
+        Icon(.next, size: theme.icon(11))
       }
       .foregroundStyle(colour.color)
       .padding(.leading, 7)
@@ -292,7 +383,7 @@ private struct StandingButton: View {
     .background { MenuAnchorView(anchor: menu) }
   }
 
-  private var colour: Tint { isPointedAt ? theme.toolText : isAtRisk ? Palette.pencilOnGreen : theme.faint }
+  private var colour: Tint { isPointedAt ? theme.toolText : isAtRisk ? Palette.pencilOnGreen : theme.soft }
 }
 
 extension StandingLine {
@@ -309,6 +400,8 @@ extension StandingLine {
 /// The sign that the card with the ways to look at the pages hangs from.
 private struct ViewSign: View {
   let isOpen: Bool
+  /// Whether there is room for its name beside it.
+  let hasWord: Bool
   /// - Parameter middle: Of the sign, from the left of the window.
   let onOpen: (_ middle: CGFloat) -> Void
   let onPlace: (_ middle: CGFloat) -> Void
@@ -320,7 +413,12 @@ private struct ViewSign: View {
     QuietButton(name: words.view, help: words.viewHelp, isOn: isOpen) {
       onOpen(middle)
     } label: {
-      Icon(.pages, size: theme.icon(19)).foregroundStyle((isOpen ? theme.text : theme.soft).color)
+      HStack(spacing: 5) {
+        Icon(.pages, size: theme.icon(19))
+        if hasWord { Text(words.view).font(theme.font(.tool)).fixedSize() }
+      }
+      .foregroundStyle((isOpen ? theme.text : theme.soft).color)
+      .padding(.horizontal, hasWord ? 8 : 0)
     }
     .background {
       GeometryReader { room in

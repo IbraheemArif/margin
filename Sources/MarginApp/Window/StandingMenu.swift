@@ -1,5 +1,6 @@
 import AppKit
 import MarginUI
+import PrivateStore
 
 // What opens under *Saved* in the title bar.
 
@@ -19,6 +20,10 @@ extension DocumentWindowController {
     let file = model.file
     var lines: [StandingLine] = []
     if let said = howItStands(model.saver, now) { lines.append(.note(said)) }
+    // Only something that is known can be tried again. A newer version of the app will still be missing then.
+    if !model.saver.lasts, let problem = engines.keeper.problem, problem as? StoreProblem != .madeByNewerVersion {
+      lines.append(.command(Words.current.bar.tryAgain) { [weak self] in self?.engines.keeper.openStore(.explain) })
+    }
     // Dropped without a file of its own, there is no original on this Mac. And if another app has changed the file since,
     // nobody can say that it is as it was.
     if let original, original == file.version { lines.append(.note(words.isUnchanged(!file.isPhoto))) }
