@@ -174,7 +174,12 @@ final class Desk {
     hand.scroll(distance)
     hand.settle(0.2)
     // If much else runs, the window gets to it later, and then the page would move away under the next press.
-    if abs(distance) >= 1 { hand.wait(4) { self.hand.desk.scrolledTo != before && !self.hand.desk.isMoving } }
+    guard abs(distance) >= 1, !hand.wait(4, until: { self.hand.desk.scrolledTo != before && !self.hand.desk.isMoving })
+    else { return }
+    // At the end of the paper there is nowhere to go. Otherwise whoever reads what failed has to know what was in the way.
+    let middle = CGPoint(x: hand.window.frame.width / 2, y: hand.window.frame.height / 2)
+    let hit = hand.window.contentView?.superview?.hitTest(middle).map { type(of: $0) }
+    print("The paper stayed at \(before) when \(distance) was scrolled over \(hit as Any).")
   }
 
   func readWords() { hand.wait { !self.desk.wordsAreMissing } }
