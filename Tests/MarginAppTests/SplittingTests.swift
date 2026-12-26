@@ -177,4 +177,44 @@ extension WindowTests {
       #expect(model.copyToSend?.report.alsoWritten.isEmpty == true)
     }
   }
+
+  @Test(
+    "Black out all while splitting leaves what is black already as it is, and Put back uncovers it",
+    arguments: ["as it stands", "larger", "narrower"])
+  func splittingCoversOnlyWhatIsOpen(_ black: String) async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      let file = try CoverDesk.pdf([
+        [("Let to Nora Ellis from May", 72, 740), ("Signed by Nora Ellis here", 72, 600)], [("Another page", 72, 700)],
+      ])
+      try #require(hand.open(desk.files.add(file, named: "Lease.pdf")))
+      let model = desk.model
+      #expect(hand.wait(20) { !hand.desk.wordsAreMissing })
+      let words = model.texts.words(on: desk.pages[0]).filter { ["Nora", "Ellis"].contains($0.text) }
+      let first = words.prefix(2).reduce(CGRect.null) { $0.union($1.area) }
+      let area =
+        switch black {
+        case "larger": first.insetBy(dx: -3, dy: -4)
+        case "narrower": first.insetBy(dx: 0.3, dy: 0.5)
+        default: Cover.over(first, text: nil).area
+        }
+      model.blackOut([Cover(area: area, text: "Nora Ellis")], on: desk.pages[0].id)
+      hand.settle(0.5)
+      let folder = desk.files.folder.appending(path: "Parts")
+      model.split(.every(1), to: folder)
+      #expect(hand.wait(60) { model.message?.otherAction == "Split anyway" }, "\(model.message as Any)")
+      hand.settle(0.4)
+      #expect(hand.press("Black out all"))
+      #expect(hand.wait(60) { inFolder(folder).count == 2 }, "\(model.message as Any)")
+      let marks = desk.marks().filter(\.isBlackout)
+      let isAsItWas = marks.first.map { $0.frame.holds(area) && area.holds($0.frame) }
+      #expect(marks.count == 2 && isAsItWas == true, "\(marks.map(\.frame))")
+      hand.settle(0.4)
+      hand.click(hand.onPage(0, first.midX, 792 - first.midY))
+      #expect(hand.press(Words.current.margin.putBack))
+      let text = try #require(model.texts.text(on: desk.pages[0]))
+      let said = text.text(of: 0..<text.count, except: desk.pages[0].blackAreas)
+      #expect(said.contains("Let to Nora Ellis from May") && said.contains("Signed by here"), "\(said)")
+    }
+  }
 }

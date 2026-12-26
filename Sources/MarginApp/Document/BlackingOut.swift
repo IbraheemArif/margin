@@ -123,7 +123,7 @@ extension DocumentModel {
 
   /// Covers one area, unless it is black already. Black areas that it covers as well make way for
   /// it, so that putting it back uncovers everything under it.
-  private func black(
+  func black(
     _ cover: Cover, reason: String? = nil, on id: Page.ID, in packet: inout Packet,
     during gesture: Packet.Gesture
   ) throws -> Mark.ID? {

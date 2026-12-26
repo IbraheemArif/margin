@@ -168,9 +168,9 @@ extension DocumentModel {
       var covers: [Mark.ID] = []
       for (page, areas) in made.stillToCover(in: packet) {
         for area in areas {
-          let mark = Mark.blackout(area, text: nil, reason: "The same as elsewhere")
-          try packet.add(mark, to: page, during: gesture)
-          covers.append(mark.id)
+          let cover = Cover(area: area)
+          let mark = try black(cover, reason: "The same as elsewhere", on: page, in: &packet, during: gesture)
+          if let mark { covers.append(mark) }
         }
       }
       try lookUnder(covers, in: &packet, during: gesture)
@@ -297,11 +297,14 @@ struct SplitInQuestion {
     (self.way, pages, black, self.hidden) = (way, packet.pages, Self.black(in: packet), hidden)
   }
 
-  /// Where it can still be read, for each page that says it. The words of one line are covered together.
+  /// Where it can still be read, for each page that says it. The words of one line are covered together, and what is black
+  /// already stays as it is.
   fileprivate func stillToCover(in packet: Packet) -> [(page: Page.ID, areas: [CGRect])] {
     Set(open.map(\.page)).sorted().filter { pages.indices.contains($0 - 1) }.compactMap { number in
       guard let page = packet.page(pages[number - 1].id) else { return nil }
-      let areas = hidden.places(on: [page]).withoutPartsOfOthers.flatMap { place in
+      let black = page.blackAreas
+      let open = hidden.places(on: [page]).withoutPartsOfOthers.filter { !$0.areas.allSatisfy(black.hide) }
+      let areas = open.flatMap { place in
         place.areas.reduce(into: [CGRect]()) { lines, word in
           if let last = lines.last, last.minY < word.midY, last.maxY > word.midY,
             abs(word.minX - last.maxX) < last.height
