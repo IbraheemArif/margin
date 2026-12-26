@@ -35,6 +35,8 @@ extension DeskController {
   /// Shows the pages at another size without laying anything out: the place under the hand stays under it, and
   /// everything is seen where it would lie at that size, to the pixel.
   func lead(_ zoom: CGFloat, keeping anchor: Anchor) {
+    // The hand has it. A way that the paper was still on ends where it is seen.
+    if flight != nil { stopFlight(whateverItIs: true) }
     let next = makeLayout(zoom: zoom)
     guard let here = sheet(of: anchor.page), let there = next.index(of: anchor.page).map({ next.sheets[$0] }) else {
       return show(zoom, keeping: anchor)
