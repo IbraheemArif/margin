@@ -1,3 +1,4 @@
+import FormReading
 import Foundation
 import MarginCore
 import MarginUI
@@ -139,6 +140,30 @@ extension DocumentModel {
     fileprivate var fitting: [Page.ID: (look: PageBlanks, values: [FormBlank.ID: String])] = [:]
     /// The notes of the blanks that wait on each page, with what was proposed there.
     fileprivate var notes: [Page.ID: (look: PageBlanks, proposed: [FormBlank.ID: String], notes: PageNotes?)] = [:]
+    /// What the names of blanks ask for. Reading that out of a name takes a while, and a long form has few names.
+    fileprivate var asking: [String: [String]] = [:]
+  }
+
+  /// Where a value stands already or is proposed, so that nobody has to go through all of those places for the next blank
+  /// that it fits. It says the same as `isAlike` with each of them.
+  private struct Given {
+    private let detail: DetailKind?
+    private let asks: [String]
+    /// Two of them ask for something else already, so no other blank is like all of them.
+    private var isMixed = false
+    private var areas: [Page.ID: [CGRect]] = [:]
+
+    init(_ blank: FormBlank, asks: [String]) { (detail, self.asks) = (blank.detail, asks) }
+
+    mutating func add(_ blank: FormBlank, asks: [String], on page: Page.ID) {
+      if blank.detail != detail || asks != self.asks { isMixed = true }
+      areas[page, default: []].append(blank.area)
+    }
+
+    func allows(_ blank: FormBlank, asks: [String], on page: Page.ID) -> Bool {
+      !isMixed && blank.detail == detail && asks == self.asks
+        && areas[page]?.contains { DocumentModel.areRows(blank.area, $0) } != true
+    }
   }
 
   /// What the fitting values and the notes of a page depend on.
@@ -164,13 +189,21 @@ extension DocumentModel {
     if keptOffer.key?.details == key.details, keptOffer.key?.day == key.day {
       (new.fitting, new.notes) = (keptOffer.fitting, keptOffer.notes)
     }
+    var asking = keptOffer.asking
+    func asks(_ blank: FormBlank) -> [String] {
+      if let known = asking[blank.name] { return known }
+      let words = Blank.Purpose.telling(blank.name)
+      asking[blank.name] = words
+      return words
+    }
     new.key = key
     let pages = blankPages.compactMap { id in known[id].map { (id, $0) } }
-    var given: [String: [(place: BlankPlace, blank: FormBlank)]] = [:]
+    var given: [String: Given] = [:]
     for (page, facts) in pages where !facts.answers.isEmpty {
       for blank in facts.blanks where blank.kind != .tick && blank.kind != .signature {
         guard let value = facts.answers[blank.id], !value.isEmpty else { continue }
-        given[value.lowercased(), default: []].append((BlankPlace(page: page, blank: blank.id), blank))
+        let asks = asks(blank)
+        given[value.lowercased(), default: Given(blank, asks: asks)].add(blank, asks: asks, on: page)
       }
     }
     let (withLines, own) = (datesWithLines, Set(signers.ownDates))
@@ -186,12 +219,14 @@ extension DocumentModel {
         if facts.empty.contains(blank.id), own.contains(place) { new.dates.append((place, value)) }
         guard isWaiting, blank.kind != .tick, !decided.contains(place) else { continue }
         let key = value.lowercased()
-        guard given[key]?.allSatisfy({ isAlike(blank, at: place, $0.blank, at: $0.place) }) != false else { continue }
-        given[key, default: []].append((place, blank))
+        let asks = asks(blank)
+        guard given[key]?.allows(blank, asks: asks, on: page) != false else { continue }
+        given[key, default: Given(blank, asks: asks)].add(blank, asks: asks, on: page)
         new.proposals.append((place, value))
         new.onPages[page, default: [:]][blank.id] = value
       }
     }
+    new.asking = asking
     new.fillable = new.proposals.filter { !withLines.contains($0.place) }
     keptOffer = new
     return new

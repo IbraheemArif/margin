@@ -446,11 +446,12 @@ extension DocumentModel {
     guard one.detail == other.detail, Blank.Purpose.telling(one.name) == Blank.Purpose.telling(other.name) else {
       return false
     }
-    let (a, b) = (one.area, other.area)
-    let isRow =
-      place.page == otherPlace.page && abs(a.minX - b.minX) < 6 && abs(a.width - b.width) < 6
-      && abs(a.midY - b.midY) < 3.5 * max(a.height, b.height)
-    return !isRow
+    return place.page != otherPlace.page || !Self.areRows(one.area, other.area)
+  }
+
+  /// Whether two blanks of a page are rows of one table: under each other, as wide, and near.
+  nonisolated static func areRows(_ a: CGRect, _ b: CGRect) -> Bool {
+    abs(a.minX - b.minX) < 6 && abs(a.width - b.width) < 6 && abs(a.midY - b.midY) < 3.5 * max(a.height, b.height)
   }
 
   /// What is proposed for each blank that waits, apart from the dates beside lines that aren't signed yet: they come with
