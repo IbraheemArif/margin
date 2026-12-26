@@ -176,6 +176,8 @@ extension WindowTests {
       #expect(model.goingThrough != nil && model.packet.pages.allSatisfy { $0.marks.isEmpty })
       for index in 0..<30 {
         #expect(model.goingThrough?.position == index + 1 && model.goingThrough?.count == 30, "at \(index)")
+        // One Delete right after another only takes back a word.
+        if wrong.contains(index - 1), wrong.contains(index) { hand.settle(1.1) }
         hand.press(wrong.contains(index) ? .delete : .enter)
         presses += 1
       }

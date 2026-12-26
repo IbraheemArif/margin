@@ -420,6 +420,7 @@ extension WindowTests {
       hand.type("Bak")
       hold(.delete)
       #expect(self.inHand(hand) == "Employer" && self.value("Employer", hand) == nil && model.waitingCount == 11)
+      hand.settle(1.1)
       hand.press(.delete)
       #expect(self.inHand(hand) == "Address" && model.waitingCount == 10)
     }
@@ -447,19 +448,143 @@ extension WindowTests {
     }
   }
 
-  @Test("In a large blank Return goes on as well, and with Option it begins a line")
+  private static func block(_ row: Int, _ name: String, _ kind: DetailKind? = nil) -> FormBlank {
+    var blank = line(row, name, kind)
+    blank.kind = .block
+    blank.area = blank.area.insetBy(dx: 0, dy: -18)
+    return blank
+  }
+
+  @Test("In a large blank Return begins a line once something is typed, and Tab, Next and Command-Return go on")
   func largeBlank() async throws {
-    var letters = Self.line(1, "Remarks")
-    letters.kind = .block
-    letters.area = letters.area.insetBy(dx: 0, dy: -18)
-    try await walk([[letters, Self.line(3, "Pets")]]) { hand in
-      hand.model.take(.fillIn)
+    let form = [
+      [
+        Self.block(0, "Address", .address), Self.block(2, "Remarks"), Self.block(4, "Reasons"), Self.block(6, "Wishes"),
+        Self.line(8, "Pets"),
+      ]
+    ]
+    try await walk(form) { hand in
+      let model = hand.model
+      model.take(.fillIn)
+      #expect(model.head.detail == "Return uses it. Tab goes on without it.")
+      hand.type("1")
+      hand.command("\r")
+      #expect(self.value("Address", hand) == "1" && self.inHand(hand) == "Remarks", "what was typed stays")
+      hand.press(.backTab)
+      #expect(hand.press("Use " + (Engines.nora[.address] ?? "") + " for Address"))
+      #expect(self.value("Address", hand) == Engines.nora[.address] && self.inHand(hand) == "Remarks")
+      model.undo()
+      model.undo()
+      #expect(self.inHand(hand) == "Address" && model.proposalInHand != nil)
+      hand.press(.enter)
+      #expect(self.value("Address", hand) == Engines.nora[.address] && self.inHand(hand) == "Remarks")
+      #expect(model.head.detail == "Type, then press Tab.")
       hand.type("Ring")
-      hand.press(.enter, flags: .option)
+      #expect(model.head.detail == "Tab goes on.")
+      hand.press(.enter)
       hand.type("twice")
       #expect(self.value("Remarks", hand) == "Ring\ntwice" && self.inHand(hand) == "Remarks")
+      hand.press(.tab)
+      #expect(self.value("Remarks", hand) == "Ring\ntwice" && self.inHand(hand) == "Reasons")
+      hand.type("Work")
+      #expect(hand.press("Next"))
+      #expect(self.inHand(hand) == "Wishes")
+      hand.type("None")
+      hand.command("\r")
+      #expect(self.value("Wishes", hand) == "None" && self.inHand(hand) == "Pets")
+      // An empty one is left like any other.
+      hand.press(.backTab)
+      hand.press(.backTab)
+      hand.command("a")
+      hand.press(.delete)
+      #expect(self.value("Reasons", hand) == nil)
       hand.press(.enter)
-      #expect(self.value("Remarks", hand) == "Ring\ntwice" && self.inHand(hand) == "Pets")
+      #expect(self.inHand(hand) == "Pets" && self.value("Reasons", hand) == nil, "past the one that is done")
+    }
+  }
+
+  @Test(
+    "The second line of an address in the last blank stays there, and nothing that is typed at the line to sign signs it",
+    arguments: ["12 High Street", "high street", "flat 2, high street"])
+  func addressBeforeTheSignature(_ second: String) async throws {
+    try await walk([[Self.block(1, "Address of the landlord"), Self.signature(5)]]) { hand in
+      let model = hand.model
+      model.take(.fillIn)
+      hand.type("Flat 2")
+      hand.press(.enter)
+      hand.type(second)
+      #expect(self.value("Address of the landlord", hand) == "Flat 2\n" + second)
+      hand.press(.tab)
+      #expect(model.isAtLastStop)
+      // Somebody types on without looking, and pauses.
+      hand.settle(0.8)
+      hand.type(second)
+      #expect(hand.desk.accessibility.said == "This is the line to sign.")
+      hand.settle(0.8)
+      hand.key(" ", code: 49)
+      #expect(!model.packet.pages[0].marks.contains(where: \.isSignature) && model.isAtLastStop)
+    }
+  }
+
+  @Test("Space signs at the line as a key of its own, and not in the moment somebody comes there")
+  func spaceSigns() async throws {
+    try await walk([[Self.line(1, "Pets"), Self.signature(5)]]) { hand in
+      let model = hand.model
+      model.take(.fillIn)
+      hand.type("Cat")
+      hand.press(.enter)
+      hand.key(" ", code: 49)
+      #expect(model.isAtLastStop && model.packet.pages[0].marks.count == 1, "it still belongs to what was typed")
+      hand.settle(0.7)
+      hand.key(" ", code: 49)
+      #expect(model.packet.pages[0].marks.contains(where: \.isSignature) && model.goingThrough == nil)
+    }
+  }
+
+  @Test("Today isn't written where nobody was shown it: at the date of something else, with all the rest or by its key")
+  func datesOfSomethingElse() async throws {
+    var accident = Self.line(0, "Date of accident")
+    accident.date = DateAsked(label: "Date of accident", printed: "")
+    let form = [
+      [accident, Self.line(1, "Your name", .name), Self.line(2, "Phone", .phone), Self.line(3, "City", .city)]
+    ]
+    try await walk(form) { hand in
+      let model = hand.model
+      model.take(.fillIn)
+      #expect(self.inHand(hand) == "Date of accident" && model.proposalInHand == nil)
+      hand.command("\r")
+      #expect(self.value("Date of accident", hand) == nil && self.inHand(hand) == "Your name", "it only goes on")
+      hand.press(.backTab)
+      #expect(self.inHand(hand) == "Date of accident" && hand.pressInMargin("Use all the rest"))
+      #expect(hand.wait(30) { !model.isWalking })
+      #expect(self.value("Your name", hand) != nil && self.value("City", hand) != nil)
+      #expect(self.value("Date of accident", hand) == nil && model.waitingCount == 1)
+    }
+  }
+
+  @Test("Whoever takes back a word with a few presses too many leaves no blank by it")
+  func tooManyDeletes() async throws {
+    let form = [
+      [
+        Self.line(0, "Occupation"), Self.line(1, "Your name", .name), Self.line(2, "Phone", .phone),
+        Self.line(3, "Pets"),
+      ]
+    ]
+    try await walk(form) { hand in
+      let model = hand.model
+      model.take(.fillIn)
+      hand.type("Vett")
+      for _ in 0..<9 { hand.press(.delete) }
+      #expect(self.value("Occupation", hand) == nil && self.inHand(hand) == "Occupation" && model.waitingCount == 4)
+      // After a pause it says what it always says, and once.
+      hand.settle(1.1)
+      hand.press(.delete)
+      hand.press(.delete)
+      #expect(self.inHand(hand) == "Your name" && model.waitingCount == 3)
+      // And at once if something else was pressed since.
+      hand.press(.tab)
+      hand.press(.delete)
+      #expect(self.inHand(hand) == "Pets" && model.waitingCount == 2)
     }
   }
 
