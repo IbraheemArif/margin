@@ -132,7 +132,7 @@ struct History: Sendable {
         found = (page, mark.frame.union(found?.area ?? .null))
       }
       guard let found else { return change }
-      return Packet.Change(name: change.name, page: found.page, area: found.area)
+      return Packet.Change(name: change.name, page: found.page, area: found.area, aside: change.aside)
     }
   }
 
@@ -223,10 +223,14 @@ extension Packet {
 
   /// Makes one step of undo of something that isn't on the pages, such as that a blank isn't one. Nothing here changes.
   /// Whoever did it takes it back when `undo` returns this id, and does it again when `redo` does.
-  public mutating func note(aside name: String, on page: Page.ID?, at area: CGRect? = nil) -> UUID {
+  ///
+  /// - Parameter gesture: What is done with it on the pages belongs to the same step, if this comes first.
+  public mutating func note(
+    aside name: String, on page: Page.ID?, at area: CGRect? = nil, during gesture: Gesture? = nil
+  ) -> UUID {
     let id = UUID()
     let change = Change(name: name, page: page, area: area, aside: id)
-    history.record(change, [.aside], during: nil, startingFrom: nil) { _, _ in nil }
+    history.record(change, [.aside], during: gesture, startingFrom: nil) { _, _ in nil }
     return id
   }
 

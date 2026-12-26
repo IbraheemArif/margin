@@ -514,18 +514,20 @@ extension DocumentModel {
 
   /// Says that an empty blank isn't one. While going through, it goes on to the next if that was the one in hand.
   public func ignore(_ place: BlankPlace) {
-    guard goingThrough != nil else { return ignore([place]) }
+    guard goingThrough != nil else { return ignore([place], takesAnswers: true) }
     let stop = stop(at: place)
     let isInHand = activeBlank.map { self.stop(at: $0) } == stop
     let last = isInHand ? closeStop(at: place) : nil
-    take(BlankStep(ignoring: [place], in: self))
+    take(BlankStep(ignoring: [place], takesAnswers: true, in: self))
     if isInHand { goToNextStop(after: stop, at: last) }
   }
 
   /// Says of several at once that nothing belongs there. All boxes of a question go together.
-  func ignore(_ places: [BlankPlace]) {
+  ///
+  /// - Parameter takesAnswers: Also takes away what is written there. Of several at once only the empty ones are meant.
+  func ignore(_ places: [BlankPlace], takesAnswers: Bool = false) {
     endTyping()
-    take(BlankStep(ignoring: places, in: self))
+    take(BlankStep(ignoring: places, takesAnswers: takesAnswers, in: self))
   }
 
   /// Does it, as one step for undo.
@@ -537,7 +539,12 @@ extension DocumentModel {
     count(step, isCounted: step.isCounted)
     let area = places.count == 1 ? (before ?? blank(at: first))?.area : nil
     var id: UUID?
-    change { id = $0.note(aside: step.isCounted ? "Put Back Blank" : "Not Needed", on: page, at: area) }
+    let gesture = Packet.Gesture()
+    change { packet in
+      id = packet.note(aside: step.isCounted ? "Put Back Blank" : "Not Needed", on: page, at: area, during: gesture)
+      // What was written there goes with it, in the same step.
+      if !step.answers.isEmpty { packet.delete(marks: step.answers, during: gesture) }
+    }
     if let id { blankSteps[id] = step }
   }
 
@@ -621,6 +628,8 @@ struct BlankStep {
   var found: [BlankPlace] = []
   /// Those that the person has made.
   var own: [(page: Page.ID, blank: FormBlank)] = []
+  /// What is written in them, which is taken away.
+  var answers: [Mark.ID] = []
 
   var places: [BlankPlace] { found + own.map { BlankPlace(page: $0.page, blank: $0.blank.id) } }
 }
@@ -628,7 +637,7 @@ struct BlankStep {
 extension BlankStep {
   /// Nothing belongs in some blanks. All boxes of a question go together.
   @MainActor
-  fileprivate init(ignoring places: [BlankPlace], in model: DocumentModel) {
+  fileprivate init(ignoring places: [BlankPlace], takesAnswers: Bool = false, in model: DocumentModel) {
     self.init(isCounted: false)
     for place in places {
       guard let blank = model.blank(at: place) else { continue }
@@ -637,8 +646,10 @@ extension BlankStep {
           .map { BlankPlace(page: place.page, blank: $0.id) }
       }
       for place in same ?? [place] {
-        // With something in it, it is done already, and only has to be let go of.
-        guard let blank = model.blank(at: place), model.isEmpty(blank, at: place) else { continue }
+        // A signature or something drawn there has to be taken away by itself, because it is no answer.
+        let answer = model.answer(in: place)
+        guard let blank = model.blank(at: place), answer != nil || model.isEmpty(blank, at: place) else { continue }
+        if takesAnswers, let answer { self.answers.append(answer.id) } else if answer != nil { continue }
         if let own = model.blankChanges.added[place.page]?.first(where: { $0.id == place.blank }) {
           self.own.append((place.page, own))
         } else {

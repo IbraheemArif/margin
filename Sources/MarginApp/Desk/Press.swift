@@ -234,11 +234,16 @@ extension DeskController {
   }
 
   func blank(at point: DeskPoint) -> FormBlank? {
-    model.blanks(on: point.page.id).first { blank in
+    let all = model.blanks(on: point.page.id).filter { blank in
       // Small boxes are easier to hit than they are large.
       let room = blank.kind == .tick ? max(point.near(5), 3) : point.near(2)
       return blank.area.insetBy(dx: -room, dy: -room).contains(point.point)
     }
+    guard all.count > 1 else { return all.first }
+    // Somebody can have made one over another. What is seen on top is meant.
+    let answers = point.page.marks.compactMap(\.answer?.blank)
+    let top = answers.last { id in all.contains { $0.id == id } }
+    return all.first { $0.id == top } ?? all.first
   }
 
   /// With Sign in hand people click near a line, and often above it.
@@ -258,13 +263,13 @@ private struct Under {
   /// it, and used as well.
   let mark: Mark?
   let blank: FormBlank?
+  /// With Fill in in hand: the blank whose printed words these are.
+  let labelled: FormBlank?
   /// A mark that is near enough to be meant if nothing else is.
   let nearMark: Mark?
   /// The mark that a drag takes along.
   let movable: Mark?
   /// Right on a word that can be read, and not only in the white beside it.
-  /// With Fill in in hand: the blank whose printed words these are.
-  let labelled: FormBlank?
   let isOnWord: Bool
   let hasWords: Bool
   /// A double click, or Shift and a click, on words.
@@ -291,16 +296,16 @@ private struct Under {
     func isMeant(_ mark: Mark) -> Bool { mark.isLoose && (tool == nil || !mark.isWhiteOut) }
     mark = page.mark(at: place, within: point.near(2)) { isMeant($0) && !$0.isHighlighter }
     blank = desk.blank(at: point)
-    nearMark = page.mark(at: place, within: point.near(6), where: isMeant)
-    answer = page.mark(at: place, within: 0) { !$0.isLoose }
-
-    let text = model.texts.text(on: page)
-    // As wide as the space between two words, so that the pointer doesn't change at each.
     // While something is selected, a click only lets go of it, and Shift goes on selecting words.
     labelled =
       tool == .fill && clicks == 1 && mark == nil && blank == nil && !model.hasSelection
         && point.flags.isDisjoint(with: [.shift, .command])
       ? model.blank(labelledAt: place, on: page) : nil
+    nearMark = page.mark(at: place, within: point.near(6), where: isMeant)
+    answer = page.mark(at: place, within: 0) { !$0.isLoose }
+
+    let text = model.texts.text(on: page)
+    // As wide as the space between two words, so that the pointer doesn't change at each.
     let word = text?.word(at: place, within: 3, except: page.blackAreas)
     isOnWord = word.flatMap { word in text?.says(word) } ?? false
     hasWords = text?.isEmpty != true
