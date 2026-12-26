@@ -154,6 +154,7 @@ public struct HelpView: View {
     .foregroundStyle(Palette.ink.color)
     .tint(Palette.find.color)
     .focused($isFinding)
+    .accessibilityLabel(Words.current.help.findKey)
     .onExitCommand { if letters.isEmpty { isFinding = false } else { letters = "" } }
     .padding(.horizontal, 10)
     .frame(height: theme.grown(32))
