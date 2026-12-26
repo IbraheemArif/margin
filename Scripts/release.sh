@@ -44,14 +44,14 @@ notarize() {
 check github Scripts/check-github.sh "$commit"
 if [[ -n "${TESTS:-}" ]]; then
   # The window takes the keyboard for half an hour, and another Mac can do that. Whatever ran there, both parts have to
-  # say that they passed.
+  # say that they passed. The window can come in several parts side by side, and then each of them says so.
   tested="on another Mac"
   check tests "$TESTS" "$commit"
 else
   tested="on this Mac"
   check tests Scripts/test.sh all -Xswiftc -warnings-as-errors
 fi
-[[ "$(grep -acE "Test run with [1-9][0-9]* tests? .*passed after" "$said/tests")" == 2 ]] || {
+[[ "$(grep -acE "Test run with [1-9][0-9]* tests? .*passed after" "$said/tests")" -ge 2 ]] || {
   echo "The tests didn't say twice that they passed: once for all but the window, and once for the window." >&2
   exit 1
 }
