@@ -175,9 +175,10 @@ extension WindowTests {
       }
       #expect(choose("Side by side") == ["Scroll"] && model.columns == 2)
       #expect(choose("One at a time") == ["Side by side"] && model.isPaged && model.columns == 1)
-      #expect(choose("All pages") == ["One at a time"] && model.gridIsOpen)
+      // A page that is shown alone fits the window, and the card says that as well.
+      #expect(choose("All pages") == ["One at a time", "Fit the page"] && model.gridIsOpen)
       model.gridIsOpen = false
-      #expect(choose("Scroll") == ["One at a time"] && !model.isPaged && !model.gridIsOpen)
+      #expect(choose("Scroll") == ["One at a time", "Fit the page"] && !model.isPaged && !model.gridIsOpen)
       #expect(choose("Dark paper") == ["Scroll"] && DarkPaper.isOn)
       #expect(choose("Dark paper") == ["Scroll", "Dark paper"] && !DarkPaper.isOn)
     }
