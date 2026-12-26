@@ -70,6 +70,8 @@ extension DeskController {
   public func setZoom(_ zoom: Double, isGentle: Bool = false) {
     settleLead()
     takeOver(size: true)
+    // It is there at once, so a way to another size is over as well.
+    if !isGentle { finishFlight() }
     self.zoom(
       to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: anchor(at: middle), isGentle: isGentle)
   }
@@ -265,8 +267,9 @@ extension DeskController {
     // Fingers may pull it a little further than it stays.
     let zoom = if case .fixed(let zoom) = rule { zoom } else { zoom(by: rule) }
     let height = height ?? anchor.seen.y
-    // A hand leads: every report only changes how the desk is seen, and it is laid out once the hand rests.
-    if leads {
+    // A hand leads: every report only changes how the desk is seen, and it is laid out once the hand rests. Whatever is
+    // held meanwhile has to stay under the pointer, and then the desk is laid out with every report.
+    if leads, !isHeld {
       glider.stop()
       anchor.seen.y = height
       return lead(zoom, keeping: anchor)
