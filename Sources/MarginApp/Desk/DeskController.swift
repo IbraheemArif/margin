@@ -940,7 +940,8 @@ public final class DeskController: NSObject, DeskShowing {
     let free = free
     let seen = target.intersection(free)
     guard !seen.isNull else { return false }
-    if seen.height >= free.height / 2 { return true }
+    // Of something tall more than a sliver at the side.
+    if seen.height >= free.height / 2, seen.width >= min(target.width / 2, 40) { return true }
     func size(_ rect: CGRect) -> CGFloat {
       rect.isNull ? 0 : max(rect.width, 1) * max(rect.height, 1)
     }

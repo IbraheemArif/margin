@@ -263,7 +263,7 @@ extension DocumentModel {
   func deleteSelectedInSight() { if !showWhatWouldGo() { deleteSelected() } }
 
   /// Goes to what is selected if that is out of sight. Returns false if there is nothing left to show.
-  private func showWhatWouldGo() -> Bool {
+  func showWhatWouldGo() -> Bool {
     guard let desk else { return false }
     // Nobody sees the paper under all the pages.
     let wasCovered = gridIsOpen

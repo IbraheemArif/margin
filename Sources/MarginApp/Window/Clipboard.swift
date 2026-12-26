@@ -66,6 +66,9 @@ extension DocumentWindowController {
   @objc func cut(_ sender: Any?) {
     model?.finishLargeStep()
     guard let model, !model.hasSelectedWords, !model.marksToCopy.isEmpty else { return }
+    // As with Delete, the first press only goes there if nobody sees it, and the keys may still be down from it.
+    if let event = NSApp.currentEvent, event.type == .keyDown, event.isARepeat { return }
+    if model.showWhatWouldGo() { return }
     let marks = model.marksToCopy.map(\.id)
     copy(sender)
     model.delete(marks)

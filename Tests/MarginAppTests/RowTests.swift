@@ -105,6 +105,45 @@ extension WindowTests {
     }
   }
 
+  @Test("Cut takes nothing either that nobody sees")
+  func cuttingOutOfView() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model, page) = (desk.hand, desk.model, desk.pages[0].id)
+      model.choose(nil)
+      model.add(.blackout(CGRect(x: 100, y: 600, width: 120, height: 14)), to: page)
+      let black = try #require(desk.marks().last)
+      model.select(black.id)
+      desk.scroll(2, 200, to: 400)
+      hand.command("x")
+      #expect(desk.marks().count == 1 && model.selectedMark == black.id)
+      #expect(hand.wait { !desk.desk.isMoving } && desk.desk.sees(page, black.frame))
+      hand.command("x")
+      #expect(desk.marks().isEmpty)
+    }
+  }
+
+  @Test("A sliver of something tall at the side of the window isn't enough")
+  func deletingASliver() async throws {
+    try await Desk.work(.agreement, .still) { desk in
+      let (hand, model, page) = (desk.hand, desk.model, desk.pages[0].id)
+      model.choose(nil)
+      let area = CGRect(x: 60, y: 300, width: 80, height: 300)
+      model.add(.blackout(area), to: page)
+      model.select(desk.marks().last?.id)
+      hand.desk.show(.size(3))
+      hand.settle(0.6)
+      let target = try #require(desk.desk.sheet(of: page)).onDesk(area)
+      desk.desk.scroll(to: CGPoint(x: target.maxX - 4, y: target.midY - 300))
+      hand.settle(0.3)
+      try #require(desk.desk.free.intersection(target).width < 40)
+      hand.press(.delete)
+      hand.settle(0.3)
+      #expect(desk.marks().count == 1 && desk.desk.free.intersection(target).width >= 40)
+      hand.press(.delete)
+      #expect(desk.marks().isEmpty)
+    }
+  }
+
   @Test("Of several marks one in view is enough, but every black area is shown before it is put back")
   func deletingSeveralOutOfView() async throws {
     try await Desk.work(.agreement) { desk in
