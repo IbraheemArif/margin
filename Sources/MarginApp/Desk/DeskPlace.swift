@@ -23,6 +23,9 @@ public final class DeskPlace {
   /// In a window of this size, whether or not it is open.
   public internal(set) var marginWidth: CGFloat = Measure.margin
   public internal(set) var paperMiddle: CGFloat = 0
+  /// How much larger the paper is seen than it is laid out, while a hand changes its size. The notes of the margin were
+  /// given their places for how it is laid out, and go along.
+  public internal(set) var larger: CGFloat = 1
   /// Whether the magnifier is in hand.
   public internal(set) var hasLens = false
 }
