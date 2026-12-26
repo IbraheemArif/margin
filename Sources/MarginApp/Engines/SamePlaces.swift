@@ -172,13 +172,13 @@ struct BlankName {
     (self.kind, self.middle, self.isStraight) = (kind, middle, isStraight)
   }
 
-  /// Nil if it isn't the name of a place. A number behind it only tells it from another one.
+  /// Nil if it isn't the name of a place on any page, whoever wrote it. A number behind it only tells it from another one.
   init?(_ name: String) {
     var parts = name.split(separator: " ")
     isStraight = parts.first.map(String.init) == Self.straight
     if isStraight { parts.removeFirst() }
     guard (3...4).contains(parts.count), let kind = Kind(rawValue: String(parts[0])), let x = Double(parts[1]),
-      let y = Double(parts[2]), x.isFinite, y.isFinite
+      let y = Double(parts[2]), abs(x) <= Limits.pageOffset, abs(y) <= Limits.pageOffset
     else { return nil }
     (self.kind, middle) = (kind, CGPoint(x: x, y: y))
   }

@@ -95,6 +95,11 @@ struct SamePlacesTests {
     said.ignored[page.id]?.remove("line 200 407")
     said.follow(page) { $0 }
     #expect(said.ignored[page.id] == nil)
+    // What can be no place stays as it is.
+    let strange: Set<String> = ["line 1e300 20", "line nan inf", "tick 1", "straight", "line 1 2 3 4"]
+    said.ignored = [page.id: strange]
+    said.follow(page) { $0 }
+    #expect(said.ignored[page.id] == strange && straight.named(asOn: page, said) == straight)
   }
 
   @Test("Where somebody once made a blank and filled it in, no other one is asked for, unless it is a line to sign")
