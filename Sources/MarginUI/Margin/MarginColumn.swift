@@ -35,7 +35,6 @@ public struct MarginColumn: View {
   private let notes: [MarginNote]
   private let active: MarginNote.ID?
   private let scroll: CGFloat
-  private let larger: CGFloat
   private let isLevel: Bool
   private let isHeld: Bool
   private let pageInView: String?
@@ -67,8 +66,6 @@ public struct MarginColumn: View {
   ///   - active: The note for the blank being filled.
   ///   - scroll: How far the document is scrolled: the point of the document at the top of this view, which is where the
   ///     first page begins before anybody scrolls. It is followed exactly and never animated.
-  ///   - larger: How much larger the paper is seen than when the notes were given their places, while a hand changes
-  ///     its size. The notes stay beside what they are about, and none of them is made again for it.
   ///   - isLevel: False while the paper is seen from close by. No arrow would point at its place then.
   ///   - isHeld: The paper beside them changes its size, and the notes wait where they are until it rests. They are
   ///     paler meanwhile, and come back as they take their places.
@@ -81,7 +78,7 @@ public struct MarginColumn: View {
   ///   - onChooseNote: One was chosen or let go of. With a range, everything from the last one to it is meant.
   ///   - onPoint: The pointer is on this note, so the app can show the place on the page. Nil when it leaves.
   public init(
-    head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0, larger: CGFloat = 1,
+    head: MarginHead, notes: [MarginNote], active: MarginNote.ID? = nil, scroll: CGFloat = 0,
     isLevel: Bool = true, isHeld: Bool = false, isOnTheWay: Bool = false, hint: String? = nil,
     pageInView: String? = nil, chosen: Set<MarginNote.ID> = [],
     onGo: @escaping (MarginNote.ID) -> Void, onUse: @escaping (MarginNote.ID) -> Void,
@@ -104,7 +101,6 @@ public struct MarginColumn: View {
     self.notes = notes
     self.active = active
     self.scroll = scroll
-    self.larger = larger
     self.isLevel = isLevel
     self.isHeld = isHeld
     self.pageInView = pageInView
@@ -126,8 +122,7 @@ public struct MarginColumn: View {
     GeometryReader { proxy in
       let size = proxy.size
       let highest = Self.highest(under: head, theme, width)
-      let placed = measure.placed(
-        notes, active: active, scale: theme.textScale, width: width, under: highest, larger: larger)
+      let placed = measure.placed(notes, active: active, scale: theme.textScale, width: width, under: highest)
       let free = max(size.height, 1)
       let held = NoteLayout.held(placed.staying, under: scroll + highest, to: scroll + free + 400)
       let hidden = hidden(placed, held, height: free)
@@ -234,7 +229,7 @@ public struct MarginColumn: View {
           NoteRow(
             note: note, isActive: note.id == active, height: place.height,
             hasArrow: isLevel && note.id == next && !note.isBehind
-              && place.isLevel(with: note.anchor * larger, within: note.reach * larger),
+              && place.isLevel(with: note.anchor, within: note.reach),
             isChosen: chosen.contains(note.id), isChoosing: !chosen.isEmpty, isOnTheWay: isOnTheWay,
             onGo: { act(onGo, note.id) },
             onButton: { act(note.isHeld ? onPutBack : onUse, note.id) },

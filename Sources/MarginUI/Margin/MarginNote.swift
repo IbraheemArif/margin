@@ -246,7 +246,6 @@ final class NoteMeasure {
     var scale: CGFloat
     var width: CGFloat
     var highest: CGFloat
-    var larger: CGFloat = 1
   }
 
   /// The notes in their places, by their numbers among all notes.
@@ -261,39 +260,21 @@ final class NoteMeasure {
   }
 
   private var kept: (for: Arrangement, placed: Placed)?
-  /// How high each note is. That stays the same while only the size of the paper changes under a hand.
-  private var heights: (for: Arrangement, of: [CGFloat])?
 
   /// Where all notes go. That is worked out once and kept while the document is scrolled, because there can be thousands.
-  ///
-  /// - Parameter larger: How much larger the paper is seen than when the notes were given their places beside it,
-  ///   while a hand changes its size. They go along without being made again.
   func placed(
-    _ notes: [MarginNote], active: MarginNote.ID?, scale: CGFloat, width: CGFloat, under highest: CGFloat,
-    larger: CGFloat = 1
+    _ notes: [MarginNote], active: MarginNote.ID?, scale: CGFloat, width: CGFloat, under highest: CGFloat
   ) -> Placed {
-    let now = Arrangement(notes: notes, active: active, scale: scale, width: width, highest: highest, larger: larger)
+    let now = Arrangement(notes: notes, active: active, scale: scale, width: width, highest: highest)
     if let kept, kept.for == now { return kept.placed }
     let number = active.flatMap { id in notes.firstIndex { $0.id == id } }
-    var same = now
-    same.larger = 1
-    let high: [CGFloat]
-    if let heights, heights.for == same {
-      high = heights.of
-    } else {
-      high = notes.enumerated().map { index, note in
-        height(of: note, isActive: index == number, scale: scale, width: width)
-      }
-      heights = (same, high)
-    }
     let items = notes.enumerated().map { index, note in
-      NoteLayout.Item(id: index, anchor: note.anchor * larger, height: high[index])
+      NoteLayout.Item(
+        id: index, anchor: note.anchor, height: height(of: note, isActive: index == number, scale: scale, width: width))
     }
     var places = NoteLayout.places(for: items, active: number, top: highest)
     // They have a place among the others, so none of these moves when one of them is taken along.
-    let staying = places.compactMap { place in
-      notes[place.id].stays.map { (place, ($0.lowerBound * larger)...($0.upperBound * larger)) }
-    }
+    let staying = places.compactMap { place in notes[place.id].stays.map { (place, $0) } }
     if !staying.isEmpty { places.removeAll { notes[$0.id].stays != nil } }
     let placed = Placed(
       places: places, staying: NoteLayout.staying(staying, under: highest), ids: notes.map(\.id),
