@@ -395,13 +395,17 @@ extension WindowTests {
       let desk = hand.desk
       hand.press(.enter)
       try rest(hand)
+      // A slow Mac needs a second or two for the picture, and the paper has to be under way until it is there.
+      Flight.times = 15
+      defer { Flight.times = 1 }
+      let snapshot = try Snapshot()
       hand.model.goToBlank(BlankPlace(page: hand.model.packet.pages[0].id, blank: "row 8"))
       #expect(hand.wait { abs(desk.behind.shift.dy) < 150 } && desk.isMoving)
-      let snapshot = try Snapshot()
       let first = desk.behind.shift.dy
       let onTheWay = try snapshot.picture(of: hand.window, scale: 1)
       let last = desk.behind.shift.dy
       #expect(first > 20 && last > 5, "it comes from below: \(first) \(last)")
+      desk.finishFlight()
       try rest(hand)
       hand.waitUntilSharp()
       let there = try snapshot.picture(of: hand.window, scale: 1)

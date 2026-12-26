@@ -268,6 +268,8 @@ extension WindowTests {
   func tabWithoutBlanks() async throws {
     try await Desk.report(5) { desk in
       #expect(desk.isOnPaper)
+      // As long as the pages are looked through, Tab waits for the first blank.
+      try #require(desk.hand.wait(60) { desk.model.lookedThrough.isEmpty })
       desk.hand.press(.tab)
       #expect(desk.isInStrip)
       desk.hand.press(.down)

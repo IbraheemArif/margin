@@ -133,6 +133,9 @@ struct ScannedFormTests {
 }
 
 extension WindowTests {
+  /// Seconds for macOS to read a scan. Without a Neural Engine, as on GitHub, it takes most of a minute.
+  private static let forReading = 180.0
+
   @Test("What was filled in before a scan is laid straight isn't asked for again, and Undo brings everything back")
   func answersStayWithTheirBlanks() async throws {
     try await Desk.onRunLoop {
@@ -153,7 +156,7 @@ extension WindowTests {
       model.choose(.fill)
       let start = ContinuousClock.now
       try #require(
-        hand.wait(40) { isRead() },
+        hand.wait(Self.forReading) { isRead() },
         "\(ContinuousClock.now - start), left \(model.lookedThrough.count), \(model.allBlanks.count) blanks, \(String(describing: model.unreadForms))"
       )
       for (name, value) in [("Your name", "Nora Ellis"), ("City", "Port Ellery")] {
@@ -167,8 +170,10 @@ extension WindowTests {
 
       model.straighten([id])
       try #require(
-        hand.wait(40) { model.packet.pages[0].hasOriginal && model.readLooks[id] == model.packet.pages[0].look })
-      try #require(hand.wait(40) { isRead() })
+        hand.wait(Self.forReading) {
+          model.packet.pages[0].hasOriginal && model.readLooks[id] == model.packet.pages[0].look
+        })
+      try #require(hand.wait(Self.forReading) { isRead() })
       #expect(state() == before, "\(state())")
       #expect(model.waitingCount == count)
       let name = try #require(model.allBlanks.first { $0.blank.name == "Your name" })
@@ -179,10 +184,11 @@ extension WindowTests {
       hand.command("z")
       hand.command("z")
       #expect(!model.packet.pages[0].hasOriginal)
-      #expect(hand.wait(40) { isRead() && state() == before }, "\(state())")
+      #expect(hand.wait(Self.forReading) { isRead() && state() == before }, "\(state())")
       #expect(model.waitingCount == count)
       hand.command("z", .shift)
-      #expect(hand.wait(40) { model.packet.pages[0].hasOriginal && isRead() && state() == before }, "\(state())")
+      #expect(
+        hand.wait(Self.forReading) { model.packet.pages[0].hasOriginal && isRead() && state() == before }, "\(state())")
     }
   }
 }
