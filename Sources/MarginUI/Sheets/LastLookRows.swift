@@ -8,6 +8,8 @@ import SwiftUI
 struct NameLine: View {
   let name: LookName
   let onName: (String) -> Void
+  /// Whether the keyboard is in the name.
+  let onKeyboard: (Bool) -> Void
   let onEscape: () -> Void
   @Themed private var theme
   @State private var isChanging = false
@@ -47,7 +49,11 @@ struct NameLine: View {
     .padding(.bottom, 1)
     .animation(theme.animation(.hover), value: isClean)
     .accessibilityElement(children: .contain)
-    .onChange(of: isFocused) { _, isFocused in if !isFocused { isChanging = false } }
+    .onChange(of: isFocused) { _, isFocused in
+      if !isFocused { isChanging = false }
+      onKeyboard(isFocused)
+    }
+    .onDisappear { onKeyboard(false) }
     .onChange(of: name.stillSays) { _, says in
       if !says.isEmpty { AccessibilityNotification.Announcement(words.nameStillSays(says)).post() }
     }
@@ -66,10 +72,12 @@ struct NameLine: View {
       onSubmit: {
         isFocused = false
         isChanging = false
+        onKeyboard(false)
       }, onEscape: onEscape
     )
     .focused($isFocused)
-    .background { if isChanging { TakesKeyboard() } }
+    .background { TakesKeyboard() }
+    .onAppear { onKeyboard(true) }
   }
 
   /// All of it is seen, however long it is, because this is what the other side reads first.
@@ -81,8 +89,6 @@ struct NameLine: View {
       HStack(alignment: .lastTextBaseline, spacing: 2) {
         Text(said)
           .foregroundStyle(theme.margin.text.color)
-          .lineLimit(3)
-          .truncationMode(.middle)
           .multilineTextAlignment(.leading)
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)

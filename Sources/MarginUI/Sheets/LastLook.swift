@@ -143,6 +143,8 @@ public struct LastLook: View {
   private let onClose: () -> Void
 
   @Themed private var theme
+  /// While a name is typed, Return takes it. It must never press the large button as well.
+  @State private var isNaming = false
 
   /// - Parameters:
   ///   - margin: How wide the margin is in this window. Everything is as large as there.
@@ -282,7 +284,7 @@ public struct LastLook: View {
       switch state {
       case .ready(let rows), .attention(let rows, _, _):
         // It can be changed, so it is in sight in the smallest window too. The other rows only say what is so.
-        if let name { NameLine(name: name, onName: onName, onEscape: onClose) }
+        if let name { NameLine(name: name, onName: onName, onKeyboard: follow, onEscape: onClose) }
         ForEach(rows) { LookLine(row: $0, onStep: onStep) }
       case .working:
         if aim != .print, !lines.isEmpty { PendingLine(name: Words.current.look.name) }
@@ -291,6 +293,12 @@ public struct LastLook: View {
         EmptyView()
       }
     }
+  }
+
+  private func follow(_ isTyping: Bool) {
+    if isTyping { return isNaming = true }
+    // The press that has ended it is still on its way.
+    DispatchQueue.main.async { isNaming = false }
   }
 
   private var buttons: some View {
@@ -322,8 +330,10 @@ public struct LastLook: View {
   }
 
   private func button(for step: LookStep, isMain: Bool) -> some View {
-    LookButton(name: Words.current.look.step(step), isMain: isMain, fillsWidth: true) { _ in onStep(step) }
-      .disabled(isSaving)
+    LookButton(name: Words.current.look.step(step), isMain: isMain, takesReturn: !isNaming, fillsWidth: true) { _ in
+      onStep(step)
+    }
+    .disabled(isSaving)
   }
 }
 
@@ -379,10 +389,12 @@ extension LastLook {
   private func savingWays(_ folder: String, hasMain: Bool) -> some View {
     let words = Words.current.finished
     return HStack(spacing: 8) {
-      LookButton(name: words.saveIn(folder), isMain: hasMain, fillsWidth: true) { _ in onSaveInFolder() }
-        .disabled(isBusy)
-        // A long name is cut off.
-        .help(words.saveIn(folder))
+      LookButton(name: words.saveIn(folder), isMain: hasMain, takesReturn: !isNaming, fillsWidth: true) { _ in
+        onSaveInFolder()
+      }
+      .disabled(isBusy)
+      // A long name is cut off.
+      .help(words.saveIn(folder))
       // However long that is, this one is always whole.
       if aim == .send, state == .working {
         cancel(fillsWidth: false).fixedSize()
@@ -420,7 +432,9 @@ extension LastLook {
       case .save: isAnyway ? words.saveAnyway : words.save
       case .print: isAnyway ? words.printAnyway : words.print
       }
-    LookButton(name: name, isMain: isMain, fillsWidth: isMain || fillsWidth, isClose: isAnyway) { place in
+    LookButton(
+      name: name, isMain: isMain, takesReturn: !isNaming, fillsWidth: isMain || fillsWidth, isClose: isAnyway
+    ) { place in
       switch aim {
       case .send: onSend(place)
       case .save: onSave()
@@ -499,6 +513,7 @@ private struct LookContent<Rows: View, Buttons: View>: View {
 private struct LookButton: View {
   let name: String
   let isMain: Bool
+  var takesReturn = true
   let fillsWidth: Bool
   /// It shares its line with one whose words are as long.
   var isClose = false
@@ -507,7 +522,8 @@ private struct LookButton: View {
 
   var body: some View {
     MarginButton(
-      name, kind: isMain ? .deep : .outlineOnMargin, size: .large, key: isMain ? .main : nil, fillsWidth: fillsWidth,
+      name, kind: isMain ? .deep : .outlineOnMargin, size: .large, key: isMain && takesReturn ? .main : nil,
+      fillsWidth: fillsWidth,
       isClose: isClose, casts: isMain ? CastShadow.next : []
     ) {
       action(anchor.view)
