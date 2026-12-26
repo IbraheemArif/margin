@@ -22,9 +22,18 @@ extension WindowTests {
   }
 
   /// Presses *Pick pages* in the toolbar, and waits until all of them are there.
+  ///
+  /// - Parameter isNarrow: There is no room for it in the toolbar, and it has to be in the list at the end.
   @MainActor
-  private func begin(_ desk: Desk) throws {
-    #expect(desk.hand.press("Pick pages"))
+  func begin(_ desk: Desk, isNarrow: Bool = false) throws {
+    if isNarrow {
+      #expect(desk.hand.frame(of: "Pick pages") == nil)
+      let items = try further(desk)
+      try #require(items.map(\.title) == ["Pick Pages for a New PDF…", "Page Numbers…", "Watermark…"])
+      items[0].action()
+    } else {
+      #expect(desk.hand.press("Pick pages"))
+    }
     desk.hand.settle(0.4)
     #expect(desk.model.gridIsOpen && desk.model.picking != nil)
   }
@@ -132,7 +141,7 @@ extension WindowTests {
   func pickingSeveral() async throws {
     try await Desk.report(9, size: CGSize(width: 900, height: 600)) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      try self.begin(desk)
+      try self.begin(desk, isNarrow: true)
       hand.click(try self.page(1, desk))
       // What is held down is asked of the keyboard itself, which nobody touches here.
       model.chooseInGrid(desk.pages[2].id, .extend)

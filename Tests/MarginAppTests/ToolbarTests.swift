@@ -181,7 +181,7 @@ extension WindowTests {
   }
 
   /// What the list at the end of the toolbar would show.
-  @MainActor private func further(_ desk: Desk) throws -> [(title: String, isOn: Bool, action: () -> Void)] {
+  @MainActor func further(_ desk: Desk) throws -> [(title: String, isOn: Bool, action: () -> Void)] {
     var items: [MenuAnchor.Item] = []
     MenuAnchor.onShow = { items = $0 }
     defer { MenuAnchor.onShow = nil }

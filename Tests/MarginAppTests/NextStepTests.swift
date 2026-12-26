@@ -250,8 +250,7 @@ extension WindowTests {
     let size = CGSize(width: width, height: width == 900 ? 600 : 900)
     try await Desk.work(.agreement, size: size) { desk in
       let (hand, model) = (desk.hand, desk.model)
-      #expect(hand.press("Pick pages"))
-      hand.settle(0.4)
+      try self.begin(desk, isNarrow: width == 900)
       model.pickAll()
       model.sendPicked(.send)
       #expect(hand.wait(40) { model.copyToSend != nil })
