@@ -25,6 +25,7 @@ Scripts/test.sh                               # all of them, in two processes on
 Scripts/test.sh quick                         # everything but the window, as on GitHub with every push
 Scripts/test.sh quick 1                       # a third of that. GitHub runs 1, 2 and 3 on three Macs side by side
 Scripts/test.sh window                        # the window by itself
+Scripts/test.sh window 1                      # a third of that, for three Macs side by side: 1, 2 or 3
 Scripts/test.sh fast                          # whatever makes a copy, optimized as in the finished app
 swift test --filter HistoryTests              # one suite
 swift test --filter blackComesBackAfterACrop  # one test, by the name of its function
@@ -36,7 +37,7 @@ Beside hundreds of others, which take every thread there is, the window would wa
 | What | About how long, on an M3 Pro |
 | --- | --- |
 | The quick ones | A few minutes |
-| All | About 40 minutes. Nearly all of it is the window |
+| All | About an hour. Nearly all of it is the window |
 
 The window tests run one after another. Nothing is seen of them, and you can go on working meanwhile. A Mac that is very busy makes them slow, and then one that waits for something can give up.
 
@@ -206,7 +207,7 @@ These people are simulated: how far the hand is off, how quickly they read and h
 | When | What |
 | --- | --- |
 | Every pull request, and every push to `main` | The style of the code, the links in the docs, the phone and identity numbers in the tests, a build in which a warning is an error, the quick tests on three Macs side by side, those about copies once more with the optimized code that people get, the finished app and what it may do, and the copies with two other readers |
-| Every night, and when it is started by hand | All of that, and beside it every test of the window |
+| Every night, and when it is started by hand | All of that, and beside it every test of the window, on three more Macs |
 | Before a release, on the maintainer's Mac | All tests, the copies and the finished app. [RELEASING.md](RELEASING.md) says how |
 
 A pull request is therefore green before its window tests have run. If you changed something in `MarginApp` or `MarginUI`, run the ones about it yourself.

@@ -6,6 +6,7 @@
 #   Scripts/test.sh quick    everything but the window
 #   Scripts/test.sh quick 1  a third of that, for three Macs side by side: 1, 2 or 3
 #   Scripts/test.sh window   the window
+#   Scripts/test.sh window 1 a third of that: 1, 2 or 3
 #   Scripts/test.sh fast     whatever makes a copy, optimized as in the finished app
 #
 # Anything after that goes to `swift test`. What failed is said again at the end, in a few lines.
@@ -67,7 +68,17 @@ quick)
   *) run "all but the window" --skip "$window" "$@" ;;
   esac
   ;;
-window) run "the window" --filter "$window" "$@" ;;
+window)
+  # By the first letter of the file that a test is in.
+  first='/[A-G][A-Za-z]*\.swift:' second='/[H-P][A-Za-z]*\.swift:'
+  case "${1:-}" in
+  1) shift && run "the window, A to G" --filter "$window.*$first" "$@" ;;
+  2) shift && run "the window, H to P" --filter "$window.*$second" "$@" ;;
+  # Whatever isn't in the first two.
+  3) shift && run "the window, the others" --filter "$window" --skip "$first" --skip "$second" "$@" ;;
+  *) run "the window" --filter "$window" "$@" ;;
+  esac
+  ;;
 fast)
   # Optimized code can do other things than the rest, and has crashed where all else was well.
   run "copies, optimized" -c release -Xswiftc -enable-testing \
@@ -80,7 +91,7 @@ all)
   exit "$failed"
   ;;
 *)
-  echo "Usage: Scripts/test.sh [quick [1|2|3]|window|fast] [what swift test understands]" >&2
+  echo "Usage: Scripts/test.sh [quick [1|2|3]|window [1|2|3]|fast] [what swift test understands]" >&2
   exit 64
   ;;
 esac

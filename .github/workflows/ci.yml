@@ -62,11 +62,16 @@ jobs:
         run: Scripts/test.sh quick ${{ matrix.part }} -Xswiftc -warnings-as-errors
 
   window:
-    # Every window, menu and key, in a real window. It takes over half an hour, so it runs every night and on demand, and
-    # not on each push.
+    # Every window, menu and key, in a real window. That takes more than an hour, so three Macs share it, and it runs every
+    # night and on demand, and not on each push.
+    name: window ${{ matrix.part }} of 3
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     runs-on: macos-26
-    timeout-minutes: 100
+    timeout-minutes: 75
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     steps:
@@ -74,4 +79,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Test the window
-        run: Scripts/test.sh window
+        run: Scripts/test.sh window ${{ matrix.part }}
