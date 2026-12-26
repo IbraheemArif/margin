@@ -21,6 +21,8 @@ struct NameInQuestion: Equatable {
 /// What somebody has typed as the name of a copy, and which pages that was for.
 struct TypedName {
   let pages: Set<Page.ID>
+  /// What they were called otherwise. Whoever changes that meanwhile means the new one.
+  let usual: String
   let text: String
 }
 
@@ -76,7 +78,9 @@ extension DocumentModel {
   /// that was typed, which is looked at anew: more may be blacked out by now. So it does if the last look had led to
   /// something that was missing, and the same pages go out now.
   func beginNaming(_ copy: CheckedCopy) {
-    if let nameToGoOnWith, nameToGoOnWith.pages != Set(copy.pages.map(\.id)) { self.nameToGoOnWith = nil }
+    if let name = nameToGoOnWith, name.pages != Set(copy.pages.map(\.id)) || name.usual != usualName {
+      nameToGoOnWith = nil
+    }
     let typed = naming.map { $0.isTyped ? $0.typed : nil } ?? nameToGoOnWith?.text
     let says = copy.hidden.name(usualName).says
     // What goes to the printer is no file. Its name is only said if there is something to say about it.

@@ -339,6 +339,30 @@ extension WindowTests {
     }
   }
 
+  @Test("A new name for the pages that are picked goes before the one that was typed in a last look")
+  func newNameForThosePicked() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      @MainActor func save(as name: String) {
+        model.beginPicking()
+        model.pickPages([desk.pages[0].id, desk.pages[1].id])
+        model.picking?.name = name
+        hand.settle(0.3)
+        #expect(hand.press("Save as PDF…") && hand.wait(20) { model.copyToSend != nil })
+      }
+      for (name, isKept) in [("First", true), ("Third", false)] {
+        save(as: "First")
+        model.nameCopy("Second")
+        model.goOn(with: .show(page: 1))
+        hand.settle(0.4)
+        save(as: name)
+        #expect(model.naming?.now.text == (isKept ? "Second" : "Third"))
+        model.leaveSheet()
+        hand.settle(0.3)
+      }
+    }
+  }
+
   /// Where the text with the keyboard is and how much of it can be seen, from the bottom of its window.
   private func typing(in window: NSWindow) -> (all: CGRect, seen: CGRect)? {
     guard let editor = window.firstResponder as? NSTextView else { return nil }
