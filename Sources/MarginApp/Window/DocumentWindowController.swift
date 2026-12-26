@@ -723,9 +723,10 @@ public final class DocumentWindowController: NSWindowController, NSWindowDelegat
     if model.isWalking { model.hurry() } else { model.finishLargeStep() }
     model.takeLabels()
     guard !model.saver.isSettled || model.isWriting else { return true }
+    let (isWriting, failed) = (model.isWriting, model.failedWrites)
     closing = Task {
-      if model.isWriting {
-        let isWritten = await finished(within: Self.patience) { await model.hasWritten() }
+      if isWriting {
+        let isWritten = await finished(within: Self.patience) { await model.hasWritten(since: failed) }
         // Why a file couldn't be written is said in the window, so that has to stay.
         if isWritten == false || isWritten == nil && !Asking.mayLoseFiles(isQuitting: false) {
           closing = nil

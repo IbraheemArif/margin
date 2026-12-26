@@ -294,10 +294,17 @@ public final class Windows {
 
   var areWriting: Bool { all.contains { $0.model?.isWriting == true } || !stillWriting.isEmpty }
 
+  /// Everybody who can write a file, and how many each of them couldn't write so far.
+  var writers: [(model: DocumentModel, failed: Int)] {
+    (all.compactMap(\.model) + stillWriting).map { ($0, $0.failedWrites) }
+  }
+
   /// Returns when no file is being written any more, in any window or without one. False if one couldn't be.
-  func haveWritten() async -> Bool {
+  ///
+  /// - Parameter writers: As they were when somebody decided to wait, so that nothing is forgotten that fails right then.
+  func haveWritten(_ writers: [(model: DocumentModel, failed: Int)]) async -> Bool {
     var isAll = true
-    for model in all.compactMap(\.model) + stillWriting { if await !model.hasWritten() { isAll = false } }
+    for (model, failed) in writers { if await !model.hasWritten(since: failed) { isAll = false } }
     return isAll
   }
 

@@ -66,7 +66,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     let hasInk = settings.state.hasInk || windows.all.contains { $0.model?.hasInk == true }
     if hasInk, !Asking.mayLoseInk(isQuitting: true) { return false }
     if windows.areWriting {
-      let areWritten = await finished(within: limit) { [windows] in await windows.haveWritten() }
+      let writers = windows.writers
+      let areWritten = await finished(within: limit) { [windows] in await windows.haveWritten(writers) }
       // Why a file couldn't be written is said in its window, so that has to stay.
       if areWritten == false || areWritten == nil && !Asking.mayLoseFiles(isQuitting: true) { return false }
     }

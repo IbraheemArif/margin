@@ -462,8 +462,12 @@ extension WindowTests {
       #expect(quit(within: .milliseconds(300)) == false)
       #expect(asked == [Words.current.keeping.quitWhileWriting.title])
       if fails { try FileManager.default.removeItem(at: stick) }
+      let writers = windows.writers
       gate.signal()
       #expect(hand.wait(20) { !windows.areWriting })
+      var areWritten: Bool?
+      Task { areWritten = await windows.haveWritten(writers) }
+      #expect(hand.wait(20) { areWritten != nil } && areWritten == !fails, "also if it failed before anybody waited")
       #expect(FileManager.default.fileExists(atPath: place.path) != fails)
       hand.settle(0.3)
       let said = hand.controller.state.shown

@@ -466,8 +466,11 @@ extension DocumentModel {
   package var isWriting: Bool { !saves.isEmpty || splitting != nil }
 
   /// Returns when no file is being written any more. False if one couldn't be, which has been said by then.
-  func hasWritten() async -> Bool {
-    let before = failedWrites
+  ///
+  /// - Parameter before: `failedWrites` at the moment when somebody decided to wait. It may take a while until this runs,
+  ///   and what fails in between would be forgotten.
+  func hasWritten(since before: Int? = nil) async -> Bool {
+    let before = before ?? failedWrites
     while let next = saves.values.first ?? splitting { await next.value }
     return failedWrites == before
   }
