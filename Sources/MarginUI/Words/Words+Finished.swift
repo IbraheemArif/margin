@@ -41,20 +41,17 @@ extension Words {
     public var title: String
     public var menu: String
     public var aboutFolder: String
-    /// Under the name of the folder: where it is.
-    public var place: @Sendable (_ parent: String) -> String
+    /// The folder, and the one it is in.
+    public var place: @Sendable (_ folder: String, _ parent: String) -> String
     public var noFolder: String
+    /// It was there, and can't be found now.
+    public var folderIsGone: String
     public var notAsked: String
-    public var chosenEachTime: String
     public var chooseAnother: String
     public var choose: String
     public var whenSaving: String
     public var intoFolder: String
     public var askEachTime: String
-    /// Short, beside the two choices.
-    public var intoFolderMeans: @Sendable (_ folder: String) -> String
-    public var askMeans: String
-    public var notAskedShort: String
     /// What *Forget everything* does with it.
     public var goes: String
     public var stays: @Sendable (_ folder: String) -> String
@@ -111,18 +108,15 @@ extension Words.Finished {
     menu: "Finished PDFs Folder…",
     aboutFolder:
       "Copies you finish can go into one folder, where they are easy to find. Nothing else is written there.",
-    place: { "In the folder “\($0)”" },
-    noFolder: "No folder yet",
+    place: { "“\($0)”, in \($1)" },
+    noFolder: "none yet",
+    folderIsGone: "This folder can’t be found. You’ll be asked where the next copy goes.",
     notAsked: "You’re asked the first time you save a copy.",
-    chosenEachTime: "You choose where each one goes.",
-    chooseAnother: "Choose another folder…",
-    choose: "Choose a folder…",
+    chooseAnother: "Change…",
+    choose: "Choose…",
     whenSaving: "When I save a copy",
-    intoFolder: "Save into this folder",
-    askEachTime: "Ask me each time",
-    intoFolderMeans: { "Straight into “\($0)”" },
-    askMeans: "You choose the place",
-    notAskedShort: "Asked the first time",
+    intoFolder: "Save it into one folder",
+    askEachTime: "Ask me where each time",
     goes: "Which folder your finished PDFs go to",
     stays: { "The folder “\($0)” stays too, with everything in it." })
 }

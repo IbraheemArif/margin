@@ -959,7 +959,8 @@ public struct Words: Sendable {
     public var orNew: String
     public var keptName: @Sendable (_ number: Int) -> String
     public var delete: String
-    public var noneKept: String
+    /// Draws the first one, where none is kept yet.
+    public var first: String
     public var noneKeptDetail: String
     /// The same while nothing can be kept for longer.
     public var noneKeptForNowDetail: String
@@ -1036,8 +1037,12 @@ public struct Words: Sendable {
     public var kept: String
     public var keptExplanation: String
     public var keptForNowExplanation: String
-    public var nothingKept: String
     public var nothingKeptDetail: String
+    /// What a press on a document does, for VoiceOver.
+    public var openHint: String
+    /// Over a long list, and what it says if nothing is called that.
+    public var search: String
+    public var noneFound: String
     public var forget: String
     public var forgetNamed: @Sendable (_ name: String) -> String
     public var forgetEverything: String

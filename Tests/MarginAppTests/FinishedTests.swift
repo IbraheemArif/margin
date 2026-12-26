@@ -330,9 +330,9 @@ extension WindowTests {
         hand.settle(0.3)
       }
       #expect(Hand.frame(of: "Show in Finder", in: window) == nil, "there is none yet")
-      try press("Ask me each time")
+      try press("Ask me where each time")
       #expect(Settled.finished.place == .eachTime && panels.isEmpty)
-      try press("Choose a folder…")
+      try press("Choose…")
       #expect(panels.count == 1 && panels[0].canCreateDirectories)
       try FileManager.default.createDirectory(at: mac.folder, withIntermediateDirectories: true)
       settings.chosenPlace = mac.folder
@@ -342,9 +342,9 @@ extension WindowTests {
       #expect(Settled.finished.known?.name == "margin" && Settled.finished.folder == nil, "it goes on asking")
       try press("Show in Finder")
       #expect(hand.wait { shown.map(\.lastPathComponent) == ["margin"] })
-      try press("Save into this folder")
+      try press("Save it into one folder")
       #expect(Settled.finished.folder?.name == "margin" && panels.count == 1, "the one it knows, without a window")
-      try press("Choose another folder…")
+      try press("Change…")
       let other = mac.documents.appending(path: "Done")
       try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
       settings.chosenPlace = other
@@ -352,13 +352,13 @@ extension WindowTests {
       #expect(hand.wait { Settled.finished.folder?.name == "Done" } && panels.count == 2)
 
       // Asking each time keeps the folder, so that it can be used again. One that has gone can't be shown.
-      try press("Ask me each time")
+      try press("Ask me where each time")
       #expect(Settled.finished.asksEachTime && Settled.finished.known?.name == "Done")
       try FileManager.default.removeItem(at: other)
       Task { await settings.update() }
       #expect(hand.wait { !settings.state.folderIsThere })
       #expect(Hand.frame(of: "Show in Finder", in: window) != nil, "dimmed, beside the folder that can't be found")
-      try press("Save into this folder")
+      try press("Save it into one folder")
       #expect(Settled.finished.folder?.name == "Done" && panels.count == 2)
       #expect(FileManager.default.fileExists(atPath: mac.folder.path), "nothing is deleted")
     }

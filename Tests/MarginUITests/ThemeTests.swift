@@ -171,7 +171,7 @@ struct ThemeTests {
     let lines = [
       words.margin.leftToFill(0), words.margin.leftToFill(1), words.margin.leftToFill(17), words.margin.leftToFill(240),
       words.look.title, words.look.attentionTitle, words.look.failedTitle, words.signature.title,
-      words.signature.noneKept, words.details.title, words.settings.kept, words.settings.nothingKept,
+      words.details.title, words.settings.kept,
       words.settings.signatures, words.settings.everythingQuestion, words.finished.question, words.again.title,
     ]
     let font = DisplayFont.font(size: 27)

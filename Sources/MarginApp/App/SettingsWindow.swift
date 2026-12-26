@@ -44,7 +44,7 @@ package final class SettingsWindow: NSObject {
   package func make() -> NSWindow {
     let window = NSWindow(
       contentRect: CGRect(origin: .zero, size: SettingsView.size),
-      styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: true)
+      styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
     window.title = Words.current.settings.settings
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden
@@ -53,12 +53,18 @@ package final class SettingsWindow: NSObject {
     window.isReleasedWhenClosed = false
     window.isRestorable = false
     window.tabbingMode = .disallowed
+    // A long list can have more room, and nothing gets better by being wider.
+    window.contentMinSize = SettingsView.size
+    window.contentMaxSize = CGSize(width: SettingsView.size.width, height: SettingsView.highest)
+    window.collectionBehavior.insert(.fullScreenNone)
     let host = NSHostingView(
       rootView: SettingsPart(
         state: state, person: person, keeper: engines.keeper,
         onAskToForget: { [weak self] in self?.countOtherWork(of: $0) },
         onForget: { [weak self] in self?.forget($0) },
-        onForgetSetAside: { [weak self] in self?.forgetSetAside() }, finishedActions: finishedActions))
+        onForgetSetAside: { [weak self] in self?.forgetSetAside() }, finishedActions: finishedActions,
+        onOpen: { [weak self] in self?.open($0) }, onTryAgain: { [weak self] in self?.tryAgain() }))
+    host.sizingOptions = []
     host.safeAreaRegions = []
     host.frame = CGRect(origin: .zero, size: SettingsView.size)
     window.contentView = host
@@ -73,6 +79,26 @@ package final class SettingsWindow: NSObject {
       forName: NSWindow.willCloseNotification, object: window, queue: nil
     ) { [state] _ in MainActor.assumeIsolated { state.close() } }
     return window
+  }
+
+  /// Opens a document of the list with the work on it, or brings its window to the front.
+  package func open(_ id: String) {
+    Task {
+      guard let all = try? await engines.keeper.work.documents(),
+        let document = all.first(where: { $0.id.description == id })
+      else { return await update() }
+      windows.open(document)
+    }
+  }
+
+  /// Asks once more for what was saved. Whoever does wants to know what comes of it.
+  private func tryAgain(_ lostKey: PrivateStore.LostKey = .explain) {
+    saidIn = nil
+    engines.keeper.openStore(lostKey)
+    Task {
+      await engines.keeper.isReady(within: .seconds(60))
+      await update()
+    }
   }
 
   // MARK: Finished PDFs
@@ -136,15 +162,7 @@ package final class SettingsWindow: NSObject {
       // closes it here as well has read it.
       if saidIn != state.sitting {
         saidIn = state.sitting
-        state.notice = .storeIsClosed(problem) { [weak self] lostKey in
-          // Whoever tries again wants to know what comes of it.
-          self?.saidIn = nil
-          keeper.openStore(lostKey)
-          Task {
-            await keeper.isReady(within: .seconds(60))
-            await self?.update()
-          }
-        }
+        state.notice = .storeIsClosed(problem) { [weak self] in self?.tryAgain($0) }
       }
     } else if state.notice?.message.id == Notice.store {
       state.notice = nil
@@ -254,6 +272,8 @@ struct SettingsPart: View {
   let onForget: (String?) -> Void
   let onForgetSetAside: () -> Void
   let finishedActions: FinishedActions
+  let onOpen: (String) -> Void
+  let onTryAgain: () -> Void
   @Themed private var theme
 
   var body: some View {
@@ -268,7 +288,7 @@ struct SettingsPart: View {
         onNewSignature: { state.isSigning = true },
         onDeleteSignature: { if let id = UUID(uuidString: $0) { person.delete(id) } },
         onAskToForget: onAskToForget, onForget: { onForget($0) }, onForgetSetAside: onForgetSetAside,
-        onForgetEverything: { onForget(nil) }
+        onForgetEverything: { onForget(nil) }, onOpen: onOpen, onTryAgain: canTryAgain ? onTryAgain : nil
       )
       .id(state.sitting)
       if state.isSigning {
@@ -289,6 +309,14 @@ struct SettingsPart: View {
       let notice = state.notice
       state.notice = nil
       if let answer { notice?.onAnswer(answer) }
+    }
+  }
+
+  /// Trying again brings nothing if a newer version is needed, and a lost key asks for more than that.
+  private var canTryAgain: Bool {
+    switch keeper.problem as? StoreProblem {
+    case .keyMissing, .keyDoesNotFit, .madeByNewerVersion: false
+    default: true
     }
   }
 

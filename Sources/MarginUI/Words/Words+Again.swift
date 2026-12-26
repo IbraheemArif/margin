@@ -18,8 +18,8 @@ extension Words {
 
     // In the settings.
     public var setting: String
-    public var settingMeans: String
     public var ask: String
+    public var goOnAlways: String
   }
 
   /// How much was done to a document.
@@ -49,8 +49,8 @@ extension Words.Again {
     always: "Always continue, and don’t ask",
     picture: "The first page with that work",
     setting: "When I open a PDF I’ve worked on",
-    settingMeans: "Continue goes on with the last work at once.",
-    ask: "Ask")
+    ask: "Ask me first",
+    goOnAlways: "Continue with my last work")
 
   private static func moment(_ date: Date, _ now: Date, isExact: Bool) -> String {
     let day = Words.Keeping.english.day(date, now)

@@ -303,6 +303,12 @@ extension WindowTests {
       NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
       #expect(sitting.hand.wait { settings.state.documents.map(\.detail) == ["One area blacked out"] })
       #expect(settings.state.documents.map(\.isOpen) == [true])
+
+      // A press on it opens it with the work on it.
+      sitting.hand.controller.window?.performClose(nil)
+      #expect(sitting.hand.wait { !sitting.windows.all.contains { $0.model != nil } })
+      settings.open(settings.state.documents[0].id)
+      #expect(sitting.hand.wait { sitting.windows.all.contains { $0.model?.packet.pages[0].marks.count == 1 } })
     }
   }
 

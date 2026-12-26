@@ -3,8 +3,10 @@ import Foundation
 extension Words {
   static let englishDetails = Details(
     title: "Your details",
-    explanation: "Offered when a blank asks for one. They stay on this Mac.",
-    forNowExplanation: "Offered when a blank asks for one. Right now they are kept only until you quit.",
+    explanation:
+      "When a form asks for one of these, the app offers it. Fill in only what you like. It all stays on this Mac.",
+    forNowExplanation:
+      "When a form asks for one of these, the app offers it. Right now they are kept only until you quit.",
     name: "Your name",
     givenName: "First name",
     familyName: "Last name",
@@ -22,11 +24,11 @@ extension Words {
     signaturesExplanation: "Click a line on a page and one of these sits on it.",
     kept: "Saved on this Mac",
     keptExplanation:
-      "Your work is saved by itself, apart from your PDFs and never inside them, and locked with a key on this Mac.",
+      "What you do is saved by itself, encrypted, on this Mac only. Your PDFs stay as they were.",
     keptForNowExplanation:
-      "What was saved can’t be opened right now. What you do is kept only until you quit, and nothing is written down.",
-    nothingKept: "Nothing is saved",
-    nothingKeptDetail: "When you work on a PDF, it is listed here.",
+      "Your saved work can’t be opened. What you do is kept only until you quit, and nothing is written down.",
+    nothingKeptDetail: "Nothing yet. A PDF is listed here once you’ve worked on it.",
+    openHint: "Opens it with your work", search: "Find a document", noneFound: "No document is called that.",
     forget: "Forget",
     forgetNamed: { "Forget “\($0)”" },
     forgetEverything: "Forget everything…",
@@ -44,10 +46,10 @@ extension Words {
     forgetDocumentStays: { isOpen in
       "The PDF itself stays where it is\(isOpen ? ", and is closed here" : ""). This can’t be undone."
     },
-    setAside: "What was set aside",
+    setAside: "Work that can’t be opened",
     setAsideDetail: "It was damaged or exchanged, or its key is gone.",
-    forgetSetAside: "Forget what was set aside",
-    forgetSetAsideQuestion: "Forget what was set aside?",
+    forgetSetAside: "Forget work that can’t be opened",
+    forgetSetAsideQuestion: "Forget work that can’t be opened?",
     forgetSetAsideGoes: [
       "What was damaged, exchanged or lost its key",
       "The files that were added to it",

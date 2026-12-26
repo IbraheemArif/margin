@@ -167,8 +167,8 @@ struct AccessibilityTests {
           section: .constant(.kept), fields: .constant([]), signatures: [], documents: [],
           asksAboutWork: .constant(asks), onNewSignature: {}, onDeleteSignature: { _ in }, onForget: { _ in },
           onForgetEverything: {}))
-      #expect(found.first { $0.label == "Ask" }?.isSelected == asks)
-      #expect(found.first { $0.label == "Continue" }?.isSelected == !asks)
+      #expect(found.first { $0.label == "Ask me first" }?.isSelected == asks)
+      #expect(found.first { $0.label == "Continue with my last work" }?.isSelected == !asks)
     }
   }
 
@@ -182,17 +182,17 @@ struct AccessibilityTests {
     }
     func isOn(_ name: String, _ elements: [Element]) -> Bool { elements.contains { $0.label == name && $0.isEnabled } }
     let folder = found(.folder(name: "margin", parent: "Documents"))
-    #expect(folder.contains { $0.words.contains("In the folder “Documents”") })
-    for name in ["Show in Finder", "Choose another folder…", "Save into this folder", "Ask me each time"] {
+    #expect(folder.contains { $0.words.contains("“margin”, in Documents") })
+    for name in ["Show in Finder", "Change…", "Save it into one folder", "Ask me where each time"] {
       #expect(isOn(name, folder), "\(name)")
     }
-    #expect(folder.contains { $0.label == "Save into this folder" && $0.isSelected })
+    #expect(folder.contains { $0.label == "Save it into one folder" && $0.isSelected })
     let gone = found(.folder(name: "margin", parent: "Documents", isThere: false, isUsed: false))
-    #expect(gone.contains { $0.words.contains("“margin” can’t be found.") } && !isOn("Show in Finder", gone))
-    #expect(isOn("Choose another folder…", gone) && gone.contains { $0.label == "Ask me each time" && $0.isSelected })
+    #expect(gone.contains { $0.words.contains("This folder can’t be found.") } && !isOn("Show in Finder", gone))
+    #expect(isOn("Change…", gone) && gone.contains { $0.label == "Ask me where each time" && $0.isSelected })
     let none = found(.eachTime)
-    #expect(isOn("Choose a folder…", none) && !none.contains { $0.label == "Show in Finder" })
-    #expect(isOn("Save into this folder", none), "it asks for a folder first")
+    #expect(isOn("Choose…", none) && !none.contains { $0.label == "Show in Finder" })
+    #expect(isOn("Save it into one folder", none), "it asks for a folder first")
   }
 
   @Test("The open find field has names for the field and both arrows")
@@ -617,8 +617,8 @@ struct AccessibilityTests {
     #expect(says("for the next time", in: .signatures, lasts: true))
     #expect(!says("for the next time", in: .signatures, lasts: false))
     #expect(says("until you quit", in: .signatures, lasts: false))
-    #expect(says("They stay on this Mac", in: .details, lasts: true))
-    #expect(!says("They stay on this Mac", in: .details, lasts: false))
+    #expect(says("stays on this Mac", in: .details, lasts: true))
+    #expect(!says("stays on this Mac", in: .details, lasts: false))
     #expect(says("until you quit", in: .details, lasts: false))
   }
 
@@ -635,10 +635,10 @@ struct AccessibilityTests {
       elements.contains { $0.label == "Forget everything…" && $0.isEnabled }
     }
     let nothing = found(hasSetAside: false, lasts: true)
-    #expect(!canForget(nothing) && nothing.contains { $0.words.contains("Nothing is saved") })
+    #expect(!canForget(nothing) && nothing.contains { $0.words.contains("Nothing yet.") })
     let all = found(hasSetAside: !isClosed, lasts: !isClosed)
-    #expect(canForget(all) && !all.contains { $0.words.contains("Nothing is saved") })
-    #expect(all.contains { $0.label == "Forget what was set aside" && $0.isEnabled } == !isClosed)
+    #expect(canForget(all) && !all.contains { $0.words.contains("Nothing yet.") })
+    #expect(all.contains { $0.label == "Forget work that can’t be opened" && $0.isEnabled } == !isClosed)
   }
 
   @Test("Every page of the help is named, and its tools and keys are read in words")

@@ -68,7 +68,9 @@ public struct FinishedPlace: Equatable, Sendable {
 
 /// The settings: the person's details, their signatures, what is saved on this Mac, and where finished PDFs go.
 public struct SettingsView: View {
+  /// The height is the least. A long list can have more.
   public static let size = CGSize(width: 760, height: 540)
+  public static let highest: CGFloat = 900
 
   @Binding private var section: SettingsSection
   @Binding private var fields: [DetailField]
@@ -83,11 +85,15 @@ public struct SettingsView: View {
   private let onDeleteSignature: (KeptSignature.ID) -> Void
   private let onAskToForget: (KeptDocument.ID) -> Void
   private let onForget: (KeptDocument.ID) -> Void
+  private let onOpen: (KeptDocument.ID) -> Void
+  private let onTryAgain: (() -> Void)?
   private let onForgetSetAside: () -> Void
   private let onForgetEverything: () -> Void
 
   @Themed private var theme
   @State private var asking: Asking?
+  /// What the documents are looked through for.
+  @State private var sought = ""
   @Namespace private var space
 
   private struct Asking: Equatable {
@@ -109,6 +115,8 @@ public struct SettingsView: View {
   ///   - asksAboutWork: Whether it is asked before earlier work on a PDF is shown.
   ///   - onAskToForget: Called when someone is asked about a document. It takes a moment to find out what else goes with
   ///     it, and the sheet says it as soon as `documents` does.
+  ///   - onOpen: Opens a document that is listed, with the work on it.
+  ///   - onTryAgain: Opens what was saved, if it can't be opened now and that may change.
   ///   - onForget: Called after the person has read what goes and agreed. Really delete it.
   public init(
     section: Binding<SettingsSection>, fields: Binding<[DetailField]>, signatures: [KeptSignature],
@@ -118,7 +126,8 @@ public struct SettingsView: View {
     onNewSignature: @escaping () -> Void,
     onDeleteSignature: @escaping (KeptSignature.ID) -> Void,
     onAskToForget: @escaping (KeptDocument.ID) -> Void = { _ in }, onForget: @escaping (KeptDocument.ID) -> Void,
-    onForgetSetAside: @escaping () -> Void = {}, onForgetEverything: @escaping () -> Void
+    onForgetSetAside: @escaping () -> Void = {}, onForgetEverything: @escaping () -> Void,
+    onOpen: @escaping (KeptDocument.ID) -> Void = { _ in }, onTryAgain: (() -> Void)? = nil
   ) {
     _section = section
     _fields = fields
@@ -134,6 +143,8 @@ public struct SettingsView: View {
     self.onAskToForget = onAskToForget
     self.onForget = onForget
     self.onForgetSetAside = onForgetSetAside
+    self.onOpen = onOpen
+    self.onTryAgain = onTryAgain
     self.onForgetEverything = onForgetEverything
   }
 
@@ -175,7 +186,8 @@ public struct SettingsView: View {
       .animation(theme.animation(.slip), value: asking)
     }
     .animation(theme.animation(.hover), value: section)
-    .frame(width: Self.size.width, height: Self.size.height)
+    .frame(width: Self.size.width)
+    .frame(minHeight: Self.size.height, maxHeight: Self.highest)
     .background(Palette.desk.color)
   }
 
@@ -211,10 +223,7 @@ public struct SettingsView: View {
     let words = Words.current.finished
     return VStack(alignment: .leading, spacing: 24) {
       SheetHeading(title: words.title, detail: words.aboutFolder)
-      VStack(spacing: 14) {
-        FolderRow(place: finished, actions: finishedActions)
-        UsingRow(place: finished, actions: finishedActions)
-      }
+      WhereCopiesGo(place: finished, actions: finishedActions)
     }
   }
 
@@ -223,19 +232,23 @@ public struct SettingsView: View {
       SheetHeading(
         title: Words.current.details.title,
         detail: lastsAfterQuitting ? Words.current.details.explanation : Words.current.details.forNowExplanation)
-      ScrollView {
-        DetailsEditor(fields: $fields).padding(.bottom, 24)
-      }
-      .scrollIndicators(.automatic)
+      list { DetailsEditor(fields: $fields).padding(.bottom, 24) }
     }
   }
+
+  /// Everything in it ends where the page does, and the scroll bar lies in the room beside it.
+  private func list(@ViewBuilder _ content: () -> some View) -> some View {
+    MoreBelow(on: .paper, beside: Self.side) { content() }.padding(.trailing, -Self.side)
+  }
+
+  private static let side: CGFloat = 36
 
   private var signaturesPage: some View {
     let words = Words.current.signature
     let noneKept = lastsAfterQuitting ? words.noneKeptDetail : words.noneKeptForNowDetail
     return VStack(alignment: .leading, spacing: 24) {
       SheetHeading(
-        title: signatures.isEmpty ? words.noneKept : Words.current.settings.signatures,
+        title: Words.current.settings.signatures,
         detail: signatures.isEmpty ? noneKept : Words.current.settings.signaturesExplanation)
       if !signatures.isEmpty {
         ScrollView(.horizontal) {
@@ -248,9 +261,18 @@ public struct SettingsView: View {
         .scrollIndicators(.never)
         .padding(-8)
       }
-      MarginButton(words.new, kind: .outlineOnPaper, action: onNewSignature)
+      MarginButton(signatures.isEmpty ? words.first : words.new, kind: .outlineOnPaper, action: onNewSignature)
     }
   }
+
+  /// Those that are called what somebody looks for.
+  private var shown: [KeptDocument] {
+    let sought = sought.trimmingCharacters(in: .whitespaces)
+    guard isSearched, !sought.isEmpty else { return documents }
+    return documents.filter { $0.name.localizedStandardContains(sought) }
+  }
+  /// Fewer are seen at a glance.
+  private var isSearched: Bool { documents.count >= 12 }
 
   private var keptPage: some View {
     let words = Words.current.settings
@@ -261,17 +283,32 @@ public struct SettingsView: View {
     let canForget = !isEmpty || finished.name != nil
     return VStack(alignment: .leading, spacing: 20) {
       SheetHeading(
-        title: isEmpty ? words.nothingKept : words.kept,
+        title: words.kept,
         detail: !lastsAfterQuitting
-          ? words.keptForNowExplanation : documents.isEmpty ? words.nothingKeptDetail : words.keptExplanation)
-      ScrollView {
+          ? words.keptForNowExplanation
+          : documents.isEmpty && !hasSetAside ? words.nothingKeptDetail : words.keptExplanation)
+      if !lastsAfterQuitting, let onTryAgain {
+        MarginButton(Words.current.keeping.tryAgain, kind: .outlineOnPaper, action: onTryAgain)
+      }
+      if isSearched { SearchField(name: words.search, text: $sought) }
+      list {
         LazyVStack(spacing: 0) {
-          ForEach(documents) { document in
-            KeptRow(name: document.name, detail: document.detail, help: words.forgetNamed(document.name)) {
+          ForEach(shown) { document in
+            KeptRow(
+              name: document.name, detail: document.detail, help: words.forgetNamed(document.name),
+              onOpen: { onOpen(document.id) }
+            ) {
               asking = Asking(request: document.request, thing: .document(document.id))
               onAskToForget(document.id)
             }
             .transition(.opacity)
+          }
+          if shown.isEmpty, !documents.isEmpty {
+            Text(words.noneFound)
+              .font(theme.font(.body))
+              .foregroundStyle(theme.paperSoft.color)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.vertical, 11)
           }
           if hasSetAside {
             KeptRow(name: words.setAside, detail: words.setAsideDetail, help: words.forgetSetAside) {
@@ -280,13 +317,12 @@ public struct SettingsView: View {
             .transition(.opacity)
           }
         }
-        .animation(theme.animation(.note), value: documents.map(\.id))
+        .animation(theme.animation(.note), value: shown.map(\.id))
         .animation(theme.animation(.note), value: hasSetAside)
       }
-      .scrollIndicators(.automatic)
-      AgainRow(asks: $asksAboutWork)
+      AgainChoice(asks: $asksAboutWork)
       HStack {
-        Text(canList || isEmpty ? words.everythingSummary(documents.count, signatures.count, details) : "")
+        Text(canList ? words.everythingSummary(documents.count, signatures.count, details) : "")
           .font(theme.font(.second).monospacedDigit())
           .foregroundStyle(theme.paperSoft.color)
         Spacer()
@@ -301,9 +337,9 @@ public struct SettingsView: View {
         .disabled(!canForget)
       }
       .padding(.vertical, 15)
-      .padding(.horizontal, 36)
+      .padding(.horizontal, Self.side)
       .background(Palette.paperFoot.color)
-      .padding(.horizontal, -36)
+      .padding(.horizontal, -Self.side)
     }
   }
 }
@@ -320,105 +356,132 @@ public struct FinishedActions {
   public init() {}
 }
 
-/// What happens when a PDF is opened again, in one line under the list.
-private struct AgainRow: View {
-  @Binding var asks: Bool
-
-  var body: some View {
-    let words = Words.current.again
-    SettingRow(title: words.setting, detail: words.settingMeans) {
-      choice(words.ask, true)
-      choice(words.goOn, false)
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(words.setting)
-  }
-
-  private func choice(_ name: String, _ asks: Bool) -> some View {
-    MarginButton(name, kind: self.asks == asks ? .deep : .outlineOnPaper, size: .small) { self.asks = asks }
-      .accessibilityAddTraits(self.asks == asks ? .isSelected : [])
-  }
-}
-
-/// A title with a few soft words under it, and what can be pressed at its right.
-private struct SettingRow<Controls: View>: View {
+/// What is asked in the settings, and under it the answers, one of which holds.
+private struct SettingQuestion<Answers: View>: View {
   let title: String
-  let detail: String
-  var isLost = false
-  @ViewBuilder let controls: Controls
+  @ViewBuilder let answers: Answers
   @Themed private var theme
 
   var body: some View {
-    HStack(spacing: 8) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-          .font(theme.font(.name))
-          .foregroundStyle(Palette.ink.color)
-          .lineLimit(1)
-        Text(detail)
-          .font(theme.font(.second))
-          .foregroundStyle((isLost ? Palette.pencil : theme.paperSoft).color)
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .help(detail)
-      }
-      .accessibilityElement(children: .combine)
-      Spacer(minLength: 8)
-      controls
+    VStack(alignment: .leading, spacing: 6) {
+      Text(title)
+        .font(theme.font(.name))
+        .foregroundStyle(Palette.ink.color)
+        .accessibilityHidden(true)
+      answers
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.top, 14)
-    .padding(.trailing, 2)
     .overlay(alignment: .top) { theme.paperLine.color.frame(height: 1) }
   }
 }
 
-/// The folder that finished PDFs go to, with its place, and what can be done with it.
-private struct FolderRow: View {
-  let place: FinishedPlace
-  let actions: FinishedActions
+/// What happens when a PDF is opened again, under the list.
+private struct AgainChoice: View {
+  @Binding var asks: Bool
 
   var body: some View {
-    let words = Words.current.finished
-    SettingRow(title: place.folder?.name ?? words.noFolder, detail: detail, isLost: isLost) {
-      if let folder = place.folder {
-        MarginButton(words.show, kind: .outlineOnPaper, size: .small, action: actions.show).disabled(!folder.isThere)
-      }
-      MarginButton(
-        place.folder == nil ? words.choose : words.chooseAnother, kind: .outlineOnPaper, size: .small,
-        action: actions.change)
+    let words = Words.current.again
+    SettingQuestion(title: words.setting) {
+      RadioRows(
+        name: words.setting,
+        rows: [.init(value: true, title: words.ask), .init(value: false, title: words.goOnAlways)],
+        chosen: asks
+      ) { asks = $0 }
     }
-  }
-
-  private var isLost: Bool { place.folder?.isThere == false }
-
-  private var detail: String {
-    let words = Words.current.finished
-    guard let folder = place.folder else { return place.asksEachTime ? words.chosenEachTime : words.notAsked }
-    return folder.isThere ? words.place(folder.parent) : words.gone(folder.name).title
   }
 }
 
-/// Whether a copy goes into the folder at once, or the person is asked each time.
-private struct UsingRow: View {
+/// Whether a copy goes into one folder or the person is asked each time, with the folder beside the first.
+private struct WhereCopiesGo: View {
   let place: FinishedPlace
   let actions: FinishedActions
+  @Themed private var theme
+
+  private enum Way { case folder, eachTime }
+  /// Nil until somebody has decided.
+  private var way: Way? { place.isUsed ? .folder : place.asksEachTime ? .eachTime : nil }
 
   var body: some View {
     let words = Words.current.finished
-    let detail =
-      place.isUsed
-      ? words.intoFolderMeans(place.folder?.name ?? "") : place.asksEachTime ? words.askMeans : words.notAskedShort
-    SettingRow(title: words.whenSaving, detail: detail) {
-      choice(words.intoFolder, isOn: place.isUsed, actions.useFolder)
-      choice(words.askEachTime, isOn: place.asksEachTime, actions.chooseEachTime)
+    SettingQuestion(title: words.whenSaving) {
+      RadioRows(
+        name: words.whenSaving,
+        rows: [.init(value: Way.folder, title: words.intoFolder), .init(value: .eachTime, title: words.askEachTime)],
+        chosen: way
+      ) {
+        $0 == .folder ? actions.useFolder() : actions.chooseEachTime()
+      } beside: { way in
+        if way == .folder { buttons }
+      } under: { way in
+        if way == .folder { folder }
+      }
+      if way == nil { note(words.notAsked).padding(.top, 6) }
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(words.whenSaving)
   }
 
-  private func choice(_ name: String, isOn: Bool, _ action: @escaping () -> Void) -> some View {
-    MarginButton(name, kind: isOn ? .deep : .outlineOnPaper, size: .small, action: action)
-      .accessibilityAddTraits(isOn ? .isSelected : [])
+  @ViewBuilder private var folder: some View {
+    let words = Words.current.finished
+    let name = place.folder.map { words.place($0.name, $0.parent) } ?? words.noFolder
+    let isLost = place.folder?.isThere == false
+    note(name, isLost: isLost).lineLimit(1).truncationMode(.middle).help(name)
+    if isLost { note(words.folderIsGone, isLost: true).fixedSize(horizontal: false, vertical: true) }
+  }
+
+  @ViewBuilder private var buttons: some View {
+    let words = Words.current.finished
+    if let folder = place.folder {
+      MarginButton(words.show, kind: .outlineOnPaper, size: .small, action: actions.show).disabled(!folder.isThere)
+        .fixedSize()
+    }
+    MarginButton(
+      place.folder == nil ? words.choose : words.chooseAnother, kind: .outlineOnPaper, size: .small,
+      action: actions.change
+    )
+    .fixedSize()
+  }
+
+  private func note(_ words: String, isLost: Bool = false) -> some View {
+    Text(words)
+      .font(theme.font(.second))
+      .foregroundStyle((isLost ? Palette.marginRust : theme.paperSoft).color)
+      .padding(.bottom, 2)
+  }
+}
+
+/// Finds a document by its name.
+private struct SearchField: View {
+  let name: String
+  @Binding var text: String
+  @Themed private var theme
+  @FocusState private var isFocused: Bool
+
+  var body: some View {
+    HStack(spacing: 7) {
+      Icon(.find, size: 15).foregroundStyle(theme.paperSoft.color)
+      TextField("", text: $text)
+        .textFieldStyle(.plain)
+        .font(theme.font(.body))
+        .foregroundStyle(Palette.ink.color)
+        .tint(Palette.find.color)
+        .focused($isFocused)
+        .accessibilityLabel(name)
+        .background(alignment: .leading) {
+          if text.isEmpty {
+            Text(name).font(theme.font(.body)).foregroundStyle(theme.paperSoft.color).accessibilityHidden(true)
+          }
+        }
+        .onExitCommand { text = "" }
+    }
+    .padding(.horizontal, 9)
+    .frame(height: theme.grown(32))
+    .background {
+      let shape = RoundedRectangle.rounded(Corner.large)
+      shape.fill(Tint.white.color)
+      shape.strokeBorder((isFocused ? Palette.find : theme.signatureLine).color, lineWidth: isFocused ? 1.5 : 1)
+    }
+    .contentShape(Rectangle())
+    .onTapGesture { isFocused = true }
   }
 }
 
@@ -436,13 +499,16 @@ struct SectionButton: View {
     ) {
       Text(name)
         .font(theme.font(.tool))
-        .foregroundStyle((isOn ? Palette.ink : theme.toolText).color)
+        .foregroundStyle((isOn ? Tint.white : theme.toolText).color)
         .padding(.horizontal, 12)
         .frame(width: 160, height: 34, alignment: .leading)
         .background {
           if isOn {
             RoundedRectangle.rounded(Corner.large)
-              .fill(Palette.cream.color)
+              .fill(
+                LinearGradient(
+                  colors: [Palette.plate.color, Palette.plateFoot.color], startPoint: .top, endPoint: .bottom)
+              )
               .matchedGeometryEffect(id: "section", in: space)
           }
         }
@@ -454,33 +520,114 @@ struct SectionButton: View {
 private struct KeptRow: View {
   let name: String
   let detail: String
-  /// What the button does, for VoiceOver.
+  /// What the word at its right does, for VoiceOver.
   let help: String
+  /// Nil for what can't be opened.
+  var onOpen: (() -> Void)?
   let onForget: () -> Void
   @Themed private var theme
 
+  /// Its ground reaches a little further than its words, which begin where the heading begins.
+  private static let reach: CGFloat = 8
+
   var body: some View {
     let words = Words.current.settings
-    HStack(spacing: 16) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(name)
-          .font(theme.font(.name))
-          .foregroundStyle(Palette.ink.color)
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .help(name)
-        Text(detail)
-          .font(theme.font(.second))
-          .foregroundStyle(theme.paperSoft.color)
-          .lineLimit(1)
+    HStack(spacing: 8) {
+      if let onOpen {
+        Button(action: onOpen) { lines }
+          .buttonStyle(RowStyle())
+          .focusEffectDisabled()
+          .accessibilityHint(words.openHint)
+          .padding(.leading, -Self.reach)
+      } else {
+        lines.padding(.leading, -Self.reach).accessibilityElement(children: .combine)
       }
-      .accessibilityElement(children: .combine)
-      Spacer(minLength: 0)
-      MarginButton(words.forget, kind: .outlineOnPaper, size: .small, action: onForget)
+      Button(words.forget, action: onForget)
+        .buttonStyle(ForgetStyle())
+        .focusEffectDisabled()
         .accessibilityLabel(help)
     }
-    .padding(.vertical, 11)
+    .padding(.vertical, 5)
     .overlay(alignment: .bottom) { theme.paperLine.color.frame(height: 1) }
-    .padding(.trailing, 2)
+  }
+
+  private var lines: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(name)
+        .font(theme.font(.name))
+        .foregroundStyle(Palette.ink.color)
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .help(name)
+      Text(detail)
+        .font(theme.font(.second))
+        .foregroundStyle(theme.paperSoft.color)
+        .lineLimit(1)
+    }
+    .padding(.horizontal, Self.reach)
+    .padding(.vertical, 6)
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+}
+
+/// A whole row on paper that is pressed.
+private struct RowStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Face(label: configuration.label, isPressed: configuration.isPressed)
+  }
+
+  private struct Face<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+    @Themed private var theme
+    @Environment(\.isFocused) private var isFocused
+    @State private var isHovered = false
+
+    var body: some View {
+      label
+        .background {
+          RoundedRectangle.rounded(Corner.small)
+            .fill(theme.wash(Palette.deep, isPressed ? 0.1 : 0.06, on: Palette.paper))
+            .opacity(isHovered || isPressed ? 1 : 0)
+        }
+        .focusRing(isFocused, corner: Corner.small, on: .paper)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .animation(theme.animation(.hover), value: isHovered)
+    }
+  }
+}
+
+/// A quiet word at the end of a row. What it does is asked about first.
+private struct ForgetStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    Face(label: configuration.label, isPressed: configuration.isPressed)
+  }
+
+  private struct Face<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+    @Themed private var theme
+    @Environment(\.isFocused) private var isFocused
+    @State private var isHovered = false
+
+    var body: some View {
+      label
+        .font(.system(size: 12 * theme.textScale, weight: .semibold))
+        .foregroundStyle((isHovered || isPressed ? Palette.ink : theme.margin.link).color)
+        .padding(.horizontal, 8)
+        .frame(height: theme.grown(Measure.press))
+        .background {
+          RoundedRectangle.rounded(Corner.small)
+            .fill(theme.wash(Palette.deep, isPressed ? 0.12 : 0.08, on: Palette.paper))
+            .opacity(isHovered || isPressed ? 1 : 0)
+        }
+        .focusRing(isFocused, corner: Corner.small, on: .paper)
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .animation(theme.animation(.hover), value: isHovered)
+        // The word ends where everything ends.
+        .padding(.trailing, -8)
+    }
   }
 }
