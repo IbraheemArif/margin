@@ -153,8 +153,13 @@ final class DeskAccessibility {
       element(for: BlankPlace(page: id, blank: blank.id), in: parent)
     }
     let marks = page.layers.filter { $0.answer == nil }.map { element(for: $0, on: id, in: parent) }
-    let links = model.links.all(on: page).filter { model.leadsSomewhere($0, on: page) }
-      .map { element(for: $0, on: id, in: parent) }
+    // One under black can't be pressed, so nobody has to hear of it.
+    let black = page.blackAreas
+    let open = model.links.all(on: page).filter { link in
+      model.leadsSomewhere(link, on: page)
+        && !black.contains { $0.contains(CGPoint(x: link.area.midX, y: link.area.midY)) }
+    }
+    let links = open.map { element(for: $0, on: id, in: parent) }
     children[id] = links + blanks + marks
     return links + blanks + marks
   }
@@ -191,13 +196,13 @@ final class DeskAccessibility {
         role: { .link },
         label: { [unowned self] in
           guard let page = self.model.page(id) else { return nil }
-          // What is covered isn't said.
-          let covered = page.blackAreas
           let words = self.model.texts.words(on: page).filter { word in
             link.area.contains(CGPoint(x: word.area.midX, y: word.area.midY))
-              && !covered.contains { $0.intersects(word.area.insetBy(dx: 1, dy: 2)) }
           }
-          if !words.isEmpty { return words.map(\.text).joined(separator: " ") }
+          // What is covered isn't said, and neither is the address behind it, which may say the same.
+          let black = page.blackAreas
+          let open = words.filter { word in !black.contains(where: word.area.isTouched) }
+          if !words.isEmpty { return open.isEmpty ? nil : open.map(\.text).joined(separator: " ") }
           return switch link.target {
           case .page(let index): "Page \(index + 1)"
           case .web(let address): address.goal

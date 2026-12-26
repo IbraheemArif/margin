@@ -18,6 +18,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - If a word that you blacked out stands in the copy somewhere else, *Black out all* covers it there too and goes on.
 - *Find private* can tick one kind alone, such as phone numbers.
 - While you drag with *Black out*, you can still read what will go.
+- VoiceOver no longer says the address behind a link that you blacked out.
 - In a copy with something blacked out, the words that stay no longer run together when somebody selects or searches them.
 
 **Many pages**

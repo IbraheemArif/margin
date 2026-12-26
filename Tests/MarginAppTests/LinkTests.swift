@@ -72,6 +72,37 @@ extension WindowTests {
       #expect(detail.hasPrefix("https://evil.example/aaa") && detail.hasSuffix("a…") && detail.count == 301)
     }
   }
+  @Test("VoiceOver doesn't say what a link is about once that is black")
+  func coveredLink() async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      let paper = try CoverDesk.pdf([[("Write to nora@mail.example or call us", 72, 700), ("Our page", 72, 600)]])
+      let document = try #require(PDFDocument(data: paper))
+      for (y, width, address) in [(698.0, 158.0, "mailto:nora@mail.example"), (598, 60, "https://example.com/us")] {
+        let note = PDFAnnotation(
+          bounds: CGRect(x: y == 698 ? 118 : 70, y: y, width: y == 698 ? 104 : width, height: 14), forType: .link,
+          withProperties: nil)
+        note.action = PDFActionURL(url: try #require(URL(string: address)))
+        document.page(at: 0)?.addAnnotation(note)
+      }
+      try #require(hand.open(desk.files.add(try #require(document.dataRepresentation()), named: "Links.pdf")))
+      @MainActor func links() -> [String?] {
+        (hand.desk.accessibility.elements[0].accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }
+          .filter { $0.accessibilityRole() == .link }.map { $0.accessibilityLabel() }
+      }
+      #expect(hand.wait { !hand.desk.wordsAreMissing && links() == ["nora@mail.example", "Our page"] }, "\(links())")
+      let page = desk.pages[0]
+      let word = try #require(desk.model.texts.words(on: page).first { $0.text.contains("@") }).area
+      // Only the end of it, which is enough: the rest says who it is.
+      desk.model.blackOut(
+        [Cover(area: CGRect(x: word.maxX - 20, y: word.minY, width: 20, height: word.height))], on: page.id)
+      hand.settle(0.3)
+      #expect(!links().contains { $0?.contains("nora") == true } && links().contains("Our page"), "\(links())")
+      desk.model.blackOut([Cover(area: Cover.over(word, text: nil).area)], on: desk.pages[0].id)
+      hand.settle(0.3)
+      #expect(links() == ["Our page"], "\(links())")
+    }
+  }
 }
 
 @Suite("Where a link leads")

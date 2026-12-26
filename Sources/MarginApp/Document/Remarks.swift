@@ -188,7 +188,7 @@ extension DocumentModel {
 extension CGRect {
   /// Whether black lies on this word or a part of it, as `PrintedText` sees it: it is drawn with a little room, which
   /// doesn't cover the words beside it.
-  fileprivate func isTouched(by black: CGRect) -> Bool {
+  func isTouched(by black: CGRect) -> Bool {
     let room = min(min(width, height) * 0.2, 2)
     return black.intersects(insetBy(dx: room, dy: room))
   }

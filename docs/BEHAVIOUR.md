@@ -201,7 +201,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - The magnifier is taken from the card *View*. It follows the pointer and shows what is under it larger, also while the paper is scrolled or gets another size. The same button or Escape puts it away.
 - *Start Speaking* reads the words that are selected aloud, or else the page in view, with the voice of the Mac. What is blacked out isn't read. *Stop Speaking* or closing the window ends it.
 - *Copy as Table* keeps rows and columns, so that Numbers and Excel make a table of the words.
-- What is covered, black or white, isn't in what is copied, also not as a table, nor in what is read aloud, looked up or handed to another app. Where a label, the dots behind it and a number are one word in the file, only the part that is covered goes. If a page is still being read when something is copied, what is covered until then is left out as well.
+- What is covered, black or white, isn't in what is copied, also not as a table, nor in what is read aloud, looked up or handed to another app. Where a label, the dots behind it and a number are one word in the file, only the part that is covered goes. If a page is still being read when something is copied, what is covered until then is left out as well. VoiceOver doesn't say the words of a link that are covered, nor the address behind them, and a link that lies under black isn't there for it.
 - *Join Files* makes one document of several, in the order of their names.
 - Dark paper is only how the screen shows the pages. Every colour keeps its name, and a copy or a print knows nothing about it.
 
