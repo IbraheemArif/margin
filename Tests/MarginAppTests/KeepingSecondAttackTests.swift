@@ -246,8 +246,10 @@ extension WindowTests {
       let sent = second.model.packet.pages.compactMap { $0.source?.index }
       let said = self.wholeMessage(second)
       print("SECOND held \(isHeld): sent \(sent), black \(second.model.heldDetailCount), said \(said)")
+      // Whoever left a page out has to read that, and not only that something was hidden.
+      let gone = isHeld ? "1 page you left out is gone." : "1 page with something blacked out is gone."
       #expect(
-        !sent.contains(0) || said.contains("left out") || said.contains("black"),
+        !sent.contains(0) || said.contains("\(gone) What was on it may be on another page now."),
         "It is sent: \(sent), and all that is said is: \(said)")
     }
   }

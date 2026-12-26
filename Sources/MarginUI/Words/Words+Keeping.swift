@@ -23,14 +23,16 @@ extension Words {
     public var black: [Int]
     /// The same for pages that are left out, by their numbers in the PDF. The wrong one would go out.
     public var held: [Int]
-    /// How many pages that were left out or had something blacked out aren't there any more.
-    public var lost: Int
+    /// How many pages that were left out, or had something blacked out, aren't there any more.
+    public var lostHeld: Int
+    public var lostBlack: Int
 
     public init(
-      places: Int = 0, hasBlack: Bool = false, hasHeld: Bool = false, black: [Int] = [], held: [Int] = [], lost: Int = 0
+      places: Int = 0, hasBlack: Bool = false, hasHeld: Bool = false, black: [Int] = [], held: [Int] = [],
+      lostHeld: Int = 0, lostBlack: Int = 0
     ) {
-      (self.places, self.hasBlack, self.hasHeld, self.lost) = (places, hasBlack, hasHeld, lost)
-      (self.black, self.held) = (black, held)
+      (self.places, self.hasBlack, self.hasHeld) = (places, hasBlack, hasHeld)
+      (self.black, self.held, self.lostHeld, self.lostBlack) = (black, held, lostHeld, lostBlack)
     }
   }
 
@@ -342,14 +344,19 @@ extension Words.Keeping {
       + (above.isEmpty ? "." : ", above all what’s \(above.joined(separator: " or ")).")
   }
 
-  /// What was to be hidden may be on another page now, for everybody to see.
+  /// What was to be hidden may be on another page now, for everybody to see. Whoever left a page out has to know that it
+  /// was one of those, so each is called what it is called everywhere.
   private static func gone(_ check: Words.Check) -> String {
-    switch check.lost {
-    case 0: ""
-    case 1: "1 page with something you hid is gone. What was on it may be on another page now."
-    default:
-      "\(check.lost) pages with something you hid are gone. What was on them may be on other pages now."
+    func pages(_ count: Int, _ which: String) -> String? {
+      count == 0 ? nil : "\(count) \(count == 1 ? "page" : "pages") \(which)"
     }
+    let gone = [pages(check.lostHeld, "you left out"), pages(check.lostBlack, "with something blacked out")]
+      .compactMap { $0 }
+    guard !gone.isEmpty else { return "" }
+    return gone.joined(separator: " and ")
+      + (check.lostHeld + check.lostBlack == 1
+        ? " is gone. What was on it may be on another page now."
+        : " are gone. What was on them may be on other pages now.")
   }
 
   private static func join(_ sentences: String...) -> String {

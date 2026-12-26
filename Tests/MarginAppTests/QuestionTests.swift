@@ -370,6 +370,21 @@ extension WindowTests {
     }
   }
 
+  @Test("Pages that are gone are called left out or blacked out, whichever they were")
+  func pagesThatAreGone() {
+    func said(_ held: Int, _ black: Int) -> String? {
+      Words.current.keeping.questions.brought(Words.Check(lostHeld: held, lostBlack: black)).detail
+    }
+    #expect(said(0, 0) == "The PDF has changed.")
+    #expect(
+      said(2, 0)
+        == "The PDF has changed. 2 pages you left out are gone. What was on them may be on other pages now.")
+    #expect(
+      said(1, 1)
+        == "The PDF has changed. 1 page you left out and 1 page with something blacked out are gone. "
+        + "What was on them may be on other pages now.")
+  }
+
   /// Every page is another one by its words, so nothing is known again.
   @Test("A page that is held back and isn't known again is said by its number")
   func doubtfulPages() async throws {

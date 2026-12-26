@@ -163,7 +163,7 @@ extension Notice {
       hasHeld: isDoubtful ? !fitted.doubtfulHeld.isEmpty : packet.heldPageCount > 0,
       black: fitted.doubtfulBlack.compactMap { packet.index(of: $0) }.map { $0 + 1 }.sorted(),
       held: fitted.doubtfulHeld.map { $0 + 1 },
-      lost: fitted.lostBlack + fitted.lostHeld)
+      lostHeld: fitted.lostHeld, lostBlack: fitted.lostBlack)
   }
 
   /// What is blacked out comes first.

@@ -284,7 +284,7 @@ Every rule holds for someone with a mouse, someone with a trackpad and someone w
 - A PDF that was only read is never asked about.
 
 - If the saved work can't be opened, it is never called lost while it is there. The empty window says that it is still here and why it doesn't open, and over a document a message does, until it is closed. If its key is gone, *Put it aside…* asks first, because the old work can't be opened here any more then. What the store found wrong is said once, by what somebody can do about it, and nothing is said where there is nothing to do. The exact cause is in the log, without names.
-- Work that was brought to a changed PDF says how many places to check before it is sent, above all what is blacked out or left out, and *Show the first* goes there.
+- Work that was brought to a changed PDF says how many places to check before it is sent, above all what is blacked out or left out, and *Show the first* goes there. If a page that was left out isn't in the PDF any more, or one with something blacked out, it says which of the two, and that what was on it may be on another page now.
 
 ## The folder for finished PDFs
 
