@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What takes away what is selected on the paper.
 public struct Removal {
-  /// Black and white areas are put back, because what lay under them is there again.
+  /// Black areas are put back, because what lay under them is there again.
   let isPuttingBack: Bool
   let action: () -> Void
 

@@ -31,6 +31,7 @@ What changed for the people who use margin., newest first. The numbers follow [S
 - A highlight leaves the words as dark as they are.
 - *Match the page* shows the font and size that it found.
 - Page numbers begin with three pictures to choose from, and keep clear of what is printed there.
+- When you select an area that you whited out, the row under the toolbar has only what works for it. The line widths and colours that did nothing are gone.
 - *Yours* says what it is for, and in the settings a press opens the document that you saved.
 
 ## [0.10.0] - 2026-12-26

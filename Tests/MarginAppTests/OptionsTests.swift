@@ -83,6 +83,35 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "A white area has no line and no colour to choose, only Delete, and what White out covers while that is in hand")
+  func optionsOfWhite() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let words = Words.current
+      // The small pages have a button with this name as well.
+      if model.pagesAreSeen { model.switchPages() }
+      model.add(.whiteOut(CGRect(x: 300, y: 400, width: 80, height: 12), paper: .white), to: desk.pages[0].id)
+      let white = try #require(desk.marks().last?.id)
+      let colour = Swatch.standard[0].name
+      for tool in [ToolbarTool.select, .whiteOut] {
+        model.pickUp(tool)
+        model.select(white)
+        #expect(hand.wait { hand.frame(of: words.pages.delete) != nil }, "\(tool)")
+        #expect(hand.wait { (hand.frame(of: words.tools.area) != nil) == (tool == .whiteOut) }, "\(tool)")
+        #expect(hand.frame(of: LineWidth.thick.name) == nil && hand.frame(of: colour) == nil, "\(tool)")
+      }
+      // Together with something that has a colour, only that one gets another.
+      model.add(Self.arrow(), to: desk.pages[0].id)
+      model.selectedMarks = Set(desk.marks().map(\.id))
+      let before = desk.marks()
+      desk.set { $0.draw.colour = .blue }
+      #expect(desk.marks().last?.ink == .blue && desk.marks().first == before.first)
+      model.select(white)
+      #expect(hand.press(words.pages.delete) && desk.marks().count == 1)
+    }
+  }
+
   @Test("Colours and widths change all marks that are selected, as one step")
   func styleOfSeveral() async throws {
     try await Desk.work(.agreement) { desk in

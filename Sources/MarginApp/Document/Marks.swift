@@ -325,7 +325,6 @@ extension Mark {
     default: false
     }
   }
-  /// Whether its colour can be changed.
   /// The tool that draws one like it, if it is a shape.
   var shape: DrawShape? {
     switch kind {
@@ -338,7 +337,8 @@ extension Mark {
     }
   }
 
-  var hasStyle: Bool { isText || !isSolid && isLoose }
+  /// Whether its colour can be changed. A white area has the colour of the paper that it lies on.
+  var hasStyle: Bool { isText || !isSolid && isLoose && !isWhiteOut }
 
   /// The width in the options that comes nearest. Nil if it means nothing for this mark.
   var lineWidth: LineWidth? {
