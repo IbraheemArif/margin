@@ -29,7 +29,13 @@ Someone who clicks where nothing was found means that there is a blank, and gets
 
 ## The name of a blank
 
-A blank is called by its kind and its middle, such as `line 317 669`, and an answer that is kept remembers that name. A rule that finds an edge a little further on gives the blank another name, and so does laying a page straight. `SamePlaces` finds out which blank an older answer means, by where it stands, and gives that one the name the answer knows. What was said not to be needed is found by the place in its name. When a page is laid straight, `WorkState.Blanks.follow` writes down where those places went, as `straight line 301 411`, beside the names from before, which Undo needs.
+A blank is called by its kind and its middle, such as `line 317 669`, and an answer that is kept remembers that name. The middle is measured like the file, so the name stays when the page is turned or cropped. Empty paper beside a label is `paper 302 255`. Up to 0.9.4 that was `room 302 255` and measured on the page as it was seen, so such a name only counts on a page that is neither turned nor cropped.
+
+A rule that finds an edge a little further on gives the blank another name. `SamePlaces` finds out which blank an older answer means, by where it stands, and gives that one the name the answer knows. A name alone is never enough: if the answer stands somewhere else, the blank that has the name by now gets another one. What was said not to be needed is found by the place in its name, and only among blanks of its kind.
+
+A page that was laid straight is another picture, and the names on it begin with `straight`, as in `straight line 301 411`. `WorkState.Blanks.follow` writes down where the places went that aren't needed, beside the names from before, which Undo needs.
+
+**A line to sign never goes, and never counts as done, because of something that was typed, said or kept about another blank.** Where nothing was found once and somebody has made a blank and filled it in, the one that is found there now is left out, but only if the letters stand in it, if it has no answer of its own, and if it isn't a line to sign. In doubt somebody is asked once more. Otherwise a form that nobody has signed would be ready to send. `SamePlacesTests` holds this over all papers that the tests have, however they are turned, cropped and laid straight.
 
 `SamePlacesTests` opens a W-9 that 0.9.4 has filled in. If a change of yours renames many blanks, let the version before it fill in such a form, and keep that as a sample as well.
 
