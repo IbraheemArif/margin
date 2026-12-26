@@ -466,7 +466,8 @@ extension DocumentModel {
 
   /// Writes what is proposed in all the rest, one after another where one sees it, in one step for undo.
   public func useTheRest() {
-    let rest = fillable
+    // Nothing is written that nobody was shown. In the blank in hand that is what stands pale there, and nothing else.
+    let rest = fillable.filter { goingThrough == nil || $0.place != activeBlank || proposalInHand != nil }
     endTyping()
     guard !rest.isEmpty else { return }
     tool = .fill
@@ -505,7 +506,8 @@ extension DocumentModel {
   public func useSuggestion(at place: BlankPlace, _ chosen: String? = nil) {
     guard let blank = blank(at: place) else { return }
     if goingThrough != nil, place == activeBlank {
-      let value = chosen ?? proposalInHand?.value ?? insteadInHand?.value ?? suggestion(for: blank, at: place)
+      // Only what stands pale there or in its note.
+      let value = chosen ?? proposalInHand?.value ?? insteadInHand?.value
       return value.map { use($0, in: place) } ?? goOnThrough()
     }
     guard let value = chosen ?? suggestion(for: blank, at: place) else { return }
