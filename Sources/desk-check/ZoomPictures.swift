@@ -23,27 +23,36 @@ struct ZoomPictures {
     let files = try SampleFiles()
     defer { files.delete() }
     let size = CGSize(width: 1_280, height: 800)
-    try draw("form", try files.add(Papers.denseForm(3), named: "Form.pdf"), .dense(DenseForm(3)), size) { hand in
-      hand.model.choose(.fill)
-      hand.wait(60) { hand.model.packet.pages.allSatisfy { !hand.model.blanks(on: $0.id).isEmpty } }
+    // A long form and a short one, with the fingers in the middle and near the top.
+    for (pages, name) in [(12, "form 300"), (1, "form 25")] {
+      for (share, place) in [(0.5, "middle"), (0.14, "top")] {
+        try draw(
+          "\(name) \(place)", try files.add(Papers.denseForm(pages), named: "Form \(pages).pdf"),
+          .dense(DenseForm(pages)), size, fingers: share, fills: true)
+      }
     }
-    try draw("scan", try files.add(ZoomPapers.scan(3), named: "Scan.pdf"), .samples(), size) { _ in }
+    try draw("scan", try files.add(ZoomPapers.scan(3), named: "Scan.pdf"), .samples(), size, fingers: 0.5, fills: false)
   }
 
   private func draw(
-    _ name: String, _ file: URL, _ engines: Engines, _ size: CGSize, _ prepare: (Hand) -> Void
+    _ name: String, _ file: URL, _ engines: Engines, _ size: CGSize, fingers: CGFloat, fills: Bool
   ) throws {
     let hand = Hand(engines: engines, size: size)
     defer { hand.close() }
     guard hand.open(file) else { return }
-    prepare(hand)
-    hand.scroll(260)
+    if fills {
+      hand.model.choose(.fill)
+      hand.wait(60) { hand.model.packet.pages.allSatisfy { !hand.model.blanks(on: $0.id).isEmpty } }
+    }
+    // From the size of the paper to twice that, and back.
+    hand.desk.setZoom(1)
+    hand.scroll(200)
     hand.waitUntilSharp()
     hand.settle(0.6)
     let desk = hand.desk
     let place = CGPoint(
-      x: desk.place.left + desk.place.paperMiddle - 60, y: hand.underBar + desk.scrollView.contentView.bounds.height / 2
-    )
+      x: desk.place.left + desk.place.paperMiddle - 60,
+      y: hand.underBar + desk.scrollView.contentView.bounds.height * fingers)
     var pictures = [("0 ms", try snapshot.picture(of: hand.window, scale: 2))]
     let start = Date()
     var number = 0
@@ -56,7 +65,7 @@ struct ZoomPictures {
       pictures.append(
         ("\(Int(Date().timeIntervalSince(start) * 1_000)) ms", try snapshot.picture(of: hand.window, scale: 2)))
     }
-    for amount in [0.03, -0.0292] as [CGFloat] {
+    for amount in [0.0293, -0.0285] as [CGFloat] {
       try step { hand.magnify(.began, at: place) }
       for _ in 0..<24 { try step { hand.magnify(.changed, by: amount, at: place) } }
       // The fingers rest on the trackpad, and are lifted a little later.
