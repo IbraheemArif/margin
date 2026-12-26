@@ -77,12 +77,15 @@ extension SitePictures {
       let small = (width: 1440, height: Int((1440 * area.height / area.width).rounded()))
       try web.write(picture, to: app.appending(path: "look-1440.webp"), size: small, quality: 86)
     }
-    // As low as it can be with all of it in sight.
+    // As low as it can be with all of it in sight. It is shown almost as large as it is, on screens with three pixels to a
+    // point.
+    UsualMac.pixels = 4
+    defer { UsualMac.pixels = 2 }
     try lookOnce(in: CGSize(width: Self.window.width, height: 676), zoom: 1.165) { hand, panel in
       // Without the shadow of the paper, which isn't there. Then there is as much room at the left as at the right.
       let alone = panel.divided(atDistance: 9, from: .minXEdge).remainder
       let picture = try part(alone, of: pictureWhenStill("look", hand))
-      try web.write(Self.rounded(picture), to: app.appending(path: "look-phone.webp"), quality: 90)
+      try web.write(Self.rounded(picture), to: app.appending(path: "look-phone.webp"), quality: 82)
       try writeRows(of: hand, to: app.appending(path: "look.json"))
     }
     print("look")
@@ -129,7 +132,8 @@ extension SitePictures {
 
   /// In points of the window.
   private func part(_ area: CGRect, of picture: CGImage) throws -> CGImage {
-    guard let part = picture.cropping(to: area.applying(CGAffineTransform(scaleX: 2, y: 2)).integral) else {
+    let pixels = CGAffineTransform(scaleX: UsualMac.pixels, y: UsualMac.pixels)
+    guard let part = picture.cropping(to: area.applying(pixels).integral) else {
       throw Problem.notMade("look")
     }
     return part
@@ -145,7 +149,8 @@ extension SitePictures {
         bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
     else { throw SnapshotError.noGraphics }
     // A pixel further in, or the desk around it would show along the curve.
-    context.addPath(RoundedRectangle.rounded(Corner.margin * 2).path(in: whole.insetBy(dx: 1, dy: 1)).cgPath)
+    let shape = RoundedRectangle.rounded(Corner.margin * UsualMac.pixels)
+    context.addPath(shape.path(in: whole.insetBy(dx: 1, dy: 1)).cgPath)
     context.clip()
     context.draw(picture, in: whole)
     guard let rounded = context.makeImage() else { throw SnapshotError.noGraphics }

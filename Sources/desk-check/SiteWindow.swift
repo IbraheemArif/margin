@@ -56,7 +56,8 @@ extension SitePictures {
     // Whatever still moves or fades.
     hand.waitUntilSharp()
     hand.settle(1)
-    return Snapshot.framed(try snapshot.picture(of: hand.window), hand.window, corner: 0)
+    let picture = try snapshot.picture(of: hand.window, scale: UsualMac.pixels)
+    return Snapshot.framed(picture, hand.window, scale: UsualMac.pixels, corner: 0)
   }
 
   private func photograph(_ shot: SiteShot, _ hand: Hand, _ places: inout WindowPlaces) throws {

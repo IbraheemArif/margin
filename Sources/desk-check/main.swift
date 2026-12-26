@@ -55,6 +55,7 @@ func run() throws {
     let folder = URL(filePath: arguments.dropFirst().first ?? "Pictures")
     try Pictures(folder: folder, names: Array(arguments.dropFirst(2))).draw()
   case "site" where arguments.count > 2:
+    UsualMac.use()
     let (documents, folder) = (URL(filePath: arguments[1]), URL(filePath: arguments[2]))
     try SitePictures(documents: documents, folder: folder, names: Array(arguments.dropFirst(3))).draw()
   case "walk" where arguments.count == 2: try WalkPictures(folder: URL(filePath: arguments[1])).draw()
