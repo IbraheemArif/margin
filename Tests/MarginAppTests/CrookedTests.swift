@@ -191,8 +191,10 @@ extension WindowTests {
           if model.message?.kind == .lasting, let title = model.message?.title { said.insert(title) }
           return model.message?.kind == .problem
         })
-      print("DBG a thousand pages: \(Stress.ms(whole.time)), held at most \(Stress.ms(whole.held))")
-      #expect(whole.held < Pace.limit(.milliseconds(400)) / .milliseconds(1), "\(whole.held)")
+      print(
+        "DBG a thousand pages: \(Stress.ms(whole.time)), held at most \(Stress.ms(whole.held)), worked \(Stress.ms(whole.worked))"
+      )
+      #expect(whole.held < Pace.limit(.milliseconds(400)) / .milliseconds(1), "\(whole.held), worked \(whole.worked)")
       #expect(model.message?.title == "Page 511 couldn’t be straightened.")
       #expect(
         model.message?.detail == "macOS couldn’t draw it. \(crooked.count - 2) pages are straight now.",

@@ -393,8 +393,20 @@ extension DocumentModel {
     }
     let stops = closeStops(at: [place] + [after ?? lineToSign].compactMap(\.self))
     guard let here = stops.first else { return }
+    // Nobody may have looked at these pages so far, and where a label is printed is known from the words.
+    for page in stops.compactMap({ page($0.page) }) { texts.read(page) }
+    labelAwaited = page(place.page).map(texts.isRead) == false ? place : nil
     desk?.beginComingClose(to: stops)
     desk?.comeClose(to: here, note: .blank(place), noteHeight: nil)
+  }
+
+  /// The words of a page are read. If the paper has gone to a blank there without knowing where its label is, it goes
+  /// on so that both are in view. Whoever types already, or has moved the paper, keeps it where it is.
+  func labelCame(on page: Page.ID) {
+    guard let place = labelAwaited, place.page == page else { return }
+    labelAwaited = nil
+    guard goingThrough != nil, activeBlank == place, typedText.isEmpty, desk?.closeIsTheirs == false else { return }
+    showInHand(place)
   }
 
   // MARK: What is said

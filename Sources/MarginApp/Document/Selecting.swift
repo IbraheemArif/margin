@@ -218,6 +218,7 @@ extension DocumentModel {
     // What its notes and its blanks are called may have waited for that.
     let (blanks, notes) = (known.blanksChange, known.notesChange)
     know([id])
+    labelCame(on: id)
     guard wordSelection != nil || known.blanksChange != blanks || known.notesChange != notes else { return }
     desk?.handChanged()
   }

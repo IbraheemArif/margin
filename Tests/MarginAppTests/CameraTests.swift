@@ -5,6 +5,7 @@ import MarginCore
 import MarginUI
 import QuartzCore
 import Testing
+import os
 
 @testable import MarginApp
 
@@ -29,7 +30,7 @@ extension WindowTests {
 
   /// A dense form: 25 blanks on each page, and something to propose for the first ten of them.
   private func dense(
-    _ pages: Int = 2, _ paper: CloseSetting = .usual, _ movement: Movement = .moves,
+    _ pages: Int = 2, _ paper: CloseSetting = .usual, _ movement: Movement = .moves, late: LateWords? = nil,
     _ work: @escaping @MainActor (Hand) throws -> Void
   ) async throws {
     try await Desk.onRunLoop(movement) {
@@ -37,7 +38,9 @@ extension WindowTests {
       let form = Papers.denseForm(pages)
       try (paper == .scan ? Self.scanned(form) : form).write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
-      let hand = Hand(engines: .dense(DenseForm(pages)), size: paper.size)
+      var engines = Engines.dense(DenseForm(pages))
+      if let late { engines.pages = late }
+      let hand = Hand(engines: engines, size: paper.size)
       defer { hand.close() }
       #expect(hand.open(file))
       let model = hand.model
@@ -515,6 +518,10 @@ extension WindowTests {
         let place = try #require(model.activeBlank)
         let blank = try #require(model.blank(at: place))
         let page = try #require(model.packet.index(of: place.page))
+        // A scan can be read a moment after its blanks are known, and then the paper goes on to the label.
+        try #require(hand.wait(30) { model.texts.isRead(model.packet.pages[page]) })
+        try rest(hand)
+        hand.waitUntilSharp()
         let sheet = desk.currentLayout.sheets[page]
         #expect(
           startIsSeen(hand, page, blank.area), "\(paper), stop \(stop): \(sheet.onDesk(blank.area)) in \(desk.free)")
@@ -537,6 +544,52 @@ extension WindowTests {
       #expect(Lying(desk) == before)
       hand.waitUntilSharp()
       #expect(desk.isSharp)
+    }
+  }
+
+  @Test(
+    "If the words are read after the paper has come close, it goes on once to where the label is, unless somebody types",
+    arguments: [false, true])
+  func labelComesLater(isTyping: Bool) async throws {
+    let late = LateWords()
+    try await dense(2, late: late) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      hand.press(.enter)
+      try rest(hand)
+      let place = try #require(model.activeBlank)
+      #expect(model.closeStop(at: place)?.label == nil, "nothing is read yet")
+      let (before, size) = (desk.scrolledTo, desk.place.zoom)
+      if isTyping { hand.type("N") }
+      late.isIn.withLock { $0 = true }
+      try #require(hand.wait(10) { model.texts.isRead(model.packet.pages[0]) })
+      try rest(hand)
+      let label = try #require(model.closeStop(at: place)?.label)
+      let start = desk.currentLayout.sheets[0].onDesk(
+        CGRect(x: label.minX, y: label.minY, width: 8, height: label.height))
+      #expect(desk.place.zoom == size && model.activeBlank == place && model.typedText == (isTyping ? "N" : ""))
+      if isTyping {
+        #expect(desk.scrolledTo == before)
+      } else {
+        #expect(desk.free.contains(start) && desk.scrolledTo != before, "\(start) in \(desk.free)")
+        #expect(startIsSeen(hand, 0, try #require(model.blank(at: place)).area))
+      }
+    }
+  }
+
+  @Test("A page that nobody has looked at has its words read as soon as the next stop is there")
+  func wordsOfTheNextPage() async throws {
+    try await dense(6) { hand in
+      let model = hand.model
+      let last = model.packet.pages[5]
+      try #require(!model.texts.isRead(last), "nobody was there")
+      model.goingThrough = GoingThrough()
+      model.goToBlank(BlankPlace(page: last.id, blank: "row 0"))
+      try #require(hand.wait(10) { model.texts.isRead(last) })
+      try rest(hand)
+      let label = try #require(model.closeStop(at: BlankPlace(page: last.id, blank: "row 0"))?.label)
+      let start = hand.desk.currentLayout.sheets[5].onDesk(
+        CGRect(x: label.minX, y: label.minY, width: 8, height: label.height))
+      #expect(hand.desk.free.contains(start), "\(start) in \(hand.desk.free)")
     }
   }
 
@@ -676,4 +729,22 @@ extension WindowTests {
     let now = flight.behind(at: 0.1)
     #expect(abs(tenth.m11 - (1 + now.scale)) < 1e-6 && abs(tenth.m42 - now.shift.dy) < 1e-6)
   }
+}
+
+/// The words of the pages, as soon as they are let in.
+private struct LateWords: PageReading {
+  let isIn = OSAllocatedUnfairLock(initialState: false)
+  private let reader = PDFKitReader()
+
+  var canStraighten: Bool { false }
+  func words(on page: Page) async throws -> [PageWord] {
+    while !isIn.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+    return try await reader.words(on: page)
+  }
+  func search(for text: String, in pages: [Page]) async throws -> FoundWords { FoundWords() }
+  func suggestions(in pages: [Page]) async throws -> [HidingSuggestion] { [] }
+  func name(for text: String) -> String { text }
+  func isScan(_ page: Page) -> Bool { false }
+  func lean(of page: Page) -> Double? { nil }
+  func straightened(_ page: Page) async throws -> StraightPage? { nil }
 }

@@ -48,6 +48,8 @@ public final class DocumentModel {
   public internal(set) var typing: Typing?
   /// Somebody goes through every blank that waits, one after another. See `goThrough()`.
   public internal(set) var goingThrough: GoingThrough?
+  /// The blank that the paper went to before the words round it were read. See `labelCame(on:)`.
+  @ObservationIgnored var labelAwaited: BlankPlace?
   /// That is over, and nothing else was begun since. The margin stays to say how things stand.
   @ObservationIgnored var hasGoneThrough = false
   /// When the last blank was reached. See `takesLetters(_:)`.

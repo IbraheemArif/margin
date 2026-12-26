@@ -109,17 +109,18 @@ enum Stress {
   }
 
   /// How long something takes on the main thread, and how long the main thread was held at most
-  /// until `isDone`, in milliseconds.
+  /// until `isDone`, in milliseconds. `worked` is how much of that it worked itself.
   @MainActor
   static func measure(
     _ hand: Hand, most: Double = 120, _ work: () -> Void, until isDone: () -> Bool
-  ) -> (time: Double, held: Double, isDone: Bool) {
+  ) -> (time: Double, held: Double, worked: Double, isDone: Bool) {
     let watch = MainWatch()
     let start = ContinuousClock.now
     work()
     let done = hand.wait(most, until: isDone)
     let time = milliseconds(ContinuousClock.now - start)
-    return (time, watch.stop(), done)
+    let held = watch.stop()
+    return (time, held, watch.worked, done)
   }
 
   /// The frames of gliding through a document, as `desk-check measure` counts them: everything the
@@ -192,6 +193,9 @@ enum Stress {
 final class MainWatch: @unchecked Sendable {
   private let lock = NSLock()
   private var worst: Double = 0
+  /// How long the main thread worked during that, in milliseconds. If it is much less, it had to wait for its turn on a
+  /// busy Mac, or for something that is held by somebody else.
+  private(set) var worked: Double = 0
   private var isOn = true
   /// Since when it owes an answer.
   private var asked: ContinuousClock.Instant?
@@ -201,16 +205,26 @@ final class MainWatch: @unchecked Sendable {
       while lock.withLock({ isOn }) {
         lock.withLock { asked = .now }
         let answered = DispatchSemaphore(value: 0)
-        DispatchQueue.main.async { answered.signal() }
+        DispatchQueue.main.async { [self] in
+          let now = Double(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1_000_000
+          lock.withLock { answer(now) }
+          answered.signal()
+        }
         answered.wait()
-        lock.withLock { answer() }
         usleep(3_000)
       }
     }
   }
 
-  private func answer() {
-    if let asked { worst = max(worst, Stress.milliseconds(ContinuousClock.now - asked)) }
+  /// How long the main thread has worked so far, when it answered last.
+  private var before: Double?
+
+  private func answer(_ now: Double? = nil) {
+    if let asked, case let held = Stress.milliseconds(ContinuousClock.now - asked), held > worst {
+      worst = held
+      if let now, let before { worked = now - before }
+    }
+    if let now { before = now }
     asked = nil
   }
 
