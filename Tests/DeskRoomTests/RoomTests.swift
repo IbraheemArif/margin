@@ -110,6 +110,11 @@ struct RoomTests {
     while !answer.contains("for saving"), ContinuousClock.now < end {
       // The last look has *Save…*, and the first time it is asked about a folder.
       let sheet = try room.last("sheet") as? String ?? ""
+      if sheet == "last look, working" {
+        try await Task.sleep(for: .milliseconds(500))
+        answer = try await room.say("look")
+        continue
+      }
       let isUnfinished = sheet.hasPrefix("last look: ")
       answer = try await press(
         sheet.hasPrefix("folder") ? "Ask me each time" : isUnfinished ? "Save anyway…" : "Save…", in: room)

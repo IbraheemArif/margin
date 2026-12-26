@@ -339,6 +339,31 @@ extension WindowTests {
     }
   }
 
+  @Test("Whoever presses again while the copy is being made waits for that one, and for no other")
+  func pressingTwice() async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      // Without a moment in between, because this copy is there in no time.
+      model.send(aim: .save)
+      #expect(model.sheet == .lastLook(.working))
+      let first = model.copyBegun
+      model.send(aim: .save)
+      #expect(model.copyBegun == first && model.sheet == .lastLook(.working))
+      // Something else is meant by another button, and for other pages.
+      model.send(aim: .send)
+      let second = model.copyBegun
+      #expect(second != first)
+      model.send(aim: .send, only: [desk.pages[0].id])
+      #expect(model.copyBegun != second)
+      #expect(hand.wait(20) { model.copyToSend != nil } && model.copyToSend?.pages.count == 1)
+      // Once it is there, the same button makes it anew, as before.
+      let third = model.copyBegun
+      model.send(aim: .send, only: [desk.pages[0].id])
+      #expect(model.copyBegun != third && hand.wait(20) { model.copyToSend != nil })
+      model.leaveSheet()
+    }
+  }
+
   @Test("A new name for the pages that are picked goes before the one that was typed in a last look")
   func newNameForThosePicked() async throws {
     try await Desk.work(.agreement) { desk in

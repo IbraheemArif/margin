@@ -20,6 +20,9 @@ extension DocumentModel {
       }
       return
     }
+    // Whoever presses again while this copy is being made waits for it, and not twice as long for another one. If the pages
+    // changed meanwhile, it is made anew by itself once it is there.
+    if let aim, aim == self.aim, chosen == sendingOnly, sheet == .lastLook(.working), sending != nil { return }
     // A name that was typed is only kept if the same copy is made again.
     if let aim { (self.aim, sendingOnly, naming) = (aim, chosen, nil) }
     // What the pages show is what goes out.
