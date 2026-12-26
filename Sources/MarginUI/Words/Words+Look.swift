@@ -148,8 +148,7 @@ extension Words {
     failed: "It wasn’t split.", onlyOneFile: "What is left would be only one file.",
     renamed: "Their names leave out what is blacked out.",
     someAreThere: { "\(names($0)) \($0.count == 1 ? "is" : "are") in the folder “\($1)” all the same." },
-    stillSays: { "A word you blacked out can still be read in \(list($0, of: "part"))." },
-    nothingYet: "No file was made yet. Black it out there too, or leave it.", splitAnyway: "Split anyway",
+    splitAnyway: "Split anyway",
     copyTable: "Copy as Table",
     tableCopied: "Copied as a table. Paste it into Numbers or Excel.")
 

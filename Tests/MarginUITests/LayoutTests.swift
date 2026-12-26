@@ -55,8 +55,6 @@ struct LayoutTests {
   func pageNames(pages: [Int], name: String) {
     let words = Words.english.look
     #expect(words.alsoWrittenMessage("X", pages).hasPrefix("“X” is blacked out, but \(name) still say"))
-    let parts = name.replacingOccurrences(of: "page", with: "part")
-    #expect(Words.english.splitting.stillSays(pages) == "A word you blacked out can still be read in \(parts).")
   }
 
   @Test(

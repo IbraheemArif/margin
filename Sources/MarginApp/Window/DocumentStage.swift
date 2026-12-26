@@ -226,7 +226,7 @@ final class DocumentStage: NSView {
     )
     // While pages are picked they lie under the question, which they would cover otherwise.
     let middle = gridHead.height > 0 ? bounds.midX : left + place.paperMiddle
-    put(messages, CGRect(x: middle - 300, y: gridHead.height, width: 600, height: 170))
+    put(messages, CGRect(x: middle - 300, y: gridHead.height, width: 600, height: 260))
   }
 
   @MainActor private final class GridHead {

@@ -654,9 +654,6 @@ public struct Words: Sendable {
     public var renamed: String
     /// Some of the files are there all the same, because they couldn't be taken away again.
     public var someAreThere: @Sendable (_ files: [String], _ folder: String) -> String
-    /// Something that is blacked out stands there uncovered. The numbers are those of the files, from 1.
-    public var stillSays: @Sendable (_ files: [Int]) -> String
-    public var nothingYet: String
     public var splitAnyway: String
     public var copyTable: String
     public var tableCopied: String

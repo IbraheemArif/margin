@@ -49,7 +49,7 @@ public struct HidingBar: View {
     HStack(spacing: 8) {
       if let progress {
         Text(words.reading).font(theme.font(.tool)).foregroundStyle(theme.toolText.color)
-        ProgressLine(part: progress)
+        ProgressTrack(part: progress).frame(width: 150)
       } else {
         HStack(spacing: 2) {
           ForEach(kinds) { kind in Chip(kind: kind, hasCount: hasRoomForCounts) { onKind(kind.kind) } }
@@ -123,23 +123,5 @@ private struct Chip: View {
     }
     .fixedSize()
     .onHover { isHovered = $0 }
-  }
-}
-
-/// How far something is, as a thin line.
-private struct ProgressLine: View {
-  let part: Double
-  @Themed private var theme
-
-  var body: some View {
-    Capsule().fill(Palette.line.opacity(0.14).color)
-      .overlay(alignment: .leading) {
-        GeometryReader { room in
-          Capsule().fill(Palette.sage.color).frame(width: max(room.size.width * min(max(part, 0.04), 1), 4))
-        }
-      }
-      .frame(width: 150, height: 4)
-      .animation(theme.animation(.hover), value: part)
-      .accessibilityHidden(true)
   }
 }
