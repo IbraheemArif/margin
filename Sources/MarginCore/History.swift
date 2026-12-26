@@ -143,6 +143,7 @@ struct History: Sendable {
 
   fileprivate var last: Packet.Change? { done.last?.change }
   fileprivate var next: Packet.Change? { undone.last?.change }
+  fileprivate var count: Int { done.count }
   fileprivate var lastSize: Int { done.last?.count ?? 0 }
   fileprivate var nextSize: Int { undone.last?.count ?? 0 }
   var editCounts: [Int] { done.map(\.edits.count) }
@@ -220,6 +221,8 @@ extension Packet {
   public var redoPage: Page.ID? { history.next?.page }
   public var undoSize: Int { history.lastSize }
   public var redoSize: Int { history.nextSize }
+  /// How many steps `undo` could take back. Right after something was done it says which step that was.
+  public var stepCount: Int { history.count }
 
   /// Makes one step of undo of something that isn't on the pages, such as that a blank isn't one. Nothing here changes.
   /// Whoever did it takes it back when `undo` returns this id, and does it again when `redo` does.

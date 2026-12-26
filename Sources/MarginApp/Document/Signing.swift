@@ -31,18 +31,22 @@ extension DocumentModel {
     let before = before ?? person.signatures.first?.id
     person.prefer(id)
     guard let mark = put(name, on: place) else { return }
-    remember(id, insteadOf: before, on: mark.page, mark.id)
+    remember(id, insteadOf: before, on: mark.page, mark.id, step: packet.stepCount)
   }
 
   func sign(_ line: BlankPlace, with id: StoredSignature.ID) { sign(.blank(line), with: id) }
 
   /// So that undo brings back the signature that was in use before.
+  ///
+  /// - Parameter step: Which step the signature was put there in.
   private func remember(
-    _ id: StoredSignature.ID, insteadOf before: StoredSignature.ID?, on page: Page.ID, _ mark: Mark.ID
+    _ id: StoredSignature.ID, insteadOf before: StoredSignature.ID?, on page: Page.ID, _ mark: Mark.ID, step: Int
   ) {
     takenSignature = nil
     guard let before, before != id else { return }
-    chosenSignatures.append(ChosenSignature(page: page, mark: mark, before: before, after: id))
+    // What was undone before can't be done again.
+    chosenSignatures.removeAll { $0.step >= step }
+    chosenSignatures.append(ChosenSignature(step: step, page: page, mark: mark, before: before, after: id))
   }
 
   /// To draw a signature, or to choose another one of those that are kept.
@@ -127,7 +131,7 @@ extension DocumentModel {
     if ids.count == 1, let id = ids.first, let first = steps.first?.step {
       let before = before ?? person.signatures.first?.id
       person.prefer(id)
-      remember(id, insteadOf: before, on: first.page, first.mark.id)
+      remember(id, insteadOf: before, on: first.page, first.mark.id, step: packet.stepCount + 1)
     }
     steps += dates.compactMap { place, value in
       guard let area = blank(at: place)?.area else { return nil }

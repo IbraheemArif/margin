@@ -140,6 +140,9 @@ struct Standing {
 /// A signature that wasn't the one in use before somebody signed with it. If that is undone, the one from before is in use
 /// again.
 struct ChosenSignature {
+  /// Which step that was. Undoing another one can take the same mark away or bring it back, and says nothing about who is
+  /// here.
+  let step: Int
   let page: Page.ID
   let mark: Mark.ID
   let before: StoredSignature.ID
@@ -332,31 +335,23 @@ extension DocumentModel {
 
   // MARK: Undo
 
-  /// Which of the signatures that were chosen for a line stand there now.
-  var chosenThatStand: Set<Mark.ID> {
-    Set(chosenSignatures.filter { chosen in page(chosen.page)?[chosen.mark] != nil }.map(\.mark))
+  /// The signature that was chosen for its line in the step that is about to be undone or done again.
+  func chosen(isBack: Bool) -> ChosenSignature? {
+    let step = isBack ? packet.stepCount : packet.stepCount + 1
+    // Another step can have taken the place of one that was undone.
+    return chosenSignatures.last { $0.step == step && stands($0) == isBack }
   }
 
-  /// Undo took a signature away that was chosen for its line, or Redo brought it back. What was in use before is so again.
-  func followChosen(from before: Set<Mark.ID>) {
-    let now = chosenThatStand
-    guard now != before else { return }
-    let inUse = person.signatures.first?.id
-    // The last one first, so that the oldest of several has the last word.
-    if let gone = chosenSignatures.first(where: { before.contains($0.mark) && !now.contains($0.mark) }),
-      let last = chosenSignatures.last(where: { before.contains($0.mark) && !now.contains($0.mark) }),
-      person.signatures.first?.id == last.after
-    {
-      person.prefer(gone.before)
-    }
-    if let back = chosenSignatures.last(where: { now.contains($0.mark) && !before.contains($0.mark) }),
-      person.signatures.first?.id == back.before
-    {
-      person.prefer(back.after)
-    }
+  /// That was done. Undo has taken the signature away, or Redo has brought it back, and what was in use before is so again.
+  func follow(_ chosen: ChosenSignature, isBack: Bool) {
+    let (from, to) = isBack ? (chosen.after, chosen.before) : (chosen.before, chosen.after)
+    guard stands(chosen) != isBack, person.signatures.first?.id == from else { return }
+    person.prefer(to)
     // Whose line is whose follows from it, and the desk has drawn its margin already.
-    if person.signatures.first?.id != inUse { desk?.handChanged() }
+    if person.signatures.first?.id != from { desk?.handChanged() }
   }
+
+  private func stands(_ chosen: ChosenSignature) -> Bool { page(chosen.page)?[chosen.mark] != nil }
 }
 
 extension SignedLine {

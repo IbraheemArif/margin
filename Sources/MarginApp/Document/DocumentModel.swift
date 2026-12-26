@@ -561,12 +561,12 @@ public final class DocumentModel {
     typingPace.rest()
     let page = isBack ? packet.undoPage : packet.redoPage
     let wasThere = page.map { packet.index(of: $0) != nil } ?? false
-    let chosen = chosenThatStand
+    let chosen = chosen(isBack: isBack)
     let known = goingThrough == nil ? nil : page.flatMap { self.known[$0] }
     change(many: isBack ? packet.undoSize : packet.redoSize, moves: true) {
       isBack ? $0.undo() : $0.redo()
     } then: { [weak self] change in
-      self?.followChosen(from: chosen)
+      if let chosen { self?.follow(chosen, isBack: isBack) }
       self?.went(change ?? nil, isBack: isBack, pageWasThere: wasThere, known)
     }
   }

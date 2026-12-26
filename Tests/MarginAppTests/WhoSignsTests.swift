@@ -84,6 +84,13 @@ private struct Lease {
     hand.settle(0.1)
   }
 
+  /// Signs a line with one of the kept signatures, as if somebody had said so.
+  func sign(_ line: Int, strokes: Int) {
+    guard let id = model.person.signatures.first(where: { $0.strokes.count == strokes })?.id else { return }
+    model.sign(lines[line].place, with: id)
+    hand.settle(0.1)
+  }
+
   func undo() {
     hand.command("z")
     hand.settle(0.1)
@@ -583,6 +590,32 @@ extension WindowTests {
       #expect(!lease.asks && lease.everybody == [7, 0])
       lease.click(1)
       #expect(lease.isAsked() && lease.everybody == [7, 0] && lease.reason == "The line says Lena Novak.")
+    }
+  }
+
+  @Test("Undo of a deletion brings a signature back, and not whoever it belongs to")
+  func undoOfADeletion() async throws {
+    try await Lease.open(Lease.paper(.printed), signatures: [Writing.signature, made(2)]) { lease in
+      let (hand, model) = (lease.hand, lease.model)
+      lease.click(0)
+      lease.sign(1, strokes: 2)
+      hand.press(.escape)
+      lease.click(2)
+      #expect(lease.everybody == [7, 2, 7, 0] && model.nextSignature?.count == 7, "Nora is here again")
+      model.select(try #require(model.signature(on: lease.lines[1].place)).id)
+      model.deleteSelected()
+      #expect(lease.everybody == [7, 0, 7, 0] && model.nextSignature?.count == 7)
+      lease.undo()
+      #expect(lease.everybody == [7, 2, 7, 0] && model.nextSignature?.count == 7, "it was only a deletion")
+      lease.redo()
+      #expect(lease.everybody == [7, 0, 7, 0] && model.nextSignature?.count == 7)
+      // Back to the step in which Lena was chosen, and that one too.
+      for _ in 0..<2 { lease.undo() }
+      #expect(lease.everybody == [7, 2, 0, 0] && model.nextSignature?.count == 2, "Nora's choice is undone")
+      lease.undo()
+      #expect(lease.everybody == [7, 0, 0, 0] && model.nextSignature?.count == 7)
+      lease.redo()
+      #expect(lease.everybody == [7, 2, 0, 0] && model.nextSignature?.count == 2)
     }
   }
 
