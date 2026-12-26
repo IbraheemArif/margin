@@ -93,11 +93,16 @@ extension DocumentModel {
     labelsBegan?.seen = place
     // Once the margin is open and the paper has its place beside it.
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.labels?.kind == .numbers, let index = currentPage.flatMap({ self.packet.index(of: $0) }),
-        let page = packet.pages[index...].prefix(2).first(where: { $0.number != nil }), let number = page.number
-      else { return }
-      if paper?.goJustTo(number.frame, on: page.id) == true { labelsBegan?.isAway = true }
+      if self?.labels?.kind == .numbers, self?.showNumber() == true { self?.labelsBegan?.isAway = true }
     }
+  }
+
+  /// The paper goes to the number on the page in view, or on the next one. Returns false if it can be seen already.
+  private func showNumber() -> Bool {
+    guard let index = currentPage.flatMap({ packet.index(of: $0) }),
+      let page = packet.pages[index...].prefix(2).first(where: { $0.number != nil }), let number = page.number
+    else { return false }
+    return paper?.goJustTo(number.frame, on: page.id) == true
   }
 
   // MARK: What is printed there
@@ -215,6 +220,11 @@ extension DocumentModel {
     guard let labels, labels.saysSomething else { return }
     takeLabels(asSeen: true)
     desk?.takeKeyboard()
+    guard labels.kind == .numbers else { return }
+    // The paper has other room without the margin beside it, and what was just added could be out of view.
+    DispatchQueue.main.async { [weak self] in
+      if self?.paper?.seesNumber == false { _ = self?.showNumber() }
+    }
   }
 
   /// For whoever goes on without pressing *Add*. What was chosen or typed is kept, as a text is that is being typed. What
@@ -308,6 +318,14 @@ extension DeskController {
   func goBack(to point: CGPoint, on page: Page.ID) {
     guard let sheet = sheet(of: page) else { return }
     go(to: sheet.onDesk(point), isGentle: true)
+  }
+
+  /// Whether any page number can be seen.
+  var seesNumber: Bool {
+    layout.pages(from: free.minY, to: free.maxY).contains { index in
+      let sheet = layout.sheets[index]
+      return model.page(sheet.id)?.number.map { free.contains(sheet.onDesk($0.frame)) } == true
+    }
   }
 
   /// Goes just as far as it has to for something small to be seen, 24 from the edge. Returns false if it can be seen.

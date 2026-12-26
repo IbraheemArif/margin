@@ -409,6 +409,20 @@ extension WindowTests {
     }
   }
 
+  @Test("After Add one of the new numbers is seen, also where the pages get larger without the margin beside them")
+  func numberIsSeenAfterAdd() async throws {
+    try await Desk.report(9, size: CGSize(width: 900, height: 600)) { desk in
+      let (model, hand) = (desk.model, desk.hand)
+      #expect(hand.press("Numbers") || hand.choose("Page Numbers…"))
+      hand.settle(1)
+      #expect(desk.desk.seesNumber)
+      model.putLabels()
+      #expect(hand.wait { desk.desk.seesNumber && !desk.desk.isMoving })
+      hand.settle(0.6)
+      #expect(desk.desk.seesNumber)
+    }
+  }
+
   @Test("The paper goes to the number when the panel opens, and Cancel goes back to where somebody was")
   func numberIsSeen() async throws {
     try await Desk.work(.agreement, size: CGSize(width: 1100, height: 640)) { desk in
