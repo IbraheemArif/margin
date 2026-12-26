@@ -646,8 +646,8 @@ struct AccessibilityTests {
     func found(_ section: HelpSection) -> [Element] {
       elements(of: HelpView(section: .constant(section), keys: keys, onReport: {}))
     }
-    // The list of keys adds only a scroller, whose parts macOS doesn't name.
-    for section in HelpSection.allCases where section != .keys { expectNames(found(section), atLeast: 5) }
+    // macOS doesn't name the parts of a scroller, and nobody can press them there.
+    for section in HelpSection.allCases { expectNames(found(section).filter(\.isEnabled), atLeast: 5) }
     #expect(found(.tools).contains { $0.label.hasPrefix("Black out. ") && $0.value == "B" })
     let all = found(.keys)
     #expect(all.contains { $0.label == "Send a Copy" && $0.value == "Shift Command S" })

@@ -137,7 +137,8 @@ extension WindowTests {
         keys.contains(HelpKey("Leave Out Page", "⌘⌫")) && keys.contains(HelpKey("Use Suggestion", "⌘↩")))
       #expect(keys.allSatisfy { key in !key.key.unicodeScalars.contains { $0.value >= 0xF700 } })
       let window = Guide.shared.makeHelp(for: menu)
-      #expect(window.contentView?.fittingSize != .zero && !window.isVisible)
+      #expect(
+        window.contentView?.frame.size == HelpView.size && window.styleMask.contains(.resizable) && !window.isVisible)
     }
     let plist = URL(filePath: #filePath).deletingLastPathComponent()
       .appending(path: "../../Resources/Info.plist")

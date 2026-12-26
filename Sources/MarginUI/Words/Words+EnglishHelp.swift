@@ -43,7 +43,7 @@ extension Words {
       }
     },
     aboutYours:
-      "Your saved details, signatures, stamps and today’s date. Drag one onto the page, or click it and then click the "
+      "Your details, signatures, stamps and today’s date. Drag one onto the page, or click it and then click the "
       + "place.",
     aboutPicking:
       "Shows all pages. Click the ones you want, and save or send them as a PDF of their own. Afterwards you can pick "
