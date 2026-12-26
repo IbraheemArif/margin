@@ -48,7 +48,7 @@ public struct PickHead: View {
         .frame(height: height)
         .accessibilityAddTraits(.isHeader)
         .layoutPriority(1)
-      VStack(alignment: .leading, spacing: 4) {
+      VStack(alignment: .leading, spacing: 7) {
         HStack(spacing: 8) {
           PickField(
             name: words.numbers, text: $text, prompt: words.numbersHint, isWrong: problem != nil,
@@ -302,8 +302,8 @@ extension View {
   ///   - isAny: Whether any page is picked yet.
   ///   - isLeftOut: It isn't in the copy, and lies a little crooked as among the small pages.
   public func pickable(isPicked: Bool, isAny: Bool, isHovered: Bool, isLeftOut: Bool = false) -> some View {
-    rotationEffect(isLeftOut ? TiltedPage.tilt : .zero)
-      .modifier(Pickable(isPicked: isPicked, isAny: isAny, isHovered: isHovered))
+    let tilt = isLeftOut ? TiltedPage.tilt : .zero
+    return modifier(Pickable(isPicked: isPicked, isAny: isAny, isHovered: isHovered, tilt: tilt))
   }
 
   /// The ring round a page at a glance, outside the paper as among the small ones.
@@ -322,6 +322,7 @@ private struct Pickable: ViewModifier {
   let isPicked: Bool
   let isAny: Bool
   let isHovered: Bool
+  let tilt: Angle
   @Themed private var theme
 
   static let ring: CGFloat = 3
@@ -335,6 +336,8 @@ private struct Pickable: ViewModifier {
           .strokeBorder(Palette.sage.color, lineWidth: Self.ring)
           .opacity(isPicked ? 1 : isHovered ? 0.4 : 0)
       }
+      // The ring lies as the paper does.
+      .rotationEffect(tilt)
       .overlay(alignment: .topTrailing) {
         Icon(.done, size: 16, weight: 1.3)
           .foregroundStyle(Palette.ink.color)

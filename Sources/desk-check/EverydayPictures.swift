@@ -103,8 +103,15 @@ extension Pictures {
     hand.settle(0.6)
     hand.press("Page 1")
     hand.press("Page 3")
-    // The field for the numbers is at the left of this button.
-    if let all = hand.frame(of: "All") { hand.click(CGPoint(x: all.minX - 60, y: all.midY)) }
+    // A click would wait there for a real mouse.
+    func fields(in view: NSView) -> [NSTextField] {
+      ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields)
+    }
+    // The one for the numbers stands higher than the one for the name.
+    let numbers = fields(in: hand.window.contentView ?? NSView()).filter(\.isEditable)
+      .max { $0.convert($0.bounds, to: nil).minY < $1.convert($1.bounds, to: nil).minY }
+    hand.window.makeFirstResponder(numbers)
+    hand.settle(0.2)
     hand.command("a")
     hand.type("1, 3-4, 88")
     hand.settle(1.5)
