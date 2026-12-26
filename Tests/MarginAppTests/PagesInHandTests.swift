@@ -812,6 +812,35 @@ extension WindowTests {
     }
   }
 
+  @Test("Of two that are added at once each has its own message and its own Cancel")
+  func addingTwiceAtOnce() async throws {
+    try await Desk.report(6) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let before = desk.pages.map(\.id)
+      // Nobody writes into these pipes, so that both would be read for ever.
+      let pipes = ["Slow", "Slower"].map { desk.files.folder.appending(path: $0 + ".pdf") }
+      for pipe in pipes { #expect(mkfifo(pipe.path, 0o600) == 0) }
+      model.insert([pipes[0]], at: 6)
+      #expect(hand.wait(5) { model.message?.title == "Adding “Slow”" })
+
+      // One that is there at once says so, and then the first one goes on being said.
+      model.insert([desk.files.invoice], at: 6)
+      #expect(hand.wait(10) { model.message?.title == "1 page added after page 6." }, "\(model.message as Any)")
+      #expect(hand.wait(12) { model.message?.title == "Adding “Slow”" }, "\(model.message as Any)")
+
+      model.insert([pipes[1]], at: 6)
+      #expect(hand.wait(5) { model.message?.title == "Adding “Slower”" })
+      hand.settle(0.4)
+      #expect(hand.press("Cancel"))
+      hand.settle(0.4)
+      #expect(model.message?.title == "Adding “Slow”", "\(model.message as Any)")
+      #expect(hand.press("Cancel"))
+      hand.settle(0.4)
+      #expect(model.message == nil && model.messages.all.isEmpty)
+      #expect(desk.pages.count == 7 && Array(desk.pages.map(\.id).prefix(6)) == before)
+    }
+  }
+
   /// As on a slow Mac: the next key is there before the strip has gone where the last one sent it.
   @Test("The strip stays with a page that is moved faster than it can follow, and not once somebody has scrolled away")
   func movingFasterThanTheStrip() async throws {

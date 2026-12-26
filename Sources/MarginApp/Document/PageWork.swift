@@ -110,7 +110,15 @@ extension DocumentModel {
     _ files: [URL], at index: Int, goesThere: Bool, besides others: [NotAdded], joins: Bool = false
   ) -> Task<Void, Never> {
     let running = Running()
-    let work = Task { [weak self] in
+    // More can be added while these are still being read, and each time has a message and a *Cancel* of its own.
+    var (id, number) = (Self.adding, 1)
+    while addings.contains(id) {
+      number += 1
+      id = "\(Self.adding) \(number)"
+    }
+    addings.insert(id)
+    let work = Task { [weak self, id] in
+      defer { self?.addings.remove(id) }
       var read: [(name: String, file: AddedFile)] = []
       var refused = others
       let words = Words.current.pages
@@ -119,7 +127,7 @@ extension DocumentModel {
         try? await Task.sleep(for: .milliseconds(500))
         guard !Task.isCancelled else { return }
         let (title, progress) = running.saying
-        self?.show(.working(title, id: Self.adding, progress: progress) { running.task?.cancel() })
+        self?.show(.working(title, id: id, progress: progress) { running.task?.cancel() })
       }
       defer { saying.cancel() }
       for (number, file) in files.enumerated() {
@@ -129,7 +137,7 @@ extension DocumentModel {
           ? (words.adding([name]), nil)
           : (words.addingOne(name, number + 1, files.count), Double(number) / Double(files.count))
         _ = self?.messages.resay(
-          Self.adding, running.saying.title, nil, button: nil, progress: running.saying.progress)
+          id, running.saying.title, nil, button: nil, progress: running.saying.progress)
         do { read.append((name, try await AddedFile(reading: file))) } catch {
           // Whoever stopped it wants none of them.
           if Task.isCancelled { return }
@@ -139,8 +147,8 @@ extension DocumentModel {
       saying.cancel()
       guard !Task.isCancelled, let self, await self.sheetIsClosed(), !Task.isCancelled else { return }
       let new = self.put(read, at: index, goesThere: goesThere, joins: joins, &refused)
-      self.sayNotAdded(refused)
-      if refused.isEmpty, !goesThere, !joins { self.sayAdded(new) }
+      self.sayNotAdded(refused, id: id)
+      if refused.isEmpty, !goesThere, !joins { self.sayAdded(new, id: id) }
     }
     running.task = work
     return work
@@ -155,12 +163,12 @@ extension DocumentModel {
   private static let adding = "adding"
 
   /// They went where nobody sees them on the paper just now.
-  private func sayAdded(_ new: [Page.ID]) {
+  private func sayAdded(_ new: [Page.ID], id: String) {
     guard let first = new.first, let index = packet.index(of: first), let desk, !gridIsOpen,
       !new.contains(where: desk.sees)
     else { return }
     let words = Words.current.pages
-    say(words.added(new.count, index), id: Self.adding, button: words.showAdded) { [weak self] in
+    say(words.added(new.count, index), id: id, button: words.showAdded) { [weak self] in
       if self?.page(first) != nil { self?.go(to: first) }
     }
   }
@@ -187,11 +195,11 @@ extension DocumentModel {
     return new.map(\.id)
   }
 
-  private func sayNotAdded(_ refused: [NotAdded]) {
-    if refused.isEmpty { unsay(Self.adding) } else { show(Self.notAdded(refused)) }
+  private func sayNotAdded(_ refused: [NotAdded], id: String) {
+    if refused.isEmpty { unsay(id) } else { show(Self.notAdded(refused, id: id)) }
   }
 
-  static func notAdded(_ refused: [NotAdded]) -> Notice {
+  static func notAdded(_ refused: [NotAdded], id: String = adding) -> Notice {
     let words = Words.current.pages
     var reasons: [(why: String, names: [String])] = []
     for (name, why) in refused {
@@ -206,7 +214,7 @@ extension DocumentModel {
       reasons.count == 1
       ? reasons[0].why
       : reasons.prefix(3).map { words.notAddedBecause($0.names, $0.why) }.joined(separator: "\n")
-    return Notice(Words.Saying(words.notAdded(refused.map(\.name)), detail), id: adding)
+    return Notice(Words.Saying(words.notAdded(refused.map(\.name)), detail), id: id)
   }
 }
 

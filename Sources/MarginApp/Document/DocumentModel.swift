@@ -377,6 +377,8 @@ public final class DocumentModel {
   /// Whether it was said once what to do with Sign in hand.
   /// Nil if all pages go.
   @ObservationIgnored var sendingOnly: [Page.ID]?
+  /// What is said while files are being read, for each time that some are added. See `insert(_:at:goesThere:besides:joins:)`.
+  @ObservationIgnored var addings: Set<String> = []
   /// Shows the print panel.
   @ObservationIgnored var onPrint: (CheckedCopy, CopyName) -> Void = { _, _ in }
   @ObservationIgnored var heldNames: [String: String] = [:]
