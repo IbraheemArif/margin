@@ -97,10 +97,19 @@ public final class Keeper {
         await moveEverything()
       } catch {
         problem = error
-        say(.storeIsClosed(error) { [weak self] lostKey in self?.openStore(lostKey) })
+        sayClosed(error)
       }
       opening = nil
     }
+  }
+
+  private func sayClosed(_ error: any Error) {
+    say(
+      .storeIsClosed(error) { [weak self] in
+        self?.sayClosed(error)
+      } open: { [weak self] in
+        self?.openStore($0)
+      })
   }
 
   private func opened(_ lostKey: PrivateStore.LostKey, _ open: Open) async throws -> PrivateStore {
@@ -215,13 +224,12 @@ public final class Keeper {
     }
     reports.append(report)
     guard reports.count == 1 else { return }
-    // Several of them come together, and are said in one sentence.
+    // Several of them come together, and are said in as few sentences as there are things to do.
     Task {
       try? await Task.sleep(for: .milliseconds(200))
-      for (report, count) in Dictionary(reports.map { ($0, 1) }, uniquingKeysWith: +)
-        .sorted(by: { $0.value > $1.value })
-      { say(.report(report, count: count)) }
+      let found = Notice.found(reports)
       reports = []
+      found.reversed().forEach(say)
     }
   }
 
@@ -284,7 +292,7 @@ public final class Keeper {
     // It is empty now, so nothing is in the way any more. If something is, that isn't about what was forgotten.
     do { use(try await opened(.explain, open)) } catch {
       problem = error
-      say(.storeIsClosed(error) { [weak self] lostKey in self?.openStore(lostKey) })
+      sayClosed(error)
     }
   }
 }

@@ -14,19 +14,16 @@ extension Words {
 
   /// What has to be looked at after marks were brought to another version of a PDF.
   public struct Check: Equatable, Sendable {
-    /// Whether anything is blacked out at all.
+    /// How many marks and pages that are left out may not be where they were meant.
+    public var places: Int
+    /// Whether anything is blacked out, or left out, among them.
     public var hasBlack: Bool
-    /// Pages with something blacked out that may be others than they were, by their numbers in the window.
-    public var black: [Int]
-    /// The same for pages that are left out, by their numbers in the PDF.
-    public var held: [Int]
-    /// How many pages of both kinds aren't there any more.
-    public var lostBlack: Int
-    public var lostHeld: Int
+    public var hasHeld: Bool
+    /// How many pages that were left out or had something blacked out aren't there any more.
+    public var lost: Int
 
-    public init(hasBlack: Bool = false, black: [Int] = [], held: [Int] = [], lostBlack: Int = 0, lostHeld: Int = 0) {
-      (self.hasBlack, self.black, self.held) = (hasBlack, black, held)
-      (self.lostBlack, self.lostHeld) = (lostBlack, lostHeld)
+    public init(places: Int = 0, hasBlack: Bool = false, hasHeld: Bool = false, lost: Int = 0) {
+      (self.places, self.hasBlack, self.hasHeld, self.lost) = (places, hasBlack, hasHeld, lost)
     }
   }
 
@@ -37,9 +34,12 @@ extension Words {
     public var findIt: String
     public var forgetWork: String
 
-    /// The store doesn't open.
+    /// The store doesn't open. Over a document, with the reason after what that means.
     public var closed: String
     public var closedMeans: String
+    /// The same in the empty window, where the work would be.
+    public var stillHere: String
+    public var stillHereMeans: String
     /// The store is open, and something can't be saved.
     public var unsaved: String
     public var unsavedMeans: String
@@ -57,11 +57,14 @@ extension Words {
     public var keepAgain: String
     public var replaced: Saying
     public var tryAgain: String
-    public var startAgain: String
+    /// The key is gone, and with it the way to the old work. This asks whether to go on without that.
+    public var putAside: String
+    public var putAsideQuestion: Saying
+    public var putAsideNow: String
     /// Something put another key in the place of this one while the app was running.
     public var putKeyBack: String
     public var putKeyBackMeans: String
-    public var report: @Sendable (_ part: Part, _ damage: Damage, _ count: Int, _ isSetAside: Bool) -> Saying
+    public var found: @Sendable (_ finding: Finding, _ isSetAside: Bool) -> Saying
 
     public var quitLoses: Saying
     public var quitUnsaved: String
@@ -109,6 +112,8 @@ extension Words {
     public var keptApart: Saying
     /// Nothing proves that this is the last state there was.
     public var mayBeOlder: Saying
+    /// Goes to the first place to look at.
+    public var showFirst: String
   }
 
   /// Why something can't be opened or saved, and what can be done about it.
@@ -119,6 +124,10 @@ extension Words {
     public var keyExchanged: String
     public var keyRefused: String
     public var keychainFailed: String
+    /// Three of them where *Try again* stands beside it, and saved work waits behind it.
+    public var allowIt: String
+    public var macDoesNotAnswer: String
+    public var freeSpace: String
     public var newerVersion: String
     public var readOnly: String
     public var diskFull: String
@@ -134,15 +143,20 @@ extension Words {
     public var tooSlow: String
   }
 
-  /// What the store found something wrong with.
-  public enum Part: CaseIterable, Sendable {
-    case details, signatures, document, addedFile, list, key, everything, request
-  }
-
-  public enum Damage: CaseIterable, Sendable {
-    case damaged, older, unexpected, missing, anotherKey, unreachable, newerVersion
-    /// It was to be forgotten, and that is finished now.
-    case asked
+  /// What the store found, as far as somebody can do something about it. The exact cause goes into the log.
+  public enum Finding: CaseIterable, Sendable {
+    /// Work on some document is there no more, or can't be opened.
+    case workLost
+    /// Older work may be in the place of what was saved last, and forgotten work may be back.
+    case older
+    /// Details or signatures aren't as they were left.
+    case person
+    /// Something can't be read now, and can later.
+    case unread
+    /// The same, because a newer version saved it.
+    case newer
+    /// Everything was to be forgotten, and wasn't.
+    case notForgotten
   }
 }
 
@@ -163,16 +177,14 @@ extension Words.Keeping {
       startFresh: "Start fresh",
       bringMarks: "Continue",
       brought: { check in
-        Words.Saying(
-          "Your marks are here.",
-          "This PDF isn’t the one they were made on. " + look(check, at: "they are still in their place") + gone(check))
+        Words.Saying("Your earlier work is on this PDF now.", join("The PDF has changed.", look(check), gone(check)))
       },
       broughtWithout: { count, hasAny, check in
-        let (what, it) = count == 1 ? ("One thing was", "it") : ("\(count) things were", "them")
-        let lost = "\(what) on pages that aren’t in this PDF any more. Your earlier work still has \(it)."
-        guard hasAny else { return Words.Saying("None of your marks had a place.", lost + gone(check)) }
+        let what = count == 1 ? "One thing" : "\(count) things"
+        let lost = "\(what) had no page here. Your earlier work still has \(count == 1 ? "it" : "them")."
+        guard hasAny else { return Words.Saying("None of your earlier work fits this PDF.", join(lost, gone(check))) }
         return Words.Saying(
-          "Some of your marks had no place.", lost + " " + look(check, at: "the rest is in its place") + gone(check))
+          "Some of your earlier work is on this PDF now.", join(lost, look(check), gone(check)))
       },
       noMarks: Words.Saying("There were no marks to bring.", "Your pages are in the order you gave them."),
       broughtWithoutFiles: { names, count in
@@ -192,7 +204,8 @@ extension Words.Keeping {
       mayBeOlder: Words.Saying(
         "This may be an older state of your work.",
         "The list that says which one was the last is gone. "
-          + "Check that nothing is missing, above all what should be black.")),
+          + "Check that nothing is missing, above all what should be black."),
+      showFirst: "Show the first"),
     missing: {
       Words.Saying(
         "“\($0)” can’t be found.",
@@ -200,8 +213,10 @@ extension Words.Keeping {
     },
     findIt: "Find it…",
     forgetWork: "Forget the work…",
-    closed: "Your saved work can’t be opened.",
-    closedMeans: "Until then, work is kept only until you quit.",
+    closed: "Your earlier work can’t be opened right now.",
+    closedMeans: "It’s still on this Mac.",
+    stillHere: "Your work is still here.",
+    stillHereMeans: "It’s locked, and the app couldn’t open it just now.",
     unsaved: "Your last changes aren’t saved yet.",
     unsavedMeans: "The app keeps trying.",
     notRestored: "Your earlier work on this PDF can’t be shown.",
@@ -211,13 +226,16 @@ extension Words.Keeping {
     forgettingGoesOn: "The rest goes when the app is next opened.",
     personUnread: "Your details and signatures can’t be read.",
     reasons: Words.Reasons(
-      keyMissing: "Its key is gone from this Mac’s Keychain. "
-        + "Start again to keep new work. The old work then stays locked, and can’t be opened here any more.",
-      keyDoesNotFit: "The key in this Mac’s Keychain is another one. "
-        + "Start again to keep new work. The old work then stays locked, and can’t be opened here any more.",
+      keyMissing: "Its key is gone from this Mac’s Keychain. Until it’s back or you put this work aside, "
+        + "new work is kept only until you quit.",
+      keyDoesNotFit: "The key in this Mac’s Keychain is another one. Until the right one is back or you put this work "
+        + "aside, new work is kept only until you quit.",
       keyExchanged: "Another key has taken the place of its own in this Mac’s Keychain.",
       keyRefused: "This Mac’s Keychain didn’t hand over its key.",
       keychainFailed: "This Mac’s Keychain isn’t working right now.",
+      allowIt: "Press Try again, and choose Allow if macOS asks.",
+      macDoesNotAnswer: "macOS isn’t answering. Try again, or restart your Mac.",
+      freeSpace: "The disk is full. Free some space, then try again.",
       newerVersion: "It was saved by a newer version of the app. Update the app to open it.",
       readOnly: "The folder it is kept in can’t be written to.",
       diskFull: "The disk is full. Make some room on it.",
@@ -240,10 +258,14 @@ extension Words.Keeping {
       "Something else deleted or replaced your saved work.",
       "What is open here is still saved, and so are your details and signatures. The rest can’t be brought back."),
     tryAgain: "Try again",
-    startAgain: "Start again",
+    putAside: "Put it aside…",
+    putAsideQuestion: Words.Saying(
+      "Put your earlier work aside?",
+      "It stays on this Mac, but without its key it can’t be opened here any more. New work is saved again."),
+    putAsideNow: "Put It Aside",
     putKeyBack: "Put the key back",
     putKeyBackMeans: "Putting the right one back deletes the other.",
-    report: { report($0, $1, count: $2, isSetAside: $3) },
+    found: { found($0, isSetAside: $1) },
     quitLoses: Words.Saying(
       "Quit and lose your work?",
       "It can’t be saved on this Mac right now, so it is kept only until you quit. "
@@ -295,94 +317,68 @@ extension Words.Keeping {
     return day + " at " + date.formatted(time.locale(locale))
   }
 
-  /// What to check, and above all which pages. Black on the wrong page leaves what it was meant for in the open.
-  private static func look(_ check: Words.Check, at place: String) -> String {
-    var sentence = "Check that \(place)"
-    if !check.black.isEmpty {
-      sentence += ", and above all what is black on \(pages(check.black))"
-    } else if check.hasBlack {
-      sentence += ", and above all what is black"
-    }
-    sentence += "."
-    guard !check.held.isEmpty else { return sentence }
-    let isOne = check.held.count == 1
-    let held = pages(check.held)
-    return sentence + " " + held.prefix(1).uppercased() + held.dropFirst()
-      + (isOne
-        ? " is left out, and may not be the one you meant." : " are left out, and may not be the ones you meant.")
+  /// What to check. Black on the wrong page leaves what it was meant for in the open.
+  private static func look(_ check: Words.Check) -> String {
+    guard check.places > 0 else { return "" }
+    let above = [check.hasBlack ? "blacked out" : nil, check.hasHeld ? "left out" : nil].compactMap { $0 }
+    return "Check \(check.places == 1 ? "1 place" : "\(check.places) places") before you send it"
+      + (above.isEmpty ? "." : ", above all what’s \(above.joined(separator: " or ")).")
   }
 
   /// What was to be hidden may be on another page now, for everybody to see.
   private static func gone(_ check: Words.Check) -> String {
-    var sentence = ""
-    if check.lostHeld > 0 {
-      sentence +=
-        check.lostHeld == 1
-        ? " A page that was left out isn’t in this PDF any more."
-        : " \(check.lostHeld) pages that were left out aren’t in this PDF any more."
+    switch check.lost {
+    case 0: ""
+    case 1: "1 page with something you hid is gone. What was on it may be on another page now."
+    default:
+      "\(check.lost) pages with something you hid are gone. What was on them may be on other pages now."
     }
-    if check.lostBlack > 0 {
-      sentence +=
-        check.lostBlack == 1
-        ? " A page with something blacked out isn’t in this PDF any more."
-        : " \(check.lostBlack) pages with something blacked out aren’t in this PDF any more."
-    }
-    return sentence.isEmpty ? "" : sentence + " Look whether what was on it stands on another page now."
   }
 
-  private static func pages(_ numbers: [Int]) -> String {
-    guard numbers.count > 1 else { return "page \(numbers.first ?? 1)" }
-    guard numbers.count < 6 else { return "\(numbers.count) pages" }
-    return "pages " + list(numbers.map(String.init))
+  private static func join(_ sentences: String...) -> String {
+    sentences.filter { !$0.isEmpty }.joined(separator: " ")
   }
 
   private static func list(_ items: [String]) -> String {
     (items.count > 1 ? items.dropLast().joined(separator: ", ") + " and " : "") + (items.last ?? "")
   }
 
-  private static func report(
-    _ part: Words.Part, _ damage: Words.Damage, count: Int, isSetAside: Bool
-  ) -> Words.Saying {
-    let isMany = part == .details || part == .signatures || count > 1
-    let (was, it) = isMany ? ("were", "they") : ("was", "it")
-    let thing =
-      switch part {
-      case .details: "The details you kept"
-      case .signatures: "The signatures you kept"
-      case .document: count == 1 ? "The work on one document" : "\(count) documents you worked on"
-      case .addedFile: count == 1 ? "A file you added to a document" : "\(count) files you added to documents"
-      case .list: "The list of your saved work"
-      case .key: "The key to your saved work"
-      case .everything: "All of your saved work"
-      case .request: "A request to forget everything"
-      }
-    let happened =
-      switch damage {
-      case .missing where part == .key: "was deleted by something else and has been put back."
-      case .unexpected where part == .request: "didn’t come from this app."
-      case .damaged: "\(was) damaged and can’t be opened."
-      case .older: "\(was) exchanged for an older version."
-      case .unexpected: "turned up again after \(it) \(was) removed."
-      case .missing: "\(was) deleted by something else."
-      case .anotherKey: "\(was) locked with another key and can’t be opened."
-      case .unreachable: "can’t be read from the disk."
-      case .newerVersion: "\(was) saved by a newer version of the app."
-      case .asked: "\(was) forgotten."
-      }
-    let next: String? =
-      switch (part, damage) {
-      case (.key, .missing): nil
-      case (.request, _): "Nothing was deleted."
-      case (_, .unreachable): "Nothing was changed. It is tried again when the app is next opened."
-      case (_, .newerVersion): "Nothing was changed. Update the app to open \(isMany ? "them" : "it")."
-      case (_, .asked): "That was begun before the app was last stopped, and is finished now."
-      case (.list, _): "It was made again from the work itself, so older or forgotten work may be back."
-      case (.details, _), (.signatures, _): "You can enter them again in the settings."
-      case (.document, _): "The \(isMany ? "PDFs themselves are" : "PDF itself is") as before."
-      default: nil
-      }
-    let aside = isSetAside ? "What is left of \(isMany ? "them" : "it") was set aside, not deleted." : nil
-    let detail = [next, aside].compactMap { $0 }.joined(separator: " ")
-    return Words.Saying("\(thing) \(happened)", detail.isEmpty ? nil : detail)
+  private static func found(_ finding: Words.Finding, isSetAside: Bool) -> Words.Saying {
+    switch finding {
+    case .workLost:
+      Words.Saying(
+        "Some of your saved work can’t be opened any more.",
+        (isSetAside ? "What is left of it was set aside, not deleted. " : "") + "Your PDFs are as they were.")
+    case .older:
+      Words.Saying(
+        "Some of your saved work may be older than you left it.",
+        "Work you forgot may be back, too. Check before you send anything, above all what’s blacked out.")
+    case .person:
+      Words.Saying(
+        "Your details or signatures aren’t as you left them.",
+        "Look at them in the settings, and enter again what’s missing.")
+    case .unread:
+      Words.Saying(
+        "Some of your saved work can’t be read right now.",
+        "Nothing was changed. It’s tried again the next time you open the app.")
+    case .newer:
+      Words.Saying(
+        "Some of your saved work is from a newer version of the app.", "Nothing was changed. Update the app to open it."
+      )
+    case .notForgotten:
+      Words.Saying(
+        "What you wanted to forget is still here.", "Nothing was deleted. Forget everything once more in the settings.")
+    }
   }
+}
+
+extension Words.Keeping {
+  /// The same document name and the same day twice tell nobody which is which, so the time is said too: *today at 2:05
+  /// p.m.*
+  public func dayAndTime(_ date: Date, _ now: Date) -> String {
+    day(date, now) + " at " + date.formatted(.dateTime.hour().minute().locale(Self.locale))
+  }
+
+  /// How a document stands, and when it was opened last: *One thing left, opened today*.
+  public func openedToo(_ status: String, _ day: String) -> String { "\(status), opened \(day)" }
 }

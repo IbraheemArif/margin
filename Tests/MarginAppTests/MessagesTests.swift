@@ -388,3 +388,34 @@ struct SayingTests {
     #expect(told.all.map(\.message.times) == [2])
   }
 }
+
+extension WindowTests {
+  @Test(
+    "In a message the main button is the last one before the cross, and in the smallest window the margin stays free")
+  func messageInASmallWindow() async throws {
+    try await Desk.work(.agreement, size: Measure.smallestWindow) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      model.marginRule.choose(true)
+      hand.settle(0.6)
+      let words = Words.Saying("“Nora Ellis” can still be read on page 2.", "No file was made yet.")
+      model.show(Notice(words, id: "asked", button: "Black out all", other: "Split anyway"))
+      hand.settle(0.6)
+      let (main, other) = (
+        try #require(hand.frame(of: "Black out all")), try #require(hand.frame(of: "Split anyway"))
+      )
+      let cross = try #require(hand.frame(of: "Close"))
+      #expect(other.maxX < main.minX && main.maxX < cross.minX && main.midY == cross.midY)
+      let place = hand.desk.place
+      let paper = place.left + 12...place.left + place.marginLeft - 12
+      #expect(paper.contains(cross.maxX) && paper.contains(other.minX), "\(cross) \(other) \(paper)")
+      model.unsay("asked")
+
+      // What is going on has one button, which stops it, and nothing else to press.
+      var isStopped = false
+      model.show(.working("Making file 2 of 12", id: "going", progress: 0.1) { isStopped = true })
+      hand.settle(0.6)
+      #expect(hand.frame(of: "Close") == nil)
+      #expect(hand.press("Cancel") && isStopped && !model.isSaid("going"))
+    }
+  }
+}

@@ -17,10 +17,17 @@ final class Messages {
   /// What waits for as long as something lies over the page that has to be answered first. It is said, and only not seen.
   var waiting: String?
   var shown: Notice? { all.first { $0.id != waiting } }
+  /// The store doesn't open, for as long as that is so and also once the message about it was closed. The empty window
+  /// says it where the work would be, and not over it.
+  var store: Notice? { didSet { storeIsTried = false } }
+  /// Somebody has pressed its button there, and nothing has come of it yet.
+  private(set) var storeIsTried = false
+  var shownBesideStore: Notice? { all.first { ![waiting, Notice.store].contains($0.id) } }
   @ObservationIgnored private var count = 0
 
   /// Something about the same takes the place of what was said about it before, without coming in anew.
   func say(_ notice: Notice) {
+    if notice.id == Notice.store { store = notice }
     var notice = notice
     count += 1
     notice.order = count
@@ -48,15 +55,18 @@ final class Messages {
     }
   }
 
-  func unsay(_ id: String) { all.removeAll { $0.id == id } }
+  func unsay(_ id: String) {
+    all.removeAll { $0.id == id }
+    if id == Notice.store, store != nil { store = nil }
+  }
   func unsay(where isOver: (Notice) -> Bool) { all.removeAll(where: isOver) }
   func isSaid(_ id: String) -> Bool { all.contains { $0.id == id } }
 
   /// Says the same in other words. Returns false if it isn't said any more.
-  func resay(_ id: String, _ title: String, _ detail: String?, button: String?) -> Bool {
+  func resay(_ id: String, _ title: String, _ detail: String?, button: String?, progress: Double? = nil) -> Bool {
     guard let index = all.firstIndex(where: { $0.id == id }) else { return false }
     var message = all[index].message
-    (message.title, message.detail, message.action) = (title, detail, button)
+    (message.title, message.detail, message.action, message.progress) = (title, detail, button, progress)
     all[index].message = message
     return true
   }
@@ -64,14 +74,22 @@ final class Messages {
   /// Something else is done on the document, so nobody needs to be told any longer what happened before.
   func goOn() { if all.contains(where: \.isPassing) { all.removeAll(where: \.isPassing) } }
 
-  /// It was closed, or one of its buttons was pressed.
+  /// It was closed or called off, or one of its buttons was pressed.
   func end(_ id: String, _ answer: MarginMessage.Answer?) {
     guard let index = all.firstIndex(where: { $0.id == id }) else { return }
     let ended = all.remove(at: index)
     if let answer { ended.onAnswer(answer) } else { ended.onClose() }
   }
 
-  /// The same for the one that is seen.
+  /// The button in the empty window.
+  func answerStore() {
+    guard let store, !storeIsTried else { return }
+    all.removeAll { $0.id == Notice.store }
+    storeIsTried = true
+    store.onAnswer(.action)
+  }
+
+  /// The same as `end` for the one that is seen.
   func endShown(_ answer: MarginMessage.Answer?) { if let shown { end(shown.id, answer) } }
 }
 

@@ -1,7 +1,8 @@
-import Foundation
+import AppKit
 import MarginCore
 import MarginUI
 import PrivateStore
+import os
 
 /// Something to say in a window, and what its buttons do.
 struct Notice {
@@ -12,6 +13,10 @@ struct Notice {
   var isDanger = false
   /// It is about the document in the window, and goes with it.
   var isOfDocument = false
+  /// The place in the document that its button goes to.
+  var place: (page: Page.ID, area: CGRect?)?
+  /// The empty window has room of its own for this, and says it in these words.
+  var atHome: Words.Saying?
   /// How many were said before it.
   var order = 0
   /// And not only about the file that was to be opened in this window, or is open there.
@@ -40,6 +45,17 @@ extension Notice {
   init(_ message: MarginMessage, onAnswer: @escaping @MainActor (MarginMessage.Answer) -> Void = { _ in }) {
     (self.message, self.onAnswer) = (message, onAnswer)
   }
+
+  /// Something takes a while, and *Cancel* really stops it.
+  ///
+  /// - Parameter progress: How much of it is done, from 0 to 1, if anybody knows.
+  static func working(
+    _ title: String, id: String, progress: Double? = nil, onCancel: @escaping @MainActor () -> Void
+  ) -> Notice {
+    var notice = Notice(MarginMessage(id: id, kind: .lasting, title: title, progress: progress))
+    notice.onClose = onCancel
+    return notice
+  }
 }
 
 private var words: Words.Keeping { Words.current.keeping }
@@ -53,19 +69,31 @@ extension Notice {
   }
 
   /// The store doesn't open, and everything is kept in memory until it does.
+  ///
+  /// - Parameter stay: Somebody was asked whether to put the old work aside, and would rather not. It is said again then.
   static func storeIsClosed(
-    _ error: any Error, open: @escaping @MainActor (PrivateStore.LostKey) -> Void
+    _ error: any Error, stay: @escaping @MainActor () -> Void = {},
+    open: @escaping @MainActor (PrivateStore.LostKey) -> Void
   ) -> Notice {
     let problem = error as? StoreProblem
     let isLost = problem == .keyMissing || problem == .keyDoesNotFit
-    let button =
-      isLost ? words.startAgain : problem == .madeByNewerVersion ? nil : words.tryAgain
-    let reason = problem == .keyDoesNotFit ? words.reasons.keyDoesNotFit : reason(for: error)
-    return Notice(
-      Words.Saying(words.closed, "\(reason) \(words.closedMeans)"), id: store, button: button, isDanger: true
+    let reasons = words.reasons
+    let reason =
+      switch problem {
+      case .keyDoesNotFit: reasons.keyDoesNotFit
+      case .keyRefused: reasons.allowIt
+      case .keychainFailed: reasons.macDoesNotAnswer
+      case .diskFull: reasons.freeSpace
+      default: reason(for: error)
+      }
+    let button = isLost ? words.putAside : problem == .madeByNewerVersion ? nil : words.tryAgain
+    var notice = Notice(
+      Words.Saying(words.closed, "\(words.closedMeans) \(reason)"), id: store, button: button, isDanger: true
     ) { _ in
-      open(isLost ? .startAgain : .explain)
+      if !isLost { open(.explain) } else if Asking.mayPutAside() { open(.startAgain) } else { stay() }
     }
+    notice.atHome = Words.Saying(words.stillHere, isLost ? reason : "\(words.stillHereMeans)\n\(reason)")
+    return notice
   }
 
   /// - Parameter onAnswer: Keeps a document again that was forgotten while it was open, asks the Keychain once more, or
@@ -97,15 +125,10 @@ extension Notice {
   static func brought(_ restored: RestoredWork, to packet: Packet, isApart: Bool) -> Notice? {
     let questions = words.questions
     var sayings: [Words.Saying] = []
+    var check = Words.Check()
     if restored.mayBeOlder { sayings.append(questions.mayBeOlder) }
     if let fitted = restored.fitted {
-      let black = packet.pages.enumerated().filter { _, page in
-        page.hasBlackout || page.cutOff.contains(where: \.isBlackout)
-      }
-      let check = Words.Check(
-        hasBlack: !black.isEmpty,
-        black: black.filter { fitted.doubtfulBlack.contains($0.element.id) }.map { $0.offset + 1 },
-        held: fitted.doubtfulHeld.map { $0 + 1 }, lostBlack: fitted.lostBlack, lostHeld: fitted.lostHeld)
+      check = Self.check(fitted, in: packet)
       let hasAny = packet.pages.contains { !$0.marks.isEmpty || !$0.cutOff.isEmpty } || !packet.heldBack.isEmpty
       sayings.append(
         fitted.left > 0
@@ -120,7 +143,37 @@ extension Notice {
     // Only one message can be seen, so the others follow the first one.
     let others = sayings.dropFirst().flatMap { [$0.title, $0.detail] } + (isApart ? [questions.keptApart.detail] : [])
     first.detail = ([first.detail] + others).compactMap { $0 }.joined(separator: " ")
-    return Notice(first, isDanger: true)
+    guard check.places > 0, let place = firstToCheck(restored.fitted, in: packet) else {
+      return Notice(first, isDanger: true)
+    }
+    var notice = Notice(first, button: questions.showFirst, isDanger: true)
+    notice.place = place
+    return notice
+  }
+
+  /// Black and pages left out where they may not be meant, or everything that was brought if there is no such doubt.
+  private static func check(_ fitted: RestoredWork.Fitted, in packet: Packet) -> Words.Check {
+    func black(_ page: Page) -> Int { (page.marks + page.cutOff).count(where: \.isBlackout) }
+    let doubtful = fitted.doubtfulBlack.compactMap { packet.page($0) }.map(black).reduce(0, +)
+    let isDoubtful = doubtful + fitted.doubtfulHeld.count > 0
+    let all = packet.pages.map { $0.marks.count }.reduce(0, +) + packet.heldBack.count
+    return Words.Check(
+      places: isDoubtful ? doubtful + fitted.doubtfulHeld.count : all,
+      hasBlack: isDoubtful ? doubtful > 0 : packet.pages.contains { black($0) > 0 },
+      hasHeld: isDoubtful ? !fitted.doubtfulHeld.isEmpty : !packet.heldBack.isEmpty,
+      lost: fitted.lostBlack + fitted.lostHeld)
+  }
+
+  /// What is blacked out comes first.
+  private static func firstToCheck(
+    _ fitted: RestoredWork.Fitted?, in packet: Packet
+  ) -> (page: Page.ID, area: CGRect?)? {
+    let doubtful = Set(fitted?.doubtfulBlack ?? [])
+    let pages = packet.pages.filter { doubtful.contains($0.id) } + packet.pages
+    for isWanted in [{ $0.isBlackout }, { _ in true }] as [(Mark) -> Bool] {
+      for page in pages { if let mark = page.marks.first(where: isWanted) { return (page.id, mark.frame) } }
+    }
+    return nil
   }
 
   /// The document is open, without the work that was done on it before.
@@ -169,12 +222,35 @@ extension Notice {
 
   static var storeWasReplaced: Notice { Notice(words.replaced, id: "replaced", isDanger: true) }
 
-  static func report(_ report: Report, count: Int) -> Notice {
-    // A key that was put back needs nothing from anyone, nor does what was to be forgotten and is gone.
-    let isDone = report.what == .key && report.why == .missing || report.why == .asked
-    let kind: MarginMessage.Kind = isDone ? .notice : .problem
-    return Notice(
-      words.report(.init(report.what), .init(report.why), count, report.isSetAside), kind, isDanger: !isDone)
+  /// Everything the store found at once, each thing that somebody can do something about in one sentence. What exactly it
+  /// was goes into the log, where no name and no path is ever written.
+  static func found(_ reports: [Report]) -> [Notice] {
+    var findings: [Words.Finding: Bool] = [:]
+    for report in reports {
+      log.error("Found \(report.what.rawValue, privacy: .public): \(report.why.rawValue, privacy: .public)")
+      guard let finding = finding(of: report) else { continue }
+      findings[finding] = findings[finding] ?? false || report.isSetAside
+    }
+    return Words.Finding.allCases.compactMap { finding in
+      findings[finding].map { Notice(words.found(finding, $0), id: "found \(finding)", isDanger: true) }
+    }
+  }
+
+  private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "margin", category: "Store")
+
+  /// Nil if nobody has to do anything: a key that was put back, a forgetting that was finished, and a note to forget
+  /// everything that isn't from this app and that nobody followed.
+  static func finding(of report: Report) -> Words.Finding? {
+    if report.why == .asked || report.what == .key && report.why == .missing { return nil }
+    if report.what == .request { return report.why == .unexpected ? nil : .notForgotten }
+    if report.why == .unreachable { return .unread }
+    if report.why == .newerVersion { return .newer }
+    switch report.what {
+    case .details, .signatures: return .person
+    case .index: return .older
+    case .document, .attachment, .everything, .key, .request:
+      return !report.isSetAside && [.older, .unexpected].contains(report.why) ? .older : .workLost
+    }
   }
 
   /// What went wrong and what to do about it, as one or two sentences that follow another.
@@ -215,35 +291,11 @@ extension Notice {
   }
 }
 
-extension Words.Part {
-  fileprivate init(_ what: Report.What) {
-    self =
-      switch what {
-      case .details: .details
-      case .signatures: .signatures
-      case .document: .document
-      case .attachment: .addedFile
-      case .index: .list
-      case .key: .key
-      case .everything: .everything
-      case .request: .request
-      }
-  }
-}
-
-extension Words.Damage {
-  fileprivate init(_ why: Report.Why) {
-    self =
-      switch why {
-      case .damaged: .damaged
-      case .older: .older
-      case .unexpected: .unexpected
-      case .missing: .missing
-      case .anotherKey: .anotherKey
-      case .unreachable: .unreachable
-      case .newerVersion: .newerVersion
-      case .asked: .asked
-      }
+extension Asking {
+  /// The key of the old work is gone, and new work can only be kept without that.
+  static func mayPutAside() -> Bool {
+    if let answer { return answer(words.putAsideQuestion) }
+    return alert(words.putAsideQuestion, words.putAsideNow).runModal() == .alertSecondButtonReturn
   }
 }
 

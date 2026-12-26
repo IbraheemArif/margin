@@ -200,7 +200,7 @@ extension WindowTests {
       #expect(second.hand.boxes().isEmpty && second.model.packet.pages.count == 5)
       #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.hand.boxes() == [box] })
-      #expect(second.model.message?.title == "Your marks are here.")
+      #expect(second.model.message?.title == "Your earlier work is on this PDF now.")
       let packet = second.model.packet
       #expect(packet.pages.count == 5 && packet.heldBack.map(\.id) == [pages[1]])
       #expect(packet.pages.contains { $0.source?.file.pageCount == 1 }, "the added form too")
@@ -238,7 +238,7 @@ extension WindowTests {
       #expect(try self.question(third.hand).title == "This PDF has changed since you worked on it.")
       #expect(third.hand.press("Continue"))
       #expect(third.hand.wait { third.model.message != nil })
-      #expect(third.hand.boxes() == [box] && third.model.message?.title == "Your marks are here.")
+      #expect(third.hand.boxes() == [box] && third.model.message?.title == "Your earlier work is on this PDF now.")
     }
   }
 
@@ -513,8 +513,16 @@ extension WindowTests {
       second.hand.open(file)
       #expect(second.model.heldDetailCount == (version == .shorter ? 0 : 1))
       let said = try #require(second.model.message)
-      #expect(said.title == (version == .shorter ? "None of your marks had a place." : "Your marks are here."))
-      #expect(version == .shorter || said.detail?.contains("what is black on page 3") == true)
+      #expect(
+        said.title
+          == (version == .shorter
+            ? "None of your earlier work fits this PDF." : "Your earlier work is on this PDF now."))
+      #expect(version == .shorter || said.detail?.contains("above all what’s blacked out") == true)
+      if version == .asLong {
+        second.hand.settle(0.4)
+        #expect(second.hand.press("Show the first"))
+        #expect(second.hand.wait { second.model.currentPage == second.model.packet.pages[2].id })
+      }
     }
   }
 
@@ -561,7 +569,7 @@ extension WindowTests {
       second.hand.open(file)
       #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.hand.boxes() == [box] })
-      #expect(second.model.message?.title == "Some of your marks had no place.")
+      #expect(second.model.message?.title == "Some of your earlier work is on this PDF now.")
       #expect(second.model.packet.pages.count == 2)
       second.waitUntilKept()
       #expect(second.hand.wait { second.state.recents.count == 2 })
@@ -583,7 +591,8 @@ extension WindowTests {
       second.waitUntilKept()
       #expect(second.hand.press("Continue"))
       #expect(second.hand.wait { second.model.message != nil })
-      #expect(second.hand.boxes() == [earlier] && second.model.message?.title == "Your marks are here.")
+      #expect(
+        second.hand.boxes() == [earlier] && second.model.message?.title == "Your earlier work is on this PDF now.")
       #expect(second.model.message?.detail?.contains("What you did just now is saved too") == true)
       second.waitUntilKept()
       #expect(second.quit())
