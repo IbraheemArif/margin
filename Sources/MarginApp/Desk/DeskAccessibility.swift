@@ -203,6 +203,8 @@ final class DeskAccessibility {
           let black = page.blackAreas
           let open = words.filter { word in !black.contains(where: word.area.isTouched) }
           if !words.isEmpty { return open.isEmpty ? nil : open.map(\.text).joined(separator: " ") }
+          // Nobody knows which words it belongs to, and some of them may be under the black.
+          if black.contains(where: link.area.intersects) { return nil }
           return switch link.target {
           case .page(let index): "Page \(index + 1)"
           case .web(let address): address.goal

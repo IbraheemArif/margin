@@ -103,6 +103,29 @@ extension WindowTests {
       #expect(links() == ["Our page"], "\(links())")
     }
   }
+
+  /// Such as one that is only a strip under its words.
+  @Test("VoiceOver doesn't say an address either if nobody knows which words a link that is partly black belongs to")
+  func coveredLinkWithoutWords() async throws {
+    try await Desk.work(.nothing) { desk in
+      let hand = desk.hand
+      let paper = try CoverDesk.pdf([[("Write to nora@mail.example or call us", 72, 700)]])
+      let document = try #require(PDFDocument(data: paper))
+      let note = PDFAnnotation(
+        bounds: CGRect(x: 118, y: 690, width: 104, height: 8), forType: .link, withProperties: nil)
+      note.action = PDFActionURL(url: try #require(URL(string: "mailto:nora@mail.example")))
+      document.page(at: 0)?.addAnnotation(note)
+      try #require(hand.open(desk.files.add(try #require(document.dataRepresentation()), named: "Links.pdf")))
+      @MainActor func links() -> [String?] {
+        (hand.desk.accessibility.elements[0].accessibilityChildren() ?? []).compactMap { $0 as? NSAccessibilityElement }
+          .filter { $0.accessibilityRole() == .link }.map { $0.accessibilityLabel() }
+      }
+      #expect(hand.wait { links().first??.contains("nora") == true }, "\(links())")
+      desk.model.blackOut([Cover(area: CGRect(x: 118, y: 690, width: 45, height: 22))], on: desk.pages[0].id)
+      hand.settle(0.3)
+      #expect(!links().contains { $0?.contains("nora") == true }, "\(links())")
+    }
+  }
 }
 
 @Suite("Where a link leads")
