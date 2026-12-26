@@ -215,6 +215,11 @@ extension DocumentModel {
     guard case .lastLook = sheet, !isSaving else { return }
     let pages = outgoingPages
     let copy = copyToSend
+    // What was typed as its name is still meant once that is done, and the same pages go out.
+    // A copy that failed has no name yet, and then it goes on with the one from before.
+    let typed =
+      naming.map { $0.isTyped ? TypedName(pages: Set(pages.map(\.id)), text: $0.typed) : nil } ?? nameToGoOnWith
+    defer { if sheet?.isLook != true { nameToGoOnWith = typed } }
     func page(_ number: Int) -> Page.ID? {
       zip(numbers(of: pages.map(\.id)), pages).first { $0.0 == number }?.1.id
     }

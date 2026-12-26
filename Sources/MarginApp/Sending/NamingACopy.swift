@@ -18,6 +18,12 @@ struct NameInQuestion: Equatable {
   var isTyped = false
 }
 
+/// What somebody has typed as the name of a copy, and which pages that was for.
+struct TypedName {
+  let pages: Set<Page.ID>
+  let text: String
+}
+
 extension LookName {
   init(_ name: NameInQuestion) {
     self.init(says: name.says, text: name.typed, proposed: name.proposed, stillSays: name.now.says)
@@ -67,14 +73,17 @@ extension DocumentModel {
   }
 
   /// Begins with the name that is proposed, once the copy is there. If the copy was made again it goes on with the one
-  /// that was typed, which is looked at anew: more may be blacked out by now.
+  /// that was typed, which is looked at anew: more may be blacked out by now. So it does if the last look had led to
+  /// something that was missing, and the same pages go out now.
   func beginNaming(_ copy: CheckedCopy) {
-    let typed = naming.flatMap { $0.isTyped ? $0.typed : nil }
+    if let nameToGoOnWith, nameToGoOnWith.pages != Set(copy.pages.map(\.id)) { self.nameToGoOnWith = nil }
+    let typed = naming.map { $0.isTyped ? $0.typed : nil } ?? nameToGoOnWith?.text
     let says = copy.hidden.name(usualName).says
     // What goes to the printer is no file. Its name is only said if there is something to say about it.
     guard aim != .print || !says.isEmpty else { return naming = nil }
     let proposed = proposedName(of: copy)
     naming = NameInQuestion(says: says, proposed: proposed.text, typed: proposed.text, now: proposed)
+    nameToGoOnWith = nil
     if let typed { nameCopy(typed) }
   }
 

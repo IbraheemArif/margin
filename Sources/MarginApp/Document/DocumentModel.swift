@@ -162,6 +162,8 @@ public final class DocumentModel {
   public internal(set) var lookProblem: Words.Saying?
   /// The name of the copy in the last look, unless it only goes to the printer.
   var naming: NameInQuestion?
+  /// A name that was typed in a last look which has led away to something that was missing. See `goOn(with:)`.
+  @ObservationIgnored var nameToGoOnWith: TypedName?
   /// What was handed over from this window, by its name, so that another version never goes out under the same one.
   @ObservationIgnored var handedOver: [String: [Page]] = [:]
   /// Pages that were dragged out and weren't written, as the message says it.

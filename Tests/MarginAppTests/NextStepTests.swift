@@ -245,6 +245,77 @@ extension WindowTests {
     }
   }
 
+  private func files(in folder: URL) -> [String]? { try? FileManager.default.contentsOfDirectory(atPath: folder.path) }
+
+  @Test("A name that was typed is still there after the large button has led to what was missing")
+  func nameStaysWhileSigning() async throws {
+    try await Desk.work(.agreement, hasSignature: true) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      let folder = desk.files.folder.appending(path: "Finished")
+      try Settled.finished.useNow(folder)
+      let name = "Nora Ellis, signed lease"
+      @MainActor func send() {
+        hand.command("s", .shift)
+        #expect(hand.wait(20) { model.copyToSend != nil })
+        hand.settle(0.4)
+      }
+      send()
+      let usual = try #require(model.naming?.now.text)
+      #expect(hand.press("Name of the copy"))
+      hand.settle(0.3)
+      hand.type(name)
+      hand.press(.enter)
+      hand.settle(0.3)
+      #expect(hand.press("Sign"))
+      #expect(hand.wait { model.sheet == nil && !model.isWalking })
+      #expect(desk.pages.contains { $0.marks.contains(where: \.isSignature) })
+      send()
+      #expect(model.naming?.now.text == name && model.naming?.isTyped == true)
+      #expect(hand.press("Save in “Finished”"))
+      #expect(hand.wait { model.sheet == nil })
+      #expect(files(in: folder) == [name + ".pdf"])
+      // It was for that copy.
+      send()
+      #expect(model.naming?.now.text == usual && model.naming?.isTyped == false)
+    }
+  }
+
+  /// What happens between two last looks at the same document.
+  enum BetweenLooks: CaseIterable { case nothing, escape, otherPages, blackedOut }
+
+  @Test("It counts for the same pages only, not after Escape, and is looked at anew", arguments: BetweenLooks.allCases)
+  func nameAfterLeaving(_ what: BetweenLooks) async throws {
+    try await Desk.work(.agreement) { desk in
+      let (hand, model) = (desk.hand, desk.model)
+      desk.readWords()
+      @MainActor func send(only pages: [Page.ID]? = nil) {
+        model.send(aim: .send, only: pages)
+        #expect(hand.wait(20) { model.copyToSend != nil })
+        hand.settle(0.1)
+      }
+      send()
+      model.nameCopy("Lease of Nora Ellis")
+      if what == .escape { model.leaveSheet() } else { model.goOn(with: .show(page: 1)) }
+      #expect(model.sheet == nil)
+      switch what {
+      case .nothing, .escape: break
+      case .otherPages:
+        send(only: [desk.pages[0].id])
+        #expect(model.naming?.isTyped == false)
+        model.goOn(with: .show(page: 1))
+      case .blackedOut:
+        desk.take("b")
+        desk.scroll(0, 526, to: 400)
+        hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
+        #expect(desk.marks().first?.blackout?.text?.contains("Nora") == true)
+      }
+      send()
+      let isKept = what == .nothing || what == .blackedOut
+      #expect((model.naming?.typed == "Lease of Nora Ellis") == isKept && model.naming?.isTyped == isKept)
+      #expect(model.naming?.now.says.isEmpty == (what != .blackedOut), "\(model.naming?.now.says ?? [])")
+    }
+  }
+
   @Test("Picked pages make room for the last look, which never lies over them", arguments: [900, 1440])
   func besidePickedPages(_ width: CGFloat) async throws {
     let size = CGSize(width: width, height: width == 900 ? 600 : 900)

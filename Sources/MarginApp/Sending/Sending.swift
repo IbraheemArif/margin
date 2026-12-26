@@ -159,7 +159,7 @@ extension DocumentModel {
   public func closeSheet() {
     if case .lastLook = sheet {
       sending?.cancel()
-      (checked, lookProblem, lookProgress, naming) = (nil, nil, nil, nil)
+      (checked, lookProblem, lookProgress, naming, nameToGoOnWith) = (nil, nil, nil, nil, nil)
     }
     // Without a signature there is nothing to do with Sign, and it would only ask again.
     let isWithout = sheet == .signature(nil) && tool == .sign && person.signatures.isEmpty
@@ -198,6 +198,8 @@ extension DocumentModel {
       keepSoon()
     }
     if checked?.id == copy { closeSheet() }
+    // It may have led on to something else while Mail was still taking the copy.
+    if nameToGoOnWith?.pages == Set(pages.map(\.id)) { nameToGoOnWith = nil }
     // The message says it, and the next pages can be picked.
     if wentFromPicking(pages.map(\.id), "") { picking?.said = nil }
     let words = Words.current.look
