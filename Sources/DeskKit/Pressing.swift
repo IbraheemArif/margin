@@ -74,6 +74,13 @@ extension Hand {
     Self.frame(of: name, in: window)
   }
 
+  /// All buttons with this name that can be seen, wherever they are.
+  package func frames(of name: String) -> [CGRect] {
+    _ = frame(of: name)
+    guard let content = window.contentView else { return [] }
+    return Self.buttons(name, in: content).compactMap { Self.frame(of: $0, in: window) }
+  }
+
   /// The same for a button in the margin. The bars over the pages have some with the same words.
   @discardableResult
   package func pressInMargin(_ name: String) -> Bool {

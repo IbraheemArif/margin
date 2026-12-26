@@ -97,18 +97,28 @@ extension WindowTests {
       desk.take("b")
       hand.drag(from: hand.onPage(0, 183, 526), to: hand.onPage(0, 212, 526))
       #expect(hand.wait { model.message?.title == "“Nora Ellis” is on page 2 too." })
-      #expect(hand.frame(of: "Black out there too") != nil)
+      hand.settle(0.4)
+      let offer = try #require(hand.frames(of: "Black out there too").first)
       hand.command("s", .shift)
       #expect(hand.wait(40) { model.copyToSend != nil })
       hand.settle(0.4)
-      #expect(model.message == nil && hand.frame(of: "Black out there too") == nil)
+      #expect(model.message == nil)
+      // The last look offers the same itself, and that is the only button for it.
+      let state = hand.controller.state
+      let look = LookPlace(beside: desk.desk.place, under: state.deskTop, in: state.size).frame
+      let buttons = hand.frames(of: "Black out there too")
+      #expect(buttons.count == 1 && buttons.allSatisfy { look.contains($0) }, "\(buttons) in \(look)")
+      #expect(!look.intersects(offer), "the offer stands elsewhere")
       // Whoever goes back finds it as it was, and it can be pressed.
       hand.press(.escape)
       hand.settle(0.4)
       #expect(model.sheet == nil && model.message?.title == "“Nora Ellis” is on page 2 too.")
+      #expect(hand.frames(of: "Black out there too") == [offer])
       #expect(hand.press("Black out there too") && desk.marks(1).count(where: \.isBlackout) == 1)
       hand.command("s", .shift)
       #expect(hand.wait(40) { model.copyToSend != nil })
+      hand.settle(0.4)
+      #expect(hand.frames(of: "Black out there too").isEmpty)
       hand.press(.escape)
       #expect(model.message == nil, "there is nothing left to cover")
     }
