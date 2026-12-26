@@ -17,6 +17,8 @@ struct ZoomMeasures {
   var paper: URL?
   var only: [String] = []
   var isLong = false
+  /// Only the window that fills a large display.
+  var isLarge = false
   private let frame = 1.0 / 60
   private let windows = [CGSize(width: 1_440, height: 1_002), CGSize(width: 2_560, height: 1_440)]
 
@@ -74,7 +76,7 @@ struct ZoomMeasures {
     }
     for document in documents where only.isEmpty || only.contains(where: { document.name.hasPrefix($0) }) {
       let file = try document.file()
-      for size in windows { try measure(document, file, size) }
+      for size in windows where !isLarge || size.width > 2_000 { try measure(document, file, size) }
     }
   }
 
@@ -172,32 +174,41 @@ struct ZoomMeasures {
     print("  memory afterwards".padded(34), "\(megabytes()) MB")
   }
 
+  /// What the frames of one gesture took: the main thread, the compositor, and both together.
+  private struct Frames {
+    var main: [Double] = []
+    var drawing: [Double] = []
+    var both: [Double] = []
+    var next = Date()
+  }
+
+  /// One frame: what the hand does, everything that follows from it, and a picture of the window.
+  private func pass(_ frames: inout Frames, _ hand: Hand, _ compositor: Compositor, _ work: () -> Void) {
+    let start = ContinuousClock.now
+    autoreleasepool {
+      work()
+      passOnce(hand)
+    }
+    let took = (ContinuousClock.now - start) / .milliseconds(1)
+    let drew = compositor.draw()
+    frames.main.append(took)
+    frames.drawing.append(drew)
+    frames.both.append(took + drew)
+    frames.next = max(frames.next.addingTimeInterval(frame), Date())
+    Thread.sleep(until: frames.next)
+  }
+
   /// One gesture: a report of the hand for each frame, and then until the paper has come to rest and is sharp.
   private func row(
-    _ name: String, _ hand: Hand, _ compositor: Compositor, frames: Int, _ event: (Int) -> Void
+    _ name: String, _ hand: Hand, _ compositor: Compositor, frames count: Int, _ event: (Int) -> Void
   ) {
-    var (main, drawing, both) = ([Double](), [Double](), [Double]())
-    var next = Date()
-    func pass(_ work: () -> Void) {
-      let took = time {
-        autoreleasepool {
-          work()
-          passOnce(hand)
-        }
-      }
-      let drew = compositor.draw()
-      main.append(took)
-      drawing.append(drew)
-      both.append(took + drew)
-      next = max(next.addingTimeInterval(frame), Date())
-      Thread.sleep(until: next)
-    }
-    for number in 0..<frames { pass { event(number) } }
-    let during = main.count
+    var frames = Frames()
+    for number in 0..<count { pass(&frames, hand, compositor) { event(number) } }
+    let during = frames.main.count
     // The hand rests. Sharp from some moment on, and not for a moment on the way.
     var (rested, sharpAt): (Date?, Date?) = (nil, nil)
-    while main.count - during < 240 {
-      pass {}
+    while frames.main.count - during < 240 {
+      pass(&frames, hand, compositor) {}
       if rested == nil, !hand.desk.isMoving { rested = Date() }
       if !hand.desk.isSharp { sharpAt = nil } else if sharpAt == nil { sharpAt = Date() }
       if let rested, let sharpAt, Date().timeIntervalSince(max(rested, sharpAt)) > 0.12 { break }
@@ -209,6 +220,7 @@ struct ZoomMeasures {
       return
         "\(text(sorted[sorted.count / 2])) \(text(sorted[sorted.count * 95 / 100])) \(text(sorted[sorted.count - 1]))"
     }
+    let (main, drawing, both) = (frames.main, frames.drawing, frames.both)
     let hands = Array(main[..<during])
     print(
       "  \(name)".padded(38), "main \(said(hands)),", "over 4 ms \(hands.count { $0 > 4 }),",
@@ -226,12 +238,6 @@ struct ZoomMeasures {
   }
 
   // MARK: Words
-
-  private func time(_ work: () -> Void) -> Double {
-    let start = ContinuousClock.now
-    work()
-    return (ContinuousClock.now - start) / .milliseconds(1)
-  }
 
   private func text(_ milliseconds: Double) -> String {
     milliseconds.formatted(.number.precision(.fractionLength(1)))
