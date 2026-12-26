@@ -27,10 +27,23 @@ final class Recents {
   private var imagesInOrder: [DocumentID] = []
   /// Those that somebody has seen, and whether the file is still there.
   private var isThere: [DocumentID: Bool] = [:]
+  private var lookedForFiles = Date.now
+  private var rows: [DocumentID: Row] = [:]
   private var all: [(document: Document, glance: WorkGlance?)] = []
   private var updating: Task<Void, Never>?
   private var isOutOfDate = false
   private var publishing: Task<Void, Never>?
+  /// What a row says, which is only worked out again if something about it is different: there can be a thousand.
+  private struct Row {
+    let revision: UInt64
+    let today: Date
+    let title: String
+    let day: Date
+    var saysTime: Bool?
+    var hasGlance = false
+    var status = ""
+  }
+
   private static let most = 10
   private static let mostImages = 80
 
@@ -58,7 +71,8 @@ final class Recents {
 
   /// Everything was deleted, also if what is there can't be read right now.
   func wereForgotten() {
-    (documents, papers, known, images, imagesInOrder, isThere, all) = ([], [], [:], [:], [], [:], [])
+    (documents, papers, known, images, imagesInOrder) = ([], [], [:], [:], [])
+    (isThere, rows, all) = ([:], [:], [])
     onChange()
   }
 
@@ -72,7 +86,9 @@ final class Recents {
       // What a newer one in the same place was begun with isn't shown twice.
       let work = EarlierWork(document: document, glance: await glance(at: document))
       // Nor is what that one was begun with, and so on.
-      if await !later[document.id, default: []].haveEverything(of: work, ifSilent: true) {
+      let newer = later[document.id, default: []]
+      let isInNewer = newer.isEmpty ? false : await newer.haveEverything(of: work, ifSilent: true)
+      if !isInNewer {
         shown.append((document, work.glance))
         if shown.count <= Self.most { await readImage(of: document) }
         // Nobody waits for hundreds of others to see the last ones.
@@ -84,9 +100,18 @@ final class Recents {
     known = known.filter { left.contains($0.key) }
     images = images.filter { left.contains($0.key) }
     isThere = isThere.filter { left.contains($0.key) }
+    rows = rows.filter { left.contains($0.key) }
     show(shown)
-    // Those that were seen may have gone or come back meanwhile.
-    for document in shown.map(\.document) where isThere[document.id] != nil { lookForFile(of: document) }
+    lookForFilesAgain()
+  }
+
+  /// Those that were seen may have gone or come back meanwhile. This list is read after every save, and no disk is asked
+  /// as often as that.
+  private func lookForFilesAgain() {
+    guard Date.now.timeIntervalSince(lookedForFiles) > 20 else { return }
+    lookedForFiles = .now
+    let seen = all.map(\.document).filter { isThere[$0.id] != nil }.prefix(Self.mostImages)
+    Task { for document in seen { await lookForFile(of: document) } }
   }
 
   private func show(_ shown: [(document: Document, glance: WorkGlance?)]) {
@@ -98,16 +123,36 @@ final class Recents {
   private func publish(now: Date = .now) {
     publishing?.cancel()
     publishing = nil
-    let words = Words.current.keeping
-    func label(_ document: Document) -> String { document.title + "\n" + words.day(document.savedAt, now) }
-    let labels = Dictionary(all.map { (label($0.document), 1) }, uniquingKeysWith: +)
-    papers = all.map { document, glance in
-      RecentDocument(
-        id: document.id.description, name: document.title,
-        status: Self.status(of: document, glance, saysTime: labels[label(document), default: 1] > 1, now: now),
-        image: images[document.id]?.image, aspect: glance?.aspect ?? WorkGlance().aspect,
-        isMissing: isThere[document.id] == false)
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: now)
+    struct Label: Hashable {
+      let title: String
+      let day: Date
     }
+    var labels: [Label: Int] = [:]
+    for (document, _) in all {
+      var row = rows[document.id]
+      if row?.revision != document.revision || row?.today != today {
+        let day = calendar.startOfDay(for: document.savedAt)
+        row = Row(revision: document.revision, today: today, title: document.title, day: day)
+        rows[document.id] = row
+      }
+      if let row { labels[Label(title: row.title, day: row.day), default: 0] += 1 }
+    }
+    let new = all.compactMap { document, glance -> RecentDocument? in
+      guard var row = rows[document.id] else { return nil }
+      let saysTime = labels[Label(title: row.title, day: row.day), default: 1] > 1
+      if row.saysTime != saysTime || row.hasGlance != (glance != nil) {
+        row.status = Self.status(of: document, glance, saysTime: saysTime, now: now)
+        (row.saysTime, row.hasGlance) = (saysTime, glance != nil)
+        rows[document.id] = row
+      }
+      return RecentDocument(
+        id: document.id.description, name: row.title, status: row.status, image: images[document.id]?.image,
+        aspect: glance?.aspect ?? WorkGlance().aspect, isMissing: isThere[document.id] == false)
+    }
+    guard new != papers else { return }
+    papers = new
     onChange()
   }
 
@@ -123,7 +168,7 @@ final class Recents {
   /// A row has come into view. Its picture is read, and its disk is asked whether the file is still there.
   func look(at id: String) {
     guard let document = self[id] else { return }
-    lookForFile(of: document)
+    Task { await lookForFile(of: document) }
     guard images[document.id]?.image == nil else { return }
     Task {
       await readImage(of: document)
@@ -131,20 +176,16 @@ final class Recents {
     }
   }
 
-  private func lookForFile(of document: Document) {
-    Task {
-      guard
-        let isThere = try? await DiskThreads.run({
-          document.locate().map { FileManager.default.fileExists(atPath: $0.path) } ?? false
-        })
-      else { return }
-      // What was dropped without a file is kept with its work.
-      let isMissing = !isThere && known[document.id]?.glance.file == nil
-      let wasMissing = self.isThere[document.id] == false
-      guard self[document.id.description] != nil else { return }
-      self.isThere[document.id] = !isMissing
-      if isMissing != wasMissing { publishSoon() }
+  private func lookForFile(of document: Document) async {
+    let answer = try? await DiskThreads.run {
+      document.locate().map { FileManager.default.fileExists(atPath: $0.path) } ?? false
     }
+    guard let answer, self[document.id.description] != nil else { return }
+    // What was dropped without a file is kept with its work.
+    let isMissing = !answer && known[document.id]?.glance.file == nil
+    let wasMissing = isThere[document.id] == false
+    isThere[document.id] = !isMissing
+    if isMissing != wasMissing { publishSoon() }
   }
 
   private func readImage(of document: Document) async {

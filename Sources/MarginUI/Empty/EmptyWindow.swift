@@ -452,7 +452,7 @@ private struct TroubleNotice: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       MarginTitle(title: trouble.title, detail: "").accessibilityAddTraits(.isHeader)
-      VStack(alignment: .leading, spacing: 8) {
+      VStack(alignment: .leading, spacing: 10) {
         ForEach(trouble.detail.components(separatedBy: "\n"), id: \.self) { line in
           Text(line)
             .font(theme.font(.body))
@@ -461,7 +461,7 @@ private struct TroubleNotice: View {
             .fixedSize(horizontal: false, vertical: true)
         }
       }
-      .padding(.top, 5)
+      .padding(.top, 10)
       if let button = trouble.button {
         MarginButton(button, kind: trouble.isMain ? .deep : .outlineOnMargin, action: trouble.action)
           .disabled(trouble.isTried)
