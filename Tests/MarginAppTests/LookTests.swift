@@ -380,6 +380,48 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "Whoever goes back to the printed words with Undo gets what was typed again with Redo", arguments: [true, false])
+  func redoAfterThePrint(isEscape: Bool) async throws {
+    try await withPaper(Papers.agreement()) { hand in
+      let model = hand.model
+      let words = model.texts.words(on: model.packet.pages[0])
+      let cell = try #require(words.first { $0.text == "Twelve" }).area
+      model.choose(.editText)
+      hand.click(hand.onPage(0, cell.midX, 792 - cell.midY))
+      hand.command("a")
+      hand.type("Thirteen months and a day")
+      for _ in 0..<20 where model.typedText != "Twelve months" { hand.command("z") }
+      #expect(model.typedText == "Twelve months" && model.packet.canRedo)
+      if isEscape { hand.press(.escape) } else { hand.click(hand.onPage(0, 560, 780)) }
+      if model.typing != nil { hand.press(.escape) }
+      #expect(model.packet.pages[0].marks.isEmpty && !model.packet.canUndo)
+      while model.packet.canRedo { hand.command("z", .shift) }
+      #expect(model.packet.pages[0].marks.compactMap(\.note?.text) == ["Thirteen months and a day"])
+    }
+  }
+
+  @Test("What is typed after Undo took away the white over the print as well has white under it again")
+  func typingOnAfterUndo() async throws {
+    try await withPaper(Papers.agreement()) { hand in
+      let model = hand.model
+      let words = model.texts.words(on: model.packet.pages[0])
+      let cell = try #require(words.first { $0.text == "Twelve" }).area
+      model.choose(.editText)
+      hand.click(hand.onPage(0, cell.midX, 792 - cell.midY))
+      hand.command("z")
+      #expect(model.packet.pages[0].marks.isEmpty)
+      guard model.typing != nil else { return }
+      for letter in "Six months" { hand.type(String(letter)) }
+      hand.press(.escape)
+      let marks = model.packet.pages[0].marks
+      #expect(marks.compactMap(\.note?.text) == ["Six months"] && marks.count == 2)
+      #expect(marks.first?.note == nil && marks.first?.frame.contains(CGPoint(x: cell.midX, y: cell.midY)) == true)
+      while model.packet.canUndo { hand.command("z") }
+      #expect(model.packet.pages[0].marks.isEmpty)
+    }
+  }
+
   @Test("A copy that is made while the caret is in printed words that nobody has changed has the page as it was")
   func sendingUnchangedPrint() async throws {
     let paper = Papers.agreement()

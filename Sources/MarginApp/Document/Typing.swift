@@ -103,7 +103,14 @@ extension DocumentModel {
         change { try $0.setText(of: typing.mark, to: text, during: gesture) }
       } else if var mark = draft, let note = typedNote(saying: text), !text.isEmpty {
         mark.kind = .text(note)
-        change { try $0.add(mark, to: typing.page, during: gesture) }
+        // Undo can have taken away what covers the printed words as well, and nobody types over them.
+        let cover = rewriting.flatMap { $0.printed.id == mark.id ? $0.cover : nil }
+        change { packet in
+          if let cover, packet.page(with: cover.id) == nil {
+            try packet.add(cover, to: typing.page, during: gesture)
+          }
+          try packet.add(mark, to: typing.page, during: gesture)
+        }
       }
     }
     return true
