@@ -6,43 +6,42 @@ import MarginCore
 /// Plays the fingers in a window and looks at every picture of the screen meanwhile.
 ///
 /// The main thread is left to the app as it is in a window on the screen: a report is given to it when it comes, and in
-/// between the run loop goes on by itself. When a picture is due the window is drawn as it is then. If the app is busy at
-/// that moment, the picture before stays, as it does on the screen. The pictures come in step with the real screen, because
+/// between the run loop goes on by itself. When a picture is due the window is read as it is then. If the app is busy at
+/// that moment, the screen shows what it had handed over last. The pictures come in step with the real screen, because
 /// what moves by itself in the app goes along with that.
 @MainActor
 struct SeenStage {
   let hand: Hand
   let layers: SeenLayers
+  let notes: SeenNotes
   /// The page under the fingers, counted from 0.
   let index: Int
   /// Where the fingers are, in points from the top left of the window.
   let place: CGPoint
   let pace: Double
+  /// How many pixels there are across a page, if it is only a picture.
+  let most: CGFloat?
   /// How much of the window is looked at for sharp print, in pixels, with the fingers in its middle.
   private static let sight = CGSize(width: 960, height: 600)
   /// A picture that comes this much late, in milliseconds, would still be the one that is due.
-  private static let grace = 1.5
-  private static let awake = 3.5
+  fileprivate static let grace = 1.5
 
-  private var scale: CGFloat { SeenMeasures.scale }
-  private var page: Page { hand.model.packet.pages[index] }
-  private var fingersInPixels: CGPoint { CGPoint(x: place.x * scale, y: place.y * scale) }
+  fileprivate var scale: CGFloat { SeenMeasures.scale }
+  fileprivate var page: Page { hand.model.packet.pages[index] }
+  fileprivate var fingersInPixels: CGPoint { CGPoint(x: place.x * scale, y: place.y * scale) }
 
   /// What of a sheet is looked at.
-  private func area(on frame: CGRect) -> CGRect {
+  fileprivate func area(on frame: CGRect) -> CGRect {
     CGRect(
       x: fingersInPixels.x - Self.sight.width / 2, y: fingersInPixels.y - Self.sight.height / 2,
       width: Self.sight.width, height: Self.sight.height
     ).intersection(frame.insetBy(dx: 8, dy: 8)).integral
   }
 
-  private var washes: [SeenDetail.Wash] { layers.sheet(at: fingersInPixels).map(layers.washes) ?? [] }
-
-  /// Which number the measure gives to print that was drawn for another size.
+  /// Which number the measure of detail gives to print that was drawn for another size.
   func whatSoftMeans() -> String? {
-    guard let sheet = layers.sheet(at: fingersInPixels) else { return nil }
-    let frame = layers.frame(of: sheet).rounded
-    let washes = washes
+    guard let sheet = layers.read().sheet(at: fingersInPixels) else { return nil }
+    let (frame, washes) = (sheet.frame.rounded, layers.washes(at: fingersInPixels))
     let parts: [CGFloat] = [0.98, 0.95, 0.9, 0.8, 0.67, 0.5, 0.4]
     let said = parts.map { part in
       String(
@@ -50,15 +49,31 @@ struct SeenStage {
         SeenDetail.soft(page, washes, frame: frame, area: area(on: frame), drawnFor: part))
     }
     let all = said.joined(separator: ", ")
-    return "how sharp print is called that was drawn for a part of the size it is seen at: \(all)"
+    return "how much detail print has that was drawn for a part of the size it is seen at: \(all)"
+  }
+
+  /// How long the main thread is busy in 300 ms in which nothing happens.
+  static func stillness(pace: Double) -> Double {
+    let (watch, alarm) = (MainWatch(), Alarm())
+    watch.begin()
+    defer {
+      watch.end()
+      alarm.end()
+    }
+    let start = ContinuousClock.now
+    for picture in 1...Int(0.3 * pace) { alarm.sleep(until: start + .microseconds(Int(Double(picture) / pace * 1e6))) }
+    return SeenWork.all(watch.pieces(since: start), from: 0, pace: pace)
   }
 
   /// - Parameters:
-  ///   - looks: Draws the window for every picture and says how sharp it is. The compositor has to take the layers of the
-  ///     window for that, which costs the main thread some milliseconds whenever something is laid out. Without it the app
-  ///     is left alone, and what it needs is only its own.
+  ///   - looks: Draws the window as the window server does, for what the end of the gesture changes in it. The compositor
+  ///     has to take the layers of the window for that, which costs the main thread some milliseconds whenever something is
+  ///     laid out. Without it the app is left alone, and what it needs is only its own.
+  ///   - isDetailed: Draws it for every picture, and says how much detail the print has.
   ///   - times: When to keep the whole picture.
-  func play(_ fingers: SeenFingers, looks: Bool, keeps times: [Double] = []) throws -> SeenPlay {
+  func play(_ fingers: SeenFingers, looks: Bool, isDetailed: Bool = false, keeps times: [Double] = []) throws
+    -> SeenPlay
+  {
     let compositor = looks ? try Compositor(hand.window, scale: scale) : nil
     defer { compositor?.giveBack() }
     // The first pictures take longer, because everything is new to the graphics card.
@@ -67,188 +82,69 @@ struct SeenStage {
       compositor?.finish()
       hand.settle(0.05)
     }
-    let washes = washes
+    let washes = isDetailed ? layers.washes(at: fingersInPixels) : []
     // Nobody sees the window, and macOS lets the timers of such an app wait. Those of one that is worked with don't.
     let awake = ProcessInfo.processInfo.beginActivity(
       options: [.userInitiated, .latencyCritical], reason: "Somebody changes the size of the pages.")
     defer { ProcessInfo.processInfo.endActivity(awake) }
-    let (desk, watch, found) = (hand.desk, MainWatch(), Found())
+    let (watch, alarm) = (MainWatch(), Alarm())
+    defer { alarm.end() }
+    let start = nextBeat(1_000 / pace)
+    let uptime = ProcessInfo.processInfo.systemUptime + (start - .now) / .seconds(1)
+    let screen = Screen(self, fingers, watch, start, compositor, isDetailed: isDetailed, times: times)
+    watch.onRest = { [weak screen] in screen?.handedOver() }
     watch.begin()
     defer { watch.end() }
-    let gap = 1_000 / pace
-    let first = layers.sheet(at: fingersInPixels).map(layers.frame) ?? .zero
-    var eye = Eye(
-      stage: self, compositor: compositor, found: found, times: times,
-      // The place on the paper that is under the fingers when they touch down, as a share of the page.
-      held: CGPoint(
-        x: (fingersInPixels.x - first.minX) / max(first.width, 1),
-        y: (fingersInPixels.y - first.minY) / max(first.height, 1)))
-    var nothing = SeenMoment(time: 0)
-    nothing.seen = first.width / page.size.width / scale
-    var moments: [SeenMoment] = []
-    var (next, laidOut) = (0, 0)
-    var layout = desk.currentLayout
-    let start = nextBeat(gap)
-    func clock() -> Double { (ContinuousClock.now - start) / .milliseconds(1) }
-    func count() {
-      let now = desk.currentLayout
-      if now.zoom != layout.zoom || now.sheets.first?.frame != layout.sheets.first?.frame { laidOut += 1 }
-      layout = now
-    }
-    func due() -> Double { Double(moments.count) * gap }
-    func show(_ moment: SeenMoment) {
-      var moment = moment
-      moment.time = due()
-      (moment.isDown, moment.fingers) = (isDown(fingers, moment.time), fingers.size(at: moment.time))
-      moments.append(moment)
-    }
-    func look() -> SeenMoment {
-      watch.open()
-      hand.window.contentView?.layoutSubtreeIfNeeded()
-      CATransaction.flush()
-      watch.close()
-      count()
-      defer { laidOut = 0 }
-      return eye.look(at: due(), watch.take(), laidOut: laidOut)
-    }
-    // What the last report has led to, if no picture has shown it yet, and whether nobody has looked at it either.
-    var early: SeenMoment?
-    var isNew = false
+    var next = 0
     // An app that is behind still has reports to work through when the fingers are up.
     var last = Int.max
-    while moments.count <= last {
-      // Busy until after a picture was due: the screen has shown what there was before that.
-      var isLate = false
-      while moments.count <= last, due() < clock() - Self.grace {
-        if let seen = early {
-          eye.show()
-          show(seen)
-        } else {
-          show((moments.last ?? nothing).again)
-        }
-        (early, isLate) = (nil, true)
-      }
-      if isLate { continue }
-      if due() <= clock() {
-        let seen = look()
-        eye.show()
-        show(seen)
-        (early, isNew) = (nil, false)
+    while screen.shown.count <= last {
+      screen.pass()
+      guard screen.shown.count <= last else { break }
+      if screen.due <= screen.now {
+        screen.look()
+        screen.show()
         continue
       }
       let reportAt = next < fingers.reports.count ? fingers.reports[next].at : .infinity
-      guard clock() >= reportAt else {
-        // The last moments before something is due are waited for awake. A sleep ends some 2.5 ms late in a tool that has
-        // to stand back behind the other apps of this Mac.
-        let left = min(due(), reportAt) - clock()
-        CFRunLoopRunInMode(.defaultMode, max(left - Self.awake, 0) / 1_000, false)
-        count()
+      guard screen.now >= reportAt else {
+        alarm.sleep(until: start + .microseconds(Int(min(screen.due, reportAt) * 1_000)))
+        screen.count()
         continue
       }
-      // This one waits already, so the next picture may be due before it is done, and shows what came of the last one.
-      if isNew { early = look() }
-      watch.open()
-      give(fingers.reports[next].what)
+      // The next picture may be due before the app is done with this one, and shows what came of the last one.
+      if screen.isBehind { screen.look() }
+      let report = fingers.reports[next]
       next += 1
-      if next == fingers.reports.count { last = Int((max(fingers.lifted, clock()) + SeenMeasures.after) / gap) }
-      count()
+      if next == fingers.reports.count {
+        last = Int((max(report.at, screen.now) + SeenMeasures.after) * pace / 1_000)
+      }
+      if let takes = report.what.takes { screen.fingersAreDown = takes }
+      if report.at == fingers.lifted { screen.liftedAt = screen.now }
+      watch.open()
+      give(report.what, at: uptime + report.made / 1_000)
+      screen.count()
       CFRunLoopRunInMode(.defaultMode, 0, true)
+      watch.open()
       hand.window.contentView?.layoutSubtreeIfNeeded()
       CATransaction.flush()
       watch.close()
-      count()
-      isNew = true
-      // Something else may take long before the next picture, too. Looking costs nothing as long as nothing is drawn.
-      if !looks, due() >= clock() - Self.grace { (early, isNew) = (look(), false) }
+      screen.handedOver(isSure: true)
     }
     compositor?.finish()
-    let best = best(for: eye.frames, washes)
-    for index in moments.indices {
-      let look = moments[index].look
-      if let energy = found.energy(look), let best = best[look], best > 0 { moments[index].sharp = energy / best }
-    }
-    return SeenPlay(
-      moments: moments,
-      kept: eye.kept.map { kept in
-        var kept = kept
-        kept.picture = found.picture(kept.look)
-        return kept
-      })
-  }
-
-  /// Looks at the window, and remembers what was shown last.
-  @MainActor
-  private struct Eye {
-    let stage: SeenStage
-    let compositor: Compositor?
-    let found: Found
-    let times: [Double]
-    let held: CGPoint
-    private(set) var frames: [Int: (frame: CGRect, area: CGRect)] = [:]
-    private(set) var kept: [SeenFrames.Kept] = []
-    private var looks = 0
-    private var keeping: SeenFrames.Kept?
-    /// What lay beside the paper and on it, in the last picture that was shown and in the last one that was looked at.
-    private var shown: (beside: [ObjectIdentifier: SeenLayers.Thing], drawn: Set<ObjectIdentifier>)
-    private var seen: (beside: [ObjectIdentifier: SeenLayers.Thing], drawn: Set<ObjectIdentifier>)
-    private var work = (all: 0.0, longest: 0.0, laidOut: 0)
-
-    init(stage: SeenStage, compositor: Compositor?, found: Found, times: [Double], held: CGPoint) {
-      (self.stage, self.compositor, self.found, self.times, self.held) = (stage, compositor, found, times, held)
-      let layers = stage.layers
-      shown = (layers.beside(), layers.sheet(at: stage.fingersInPixels).map(layers.drawn) ?? [])
-      seen = shown
-    }
-
-    /// What was looked at last is on the screen.
-    mutating func show() {
-      (shown, work) = (seen, (0, 0, 0))
-      if let keeping { kept.append(keeping) }
-      keeping = nil
-    }
-
-    /// - Parameters:
-    ///   - time: When the picture is due that this would be.
-    ///   - busy: What the main thread did since the last look.
-    mutating func look(at time: Double, _ busy: (all: Double, longest: Double), laidOut: Int) -> SeenMoment {
-      let (began, layers, fingers, scale) = (ContinuousClock.now, stage.layers, stage.fingersInPixels, stage.scale)
-      work = (work.all + busy.all, max(work.longest, busy.longest), work.laidOut + laidOut)
-      looks += 1
-      let number = looks
-      var moment = SeenMoment(time: time)
-      moment.look = number
-      (moment.main, moment.stop, moment.laidOut) = work
-      if let sheet = layers.sheet(at: fingers) {
-        let frame = layers.frame(of: sheet)
-        moment.seen = frame.width / stage.page.size.width / scale
-        moment.slid = CGPoint(
-          x: (frame.minX + held.x * frame.width - fingers.x) / scale,
-          y: (frame.minY + held.y * frame.height - fingers.y) / scale)
-        moment.pixels = layers.pixels(of: sheet, at: fingers) ?? 0
-        seen.drawn = layers.drawn(on: sheet)
-        moment.redrawn = seen.drawn.subtracting(shown.drawn).count
-        let area = stage.area(on: frame.rounded)
-        if compositor != nil, area.width > 200, area.height > 100 { frames[number] = (frame.rounded, area) }
-      }
-      seen.beside = layers.beside()
-      moment.compare(seen.beside, with: shown.beside, scale: scale)
-      keeping = nil
-      if let compositor {
-        if kept.count < times.count, time >= times[kept.count] {
-          keeping = SeenFrames.Kept(time: time, look: number, fingers: fingers, margin: layers.marginLeft)
-          compositor.draw(showing: CGRect(x: 0, y: 0, width: 20_000, height: 20_000)) { [found] in
-            found.keep($0.picture(), number)
-          }
-        }
-        if let area = frames[number]?.area {
-          compositor.draw(showing: area) { [found] in found.take(SeenDetail.energy($0), number) }
-        } else if keeping == nil {
-          compositor.draw(showing: CGRect(x: 0, y: 0, width: 8, height: 8)) { _ in }
+    var play = screen.play()
+    if isDetailed {
+      var frames: [Int: (frame: CGRect, area: CGRect)] = [:]
+      for (number, frame) in screen.judged { frames[number] = (frame, area(on: frame)) }
+      let best = best(for: frames, washes)
+      for index in play.moments.indices {
+        let look = play.moments[index].look
+        if let energy = screen.found.energy(look), let best = best[look], best > 0 {
+          play.moments[index].sharp = energy / best
         }
       }
-      moment.measured = (ContinuousClock.now - began) / .milliseconds(1)
-      return moment
     }
+    return play
   }
 
   /// Shortly before the screen says that it shows another picture. What the app then does to go along is seen in the next.
@@ -263,12 +159,11 @@ struct SeenStage {
     return next
   }
 
-  private func isDown(_ fingers: SeenFingers, _ time: Double) -> Bool { time > 0 && time < fingers.lifted }
-
-  private func give(_ report: SeenFingers.Report) {
+  private func give(_ report: SeenFingers.Report, at time: TimeInterval) {
     switch report {
-    case .magnify(let phase, let amount): hand.magnify(phase, by: amount, at: place)
-    case .slide(let phase, let distance): hand.slide(phase, by: distance, flags: .command, at: place)
+    case .magnify(let phase, let amount): hand.magnify(phase, by: amount, at: place, time: time)
+    case .slide(let phase, let distance): hand.slide(phase, by: distance, flags: .command, at: place, time: time)
+    case .scroll(let phase, let distance): hand.slide(phase, by: distance, at: place, time: time)
     case .plus: hand.desk.show(.larger)
     }
   }
@@ -284,7 +179,9 @@ struct SeenStage {
       }
     }
     var keys: [Key: (frame: CGRect, area: CGRect)] = [:]
-    for (frame, area) in frames.values { keys[Key(frame, area)] = (frame, area) }
+    for (frame, area) in frames.values where area.width > 200 && area.height > 100 {
+      keys[Key(frame, area)] = (frame, area)
+    }
     let (all, page) = (Array(keys), page)
     let found = Found()
     // Three at once, as many as there are copies of the file to draw from.
@@ -301,42 +198,181 @@ struct SeenStage {
   }
 }
 
-extension SeenMoment {
-  /// What is beside the paper now, and what was there in the picture before.
-  ///
-  /// All of the margin goes sideways with the edge of the paper. That is told apart from a note that goes up or down.
-  mutating func compare(
-    _ now: [ObjectIdentifier: SeenLayers.Thing], with before: [ObjectIdentifier: SeenLayers.Thing], scale: CGFloat
-  ) {
-    var (moved, faded): ([CGFloat], [CGFloat]) = ([], [])
-    for (id, thing) in now {
-      // SwiftUI makes a few more notes than fit the window, and nobody sees those.
-      guard let old = before[id], thing.isInView || old.isInView else { continue }
-      // It also takes a layer that is over for another text. That didn't come from there.
-      guard old.picture == thing.picture || old.frame.size == thing.frame.size else { continue }
-      let way = abs(thing.frame.minY - old.frame.minY) / scale
-      if way >= 0.5 { moved.append(thing.frame.midY / scale) }
-      if thing.isInView, old.isInView {
-        noteWay = max(noteWay, way)
-      }
-      marginWay = max(marginWay, abs(thing.frame.minX - old.frame.minX) / scale)
-      if abs(thing.strength - old.strength) > 0.08 { faded.append(thing.frame.midY / scale) }
-    }
-    (notesMoved, notesFaded) = (Self.notes(at: moved), Self.notes(at: faded))
-    // Of the one in the middle. The head of the margin has its own.
-    let strengths = now.values.map(\.strength).sorted()
-    strength = strengths.isEmpty ? 0 : strengths[strengths.count / 2]
+// MARK: - What the screen shows
+
+/// The pictures of the screen one after another, and what the app had handed over when each of them was due.
+@MainActor
+private final class Screen {
+  private struct Look {
+    var number: Int
+    var window: SeenWindow
   }
 
-  /// How many notes these pieces belong to. What a note says stands closer together than one note and the next.
-  private static func notes(at heights: [CGFloat]) -> Int {
-    let sorted = heights.sorted()
-    return zip(sorted, sorted.dropFirst()).count { $1 - $0 > 19 } + (sorted.isEmpty ? 0 : 1)
+  private(set) var shown: [SeenMoment] = []
+  /// The sheet under the fingers in each look, for whoever wants to know how much detail it could have.
+  private(set) var judged: [Int: CGRect] = [:]
+  let found = Found()
+  var fingersAreDown = false
+  var liftedAt: Double?
+
+  private let stage: SeenStage
+  private let fingers: SeenFingers
+  private let watch: MainWatch
+  private let start: ContinuousClock.Instant
+  private let compositor: Compositor?
+  private let isDetailed: Bool
+  private let times: [Double]
+  private let gap: Double
+  /// All that was looked at, for when there is time to think about it.
+  private var looks: [SeenWindow]
+  /// The number of the look that no picture has shown yet.
+  private var waiting: Int?
+  /// The app has handed something over since the last look.
+  private(set) var isBehind = false
+  /// The picture that the last look was meant for.
+  private var lookedFor = -1
+  private var isLooking = false
+  private var layout: DeskLayout
+  private var laidOut = (down: 0, up: 0)
+  private var measured = 0.0
+  private var kept: [SeenFrames.Kept] = []
+  private var end: SeenEnd?
+
+  init(
+    _ stage: SeenStage, _ fingers: SeenFingers, _ watch: MainWatch, _ start: ContinuousClock.Instant,
+    _ compositor: Compositor?, isDetailed: Bool, times: [Double]
+  ) {
+    (self.stage, self.fingers, self.watch, self.start, self.compositor) = (stage, fingers, watch, start, compositor)
+    (self.isDetailed, self.times) = (isDetailed, times)
+    gap = 1_000 / stage.pace
+    layout = stage.hand.desk.currentLayout
+    looks = [stage.layers.read()]
+    if compositor != nil, !fingers.goesOn { end = SeenEnd(stage.layers, stage.notes) }
+  }
+
+  var now: Double { (ContinuousClock.now - start) / .milliseconds(1) }
+  /// When the next picture is.
+  var due: Double { Double(shown.count) * gap }
+
+  /// Notices when the desk is laid out.
+  func count() {
+    let now = stage.hand.desk.currentLayout
+    if now.zoom != layout.zoom || now.sheets.first?.frame != layout.sheets.first?.frame {
+      if fingersAreDown { laidOut.down += 1 } else { laidOut.up += 1 }
+      if liftedAt != nil { end?.isLaidOut = true }
+    }
+    layout = now
+  }
+
+  /// The main thread rests for a moment, and everything that it did is with the window server.
+  ///
+  /// An app that has much to do does it in pieces, and hands each of them over. So a picture that was due meanwhile shows
+  /// what was there before the last piece, which is looked at here: soon before a picture is due, and once for each in any
+  /// case. That costs some time, so it isn't done after every piece.
+  func handedOver(isSure: Bool = false) {
+    guard !isLooking else { return }
+    count()
+    pass()
+    guard isSure || watch.last > 0.05 else { return }
+    isBehind = true
+    guard compositor == nil else { return }
+    if due - now < 2 || lookedFor != shown.count { look() }
+  }
+
+  /// The pictures that were due while the app was busy.
+  func pass() {
+    while due < now - SeenStage.grace { show(isBlind: isBehind) }
+  }
+
+  func look() {
+    guard !isLooking else { return }
+    isLooking = true
+    defer { isLooking = false }
+    watch.open()
+    stage.hand.window.contentView?.layoutSubtreeIfNeeded()
+    CATransaction.flush()
+    watch.close()
+    count()
+    let began = ContinuousClock.now
+    let window = stage.layers.read()
+    looks.append(window)
+    (waiting, isBehind, lookedFor) = (looks.count - 1, false, shown.count)
+    draw(window, looks.count - 1)
+    measured += (ContinuousClock.now - began) / .milliseconds(1)
+  }
+
+  private func draw(_ window: SeenWindow, _ number: Int) {
+    guard let compositor else { return }
+    let (fingers, all) = (stage.fingersInPixels, CGRect(x: 0, y: 0, width: 20_000, height: 20_000))
+    if kept.count < times.count, due >= times[kept.count] {
+      kept.append(SeenFrames.Kept(time: due, look: number, fingers: fingers, margin: window.marginLeft))
+      compositor.draw(showing: all) { [found] in found.keep($0.picture(), number) }
+    }
+    if isDetailed, let sheet = window.sheet(at: fingers) {
+      judged[number] = sheet.frame.rounded
+      compositor.draw(showing: stage.area(on: sheet.frame.rounded)) { [found] in
+        found.take(SeenDetail.energy($0), number)
+      }
+    }
+    // From a little before the fingers are lifted.
+    guard due > self.fingers.lifted - 30, let end else { return }
+    end.look(at: due - (liftedAt ?? due), window, compositor)
+  }
+
+  /// One picture of the screen: what was looked at last.
+  ///
+  /// - Parameter isBlind: Something newer was handed over in time, and nobody looked at it.
+  func show(isBlind: Bool = false) {
+    var moment = SeenMoment(time: due)
+    (moment.isSame, moment.isBlind) = (waiting == nil, isBlind)
+    moment.look = waiting ?? shown.last?.look ?? 0
+    moment.isDown = fingers.isDown(at: moment.time)
+    moment.fingers = fingers.size(at: moment.time)
+    let busy = watch.take()
+    (moment.main, moment.stop) = busy
+    (moment.laidOut, moment.laidOutAfter, moment.measured) = (laidOut.down, laidOut.up, measured)
+    (laidOut, measured, waiting) = ((0, 0), 0, nil)
+    shown.append(moment)
+  }
+
+  /// Everything that the pictures say, now that there is time to work it out.
+  func play() -> SeenPlay {
+    let (scale, size) = (stage.scale, stage.page.size)
+    let (place, first) = (stage.fingersInPixels, looks[0].sheet(at: stage.fingersInPixels)?.frame ?? .zero)
+    // The place on the paper that is under the fingers when they touch down, as a share of the page.
+    let held = CGPoint(
+      x: (place.x - first.minX) / max(first.width, 1), y: (place.y - first.minY) / max(first.height, 1))
+    let levels = looks.map(stage.notes.level)
+    var before = 0
+    for index in shown.indices {
+      let look = shown[index].look
+      let window = looks[look]
+      shown[index].read(window, page: stage.index, under: place, most: stage.most)
+      shown[index].level = levels[look]
+      if let frame = window.sheets.first(where: { $0.page == stage.index })?.frame {
+        shown[index].seen = frame.width / size.width / scale
+        shown[index].slid = CGPoint(
+          x: (frame.minX + held.x * frame.width - place.x) / scale,
+          y: (frame.minY + held.y * frame.height - place.y) / scale)
+      } else if index > 0 {
+        (shown[index].seen, shown[index].slid) = (shown[index - 1].seen, shown[index - 1].slid)
+      }
+      shown[index].compare(window, with: looks[before], scale: scale)
+      before = look
+    }
+    return SeenPlay(
+      moments: shown, pieces: watch.pieces(since: start), pace: stage.pace, liftedAt: liftedAt ?? fingers.lifted,
+      end: end?.said(),
+      kept: kept.map { kept in
+        var kept = kept
+        kept.picture = found.picture(kept.look)
+        return kept
+      })
   }
 }
 
 extension CGRect {
-  fileprivate var rounded: CGRect {
+  var rounded: CGRect {
     let (left, top) = (minX.rounded(), minY.rounded())
     return CGRect(x: left, y: top, width: maxX.rounded() - left, height: maxY.rounded() - top)
   }
@@ -359,29 +395,111 @@ private final class Beat: NSObject {
   @objc func fire() { times.append(.now) }
 }
 
+// MARK: - Waiting
+
+/// Wakes the main thread when something is due, and leaves it to the run loop until then.
+///
+/// A sleep of its own would end some milliseconds late in a tool that has to stand back behind the other apps of this
+/// Mac, and asking the run loop again and again keeps it busy with nothing but being asked. So a thread that macOS wakes
+/// on time does it.
+private final class Alarm: @unchecked Sendable {
+  private let main: CFRunLoop = CFRunLoopGetMain()
+  private let start = DispatchSemaphore(value: 0)
+  private let lock = NSLock()
+  private var time: UInt64?
+  private var isOver = false
+  /// What is left is waited for awake, in ticks.
+  private let early: UInt64
+  private let ticks: Double
+
+  init() {
+    var base = mach_timebase_info_data_t()
+    mach_timebase_info(&base)
+    let ticks = Double(base.denom) / Double(base.numer)
+    (self.ticks, early) = (ticks, UInt64(150_000 * ticks))
+    let thread = Thread { self.ring() }
+    thread.qualityOfService = .userInteractive
+    thread.start()
+  }
+
+  private func ring() {
+    var policy = thread_time_constraint_policy_data_t(
+      period: 0, computation: UInt32(100_000 * ticks), constraint: UInt32(500_000 * ticks), preemptible: 1)
+    let count = mach_msg_type_number_t(
+      MemoryLayout<thread_time_constraint_policy_data_t>.size / MemoryLayout<integer_t>.size)
+    _ = withUnsafeMutablePointer(to: &policy) { policy in
+      policy.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        thread_policy_set(mach_thread_self(), thread_policy_flavor_t(THREAD_TIME_CONSTRAINT_POLICY), $0, count)
+      }
+    }
+    while true {
+      start.wait()
+      let goal: UInt64? = lock.withLock { isOver ? nil : time }
+      guard let goal else { return }
+      mach_wait_until(goal)
+      CFRunLoopStop(main)
+    }
+  }
+
+  @MainActor
+  func sleep(until end: ContinuousClock.Instant) {
+    let left: Double = (end - ContinuousClock.now) / Duration.nanoseconds(1)
+    let goal = mach_absolute_time() + UInt64(max(left, 0) * ticks)
+    if goal > mach_absolute_time() + 2 * early {
+      lock.withLock { time = goal - early }
+      start.signal()
+      // It ends when the alarm rings.
+      CFRunLoopRunInMode(.defaultMode, 1, false)
+    } else {
+      CFRunLoopRunInMode(.defaultMode, 0, true)
+    }
+    var now = mach_absolute_time()
+    while now < goal, goal - now <= early { now = mach_absolute_time() }
+  }
+
+  func end() {
+    lock.withLock { isOver = true }
+    start.signal()
+  }
+}
+
+// MARK: - What the main thread does
+
 /// How long the main thread is at something without a rest: from when the run loop wakes until it waits again, and all
 /// of what a report of the fingers brings with it.
 @MainActor
 private final class MainWatch {
   private var openedAt: ContinuousClock.Instant?
   private var observers: [CFRunLoopObserver] = []
-  private var (all, longest) = (0.0, 0.0)
+  /// Those since it was asked last.
+  private var recent: [Double] = []
+  private var pieces: [(at: ContinuousClock.Instant, took: Double)] = []
+  /// How long it was at the last piece.
+  private(set) var last = 0.0
+  /// Everything is handed over, and the main thread has a moment.
+  var onRest: () -> Void = {}
+  /// Looking whether there is anything to do isn't doing it.
+  private static let least = 0.05
 
   func open() { if openedAt == nil { openedAt = .now } }
 
   func close() {
     guard let start = openedAt else { return }
     openedAt = nil
-    let took = (ContinuousClock.now - start) / .milliseconds(1)
-    // Looking whether there is anything to do isn't doing it.
-    if took > 0.1 { all += took }
-    longest = max(longest, took)
+    last = (ContinuousClock.now - start) / .milliseconds(1)
+    guard last > Self.least else { return }
+    recent.append(last)
+    pieces.append((start, last))
   }
 
   /// Everything since it was asked last.
   func take() -> (all: Double, longest: Double) {
-    defer { (all, longest) = (0, 0) }
-    return (all, longest)
+    defer { recent = [] }
+    return (SeenWork.worth(recent), recent.max() ?? 0)
+  }
+
+  func pieces(since start: ContinuousClock.Instant) -> [(at: Double, took: Double)] {
+    pieces.map { (($0.at - start) / .milliseconds(1), $0.took) }
   }
 
   func begin() {
@@ -394,7 +512,11 @@ private final class MainWatch {
       observers.append(observer)
     }
     observe([.entry, .afterWaiting], .min) { [weak self] in self?.open() }
-    observe([.beforeWaiting, .exit], .max) { [weak self] in self?.close() }
+    observe([.beforeWaiting, .exit], .max) { [weak self] in
+      guard let self, openedAt != nil else { return }
+      close()
+      onRest()
+    }
   }
 
   func end() {

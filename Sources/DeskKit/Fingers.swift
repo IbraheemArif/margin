@@ -77,6 +77,19 @@ private final class FingerEvent: NSEvent {
   override var scrollingDeltaY: CGFloat { amount }
   override var deltaX: CGFloat { 0 }
   override var deltaY: CGFloat { amount }
+
+  /// What a scroll view of the Mac looks at as well, when the fingers scroll it.
+  override var cgEvent: CGEvent? {
+    guard kind == .scrollWheel else { return nil }
+    let event = CGEvent(
+      scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(amount.rounded()), wheel2: 0, wheel3: 0)
+    event?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+    let phases: [(NSEvent.Phase, Int64)] = [
+      (.began, 1), (.changed, 2), (.ended, 4), (.cancelled, 8), (.mayBegin, 128),
+    ]
+    event?.setIntegerValueField(.scrollWheelEventScrollPhase, value: phases.first { $0.0 == part }?.1 ?? 0)
+    return event
+  }
 }
 
 /// Draws a window the way the Mac's window server does, with the same compositor, and says how long a picture takes.

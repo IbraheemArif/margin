@@ -1,100 +1,133 @@
 import Foundation
 
-/// One gesture in one line.
+/// The numbers of many gestures as tables, for people and for files.
 @MainActor
-struct SeenSummary {
-  private static let columns = [
-    ("paper and fingers", 34), ("soft while down %", 7), ("under 0.7 %", 7), ("longest soft ms", 9),
-    ("sharp after ms", 7), ("least sharp", 7), ("fewest pixels %", 8), ("note jump pt", 8), ("at ms", 7),
-    ("margin aside pt", 8), ("changes at the end", 9), ("on the way", 7), ("longest stop ms", 9), ("while down", 7),
-    ("laid out while down", 9), ("late pictures %", 10), ("stood still ms", 7), ("largest step %", 9),
-    ("fingers' %", 9), ("behind %", 8), ("moves on ms", 7),
-  ]
+enum SeenSummary {
+  private static let first = 34
 
-  static var head: String {
-    let names = columns.map { $0.0.split(separator: " ").map(String.init) }
-    let lines = names.map(\.count).max() ?? 0
-    return (0..<lines).map { line in
-      zip(names, columns).enumerated().map { number, column in
-        let word = column.0.count > line ? column.0[line] : ""
-        return number == 0 ? pad(line == 0 ? column.1.0 : "", column.1.1, left: true) : pad(word, column.1.1)
-      }.joined()
+  /// One line for each gesture, and whether each of the gates is met.
+  static func gates(_ all: [SeenFigures]) -> String {
+    guard let one = all.first else { return "" }
+    let limits = one.gates.map { $0.gate?.said ?? "" }
+    let names = zip(one.gates, limits).map { "\($0.name) \($1)" }
+    let rows = all.map { figures in
+      (
+        "\(figures.paper), \(figures.hand)",
+        figures.gates.map { $0.said + ($0.isMet.map { $0 ? " yes" : " NO" } ?? "    ") }
+      )
+    }
+    return table(names, rows)
+  }
+
+  /// The rest, in a table for each thing that it is about.
+  static func details(_ all: [SeenFigures]) -> String {
+    guard let one = all.max(by: { $0.all.count < $1.all.count }) else { return "" }
+    return one.details.indices.map { number in
+      let rows = all.map { ("\($0.paper), \($0.hand)", $0.details[number].figures.map(\.said)) }
+      return "\(one.details[number].about)\n" + table(one.details[number].figures.map(\.name), rows)
+    }.joined(separator: "\n\n")
+  }
+
+  /// Which gates are met everywhere, and where the others aren't.
+  static func verdict(_ all: [SeenFigures]) -> String {
+    guard let one = all.first else { return "" }
+    return one.gates.indices.map { number in
+      let judged = all.filter { $0.gates[number].isMet != nil }
+      let not = judged.filter { $0.gates[number].isMet == false }
+      let name = "\(one.gates[number].name) \(judged.first?.gates[number].gate?.said ?? "")"
+      let said = "met by \(judged.count - not.count) of \(judged.count)"
+      return "  \(not.isEmpty ? "met    " : "NOT MET") \(pad(name, 46, left: true)) \(said)"
     }.joined(separator: "\n")
   }
 
-  let row: String
+  // MARK: Files
 
-  /// - Parameters:
-  ///   - seen: While somebody looked, for how sharp the print was.
-  ///   - alone: While nobody did, for everything else.
-  init(_ paper: String, _ fingers: SeenFingers, seen: [SeenMoment], alone: [SeenMoment]) {
-    let cells = ["\(paper), \(fingers.name)"] + Self.sharpness(seen, fingers) + Self.movement(alone, fingers)
-    row = zip(cells, Self.columns).enumerated().map { Self.pad($1.0, $1.1.1, left: $0 == 0) }.joined()
-  }
-
-  private static func sharpness(_ moments: [SeenMoment], _ fingers: SeenFingers) -> [String] {
-    let judged = moments.filter { $0.isDown && $0.sharp != nil }
-    let isSoft = { (moment: SeenMoment) in (moment.sharp ?? 1) < SeenMeasures.soft }
-    // From when it was over until the print was sharp and stayed it.
-    let over = moments.filter { $0.time >= fingers.lifted }
-    let sharpAt = over.lastIndex(where: isSoft).map { over.index(after: $0) } ?? over.startIndex
-    let sharpAfter = sharpAt < over.count ? over[sharpAt].time - fingers.lifted : .infinity
-    let pixels = moments.filter { $0.sharp != nil }.map(\.pixels).min() ?? 0
-    return [
-      part(judged.count(where: isSoft), of: judged.count),
-      part(judged.count { ($0.sharp ?? 1) < 0.7 }, of: judged.count),
-      text(longest(moments, isSoft)), text(sharpAfter), text(moments.compactMap(\.sharp).min() ?? 0, 2),
-      text(Double(pixels) * 100),
-    ]
-  }
-
-  private static func movement(_ moments: [SeenMoment], _ fingers: SeenFingers) -> [String] {
-    let down = moments.filter(\.isDown)
-    let jump = moments.max { $0.noteWay < $1.noteWay }
-    // What comes when the fingers rest or lift, for as long as somebody waits for it.
-    let end = moments.filter { $0.time > fingers.rested && $0.time <= fingers.lifted + 300 }
-    let way = moments.filter { $0.time <= fingers.rested }
-    var (still, step, fingersStep, behind, movesOn): ([SeenMoment], CGFloat, CGFloat, CGFloat, Double) = (
-      [], 0, 0, 0, 0
-    )
-    for (before, moment) in zip(moments, moments.dropFirst()) {
-      let changed = abs(moment.seen / before.seen - 1)
-      // While the fingers move, a paper that is as large as in the picture before has stopped.
-      if fingers.move(at: moment.time), changed < 0.0005 { still.append(moment) }
-      if changed > 0.0005 { movesOn = max(moment.time - fingers.lifted, 0) }
-      step = max(step, changed)
-      fingersStep = max(fingersStep, abs(moment.fingers / before.fingers - 1))
-      if moment.isDown { behind = max(behind, abs(moment.seen / moment.fingers - 1)) }
+  /// One line for each number, with what it belongs to, so that two versions can be laid beside each other.
+  static func file(_ all: [SeenFigures], _ window: String) -> String {
+    var lines = ["window\tpaper\tfingers\tfigure\tvalue\tgate\tmet\tfine"]
+    for figures in all {
+      for one in figures.all {
+        guard let value = one.value else { continue }
+        lines.append(
+          [
+            window, figures.paper, figures.hand, one.name, String(format: "%.3f", value), one.gate?.said ?? "",
+            one.isMet.map { $0 ? "yes" : "no" } ?? "", "\(one.fine)",
+          ].joined(separator: "\t"))
+      }
     }
-    let stops = Set(still.map(\.time))
-    let aside = moments.map(\.marginWay).max() ?? 0
-    return [
-      text(Double(jump?.noteWay ?? 0), 1), text(jump?.time ?? 0), text(Double(aside), 1),
-      "\(end.map(\.changes).max() ?? 0)", "\(way.map(\.changes).max() ?? 0)",
-      text(moments.map(\.stop).max() ?? 0, 1), text(down.map(\.stop).max() ?? 0, 1),
-      "\(down.map(\.laidOut).reduce(0, +))", part(down.count(where: \.isSame), of: down.count),
-      text(longest(moments) { stops.contains($0.time) }), text(Double(step) * 100, 1),
-      text(Double(fingersStep) * 100, 1), text(Double(behind) * 100, 1), text(movesOn),
-    ]
+    return lines.joined(separator: "\n") + "\n"
   }
 
-  /// The longest that something went on, in milliseconds.
-  private static func longest(_ moments: [SeenMoment], _ goesOn: (SeenMoment) -> Bool) -> Double {
-    let gap = moments.count > 1 ? moments[1].time - moments[0].time : 1
-    var (most, now) = (0, 0)
-    for moment in moments {
-      now = goesOn(moment) ? now + 1 : 0
-      most = max(most, now)
+  private struct Line {
+    var value: Double
+    var fine: Double
+    var gate: String
+    var met: String
+  }
+
+  private static func read(_ file: URL) throws -> (order: [String], lines: [String: Line]) {
+    var (order, lines): ([String], [String: Line]) = ([], [:])
+    for line in try String(contentsOf: file, encoding: .utf8).split(separator: "\n").dropFirst() {
+      let parts = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+      guard parts.count == 8, let value = Double(parts[4]), let fine = Double(parts[7]) else { continue }
+      let name = parts[..<4].joined(separator: "\t")
+      if lines[name] == nil { order.append(name) }
+      lines[name] = Line(value: value, fine: fine, gate: parts[5], met: parts[6])
     }
-    return Double(most) * gap
+    return (order, lines)
   }
 
-  private static func part(_ count: Int, of all: Int) -> String {
-    all == 0 ? "-" : "\(Int((Double(count) / Double(all) * 100).rounded()))"
+  /// Two files beside each other. A number is another one if it differs by more than a tenth, and by enough for somebody
+  /// to notice.
+  static func compare(_ before: URL, _ after: URL, onlyOthers: Bool) throws -> String {
+    let (a, b) = (try read(before), try read(after))
+    var rows: [(String, [String])] = []
+    var (same, other) = (0, 0)
+    var often: [String: Int] = [:]
+    for name in a.order {
+      guard let first = a.lines[name], let second = b.lines[name] else { continue }
+      let step = abs(first.value - second.value)
+      let isBoth = first.value.isFinite && second.value.isFinite
+      let isOther =
+        isBoth
+        ? step > max(abs(first.value), abs(second.value)) / 10 && step > first.fine : first.value != second.value
+      if isOther { other += 1 } else { same += 1 }
+      let parts = name.split(separator: "\t").map(String.init)
+      if isOther { often[parts[3], default: 0] += 1 }
+      guard isOther || !onlyOthers else { continue }
+      let met = first.met.isEmpty ? "" : first.met == second.met ? first.met : "\(first.met) -> \(second.met)"
+      rows.append(
+        (
+          "\(parts[0]) \(parts[1]), \(parts[2]): \(parts[3])",
+          [short(first.value), short(second.value), first.gate, met, isOther ? "*" : ""]
+        ))
+    }
+    let most = often.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { "\($0.key) (\($0.value))" }
+    return table(["before", "after", "gate", "met", "differs"], rows, first: 92)
+      + "\n\n\(same) numbers are the same within a tenth, or by less than anybody notices, and \(other) aren't."
+      + (most.isEmpty ? "" : "\nThose that differ: " + most.joined(separator: ", "))
   }
 
-  private static func text(_ value: Double, _ digits: Int = 0) -> String {
-    value.isFinite ? String(format: "%.\(digits)f", value) : "never"
+  private static func short(_ value: Double) -> String { value.isFinite ? String(format: "%.2f", value) : "never" }
+
+  // MARK: Tables
+
+  private static func table(_ names: [String], _ rows: [(String, [String])], first: Int = first) -> String {
+    let words = names.map { $0.split(separator: " ").map(String.init) }
+    let widths = names.indices.map { index in
+      max(
+        words[index].map(\.count).max() ?? 0,
+        rows.map { $0.1.indices.contains(index) ? $0.1[index].count : 0 }.max() ?? 0) + 2
+    }
+    let lines = words.map(\.count).max() ?? 0
+    let head = (0..<lines).map { line in
+      pad("", first, left: true)
+        + zip(words, widths).map { pad($0.count > line ? $0[line] : "", $1) }.joined()
+    }
+    let body = rows.map { name, values in
+      pad(name, first, left: true) + zip(values, widths).map { pad($0, $1) }.joined()
+    }
+    return (head + body).joined(separator: "\n")
   }
 
   private static func pad(_ text: String, _ width: Int, left: Bool = false) -> String {
