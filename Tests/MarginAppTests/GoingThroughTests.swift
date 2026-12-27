@@ -190,8 +190,14 @@ extension WindowTests {
     }
   }
 
-  @Test("The same is done with the pointer alone: one click on Go through, and one on Use or Leave empty for each")
-  func thirtyWithThePointer() async throws {
+  /// The note of a blank that is done goes from the very place where the next one comes. With Reduce Motion it goes in
+  /// another way.
+  @Test(
+    "The same is done with the pointer alone: one click on Go through, and one on Use or Leave empty for each",
+    arguments: [false, true])
+  func thirtyWithThePointer(isStill: Bool) async throws {
+    let mac = MacThatIsStill(isStill)
+    defer { mac.letGo() }
     try await longForm { hand in
       let model = hand.model
       let words = Words.current.margin
@@ -206,6 +212,7 @@ extension WindowTests {
           return
         }
         #expect(hand.press(wrong.contains(index) ? words.leaveEmptyNamed(name) : words.useNamed(value, name)))
+        #expect(model.activeBlank != place, "the click for \(name) at \(index) is taken")
         clicks += 1
       }
       #expect(model.goingThrough == nil && clicks == 31)

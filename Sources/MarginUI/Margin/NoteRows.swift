@@ -50,19 +50,28 @@ struct NoteRows<Row: View>: View, Equatable {
         // What is in it stays where it is in it. Without this each word would be told its new place.
         .geometryGroup()
         .layoutValue(key: AtTheirHeights.Name.self, value: made.id)
-        .transition(
-          (made.note.isOwn ? .opacity : theme.arrival(x: -18))
-            .combined(with: .modifier(active: TakesPresses(isThere: false), identity: TakesPresses(isThere: true))))
+        .transition(NoteComesAndGoes(way: made.note.isOwn || theme.reducesMotion ? 0 : -18))
     }
   }
 }
 
+/// Arrives with a small movement, or only fades.
+///
 /// A note that goes is seen for a moment longer, and can lie over the one that has taken its place, because it is in another
 /// group. Whoever presses there means the one that stays.
-private struct TakesPresses: ViewModifier {
-  let isThere: Bool
+private struct NoteComesAndGoes: Transition {
+  /// None with Reduce Motion.
+  let way: CGFloat
+  /// With Reduce Motion, SwiftUI puts a fade of its own in the place of every transition that doesn't say this, also of one
+  /// that is combined with others. The note that has gone would take whatever is pressed there in the next second then.
+  static let properties = TransitionProperties(hasMotion: false)
 
-  func body(content: Content) -> some View { content.allowsHitTesting(isThere) }
+  func body(content: Content, phase: TransitionPhase) -> some View {
+    content
+      .opacity(phase.isIdentity ? 1 : 0)
+      .offset(x: phase.isIdentity ? 0 : way)
+      .allowsHitTesting(phase.isIdentity)
+  }
 }
 
 /// Lays notes at their heights, whatever else there is.
