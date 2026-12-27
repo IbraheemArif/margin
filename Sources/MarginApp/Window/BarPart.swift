@@ -29,7 +29,7 @@ struct BarPart: View {
       } set: {
         model?.setFind($0)
       },
-      zoom: Binding {
+      zoom: SizeOfPages {
         desk()?.place.zoom ?? 1
       } set: {
         desk()?.dragSize(to: $0)

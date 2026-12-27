@@ -32,7 +32,7 @@ struct RemarkRow: View, Equatable {
   @State private var isPointedAt = false
 
   nonisolated static func == (a: RemarkRow, b: RemarkRow) -> Bool {
-    MainActor.assumeIsolated { a.note == b.note && a.isActive == b.isActive && a.height == b.height }
+    MainActor.assumeIsolated { a.note.looks(like: b.note) && a.isActive == b.isActive && a.height == b.height }
   }
 
   private static let quoteSize: CGFloat = 12
@@ -89,6 +89,7 @@ struct RemarkRow: View, Equatable {
               .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
+          .onlyForTab()
           .help(words.write)
           .accessibilityLabel(words.write)
         }
@@ -100,6 +101,7 @@ struct RemarkRow: View, Equatable {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onlyForTab()
         .help(words.delete)
         .accessibilityLabel(words.delete)
         .padding(.trailing, Measure.noteCross - Measure.press / 2)
@@ -141,7 +143,7 @@ struct RemarkRow: View, Equatable {
         .accessibilityLabel(note.title)
         .accessibilityAddTraits(.isStaticText)
         .frame(maxWidth: .infinity, alignment: .leading)
-        MarginButton(name, kind: .outlineOnMargin, size: .small, action: onWrite).fixedSize()
+        MarginButton(name, kind: .outlineOnMargin, size: .small, action: onWrite).onlyForTab().fixedSize()
       }
     case .marked(let quote, let remark):
       VStack(alignment: .leading, spacing: 3) {
@@ -187,8 +189,8 @@ struct RemarkRow: View, Equatable {
         RemarkField(text: note.title, hint: words.hint, onType: onType, onDone: onDone)
           .padding(.vertical, -RemarkField.inset)
         HStack(spacing: 14) {
-          Button(words.done, action: onDone).buttonStyle(MarginLinkStyle(padding: 7))
-          Button(words.delete, action: onDelete).buttonStyle(MarginLinkStyle(padding: 7))
+          Button(words.done, action: onDone).buttonStyle(MarginLinkStyle(padding: 7)).onlyForTab()
+          Button(words.delete, action: onDelete).buttonStyle(MarginLinkStyle(padding: 7)).onlyForTab()
         }
         .padding(.leading, -7)
         .frame(height: theme.line(Self.buttonsHeight))
@@ -201,10 +203,11 @@ struct RemarkRow: View, Equatable {
   /// What can be done with words that are selected.
   private func chosen(_ words: Words.Remarks, edit: String?) -> some View {
     HStack(spacing: 8) {
-      MarginButton(words.highlight, kind: .outlineOnMargin, size: .small, action: onHighlight)
-      MarginButton(words.note, kind: .outlineOnMargin, size: .small, action: onWrite)
+      MarginButton(words.highlight, kind: .outlineOnMargin, size: .small, action: onHighlight).onlyForTab()
+      MarginButton(words.note, kind: .outlineOnMargin, size: .small, action: onWrite).onlyForTab()
       if let edit {
-        MarginButton(edit, kind: .outlineOnMargin, size: .small, action: onEdit).accessibilityLabel(words.edit)
+        MarginButton(edit, kind: .outlineOnMargin, size: .small, action: onEdit).onlyForTab()
+          .accessibilityLabel(words.edit)
       }
     }
   }

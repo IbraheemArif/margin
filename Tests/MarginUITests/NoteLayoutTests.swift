@@ -163,4 +163,43 @@ struct NoteLayoutTests {
         held.places.allSatisfy { place in place == own.first { $0.id == place.id } || held.foot! >= place.bottom })
     }
   }
+
+  @Test("While the paper moves one note is made for each picture before it is seen, and those left behind go together")
+  @MainActor
+  func oneAtATime() {
+    let measure = NoteMeasure()
+    var placed = NoteMeasure.Placed()
+    placed.ids = (0..<300).map(String.init)
+    placed.places = (0..<300).map { NoteLayout.Place(id: $0, top: CGFloat($0) * 40, height: 30) }
+    // At rest all of them are there.
+    #expect(measure.made(10..<40, seen: 18..<32, of: placed) == 10..<40)
+    // The paper goes on by three notes, and one is made for each picture.
+    #expect(measure.made(13..<43, seen: 21..<35, of: placed) == 10..<41)
+    #expect(measure.made(13..<43, seen: 21..<35, of: placed) == 10..<42)
+    #expect(measure.made(13..<43, seen: 21..<35, of: placed) == 10..<43)
+    #expect(measure.made(13..<43, seen: 21..<35, of: placed) == 10..<43)
+    // What is seen is there at once.
+    #expect(measure.made(24..<54, seen: 32..<46, of: placed) == 10..<47)
+    #expect(measure.made(36..<66, seen: 44..<58, of: placed) == 10..<59)
+    // Too many are out of sight by then, and go in one picture.
+    #expect(measure.made(44..<74, seen: 52..<66, of: placed) == 44..<67)
+    // Smaller pages have more notes beside them, over and under the hand.
+    #expect(measure.made(36..<82, seen: 48..<70, of: placed) == 44..<71)
+    #expect(measure.made(36..<76, seen: 48..<70, of: placed) == 43..<71)
+    // After a leap they are all made.
+    #expect(measure.made(200..<230, seen: 208..<222, of: placed) == 200..<230)
+    // And so are other notes.
+    placed.ids.removeLast()
+    placed.places.removeLast()
+    #expect(measure.made(201..<231, seen: 209..<223, of: placed) == 201..<231)
+  }
+
+  @Test("Rounded to half points a note is never more than a quarter of one from where it belongs")
+  func halfPoints() {
+    for step in 0..<40 {
+      let anchor = 100 + CGFloat(step) * 0.13
+      let place = NoteLayout.places(for: items([anchor]), active: nil, step: 0.5)[0]
+      #expect(abs(place.middle - anchor) <= 0.25 + 1e-9 && (place.top * 2).rounded() == place.top * 2)
+    }
+  }
 }

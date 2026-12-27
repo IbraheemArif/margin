@@ -174,7 +174,6 @@ extension DeskController {
     if flight != nil { stopFlight(whateverItIs: true) }
     finishFlight()
     guard var way = way(to: zoom, keeping: anchor) else { return show(zoom, keeping: anchor) }
-    if lead == nil { holdMargin() }
     let isElsewhere = lead.map { $0.larger != way.larger || $0.shift != way.shift || $0.end != way.end } ?? true
     way.covered = lead?.covered ?? visible.insetBy(dx: 0, dy: -visible.height * 0.5)
     lead = way
@@ -185,6 +184,7 @@ extension DeskController {
         scrollView.showPlace(way.end, on: way.next)
         if lens != nil { showLens() }
       }
+      // The notes beside the paper go along in the same picture.
       updatePlace()
     }
     // Pages that come into sight have their paper.
@@ -267,7 +267,6 @@ extension DeskController {
   func dropLead() {
     guard lead != nil else { return }
     lead = nil
-    releaseMargin()
     Glide.still { showLead() }
   }
 }

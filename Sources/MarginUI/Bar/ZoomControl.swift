@@ -9,9 +9,40 @@ public enum ZoomChoice: Equatable, Sendable {
   case larger, smaller
 }
 
+/// The size of the pages, for what shows it and for whoever changes it with the hand.
+///
+/// While the pages change their size it is another one in every picture. A binding is asked as soon as it is made, so
+/// whoever makes one is made again each time, and here that would be all of the bar. This is only asked by what shows the
+/// number.
+public struct SizeOfPages {
+  let get: @MainActor () -> Double
+  let set: @MainActor (Double) -> Void
+
+  public init(get: @escaping @MainActor () -> Double, set: @escaping @MainActor (Double) -> Void = { _ in }) {
+    (self.get, self.set) = (get, set)
+  }
+
+  /// One that stays.
+  public static func constant(_ size: Double) -> SizeOfPages { SizeOfPages(get: { size }) }
+}
+
+/// The number itself, and nothing else, so that it can follow every picture.
+private struct SizeNumber: View {
+  let size: SizeOfPages
+
+  var body: some View { Text(ZoomScale.percent(size.get())).fixedSize() }
+}
+
+/// What VoiceOver says of it.
+private struct SaysSize: ViewModifier {
+  let size: SizeOfPages
+
+  func body(content: Content) -> some View { content.accessibilityValue(ZoomScale.percent(size.get())) }
+}
+
 /// The zoom in the bar. A click opens sizes, a drag changes it smoothly, and a number can be typed.
 public struct ZoomControl: View {
-  @Binding private var zoom: Double
+  private let size: SizeOfPages
   private let fitted: @MainActor () -> ZoomChoice?
   private let onChoose: (ZoomChoice) -> Void
   private let onDragged: () -> Void
@@ -31,13 +62,13 @@ public struct ZoomControl: View {
   }
 
   /// - Parameters:
-  ///   - zoom: Only set while someone drags the number. Whoever calls that off leaves it as it is from then on.
+  ///   - zoom: It is only set while someone drags the number. Whoever calls that off leaves it as it is from then on.
   ///   - onDragged: The number was let go.
   public init(
-    zoom: Binding<Double>, fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
+    zoom: SizeOfPages, fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
     onChoose: @escaping (ZoomChoice) -> Void, onDragged: @escaping () -> Void = {}, onTyped: @escaping () -> Void = {}
   ) {
-    _zoom = zoom
+    size = zoom
     self.fitted = fitted
     self.onChoose = onChoose
     self.onDragged = onDragged
@@ -48,16 +79,15 @@ public struct ZoomControl: View {
     let words = Words.current.bar
     let shape = RoundedRectangle.rounded(Corner.small)
     let isBusy = dragStart != nil || typed != nil
-    ZStack {
+    // It lies over its room and doesn't make it, so that nothing beside it is laid out again when it is another one.
+    Color.clear.frame(width: 54 * theme.textScale, height: 30).overlay {
       if typed != nil {
         field
       } else {
-        Text(ZoomScale.percent(zoom))
-          .foregroundStyle((isBusy || isHovered ? theme.text : theme.soft).color)
+        SizeNumber(size: size).foregroundStyle((isBusy || isHovered ? theme.text : theme.soft).color)
       }
     }
     .font(.system(size: 12.5 * theme.textScale).monospacedDigit())
-    .frame(width: 54 * theme.textScale, height: 30)
     .background {
       shape.fill(
         isBusy || isHovered || pose.contains(.hovered)
@@ -79,7 +109,7 @@ public struct ZoomControl: View {
     .help(words.zoomHelp)
     .accessibilityElement(children: typed == nil ? .ignore : .contain)
     .accessibilityLabel(words.zoom)
-    .accessibilityValue(ZoomScale.percent(zoom))
+    .modifier(SaysSize(size: size))
     .accessibilityAddTraits(.isButton)
     .accessibilityAction { showMenu() }
     .accessibilityAdjustableAction { onChoose($0 == .increment ? .larger : .smaller) }
@@ -110,11 +140,11 @@ public struct ZoomControl: View {
       .onChanged { value in
         // Small shakes during a click are not a drag.
         if dragStart == nil, abs(value.translation.width) > 8 {
-          dragStart = (zoom, value.translation.width)
+          dragStart = (size.get(), value.translation.width)
           NSCursor.resizeLeftRight.push()
         }
         if let dragStart {
-          zoom = ZoomScale.dragged(from: dragStart.zoom, by: value.translation.width - dragStart.way)
+          size.set(ZoomScale.dragged(from: dragStart.zoom, by: value.translation.width - dragStart.way))
         }
       }
       .onEnded { value in
@@ -145,7 +175,7 @@ public struct ZoomControl: View {
   }
 
   private func startTyping(_ text: String?) {
-    typed = text ?? String(Int((zoom * 100).rounded()))
+    typed = text ?? String(Int((size.get() * 100).rounded()))
     DispatchQueue.main.async {
       // The keyboard may be anywhere in the window, and SwiftUI moves it only within a view that has it.
       guard let view = menu.view, let window = view.window, let field = view.fieldOver else { return }
@@ -169,6 +199,7 @@ public struct ZoomControl: View {
       .choice(words.actualSize, isOn: false) { onChoose(.size(1)) },
       .divider,
     ]
+    let zoom = size.get()
     items += ZoomScale.steps.filter { (0.5...4).contains($0) }.map { step in
       .choice(ZoomScale.percent(step), isOn: fitted() == nil && abs(step - zoom) < 0.005) { onChoose(.size(step)) }
     }

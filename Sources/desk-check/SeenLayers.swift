@@ -2,6 +2,7 @@ import AppKit
 import DeskKit
 import IOSurface
 import MarginApp
+import MarginUI
 import QuartzCore
 
 /// What lies where in the window at one moment, in pixels from its top left.
@@ -166,6 +167,11 @@ final class SeenLayers {
     if let whole {
       seen.view = seen.view.intersection(CGRect(x: 0, y: 0, width: 1e6, height: whole.bounds.height * scale))
     }
+    for margin in margins where !margin.isHidden {
+      seen.marginLeft = max(seen.marginLeft, frame(of: margin).minX)
+    }
+    // Paper that has grown under the margin is there, and nobody sees it. Only the arrows reach over what is seen.
+    if !isBare { seen.view.size.width = min(seen.view.maxX, seen.marginLeft + Measure.arrowReach * scale) - seen.view.minX }
     if let holder {
       let way = way(from: holder)
       for sheet in holder.sublayers ?? [] {
@@ -174,10 +180,7 @@ final class SeenLayers {
         }
       }
     }
-    for margin in margins {
-      read(margin, way(from: margin), 1, seen.view, &seen.beside)
-      seen.marginLeft = max(seen.marginLeft, frame(of: margin).minX)
-    }
+    for margin in margins { read(margin, way(from: margin), 1, seen.view, &seen.beside) }
     return seen
   }
 
@@ -200,7 +203,9 @@ final class SeenLayers {
           uniquingKeysWith: { first, _ in first })
       )
     }
-    return pages?.places[Place(sheet.position)]
+    if let page = pages?.places[Place(sheet.position)] { return page }
+    // On the way each page lies where it will be laid out, and that can be a pixel from where all of them together went.
+    return layout.sheets.firstIndex { hypot($0.frame.midX - sheet.position.x, $0.frame.midY - sheet.position.y) < 4 }
   }
 
   private func read(_ sheet: CALayer, _ way: CGAffineTransform, in view: CGRect) -> SeenWindow.Sheet? {
@@ -275,24 +280,6 @@ final class SeenLayers {
 
   /// Whether there is no margin.
   var isBare: Bool { margins.allSatisfy(\.isHidden) }
-
-  /// The ground that each note has to itself: as wide as nearly all of the margin, and half a gap higher and lower than
-  /// the note.
-  func grounds() -> [CGRect] {
-    var all: [CGRect] = []
-    for margin in margins {
-      let width = frame(of: margin).width * 0.7
-      func look(_ layer: CALayer, _ way: CGAffineTransform) {
-        let frame = Self.now(layer).bounds.applying(way)
-        if layer.contents == nil, frame.width > width, (24 * scale...140 * scale).contains(frame.height) {
-          all.append(frame)
-        }
-        for part in layer.sublayers ?? [] { look(part, Self.up(part, in: layer).concatenating(way)) }
-      }
-      look(margin, way(from: margin))
-    }
-    return all
-  }
 
   private func read(
     _ layer: CALayer, _ way: CGAffineTransform, _ strength: CGFloat, _ view: CGRect,

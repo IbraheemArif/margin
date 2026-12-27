@@ -444,6 +444,29 @@ extension WindowTests {
     return "done"
   }
 
+  @Test("The head says so as soon as the last page is read, also if nothing is to be filled in on that one")
+  func headAfterTheLastPage() async throws {
+    try await Desk.work(.form) { desk in
+      let model = desk.model
+      model.choose(.fill)
+      #expect(desk.hand.wait(20) { model.lookedThrough.isEmpty && !model.allBlanks.isEmpty })
+      // One blank on all the pages, and it is filled in.
+      for page in desk.pages { model.blanks[page.id] = [] }
+      let first = desk.pages[0].id
+      model.blanks[first] = [
+        FormBlank(id: "one", kind: .line, area: CGRect(x: 60, y: 300, width: 200, height: 22), name: "Phone")
+      ]
+      _ = model.write("555-0104", in: BlankPlace(page: first, blank: "one"))
+      #expect(model.waitingCount == 0)
+      model.insertBlankPage()
+      let page = try #require(model.packet.pages.first { model.blanks[$0.id] == nil })
+      let before = model.head
+      #expect(desk.desk.margin.head == before, "it isn't read yet")
+      model.take(FormPage([]), on: page.id)
+      #expect(model.head != before && desk.desk.margin.head == model.head)
+    }
+  }
+
   @Test(
     "What is known of the pages is what a fresh count says, after long series of anything a person can do",
     arguments: 1...6)

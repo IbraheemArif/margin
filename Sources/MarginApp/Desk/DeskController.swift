@@ -39,8 +39,11 @@ public final class DeskController: NSObject, DeskShowing {
   /// The pages as they were laid out last.
   private var faces: [PageFace] = []
   private var made: (plan: LayoutPlan, layout: DeskLayout)?
-  /// The notes that the margin shows, and how the pages lay when they were put level with them.
-  var levelNotes: (notes: [PageNotes], layout: Int)?
+  /// The notes that the margin shows, the numbers of their pages, and how the pages lay when they were put level.
+  var levelNotes: (notes: [PageNotes], numbers: [Int?], layout: Int)?
+
+  /// The note that came under a pointer while the pages changed their size, or none of them. Nil if nothing has to be said.
+  var pointedLater: NoteTarget??
 
   let glider = ScrollGlider()
   /// How the pages were before the last change to them, where the paper was then, and where it was afterwards.
@@ -58,6 +61,8 @@ public final class DeskController: NSObject, DeskShowing {
   let flightBeat = FrameBeat()
   /// When the picture will be seen that is being made of it. Nil in between.
   var flightSeenAt: CFTimeInterval?
+  /// The same of the last one that was made. What goes along with the paper is never put further back than that.
+  var flightToldAt: CFTimeInterval = 0
   /// The hand that leads the size of the pages, what it says, and the beat of the screen that shows it.
   var leader: Leader?
   var reports = HandReports()
@@ -70,11 +75,6 @@ public final class DeskController: NSObject, DeskShowing {
   var pinch: Pinch?
   /// The last fingers that moved over the trackpad had Command with them and changed the size.
   var slides = false
-  /// When the bar was last told the size.
-  private var sizeSaidAt: CFTimeInterval = 0
-  /// While a hand leads the size, or a step to another size is on its way, the column of notes holds still: the place
-  /// under the hand stays where it is, so the note beside it is level all the time, and SwiftUI has nothing to do.
-  var marginHolds: Bool { lead != nil || flight?.isStep == true }
   /// The paper has begun to come from elsewhere. What lies beside it comes from this far at its left, in this time.
   var onFlight: (_ margin: CGFloat, _ middle: CGFloat, _ seconds: Double) -> Void = { _, _, _ in }
   /// The margin isn't level with anything while the paper is seen from close by.
@@ -649,23 +649,24 @@ public final class DeskController: NSObject, DeskShowing {
   /// Says where the paper is to what lies over it. While the paper is still on its way, the notes of the margin are
   /// scrolled to where it is seen.
   func updatePlace() {
-    // While a hand leads the size, everything beside the paper is where it will be once the desk is laid out. The
-    // notes of the margin keep the places they were given, and go along.
+    // The pages have their new places already, and the paper is scrolled to where it belongs among them in a moment. What
+    // is told now would be another place for no longer than that, and everything beside the paper would be made again.
+    guard !isOnItsWay else { return }
+    // While a hand leads the size, everything beside the paper is where it will be once the desk is laid out.
     let (shown, origin) = shown
-    // The number in the bar runs along with the size that is seen. Drawing it again takes SwiftUI some 3 ms, so while
-    // a hand leads the size it follows 20 times a second, and is exact when the paper rests.
+    // The number in the bar runs along with the size that is seen.
     let zoom = Double(shown.zoom * (1 + behind.scale))
-    let now = CACurrentMediaTime()
-    if place.zoom != zoom, lead == nil || now - sizeSaidAt >= 0.05 {
-      place.zoom = zoom
-      sizeSaidAt = now
-    }
-    // The notes of the margin go along with the paper as it is seen, but not while its size changes.
-    let scroll = origin.y - shown.paperTop + behind.scroll
-    if !marginHolds, place.scroll != scroll { place.scroll = scroll }
-    if place.paperTop != layout.paperTop { place.paperTop = layout.paperTop }
-    if place.marginStands != layout.marginStands { place.marginStands = layout.marginStands }
-    if place.aside != layout.aside { place.aside = layout.aside }
+    if place.zoom != zoom { place.zoom = zoom }
+    // The notes of the margin go along with the paper as it is seen. While its size changes each of them has a way of its
+    // own, and their levels have all of that in them.
+    let scroll = origin.y - shown.paperTop + (flight?.isStep == true ? 0 : behind.scroll)
+    if place.scroll != scroll { place.scroll = scroll }
+    let start = max(-(scroll + shown.paperTop), DeskPlace.farthestStart)
+    if place.paperStart != start { place.paperStart = start }
+    levelMargin()
+    if place.paperTop != shown.paperTop { place.paperTop = shown.paperTop }
+    if place.aside != shown.aside { place.aside = shown.aside }
+    takeForm(in: shown)
     let left = marginLeft(in: shown, scrolled: origin.x)
     let middle = shown.paperMiddle(scrolled: origin.x)
     if place.marginLeft != left || place.paperMiddle != middle {
@@ -674,7 +675,8 @@ public final class DeskController: NSObject, DeskShowing {
       onPlaceChange()
     }
     // A command that comes right then must be about the page that is seen, and not about one that was passed.
-    if !isOnItsWay { updateCurrentPage() }
+    updateCurrentPage()
+    sayPointed()
   }
 
   /// Says which page is read. While pages fly by it is said only now and then, because the strip at

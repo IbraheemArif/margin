@@ -7,7 +7,7 @@ import MarginUI
 /// What somebody sees while they change the size of the pages: not how long the work takes, as `ZoomMeasures` says, but
 /// what each picture of the screen shows. Build it with `-c release`.
 ///
-///     swift run -c release desk-check measure seen [papers] [hand=8 ms real] [60] [large] [dark] [old] [all]
+///     swift run -c release desk-check measure seen [papers] [hand=8 ms real] [60] [large] [old] [all]
 ///       [folder=papers of one's own] [a form of one's own.pdf] [table=figures.tsv] [lines] [detail] [frames=row.png]
 ///     swift run -c release desk-check measure seen compare before.tsv after.tsv [others]
 ///
@@ -26,7 +26,7 @@ struct SeenMeasures {
   private var size = Hand.usualSize
   private var only: [String] = []
   private var hands: [String] = []
-  private var (saysAll, isDetailed, hasOld, hasAll, isDark) = (false, false, false, false, false)
+  private var (saysAll, isDetailed, hasOld, hasAll) = (false, false, false, false)
   private var (frames, table, folder): (URL?, URL?, URL?)
   private var own: [URL] = []
   private var others: [URL] = []
@@ -42,8 +42,6 @@ struct SeenMeasures {
         pace = 60
       } else if word == "large" {
         size = CGSize(width: 2_560, height: 1_440)
-      } else if word == "dark" {
-        isDark = true
       } else if word == "lines" {
         saysAll = true
       } else if word == "detail" {
@@ -101,7 +99,6 @@ struct SeenMeasures {
     standOnQuickest(hand.window)
     guard hand.open(try paper.file()) else { return print("\n\(paper.name): it didn't open") }
     let model = hand.model
-    if isDark { hand.choose("Dark Paper") }
     paper.prepare(hand)
     waitUntilStill(hand)
     let pages = model.packet.pages

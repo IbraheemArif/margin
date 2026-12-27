@@ -8,7 +8,7 @@ extension DocumentModel {
     pages.contains { known[$0]?.asks == true } && pages.allSatisfy { known[$0]?.isRead == true }
   }
   /// The same for all pages.
-  private var knowsAllBlanks: Bool { known.totals.asking > 0 && known.totals.read == known.totals.pages }
+  var knowsAllBlanks: Bool { known.totals.asking > 0 && known.totals.read == known.totals.pages }
 
   /// The line of serif over the margin, and the soft one under it.
   public var head: MarginHead {

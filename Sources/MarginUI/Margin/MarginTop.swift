@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// Stays at the top while the notes go under it. What to do next stands directly under the two lines that say why.
-struct HeadView: View {
+struct HeadView: View, Equatable {
   let head: MarginHead
   /// The words were pressed.
   let onWords: () -> Void
@@ -12,6 +12,9 @@ struct HeadView: View {
   @State private var isHovered = false
   @Themed private var theme
   @Environment(\.marginWidth) private var marginWidth
+
+  /// What it does is the same for every head.
+  nonisolated static func == (a: HeadView, b: HeadView) -> Bool { MainActor.assumeIsolated { a.head == b.head } }
 
   static func height(of head: MarginHead, _ theme: Theme, _ width: CGFloat) -> CGFloat {
     let fit = HeadFit(head, theme, width)
@@ -40,6 +43,7 @@ struct HeadView: View {
             MarginButton(fit.title(of: next), kind: .deep, size: .large, fillsWidth: true, casts: CastShadow.next) {
               onOffer(next.id)
             }
+            .onlyForTab()
             .accessibilityLabel(next.title)
           }
           HStack(alignment: .top, spacing: 0) {
@@ -50,6 +54,7 @@ struct HeadView: View {
                 trailing: isLast ? 0 : 18, isRest: isLast, below: fit.note == nil ? NoteLayout.underHead : 0)
               Button(fit.title(of: offer)) { onOffer(offer.id) }.buttonStyle(MarginLinkStyle(reach: reach))
                 .focusEffectDisabled()
+                .onlyForTab()
                 .accessibilityLabel(offer.title)
                 // The last one has what is left of the row.
                 .fixedSize(horizontal: !isLast, vertical: false)
@@ -100,6 +105,7 @@ struct HeadView: View {
       }
       .buttonStyle(MarginPlainStyle(corner: Corner.small))
       .focusEffectDisabled()
+      .onlyForTab()
       .onHover { isHovered = $0 }
       .help(Words.current.index.open)
       .accessibilityElement(children: .combine)
@@ -113,6 +119,7 @@ struct HeadView: View {
           }
           .buttonStyle(MarginPlainStyle(corner: Corner.small))
           .focusEffectDisabled()
+          .onlyForTab()
           .accessibilityElement(children: .combine)
           .accessibilityHint(Words.current.margin.goHint)
           .accessibilityAddTraits([.isHeader, .updatesFrequently])
@@ -124,6 +131,7 @@ struct HeadView: View {
         Button(action: onOpen) { sign.contentShape(Rectangle()) }
           .buttonStyle(MarginPlainStyle(corner: Corner.small))
           .focusEffectDisabled()
+          .onlyForTab()
           .onHover { isHovered = $0 }
           .help(Words.current.index.open)
           .accessibilityLabel(Words.current.index.open)

@@ -127,4 +127,33 @@ extension WindowTests {
       #expect(hand.frame(of: Words.current.pages.straighten) != nil)
     }
   }
+
+  @Test("The buttons of the notes are in the loop of the Tab key where Tab goes to buttons, and nowhere else")
+  func notesInTheLoopOfTab() async throws {
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .dense(DenseForm(1)))
+      defer { hand.close() }
+      defer {
+        KeyboardNavigation.said = nil
+        KeyboardNavigation.shared.ask()
+      }
+      let file = FileManager.default.temporaryDirectory.appending(path: "loop-\(UUID().uuidString).pdf")
+      try Papers.denseForm(1).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file))
+      hand.model.choose(.fill)
+      #expect(hand.wait(20) { hand.desk.margin.shown.count == DenseForm.rows })
+      let margin = try #require(
+        hand.desk.scrollView.subviews.first { String(describing: type(of: $0)).contains("MarginPart") })
+      // SwiftUI has a view of the Mac's for each button that is in it.
+      @MainActor func inTheLoop(_ goesToButtons: Bool) -> Int {
+        KeyboardNavigation.said = goesToButtons
+        KeyboardNavigation.shared.ask()
+        hand.settle(0.2)
+        return margin.subviews.count
+      }
+      #expect(inTheLoop(false) == 0)
+      #expect(inTheLoop(true) > 12, "each note in view has one or two")
+    }
+  }
 }

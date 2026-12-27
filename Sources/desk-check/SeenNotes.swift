@@ -76,17 +76,13 @@ struct SeenNotes {
   private mutating func learn(_ layers: SeenLayers) {
     let window = layers.read()
     let tops = tops(in: window)
-    let grounds = layers.grounds()
     var lefts: [CGFloat: Int] = [:]
     var found: [(size: CGSize, words: String, height: CGFloat, over: CGFloat, left: CGFloat)] = []
     for thing in window.beside.values {
-      // A note has a ground as wide as itself, half a gap higher and lower than it is.
-      let middle = CGPoint(x: thing.frame.midX, y: thing.frame.midY)
-      guard let ground = grounds.first(where: { $0.contains(middle) }) else { continue }
-      let top = ground.minY / scale + Measure.noteSpacing / 2
-      let height = ground.height / scale - Measure.noteSpacing
-      let near = notes.indices.min { abs(tops[$0] - top) < abs(tops[$1] - top) }
-      guard let near, abs(tops[near] - top) < 2, abs(notes[near].height - height) < 1 else { continue }
+      let middle = thing.frame.midY / scale
+      guard let near = notes.indices.first(where: { tops[$0] <= middle && middle < tops[$0] + notes[$0].height })
+      else { continue }
+      let top = tops[near]
       found.append(
         (
           thing.frame.size, notes[near].title, notes[near].height, thing.frame.minY / scale - top,

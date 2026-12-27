@@ -26,6 +26,18 @@ public enum Motion: CaseIterable, Sendable {
   /// Things fade for this long instead of moving when Reduce Motion is on.
   public static let fade = 0.12
 
+  /// The same spring, over as soon as nobody could see that it isn't there yet. SwiftUI goes on with its own for more than
+  /// twice as long, and works out what it moves for every picture of that. It is for what moves under a hand.
+  public var ending: Animation { Animation(EndingSpring(motion: self)) }
+
+  private struct EndingSpring: CustomAnimation {
+    let motion: Motion
+
+    func animate<V: VectorArithmetic>(value: V, time: TimeInterval, context: inout AnimationContext<V>) -> V? {
+      time < motion.seconds * 1.25 ? value.scaled(by: motion.progress(after: time)) : nil
+    }
+  }
+
   /// Springs, so that a movement can be turned round halfway without a jump. None of them bounces.
   var animation: Animation {
     switch self {

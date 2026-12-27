@@ -158,10 +158,11 @@ extension WindowTests {
         let place = hand.onPage(0, 200 + CGFloat(number) * 20, 300)
         hand.magnify(.began, at: place)
         for _ in 0..<7 { hand.magnify(.changed, by: amount, at: place) }
+        #expect(hand.wait { controller.showsNewest })
         let lead = try #require(controller.lead)
         let onTheWay = lead.next.sheets.map { TileGrid($0, pixels: controller.pixels) }
         hand.magnify(.ended, at: place)
-        #expect(controller.lead == nil)
+        #expect(hand.wait { !controller.leads })
         let atRest = controller.currentLayout.sheets.map { TileGrid($0, pixels: controller.pixels) }
         #expect(atRest == onTheWay)
       }
@@ -350,6 +351,7 @@ extension WindowTests {
       hand.magnify(.began, at: place)
       for _ in 0..<12 { hand.magnify(.changed, by: 0.04, at: place) }
       hand.magnify(.ended, at: place)
+      #expect(hand.wait { !controller.leads })
       let exact = (controller.currentLayout.sheets[0].frame.width * controller.pixels).rounded()
       var fades = false
       #expect(
@@ -395,27 +397,22 @@ extension WindowTests {
       controller.setZoom(1.1)
       hand.scroll(200)
       hand.waitUntilSharp()
-      var seen = 0
       for amount in [0.0137, 0.0391, -0.0372, 0.0173, 0.0351] {
         let place = hand.onPage(0, 300, 420)
         hand.magnify(.began, at: place)
         for _ in 0..<7 { hand.magnify(.changed, by: amount, at: place) }
-        #expect(hand.wait { controller.isSharp })
-        let isLed = controller.lead != nil
+        #expect(hand.wait { controller.showsNewest && controller.isSharp })
         let before = try Snapshot().picture(of: hand.window, scale: 2)
-        // If the fingers rested so long that the desk was laid out already, there is nothing to compare.
-        let isStillLed = isLed && controller.lead != nil
+        #expect(controller.lead != nil, "fingers that rest haven't let go")
         hand.magnify(.ended, at: place)
+        #expect(hand.wait { !controller.leads })
         hand.waitUntilSharp()
-        guard isStillLed else { continue }
         let after = try Snapshot().picture(of: hand.window, scale: 2)
         // Print on the paper, and no note of the margin beside it.
         let part = CGRect(x: 2 * place.x - 300, y: 2 * place.y - 500, width: 600, height: 1_000)
         let most = zip(before.pixels(in: part), after.pixels(in: part)).map { abs(Int($0) - Int($1)) }.max() ?? 255
         #expect(most <= 2, "\(amount): \(most)")
-        seen += 1
       }
-      #expect(seen > 0)
     }
   }
 

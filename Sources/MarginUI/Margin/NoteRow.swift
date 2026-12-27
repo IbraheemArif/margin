@@ -36,7 +36,7 @@ struct NoteRow: View, Equatable {
   /// The closures only carry the note's name, so they never make a row different.
   nonisolated static func == (a: NoteRow, b: NoteRow) -> Bool {
     MainActor.assumeIsolated {
-      a.note == b.note && a.isActive == b.isActive && a.height == b.height && a.detail == b.detail
+      a.note.looks(like: b.note) && a.isActive == b.isActive && a.height == b.height && a.detail == b.detail
         && a.isOnTheWay == b.isOnTheWay && a.hasArrow == b.hasArrow && a.isChosen == b.isChosen
         && a.isChoosing == b.isChoosing
     }
@@ -115,7 +115,8 @@ struct NoteRow: View, Equatable {
     }
     .buttonStyle(MarginPlainStyle(corner: 3))
     .focusEffectDisabled()
-    .help(note.title.count > 24 ? note.title : "")
+    .onlyForTab()
+    .wholeTitle(note.title)
     .accessibilityLabel(label)
     .accessibilityValue(state)
     .accessibilityHint(Words.current.margin.goHint)
@@ -129,6 +130,7 @@ struct NoteRow: View, Equatable {
     switch stop {
     case .proposal(let value):
       MarginButton(words.use, kind: .deep, action: onButton)
+        .onlyForTab()
         .help(words.useKey)
         .accessibilityLabel(words.useNamed(value, note.title))
       leaveEmpty
@@ -136,17 +138,19 @@ struct NoteRow: View, Equatable {
       // Its word stands under the name.
       leaveEmpty.offset(x: -NoteMeasure.linkPadding)
     case .typed(_, let instead):
-      MarginButton(words.goOn, kind: .deep, action: onNext).help(words.goOnKey)
+      MarginButton(words.goOn, kind: .deep, action: onNext).onlyForTab().help(words.goOnKey)
       if let instead {
         Button(action: onButton) { Text(words.useInstead(instead)).lineLimit(2).multilineTextAlignment(.leading) }
           .buttonStyle(MarginLinkStyle(padding: NoteMeasure.linkPadding, lines: 2))
           .focusEffectDisabled()
+          .onlyForTab()
           .offset(x: isStacked ? -NoteMeasure.linkPadding : 0)
           .help(words.useInstead(instead))
           .accessibilityLabel(words.useNamed(instead, note.title))
       }
     case .question(let isTicked):
-      MarginButton(words.goOn, kind: isTicked ? .deep : .outlineOnMargin, action: onNext).help(words.goOnKey)
+      MarginButton(words.goOn, kind: isTicked ? .deep : .outlineOnMargin, action: onNext).onlyForTab()
+        .help(words.goOnKey)
       if !isTicked { leaveEmpty }
     case .line: EmptyView()
     }
@@ -157,6 +161,7 @@ struct NoteRow: View, Equatable {
     return Button(words.leaveEmpty, action: onLeave)
       .buttonStyle(MarginLinkStyle(padding: NoteMeasure.linkPadding))
       .focusEffectDisabled()
+      .onlyForTab()
       .help(words.leaveEmptyKey)
       .accessibilityLabel(words.leaveEmptyNamed(note.title))
   }
@@ -179,8 +184,9 @@ struct NoteRow: View, Equatable {
       }
       .buttonStyle(MarginPlainStyle(corner: 3))
       .focusEffectDisabled()
+      .onlyForTab()
       // Only names that may be cut short need to be shown again.
-      .help(note.title.count > 24 ? note.title : "")
+      .wholeTitle(note.title)
       .accessibilityLabel(label)
       .accessibilityValue(state)
       .accessibilityHint(Words.current.margin.goHint)
@@ -194,9 +200,11 @@ struct NoteRow: View, Equatable {
             Button(title, action: onButton)
               .buttonStyle(MarginLinkStyle(padding: 7))
               .focusEffectDisabled()
+              .onlyForTab()
               .accessibilityLabel(buttonLabel)
           } else {
             MarginButton(title, kind: isActive ? .deep : .outlineOnMargin, size: .small, action: onButton)
+              .onlyForTab()
               .accessibilityLabel(buttonLabel)
           }
         }
@@ -303,6 +311,7 @@ struct NoteCross: View {
         .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .onlyForTab()
     .help(name)
     .accessibilityLabel([name, what].compactMap { $0 }.joined(separator: ", "))
     .padding(.trailing, Measure.noteCross - Measure.press / 2)
@@ -363,6 +372,7 @@ private struct ChoiceMark: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .onlyForTab()
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 }
@@ -375,5 +385,12 @@ struct NoteArrow: View {
     Icon(.intoPage, size: 31, weight: theme.increasesContrast ? 1.35 : 1.05)
       .foregroundStyle(theme.margin.rust.color)
       .allowsHitTesting(false)
+  }
+}
+
+extension View {
+  /// Shows a name again that may be cut short. An empty help would cost each note as much as a real one.
+  @ViewBuilder fileprivate func wholeTitle(_ title: String) -> some View {
+    if title.count > 24 { help(title) } else { self }
   }
 }

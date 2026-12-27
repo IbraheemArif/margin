@@ -29,7 +29,8 @@ final class DocumentStage: NSView {
     strip = OverlayHost(
       StripPart(model: model, pictures: desk.pictures, carrier: carrier), onEscape: escape)
     margin = OverlayHost(
-      MarginPart(model: model, state: desk.margin, place: desk.place), onEscape: escape)
+      MarginPart(model: model, state: desk.margin, place: desk.place) { [weak desk] in desk?.point(to: $0) },
+      onEscape: escape)
     yours = OverlayHost(YoursPart(model: model), onEscape: escape)
     messages = OverlayHost(MessagePart(state: state), onEscape: escape)
     let head = GridHead()
