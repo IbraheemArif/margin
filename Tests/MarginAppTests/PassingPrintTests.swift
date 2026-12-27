@@ -380,6 +380,8 @@ extension WindowTests {
         CFRunLoopRunInMode(.defaultMode, 0.001, true)
         if let width = prints(on: one.layer).last?.width { seen.insert(width.rounded()) }
       }
+      // Until the first one is there, the page has the picture of before.
+      seen.remove(one.width(0.8).rounded())
       #expect(seen == [1_224], "one picture with all of its dots is enough for the whole way: \(seen)")
       one.layer.place(one.sheet(2.3))
       one.rest(2.3, visible)

@@ -336,6 +336,8 @@ extension WindowTests {
   @Test("Numbers on many pages are drawn on their small pictures as well")
   func smallPicturesShowTheNumbers() async throws {
     try await Desk.report(40) { desk in
+      // The Mac that this runs on can be short of memory, and then only what is in view has a picture.
+      PictureBudget.shared.follow(.normal)
       let pictures = desk.desk.pictures
       #expect(desk.hand.wait(30) { pictures.isComplete })
       let before = desk.pages.map(\.id).filter { pictures.images(of: $0).sharp != nil }

@@ -340,6 +340,8 @@ extension WindowTests {
   @Test("In a long document the small pages have their pictures wherever somebody scrolls to, and in the grid as well")
   func smallPagesOfALongDocument() async throws {
     try await Desk.work(.nothing) { desk in
+      // The Mac that this runs on can be short of memory, and then only what is in view has a picture.
+      PictureBudget.shared.follow(.normal)
       let file = try desk.files.add(StrangeFiles.rawPages(1_000).data, named: "Book.pdf")
       let hand = desk.hand
       try #require(hand.open(file))
