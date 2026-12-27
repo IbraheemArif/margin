@@ -12,12 +12,15 @@ enum Glide {
 
   /// Puts a layer in its new place, and lets it be seen on its way there.
   ///
+  /// What is left of the way is added to wherever the layer is. So it still ends there if that is another place by then,
+  /// as it is when fingers change the size of the pages meanwhile.
+  ///
   /// - Parameter shift: How far what it lies on was scrolled at the same time. It still begins where it
   ///   was seen.
   static func move(
     _ layer: CALayer, to position: CGPoint, scrolledBy shift: CGSize = .zero, seconds: Double
   ) {
-    var start = layer.presentation()?.position ?? layer.position
+    var start = seen(layer).position
     start.x += shift.width
     start.y += shift.height
     layer.position = position
@@ -25,8 +28,9 @@ enum Glide {
       return layer.removeAnimation(forKey: "glide")
     }
     let spring = spring("position", seconds)
-    spring.fromValue = start
-    spring.toValue = position
+    spring.isAdditive = true
+    spring.fromValue = CGPoint(x: start.x - position.x, y: start.y - position.y)
+    spring.toValue = CGPoint.zero
     layer.add(spring, forKey: "glide")
   }
 
@@ -43,12 +47,15 @@ enum Glide {
 
   /// The same for a size, such as a page that was turned on its side.
   static func resize(_ layer: CALayer, to bounds: CGRect, seconds: Double) {
-    let start = layer.presentation()?.bounds ?? layer.bounds
+    let start = seen(layer).bounds
     layer.bounds = bounds
     guard start != bounds, !reducesMotion else { return }
     let spring = spring("bounds", seconds)
-    spring.fromValue = start
-    spring.toValue = bounds
+    spring.isAdditive = true
+    spring.fromValue = CGRect(
+      x: start.minX - bounds.minX, y: start.minY - bounds.minY, width: start.width - bounds.width,
+      height: start.height - bounds.height)
+    spring.toValue = CGRect.zero
     layer.add(spring, forKey: "resize")
   }
 
@@ -99,6 +106,12 @@ enum Glide {
     fade.duration = reducesMotion ? Motion.fade : seconds
     fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
     layer.add(fade, forKey: "fade")
+  }
+
+  /// A layer as it is on the screen. One that doesn't move is where it was put last. Its presentation says that only once
+  /// it was handed over, and what a hand led the pages to may have been laid out just now.
+  private static func seen(_ layer: CALayer) -> CALayer {
+    layer.animationKeys()?.isEmpty ?? true ? layer : layer.presentation() ?? layer
   }
 
   private static func spring(_ key: String, _ seconds: Double) -> CASpringAnimation {

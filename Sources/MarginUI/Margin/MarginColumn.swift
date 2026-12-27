@@ -212,14 +212,17 @@ public struct MarginColumn: View {
       hasVoiceOver
       ? notes(within: 400) : measure.made(notes(within: Self.ahead), seen: notes(within: Self.edge), of: placed)
     var near = Array(placed.places[range])
-    if let active = placed.active, !near.contains(where: { $0.id == active }),
-      let index = placed.places.firstIndex(where: { $0.id == active })
-    {
+    // The one that somebody writes in is there however far they scroll meanwhile, or the keyboard would lose its field.
+    for kept in Set([placed.active, placed.writing].compactMap(\.self)).sorted()
+    where !near.contains(where: { $0.id == kept }) {
+      guard let index = placed.places.firstIndex(where: { $0.id == kept }) else { continue }
       near.insert(placed.places[index], at: index < range.lowerBound ? 0 : near.count)
     }
     // The arrow leads to what is being filled in, or to what comes next.
     let next = active ?? placed.waiting
-    return rows(near, in: 8, placed, highest, scrolled: scroll, height: height) { place, made in
+    // Tab goes from one note to the next in the order in which they are made, where it goes to buttons at all.
+    let groups = KeyboardNavigation.shared.isOn ? 1 : 8
+    return rows(near, in: groups, placed, highest, scrolled: scroll, height: height) { place, made in
       let (note, level) = (made.note, levels?[place.id] ?? made.note.level)
       made.share = NoteLayout.share(of: place, under: scroll + edge)
       made.hasArrow =

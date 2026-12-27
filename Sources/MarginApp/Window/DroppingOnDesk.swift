@@ -90,13 +90,16 @@ extension DocumentStage {
   }
 
   private func gap(_ sender: any NSDraggingInfo) -> Int {
-    desk.layout.gap(nearestTo: desk.view.convert(sender.draggingLocation, from: nil).y)
+    desk.settleLead()
+    return desk.layout.gap(nearestTo: desk.view.convert(sender.draggingLocation, from: nil).y)
   }
 }
 
 extension DeskController {
   /// The place on a page under a point of the window. Nil beside the paper and under what lies over it.
   func paper(at window: CGPoint) -> (point: CGPoint, page: Page)? {
+    // Fingers may rest on the trackpad while the other hand drags something, and it goes where the paper is seen.
+    settleLead()
     let place = view.convert(window, from: nil)
     guard place.x - origin.x < layout.marginLeft(scrolled: origin.x), let index = layout.nearestPage(to: place) else {
       return nil

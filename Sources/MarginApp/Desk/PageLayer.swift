@@ -135,7 +135,6 @@ final class PageLayer {
   ///   - sheet: As the page will lie.
   ///   - frame: Where that is on the desk as it is laid out now.
   func fit(_ sheet: DeskLayout.Sheet, in frame: CGRect) {
-    paper.removeAnimation(forKey: "glide")
     paper.bounds = CGRect(origin: .zero, size: sheet.frame.size)
     paper.position = CGPoint(x: frame.midX, y: frame.midY)
     paper.transform = CATransform3DMakeScale(
@@ -211,9 +210,9 @@ final class PageLayer {
 
   /// Asks for the squares that aren't there yet.
   private func askForTiles() {
-    // After the size was changed, one picture of what is seen comes first. A square costs as much as that, and there
-    // are a dozen of them.
-    guard let grid, !passing.isComing else { return }
+    // While the size changes nobody will see them. After that, one picture of what is seen comes first. A square costs
+    // as much as that, and there are a dozen of them.
+    guard let grid, !passing.isActive || passing.isAtRest, !passing.isComing else { return }
     if let whole = passing.whole(grid), tiles.isEmpty {
       show(whole.surface, for: TileGrid.Cell(column: 0, row: 0), of: grid)
     }
@@ -496,7 +495,7 @@ final class PageLayer {
     for (index, mark) in shown.enumerated() {
       if let layer = markLayers[mark.id] {
         layer.layer.zPosition = CGFloat(index)
-        if layer.isOnlyAtAnotherSize(mark, on: page.size, pixels: pixels) {
+        if layer.isOnlyAtAnotherSize(mark, on: page.size, pixels: pixels, visible: visible) {
           late.append(mark)
         } else {
           layer.show(

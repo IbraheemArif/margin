@@ -533,6 +533,26 @@ extension WindowTests {
     }
   }
 
+  @Test("If the Mac forgets to say that the fingers were lifted, the desk is laid out all the same after a while")
+  func liftThatIsNeverSaid() async throws {
+    try await form { hand in
+      let desk = hand.desk
+      let fingers = inWindow(hand, CGPoint(x: 300, y: 500))
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<5 { step(hand, by: 0.02, at: fingers) }
+      let size = desk.zoomNow
+      desk.leader?.heardAt -= Leader.patience - 0.2
+      hand.settle(0.1)
+      #expect(desk.leads && desk.lead != nil)
+      #expect(hand.wait { !desk.leads } && !desk.leadBeat.isGoing && desk.currentLayout.zoom == size)
+      // They were there after all, and go on.
+      step(hand, by: 0.02, at: fingers)
+      #expect(desk.lead != nil && abs(desk.zoomNow / size - 1.02) < 0.001)
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads })
+    }
+  }
+
   @Test("Another size of the window is laid out at once at the size the fingers meant, and they go on")
   func windowWhilePinching() async throws {
     try await form { hand in
@@ -616,6 +636,198 @@ extension WindowTests {
       hand.type("x")
       let next = try #require(desk.typedCaret)
       #expect(model.typedText == "Norax" && next.minX > caret.minX && abs(next.minY - caret.minY) < 1)
+    }
+  }
+
+  @Test("Fingers that pinch while pages still close a gap take page and shadow along together")
+  func pinchWhilePagesMove() async throws {
+    try await form(pages: 4) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      desk.setZoom(0.8)
+      hand.scroll(-2_000)
+      hand.waitUntilSharp()
+      let next = model.packet.pages[1].id
+      let fingers = inWindow(hand, CGPoint(x: 300, y: 300))
+      model.delete(pages: [model.packet.pages[0].id])
+      #expect(desk.pageLayers[next]?.paper.animation(forKey: "glide") != nil)
+      #expect(desk.shadows[next]?.animation(forKey: "glide") != nil)
+      hand.magnify(.began, at: fingers)
+      step(hand, by: 0.02, at: fingers)
+      #expect(desk.lead != nil)
+      let paper = desk.pageLayers[next]?.paper.animation(forKey: "glide") as? CABasicAnimation
+      let shadow = desk.shadows[next]?.animation(forKey: "glide") as? CABasicAnimation
+      #expect(paper != nil && shadow != nil, "both are still on their way, and neither jumps")
+      #expect(paper?.isAdditive == true && shadow?.isAdditive == true, "wherever the hand has led the pages")
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads })
+    }
+  }
+
+  @Test("Fingers that take the size while the view still flies back from filling in keep it when that is over")
+  func pinchWhileFlyingBack() async throws {
+    try await Desk.work(.form) { made in
+      let (hand, desk) = (made.hand, made.desk)
+      made.model.useTheRest()
+      #expect(hand.wait(20) { desk.closeUp?.isReturning == true } && !made.model.isWalking)
+      let fingers = CGPoint(x: 500, y: 400)
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<5 {
+        hand.magnify(.changed, by: 0.04, at: fingers)
+        hand.settle(0.01)
+      }
+      // The fingers rest until the view would have been back.
+      #expect(hand.wait(5) { desk.closeUp == nil })
+      hand.settle(0.1)
+      let lead = try #require(desk.lead)
+      #expect(abs(desk.view.pages.transform.m11 - lead.larger) < 0.0001, "the pages are seen as large as the bar says")
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads })
+    }
+  }
+
+  @Test("A key while the fingers pull beyond the largest size doesn't let the paper go")
+  func keyBeyondTheLargestSize() async throws {
+    try await form { hand in
+      let desk = hand.desk
+      desk.setZoom(8)
+      hand.settle(0.1)
+      let fingers = CGPoint(x: 400, y: 400)
+      hand.magnify(.began, at: fingers)
+      step(hand, by: 1, at: fingers)
+      let size = desk.zoomNow
+      #expect(size > 8.5)
+      // What every key and every press does first.
+      desk.settleLead()
+      #expect(abs(desk.currentLayout.zoom - size) < 0.001)
+      step(hand, by: 0.001, at: fingers)
+      #expect(abs(desk.zoomNow / size - 1) < 0.005, "\(desk.zoomNow) after \(size)")
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads && !desk.isMoving } && desk.currentLayout.zoom == 8)
+    }
+  }
+
+  @Test("What is dropped while the fingers rest goes where the paper is seen")
+  func dropWhileTheFingersRest() async throws {
+    try await form { hand in
+      let desk = hand.desk
+      let fingers = inWindow(hand, CGPoint(x: 300, y: 500))
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<20 { move(hand, by: 0.03, at: fingers) }
+      #expect(hand.wait { desk.showsNewest } && desk.lead != nil)
+      // In the points of the window, from its foot, as a drag says it.
+      let pointer = CGPoint(x: fingers.x + 150, y: hand.window.frame.height - fingers.y - 150)
+      let dropped = try #require(desk.paper(at: pointer))
+      desk.settleLead()
+      let seen = try #require(desk.paper(at: pointer))
+      #expect(dropped.page.id == seen.page.id)
+      #expect(
+        abs(dropped.point.x - seen.point.x) < 1 && abs(dropped.point.y - seen.point.y) < 1,
+        "\(dropped.point), not \(seen.point)")
+      hand.magnify(.ended, at: fingers)
+    }
+  }
+
+  @Test("Pages that arrive while the fingers rest push the others aside, and nothing jumps")
+  func pagesArriveWhileTheFingersRest() async throws {
+    try await form(pages: 3) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      // The page that makes room stays in sight at this size.
+      desk.setZoom(0.5)
+      hand.scroll(-2_000)
+      hand.waitUntilSharp()
+      let second = model.packet.pages[1].id
+      let fingers = inWindow(hand, CGPoint(x: 300, y: 300))
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<4 { step(hand, by: 0.02, at: fingers) }
+      let size = desk.zoomNow
+      // As when a file has been read: neither a key nor a press comes before it.
+      #expect(model.change(moves: true) { try $0.insert(.blank($0.pages[0].size), at: 1) })
+      #expect(desk.lead == nil && abs(desk.currentLayout.zoom - size) < 0.001)
+      #expect(desk.pageLayers[second]?.paper.animation(forKey: "glide") != nil, "it makes room and is seen doing so")
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads })
+    }
+  }
+
+  @Test(
+    "Pages that are in sight when the fingers are lifted stay the same and stay sharp, also if the desk gets narrower")
+  func nothingIsMadeAgainAtTheLift() async throws {
+    try await form(pages: 12) { hand in
+      let desk = hand.desk
+      hand.scroll(1_700)
+      hand.waitUntilSharp()
+      #expect(desk.scrolledTo.x > 0 && desk.scrolledTo.y > 1_500)
+      /// The pages that are seen, and the layers that show them.
+      @MainActor func inSight() -> [Page.ID: ObjectIdentifier] {
+        let (layout, origin) = desk.shown
+        let view = CGRect(origin: origin, size: layout.viewport)
+        let ids = layout.sheets.filter { $0.frame.intersects(view) }.map(\.id)
+        return Dictionary(
+          uniqueKeysWithValues: ids.compactMap { id in
+            desk.pageLayers[id].map { (id, ObjectIdentifier($0)) }
+          })
+      }
+      let fingers = CGPoint(x: 400, y: 400)
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<26 { move(hand, by: -0.05, at: fingers) }
+      #expect(hand.wait { desk.showsNewest && desk.isSharp })
+      let before = inSight()
+      #expect(before.count > 1)
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads })
+      #expect(inSight() == before, "no page is made again")
+      #expect(before.keys.allSatisfy { desk.pageLayers[$0]?.isSharp == true }, "and none of them is coarse")
+    }
+  }
+
+  @Test(
+    "A scroll bar that is still there goes along while fingers change the size, and doesn't jump when they are lifted")
+  func barGoesAlong() async throws {
+    try await form(pages: 12) { hand in
+      let desk = hand.desk
+      let bar = try #require(desk.scrollView.verticalScroller)
+      #expect(desk.scrollView.scrollerStyle == .overlay)
+      hand.scroll(1_700)
+      let fingers = CGPoint(x: 400, y: 400)
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<16 { move(hand, by: -0.05, at: fingers) }
+      #expect(hand.wait { desk.showsNewest })
+      let (layout, origin) = desk.shown
+      let place = Double(origin.y / (layout.size.height - layout.viewport.height))
+      let length = layout.viewport.height / layout.size.height
+      #expect(abs(bar.doubleValue - place) < 0.002, "\(bar.doubleValue), not \(place)")
+      #expect(abs(bar.knobProportion - length) < 0.002, "\(bar.knobProportion), not \(length)")
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads })
+      #expect(abs(bar.doubleValue - place) < 0.002 && abs(bar.knobProportion - length) < 0.002)
+    }
+  }
+
+  @Test("Found words out of sight are marked as finely as before once a drag of the number is called off")
+  func foundWordsAfterEscape() async throws {
+    try await Desk.work(.agreement) { desk in
+      desk.hand.command("f")
+      desk.hand.settle(0.4)
+      desk.hand.type("whitlock")
+      #expect(desk.hand.wait { desk.model.currentFound != nil })
+      desk.hand.settle(0.5)
+      let (before, start) = (desk.desk.foundAreas, desk.desk.place.zoom)
+      #expect(before.contains { !$0.intersects(desk.desk.visible) }, "some are out of sight")
+      for share in [0.8, 0.5, 0.3] {
+        desk.desk.dragNumber(to: start * share)
+        #expect(desk.hand.wait { desk.desk.showsNewest })
+      }
+      #expect(desk.desk.callOffSizeDrag())
+      desk.desk.letGoOfNumber()
+      #expect(desk.desk.place.zoom == start)
+      let after = desk.desk.foundAreas
+      for area in before {
+        #expect(
+          after.contains { now in
+            [now.minX - area.minX, now.minY - area.minY, now.width - area.width, now.height - area.height]
+              .allSatisfy { abs($0) < 0.1 }
+          }, "\(area) isn't there any more")
+      }
     }
   }
 }

@@ -281,6 +281,8 @@ final class NoteMeasure {
     /// The first one that waits for the person.
     var waiting: MarginNote.ID?
     var active: Int?
+    /// The one that somebody is writing.
+    var writing: Int?
     /// How many notes come before each of them.
     var turns: [Int] = []
     /// They are the same notes as in the picture before, and only what they are about is seen elsewhere.
@@ -330,7 +332,7 @@ final class NoteMeasure {
     let isGoingAlong = kept.map { $0.for.saying == now.saying && $0.for.highest == highest } ?? false
     let placed = Placed(
       places: places, staying: NoteLayout.staying(staying, under: highest), ids: known.ids, waiting: known.waiting,
-      active: known.active, turns: turns, isGoingAlong: isGoingAlong)
+      active: known.active, writing: known.hangs.keys.first, turns: turns, isGoingAlong: isGoingAlong)
     kept = (now, placed)
     return placed
   }

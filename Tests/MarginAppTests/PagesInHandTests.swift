@@ -585,9 +585,10 @@ extension WindowTests {
       let middle = self.seen(desk.desk.currentLayout.sheets[beside].frame.midY, desk)
       desk.hand.press(.delete)
       #expect(desk.model.heldPages.map(\.id) == [ids[number]])
-      let glide = desk.desk.pageLayers[ids[beside]]?.paper.animation(forKey: "glide")
-      if let from = (glide as? CASpringAnimation)?.fromValue as? CGPoint {
-        #expect(movement == .moves && abs(self.seen(from.y, desk) - middle) < 1, "it glides from where it was seen")
+      let paper = try #require(desk.desk.pageLayers[ids[beside]]?.paper)
+      if let left = (paper.animation(forKey: "glide") as? CASpringAnimation)?.fromValue as? CGPoint {
+        let from = paper.position.y + left.y
+        #expect(movement == .moves && abs(self.seen(from, desk) - middle) < 1, "it glides from where it was seen")
       } else {
         #expect(number == 3 || movement == .still, "only the last one leaves the others in peace")
       }

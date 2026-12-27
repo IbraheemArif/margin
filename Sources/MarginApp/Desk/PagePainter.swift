@@ -78,6 +78,12 @@ final class PagePainter: Sendable {
   /// Waits until everything asked for is drawn. For tests and pictures of the window.
   func finish() { queue.waitUntilAllOperationsAreFinished() }
 
+  /// Nothing new is begun meanwhile, as if every page took very long.
+  var isHeld: Bool {
+    get { queue.isSuspended }
+    set { queue.isSuspended = newValue }
+  }
+
   // MARK: Drawing
 
   static func tile(for job: Job) -> PaintedTile? {

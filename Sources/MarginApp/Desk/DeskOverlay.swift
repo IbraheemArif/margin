@@ -122,10 +122,13 @@ final class DeskOverlay {
   /// While a hand leads the size of the pages, this lies under the same transform as they do. With each picture of the
   /// screen everything that has a measure of its own gets it back.
   ///
-  /// - Parameter seen: What is seen of the desk as it is laid out.
+  /// - Parameter seen: What is seen of the desk as it is laid out. Once nothing leads any more, all of it gets its
+  ///   measures back, because some of that was seen on the way.
   func keepMeasures(at point: CGFloat, in seen: CGRect) {
     self.point = point
-    for thing in measured.values.joined() where thing.area.map(seen.intersects) ?? true { thing.work(point) }
+    for thing in measured.values.joined() where point == 1 || thing.area.map(seen.intersects) ?? true {
+      thing.work(point)
+    }
   }
 
   private func measure(_ part: Part, at area: CGRect? = nil, _ work: @escaping (_ point: CGFloat) -> Void) {

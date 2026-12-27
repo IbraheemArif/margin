@@ -156,4 +156,38 @@ extension WindowTests {
       #expect(inTheLoop(true) > 12, "each note in view has one or two")
     }
   }
+
+  @Test("Where Tab goes to buttons, those of the notes follow one another from the head down")
+  func notesInTheirOrderForTab() async throws {
+    try await Desk.onRunLoop {
+      let hand = Hand(engines: .dense(DenseForm(1)))
+      defer { hand.close() }
+      defer {
+        KeyboardNavigation.said = nil
+        KeyboardNavigation.shared.ask()
+      }
+      let file = FileManager.default.temporaryDirectory.appending(path: "order-\(UUID().uuidString).pdf")
+      try Papers.denseForm(1).write(to: file)
+      defer { try? FileManager.default.removeItem(at: file) }
+      #expect(hand.open(file))
+      hand.model.choose(.fill)
+      #expect(hand.wait(20) { hand.desk.margin.shown.count == DenseForm.rows })
+      KeyboardNavigation.said = true
+      KeyboardNavigation.shared.ask()
+      hand.settle(0.4)
+      let (desk, margin) = (hand.desk, hand.desk.margin)
+      let host = try #require(
+        desk.scrollView.subviews.first { String(describing: type(of: $0)).contains("MarginPart") })
+      let head =
+        desk.place.paperTop
+        + MarginColumn.highest(
+          under: margin.head, width: desk.place.marginWidth, textScale: margin.textScale)
+      // Those of the notes, without the head and the foot.
+      let heights = host.subviews.map { $0.convert($0.bounds, to: host).midY }
+        .filter { $0 > head && $0 < host.bounds.height - 110 }
+      #expect(heights.count > 8)
+      // The button of a note is a little lower than its words.
+      #expect(zip(heights, heights.dropFirst()).allSatisfy { $1 > $0 - 10 }, "\(heights)")
+    }
+  }
 }

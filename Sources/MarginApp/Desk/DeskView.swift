@@ -182,9 +182,8 @@ public final class DeskScrollView: NSScrollView {
   }
 
   /// The bars say where the desk is seen to be while a hand leads its size, and it isn't laid out like that yet. Those
-  /// that only come while something is scrolled can't be seen then.
+  /// that only come while something is scrolled stay for a moment after that, and would jump at the end.
   func showPlace(_ origin: CGPoint, on layout: DeskLayout) {
-    guard scrollerStyle == .legacy else { return }
     func show(_ bar: NSScroller?, _ place: CGFloat, _ room: CGFloat, _ all: CGFloat) {
       guard let bar else { return }
       bar.doubleValue = Double(place / max(all - room, 1))

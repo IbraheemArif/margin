@@ -18,6 +18,8 @@ final class MarkLayer {
   /// shown very large, that is only what can be seen and a little more.
   private var drawn = CGRect.null
   private(set) var isWhole = true
+  /// Under what is only drawn in part and covers words, see `layGround`.
+  private var ground: CALayer?
   private nonisolated static let largest: CGFloat = 2600
 
   init(_ mark: Mark) {
@@ -91,9 +93,11 @@ final class MarkLayer {
     layer.contentsRect = drawing.part
   }
 
-  /// Whether it is shown as it is, but was drawn for the page at another size.
-  func isOnlyAtAnotherSize(_ new: Mark, on page: CGSize, pixels: CGFloat) -> Bool {
+  /// Whether it is shown as it is, but was drawn for the page at another size. If only a part of it was drawn, that has
+  /// to be all that can be seen.
+  func isOnlyAtAnotherSize(_ new: Mark, on page: CGSize, pixels: CGFloat, visible: CGRect) -> Bool {
     pixels != self.pixels && page == self.page && !drawn.isNull && new == mark
+      && (isWhole || drawn.contains(visible.intersection(Self.area(of: new, on: page))))
   }
 
   func isDrawn(for pixels: CGFloat) -> Bool { pixels == self.pixels }
@@ -104,6 +108,29 @@ final class MarkLayer {
     take(drawing, pixels: pixels)
     self.page = page
     layer.frame = frame(on: page)
+    layGround(on: page)
+  }
+
+  /// What covers words covers all of them, however large the page is shown. From close by only the part in view is drawn,
+  /// and the paper can get smaller before the next picture is there. So a plain ground lies there as well, as large as
+  /// the cover is. It ends a pixel before that, because the picture has the exact edges.
+  private func layGround(on page: CGSize) {
+    let edge = 1 / max(pixels, 0.01)
+    guard !isWhole, let cover = mark.cover,
+      case let area = cover.area.intersection(CGRect(origin: .zero, size: page)).insetBy(dx: edge, dy: edge),
+      !area.isNull, area.width > 0, area.height > 0
+    else {
+      ground?.removeFromSuperlayer()
+      ground = nil
+      return
+    }
+    let ground = ground ?? StillLayer()
+    if ground.superlayer == nil { layer.addSublayer(ground) }
+    self.ground = ground
+    let frame = frame(on: page)
+    ground.backgroundColor = cover.paper?.colour ?? CGColor(gray: 0, alpha: 1)
+    ground.frame = CGRect(
+      x: area.minX - frame.minX, y: page.height - area.maxY - frame.minY, width: area.width, height: area.height)
   }
 
   /// The layers of many marks that come at once, such as all that are on a page when it comes into view. They are there
@@ -251,11 +278,14 @@ final class MarkLayer {
   }
 
   private func frame(on page: CGSize) -> CGRect {
-    CGRect(x: drawn.minX, y: page.height - drawn.maxY, width: drawn.width, height: drawn.height)
+    // If nothing of a cover was in view, there is only its ground, and that needs a place as well.
+    let drawn = drawn.isNull && mark.cover != nil ? Self.area(of: mark, on: page) : drawn
+    return CGRect(x: drawn.minX, y: page.height - drawn.maxY, width: drawn.width, height: drawn.height)
   }
 
   private func place(on page: CGSize, from before: CGRect, _ seconds: Double?) {
     self.page = page
+    defer { layGround(on: page) }
     let frame = frame(on: page)
     guard let seconds, !before.isEmpty else {
       layer.removeAnimation(forKey: "glide")

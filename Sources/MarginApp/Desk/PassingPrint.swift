@@ -298,14 +298,14 @@ final class PassingPrint {
     layer.addSublayer(picture.layer)
     arrange()
     // While things move nobody sees it come. At rest it comes softly, over the old one, which stays as it is.
-    guard standsStill, gap > Self.near, !Glide.reducesMotion else { return drop(older) }
+    guard standsStill, gap > Self.near, !Glide.reducesMotion else { return drop(older, under: picture) }
     Glide.fadeIn(picture.layer, seconds: Self.fade)
     coming = picture.layer
     // Counted here and not by the screen, which can be off or asleep.
     DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade) { [weak self] in
       MainActor.assumeIsolated {
         guard let self else { return }
-        self.drop(older)
+        self.drop(older, under: picture)
         guard self.coming === picture.layer else { return }
         self.coming = nil
         self.onShown()
@@ -313,9 +313,15 @@ final class PassingPrint {
     }
   }
 
-  private func drop(_ older: [Picture]) {
-    for picture in older { picture.layer.removeFromSuperlayer() }
-    pictures.removeAll { picture in older.contains { $0.layer === picture.layer } }
+  /// If the new one doesn't show all that is seen of the page, because the fingers turned round while it was drawn, the
+  /// last one that does stays under it. Without that the edges would be blurred for a moment.
+  private func drop(_ older: [Picture], under new: Picture) {
+    let stays = wish.flatMap { wish in
+      new.area.isAround(wish.visible) ? nil : older.last { $0.area.isAround(wish.visible) }
+    }
+    let gone = older.filter { $0.layer !== stays?.layer }
+    for picture in gone { picture.layer.removeFromSuperlayer() }
+    pictures.removeAll { picture in gone.contains { $0.layer === picture.layer } }
   }
 
   /// Puts the pictures over what the page has from before, or under it if somebody has turned round and that is nearer

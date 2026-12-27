@@ -16,9 +16,14 @@ struct Leader {
   var pulled: CGFloat
   /// It has let go, and the paper goes the last bit of the way.
   var isLifted = false
+  /// When it said something last.
+  var heardAt = CACurrentMediaTime()
   /// What it found, and what was shown last of what it said since.
   let found: HandReports.Said
   var shown: HandReports.Said
+
+  /// Nobody holds their fingers still for so long, in seconds. The Mac can forget to say that they were lifted.
+  static let patience: TimeInterval = 20
 
   init(anchor: DeskController.Anchor, pulled: CGFloat, found: HandReports.Said) {
     (self.anchor, self.pulled, self.found, shown) = (anchor, pulled, found, found)
@@ -87,12 +92,14 @@ extension DeskController {
   ///
   /// - Parameter kept: What stays under it, if that isn't what is there now.
   func takeHold(at place: CGPoint, keeping kept: Anchor? = nil, _ time: TimeInterval) {
+    // The view may still be on its way back from filling something in. It is back at once then.
+    if closeUp != nil { model.hurry() }
     stopFlight(whateverItIs: true)
     if isZooming { rule = .fixed(layout.zoom) }
     glider.stop()
     handEnds?.cancel()
     showNewest()
-    let pulled = leader?.pulled ?? layout.zoom
+    let pulled = leader?.pulled ?? Pinch.pulled(for: layout.zoom)
     guard let anchor = kept ?? anchor(at: place) else { return forgetHand() }
     let found = HandReports.Said(size: zoomNow, place: place)
     leader = Leader(anchor: anchor, pulled: pulled, found: found)
@@ -104,7 +111,9 @@ extension DeskController {
   /// The hand wants the pages this large, and is here now. The next pictures of the screen show it.
   func follow(to size: CGFloat, at place: CGPoint, _ time: TimeInterval) {
     guard leader != nil, let before = reports.newest else { return }
-    reports.add(.init(size: size, place: place), at: time, heard: CACurrentMediaTime())
+    let now = CACurrentMediaTime()
+    leader?.heardAt = now
+    reports.add(.init(size: size, place: place), at: time, heard: now)
     if size != before.size { rule = .fixed(size) }
   }
 
@@ -128,7 +137,8 @@ extension DeskController {
   private func leadBeats(_ time: FrameTime) {
     guard let leader, let said = reports.read(at: time.shown) else { return leadBeat.stop() }
     // The paper is where the hand left it. Laying it out takes longer than a picture, and nobody sees that now.
-    if leader.isLifted, said == leader.shown, said == reports.newest { return layDown() }
+    let isOver = leader.isLifted || CACurrentMediaTime() - leader.heardAt > Leader.patience
+    if isOver, said == leader.shown, said == reports.newest { return layDown() }
     show(said, of: leader)
   }
 
@@ -241,6 +251,17 @@ extension DeskController {
       showLens()
       showPointer()
     }
+  }
+
+  /// The same when pages have come or gone. The desk is laid out with those that the hand led, so that they are seen
+  /// making room for the others.
+  func settleLeadAsItWas() {
+    guard let lead else { return settleLead() }
+    rule = .fixed(CGFloat(ZoomScale.clamped(Double(lead.next.zoom))))
+    forgetHand()
+    laysAsItWas = true
+    lay(out: lead.next, keeping: nil, at: lead.end, moves: false)
+    laysAsItWas = false
   }
 
   /// The paper is where the hand has left it, and rests there.

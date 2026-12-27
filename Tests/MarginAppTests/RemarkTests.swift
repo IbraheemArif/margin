@@ -102,4 +102,27 @@ extension WindowTests {
       #expect(desk.model.packet.pages[0].marks.first?.remark == text)
     }
   }
+
+  @Test("Whoever scrolls on while they write a remark goes on writing it")
+  func writingOutOfView() async throws {
+    try await Desk.report(2, size: CGSize(width: 1440, height: 900)) { desk in
+      let hand = desk.hand
+      let (page, height) = try #require(desk.desk.place(besideMargin: 300))
+      desk.model.beginRemark(beside: height, on: page)
+      hand.settle(0.4)
+      hand.type("Ask Olive")
+      hand.settle(0.2)
+      #expect(hand.window.firstResponder is NSTextView)
+      // The note is some 200 points over the window then.
+      let before = desk.desk.scrolledTo.y
+      hand.scroll(500)
+      #expect(hand.wait { desk.desk.scrolledTo.y > before + 450 && !desk.desk.isMoving })
+      hand.settle(0.3)
+      #expect(hand.window.firstResponder is NSTextView, "the field still has the keys")
+      hand.type(" about this")
+      hand.settle(0.2)
+      desk.model.endRemark()
+      #expect(desk.model.packet.pages[0].marks.first?.remark == "Ask Olive about this")
+    }
+  }
 }

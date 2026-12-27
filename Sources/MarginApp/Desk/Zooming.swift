@@ -17,6 +17,14 @@ struct Pinch {
     if zoom < low { return low * (1 - 0.18 * (1 - zoom / low)) }
     return zoom
   }
+
+  /// The way back: how far somebody has pulled the pages that are seen this large.
+  static func pulled(for zoom: CGFloat) -> CGFloat {
+    let (low, high) = (CGFloat(ZoomScale.range.lowerBound), CGFloat(ZoomScale.range.upperBound))
+    if zoom > high { return high / max(1 - (zoom / high - 1) / 0.18, 0.001) }
+    if zoom < low { return low * max(1 - (1 - zoom / low) / 0.18, 0.001) }
+    return zoom
+  }
 }
 
 /// A wheel that is turned with Command, for as long as one step follows the other at the same place.

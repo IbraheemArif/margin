@@ -74,6 +74,7 @@ extension DeskController {
   /// Scrolls while something is held near an edge of the window, faster the nearer it is. `place` is
   /// from the top left of what is seen.
   func scrollNearEdge(at place: CGPoint) {
+    settleLead()
     let now = ProcessInfo.processInfo.systemUptime
     defer { lastEdgeStep = now }
     let depth = depth(at: place)

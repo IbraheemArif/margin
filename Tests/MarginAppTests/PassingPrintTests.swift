@@ -348,10 +348,12 @@ extension WindowTests {
       let layer = try #require(controller.pageLayers[desk.pages[0].id])
       let place = hand.onPage(0, 300, 300)
       // All of it before anything can be drawn.
+      controller.painter.isHeld = true
       hand.magnify(.began, at: place)
       for _ in 0..<12 { hand.magnify(.changed, by: 0.04, at: place) }
       hand.magnify(.ended, at: place)
       #expect(hand.wait { !controller.leads })
+      controller.painter.isHeld = false
       let exact = (controller.currentLayout.sheets[0].frame.width * controller.pixels).rounded()
       var fades = false
       #expect(
@@ -402,6 +404,8 @@ extension WindowTests {
         hand.magnify(.began, at: place)
         for _ in 0..<7 { hand.magnify(.changed, by: amount, at: place) }
         #expect(hand.wait { controller.showsNewest && controller.isSharp })
+        // Print that is much sharper comes in softly.
+        hand.settle(0.15)
         let before = try Snapshot().picture(of: hand.window, scale: 2)
         #expect(controller.lead != nil, "fingers that rest haven't let go")
         hand.magnify(.ended, at: place)
@@ -493,5 +497,96 @@ extension WindowTests {
     context.endPDFPage()
     context.closePDF()
     return data as Data
+  }
+
+  @Test("What is blacked out is black all over in the first picture at a smaller size")
+  func blackIsWholeAtOnce() async throws {
+    try await Desk.onRunLoop {
+      let area = CGRect(x: 60, y: 380, width: 480, height: 40)
+      let one = try alone(Papers.report(1)) { $0.everyMark = [.blackout(area)] }
+      // From very close: more pixels than one picture of a mark has, so only a part of it is drawn.
+      one.layer.showMarks(
+        of: one.page, pixels: 12, visible: CGRect(x: 260, y: 350, width: 120, height: 80), moves: false)
+      // A step to the whole page. Nothing else runs before this is seen.
+      one.layer.showMarks(of: one.page, pixels: 4, visible: one.whole, moves: false)
+      let marks = (one.layer.paper.sublayers?.first?.sublayers ?? []).compactMap { $0 as? StillGroup }
+        .flatMap { $0.sublayers ?? [] }
+      let black = try #require(marks.first)
+      let wanted = CGRect(x: 60, y: one.page.size.height - 420, width: 480, height: 40)
+      #expect(black.frame.insetBy(dx: -0.5, dy: -0.5).contains(wanted), "\(black.frame) leaves words open")
+    }
+  }
+
+  @Test("What is blacked out stays black all over while the fingers go in and out again")
+  func blackStaysWhole() async throws {
+    try await Desk.onRunLoop {
+      let area = CGRect(x: 60, y: 380, width: 480, height: 40)
+      let one = try alone(Papers.report(1)) { $0.everyMark = [.blackout(area)] }
+      one.rest(1.25)
+      one.layer.showMarks(of: one.page, pixels: 2.5, visible: one.whole, moves: false)
+      #expect(one.wait { one.layer.isSharp })
+      @MainActor func black() -> CGRect {
+        (one.layer.paper.sublayers?.first?.sublayers ?? []).compactMap { $0 as? StillGroup }
+          .flatMap { $0.sublayers ?? [] }
+          .reduce(CGRect.null) { all, mark in
+            // Whatever lies in the layer of the mark counts as well.
+            (mark.sublayers ?? []).reduce(all.union(mark.frame)) {
+              $0.union(mark.convert($1.frame, to: mark.superlayer))
+            }
+          }
+      }
+      let wanted = CGRect(x: 60, y: one.page.size.height - 420, width: 480, height: 40).insetBy(dx: 1, dy: 1)
+      #expect(black().contains(wanted))
+      // Close to the middle of the line, until its print has come, and back without letting go.
+      one.follow(6, CGRect(x: 260, y: 350, width: 120, height: 80))
+      #expect(one.wait { one.layer.isSharp })
+      #expect(black().contains(wanted), "cut to \(black())")
+      one.follow(1.2)
+      #expect(black().contains(wanted), "words lie open beside \(black())")
+    }
+  }
+
+  @Test("If the fingers turn round, what was sharp at the edges stays until something as sharp covers it")
+  func edgesStaySharp() async throws {
+    try await Desk.onRunLoop {
+      let one = try alone(Papers.report(1))
+      @MainActor func part(_ width: CGFloat) -> CGRect {
+        CGRect(x: 300 - width / 2, y: 400 - width * 0.375, width: width, height: width * 0.75)
+      }
+      one.rest(2.5, part(290))
+      #expect(one.wait { one.layer.isSharp })
+      one.follow(3, part(240))
+      #expect(one.wait { one.layer.isSharp })
+      // The next picture is asked for from closer, and the fingers turn round before it is there.
+      one.follow(3.6, part(200))
+      let seen = part(220)
+      one.follow(3.3, seen)
+      var widths: [CGFloat] = []
+      #expect(
+        one.wait {
+          // The finest picture that has all of what is seen.
+          widths.append(
+            prints(on: one.layer).filter { $0.area.insetBy(dx: -0.01, dy: -0.01).contains(seen) }.map(\.width).max()
+              ?? 0)
+          return one.layer.isSharp
+        })
+      #expect(widths.allSatisfy { $0 > one.width(3) - 2 }, "blurred at the edges: \(Set(widths))")
+    }
+  }
+
+  @Test("Squares of the size before aren't drawn any more once the fingers have gone on")
+  func noSquaresOfBefore() async throws {
+    try await Desk.onRunLoop {
+      let one = try alone(slow())
+      // Twenty squares, and the fingers are back before they have come.
+      one.rest(3)
+      one.follow(3.4)
+      @MainActor func squares() -> Int { prints(on: one.layer).count { abs($0.width - one.width(3)) < 1 } }
+      #expect(one.wait { one.layer.isSharp })
+      one.painter.finish()
+      for _ in 0..<50 { CFRunLoopRunInMode(.defaultMode, 0.001, true) }
+      // Those that had begun may still come, one for each thread.
+      #expect(squares() <= 3, "\(squares()) squares were drawn that nobody sees")
+    }
   }
 }

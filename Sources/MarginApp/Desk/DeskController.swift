@@ -63,6 +63,8 @@ public final class DeskController: NSObject, DeskShowing {
   var flightSeenAt: CFTimeInterval?
   /// The same of the last one that was made. What goes along with the paper is never put further back than that.
   var flightToldAt: CFTimeInterval = 0
+  /// The desk is laid out with the pages of before, although there are others by now.
+  var laysAsItWas = false
   /// The hand that leads the size of the pages, what it says, and the beat of the screen that shows it.
   var leader: Leader?
   var reports = HandReports()
@@ -280,7 +282,7 @@ public final class DeskController: NSObject, DeskShowing {
   // MARK: What the model says
 
   public func documentChanged(_ changes: PageChanges, moves: Bool) {
-    if faces != model.faces { settleLead() }
+    if faces != model.faces { settleLeadAsItWas() }
     if faces == model.faces, !layout.sheets.isEmpty {
       // Of the pages that stay here one may have come or gone, and they have small pictures as well.
       if changes.isOtherOrder { drawPictures() }
@@ -559,6 +561,8 @@ public final class DeskController: NSObject, DeskShowing {
       layer.place(sheet, moving: seconds, scrolledBy: shift)
       if let shadow = shadows[id] {
         guard let seconds else {
+          shadow.removeAnimation(forKey: "glide")
+          shadow.removeAnimation(forKey: "resize")
           placeShadow(shadow, of: sheet)
           continue
         }
@@ -599,7 +603,7 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// The window got another size, or a bar has come or gone in it.
   func viewportChanged() {
-    guard viewport.width > 1, viewport.height > 1 else { return }
+    guard viewport.width > 1, viewport.height > 1, !laysAsItWas else { return }
     if leader != nil {
       // The scroll view asks for many reasons, and nearly always nothing is different. A hand goes on leading then.
       guard laidOutIn != roomNow, !isOnItsWay else { return }
@@ -638,8 +642,9 @@ public final class DeskController: NSObject, DeskShowing {
     let distance = abs(top - lastTop)
     lastTop = top
     updatePlace()
-    // Past a window at a time nobody reads, and what comes to rest is drawn then.
-    showVisible(isResting: distance < viewport.height * 0.8)
+    // Past a window at a time nobody reads, and what comes to rest is drawn then. While the desk is laid out the paper
+    // passes places where it doesn't stay, and pages that are in sight would be thrown away there with their pictures.
+    if !isOnItsWay { showVisible(isResting: distance < viewport.height * 0.8) }
     // Something else lies under the pointer by then.
     if distance >= viewport.height * 0.8 || model.isPaged && !glider.isMoving || pointed != nil { settleSoon() }
     followPointer()
