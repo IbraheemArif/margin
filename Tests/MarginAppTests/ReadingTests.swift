@@ -56,16 +56,28 @@ extension WindowTests {
       hand.choose("Zoom In")
       hand.settle(0.5)
       #expect(isUnderPointer())
-      // Two fingers lead the size there: the paper is only seen larger at first, and is laid out once they rest.
-      let zoom = desk.zoomNow
-      hand.magnify(.began, at: pointer)
-      for _ in 0..<4 {
-        hand.magnify(.changed, by: 0.05, at: pointer)
-        #expect(desk.lead != nil && isUnderPointer())
+      // Two fingers lead the size there: the paper is only seen larger at first, and is laid out once they are lifted.
+      // What is in the glass gets larger with it, and is what is seen under its middle all the way.
+      let (zoom, wide) = (desk.zoomNow, lens.area.width)
+      @MainActor func showsWhatIsUnderIt() -> Bool {
+        let place = desk.currentLayout.sheets[0].onDesk(CGPoint(x: lens.area.midX, y: lens.area.midY))
+        return desk.asSeen(place).isNear(lens.layer.position, within: 0.5)
       }
+      #expect(showsWhatIsUnderIt())
+      hand.magnify(.began, at: pointer)
+      for _ in 0..<12 {
+        hand.magnify(.changed, by: 0.05, at: pointer)
+        hand.settle(0.01)
+        #expect(isUnderPointer() && showsWhatIsUnderIt())
+        #expect(abs(lens.area.width - wide * zoom / desk.zoomNow) < 0.5, "\(lens.area.width) at \(desk.zoomNow)")
+      }
+      hand.settle(0.06)
+      #expect(desk.lead != nil && desk.zoomNow > zoom * 1.7)
+      let area = lens.area
       hand.magnify(.ended, at: pointer)
       hand.settle(0.5)
-      #expect(desk.lead == nil && desk.zoomNow > zoom * 1.15 && isUnderPointer())
+      #expect(!desk.leads && desk.zoomNow > zoom * 1.7 && isUnderPointer() && showsWhatIsUnderIt())
+      #expect(abs(lens.area.width - area.width) < 0.1 && abs(lens.area.midX - area.midX) < 0.5)
     }
   }
 

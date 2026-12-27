@@ -24,7 +24,8 @@ extension DeskController {
       x: (1 + behind.scale) * point.x + behind.shift.dx, y: (1 + behind.scale) * point.y + behind.shift.dy)
   }
 
-  public var isMoving: Bool { glider.isMoving || flight != nil }
+  /// Two fingers that rest on the trackpad hold the paper still. It goes on by itself only once they are lifted.
+  public var isMoving: Bool { glider.isMoving || flight != nil || leader?.isLifted == true }
   package var currentLayout: DeskLayout { layout }
   package var scrolledTo: CGPoint { origin }
   package var typedCaret: CGRect? { overlay.caretFrame }

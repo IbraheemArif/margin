@@ -29,6 +29,8 @@ extension DeskController {
   /// Returns false if pages aren't shown one at a time, and the paper moves as always.
   func turnPages(with event: NSEvent) -> Bool {
     guard model.isPaged else { return false }
+    // Two fingers that lead the size of the page have touched down, and turn nothing.
+    guard leader == nil else { return true }
     let isSilent = event.phase.isEmpty && event.momentumPhase.isEmpty
     if event.phase == .began || event.phase == .mayBegin
       || isSilent && event.timestamp - pageTurn.time > PageTurn.pause

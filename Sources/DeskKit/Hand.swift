@@ -416,15 +416,7 @@ public final class Hand {
       return
     }
     func report(_ distance: CGFloat, phase: Int64, momentum: Int64) {
-      guard
-        let event = CGEvent(
-          scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance),
-          wheel2: 0, wheel3: 0)
-      else { return }
-      event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
-      event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
-      event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
-      send(event, at: place)
+      scroll(distance, phase: phase, momentum: momentum, at: place)
       RunLoop.main.run(until: Date().addingTimeInterval(0.004))
     }
     report(0, phase: 1, momentum: 0)
@@ -434,6 +426,23 @@ public final class Hand {
       report(distance, phase: 0, momentum: index == 0 ? 1 : 2)
     }
     if !runningOn.isEmpty { report(0, phase: 0, momentum: 3) }
+  }
+
+  /// One report of fingers that scroll, with the numbers that macOS has for its phases: 1 is that they touch down, 2 that
+  /// they move, 4 that they are lifted, 8 that it was called off, and 128 that they only lie there. For what runs on
+  /// afterwards it is 1, 2 and 3.
+  package func scroll(
+    _ distance: CGFloat, phase: Int64, momentum: Int64 = 0, flags: NSEvent.ModifierFlags = [], at place: CGPoint? = nil
+  ) {
+    guard
+      let event = CGEvent(
+        scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(-distance), wheel2: 0, wheel3: 0)
+    else { return }
+    event.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+    event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+    event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+    event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+    send(event, at: place)
   }
 
   private func send(_ event: CGEvent, at place: CGPoint?) {
@@ -455,6 +464,9 @@ public final class Hand {
       (hit ?? desk.scrollView).magnify(with: event)
       RunLoop.main.run(until: Date().addingTimeInterval(0.004))
     }
+    // The paper goes the last bit of the way with the next pictures of the screen, and is laid out then.
+    let end = Date().addingTimeInterval(1)
+    while desk.leads, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.002)) }
   }
 }
 

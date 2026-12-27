@@ -318,8 +318,12 @@ extension WindowTests {
       desk.hand.wheel(2)
       desk.hand.wait { !desk.desk.isMoving }
       #expect(desk.desk.scrolledTo.y > 60 && isHeld())
+      // The desk is laid out for that with each picture of the screen, and not with each report.
+      let laidOut = desk.desk.layoutChange
       for _ in 0..<4 { desk.hand.scroll(-10, flags: .command, at: held) }
-      #expect(desk.desk.place.zoom > 1.5 && isHeld())
+      #expect(desk.desk.layoutChange == laidOut)
+      desk.hand.settle(0.1)
+      #expect(desk.desk.place.zoom > 1.5 && isHeld() && desk.desk.lead == nil)
       desk.hand.mouse(.leftMouseUp, held)
       #expect(isHeld())
       desk.hand.command("z")

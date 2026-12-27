@@ -109,28 +109,42 @@ struct Flight {
   }
 }
 
+/// Between two pictures of the screen, on the clock that events are stamped with.
+struct FrameTime {
+  /// When the screen showed the one before. It goes on evenly, also if this is heard of late.
+  let shown: CFTimeInterval
+  /// When the one that is made now has to be ready.
+  let due: CFTimeInterval
+}
+
 /// Is told by the screen each time it is about to show another picture, and by a timer if there is no screen.
 @MainActor
 final class FrameBeat {
   private var timer: Timer?
   private var link: CADisplayLink?
-  private var beatAt = ContinuousClock.now
-  private var work: () -> Void = {}
+  /// When the screen said something last.
+  private var heardAt = CACurrentMediaTime()
+  private var work: (FrameTime) -> Void = { _ in }
 
   var isGoing: Bool { timer != nil }
 
-  func go(on screen: NSScreen?, _ work: @escaping () -> Void) {
+  func go(on screen: NSScreen?, _ work: @escaping (FrameTime) -> Void) {
     self.work = work
     guard timer == nil else { return }
-    beatAt = .now
-    let link = screen?.displayLink(target: Tick { [weak self] in self?.beat() }, selector: #selector(Tick.fire))
+    heardAt = CACurrentMediaTime()
+    let link = screen?.displayLink(target: Tick { [weak self] in self?.beat($0) }, selector: #selector(Tick.fire(_:)))
+    if let screen, screen.maximumFramesPerSecond > 60 {
+      let most = Float(screen.maximumFramesPerSecond)
+      link?.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: most, preferred: most)
+    }
     link?.add(to: .main, forMode: .common)
     self.link = link
     // A screen that is off or asleep has no beat, and the way has to end all the same.
     let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
       MainActor.assumeIsolated {
-        guard let self, self.link == nil || ContinuousClock.now - self.beatAt > .milliseconds(50) else { return }
-        self.beat()
+        let now = CACurrentMediaTime()
+        guard let self, self.isGoing, self.link == nil || now - self.heardAt > 0.05 else { return }
+        self.work(FrameTime(shown: now, due: now + 1.0 / 120))
       }
     }
     RunLoop.main.add(timer, forMode: .common)
@@ -144,19 +158,23 @@ final class FrameBeat {
     link = nil
   }
 
-  private func beat() {
+  private func beat(_ link: CADisplayLink) {
     guard isGoing else { return }
-    beatAt = .now
-    work()
+    let now = CACurrentMediaTime()
+    heardAt = now
+    // Heard of late, because the app was busy, it speaks of a picture that has gone by. The next one is meant.
+    let length = max(link.targetTimestamp - link.timestamp, 1.0 / 480)
+    let missed = max(((now - link.timestamp) / length).rounded(.down), 0) * length
+    work(FrameTime(shown: link.timestamp + missed, due: link.targetTimestamp + missed))
   }
 }
 
 private final class Tick: NSObject {
-  private let work: @MainActor () -> Void
+  private let work: @MainActor (CADisplayLink) -> Void
 
-  init(_ work: @escaping @MainActor () -> Void) { self.work = work }
+  init(_ work: @escaping @MainActor (CADisplayLink) -> Void) { self.work = work }
 
-  @MainActor @objc func fire() { work() }
+  @MainActor @objc func fire(_ link: CADisplayLink) { work(link) }
 }
 
 // Laying the desk out somewhere else, and letting it be seen coming from where it was.
@@ -167,8 +185,8 @@ extension DeskController {
   private static let shortWay: CGFloat = 160
   private static let fadeIn = 0.14
 
-  /// How far what is seen is from where things are laid out, at this moment.
-  var behind: Behind { flight?.behind(at: CACurrentMediaTime()) ?? Behind() }
+  /// How far what is seen is from where things are laid out, at this moment, or in the picture that is being made.
+  var behind: Behind { flight?.behind(at: flightSeenAt ?? CACurrentMediaTime()) ?? Behind() }
 
   /// Lays the desk out as it will be, and shows it coming from where it is seen now.
   ///
@@ -271,7 +289,7 @@ extension DeskController {
     flight?.isStep = step
     showFlight(fadesIn: isFar)
     onFlight(beside.margin, beside.middle, seconds)
-    flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats() }
+    flightBeat.go(on: view.window?.screen) { [weak self] in self?.flightBeats($0) }
   }
 
   /// Puts the desk where it will be. Between two blanks the pages lie as they did, and only the place is another.
@@ -312,10 +330,14 @@ extension DeskController {
     }
   }
 
-  private func flightBeats() {
+  private func flightBeats(_ time: FrameTime) {
     guard let flight else { return flightBeat.stop() }
     if CACurrentMediaTime() - flight.start >= flight.duration { return land() }
+    // The window server has the paper further on by the time that this picture is seen, and what goes along is put there.
+    flightSeenAt = time.due
+    defer { flightSeenAt = nil }
     updatePlace()
+    if lens != nil { showLens() }
   }
 
   /// Takes the flight away and leaves everything where it is laid out.
@@ -333,6 +355,7 @@ extension DeskController {
     if wasStep { settleMargin() } else { updatePlace() }
     showVisible()
     showPointer()
+    if lens != nil { showLens() }
   }
 
   /// It is there without a way.
@@ -340,7 +363,6 @@ extension DeskController {
     land()
     overlay.update(self)
     typing.place()
-    showLens()
   }
 
   /// Is there at once, because something else is about to move the paper.

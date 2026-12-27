@@ -196,7 +196,9 @@ final class TypingController {
   }
 
   /// Puts the text view over the words, also while the page is scrolled and zoomed.
-  func place() {
+  ///
+  /// - Parameter blinksOn: Only the paper lies elsewhere now, and nobody typed.
+  func place(blinksOn: Bool = false) {
     guard let view, let current, let sheet else { return }
     let area: CGRect
     var size = TextNote.usualSize
@@ -215,7 +217,7 @@ final class TypingController {
     if view.bounds.size != area.size { view.setBoundsSize(area.size) }
     let font = Lettering.font(ofSize: size, look) as NSFont
     if view.font != font { view.font = font }
-    showCaret()
+    showCaret(blinksOn: blinksOn)
   }
 
   /// Whether a place on the desk belongs to the words being typed. Beside them is the paper, and
@@ -227,7 +229,7 @@ final class TypingController {
     return model.typedNote?.lineAreas.contains { $0.contains(place) } == true
   }
 
-  func showCaret() {
+  func showCaret(blinksOn: Bool = false) {
     guard let view, let sheet, let geometry else { return }
     let range = view.selectedRange()
     let marked = view.hasMarkedText() ? view.markedRange() : NSRange(location: 0, length: 0)
@@ -240,7 +242,7 @@ final class TypingController {
     let isHere = view.hasKeyboard && view.window?.isKeyWindow == true && range.length == 0
     desk.overlay.showTyping(
       in: frame, caret: isHere ? caret(before: range.location) : nil, selected: letters(range),
-      marked: letters(marked))
+      marked: letters(marked), blinksOn: blinksOn)
   }
 
   /// What the text takes up, on the desk. One that says nothing yet has the room of a short line.
@@ -265,14 +267,9 @@ final class TypingController {
   private static let leastFrame: CGFloat = 120
 
   /// Where the caret is on the desk.
-  private func caret(before index: Int) -> CGRect? {
+  private func caret(before index: Int) -> DeskOverlay.Caret? {
     guard let sheet, let line = geometry?.caret(before: index) else { return nil }
-    let place = sheet.onDesk(line)
-    let width = max(1.5, min(1.4 * sheet.scale.width, 3))
-    // Turned words have a caret that lies down.
-    return place.height >= place.width
-      ? CGRect(x: place.midX - width / 2, y: place.minY, width: width, height: place.height)
-      : CGRect(x: place.minX, y: place.midY - width / 2, width: place.width, height: width)
+    return DeskOverlay.Caret(line: sheet.onDesk(line), scale: sheet.scale.width)
   }
 
   /// Keeps the caret in view, and only when someone types or moves it. Whoever scrolls away to look
@@ -281,7 +278,7 @@ final class TypingController {
     guard let view, view.hasKeyboard, length > 0,
       let caret = caret(before: head)
     else { return }
-    desk.keepInView(caret)
+    desk.keepInView(caret.frame(at: 1))
   }
 
   /// The end of the selection that moves.

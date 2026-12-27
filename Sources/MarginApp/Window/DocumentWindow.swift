@@ -70,10 +70,23 @@ public final class DocumentWindow: NSWindow {
   ///
   /// These are all the ways in: `sendEvent`, `performKeyEquivalent`, and `mayDo`, which the Mac asks before anything in a
   /// menu is done. What only looks at the document, such as scrolling, zooming and moving the pointer, waits for nothing.
-  private func finishWhatWasAsked() { controller?.model?.finishLargeStep() }
+  ///
+  /// Fingers that lead the size of the pages may still rest on the trackpad. Whatever is done meanwhile is about the desk
+  /// as it is seen, so it is laid out like that first.
+  private func finishWhatWasAsked() {
+    controller?.model?.finishLargeStep()
+    controller?.desk?.settleLead()
+  }
 
   public override func sendEvent(_ event: NSEvent) {
-    if [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { finishWhatWasAsked() }
+    if [.keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
+      // Escape puts the pages back while the number in the bar is dragged, so they aren't laid out before that.
+      if event.type == .keyDown, event.keyCode == 53, controller?.desk?.sizeDrag != nil {
+        controller?.model?.finishLargeStep()
+      } else {
+        finishWhatWasAsked()
+      }
+    }
     defer { if [.keyDown, .leftMouseDown, .leftMouseUp].contains(event.type) { controller?.showSteps() } }
     follow(event)
     if onlyHurries(event) || isLeftOver(event) || isForCard(event) { return }

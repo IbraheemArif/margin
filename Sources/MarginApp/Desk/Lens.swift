@@ -16,6 +16,8 @@ final class Lens {
   /// What the picture shows, on its page.
   private var shown: (look: Page.Look, marks: [Mark], area: CGRect, scale: CGFloat)?
   private var drawing: Task<Void, Never>?
+  /// What is under it now, if that isn't what is being drawn.
+  private var asked: (() -> Void)?
 
   init() {
     let still: [String: any CAAction] = [
@@ -42,27 +44,42 @@ final class Lens {
 
   /// What is seen in it, on the page.
   private(set) var area = CGRect.null
+  /// Which page that is, and how much larger it is seen than it is.
+  private var looksAt: Page.Look?
+  private var seenScale: CGFloat = 1
 
-  func show(_ point: DeskPoint, pixels: CGFloat) {
+  /// - Parameter middle: Where the pointer is over the desk. The paper can be seen elsewhere than it is laid out.
+  func show(_ point: DeskPoint, at middle: CGPoint, pixels: CGFloat) {
     let scale = point.scale * Self.power
     let side = Self.width / scale
     area = CGRect(x: point.point.x - side / 2, y: point.point.y - side / 2, width: side, height: side)
+    (looksAt, seenScale) = (point.page.look, scale)
     layer.isHidden = false
-    layer.position = point.desk
+    layer.position = middle
     let page = point.page
     let isShown = shown.map {
       $0.look == page.look && $0.marks == page.drawn && $0.scale == scale && $0.area.contains(area)
     }
     place(scale)
+    asked = nil
     guard isShown != true else { return }
+    // While the paper gets larger under it, every picture of the screen would call off what was asked for by the one
+    // before, and nothing were sharp until that is over. So each is drawn to its end, and then the next.
+    guard drawing == nil else {
+      asked = { [weak self] in self?.show(point, at: middle, pixels: pixels) }
+      return
+    }
     let wide = area.insetBy(dx: -side * (Self.spare - 1) / 2, dy: -side * (Self.spare - 1) / 2)
-    drawing?.cancel()
     drawing = Task { [weak self] in
       let image = try? await aside(at: .userInitiated) { Self.draw(page, wide, scale: scale * pixels) }
-      guard !Task.isCancelled, let self, let image else { return }
-      shown = (page.look, page.drawn, wide, scale)
-      picture.contents = image
-      place(scale)
+      guard !Task.isCancelled, let self else { return }
+      drawing = nil
+      if let image, looksAt == page.look {
+        shown = (page.look, page.drawn, wide, scale)
+        picture.contents = image
+        place(seenScale)
+      }
+      asked?()
     }
   }
 
@@ -77,6 +94,7 @@ final class Lens {
   func hide() {
     layer.isHidden = true
     drawing?.cancel()
+    (drawing, asked) = (nil, nil)
   }
 
   nonisolated private static func draw(_ page: Page, _ area: CGRect, scale: CGFloat) -> CGImage? {
@@ -119,7 +137,7 @@ extension DeskController {
   /// Follows the pointer, also when the paper moves under it.
   func showLens() {
     guard let lens else { return }
-    guard gesture == nil, let pointed, let point = point(pointed), point.isOnPage else { return lens.hide() }
-    lens.show(point, pixels: pixels)
+    guard gesture == nil, let pointed, let point = seenPoint(pointed), point.isOnPage else { return lens.hide() }
+    lens.show(point, at: view.convert(pointed.locationInWindow, from: nil), pixels: pixels)
   }
 }
