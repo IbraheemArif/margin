@@ -48,28 +48,30 @@ struct GivenForm: FormReading {
 extension WindowTests {
   /// A made-up form with every trap, read the way any PDF is.
   private func traps(_ work: @escaping @MainActor (Hand) throws -> Void) async throws {
-    try await opened(Papers.traps(), .real(Keeper(WorkInMemory(details: Engines.nora))), work)
+    try await opened(Papers.traps(), .real(Keeper(WorkInMemory(details: Engines.nora))), .moves, work)
   }
 
   /// Thirty blanks on three pages, each of them with something to propose.
   private func longForm(
-    size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Hand) throws -> Void
+    _ movement: Movement = .moves, size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Hand) throws -> Void
   ) async throws {
-    try await given(.long(3), size: size, work)
+    try await given(.long(3), movement, size: size, work)
   }
 
   private func given(
-    _ form: GivenForm, size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Hand) throws -> Void
+    _ form: GivenForm, _ movement: Movement = .moves, size: CGSize = Hand.usualSize,
+    _ work: @escaping @MainActor (Hand) throws -> Void
   ) async throws {
     var engines = Engines.standIns(Keeper(WorkInMemory(details: GivenForm.details)))
     engines.forms = form
-    try await opened(Papers.longForm(form.pages.count), engines, size: size, work)
+    try await opened(Papers.longForm(form.pages.count), engines, movement, size: size, work)
   }
 
   private func opened(
-    _ paper: Data, _ engines: Engines, size: CGSize = Hand.usualSize, _ work: @escaping @MainActor (Hand) throws -> Void
+    _ paper: Data, _ engines: Engines, _ movement: Movement = .moves, size: CGSize = Hand.usualSize,
+    _ work: @escaping @MainActor (Hand) throws -> Void
   ) async throws {
-    try await Desk.onRunLoop {
+    try await Desk.onRunLoop(movement) {
       let file = FileManager.default.temporaryDirectory.appending(path: "form-\(UUID().uuidString).pdf")
       try paper.write(to: file)
       defer { try? FileManager.default.removeItem(at: file) }
@@ -190,15 +192,12 @@ extension WindowTests {
     }
   }
 
-  /// The note of a blank that is done goes from the very place where the next one comes. With Reduce Motion it goes in
-  /// another way.
+  /// The note of a blank that is done goes from the very place where the next one comes.
   @Test(
     "The same is done with the pointer alone: one click on Go through, and one on Use or Leave empty for each",
-    arguments: [false, true])
-  func thirtyWithThePointer(isStill: Bool) async throws {
-    let mac = MacThatIsStill(isStill)
-    defer { mac.letGo() }
-    try await longForm { hand in
+    arguments: Movement.allCases)
+  func thirtyWithThePointer(_ movement: Movement) async throws {
+    try await longForm(movement) { hand in
       let model = hand.model
       let words = Words.current.margin
       let wrong: Set<Int> = [15, 16, 17]

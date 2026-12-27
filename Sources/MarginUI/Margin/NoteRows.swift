@@ -63,7 +63,7 @@ private struct NoteComesAndGoes: Transition {
   /// None with Reduce Motion.
   let way: CGFloat
   /// With Reduce Motion, SwiftUI puts a fade of its own in the place of every transition that doesn't say this, also of one
-  /// that is combined with others. The note that has gone would take whatever is pressed there in the next second then.
+  /// that is combined with others. While that lasts, the note that has gone would take what is pressed.
   static let properties = TransitionProperties(hasMotion: false)
 
   func body(content: Content, phase: TransitionPhase) -> some View {

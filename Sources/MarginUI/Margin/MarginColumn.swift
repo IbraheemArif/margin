@@ -138,6 +138,8 @@ public struct MarginColumn: View {
           .contentShape(Rectangle())
           // Nothing lies there, so it is a place to write.
           .onTapGesture(coordinateSpace: .local) {
+            // A note that has gone with the first press of a double click lets the second one through.
+            guard !press.isLeftOver(on: Self.ground) else { return }
             remarks.onGround(max($0.y, firstPlaceToWrite(under: edge)) + scroll)
           }
           .accessibilityHidden(true)
@@ -178,6 +180,8 @@ public struct MarginColumn: View {
   }
 
   // MARK: Notes
+
+  private static let ground = "ground"
 
   /// Does what was pressed. The second press of a double click was for the note that was there first.
   private func act(_ work: (MarginNote.ID) -> Void, _ id: MarginNote.ID) {

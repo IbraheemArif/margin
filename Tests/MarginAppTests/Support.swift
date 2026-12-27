@@ -89,8 +89,13 @@ final class Desk {
   ) async throws {
     try await withCheckedThrowingContinuation { done in
       begin {
+        // The app and SwiftUI go by the same, as on every Mac, whatever the one that this runs on has in its settings.
+        let mac = MacThatIsStill(movement == .still)
         ReduceMotion.said = movement == .still
-        defer { ReduceMotion.said = nil }
+        defer {
+          ReduceMotion.said = nil
+          mac.letGo()
+        }
         try work()
       } then: {
         done.resume(with: $0)

@@ -1,7 +1,7 @@
 import AppKit
 
 /// Has the Mac itself say whether Reduce Motion is on, until it is let go. What the app moves goes by `ReduceMotion`, which
-/// a test can tell. SwiftUI asks the Mac, and then changes more than the app does.
+/// a test can tell. SwiftUI asks the Mac, and then changes other things.
 @MainActor
 final class MacThatIsStill {
   private let method: Method?

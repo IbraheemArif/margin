@@ -323,6 +323,33 @@ extension WindowTests {
     }
   }
 
+  @Test(
+    "The second press of a double click on a note writes nothing on the margin where no other note has moved there",
+    arguments: Movement.allCases)
+  func doubleClickOnTheLastNote(_ movement: Movement) async throws {
+    try await Desk.work(.agreement, movement) { desk in
+      desk.take("b")
+      desk.scroll(0, 675, to: 500)
+      cover(desk, 75...200, 675)
+      desk.hand.press(.escape)
+      desk.hand.settle(0.8)
+      let button = CGPoint(x: 1222, y: desk.hand.onPage(0, 0, 675).y)
+      for pause in [0.05, 0.3] {
+        desk.doubleClick(button, pause: pause)
+        desk.hand.settle(0.3)
+        #expect(desk.marks().isEmpty && desk.model.remark == nil, "after \(pause) s")
+        desk.hand.settle(NSEvent.doubleClickInterval)
+        desk.hand.command("z")
+        desk.hand.settle(0.8)
+        #expect(desk.marks().count == 1)
+      }
+      desk.doubleClick(button, pause: 0.3)
+      desk.hand.settle(NSEvent.doubleClickInterval)
+      desk.hand.click(button)
+      #expect(desk.model.remark?.isNew == true, "the next press is meant")
+    }
+  }
+
   @Test("Two quick presses on two notes both count, with the keyboard, with VoiceOver and with the mouse")
   func quickPressesOnNotes() async throws {
     try await Desk.work(.form) { desk in
