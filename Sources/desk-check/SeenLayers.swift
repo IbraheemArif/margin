@@ -171,7 +171,10 @@ final class SeenLayers {
       seen.marginLeft = max(seen.marginLeft, frame(of: margin).minX)
     }
     // Paper that has grown under the margin is there, and nobody sees it. Only the arrows reach over what is seen.
-    if !isBare { seen.view.size.width = min(seen.view.maxX, seen.marginLeft + Measure.arrowReach * scale) - seen.view.minX }
+    if !isBare {
+      let end = seen.marginLeft + Measure.arrowReach * scale
+      seen.view.size.width = min(seen.view.maxX, end) - seen.view.minX
+    }
     if let holder {
       let way = way(from: holder)
       for sheet in holder.sublayers ?? [] {

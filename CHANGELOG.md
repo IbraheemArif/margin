@@ -2,7 +2,7 @@
 
 What changed for the people who use margin., newest first. The numbers follow [Semantic Versioning](https://semver.org): before 1.0, anything may still change.
 
-## [Unreleased]
+## [0.11.2] - 2026-12-27
 
 **Zooming with two fingers is smooth again**
 
