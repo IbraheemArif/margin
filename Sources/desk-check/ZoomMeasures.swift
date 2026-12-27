@@ -7,7 +7,7 @@ import MarginUI
 /// What changing the size of the pages costs, with every way to do it and on documents that are hard. Build it with
 /// `-c release`.
 ///
-///     swift run -c release desk-check measure zoom [names of documents] [a form of one's own.pdf] [long]
+///     swift run -c release desk-check measure zoom [names of documents] [a form of one's own.pdf] [long] [dark]
 ///
 /// A frame is everything between two pictures of the screen: what the main thread does for a report of the fingers,
 /// and then what the compositor does to draw the window, at two pixels a point. At 60 frames a second there are
@@ -19,6 +19,8 @@ struct ZoomMeasures {
   var isLong = false
   /// Only the window that fills a large display.
   var isLarge = false
+  /// On dark paper, which is a filter over each page in each picture.
+  var isDark = false
   private let frame = 1.0 / 60
   private let windows = [CGSize(width: 1_440, height: 1_002), CGSize(width: 2_560, height: 1_440)]
 
@@ -98,6 +100,7 @@ struct ZoomMeasures {
     let hand = Hand(engines: document.engines(), size: size)
     defer { hand.close() }
     guard hand.open(file) else { return print("\(document.name): it didn't open") }
+    if isDark { hand.choose("Dark Paper") }
     document.prepare(hand)
     hand.waitUntilSharp()
     hand.settle(0.5)

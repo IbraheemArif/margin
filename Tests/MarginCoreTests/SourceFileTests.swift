@@ -235,6 +235,31 @@ struct SourceFileTests {
     #expect(source.withPage(0) { $0.document !== first } == true)
   }
 
+  @Test("The same page can be drawn over and over from one open document, and of many pages it doesn't remember all")
+  func keepsADocumentOpenForThePageInUse() throws {
+    let source = try folder.open(RawPDF.pages((0..<40).map { "PAGE \($0)" }).data)
+    let first = try #require(source.withPage(3) { $0.document } ?? nil)
+    for number in 0..<200 {
+      // Somebody changes the size of two pages at once.
+      #expect(source.withPage(3 + number % 2) { $0.document === first } == true, "\(number)")
+    }
+    for page in 0..<40 { _ = source.withPage(page) { $0.string } }
+    #expect(source.withPage(3) { $0.document !== first } == true, "it was let go with all that it remembered")
+  }
+
+  @Test("Whoever draws a page gets the document that has drawn it before")
+  func givesOutTheDocumentThatKnowsThePage() throws {
+    let source = try folder.open(RawPDF.pages(["ONE", "TWO"]).data)
+    // Two at once need two documents.
+    let (first, second) = try #require(
+      source.withPage(0) { one in source.withPage(1) { two in (one.document, two.document) } } ?? nil)
+    #expect(first !== second)
+    for _ in 0..<5 {
+      #expect(source.withPage(0) { $0.document === first } == true)
+      #expect(source.withPage(1) { $0.document === second } == true)
+    }
+  }
+
   @Test func readsOnFromManyThreadsWhileDocumentsFail() throws {
     let source = try folder.open(RawPDF.pages(["ONE", "TWO"]).data)
     DispatchQueue.concurrentPerform(iterations: 400) { index in

@@ -72,6 +72,14 @@ extension DeskController {
     return DeskLayout.Sheet(id: sheet.id, size: sheet.size, frame: frame)
   }
 
+  /// Puts a page where it is seen.
+  func place(_ layer: PageLayer, _ sheet: DeskLayout.Sheet) {
+    guard let lead, let next = lead.next.index(of: sheet.id).map({ lead.next.sheets[$0] }) else {
+      return layer.place(sheet)
+    }
+    layer.fit(next, in: ledSheet(sheet).frame)
+  }
+
   // MARK: What the hand says
 
   /// A hand takes the pages as they are seen, at a place from the top left of that. If one has let go of them only just
@@ -179,13 +187,13 @@ extension DeskController {
       }
       updatePlace()
     }
-    // Pages that come into sight have their paper. Sharp pictures wait until the hand does.
+    // Pages that come into sight have their paper.
     let seen = seenOfDesk
     if seen.minY < way.covered.minY || seen.maxY > way.covered.maxY {
       lead?.covered = seen.insetBy(dx: 0, dy: -seen.height * 0.5)
       showVisible(isResting: false)
     }
-    if isElsewhere { restSoon() }
+    followPrint()
   }
 
   /// The pages and what is on them get larger. What has a measure of its own keeps it: the reach of a shadow, how wide a
@@ -198,7 +206,7 @@ extension DeskController {
     for layer in view.sheets { layer.transform = seen }
     for (id, layer) in pageLayers {
       guard let sheet = sheet(of: id) else { continue }
-      layer.place(ledSheet(sheet))
+      place(layer, sheet)
       if let shadow = shadows[id] { placeShadow(shadow, of: sheet) }
     }
     overlay.keepMeasures(at: 1 / larger, in: seenOfDesk)
@@ -250,7 +258,6 @@ extension DeskController {
   /// Nothing leads any more.
   func forgetHand() {
     leadBeat.stop()
-    handRests?.cancel()
     handEnds?.cancel()
     leader = nil
     reports.forget()
@@ -262,18 +269,5 @@ extension DeskController {
     lead = nil
     releaseMargin()
     Glide.still { showLead() }
-  }
-
-  /// The hand has rested for a moment: sharp pictures are asked for at the size that is seen.
-  private func restSoon() {
-    handRests?.cancel()
-    let work = DispatchWorkItem { [weak self] in
-      MainActor.assumeIsolated {
-        guard let self, self.lead != nil else { return }
-        self.showVisible()
-      }
-    }
-    handRests = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(30), execute: work)
   }
 }

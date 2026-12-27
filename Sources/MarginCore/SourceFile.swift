@@ -95,7 +95,7 @@ public final class SourceFile: Sendable {
   /// The same for work that PDFKit may break off: see `LentPage.attempt`.
   public func withLentPage<Result>(_ index: Int, _ work: (LentPage) throws -> Result) rethrows -> Result? {
     guard faces.indices.contains(index) else { return nil }
-    return try readers.use { document, isSpent in
+    return try readers.use(page: index) { document, isSpent in
       guard let page = document.page(at: index) else { return nil }
       let lent = LentPage(page, earlierFailures: readers.failures)
       defer { isSpent = lent.hasFailed }
@@ -137,8 +137,8 @@ public final class LentPage {
 private final class PDFReaders: @unchecked Sendable {
   private struct Reader {
     let document: PDFDocument
-    /// How often it was lent out.
-    var uses = 0
+    /// The pages that it was lent out for, and remembers.
+    var pages: Set<Int> = []
   }
 
   let data: Data
@@ -151,9 +151,12 @@ private final class PDFReaders: @unchecked Sendable {
   /// So many are kept while nobody asks. As long as more threads take turns, there is one for each of them.
   private static let mostIdle = 3
   /// A document remembers every page it was asked about, and the text of one page alone can take
-  /// half a megabyte. Opening the bytes again takes about a millisecond, so after this many uses it
+  /// half a megabyte. Opening the bytes again takes about a millisecond, so after this many pages it
   /// is let go, with all it remembers.
-  private static let mostUses = 24
+  ///
+  /// The same page once more adds nothing. While somebody changes the size of a page it is drawn again and again, and a
+  /// form that had to be opened anew on the way would take many times as long for that one picture.
+  private static let mostPages = 24
 
   init(_ document: PDFDocument, of data: Data, password: String?) {
     self.data = data
@@ -171,11 +174,15 @@ private final class PDFReaders: @unchecked Sendable {
   ///
   /// `work` sets `isSpent` if the document mustn't be used again. It is let go on this thread then, and the next one
   /// who comes gets a new one.
-  func use<Result>(_ work: (PDFDocument, _ isSpent: inout Bool) throws -> Result) rethrows -> Result? {
-    let free = lock.withLock {
+  ///
+  /// - Parameter page: What it is needed for. One that has drawn that page before is quicker than one that hasn't.
+  func use<Result>(
+    page: Int, _ work: (PDFDocument, _ isSpent: inout Bool) throws -> Result
+  ) rethrows -> Result? {
+    let free = lock.withLock { () -> Reader? in
       lent += 1
       mostLent = max(mostLent, lent)
-      return idle.popLast()
+      return idle.lastIndex { $0.pages.contains(page) }.map { idle.remove(at: $0) } ?? idle.popLast()
     }
     guard var reader = free ?? another().map({ Reader(document: $0) }) else {
       takeBack(nil)
@@ -183,9 +190,9 @@ private final class PDFReaders: @unchecked Sendable {
     }
     var isSpent = false
     defer {
-      reader.uses += 1
+      reader.pages.insert(page)
       if isSpent { lock.withLock { spent += 1 } }
-      takeBack(isSpent || reader.uses >= Self.mostUses ? nil : reader)
+      takeBack(isSpent || reader.pages.count >= Self.mostPages ? nil : reader)
     }
     return try autoreleasepool { try work(reader.document, &isSpent) }
   }

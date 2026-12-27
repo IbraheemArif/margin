@@ -64,8 +64,7 @@ public final class DeskController: NSObject, DeskShowing {
   let leadBeat = FrameBeat()
   /// What is seen of that while the desk isn't laid out that way yet.
   var lead: Lead?
-  /// Waits for that hand to rest, and for one that doesn't say when it lets go.
-  var handRests: DispatchWorkItem?
+  /// Waits for a hand that doesn't say when it lets go.
   var handEnds: DispatchWorkItem?
   /// Two fingers of a pinch are down.
   var pinch: Pinch?
@@ -354,10 +353,15 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   private func showMarks(of page: Page, moves: Bool) {
-    guard let layer = pageLayers[page.id], let sheet = sheet(of: page.id) else { return }
+    let (layout, origin) = shown
+    guard let layer = pageLayers[page.id], let sheet = layout.index(of: page.id).map({ layout.sheets[$0] }) else {
+      return
+    }
     layer.showMarks(
       of: page, pixels: pixels * sheet.scale.width * magnified,
-      visible: closeUp == nil ? seen(of: sheet) : CGRect(origin: .zero, size: page.size), moves: moves)
+      visible: closeUp == nil
+        ? part(of: sheet, in: CGRect(origin: origin, size: viewport)) : CGRect(origin: .zero, size: page.size),
+      moves: moves)
   }
 
   public func handChanged() {
@@ -792,9 +796,11 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// - Parameter isResting: False while things move too quickly for sharp pictures to be worth it.
   func showVisible(isResting: Bool = true) {
-    // While a hand leads the size, more or less of the desk is seen than it is scrolled to, and sharper or coarser.
+    // While a hand leads the size, more or less of the desk is seen than it is scrolled to. Its print is asked for by
+    // `followPrint` then, at the size that is seen, and here every page only gets its paper.
     let visible = seenOfDesk
-    let pixels = self.pixels * (lead?.larger ?? 1)
+    let isResting = isResting && lead == nil
+    defer { followPrint() }
     // One more window in each direction has its paper ready, and where it is going a little more.
     let reach = visible.height
     let pinned = closeUp?.pages.compactMap { layout.index(of: $0) } ?? []
@@ -844,10 +850,25 @@ public final class DeskController: NSObject, DeskShowing {
     }
   }
 
+  /// Lets the print and the marks of all pages in sight follow a hand that leads their size. It costs next to nothing
+  /// if there is nothing to do, and is called with every picture of the screen.
+  func followPrint() {
+    guard let lead else { return }
+    // What is seen is the desk as it will be laid out, so these are the very pictures that the pages have at rest.
+    let seen = CGRect(origin: lead.end, size: lead.next.viewport)
+    for index in lead.next.pages(from: seen.minY, to: seen.maxY) {
+      let sheet = lead.next.sheets[index]
+      guard sheet.frame.intersects(seen), let layer = pageLayers[sheet.id] else { continue }
+      let page = model.packet.pages[index]
+      guard layer.page.look == page.look else { continue }
+      layer.follow(page, sheet, pixels: pixels, visible: part(of: sheet, in: seen))
+    }
+  }
+
   private func add(_ page: Page, _ sheet: DeskLayout.Sheet) -> PageLayer {
     let layer = PageLayer(page, painter: painter)
     layer.show(page, rough: pictures.sheet(of: page))
-    layer.place(ledSheet(sheet))
+    place(layer, sheet)
     if DarkPaper.isOn { layer.paper.filters = DarkPaper.filters() }
     view.pages.addSublayer(layer.paper)
     pageLayers[page.id] = layer
@@ -879,9 +900,11 @@ public final class DeskController: NSObject, DeskShowing {
       width: part.width / sheet.scale.width, height: part.height / sheet.scale.height)
   }
 
-  /// Whether everything that can be seen is as sharp as it gets.
+  /// Whether everything that can be seen is as sharp as it gets, at the size that it is seen at.
   public var isSharp: Bool {
-    layout.pages(from: visible.minY, to: visible.maxY).allSatisfy {
+    let (layout, origin) = shown
+    let visible = CGRect(origin: origin, size: lead == nil ? viewport : layout.viewport)
+    return layout.pages(from: visible.minY, to: visible.maxY).allSatisfy {
       // Of two pages side by side, one can be out of sight beside the window.
       !layout.sheets[$0].frame.intersects(visible) || pageLayers[layout.sheets[$0].id]?.isSharp == true
     }

@@ -78,7 +78,8 @@ func run() throws {
     zoom.paper = asked.first { $0.hasSuffix(".pdf") }.map { URL(filePath: $0) }
     zoom.isLong = asked.contains("long")
     zoom.isLarge = asked.contains("large")
-    zoom.only = asked.filter { !$0.hasSuffix(".pdf") && $0 != "long" && $0 != "large" }
+    zoom.isDark = asked.contains("dark")
+    zoom.only = asked.filter { !$0.hasSuffix(".pdf") && !["long", "large", "dark"].contains($0) }
     try zoom.run()
   case "measure" where arguments.dropFirst().first == "seen": try SeenMeasures(Array(arguments.dropFirst(2))).run()
   case "measure": try Measures().run(arguments.dropFirst().first)
