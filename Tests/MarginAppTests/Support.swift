@@ -87,6 +87,7 @@ final class Desk {
   static func onRunLoop(
     _ movement: Movement = .moves, _ work: @escaping @MainActor () throws -> Void
   ) async throws {
+    goesOn
     try await withCheckedThrowingContinuation { done in
       begin {
         // The app and SwiftUI go by the same, as on every Mac, whatever the one that this runs on has in its settings.
@@ -123,9 +124,18 @@ final class Desk {
     return tasksRun
   }
 
-  /// A moment after a window has closed, AppKit stops whichever run loop is running then. If that is the outermost one,
-  /// the whole process of the tests ends, with code 0, as if everything had passed. So the work is done in one of its
-  /// own, which goes on for that moment.
+  /// A while after a window has closed, AppKit stops whichever run loop is running then. If that were the outermost one, the
+  /// whole process of the tests would end, with code 0, as if everything had passed. On a Mac that has much to do it comes
+  /// late, also when the next test is only waiting. So from the first test on, everything runs inside of this one, which
+  /// goes on. The process ends as usual when all tests are done.
+  private static let goesOn: Void = {
+    let timer = Timer(timeInterval: 0, repeats: false) { _ in
+      while true { autoreleasepool { _ = CFRunLoopRunInMode(.defaultMode, 1, false) } }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+  }()
+
+  /// The work is done in a run loop of its own as well, so that a stop doesn't end what it waits for.
   ///
   /// Before the work begins there, that run loop can begin another test, and the work would be done from inside of that,
   /// where no file is ever open. So it is asked once more right before. Returns nil if it is so, and nothing was done.
