@@ -36,7 +36,7 @@ extension DeskController {
   }
 
   public func isAboveView(_ page: Page.ID, _ area: CGRect) -> Bool {
-    guard let sheet = sheet(of: page) else {
+    guard let sheet = seenSheet(of: page) else {
       // With one page at a time the others have no place on the desk.
       let here = model.currentPage.flatMap { model.packet.index(of: $0) } ?? 0
       return model.packet.index(of: page) ?? 0 < here

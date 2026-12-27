@@ -8,6 +8,8 @@ public final class DeskView: NSView, WindowPart {
   let overlay = StillLayer()
   /// Everything on the desk. What lies over it, such as a field for typing, is a view.
   var paper: [CALayer] { [shadows, pages, overlay] }
+  /// What gets larger with the pages. A shadow has the same reach however large its page is seen.
+  var sheets: [CALayer] { [pages, overlay] }
 
   init() {
     super.init(frame: .zero)
@@ -126,7 +128,11 @@ public final class DeskScrollView: NSScrollView {
 
   public override class var isCompatibleWithResponsiveScrolling: Bool { false }
 
-  @objc private func isScrolledByHand() { controller?.userScrolls() }
+  @objc private func isScrolledByHand() {
+    // Fingers that only touch down say so as well, also the two that are about to change the size of the pages. Those of
+    // a scroll that goes somewhere have ended that already.
+    if controller?.leader == nil { controller?.userScrolls() }
+  }
 
   // MARK: The margin
 
@@ -175,11 +181,28 @@ public final class DeskScrollView: NSScrollView {
     controller?.viewportChanged()
   }
 
+  /// The bars say where the desk is seen to be while a hand leads its size, and it isn't laid out like that yet. Those
+  /// that only come while something is scrolled can't be seen then.
+  func showPlace(_ origin: CGPoint, on layout: DeskLayout) {
+    guard scrollerStyle == .legacy else { return }
+    func show(_ bar: NSScroller?, _ place: CGFloat, _ room: CGFloat, _ all: CGFloat) {
+      guard let bar else { return }
+      bar.doubleValue = Double(place / max(all - room, 1))
+      bar.knobProportion = min(room / max(all, 1), 1)
+    }
+    show(verticalScroller, origin.y, layout.viewport.height, layout.size.height)
+    show(horizontalScroller, origin.x, layout.viewport.width, layout.size.width)
+  }
+
   public override func scrollWheel(with event: NSEvent) {
     if event.modifierFlags.contains(.command) {
       controller?.zoom(withScroll: event)
       return
     }
+    if controller?.belongsToZooming(event) == true { return }
+    // A hand that led the size is over as soon as something else really moves the paper, and what follows is worked out
+    // on the desk as it was seen.
+    if event.scrolls { controller?.settleLead() }
     if controller?.turnPages(with: event) == true { return }
     // The fingers on a trackpad move the paper themselves. A wheel goes round in steps, and the
     // paper would jump with each of them.
@@ -187,7 +210,7 @@ public final class DeskScrollView: NSScrollView {
       controller?.turnWheel(event)
       return
     }
-    controller?.userScrolls(moves: event.scrollingDeltaX != 0 || event.scrollingDeltaY != 0)
+    controller?.userScrolls(moves: event.scrolls)
     super.scrollWheel(with: event)
   }
 

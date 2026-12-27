@@ -10,6 +10,9 @@ extension DeskController {
   package func dragNumber(to zoom: Double) { dragSize(to: zoom) }
   package func letGoOfNumber() { endSizeDrag() }
 
+  /// Whether a hand leads the size of the pages, and the desk isn't laid out yet as it is seen.
+  package var leads: Bool { leader != nil }
+
   /// Takes the shadows of the pages away, to see what they cost.
   package func hideShadows(_ isHidden: Bool) { view.shadows.isHidden = isHidden }
   /// How many pages have layers on the desk.

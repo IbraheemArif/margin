@@ -56,3 +56,15 @@ enum PageShadow {
 
   static func fit(_ layer: CALayer, around page: CGRect) { layer.contentsScale = 2 / size(for: page.size) }
 }
+
+extension DeskController {
+  /// Puts a shadow round its page where that is seen. While a hand leads the size the page is seen elsewhere than it is
+  /// laid out, and its shadow reaches as far over the desk as always.
+  ///
+  /// - Parameter sheet: The page as it is laid out.
+  func placeShadow(_ shadow: CALayer, of sheet: DeskLayout.Sheet) {
+    let seen = ledPlace(of: ledSheet(sheet).frame)
+    shadow.frame = PageShadow.frame(around: seen)
+    PageShadow.fit(shadow, around: seen)
+  }
+}

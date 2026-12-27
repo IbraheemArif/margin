@@ -29,6 +29,8 @@ public final class DeskController: NSObject, DeskShowing {
   var rule = ZoomRule.comfortable { didSet { fittedRoom = nil } }
   /// The room that the pages were fitted to last.
   private var fittedRoom: CGSize?
+  /// The one that the desk was laid out in last.
+  private var laidOutIn: Room?
   /// The room there was when the pages began to glide to the size they have now.
   var roomAtGlide: CGSize?
   let painter = PagePainter()
@@ -43,7 +45,6 @@ public final class DeskController: NSObject, DeskShowing {
   let glider = ScrollGlider()
   /// How the pages were before the last change to them, where the paper was then, and where it was afterwards.
   private var placeBefore: (faces: [PageFace], came: CGPoint, left: CGPoint)?
-  var pinch: Pinch?
   var pageTurn = PageTurn()
   var usualView: UsualView?
   var lens: Lens?
@@ -55,10 +56,21 @@ public final class DeskController: NSObject, DeskShowing {
   /// While what is seen still comes to where the desk is laid out.
   var flight: Flight?
   let flightBeat = FrameBeat()
-  /// While a hand leads the size of the pages, and the desk isn't laid out that way yet.
+  /// When the picture will be seen that is being made of it. Nil in between.
+  var flightSeenAt: CFTimeInterval?
+  /// The hand that leads the size of the pages, what it says, and the beat of the screen that shows it.
+  var leader: Leader?
+  var reports = HandReports()
+  let leadBeat = FrameBeat()
+  /// What is seen of that while the desk isn't laid out that way yet.
   var lead: Lead?
-  /// Waits for that hand to rest.
+  /// Waits for that hand to rest, and for one that doesn't say when it lets go.
   var handRests: DispatchWorkItem?
+  var handEnds: DispatchWorkItem?
+  /// Two fingers of a pinch are down.
+  var pinch: Pinch?
+  /// The last fingers that moved over the trackpad had Command with them and changed the size.
+  var slides = false
   /// When the bar was last told the size.
   private var sizeSaidAt: CFTimeInterval = 0
   /// While a hand leads the size, or a step to another size is on its way, the column of notes holds still: the place
@@ -74,9 +86,9 @@ public final class DeskController: NSObject, DeskShowing {
   private var lookRoom: CGFloat = 0
   /// The usual page as it was when the document was opened. One that is turned stays as large as it is.
   private var openedPage: CGSize?
-  /// The same for Command and scrolling.
-  var wheel: Pinch?
-  /// And for the number in the bar, while someone drags it.
+  /// A wheel that is being turned with Command.
+  var wheel: WheelTurn?
+  /// The number in the bar, while someone drags it.
   var sizeDrag: SizeDrag?
   private var settling: DispatchWorkItem?
   /// A page someone went to or did something on stays the current one until they scroll, or until it is
@@ -161,6 +173,7 @@ public final class DeskController: NSObject, DeskShowing {
     callOffGesture()
     glider.stop()
     flightBeat.stop()
+    forgetHand()
     settling?.cancel()
     pictures.stop()
     for layer in pageLayers.values { layer.discard() }
@@ -182,12 +195,18 @@ public final class DeskController: NSObject, DeskShowing {
   /// Where the paper is, or where it will be in a moment. Whatever is worked out while it still glides
   /// counts from here.
   var resting: CGPoint {
-    glider.isMoving && glider.purpose != .size ? glider.goal : origin
+    glider.isMoving && glider.purpose != .size ? glider.goal : shown.origin
   }
   private var restingView: CGRect { CGRect(origin: resting, size: viewport) }
 
   func sheet(of page: Page.ID) -> DeskLayout.Sheet? {
     layout.index(of: page).map { layout.sheets[$0] }
+  }
+
+  /// The same as it is seen, also while a hand leads the size. What is asked about the view goes by this one.
+  func seenSheet(of page: Page.ID) -> DeskLayout.Sheet? {
+    let layout = shown.layout
+    return layout.index(of: page).map { layout.sheets[$0] }
   }
 
   /// The size the pages have by a rule, in the window as it is now.
@@ -353,6 +372,8 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   public func place(besideMargin y: CGFloat) -> (page: Page.ID, height: CGFloat)? {
+    // The notes are level with the pages as they are seen.
+    let layout = shown.layout
     let y = y + layout.paperTop
     guard let index = layout.nearestPage(to: y) else { return nil }
     let sheet = layout.sheets[index]
@@ -364,6 +385,7 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// It goes only as far as it has to, and glides there.
   public func revealWithNote(_ page: Page.ID, _ area: CGRect, _ note: NoteTarget) {
+    settleLead()
     if isZooming { glider.finish() }
     guard let sheet = sheet(of: page) else { return }
     chosenPage = page
@@ -434,8 +456,9 @@ public final class DeskController: NSObject, DeskShowing {
     var staysAcross = false
   }
 
+  /// - Parameter place: Where the desk is taken to be scrolled to. Otherwise it is as it is seen.
   func anchor(at seen: CGPoint, from place: CGPoint? = nil) -> Anchor? {
-    let place = place ?? origin
+    let (layout, place) = place.map { (self.layout, $0) } ?? shown
     let point = CGPoint(x: place.x + seen.x, y: place.y + seen.y)
     guard let index = layout.nearestPage(to: point) else { return nil }
     let sheet = layout.sheets[index]
@@ -531,25 +554,33 @@ public final class DeskController: NSObject, DeskShowing {
       let seconds = moves ? Motion.page.seconds : nil
       layer.place(sheet, moving: seconds, scrolledBy: shift)
       if let shadow = shadows[id] {
+        guard let seconds else {
+          placeShadow(shadow, of: sheet)
+          continue
+        }
         let frame = PageShadow.frame(around: sheet.frame)
         PageShadow.fit(shadow, around: sheet.frame)
-        if let seconds {
-          Glide.resize(shadow, to: CGRect(origin: .zero, size: frame.size), seconds: seconds)
-          Glide.move(
-            shadow, to: CGPoint(x: frame.midX, y: frame.midY), scrolledBy: shift, seconds: seconds)
-        } else {
-          shadow.frame = frame
-        }
+        Glide.resize(shadow, to: CGRect(origin: .zero, size: frame.size), seconds: seconds)
+        Glide.move(shadow, to: CGPoint(x: frame.midX, y: frame.midY), scrolledBy: shift, seconds: seconds)
       }
     }
     updatePlace()
     updateMargin()
+    laidOutIn = roomNow
     scrollView.showAcross()
     if !isZooming { fittedRoom = room }
   }
 
   /// What there is for the paper, whether or not there is a bar at the foot.
   var room: CGSize { CGSize(width: wholeRoom.width - marginRoom, height: scrollView.frame.height) }
+
+  /// All that the window has to say about where the pages lie.
+  private struct Room: Equatable {
+    let whole: CGSize
+    let margin: CGFloat
+    let look: CGFloat
+  }
+  private var roomNow: Room { Room(whole: wholeRoom, margin: marginRoom, look: lookRoom) }
 
   /// Wide paper begins at its left edge.
   var startingPoint: CGPoint { .zero }
@@ -565,8 +596,12 @@ public final class DeskController: NSObject, DeskShowing {
   /// The window got another size, or a bar has come or gone in it.
   func viewportChanged() {
     guard viewport.width > 1, viewport.height > 1 else { return }
-    // The size that a hand led to is the one that the pages have in the new room.
-    settleLead()
+    if leader != nil {
+      // The scroll view asks for many reasons, and nearly always nothing is different. A hand goes on leading then.
+      guard laidOutIn != roomNow, !isOnItsWay else { return }
+      // The size that it led to is the one that the pages have in the new room.
+      settleLead()
+    }
     // A size on its way was meant for the room there was.
     if isZooming, rule.follows, roomAtGlide != room { glider.stop() }
     // The bar at the foot takes some room as soon as a page is wider than the window. That is no reason
@@ -585,6 +620,7 @@ public final class DeskController: NSObject, DeskShowing {
   }
 
   func pixelsChanged() {
+    settleLead()
     layout = makeLayout(zoom: layout.zoom)
     lay(out: layout, keeping: nil, moves: false)
     showVisible()
@@ -651,6 +687,7 @@ public final class DeskController: NSObject, DeskShowing {
       // No command may reach a page that nobody sees, so this is said at once.
       pageSaidAt = 0
     }
+    let (layout, origin) = shown
     let current = chosenPage ?? layout.pageRead(scrolled: origin.y).map { layout.sheets[$0].id }
     guard model.currentPage != current else { return }
     let now = ProcessInfo.processInfo.systemUptime
@@ -661,8 +698,8 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// Whether a page can be seen, or will be in a moment.
   private func isInView(_ page: Page.ID) -> Bool {
-    guard let frame = sheet(of: page)?.frame else { return false }
-    return frame.intersects(visible) || frame.intersects(restingView)
+    guard let frame = seenSheet(of: page)?.frame else { return false }
+    return frame.intersects(CGRect(origin: shown.origin, size: viewport)) || frame.intersects(restingView)
   }
 
   /// The person scrolls, so nothing else may.
@@ -670,6 +707,8 @@ public final class DeskController: NSObject, DeskShowing {
   /// - Parameter moves: False for fingers that only lie on the trackpad. They stop what moves by itself, and decide
   ///   nothing else.
   func userScrolls(moves: Bool = true) {
+    // The Mac speaks of a scroll by nothing in the middle of a pinch as well. Nothing moves by itself then.
+    guard moves || leader == nil else { return }
     forgetPlace()
     if moves { takeOver() }
     breakOff()
@@ -738,6 +777,8 @@ public final class DeskController: NSObject, DeskShowing {
       MainActor.assumeIsolated {
         self?.pageSaidAt = 0
         self?.updateCurrentPage()
+        // This may be left from a scroll before. While a hand leads, nothing has come to rest.
+        guard self?.leader == nil else { return }
         self?.showVisible()
         self?.showPointer()
         self?.comeToRest()
@@ -806,7 +847,7 @@ public final class DeskController: NSObject, DeskShowing {
   private func add(_ page: Page, _ sheet: DeskLayout.Sheet) -> PageLayer {
     let layer = PageLayer(page, painter: painter)
     layer.show(page, rough: pictures.sheet(of: page))
-    layer.place(sheet)
+    layer.place(ledSheet(sheet))
     if DarkPaper.isOn { layer.paper.filters = DarkPaper.filters() }
     view.pages.addSublayer(layer.paper)
     pageLayers[page.id] = layer
@@ -814,8 +855,7 @@ public final class DeskController: NSObject, DeskShowing {
       overlay.update(self)
     }
     let shadow = PageShadow.layer()
-    shadow.frame = PageShadow.frame(around: sheet.frame)
-    PageShadow.fit(shadow, around: sheet.frame)
+    placeShadow(shadow, of: sheet)
     view.shadows.addSublayer(shadow)
     shadows[page.id] = shadow
     showBlanks(on: page.id)
@@ -851,7 +891,7 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// A line in the upper third, where people read. Nil at the very top, where every document begins.
   var readingPlace: WorkState.Place? {
-    guard origin.y > 2,
+    guard shown.origin.y > 2,
       let here = anchor(at: CGPoint(x: viewport.width / 2, y: viewport.height / 3)),
       let sheet = sheet(of: here.page)
     else { return nil }
@@ -867,6 +907,7 @@ public final class DeskController: NSObject, DeskShowing {
   // MARK: Going somewhere
 
   public func reveal(_ page: Page.ID, _ area: CGRect?, isGentle: Bool) {
+    settleLead()
     if isZooming { glider.finish() }
     guard let sheet = sheet(of: page) else { return }
     chosenPage = page
@@ -887,6 +928,13 @@ public final class DeskController: NSObject, DeskShowing {
   ///
   /// - Parameter glides: Typing is followed at once. What moves by itself is seen moving.
   func keepInView(_ caret: CGRect, glides: Bool = false) {
+    var caret = caret
+    if lead != nil {
+      // It was measured on the desk before that is laid out as it is seen.
+      caret = ledPlace(of: caret).offsetBy(dx: -origin.x, dy: -origin.y)
+      settleLead()
+      caret = caret.offsetBy(dx: origin.x, dy: origin.y)
+    }
     let target = caret.insetBy(dx: -2, dy: -2)
     guard !isZooming, !isSeen(target) else { return }
     // From close by, the end of a long line lies out of view. The paper goes along with the caret by the least
@@ -902,12 +950,12 @@ public final class DeskController: NSObject, DeskShowing {
 
   private func besideMargin(_ view: CGRect) -> CGRect {
     var free = view
-    free.size.width = min(free.width, layout.marginLeft(scrolled: view.minX))
+    free.size.width = min(free.width, shown.layout.marginLeft(scrolled: view.minX))
     return free
   }
 
   public func sees(_ page: Page.ID) -> Bool {
-    guard let frame = sheet(of: page)?.frame else { return false }
+    guard let frame = seenSheet(of: page)?.frame else { return false }
     let part = frame.intersection(free)
     // As much of it as someone would be shown of its beginning.
     return !part.isNull && part.height >= min(frame.height, 90)
@@ -915,9 +963,10 @@ public final class DeskController: NSObject, DeskShowing {
 
   /// A part of it is enough, if it is large enough to say what it is a part of.
   public func sees(_ page: Page.ID, _ area: CGRect) -> Bool {
-    guard let target = sheet(of: page)?.onDesk(area) else { return false }
-    if isSeen(target), visible == restingView { return true }
-    return [restingView, visible].allSatisfy { view in
+    guard let target = seenSheet(of: page)?.onDesk(area) else { return false }
+    let seen = CGRect(origin: shown.origin, size: viewport)
+    if isSeen(target), seen == restingView { return true }
+    return [restingView, seen].allSatisfy { view in
       let part = besideMargin(view).intersection(target)
       return !part.isNull && part.height >= min(target.height / 2, 40) && part.width >= min(target.width / 2, 40)
     }
@@ -925,7 +974,7 @@ public final class DeskController: NSObject, DeskShowing {
 
   public var seesSelectedWords: Bool {
     model.selectedLetters.contains { page, letters in
-      guard let sheet = sheet(of: page.id), let text = model.texts.text(on: page) else {
+      guard let sheet = seenSheet(of: page.id), let text = model.texts.text(on: page) else {
         return false
       }
       return text.areas(of: letters, except: page.blackAreas).contains {

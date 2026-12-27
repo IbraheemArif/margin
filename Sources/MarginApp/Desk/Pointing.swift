@@ -8,12 +8,26 @@ extension DeskController {
   // MARK: Where it is
 
   func point(_ event: NSEvent) -> DeskPoint? {
-    let place = view.convert(event.locationInWindow, from: nil)
+    // While a hand leads the size, something else lies there than when the desk was laid out.
+    point(event, larger: lead?.larger ?? 1, shift: lead?.shift ?? .zero)
+  }
+
+  /// The same as somebody sees it who looks at the paper on its way, for what follows the pointer meanwhile. A press ends
+  /// that way first.
+  func seenPoint(_ event: NSEvent) -> DeskPoint? {
+    guard flight != nil else { return point(event) }
+    let behind = behind
+    return point(event, larger: 1 + behind.scale, shift: behind.shift)
+  }
+
+  private func point(_ event: NSEvent, larger: CGFloat, shift: CGVector) -> DeskPoint? {
+    let seen = view.convert(event.locationInWindow, from: nil)
+    let place = CGPoint(x: (seen.x - shift.dx) / larger, y: (seen.y - shift.dy) / larger)
     guard let index = layout.nearestPage(to: place) else { return nil }
     let sheet = layout.sheets[index]
     return DeskPoint(
       page: model.packet.pages[index], point: sheet.onPage(place), desk: place, layout: layout,
-      scale: sheet.scale.width, time: event.timestamp, flags: event.modifierFlags)
+      scale: sheet.scale.width * larger, time: event.timestamp, flags: event.modifierFlags)
   }
 
   // MARK: Pressing, dragging, letting go

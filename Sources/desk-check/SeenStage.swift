@@ -148,7 +148,9 @@ struct SeenStage {
       // This one waits already, so the next picture may be due before it is done, and shows what came of the last one.
       if isNew { early = look() }
       watch.open()
-      give(fingers.reports[next].what)
+      // It says when the trackpad made it, also if the app was busy and hears of it later.
+      let made = ProcessInfo.processInfo.systemUptime - (clock() - reportAt) / 1_000
+      give(fingers.reports[next].what, at: made)
       next += 1
       if next == fingers.reports.count { last = Int((max(fingers.lifted, clock()) + SeenMeasures.after) / gap) }
       count()
@@ -265,10 +267,10 @@ struct SeenStage {
 
   private func isDown(_ fingers: SeenFingers, _ time: Double) -> Bool { time > 0 && time < fingers.lifted }
 
-  private func give(_ report: SeenFingers.Report) {
+  private func give(_ report: SeenFingers.Report, at time: TimeInterval) {
     switch report {
-    case .magnify(let phase, let amount): hand.magnify(phase, by: amount, at: place)
-    case .slide(let phase, let distance): hand.slide(phase, by: distance, flags: .command, at: place)
+    case .magnify(let phase, let amount): hand.magnify(phase, by: amount, at: place, time: time)
+    case .slide(let phase, let distance): hand.slide(phase, by: distance, flags: .command, at: place, time: time)
     case .plus: hand.desk.show(.larger)
     }
   }

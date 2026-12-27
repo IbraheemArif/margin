@@ -211,9 +211,14 @@ extension WindowTests {
       desk.hand.mouse(.leftMouseDown, middle)
       desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 10, y: middle.y))
       desk.hand.mouse(.leftMouseDragged, CGPoint(x: middle.x - 100, y: middle.y))
-      // The paper has that size at once. The number in the bar follows a hand 20 times a second.
+      // The paper has that size with the next pictures. The number in the bar follows a hand 20 times a second.
+      let laidOut = desk.desk.layoutChange
+      desk.hand.settle(0.1)
       #expect(!desk.desk.isMoving && abs(Double(desk.desk.zoomNow) - 2 / sqrt(2)) < 0.01)
+      #expect(desk.desk.layoutChange == laidOut, "the hand rests, and hasn't let go")
       desk.hand.mouse(.leftMouseUp, CGPoint(x: middle.x - 100, y: middle.y))
+      desk.hand.wait { !desk.desk.leads }
+      #expect(desk.desk.layoutChange == laidOut + 1 && abs(desk.desk.place.zoom - 2 / sqrt(2)) < 0.01)
     }
   }
 
@@ -236,10 +241,13 @@ extension WindowTests {
       desk.take("d")
       let (zoom, origin) = (desk.desk.place.zoom, desk.desk.scrolledTo)
       // Out to where the whole document lies in the window, and nothing keeps its place.
+      let laidOut = desk.desk.layoutChange
       drag(to: [-10, -120, -320])
+      desk.hand.settle(0.05)
       #expect(Double(desk.desk.zoomNow) < zoom / 2)
       desk.hand.press(.escape)
       #expect(desk.desk.place.zoom == zoom && desk.desk.scrolledTo == origin)
+      #expect(desk.desk.layoutChange == laidOut, "it was never laid out any other way")
       desk.hand.mouse(.leftMouseDragged, place(200))
       desk.hand.mouse(.leftMouseUp, place(200))
       desk.hand.settle(0.3)
@@ -248,6 +256,7 @@ extension WindowTests {
       // The next one is as good as any, and comes back to its place by itself as well.
       drag(to: [-10, -320, -10])
       desk.hand.mouse(.leftMouseUp, place(-10))
+      desk.hand.wait { !desk.desk.leads }
       #expect(desk.desk.place.zoom == zoom && abs(desk.desk.scrolledTo.y - origin.y) < 2)
 
       // It comes before the typing, too.
@@ -328,7 +337,7 @@ extension WindowTests {
     try await Desk.work(.agreement) { desk in
       let place = desk.hand.onPage(0, 330, 400)
       for _ in 0..<9 { desk.hand.scroll(-10, flags: .command, at: place) }
-      #expect(Double(desk.desk.zoomNow) > 2.4)
+      #expect(desk.hand.wait { Double(desk.desk.zoomNow) > 2.4 })
       #expect(desk.hand.onPage(0, 330, 400).isNear(place, within: 1))
       #expect(desk.desk.scrolledTo.y >= 0)
     }

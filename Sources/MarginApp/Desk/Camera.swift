@@ -122,6 +122,7 @@ extension DeskController {
   /// Remembers where one is: the place, the size, and whether the size goes with the window. Works out the one size of
   /// the walk from all of its blanks.
   public func beginComingClose(to stops: [CloseStop]) {
+    settleLead()
     guard camera == nil else {
       camera?.stops = stops
       return
@@ -173,6 +174,7 @@ extension DeskController {
   ///   - note: The note of the blank. Its room under the head of the margin comes first.
   ///   - noteHeight: How high that note will be, if not as high as the margin has it now.
   public func comeClose(to stop: CloseStop, note: NoteTarget? = nil, noteHeight: CGFloat? = nil) {
+    settleLead()
     guard let camera, !camera.isTheirs, closeUp == nil, layout.index(of: stop.page) != nil else {
       // The size is theirs: only the least movement is made.
       if let note { return revealWithNote(stop.page, stop.blank, note) }
@@ -249,6 +251,7 @@ extension DeskController {
   /// chose a size meanwhile, it stays as they left it.
   public func endComingClose(_ end: CloseEnd) {
     guard let camera else { return }
+    settleLead()
     self.camera = nil
     guard !camera.sizeIsTheirs, closeUp == nil else {
       // Only the margin lies again where it has room, and what was kept for the way back goes.

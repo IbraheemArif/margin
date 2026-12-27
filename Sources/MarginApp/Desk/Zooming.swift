@@ -4,12 +4,11 @@ import MarginUI
 
 /// Two fingers on the trackpad, from when they touch down until they are lifted.
 struct Pinch {
-  var zoom: CGFloat
-  /// The place on the paper that was under the fingers when they touched down. While the paper is
-  /// narrower than the window it stays in the middle, and after that it has to come back here.
-  var anchor: DeskController.Anchor?
-  /// Of the last report, to tell one turn of a wheel from the next.
-  var time: TimeInterval = 0
+  /// Of the last report.
+  var time: TimeInterval
+
+  /// After this long without a report, what doesn't say when it is over is over, and something else is meant.
+  static let silence: TimeInterval = 0.25
 
   /// Beyond the smallest and largest size it gives way less and less, and goes back when let go.
   static func stretched(_ zoom: CGFloat) -> CGFloat {
@@ -18,6 +17,14 @@ struct Pinch {
     if zoom < low { return low * (1 - 0.18 * (1 - zoom / low)) }
     return zoom
   }
+}
+
+/// A wheel that is turned with Command, for as long as one step follows the other at the same place.
+struct WheelTurn {
+  /// What was under the pointer at the first of them.
+  let anchor: DeskController.Anchor
+  /// Of the last step.
+  var time: TimeInterval
 }
 
 /// How the pages were seen one after another, until they are again.
@@ -76,7 +83,7 @@ extension DeskController {
       to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: anchor(at: middle), isGentle: isGentle)
   }
 
-  private var middle: CGPoint { CGPoint(x: place.paperMiddle, y: viewport.height / 2) }
+  var middle: CGPoint { CGPoint(x: place.paperMiddle, y: viewport.height / 2) }
 
   var isZooming: Bool { glider.isMoving && glider.purpose == .size }
 
@@ -93,10 +100,10 @@ extension DeskController {
 
   /// The pages lie in another way, and the one that is read stays in view.
   func layPages(columns: Int, isPaged: Bool, as rule: ZoomRule) {
+    settleLead()
     if model.columns == 1, !model.isPaged {
       usualView = UsualView(rule: self.rule, page: model.currentPage, anchor: anchorForChange(from: resting))
     }
-    settleLead()
     let page = model.currentPage
     (model.columns, model.isPaged, self.rule) = (columns, isPaged, rule)
     glider.stop()
@@ -149,12 +156,18 @@ extension DeskController {
       sizeDrag = SizeDrag(
         rule: rule, zoom: layout.zoom, origin: origin, anchor: anchor(at: middle))
     }
-    guard let sizeDrag, !sizeDrag.isCalledOff else { return }
-    self.zoom(to: .fixed(CGFloat(ZoomScale.clamped(zoom))), keeping: sizeDrag.anchor, leads: true)
+    guard let sizeDrag, !sizeDrag.isCalledOff, let anchor = sizeDrag.anchor else { return }
+    // The bar passes on what the number says, and not when the pointer said it.
+    let now = CACurrentMediaTime()
+    let event = NSApplication.shared.currentEvent
+    let time = event?.type == .leftMouseDragged ? event?.timestamp ?? now : now
+    let said = abs(now - time) < 0.1 ? time : now
+    if leader == nil { takeHold(at: anchor.seen, keeping: anchor, said - HandReports.least) }
+    follow(to: CGFloat(ZoomScale.clamped(zoom)), at: anchor.seen, said)
   }
 
   func endSizeDrag() {
-    settleLead()
+    letGo()
     sizeDrag = nil
   }
 
@@ -162,9 +175,14 @@ extension DeskController {
   func callOffSizeDrag() -> Bool {
     guard let drag = sizeDrag, !drag.isCalledOff else { return false }
     sizeDrag?.isCalledOff = true
-    zoom(to: .fixed(drag.zoom), keeping: drag.anchor)
+    // Nearly always nothing was laid out since, and the desk only has to be seen as it is.
+    forgetHand()
+    dropLead()
+    if layout.zoom != drag.zoom { zoom(to: .fixed(drag.zoom), keeping: drag.anchor) }
     rule = drag.rule
     scroll(to: drag.origin)
+    updatePlace()
+    showVisible()
     return true
   }
 
@@ -173,70 +191,97 @@ extension DeskController {
   func magnify(_ event: NSEvent) {
     // Fingers that only lie on the trackpad stop what moves by itself. Once they move, the size is theirs.
     if event.phase == .began || event.magnification != 0 { takeOver(size: true) } else { stopFlight() }
-    switch event.phase {
-    case .began, .mayBegin:
+    let (place, time) = (seen(event), event.timestamp)
+    let isLifted = event.phase == .ended || event.phase == .cancelled
+    // Not everything that pinches says when it begins and ends.
+    let isSilent = event.phase.isEmpty
+    pinch = isLifted || isSilent ? nil : Pinch(time: time)
+    if event.phase == .began || event.phase == .mayBegin {
       // The fingers have it now, at whatever size it is.
-      stopFlight(whateverItIs: true)
-      settleLead()
-      if isZooming { rule = .fixed(layout.zoom) }
-      glider.stop()
-      pinch = Pinch(zoom: layout.zoom, anchor: anchor(at: seen(event)))
-    case .ended, .cancelled:
-      endPinch(around: seen(event))
-      return
-    default: break
+      takeHold(at: place, time)
+    } else if leader == nil, !isLifted {
+      // Something else has come between, such as a press, and they go on from there.
+      takeHold(at: place, time - HandReports.least)
     }
-    var pinch = pinch ?? Pinch(zoom: layout.zoom, anchor: anchor(at: seen(event)))
-    pinch.zoom *= 1 + event.magnification
-    pinch.anchor?.seen = seen(event)
-    self.pinch = pinch
-    zoom(to: .fixed(Pinch.stretched(pinch.zoom)), keeping: pinch.anchor, leads: true)
-  }
-
-  private func endPinch(around point: CGPoint) {
-    // The fingers are lifted, and the desk is laid out as it is seen.
-    settleLead()
-    let anchor = pinch?.anchor ?? anchor(at: point)
-    pinch = nil
-    let zoom = CGFloat(ZoomScale.clamped(Double(layout.zoom)))
-    if zoom != layout.zoom { self.zoom(to: .fixed(zoom), keeping: anchor, isGentle: true) }
-    settleSoon()
+    if let leader {
+      let pulled = leader.pulled * (1 + event.magnification)
+      self.leader?.pulled = pulled
+      follow(to: Pinch.stretched(pulled), at: place, time)
+    }
+    if isLifted { letGo() } else if isSilent { letGoSoon() }
   }
 
   /// Six steps of a mouse wheel make the pages twice as large.
   private static let wheelZoom: CGFloat = pow(2, 1.0 / 6)
 
   func zoom(withScroll event: NSEvent) {
-    let way = event.scrollingDeltaY
     // What is left of a scroll after the fingers were lifted must not go on zooming.
-    guard event.momentumPhase.isEmpty, way != 0 else {
-      if event.phase == .ended || event.phase == .cancelled { settleLead() }
-      return
+    guard event.momentumPhase.isEmpty, !belongsToPinch(event) else { return }
+    guard event.hasPreciseScrollingDeltas else { return zoom(withWheel: event) }
+    let (way, place, time) = (event.scrollingDeltaY, seen(event), event.timestamp)
+    slides = !event.phase.isEmpty
+    if way != 0 {
+      takeOver(size: true)
+      // At another place under the pointer, that is what stays under it from now on.
+      let isSame = reports.newest.map { hypot($0.place.x - place.x, $0.place.y - place.y) < 3 } == true
+      if event.phase == .began {
+        takeHold(at: place, time)
+      } else if leader == nil || leader?.isLifted == true || !isSame {
+        takeHold(at: place, time - HandReports.least)
+      }
     }
+    if let leader {
+      // Fingers that go sideways, or nowhere, are still there.
+      let pulled = CGFloat(ZoomScale.clamped(Double(leader.pulled * exp(min(max(way / 100, -0.5), 0.5)))))
+      self.leader?.pulled = pulled
+      follow(to: pulled, at: reports.newest?.place ?? place, time)
+    }
+    if event.phase == .ended || event.phase == .cancelled { return letGo() }
+    if event.phase.isEmpty { letGoSoon() }
+  }
+
+  /// A wheel goes round in steps, and macOS says more of them for one that is turned quickly. Here each is as large as
+  /// the last, and the pages glide there.
+  private func zoom(withWheel event: NSEvent) {
+    let way = event.scrollingDeltaY
+    guard way != 0 else { return }
     takeOver(size: true)
-    // Fingers move the size themselves. A wheel goes round in steps, and macOS says more of them for
-    // one that is turned quickly. Here each is as large as the last, and the pages glide there.
-    let isWheel = !event.hasPreciseScrollingDeltas
-    let start = isWheel ? zoomGoal : zoomNow
+    settleLead()
+    let start = zoomGoal
     let point = seen(event)
     let goesOn =
       wheel.map { turn in
-        event.timestamp - turn.time < 0.4
-          && turn.anchor.map { hypot($0.seen.x - point.x, $0.seen.y - point.y) < 3 } == true
+        event.timestamp - turn.time < 0.4 && hypot(turn.anchor.seen.x - point.x, turn.anchor.seen.y - point.y) < 3
       } ?? false
-    if !isWheel || !goesOn { glider.stop() }
     if !goesOn {
-      // Another place under the pointer: where that is on the paper is asked of the desk as it lies.
-      if !isWheel { stopFlight(whateverItIs: true) }
-      settleLead()
-      wheel = Pinch(zoom: layout.zoom, anchor: anchor(at: point))
+      glider.stop()
+      wheel = anchor(at: point).map { WheelTurn(anchor: $0, time: event.timestamp) }
     }
     wheel?.time = event.timestamp
-    let factor =
-      isWheel ? (way > 0 ? Self.wheelZoom : 1 / Self.wheelZoom) : exp(min(max(way / 100, -0.5), 0.5))
     zoom(
-      to: .fixed(CGFloat(ZoomScale.clamped(Double(start * factor)))), keeping: wheel?.anchor,
-      isGentle: isWheel, leads: !isWheel)
+      to: .fixed(CGFloat(ZoomScale.clamped(Double(start * (way > 0 ? Self.wheelZoom : 1 / Self.wheelZoom))))),
+      keeping: wheel?.anchor, isGentle: true)
+  }
+
+  // MARK: What isn't a scroll
+
+  /// Whether a scroll belongs to fingers that change the size of the pages, and moves nothing: Command was let go before
+  /// they were lifted, or it runs on after that.
+  func belongsToZooming(_ event: NSEvent) -> Bool {
+    if belongsToPinch(event) { return event.scrolls }
+    if event.phase == .began || event.phase == .mayBegin { slides = false }
+    guard slides else { return false }
+    if event.phase == .ended || event.phase == .cancelled { letGo() }
+    // Without Command they scroll from here on.
+    if event.scrolls, event.momentumPhase.isEmpty { slides = false }
+    return slides
+  }
+
+  /// Two fingers that turn out to pinch may have begun a scroll before. The Mac calls that off, and what is still said of
+  /// it isn't meant: the next report of the pinch would take it back.
+  private func belongsToPinch(_ event: NSEvent) -> Bool {
+    guard let pinch, leader != nil, event.phase != .began else { return false }
+    return !event.scrolls || event.timestamp - pinch.time < Pinch.silence
   }
 
   /// A double tap with two fingers fits the width, and from there the whole page.
@@ -258,23 +303,14 @@ extension DeskController {
   ///
   /// - Parameter height: Where the anchor is in the end, from the top of what is seen, if not where it is
   ///   now. The size and the place arrive together.
-  private func zoom(
-    to rule: ZoomRule, keeping anchor: Anchor?, arrivingAt height: CGFloat? = nil,
-    isGentle: Bool = false, leads: Bool = false
+  func zoom(
+    to rule: ZoomRule, keeping anchor: Anchor?, arrivingAt height: CGFloat? = nil, isGentle: Bool = false
   ) {
+    settleLead()
     self.rule = rule
     guard var anchor else { return }
-    // Fingers may pull it a little further than it stays.
     let zoom = if case .fixed(let zoom) = rule { zoom } else { zoom(by: rule) }
     let height = height ?? anchor.seen.y
-    // A hand leads: every report only changes how the desk is seen, and it is laid out once the hand rests. Whatever is
-    // held meanwhile has to stay under the pointer, and then the desk is laid out with every report.
-    if leads, !isHeld {
-      glider.stop()
-      anchor.seen.y = height
-      return lead(zoom, keeping: anchor)
-    }
-    settleLead()
     let isThere = abs(zoom - layout.zoom) < 0.001 && abs(height - anchor.seen.y) < 0.5
     guard isGentle, !Glide.reducesMotion, !isThere else {
       // A glide to somewhere ends as well: it leads to a place among pages of another size.
@@ -304,4 +340,9 @@ extension DeskController {
     followPointer()
     showLens()
   }
+}
+
+extension NSEvent {
+  /// Whether it moves anything. Fingers that touch down, rest or are lifted say so with a scroll by nothing.
+  var scrolls: Bool { scrollingDeltaX != 0 || scrollingDeltaY != 0 }
 }
