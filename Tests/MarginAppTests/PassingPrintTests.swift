@@ -548,6 +548,48 @@ extension WindowTests {
     }
   }
 
+  @Test("What is blacked out on a page that comes into sight while the size changes is there from its first moment")
+  func blackComesWithThePage() async throws {
+    try await Desk.report(8) { desk in
+      let (hand, controller) = (desk.hand, desk.desk)
+      controller.setZoom(2)
+      hand.waitUntilSharp()
+      let area = CGRect(x: 60, y: 380, width: 480, height: 40)
+      let height = desk.pages[0].size.height
+      let wanted = CGRect(x: 60, y: height - 420, width: 480, height: 40).insetBy(dx: 1, dy: 1)
+      for page in desk.pages {
+        desk.model.add(.blackout(area), to: page.id)
+        desk.model.add(.box(CGRect(x: 80, y: 500, width: 200, height: 90)), to: page.id)
+      }
+      hand.waitUntilSharp()
+      var known = Set(controller.pageLayers.keys)
+      let place = CGPoint(x: 500, y: 450)
+      hand.magnify(.began, at: place)
+      var came = 0
+      for _ in 0..<60 {
+        hand.magnify(.changed, by: -0.03, at: place)
+        CFRunLoopRunInMode(.defaultMode, 0.008, false)
+        // Before its print has come, nothing else has put it there.
+        for (id, layer) in controller.pageLayers where !known.contains(id) && prints(on: layer).isEmpty {
+          known.insert(id)
+          came += 1
+          let marks = (layer.paper.sublayers?.first?.sublayers ?? []).compactMap { $0 as? StillGroup }
+            .flatMap { $0.sublayers ?? [] }
+          let isCovered = marks.contains { $0.contents != nil && $0.frame.contains(wanted) }
+          #expect(isCovered, "its words lie open until the print has come")
+        }
+      }
+      #expect(controller.lead != nil && came > 2, "only \(came) pages came into sight")
+      hand.magnify(.ended, at: place)
+      hand.waitUntilSharp()
+      let page = try #require(controller.pageLayers.values.first { $0.isSharp })
+      let marks = (page.paper.sublayers?.first?.sublayers ?? []).compactMap { $0 as? StillGroup }
+        .flatMap { $0.sublayers ?? [] }
+      let count = marks.count { $0.contents != nil }
+      #expect(count == 2, "each of them is there once")
+    }
+  }
+
   @Test("If the fingers turn round, what was sharp at the edges stays until something as sharp covers it")
   func edgesStaySharp() async throws {
     try await Desk.onRunLoop {

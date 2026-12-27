@@ -515,6 +515,22 @@ final class PageLayer {
     draw(late, pixels: pixels, visible: visible)
   }
 
+  /// A page that comes into sight while things move gets its print and its marks a moment later. What covers words is
+  /// there from the first moment, because the small picture under it shows them.
+  func coverWords(pixels: CGFloat) {
+    let covers = page.drawn.enumerated().filter { $0.element.cover != nil && markLayers[$0.element.id] == nil }
+    guard !covers.isEmpty else { return }
+    let made = MarkLayer.layers(
+      of: covers.map(\.element), on: page.size, pixels: pixels, visible: CGRect(origin: .zero, size: page.size))
+    for (layer, index) in zip(made, covers.map(\.offset)) {
+      layer.layer.zPosition = CGFloat(index)
+      marks.addSublayer(layer.layer)
+      markLayers[layer.mark.id] = layer
+    }
+    hasLargeMarks = markLayers.values.contains { !$0.isWhole }
+    marked = nil
+  }
+
   private func draw(_ late: [Mark], pixels: CGFloat, visible: CGRect) {
     // Some of them come with the print.
     let late = late.filter { !passing.brings($0, pixels) }

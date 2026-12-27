@@ -25,6 +25,9 @@ extension DeskController {
     let place = CGPoint(x: (seen.x - shift.dx) / larger, y: (seen.y - shift.dy) / larger)
     guard let index = layout.nearestPage(to: place) else { return nil }
     let sheet = layout.sheets[index]
+    // When pages come or go while a hand leads, the desk is laid out once more with those from before. What has gone by
+    // now, or lies elsewhere, can't be pointed at.
+    guard model.packet.pages.indices.contains(index), model.packet.pages[index].id == sheet.id else { return nil }
     return DeskPoint(
       page: model.packet.pages[index], point: sheet.onPage(place), desk: place, layout: layout,
       scale: sheet.scale.width * larger, time: event.timestamp, flags: event.modifierFlags)

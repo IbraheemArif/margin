@@ -830,10 +830,14 @@ public final class DeskController: NSObject, DeskShowing {
       for index in near {
         let sheet = layout.sheets[index]
         let page = model.packet.pages[index]
-        let layer = pageLayers[sheet.id] ?? add(page, sheet)
+        let known = pageLayers[sheet.id]
+        let layer = known ?? add(page, sheet)
         // While the paper is laid out again, a page can still be waiting to be turned. Drawn now, it would be taken for
         // one that has been turned already. All of them are drawn once that is done.
-        guard isResting, layer.page.look == page.look else { continue }
+        guard isResting, layer.page.look == page.look else {
+          if known == nil { layer.coverWords(pixels: pixels * sheet.scale.width * magnified) }
+          continue
+        }
         if let far = camera?.farSize(of: sheet.id, pixels: self.pixels) { layer.keepFar(far) }
         // A page that is only kept for the way back stays as it is.
         let isNext = camera?.next?.page == sheet.id

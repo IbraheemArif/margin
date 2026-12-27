@@ -102,7 +102,7 @@ So a `PrivateDetail` is one number or one person in the whole document, with eve
 
 ## Showing a document
 
-`DocumentWindowController` makes everything that shows a document under what the window still shows (`prepare`), and brings it to the front with its pages in the next turn (`show`). Each of the two takes less time than anybody notices. A page is never seen without its marks: `PageLayer` puts them on together with the page, and `MarkLayer.layers` draws them beside each other, because a page can have thousands.
+`DocumentWindowController` makes everything that shows a document under what the window still shows (`prepare`), and brings it to the front with its pages in the next turn (`show`). Each of the two takes less time than anybody notices. A page is never seen without its marks: `PageLayer` puts them on together with the page, and `MarkLayer.layers` draws them beside each other, because a page can have thousands. While the size follows a hand or the paper runs by, only what covers words comes with the page (`PageLayer.coverWords`), and the other marks come with its print.
 
 ## The bars
 

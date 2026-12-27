@@ -749,6 +749,33 @@ extension WindowTests {
     }
   }
 
+  @Test("Pages that go while fingers pinch under the magnifier can't be pointed at, and the others can")
+  func pagesGoUnderTheMagnifier() async throws {
+    try await form(pages: 6) { hand in
+      let (model, desk) = (hand.model, hand.desk)
+      hand.scroll(100_000)
+      hand.waitUntilSharp()
+      let first = model.packet.pages[0].id
+      let fingers = CGPoint(x: 400, y: 400)
+      desk.toggleLens()
+      hand.point(at: fingers)
+      let pointed = try #require(desk.pointed)
+      #expect(desk.seenPoint(pointed)?.page.id == model.packet.pages[5].id && desk.lens?.layer.isHidden == false)
+      hand.magnify(.began, at: fingers)
+      for _ in 0..<6 { step(hand, by: -0.03, at: fingers) }
+      #expect(desk.lead != nil)
+      // As when a revert has been kept apart on disk: neither a key nor a press comes before it.
+      #expect(model.change(moves: true) { packet in try packet.delete(pages: packet.pages.dropFirst().map(\.id)) })
+      #expect(desk.lead == nil && desk.currentLayout.sheets.map(\.id) == [first])
+      hand.magnify(.ended, at: fingers)
+      #expect(hand.wait { !desk.leads && !desk.isMoving })
+      // The pointer has rested there all the time.
+      let now = desk.seenPoint(pointed)?.page.id
+      #expect(now == first && desk.lens?.layer.isHidden == false, "the magnifier shows the page that is there now")
+      desk.toggleLens()
+    }
+  }
+
   @Test(
     "Pages that are in sight when the fingers are lifted stay the same and stay sharp, also if the desk gets narrower")
   func nothingIsMadeAgainAtTheLift() async throws {
