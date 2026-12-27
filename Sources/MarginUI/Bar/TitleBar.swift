@@ -95,7 +95,7 @@ public struct TitleBar: View {
   private let window: CGSize
   private let leading: CGFloat
   @Binding private var find: FindState
-  @Binding private var zoom: Double
+  private let zoom: SizeOfPages
   private let fitted: @MainActor () -> ZoomChoice?
   private let page: @MainActor () -> BarPage?
   private let undo: BarStep
@@ -118,7 +118,7 @@ public struct TitleBar: View {
   ///   - page: Asked by the view that shows it alone, because it changes all the time while somebody leafs through.
   public init(
     document: BarDocument?, window: CGSize = Measure.openingWindow, leading: CGFloat = Measure.barLeading,
-    find: Binding<FindState>, zoom: Binding<Double>, fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
+    find: Binding<FindState>, zoom: SizeOfPages, fitted: @escaping @MainActor () -> ZoomChoice? = { nil },
     page: @escaping @MainActor () -> BarPage? = { nil }, undo: BarStep = BarStep(Words.current.bar.undo),
     redo: BarStep = BarStep(Words.current.bar.redo),
     pagesAreOpen: Bool = true, marginIsOpen: Bool = true, cardIsOpen: Bool = false, actions: BarActions = BarActions()
@@ -127,7 +127,7 @@ public struct TitleBar: View {
     self.window = window
     self.leading = leading
     _find = find
-    _zoom = zoom
+    self.zoom = zoom
     self.fitted = fitted
     self.page = page
     self.undo = undo
@@ -220,7 +220,7 @@ public struct TitleBar: View {
       if showsPage { PagePlace(page: page, onGo: actions.goToPage, onStep: actions.pageStep) }
       size(.minus, words.smaller, "⌘−") { actions.zoom(.smaller) }
       ZoomControl(
-        zoom: $zoom, fitted: fitted, onChoose: actions.zoom, onDragged: actions.zoomDragged, onTyped: actions.typed)
+        zoom: zoom, fitted: fitted, onChoose: actions.zoom, onDragged: actions.zoomDragged, onTyped: actions.typed)
       size(.plus, words.larger, "⌘+") { actions.zoom(.larger) }
       ViewSign(isOpen: cardIsOpen, hasWord: window.width >= 1240, onOpen: actions.view, onPlace: actions.viewIsAt)
         .padding(.leading, 4)

@@ -211,7 +211,8 @@ public struct LastLook: View {
 
   public var body: some View {
     ZStack(alignment: .topLeading) {
-      MarginGround(paperTop: max(paperTop + (above ?? 0), -MarginGround.softness), stands: above != nil).equatable()
+      MarginGround(paperTop: max(paperTop + (above ?? 0), -MarginGround.softness), grown: above == nil ? 0 : 1)
+        .equatable()
       content
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .clipShape(.roundedAtRight(above == nil ? Corner.margin : 0))

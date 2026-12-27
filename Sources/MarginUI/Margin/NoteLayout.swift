@@ -43,15 +43,19 @@ public enum NoteLayout {
   /// want the same place the later one moves down. The active note stays level, and those before it move up instead.
   /// Only when there is no room left above it does the active note move, and then no further than it must.
   ///
-  /// - Parameter top: The highest place a note may take, from the start of what is in view with it.
+  /// - Parameters:
+  ///   - top: The highest place a note may take, from the start of what is in view with it.
+  ///   - step: Every place is a whole number of these. With that of a pixel the words stay sharp, and beside paper that
+  ///     changes its size no note is ever more than half a pixel behind.
   public static func places<ID: Hashable & Sendable>(
-    for items: [Item<ID>], active: ID?, spacing: CGFloat = Measure.noteSpacing, top: CGFloat = 0
+    for items: [Item<ID>], active: ID?, spacing: CGFloat = Measure.noteSpacing, top: CGFloat = 0, step: CGFloat = 1
   ) -> [Place<ID>] {
     let sorted = items.enumerated()
       .sorted { ($0.element.anchor, $0.offset) < ($1.element.anchor, $1.offset) }
       .map(\.element)
-    // Whole points, so words stay sharp.
-    var places = sorted.map { Place(id: $0.id, top: ($0.anchor - $0.height / 2).rounded(), height: $0.height) }
+    var places = sorted.map {
+      Place(id: $0.id, top: (($0.anchor - $0.height / 2) / step).rounded() * step, height: $0.height)
+    }
 
     func pushDown(_ range: Range<Int>) {
       for index in range {

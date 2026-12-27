@@ -232,7 +232,9 @@ struct HandlingTests {
   struct ZoomStage: View {
     @Bindable var desk: Desk
     var body: some View {
-      ZoomControl(zoom: $desk.zoom, fitted: { .width }) { desk.log.append("\($0)") }
+      ZoomControl(zoom: SizeOfPages(get: { desk.zoom }, set: { desk.zoom = $0 }), fitted: { .width }) {
+        desk.log.append("\($0)")
+      }
     }
   }
 

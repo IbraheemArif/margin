@@ -142,9 +142,12 @@ public struct MarginNote: Identifiable, Equatable {
   /// Other things that were kept and would fit as well.
   public var others: [String]
   /// How far the middle of the note may be from that place for an arrow to lead there, at the current zoom.
-  public var reach: CGFloat = 36
+  public var reach: CGFloat = usualReach
   /// Something else lies between that place and the margin, so the arrow would point at that.
   public var isBehind: Bool
+
+  /// Where nobody says how high that place is.
+  public static let usualReach: CGFloat = 36
 
   public init(
     id: String, kind: Kind, title: String, detail: String? = nil, anchor: CGFloat, place: String? = nil,
@@ -242,13 +245,31 @@ final class NoteMeasure {
 
   private var widths: [Key: CGFloat] = [:]
 
-  /// Everything that decides where the notes go. How far the document is scrolled isn't among it.
-  private struct Arrangement: Equatable {
+  /// Everything that decides how high the notes are.
+  private struct Saying: Equatable {
     var notes: [MarginNote]
     var active: MarginNote.ID?
     var scale: CGFloat
     var width: CGFloat
+  }
+
+  /// And where they go. How far the document is scrolled isn't among it.
+  private struct Arrangement: Equatable {
+    var saying: Saying
+    var levels: [NoteLevel]?
     var highest: CGFloat
+    var step: CGFloat
+  }
+
+  /// What is the same wherever the notes go.
+  private struct Known {
+    let saying: Saying
+    let ids: [MarginNote.ID]
+    let heights: [CGFloat]
+    /// How far what is under the words hangs down while they are written.
+    let hangs: [Int: CGFloat]
+    let active: Int?
+    let waiting: MarginNote.ID?
   }
 
   /// The notes in their places, by their numbers among all notes.
@@ -260,32 +281,120 @@ final class NoteMeasure {
     /// The first one that waits for the person.
     var waiting: MarginNote.ID?
     var active: Int?
+    /// How many notes come before each of them.
+    var turns: [Int] = []
+    /// They are the same notes as in the picture before, and only what they are about is seen elsewhere.
+    var isGoingAlong = false
   }
 
+  /// The nearest notes out of view as the column was made last, for whoever goes there.
+  private(set) var outOfView: (above: MarginNote.ID?, below: MarginNote.ID?)
+
+  func remember(above: MarginNote.ID?, below: MarginNote.ID?) { outOfView = (above, below) }
+
   private var kept: (for: Arrangement, placed: Placed)?
+  private var known: Known?
 
   /// Where all notes go. That is worked out once and kept while the document is scrolled, because there can be thousands.
+  ///
+  /// - Parameters:
+  ///   - levels: Where what they are about is seen now, while the pages change their size. Without them the notes know it
+  ///     themselves.
+  ///   - step: See `NoteLayout.places`.
   func placed(
-    _ notes: [MarginNote], active: MarginNote.ID?, scale: CGFloat, width: CGFloat, under highest: CGFloat
+    _ notes: [MarginNote], at levels: [NoteLevel]? = nil, active: MarginNote.ID?, scale: CGFloat, width: CGFloat,
+    under highest: CGFloat, step: CGFloat = 1
   ) -> Placed {
-    let now = Arrangement(notes: notes, active: active, scale: scale, width: width, highest: highest)
-    if let kept, kept.for == now { return kept.placed }
-    let number = active.flatMap { id in notes.firstIndex { $0.id == id } }
-    let items = notes.enumerated().map { index, note in
-      let height = height(of: note, isActive: index == number, scale: scale, width: width)
-      // What is under the words while they are written hangs down, so that they stay where they are when it goes.
-      let hangs = if case .writing = note.kind { RemarkRow.underWriting(scale: scale) } else { CGFloat.zero }
-      return NoteLayout.Item(id: index, anchor: note.anchor + hangs / 2, height: height, start: note.start)
+    let now = Arrangement(
+      saying: Saying(notes: notes, active: active, scale: scale, width: width), levels: levels, highest: highest,
+      step: step)
+    if let kept, kept.for == now {
+      if kept.placed.isGoingAlong { self.kept?.placed.isGoingAlong = false }
+      return self.kept?.placed ?? kept.placed
     }
-    var places = NoteLayout.places(for: items, active: number, top: highest)
+    let known = heights(for: now.saying)
+    func level(_ index: Int) -> NoteLevel { levels?[index] ?? notes[index].level }
+    let items = notes.indices.map { index in
+      let level = level(index)
+      return NoteLayout.Item(
+        id: index, anchor: level.anchor + (known.hangs[index] ?? 0) / 2, height: known.heights[index],
+        start: level.start)
+    }
+    var places = NoteLayout.places(for: items, active: known.active, top: highest, step: step)
+    var turns = kept?.placed.turns ?? []
+    if turns.count != places.count { turns = Array(repeating: 0, count: places.count) }
+    for (turn, place) in places.enumerated() where turns[place.id] != turn { turns[place.id] = turn }
     // They have a place among the others, so none of these moves when one of them is taken along.
-    let staying = places.compactMap { place in notes[place.id].stays.map { (place, $0) } }
-    if !staying.isEmpty { places.removeAll { notes[$0.id].stays != nil } }
+    let staying = places.compactMap { place in level(place.id).stays.map { (place, $0) } }
+    if !staying.isEmpty { places.removeAll { level($0.id).stays != nil } }
+    let isGoingAlong = kept.map { $0.for.saying == now.saying && $0.for.highest == highest } ?? false
     let placed = Placed(
-      places: places, staying: NoteLayout.staying(staying, under: highest), ids: notes.map(\.id),
-      waiting: notes.first(where: \.waits)?.id, active: number)
+      places: places, staying: NoteLayout.staying(staying, under: highest), ids: known.ids, waiting: known.waiting,
+      active: known.active, turns: turns, isGoingAlong: isGoingAlong)
     kept = (now, placed)
     return placed
+  }
+
+  /// How high every note is. It stays the same while only the size of the pages is another one.
+  private func heights(for saying: Saying) -> Known {
+    if let known, known.saying == saying { return known }
+    let (notes, scale) = (saying.notes, saying.scale)
+    let active = saying.active.flatMap { id in notes.firstIndex { $0.id == id } }
+    var hangs: [Int: CGFloat] = [:]
+    // What is under the words while they are written hangs down, so that they stay where they are when it goes.
+    for (index, note) in notes.enumerated() {
+      if case .writing = note.kind { hangs[index] = RemarkRow.underWriting(scale: scale) }
+    }
+    let known = Known(
+      saying: saying, ids: notes.map(\.id),
+      heights: notes.enumerated().map { height(of: $1, isActive: $0 == active, scale: scale, width: saying.width) },
+      hangs: hangs, active: active, waiting: notes.first(where: \.waits)?.id)
+    self.known = known
+    return known
+  }
+
+  private var lastMade: (ids: [MarginNote.ID], range: Range<Int>)?
+
+  /// Which notes are made while the paper is scrolled or changes its size, by their numbers among `Placed.places`.
+  ///
+  /// Making one takes a part of the time there is for a picture of the screen, so it is one for each picture before it is
+  /// seen. Taking one away takes nearly as long, and as long as taking away many, so they go together.
+  ///
+  /// - Parameters:
+  ///   - near: All that should be made when nothing moves.
+  ///   - seen: What has to be there now.
+  func made(_ near: Range<Int>, seen: Range<Int>, of placed: Placed) -> Range<Int> {
+    var range = near
+    // Other notes are all made at once, and so is what is seen after a leap.
+    if let last = lastMade, last.ids == placed.ids, last.range.upperBound <= placed.places.count,
+      last.range.overlaps(seen)
+    {
+      range = min(last.range.lowerBound, seen.lowerBound)..<max(last.range.upperBound, seen.upperBound)
+      let (over, under) = (range.lowerBound - near.lowerBound, near.upperBound - range.upperBound)
+      if under > 0, under >= over {
+        range = range.lowerBound..<range.upperBound + 1
+      } else if over > 0 {
+        range = range.lowerBound - 1..<range.upperBound
+      }
+      if range.count > near.count + Self.mostLeftBehind { range = range.clamped(to: near) }
+    }
+    lastMade = (placed.ids, range)
+    return range
+  }
+
+  /// This many are kept that are out of sight again.
+  private static let mostLeftBehind = 24
+
+  private var knownHead: (head: MarginHead, theme: Theme, width: CGFloat, height: CGFloat)?
+
+  /// How high the head is. Several places ask in every picture, and what it says is nearly always the same.
+  func height(of head: MarginHead, _ theme: Theme, _ width: CGFloat) -> CGFloat {
+    if let knownHead, knownHead.head == head, knownHead.theme == theme, knownHead.width == width {
+      return knownHead.height
+    }
+    let height = HeadView.height(of: head, theme, width)
+    knownHead = (head, theme, width, height)
+    return height
   }
 
   /// - Parameters:

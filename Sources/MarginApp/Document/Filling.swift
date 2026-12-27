@@ -79,7 +79,7 @@ extension DocumentModel {
   private var showsBlanks: Bool { blanksAreAsked || !clearForms.isEmpty }
 
   func take(_ read: FormPage, on page: Page.ID) {
-    let before = known.blanksChange
+    let (before, knewAll) = (known.blanksChange, knowsAllBlanks)
     if read.isLeftOut { unreadForms.insert(page) } else { unreadForms.remove(page) }
     if read.isClearlyForm != clearForms.contains(page) {
       if read.isClearlyForm { clearForms.insert(page) } else { clearForms.remove(page) }
@@ -90,6 +90,9 @@ extension DocumentModel {
     if known.blanksChange != before {
       desk?.handChanged()
       useEarly()
+    } else if knowsAllBlanks != knewAll {
+      // With the last of them it is known that nothing is left to do, also if that one has none.
+      desk?.handChanged()
     }
   }
 

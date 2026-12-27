@@ -97,10 +97,11 @@ public final class DocumentWindow: NSWindow {
     }
     if event.type == .keyDown, event.keyCode == 53, controller?.desk?.callOffDrag() == true { return }
     if event.type == .keyDown, event.specialKey == .tab || event.specialKey == .backTab,
-      event.modifierFlags.isDisjoint(with: [.command, .control, .option]),
-      controller?.stage?.tab(backwards: event.modifierFlags.contains(.shift)) == true
+      event.modifierFlags.isDisjoint(with: [.command, .control, .option])
     {
-      return
+      // Whether it goes to buttons may have been changed with a key since. Then they get their places first.
+      if KeyboardNavigation.shared.ask() { contentView?.layoutSubtreeIfNeeded() }
+      if controller?.stage?.tab(backwards: event.modifierFlags.contains(.shift)) == true { return }
     }
     if isHeldOnTheWay(event) || controller?.desk?.isLostAtLine(event) == true { return }
     // Among the small pages.

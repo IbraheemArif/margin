@@ -50,7 +50,7 @@ struct Flight {
   let settles: Bool
   /// It leads to a size that somebody chose. A scroll or a press on the way leaves that size alone.
   var keepsSize = false
-  /// It is a step to another size. The notes of the margin hold still until it lands.
+  /// It is a step to another size. The notes of the margin stay level with what they are about all the way.
   var isStep = false
 
   init(
@@ -185,17 +185,15 @@ extension DeskController {
     let seconds = seconds * Flight.times
     // What a hand led to is laid out first, and the way begins from there.
     settleLead()
-    // Notes that held still for a step that ends here are put level again.
     let wasStep = flight?.isStep == true
     let time = CACurrentMediaTime()
     let (old, before) = (layout, origin)
-    let (was, pace) = seen ?? (flight?.behind(at: time) ?? Behind(), flight?.pace(at: time) ?? Behind())
+    var (was, pace) = seen ?? (flight?.behind(at: time) ?? Behind(), flight?.pace(at: time) ?? Behind())
     let end = hold(point, in: next, on: page)
     guard let a = old.index(of: page).map({ old.sheets[$0] }), let b = next.index(of: page).map({ next.sheets[$0] })
     else {
       endFlight()
       settle(in: next, at: end)
-      if wasStep { settleMargin() }
       return arrive()
     }
     // Where a place of the desk as it will be lies on the desk as it was.
@@ -215,6 +213,11 @@ extension DeskController {
     let levels = (
       a.onDesk(CGPoint(x: 0, y: height)).y - old.paperTop, b.onDesk(CGPoint(x: 0, y: height)).y - next.paperTop
     )
+    if wasStep {
+      // On the way of a step they went along with the size as well. What that is beside this height is a scroll.
+      let y = a.onDesk(CGPoint(x: 0, y: height)).y
+      (was.scroll, pace.scroll) = (-was.scale * y - was.shift.dy, -pace.scale * y - pace.shift.dy)
+    }
     from.scroll = before.y - old.paperTop + was.scroll + levels.1 - levels.0 - (end.y - next.paperTop)
     first.scroll = pace.scroll
     // The margin and the messages are views beside the paper. They come from where they were as well, moved by the
@@ -227,13 +230,11 @@ extension DeskController {
     endFlight()
     guard !from.isNothing || !first.isNothing else {
       settle(in: next, at: end)
-      if wasStep { settleMargin() }
       return arrive()
     }
     guard !Glide.reducesMotion else {
       // No movement: it is there at once, and fades in.
       settle(in: next, at: end)
-      if wasStep { settleMargin() }
       for layer in view.paper { Glide.fadeIn(layer) }
       return arrive()
     }
@@ -254,9 +255,7 @@ extension DeskController {
     ).union(CGRect(origin: end, size: room)).insetBy(dx: -40, dy: -40)
     flight = Flight(from: from, pace: first, start: time, reach: reach, settles: seen != nil, seconds: seconds)
     flight?.isStep = step
-    if step { holdMargin() }
     settle(in: next, at: end)
-    if wasStep, !step { settleMargin() }
     showVisible()
     overlay.update(self)
     typing.place()
@@ -328,9 +327,8 @@ extension DeskController {
 
   /// The paper is where it is laid out. What was only kept for the way goes, and what is seen is drawn sharp.
   private func land() {
-    let wasStep = flight?.isStep == true
     endFlight()
-    if wasStep { settleMargin() } else { updatePlace() }
+    updatePlace()
     showVisible()
     showPointer()
   }

@@ -8,28 +8,32 @@ import SwiftUI
 public struct MarginSheet<Content: View>: View {
   private let width: CGFloat
   private let paperTop: CGFloat
-  private let above: CGFloat?
+  private let above: CGFloat
+  private let grown: CGFloat
   private let content: Content
 
   /// - Parameters:
   ///   - paperTop: Where the paper beside it starts, from the top of the sheet. Its shadow starts there too.
-  ///   - above: If it stands alone, how much further up it begins than what lies on it. It has no corners then: it goes
-  ///     from the top to the foot of the window.
+  ///   - above: How much further up it begins than what lies on it.
+  ///   - grown: 0 where it lies beside the paper, with corners and a shadow, and 1 where it stands alone. It has neither
+  ///     then: it goes from the top to the foot of the window. In between it is on its way from one to the other.
   ///   - content: What lies on it, with the room for the arrows at its left.
   public init(
-    width: CGFloat = Measure.margin, paperTop: CGFloat = 0, above: CGFloat? = nil, @ViewBuilder content: () -> Content
+    width: CGFloat = Measure.margin, paperTop: CGFloat = 0, above: CGFloat = 0, grown: CGFloat = 0,
+    @ViewBuilder content: () -> Content
   ) {
     self.width = width
     self.paperTop = paperTop
     self.above = above
+    self.grown = grown
     self.content = content()
   }
 
   public var body: some View {
     ZStack(alignment: .topLeading) {
-      MarginGround(paperTop: max(paperTop + (above ?? 0), -MarginGround.softness), stands: above != nil).equatable()
+      MarginGround(paperTop: max(paperTop + above, -MarginGround.softness), grown: grown).equatable()
         .padding(.leading, Measure.arrowReach)
-        .padding(.top, -(above ?? 0))
+        .padding(.top, -above)
       content
     }
     .frame(width: width + Measure.arrowReach)
@@ -46,11 +50,11 @@ struct MarginGround: View, Equatable {
   let paperTop: CGFloat
   /// False where it is a part of something that has one shadow as a whole.
   var casts = true
-  /// It ends where the window does.
-  var stands = false
+  /// See `MarginSheet`.
+  var grown: CGFloat = 0
 
   var body: some View {
-    let shape: UnevenRoundedRectangle = .roundedAtRight(stands ? 0 : Corner.margin)
+    let shape: UnevenRoundedRectangle = .roundedAtRight(Corner.margin * (1 - grown))
     GeometryReader { proxy in
       let width = max(proxy.size.width, 1)
       LinearGradient(
@@ -73,7 +77,8 @@ struct MarginGround: View, Equatable {
     .clipShape(shape)
     .background {
       // It falls on the desk and not on the paper, which lies higher.
-      Color.clear.casting(casts && !stands ? CastShadow.margin : [], from: shape)
+      Color.clear.casting(casts && grown < 1 ? CastShadow.margin : [], from: shape)
+        .opacity(1 - grown)
         .mask { Rectangle().padding(.vertical, -Self.shadow).padding(.trailing, -Self.shadow) }
     }
     .accessibilityHidden(true)

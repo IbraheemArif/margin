@@ -43,14 +43,13 @@ private struct MarginLinkFace<Label: View>: View {
       .frame(minHeight: theme.grown(MarginButton.Size.small.height))
       .fixedSize(horizontal: false, vertical: true)
       .background {
-        if padding > 0 {
+        if padding > 0, isHovered || isPressed {
           RoundedRectangle.rounded(Corner.small)
             .fill(theme.wash(isPressed ? theme.margin.pressed : theme.margin.hovered, on: Palette.margin))
-            .opacity(isHovered || isPressed ? 1 : 0)
             .padding(.vertical, 3)
         }
       }
-      .focusRing(isFocused, corner: Corner.small, on: .warm)
+      .overlay { RingOfTheKeys(isShown: isFocused, corner: Corner.small) }
       .padding(EdgeInsets(top: 0, leading: 0, bottom: reach.below, trailing: reach.trailing))
       .frame(maxWidth: reach.isRest ? .infinity : nil, alignment: .leading)
       .contentShape(Rectangle())
@@ -80,8 +79,17 @@ private struct MarginPlainFace<Label: View>: View {
     label
       .opacity(isPressed ? 0.7 : 1)
       .animation(isPressed ? nil : theme.animation(.press), value: isPressed)
-      .focusRing(isFocused, corner: corner, on: .warm)
+      .overlay { RingOfTheKeys(isShown: isFocused, corner: corner) }
   }
+}
+
+/// The ring of the keyboard round something in a note. There are hundreds of notes with a button or two each, and nearly
+/// always none of them has it, so it is only there when it is seen.
+private struct RingOfTheKeys: View {
+  let isShown: Bool
+  let corner: CGFloat
+
+  var body: some View { if isShown { Color.clear.focusRing(true, corner: corner, on: .warm) } }
 }
 
 /// The ground of one line on the margin: the thin line under it, and the light on it while something happens to it.
@@ -96,10 +104,16 @@ struct MarginLine: View {
   static let trailing: CGFloat = 8
 
   var body: some View {
-    ZStack(alignment: .bottom) {
-      theme.wash(theme.margin.hovered, on: Palette.margin).opacity(isHovered && !isActive ? 1 : 0)
-      theme.wash(theme.margin.chosen, on: Palette.margin).opacity(isActive ? 1 : 0)
+    // Of hundreds of notes one is lit at a time. The light of the others isn't there at all, or it would have to go along
+    // with each of them.
+    ZStack {
+      if isActive {
+        theme.wash(theme.margin.chosen, on: Palette.margin)
+      } else if isHovered {
+        theme.wash(theme.margin.hovered, on: Palette.margin)
+      }
       (isActive ? Palette.find : theme.margin.hairline).color.frame(height: 1)
+        .frame(maxHeight: .infinity, alignment: .bottom)
     }
     .padding(.leading, Self.leading)
     .padding(.trailing, Self.trailing)
