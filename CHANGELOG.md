@@ -4,6 +4,14 @@ What changed for the people who use margin., newest first. The numbers follow [S
 
 ## [Unreleased]
 
+**Zooming with two fingers is smooth again**
+
+- The print stays sharp while you pinch. Before, it was only stretched, and got sharp all at once when you stopped.
+- The notes in the margin and the fields go along with the page, each level with its blank all the way. Before, they stood still and pale until you stopped, and then jumped.
+- When you lift your fingers, nothing on the page moves or changes any more. If you only rest them, the page waits for you.
+- Pinching again and again goes on from where the page is, without a stop in between.
+- The same goes for scrolling with Command held down, and for dragging the size in the toolbar.
+
 - If you press *Save…* or *Send a copy* again while the last look is being made, it isn't started over, so nobody waits twice as long.
 
 ## [0.11.1] - 2026-12-26
