@@ -34,16 +34,34 @@ final class PagePainter: Sendable {
   /// `finish` isn't called if it was cancelled before it was done.
   @discardableResult
   func paint(_ job: Job, finish: @escaping @MainActor @Sendable (PaintedTile) -> Void) -> Operation {
+    draw(job.isUrgent ? .veryHigh : .normal) {
+      Self.tile(for: job)
+    } finish: { tile in
+      if let tile { finish(tile) }
+    }
+  }
+
+  /// Draws anything that belongs to a page, on the same threads.
+  ///
+  /// - Parameters:
+  ///   - priority: Who comes first while all threads are busy.
+  ///   - work: Isn't done if it was cancelled before it began.
+  ///   - finish: Isn't called if it was cancelled before it was done.
+  @discardableResult
+  func draw<Drawn: Sendable>(
+    _ priority: Operation.QueuePriority, _ work: @escaping @Sendable () -> Drawn,
+    finish: @escaping @MainActor @Sendable (Drawn) -> Void
+  ) -> Operation {
     let operation = BlockOperation()
-    operation.queuePriority = job.isUrgent ? .veryHigh : .normal
+    operation.queuePriority = priority
     operation.addExecutionBlock { [unowned operation] in
-      guard !operation.isCancelled, let tile = Self.tile(for: job), !operation.isCancelled else {
-        return
-      }
+      guard !operation.isCancelled else { return }
+      let drawn = autoreleasepool(invoking: work)
+      guard !operation.isCancelled else { return }
       let isCancelled = Cancelled(operation)
       DispatchQueue.main.async {
         guard !isCancelled.now else { return }
-        MainActor.assumeIsolated { finish(tile) }
+        MainActor.assumeIsolated { finish(drawn) }
       }
     }
     queue.addOperation(operation)
@@ -197,7 +215,7 @@ final class PagePainter: Sendable {
     page.drawSheet(in: context)
   }
 
-  private static func surface(_ width: Int, _ height: Int) -> IOSurface? {
+  static func surface(_ width: Int, _ height: Int) -> IOSurface? {
     let rowBytes = IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, width * 4)
     guard
       let surface = IOSurface(properties: [

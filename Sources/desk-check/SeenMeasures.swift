@@ -8,7 +8,7 @@ import MarginUI
 /// what each picture of the screen shows. Build it with `-c release`.
 ///
 ///     swift run -c release desk-check measure seen [60] [large] [papers] [a form of one's own.pdf] [hand=real]
-///       [lines] [frames=row.png]
+///       [dark] [lines] [frames=row.png]
 ///
 /// The same fingers for every version of the app, at times that are always the same, and a picture of the window 120
 /// times a second, or 60. Each gesture is done twice: once with somebody who looks at the window, which says how sharp the
@@ -23,6 +23,7 @@ struct SeenMeasures {
   private var only: [String] = []
   private var hands: [String] = []
   private var saysAll = false
+  private var isDark = false
   private var frames: URL?
   private var own: URL?
   static let scale: CGFloat = 2
@@ -37,6 +38,8 @@ struct SeenMeasures {
         pace = 60
       } else if word == "large" {
         size = CGSize(width: 2_560, height: 1_440)
+      } else if word == "dark" {
+        isDark = true
       } else if word == "lines" {
         saysAll = true
       } else if word.hasPrefix("hand=") {
@@ -99,6 +102,7 @@ struct SeenMeasures {
       return []
     }
     let model = hand.model
+    if isDark { hand.choose("Dark Paper") }
     if paper.isForm { fill(hand) }
     let pages = model.packet.pages
     let index = min(1, pages.count - 1)

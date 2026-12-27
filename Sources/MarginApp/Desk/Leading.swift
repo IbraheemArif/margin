@@ -59,12 +59,13 @@ extension DeskController {
       for layer in view.paper { layer.transform = seen }
     }
     updatePlace()
-    // Pages that come into sight have their paper. Sharp pictures wait until the hand does.
+    // Pages that come into sight have their paper.
     let seen = seenOfDesk
     if seen.minY < covered.minY || seen.maxY > covered.maxY {
       lead?.covered = seen.insetBy(dx: 0, dy: -seen.height * 0.5)
       showVisible(isResting: false)
     }
+    followPrint()
     if lens != nil { showLens() }
     restSoon()
   }
@@ -96,20 +97,11 @@ extension DeskController {
     Glide.still { for layer in view.paper { layer.transform = CATransform3DIdentity } }
   }
 
-  /// The hand has rested for a moment: sharp pictures are asked for at the size that is seen, and a little later the
-  /// desk is laid out. They are the same pictures then, so nothing is drawn twice.
+  /// The hand has rested for a moment, and the desk is laid out.
   private func restSoon() {
     handRests?.cancel()
-    let work = DispatchWorkItem { [weak self] in
-      MainActor.assumeIsolated {
-        guard let self, self.lead != nil else { return }
-        self.showVisible()
-        let settle = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.settleLead() } }
-        self.handRests = settle
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(60), execute: settle)
-      }
-    }
-    handRests = work
-    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(30), execute: work)
+    let settle = DispatchWorkItem { [weak self] in MainActor.assumeIsolated { self?.settleLead() } }
+    handRests = settle
+    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(90), execute: settle)
   }
 }

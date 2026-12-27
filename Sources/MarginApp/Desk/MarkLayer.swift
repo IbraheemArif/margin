@@ -1,4 +1,5 @@
 import AppKit
+import IOSurface
 import MarginCore
 
 /// One mark on a page, drawn by the same code that draws it into the copy.
@@ -66,80 +67,196 @@ final class MarkLayer {
   }
 
   private func draw(on page: CGSize, pixels: CGFloat, visible: CGRect) {
-    take(Self.drawing(of: mark, on: page, pixels: pixels, visible: visible), pixels: pixels)
+    let cut = Cut(mark, on: page, pixels: pixels, visible: visible)
+    var drawing = Drawing(cut)
+    drawing.picture = cut.draw(mark, on: page, pixels: pixels)
+    take(drawing, pixels: pixels)
   }
 
   /// A mark as it is seen on the desk, and the part of the page that this shows.
-  private struct Drawing: @unchecked Sendable {
-    var picture: CGImage?
-    var area = CGRect.null
-    var isWhole = true
+  struct Drawing: @unchecked Sendable {
+    fileprivate var picture: Any?
+    /// Where in the picture it is, from the top left of that and as a share of it. Others can be in there as well.
+    fileprivate var part = CGRect(x: 0, y: 0, width: 1, height: 1)
+    fileprivate let area: CGRect
+    fileprivate let isWhole: Bool
+
+    fileprivate init(_ cut: Cut) { (area, isWhole) = (cut.area, cut.isWhole) }
   }
 
   private func take(_ drawing: Drawing, pixels: CGFloat) {
     self.pixels = pixels
     (drawn, isWhole) = (drawing.area, drawing.isWhole)
     layer.contents = drawing.picture
+    layer.contentsRect = drawing.part
   }
 
-  /// The layers of many marks that come at once, such as all that are on a page when it comes into view. A page can have
-  /// thousands, so they are drawn beside each other. They are there together with their page, and never after it.
+  /// Whether it is shown as it is, but was drawn for the page at another size.
+  func isOnlyAtAnotherSize(_ new: Mark, on page: CGSize, pixels: CGFloat) -> Bool {
+    pixels != self.pixels && page == self.page && !drawn.isNull && new == mark
+  }
+
+  func isDrawn(for pixels: CGFloat) -> Bool { pixels == self.pixels }
+
+  /// Takes what was drawn of it away from the main thread. Nothing moves by that: it is the same mark, only sharper. If
+  /// it is still on its way to where it is, it goes on.
+  func take(_ drawing: Drawing, on page: CGSize, pixels: CGFloat) {
+    take(drawing, pixels: pixels)
+    self.page = page
+    layer.frame = frame(on: page)
+  }
+
+  /// The layers of many marks that come at once, such as all that are on a page when it comes into view. They are there
+  /// together with their page, and never after it.
   static func layers(of marks: [Mark], on page: CGSize, pixels: CGFloat, visible: CGRect) -> [MarkLayer] {
-    var drawings = Array(repeating: Drawing(), count: marks.count)
-    drawings.withUnsafeMutableBufferPointer { drawings in
-      nonisolated(unsafe) let drawings = drawings
-      let parts = marks.count < 32 ? 1 : 16
-      DispatchQueue.concurrentPerform(iterations: parts) { part in
-        for index in stride(from: part, to: marks.count, by: parts) {
-          drawings[index] = drawing(of: marks[index], on: page, pixels: pixels, visible: visible)
-        }
-      }
-    }
+    let drawings = drawings(of: marks, on: page, pixels: pixels, visible: visible, isAwaited: true)
     return zip(marks, drawings).map { mark, drawing in
       let layer = MarkLayer(mark)
-      layer.take(drawing, pixels: pixels)
-      layer.place(on: page, from: .zero, nil)
+      layer.take(drawing, on: page, pixels: pixels)
       return layer
     }
   }
 
-  private nonisolated static func drawing(
-    of mark: Mark, on page: CGSize, pixels: CGFloat, visible: CGRect
-  ) -> Drawing {
-    var area = area(of: mark, on: page)
-    let isWhole = max(area.width, area.height) * pixels <= largest
-    if !isWhole {
-      area = area.intersection(
-        visible.insetBy(dx: -visible.width * 0.3, dy: -visible.height * 0.3))
+  /// A page can have thousands, so several are drawn at the same time.
+  ///
+  /// They are drawn beside each other into one picture, in memory that the screen reads by itself. Each by itself would
+  /// be handed over by itself, and for forty of them that keeps the main thread busy for more than one picture of the
+  /// screen.
+  ///
+  /// - Parameter isAwaited: The main thread waits for them, so they get every thread there is. Otherwise they leave the
+  ///   others to whoever draws what is seen meanwhile.
+  nonisolated static func drawings(
+    of marks: [Mark], on page: CGSize, pixels: CGFloat, visible: CGRect, isAwaited: Bool = false
+  ) -> [Drawing] {
+    let cuts = marks.map { Cut($0, on: page, pixels: pixels, visible: visible) }
+    var drawings = cuts.map(Drawing.init)
+    let together = Together(cuts)
+    together?.surface.lock(options: [], seed: nil)
+    defer { together?.surface.unlock(options: [], seed: nil) }
+    drawings.withUnsafeMutableBufferPointer { drawings in
+      nonisolated(unsafe) let drawings = drawings
+      let parts = marks.count < 32 ? 1 : isAwaited ? 16 : marks.count < 200 ? 1 : 3
+      DispatchQueue.concurrentPerform(iterations: parts) { part in
+        for index in stride(from: part, to: marks.count, by: parts) {
+          let (mark, cut) = (marks[index], cuts[index])
+          if let together {
+            cut.draw(mark, on: page, pixels: pixels, into: together, at: index)
+            drawings[index].picture = together.surface
+            drawings[index].part = together.part(index, cut)
+          } else {
+            drawings[index].picture = cut.draw(mark, on: page, pixels: pixels)
+          }
+        }
+      }
     }
-    guard !area.isNull, area.width > 0, area.height > 0 else { return Drawing(isWhole: isWhole) }
-    // Begins and ends on whole pixels of the page, counted from its top left as the tiles are.
-    let left = (area.minX * pixels).rounded(.down)
-    let top = ((page.height - area.maxY) * pixels).rounded(.down)
-    let width = (area.maxX * pixels).rounded(.up) - left
-    let height = ((page.height - area.minY) * pixels).rounded(.up) - top
-    guard
-      let context = CGContext(
-        data: nil, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: 0,
-        space: PagePainter.colours,
-        bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
-          | CGBitmapInfo.byteOrder32Little.rawValue)
-    else { return Drawing(isWhole: isWhole) }
-    PagePainter.prepare(context)
-    context.translateBy(x: -left, y: top + height - page.height * pixels)
-    context.scaleBy(x: pixels, y: pixels)
-    context.clip(to: CGRect(origin: .zero, size: page))
-    mark.draw(in: context)
-    let drawn = CGRect(
-      x: left / pixels, y: page.height - (top + height) / pixels, width: width / pixels,
-      height: height / pixels)
-    return Drawing(picture: context.makeImage(), area: drawn, isWhole: isWhole)
+    return drawings
+  }
+
+  /// What is drawn of a mark at a size, in whole pixels of the page. They are counted from its top left as the tiles
+  /// are.
+  fileprivate struct Cut: Sendable {
+    let left: CGFloat
+    let top: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+    /// The same in points of the page, from its bottom left. Null if nothing of it is seen.
+    let area: CGRect
+    let isWhole: Bool
+
+    init(_ mark: Mark, on page: CGSize, pixels: CGFloat, visible: CGRect) {
+      var area = MarkLayer.area(of: mark, on: page)
+      isWhole = max(area.width, area.height) * pixels <= MarkLayer.largest
+      if !isWhole {
+        area = area.intersection(
+          visible.insetBy(dx: -visible.width * 0.3, dy: -visible.height * 0.3))
+      }
+      guard !area.isNull, area.width > 0, area.height > 0 else {
+        (left, top, width, height, self.area) = (0, 0, 0, 0, .null)
+        return
+      }
+      left = (area.minX * pixels).rounded(.down)
+      top = ((page.height - area.maxY) * pixels).rounded(.down)
+      width = (area.maxX * pixels).rounded(.up) - left
+      height = ((page.height - area.minY) * pixels).rounded(.up) - top
+      self.area = CGRect(
+        x: left / pixels, y: page.height - (top + height) / pixels, width: width / pixels,
+        height: height / pixels)
+    }
+
+    /// A picture of its own.
+    func draw(_ mark: Mark, on page: CGSize, pixels: CGFloat) -> CGImage? {
+      draw(mark, on: page, pixels: pixels, memory: nil, rowBytes: 0)?.makeImage()
+    }
+
+    func draw(_ mark: Mark, on page: CGSize, pixels: CGFloat, into together: Together, at index: Int) {
+      let (x, y) = together.corners[index]
+      let row = together.surface.bytesPerRow
+      draw(mark, on: page, pixels: pixels, memory: together.surface.baseAddress + y * row + x * 4, rowBytes: row)?
+        .flush()
+    }
+
+    private func draw(
+      _ mark: Mark, on page: CGSize, pixels: CGFloat, memory: UnsafeMutableRawPointer?, rowBytes: Int
+    ) -> CGContext? {
+      guard width > 0, height > 0,
+        let context = CGContext(
+          data: memory, width: Int(width), height: Int(height), bitsPerComponent: 8, bytesPerRow: rowBytes,
+          space: PagePainter.colours,
+          bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
+            | CGBitmapInfo.byteOrder32Little.rawValue)
+      else { return nil }
+      PagePainter.prepare(context)
+      context.translateBy(x: -left, y: top + height - page.height * pixels)
+      context.scaleBy(x: pixels, y: pixels)
+      context.clip(to: CGRect(origin: .zero, size: page))
+      mark.draw(in: context)
+      return context
+    }
+  }
+
+  /// One picture with many marks in it, in rows.
+  fileprivate struct Together: @unchecked Sendable {
+    // Each mark is drawn into a place of its own, and nothing is written after that.
+    let surface: IOSurface
+    /// Where each of them begins, from the top left.
+    let corners: [(x: Int, y: Int)]
+    /// Between them, so that none shines into another while they are seen at a size in between.
+    private static let gap = 3
+    private static let mostPixels = 16_000_000
+
+    /// Nil if they need more memory than one picture should have. Then each has its own.
+    init?(_ cuts: [Cut]) {
+      let sizes = cuts.map { (width: Int($0.width) + Self.gap, height: Int($0.height) + Self.gap) }
+      let all = sizes.reduce(0) { $0 + $1.width * $1.height }
+      guard let widest = sizes.map(\.width).max(), all > 0, all < Self.mostPixels else { return nil }
+      let width = min(max(widest, Int(Double(all).squareRoot() * 1.2)), 8_192)
+      var corners = Array(repeating: (x: 0, y: 0), count: sizes.count)
+      var (x, y, row) = (0, 0, 0)
+      // Those of the same height in one row leave the least room between them.
+      for index in sizes.indices.sorted(by: { sizes[$0].height > sizes[$1].height }) {
+        if x + sizes[index].width > width { (x, y, row) = (0, y + row, 0) }
+        corners[index] = (x, y)
+        (x, row) = (x + sizes[index].width, max(row, sizes[index].height))
+      }
+      guard y + row <= 8_192, let surface = PagePainter.surface(width, y + row) else { return nil }
+      (self.surface, self.corners) = (surface, corners)
+    }
+
+    func part(_ index: Int, _ cut: Cut) -> CGRect {
+      let (width, height) = (CGFloat(surface.width), CGFloat(surface.height))
+      return CGRect(
+        x: CGFloat(corners[index].x) / width, y: CGFloat(corners[index].y) / height, width: cut.width / width,
+        height: cut.height / height)
+    }
+  }
+
+  private func frame(on page: CGSize) -> CGRect {
+    CGRect(x: drawn.minX, y: page.height - drawn.maxY, width: drawn.width, height: drawn.height)
   }
 
   private func place(on page: CGSize, from before: CGRect, _ seconds: Double?) {
     self.page = page
-    let frame = CGRect(
-      x: drawn.minX, y: page.height - drawn.maxY, width: drawn.width, height: drawn.height)
+    let frame = frame(on: page)
     guard let seconds, !before.isEmpty else {
       layer.removeAnimation(forKey: "glide")
       layer.removeAnimation(forKey: "resize")

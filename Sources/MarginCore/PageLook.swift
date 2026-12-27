@@ -91,7 +91,8 @@ final class PageLook {
     text = uncropped.string ?? ""
   }
 
-  private static func pictureWidth(_ page: CGPDFPage) -> Int? {
+  /// Of the widest picture that a page can draw, in its own dots.
+  static func pictureWidth(_ page: CGPDFPage) -> Int? {
     var (resources, objects): (CGPDFDictionaryRef?, CGPDFDictionaryRef?)
     var width = 0
     guard let dictionary = page.dictionary,
