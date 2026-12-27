@@ -258,10 +258,14 @@ extension WindowTests {
     }
   }
 
-  @Test("Many marks that get sharp at once are each in their place, as large and as dark as they were")
-  func everyMarkInItsPlace() async throws {
+  @Test(
+    "Many marks that get sharp at once are each in their place, as large and as dark as they were, on any screen",
+    arguments: [1, 2] as [CGFloat])
+  func everyMarkInItsPlace(pixels: CGFloat) async throws {
     try await Desk.work(.agreement) { desk in
       let (hand, controller, page) = (desk.hand, desk.desk, desk.pages[0].id)
+      defer { DeskController.saidPixels = nil }
+      DeskController.saidPixels = pixels
       // Of different heights, in rows, each with an ink of its own.
       let inks: [Mark.Ink] = [.pencil, .blue, .yellow]
       for number in 0..<40 {
@@ -289,10 +293,10 @@ extension WindowTests {
       hand.waitUntilSharp()
       let together = contents()
       #expect(together.count == 40 && together.allSatisfy { $0 === together[0] }, "they were drawn into one picture")
-      let after = try Snapshot().picture(of: hand.window, scale: 2)
+      let after = try Snapshot().picture(of: hand.window, scale: pixels)
       // The same page with its marks, drawn by nothing but Core Graphics.
       let sheet = controller.currentLayout.sheets[0]
-      let whole = CGSize(width: sheet.frame.width * 2, height: sheet.frame.height * 2)
+      let whole = CGSize(width: sheet.frame.width * pixels, height: sheet.frame.height * pixels)
       let context = try #require(PagePainter.small(Int(whole.width), Int(whole.height)))
       context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
       context.fill(CGRect(origin: .zero, size: whole))
@@ -300,11 +304,12 @@ extension WindowTests {
       desk.pages[0].draw(in: context)
       let drawn = try #require(context.makeImage())
       let corner = hand.onPage(0, 0, 0)
-      let seen = CGRect(x: 2 * place.x - 350, y: 2 * place.y - 450, width: 700, height: 900)
-      let same = seen.offsetBy(dx: -(2 * corner.x).rounded(), dy: -(2 * corner.y).rounded())
+      let (width, height) = (350 * pixels, 450 * pixels)
+      let seen = CGRect(x: pixels * place.x - width / 2, y: pixels * place.y - height / 2, width: width, height: height)
+      let same = seen.offsetBy(dx: -(pixels * corner.x).rounded(), dy: -(pixels * corner.y).rounded())
       let off = zip(after.pixels(in: seen), drawn.pixels(in: same)).map { abs(Int($0) - Int($1)) }
       let share = Double(off.count { $0 > 40 }) / Double(max(off.count, 1))
-      #expect(off.count == 700 * 900 * 4 && share < 0.002, "\(share) of what is seen is another colour")
+      #expect(off.count == Int(width * height) * 4 && share < 0.002, "\(share) of what is seen is another colour")
     }
   }
 
@@ -422,8 +427,10 @@ extension WindowTests {
     }
   }
 
-  @Test("Where the squares of a large page meet no line is seen, also at sizes at which they don't end on whole pixels")
-  func noLinesBetweenSquares() async throws {
+  @Test(
+    "Where the squares of a large page meet no line is seen, also at sizes at which they don't end on whole pixels",
+    arguments: [1, 2] as [CGFloat])
+  func noLinesBetweenSquares(pixels: CGFloat) async throws {
     // Black lines from the top to the foot, so narrow that they are grey in the small picture under the squares.
     let file = try CoverDesk.drawn([
       { page in for x in stride(from: 40, to: 570, by: 8) { page.fill(CGRect(x: x, y: 40, width: 4, height: 710)) } }
@@ -432,17 +439,19 @@ extension WindowTests {
       let hand = desk.hand
       try #require(hand.open(try desk.files.add(file, named: "Lines.pdf")))
       let controller = desk.desk
-      controller.setZoom(3)
-      hand.scroll(500)
+      defer { DeskController.saidPixels = nil }
+      DeskController.saidPixels = pixels
+      // As many pixels on either screen, enough for the page to be drawn in squares. Each is 1,024 wide, and here four of
+      // them meet. That is brought to the middle of the window.
+      controller.setZoom(6 / pixels)
+      #expect(abs(controller.place.zoom * pixels - 6) < 0.01)
+      let corner: CGFloat = 1_024 / 3
+      hand.scroll(hand.onPage(0, corner, corner).y - 560)
       hand.waitUntilSharp()
       let layer = try #require(controller.pageLayers[desk.pages[0].id])
-      #expect(hand.wait { prints(on: layer).count > 6 })
-      // A place in the middle of the window where four squares meet. Each is 1,024 pixels wide, six for a point.
-      let places = (1...3).flatMap { x in
-        (1...4).map { y in hand.onPage(0, 1_024 / 6 * CGFloat(x), 1_024 / 6 * CGFloat(y)) }
-      }
-      let place = try #require(
-        places.min { hypot($0.x - 600, $0.y - 520) < hypot($1.x - 600, $1.y - 520) })
+      #expect(hand.wait { prints(on: layer).count >= 4 })
+      let place = hand.onPage(0, corner, corner)
+      try #require(abs(place.y - 560) < 60)
       hand.magnify(.began, at: place)
       for _ in 0..<3 {
         // Smaller, so that the squares stay what is seen.

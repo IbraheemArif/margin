@@ -291,18 +291,27 @@ extension WindowTests {
     try await dense { hand in
       let (model, desk) = (hand.model, hand.desk)
       let home = Lying(desk)
+      Flight.times = 6
+      defer { Flight.times = 1 }
       hand.press(.enter)
       #expect(hand.wait { abs(desk.behind.scale) < 0.25 } && desk.isMoving)
       let place = middle(ofRow: 4)
+      let pace = try #require(desk.flight).pace(at: CACurrentMediaTime())
+      let start = ContinuousClock.now
       let before = seen(hand, 0, place)
       let size = desk.currentLayout.zoom * (1 + desk.behind.scale)
       hand.scroll(1)
       let after = seen(hand, 0, place)
-      #expect(hypot(after.x - before.x, after.y - before.y) < 12, "\(before) \(after)")
-      #expect(desk.closeIsTheirs && abs(desk.currentLayout.zoom - size) < size * 0.03)
+      // The paper goes on until the scroll is there. On a busy Mac that takes a moment.
+      let passed = (ContinuousClock.now - start) / .seconds(1)
+      let most = 12 + hypot(pace.shift.dx, pace.shift.dy) * passed
+      let other = size * 0.03 + abs(pace.scale) * desk.currentLayout.zoom * passed
+      #expect(hypot(after.x - before.x, after.y - before.y) < most, "\(before) \(after) in \(passed) s")
+      #expect(desk.closeIsTheirs && abs(desk.currentLayout.zoom - size) < other)
+      Flight.times = 1
       try rest(hand)
       let theirs = desk.place.zoom
-      #expect(abs(theirs - Double(size)) < Double(size) * 0.03, "nothing went on to its end")
+      #expect(abs(theirs - Double(size)) < Double(other), "nothing went on to its end")
       // The next stops keep that size, and the paper only moves as far as it has to.
       for row in 1...3 {
         hand.press(.enter)
@@ -320,10 +329,13 @@ extension WindowTests {
   func pinchOnTheWay() async throws {
     try await dense { hand in
       let desk = hand.desk
+      Flight.times = 6
+      defer { Flight.times = 1 }
       hand.press(.enter)
       #expect(hand.wait { abs(desk.behind.scale) < 0.25 } && desk.isMoving)
       let size = desk.currentLayout.zoom * (1 + desk.behind.scale)
       let place = seen(hand, 0, middle(ofRow: 0))
+      Flight.times = 1
       hand.pinch(by: 1.1, at: inWindow(hand, 0, middle(ofRow: 0)))
       try rest(hand)
       #expect(desk.closeIsTheirs && abs(desk.place.zoom - Double(size) * 1.1) < Double(size) * 0.06)

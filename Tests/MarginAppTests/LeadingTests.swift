@@ -193,8 +193,10 @@ extension WindowTests {
             #expect(desk.lead != nil && off < 0.5, "\(what): \(off) points off")
             #expect(desk.margin.isLevel, "the arrow goes along as well")
             guard report % 4 == 3 else { continue }
+            // It is laid on whole pixels, and a screen may have only one of them for a point.
             let drawn = try self.drawnOff(hand, row: 10, on: page)
-            #expect(drawn <= 0.76, "\(what), as it is drawn: \(drawn) points off")
+            let most = 0.51 + 0.5 / hand.window.backingScaleFactor
+            #expect(drawn <= most, "\(what), as it is drawn: \(drawn) points off")
           }
           #expect(desk.margin.levels != before)
           // Nothing is left to happen: the notes are where they stay.
