@@ -124,7 +124,9 @@ struct FreshCount {
       }
       return zip(order, order.dropFirst()).count { $0 > $1 }
     }
-    #expect(turns(through.stops) <= 1, "it comes round to the beginning once: \(what)")
+    // What is done keeps its number, also when its page is read again and has its blanks in another order, or has lost one.
+    let waiting = Set(stops)
+    #expect(turns(through.stops.filter(waiting.contains)) <= 1, "it comes round to the beginning once: \(what)")
   }
 
   private var totals: KnownPages.Totals {
@@ -483,8 +485,8 @@ extension WindowTests {
       var gesture: Packet.Gesture?
       for step in 0..<90 {
         let what = Self.doSomething(desk, &random, gesture)
-        // What was read meanwhile, and nothing that would take a moment to be seen.
-        desk.hand.settle(0.002)
+        // What was read meanwhile, and nothing that would take a moment to be seen. Sometimes that is more.
+        desk.hand.settle(seed % 2 == 0 ? 0.002 : 0.06)
         count.compare("\(seed), \(step): \(what)")
         if Int.random(in: 0..<3, using: &random) == 0 {
           let found = Self.findSomething(desk, &random)
