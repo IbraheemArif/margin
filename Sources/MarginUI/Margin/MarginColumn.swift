@@ -220,9 +220,7 @@ public struct MarginColumn: View {
     }
     // The arrow leads to what is being filled in, or to what comes next.
     let next = active ?? placed.waiting
-    // Tab goes from one note to the next in the order in which they are made, where it goes to buttons at all.
-    let groups = KeyboardNavigation.shared.isOn ? 1 : 8
-    return rows(near, in: groups, placed, highest, scrolled: scroll, height: height) { place, made in
+    return rows(near, in: 8, placed, highest, scrolled: scroll, height: height) { place, made in
       let (note, level) = (made.note, levels?[place.id] ?? made.note.level)
       made.share = NoteLayout.share(of: place, under: scroll + edge)
       made.hasArrow =
